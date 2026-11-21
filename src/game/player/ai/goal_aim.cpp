@@ -24,7 +24,7 @@ constexpr float kPostZ = 0x1.e47aep+1f;          // game value 3.78499985 (0x407
 
 // Angle (sign-extended 16 bits) by the context's routine (its first word).
 uint32_t post_angle(uint32_t ctx, float dx, float dz) {
-    const int16_t angle = static_cast<int16_t>(call_game<int32_t>(load<uint32_t>(ctx), dx, dz));
+    const int16_t angle = static_cast<int16_t>(context_angle(ctx, dx, dz));
     return static_cast<uint32_t>(static_cast<int32_t>(angle));
 }
 

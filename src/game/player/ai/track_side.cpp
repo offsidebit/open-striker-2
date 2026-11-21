@@ -12,7 +12,6 @@ namespace {
 
 constexpr uint32_t kTrackPoint = 0x0C071E08;     // match_track_point(world, steps, &point) -> 1 when found
 
-constexpr uint32_t kContextAngle = 0;            // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextWorld = 4;            // word: world record, the ball record at +14488
 constexpr uint32_t kWorldBall = 14488;
 constexpr uint32_t kBallHeading = 6;             // s16
@@ -72,7 +71,7 @@ int32_t ai_track_side_test(uint32_t record, ContextPointer context) {
         if (!(0.0f > load<float>(vector + 8))) return load<uint32_t>(vector + 12);
         const float z = load<float>(vector + 4) + kMinusZero;
         const float x = load<float>(vector) + kMinusZero;
-        const int32_t angle = call_game<int32_t>(load<uint32_t>(ctx + kContextAngle), x, z);
+        const int32_t angle = context_angle(ctx, x, z);
         return static_cast<uint16_t>(static_cast<int16_t>(angle));
     };
     store<int32_t>(difference, static_cast<int16_t>(angle_of(toBall) - heading));

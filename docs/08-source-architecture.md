@@ -91,10 +91,14 @@ Shared building blocks, one copy each:
 
 * `src/game/abi.h` - calling the game back (`call_game`, `tail_call_game`),
   stack depth (`GuestFrame`, `PushedWords` for arguments beyond r4..r7), the
-  match context (`ContextPointer`, r14) and the multiplications that leave
+  match context (`ContextPointer`, r14, and `context_angle`, its direction
+  routine at word +0) and the multiplications that leave
   their product in MACL (`multiply_s16`, `multiply_u16`, `multiply_32`,
   `SavedMacl`);
 * `src/game/guest.h` - typed loads and stores, `GuestRecord` views;
+* `src/game/gfx/vector_unit.h` - the SH-4 matrix bank (XMTRX) and the
+  `ftrv` / `fipr` products in the hardware's summation order; the math code's
+  `math/current_matrix.h` is a thin layer over it;
 * `src/game/libc/runtime.h` - the compiler's runtime helpers whose register
   conventions `call_game` cannot express, computed natively bit for bit:
   `game_div` / `game_mod` (through single floats, like math_div_int and
@@ -179,20 +183,20 @@ Rules that keep a rewrite exact:
 
 | subsystem | functions | run in play | named | rewritten |
 |---|---:|---:|---:|---:|
-| camera | 40 | 22 | 22 | 14 |
-| engine | 822 | 264 | 264 | 229 |
-| gfx | 930 | 372 | 354 | 279 |
-| hud | 330 | 189 | 187 | 169 |
-| input | 169 | 66 | 66 | 58 |
-| match | 785 | 373 | 373 | 355 |
-| math | 106 | 54 | 51 | 34 |
-| player | 1460 | 851 | 809 | 705 |
-| save | 268 | 103 | 103 | 87 |
-| sdk | 152 | 29 | 29 | 1 |
-| sound | 83 | 55 | 55 | 45 |
-| stadium | 55 | 29 | 29 | 10 |
+| camera | 39 | 21 | 21 | 19 |
+| engine | 824 | 265 | 314 | 231 |
+| gfx | 932 | 373 | 375 | 318 |
+| hud | 330 | 189 | 191 | 175 |
+| input | 169 | 66 | 79 | 61 |
+| match | 815 | 381 | 387 | 369 |
+| math | 106 | 54 | 52 | 40 |
+| player | 1427 | 842 | 816 | 751 |
+| save | 268 | 103 | 106 | 87 |
+| sdk | 152 | 29 | 58 | 1 |
+| sound | 83 | 55 | 56 | 45 |
+| stadium | 55 | 29 | 29 | 25 |
 | startup | 4 | 3 | 3 | 0 |
-| total | 5204 | 2410 | 2345 | 1986 |
+| total | 5204 | 2410 | 2487 | 2122 |
 
 Rewritten so far:
 

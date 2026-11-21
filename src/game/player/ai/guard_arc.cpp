@@ -80,7 +80,7 @@ void ai_guard_arc_point(uint32_t actor, uint32_t outX, uint32_t outZ, ContextPoi
 
     const float dz = post - load<float>(actor + kActorZ);
     const float dx = lineX - load<float>(actor + kActorX);
-    const int16_t angle = static_cast<int16_t>(call_game<int32_t>(load<uint32_t>(ctx + kContextAngle), dx, dz));
+    const int16_t angle = static_cast<int16_t>(context_angle(ctx, dx, dz));
     store<uint32_t>(angleSlot, static_cast<uint16_t>(angle));
     const math::SineCosine unit = math::fsca_sin_cos(static_cast<uint16_t>(angle));
     store<float>(offsetX, unit.sin);

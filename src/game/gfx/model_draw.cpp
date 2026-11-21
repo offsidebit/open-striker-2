@@ -22,7 +22,7 @@ constexpr uint32_t kMatrixPush = 0x0C0297D0;
 constexpr uint32_t kMatrixPop = 0x0C029780;
 constexpr uint32_t kMatrixMultiply = 0x0C0294A0;
 constexpr uint32_t kCameraBasisUpdate = 0x0C02BB10;
-constexpr uint32_t kLoadMatrixRegisters = 0x0C029460;
+constexpr uint32_t kMultiplyCurrentPaired = 0x0C029460;  // current = matrix * current (math_mtx_multiply_paired)
 constexpr uint32_t kDrawBodyA = 0x0C02BC30;
 constexpr uint32_t kDrawBodyB = 0x0C02BCA0;
 constexpr uint32_t kDrawSetupA = 0x0C02B5C0;
@@ -110,7 +110,7 @@ void model_draw_index_saved_mtx(uint32_t index) {
 void model_begin_draw(uint32_t entry) {
     if (!(ModelEntry(entry).flags() & kFlagBasisValid)) call_game(kCameraBasisUpdate);
     call_game(kMatrixPush, 0);
-    call_game(kLoadMatrixRegisters, kCameraBasisMatrix);
+    call_game(kMultiplyCurrentPaired, kCameraBasisMatrix);
     tail_call_game(kDrawBodyA, entry);
 }
 
@@ -118,14 +118,14 @@ void model_begin_draw(uint32_t entry) {
 void model_begin_draw_fraction(uint32_t entry, float fraction) {
     if (!(ModelEntry(entry).flags() & kFlagBasisValid)) call_game(kCameraBasisUpdate);
     call_game(kMatrixPush, 0);
-    call_game(kLoadMatrixRegisters, kCameraBasisMatrix);
+    call_game(kMultiplyCurrentPaired, kCameraBasisMatrix);
     tail_call_game(kDrawBodyB, entry, fraction);
 }
 
 // Pushes the matrix and runs the register-load pass over the camera basis matrix.
 void model_push_and_load_basis() {
     call_game(kMatrixPush, 0);
-    tail_call_game(kLoadMatrixRegisters, kCameraBasisMatrix);
+    tail_call_game(kMultiplyCurrentPaired, kCameraBasisMatrix);
 }
 
 // Draws an entry's primitives through the vertex emitter. Entries whose first word is negative or whose attribute

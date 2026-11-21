@@ -84,7 +84,7 @@ int32_t ai_target_wins_race(uint32_t actor, uint32_t target, uint32_t findNeares
         const auto heading_offset = [&]() {
             const float dz = z - load<float>(player + kPlayerZ);
             const float dx = x - load<float>(player + kPlayerX);
-            const int16_t angle = static_cast<int16_t>(call_game<int32_t>(load<uint32_t>(ctx + kContextAngle), dx, dz));
+            const int16_t angle = static_cast<int16_t>(context_angle(ctx, dx, dz));
             return static_cast<int16_t>(static_cast<uint32_t>(static_cast<uint16_t>(angle)) -
                                         load<uint32_t>(player + kPlayerHeading));
         };

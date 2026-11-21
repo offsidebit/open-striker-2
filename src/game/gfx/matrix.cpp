@@ -4,31 +4,19 @@
 #include <utility>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "math/vector.h"
 
 namespace vs2::game::gfx {
 namespace {
 
 using math::load_float;
+using vector_unit::require_single_moves;
+using vector_unit::transform;
+using vector_unit::Vec4;
 using math::store_float;
 
 float* current() { return g_cpu.xf.f; }    // XMTRX: the back FPU bank
-
-void require_single_moves(const char* what) {
-    if (g_cpu.fpscr & FPSCR_SZ) sh4_fatal(what, g_cpu.pr);
-}
-
-struct Vec4 {
-    float x, y, z, w;
-};
-
-// m * v exactly as ftrv computes it.
-Vec4 transform(const float* m, Vec4 v) {
-    return {m[0] * v.x + m[4] * v.y + m[8] * v.z + m[12] * v.w,
-            m[1] * v.x + m[5] * v.y + m[9] * v.z + m[13] * v.w,
-            m[2] * v.x + m[6] * v.y + m[10] * v.z + m[14] * v.w,
-            m[3] * v.x + m[7] * v.y + m[11] * v.z + m[15] * v.w};
-}
 
 // a . b over four components, exactly as fipr computes it.
 float dot4(float a0, float a1, float a2, float a3, float b0, float b1, float b2, float b3) {

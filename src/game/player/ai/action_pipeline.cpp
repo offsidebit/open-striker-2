@@ -74,7 +74,7 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
     constexpr uint32_t kZoneValueRel = 0x0C0E6E88;     // player_zone_value_rel(player, heading) -> zone value
     constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(ai) -> s8
     constexpr uint32_t kField78Active = 0x0C0E52C2;    // player_get_field78_active(ai) -> s8
-    constexpr uint32_t kContextAngle = 0, kContextWorld = 4, kContextKick = 16, kContextPlayers = 196;
+    constexpr uint32_t kContextWorld = 4, kContextKick = 16, kContextPlayers = 196;
     constexpr uint32_t kMatchWord204 = 204;
     constexpr uint32_t kKickState = 0, kKickSide = 16, kKickTargetX = 32, kKickTargetZ = 36;
     constexpr uint32_t kKickActive = 92, kKickWord112 = 112;
@@ -104,7 +104,7 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
     };
     const auto set_flag = [&](uint8_t flag) { store<uint8_t>(out + 1, flag); };
     const auto angle_to = [&](float dx, float dz) {
-        return static_cast<uint32_t>(call_game<int32_t>(load<uint32_t>(ctx + kContextAngle), dx, dz)) & 0xFFFF;
+        return static_cast<uint32_t>(context_angle(ctx, dx, dz)) & 0xFFFF;
     };
     // Zone value of the cell in the direction of (dx, dz), relative to the player's heading.
     const auto cell_towards = [&](float dx, float dz) {
@@ -271,7 +271,6 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
     constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
     constexpr uint32_t kPlayerDistance = 1184, kPlayerExtra = 1192;
     constexpr uint32_t kAiPointHeading = 244;   // signed half-word of the AI record
-    constexpr uint32_t kContextAngle = 0;       // word: the angle function, (dx, dz) -> binary angle
     constexpr uint32_t kContextWorld = 4, kContextKick = 16, kContextControl = 24;
     constexpr uint32_t kKickTargetX = 32, kKickTargetZ = 36, kKickWord84 = 84, kKickActive = 92;
     constexpr uint32_t kControlAngleA = 60, kControlAngleB = 62;   // signed half-words
@@ -290,7 +289,7 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
     GuestFrame frame(72);   // r8, r10-r13, fr13-fr15, pr and 36 bytes of locals (the tracked point at +28)
 
     const auto angle_to = [&](float dx, float dz) {
-        return static_cast<uint32_t>(call_game<int32_t>(load<uint32_t>(ctx + kContextAngle), dx, dz)) & 0xFFFF;
+        return static_cast<uint32_t>(context_angle(ctx, dx, dz)) & 0xFFFF;
     };
     const auto kick = [&]() { return load<uint32_t>(ctx + kContextKick); };
     const auto kick_active = [&]() { return load<int32_t>(kick() + kKickActive) == 1; };

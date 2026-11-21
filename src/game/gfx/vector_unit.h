@@ -28,14 +28,17 @@ struct Vec4 {
     float x, y, z, w;
 };
 
-// XMTRX * v exactly as `ftrv` computes it.
-inline Vec4 transform(Vec4 v) {
-    const float* m = g_cpu.xf.f;
+// m * v exactly as `ftrv` computes it: every term, zeros included (a zero times an infinity is a NaN), summed in
+// this order.
+inline Vec4 transform(const float* m, Vec4 v) {
     return {m[0] * v.x + m[4] * v.y + m[8] * v.z + m[12] * v.w,
             m[1] * v.x + m[5] * v.y + m[9] * v.z + m[13] * v.w,
             m[2] * v.x + m[6] * v.y + m[10] * v.z + m[14] * v.w,
             m[3] * v.x + m[7] * v.y + m[11] * v.z + m[15] * v.w};
 }
+
+// XMTRX * v.
+inline Vec4 transform(Vec4 v) { return transform(g_cpu.xf.f, v); }
 
 // a . b over four components, exactly as `fipr` computes it.
 inline float dot(Vec4 a, Vec4 b) { return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w; }
@@ -70,6 +73,18 @@ inline void rotate_z(float s, float c) {   // columns 0 and 1: (c, s, 0, 0) and 
     const Vec4 c1 = transform({-s, c, 0.0f, 0.0f});
     set_column(0, c0);
     set_column(1, c1);
+}
+
+// XMTRX = XMTRX * Translate(x, y, z): the translation column becomes XMTRX * (x, y, z, 1).
+inline void translate(float x, float y, float z) { set_column(3, transform({x, y, z, 1.0f})); }
+
+// XMTRX = XMTRX * Scale(sx, sy, sz): columns 0..2 multiplied by the factors (the library's frchg + fmul sequence,
+// element * factor). The fourth column is kept.
+inline void scale_columns(float sx, float sy, float sz) {
+    float* m = g_cpu.xf.f;
+    for (int i = 0; i < 4; ++i) m[i] = m[i] * sx;
+    for (int i = 4; i < 8; ++i) m[i] = m[i] * sy;
+    for (int i = 8; i < 12; ++i) m[i] = m[i] * sz;
 }
 
 // XMTRX = identity. The library builds it with `fldi0`/`fldi1` and pair moves; the result is +0.0 and 1.0.

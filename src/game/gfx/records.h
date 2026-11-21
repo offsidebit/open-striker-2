@@ -156,6 +156,15 @@ public:
     void set_scale_first(float v) const { store<float>(at(40), v); }
     void set_scale_second(float v) const { store<float>(at(44), v); }
     void set_word_0x30(uint32_t v) const { store<uint32_t>(at(48), v); }
+    float offset_x() const { return load<float>(at(84)); }
+    float offset_y() const { return load<float>(at(88)); }
+    float offset_z() const { return load<float>(at(92)); }
+    float blend_first() const { return load<float>(at(96)); }
+    float mask_colour_first() const { return load<float>(at(100)); }
+    float mask_colour_third() const { return load<float>(at(104)); }
+    float mask_colour_second() const { return load<float>(at(108)); }
+    float blend_second() const { return load<float>(at(112)); }
+    uint32_t model_matrix() const { return at(128); }   // 4x4 matrix (0C361FBC) models are drawn relative to
     void set_offset_x(float v) const { store<float>(at(84), v); }
     void set_offset_y(float v) const { store<float>(at(88), v); }
     void set_offset_z(float v) const { store<float>(at(92), v); }

@@ -124,7 +124,6 @@ namespace {
 constexpr uint32_t kAnchorPoint = 0x0C068B74;      // sub_0c068b74(player, which): anchor 0 or 1 into the scratch record
 constexpr uint32_t kSetPoint = 0x0C065812;         // vec3_set_at_0x1c(candidate, x, y, z)
 
-constexpr uint32_t kContextAngle = 0;              // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextScratch = 296;          // word: scratch record the anchors are written to (+1136, +1144)
 constexpr uint32_t kScratchX = 1136, kScratchZ = 1144;
 
@@ -196,7 +195,7 @@ int32_t ai_point_target_test(uint32_t player, uint32_t candidate, float time, fl
         if (!(0.0f > load<float>(aimVector + 8))) return load<uint32_t>(aimVector + 12);
         const float z = load<float>(aimVector + 4) + kMinusZero;
         const float x = load<float>(aimVector) + kMinusZero;
-        const int16_t angle = static_cast<int16_t>(call_game<int32_t>(load<uint32_t>(ctx + kContextAngle), x, z));
+        const int16_t angle = static_cast<int16_t>(context_angle(ctx, x, z));
         return static_cast<uint16_t>(angle);
     };
     const math::SineCosine unit = math::fsca_sin_cos(direction() & 0xFFFF);

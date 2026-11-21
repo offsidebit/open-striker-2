@@ -37,7 +37,7 @@ void player_polar_point_extended(uint32_t player, uint32_t angle, uint32_t out_x
     const float toPlayerZ = load<float>(player + kPlayerZ) - load<float>(out_z);
     const float toPlayerX = load<float>(player + kPlayerX) - load<float>(out_x);
     const uint32_t toPlayer =
-        static_cast<uint16_t>(call_game<int32_t>(load<uint32_t>(context.address), toPlayerX, toPlayerZ));
+        static_cast<uint16_t>(context_angle(context.address, toPlayerX, toPlayerZ));
     const int32_t difference = static_cast<int16_t>(toTeam - toPlayer);
     const uint32_t turn = static_cast<uint32_t>(difference >= 0 ? difference : -difference) & 0xFFFF;
     if (turn >= kQuarterTurn) return;

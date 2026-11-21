@@ -310,7 +310,7 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
         {
             const float dz = load<float>(partner + kPlayerZ) - load<float>(player + kPlayerZ);
             const float dx = load<float>(partner + kPlayerX) - load<float>(player + kPlayerX);
-            const int32_t angle = call_game<int32_t>(load<uint32_t>(context.address), dx, dz);
+            const int32_t angle = context_angle(context.address, dx, dz);
             store<uint32_t>(player + kPlayerHeading, static_cast<uint16_t>(angle));
         }
         break;

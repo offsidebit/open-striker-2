@@ -322,15 +322,15 @@
 0c0286f0 gfx_mtx_transform_point out(r5).xyzw = current matrix * (point at r4, 1)
 0c028790 gfx_mtx_transform_dir out(r5).xyz = current matrix * (vector at r4, 0)
 0c028810 gfx_mtx_copy16 copy 16 words from param_2 to param_1, or reset when param_1 is null
-0c028900 gfx_mtx_store_regs store FR registers as a matrix into param_9 (default DAT_0c1ad310)
-0c0289f0 gfx_mtx_store_fr store FR registers as 4-vector into param_5 (default DAT_0c1ad310)
+0c028900 gfx_mtx_store_current store XMTRX (16 words, via frchg) at the argument, or at the matrix stack's top entry when 0; returns the address
+0c0289f0 gfx_mtx_store_current_xd same as gfx_mtx_store_current, reading XMTRX with paired moves from the XD registers
 0c028b10 gfx_alloc_surface allocate aligned surface (width, height) and init its handles
 0c028b50 gfx_init_surfaces sets up the matrix stacks: slots 2 and 3 (3 matrices each, library buffers) and slot 1 (caller's buffer, capacity + 1); makes slot 1 live (0C1AD304 = 1, header copied to 0C1AD308); returns slot 1's aligned base
 0c028e10 camera_look_at compute orientation vectors from two points (normalize, rotate) and store via 0c029f40
 0c029370 camera_select_matrix_stack graphics library: store the current matrix, save the live matrix-stack header into its slot (byte 0C1AD304), make the header of slot N live and load the matrix at its top
-0c0293c0 math_xform_4vec4_xmtrx load 16 floats at r4 as four vec4 and transform each by XMTRX (ftrv fv0..fv3), results left in fv0..fv3
-0c029420 gfx_draw_lines_core line list draw core with clip/transform
-0c029460 math_xform_4vec4_xmtrx_pair load 16 floats at r4 (64-bit pair moves) and transform four vec4 by XMTRX, results in registers (moderate: mechanics read from the code, purpose not verified)
+0c0293c0 math_mtx_postmultiply current matrix = current matrix * 16 floats at r4 (four ftrv, then frchg makes the product XMTRX and leaves FPSCR.FR toggled)
+0c029420 gfx_mtx_post_multiply XMTRX = XMTRX * M for the 16 floats at r4 (pair loads, four ftrv), then frchg: FPSCR.FR flips, fr0-fr11 keep the old matrix, fr12-fr15 are restored
+0c029460 math_mtx_multiply_paired current matrix = 16 floats at r4 * current matrix (paired-move load, bank switch, four ftrv; same product as gfx_mtx_multiply)
 0c0294a0 gfx_mtx_multiply current matrix = matrix at r4 * current matrix (four ftrv over the columns)
 0c0294e0 gfx_draw_lines_default run the line-list core 0c029420 on the matrix one level below the stack top
 0c029780 gfx_mtx_pop restore the matrix r4 (at least 1) levels down the matrix stack; r0 = stack was that deep
@@ -346,7 +346,7 @@
 0c02a160 vec3_length length of the 3-float vector at r4 (returned in fr0)
 0c02a390 vec3_normalize_in_place scales the three floats at the pointer by fsrra(x*x + y*y + z*z) (fipr; no zero guard)
 0c02b420 gfx_set_ctx_1 store float param in DAT_0c20e1a8
-0c02b450 gfx_mtx_load_rotated_neg load 16 floats at r4 into XMTRX with columns rotated (elem0->col1, 1->2, 2->3 negated, 3->0) (moderate: mechanics read from the code, purpose not verified)
+0c02b450 gfx_mtx_load_rotated_neg load XMTRX from 16 words at r4, each 4-word column (s0,s1,s2,s3) becoming (s3,s0,s1,-s3); s2 is unused
 0c02b500 gfx_build_lut build the 32x128 float lookup table at 0C1AD690 and copy the active ctx float to 0C1BED24
 0c02b5c0 gfx_draw_setup_a rebuild camera basis if the entry lacks flag 2, push matrix, load basis registers, continue into draw body 0c02bc30
 0c02b620 gfx_draw_setup_b same as gfx_draw_setup_a with a float fraction, continues into 0c02bca0
@@ -508,7 +508,7 @@
 0c036ef0 sys_bios_call_0 BIOS call through *0x8C0000B0 with arg 0
 0c036f18 sys_bios_call_3 BIOS call through *0x8C0000B0 with arg 3
 0c03737c sys_cfg_write_flash_block5 read flash config block 5 (fmMngRead), patch bytes, write it back (fmMngWrite); 0 ok, -1 error (moderate: mechanics read from the code, purpose not verified)
-0c0375aa gfx_noop_hook empty stub called from gfx_begin_lines and the emit path
+0c0375aa store_queue_flush pref @r4: sends a filled store queue (address in 0xE0000000..0xE3FFFFFF) out to the TA; called through a pointer by gfx_begin_lines and the line emitters after writing a 32-byte vertex
 0c037720 model_draw_routine_default default drawing routine of the model drawer, whose address the viewport setup patches into the literal pools at 0C02BC88/0C02BCF8 (0C038840 is the alternative): viewport bounds, model_transform_mesh / model_transform_loop / model_emit_vertices and 0C038500, 0C0406E0 (moderate: mechanics read from the code, purpose not verified)
 0c037e60 model_transform_mesh transform and cull a mesh's vertices through the matrix bank, store the results
 0c0380e0 mtx_xform_point_a transform a point through XMTRX and return its w component
@@ -712,7 +712,7 @@
 0c05c6e2 ai_zone_action_check 1 when the player entity/mate types and action code pass the zone speed test (run action) or the action code allows it
 0c05c78e ai_entry_code_fits_zone 1 when the entry code fits the other player's position zone
 0c05c99e ai_code_allowed 1 when the AI record's action code is usable in the player's situation (refuses a fixed code list; special cases for codes 110 and 124 and for type-17 kinds)
-0c05caf4 sub_0c05caf4 tentative: ai_update_pass_target - update the pass target (936 bytes)
+0c05caf4 ai_option_gate last gate of a searched action option (slot, player, option, side, stack: code, time): vetoes by ball owner and queue A at the option frame, option ids 76/83/278/280/336/337, entry ids 332..334, option flags, slot codes 66/70, ai_angle_gate for codes 5/9 and range/rating tests for codes 4/5; 1 when the option may be taken
 0c05cefa ai_action_variant the action entry a record should use for a player (windowed or grouped variant)
 0c05d10c ai_angle_gate 1 unless the player state byte is in a set and the aim/angle test fails
 0c05d1b2 ai_classify_by_type classifies a record by its type byte: 1, 2 or 0
@@ -777,7 +777,7 @@
 0c064fe6 ai_pick_action_code picks an action code for a player: 49, 125 (side class 0x55 with trait) or 96
 0c065028 ai_pick_action_code_store_index if the object's type byte is 16 calls ai_pick_action_code_by_angle, then picks the action code (ai_pick_action_code), stores the table 0C12BD94 entry for map_code_to_index(code) in the match record +132 and returns the code
 0c0650a4 ai_start_gate gate for starting an action between player, other and candidate; sets byte +0x84
-0c06511a ai_probe_pair_poses_to_work_record copies the ball position into the work record at +72 and poses/probes both players' animations (player_probe_pose, poses 20/21 chosen by obj_pair_get_field) storing the probed points in the work record blocks +40/+48/+64
+0c06511a ai_pair_probed_headings_close poses both players' animation probes at their time and one step earlier (pose masks from obj_pair_get_field) and returns 1 when the two probed movement headings are within a quarter turn
 0c0653d4 ai_pair_mask_check two pair lookups with owner-dependent masks; returns 1 when both found; stores the self-mask flag through outFlag
 0c0654b0 ai_pair_fields_present 1 when both pair-field checks (masks 0x1FE00 and 0x1E000/0x1E00) pass
 0c06553a player_get_collision_radii outputs two radii floats from table DAT_0c12baec indexed by slot (0c0684f8) and side flag
@@ -940,7 +940,7 @@
 0c07352e obj_get_cached_pos_3978 copy the cached vec3 at +0x3980 to out pointers; return 0 if the state word at +0x3978 is -2, else 1
 0c073564 obj_get_cached_pos_39a4 copy the cached vec3 at +0x39a8 to out pointers; return 0 if the state word at +0x39a4 is -2, else 1
 0c0735bc ball_rebound_box rebounds the ball off a collision box (back plane z = -(depth - r), side planes x = +-(half width - r), below a height; restitution 0.3 for kind 1 else 0.01; sides tilted by 3568/65536 turn in context mode 2) and recomputes its speeds, heading and last toucher
-0c073996 ball_step_motion_bounds ball_step_motion_bounds(context, object, four bounds): per-frame motion step of the moving object (the ball) inside x/z bounds (52.375, 3.785, 2.44 ...) using the context fields +15112..15132; called by match_step_moving_object
+0c073996 ball_step_goal_nets the goal nets (roof, side net, inclined back net): detects the ball crossing them, holds the contact (+15128/+15132), sets a push and logs touch/rebound/release events (+14772, count +15112)
 0c07436c ball_check_out_of_play record where the ball's last step crossed a goal line (interpolated, goal side) or a touch line while in play
 0c07452c obj_update_motion motion step by mode (+0x3B18): push, speed/heading from the velocity components (heading through the context function), damping
 0c0746da goal_net_limit_roof ball inside the goal, mode 1: keeps x within [52.489, 53.761], z within +-3.546 (goal half-width 3.66 less the ball radius 0.114) and the height off a band around the crossbar height 2.44, turning the velocity round at the limits
@@ -1153,7 +1153,7 @@
 0c092784 player_refresh_poses sets the base heading of the poses (quarter turn plus lean in phases 0 and 4) and sets up all 56 poses
 0c0929e4 effect_frame_draw_all per-frame effect draw: takes the camera yaw/pitch delta (math_pos_delta_yaw_pitch), accumulates the frame step into 0C2E45E1, calls effect_slot_draw_animated for every slot below the count at 0C2E45E8 whose type flag in 0C2E4508 is 1 and, in match mode 1 before frame 930, calls sub_0c092914 for the entries of table 0C12F1D4
 0c092ad2 effect_slot_init_record (record, index): loads the identity into XMTRX and stores it as the record's 4x4 matrix (+0..+63), sets the halfwords +64/+66/+68 to the index, clears word +72 and byte +76; run for each of the 56 effect slots by effect_init_table
-0c092b64 effect_setup_slot_from_table (slot, index): by the game state byte (0..3) and match phase 9 picks a table (0C1328D4, 0C132674, 0C1331A4, 0C133324, ...) and an entry count (24/38/45/48), sets 0C2E45EC/0C2E45E8 and, when index is below the count, fills the slot from the table entry with random values (rand_float_abs); called for the 56 slots by player_refresh_poses
+0c092b64 effect_setup_slot_from_table (slot, index, r14 context): picks the layout table by the game state byte (0..3 fixed tables, 12 keeps the previous, others from per-state lists at 0C13217C/0C192E08 in phase 9 or 0C132174/0C192DE8) storing its count at 0C2E45E8 always and its address at 0C2E45EC when index is in range; then sets the slot's sequence/frame count by the entry's kind (+13), random start frame and speed, its matrix (also left in XMTRX) = Translate(x, y, -z) * RotY(atan2(x,-z)+0x8000) (x2 scale for kind 3), and variant = atan2(-z,x) outside the window [w, 0x10000-w] (w = u16 0C2E45E4)
 0c092e9c effect_slot_draw_animated unless 0C2D82B0 is set advances the slot's frame (+64) by speed (+66) * frame step / 256 modulo the frame count (+68), loads the slot's 4x4 matrix (first 16 floats) and draws model index frame>>8 from the slot's frame table (+72), plus 544 when the flag +76 is 1, with model_draw_index_unit
 0c092f58 hud_init_display_block point the current object (r14) +36 at its embedded display block (+19548), clear and set it up, then format its value (tail call to 0c09311c)
 0c092f84 camera_reset_for_display_block loads the identity matrix, saves the matrix pair (gfx_save_matrix_pair), sets the camera fov with mode 1, sets the gfx offset vector to (1, 0, 0), flushes the gfx state and tail-calls hud_display_state_step on the display block pointer at r14+36
@@ -1302,7 +1302,7 @@
 0c0a252c ai_step_follow_ball picks the smallest non-negative candidate index for the step (stored at +144); returns 1 when found and target x within 52.5
 0c0a2618 ai_follow_candidate candidate event-track index for following n entries ahead, -1 when unusable
 0c0a267a ai_follow_track_sample_try tries to follow the event track sample (match_track_sample_at, table 0C13487A/0C13488E by +730): needs the point inside the side rectangle and its heading within 4095/24575 windows; on success refreshes the follow target and stores the speed level; returns 1/0; called by ai_slot8_step
-0c0a27e8 sub_0c0a27e8 tentative: player_find_nearest - find nearest player to a point (15k calls)
+0c0a27e8 team_nearest_outfield_in_half (side, out index, x, z): nearest of the side's players side*11+1..+10 on the same x half as the point; stores its number byte (+12) and returns the distance
 0c0a2888 ai_follow_point_within_budget 1 when the followed object can reach a point within a cost budget
 0c0a2972 ai_follow_entry_cost add the cost of following a number of track entries ahead
 0c0a2a20 ai_follow_base_cost add the fixed part of a follow cost (count and allowance through pointers)
@@ -1318,7 +1318,7 @@
 0c0a3878 ai_find_clear_target_heading (record, out heading): returns 1 and stores the heading when the pair's nearest members are within 20 and 12 (ai_nearest_member_same_half), the segment is free (player_nearest_in_lane), the heading to the partner is within 16383 of the profile heading (+680) and ai_cone_clear_both_sides holds; else 0
 0c0a393e ai_find_clear_target_narrow (record, out heading): same record/out signature as ai_find_clear_target_heading but with a 12287 heading window, a 4095 side-dependent fine window chosen by match_blend_and_compare_slots, and ai_cone_clear_both_sides; returns 1 and stores the heading, else 0
 0c0a3a10 ai_near_track_point 1 when a pair's subject is close to the controller's track point lead steps ahead (distance/lead < 1.4/float + 0.6)
-0c0a3ac4 sub_0c0a3ac4 tentative: ai_update_player_steer - derive turn-rate and speed params from difficulty globals and step the player toward its target
+0c0a3ac4 ai_pair_launch_aim (controller, &heading, &turn, &speed): aim of a pair launch: turn allowance and speed from four ball-height bands, heading to the ball / a pair-table midpoint / the ball's own heading near the goal lines, then adjusted toward a marked player, by the team reference heading +88 and a fall-back aim at the 47.5 line
 0c0a3f50 ai_is_active_chaser 1 when the holder is an active chaser (role byte 7, or state helper, flag bit 10 and id not 679/680)
 0c0a3fbc ai_chase_step one chase step toward a clamped target; returns the step sub-state byte (1 becomes 2)
 0c0a408e ai_steer_to_point set heading and distance toward point (x,y) unless inside the dead zone; sets timer 0x108 to 0x19
@@ -1381,11 +1381,11 @@
 0c0a87b8 player_snapshot_pose copy pose blocks (+0x80, +0xd4) into snapshot buffers and derive values
 0c0a8876 anim_evaluate_pose evaluate a model's animation channels (zero, constant, linear, Hermite keys) at a time into a float array; offset/negate the pose rotations
 0c0a8c1e player_mirror_pose_x negate and swap pose vector components (mirror across axis)
-0c0a8e62 sub_0c0a8e62 tentative: mtx_transform_model_verts - transform model vertices by XMTRX into output buffer
+0c0a8e62 model_build_head_matrix builds a player model head matrix (+1984) from the current body matrix: smooths the look target (+104), turns toward it with clamped, rate-stepped yaw/pitch (+116/+120); leaves the current matrix turned
 0c0a91c4 model_rotate_part_store_basis multiplies XMTRX by RotZ(+818), RotY(+820), RotX(+822) and RotZ(-16383, a quarter turn back), then stores the resulting 3x3 rotation at record +2432 (rows of three floats, 16-byte stride); called by model_draw_parts_by_flags
 0c0a92a8 sub_0c0a92a8 tentative: model_emit_textured_mesh - emit textured mesh with transforms to the TA
 0c0a987e sub_0c0a987e tentative: model_emit_shadow_mesh - emit shadow or secondary mesh geometry
-0c0a9e8a mtx_transform_point_xf transform point (x,y,z) by the XMTRX bank into output vector
+0c0a9e8a mtx_aim_at_point turns the current matrix toward a world point (about local z, then toward the point) and stores the point distance at r5
 0c0a9f88 gfx_mtx_load_heading_euler (record, three angles): sets XMTRX's 3x3 to the identity and multiplies in RotY(record +44), RotY(angles[1]), RotZ(angles[0]) and RotX(angles[2]) (16-bit fsca angles); called by 0C0A92A8
 0c0aa052 model_draw_parts_by_flags draw a model object: update transform cache, then call mesh-part drawers a-d / textured mesh by flag bits (moderate: mechanics read from the code, purpose not verified)
 0c0aa456 math_fold_angle_triplets normalise 16 float-stored binary-angle triplets: fold (x,y,z) to (x-0x7FFF, 0x7FFE-y, z-0x7FFF) when |z| and |x| exceed 90 degrees
@@ -1396,10 +1396,10 @@
 0c0aa7bc player_reset_slot_timer byte +80 = -1; for byte +12 < 25 and bit 2 of word +24 set: +80 = 0, half +78 = 8, half +76 = half +72
 0c0aa7ea player_update_slot_flag_5e sets byte +0x5E when the slot is below 25 and bit 8 of the flags is set, else clears it
 0c0aa80a model_update_transform_cache cache sin/cos of heading +0x2c and copy position into cache at +0x47c
-0c0aa9dc sub_0c0aa9dc tentative: model_draw_mesh_a - model draw variant A (emit mesh with lighting)
-0c0aadb2 sub_0c0aadb2 tentative: model_draw_mesh_b - model draw variant B
-0c0aae9c sub_0c0aae9c tentative: model_draw_mesh_c - model draw variant C
-0c0aafbc sub_0c0aafbc tentative: model_draw_mesh_d - model draw variant D
+0c0aa9dc model_place_points_look_at (record, r14 context): with flag +24 & 0x80 computes the wanted look yaw (+60, clamped +-6371) and pitch (+64, 0..-1820, target kind 25 with height >= 2 only) toward the target (+1232/+1236/+1240), copies (flag 0x40) or steps (s16_step_toward, 1.5 x frame step) the look angles +52/+56 toward them, places the five points at +128 (relative to the first) at the anchor turned by the heading into +680.., then turns the last four about the first by the look yaw and pitch; XMTRX unchanged
+0c0aadb2 model_part_points_to_view under a pushed matrix translated to (+1136, +3484, +1144) and turned by the heading +44, transforms the points at +188 and +200 (relative to x +128 and z +136) and stores them at +740 and +752; pops
+0c0aae9c model_part_mtx_heading_pitch current matrix placed at the record's position (+680, taken back through the rigid inverse) and turned by heading +44 plus +52 about Y, pitch +56 about X and the part angles at +764 (Z, Y, X); called by model_draw_parts_by_flags
+0c0aafbc model_part_mtx_heading as model_part_mtx_heading_pitch without the heading offset and the pitch
 0c0ab478 match_slot_timing_ready 1 when the slot timing check for threshold 9 returns exactly 1
 0c0ab4b4 match_slot_timing_check compare a slot's timing bytes and the team byte with a threshold row of the table at 0C2DBD1C
 0c0abb30 player_get_flag_bit0 return bit 0 of flags at +0x40 for slot index
@@ -1504,14 +1504,14 @@
 0c0b6004 player_try_request_action_29 tries to issue requests for the actor's action code 29 (tables 0C139470/0C1390A0): requests code 26 with bit 6 for several players, collects neighbours (player_collect_team_neighbours), sets a pending action; returns 1 when issued, else 0; step of the request chain in sub_0c0b73ec
 0c0b6196 player_try_request_action_23 tries to issue requests for the actor's action code 23 (sub_0c0bacf8 / sub_0c0bb70c, table 0C138C50): requests with bit 0 for the players (player_request_action_with_bit, sub_0c0b5aa8(23)) and sets a pending action; returns 1 when issued, else 0; step of the request chain in sub_0c0b73ec
 0c0b6c62 ball_request_action_with_bits requests player actions for the team: player_collect_team_neighbours lists the neighbours, then player_request_action_with_bit is called four times, the call chosen by math_mod_int
-0c0b73ec sub_0c0b73ec tentative: ai_update_player_decisions - per-frame AI decision update for players (908 bytes, 2231 calls)
-0c0b7d8e sub_0c0b7d8e tentative: ai_update_slot_decisions - per-frame AI decision update for slots
+0c0b73ec team_choose_action_code match mode 3: once per frame decides the action code of the match-state focus player (last ball player, kicker code, options levels, clock and random rolls), requests it (table, mates, 29/23/30-31 or the per-code handler) and stores it at action record +204
+0c0b7d8e team_dispatch_focus_decision match mode 3, once per frame: hands the side to sub_0c0b99a0 (ball last played by another than the focus player's entry), sub_0c0b7c16 (clock phase 9) or sub_0c0b788c, as tail calls
 0c0b809c player_request_pair_restart requests the restart actions for two players meeting at the pitch edge and sets their team points
 0c0b8206 ai_check_pair_flag_2000 tests flag 0x2000 on a pair of players and requests ball actions (ball_set_action_request x4) when it is set
 0c0b8372 player_answer_handover mode-16 handover answer: sends ball action request 5 to both owners before frame 540
 0c0b88f0 player_request_random_action rolls a random case and requests a ball action with its table address
-0c0b8b76 sub_0c0b8b76 tentative: ai_update_pass_request - update pass request for a team via 0c113202
-0c0b8c1a sub_0c0b8c1a tentative: ai_update_pass_request_b - second pass request variant, same pattern as ai_update_pass_request
+0c0b8b76 team_dispatch_side_routine_a (side): once per frame (latch 0C2E6768) tail-calls 0C0B8728 when the clock record +84 is clear, no hold is pending and the clock mode allows it, else 0C0B87F4 when both sides' option +14 bytes match, else 0C0B8484
+0c0b8c1a team_dispatch_side_routine_b (side): twin of team_dispatch_side_routine_a with latch 0C2E676C and fall-back 0C0B8A00
 0c0b8ca6 player_pair_distance_check rejects a player pair by floor distance against a limit chosen by the match kind byte
 0c0b96dc player_set_pending_action stores a pending action (code, point, argument) in the active player owner record and ORs its flags into the global word
 0c0b9752 ball_request_neighbours_action calls player_collect_team_neighbours for the neighbour list, then sets the action record with ball_set_action_request (offsets 3328 and 196)
@@ -1533,14 +1533,14 @@
 0c0bb42c player_step_anim per-player animation step called every frame by player_anim_state_update
 0c0bb7f8 player_pair_kinds_match 1 when the pair record entries hold kinds 8 and 37 in either order with the matching slot
 0c0bb88c player_apply_pose_xform when flag 0x2000 is set, runs player_probe_pose and transforms the offset (0, 0, -0.134) by the pose matrix (XMTRX); otherwise uses the record's own point (+1144, +1136, y 1)
-0c0bb9b4 sub_0c0bb9b4 tentative: player_update_heading_0c0bb9b4 - reads the 16-bit heading (+0x288) of a player and writes the angle output
+0c0bb9b4 player_probe_toward_ball advances the player's animation probe towards the ball point (heading turned by a signed step, 23 frames) and, once the animation time passes 23, resets the event ring at the pose point (player_apply_pose_xform)
 0c0bc1e4 player_follow_heading moves the player's position floats to the linked player's position plus its heading vector scaled by 0.6
 0c0bc3bc player_anim_is_kick true when the animation id (+0x44) is 276..281, 900, 904 or 905
 0c0bc418 util_clear_struct zeroes a 0x20-byte per-player state record
 0c0bc446 ai_update_request per-frame action-request update of a player's AI record (byte pair at +0x3C4); the team's default step otherwise
 0c0bc5a0 player_can_move false while held (+0x1e0 == 1) or while the object type is 19 and the state byte +0x2fe is below 71
 0c0bc5c6 ai_serve_request serves this frame's request: requests 1..5 choose a target (stand, forced point, fresh AI point), request 8 runs the team step
-0c0bca84 sub_0c0bca84 tentative: player_physics_step_0c0bca84 - large per-frame player physics step using vec helpers 0c0686ae/0c068958/0c071a70
+0c0bca84 ai_track_intercept_point fills a target record with the first event-track entry the player can reach (reach = speed * steps + 0.5): doubles the track index until out of reach, then bisects; falls back to the current track end; returns 1
 0c0bce64 player_anim_check test team list word +0x318 and the object type 9..18; sets the flag byte and returns 1
 0c0bcec4 player_may_take_ball 1 and stores the request mode (1, 8 or 2) when the player may take the ball
 0c0bd030 player_choose_mode_e4 the new value of an AI record's mode byte +0xE4 (1, 2 or unchanged) from match state, player flags, its +0x78 fields, the target distance and checks against the other team's active player
@@ -1584,7 +1584,7 @@
 0c0c1244 match_resume_check counts the step timer down and, once play can resume, picks the next match phase (14, 20, 7, 1, 5 or 4)
 0c0c13a0 match_mode_jump_0c13a0 jump through the table at 0C13A0F8 by match phase (+0x14); about 10k calls
 0c0c13d8 team_rank_players_by_level fills per-team id/score lists (score = product of level+1 of the level record, +1000000 for the favoured player) and bubble-sorts them by ascending score
-0c0c1590 sub_0c0c1590 tentative: player_layout_0c0c1590 - lays out the player slots: calls 0c0c13d8 and the action setter 0c0da4e0
+0c0c1590 scene_line_up_players scripted scene set-up (frame 660): the 22 players ranked by level stand in one line at z = 30, 0.7 apart (team 0 at negative x), with standing animations by kind class; class 2 players get a body-part value from 0C13A108 and a fixed animation
 0c0c1b90 player_update_all loops over the 22 players (indices 0-21) and builds each slot via 0c0c13d8
 0c0c1cb8 match_place_players_formation bumps 0C29E19E, sets up the team formation (team_setup_formation) and places all 22 players at their start positions (+0x470/+0x478, with rand_float_abs offsets), clears the HUD fields (hud_clear_fields x2, hud_record_set_default_fields), updates all players (player_update_all) (moderate: mechanics read from the code, purpose not verified)
 0c0c2110 match_goal_records_step step 1 of window 0C13A100: counts frames (clears player byte +1 at 210) and steps the replayed goal record index up to 13
@@ -1712,7 +1712,7 @@
 0c0da23a goal_run_start_kind_check goal-of-the-day: 1 when the scoring team's run of events leading to event index starts with an event of kind 4, 6, 3 or 7
 0c0da2fa math_sum_series sum of step*i for i = 1..count (wrapping 32-bit)
 0c0da320 obj_reset_keep_header zero the 0x1000-byte object block while preserving words +0, +4 and byte +12, then clear several fields (moderate: mechanics read from the code, purpose not verified)
-0c0da3dc sub_0c0da3dc tentative: player_init_vec_0c0da3dc - initialises a player vector record
+0c0da3dc player_pose_record_init starts a player motion record: clears its control fields, writes the fixed start values and fills the 22 pose matrices (+1920..+3327) with the identity through XMTRX around a matrix push/pop
 0c0da4e0 player_anim_set_0c0da4e0 sets the animation id (+0x44, clamped to 0x3a0), flags and frame/rate fields, using the anim table at +0x38
 0c0da5a6 player_anim_switch switch a record's animation keeping the position continuous: restart, or evaluate old/new root positions in the context probe and store drift (+0x4ac) and turned offset (+0x4b4)
 0c0da72e player_anim_step_0c0da72e advances the animation frame (+0x4a0) by the increment (+0x4a8) up to the rate/end value (+0x4a4), wrapping and setting flags
@@ -1736,7 +1736,7 @@
 0c0db280 player_act_approach_partner walks the AI record to the step point of the partner named by event list B (midpoint with its own when the record kinds fit), mode 1 or 4; returns 7
 0c0db46a player_act_aim_submit_then_mark walks the AI record (mode 4, refine kind 2) to the 0C0CA0EA aim point with the index-1 action, then the 90/30 cycle mark; returns 7
 0c0db6c4 player_act_apply_preset_and_hold between match timer 60 and 90 applies the preset action word 0C138994 (flags +0x18 |= 0x50); then targets the player's own position; returns 7
-0c0db776 sub_0c0db776 tentative: player_update_0c0db776 - main per-player update over 860 bytes
+0c0db776 player_act_press_holder action step against the match-state owner (holder): event action, walk to the AI point, or a target point behind or beside the holder (polar offsets from its aim/facing, flank by team distances), then marks it on the 90/30 cycle; returns 7 or the handed-over result
 0c0dbb50 player_act_submit_partner_point walk to the 0c0dbe40 point for the partner named by list-B entry +8, value from player_ease_heading_to_point; state word copied; returns 7
 0c0dbbba player_check_slot the same with index 5 when record byte +0x7b is 1, else 2
 0c0dbc1e player_act_walk_to_ai_point action step: owner claims the player, try a state switch (7/5/3), else walk to the AI-picked point (+0x240) with mode 0 or 4
@@ -1752,11 +1752,11 @@
 0c0dc6fe player_action_submit_target submit the team's stored point +0x2e8/+0x2ec with mode 1 and return 7
 0c0dc740 player_draw_role_marker (player, kind, index, a, b, c, d) from match_players_frame_update: draws a marker model for the player (model_draw_index_unit through gfx_set_ctx_1) placed from its position and heading (fsca) with the offsets a..d; the index selects the marker slot (moderate: mechanics read from the code, purpose not verified)
 0c0dcb08 camera_aim_at_point yaw/pitch angles and a distance zone (0..6, -1 when far) towards a point of the 12-byte table at 0C2E490C
-0c0dcc18 cam_build_rotation_matrix build camera rotation from angles _DAT_0c2e4946/4944 via sin/cos and 0c02b420
-0c0dcdc4 sub_0c0dcdc4 tentative: model_transform_draw_point - transform point by XMTRX and draw via 0c0293c0 and 0c11452e
+0c0dcc18 mtx_build_ground_projection makes the current matrix a planar-shadow projection: squashes y onto a plane just above the ground along the direction of the angles 0C2E4946/0C2E4944, and hands 1/cos(elevation) to gfx_set_ctx_1
+0c0dcdc4 model_draw_ground_shadow (player, layer, orientation): matrix = Translate(player x +1136, 0.04 - 0.005*layer, z +1144) * orientation (half-turned when its [6] > 0), stretched along X by 1.15/|sin(16384 - [0C2E4946])| (max 4); gfx_set_ctx_1(stretch / sin(16384 - [0C2E4944])); draws model 28858 (purpose moderate: a ground shadow by the evidence)
 0c0dcf24 model_draw_indexed_set6 for 6 entries (u16 tables 0C17BD20 / 0C17BD34): xform matrix at base+0x780 via sub_0c0293c0 and model_draw_index(id)
 0c0dcfa0 model_draw_indexed_set10 same as model_draw_indexed_set6 but 10 entries
-0c0dd6ac sub_0c0dd6ac tentative: model_draw_players_a - draw 16 player slots (base +0x780) with positions, XMTRX and draw calls
+0c0dd6ac model_draw_players_a (player, r14 context): when the player flag 0x2000 is set draws the 16 part models of its model set (+20, 38 s16 models per set at +3332) on the bone matrices (+1920), optionally scaled per part (+1244/+1248/+1512), then parts 16-18 on the bones of 0C17B838 translated by the 0C17B840/0C17B9F0 offsets, then the marker routines sub_0c0dd01c / sub_0c0dd5a8 by the flags 0C285C2C/0C285C2B/0C2E48F8
 0c0ddacc sub_0c0ddacc tentative: model_draw_players_b - draw 16 player slots, skipping slots 11 and 14
 0c0de00a cam_set_view_offsets store 16-bit view offsets when param_4 is 0, else fill 4x12 float table
 0c0de188 player_resolve_target_position resolves the player's target index and stores the target position at +0x4D0..+0x4D8
@@ -1788,7 +1788,7 @@
 0c0e0234 player_start_state_clip starts the animation clip the player state byte names and copies the clip words into the player slots
 0c0e0508 mode_set_entry_state set the state byte of a presentation setup entry, notifying two empty hooks; returns the state
 0c0e056a effect_send_stub call 0c116be0 with (second, sign-extended low byte of first)
-0c0e057c sub_0c0e057c tentative: player_vis_idle_loop - counting loop 0..21 with no visible effect
+0c0e057c player_count_nearer_to_camera number of other in-view players (flag 0x2000 at +24) nearer the camera than this one (squared distances from a point 1.0 above the ground)
 0c0e0660 camera_update_framing per-frame camera framing flags from the ball, match phase and stage
 0c0e111c player_slot_in_match_mode 1 when the player's team slot takes part in the current match mode (mode word of the context's +0x34 record)
 0c0e12bc player_vis_check_gate visibility gate from team floats +0x94/+0xa4 and the globals 0c29e168, 0c285c28, 0c285c48
@@ -1995,7 +1995,7 @@
 0c0efbf4 player_set_piece_setup first set-piece setup: kind 1 or 4 by team flag/30% roll, spot at the corner of a fixed rectangle, direction toward the team target, points for all players
 0c0efdf0 player_set_piece_points computes the target points of one player for the first set-piece kind
 0c0eff76 player_update_step_scales refreshes the four step scale floats of the team record from the slot speed and team scale tables
-0c0f00c8 player_action_dispatch_team dispatches the team's action (0x738 bytes) to the per-type handlers: player_store_pos_xy, player_sync_pos_vec, team_assign_row_positions and sub_0c0f1bfc
+0c0f00c8 set_piece_setup_corner (event): set-up of the set piece at the corner spot (+-51.8155, +-33.6578 on the ball's side): rolls choice bytes +70/+71/+72, aims at a point of the team's line, orders seven slots by table 0C16DFAA/0C16E005, sets every player's set-piece points and refreshes the teams
 0c0f0418 player_set_piece_points_b target points of one player for the second set-piece kind (second named player stands 8 units along a clamped angle)
 0c0f05a8 player_compute_motion_scales fills the four motion scale floats of the team record from table bytes and the object speed
 0c0f0760 player_calc_speed_scale limits group speed: minimum scaled AI speed +464 over a list, applied as a clamp to a second list
@@ -2179,7 +2179,7 @@
 0c102ab6 player_event_queue_push_rev pushes (code, player, two floats) on event list B and marks the AI record
 0c102c08 player_dispatch_by_mode refresh the player flags then dispatch to one of four handlers by the mode byte at **(unaff+8)
 0c1030b0 team_assign_pair_roles evaluates a side's marked player (+776) and its sub_0c10415c partner against the ball holder, picks the better one, queues their event-queue states (8/10/11 or the state event), then runs sub_0c103704 and stores the pair
-0c10334a sub_0c10334a tentative: player_assign_roles_b - role/position assignment pass for a team (mode 1): same structure as 0x1030b0 with a different scoring path
+0c10334a team_assign_pair_roles_lane pair role assignment of the attacking phase: like team_assign_pair_roles with a computed world flag and no state-8 queueing, then (without window runners) the team-mate nearest the lane from the world reference to the aim point is evaluated and may get the state event
 0c103704 team_send_window_runners sends the two members nearest the target window ends towards them (markers to their attacker lead point; projected in state 8); in state 9 the near runner may cut to the kick line, the others get pair checks; returns 1 when it queued
 0c103ea4 team_target_window the two ends of a team's target window on its goal line seen from a point (outputs in r6/r7 and two stack words), cut at the team's held line in match states 8/9 unless its line mode is 3; returns that flag
 0c1040ba player_queue_state_event queues a state event on list B: 9 for mode 1 (after player_list_insert_unique), else 4 when AI +0x7b is 1, else 5/7 by player_check_match_owner
@@ -2197,12 +2197,12 @@
 0c1054d8 team_queue_lead_events team events: in state 8 the lead player state event plus a probe-point event; otherwise state-9 events for the named player and the lead player
 0c1055e2 player_queue_event6_if_changed queues event 6 on list A for the state player +0x3c when the state player +0x50 is not the team first player
 0c105606 team_queue_entry_events team events from its 0x2C-byte entry: lead player state event unless the entry player holds, then a code-8 event with the entry point for its target
-0c1056e8 sub_0c1056e8 tentative: player_update_queue_targets - update the queued target list for a player from distance checks (0x100456) and queue pushes
+0c1056e8 team_queue_target_events queues a side's target events: state 7 or event 9 for the active-slot player (ball kind, world flag, lead height), code 1 at the world point for the probed team-mate, code 10 for the ball record's player at the goal-side point turning farthest from the active player
 0c1059d4 player_queue_event9_if_needed queues the contact event (9 or 5) for a team slot unless its controller is active
 0c105a2c team_cut_point for a level-3 side finds the intersection of a lane segment with the world-point segment and stores the nearest team member and the point
 0c105bd6 player_find_slot_by_probe up to two team_find_nearest_excl1 probes for a team-mate with a larger AI +0x94 (and +0xd6 clear); -2 when none
 0c105c8e player_enqueue_event9 insert the player into the target list and push a state-9 event to the second queue
-0c105cbc sub_0c105cbc tentative: player_update_marking - per-player marking/assignment update using the probe 0xe1b1a/0xe1ba8/0xe1c2e, distance and the 0x100564 classifier
+0c105cbc team_choose_support_players chooses the three support players of a side around the active-slot player (selection +12..+44): two lane points by nearest free mate (deep 47.06 / wide 51.375), a third at the middle point 43.06 or an alternative 34.07 point, then may move a lane support to the middle point
 0c1061a8 team_entry_update_target_point per-entry step (r4 = team entry, r5 = team slot index, called in a loop from team_dispatch_by_mode): picks and checks the entry's target point with player_ai_pick_target_point, ai_point_is_free_lane, ai_pair_zone_check, map_cell_flags_at, math_segment_hit_bool, player_distance_band and player_facing_angle_code
 0c107100 player_compare_slot_angle validates a pair entry by slot, 16-bit angle difference (14563) and team flag
 0c1071f4 ai_pair_zone_check 0 when a pair is excluded (axis values, phase 2 flags, marked/target roles), 1 otherwise
@@ -2322,10 +2322,10 @@
 0c114238 gfx_get_state_0c362248 returns pointer to graphics state block at 0C362248
 0c11428e gfx_get_state_word_0c36228c returns word at 0C36228C in graphics state
 0c1142d8 gfx_state_init initialise the render state block 0C361F3C (flags, callback, slot refresh, tables) and continue into the view defaults 0c11446c
-0c11433e gfx_set_frame_rect set frame rect params (4 words) at 0C361FC8 and reset matrix block to identity
-0c1143a6 gfx_save_matrix_pair store the 16 floats of XMTRX and of the front FP bank into two 64-byte blocks at 0C361F7C.. and 0C362208..
+0c11433e gfx_reset_model_matrix push; camera_select_matrix_stack(1); store the identity as the model matrix 0C361FBC; camera_select_matrix_stack(1); pop (tail call)
+0c1143a6 gfx_save_matrix_pair store XMTRX twice: as the model matrix at 0C361FBC and at 0C362248 (both stores swap banks first, so both are XMTRX); returns 0C362248
 0c11442c gfx_get_matrix_block returns pointer to 4x4 matrix block at 0C361FBC
-0c1144d2 gfx_frame_rect_thunk thunk to gfx_set_frame_rect
+0c1144d2 gfx_reset_model_matrix_thunk branch to gfx_reset_model_matrix
 0c1144d6 gfx_flush_frame_0c1144d6 flush graphics dirty flags, optional scale update, clears flag 0x8
 0c114502 gfx_flush_dirty_state flush dirty flags 0x40/0x30: camera_update_projection and view compose
 0c11452e model_draw_index draw model by index from table at DAT_0C362244 (index <= 0x7189)
@@ -2452,7 +2452,7 @@
 0c122756 sprite_layer_alloc_flags allocate sprite and OR flags into +0x34
 0c122798 sprite_layer_alloc allocate sprite by type (0x8000 variant), return pointer
 0c12287c sprite_layer_free_at_position (layer, x, y, frame): clears the in-use bit 0 of every sprite of the layer (92-byte entries) whose position (+4, +6) and frame (+2, frame & 0x7FFF) match; returns 0
-0c122924 sprite_layer_draw_with_offset (layer) from sprite_layer_draw_all: writes the list headers and draws every in-use sprite of the layer with the layer's view offset and scale (ta_write_header_word, gfx_draw_sprite, ta_flush_lists_by_mask) (moderate: mechanics read from the code, purpose not verified)
+0c122924 sprite_layer_draw_with_offset (layer): draws the layer's in-use sprites shifted by its view offset (+24/+28) at its scale, with alpha/blend/flag 0x2000 from the first shade level (+44, all three go to gfx_store_vec3_and_copy) and restored afterwards; pass 1 sprites without draw-flag bits 14/15, then (layer flag bit 2) header word + flush, bit-15 sprites, header + flush, bit-14/15 sprites, header + fixed flush
 0c122c3c sprite_layer_clear_flag0_all clear flag bit 0 across sprite sub-items
 0c122c7e sprite_layer_draw_all run sprite_layer_apply_offset for every layer entry
 0c122cc0 sprite_layer_clear_flags_all run sprite_layer_clear_flag0_all for every layer entry

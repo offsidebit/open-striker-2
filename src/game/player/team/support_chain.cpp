@@ -138,7 +138,7 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
             const PushedWords savedHeading{static_cast<uint32_t>(heading)};
             const float dz = load<float>(headZ) - load<float>(mate + kPlayerZ);
             const float dx = load<float>(headX) - load<float>(mate + kPlayerX);
-            const int32_t direction = call_game<int32_t>(load<uint32_t>(context.address), dx, dz);
+            const int32_t direction = context_angle(context.address, dx, dz);
             return static_cast<int16_t>(heading - static_cast<uint16_t>(direction));
         };
         const int16_t turnSign = turn();

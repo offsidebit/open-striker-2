@@ -20,7 +20,6 @@ constexpr uint32_t kSteerStep = 0x0C0A0EE4;         // sub_0c0a0ee4(actor) -> it
 
 constexpr uint32_t kSideModes = 0x0C25B750;         // one word per side; 2 selects the near weights
 
-constexpr uint32_t kContextAngle = 0;               // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextPlayers = 196;           // player record per player index
 
 constexpr uint32_t kActorPlayer = 0, kActorRecord = 4;
@@ -88,7 +87,7 @@ int32_t ai_cover_offset_step(uint32_t actor, uint32_t source, ContextPointer con
     call_game<void>(kRangePoint, actor, rangeX, rangeZ);
     const float dz = z - load<float>(rangeZ);
     const float dx = clampedX - load<float>(rangeX);
-    const int16_t angle = static_cast<int16_t>(call_game<int32_t>(load<uint32_t>(ctx + kContextAngle), dx, dz));
+    const int16_t angle = static_cast<int16_t>(context_angle(ctx, dx, dz));
     const uint32_t heading = static_cast<uint16_t>(angle);
 
     float ownWeight = kFarOwnWeight, offsetWeight = kFarOffsetWeight;

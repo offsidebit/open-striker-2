@@ -34,7 +34,7 @@ void motion_record_update_facing(uint32_t record, ContextPointer context) {
     const uint8_t stance = load<uint8_t>(record + kRecordStance);
     const uint8_t action = load<uint8_t>(record + kRecordAction);
     const auto direction = [&](float dx, float dz) {
-        return call_game<int32_t>(load<uint32_t>(context.address), dx, dz);
+        return context_angle(context.address, dx, dz);
     };
 
     uint32_t heading;

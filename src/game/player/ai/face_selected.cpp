@@ -7,7 +7,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kContextAngle = 0;          // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextMatch = 8;          // word: match record
 constexpr uint32_t kContextPlayers = 196;      // one player record word per player index
 constexpr uint32_t kMatchSelected = 188;       // word: selected player index, -2 for none
@@ -50,7 +49,7 @@ void ai_face_selected(uint32_t player, ContextPointer context) {
         if (!(0.0f > load<float>(vectorY))) return load<uint32_t>(afterVector);
         const float x = load<float>(vectorX) + kMinusZero;
         const float z = load<float>(vectorZ) + kMinusZero;
-        const int16_t result = static_cast<int16_t>(call_game<int32_t>(load<uint32_t>(ctx + kContextAngle), x, z));
+        const int16_t result = static_cast<int16_t>(context_angle(ctx, x, z));
         return static_cast<uint16_t>(result);
     };
     const auto difference = [&](uint32_t to) {

@@ -53,7 +53,7 @@ constexpr int32_t kAngleLimit = 24575;         // the part of the turn beyond th
 constexpr float kNoDistance = 0x1.ad7f28p-24f; // 1e-7 (0x33D6BF94)
 
 int32_t heading_to(ContextPointer context, float x, float z) {
-    return call_game<int32_t>(load<uint32_t>(context.address + kContextAtan2), x, z);
+    return context_angle(context.address, x, z);
 }
 
 // The lateral coordinate moved onto the band edge `limit` away from the player, along the direction to the

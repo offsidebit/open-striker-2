@@ -7,7 +7,9 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/context.h"
+#include "libc/runtime.h"
 #include "player/fields.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -154,6 +156,278 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
     }
 }
 
+
+// The candidate evaluator of ball_pass_scan: rates team-mate `mate` as the receiver of a pass from `player`, whose
+// ball AI record is `ai`; `distance` is the mate's AI distance, (x, z) the probe point, `slope` the value window's
+// slope. The best candidate so far is kept in two words of the caller: its turn (stack argument) and its value.
+//  * The lead weight (+212) is 0.6 for entry codes 0 and 10, 0 for 12, else 0.3; the lead scale (+208) is the action
+//    descriptor's quadratic in the distance (+48, +52, +56).
+//  * Mates in an animation of kind 1 or 26 (or holding a kind-1 animation in their AI) get no lead (scale below 5)
+//    or a bonus of -5. Otherwise, with a weight above 0.1, kinds 2/13/14/30 on codes 0/10 lead 0.13 along the mate's
+//    AI angle (+680) with weight 0.76 (bonus -6 for kinds 14/30); else the mate's step until its animation ends
+//    gives a velocity lead (0.4 of the last step times the remaining time) and a bonus of minus 30 plus that time,
+//    and - unless the scale with the bonus stays under 15 - a 0.13 lead along the quarter of the turn to the probe
+//    point, weighted 0.8, 0.55 or 0.2 (along the AI angle) by how far the AI angle is from it. Action descriptors 2
+//    and 3 of the profile table halve the weight.
+//  * The lead target is the mate's position plus the velocity lead plus the weighted lead times the scale (bonus
+//    added, at least 1). Its direction from the world reference must be within 135 degrees of the player's heading
+//    when the record limits turns (+228). On the wing, outside the 20.1 band and in mode 3, the play angle (+148) is
+//    nudged by 1601 or -1601 (player_angle_within_limit).
+//  * With the point P at the mate's distance along the play angle from the world reference, the mate must be within
+//    the lerped value of P (itself or its lead target), within the distance window (its distance or the reference's
+//    distance to the target), and the target's turn from the play angle under a tolerance (33.75 degrees for code
+//    12, else 45 minus a share of 22.5 by the distance off +196 on the matching side inside the arc, else 15 or
+//    22.5). Records without the descriptor flag +92 keep the smallest turn; with it, the smallest value (the distance
+//    off +196 plus the distance to P, plus a lerp of the turn to 20). The mate's number, the target and the distance
+//    then go into the current entry.
+void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, uint32_t bestValue, float slope,
+                                  float distance, float x, float z, ContextPointer context) {
+    constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;   // math_polar_offset16(angle, &a, &b, baseA, baseB, radius)
+    constexpr uint32_t kClassifyAction = 0x0C0B1D92;  // ball_classify_action(side, angle) -> class
+    constexpr uint32_t kAngleWithinLimit = 0x0C102502;  // player_angle_within_limit(team, angle, 4) -> u8
+    constexpr uint32_t kLerpFrac16 = 0x0C10A02A;      // math_lerp_frac16(fraction, from, to) -> float
+    constexpr uint32_t kProfileTable = 0x0C135AE4;    // action descriptors, 96 bytes each
+    constexpr int32_t kProfileBytes = 96;
+    constexpr uint32_t kFrameBytes = 124;  // r8-r13, fr12-fr15, pr, MACL and 76 bytes of locals
+    constexpr uint32_t kLocalLeadZ = 0, kLocalLeadX = 4;      // the weighted lead's direction (cos, sin parts)
+    constexpr uint32_t kLocalPointX = 16, kLocalPointZ = 20;  // P
+
+    // Ball AI record, its entries and its action descriptor.
+    constexpr uint32_t kEntryX = 0, kEntryZ = 4, kEntryDistanceOut = 8, kEntryPlayer = 39;
+    constexpr uint32_t kLeadScale = 208, kLeadWeight = 212;  // floats
+    constexpr uint32_t kArcAngle = 224;     // word
+    constexpr uint32_t kLimitTurns = 228;   // word
+    constexpr uint32_t kIdealDistance = 196;  // float
+    constexpr uint32_t kActionSquare = 48, kActionLinear = 52, kActionConstant = 56;  // floats
+    constexpr uint32_t kActionKeepsValue = 92;  // s8
+    // Team-mate, its AI record and its animation records.
+    constexpr uint32_t kAnim = 68;          // s16: animation id
+    constexpr uint32_t kPreviousX = 1148, kPreviousZ = 1156;
+    constexpr uint32_t kAnimTime = 1184;    // float
+    constexpr uint32_t kMateAngle = 680;    // word
+    constexpr uint32_t kMateHoldsAnim = 836;  // u8
+    constexpr uint32_t kMateHeldAnim = 838;   // u16: animation id
+    constexpr uint32_t kCtxAnimRecords = 56;  // pointer: animation record per animation id
+    constexpr uint32_t kAnimKind = 17;      // u8
+    constexpr uint32_t kAnimLength = 96;    // float
+    // Passer, its AI record, its team and the world.
+    constexpr uint32_t kHeading = 44;       // word
+    constexpr uint32_t kPasserReady = 17;   // s8 in the passer's AI record
+    constexpr uint32_t kPasserRole = 176;   // s8 in the passer's AI record: roles 2 and 3 may nudge the angle
+    constexpr uint32_t kSidePositive = 58, kSideNegative = 59, kModeAhead = 60, kModeBehind = 61;  // s8
+    constexpr uint32_t kLaneWidths = 64, kDirection = 72, kGoalLine = 76, kTeamDepth = 836;  // floats
+    constexpr uint32_t kWorldReference = 14488;  // pointer: record with x +8, z +16
+
+    const float kLeadNear = 0x1.333332p-1f;       // 0.6 (0x3F199999)
+    const float kLeadFar = 0x1.333332p-2f;        // 0.3 (0x3E999999)
+    const float kLeadMinimum = 0x1.999998p-4f;    // 0.1 (0x3DCCCCCC)
+    const float kLeadStep = 0x1.0ac082p-3f;       // 0.13025 (0x3E056041)
+    constexpr float kLeadAimed = 0.76f;           // 0x3F428F5C
+    const float kVelocityShare = 0x1.999998p-2f;  // 0.4 (0x3ECCCCCC)
+    const float kLeadAligned = 0x1.999998p-1f;    // 0.8 (0x3F4CCCCC)
+    const float kLeadOblique = 0x1.199998p-1f;    // 0.55 (0x3F0CCCCC)
+    const float kLeadAcross = 0x1.999998p-3f;     // 0.2 (0x3E4CCCCC)
+    const float kWingBand = 0x1.419998p+4f;       // 20.1 (0x41A0CCCC)
+    const float kDegree = 0x1.6c16c0p+7f;         // 182.044434 (0x43360B60): binary angle units per degree
+    constexpr float kArc = -22.5f, kGoalLineScale = 26.25f, kDepthScale = 5.0f;
+    constexpr uint32_t kQuarter = 16384, kHalf = 32768, kThreeQuarters = 49152;
+    constexpr uint32_t kAlignedTurn = 8191, kObliqueTurn = 16383, kLimitTurn = 24575, kFacingTurn = 4095;
+    constexpr uint32_t kNudge = 1601, kNudgeBack = 63935;
+    constexpr uint32_t kMinusHalf = 0xFFFF8001;  // -32767
+
+    const uint32_t bestTurn = stack_argument<uint32_t>(0);
+    const SavedCalleeSavedFloats savedFloats;
+    const SavedMacl savedMacl;
+    const GuestFrame frame(kFrameBytes);
+    const MatchContext ctx(context);
+    const auto lead = [&](uint32_t part) { return load<float>(frame[part]); };
+    const auto clearLead = [&] {
+        store<float>(frame[kLocalLeadZ], 0.0f);
+        store<float>(frame[kLocalLeadX], 0.0f);
+    };
+    const auto modeAt = [](uint32_t team, float value, float line) {
+        return load<int8_t>(team + (value > line ? kModeAhead : kModeBehind));
+    };
+    const auto angleTo = [&](float dx, float dz) {
+        return static_cast<int16_t>(context_angle(context.address, dx, dz));
+    };
+
+    const uint32_t entry = ai + multiply_u16(kEntrySize, load<uint8_t>(ai + kEntryIndex));
+    const uint32_t animRecords = load<uint32_t>(context.address + kCtxAnimRecords);
+    const uint32_t mateAnim = load<uint32_t>(animRecords + 4 * load<int16_t>(mate + kAnim));
+    const uint32_t mateAi = load<uint32_t>(mate + kAiRecord);
+    float bonus = 0.0f;
+    clearLead();
+    const uint8_t kind = load<uint8_t>(mateAnim + kAnimKind);
+    const uint8_t code = load<uint8_t>(entry + kEntryCode);
+    float velocityX = 0.0f, velocityZ = 0.0f;
+
+    bool scaleWeight = true;
+    if (code == 12) {
+        store<float>(ai + kLeadWeight, 0.0f);
+        scaleWeight = false;
+    } else {
+        store<float>(ai + kLeadWeight, code == 0 || code == 10 ? kLeadNear : kLeadFar);
+        const uint32_t mateAngle = load<uint32_t>(mateAi + kMateAngle);
+        const uint32_t action = load<uint32_t>(ai + kAction);
+        const float square = load<float>(action + kActionSquare) * distance;
+        const float linear = load<float>(action + kActionLinear) * distance;
+        store<float>(ai + kLeadScale, distance * square + linear + load<float>(action + kActionConstant));
+
+        const bool still = kind == 1 || kind == 26 ||
+                           (load<uint8_t>(mateAi + kMateHoldsAnim) == 1 &&
+                            load<uint8_t>(load<uint32_t>(load<uint32_t>(context.address + kCtxAnimRecords) +
+                                                         4 * load<uint16_t>(mateAi + kMateHeldAnim)) +
+                                          kAnimKind) == 1);
+        if (still) {
+            if (5.0f > load<float>(ai + kLeadScale)) {
+                clearLead();
+                store<float>(ai + kLeadWeight, 0.0f);
+                scaleWeight = false;
+            } else {
+                bonus = -5.0f;
+            }
+        } else if (load<float>(ai + kLeadWeight) > kLeadMinimum &&
+                   (kind == 2 || kind == 14 || kind == 13 || kind == 30) && (code == 0 || code == 10)) {
+            call_game(kPolarOffset16, mateAngle, frame[kLocalLeadX], frame[kLocalLeadZ], 0.0f, 0.0f, kLeadStep);
+            store<float>(ai + kLeadWeight, kLeadAimed);
+            if (kind == 14 || kind == 30) bonus = -6.0f;
+        } else {
+            const float remaining = load<float>(mateAnim + kAnimLength) - load<float>(mate + kAnimTime);
+            bonus = bonus - (remaining + 30.0f);
+            velocityX = (load<float>(mate + kPositionX) - load<float>(mate + kPreviousX)) * remaining * kVelocityShare;
+            velocityZ = (load<float>(mate + kPositionZ) - load<float>(mate + kPreviousZ)) * remaining * kVelocityShare;
+            if (15.0f > load<float>(ai + kLeadScale) + bonus) {
+                clearLead();
+                store<float>(ai + kLeadWeight, 0.0f);
+            } else {
+                const uint32_t towards = static_cast<uint16_t>(
+                    angleTo(x - load<float>(mate + kPositionX), z - load<float>(mate + kPositionZ)));
+                uint32_t quarter = towards;
+                if (towards >= kHalf) {
+                    if (towards > kHalf) quarter = kThreeQuarters;
+                } else if (towards != 0) {
+                    quarter = kQuarter;
+                }
+                const uint32_t gap = turn_between(mateAngle, quarter);
+                if (gap < kAlignedTurn) {
+                    store<float>(ai + kLeadWeight, kLeadAligned);
+                } else if (gap >= kObliqueTurn) {
+                    store<float>(ai + kLeadWeight, kLeadAcross);
+                    quarter = mateAngle;
+                } else {
+                    store<float>(ai + kLeadWeight, kLeadOblique);
+                }
+                call_game(kPolarOffset16, quarter & 0xFFFF, frame[kLocalLeadX], frame[kLocalLeadZ], 0.0f, 0.0f,
+                          kLeadStep);
+            }
+        }
+    }
+    if (scaleWeight) {
+        const int32_t profile =
+            game_div(static_cast<int32_t>(load<uint32_t>(ai + kAction) - kProfileTable), kProfileBytes);
+        if (profile == 2 || profile == 3) store<float>(ai + kLeadWeight, load<float>(ai + kLeadWeight) * 0.5f);
+    }
+
+    store<float>(ai + kLeadScale, load<float>(ai + kLeadScale) + bonus);
+    if (1.0f > load<float>(ai + kLeadScale)) store<float>(ai + kLeadScale, 1.0f);
+    const float scale = load<float>(ai + kLeadScale);
+    const float weight = load<float>(ai + kLeadWeight);
+    const float targetX = velocityX + (weight * (lead(kLocalLeadX) * scale) + load<float>(mate + kPositionX));
+    const float targetZ = velocityZ + (weight * (lead(kLocalLeadZ) * scale) + load<float>(mate + kPositionZ));
+
+    const uint32_t reference = load<uint32_t>(ctx.world() + kWorldReference);
+    const uint32_t targetAngle = static_cast<uint16_t>(
+        angleTo(targetX - load<float>(reference + 8), targetZ - load<float>(reference + 16)));
+    const int16_t turn = static_cast<int16_t>(targetAngle - load<int16_t>(ai + kAngle));
+    if (load<uint32_t>(ai + kLimitTurns) != 0 &&
+        turn_between(targetAngle, load<uint32_t>(player + kHeading)) > kLimitTurn) {
+        return;
+    }
+
+    const int32_t teamIndex = load<int8_t>(player + kTeamIndex);
+    const uint32_t team = ctx.team(teamIndex);
+    const bool passerPositive = load<float>(player + kPositionZ) > 0.0f;
+    const uint8_t sideFlag =
+        static_cast<uint8_t>(load<int8_t>(team + (passerPositive ? kSidePositive : kSideNegative)));
+    const uint32_t passerAi = load<uint32_t>(player + kAiRecord);
+    const uint8_t role = static_cast<uint8_t>(load<int8_t>(passerAi + kPasserRole));
+    if (load<int8_t>(passerAi + kPasserReady) != 0 && load<int8_t>(entry + kEntryCode) == 0 &&
+        (role == 3 || role == 2) &&
+        static_cast<uint8_t>(call_game<int32_t>(kClassifyAction, teamIndex, load<uint32_t>(ai + kAngle))) == 1 &&
+        kWingBand > std::fabs(load<float>(player + kPositionZ)) &&
+        call_game<int32_t>(kAngleInsideArc, team, load<uint32_t>(ai + kArcAngle), load<float>(player + kPositionZ),
+                           kArc) != 0 &&
+        modeAt(team, load<float>(player + kPositionX), load<float>(team + kGoalLine) * kGoalLineScale) == 3 &&
+        modeAt(team, load<float>(team + kTeamDepth), load<float>(team + kDirection) * kDepthScale) == 3) {
+        const uint32_t nudge =
+            static_cast<uint8_t>(call_game<int32_t>(kAngleWithinLimit, team, load<uint32_t>(ai + kAngle), 4)) == 0
+                ? kNudge
+                : kNudgeBack;
+        store<uint32_t>(ai + kAngle, (load<int16_t>(ai + kAngle) + nudge) & 0xFFFF);
+    }
+
+    const uint32_t from = load<uint32_t>(ctx.world() + kWorldReference);
+    call_game(kPolarOffset16, load<uint32_t>(ai + kAngle), frame[kLocalPointX], frame[kLocalPointZ],
+              load<float>(from + 8), load<float>(from + 16), distance);
+    const float limit = (distance - load<float>(ai + kNearDistance)) * slope + load<float>(ai + kNearValue);
+    const float pointX = load<float>(frame[kLocalPointX]), pointZ = load<float>(frame[kLocalPointZ]);
+    const float pointToTarget = planar_distance(pointX - targetX, pointZ - targetZ);
+    const float pointToMate =
+        planar_distance(pointX - load<float>(mate + kPositionX), pointZ - load<float>(mate + kPositionZ));
+    const uint32_t again = load<uint32_t>(ctx.world() + kWorldReference);
+    const float referenceToTarget =
+        planar_distance(load<float>(again + 8) - targetX, load<float>(again + 16) - targetZ);
+    if (pointToMate > limit && pointToTarget > limit) return;
+    if (!(distance > load<float>(ai + kNearDistance)) && !(referenceToTarget > load<float>(ai + kNearDistance))) return;
+    if (!(load<float>(ai + kFarDistance) > distance) && !(load<float>(ai + kFarDistance) > referenceToTarget)) return;
+
+    const float offIdeal = distance - load<float>(ai + kIdealDistance);
+    float toleranceDegrees;
+    if (load<uint8_t>(entry + kEntryCode) == 12) {
+        toleranceDegrees = 33.75f;
+    } else {
+        const float laneLine = load<float>(team + kLaneWidths + 4 * sideFlag) * kWingBand;
+        const int8_t mateSide = load<int8_t>(team + (load<float>(mate + kPositionZ) > laneLine ? kSidePositive
+                                                                                                : kSideNegative));
+        if (mateSide == sideFlag && call_game<int32_t>(kAngleInsideArc, team, load<uint32_t>(ai + kAngle),
+                                                       load<float>(player + kPositionZ), kArc) != 0) {
+            const float edge = offIdeal > 0.0f ? load<float>(ai + kFarDistance) : load<float>(ai + kNearDistance);
+            const float span = std::fabs(load<float>(ai + kIdealDistance) - edge);
+            const float share = span == 0.0f ? 0.0f : std::fabs(offIdeal) / span * 22.5f;
+            toleranceDegrees = 45.0f - share;
+        } else if (turn_between(s16_at(ai + kAngle), 0) >= kFacingTurn &&
+                   turn_between(s16_at(ai + kAngle) + kMinusHalf, 0) >= kFacingTurn) {
+            toleranceDegrees = 22.5f;
+        } else {
+            toleranceDegrees = 15.0f;
+        }
+    }
+    const uint32_t turnSize = turn_between(static_cast<uint32_t>(turn), 0);
+    if (static_cast<int32_t>(turnSize) >= static_cast<int32_t>(op_ftrc(toleranceDegrees * kDegree))) return;
+
+    if (load<int8_t>(load<uint32_t>(ai + kAction) + kActionKeepsValue) == 0) {
+        const int32_t best = load<int32_t>(bestTurn);
+        const uint32_t bestSize = (best >= 0 ? static_cast<uint32_t>(best) : 0u - static_cast<uint32_t>(best)) & 0xFFFF;
+        if (turnSize >= bestSize) return;
+        store<int32_t>(bestTurn, turn);
+        store<float>(bestValue, distance);
+    } else {
+        const float turnValue = call_game<float>(kLerpFrac16, static_cast<int32_t>(turn), 0.0f, 20.0f);
+        const float viaMate = std::fabs(offIdeal) + pointToMate + turnValue;
+        const float viaTarget = std::fabs(offIdeal) + pointToTarget + turnValue;
+        const float best = load<float>(bestValue);
+        if (!(best > viaMate) && !(best > viaTarget)) return;
+        store<int32_t>(bestTurn, turn);
+        store<float>(bestValue, viaTarget);
+    }
+    store<uint8_t>(entry + kEntryPlayer, static_cast<uint8_t>(load<int8_t>(mate + kSlot)));
+    store<float>(entry + kEntryX, targetX);
+    store<float>(entry + kEntryZ, targetZ);
+    store<float>(entry + kEntryDistanceOut, distance);
+}
+
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C0B436E, ball_pass_scan, game::player::ball_pass_scan)
+VS2_GAME_FUNCTION(0x0C0B4704, ball_pass_scan_evaluate_mate, game::player::ball_pass_scan_evaluate_mate)

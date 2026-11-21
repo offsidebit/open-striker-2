@@ -157,7 +157,7 @@ void ai_event_mode1_setup(uint32_t ai, ContextPointer context) {
             // Faces (goal x, 0): the original computes both differences with these exact operations.
             const float dz = -load<float>(player + kPlayerZ) + 0.0f;
             const float dx = load<float>(team + kTeamGoalX) * 1.0f - load<float>(player + kPlayerX);
-            heading = static_cast<uint16_t>(call_game<int32_t>(load<uint32_t>(context.address), dx, dz));
+            heading = static_cast<uint16_t>(context_angle(context.address, dx, dz));
         } else {
             heading = heading_to_event(player, context, frame);
         }

@@ -98,7 +98,7 @@ void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint
 
     // The context's direction routine (dx, dz) -> 16-bit angle.
     const auto direction = [&](float dx, float dz) {
-        return call_game<int32_t>(load<uint32_t>(context.address), dx, dz);
+        return context_angle(context.address, dx, dz);
     };
     // How far, as an unsigned 16-bit angle, the direction of (dx, dz) lies from the team's heading. The original asks
     // twice: once for the sign of the difference, once for its size.
