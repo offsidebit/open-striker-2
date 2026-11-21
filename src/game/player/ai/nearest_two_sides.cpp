@@ -10,9 +10,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
+
+using gfx::vector_unit::planar_length_squared;
 namespace {
 
 constexpr uint32_t kContextTeams = 76;
@@ -45,8 +48,6 @@ void pull_towards_touchline(float playerX, float playerZ, uint32_t pointX, uint3
     store<float>(pointZ, shifted / kHalf);
 }
 
-// A signed byte used as a table index, sign-extended the way the original does before scaling it.
-uint32_t signed_index(int8_t value) { return static_cast<uint32_t>(static_cast<int32_t>(value)); }
 
 }  // namespace
 
@@ -65,12 +66,9 @@ void player_scan_nearest_two_sides(uint32_t record, float reach, ContextPointer 
         if (std::fabs(load<float>(other + kPlayerX)) > std::fabs(load<float>(player + kPlayerX))) continue;
 
         if (!(reachSquared == 0.0f)) {
-            g_cpu.fr.f[4] = load<float>(player + kPlayerX) - load<float>(other + kPlayerX);
-            g_cpu.fr.f[5] = load<float>(player + kPlayerZ) - load<float>(other + kPlayerZ);
-            g_cpu.fr.f[6] = 0.0f;
-            g_cpu.fr.f[7] = 0.0f;
-            op_fipr(&g_cpu, 1, 1);
-            if (reachSquared > g_cpu.fr.f[7]) continue;
+            const float dx = load<float>(player + kPlayerX) - load<float>(other + kPlayerX);
+            const float dz = load<float>(player + kPlayerZ) - load<float>(other + kPlayerZ);
+            if (reachSquared > planar_length_squared(dx, dz)) continue;
         }
 
         const uint32_t team = load<uint32_t>(

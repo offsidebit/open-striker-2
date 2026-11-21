@@ -7,9 +7,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
+
+using gfx::vector_unit::planar_length_squared;
 namespace {
 
 constexpr uint32_t kRecordTurnValue = 160;     // word
@@ -31,12 +34,7 @@ int32_t turn_limit_near_corner(uint32_t record, int32_t limit, float x, float z)
     if (!(std::fabs(x) > kSideLimitX)) return limit;
     const float cornerX = x > 0.0f ? kCornerX : -kCornerX;
 
-    g_cpu.fr.f[4] = x - cornerX;
-    g_cpu.fr.f[5] = z - kCornerZ;
-    g_cpu.fr.f[6] = 0.0f;
-    g_cpu.fr.f[7] = 0.0f;
-    op_fipr(&g_cpu, 1, 1);
-    const float squared = g_cpu.fr.f[7];
+    const float squared = planar_length_squared(x - cornerX, z - kCornerZ);
 
     const uint8_t state = load<uint8_t>(record + kRecordState);
     if (kCornerRadiusSquared > squared) {

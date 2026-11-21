@@ -95,9 +95,11 @@ Shared building blocks, one copy each:
   routine at word +0) and the multiplications that leave
   their product in MACL (`multiply_s16`, `multiply_u16`, `multiply_32`,
   `SavedMacl`);
-* `src/game/guest.h` - typed loads and stores, `GuestRecord` views;
+* `src/game/guest.h` - typed loads and stores, `GuestRecord` views,
+  `signed_index` for byte table indices;
 * `src/game/gfx/vector_unit.h` - the SH-4 matrix bank (XMTRX) and the
-  `ftrv` / `fipr` products in the hardware's summation order; the math code's
+  `ftrv` / `fipr` products in the hardware's summation order
+  (`planar_length_squared` for the game's `fipr` distance test); the math code's
   `math/current_matrix.h` is a thin layer over it;
 * `src/game/libc/runtime.h` - the compiler's runtime helpers whose register
   conventions `call_game` cannot express, computed natively bit for bit:

@@ -6,9 +6,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
+
+using gfx::vector_unit::planar_length_squared;
 namespace {
 
 constexpr uint32_t kPairMidpoint3 = 0x0C07BCC0;      // ai_pair_midpoint3(player, row, &x, &y, &z (stack))
@@ -50,12 +53,9 @@ void pair_scan_team_rows(uint32_t pair, ContextPointer context) {
             if (!in_play(second)) continue;
 
             // Squared distance, summed as the original's dot product.
-            g_cpu.fr.f[4] = load<float>(first + kPlayerZ) - load<float>(second + kPlayerZ);
-            g_cpu.fr.f[5] = load<float>(first + kPlayerX) - load<float>(second + kPlayerX);
-            g_cpu.fr.f[6] = 0.0f;
-            g_cpu.fr.f[7] = 0.0f;
-            op_fipr(&g_cpu, 1, 1);
-            if (!(kNearSquared > g_cpu.fr.f[7])) continue;
+            const float apartZ = load<float>(first + kPlayerZ) - load<float>(second + kPlayerZ);
+            const float apartX = load<float>(first + kPlayerX) - load<float>(second + kPlayerX);
+            if (!(kNearSquared > planar_length_squared(apartZ, apartX))) continue;
 
             {
                 PushedWords pushed{frame[kFirstZ]};

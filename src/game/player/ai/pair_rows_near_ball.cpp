@@ -6,9 +6,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
+
+using gfx::vector_unit::planar_length_squared;
 namespace {
 
 constexpr uint32_t kPairMidpoint = 0x0C07BD98;       // ai_pair_midpoint(pair, row code, &x, &z) -> 0 when unavailable
@@ -52,12 +55,9 @@ int32_t pair_mark_rows_near_ball(uint32_t target, uint32_t pair, ContextPointer 
         if (call_game<int32_t>(kPairMidpoint, pair, code, frame[kPointX], frame[kPointZ]) == 0) continue;
 
         // Squared distance from the ball against the squared radius, summed as the original's dot product.
-        g_cpu.fr.f[4] = load<float>(frame[kPointX]) - ballX;
-        g_cpu.fr.f[5] = load<float>(frame[kPointZ]) - ballZ;
-        g_cpu.fr.f[6] = 0.0f;
-        g_cpu.fr.f[7] = 0.0f;
-        op_fipr(&g_cpu, 1, 1);
-        const float distanceSquared = g_cpu.fr.f[7];
+        const float dx = load<float>(frame[kPointX]) - ballX;
+        const float dz = load<float>(frame[kPointZ]) - ballZ;
+        const float distanceSquared = planar_length_squared(dx, dz);
         const float radius = load<float>(kRowRadii + 4 * row) + speedTerm;
         if (!(radius * radius > distanceSquared)) continue;
 

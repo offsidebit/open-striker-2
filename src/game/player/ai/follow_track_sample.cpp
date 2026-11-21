@@ -9,9 +9,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
+
+using gfx::vector_unit::planar_length_squared;
 namespace {
 
 constexpr uint32_t kTrackSampleAt = 0x0C071D50;       // match_track_sample_at(track, index, &x, &y, &z (stack))
@@ -75,12 +78,9 @@ int32_t follow_track_sample_try(uint32_t step, ContextPointer context) {
         if (!(kLowLimit > load<float>(frame[kSampleY]))) continue;
 
         // Squared distance from the player to the sample, summed as the original's dot product.
-        g_cpu.fr.f[4] = load<float>(player + kPlayerX) - load<float>(frame[kSampleX]);
-        g_cpu.fr.f[5] = load<float>(player + kPlayerZ) - load<float>(frame[kSampleZ]);
-        g_cpu.fr.f[6] = 0.0f;
-        g_cpu.fr.f[7] = 0.0f;
-        op_fipr(&g_cpu, 1, 1);
-        if (g_cpu.fr.f[7] > kNearSquared) continue;
+        const float fromSampleX = load<float>(player + kPlayerX) - load<float>(frame[kSampleX]);
+        const float fromSampleZ = load<float>(player + kPlayerZ) - load<float>(frame[kSampleZ]);
+        if (planar_length_squared(fromSampleX, fromSampleZ) > kNearSquared) continue;
 
         const uint32_t inside = call_game<uint32_t>(kInSideRectangle, load<float>(frame[kSampleX]),
                                                     load<float>(frame[kSampleZ])) & 0xFF;

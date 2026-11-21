@@ -51,6 +51,10 @@ void store(uint32_t address, T value) {
     }
 }
 
+// A signed byte used as a table index, sign-extended to a 32-bit word the way the original (`mov.b`) does before
+// scaling it: index -1 addresses the word before the table.
+inline uint32_t signed_index(int8_t value) { return static_cast<uint32_t>(static_cast<int32_t>(value)); }
+
 // Base of a view of a record in game memory.
 class GuestRecord {
 public:

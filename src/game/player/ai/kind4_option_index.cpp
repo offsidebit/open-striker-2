@@ -7,9 +7,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
+
+using gfx::vector_unit::planar_length_squared;
 namespace {
 
 constexpr uint32_t kCompareXSide = 0x0C064578;    // ai_compare_x_side(record, player): -1 or 1
@@ -45,8 +48,6 @@ uint32_t angle_difference(int32_t a, int32_t b) {
     return static_cast<uint16_t>(difference >= 0 ? difference : -difference);
 }
 
-// A signed byte used as a table index, sign-extended the way the original does before scaling it.
-uint32_t signed_index(int8_t value) { return static_cast<uint32_t>(static_cast<int32_t>(value)); }
 
 }  // namespace
 
@@ -80,12 +81,9 @@ int32_t kind4_best_option_index(uint32_t player, ContextPointer context) {
         const uint32_t shared = load<uint32_t>(context.address + kContextShared);
         distance = load<float>(shared + kSharedRadius) * load<float>(shared + kSharedRadius);
     } else {
-        g_cpu.fr.f[4] = load<float>(player + kPlayerX) - load<float>(other + kPlayerX);
-        g_cpu.fr.f[5] = load<float>(player + kPlayerZ) - load<float>(other + kPlayerZ);
-        g_cpu.fr.f[6] = 0.0f;
-        g_cpu.fr.f[7] = 0.0f;
-        op_fipr(&g_cpu, 1, 1);
-        distance = g_cpu.fr.f[7];
+        const float dx = load<float>(player + kPlayerX) - load<float>(other + kPlayerX);
+        const float dz = load<float>(player + kPlayerZ) - load<float>(other + kPlayerZ);
+        distance = planar_length_squared(dx, dz);
     }
 
     // Close, facing about the same way and turning: 2 or 3.

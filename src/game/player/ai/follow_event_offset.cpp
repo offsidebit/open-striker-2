@@ -7,9 +7,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
+
+using gfx::vector_unit::planar_length_squared;
 namespace {
 
 constexpr uint32_t kEventPoint = 0x0C070F2E;          // match_event_get_xz(track, index, &x, &z)
@@ -34,12 +37,7 @@ constexpr uint32_t kFinalX = 16, kFinalZ = 20;        // the event point of the 
 
 // Squared distance of two points, summed as the original's dot product (the first point minus the second).
 float distance_squared(float ax, float az, float bx, float bz) {
-    g_cpu.fr.f[4] = ax - bx;
-    g_cpu.fr.f[5] = az - bz;
-    g_cpu.fr.f[6] = 0.0f;
-    g_cpu.fr.f[7] = 0.0f;
-    op_fipr(&g_cpu, 1, 1);
-    return g_cpu.fr.f[7];
+    return planar_length_squared(ax - bx, az - bz);
 }
 
 }  // namespace

@@ -8,9 +8,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
+
+using gfx::vector_unit::planar_length_squared;
 namespace {
 
 constexpr uint32_t kContextEntries = 84;       // word per side: the entry record
@@ -39,8 +42,6 @@ constexpr uint8_t kLowLimit = 3, kHighLimit = 7;
 constexpr uint32_t kFrameBytes = 16 + 12;      // saved registers and the two offset-point floats
 constexpr uint32_t kPointZ = 0, kPointX = 4;
 
-// A signed byte used as a table index, sign-extended the way the original does before scaling it.
-uint32_t signed_index(int8_t value) { return static_cast<uint32_t>(static_cast<int32_t>(value)); }
 
 }  // namespace
 
@@ -58,12 +59,9 @@ void zone_cell_pair_offset(uint32_t player, uint32_t out, uint32_t mode, Context
     }
 
     // Squared distance from the entry point, summed as the original's dot product.
-    g_cpu.fr.f[4] = load<float>(frame[kPointX]) - load<float>(entry + kEntryX);
-    g_cpu.fr.f[5] = load<float>(frame[kPointZ]) - load<float>(entry + kEntryZ);
-    g_cpu.fr.f[6] = 0.0f;
-    g_cpu.fr.f[7] = 0.0f;
-    op_fipr(&g_cpu, 1, 1);
-    const float squared = g_cpu.fr.f[7];
+    const float fromEntryX = load<float>(frame[kPointX]) - load<float>(entry + kEntryX);
+    const float fromEntryZ = load<float>(frame[kPointZ]) - load<float>(entry + kEntryZ);
+    const float squared = planar_length_squared(fromEntryX, fromEntryZ);
 
     int32_t coordinate = 0;
     if (!(kNearSquared > squared)) {

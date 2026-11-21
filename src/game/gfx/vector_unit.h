@@ -43,6 +43,17 @@ inline Vec4 transform(Vec4 v) { return transform(g_cpu.xf.f, v); }
 // a . b over four components, exactly as `fipr` computes it.
 inline float dot(Vec4 a, Vec4 b) { return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w; }
 
+// The squared length of the planar vector (dx, dz) as the game computes it: (dx, dz, 0, 0) in fv4 and
+// `fipr fv4,fv4`. fr4..fr7 are left as the original leaves them; the result is fr7.
+inline float planar_length_squared(float dx, float dz) {
+    g_cpu.fr.f[4] = dx;
+    g_cpu.fr.f[5] = dz;
+    g_cpu.fr.f[6] = 0.0f;
+    g_cpu.fr.f[7] = 0.0f;
+    op_fipr(&g_cpu, 1, 1);
+    return g_cpu.fr.f[7];
+}
+
 // Column c of XMTRX.
 inline Vec4 column(int c) {
     const float* m = g_cpu.xf.f + 4 * c;

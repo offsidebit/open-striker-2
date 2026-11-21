@@ -5,9 +5,12 @@
 #include <array>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
+
+using gfx::vector_unit::planar_length_squared;
 namespace {
 
 constexpr uint32_t kContextTeams = 76;        // one team record pointer per side
@@ -26,8 +29,6 @@ constexpr float kFarAway = 1000000.0f;        // distance every list slot starts
 // The original's local lists hold 12 entries; the insertion shifts into the slot after the last one.
 constexpr size_t kListSlots = 128 + 1;
 
-// A signed byte used as a table index, sign-extended the way the original does before scaling it.
-uint32_t signed_index(int8_t value) { return static_cast<uint32_t>(static_cast<int32_t>(value)); }
 
 }  // namespace
 
@@ -49,12 +50,9 @@ uint32_t collect_team_neighbours(int8_t count, int8_t side, int8_t skip, float x
         if (load<int8_t>(load<uint32_t>(object + kPlayerMotion) + kMotionExcluded) == 1) continue;
 
         // Squared distance, summed as the original's dot product.
-        g_cpu.fr.f[4] = x - load<float>(object + kPlayerX);
-        g_cpu.fr.f[5] = z - load<float>(object + kPlayerZ);
-        g_cpu.fr.f[6] = 0.0f;
-        g_cpu.fr.f[7] = 0.0f;
-        op_fipr(&g_cpu, 1, 1);
-        const float squared = g_cpu.fr.f[7];
+        const float dx = x - load<float>(object + kPlayerX);
+        const float dz = z - load<float>(object + kPlayerZ);
+        const float squared = planar_length_squared(dx, dz);
 
         for (int32_t slot = 0; slot < count; ++slot) {
             if (!(distances[slot] > squared)) continue;

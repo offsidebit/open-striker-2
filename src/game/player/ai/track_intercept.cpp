@@ -6,9 +6,12 @@
 #include <cmath>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
+
+using gfx::vector_unit::planar_length_squared;
 namespace {
 
 constexpr uint32_t kTrackPosFunction = 0x0C071DB2;       // match_track_pos(track, index, &x, &z)
@@ -61,12 +64,7 @@ constexpr int32_t kMaxBisections = 8;
 
 // Squared distance of (x, z) from the player, summed as the original's dot product (so rounding matches).
 float distance_squared(float playerX, float playerZ, float x, float z) {
-    g_cpu.fr.f[4] = playerX - x;
-    g_cpu.fr.f[5] = playerZ - z;
-    g_cpu.fr.f[6] = 0.0f;
-    g_cpu.fr.f[7] = 0.0f;
-    op_fipr(&g_cpu, 1, 1);
-    return g_cpu.fr.f[7];
+    return planar_length_squared(playerX - x, playerZ - z);
 }
 
 // The distance the player covers in `steps` steps plus the bias, squared.

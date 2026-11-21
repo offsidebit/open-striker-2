@@ -6,9 +6,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
+
+using gfx::vector_unit::planar_length_squared;
 namespace {
 
 constexpr uint32_t kContextState = 4;          // word: record with the AI byte table at +15496
@@ -36,16 +39,11 @@ constexpr float kWideX = 37.5f, kNarrowZ = 0x1.419998p+4f;   // |x| and |z| limi
 
 // Squared distance between the player and the partner, summed as the original's dot product.
 float distance_squared(uint32_t player, uint32_t partner) {
-    g_cpu.fr.f[4] = load<float>(player + kPlayerX) - load<float>(partner + kPlayerX);
-    g_cpu.fr.f[5] = load<float>(player + kPlayerZ) - load<float>(partner + kPlayerZ);
-    g_cpu.fr.f[6] = 0.0f;
-    g_cpu.fr.f[7] = 0.0f;
-    op_fipr(&g_cpu, 1, 1);
-    return g_cpu.fr.f[7];
+    const float dx = load<float>(player + kPlayerX) - load<float>(partner + kPlayerX);
+    const float dz = load<float>(player + kPlayerZ) - load<float>(partner + kPlayerZ);
+    return planar_length_squared(dx, dz);
 }
 
-// A signed byte used as a table index, sign-extended the way the original does before scaling it.
-uint32_t signed_index(int8_t value) { return static_cast<uint32_t>(static_cast<int32_t>(value)); }
 
 }  // namespace
 
