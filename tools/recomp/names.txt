@@ -611,7 +611,7 @@
 0c04b8f6 sub_0c04b8f6 tentative: ta_bind_render_target - check and bind two render target structs, returns error codes 0xE..0x10
 0c04bae0 ta_flush_pending_lists_except for the slot in 0C23A9B8, every one of the five lists other than the argument with a pending block (0C23AA2C + 4 * slot + 16 * list) is sent to the TA FIFO (0x10000000) through ta_dma_send_block (16-word bursts), retried while it returns 256; with 0C23AA90 == 1, lists 1 and 3 first put the list id into bits 24..27 of the word at 0C23AA94
 0c04c0fa util_noop_hook empty hook
-0c04c120 ta_queue_frame_lists frame submit step from gfx_flush_frame: closes the frame's polygon lists through the store queues (kmiSetOpaqueDummy for an empty opaque list), records each list's block source and length in the slot tables (0C23A9DC.., 0C23AA2C..) for ta_start_slot_lists and selects the next list block (ta_select_list_block) (moderate: mechanics read from the code, purpose not verified)
+0c04c120 ta_queue_frame_lists frame submit step from gfx_flush_frame: optional kmiSetOpaqueDummy, fills the slot start entries (0C23A9DC..) from the active list block, closes the enabled lists with an end-of-list word and records their lengths (0C23AA2C..) and peaks (0C23AB90); a list over its area (0C23AB20) resets all lists to an empty header and calls the overflow callback (0C0579E8, kind 2); single-buffer modes skip the direct list (0C23AA80) or check the TA DMA first; then flips the slot parity 0C18AB74 and calls ta_select_list_block
 0c04d28c tex_alloc_by_format allocate a texture block from its format, calling the TA allocator
 0c04d908 tex_free_slot free a texture block, using the format to choose the free path
 0c04da94 tex_flush_sort_queues flush the frame-buffer sort queue and the sort pair
@@ -947,7 +947,7 @@
 0c07481e goal_net_limit_side ball inside the goal, modes 2/3: keeps x between 52.489 and the sloping back limit, the height within [0.114, 2.326] (ball radius, crossbar 2.44 less it) and z off a band around the side nets at +-3.66, bouncing the velocity
 0c074a82 goal_net_limit_back ball inside the goal, mode 4: keeps the height within [0.114, 2.326], z within +-3.546 and x off a band around the sloping back net (54.815 + height / -2.596), bouncing the velocity
 0c074c94 stadium_corner_flag_bounce collide the moving object with a corner flag pole (radius 0.144, height 1.394): put it back on the pole and reflect its planar velocity
-0c0750ac ball_collide_goal_frame (context, object, goal-line x, post z - 52.375 and 3.785 signed by the ball's side) from match_step_moving_object while the snapshot sequence is -2: collision of the moving object with the goal frame around that corner (constants 2.565, 4.0866, 0.3016, 0.6), noting the touch for the replay (replay_note_touch); non-zero when the motion changed (moderate: mechanics read from the code, purpose not verified)
+0c0750ac ball_collide_goal_frame (ball, goal-line x, post z): collides the ball's last step with the post and then the crossbar (radius 0.3016), puts it on the surface (0.3317), reflects its velocity (normal x-0.6, rest x0.8), sets spin (+68 post / +72 bar), notes the touch; 1 when touched
 0c075c68 model_draw_zone_a draw model edge quads for zone table A depending on object z (calls model_emit_tile_quad)
 0c075cda ball_rebound_board_zone_b bounce the ball off the advertising boards of zone table B (0C192800)
 0c075da4 ball_rebound_board_zone_c bounce the ball off the advertising boards of zone table C (0C12C1A0), then the strip behind the goal
@@ -1010,13 +1010,13 @@
 0c07a842 object_pair_reset bind a pair record to table entries 0 and 1 of the context object and clear its word blocks
 0c07a86a object_pair_init bind a pair record to two entries of the context object's table (+196) and clear its counter blocks
 0c07a8e8 obj_pair_get_field return value word +40 or +44 masked by param_3 for the key matching +0 or +4, else 0
-0c07a904 ai_pair_step_a_separation_scan wrapper: runs ai_pair_prepare_heading_distances (0c07b0aa) and ai_pair_scan_team_rows (0c07b71e), then tail-jumps to 0c07ab38
+0c07a904 ai_pair_step_a_separation_scan runs ai_pair_prepare_heading_distances and ai_pair_scan_team_rows on the pair record, then tail-calls the separation step sub_0c07ab38
 0c07a918 ai_pair_step_b_shift_separate wrapper: runs ai_pair_push_apart_midpoints (0c07b3cc) and player_separate_overlapping, then tail-jumps to 0c07bb6a
 0c07a92a ai_pair_mark_rows_near_ball for pair rows 0..4 (skipping 1 and 2 when byte +13 is set) sets the row's bit in the mask at +496 when the row midpoint lies within a table radius (0C1928C4) plus the ball record's +20/60 of the ball position; returns 1 when any bit was set
 0c07aa60 ai_cached_pair_midpoint read back a pair midpoint collected by ai_collect_pair_midpoints for a key (first or second table); 0 when absent
 0c07aab2 ai_collect_pair_midpoints fills the table of 17 pair midpoints for a player's two partners (1000.0 when none)
-0c07b0aa ai_pair_prepare_heading_distances for the two players of a pair record (+8/+12) computes their distance and the two headings toward each other (halfwords +48/+52 of the record), then walks the pair rows with ai_pair_midpoint3 against the tables 0C1928B0/D8/EC/0C192900
-0c07b3cc ai_pair_push_apart_midpoints for each slot pair allowed by the mask (+320), computes both pair midpoints (ai_pair_midpoint3), the distance and heading between them and shifts the players (player_shift_position) by the table gap 0C192914 minus the distance
+0c07b0aa ai_pair_prepare_heading_distances for the excluded pair (players +8/+12) closer than 0.95: tests 5 body groups then their parts as spheres (ai_pair_midpoint3; tables 0C1928B0..0C192914) and records touching parts (+40/+44/+48/+116), slot masks (+320) and each player's step heading per part (+184/+252)
+0c07b3cc ai_pair_push_apart_midpoints separates the pair named by the pair record's first two slots body part by body part: the first part combination (mask +48) with both midpoints is pushed apart by the radii (0C192914) minus the distance, one or both players moving
 0c07b71e ai_pair_scan_team_rows scans the players of both teams (+196 table) with ai_pair_midpoint3 against 0.36 and the pair record's masks (+320/+408)
 0c07b88c player_separate_overlapping pushes apart each pair of colliding players closer than 0.6 by the overlap
 0c07bcc0 ai_pair_midpoint3 (x, y, z) of a pair-table row's first slot or the midpoint of its two slots; 0 when the player's mask lacks the second slot
@@ -1136,7 +1136,7 @@
 0c08f6a6 screen_fade_start sets up the screen fade block 0C2E1F84 for mode flags and 7 over a frame count (track distances to the targets of the record at r14+36, steps, level 31 / -31; every mode but 4 resets the block first) and falls through into screen_fade_step
 0c09005a screen_fade_step per-frame step of the screen fade at 0C2E1F84: advance 20 value/step pairs and the -31..31 level, apply it to sprite layers 0-5 and the render state colour word
 0c0906b8 math_sincos_angle sin and cos of angle*2pi/65536 (single/double precision aware)
-0c09070a camera_compute_view camera view/projection update from angle param, calls camera_project_point and camera_get_focal
+0c09070a camera_draw_flare_chain projects a point 30 units along a fixed or stadium direction and, if on screen, draws 8 sprite models (model_draw_index_fast) on the screen line to a near point; fade by screen radius and counter windows in clock mode 1 (lens-flare-like; purpose not verified)
 0c090ddc effect_entry_randomise fill an effect entry with random velocities and angles and zero its trail points
 0c090ef0 rand_init_pos_table init loop over 0x10-stride table at DAT_0c2e6404 calling rand_init_pos_slot
 0c090f50 effect_table_refresh when the mode byte low bits are set, re-randomise and refresh all 48 effect entries
@@ -1286,7 +1286,7 @@
 0c0a0716 ai_slot12_step player state record step for slot 12 (table entry 12 of the dispatcher): steers to points (ai_steer_to_point), sets target positions, gets the slot action code (ai_slot_action_code) and situation code (ai_update_situation_code), clears the state record (player_clear_state_record), counts team stat +2 and clears the player card (moderate: mechanics read from the code, purpose not verified)
 0c0a0c7c ai_guard_step AI actor step: sets its reference point by kind (ball, focus, opponent AI points) and steers toward the guarded arc point
 0c0a0ee4 ai_update_follow updates a follow record; returns 6 when its flag is set and kind is 6, else 16
-0c0a10e2 sub_0c0a10e2 tentative: player_ball_intercept - ball intercept logic (842 bytes)
+0c0a10e2 ai_intercept_step intercept slot step: grades the distance from a point 0.6 ahead of the player to the target (+160/+168) into bands (+18) and a far flag (+34), judges reachability (+19) from the reach table 0C192F30, the time index +144 and the event ring's +20 value, resets and re-enters slot 8 when the action ends, drops the record once the time has passed
 0c0a158a ai_cover_point_step steers the actor to one of four goal-line points chosen from corner threat and nearby opponents; returns 1
 0c0a17c2 ai_defend_target_point (record, out): computes the target point values for ai_defend_step into out from the nearest team members (team_find_nearest_member / team_find_nearest_excl1), a segment intersection (math_segment_intersection) and pitch constants 52.5, 52.375 and 20.1; called only by ai_defend_step
 0c0a1d0e ai_finish_follow ends a follow: sends the followed player to a point 0.7 behind the goal along the actor's facing and sets its distance and state word 25
@@ -1383,8 +1383,8 @@
 0c0a8c1e player_mirror_pose_x negate and swap pose vector components (mirror across axis)
 0c0a8e62 model_build_head_matrix builds a player model head matrix (+1984) from the current body matrix: smooths the look target (+104), turns toward it with clamped, rate-stepped yaw/pitch (+116/+120); leaves the current matrix turned
 0c0a91c4 model_rotate_part_store_basis multiplies XMTRX by RotZ(+818), RotY(+820), RotX(+822) and RotZ(-16383, a quarter turn back), then stores the resulting 3x3 rotation at record +2432 (rows of three floats, 16-byte stride); called by model_draw_parts_by_flags
-0c0a92a8 sub_0c0a92a8 tentative: model_emit_textured_mesh - emit textured mesh with transforms to the TA
-0c0a987e sub_0c0a987e tentative: model_emit_shadow_mesh - emit shadow or secondary mesh geometry
+0c0a92a8 model_solve_leg (record, kind 5/6) two-segment leg solve: hip from the segment offsets (+3492) and rest offsets (0C135210), aimed at the target (+680 + 12 * kind) with mtx_aim_at_point, law-of-cosines knee (straight when out of reach) into bones 9-10 / 12-13; by part bits the foot (gfx_mtx_load_heading_euler, bone 11/14) and the toe (bone 20/21) pitched by a 4-step binary search until its tip is not below the ground
+0c0a987e model_solve_arm (record, kind 3/4) two-segment arm solve: shoulder and upper-arm start from the segment offsets (+3492) and rest offsets (0C135210) with the angle triples at +782/+800, aimed at the target (+680 + 12 * kind), law-of-cosines elbow (bending opposite to the knee; straight when out of reach) into bones 2-3 / 5-6; by part bits the hand (bone 4/7) and the tip (bone 18/19)
 0c0a9e8a mtx_aim_at_point turns the current matrix toward a world point (about local z, then toward the point) and stores the point distance at r5
 0c0a9f88 gfx_mtx_load_heading_euler (record, three angles): sets XMTRX's 3x3 to the identity and multiplies in RotY(record +44), RotY(angles[1]), RotZ(angles[0]) and RotX(angles[2]) (16-bit fsca angles); called by 0C0A92A8
 0c0aa052 model_draw_parts_by_flags draw a model object: update transform cache, then call mesh-part drawers a-d / textured mesh by flag bits (moderate: mechanics read from the code, purpose not verified)
@@ -1627,7 +1627,7 @@
 0c0cb07c goal_net_reset clears the goal-net flag (0C2DDF50) and runs the slot table through 0c0cb01e
 0c0cb0a4 anim_slot_setup fill an animation slot descriptor (resource id, frame count, data addresses) from its kind 0..3 and reset its time
 0c0cb164 effect_fade_slot advance a 40-byte effect slot: apply vertical velocity decay with floor clamp, new position at +24..+32
-0c0cb1be goal_net_update_slots goal-net animation: updates the net slot records (0C1930A8/0C1930B8 tables, 15136 offset, constants +-0.456, 3.66, 3.88, 0.8) and fades 9 effect slots with effect_fade_slot; called by goal_net_tick
+0c0cb1be goal_net_update_slots goal-net cloth step: the ball (goal frame, half step) pushes and marks touched points per panel kind, untouched points are dragged by half the step, then springs (rest lengths x0.1, pull clamped 0.4) and integration
 0c0cbace goal_net_tick goal-net tick: when _DAT_0c29e120 is set, runs 0c0cb1be and 0c0cbdb4
 0c0cbb1a effect_draw_model draw the model number held in field +24 of the effect record via model_draw_index_unit
 0c0cbe30 engine_gather_model_points copies count points of a model point list into 32-byte vertex records
@@ -1757,7 +1757,7 @@
 0c0dcf24 model_draw_indexed_set6 for 6 entries (u16 tables 0C17BD20 / 0C17BD34): xform matrix at base+0x780 via sub_0c0293c0 and model_draw_index(id)
 0c0dcfa0 model_draw_indexed_set10 same as model_draw_indexed_set6 but 10 entries
 0c0dd6ac model_draw_players_a (player, r14 context): when the player flag 0x2000 is set draws the 16 part models of its model set (+20, 38 s16 models per set at +3332) on the bone matrices (+1920), optionally scaled per part (+1244/+1248/+1512), then parts 16-18 on the bones of 0C17B838 translated by the 0C17B840/0C17B9F0 offsets, then the marker routines sub_0c0dd01c / sub_0c0dd5a8 by the flags 0C285C2C/0C285C2B/0C2E48F8
-0c0ddacc sub_0c0ddacc tentative: model_draw_players_b - draw 16 player slots, skipping slots 11 and 14
+0c0ddacc model_draw_players_b (player, r14 context): the deferred player refresh used while the hide requests +3772/+3773 are set: 16 body parts of the first model row (+3332) except parts 11 and 14, parts 16-18 translated by the 0C17B840/0C17B9F0 offsets of set +17, four pose-table models on bones 11/14/20/21 (0C1932D8/0C1934A0 or the alternates), then the markers sub_0c0dd01c / sub_0c0dd5a8
 0c0de00a cam_set_view_offsets store 16-bit view offsets when param_4 is 0, else fill 4x12 float table
 0c0de188 player_resolve_target_position resolves the player's target index and stores the target position at +0x4D0..+0x4D8
 0c0de3b0 player_replay_action_target replay playback: for the side's named player slot, finds the recorded active action now or soon and, when it ends without a ball owner, stores that frame's ball position at owner+268 and returns target index 29 (else -2)
@@ -1806,7 +1806,7 @@
 0c0e1c2e team_nearest_member_excluding index of the team member nearest to (x, z) from the +0x04 index plus an offset, skipping up to four excluded indices and players whose linked byte +0x0F is 1; else the last member
 0c0e1d94 ai_choose_target_point chooses a player's target point (player, x*, z*, word*) and returns its mode: ball_approach_choice (x2), player_get_field78_active / _inactive, sub_0c0e2330, ai_action_weight_adjust and sub_0c0bca84
 0c0e21c0 ball_approach_choice approach choice towards the ball: picks one of three point tables by distance versus the team's active player and calls the prediction helper; else 9
-0c0e2330 sub_0c0e2330 tentative: ai_predict_point - prediction helper using 0c109f00 and local float table
+0c0e2330 ai_choose_drop_point (player, point-table row, now, out sequence, x, z; stack out x, out z): picks the nearest of the row's ball drop records (world +15140) whose sequence is after now (math_argmin_float), stores its x/z/sequence and returns its index; 8 with the fallback point (x, z or the state's home point) when none qualifies
 0c0e25f4 ai_action_weight weight of an action record for an AI state record: the action factor (+88) times a rate (+600..) by the action kind, or fixed values for some codes; kind 24 outside phase 6 returns the fr4 it was given
 0c0e2988 sub_0c0e2988 tentative: ai_update_tactics - large tactical update over team tables (many DAT_0c1945xx)
 0c0e33be ai_point_is_free_lane 1 when the point the AI picks is in an enabled team zone (mask bit 1<<zone), heading within limits and no opponent blocks the lane
@@ -1871,7 +1871,7 @@
 0c0e6eb4 player_step_pose_state state step of a pose record (states 2, 3, 4) with its countdown (20, 30 or 50 frames)
 0c0e70fe player_update_role_mask_c role counter +44 (best +40) of a controller record counted by role mask bits and mode +32
 0c0e718c player_ai_cancel_invalid_pass cancels the AI pass request (+0x1c/+0x20 = -1, +0x24/+0x30 = 0) when its count, the world state or the object type no longer allow it
-0c0e7248 sub_0c0e7248 tentative: player_update_pass_target - pass target selection, calls 0c0bca84 and 0c0e75ac
+0c0e7248 ai_update_pass_state sets the AI state byte (+24, copy +825) to 0..4 from the requested pass kind (+28): clock-limit, busy and object-gate checks, two rule sets by team byte +192, kind 4 compares both players' distances to their intercept points (ai_track_intercept_point); a zero pass target (+36) clears it
 0c0e7532 player_ai_update_pass_wait per-frame pass wait: state 8 when the team input is over threshold, else checks and retargets the pass and syncs a state change
 0c0e75ac player_clear_pass_state set +0x1c/+0x20 to -1, clear +0x24/+0x28/+0x2c
 0c0e7654 player_refresh_slot_table loads an action slot (19 rows at 0x0c1638a0) into a record: phase, duration and timer
@@ -2059,7 +2059,7 @@
 0c0f85bc player_angle_check_record check on a record (record, angle, out, count): tests two candidate points through the global helper and the 3.66 scale of the record's +64 float; non-zero on success
 0c0f8660 player_reset_when_idle reset idle flags +8/+0xc/+0x14 and call 0c0f5790 (very hot)
 0c0f86fc sub_0c0f86fc tentative: player_update_zone_state - update the zone state of a player from the team record and the 0x34 field (1552 bytes)
-0c0f8dd8 sub_0c0f8dd8 tentative: player_update_speed_mult - adjust speed multiplier by type byte at +0x58 (824 bytes, one caller)
+0c0f8dd8 kick_steering steers the kick record heading, spin and accumulators towards the kick angle using a per-kind rate table (kinds 4, 5, 6, 10)
 0c0f9166 player_speed_factor return a speed factor from the float at world +0xfc vs a threshold
 0c0f91d4 player_clear_record zeroes a 42-byte AI record (words, halves and six floats)
 0c0f9230 curve_smoothstep_eval timed curve callback: smoothstep from float +16 to +20 by (now - tick +8) / (tick +12 - tick +8); sets +24/+32 to 1.0
@@ -2072,7 +2072,7 @@
 0c0f9532 util_store_byte_if_changed store a byte into the record only when the value or the flag at +1 changes
 0c0f9554 engine_state_store_mode_value stores 2 while an active mode of kind 3 runs, otherwise the table value for the record byte +1
 0c0f9590 player_set_mode_from_code sets mode byte +10 from a code, loads the 16-bit table entry and the six palette words
-0c0f96a0 stadium_draw_section_if_visible stadium section draw: transforms the section's sphere centre (math_xform_4vec4_xmtrx, camera_get_focal), tests it against the +-320/+-240 screen limits and draws the section's model list (or the line list with gfx_draw_line_list_default when outside); called by the stand/section/kind drawers
+0c0f96a0 stadium_draw_goals_if_visible draws each goal (models 28848/28849 at x = +-52.375, net effects 0C2DDFD0 and line lists 0C16EA0C/0C16EA50) when the point 53.2 behind its goal line projects on screen
 0c0f99da stadium_draw_object_models draws one stadium object's models (model_draw_index_unit) placed from the pose probe (player_probe_pose, matrix at +1920+1184) at x = -104.94 / 67.94 / 104.94 and plays sound 272 on a 48-count (math_mod_int, byte 0C2E45E2); called by stadium_frame_dispatch
 0c0f9eac stadium_draw_section_marker_lines sets the line states from the current matrix block (gfx_set_line_state_a/b with 64.0 and 0.01), draws the line list 0C199F78 (gfx_draw_line_list_mod) and model 28862; also reached from the stand/section drawers
 0c0f9f14 hud_show_msg_6514 show message 0x6514 when the flag 0x20 is set and 0x2855cc is clear

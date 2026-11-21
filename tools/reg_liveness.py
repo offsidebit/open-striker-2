@@ -5,7 +5,15 @@ inputs), transitively through calls with constant targets.
 usage: tools/reg_liveness.py <hexaddr> [...]     (from the project root)
 
 Used to check that a rewrite passes every register a callee reads (docs/08).
+
+Float registers are tracked physically: `frchg` swaps the front bank (fr) and
+the back bank (xf, which holds XMTRX), and after `fschg` (FPSCR.SZ = 1) an
+`fmov` of an even register moves the pair frN/frN+1 and of an odd one the
+back-bank pair (XD). Functions are assumed entered with FR = SZ = 0; the bank
+state is not merged where paths with different states join. Set
+CONSERVATIVE=1 to report registers an earlier callee may have left behind.
 """
+import os
 import re
 import sys
 
@@ -142,6 +150,28 @@ def rw(asm):
     return name, reads, writes
 
 
+def remap(name, regs, bank, sz):
+    """Physical names of the float registers an instruction names, given FPSCR.FR (bank) and FPSCR.SZ."""
+    out = set()
+    for r in regs:
+        if r.startswith("fr"):
+            n = int(r[2:])
+            if sz and name in ("fmov", "fmov.s"):
+                base = n & ~1
+                phys = {f"fr{base}", f"fr{base + 1}"} if n % 2 == 0 else {f"xf{base}", f"xf{base + 1}"}
+            else:
+                phys = {r}
+            if bank:
+                phys = {("xf" + q[2:]) if q.startswith("fr") else ("fr" + q[2:]) for q in phys}
+            out |= phys
+        else:
+            out.add(r)
+    return out
+
+
+# CONSERVATIVE=1: after a call only the result and scratch registers (r0..r3, fr0, T, MACH/MACL, FPUL) count as
+# written, so a value an earlier callee leaves elsewhere is still reported as an input.
+CONSERVATIVE = os.environ.get("CONSERVATIVE") == "1"
 SUMMARY = {}
 HELPERS = {0x0C02F8F4, 0x0C02F980, 0x0C02F998, 0x0C02F9B0, 0x0C02F9CC, 0x0C02FA74, 0x0C122400, 0x0C122420}
 HELPER_CLOBBER = {"r0", "T", "fpul", "macl", "mach", "fr0", "fr1", "fr2", "fr3"}
@@ -183,6 +213,13 @@ def analyse(entry, depth=0):
             mn, f = d.decode(op)
             asm = d.asm_text(a, op)
             name, reads, writes = rw(asm)
+            bank, sz = consts.get("#bank", 0), consts.get("#sz", 0)
+            reads = remap(name, reads, bank, sz)
+            writes = remap(name, writes, bank, sz)
+            if name == "frchg":
+                consts["#bank"] = 1 - bank
+            if name == "fschg":
+                consts["#sz"] = 1 - sz
             if name in SPECIAL or name.startswith("ldc") or name.startswith("stc") and "gbr" not in asm:
                 notes.append(f"{a:08x} special: {asm}")
             is_save = (asm.endswith(",@-r15") or (",@-r" in asm and asm.split(",@-")[0].split()[-1] in SAVE_OK))
@@ -200,7 +237,8 @@ def analyse(entry, depth=0):
             defined.update(writes)
             clob.difference_update(writes)
             for w in writes:
-                consts.pop(w, None)
+                if not w.startswith("#"):
+                    consts.pop(w, None)
             if mn == "movl_pc":
                 la = d.pc_literal_addr(a, mn, f)
                 consts[f"r{f['n']}"] = IMG.u32(la)
@@ -253,7 +291,8 @@ def analyse(entry, depth=0):
                     continue
                 cl = HELPER_CLOBBER if tgt is not None and (tgt & 0x1FFFFFFF) in HELPERS else CLOBBER
                 for r in cl:
-                    defined.add(r)
+                    if not CONSERVATIVE or r in ("r0", "fr0", "T", "macl", "mach", "fpul", "r1", "r2", "r3"):
+                        defined.add(r)
                     consts.pop(r, None)
                 clob |= cl
                 work.append((after, frozenset(defined), tuple(sorted(consts.items())), frozenset(clob)))

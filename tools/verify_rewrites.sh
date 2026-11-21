@@ -5,8 +5,8 @@
 # 1. merge verified names (work/rewrite/names_*.tsv) into tools/recomp/names.txt
 # 2. regenerate the recompiled code (originals of rewritten functions become <name>_orig)
 # 3. configure + build
-# 4. differential check over two full scripted sessions (seed 77: 12 000 frames,
-#    seed 51: 20 000 frames) and the image/audio oracle, in parallel
+# 4. differential check over four full scripted sessions (seeds 77, 51, 303, 13:
+#    12 000 to 40 000 frames) and the image/audio oracle, in parallel
 # 5. summary: per-function checked calls and mismatches, oracle verdict
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -83,13 +83,19 @@ run_check() {
         VS2_RANDOM_INPUT="$seed" VS2_QUIT_FRAME="$frames" timeout -s KILL 9000 build/vs2 --widescreen "$cdi" \
         > "$out/check_s$seed.log" 2>&1 || echo "check run seed $seed exited with $?" >&2
 }
-run_check 77 12001 &
-run_check 51 20001 &
+# Sessions as seed:frames. Seeds 303 and 13 run long enough to finish matches and reach the result and
+# tournament screens the first two never see. VS2_VERIFY_SESSIONS overrides the list (e.g. "77:12001" for a
+# quick check).
+sessions=(${VS2_VERIFY_SESSIONS:-77:12001 51:20001 303:40001 13:40001})
+for session in "${sessions[@]}"; do
+    run_check "${session%%:*}" "${session##*:}" &
+done
 tools/bench.sh oracle "$cdi" "$out/oracle" > /dev/null 2>"$out/oracle.err" || true
 wait
 
 echo "== differential check"
-for seed in 77 51; do
+for session in "${sessions[@]}"; do
+    seed="${session%%:*}"
     echo "-- seed $seed: $(grep -ac 'MISMATCH' "$out/check_s$seed.log" || true) mismatches"
     grep -a -m 40 'MISMATCH' "$out/check_s$seed.log" || true
     grep -a 'not checked by replay' "$out/check_s$seed.log" | sort -u || true
@@ -97,7 +103,10 @@ for seed in 77 51; do
         awk '{c += $5; m += $7} $7 + 0 > 0 {bad = bad "\n   mismatching: " $2 " (" $7 " of " $5 ")"}
              END {print "   " NR " functions, " c " checked calls, " m " mismatches" bad}'
 done
-grep -a '^\[rewrite\]   ' "$out/check_s77.log" | awk '$5 + 0 == 0 && $3 + 0 > 0 {print "   never checked: " $2}' || true
+# Called in some session but compared in none.
+cat "$out"/check_s*.log | grep -a '^\[rewrite\]   ' |
+    awk '{calls[$2] += $3; checked[$2] += $5} END {for (n in calls) if (calls[n] > 0 && checked[n] == 0) print "   never checked: " n}' |
+    sort || true
 echo "== oracle"
 if diff <(cut -c1-64 work/out/oracle_sync/hashes.txt) <(cut -c1-64 "$out/oracle/hashes.txt") >/dev/null; then
     echo "identical to work/out/oracle_sync"

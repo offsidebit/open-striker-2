@@ -64,9 +64,9 @@ constexpr float kStepLimit = 1e-6f;                         // 0x358637BD
 // 20 ticks of the hold, x comes from the world object; in state 8 the height is 1.83 and, when |+1144| > 0.44, the
 // target is (followed +1148, followed +1156); in state 7 with the hold running and under 90 ticks, x and z are the
 // world object's. Unless +94 is set the position is set to it; then the camera follows at 0.5, the step toward the
-// target runs and player_update_movement finishes the step (its result is returned).
-int32_t follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t byte95, uint32_t byte102,
-                          ContextPointer context) {
+// target runs and player_update_movement finishes the step.
+void follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t byte95, uint32_t byte102,
+                       ContextPointer context) {
     // Three saved registers, fr13..fr15, pr and 12 bytes of locals.
     {
         const GuestFrame frame(40);
@@ -133,7 +133,7 @@ int32_t follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_
         call_game<void>(kSmoothFollow, self, kFollowRate);
         call_game<void>(kStepTowardTarget, self, kStepLimit);
     }
-    return tail_call_game<int32_t>(kUpdateMovement, self);
+    tail_call_game<void>(kUpdateMovement, self);
 }
 
 }  // namespace vs2::game::player

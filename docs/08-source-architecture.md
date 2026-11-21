@@ -173,7 +173,16 @@ Rules that keep a rewrite exact:
   callees never read stale stack words pass the checker and the oracle.
 * **One command** runs all of it for a batch: `tools/verify_rewrites.sh <cdi>`
   merges verified names, regenerates, builds, runs the differential check over
-  two full sessions and the oracle, and summarises.
+  four full sessions and the oracle, and summarises. Seeds 77 and 51 are the
+  short sessions; seeds 303 and 13 run 40,000 frames, long enough to finish
+  matches and reach the result and tournament screens
+  (`VS2_VERIFY_SESSIONS="77:12001"` for a quick check).
+* **Static aids.** `tools/reg_liveness.py <address>` lists a function's
+  register inputs (it follows `frchg` / `fschg`, so XMTRX reads are not
+  mistaken for front-bank reads); `tools/rewrite_draft.py <address>` prints
+  a structured, unverified draft of a function - frame layout, resolved
+  constants, loops and switches, typed loads and stores - to start a
+  rewrite from.
 * **Oracle.** `tools/bench.sh oracle` - eight screenshots across boot, menus
   and a match plus the raw audio of a 12,000-frame scripted run - must stay
   byte-identical to `work/out/oracle_sync/hashes.txt`.
@@ -185,20 +194,20 @@ Rules that keep a rewrite exact:
 
 | subsystem | functions | run in play | named | rewritten |
 |---|---:|---:|---:|---:|
-| camera | 39 | 21 | 21 | 19 |
-| engine | 824 | 265 | 314 | 231 |
-| gfx | 932 | 373 | 375 | 318 |
-| hud | 330 | 189 | 191 | 175 |
+| camera | 39 | 21 | 21 | 21 |
+| engine | 824 | 268 | 314 | 231 |
+| gfx | 932 | 386 | 378 | 322 |
+| hud | 330 | 210 | 191 | 181 |
 | input | 169 | 66 | 79 | 61 |
-| match | 815 | 381 | 387 | 369 |
-| math | 106 | 54 | 52 | 40 |
-| player | 1427 | 842 | 816 | 751 |
-| save | 268 | 103 | 106 | 87 |
+| match | 815 | 425 | 387 | 372 |
+| math | 106 | 55 | 52 | 40 |
+| player | 1427 | 899 | 820 | 770 |
+| save | 268 | 111 | 106 | 87 |
 | sdk | 152 | 29 | 58 | 1 |
 | sound | 83 | 55 | 56 | 45 |
-| stadium | 55 | 29 | 29 | 25 |
+| stadium | 55 | 30 | 29 | 28 |
 | startup | 4 | 3 | 3 | 0 |
-| total | 5204 | 2410 | 2487 | 2122 |
+| total | 5204 | 2558 | 2494 | 2159 |
 
 Rewritten so far:
 

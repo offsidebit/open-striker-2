@@ -285,11 +285,11 @@ void model_place_points_look_at(uint32_t record, ContextPointer context) {
 // (+32 & 0xFFFC0000) that translation is also kept at +1968, and under a pushed matrix turned by the angles at +770 and
 // aimed at the point +692: the bases of two joints (angles +848; angles +854 after a shift along X by +3756, whose
 // translation goes to +2928) are stored at +1920 and +2880, the optional part of bits 0x30000000 (sub_0c0a8e62) leaves
-// its full matrix at +3008 translated to (+3516, +3524) when bit 0x10000000 is set, and the extra meshes of kinds 3
-// (0x0F800000) and 4 (0x007C0000) are emitted by sub_0c0a987e, each under its own pushed matrix. For the lower group
+// its full matrix at +3008 translated to (+3516, +3524) when bit 0x10000000 is set, and the two arms (kinds 3,
+// 0x0F800000, and 4, 0x007C0000) are placed by model_solve_arm, each under its own pushed matrix. For the lower group
 // (+32 & 0x8003FE00), from the identity again, model_part_points_to_view and model_part_mtx_heading place it
-// (translation kept at +2480), model_rotate_part_store_basis stores its basis, and the textured meshes of kinds 5
-// (0x0001E000) and 6 (0x1E00) are emitted by sub_0c0a92a8. The matrix pushed first is popped at the end.
+// (translation kept at +2480), model_rotate_part_store_basis stores its basis, and the two legs (kinds 5,
+// 0x0001E000, and 6, 0x1E00) are placed by model_solve_leg. The matrix pushed first is popped at the end.
 void model_draw_parts_by_flags(uint32_t record) {
     vector_unit::require_single_moves("model_draw_parts_by_flags entered with FPSCR.SZ=1");
     constexpr uint32_t kUpdateTransformCache = 0x0C0AA80A;
@@ -297,14 +297,14 @@ void model_draw_parts_by_flags(uint32_t record) {
     constexpr uint32_t kBodyPartMatrix = 0x0C0AAE9C;      // model_part_mtx_heading_pitch
     constexpr uint32_t kAimAtPoint = 0x0C0A9E8A;          // mtx_transform_point_xf(point, out distance)
     constexpr uint32_t kOptionalPart = 0x0C0A8E62;        // sub_0c0a8e62(record)
-    constexpr uint32_t kEmitExtraMesh = 0x0C0A987E;       // sub_0c0a987e(record, kind)
+    constexpr uint32_t kSolveArm = 0x0C0A987E;            // model_solve_arm(record, kind)
     constexpr uint32_t kLowerPoints = 0x0C0AADB2, kLowerMatrix = 0x0C0AAFBC, kLowerBasis = 0x0C0A91C4;
-    constexpr uint32_t kEmitTexturedMesh = 0x0C0A92A8;    // sub_0c0a92a8(record, kind)
+    constexpr uint32_t kSolveLeg = 0x0C0A92A8;            // model_solve_leg(record, kind)
     constexpr uint32_t kDrawFlags = 24, kPartFlags = 32;
     constexpr uint32_t kDrawn = 0x4000;
     constexpr uint32_t kUpperParts = 0xFFFC0000, kOptional = 0x30000000, kOptionalPlaced = 0x10000000;
-    constexpr uint32_t kExtraMeshA = 0x0F800000, kExtraMeshB = 0x007C0000;
-    constexpr uint32_t kLowerParts = 0x8003FE00, kTexturedMeshA = 0x0001E000, kTexturedMeshB = 0x00001E00;
+    constexpr uint32_t kArmA = 0x0F800000, kArmB = 0x007C0000;
+    constexpr uint32_t kLowerParts = 0x8003FE00, kLegA = 0x0001E000, kLegB = 0x00001E00;
     constexpr uint32_t kBodyTranslation = 2992, kUpperTranslation = 1968, kUpperAngles = 770, kAimPoint = 692;
     constexpr uint32_t kJointAAngles = 848, kJointABasis = 1920;
     constexpr uint32_t kJointBShift = 3756, kJointBTranslation = 2928, kJointBAngles = 854, kJointBBasis = 2880;
@@ -348,14 +348,14 @@ void model_draw_parts_by_flags(uint32_t record) {
             }
             call_game(kMatrixPop, 1);
         }
-        if (flags() & kExtraMeshA) {
+        if (flags() & kArmA) {
             call_game(kMatrixPush, 0);
-            call_game(kEmitExtraMesh, record, 3);
+            call_game(kSolveArm, record, 3);
             call_game(kMatrixPop, 1);
         }
-        if (flags() & kExtraMeshB) {
+        if (flags() & kArmB) {
             call_game(kMatrixPush, 0);
-            call_game(kEmitExtraMesh, record, 4);
+            call_game(kSolveArm, record, 4);
             call_game(kMatrixPop, 1);
         }
         call_game(kMatrixPop, 1);
@@ -366,18 +366,221 @@ void model_draw_parts_by_flags(uint32_t record) {
         call_game(kLowerMatrix, record);
         store_translation(record + kLowerTranslation);
         call_game(kLowerBasis, record);
-        if (flags() & kTexturedMeshA) {
+        if (flags() & kLegA) {
             call_game(kMatrixPush, 0);
-            call_game(kEmitTexturedMesh, record, 5);
+            call_game(kSolveLeg, record, 5);
             call_game(kMatrixPop, 1);
         }
-        if (flags() & kTexturedMeshB) {
+        if (flags() & kLegB) {
             call_game(kMatrixPush, 0);
-            call_game(kEmitTexturedMesh, record, 6);
+            call_game(kSolveLeg, record, 6);
             call_game(kMatrixPop, 1);
         }
     }
     call_game(kMatrixPop, 1);
+}
+
+namespace {
+
+// The two-segment limbs (arms and legs) of a player model. Each limb has three bone matrices in the record (upper
+// segment, lower segment, end) plus one more for its tip, a row of segment offsets in the record (float triples
+// from +3492) and the same row in the skeleton's rest table at 0C135210, whose x components the solve uses as the
+// segment lengths, a target point (triples from +680) and joint angles (u16 triples from +764).
+constexpr uint32_t kAimAtPoint = 0x0C0A9E8A;        // mtx_aim_at_point(point, out distance)
+constexpr uint32_t kLoadHeadingEuler = 0x0C0A9F88;  // gfx_mtx_load_heading_euler(record, angles)
+constexpr uint32_t kBoneMatrices = 1920, kBoneMatrixBytes = 64;
+constexpr uint32_t kBoneTranslation = 48;           // the translation column inside a bone matrix
+constexpr uint32_t kSegmentOffsets = 3492;          // float triples in the record
+constexpr uint32_t kRestOffsets = 0x0C135210;       // float triples, same rows
+constexpr uint32_t kTripleBytes = 12;
+constexpr uint32_t kPartFlags = 32;                 // record word: which parts are drawn
+constexpr uint32_t kLimbFrameBytes = 124;           // r8-r13, fr12-fr15, pr and 80 bytes of locals
+
+uint32_t bone_matrix(uint32_t record, uint32_t bone) { return record + kBoneMatrices + kBoneMatrixBytes * bone; }
+
+// XMTRX's translation (column 3, first three elements) from three floats at `source` (bit copies).
+void load_translation(uint32_t source) {
+    for (int r = 0; r < 3; ++r) g_cpu.xf.u[12 + r] = load<uint32_t>(source + 4 * r);
+}
+
+struct Bend {
+    float cos, sin;
+};
+
+// A cosine from the law of cosines clamped to [-1, 1], and the matching non-negative sine (0 once 1 - cos^2 drops
+// below 1e-7).
+Bend clamped_bend(float cosine) {
+    constexpr float kNoSine = 0x1.ad7f28p-24f;   // 1e-7 as the game stores it
+    if (cosine > 1.0f) cosine = 1.0f;
+    else if (-1.0f > cosine) cosine = -1.0f;
+    const float squared = cosine * cosine;
+    return {cosine, kNoSine > -squared + 1.0f ? 0.0f : std::sqrt(1.0f - squared)};
+}
+
+// The solve itself. XMTRX sits at the limb's root aimed at the target (x along the limb), `distance` is the
+// target's distance, `lowerStart` the triple whose x is where the lower segment starts. Out of reach (the two
+// lengths not longer than the distance) the limb is straight: the upper bone gets XMTRX's basis and the lower bone
+// the whole matrix moved to its start. Otherwise the law of cosines gives the turns about z at the root and at the
+// joint, `elbow` choosing the bending direction (an arm's elbow bends the other way from a leg's knee); the upper
+// bone gets the first basis, the lower bone its start and the second basis.
+void solve_two_segments(float distance, uint32_t upper, uint32_t lower, uint32_t lowerStart, float upperLength,
+                        float lowerLength, bool elbow) {
+    if (!(upperLength + lowerLength > distance)) {
+        store_basis(upper);
+        vector_unit::translate(load<float>(lowerStart), 0.0f, 0.0f);
+        vector_unit::store_matrix(lower);
+        return;
+    }
+    const float upperSquared = upperLength * upperLength, lowerSquared = lowerLength * lowerLength;
+    const Bend root =
+        clamped_bend(((lowerSquared - upperSquared) - distance * distance) / ((distance * upperLength) * 2.0f));
+    vector_unit::rotate_z(elbow ? -root.sin : root.sin, -root.cos);
+    store_basis(upper);
+    vector_unit::translate(load<float>(lowerStart), 0.0f, 0.0f);
+    store_translation(lower + kBoneTranslation);
+    const Bend joint =
+        clamped_bend(((upperSquared + lowerSquared) - distance * distance) / ((upperLength * lowerLength) * 2.0f));
+    vector_unit::rotate_z(elbow ? joint.sin : -joint.sin, -joint.cos);
+    store_basis(lower);
+}
+
+}  // namespace
+
+// Places one leg by its target point: kind 5 is the first leg (bones 9-11 and toe 20), any other kind the second
+// (bones 12-14 and toe 21); the foot and toe steps run only for kinds 5 and 6 with their part bits set. The hip's
+// position (the record's first segment offset, at height 0) is kept in the upper bone; from the rest offset and the
+// hip angles XMTRX is aimed at the target and the two segments are solved. The foot takes the third segment offset
+// and gfx_mtx_load_heading_euler's orientation by the foot angles. The toe is moved by the fourth offset (y, z) and,
+// when its tip (0.09 ahead along -z) is below the ground, pitched up about x by a four-step binary search
+// (6144 +- 3072, 1536, 768, 384, stopping when the tip height is exactly 0).
+void model_solve_leg(uint32_t record, int32_t kind) {
+    vector_unit::require_single_moves("model_solve_leg entered with FPSCR.SZ=1");
+    struct Leg {
+        uint32_t upperBone, lowerBone, footBone, toeBone;
+        uint32_t segments;      // first of the leg's four segment triples
+        uint32_t target, angles;   // record offsets; the foot angles follow the hip angles
+        uint32_t footParts, toeParts;
+    };
+    constexpr Leg kLegs[] = {{9, 10, 11, 20, 14, 740, 824, 0x6000, 0x2000},
+                             {12, 13, 14, 21, 18, 752, 836, 0x0600, 0x0200}};
+    constexpr int32_t kFirstLeg = 5, kSecondLeg = 6;
+    constexpr uint32_t kFootAngles = 6;
+    constexpr float kToeTip = -0x1.70a3d6p-4f;   // -0.09 as the game stores it
+    constexpr uint32_t kSearchStart = 6144, kSearchStep = 3072;
+    constexpr int kSearchSteps = 4;
+
+    const uint32_t parts = load<uint32_t>(record + kPartFlags);
+    const Leg& leg = kLegs[kind == kFirstLeg ? 0 : 1];
+    const bool known = kind == kFirstLeg || kind == kSecondLeg;
+    const uint32_t segments = record + kSegmentOffsets + kTripleBytes * leg.segments;
+    const uint32_t rest = kRestOffsets + kTripleBytes * leg.segments;
+    const uint32_t upper = bone_matrix(record, leg.upperBone), lower = bone_matrix(record, leg.lowerBone);
+    GuestFrame frame(kLimbFrameBytes);
+    const uint32_t distance = frame[0];
+
+    call_game(kMatrixPush, 0);
+    vector_unit::translate(load<float>(segments), 0.0f, load<float>(segments + 8));
+    store_translation(upper + kBoneTranslation);
+    call_game(kMatrixPop, 1);
+    vector_unit::translate(load<float>(rest), 0.0f, load<float>(rest + 8));
+    rotate_by_joint_angles(record + leg.angles);
+    call_game(kAimAtPoint, record + leg.target, distance);
+    const float lowerLength = load<float>(rest + 2 * kTripleBytes);
+    const float upperLength = load<float>(rest + kTripleBytes);
+    load_translation(upper + kBoneTranslation);
+    solve_two_segments(load<float>(distance), upper, lower, segments + kTripleBytes, upperLength, lowerLength, false);
+
+    if (known && (parts & leg.footParts) != 0) {
+        vector_unit::translate(load<float>(segments + 2 * kTripleBytes), 0.0f, 0.0f);
+        call_game(kLoadHeadingEuler, record, record + leg.angles + kFootAngles);
+        vector_unit::store_matrix(bone_matrix(record, leg.footBone));
+    }
+    if (known && (parts & leg.toeParts) != 0) {
+        const uint32_t toe = segments + 3 * kTripleBytes;
+        vector_unit::translate(0.0f, load<float>(toe + 4), load<float>(toe + 8));
+        // Height of the toe tip with the toe pitched by `pitch` (none for the first probe), under a pushed matrix.
+        const auto tip_height = [](const uint32_t* pitch) {
+            call_game(kMatrixPush, 0);
+            if (pitch != nullptr) rotate_x(*pitch);
+            vector_unit::translate(0.0f, 0.0f, kToeTip);
+            const float height = vector_unit::column(3).y;
+            call_game(kMatrixPop, 1);
+            return height;
+        };
+        if (0.0f > tip_height(nullptr)) {
+            uint32_t pitch = kSearchStart, step = kSearchStep;
+            for (int i = 0; i < kSearchSteps; ++i) {
+                const float height = tip_height(&pitch);
+                if (0.0f > height) pitch += step;
+                else if (height > 0.0f) pitch -= step;
+                else break;
+                step >>= 1;
+            }
+            rotate_x(pitch);
+        }
+        vector_unit::store_matrix(bone_matrix(record, leg.toeBone));
+    }
+}
+
+// Places one arm by its target point: kind 3 is the first arm (bones 2-4 and 18), any other kind the second (bones
+// 5-7 and 19); the hand and tip steps run only for kinds 3 and 4 with their part bits set. The shoulder is the
+// first segment offset (at height 0); from the rest offset and the shoulder angles, the upper bone's start is that
+// point moved by the second segment offset's z, and from the second rest offset and the next angles XMTRX is
+// aimed at the target and the two segments are solved, at the upper bone's start. The hand takes the fourth
+// segment offset's x and the third angles, the tip the fifth offset's x.
+void model_solve_arm(uint32_t record, int32_t kind) {
+    vector_unit::require_single_moves("model_solve_arm entered with FPSCR.SZ=1");
+    struct Arm {
+        uint32_t upperBone, lowerBone, handBone, tipBone;
+        uint32_t segments;      // first of the arm's five segment triples (the rest table has four)
+        uint32_t target, angles;   // record offsets; three angle triples
+        uint32_t handParts, tipParts;
+    };
+    constexpr Arm kArms[] = {{2, 3, 4, 18, 3, 716, 782, 0x01800000, 0x00800000},
+                             {5, 6, 7, 19, 8, 728, 800, 0x000C0000, 0x00040000}};
+    constexpr int32_t kFirstArm = 3, kSecondArm = 4;
+    constexpr uint32_t kAngleTriple = 6;
+
+    const uint32_t parts = load<uint32_t>(record + kPartFlags);
+    const Arm& arm = kArms[kind == kFirstArm ? 0 : 1];
+    const bool known = kind == kFirstArm || kind == kSecondArm;
+    const uint32_t segments = record + kSegmentOffsets + kTripleBytes * arm.segments;
+    const uint32_t rest = kRestOffsets + kTripleBytes * arm.segments;
+    const uint32_t angles = record + arm.angles;
+    const uint32_t upper = bone_matrix(record, arm.upperBone), lower = bone_matrix(record, arm.lowerBone);
+    GuestFrame frame(kLimbFrameBytes);
+    const uint32_t distance = frame[0];
+
+    call_game(kMatrixPush, 0);
+    vector_unit::translate(load<float>(segments), 0.0f, load<float>(segments + 8));
+    uint32_t shoulder[3];   // the translation, kept in the original's locals
+    for (int r = 0; r < 3; ++r) shoulder[r] = g_cpu.xf.u[12 + r];
+    call_game(kMatrixPop, 1);
+    vector_unit::translate(load<float>(rest), 0.0f, load<float>(rest + 8));
+    rotate_by_joint_angles(angles);
+    call_game(kMatrixPush, 0);
+    for (int r = 0; r < 3; ++r) g_cpu.xf.u[12 + r] = shoulder[r];
+    vector_unit::translate(0.0f, 0.0f, load<float>(segments + kTripleBytes + 8));
+    store_translation(upper + kBoneTranslation);
+    call_game(kMatrixPop, 1);
+    vector_unit::translate(0.0f, 0.0f, load<float>(rest + kTripleBytes + 8));
+    rotate_by_joint_angles(angles + kAngleTriple);
+    call_game(kAimAtPoint, record + arm.target, distance);
+    const float lowerLength = load<float>(rest + 3 * kTripleBytes);
+    const float upperLength = load<float>(rest + 2 * kTripleBytes);
+    load_translation(upper + kBoneTranslation);
+    solve_two_segments(load<float>(distance), upper, lower, segments + 2 * kTripleBytes, upperLength, lowerLength,
+                       true);
+
+    if (known && (parts & arm.handParts) != 0) {
+        vector_unit::translate(load<float>(segments + 3 * kTripleBytes), 0.0f, 0.0f);
+        rotate_by_joint_angles(angles + 2 * kAngleTriple);
+        vector_unit::store_matrix(bone_matrix(record, arm.handBone));
+    }
+    if (known && (parts & arm.tipParts) != 0) {
+        vector_unit::translate(load<float>(segments + 4 * kTripleBytes), 0.0f, 0.0f);
+        vector_unit::store_matrix(bone_matrix(record, arm.tipBone));
+    }
 }
 
 }  // namespace vs2::game::gfx
@@ -388,3 +591,5 @@ VS2_GAME_FUNCTION(0x0C0AADB2, model_part_points_to_view, game::gfx::model_part_p
 VS2_GAME_FUNCTION(0x0C0A91C4, model_rotate_part_store_basis, game::gfx::model_rotate_part_store_basis)
 VS2_GAME_FUNCTION(0x0C0AA052, model_draw_parts_by_flags, game::gfx::model_draw_parts_by_flags)
 VS2_GAME_FUNCTION(0x0C0AA9DC, model_place_points_look_at, game::gfx::model_place_points_look_at)
+VS2_GAME_FUNCTION(0x0C0A92A8, model_solve_leg, game::gfx::model_solve_leg)
+VS2_GAME_FUNCTION(0x0C0A987E, model_solve_arm, game::gfx::model_solve_arm)
