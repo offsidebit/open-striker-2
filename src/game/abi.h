@@ -1,0 +1,271 @@
+// How a hand-written game function replaces its recompiled original.
+//
+// A rewrite is ordinary typed C++:
+//
+//     uint32_t memset(uint32_t dst, uint8_t value, uint32_t count);
+//
+// and one line binds it to the game's calling convention and to the address
+// the original lives at:
+//
+//     VS2_GAME_FUNCTION(0x0C03CE68, mem_set_bytes, libc::memset)
+//
+// The generator (tools/recomp/recomp.py) finds these lines, emits the
+// original as `mem_set_bytes_orig`, and routes every call of 0C03CE68 to the
+// binding. With VS2_CHECK_REWRITES set, each binding also runs the original
+// on the same state and compares (src/game/rewrite_check.cpp).
+//
+// Guest pointers are plain 32-bit SH-4 addresses (uint32_t); memory is read
+// and written through R8/R16/R32/W8/W16/W32 like the recompiled code does.
+#pragma once
+#include <cstddef>
+#include <initializer_list>
+#include <type_traits>
+#include <utility>
+#include "rc_runtime.h"
+#include "guest.h"
+#include "rc_funcs.h"   // generated: every game function and its <name>_orig
+
+namespace vs2::game {
+
+// The caller's "current object": many game functions work on an object their
+// caller left in r14 instead of passing it as an argument (docs/02, ABI
+// notes). A rewrite of such a function takes a ContextPointer parameter; the
+// binding fills it from r14 and it uses no argument register.
+struct ContextPointer {
+    uint32_t address;
+};
+
+namespace abi {
+
+// SH-4 calling convention (Renesas / GCC): integer and pointer arguments in
+// r4..r7, single-precision float arguments in fr4..fr11, an integer result in
+// r0, a float result in fr0. Callee-saved: r8..r15, pr, fr12..fr15.
+template <typename T>
+constexpr bool kFloatArg = std::is_floating_point_v<T>;
+template <typename T>
+constexpr int kArgClass = std::is_same_v<T, ContextPointer> ? 2 : kFloatArg<T> ? 1 : 0;
+
+// Register index of argument I: arguments of the same class before it.
+template <size_t I, typename... A>
+constexpr size_t register_slot() {
+    constexpr int argClass[] = {kArgClass<A>..., 0};
+    size_t n = 0;
+    for (size_t k = 0; k < I; ++k) n += argClass[k] == argClass[I];
+    return n;
+}
+
+template <typename T, size_t I, typename... A>
+T argument(const Sh4Ctx* c) {
+    constexpr size_t slot = register_slot<I, A...>();
+    if constexpr (std::is_same_v<T, ContextPointer>) {
+        return ContextPointer{c->r[14]};
+    } else if constexpr (kFloatArg<T>) {
+        static_assert(slot < 8, "more than 8 float arguments are passed on the stack");
+        return c->fr.f[4 + slot];
+    } else {
+        static_assert(slot < 4, "more than 4 integer arguments are passed on the stack");
+        return static_cast<T>(c->r[4 + slot]);
+    }
+}
+
+template <typename R, typename... A>
+constexpr size_t arity(R (*)(A...)) { return sizeof...(A); }
+
+template <typename R, typename... A, size_t... I>
+void invoke(R (*fn)(A...), Sh4Ctx* c, std::index_sequence<I...>) {
+    if constexpr (std::is_void_v<R>) {
+        fn(argument<A, I, A...>(c)...);
+    } else if constexpr (kFloatArg<R>) {
+        c->fr.f[0] = fn(argument<A, I, A...>(c)...);
+    } else {
+        c->r[0] = static_cast<uint32_t>(fn(argument<A, I, A...>(c)...));
+    }
+}
+
+// Stores `value` as argument I of a call with parameter types A... .
+template <size_t I, typename... A, typename T>
+void set_argument(Sh4Ctx* c, T value) {
+    constexpr size_t slot = register_slot<I, A...>();
+    if constexpr (std::is_same_v<T, ContextPointer>) {
+        c->r[14] = value.address;
+    } else if constexpr (kFloatArg<T>) {
+        static_assert(slot < 8, "more than 8 float arguments are passed on the stack");
+        c->fr.f[4 + slot] = value;
+    } else {
+        static_assert(slot < 4, "more than 4 integer arguments are passed on the stack");
+        c->r[4 + slot] = static_cast<uint32_t>(value);
+    }
+}
+
+template <typename... A, size_t... I>
+void set_arguments([[maybe_unused]] Sh4Ctx* c, std::index_sequence<I...>, A... args) {
+    (set_argument<I, A...>(c, args), ...);
+}
+
+}  // namespace abi
+
+// Calls the game function at `address` (recompiled or rewritten) from native
+// code, with the game's calling convention, and returns its result.
+template <typename R = void, typename... A>
+R call_game(uint32_t address, A... args) {
+    // A return address no game code uses: the callee's rts lands here.
+    constexpr uint32_t kNativeCaller = 0xFFFFFFF2u;
+    Sh4Ctx* c = &g_cpu;
+    const uint32_t returnAddress = c->pr, context = c->r[14];
+    abi::set_arguments<A...>(c, std::index_sequence_for<A...>{}, args...);
+    c->pr = kNativeCaller;
+    rc_call(c, address, kNativeCaller);
+    c->pr = returnAddress;
+    c->r[14] = context;   // r14 is callee-saved; a ContextPointer argument only lends it
+    if constexpr (std::is_void_v<R>) return;
+    else if constexpr (abi::kFloatArg<R>) return c->fr.f[0];
+    else return static_cast<R>(c->r[0]);
+}
+
+// A tail call (`jmp` after the original popped its frame and pr): calls the
+// game function at `address` with the caller's own return address, as the
+// original did - some callees record their return address (handler
+// registration, task creation). Returns its result.
+template <typename R = void, typename... A>
+R tail_call_game(uint32_t address, A... args) {
+    Sh4Ctx* c = &g_cpu;
+    const uint32_t context = c->r[14];
+    abi::set_arguments<A...>(c, std::index_sequence_for<A...>{}, args...);
+    rc_call(c, address, c->pr);
+    c->r[14] = context;
+    if constexpr (std::is_void_v<R>) return;
+    else if constexpr (abi::kFloatArg<R>) return c->fr.f[0];
+    else return static_cast<R>(c->r[0]);
+}
+
+// Space on the game's stack, released when it goes out of scope. Used for
+// locals whose address is handed to game functions, and to call game
+// functions at the same stack depth as the original did: some read stack
+// words they never wrote (left by earlier calls), so the depth must match the
+// original's frame (saved registers + locals) exactly.
+class GuestFrame {
+public:
+    explicit GuestFrame(uint32_t bytes) : savedSp_(g_cpu.r[15]) {
+        g_cpu.r[15] = (savedSp_ - bytes) & ~3u;
+        base_ = g_cpu.r[15];
+    }
+    ~GuestFrame() { g_cpu.r[15] = savedSp_; }
+    GuestFrame(const GuestFrame&) = delete;
+    GuestFrame& operator=(const GuestFrame&) = delete;
+    uint32_t operator[](uint32_t offset) const { return base_ + offset; }
+
+private:
+    uint32_t savedSp_, base_;
+};
+
+// The `index`-th argument a caller passed on the stack (0 = the fifth argument, at @(0,r15) on entry). Read it
+// before opening any GuestFrame: it is relative to the stack pointer the function was entered with.
+template <typename T = uint32_t>
+T stack_argument(uint32_t index) {
+    return load<T>(g_cpu.r[15] + 4 * index);
+}
+
+// Words pushed for a callee that takes arguments beyond r4..r7 (`mov.l rN,@-r15` right before the `jsr`), in push
+// order: the first one ends up highest, the last at @(0,r15) where the callee reads its fifth argument. Keep the
+// object alive for as long as the original kept the words pushed.
+class PushedWords {
+public:
+    PushedWords(std::initializer_list<uint32_t> words) : frame_(4 * static_cast<uint32_t>(words.size())) {
+        uint32_t offset = 4 * static_cast<uint32_t>(words.size());
+        for (const uint32_t word : words) {
+            offset -= 4;
+            store<uint32_t>(frame_[offset], word);
+        }
+    }
+    uint32_t operator[](uint32_t offset) const { return frame_[offset]; }
+
+private:
+    GuestFrame frame_;
+};
+
+// muls.w: signed 16 x 16 -> 32-bit product. Originals that multiply this way
+// leave the product in MACL; a rewrite mirrors it so the machine state after
+// the call is the same.
+inline int32_t multiply_s16(uint32_t a, uint32_t b) {
+    const int32_t product = static_cast<int16_t>(a) * static_cast<int16_t>(b);
+    g_cpu.macl = static_cast<uint32_t>(product);
+    return product;
+}
+
+// mulu.w: unsigned 16 x 16 -> 32-bit product, left in MACL as the original does.
+inline uint32_t multiply_u16(uint32_t a, uint32_t b) {
+    const uint32_t product = (a & 0xFFFF) * (b & 0xFFFF);
+    g_cpu.macl = product;
+    return product;
+}
+
+// mul.l: 32 x 32 -> low 32 bits of the product. Originals that multiply this way leave each product in MACL (they
+// read it back with `sts macl`), so a rewrite does too: the last product of a call stays visible to the caller.
+inline uint32_t multiply_32(uint32_t a, uint32_t b) {
+    const uint32_t product = a * b;
+    g_cpu.macl = product;
+    return product;
+}
+
+// Some originals push MACL on entry and pop it on exit, so neither their own multiplications nor their callees'
+// MACL reach their caller; constructing one of these first in a rewrite keeps that.
+class SavedMacl {
+public:
+    SavedMacl() : macl_(g_cpu.macl) {}
+    ~SavedMacl() { g_cpu.macl = macl_; }
+    SavedMacl(const SavedMacl&) = delete;
+    SavedMacl& operator=(const SavedMacl&) = delete;
+
+private:
+    uint32_t macl_;
+};
+
+// The callee-saved float registers fr12..fr15: originals that save them on entry and restore them on exit hide any
+// change their callees make to them; constructing one of these first in a rewrite keeps that.
+class SavedCalleeSavedFloats {
+public:
+    SavedCalleeSavedFloats() {
+        for (int i = 0; i < kCount; ++i) saved_[i] = g_cpu.fr.u[kFirst + i];
+    }
+    ~SavedCalleeSavedFloats() {
+        for (int i = 0; i < kCount; ++i) g_cpu.fr.u[kFirst + i] = saved_[i];
+    }
+    SavedCalleeSavedFloats(const SavedCalleeSavedFloats&) = delete;
+    SavedCalleeSavedFloats& operator=(const SavedCalleeSavedFloats&) = delete;
+
+private:
+    static constexpr int kFirst = 12, kCount = 4;
+    uint32_t saved_[kCount];
+};
+
+// Calls `Fn` with its arguments taken from the SH-4 registers and returns to
+// the caller (pc = pr), as the original's `rts` would.
+template <auto Fn>
+void call_native(Sh4Ctx* c) {
+    abi::invoke(Fn, c, std::make_index_sequence<abi::arity(Fn)>{});
+    c->pc = c->pr;
+}
+
+// Where a function returns its result.
+enum class ResultRegister { None, R0, FR0 };
+
+template <typename R, typename... A>
+constexpr ResultRegister result_register(R (*)(A...)) {
+    if constexpr (std::is_void_v<R>) return ResultRegister::None;
+    else if constexpr (abi::kFloatArg<R>) return ResultRegister::FR0;
+    else return ResultRegister::R0;
+}
+
+// Runs a rewrite in place of its original (and, when checking, compares them).
+void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, const char* name,
+                 ResultRegister result);
+
+}  // namespace vs2::game
+
+#define VS2_GAME_FUNCTION(address, symbol, native)                                            \
+    namespace vs2 {                                                                           \
+    void symbol(Sh4Ctx* c) {                                                                  \
+        ::vs2::game::run_rewrite(c, address, symbol##_orig, ::vs2::game::call_native<native>, \
+                                 #symbol, ::vs2::game::result_register(native));              \
+    }                                                                                         \
+    }

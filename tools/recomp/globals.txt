@@ -1,0 +1,16 @@
+# Named global variables and tables of the game, for the generated code's
+# comments (a literal-pool load of one of these addresses is annotated with
+# its name). Format: <address> <identifier> <description>.
+0c18a8b4 gfx_viewport_width graphics library: viewport width (float; 640 on the Dreamcast)
+0c18a8bc gfx_viewport_x0 graphics library: viewport left edge (float)
+0c18b100 math_arctan_table atan(i / 15000) as 16-bit binary angles, i = 0..15000
+0c19f5f0 asset_name_table the engine's asset table: const char* names[705]
+0c1ad308 gfx_matrix_stack graphics library matrix stack: depth, capacity (int16), base, top
+0c1ad538 gfx_screen_matrix screen-space matrix (element 0 = horizontal scale)
+0c1c1e98 task_current_scheduler current task scheduler (task manager record)
+0c1c1e9c task_previous_scheduler previous task scheduler
+0c29e1a0 goal_record the last goal's record (ball-touch event list) built for the replay
+0c2e486c goal_of_the_day_best best goal score of the day
+0c2e4878 goal_points score of the last goal (0..999)
+0c2e48bc goal_type classification of the last goal
+0c349f25 vmu_scan_slot_index memory-card scan: slot index byte (also used by the maple service)

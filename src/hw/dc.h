@@ -1,0 +1,66 @@
+// Native replacement for the Dreamcast hardware the game talks to.
+#pragma once
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include "sh4ctx.h"
+
+namespace vs2 {
+
+constexpr uint32_t kRamSize = 16u << 20;
+constexpr uint32_t kVramSize = 8u << 20;
+constexpr uint32_t kAramSize = 2u << 20;
+constexpr uint64_t kCpuHz = 200000000ull;
+constexpr uint64_t kCyclesPerFrame = kCpuHz / 60;
+
+extern uint8_t* g_vram;     // 64-bit-path layout (what the PVR reads textures from)
+extern uint8_t* g_aram;
+
+// logging ----------------------------------------------------------------
+extern int g_logLevel;      // 0 quiet, 1 info, 2 mmio, 3 trace
+#define LOGI(...) do { if (vs2::g_logLevel >= 1) { std::fprintf(stderr, __VA_ARGS__); std::fputc('\n', stderr); } } while (0)
+#define LOGM(...) do { if (vs2::g_logLevel >= 2) { std::fprintf(stderr, __VA_ARGS__); std::fputc('\n', stderr); } } while (0)
+
+// unhandled-register census (printed at exit) ------------------------------
+void note_unhandled(const char* kind, uint32_t addr, uint32_t val, int size, bool write);
+void print_unhandled();
+
+// interrupts ---------------------------------------------------------------
+void holly_raise_nrm(int bit);
+void holly_raise_ext(int bit);
+void holly_clear_ext(int bit);
+int  irq_pending_level(uint32_t* intevt);   // highest-priority request, 0 = none
+void sh4_raise_exception(Sh4Ctx* c, uint32_t vector_offset, uint32_t intevt, uint32_t resumePc);
+
+// timing ---------------------------------------------------------------------
+void hw_advance(uint64_t cycles);  // run timers / scanline events up to cpu.cycles
+void tmu_update();
+void hw_idle();     // skip ahead to the next scanline / scheduled event
+
+// subsystems -------------------------------------------------------------------
+uint32_t holly_read(uint32_t a, int size);
+void holly_write(uint32_t a, uint32_t v, int size);
+uint32_t pvr_read(uint32_t a);
+void pvr_write(uint32_t a, uint32_t v);
+void ta_write_block(const uint8_t* p32);          // 32-byte TA FIFO block
+void ta_texture_write(uint32_t addr, const uint8_t* p, uint32_t len);
+uint32_t aica_read(uint32_t a, int size);
+void aica_write(uint32_t a, uint32_t v, int size);
+void maple_dma(uint32_t table);
+uint32_t vram32_to_64(uint32_t off32);
+
+// BIOS / disc --------------------------------------------------------------
+bool disc_open(const std::string& path);
+bool disc_read(uint32_t lba, uint32_t count, uint8_t* dst);
+void bios_install(Sh4Ctx* c);
+bool bios_is_hle(uint32_t pc);
+void bios_call(Sh4Ctx* c, uint32_t pc);
+
+// frame hooks (frontend) ---------------------------------------------------
+void pvr_start_render();
+extern uint64_t g_frames;
+extern bool g_widescreen;
+extern float g_wideVisW;
+extern bool g_quit;
+
+}  // namespace vs2

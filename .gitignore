@@ -1,0 +1,47 @@
+# --- Sega's copyrighted game data: never commit ---------------------------------------------------------------------
+extract/
+*.cdi
+*.gdi
+*.chd
+*.iso
+*.cue
+*.bin
+!tools/**/*.bin
+1ST_READ.BIN
+IP.BIN
+SNDDRV.BIN
+
+# --- Everything generated from the user's disc ---------------------------------------------------------------------
+# (embedded program image, recompiled game and sound driver, asset database, interpreter tables)
+gen/
+
+# --- Build trees, scratch space -----------------------------------------------------------------------------------
+build*/
+work/
+compile_commands.json
+CMakeCache.txt
+CMakeFiles/
+*.o
+*.a
+*.so
+*.obj
+
+# --- Runtime output: captures, saves, logs ---------------------------------------------------------------------------
+*.png
+*.wav
+*.raw
+*.log
+seeds.txt
+vmu_*.bin
+
+# --- Tooling ----------------------------------------------------------------------------------------------------------
+__pycache__/
+*.pyc
+.venv/
+venv/
+.vscode/
+.idea/
+.cache/
+*.swp
+*~
+.DS_Store

@@ -1,0 +1,156 @@
+// Texture bookkeeping of the graphics library: the index bitmap, the slot
+// table and the entry table.
+//
+// All of it lives in fixed globals of the library; they are named below.
+#include "abi.h"
+#include "gfx/records.h"
+#include "guest.h"
+
+namespace vs2::game::gfx {
+namespace {
+
+// --- Library globals ---------------------------------------------------------
+
+// Bank id currently selected for texture allocation.
+constexpr uint32_t kActiveTextureBank = 0x0C1BED3C;
+
+// Texture index bitmap: a pointer to `kTextureBitmapWords` 32-bit words, one bit per texture index.
+constexpr uint32_t kTextureBitmapPointer = 0x0C1ABFE0;
+constexpr uint32_t kTextureBitmapWords = 0x0C18A604;
+constexpr uint32_t kBitsPerBitmapWord = 32;
+
+// Texture slot table: pointer to the array and its length. Slots are 60 bytes;
+// +40, +44 and +56 are reset by tex_slots_setup, +48/+52 hold the two attribute
+// words that tex_get_slot_attr merges into a texture descriptor.
+constexpr uint32_t kSlotTablePointer = 0x0C1BE578;
+constexpr uint32_t kSlotTableCount = 0x0C1BE57C;
+constexpr uint32_t kSlotCounterB = 0x0C1BED34;  // cleared together with kActiveTextureBank; no other use seen here
+constexpr uint32_t kSlotStride = 60;
+constexpr uint32_t kSlotFieldA = 40, kSlotFieldB = 44, kSlotFieldC = 56;  // reset to -1, 0, -1
+constexpr uint32_t kSlotAttrLow = 48, kSlotAttrHigh = 52;
+
+// Default attribute words (same layout as a slot at +48/+52, at 0x0C1ABFE4 + 48).
+constexpr uint32_t kDefaultAttrBlock = 0x0C1ABFE4;
+
+// Texture descriptor words that receive the slot attributes.
+constexpr uint32_t kDescriptorLow = 8, kDescriptorHigh = 12;
+constexpr uint32_t kDescriptorLowKeep = 0xFFFFFFC0u;   // low word: the low 6 bits are replaced
+constexpr uint32_t kDescriptorHighKeep = 0xF8000000u;  // high word (default path): the low 27 bits are replaced
+
+// Entry table header (count and table pointer) and a second small block that is zeroed at setup.
+constexpr uint32_t kEntryTableHeader = 0x0C20E180;
+constexpr uint32_t kEntryTableCountHalf = 4;
+constexpr uint32_t kEntryTablePointer = 24;
+constexpr uint32_t kEntrySize = 8;
+constexpr uint32_t kEntryBlockToClear = 0x0C1AC020;  // four halfwords
+constexpr uint32_t kEntryBlockHalfwords = 4;
+
+// Context pointer for texture allocation.
+constexpr uint32_t kTextureAllocContext = 0x0C18A60C;
+
+}  // namespace
+
+// Selects the bank used by later texture allocations.
+void tex_set_active_bank(uint32_t bank) { store<uint32_t>(kActiveTextureBank, bank); }
+
+// Finds the first clear bit of the texture bitmap, sets it and returns its index; -1 when the bitmap is full.
+int32_t tex_alloc_index() {
+    const int32_t words = load<int32_t>(kTextureBitmapWords);
+    for (int32_t word = 0; word < words; ++word) {
+        const uint32_t wordAddress = load<uint32_t>(kTextureBitmapPointer) + 4 * word;
+        const uint32_t bits = load<uint32_t>(wordAddress);
+        if (bits == 0xFFFFFFFFu) continue;
+        uint32_t mask = 1;
+        int32_t bit = 0;
+        while (bits & mask) {
+            mask <<= 1;
+            ++bit;
+        }
+        store<uint32_t>(wordAddress, load<uint32_t>(wordAddress) | mask);
+        return word * static_cast<int32_t>(kBitsPerBitmapWord) + bit;
+    }
+    return -1;
+}
+
+// Clears the bitmap bit of a texture index (negative indices are ignored).
+void tex_free_index(int32_t index) {
+    if (index < 0) return;
+    const uint32_t mask = 1u << (index & (kBitsPerBitmapWord - 1));
+    const uint32_t wordAddress = load<uint32_t>(kTextureBitmapPointer) + 4 * (index >> 5);
+    store<uint32_t>(wordAddress, load<uint32_t>(wordAddress) & ~mask);
+}
+
+// Maps a power-of-two texture size 8..1024 to its code 0..7; any other value is returned unchanged.
+int32_t tex_size_to_code(uint32_t size) {
+    constexpr uint32_t kSmallest = 8, kLargest = 1024;
+    if (size < kSmallest || size > kLargest || (size & (size - 1)) != 0) return static_cast<int32_t>(size);
+    int32_t code = 0;
+    for (uint32_t s = kSmallest; s < size; s <<= 1) ++code;
+    return code;
+}
+
+// Merges the attribute words of slot `slot` into the texture descriptor at `descriptor`:
+// the low word keeps its upper 26 bits, the high word is replaced.
+void tex_get_slot_attr(uint32_t descriptor, uint32_t slot) {
+    const uint32_t entry = load<uint32_t>(kSlotTablePointer) + slot * kSlotStride;
+    const uint32_t low = load<uint32_t>(descriptor + kDescriptorLow) & kDescriptorLowKeep;
+    const uint32_t attrHigh = load<uint32_t>(entry + kSlotAttrHigh);
+    const uint32_t attrLow = load<uint32_t>(entry + kSlotAttrLow);
+    store<uint32_t>(descriptor + kDescriptorLow, low | attrLow);
+    store<uint32_t>(descriptor + kDescriptorHigh, attrHigh);
+}
+
+// Registers the slot table (`count` slots of 60 bytes) and marks every slot unused.
+void tex_slots_setup(uint32_t table, int32_t count) {
+    store<uint32_t>(kSlotTablePointer, table);
+    store<int32_t>(kSlotTableCount, count);
+    store<uint32_t>(kSlotCounterB, 0);
+    store<uint32_t>(kActiveTextureBank, 0);
+    for (int32_t i = 0; i < count; ++i) {
+        const uint32_t slot = table + kSlotStride * i;
+        store<int32_t>(slot + kSlotFieldA, -1);
+        store<int32_t>(slot + kSlotFieldB, 0);
+        store<int32_t>(slot + kSlotFieldC, -1);
+    }
+}
+
+// Same merge as tex_get_slot_attr, but from the default attribute block, and
+// the high word keeps its upper 5 bits.
+void tex_apply_default_attr(uint32_t descriptor) {
+    const uint32_t low = load<uint32_t>(descriptor + kDescriptorLow) & kDescriptorLowKeep;
+    const uint32_t high = load<uint32_t>(descriptor + kDescriptorHigh) & kDescriptorHighKeep;
+    store<uint32_t>(descriptor + kDescriptorLow, low | load<uint32_t>(kDefaultAttrBlock + kSlotAttrLow));
+    store<uint32_t>(descriptor + kDescriptorHigh, high | load<uint32_t>(kDefaultAttrBlock + kSlotAttrHigh));
+}
+
+// Registers an entry table of `count` 8-byte entries at `table`, marks every entry free and clears the small
+// block at kEntryBlockToClear.
+void tex_entry_table_init(uint32_t table, uint32_t count) {
+    constexpr uint16_t kFree = 0xFFFF;
+    store<uint32_t>(kEntryTableHeader + kEntryTablePointer, table);
+    store<uint16_t>(kEntryTableHeader + kEntryTableCountHalf, static_cast<uint16_t>(count));
+    for (uint32_t entry = table; count != 0; --count, entry += kEntrySize) {
+        const TextureEntry record(entry);
+        record.set_link_0x06(kFree);
+        record.set_link_0x00(kFree);
+        record.set_byte_0x02(0xFF);
+        record.set_half_0x04(0);
+        record.set_byte_0x03(0);
+    }
+    for (uint32_t i = 0; i < kEntryBlockHalfwords; ++i) store<uint16_t>(kEntryBlockToClear + 2 * i, 0);
+}
+
+// Stores the context pointer used by texture allocation.
+void tex_set_alloc_context(uint32_t context) { store<uint32_t>(kTextureAllocContext, context); }
+
+}  // namespace vs2::game::gfx
+
+VS2_GAME_FUNCTION(0x0C0250D0, tex_set_active_bank, game::gfx::tex_set_active_bank)
+VS2_GAME_FUNCTION(0x0C025230, tex_alloc_index, game::gfx::tex_alloc_index)
+VS2_GAME_FUNCTION(0x0C0252B0, tex_free_index, game::gfx::tex_free_index)
+VS2_GAME_FUNCTION(0x0C025370, tex_size_to_code, game::gfx::tex_size_to_code)
+VS2_GAME_FUNCTION(0x0C025410, tex_get_slot_attr, game::gfx::tex_get_slot_attr)
+VS2_GAME_FUNCTION(0x0C025440, tex_slots_setup, game::gfx::tex_slots_setup)
+VS2_GAME_FUNCTION(0x0C0255E0, tex_apply_default_attr, game::gfx::tex_apply_default_attr)
+VS2_GAME_FUNCTION(0x0C025630, tex_entry_table_init, game::gfx::tex_entry_table_init)
+VS2_GAME_FUNCTION(0x0C0258D0, tex_set_alloc_context, game::gfx::tex_set_alloc_context)

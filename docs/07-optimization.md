@@ -1,0 +1,110 @@
+# Fully native build and optimization
+
+## What "fully native" means here
+
+| criterion | status |
+|---|---|
+| All game code runs as compiled C++ (no interpreter, no JIT, no CPU emulation) | done: `vs2` contains no interpreter (`nm` shows no `interp_*` symbols); a code path the recompiler missed stops with a clear message and is recorded for the next `./build.sh` |
+| The disc supplies only assets | done: the boot block (`IP.BIN`) and the program image (`1ST_READ.BIN`) are embedded in `vs2` at build time (`tools/embed_image.py` → `gen/image/`). The sound driver runs as recompiled native code; the game still uploads `SNDDRV.BIN` from the disc into sound RAM like any other data file, and the runtime starts the native driver once that upload matches the built-in copy |
+| Hardware the game talks to is native code | done: video (TA → OpenGL), sound chip and its DSP, BIOS, GD-ROM, controller/VMU are hand-written C++ |
+| Interpreter kept only as a development oracle | `vs2_headless` (boot trace during `./build.sh`) and `vs2_interp` |
+
+The recompiled code still reads the program's own data (tables, constants,
+initial values) from the program image in RAM, exactly as on the Dreamcast —
+that is data, not code being executed.
+
+## Measuring
+
+`tools/bench.sh` runs the game unthrottled from fixed save data with scripted
+random input, so runs are deterministic:
+
+```
+tools/bench.sh bench   <cdi>          # ms/frame in a menu window and a match window
+tools/bench.sh ab      <cdi>          # A/B two binaries (VS2_BIN_A/B) or env sets (VS2_A/B), best of N
+tools/bench.sh oracle  <cdi> <dir>    # screenshots + raw audio, sha256 in <dir>/hashes.txt
+tools/bench.sh profile <cdi>          # sampling profile (tools/prof_report.py)
+```
+
+Every optimization below that must not change behaviour was checked against
+the oracle: identical screenshot and audio hashes, byte for byte (16:9 by
+default; 4:3 and `--original` were also compared for the renderer changes via
+`VS2_ORACLE_ARGS`). The machine
+used for development has other load, so comparisons are A/B best-of-4 runs.
+
+## Changes and measured effect
+
+Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):
+
+| change | where | effect |
+|---|---|---|
+| render-done wait no longer spins: the clock jumps to the next scanline/event | `src/port/idle.cpp`, `hw_idle()` | real-time CPU 42% → 30% of one core |
+| DSP (reverb) microprogram decoded once, re-decoded only when rewritten | `src/hw/aica.cpp` | menus −17% |
+| DSP normalization via count-leading-zeros (exhaustively verified) | `src/hw/aica.cpp` | small |
+| envelope rates from precomputed tables instead of a division per voice per sample | `src/hw/aica.cpp` | small |
+| store-queue writes and `pref` inline (vertex data path to the TA) | `src/cpu/sh4ctx.h`, `src/hw/mem.cpp` | `write_any` 5% → 0 |
+| texture cache validated by a global VRAM/palette epoch | `src/platform/gl_renderer.cpp`, `src/hw/mem.cpp` | ~1% |
+| environment lookups hoisted out of per-batch / per-interrupt paths | renderer, interrupt path | −3% |
+| static FPU mode in generated code: single precision only (enforced at the one place PR can change) and a register-resident FPSCR.SZ mirror | `tools/recomp/sem.py`, `tools/recomp/recomp.py`, `set_fpscr` | −6.5% |
+| generated code at `-O2` (was `-O1`) | `CMakeLists.txt` | ~1% (build ~4 min) |
+| GL: sampler objects instead of 5 texture-parameter calls per batch; redundant-state filter | `src/platform/gl_renderer.cpp` | −2.6% (plus driver-thread time) |
+
+**Real-time play** (60 fps, 16:9, 4x MSAA, 40 s from boot into a match):
+CPU time went from 16.8 s (42% of one core) to 9.2 s (23%), with identical
+images and audio. A full `./build.sh` from a clean tree takes ~7 minutes on 16
+cores and reproduces the oracle exactly.
+
+Tried, measured, reverted (each slower, so not kept):
+
+| experiment | result |
+|---|---|
+| branch-free DSP (selects instead of branches) | +2.6%: the branch predictor handles the fixed 88-step program well |
+| force-inlining the memory accessors into generated code | +3%, binary 37 → 49 MB, build time doubled: instruction-cache pressure |
+| FPU registers held in C locals in generated code | +2.4%: the compiler already keeps these values well; the transform loop is bound by its memory accesses |
+| per-function specialization of the five model drawers (entry mode SZ=0 known: FPU registers in locals, mode branches resolved at compile time, generic copy behind a guard) | −1%, within noise: confirms the drawers are bound by their ~18 memory accesses per vertex, not by FPU emulation; not kept |
+
+## Smoothness (frame pacing)
+
+Average speed was never the problem; even spacing was. Paced by the audio
+callback (1024-sample chunks), frames were shown in bursts: intervals from
+0.5 to 34 ms (σ 9 ms) at an average of 60 fps. Now the display is the clock
+(vsync on ~60 Hz screens, a sleep+spin timer otherwise) and audio follows with
+dynamic rate control. Measured over 8400 frames on a 60 Hz screen: σ 0.06–0.3 ms.
+
+Scene changes upload 50–100 textures in one frame; that frame went from 20.8 ms
+to 12 ms (inside the 16.7 ms budget) via a table-driven twiddle, per-texture
+palette conversion and immutable texture storage (identical pixels).
+
+## Finish line
+
+Optimization is considered complete when (1) every remaining hot spot has
+been measured and either optimized or shown to be inherent work, and (2) the
+game holds an even 60 fps with headroom. Both hold:
+
+* main-thread CPU in a match: **4.2 ms per 16.7 ms frame** (unthrottled
+  benchmark, was 7.4 ms); real-time play uses ~1.5% of the 16-thread CPU;
+* frame pacing σ < 0.3 ms over 8400 frames; scene changes stay inside budget;
+* every remaining item below was attacked and measured.
+
+Final measurement (2026-11-20, this build, machine load average ~3):
+`tools/bench.sh bench` (16:9, 4x MSAA, unthrottled) menus 5.7 ms / match 6.5 ms
+of main-thread CPU per frame (7.3 / 7.6 ms at the start of the optimization
+work); real-time play on the 60 Hz display over 8700 frames: mean interval
+16.665 ms, σ 0.31 ms, 6 intervals over 18 ms (all from frames delayed by
+other processes: median frame work 5.4 ms, p99 11 ms).
+
+## Where the remaining time goes, and why it stays
+
+| share | what | attempts and result |
+|---|---|---|
+| ~20% | sound chip: 64 voices + reverb DSP (88 steps × 44,100 samples/s) | microprogram pre-decoded, clz normalization, table envelopes (kept); branch-free DSP slower. What remains is the arithmetic itself; going further means a different (non-exact) sound |
+| ~11% | model transform (`0c037b00` and siblings): game code streaming vertices to the TA | specialization removing all FPU-emulation overhead gained 1%: the cost is the data movement the game itself does |
+| ~12% | display list → GPU vertex conversion | linear passes; redundant second vertex upload per frame removed; GL state changes filtered; textures cached by epoch |
+| ~9% | OpenGL driver | sampler objects, state filter, immutable texture storage |
+
+
+## Validating the FPU-mode assumption
+
+`cmake -DCMAKE_CXX_FLAGS=-DVS2_FPSCR_AUDIT` builds an audit binary that records
+the FPU mode every function is entered with. Over 2 × 30,000 frames: PR was
+never set (so single precision is exact), SZ varies between callers (so it
+stays dynamic, mirrored in a local).

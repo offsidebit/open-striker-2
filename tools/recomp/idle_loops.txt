@@ -1,0 +1,9 @@
+# Loops in which the game waits for something the hardware does over time
+# (an interrupt, a DMA, a peripheral answer). In the synchronous timing model
+# (VS2_TIMING_SYNC) their back-edge is where emulated time passes; with exact
+# timing they are ordinary safe points. Found with VS2_SPIN_LIMIT/VS2_SPIN_TRACE
+# (see docs/06-native-port.md, "Timing").
+#
+# loop head  what it waits for
+0c054a86 ta_drain_queues: TA/texture DMA completion (cleared by the DMA-end interrupt)
+0c11d84e vmu_count_present: slot scan whose index byte (0C349F25) the maple service rewrites until the memory card answers

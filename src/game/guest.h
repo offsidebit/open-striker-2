@@ -1,0 +1,68 @@
+// Typed access to game memory.
+//
+// Game data lives in the emulated 16 MB main RAM and is addressed with 32-bit
+// SH-4 addresses. Rewritten game code reads and writes it through these
+// helpers - never through host pointers - so that every access goes through
+// the same memory map as the recompiled code (hardware registers included).
+//
+// A record in game memory is described by a small view class holding its
+// address, with one accessor per known field:
+//
+//     class Player : public GuestRecord {
+//     public:
+//         using GuestRecord::GuestRecord;
+//         float stamina() const { return load<float>(at(0x48)); }
+//     };
+#pragma once
+#include <cstdint>
+#include <cstring>
+#include <type_traits>
+
+#include "rc_runtime.h"
+
+namespace vs2::game {
+
+template <typename T>
+T load(uint32_t address) {
+    static_assert(std::is_arithmetic_v<T> && sizeof(T) <= 4, "game memory holds 8/16/32-bit values");
+    if constexpr (sizeof(T) == 1) {
+        return static_cast<T>(R8(address));
+    } else if constexpr (sizeof(T) == 2) {
+        return static_cast<T>(R16(address));
+    } else {
+        const uint32_t bits = R32(address);
+        T value;
+        std::memcpy(&value, &bits, sizeof value);
+        return value;
+    }
+}
+
+template <typename T>
+void store(uint32_t address, T value) {
+    static_assert(std::is_arithmetic_v<T> && sizeof(T) <= 4, "game memory holds 8/16/32-bit values");
+    if constexpr (sizeof(T) == 1) {
+        W8(address, static_cast<uint8_t>(value));
+    } else if constexpr (sizeof(T) == 2) {
+        W16(address, static_cast<uint16_t>(value));
+    } else {
+        uint32_t bits;
+        std::memcpy(&bits, &value, sizeof bits);
+        W32(address, bits);
+    }
+}
+
+// Base of a view of a record in game memory.
+class GuestRecord {
+public:
+    explicit GuestRecord(uint32_t address) : address_(address) {}
+    uint32_t address() const { return address_; }
+    explicit operator bool() const { return address_ != 0; }
+
+protected:
+    uint32_t at(uint32_t offset) const { return address_ + offset; }
+
+private:
+    uint32_t address_;
+};
+
+}  // namespace vs2::game

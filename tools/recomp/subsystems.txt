@@ -1,0 +1,27 @@
+# Subsystems the generated code is organised in (gen/recomp/<subsystem>_NN.cpp).
+#
+# A function belongs to the subsystem of its name's prefix (the part before the
+# first '_', or the lower-case head of a camelCase SDK name). Unnamed functions
+# (sub_xxxxxxxx) and unknown prefixes take the subsystem of the nearest named
+# function before them: the linker keeps the functions of one source file
+# together, so neighbours almost always come from the same module.
+# Functions with a camelCase name (kmLoadTexture, buCalcCRC, pdVmsLcdBlt...) are
+# Sega's Katana SDK, identified by exact byte match; they form "sdk".
+#
+# A prefix of the form @START-END places every function in that address range
+# in the subsystem, whatever its name.
+#
+# subsystem  prefixes                                          description
+sdk          -                                                 Sega Katana SDK linked into the game (graphics, disc, peripherals, backup)
+startup      crt                                               C runtime start-up and BIOS boot glue
+engine       task sys irq timer util str rand io file asset gd thunk cpu game mem   engine core: tasks, system services, files, assets, memory, strings
+math         math vec mtx                                      vectors, matrices, trigonometry
+gfx          gfx model tex ta pvr sprite text scene effect pal obj anim km kmi   graphics library: models, textures, sprites, text, tile accelerator
+sound        snd sound voice                                   sound driver interface, music, effects, commentary
+input        pad maple mpdrv pd                                controllers and the maple bus
+save         vmu vmsfs save rtc bu                             memory card (VMU) screens, files and clock
+match        match team goal replay pk stat map slot option menu attract   match flow, teams, goals, replays, menus, attract mode
+player       player ai ball                                    players, team AI and the ball
+camera       camera cam                                        match cameras
+hud          hud                                               on-screen display during matches
+stadium      stadium                                           stadium and crowd
