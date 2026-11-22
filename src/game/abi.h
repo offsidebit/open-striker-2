@@ -122,6 +122,15 @@ R call_game(uint32_t address, A... args) {
     else return static_cast<R>(c->r[0]);
 }
 
+// The safe point the recompiled code keeps on every loop back-edge (RC_CHECK_L): pending interrupt requests and due
+// hardware events are looked at there, and the spin counter that lets polling loops make progress is advanced. A
+// native loop calls it at the original's back-edge (`resumeAddress` = the loop head) when the loop can run while an
+// interrupt request is pending - otherwise the interrupt window closes at a different moment than in the original.
+inline void loop_back_edge(uint32_t resumeAddress) {
+    Sh4Ctx* c = &g_cpu;
+    if (c->pendingIrq | (c->cycles >= g_rcNextEvent) | RC_SPIN_TICK()) rc_events(c, resumeAddress);
+}
+
 // The match context's direction routine (the word at context + 0, math_atan2_fixed): the binary angle of the
 // vector (a, b), in 1/65536 turn. Callers cut it to 16 bits as the originals do (`exts.w` / `extu.w`).
 template <typename A, typename B>

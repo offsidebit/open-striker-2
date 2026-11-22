@@ -153,7 +153,7 @@
 0c0c6708 pk_shootout_after_kick penalty shootout: count the kick, show the marks, decide the next phase
 0c0c7cc0 match_check_golden_goal match: golden/V-goal end-of-match check and announcement
 0c0cbb24 goal_net_update goal net: detect the ball entering the net (flag 0C2DDF50) and drive the net animation
-0c0ce7a8 replay_build_goal_record replay: scan the ball-touch history and build the goal record (event list) at 0C29E1A0
+0c0ce7a8 replay_build_goal_record replay: after a goal, rotate the capture ring, build goal record 0 at 0C29E1A0 (window, settings, up to six ball-touch events from the read-back frames, the goal event), run goal_evaluate_score, choose the replay camera shot (+206) and start frames, and copy the record to its goal slot and the highlight slot
 0c0d7848 goal_evaluate_score goal-of-the-day: classify the goal and compute its 0..999 score; keep the day's best replay
 0c0d8bb0 goal_shot_distance goal score: distance from the shot to where the ball crossed the line
 0c0d8c9c goal_entry_offset goal score: distance of the entry point from the goal-mouth centre (height 1.22, lateral 0)
@@ -524,7 +524,7 @@
 0c03b4d0 asset_parse_wrap_a run the asset block parser 0x0c03b200 repeatedly until its cursor out-parameter is zero; OR of the results
 0c03b630 gfx_apply_part_attributes applies texture attributes to a chain of 80-byte model parts with no table and no flags
 0c03b7a0 gfx_release_part_textures releases the texture slots and indices of a model's parts
-0c03b860 model_emit_entry_primitives vertex emitter of the model drawer, called by gfx_draw_submit with the entry's 12-byte parameter block: transforms each strip with ftrv, tests and clips it and writes the vertices through the store queues (helpers 0C03C280..0C03C36C) (moderate: mechanics read from the code, purpose not verified)
+0c03b860 model_emit_modifier_volume (model, parameter block, cap point r6 = 0 closed volumes / -1 open, volume count r7 = 1 or -1) emits a model's meshes as modifier-volume triangles into the opaque modifier volume list (list table +4) through the store queues: sphere culling, a global parameter per opened volume, strips/triangles cut into 64-byte triangles, near-plane clipping with a cap fan, volume close with the last-polygon parameter; reads the caller's r11 when no volume is opened
 0c03ccb0 str_copy_aligned copy a string, using the fast path when both pointers are word-aligned
 0c03cd00 strcmp C library strcmp (word-at-a-time when both strings are aligned): difference of the first differing signed characters, 0 when equal
 0c03ce68 mem_set_bytes memset: set n bytes to a value, return dst
@@ -951,7 +951,7 @@
 0c075c68 ball_rebound_zone_scan beyond the side line (|z +52| > 38.813) tests |x +44| against five 7-wide zones from 52.2 down in steps of 9 and calls ball_rebound_box(object, 1; 100, 1.315, 38.813) for the first one it is in
 0c075cda ball_rebound_board_zone_b bounce the ball off the advertising boards of zone table B (0C192800)
 0c075da4 ball_rebound_board_zone_c bounce the ball off the advertising boards of zone table C (0C12C1A0), then the strip behind the goal
-0c075f54 ball_zone_mode2_rebound handler for stadium mode 2 in match_step_moving_object: computes six sine/cosine (fsca) zone points and ends with a tail jump to ball_rebound_box
+0c075f54 ball_zone_mode2_rebound stadium mode 2 walls beyond |x| 52.5 or |z| 34: end wall (61.9, depth 7), near-end wall (58.9, depth 35, open for |z| < 14), side wall sections (|x| 6.7..31.7 and 38.15..56.9, depth 42) by tail jump to ball_rebound_box; the slanted segment beside the goal (pivot +-61.79,+-7, yaw +-4205, tilt +-3568) rebounds the step itself
 0c076558 util_noop_0c076558 empty function (return only)
 0c0765c6 util_noop_0c0765c6 empty function (return only), called very often
 0c0765ca snd_queues_reset empties both byte queues then pushes the standard patterns and 14 to both
@@ -1079,15 +1079,15 @@
 0c07f8e8 util_noop_0c07f8e8 empty function (return only), called very often
 0c07f8ec ai_reset_group_record reset a record of 39 items in six groups and rebuild the groups' enabled item lists
 0c07fab4 match_shuffle_table_37 seeds the RNG from the match state and shuffles the 37 signed bytes at record +6142 (every position swaps with a random one)
-0c07fb38 sub_0c07fb38 tentative: player_draw_marker - draw player marker (1780 bytes): sprite/colour via 0c081b8a and related calls
-0c08035c sub_0c08035c tentative: player_draw_marker_alt - variant of player_draw_marker for another display mode
-0c08099c sub_0c08099c tentative: player_draw_body - draw player body for current display state, calls player_draw_marker and 0c08104e
-0c08104e sub_0c08104e tentative: player_draw_limbs - draw limb/body parts of player model from per-frame joint data (2416 bytes)
+0c07fb38 team_select_setup_step set-up page in front of the team selection (group record r4): fades with +13, cursor input (shared repeat counter 0C345FA4) for the entrant count +1 (3..enabled teams in game state 3, else 4/8/16) and the player count +2 (needs both pads), row +5 toggled by up/down in states 2/3, pulsing arrows, numbers and labels; returns 1 on button 4, button 2 sets state 7
+0c08035c team_select_choose_step choosing state of the team selection (group record r4): cursor over the team grid (group +4 / item +5, lists at 0C25ABDC, repeat counter 0C345FA4), button 4 takes the free team under the cursor (team 38 with the hidden code gives team 39) and skips taken teams, button 2 gives back the last choice or leaves (state 2/7), start ends early; opens the confirmation (state 4) when no chooser is left; tail-jumps to the grid step 0C08104E
+0c08099c team_select_screen_step team selection screen state machine (group record r4, state byte +0): 0 entry step 0C07FB38 until done, 1/2 open/close over +13 frames, 3 choosing step 0C08035C with the button legend, 4/5 yes/no confirmation dialog (button 2 backs out and gives the team back), 6 fade-out then random untaken teams for the remaining entrants; returns 1 when over
+0c08104e team_select_grid_step team grid of the team selection (group record r4): rows of the cursor group teams (taken/free/cursor sprites 0C12D838..0C12D928) with entrant marks, cursor and group arrows, flag asset load (group 29) + pal_flush when the team under the cursor changes, region panel, group title and tabs, chooser counter; in game states 2/3 the remaining-entrant numbers via 0C080FF0 (second by tail jump); outside states 3..6 a dimmed overview
 0c081b8a hud_draw_number_alpha draw a one- or two-digit number on the 8-pixel grid with hud_draw_sprite_alpha (digit table by flag, given opacity)
 0c084988 rank_words_descending writes the dense descending rank of each of n signed words into a parallel array
 0c084acc ai_reset_option_record clears an option record and lists the ten options whose mask is zero or shared with the match flags
 0c085368 group_simulate_match simulates a group match between two team codes from their strengths and writes both three-byte results (goals for, goals against, outcome)
-0c0855fa sub_0c0855fa tentative: ball_check_pass_target - check pass/bounce target from char codes 'p' and team arrays
+0c0855fa match_set_up_sides (first cell, second cell, swap flag, mode): seeds rand from the clock record +44, decides the exchange of the cells (both p: none; none p: +8=1, larger mark first; one p: +8=0, tested cell first or second by mode 1 and 0C2DA628+2 / clock +8), writes the flag, sets each side words from its team code (38/39 draw a team (other code + rand%36)%37), slot values and transitions, and draws the random words 0C2C023C/0C2C0240 when +44/+80 is 37
 0c085a70 player_clear_listed_flags clears byte +14 of each of the 22 records whose addresses are listed from +108 in the current object; returns 0
 0c085a8c match_slot_transition_apply for a side pair (match_side_pair) reads slot states (match_get_slot_state), checks match_slot_state_allows and stores the new state bytes +7/+10 from the 0C1359B2 table, then match_settle_slot_transitions and mode_set_entry_state
 0c085cd8 side_controller_class capability class word of the port summary of a side (0, 1, or 2 = port 0 then port 1); tail-calls the panel 0C114058 when it is -2 (unsupported)
@@ -1692,8 +1692,8 @@
 0c0d1b8c replay_record_address address of the kind 0..4 record of a capture frame (16-frame 0x300-byte blocks; frames >= 10000 in the second buffer)
 0c0d1da0 match_side_can_score side that may score from the record slots, state and ball side
 0c0d2000 ball_follower_update update a player-like record and place it over the ball (its offset, height followed while the ball is up)
-0c0d2ab8 sub_0c0d2ab8 tentative: player_init_slot_0c0d2ab8 - initialises a player slot and sets its fields
-0c0d2e6c sub_0c0d2e6c tentative: gfx_transform_slots_0c0d2e6c - transforms a list of points with the matrix bank
+0c0d2ab8 player_init_goal_replay_slot Clears a player and picks its action code from the match phase for the goal replay and result screens, rebuilds all player parts when the replayed goal flags change
+0c0d2e6c camera_clock_keyframe_path moves the camera record (position +0, look-at +24) through the key views at 0C193214 by the display clock 0C29E19E (blends from a saved view at 0C2854A8, holds), sets the hold byte +232 and three context flags, and runs an eased swing on the +236 timer outside the scripted windows
 0c0d3480 camera_replay_shot_step replay camera director, once a frame in camera state 11: places the camera for the shot code (+206, 55-entry table), then in playback (capture mode 5) runs the shot's presentation (rate targets, slow motion, offside line, result sprites) and the timing step (event cursor, playback rate)
 0c0d77c4 replay_note_touch remember a touch index and time while the replay note is idle
 0c0d77de replay_commit_note commit the remembered touch/time and ball floats of the replay note, then mark it taken
@@ -2016,7 +2016,7 @@
 0c0f1790 team_choose_set_piece_taker chooses the set-piece taker for a side record (+8 team, point +36/+40): the point's zone 0..11 (x against team +72 * 21 / +76 * 17.5 / +72 * 10.5 by the mode bytes +60/+61, z against +64/+68 * 20.1 or 9.1 by the side bytes +58/+59) picks a slot from table 0C16E1F4 (row = s8 +8 of the team's 36-byte entry in the context +12 record); an unavailable player (AI +15 == 1) is replaced by up to three fallback columns (zones 0..4) or the nearest available player within 500; the team's first slot (+4) when the setup team (+35) is this team or the point is central and deep (mode byte 3); result in team +792, then team_find_nearest_excl1 -> side byte +340
 0c0f1b50 ball_dist_from_point distance from a point (+0x1c/+0x20) to the ball position at 0x3898 record, sqrt when large
 0c0f1bfc set_piece_clear_spot_area (event): keeps both teams' outfield AI direct/held points on the pitch and moves direct points within 11.15 of the set-piece spot to fixed positions (clock state 8) or radially out to 11.15, skipping takers and flagged players
-0c0f205e sub_0c0f205e tentative: player_action_scan_pair - scan a pair of teams for an action candidate (812 bytes)
+0c0f205e player_pair_nearest_players Pairs each first-team player of a scan record with the nearest free second-team player and moves that player one unit toward the first team target point
 0c0f23ba player_clamp_angle_idx extrapolates +0x3e by twice its change towards +0x3c unless the change disagrees with the sign of +0x1c * +0x20
 0c0f2418 player_mark_side_slots marks a side's slots when a set-piece sequence starts (side, mode byte): slots +324 in state 1 (any state > 0 with a non-zero mode; state 2 only when the point +36/+40 is more than 20 from the team's goal, team +72 * 52.5) get state 7 and code +341 = 6 (mode 1) or 1; with a non-zero mode the +9 team's players nearest to the ball (team_find_nearest_member) and to context +20 record +88 (team_find_nearest_excl1) get codes 14 and 10 when their slot is marked
 0c0f25f8 player_store_pos_xy store x/y into +0x1c/+0x20 and copy them to globals 0x3964/0x3968
@@ -2024,9 +2024,9 @@
 0c0f295c team_clear_slot_arrays set the 11 words at +0x118 to 0 and the 11 words at +0xec to -2
 0c0f2990 player_action_record_event stores the event offsets of an action in the team record (+456..+468) and sets latch +185
 0c0f2a02 player_action_event_offset x/z event offsets of an action code from table 0x0c16e060 scaled by facing sign and team size
-0c0f2a88 sub_0c0f2a88 tentative: player_update_all_actions - main action dispatcher for the current frame (1776 bytes), calls 0c0f32a8 and friends
-0c0f32a8 sub_0c0f32a8 tentative: player_action_resolve_pass - resolve a pass action (1102 bytes) via 0c0e4ef8 and the team slot table
-0c0f3774 sub_0c0f3774 tentative: player_action_resolve_shot - resolve a shot action (862 bytes) using the world records and 0c1099aa
+0c0f2a88 set_piece_update_actions Per-frame update of a set-piece scan record: limits the spot, picks heading, lane and run, resets slot tables and prepares both teams players
+0c0f32a8 player_action_assign_points gives a player its part in the team action record: taker points, waiting point in front of the goal, designated side point, step target, event entry or rolled slot state
+0c0f3774 player_action_support_point direct/held point of a player the team play byte hands to the action: per-level support x, step-axis z, kept 11.15 from the spot, pushed out of the shot cone for deep spots
 0c0f3b20 sub_0c0f3b20 tentative: player_action_trajectory - build the player's trajectory samples (2024 bytes), calls 0c0f54a6 and 0c0f43b6
 0c0f43b6 player_copy_vel_from_track copies the +148/+192 velocity pairs of a slot into a team-mate AI record (+456..+468)
 0c0f5162 player_check_slot_team 1 when the player named by slot byte +0x154 has the given team byte (+0x0e)
@@ -2050,7 +2050,7 @@
 0c0f742c player_set_speed_by_distance sets the speed float +72 of a record from the distance to a point (50 up to 10, ramps, 90 beyond)
 0c0f755c player_update_timer_state per-frame update of a player's timer record: charge float, run flag and frame counter
 0c0f76da player_check_kick_id_table classifies player speed into band 1..6 (10 for special ids) stored at +88
-0c0f77c0 sub_0c0f77c0 tentative: player_pose_update - update a player's pose and animation blend (1200 bytes)
+0c0f77c0 player_kick_aim_heading sets the kick record heading: ball-to-aim direction clamped to the action turn, steered by the goal posts and the team limits
 0c0f7d22 util_lerp_u16_by_ratio (a*(p1-p2) + b*p2) / p1 as a 16-bit value (linear interpolation)
 0c0f7d46 match_player_rating rating -3..8 of a player from its speed tier, side-line penalty, partner distance and a pseudo-random spread
 0c0f7e9a player_turn_limits turn limits (16-bit angles) of an animation by code/kind, side and variant (stack arguments), written through two pointers
@@ -2058,7 +2058,7 @@
 0c0f8188 player_may_go_for_ball 1 when the player may go for the ball (side mark, owner flags, match-state slot and touch tests)
 0c0f85bc player_heading_within_goal_posts (player, heading, &out, margin): 1 when heading lies between the headings to the second and first post of the player's team goal (team +64/+68 * 3.66, x +752); else 0 with *out = second post - margin (below) or first post + margin (above)
 0c0f8660 player_reset_when_idle reset idle flags +8/+0xc/+0x14 and call 0c0f5790 (very hot)
-0c0f86fc sub_0c0f86fc tentative: player_update_zone_state - update the zone state of a player from the team record and the 0x34 field (1552 bytes)
+0c0f86fc player_kick_adjust_flight chooses the kick curve side (+89) and shapes the flight: curve, speed, pitch or heading by power for passes and crosses, curve turn for shots
 0c0f8dd8 kick_steering steers the kick record heading, spin and accumulators towards the kick angle using a per-kind rate table (kinds 4, 5, 6, 10)
 0c0f9166 player_speed_factor return a speed factor from the float at world +0xfc vs a threshold
 0c0f91d4 player_clear_record zeroes a 42-byte AI record (words, halves and six floats)
@@ -2269,7 +2269,7 @@
 0c10aa1c rand_float_abs return the absolute value of the random 16-bit word scaled to a float unit
 0c10aa64 match_reset_game_state clear the game-state globals around 0c35dec0 and 0c35d8a8 at game start (0c35dec0 = 1, 0c35deb6 = 0xff)
 0c10aabc match_vmu_select_screen select the VMU screen for the match phase (sub-mode/event for phase 3), restart its state on a change, draw it via sub_0c10bff0
-0c10ac64 match_vmu_banner_digits splits counters with rt_unsigned_div/mod by 10, 12, 3, 5 into digit values and writes digit blocks (1536/1728) into the 0C35D8B4 text buffer through sub_0c10ca8c and cell_grid_apply_block_mode; called by match_animate_banner_text
+0c10ac64 match_vmu_banner_digits memory card LCD score screen after a goal: per side an icon (bitmap 192*(icon/12+10)) and the score up to 99, the scoring side (0C35DEBC) in large digits (bitmap 1536) with a blinking bar (cell_grid_apply_block_mode), the other in small digits (1728), into the 0C35D8B4 text buffer
 0c10b0f6 match_animate_banner_text one frame of the banner text animation (stage 0 counts the row up, stage 2 gated by a byte)
 0c10b270 match_vmu_timeline_frame one frame of a timed text screen: frame counter 0C35D8AC compared with 360 and 278, entry bytes from the table at 0C17B5F8 selected by byte 0C35DEBA, drawing text blocks with sub_0c10ca8c / sub_0c10c73e; called by the VMU LCD driver 0c10bff0
 0c10b70a match_bounce_text_step one frame of the damped-bounce animation of text block 18048 (frame counter 0C35D8B0)
@@ -2418,9 +2418,9 @@
 0c11dd38 save_checksum_compute compute 16-bit checksum of 0x88C-word block at DAT_0C2DBD9C into DAT_0C2DCEB4
 0c11dd78 save_checksum_verify verify checksum of save block at DAT_0C2DBD9C
 0c11dd9e save_check_valid verify save checksum and DAT_0C349F2C flag
-0c11ddec vmu_save_flow_step per-frame save flow: build VS2_DATA.CNF image (4380 bytes) with file header, checksum, RTC fields
+0c11ddec vmu_screen_transition_step memory card screens: fades the curtain sprite and, once it is down, carries out the pending request (choice byte) for the calling screen (5..12): saves, file reads, phase changes
 0c11e2d6 vmu_screen_step per-frame memory-card screen: input, slot refresh, present counts, draw panel/slot list, save flow
-0c11e920 vmu_flow_phase_step per-frame memory-card flow step with a phase param: input, banners, save/verify, sounds (moderate: mechanics read from the code, purpose not verified)
+0c11e920 vmu_card_sync_step memory card check of the menu scenes: finds VS2_DATA_CNF, reads it, merges it with the current settings and writes it back when they differ; returns the end code on the call after it ends
 0c121f58 vmu_card_slots_init clears the eight card slot records and registers handler 15 for them (tail jump)
 0c121f86 vmu_get_slot_record return memory card slot record pointer for index (stride 0x4C at 0C34E548)
 0c1220d2 ta_guarded_call wrapper: call sub_0c022fa4 (TA-guarded helper) with the same arguments
@@ -2649,3 +2649,35 @@
 0c0d1f9e math_fsca_cos cosine of a binary angle (fsca)
 0c0d1fb4 math_fsca_sin_scaled (angle, scale): scale * sine of a binary angle (fsca)
 0c0d1fce math_fsca_cos_scaled (angle, scale): scale * cosine of a binary angle (fsca)
+0c060920 ai_attempt_timed_contact_action action attempt run instead of ai_attempt_zone_cell_action when the side slot byte +45 is set: dispatches kind 5/6 on the offset zone cell pair, then times the apply by the controller tick against the object contact frame (weight scale (contact-1)/(frames-1) rounded up to 1/100, capped at 1.9); returns 1
+0c085e68 match_intro_screen_step one frame of the pre-match intro screen (screen record r4): gives the sides their cells (opponent marked p) via assign_match_sides, draws panel, mode title, side rows, zooming banner 20854 and fade 17856; frame byte +7 waits at 30 for the side confirm button; returns 1 after frame 51
+0c085090 model_ring_select_step one frame of the model-ring selection screen (ring record r4): side (or 2 when 0C2DA628+2 > 1), shared auto-repeat counter 0C345FA4, camera set-up and look-at, turn offset easing, front item spin, button 4 starts the closing fade, bits 6/7 turn the ring by one item (sound 293), draws the ring and the fade; returns 1 after fade frame 20
+0c086176 rating_screen_draw draws the rating screen closing a run of matches (totals over the team statistics rows, grade from the level meter, weakest-figure remark, fades, button wait at frame 80); returns 1 when its frame counter passes 113 after updating the saved flags or counter
+0c0866a0 rating_screen_pick_reward before the rating screen (four rows played): averages the side's first four team statistics rows into row 4 for the level meter, zeroes it again, and picks the first unearned reward bit from the grade (improved by the saved counter / 5); counts runs without a reward
+0c0868b6 bracket_draw seeds the random generator from the match state, shuffles the first count team cells and lays them out in the slot record's bracket tables (+12 first round, +44 quarter-finals, +60 semi-finals) for 4, 8 or 16 teams, setting the start round bytes +3/+4
+0c0876d0 bracket_screen_step one frame of the knockout bracket screen replay: draws the bracket, animates the shown match's winner moving on over 160 frames and advances match/round up to the played position, where it waits for button 4 (step 1) or marks the screen done past the final
+0c087da2 bracket_screen_run knockout bracket screen by step (+7): 0 replay (bracket_screen_step), 1 jumps to the match-start step 0C087A14, else draws the bracket and fades out, returning 1 after frame 100
+0c088fb8 bracket_draw_path draws one cell's path in a knockout bracket round: the layout's piece list for the cell's parity (20-byte {x, y, w, h} pieces), mirrored for the right half and offset per pair, as lit (18747, /2) or plain (17861, /8) sprites at the given opacity
+0c089b88 group_table_draw group menu lower panel: one group's cross table (teams ordered by group position, column/row boxes, team icons, goal difference, points and each pairing's outcome sprite via tournament_pairing_outcome), placed from 8 * (column, row)
+0c03c280 modifier_volume_take_vertex modifier-volume emitter helper (private registers): transforms the vertex at r14 into fr12..fr15 {depth, x, y, 1/w}, dt r3, locates the next record, T = in front of the near plane (fr1 > depth)
+0c03c2b0 modifier_volume_near_pair_corner modifier-volume emitter helper: near-plane point of the edge fv1-fv2 (times the near z r7) into corner A (r9 even) or C (odd) of the triangle at r6
+0c03c2ec modifier_volume_emit_newest modifier-volume emitter helper: the newest vertex (fv3) divided into corner B, fv1 = fv3, sends the 64-byte triangle (second block first), r6/r5 += 64; entered with SZ=1, leaves SZ=0
+0c03c320 modifier_volume_swap_pair modifier-volume emitter helper (SZ=1 pair moves): fv3 = fv1, fv1 = fv2, first half of fv2 = old fv1 (the caller's delay slot completes the swap)
+0c03c32c modifier_volume_emit_near_newest modifier-volume emitter helper: r6 += 32, near-plane point of the edge fv1-fv3 into corner B, fv1 = fv3, sends the triangle
+0c03c36c modifier_volume_emit_near_pair modifier-volume emitter helper: near-plane point of the edge fv1-fv2 into corner B, sends the triangle (r6 already advanced by 32)
+0c03c3a8 modifier_volume_emit_cap_triangle modifier-volume emitter helper: the held cap point {r2, r8, r7} into corner A (r0 even) or C, sends the triangle
+0c03c3c4 modifier_volume_put_newer modifier-volume emitter helper: fv2 divided into corner A (r0 even) or C, left in fr13..fr15
+0c03c3e0 modifier_volume_emit_older modifier-volume emitter helper: fv1 divided into corner B, sends the triangle (r6 already advanced by 32)
+0c03c400 modifier_volume_put_older modifier-volume emitter helper: fv1 divided into corner C (r0 even) or A, left in fr13..fr15
+0c03c41c modifier_volume_near_newest_corner modifier-volume emitter helper: near-plane point of the edge fv1-fv3 into corner C (r9 even) or A, fv1 = fv3
+0c03c458 modifier_volume_emit_cap modifier-volume emitter helper: the held cap point {r2, r8, r7} into corner B, sends the triangle (r6 already advanced by 32)
+0c0db4dc player_hold_line_step AI state step that sends a player to its own position, or toward its team line point, and always reports state 7
+0c0bd6d4 match_switch_sides Switches the two teams sides: swaps side records, squad side bytes, rebuilds player parts and formations
+0c0b637c player_request_restart_actions Records the restart action request for a player and, in phase 9, requests for the other players of its team
+0c0b6d20 player_request_partner_actions Picks a partner among the nearest team mates and requests actions, a pending action and a team request for the pair
+0c0b1fb0 ball_action_set_launch_vector Fills the launch speed, angle, turn, lift and side fields of a generic ball action record from the ball velocity and the player pose
+0c0bc008 player_probe_to_partner_midpoint Advances the animation probe toward a point near the midpoint between the player and its partner
+0c0f441e player_penalty_setup sets up a penalty action: kind, spot, direction to goal, rolled delay and aim, then places every player and updates the float pairs (tail call)
+0c0f4646 player_penalty_place places one player for a penalty: taker behind the spot, idle players at the front or quarter point, shootout line-up by kicking order
+0c0f4a92 pk_shootout_draw_panel places the penalty shootout panel: per team the name sprite, a stretched filler and an end piece, then both teams kick marks
+0c1218f0 vmu_saved_goals_screen_step memory card screen of saved goals: pick a card, list its goal files into goal records 13.., read one and run its replay

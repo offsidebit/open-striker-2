@@ -194,20 +194,20 @@ Rules that keep a rewrite exact:
 
 | subsystem | functions | run in play | named | rewritten |
 |---|---:|---:|---:|---:|
-| camera | 54 | 22 | 25 | 25 |
+| camera | 55 | 23 | 26 | 26 |
 | engine | 821 | 267 | 315 | 251 |
-| gfx | 914 | 381 | 391 | 350 |
-| hud | 318 | 207 | 211 | 207 |
+| gfx | 918 | 382 | 405 | 353 |
+| hud | 313 | 205 | 210 | 206 |
 | input | 169 | 66 | 79 | 68 |
-| match | 827 | 435 | 436 | 430 |
+| match | 849 | 447 | 446 | 447 |
 | math | 109 | 54 | 58 | 49 |
-| player | 1410 | 892 | 852 | 857 |
-| save | 287 | 116 | 116 | 108 |
+| player | 1388 | 880 | 872 | 874 |
+| save | 287 | 116 | 117 | 111 |
 | sdk | 152 | 29 | 58 | 1 |
 | sound | 84 | 56 | 57 | 49 |
 | stadium | 55 | 30 | 30 | 30 |
 | startup | 4 | 3 | 3 | 0 |
-| total | 5204 | 2558 | 2631 | 2425 |
+| total | 5204 | 2558 | 2676 | 2465 |
 
 Rewritten so far:
 

@@ -23,7 +23,11 @@ void kamui_init_state() {
     for (uint32_t i = 0; i < kEventWords; ++i) store<uint32_t>(kEventBlock + 4 * i, 0);
     store<uint32_t>(kWordA, 0);
     store<uint32_t>(kWordB, 0);
-    for (uint32_t i = 0; i < kListCount; ++i) store<uint32_t>(kListWords + 4 * i, 0);
+    constexpr uint32_t kListLoop = 0x0C057A5C;   // the original's loop head (a safe point on each back-edge)
+    for (uint32_t i = 0; i < kListCount; ++i) {
+        store<uint32_t>(kListWords + 4 * i, 0);
+        if (i + 1 < kListCount) loop_back_edge(kListLoop);
+    }
 }
 
 // Sets up the 56 effect slots (80-byte records at 0C2E3128): each record's address goes into the slot pointer
