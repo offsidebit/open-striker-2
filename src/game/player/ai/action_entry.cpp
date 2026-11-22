@@ -10,7 +10,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kResetOnStateEntry = 0x0C070378;   // ai_reset_on_state_entry(record, player, 0)
-constexpr uint32_t kEntryFactor = 0x0C0E25F4;         // sub_0c0e25f4(ai record, object) -> float
+constexpr uint32_t kEntryFactor = 0x0C0E25F4;         // ai_action_weight(ai record, object) -> float
 constexpr uint32_t kReleaseModeFlag = 0x0C0702D4;     // ai_release_mode_flag(player, 1)
 constexpr uint32_t kMarkContact = 0x0C062812;         // ai_mark_contact(record, player, object)
 
@@ -61,7 +61,7 @@ void shift_value(uint32_t record, float step) {
 
 }  // namespace
 
-// sub_0c05e624 @0C05E624.
+// ai_start_action_entry @0C05E624.
 void ai_start_action_entry(uint32_t record, uint32_t player, ContextPointer context) {
     GuestFrame frame(28);   // five saved registers, the return address and the AI record as a local
     const uint32_t entry = load<uint32_t>(record + kRecordEntry);

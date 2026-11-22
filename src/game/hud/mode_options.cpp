@@ -82,7 +82,7 @@ void draw_options_panel(ContextPointer context) {
     constexpr uint32_t kFreeInRect = 0x0C122D4E;        // sprite_layer_free_in_rect(layer, x0, y0, x1, [stack] y1)
     constexpr uint32_t kSpriteAlloc = 0x0C122798;       // sprite_layer_alloc(layer, x, y, frame) -> placed sprite
     constexpr uint32_t kPromptShown = 0x0C0EBB76;       // hud_option_prompt_shown()
-    constexpr uint32_t kDrawValue = 0x0C0EBEE4;         // sub_0c0ebee4(x, y, value, b): three digits
+    constexpr uint32_t kDrawValue = 0x0C0EBEE4;         // hud_draw_short_value(x, y, value, b): three digits
     constexpr uint32_t kOption2 = 2, kOption4 = 4;
     constexpr uint32_t kClearLeft = 0, kClearTop = 40, kClearRight = 80, kClearBottom = 60;
     constexpr uint32_t kLayer = 5, kTitleRow = 13;

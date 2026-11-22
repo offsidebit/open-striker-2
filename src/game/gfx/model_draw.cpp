@@ -74,9 +74,12 @@ void model_draw_index_lerp_fast(uint32_t index, float fraction) { draw_model(ind
 void model_draw_index(uint32_t index) {
     const uint32_t entry = model_entry(index);
     if (entry == 0) return;
-    call_game(kMatrixPush, 0);
-    call_game(kMatrixMultiply, kModelMatrix);
-    if (ModelEntry(entry).flags() & kFlagWholeDraw) call_game(kDrawSubmit, entry);
+    {
+        GuestFrame frame(8);  // saved r13 and pr
+        call_game(kMatrixPush, 0);
+        call_game(kMatrixMultiply, kModelMatrix);
+        if (ModelEntry(entry).flags() & kFlagWholeDraw) call_game(kDrawSubmit, entry);
+    }
     tail_call_game(kMatrixPop, 1);
 }
 
@@ -108,23 +111,35 @@ void model_draw_index_saved_mtx(uint32_t index) {
 // Rebuilds the camera basis if the entry asks for it, pushes the matrix, loads the basis registers and continues
 // into the draw body.
 void model_begin_draw(uint32_t entry) {
-    if (!(ModelEntry(entry).flags() & kFlagBasisValid)) call_game(kCameraBasisUpdate);
-    call_game(kMatrixPush, 0);
-    call_game(kMultiplyCurrentPaired, kCameraBasisMatrix);
+    {
+        GuestFrame frame(8);  // pr and the pushed entry
+        store<uint32_t>(frame[0], entry);
+        if (!(ModelEntry(entry).flags() & kFlagBasisValid)) call_game(kCameraBasisUpdate);
+        call_game(kMatrixPush, 0);
+        call_game(kMultiplyCurrentPaired, kCameraBasisMatrix);
+    }
     tail_call_game(kDrawBodyA, entry);
 }
 
 // Same with a fraction for the draw body.
 void model_begin_draw_fraction(uint32_t entry, float fraction) {
-    if (!(ModelEntry(entry).flags() & kFlagBasisValid)) call_game(kCameraBasisUpdate);
-    call_game(kMatrixPush, 0);
-    call_game(kMultiplyCurrentPaired, kCameraBasisMatrix);
+    {
+        GuestFrame frame(12);  // pr and two local words: the entry and the fraction
+        store<uint32_t>(frame[0], entry);
+        store<float>(frame[4], fraction);
+        if (!(ModelEntry(entry).flags() & kFlagBasisValid)) call_game(kCameraBasisUpdate);
+        call_game(kMatrixPush, 0);
+        call_game(kMultiplyCurrentPaired, kCameraBasisMatrix);
+    }
     tail_call_game(kDrawBodyB, entry, fraction);
 }
 
 // Pushes the matrix and runs the register-load pass over the camera basis matrix.
 void model_push_and_load_basis() {
-    call_game(kMatrixPush, 0);
+    {
+        GuestFrame frame(4);  // pr
+        call_game(kMatrixPush, 0);
+    }
     tail_call_game(kMultiplyCurrentPaired, kCameraBasisMatrix);
 }
 
@@ -140,18 +155,26 @@ void gfx_draw_submit(uint32_t entry) {
     constexpr uint32_t kEmitVertices = 0x0C03B860;
         constexpr uint32_t kNoSecondary = 0xFFFFFFFF;
 
-    model_push_and_load_basis();
-    const ModelEntry model(entry);
-    const uint32_t attributes = model.attributes();
-    if (model.first_word() >= 0 && attributes != 0) {
-        store<uint32_t>(kStoreQueueA, kStoreQueueValue);
-        store<uint32_t>(kStoreQueueB, kStoreQueueValue);
-        const uint32_t merged = ((attributes | load<uint32_t>(kBaseFlags)) & kAttributeMask) | kAttributeAdd;
-        const DrawParameters block(kBlock);
-        block.set_attributes(merged);
-        block.set_word_0x04(0);
-        block.set_source(load<uint32_t>(kSourceA));
-        call_game(kEmitVertices, entry, kBlock, kNoSecondary, load<uint32_t>(kSourceB));
+    {
+        GuestFrame frame(8);  // pr and the pushed entry
+        store<uint32_t>(frame[0], entry);
+        model_push_and_load_basis();
+    }
+    {
+        GuestFrame frame(8);  // pr and the pushed -1 (no secondary)
+        store<uint32_t>(frame[0], kNoSecondary);
+        const ModelEntry model(entry);
+        const uint32_t attributes = model.attributes();
+        if (model.first_word() >= 0 && attributes != 0) {
+            store<uint32_t>(kStoreQueueA, kStoreQueueValue);
+            store<uint32_t>(kStoreQueueB, kStoreQueueValue);
+            const uint32_t merged = ((attributes | load<uint32_t>(kBaseFlags)) & kAttributeMask) | kAttributeAdd;
+            const DrawParameters block(kBlock);
+            block.set_attributes(merged);
+            block.set_word_0x04(0);
+            block.set_source(load<uint32_t>(kSourceA));
+            call_game(kEmitVertices, entry, kBlock, kNoSecondary, load<uint32_t>(kSourceB));
+        }
     }
     tail_call_game(kMatrixPop, 1);
 }

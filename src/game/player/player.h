@@ -55,10 +55,10 @@ public:
 namespace refs {
 constexpr uint32_t kEnterState = 0x0C07030E;      // player_enter_state(player, record, value, code)
 constexpr uint32_t kRandomAbs = 0x0C10AA1C;       // rand_float_abs()
-constexpr uint32_t kRangeFlag = 0x0C067F9C;       // sub_0c067f9c(object, ...): non-zero when in range
-constexpr uint32_t kScanZone = 0x0C05C622;        // sub_0c05c622(object, object, record, fr4, fr5)
+constexpr uint32_t kRangeFlag = 0x0C067F9C;       // ai_type_range_flag(object, ...): non-zero when in range
+constexpr uint32_t kScanZone = 0x0C05C622;        // ai_scan_players_in_zone(object, object, record, fr4, fr5)
 constexpr uint32_t kPairGetField = 0x0C07A8E8;    // obj_pair_get_field(table, key, mask)
-constexpr uint32_t kEntryLookup = 0x0C0ED754;     // sub_0c0ed754(a, b): returns an entry whose u16 at +4 is a time
+constexpr uint32_t kEntryLookup = 0x0C0ED754;     // snd_object_update(a, b): returns an entry whose u16 at +4 is a time
 constexpr uint32_t kPairTable = 0x0C1929E0;       // 8-byte rows {first, second} of player slot indices
 constexpr uint32_t kSlotMaskTable = 0x0C1939F8;   // one word per slot index
 constexpr uint32_t kSlotArray = 0x780;            // offset in a player: 64-byte slot records

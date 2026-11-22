@@ -43,7 +43,7 @@ constexpr uint32_t kRestorePositions = 0x0C0D18A4;   // replay_restore_positions
 constexpr uint32_t kReadKind4 = 0x0C0D19EC;          // replay_read_kind4_record(frame, fraction)
 constexpr uint32_t kResetPlayers = 0x0C0D1AC2;       // replay_reset_players(0, frame)
 constexpr uint32_t kAddEvent = 0x0C0D0038;           // replay_start_goal_playback(restore, index, window)
-constexpr uint32_t kInitSlot = 0x0C0D2AB8;           // sub_0c0d2ab8(record)
+constexpr uint32_t kInitSlot = 0x0C0D2AB8;           // player_init_goal_replay_slot(record)
 constexpr uint32_t kAnimFrame = 0x0C0DA840;          // player_anim_frame(player)
 constexpr uint32_t kClearToScore = 0x0C0ACD7C;       // goal_is_clear_to_score() -> 0 / 1
 constexpr uint32_t kSaveBest = 0x0C120454;           // 0C120454()
@@ -164,7 +164,7 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
     constexpr uint32_t kCounterE140 = 0x0C29E140, kCounterE144 = 0x0C29E144;
     constexpr uint32_t kEventCursor = 0x0C29EC68;        // u8: event of the record being played
     constexpr uint32_t kFieldE169 = 0x0C29E169;          // u8
-    constexpr uint32_t kSetupPlayer = 0x0C0DA3DC;        // sub_0c0da3dc(player)
+    constexpr uint32_t kSetupPlayer = 0x0C0DA3DC;        // player_pose_record_init(player)
     constexpr uint32_t kSetSlotField = 0x0C0AD2F4;       // match_set_slot_field_36(slot, value)
     constexpr uint32_t kRecordLength = 0, kRecordStart = 2, kRecordEnd = 4, kRecordStartB = 6, kRecordEndB = 8;
     constexpr uint32_t kRecordBits = 10;                 // s16 bitfields; the low byte's bits 0..4 count the events

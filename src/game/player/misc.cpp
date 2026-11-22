@@ -9,7 +9,7 @@ namespace vs2::game::player {
 
 // +1 when the byte at +59 (+58 while the player's float at +1144 is positive) of the player's team record is zero,
 // else -1.
-int32_t sub_0c0b0a4c(uint32_t player, ContextPointer context) {
+int32_t team_mark_sign(uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerSide = 14;     // s8: index into the context's team table
     constexpr uint32_t kPlayerForward = 1144;  // float
     constexpr uint32_t kTeamMarkForward = 58, kTeamMarkBack = 59;
@@ -22,7 +22,7 @@ int32_t sub_0c0b0a4c(uint32_t player, ContextPointer context) {
 
 // Stores a pending action in the owner record of the active player (the player the match state record names at +176):
 // +496 `code`, +512/+516 a point, +520 `argument`; then ORs the owner's 16-bit word at +508 into the global flag word.
-void sub_0c0b96dc(uint32_t argument, uint32_t code, float x, float y, ContextPointer context) {
+void set_pending_action(uint32_t argument, uint32_t code, float x, float y, ContextPointer context) {
     constexpr uint32_t kStateActivePlayer = 176;
     constexpr uint32_t kPlayerOwner = 3328;  // word: owner record
     constexpr uint32_t kOwnerCode = 496, kOwnerX = 512, kOwnerY = 516, kOwnerArgument = 520, kOwnerFlags = 508;
@@ -42,7 +42,7 @@ void sub_0c0b96dc(uint32_t argument, uint32_t code, float x, float y, ContextPoi
 // meant to be set to 1 only when the match record has a zero 16-bit word at +8, the slot's pose row hits the context
 // flag word (+60), the slot's 36-byte entry has a zero 16-bit word at +4 and the match record's word at +8 is non-zero;
 // the last two tests contradict the first, so the word always ends up 0 (mirrored as written).
-int32_t sub_0c0cd2c0(uint32_t slot, ContextPointer context) {
+int32_t reset_slot_request(uint32_t slot, ContextPointer context) {
     constexpr uint32_t kRequestTable = 0x0C2E6750;  // word per slot, then two bytes at +8 and +11 are cleared
     constexpr uint32_t kPoseRows = 0x0C192EE4;      // 44-byte rows of pose flag words
     constexpr uint32_t kCtxTeamTable = 92, kCtxFlags = 60, kCtxModeRecord = 52, kCtxSlotEntries = 12;
@@ -70,7 +70,7 @@ int32_t sub_0c0cd2c0(uint32_t slot, ContextPointer context) {
 // The eight-way action code of a direction `angle` (a signed 16-bit-range value) for team entry `team`: the angle is
 // rounded to the nearest eighth of a turn (half an eighth is added in the direction of the angle's sign) and the sector
 // number is rotated by 2, or by 6 when the team's byte +48 is zero.
-int32_t sub_0c0b1df8(uint32_t teamIndex, int32_t angle, ContextPointer context) {
+int32_t action_code_from_angle(uint32_t teamIndex, int32_t angle, ContextPointer context) {
     constexpr uint32_t kTeamMirrorByte = 48;
     constexpr uint32_t kHalfSector = 4096;
     constexpr uint32_t kSectorMask = 0xE000;  // three bits: eight sectors of 0x2000
@@ -89,7 +89,7 @@ int32_t sub_0c0b1df8(uint32_t teamIndex, int32_t angle, ContextPointer context) 
 // sixth of a turn) of the target team's heading. Fields: state +28 and +88 words that must be equal, +80 first player
 // slot, +36 team index; team +848 second player slot, +88 s16 heading; player +44 word, +1136 float, +3328 owner;
 // owner +176 s8 level, +680 s16 heading.
-int32_t sub_0c0c8084(ContextPointer context) {
+int32_t keep_current_target(ContextPointer context) {
     constexpr uint32_t kStateKey = 28, kStateTeamKey = 88, kStateFirst = 80, kStateTeam = 36;
     constexpr uint32_t kTeamSecond = 848, kTeamHeading = 88;
     constexpr uint32_t kPlayerWord44 = 44, kPlayerSpeed = 1136, kPlayerOwner = 3328;
@@ -131,7 +131,7 @@ int32_t sub_0c0c8084(ContextPointer context) {
 // True when the two entries a pair record points to (+15 and +14, signed bytes naming rows of the 36-byte table the
 // context keeps at +12, rows start at +36) hold the kinds 8 and 37 in either order (byte +8 of a row) and the record's
 // byte +12 matches the second one: 11 * the +14 index, plus 2 (first kind 8, second 37) or plus 9 (first 37, second 8).
-int32_t sub_0c0bb7f8(uint32_t pair, ContextPointer context) {
+int32_t pair_kinds_match(uint32_t pair, ContextPointer context) {
     constexpr uint32_t kPairFirst = 15, kPairSecond = 14, kPairSlot = 12;
     constexpr uint32_t kCtxRows = 12, kRowsHead = 36, kRowStride = 36, kRowKind = 8;
     constexpr int32_t kKindA = 8, kKindB = 37;
@@ -200,11 +200,11 @@ void player_store_pos_xy(uint32_t record, float x, float z, ContextPointer conte
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0B0A4C, player_team_mark_sign, game::player::sub_0c0b0a4c)
-VS2_GAME_FUNCTION(0x0C0B96DC, player_set_pending_action, game::player::sub_0c0b96dc)
-VS2_GAME_FUNCTION(0x0C0CD2C0, player_reset_slot_request, game::player::sub_0c0cd2c0)
-VS2_GAME_FUNCTION(0x0C0B1DF8, player_action_code_from_angle, game::player::sub_0c0b1df8)
-VS2_GAME_FUNCTION(0x0C0C8084, player_keep_current_target, game::player::sub_0c0c8084)
-VS2_GAME_FUNCTION(0x0C0BB7F8, player_pair_kinds_match, game::player::sub_0c0bb7f8)
+VS2_GAME_FUNCTION(0x0C0B0A4C, player_team_mark_sign, game::player::team_mark_sign)
+VS2_GAME_FUNCTION(0x0C0B96DC, player_set_pending_action, game::player::set_pending_action)
+VS2_GAME_FUNCTION(0x0C0CD2C0, player_reset_slot_request, game::player::reset_slot_request)
+VS2_GAME_FUNCTION(0x0C0B1DF8, player_action_code_from_angle, game::player::action_code_from_angle)
+VS2_GAME_FUNCTION(0x0C0C8084, player_keep_current_target, game::player::keep_current_target)
+VS2_GAME_FUNCTION(0x0C0BB7F8, player_pair_kinds_match, game::player::pair_kinds_match)
 VS2_GAME_FUNCTION(0x0C0DF8A4, player_request_target_position, game::player::request_target_position)
 VS2_GAME_FUNCTION(0x0C0F25F8, player_store_pos_xy, game::player::player_store_pos_xy)

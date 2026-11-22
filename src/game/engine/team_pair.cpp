@@ -11,7 +11,7 @@ namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kReadDate = 0x0C10A13A;   // engine_get_clock_year_month_day(&year, &month, &day), BCD
-constexpr uint32_t kDayOfWeek = 0x0C10A0A8;  // sub_0c10a0a8(year, month, day) -> 0 = Sunday .. 6 = Saturday
+constexpr uint32_t kDayOfWeek = 0x0C10A0A8;  // util_bcd_weekday(year, month, day) -> 0 = Sunday .. 6 = Saturday
 constexpr uint32_t kRandomFloat = 0x0C10AA1C;  // rand_float_abs(): [0, 1), from the context's generator
 
 // Pools of nine-team rows: one for the first quarter of the year (and years = 1 mod 4), one for Saturdays.

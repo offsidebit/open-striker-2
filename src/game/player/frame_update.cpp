@@ -11,7 +11,7 @@ namespace {
 
 constexpr uint32_t kRefreshPairState = 0x0C0698B0;   // ai_refresh_pair_state(record, owner)
 constexpr uint32_t kSelectActiveEntry = 0x0C07057C;  // ai_select_active_entry(record, owner)
-constexpr uint32_t kAiDispatch = 0x0C05DC4C;         // sub_0c05dc4c(record, owner): the per-player AI dispatcher
+constexpr uint32_t kAiDispatch = 0x0C05DC4C;         // ai_player_attempt_dispatcher(record, owner): the per-player AI dispatcher
 constexpr uint32_t kAnimStateUpdate = 0x0C0B8E38;    // player_anim_state_update(owner)
 constexpr uint32_t kTestFlags = 0x0C0E4C66;          // player_test_flags_0x18(owner): 1 when bit 10 is set without 11
 constexpr uint32_t kRecordStateChange = 0x0C06A724;  // player_record_state_change(record, owner)
@@ -20,7 +20,7 @@ constexpr uint32_t kResetToDefault = 0x0C06B038;     // player_reset_to_default(
 constexpr uint32_t kStartFormationStep = 0x0C06A8F2; // ai_start_formation_step(record, owner)
 constexpr uint32_t kResetOnStateEntry = 0x0C070378;  // ai_reset_on_state_entry(record, owner, mode)
 constexpr uint32_t kShotReadyUpdate = 0x0C06CC44;    // ai_shot_ready_update(record, owner)
-constexpr uint32_t kContinueState = 0x0C06B4BC;      // sub_0c06b4bc(record, owner)
+constexpr uint32_t kContinueState = 0x0C06B4BC;      // ai_state_code_step(record, owner)
 constexpr uint32_t kShiftPosition = 0x0C0DADE4;      // player_shift_position(owner, dx, dz)
 constexpr uint32_t kNextStage = 0x0C05D2BC;          // (record, owner), reached by a tail jump
 

@@ -23,7 +23,7 @@ constexpr int8_t kRepeatFresh = 0, kRepeatReady = 15;
 
 }  // namespace
 
-// sub_0c10ddba: moves the cursor up or down a menu of `count` entries with the
+// menu_cursor_vertical_step: moves the cursor up or down a menu of `count` entries with the
 // buttons of the pads selected by `pad_select` + 1 (0: first pad, 1: second,
 // 2: either). Up is tried first; the down test sees the cursor after it.
 void step_menu_cursor(ContextPointer context, uint32_t pad_select, int32_t count) {

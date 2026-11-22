@@ -78,7 +78,7 @@ int32_t draw_number_row(uint32_t options, int32_t value, uint32_t digits, uint32
     return result;
 }
 
-// sub_0c0eab2c: `value` at (x, y) as two digits (frame 19392), capped at 99;
+// hud_draw_centred_number: `value` at (x, y) as two digits (frame 19392), capped at 99;
 // below 10 it is moved left by half a digit width (entry 0C1A7118) to stay
 // centred.
 void draw_centred_number(int32_t value, uint32_t x, uint32_t y) {
@@ -95,7 +95,7 @@ void draw_centred_number(int32_t value, uint32_t x, uint32_t y) {
     draw_number(0, static_cast<uint32_t>(value), kDigits, 0, x, y, kFrame);
 }
 
-// sub_0c0eb5e0: places the sprite of text code `code` (a signed byte,
+// hud_place_text_sprite: places the sprite of text code `code` (a signed byte,
 // table of words at 0C19959C) on `layer` at (x, y), all bytes.
 void place_text_sprite(uint32_t x, uint32_t y, uint32_t code, uint32_t layer) {
     constexpr uint32_t kTextSprites = 0x0C19959C;
@@ -103,7 +103,7 @@ void place_text_sprite(uint32_t x, uint32_t y, uint32_t code, uint32_t layer) {
                    load<uint32_t>(kTextSprites + 4 * signed_byte(code)));
 }
 
-// sub_0c0ebe7a: `value` (a byte, capped at 99) as two digits with frame 18576
+// hud_draw_capped_count: `value` (a byte, capped at 99) as two digits with frame 18576
 // at (x, y) (signed bytes), with `b` (a byte) as the drawer's fourth argument.
 void draw_capped_count(uint32_t x, uint32_t y, uint32_t value, uint32_t b) {
     constexpr uint32_t kFrame = 18576, kDigits = 2, kMaxShown = 99;
@@ -112,7 +112,7 @@ void draw_capped_count(uint32_t x, uint32_t y, uint32_t value, uint32_t b) {
     draw_number(0, shown, kDigits, b & 0xFF, signed_byte(x), signed_byte(y), kFrame);
 }
 
-// sub_0c0ebee4: `value` (16 bits) as three digits with frame 18586 at (x, y)
+// hud_draw_short_value: `value` (16 bits) as three digits with frame 18586 at (x, y)
 // (signed bytes), with `b` (a byte) as the drawer's fourth argument.
 void draw_short_value(uint32_t x, uint32_t y, uint32_t value, uint32_t b) {
     constexpr uint32_t kFrame = 18586, kDigits = 3;

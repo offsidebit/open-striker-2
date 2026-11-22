@@ -7,7 +7,7 @@
 
 namespace vs2::game::match {
 
-// sub_0c023d04: stores a non-null handle in the global at 0C18A5B0 and returns
+// option_set_handle: stores a non-null handle in the global at 0C18A5B0 and returns
 // 0; a null handle is refused with -1 and leaves the global alone. What the
 // handle refers to is not established.
 int32_t set_option_handle(uint32_t handle) {
@@ -38,7 +38,7 @@ void pack_option_flags() {
 namespace {
 
 constexpr uint32_t kOptionHandle = 0x0C18A5B0;       // u32, set by option_set_handle
-constexpr uint32_t kConfigSync = 0x0C03737C;         // sub_0c03737c(mode, handle): -1 on failure
+constexpr uint32_t kConfigSync = 0x0C03737C;         // sys_cfg_sync_flash_block5(mode, handle): -1 on failure
 constexpr int32_t kFailed = -1;
 
 // Both readers first clear the output, then refuse to run without a handle or

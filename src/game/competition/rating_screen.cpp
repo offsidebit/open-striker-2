@@ -14,7 +14,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
@@ -136,7 +136,7 @@ uint32_t grade_of_level(int32_t level) { return load<uint8_t>(kGradeOfLevel + st
 
 }  // namespace
 
-// sub_0c086176 @0C086176(screen): draws the rating screen for the context's side and advances its frame counter;
+// rating_screen_draw @0C086176(screen): draws the rating screen for the context's side and advances its frame counter;
 // returns 1 on the frame the screen ends (its frame counter past 113), after adding the run's flags to the saved
 // flags in mode 5 or taking 5 from the saved counter (down to 0) otherwise - nothing when the run earned no flags.
 int32_t draw_rating_screen(uint32_t screen, ContextPointer context) {
@@ -253,7 +253,7 @@ int32_t draw_rating_screen(uint32_t screen, ContextPointer context) {
     return 1;
 }
 
-// sub_0c0866a0 @0C0866A0(screen), before the rating screen once at least four rows are played: averages the
+// rating_screen_pick_reward @0C0866A0(screen), before the rating screen once at least four rows are played: averages the
 // side's first four statistics rows into row 4 (the side's +5, +8, +9 and +16 figures, the other side's +4 and
 // goals), takes the grade the meter gives with that row, zeroes row 4 again and picks the reward.
 // The grade improves by one for every 5 counts of the saved counter; the reward is the first grade from there up to
@@ -308,7 +308,7 @@ void pick_rating_reward(uint32_t screen, ContextPointer context) {
     if (load<uint16_t>(kSaveCounter) > kCounterLimit) store<uint16_t>(kSaveCounter, kCounterLimit);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C086176, rating_screen_draw, game::player::draw_rating_screen)
-VS2_GAME_FUNCTION(0x0C0866A0, rating_screen_pick_reward, game::player::pick_rating_reward)
+VS2_GAME_FUNCTION(0x0C086176, rating_screen_draw, game::competition::draw_rating_screen)
+VS2_GAME_FUNCTION(0x0C0866A0, rating_screen_pick_reward, game::competition::pick_rating_reward)

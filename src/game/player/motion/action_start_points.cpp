@@ -56,7 +56,7 @@ uint32_t find_role(uint32_t row, int32_t role) {
 
 }  // namespace
 
-// sub_0c0ef36a(action player, player): players of the action player's team (+8) and the others use different
+// player_set_action_start_points(action player, player): players of the action player's team (+8) and the others use different
 // tables; the action team's two named players (+792/+796) have fixed places. A main point beyond the team's limit
 // (mode byte 2) is pulled back to the team's depth (+76) times a factor, and a player outside the action team's
 // named pair whose point is within 9.55 of the centre is moved out to 9.55 times the depth.

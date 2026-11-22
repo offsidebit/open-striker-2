@@ -90,7 +90,7 @@ float kind11_marker(uint32_t id) {
 
 }  // namespace
 
-// sub_0c06ae04 @0C06AE04: the kind byte selects the table, the id word (read once per table) the value; a value of
+// motion_marker_frame @0C06AE04: the kind byte selects the table, the id word (read once per table) the value; a value of
 // zero (no marker) falls back to current + 16 * rate.
 float motion_marker_frame(uint32_t motion) {
     float marker = kNoMarker;

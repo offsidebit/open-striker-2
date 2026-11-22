@@ -72,10 +72,10 @@ void set_flag_from_team(uint32_t ai, uint32_t team, float coordinate) {
 
 }  // namespace
 
-// sub_0c069320: the default block.
+// ai_event_block_default: the default block.
 void event_block_default(uint32_t ai) { set_block(ai, kPresetIdle); }
 
-// sub_0c069334: event mode 1 - the first and second named players of the event's side get their presets, everybody
+// ai_event_block_mode1: event mode 1 - the first and second named players of the event's side get their presets, everybody
 // else the record's initial block.
 void event_block_mode1(uint32_t ai, uint32_t player, ContextPointer context) {
     GuestFrame frame(8);  // return address and the side byte
@@ -95,12 +95,12 @@ void event_block_mode1(uint32_t ai, uint32_t player, ContextPointer context) {
     }
 }
 
-// sub_0c0693cc: event mode 3 - the first named player of the event's side gets the mode-3 preset.
+// ai_event_block_mode3: event mode 3 - the first named player of the event's side gets the mode-3 preset.
 void event_block_mode3(uint32_t ai, uint32_t player, ContextPointer context) {
     set_block(ai, is_first_named_of_event_side(player, context.address) ? kPresetMode3 : kPresetIdle);
 }
 
-// sub_0c069418: event mode 5 - the first named player of the event's side gets the mode-5 preset, with the flag
+// ai_event_block_mode5: event mode 5 - the first named player of the event's side gets the mode-5 preset, with the flag
 // set unless the player's x and z have opposite signs (0 > x * z).
 void event_block_mode5(uint32_t ai, uint32_t player, ContextPointer context) {
     if (!is_first_named_of_event_side(player, context.address)) {
@@ -112,7 +112,7 @@ void event_block_mode5(uint32_t ai, uint32_t player, ContextPointer context) {
     store<uint8_t>(ai + kBlockFlag, 0.0f > product ? 0 : 1);
 }
 
-// sub_0c069480: event mode 7. The first named player of the event's side gets its preset with the team flag chosen
+// ai_event_block_mode7: event mode 7. The first named player of the event's side gets its preset with the team flag chosen
 // by the sign of the control record's direction. Players of the other side whose team slot is active in the
 // control record get the other preset - with the team flag chosen by the sign of their z when their slot kind is
 // 4, 5 or 6 - and everybody else the default; both of those then get a random whole number 0..7 as the block's
@@ -153,7 +153,7 @@ void event_block_mode7(uint32_t ai, uint32_t player, ContextPointer context) {
     store<float>(ai + kBlockValue, static_cast<float>(static_cast<int32_t>(op_ftrc(roll))));
 }
 
-// sub_0c069648: event mode 4 - the first named player of the event's side gets the mode-4 preset.
+// ai_event_block_mode4: event mode 4 - the first named player of the event's side gets the mode-4 preset.
 void event_block_mode4(uint32_t ai, uint32_t player, ContextPointer context) {
     set_block(ai, is_first_named_of_event_side(player, context.address) ? kPresetMode4 : kPresetIdle);
 }

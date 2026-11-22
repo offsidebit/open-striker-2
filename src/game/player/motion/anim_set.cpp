@@ -9,7 +9,7 @@ namespace {
 constexpr uint32_t kSetAnimFrame = 0x0C0DA85E;      // player_anim_set_frame(record) with the frame in fr4
 constexpr uint32_t kLoadMeshHeader = 0x0C0A8720;    // model_load_mesh_header(record)
 constexpr uint32_t kResetSlotTimer = 0x0C0AA7BC;    // player_reset_slot_timer(record)
-constexpr uint32_t kResetAnimState = 0x0C0AA7EA;    // sub_0c0aa7ea(record)
+constexpr uint32_t kResetAnimState = 0x0C0AA7EA;    // player_update_slot_flag_5e(record)
 
 // Fields of the animation record.
 constexpr uint32_t kAnimId = 0x44;            // u16

@@ -24,7 +24,7 @@ constexpr int32_t kMaxStep = 8191;
 
 }  // namespace
 
-// sub_0c064b00
+// ai_step_heading_to_track
 uint32_t step_heading_to_track(uint32_t player, ContextPointer context) {
     const SavedMacl savedMacl;
     GuestFrame frame(36);  // four saved registers, a saved float, return address, MACL and the track point x/z

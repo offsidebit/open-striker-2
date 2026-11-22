@@ -42,7 +42,7 @@ constexpr uint8_t kTypeKeeper = 16;
 
 constexpr uint32_t kPairMetric = 0x0C07BD40;  // player_pair_metric(player, 0, out float) -> 1
 constexpr uint32_t kEnterState = 0x0C07030E;  // player_enter_state(record, player, heading, code)
-constexpr uint32_t kSetModeFlag = 0x0C0702D4;  // sub_0c0702d4(player, flag)
+constexpr uint32_t kSetModeFlag = 0x0C0702D4;  // ai_release_mode_flag(player, flag)
 
 constexpr float kMetricLimit = 0x1.999998p-2f;  // game value 0.399999976 (0x3ECCCCCC)
 constexpr uint32_t kCodeTurn = 96, kCodeHold = 49;
@@ -76,7 +76,7 @@ void turn_member(uint32_t ctx, uint32_t member, uint32_t profile, uint32_t code)
 
 }  // namespace
 
-// sub_0c06fcc0 @0C06FCC0: for `player` (not busy, with members enabled, metric below 0.4) turns every eligible
+// ai_zone_entry_check @0C06FCC0: for `player` (not busy, with members enabled, metric below 0.4) turns every eligible
 // member; codes 1, 2 and 6 always use state 96, codes 3, 4 and 7 use 49 when the member's window +1184 lies within
 // 4 of its record's centre and the control record of the player is active, else 96. Returns 1 when any member was
 // turned, else 0.
@@ -118,7 +118,7 @@ int32_t zone_entry_check(uint32_t player, ContextPointer context) {
     return turned;
 }
 
-// sub_0c06fe5c @0C06FE5C: for a keeper (`player`'s descriptor type 16) the same walk over `partner`'s team; a member
+// ai_keeper_zone_check @0C06FE5C: for a keeper (`player`'s descriptor type 16) the same walk over `partner`'s team; a member
 // qualifies when its heading differs from the partner's by more than 12287, or by more than 6143 while the partner's
 // side owns the ball. Every qualifying member enters state 96. Returns 1 when any member was turned, else 0.
 int32_t keeper_zone_check(uint32_t player, uint32_t partner, ContextPointer context) {

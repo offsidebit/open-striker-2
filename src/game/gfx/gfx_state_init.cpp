@@ -14,7 +14,7 @@ void gfx_state_init(uint32_t value) {
     const RenderState state(RenderState::kAddress);
     constexpr uint32_t kFlagNoDriveError = 0x8000, kFlagInitialised = 0x01;
     constexpr uint32_t kDriveError = 0x0C1224DE;       // gd_get_error_code()
-    constexpr uint32_t kRegisterCallback = 0x0C0261E0;  // sub_0c0261e0(callback)
+    constexpr uint32_t kRegisterCallback = 0x0C0261E0;  // gfx_forward_reset(callback)
     constexpr uint32_t kApplyDirtyState = 0x0C114178;   // gfx_apply_dirty_render_state
     constexpr uint32_t kRefreshSlots = 0x0C028510;      // gfx_refresh_slots()
     constexpr uint32_t kViewDefaults = 0x0C11446C;

@@ -10,7 +10,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kBallHeading = 0x0C0B140C;   // sub_0c0b140c(record) -> heading from the ball to the target
+constexpr uint32_t kBallHeading = 0x0C0B140C;   // ball_entry_heading(record) -> heading from the ball to the target
 
 // Saved r11..r13 and pr, plus 16 bytes of locals.
 constexpr uint32_t kFrameBytes = 3 * 4 + 4 + 16;

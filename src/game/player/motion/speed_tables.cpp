@@ -8,7 +8,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kHoldZ = 0x0C0E5108;  // sub_0c0e5108(player body) -> float: second coordinate of its hold point
+constexpr uint32_t kHoldZ = 0x0C0E5108;  // player_count_offset(player body) -> float: second coordinate of its hold point
 
 constexpr uint32_t kSpeedB0 = 0x118, kSpeedA0 = 0x144, kSpeedB1 = 0x170, kSpeedA1 = 0x19C;
 constexpr int32_t kSpeedEntries = 11;

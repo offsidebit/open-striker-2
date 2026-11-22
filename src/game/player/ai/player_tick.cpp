@@ -9,7 +9,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kStepSelectRefresh = 0x0C07EC8C;   // ai_step_select_refresh(controller) -> non-zero: stop
-constexpr uint32_t kCheckStepDone = 0x0C07F052;       // sub_0c07f052(step, player) -> non-zero: stop
+constexpr uint32_t kCheckStepDone = 0x0C07F052;       // ai_step_apply_entry(step, player) -> non-zero: stop
 constexpr uint32_t kAdjustedRankLevel = 0x0C07C678;   // ai_adjusted_rank_level(player) -> level 0..4
 constexpr uint32_t kLookupStateTriple = 0x0C07E502;   // ai_lookup_state_triple(state, player)
 constexpr uint32_t kSelectAction = 0x0C07C804;        // ai_select_action(state, player)
@@ -24,7 +24,7 @@ constexpr uint32_t kStateRankLevel = 1;       // AI state: u8, the team's aggres
 
 }  // namespace
 
-// sub_0c07c608 @0C07C608. The state record pointer is re-read for every step (a step may replace it); the level
+// ai_player_tick @0C07C608. The state record pointer is re-read for every step (a step may replace it); the level
 // byte goes to the record that was current before the rank was computed. The last step is a tail call.
 void ai_player_tick(uint32_t controller, ContextPointer context) {
     const uint32_t player = load<uint32_t>(controller + kControllerPlayer);

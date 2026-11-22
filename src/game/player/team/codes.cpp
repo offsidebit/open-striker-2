@@ -13,7 +13,7 @@ namespace {
 
 constexpr uint32_t kSwitchCandidate = 0x0C0FF904;  // player_is_switch_candidate(team) -> 1 / 0
 constexpr uint32_t kProbeCell = 0x0C100360;        // player_probe_cell(team, 2, x, z) -> 0..4
-constexpr uint32_t kOwnerCheck = 0x0C0E33BE;       // sub_0c0e33be(player, 1) -> 1 / other
+constexpr uint32_t kOwnerCheck = 0x0C0E33BE;       // ai_point_is_free_lane(player, 1) -> 1 / other
 constexpr uint32_t kKindFlagTest = 0x0C10A056;     // player_kind_flag_test(kind, flag) -> non-zero when set
 
 constexpr int32_t kNoCode = -2;

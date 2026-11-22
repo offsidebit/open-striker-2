@@ -40,7 +40,7 @@ float planar_distance(float dx, float dz) {
 // (+0xEC == 1) gets that point instead. Otherwise the point is refined by an adjuster, chosen by `kind`, only when
 // the player is at least the reach (4.2 for kind 1 or a sub-record state 4, else 3.6) away from it, the ball field
 // +0x14 is at least 1.1 and the point is at least 0.4 away from the ball. Returns the target setter's result.
-void sub_0c0c87a4(uint32_t ai, uint32_t mode, uint32_t value, uint32_t kindArgument, float x, float z,
+void ai_set_target_point_refined(uint32_t ai, uint32_t mode, uint32_t value, uint32_t kindArgument, float x, float z,
                      ContextPointer context) {
     constexpr uint32_t kAiSubRecord = 0x274;      // word: sub-record whose byte +0x12 is a state
     constexpr uint32_t kSubRecordState = 0x12;
@@ -84,4 +84,4 @@ void sub_0c0c87a4(uint32_t ai, uint32_t mode, uint32_t value, uint32_t kindArgum
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0C87A4, ai_set_target_point_refined, game::player::sub_0c0c87a4)
+VS2_GAME_FUNCTION(0x0C0C87A4, ai_set_target_point_refined, game::player::ai_set_target_point_refined)

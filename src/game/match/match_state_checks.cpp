@@ -20,7 +20,7 @@ constexpr uint32_t kWorldMarker = 14752;    // word of the world object, -2 when
 
 }  // namespace
 
-// sub_0c093d24: stores 0 in the 16-bit word at 0C2CB0CC while the match state
+// match_check_pos_cond: stores 0 in the 16-bit word at 0C2CB0CC while the match state
 // is in field 3 with a mode above 10 other than 19, and 1 otherwise.
 void match_check_pos_cond(ContextPointer context) {
     constexpr uint32_t kResult = 0x0C2CB0CC;
@@ -32,7 +32,7 @@ void match_check_pos_cond(ContextPointer context) {
     store<uint16_t>(kResult, blocked ? 0 : 1);
 }
 
-// sub_0c094ec4: once the world object's marker word is not -2, moves the mode
+// match_mode_transition: once the world object's marker word is not -2, moves the mode
 // word at `mode` on: 10 becomes 11, anything else 5.
 void mode_transition(ContextPointer context, uint32_t mode) {
     constexpr int32_t kNone = -2, kFrom = 10, kTo = 11, kDefault = 5;
@@ -40,7 +40,7 @@ void mode_transition(ContextPointer context, uint32_t mode) {
     store<int32_t>(mode, load<int32_t>(mode) == kFrom ? kTo : kDefault);
 }
 
-// sub_0c0be3c0: reads the two side values (match record bytes +0x2C and
+// match_read_side_values: reads the two side values (match record bytes +0x2C and
 // +0x50) into the words at `first` and `second`; when the byte at +0x23 is not
 // 255 one of the two is replaced by 37 plus 1, or 2 when the word at 0C2855CC
 // is set (the first when that byte is 0). Returns the sum of two table
@@ -64,7 +64,7 @@ int32_t read_side_values(ContextPointer context, uint32_t first, uint32_t second
     return result >= kMinimum ? result : kMinimum;
 }
 
-// sub_0c076e1e: counts one event of `kind` (clamped above at 4) in the 16-bit
+// stat_record_kind_count: counts one event of `kind` (clamped above at 4) in the 16-bit
 // table at 0C2DB4B4+0xBA. A kind of 4 while the current slot is in state 37
 // also counts in the word table at +0x8E0, indexed by a word of the table at
 // 0C2C023C.
@@ -83,7 +83,7 @@ void stat_record_kind_count(ContextPointer context, int32_t kind) {
     store<uint32_t>(word, load<uint32_t>(word) + 1);
 }
 
-// sub_0c0bb2b8: decides whether the match state's frame counter (+0x20) is
+// match_counter_reset_check: decides whether the match state's frame counter (+0x20) is
 // reset to 0. Nothing happens while the world object's marker byte is 254, or
 // while the counter is already past the limit of the mode (793 and 810 in
 // the penalty mode, 30 in mode 9). Otherwise the counter restarts when a
@@ -147,7 +147,7 @@ void counter_reset_check(ContextPointer context) {
 }
 
 
-// sub_0c0bee80: a late-match check on the side not in possession (the other
+// match_late_lead_check: a late-match check on the side not in possession (the other
 // of the match record's current slot). When scoring is not clear
 // (goal_is_clear_to_score is not 1), the record's mode byte is 0, the match
 // clock (state +48) is past 900, the other side's slot state is 37 and its
@@ -162,7 +162,7 @@ void counter_reset_check(ContextPointer context) {
 // the event means in the game is not established.
 void late_lead_check(ContextPointer context) {
     constexpr uint32_t kClearToScore = 0x0C0ACD7C;     // goal_is_clear_to_score() -> 1 when clear
-    constexpr uint32_t kPickEntry = 0x0C113164;        // sub_0c113164() -> u8 index
+    constexpr uint32_t kPickEntry = 0x0C113164;        // match_phase_stat_code() -> u8 index
     constexpr uint32_t kSideFlags = 0x0C2C023C;        // s32 per side
     constexpr uint32_t kEntryTable = 0x0C17B620;       // s32 per index
     constexpr uint32_t kEvent = 0x0C2E4720, kEventTimer = 0x0C2E4724, kPreviousEvent = 0x0C2E472C;
@@ -225,11 +225,11 @@ void late_lead_check(ContextPointer context) {
 }
 
 
-// sub_0c0acbc0: per-frame update of the match record's two per-side words at
+// match_update_side_balances: per-frame update of the match record's two per-side words at
 // +16 (a balance) and +24 (a step 0..5), each side seen against the other.
 // For each side whose opponent's team word +120 is set: while the opponent's
 // step is below 5 and the time left before the 0C17B620 entry chosen by
-// sub_0c113164 (that entry minus the match clock) is under the step's limit
+// match_phase_stat_code (that entry minus the match clock) is under the step's limit
 // in row 0C1353E8 (76 bytes per entry index) but above that row's first limit
 // minus 600 - or once the step is exactly 5 - the opponent's balance grows by
 // half of (side's goals - opponent's goals) * (step + 1), and its step by one
@@ -239,7 +239,7 @@ void late_lead_check(ContextPointer context) {
 // compared as the original does, unsigned on sign-extended counters - and
 // the clock is under 1200) or by the scorer's goals.
 void update_side_balances(ContextPointer context) {
-    constexpr uint32_t kPickEntry = 0x0C113164;     // sub_0c113164() -> u8 index
+    constexpr uint32_t kPickEntry = 0x0C113164;     // match_phase_stat_code() -> u8 index
     constexpr uint32_t kEntryTable = 0x0C17B620;    // s32 per index
     constexpr uint32_t kLimitRows = 0x0C1353E8;     // s32 limits per step, one row per index
     constexpr uint32_t kLimitRowSize = 76;
@@ -309,7 +309,7 @@ void update_side_balances(ContextPointer context) {
     }
 }
 
-// sub_0c0c7e40: a yes/no check of the play situation (what it decides in the game is not established). It answers
+// match_check_play_situation: a yes/no check of the play situation (what it decides in the game is not established). It answers
 // no straight away while the event word 0C2E4720 is 10, the s16 at 0C2E46BC is positive, or the controller's +0x10
 // record has 1 at +0 or anything but -2 at +0x18. Then, in match mode 2 with the world word +0x3C84 at least 10,
 // and unless the linked record (+0xD00) of the player the +0x08 record names at +0x50 has a zero word +8 and a

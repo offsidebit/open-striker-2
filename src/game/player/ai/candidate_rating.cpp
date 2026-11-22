@@ -32,7 +32,7 @@ constexpr uint32_t kProfileFacing = 132;      // s16
 constexpr uint32_t kProfileReach = 148;       // float
 constexpr uint32_t kProfileHeading = 680;     // s16
 
-constexpr uint32_t kArrivalSteps = 0x0C0686AE;  // sub_0c0686ae(player, other) -> track entry
+constexpr uint32_t kArrivalSteps = 0x0C0686AE;  // ai_steps_until_entry(player, other) -> track entry
 constexpr uint32_t kTrackPoint = 0x0C071E08;    // match_track_point(world, entry, out) -> 0 when none
 constexpr uint32_t kLerpFrac16 = 0x0C10A02A;    // math_lerp_frac16(angle, a, b) -> float
 
@@ -46,7 +46,7 @@ int32_t heading_gap(uint32_t a, uint32_t b) {
 
 }  // namespace
 
-// sub_0c06465c @0C06465C: rating 0, 1 or 2 of the candidate for `player` against `other`.
+// ai_candidate_rating @0C06465C: rating 0, 1 or 2 of the candidate for `player` against `other`.
 int32_t candidate_rating(uint32_t player, uint32_t other, ContextPointer context) {
     constexpr uint32_t kMinCount = 4;
     constexpr float kFarReach = 2.0f, kWideScale = 1.5f, kNormalScale = 1.0f;

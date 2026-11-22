@@ -50,6 +50,7 @@ void pick_selector_table(uint32_t player, uint32_t mode, uint32_t outSelector, u
 // the record at +0x428) is moved one step (+/-0x1000 by its sign), masked to 0xE000, and stored as the team record's
 // angle (+0x34) with its flag byte (+0x65) set.
 void snap_heading(uint32_t player) {
+    GuestFrame frame(12);  // saved r12, r13 and pr
     const uint32_t descriptor = load<uint32_t>(player);
     call_game<void>(kSnapPrepareFunction, load<uint32_t>(player + 1064), descriptor);
     const uint32_t target = load<uint32_t>(player + 1064);
@@ -92,6 +93,7 @@ int32_t clamp_aim_offset(uint32_t player, ContextPointer context) {
 // exceeds 20 - 5 * the byte at `progress`. On success writes 4 (team byte +0xB2 is 3) or 3 (it is 1 or 2) to `out` and
 // returns 1; every other case returns 0.
 int32_t roll_action(uint32_t progress, uint32_t player, uint32_t out, ContextPointer context) {
+    GuestFrame frame(16);  // saved r13 and pr, two locals
     constexpr float kScale = 100.0f;
     const uint32_t team = load<uint32_t>(player + kTeamPointer);
     if (load<uint8_t>(load<uint32_t>(context.address + 4) + 14680) == 0) return 0;
@@ -117,6 +119,7 @@ int32_t roll_action(uint32_t progress, uint32_t player, uint32_t out, ContextPoi
 // 4, 5 or 6, no player is found in the zone (when the context's table entry byte +0x11 is 49), and the team
 // record's float at +0xFC exceeds 10. Sibling of chase_allowed.
 int32_t candidate_qualifies(uint32_t player, uint32_t other, uint32_t record, ContextPointer context) {
+    GuestFrame frame(12);  // saved pr, two locals
     constexpr float kFar = 2.5f;
     constexpr float kNear = 1.5f;
     constexpr float kThreshold = 10.0f;

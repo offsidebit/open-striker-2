@@ -28,18 +28,18 @@ float planar_distance(float dx, float dz) {
 
 // Game routines called through the game's calling convention.
 constexpr uint32_t kMatchTrackPos = 0x0C071DB2;       // match_track_pos(world, entry, x*, z*)
-constexpr uint32_t kChooseTargetPoint = 0x0C0E1D94;   // sub_0c0e1d94(player, x*, z*, word*) -> mode
+constexpr uint32_t kChooseTargetPoint = 0x0C0E1D94;   // ai_choose_target_point(player, x*, z*, word*) -> mode
 constexpr uint32_t kSyncStateFlag = 0x0C068F28;       // player_sync_state_flag(record, player)
 constexpr uint32_t kPairMetric = 0x0C07BD40;          // player_pair_metric(player, pair, value*) -> 1 when written
-constexpr uint32_t kUpdateRolePose = 0x0C0E6B64;      // sub_0c0e6b64(ai, mode)
+constexpr uint32_t kUpdateRolePose = 0x0C0E6B64;      // ai_update_pose(ai, mode)
 constexpr uint32_t kUpdateRolePoseTail = 0x0C0E6D94;  // sub_0c0e6d94(ai, mode)
-constexpr uint32_t kResetPlayerState = 0x0C0F5790;    // sub_0c0f5790(record, player, 0, ai)
+constexpr uint32_t kResetPlayerState = 0x0C0F5790;    // player_reset_action_slot_state(record, player, 0, ai)
 // The state-block routines (block, player[, value]).
 constexpr uint32_t kRecordStateChange = 0x0C06A724;   // player_record_state_change
-constexpr uint32_t kBlockResetA = 0x0C06A990;         // sub_0c06a990
+constexpr uint32_t kBlockResetA = 0x0C06A990;         // ai_refresh_from_entry
 constexpr uint32_t kResetToDefault = 0x0C06B038;      // player_reset_to_default
-constexpr uint32_t kBlockResetB = 0x0C06A8F2;         // sub_0c06a8f2
-constexpr uint32_t kBlockSetValue = 0x0C070378;       // sub_0c070378(block, player, value)
+constexpr uint32_t kBlockResetB = 0x0C06A8F2;         // ai_start_formation_step
+constexpr uint32_t kBlockSetValue = 0x0C070378;       // ai_reset_on_state_entry(block, player, value)
 constexpr uint32_t kResetMotionState = 0x0C063688;    // player_reset_motion_state
 
 }  // namespace

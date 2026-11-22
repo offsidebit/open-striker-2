@@ -1,6 +1,6 @@
 // A turn value for a player in a special state, chosen from where two players stand relative to the ball: when both
 // are farther than 15 from it the angle from the first one to the ball (turned by half a turn) decides; otherwise
-// sub_0c079298 computes it from the player's own floats. The two players come from the match state's team indices.
+// player_turn_limit_near_corner computes it from the player's own floats. The two players come from the match state's team indices.
 // The context (r14) is the match context; its first word is the angle routine (math_atan2_fixed: dx, dz -> angle).
 #include <cmath>
 
@@ -10,7 +10,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kApplyTurnLimit = 0x0C079298;   // sub_0c079298(player, 0, value, limit) -> turn value
+constexpr uint32_t kApplyTurnLimit = 0x0C079298;   // player_turn_limit_near_corner(player, 0, value, limit) -> turn value
 
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextWorld = 4;       // word: world record
@@ -43,7 +43,7 @@ float distance_to_ball(uint32_t player, uint32_t ball) {
 
 }  // namespace
 
-// sub_0c07905a @0C07905A: the first player is the current player of team state +88 (in state code 10: the player
+// player_turn_request_from_ball @0C07905A: the first player is the current player of team state +88 (in state code 10: the player
 // at that team's word +4), the second the current player of team state +104. When both are more than 15 from the
 // ball the player's turn mode becomes 10 with timer 120 and the result is 0, or 2730 with mode 11 when the angle to
 // the ball turned by half a turn exceeds 2730 either way; a ball at negative x negates the result and adds 2 to the

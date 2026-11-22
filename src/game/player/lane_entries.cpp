@@ -24,12 +24,12 @@ constexpr uint32_t kMatchType = 204;
 constexpr uint32_t kContextClock = 52;  // in the context: record whose word at +48 is the elapsed time
 constexpr uint32_t kClockElapsed = 48;
 
-constexpr uint32_t kInitEntry = 0x0C08EA24;    // sub_0c08ea24(entry, index)
-constexpr uint32_t kInitEntries = 0x0C08EA96;  // sub_0c08ea96()
+constexpr uint32_t kInitEntry = 0x0C08EA24;    // player_init_lane_entry(entry, index)
+constexpr uint32_t kInitEntries = 0x0C08EA96;  // player_init_lane_entries()
 
 }  // namespace
 
-// sub_0c08ea24: entries 0 and 1 stand at lateral 53 and a depth of 5.76 (early in the match, or for match types 4
+// player_init_lane_entry: entries 0 and 1 stand at lateral 53 and a depth of 5.76 (early in the match, or for match types 4
 // and 8) or 4.16; entries 2 and 3 at lateral 12 and depth 34.25. Even entries take the negative lateral position.
 void init_lane_entry(uint32_t entry, uint32_t index, ContextPointer context) {
     constexpr uint32_t kEarlyTime = 1800;
@@ -57,7 +57,7 @@ void init_lane_entry(uint32_t entry, uint32_t index, ContextPointer context) {
     }
 }
 
-// sub_0c08ea96: fills the pointer table and initialises the four entries.
+// player_init_lane_entries: fills the pointer table and initialises the four entries.
 void init_lane_entries() {
     GuestFrame frame(28);  // five saved registers, the return address and MACL
     for (uint32_t index = 0; index < kEntryCount; ++index) {
@@ -67,7 +67,7 @@ void init_lane_entries() {
     }
 }
 
-// sub_0c08eadc: a second entry point that branches straight to init_lane_entries.
+// player_init_lane_entries_alias: a second entry point that branches straight to init_lane_entries.
 void init_lane_entries_alias() {
     tail_call_game<void>(kInitEntries);
 }

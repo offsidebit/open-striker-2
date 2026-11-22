@@ -6,12 +6,12 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSetRow = 0x0C0896C0;  // sub_0c0896c0(a, b, row, c) with d pushed as the fifth argument
+constexpr uint32_t kSetRow = 0x0C0896C0;  // hud_draw_team_cell_row(a, b, row, c) with d pushed as the fifth argument
 constexpr int32_t kRowCount = 3;
 
 }  // namespace
 
-// sub_0c089aa0: sub_0c0896c0(a, b, row, c, d) for rows 0, 1 and 2. The original keeps its four arguments in its
+// ai_set_three_rows: sub_0c0896c0(a, b, row, c, d) for rows 0, 1 and 2. The original keeps its four arguments in its
 // frame and reloads them for every call.
 void set_three_rows(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     constexpr uint32_t kLocalC = 0, kLocalA = 4, kLocalB = 8, kLocalD = 12;

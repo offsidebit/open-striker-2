@@ -7,7 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kDrawFramedBox = 0x0C08C0E2;    // hud_draw_framed_box(content, style, x, y, width, alpha)
@@ -75,7 +75,7 @@ void draw_team_icon(int32_t column, int32_t row, int32_t team) {
 
 }  // namespace
 
-// sub_0c089b88 @0C089B88(record, cellBase, column, row): draws the cross table of the group whose cells start at
+// group_table_draw @0C089B88(record, cellBase, column, row): draws the cross table of the group whose cells start at
 // `cellBase` (group = cellBase / 4): a header of column boxes, the two figure headers and their labels, then a row
 // per position. A row's boxes are full opacity for a marked team and dimmed (0.6) otherwise; the opponent boxes
 // show the pairing outcome, the team's own column an empty box with sprite 18776.
@@ -181,6 +181,6 @@ void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t
     }
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C089B88, group_table_draw, game::player::draw_group_table)
+VS2_GAME_FUNCTION(0x0C089B88, group_table_draw, game::competition::draw_group_table)

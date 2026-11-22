@@ -33,10 +33,10 @@ constexpr int32_t kChaseTimer = 25;
 constexpr float kAcrossLimit = 0x1.9F3332p+5f;   // game value 51.8999977
 constexpr float kZeroDistance = 0x1.AD7F28p-24f; // game value 9.99999941e-08: below it the distance is 0
 
-constexpr uint32_t kChaseTarget = 0x0C068958;     // sub_0c068958(out x/z, zone record, other, 0)
+constexpr uint32_t kChaseTarget = 0x0C068958;     // ai_copy_context_point(out x/z, zone record, other, 0)
 constexpr uint32_t kSetTargetPos = 0x0C0C869C;    // player_set_target_pos(player, mode, code, x, z)
-constexpr uint32_t kThresholdCheck = 0x0C09CB84;  // sub_0c09cb84(step): non-zero when over a threshold
-constexpr uint32_t kChaseFollowUp = 0x0C0A0EE4;   // sub_0c0a0ee4(step)
+constexpr uint32_t kThresholdCheck = 0x0C09CB84;  // player_target_action_code_ge_71(step): non-zero when over a threshold
+constexpr uint32_t kChaseFollowUp = 0x0C0A0EE4;   // ai_update_follow(step)
 constexpr uint32_t kChaseStep = 0x0C0A3FBC;       // the chase step below
 
 }  // namespace

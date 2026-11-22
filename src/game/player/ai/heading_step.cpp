@@ -8,7 +8,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kTurnToward = 0x0C067C74;     // ai_turn_toward(ai, player)
-constexpr uint32_t kScanRing = 0x0C064B00;       // sub_0c064b00(player): angle step found by scanning the track ring
+constexpr uint32_t kScanRing = 0x0C064B00;       // ai_step_heading_to_track(player): angle step found by scanning the track ring
 constexpr uint32_t kRatioRoundUp = 0x0C109E6A;   // ratio_round_up(a, b): a / b in whole units, rounded up
 
 // Fields of the AI record (first parameter).
@@ -97,7 +97,7 @@ void turn_and_record(uint32_t ai, uint32_t player, uint32_t before) {
 
 }  // namespace
 
-// sub_0c06c860 @0C06C860: heading step of an AI record `ai` for `player`. Nothing happens while the AI's byte +112
+// ai_heading_step @0C06C860: heading step of an AI record `ai` for `player`. Nothing happens while the AI's byte +112
 // is set. Otherwise the state code at +138 selects the behaviour (see the cases below).
 void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
     constexpr float kRingMin = 2.0f, kRingMax = 7.0f;  // clock window of the circling case

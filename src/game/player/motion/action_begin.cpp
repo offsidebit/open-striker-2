@@ -9,13 +9,13 @@ namespace {
 
 constexpr uint32_t kStorePosition = 0x0C0F25F8;   // player_store_pos_xy(player, x, y)
 constexpr uint32_t kClearSlotFlags = 0x0C0F0C58;   // team_clear_slot_flags(player)
-constexpr uint32_t kActionStepPair = 0x0C0EF36A;   // sub_0c0ef36a(player, other player)
+constexpr uint32_t kActionStepPair = 0x0C0EF36A;   // player_set_action_start_points(player, other player)
 constexpr uint32_t kSyncPositionSlot = 0x0C0F522A; // player_sync_pos_slot(player)
-constexpr uint32_t kTeamUpdateSlots = 0x0C0F518A;  // sub_0c0f518a(player)
+constexpr uint32_t kTeamUpdateSlots = 0x0C0F518A;  // team_update_player_float_pairs(player)
 constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, &x, &z, cx, cz, radius)
-constexpr uint32_t kSetSlot = 0x0C09CB96;          // sub_0c09cb96(record, slot)
-constexpr uint32_t kSeekPositionStep = 0x0C0A4752; // sub_0c0a4752(record)
-constexpr uint32_t kApplyHit = 0x0C0F263C;         // sub_0c0f263c(action record, player, x, z)
+constexpr uint32_t kSetSlot = 0x0C09CB96;          // player_set_action_slot(record, slot)
+constexpr uint32_t kSeekPositionStep = 0x0C0A4752; // ai_seek_position_step(record)
+constexpr uint32_t kApplyHit = 0x0C0F263C;         // player_set_step_target(action record, player, x, z)
 
 }  // namespace
 

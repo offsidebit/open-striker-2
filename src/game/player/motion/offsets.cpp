@@ -33,7 +33,7 @@ float ease(float value, float target, float step) {
 
 }  // namespace
 
-// sub_0c079cb4: mode 2 eases the reach offset towards 1 + speed/30 and aims the side and forward offsets along the
+// player_ease_motion_offsets: mode 2 eases the reach offset towards 1 + speed/30 and aims the side and forward offsets along the
 // active team's heading at that reach (forward gets 3.5 more); mode 3 uses smaller steps when z is at most -26;
 // other modes ease the reach offset back to 0. Near the -z end the forward target is at least 0.8, beyond z 29 the
 // lift target is 1, and beyond |x| 47.5 the side target is first pulled towards the inward unit direction.

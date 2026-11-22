@@ -14,7 +14,7 @@ constexpr uint32_t kEntryTimeFloat = 0x0C068698;    // ai_entry_time_float(block
 constexpr uint32_t kTrackPos = 0x0C071DB2;          // match_track_pos(world, frame, &x, &z) -> non-zero when found
 constexpr uint32_t kCopyContextPoint = 0x0C068958;  // ai_copy_context_point(out, block, player, 2)
 constexpr uint32_t kAngleInsideArc = 0x0C102404;    // player_angle_inside_arc(team, angle, value, degrees)
-constexpr uint32_t kBuildActionList = 0x0C0AE0EA;   // sub_0c0ae0ea(out, player, parameter)
+constexpr uint32_t kBuildActionList = 0x0C0AE0EA;   // ai_build_action_candidates(out, player, parameter)
 
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextWorld = 4;       // word: world record
@@ -48,7 +48,7 @@ constexpr uint32_t kOutReady = 272, kOutReadyCopy = 276;   // words
 
 }  // namespace
 
-// sub_0c0adf18 @0C0ADF18: clears out +272, then returns 0 unless the team is not busy, the AI modes (+24, +825) are 2,
+// ai_action_list_gate @0C0ADF18: clears out +272, then returns 0 unless the team is not busy, the AI modes (+24, +825) are 2,
 // the AI is not locked, the state descriptor's kind is not 30 and the ball is in play. The point tested against the
 // team's slot-2 area is the ball (when the state's number is the player's), else his position; when that fails, the
 // event-track point 13 frames past the block's entry time, or (no track point) the context point. Passing that, the

@@ -7,7 +7,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kFullRefresh = 0x0C0FDD30;     // sub_0c0fdd30(team)
+constexpr uint32_t kFullRefresh = 0x0C0FDD30;     // team_setup_formation(team)
 constexpr uint32_t kPartialRefresh = 0x0C0FEA78;  // sub_0c0fea78(team, mask of changed parts)
 
 // Team record fields: pairs of current/previous values.

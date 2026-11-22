@@ -45,7 +45,7 @@ constexpr int32_t kLeftEnded = 20, kLeftSteered = 556, kLeftFar = 152, kLeftNear
 
 }  // namespace
 
-// sub_0c0a45d4 @0C0A45D4: one chase step of `actor` (see the file comment). After steering, the airborne flags are
+// ai_chase_world_point @0C0A45D4: one chase step of `actor` (see the file comment). After steering, the airborne flags are
 // updated; a fast movement (+544 above 3.08) clears the actor's latch, a set latch is normalised to 1, and with the
 // movement's low flag the actor is marked near when its track entry is less than 18 ticks ahead of the world clock.
 // Returns the value the original leaves in r0 (20, 556, 152 or 22), which ai_guard_step returns in turn.

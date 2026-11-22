@@ -35,7 +35,7 @@ float layer_depth(float factor) { return call_game<float>(kGetLayerScale, 0) * f
 
 }  // namespace
 
-// sub_0c11ab6c: one memory card's block meter. `blocks` (a byte, 0..200) is shown as a bar scaled by the share of
+// vmu_draw_block_meter: one memory card's block meter. `blocks` (a byte, 0..200) is shown as a bar scaled by the share of
 // the 200 blocks it does not cover and as a three-digit number; when it is below `needed` (unless `needed` is -99,
 // "no requirement") the bar is drawn full width instead, pulsing with the screen's frame counter (alpha 0.0 .. 1.0 in
 // steps of 0.1, period 11 frames). Layout, from the cell (column, row): frame sprite at (column, row), bar one cell
@@ -145,7 +145,7 @@ uint32_t slot_bit(int32_t count) { return count >= 0 ? (1u << (count & 31)) & 0x
 
 }  // namespace
 
-// sub_0c11c4f2: draws the memory card slot selection screen and moves its cursor. `mode` 4 and 3 add a title sprite
+// vmu_slot_select_update: draws the memory card slot selection screen and moves its cursor. `mode` 4 and 3 add a title sprite
 // (3 also takes the controlling side from the goal record and the context's team); every mode draws one box per
 // controller port with its letter and a device status icon, then, for the slots whose card answers (the mask built
 // by vmu_build_present_mask), the slot entry, a marker for slots flagged in a per-screen byte (not in mode 3) and the
@@ -450,7 +450,7 @@ constexpr uint32_t kPortLetters = 0x0C17FC92;    // halfword sprite ids of the p
 
 }  // namespace
 
-// sub_0c11b3d0: the memory card message panel. Steps the panel's state (an answered state 1..3 becomes the result
+// vmu_draw_panel: the memory card message panel. Steps the panel's state (an answered state 1..3 becomes the result
 // once the timer has run down to 1, the result is 4 while it runs; the closing state 5 counts the timer up and
 // returns to idle at 9), draws the panel frame and, for messages 1..21, the message's title sprite and the values
 // it shows (the slot's port letter and unit digit, digits 1 and 2, or the two digits of the word at 0C349F3C)

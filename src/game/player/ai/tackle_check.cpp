@@ -46,7 +46,7 @@ constexpr uint32_t kMatchDisabled = 14680; // s8
 
 }  // namespace
 
-// sub_0c07cda4 @0C07CDA4: returns 1 (and sets the action record's state byte to 5 and its +20 word to the team
+// ai_check_action_start @0C07CDA4: returns 1 (and sets the action record's state byte to 5 and its +20 word to the team
 // value) when the action is accepted, otherwise 0. `record` is the action record, `player` the acting player.
 int32_t check_action_start(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr float kRollScale = 50.0f;

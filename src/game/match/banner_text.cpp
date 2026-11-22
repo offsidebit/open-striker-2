@@ -5,7 +5,7 @@
 // slides two copies of the 48-pixel block in from either side for 16 frames,
 // holds it (with an extra character cell on odd frames), and then holds it
 // without the cell up to frame 32; stage 2 hands the counter to
-// sub_0c10ac64 when asked to. What the drawn text says is not established.
+// match_vmu_banner_digits when asked to. What the drawn text says is not established.
 #include <cstdint>
 
 #include "abi.h"
@@ -20,9 +20,9 @@ constexpr uint32_t kStage = 0x0C35DEBD;        // u8: 0, 1, 2
 constexpr uint32_t kSavedGoalSide = 0x0C35DEBC; // s8 copy of the world's goal side, taken at the end of stage 0
 constexpr uint32_t kWorldGoalSide = 0x39A0;    // world record (controller +4)
 
-constexpr uint32_t kDrawBlock = 0x0C10CA8C;    // sub_0c10ca8c(position, buffer, 0, 0; five stack words)
-constexpr uint32_t kDrawCell = 0x0C10C890;     // sub_0c10c890(buffer, 0, 0, 48; one stack word)
-constexpr uint32_t kStageTwo = 0x0C10AC64;     // sub_0c10ac64(frame)
+constexpr uint32_t kDrawBlock = 0x0C10CA8C;    // text_put_string_block(position, buffer, 0, 0; five stack words)
+constexpr uint32_t kDrawCell = 0x0C10C890;     // bitmap_threshold_rect(buffer, 0, 0, 48; one stack word)
+constexpr uint32_t kStageTwo = 0x0C10AC64;     // match_vmu_banner_digits(frame)
 
 // Stack words of a block draw: two constants (presumably its size), a
 // horizontal shift, a zero, and a flag.
@@ -51,7 +51,7 @@ void draw_block(uint32_t position, int32_t shift = 0, int32_t flag = 0) {
 
 }  // namespace
 
-// sub_0c10b0f6: one frame of the animation; `row` is the caller's word that
+// match_animate_banner_text: one frame of the animation; `row` is the caller's word that
 // stage 0 counts up, `stage_two_enabled` (a byte) gates stage 2.
 void animate_banner_text(ContextPointer context, uint32_t row, uint32_t stage_two_enabled) {
     constexpr int32_t kStageZeroFrames = 10, kSlideFrames = 16, kHoldWithCellFrames = 26, kHoldFrames = 32;

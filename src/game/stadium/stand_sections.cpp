@@ -23,9 +23,9 @@ namespace vs2::game::stadium {
 namespace {
 
 constexpr uint32_t kDrawModel = 0x0C11462A;        // model_draw_index_saved_mtx(model)
-constexpr uint32_t kDrawMarker = 0x0C0F9EAC;       // sub_0c0f9eac()
+constexpr uint32_t kDrawMarker = 0x0C0F9EAC;       // stadium_draw_section_marker_lines()
 constexpr uint32_t kMarkerSecondPair = 0x0C08C792; // hud_marker_second_pair()
-constexpr uint32_t kCullSections = 0x0C0F96A0;     // sub_0c0f96a0()
+constexpr uint32_t kCullSections = 0x0C0F96A0;     // stadium_draw_goals_if_visible()
 constexpr uint32_t kMarkerFirstPair = 0x0C08C760;  // hud_marker_first_pair()
 constexpr uint32_t kModeFlags = 0x0C1147B0;        // gfx_get_mode_flags()
 constexpr uint32_t kTanHalfAngle = 0x0C0F9320;     // math_tan_half_angle(angle)
@@ -151,7 +151,7 @@ void draw_section_models(uint32_t table, uint32_t count, bool allowAlways) {
 
 }  // namespace
 
-// sub_0c0fb028: the stadium with three-layer stands of 16 sections. Sections are visited from 15 down to 0; for
+// stadium_draw_stand_sections: the stadium with three-layer stands of 16 sections. Sections are visited from 15 down to 0; for
 // each, the layers are tested (when re-tested) and then the models of the layers in view are drawn, plus the
 // section's model of the stadium mode's row (0C17198C, 16 per mode) when layer 0 is in view. In camera modes 2 and 3
 // (the camera record's byte +176) only layers 0 and 1 are used and layer 2 is cleared when re-tested. Then extra
@@ -162,7 +162,7 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
     constexpr uint32_t kCameraMode = 176;           // camera record: u8
     constexpr uint32_t kModeRows = 0x0C17198C;      // s16[16] per stadium mode
     constexpr uint32_t kShowMessage64b3 = 0x0C0FAFEC;   // hud_show_msg_64b3()
-    constexpr uint32_t kMiddleSectionsInView = 0x0C0FB700;    // sub_0c0fb700()
+    constexpr uint32_t kMiddleSectionsInView = 0x0C0FB700;    // stadium_board_draw_timer_numbers()
     constexpr uint32_t kSectionModels = 0x0C1719EC;     // 20 (model, section word) pairs
     constexpr int32_t kLayer1Extras[] = {25782, 25789, 25794, 25801};
     constexpr int32_t kLayer2Extras[] = {25828, 25835, 25840, 25847};
@@ -208,13 +208,13 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
     draw_section_models(kSectionModels, 20, true);
 }
 
-// sub_0c0fb88c: the stadium with one row of 35 sections (angles at 0C16E9C4, sphere lists from 0C17243C, models
+// stadium_draw_section_row: the stadium with one row of 35 sections (angles at 0C16E9C4, sphere lists from 0C17243C, models
 // from 0C1724C8, or 0C17250E in stadium mode 2), visited upwards. A re-tested section is first cleared. Then
-// sub_0c0fbae0 when section 11 or 12 is in view, and the 20 models of the table at 0C1725B4.
+// stadium_board_draw_numbers_b when section 11 or 12 is in view, and the 20 models of the table at 0C1725B4.
 void draw_section_row(ContextPointer context, uint32_t object) {
     constexpr int32_t kHeadingOffset = 18432;
     constexpr uint32_t kShowMessage6449 = 0x0C0FB810;   // hud_show_msg_6449()
-    constexpr uint32_t kMiddleSectionsInView = 0x0C0FBAE0;    // sub_0c0fbae0()
+    constexpr uint32_t kMiddleSectionsInView = 0x0C0FBAE0;    // stadium_board_draw_numbers_b()
     constexpr uint32_t kSections = 35;
     constexpr uint32_t kAngles = 0x0C16E9C4, kSpheres = 0x0C17243C;
     constexpr uint32_t kModels = 0x0C1724C8, kModelsMode2 = 0x0C17250E;
@@ -245,7 +245,7 @@ void draw_section_row(ContextPointer context, uint32_t object) {
     draw_section_models(kSectionModels, 20, false);
 }
 
-// sub_0c0fbbae: the stadiums whose layout depends on the object's kind (4..12; the tables at 0C19A1xx/0C19A2xx
+// stadium_draw_kind_sections: the stadiums whose layout depends on the object's kind (4..12; the tables at 0C19A1xx/0C19A2xx
 // hold one pointer per kind). The sections, as many as the kind's byte at 0C172654, are visited upwards; an angle of
 // -1 (65535) is tested whatever the heading. The model lists depend on the stadium mode (2 or not). After the
 // sections come a list of (model, section byte) pairs and a list of models drawn unconditionally (both ended by

@@ -11,8 +11,8 @@ namespace {
 
 constexpr uint32_t kPairMetric = 0x0C07BD40;     // player_pair_metric(player, pair, &out) -> 1 when written
 constexpr uint32_t kMarkTarget = 0x0C06F740;     // ai_mark_target(record, player)
-constexpr uint32_t kScorePassOption = 0x0C06F3EA;   // sub_0c06f3ea(record, player, pair)
-constexpr uint32_t kSelectReceiver = 0x0C06E8DC;    // sub_0c06e8dc(record, player, pair)
+constexpr uint32_t kScorePassOption = 0x0C06F3EA;   // ai_pair_launch_posture_15_16(record, player, pair)
+constexpr uint32_t kSelectReceiver = 0x0C06E8DC;    // ai_pair_launch_general(record, player, pair)
 
 constexpr uint32_t kPairMasks = 0x0C192AAC;      // word per pair number (1 << pair)
 constexpr uint32_t kPairTolerance = 0x0C192958;  // float per pair number
@@ -30,7 +30,7 @@ constexpr uint32_t kAiPair = 192;                // word: the pair chosen last
 
 }  // namespace
 
-// sub_0c06e7d4 @0C06E7D4: walks pairs 0..16 while the remaining mask (the player's mask word, read once) has bits.
+// ai_scan_pairs @0C06E7D4: walks pairs 0..16 while the remaining mask (the player's mask word, read once) has bits.
 // For a pair allowed by the current mask word whose metric exists: when |reference - metric| is below the pair's
 // tolerance the pair is taken and the walk ends, otherwise its bit is dropped from the remaining mask. With a pair
 // taken: ai_mark_target(record, player), and when the pair differs from the record's last one (+192) the posture

@@ -44,7 +44,7 @@ constexpr int32_t kNoPlayer = -2;
 
 }  // namespace
 
-// sub_0c0f1790(side): see above. When the setup record's team (+35) is another team and the point is near the
+// team_choose_set_piece_taker(side): see above. When the setup record's team (+35) is another team and the point is near the
 // middle line (|z| < 9.1) and, by the team's mode byte, deep in its half (beyond 36.07 times +76), or when the setup
 // team is this team, the taker is simply the team's first slot.
 void choose_set_piece_taker(uint32_t side, ContextPointer context) {

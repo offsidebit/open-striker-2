@@ -34,7 +34,7 @@ constexpr uint32_t kWorldTrackLast = 8; // world word: last usable track index
 constexpr uint32_t kActionCodeLate = 0x0C09CB84;  // player_target_action_code_ge_71(step)
 constexpr uint32_t kBaseCost = 0x0C0A2A20;        // follow_base_cost below
 constexpr uint32_t kEntryCost = 0x0C0A2972;       // follow_entry_cost below
-constexpr uint32_t kTrackEntryFor = 0x0C0A2AD8;   // sub_0c0a2ad8(step, fr4 = allowance): a track index, 0 for none
+constexpr uint32_t kTrackEntryFor = 0x0C0A2AD8;   // ai_follow_track_index_for_allowance(step, fr4 = allowance): a track index, 0 for none
 constexpr uint32_t kEventXyz = 0x0C070F50;        // match_event_get_xyz(world, index, &x, &y, &z on the stack)
 
 // Base cost parts: (allowance, count) pairs.
@@ -64,7 +64,7 @@ void add_count(uint32_t count, uint32_t amount) { store<uint32_t>(count, load<ui
 
 }  // namespace
 
-// sub_0c0a2a20: the fixed part of a follow cost. With `flag` set: a surcharge when the step's action code is late
+// ai_follow_base_cost: the fixed part of a follow cost. With `flag` set: a surcharge when the step's action code is late
 // (21 with sub-state 2, else 15 - nothing when the code is earlier), then 1.6308 / 17. Kind 1 adds 1.4506 / 19 when
 // `flag` is set and then 0.9 / 15; any other kind adds 1.5 / 13. The allowance pointer is the fifth argument.
 void follow_base_cost(uint32_t step, uint32_t flag, uint32_t kind, uint32_t count) {
@@ -95,7 +95,7 @@ void follow_base_cost(uint32_t step, uint32_t flag, uint32_t kind, uint32_t coun
     }
 }
 
-// sub_0c0a2972: the cost of following `entries` track entries ahead. The base cost is flagged when `kind` is 0 or
+// ai_follow_entry_cost: the cost of following `entries` track entries ahead. The base cost is flagged when `kind` is 0 or
 // `mode` is 1. Flagged, a non-zero count of entries adds 1.9824 + 2.084 per further entry to the allowance and
 // 15 + 17 per further entry to the count; unflagged, every entry adds 0.8 and 20. Finally kind 0 adds 1.5 / 13 and
 // any other kind 0.9 / 15. The count and allowance pointers are the fifth and sixth arguments.
@@ -127,7 +127,7 @@ void follow_entry_cost(uint32_t step, int32_t entries, uint32_t kind, uint32_t m
     }
 }
 
-// sub_0c0a2618: a candidate track index for following `entries` entries ahead: the entry cost's count is added to
+// ai_follow_candidate: a candidate track index for following `entries` entries ahead: the entry cost's count is added to
 // the world's current track index (0 when that passes the last usable index), and sub_0c0a2ad8 maps the allowance
 // to a track index. Returns that index when it lies beyond the counted one, 0 when the counted index is 0 and -1
 // when sub_0c0a2ad8 finds nothing or the index is not beyond.
@@ -152,7 +152,7 @@ int32_t follow_candidate(uint32_t step, int32_t entries, uint32_t kind, uint32_t
     return found > index ? found : kNone;
 }
 
-// sub_0c0a2888: whether the followed object can reach (x, z) within `budget`. The object is far when `flag` is 0 or
+// ai_follow_point_within_budget: whether the followed object can reach (x, z) within `budget`. The object is far when `flag` is 0 or
 // its distance exceeds 3.0814; the base cost (kind = `flag`) is taken from the budget, a far object paying another
 // 1.4506 / 19. Returns 0 when the budget is exhausted or the distance left after the allowance exceeds what the
 // remaining budget covers (0.8 per 20 for a near object; 2.084 per 17 beyond 15, after another 1.9824, for a far
@@ -198,7 +198,7 @@ int32_t follow_point_within_budget(uint32_t step, uint32_t flag, int32_t budget,
     return slack > covered ? 0 : 1;
 }
 
-// sub_0c0a2e9a: copies the position of the step's track entry (+144) into the step's target (+160..+168). An index
+// ai_follow_refresh_target: copies the position of the step's track entry (+144) into the step's target (+160..+168). An index
 // of 0 or one past the world's last usable index is replaced by that last index (and +144 is cleared).
 void follow_refresh_target(uint32_t step, ContextPointer context) {
     GuestFrame frame(8);  // saved register and the return address

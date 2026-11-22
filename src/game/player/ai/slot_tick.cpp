@@ -23,7 +23,7 @@ constexpr uint32_t kContextFlags = 36;  // word: record whose byte +2 enables th
 
 constexpr uint32_t kRandomAbs = 0x0C10AA1C;      // rand_float_abs()
 constexpr uint32_t kRandomPlace = 0x0C08F38E;    // rand_init_slot_pos(slot)
-constexpr uint32_t kSteerSlot = 0x0C08F282;      // sub_0c08f282(slot)
+constexpr uint32_t kSteerSlot = 0x0C08F282;      // ai_slot_draw_billboard_frame(slot)
 constexpr uint32_t kRestartSlot = 0x0C08F19C;    // sub_0c08f19c(slot)
 
 uint32_t slot_at(int32_t index) { return load<uint32_t>(kSlots + 4 * index); }
@@ -41,7 +41,7 @@ void place_and_steer() {
 
 }  // namespace
 
-// sub_0c08f01a @0C08F01A: AI slot tick. Match mode 1: place and steer for the first 660 frames. Phase 25 with
+// ai_tick_slots @0C08F01A: AI slot tick. Match mode 1: place and steer for the first 660 frames. Phase 25 with
 // the clock between 4000 and 5000 in game state 2: place and steer. Otherwise, when enabled, run a countdown of up
 // to 90 frames that steers both slots every frame and, every 4th frame from frame 60 on (every frame before),
 // restarts the first idle slot.

@@ -29,9 +29,9 @@ constexpr uint32_t kChooseFormation = 0x0C0FDC98;       // team_choose_formation
 constexpr uint32_t kResetCounters = 0x0C0FD752;         // team_reset_counters(side)
 constexpr uint32_t kSetupParts = 0x0C0DFB14;            // player_setup_parts(object)
 constexpr uint32_t kBuildStatusLines = 0x0C0FEF96;      // team_build_status_lines(side)
-constexpr uint32_t kObjectSetup = 0x0C0DA3DC;           // sub_0c0da3dc(object)
+constexpr uint32_t kObjectSetup = 0x0C0DA3DC;           // player_pose_record_init(object)
 constexpr uint32_t kResetPlayerState = 0x0C0E5374;      // player_reset_state(slot record, value)
-constexpr uint32_t kContinueSetup = 0x0C0BD6D4;         // sub_0c0bd6d4()
+constexpr uint32_t kContinueSetup = 0x0C0BD6D4;         // match_switch_sides()
 constexpr uint32_t kResetPlayerState600 = 0x0C0FFF7C;   // player_reset_state_600(side)
 constexpr uint32_t kDrawMatchInfo = 0x0C0E928C;         // hud_draw_match_info()
 constexpr uint32_t kShowTimeBanner = 0x0C0E99A6;        // hud_show_time_banner()
@@ -67,9 +67,9 @@ constexpr uint32_t kClearTeamStats = 0x0C0E8926;        // team_stat_clear_all()
 constexpr uint32_t kClearTeamStatsOf = 0x0C0E8930;      // sub_0c0e8930(team)
 constexpr uint32_t kReadSideValues = 0x0C0BE3C0;        // match_read_side_values(&first, &second) -> int
 constexpr uint32_t kSetPhase = 0x0C0BD8FA;              // match_set_phase_0c0bd8fa(phase)
-constexpr uint32_t kMode6SetupA = 0x0C0C59F2;           // sub_0c0c59f2()
-constexpr uint32_t kMode6SetupB = 0x0C0C5BC0;           // sub_0c0c5bc0()
-constexpr uint32_t kResetRecordBlock = 0x0C093EBC;      // sub_0c093ebc(record block)
+constexpr uint32_t kMode6SetupA = 0x0C0C59F2;           // match_time_up_step()
+constexpr uint32_t kMode6SetupB = 0x0C0C5BC0;           // match_time_up_countdown()
+constexpr uint32_t kResetRecordBlock = 0x0C093EBC;      // match_start_levels(record block)
 
 // Match state fields.
 constexpr uint32_t kStateMode = 4, kStateMode8 = 8, kStateWord16 = 16, kStateCounter20 = 20, kStateSideValue = 32;

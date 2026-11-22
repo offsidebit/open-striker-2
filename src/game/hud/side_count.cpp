@@ -11,7 +11,7 @@ namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;   // sprite_layer_alloc(layer, x, y, frame) -> sprite
-constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;      // sub_0c0e8bf2(a, value, digits, layer, [stack] x, y, frame)
+constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;      // hud_draw_number_row(a, value, digits, layer, [stack] x, y, frame)
 constexpr uint32_t kScreenOrigin = 0x0C122514;       // engine_word_0c362304_get(): y origin of the HUD rows
 
 // Sprite layout entries (6 bytes each: +4 width - 1, +5 height - 1).

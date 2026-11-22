@@ -25,10 +25,10 @@ constexpr int32_t kPercentA = 100, kPercentB = 50;
 
 }  // namespace
 
-// sub_0c0e8b1a @0C0E8B1A: for both entries of `team`, stores the result of sub_0c0cd338(team, side) (the
+// team_init_colors @0C0E8B1A: for both entries of `team`, stores the result of sub_0c0cd338(team, side) (the
 // meter value for the team and that side) in the entry's colour byte.
 void team_init_colors(uint32_t team) {
-    constexpr uint32_t kMeterValue = 0x0C0CD338;     // sub_0c0cd338(team, side)
+    constexpr uint32_t kMeterValue = 0x0C0CD338;     // hud_team_row_rating(team, side)
     GuestFrame frame(16);    // two saved registers, pr and a local
     for (uint32_t side = 0; side < kSideCount; ++side) {
         const uint32_t result = call_game<uint32_t>(kMeterValue, team, side);
@@ -36,7 +36,7 @@ void team_init_colors(uint32_t team) {
     }
 }
 
-// sub_0c0e8a82 @0C0E8A82: for both entries of `team`, copies a byte out of each side's record (at the
+// team_init_ratings @0C0E8A82: for both entries of `team`, copies a byte out of each side's record (at the
 // address in the controller's +76 / +80 plus 932), then stores two percentages: 100 * part / total of the
 // pair at +936/+932 and 50 * part / total of the pair at +944/+940, through the game's float division.
 // MACL is saved around the multiplications as the original does.
@@ -70,10 +70,10 @@ void team_init_ratings(uint32_t team, ContextPointer context) {
 // record's bytes at +42 and +78 are copied into the two entries' byte +10 (the second entry's +10 is
 // entry 0's +50).
 void team_init_match_stats(uint32_t team, ContextPointer context) {
-    constexpr uint32_t kInitPartA = 0x0C0E8968;        // sub_0c0e8968(team)
+    constexpr uint32_t kInitPartA = 0x0C0E8968;        // team_stat_record_time(team)
     constexpr uint32_t kCalcPossession = 0x0C0E8A34;   // team_calc_possession_pct(team)
-    constexpr uint32_t kInitRatings = 0x0C0E8A82;      // sub_0c0e8a82(team)
-    constexpr uint32_t kInitColors = 0x0C0E8B1A;       // sub_0c0e8b1a(team)
+    constexpr uint32_t kInitRatings = 0x0C0E8A82;      // team_init_ratings(team)
+    constexpr uint32_t kInitColors = 0x0C0E8B1A;       // team_init_colors(team)
     constexpr uint32_t kMatchRecord = 12;              // controller: the match record
     constexpr uint32_t kFirstByte = 42, kSecondByte = 78;   // match record: s8 each
     constexpr uint32_t kEntryByte = 10;                // statistics entry: s8

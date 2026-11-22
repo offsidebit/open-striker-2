@@ -152,20 +152,20 @@ void goal_net_update(ContextPointer context) {
 }
 
 
-// sub_0c0cc36c: rebuilds the edge table of a net from its chain of 32 points
+// match_build_net_edges: rebuilds the edge table of a net from its chain of 32 points
 // (xyz floats from net +12). The chain is first shifted by one point, each
 // new point being its predecessor minus `offset` (the head becomes -offset),
 // so the chain trails the moving end. Then, for 33 steps, sub_0c0cc000 turns
 // a pair of consecutive chain points and the view direction (the camera
 // position minus the current ball's) into two projected points, collected in
 // two 33-entry tables of 24-byte rows on the stack; sub_0c0cc0e4 and
-// sub_0c0cbeb4 finish the table. The first three steps use the origin and the
+// engine_load_vertex_sets finish the table. The first three steps use the origin and the
 // negated head instead of chain points. `extra` is handed through unchanged.
 void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float offset_y, float offset_z,
                      float extra) {
-    constexpr uint32_t kProjectEdge = 0x0C0CC000;     // sub_0c0cc000(4 outputs, 8 floats; 4 stack words)
-    constexpr uint32_t kComputeEdges = 0x0C0CC0E4;    // sub_0c0cc0e4(table)
-    constexpr uint32_t kFillTable = 0x0C0CBEB4;       // sub_0c0cbeb4(table)
+    constexpr uint32_t kProjectEdge = 0x0C0CC000;     // gfx_triangle_normal_offsets(4 outputs, 8 floats; 4 stack words)
+    constexpr uint32_t kComputeEdges = 0x0C0CC0E4;    // goal_net_compute_normals(table)
+    constexpr uint32_t kFillTable = 0x0C0CBEB4;       // engine_load_vertex_sets(table)
     constexpr uint32_t kChain = 12;                   // 32 points of three floats in the net
     constexpr uint32_t kPointSize = 12;
     constexpr uint32_t kChainBytes = 31 * kPointSize;
@@ -285,7 +285,7 @@ void goal_net_check_entry(ContextPointer context) {
     constexpr int16_t kWord10Replay = 2, kSubWaiting = 13, kWord20Ready = 5, kSubFinal = 15;
     constexpr float kEdgeParameter = 0x1.8D2E4Ep-4f;    // 0.09696799 (0x3DC69727), handed to the edge builder
     constexpr uint32_t kClearSlots = 0x0C0CC0AC;        // util_clear_slots(effect)
-    constexpr uint32_t kBuildNetEdges = 0x0C0CC36C;     // sub_0c0cc36c(effect, x, y, z, extra)
+    constexpr uint32_t kBuildNetEdges = 0x0C0CC36C;     // match_build_net_edges(effect, x, y, z, extra)
     constexpr uint32_t kPlaySound = 0x0C116052;         // snd_play_se_b(sound)
     const auto state = [&context]() { return load<uint32_t>(context.address + 0x34); };
     const auto effect = []() { return load<uint32_t>(kCurrentEffect); };

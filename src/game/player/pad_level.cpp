@@ -10,8 +10,8 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kRefreshTargets = 0x0C0A43E6;     // sub_0c0a43e6(record, reach): refreshes the levels at +108/+112
-constexpr uint32_t kSettleLevel = 0x0C0A4374;        // sub_0c0a4374(record): settles +116 against the targets
+constexpr uint32_t kRefreshTargets = 0x0C0A43E6;     // player_scan_nearest_two_sides(record, reach): refreshes the levels at +108/+112
+constexpr uint32_t kSettleLevel = 0x0C0A4374;        // player_clamp_scan_window(record): settles +116 against the targets
 
 constexpr uint32_t kPadMasks = 0x0C192EC8;           // 44-byte rows, one per value of a side's list word
 constexpr uint32_t kPadMaskRow = 44;
@@ -72,7 +72,7 @@ int32_t level_rate(uint32_t player, uint32_t ai, uint8_t mode) {
 
 }  // namespace
 
-// sub_0c0a4154 @0C0A4154: one step of the pad-driven level of `record` (see the file comment), then the level is
+// player_step_pad_level @0C0A4154: one step of the pad-driven level of `record` (see the file comment), then the level is
 // settled by sub_0c0a4374 (the original falls through into it). Without a held button the state goes idle unless
 // it is kept (5). Mode 'S' does not move a level that is on the wrong side of the team's level.
 void player_step_pad_level(uint32_t record, ContextPointer context) {

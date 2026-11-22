@@ -49,7 +49,7 @@ int32_t outside_zone(float x, float y) {
     return std::fabs(x) > limit;
 }
 
-// sub_0c0ba036: sets the record's float parameter from its state, then
+// camera_pick_state_param: sets the record's float parameter from its state, then
 // overrides it for substates 5 (zero) and 7 (one of two values chosen by a
 // global flag).
 void pick_parameter(uint32_t recordAddress) {
@@ -83,7 +83,7 @@ void pick_parameter(uint32_t recordAddress) {
     }
 }
 
-// sub_0c0ba23e: a limit chosen from the record's states: 700 in state 4, 200
+// camera_state_limit: a limit chosen from the record's states: 700 in state 4, 200
 // while the substate is 0, 400 in states 24, 25, 7, 26, 28 and 250 otherwise.
 int32_t state_limit(uint32_t recordAddress) {
     constexpr int32_t kLimitState4 = 700, kLimitIdle = 200, kLimitGroup = 400, kLimitDefault = 250;
@@ -117,14 +117,17 @@ void basis_update() {
     // The original keeps the basis address in its context register for the
     // three middle calls (not for the transposes).
     const ContextPointer basis{kBasis};
-    call_game(kMatrixTranspose);
-    call_game(kTransformDirection, basis, kOutputA, kBasis + kSecondVector);
-    call_game(kTransformDirection, basis, kOutputB, kBasis);
-    call_game(kScaleToLength, basis, kBasis, kBasis, kBasisLength);
+    {
+        GuestFrame frame(8);    // saved r14 and pr
+        call_game(kMatrixTranspose);
+        call_game(kTransformDirection, basis, kOutputA, kBasis + kSecondVector);
+        call_game(kTransformDirection, basis, kOutputB, kBasis);
+        call_game(kScaleToLength, basis, kBasis, kBasis, kBasisLength);
+    }
     tail_call_game(kMatrixTranspose);
 }
 
-// sub_0c0dcb08: aims at the point (x, z) from entry `index` of the table of
+// camera_aim_at_point: aims at the point (x, z) from entry `index` of the table of
 // 12-byte entries at 0C2E490C (x at +0, a height at +4, z at +8). Writes the
 // two 16-bit angles at 0C2E4944 and 0C2E4946 and returns a distance zone:
 // 0 and default angles when the byte at 0C2E48F8 is zero, -1 when the point
@@ -139,6 +142,8 @@ int32_t aim_at_point(ContextPointer context, int32_t index, float x, float z) {
     constexpr float kMinimumDistanceSquared = 9.9999994e-08f;    // 0x33D6BF94
     constexpr float kMaxDistance = 90.0f, kZoneScale = 0.07142857f;    // 1/14, 0x3D924924
     constexpr int32_t kLastZone = 6, kTooFar = -1;
+    GuestFrame frame(24);   // saved fr12..fr15, pr and the copy of x
+    store<float>(frame[0], x);
 
     if (load<int8_t>(kEnabled) == 0) {
         store<uint16_t>(kPitch, static_cast<uint16_t>(load<int16_t>(kBaseAngles) + kDefaultPitchBias));
@@ -176,6 +181,7 @@ void set_fov(int32_t fov) {
     constexpr int32_t kHalfTurn = 32768;
     constexpr uint32_t kFovChanged = 0x40;
     constexpr float kScreenHalfWidth = 320.0f;
+    GuestFrame frame(12);   // saved r12, r13 and pr
     if (load<int32_t>(kCamera + kStoredFov) == fov) return;
     store<int32_t>(kCamera + kStoredFov, fov);
     if (fov > 0 && fov < kHalfTurn) {

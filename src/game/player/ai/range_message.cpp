@@ -28,7 +28,7 @@ constexpr uint32_t kEntryKind = 17;
 constexpr uint32_t kPointX = 0, kPointZ = 8;
 constexpr uint32_t kMessageCode = 2;          // u16 in the message
 
-constexpr uint32_t kSegmentTest = 0x0C1099AA;  // sub_0c1099aa(handle, x, z, refX, refZ, a, b, c)
+constexpr uint32_t kSegmentTest = 0x0C1099AA;  // math_point_in_view_band(handle, x, z, refX, refZ, a, b, c)
 
 constexpr float kTinySquare = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
 
@@ -41,7 +41,7 @@ float planar_length(float dx, float dz) {
 
 }  // namespace
 
-// sub_0c067b0e @0C067B0E: 1 when the message `message` is in range of the point `point` (x +0, z +8) for `player`.
+// ai_message_in_range @0C067B0E: 1 when the message `message` is in range of the point `point` (x +0, z +8) for `player`.
 int32_t message_in_range(uint32_t /*unused*/, uint32_t player, uint32_t point, uint32_t message,
                          ContextPointer context) {
     constexpr uint32_t kCodeNear = 275;

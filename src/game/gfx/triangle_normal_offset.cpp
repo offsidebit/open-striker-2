@@ -8,7 +8,7 @@
 
 namespace vs2::game::gfx {
 
-// sub_0c0cc000: triangle (p0, p1, p2) - p0 = (x0, y0, z0), p1 = (x1, y1, z1), p2 = (x2, y2, z2) with z2 the first
+// gfx_triangle_normal_offsets: triangle (p0, p1, p2) - p0 = (x0, y0, z0), p1 = (x1, y1, z1), p2 = (x2, y2, z2) with z2 the first
 // stack argument. The normal is (p1 - p0) x (p2 - p0); p0 plus the normal scaled to `distance` (second stack
 // argument) is written to (*plusX, *plusY, *plusZ), p0 minus it to (*minusX, *minusY, *minusZ) (the last two
 // pointers are the third and fourth stack arguments). A normal whose squared length is below 0.001 gives p0 for

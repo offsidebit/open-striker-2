@@ -20,9 +20,9 @@ namespace {
 constexpr uint32_t kLoadFrameState = 0x0C0D09F8;     // replay_read_kind1_record(frame, 0)
 constexpr uint32_t kLoadFrameBall = 0x0C0D0EF6;      // replay_read_player_frame(frame, 0)
 constexpr uint32_t kLoadFrameOwner = 0x0C0D1696;     // replay_read_kind3_record(frame, 0)
-constexpr uint32_t kEventScore = 0x0C0D9BA0;         // sub_0c0d9ba0(record, event): 1 when it scores
-constexpr uint32_t kLastEventOfChain = 0x0C0D9704;   // sub_0c0d9704(record): event index
-constexpr uint32_t kFormatScore = 0x0C0D9EE8;        // sub_0c0d9ee8(record, from, to, factor): points
+constexpr uint32_t kEventScore = 0x0C0D9BA0;         // goal_event_scores(record, event): 1 when it scores
+constexpr uint32_t kLastEventOfChain = 0x0C0D9704;   // goal_attack_start(record): event index
+constexpr uint32_t kFormatScore = 0x0C0D9EE8;        // goal_score_run_points(record, from, to, factor): points
 constexpr uint32_t kClassifyEvent = 0x0C0D98C8;      // goal_classify_event(record, index, last)
 constexpr uint32_t kEventKindCheck = 0x0C0D9CD0;     // goal_event_kind_check(record, index)
 constexpr uint32_t kCountFlagged = 0x0C0D9B38;       // goal_count_flagged_frames(record, first, last)

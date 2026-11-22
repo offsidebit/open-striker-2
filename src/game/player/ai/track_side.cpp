@@ -32,7 +32,7 @@ int32_t sign_of(int32_t value) { return value >= 0 ? 1 : -1; }
 
 }  // namespace
 
-// sub_0c063210 @0C063210: 1 when the two directions fall on different sides, else 0 (also when the test is not
+// ai_track_side_test @0C063210: 1 when the two directions fall on different sides, else 0 (also when the test is not
 // enabled or the track point is missing).
 int32_t ai_track_side_test(uint32_t record, ContextPointer context) {
     const uint32_t ctx = context.address;

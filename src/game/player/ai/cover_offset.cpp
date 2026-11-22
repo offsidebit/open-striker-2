@@ -1,6 +1,6 @@
 // An AI actor's step that takes up a position next to another player: the point a fixed distance from that player
 // along the direction stored in the caller's record (+52), its x kept within +-50, is blended with the point
-// sub_0c0a2ed6 returns, and the actor steers to the blend facing from the returned point to the offset point. The
+// ai_guard_arc_point returns, and the actor steers to the blend facing from the returned point to the offset point. The
 // actor record holds its player (+0) and a second record (+4); +76 marks the step as started, +128/+136 keep the
 // offset point. Called from the actor step at 0C09E51C with that caller's record; the context (r14) is the match
 // context. The game meaning of the blend weights is not established.
@@ -16,7 +16,7 @@ namespace {
 constexpr uint32_t kActiveSlotIndex = 0x0C09DF30;   // ai_active_slot_index(side) -> slot, -2 for none
 constexpr uint32_t kRangePoint = 0x0C0A2ED6;        // ai_guard_arc_point(actor, &x, &z)
 constexpr uint32_t kSteerToPoint = 0x0C0A408E;      // ai_steer_to_point(actor, mode, heading, x, z)
-constexpr uint32_t kSteerStep = 0x0C0A0EE4;         // sub_0c0a0ee4(actor) -> its result is passed on
+constexpr uint32_t kSteerStep = 0x0C0A0EE4;         // ai_update_follow(actor) -> its result is passed on
 
 constexpr uint32_t kSideModes = 0x0C25B750;         // one word per side; 2 selects the near weights
 
@@ -48,7 +48,7 @@ constexpr int32_t kResultLatchClear = 675;          // the original leaves this 
 
 }  // namespace
 
-// sub_0c0a21cc @0C0A21CC. Once started (+76 set) only sub_0c0a0ee4 runs. Otherwise: offset point = the other player's
+// ai_cover_offset_step @0C0A21CC. Once started (+76 set) only sub_0c0a0ee4 runs. Otherwise: offset point = the other player's
 // position plus (sin, cos) of the direction times 6.252 (5.5135 while the side has an active slot), x clamped to
 // +-50; blend = own * returned + offset weight * offset point (0.45/0.55 in actor mode 2 on a side of mode 2, else
 // 0.65/0.35), averaged once more with the returned point when |x| < 41.5. The result is what the original leaves

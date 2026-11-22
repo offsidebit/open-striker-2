@@ -1,5 +1,5 @@
 // The factor an AI record's current action contributes when the movement target is computed (its caller,
-// sub_0c06da14, passes the result on as a float argument). The record's first word points to an action
+// ai_finish_class1_move, passes the result on as a float argument). The record's first word points to an action
 // descriptor: an id word at +0 and a float factor at +128. Some ids take their factor from records of the match
 // context instead, some use a fixed one. What the factor scales is not established.
 #include "abi.h"
@@ -44,7 +44,7 @@ float shared_factor(uint32_t context, uint32_t slot) {
 
 }  // namespace
 
-// sub_0c06e6e4 @0C06E6E4. The special case: the player's flag +13 and its team's flag +64 are set, the team's key
+// ai_action_factor @0C06E6E4. The special case: the player's flag +13 and its team's flag +64 are set, the team's key
 // matches the record's, the context's gate word is zero, the action is neither 338 nor 339 and the team mode is
 // neither 1 nor 3 - then the action's own factor, times 0.95 for id 323. Otherwise the id decides, by the
 // original's jump table over id - 318 (unsigned, so smaller ids fall to the default):

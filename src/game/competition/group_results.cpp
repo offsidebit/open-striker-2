@@ -5,7 +5,7 @@
 #include "abi.h"
 #include "guest.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kRecordGroup = 0, kRecordMatchday = 1, kRecordPairing = 2, kRecordSwapScores = 4;
@@ -26,7 +26,7 @@ uint32_t current_entry(uint32_t record) {
 
 }  // namespace
 
-// sub_0c08af46 @0C08AF46(record, score, otherScore): stores the two scores (swapped when +4 is set) in the current
+// tournament_store_pairing_result @0C08AF46(record, score, otherScore): stores the two scores (swapped when +4 is set) in the current
 // pairing's entry, with the outcome: 3 when they are equal, 1 when the first is higher, otherwise 2.
 void store_pairing_result(uint32_t record, uint32_t score, uint32_t otherScore) {
     if (load<int8_t>(record + kRecordSwapScores) != 0) {
@@ -46,7 +46,7 @@ void store_pairing_result(uint32_t record, uint32_t score, uint32_t otherScore) 
     }
 }
 
-// sub_0c089ad4 @0C089AD4(record, group, first, second): the outcome stored for the pairing of teams `first` and
+// tournament_pairing_outcome @0C089AD4(record, group, first, second): the outcome stored for the pairing of teams `first` and
 // `second` in `group`, seen from `first`: 1 and 2 are exchanged when the pairing lists them the other way round. Only
 // pairings already played count: the record's position (8 * matchday + group) must be beyond the pairing's own
 // (8 * its matchday + `group`). 0 when no such pairing exists.
@@ -76,7 +76,7 @@ int32_t pairing_outcome(uint32_t record, uint32_t group, uint32_t first, uint32_
     return 0;
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C08AF46, tournament_store_pairing_result, game::player::store_pairing_result)
-VS2_GAME_FUNCTION(0x0C089AD4, tournament_pairing_outcome, game::player::pairing_outcome)
+VS2_GAME_FUNCTION(0x0C08AF46, tournament_store_pairing_result, game::competition::store_pairing_result)
+VS2_GAME_FUNCTION(0x0C089AD4, tournament_pairing_outcome, game::competition::pairing_outcome)

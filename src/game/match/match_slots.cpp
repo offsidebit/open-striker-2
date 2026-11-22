@@ -60,7 +60,7 @@ int32_t goal_is_clear_to_score(ContextPointer context) {
     return record.slot(0).byte_18() == 0 && record.slot(1).byte_18() == 0;
 }
 
-// sub_0c0acda0: while the mode byte is zero, derives the stored index (0..4)
+// match_clamp_slot_index: while the mode byte is zero, derives the stored index (0..4)
 // from the team byte and a statistics byte at 0C2DB4C7, which is first
 // clamped to a step of at most 3. Returns the stored index, or the mode byte
 // when that is not zero.
@@ -80,7 +80,7 @@ int32_t clamp_slot_index(ContextPointer context) {
     return index;
 }
 
-// sub_0c0ad224: points the lead flag at the side whose counter is one ahead
+// match_swap_team_leader: points the lead flag at the side whose counter is one ahead
 // of the other's (0 when side 0 leads by one, 1 when side 1 does).
 void swap_team_leader(ContextPointer context) {
     const MatchRecord record(context);
@@ -92,14 +92,14 @@ void swap_team_leader(ContextPointer context) {
     }
 }
 
-// sub_0c0ad2f4: stores a byte in a slot's +0x12, a negative value becoming 0.
+// match_set_slot_field_36: stores a byte in a slot's +0x12, a negative value becoming 0.
 void set_slot_field_36(ContextPointer context, uint32_t index, uint32_t value) {
     const SlotRecord slot = MatchRecord(context).slot(index & 0xFF);
     const uint8_t stored = static_cast<int8_t>(value) < 0 ? 0 : static_cast<uint8_t>(value);
     store<uint8_t>(slot.address() + SlotRecord::kByte12, stored);
 }
 
-// sub_0c0ad3d6: tests bit 0 of the flag word of the current slot (mode 0), or
+// match_slot_flag_check: tests bit 0 of the flag word of the current slot (mode 0), or
 // of both sides' flag words (mode 1); any other mode gives 0.
 int32_t slot_flag_check(ContextPointer context) {
     constexpr uint32_t kBit = 1;
@@ -115,7 +115,7 @@ int32_t slot_flag_check(ContextPointer context) {
     return 0;
 }
 
-// sub_0c0ad632: decides whether slot `index` is "held" and stores the answer
+// match_slot_is_hold: decides whether slot `index` is "held" and stores the answer
 // (0 or 1) in the slot's word at +0x20. Only a slot in state 18 can be held;
 // it is held when it is the current slot, when the other slot is in state 12,
 // when the mode byte is 1, or when a word of the structure behind the pointer
@@ -138,7 +138,7 @@ void slot_is_hold(ContextPointer context, uint32_t index) {
     store<uint32_t>(record.slot(slotIndex).address() + SlotRecord::kHold, hold);
 }
 
-// sub_0c0ac6e4: 1 when slot `index` is in a state that allows it to act. Some
+// match_slot_can_act: 1 when slot `index` is in a state that allows it to act. Some
 // states always do (2, 19, 36, 37), some while the byte at +7 is zero (4, 8,
 // 11, 16, 33) and state 21 while it is 1.
 int32_t slot_can_act(ContextPointer context, uint32_t index) {
@@ -155,7 +155,7 @@ int32_t slot_can_act(ContextPointer context, uint32_t index) {
     }
 }
 
-// sub_0c094848: 1 when the two sides' state codes form one of the pairs that
+// match_sides_state_pair: 1 when the two sides' state codes form one of the pairs that
 // go together (in either order): 0/16, 23/12, 6/13, 2/3 and 19/5.
 int32_t sides_state_pair(ContextPointer context) {
     const MatchRecord record(context);
@@ -164,7 +164,7 @@ int32_t sides_state_pair(ContextPointer context) {
     return pair(0, 16) || pair(23, 12) || pair(6, 13) || pair(2, 3) || pair(19, 5);
 }
 
-// sub_0c0ac7dc: for each side, rates the other side against it (a float table
+// match_update_slot_offsets: for each side, rates the other side against it (a float table
 // indexed by state code; the difference is the other's rating minus its own)
 // and sets the other side's word at +0x10 of the match record: a byte from a
 // table indexed by the other side's state, lowered by 1 when the difference
@@ -230,7 +230,7 @@ void init_slot_record(ContextPointer context, uint32_t index) {
     store<uint8_t>(record + 18, 0);
 }
 
-// sub_0c0ab4b4: whether slot `index` has reached the timing threshold
+// match_slot_timing_check: whether slot `index` has reached the timing threshold
 // `selector` of the table at 0C2DBD1C (12-byte entries). The slot's pair of
 // bytes (+0x10 minus +0x11, then +0x10) and the team byte are compared with
 // the entry's bytes +5, +4 and +6 in that order; the first that differs
@@ -328,7 +328,7 @@ void cache_slot_states(ContextPointer context) {
 }
 
 
-// sub_0c0ac48a: whether `side` may take the state code `wanted` (a byte):
+// match_slot_state_allows: whether `side` may take the state code `wanted` (a byte):
 // always when it already has it; otherwise by its current code: from 0 to
 // 1/2/4, from 1 to 0/2/4, from 2 or 4 to 0/1, from 8 to 3, and from 3 to 8 -
 // or to 7 when its slot's state byte is 9 and the other side's is none of
@@ -367,7 +367,7 @@ int32_t slot_state_allows(ContextPointer context, uint32_t side, uint32_t wanted
     }
 }
 
-// sub_0c0ac5b4: settles the transition bytes (+12, +13) of both sides' slots.
+// match_settle_slot_transitions: settles the transition bytes (+12, +13) of both sides' slots.
 // The state table at 0C1359FE holds two s8 per state code, chosen by a slot's
 // byte +7 (or +7 xor +12). Both slots' +12 are cleared; when `side`'s table
 // entry equals the other side's current state code and `side` cannot act, its
@@ -430,7 +430,7 @@ void settle_slot_transitions(ContextPointer context, uint32_t side) {
 }
 
 
-// sub_0c0abd80: starts a turn of `side`: commits the save counter of that
+// match_begin_side_turn: starts a turn of `side`: commits the save counter of that
 // kind (save_commit_block), then by the record's mode byte - 2: clears the
 // record's first two words and the mode, makes `side` the current slot and
 // re-initialises both team slots and the slot timer; 0: sets the mode to 1,
@@ -442,8 +442,8 @@ void settle_slot_transitions(ContextPointer context, uint32_t side) {
 // side's entry of the global flag table. Returns the (possibly new) mode.
 int32_t begin_side_turn(ContextPointer context, uint32_t side) {
     constexpr uint32_t kCommitBlock = 0x0C076B42;       // save_commit_block(kind)
-    constexpr uint32_t kInitTeamSlots = 0x0C0ABC1E;     // sub_0c0abc1e()
-    constexpr uint32_t kRandomTimer = 0x0C0AD42A;       // sub_0c0ad42a()
+    constexpr uint32_t kInitTeamSlots = 0x0C0ABC1E;     // match_init_both_slot_records()
+    constexpr uint32_t kRandomTimer = 0x0C0AD42A;       // match_randomize_timer()
     constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;    // match_init_slot_record(side)
     constexpr uint32_t kClearSlotFlag = 0x0C0A496A;     // match_clear_slot_flag(side)
     constexpr uint32_t kSideMarks = 0x0C2C0248;         // s32 per side
@@ -489,7 +489,7 @@ int32_t begin_side_turn(ContextPointer context, uint32_t side) {
 }
 
 
-// sub_0c0ac22c: the per-frame role update of the two slots chosen for `pad`
+// match_update_slot_roles: the per-frame role update of the two slots chosen for `pad`
 // (a byte) by sub_0c0abba0. A slot whose state is unset (-2) takes the entry
 // of the role table 0C1359B2 (two s8 per state, column chosen by whether the
 // pad holds the three buttons 4, 512 and 1024 in its half of the held mask)
@@ -501,10 +501,10 @@ int32_t begin_side_turn(ContextPointer context, uint32_t side) {
 // are 0/1, the effect is sent when its +12 is 1, and the no-op hook runs for
 // state 18 with the hold word set.
 void update_slot_roles(ContextPointer context, uint32_t pad) {
-    constexpr uint32_t kPickSlots = 0x0C0ABBA0;        // sub_0c0abba0(pad, &first, &second)
+    constexpr uint32_t kPickSlots = 0x0C0ABBA0;        // match_side_pair(pad, &first, &second)
     constexpr uint32_t kGetSlotState = 0x0C0AC750;     // match_get_slot_state(slot)
-    constexpr uint32_t kStateAllows = 0x0C0AC48A;      // sub_0c0ac48a(slot, wanted)
-    constexpr uint32_t kSettle = 0x0C0AC5B4;           // sub_0c0ac5b4(slot)
+    constexpr uint32_t kStateAllows = 0x0C0AC48A;      // match_slot_state_allows(slot, wanted)
+    constexpr uint32_t kSettle = 0x0C0AC5B4;           // match_settle_slot_transitions(slot)
     constexpr uint32_t kSetEntryState = 0x0C0E0508;    // mode_set_entry_state(entry, state, sub-state)
     constexpr uint32_t kSendEffect = 0x0C0E056A;       // effect_send_stub(entry, state, sub-state)
     constexpr uint32_t kNoopHook = 0x0C116BC0;         // util_noop_0c116bc0(state, entry, 1)
@@ -636,7 +636,7 @@ int32_t finish_side_game(ContextPointer context, uint32_t side) {
     return MatchRecord(context).mode();
 }
 
-// sub_0c0abfb4: closes the session of `side` (its meaning in the game is not established; it records the side's
+// match_close_side_session: closes the session of `side` (its meaning in the game is not established; it records the side's
 // statistics and hands the current slot on). While the match state's halfword +8 is non-zero it only stores, at
 // 0C25B785, the side - or the other side when the state's word +84 is not 1 - and returns that word. Otherwise
 // it clears the side's slot byte +24 and, by the match record's mode byte (+8):
@@ -656,7 +656,7 @@ int32_t close_side_session(ContextPointer context, uint32_t side) {
     constexpr uint32_t kStatRecordKindCount = 0x0C076E1E;   // stat_record_kind_count(kind)
     constexpr uint32_t kStatAddTotals = 0x0C076E0A;         // stat_add_totals(a, b)
     constexpr uint32_t kStatRecordDuration = 0x0C076CB4;    // stat_record_duration(frames)
-    constexpr uint32_t kStatSideRecord = 0x0C076CFE;        // sub_0c076cfe(side)
+    constexpr uint32_t kStatSideRecord = 0x0C076CFE;        // stat_record_session(side)
     constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;        // match_init_slot_record(side)
     constexpr uint32_t kInitCompetition = 0x0C108648;       // team_init_competition_record(record)
     constexpr uint32_t kClearSlotWord = 0x0C0CD32C;         // engine_clear_slot_word(side)

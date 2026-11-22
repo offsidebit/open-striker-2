@@ -71,7 +71,7 @@ void exchange_bytes(uint32_t a, uint32_t b) {
 
 }  // namespace
 
-// sub_0c0bd6d4 @0C0BD6D4: when the match phase says so, switches the sides of the two teams: the two side records
+// match_switch_sides @0C0BD6D4: when the match phase says so, switches the sides of the two teams: the two side records
 // of the side block trade places through a stack copy while team_swap_sides runs in between, two word pairs and two
 // toggle bytes of the block are changed, the label table is updated for both sides, the first and second half of the
 // 22 players swap their side bytes, the parts of all 22 player models are rebuilt and the word pairs, the swap pair

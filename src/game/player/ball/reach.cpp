@@ -24,9 +24,9 @@ constexpr uint32_t kWorldBallNow = 0x3898, kWorldBallBefore = 0x389C;  // pointe
 constexpr uint32_t kWorldFlag = 0x3958;                                // s8 flag
 constexpr uint32_t kSampleX = 8, kSampleZ = 16, kSampleValue = 20;     // floats of a ball sample
 
-constexpr uint32_t kSegmentsCross = 0x0C109C4A;  // sub_0c109c4a(ax, az, bx, bz, cx, cz, dx, dz) -> 1 when crossing
+constexpr uint32_t kSegmentsCross = 0x0C109C4A;  // math_segments_cross(ax, az, bx, bz, cx, cz, dx, dz) -> 1 when crossing
 constexpr uint32_t kListScanA = 0x0C0E51EA;      // player_list_scan_a(slot) -> first byte of the event entry
-constexpr uint32_t kMotionGate = 0x0C062E94;     // sub_0c062e94(owner + 0x274, player) -> 0 when blocked
+constexpr uint32_t kMotionGate = 0x0C062E94;     // ai_heading_window_check(owner + 0x274, player) -> 0 when blocked
 
 }  // namespace
 
@@ -44,7 +44,7 @@ constexpr uint32_t kMotionGate = 0x0C062E94;     // sub_0c062e94(owner + 0x274, 
 //    with 2.78 and, unless the player's move crossed the ball's path, pass only with the owner's +148 at most 2;
 //    other kinds take thresholds 1.5, 5 or 10 on the owner's +148 depending on the ball, the owner's +152 and the
 //    world flag.
-int32_t sub_0c0f8188(uint32_t player, ContextPointer context) {
+int32_t may_go_for_ball(uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 36;  // three saved registers, the return address, MACL and 16 bytes of locals
     constexpr uint32_t kTeamSideAhead = 60, kTeamSideBehind = 61;
     constexpr uint32_t kOwnerHeld = 104, kOwnerSpecial = 556, kOwnerGated = 756, kOwnerGateRecord = 628;
@@ -158,4 +158,4 @@ int32_t sub_0c0f8188(uint32_t player, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0F8188, player_may_go_for_ball, game::player::sub_0c0f8188)
+VS2_GAME_FUNCTION(0x0C0F8188, player_may_go_for_ball, game::player::may_go_for_ball)

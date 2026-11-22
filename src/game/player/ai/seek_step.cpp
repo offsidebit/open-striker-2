@@ -9,7 +9,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kSetTargetPos = 0x0C0C869C;     // player_set_target_pos(player, force, heading, x, z)
-constexpr uint32_t kMoveTowardTarget = 0x0C0A0C7C; // sub_0c0a0c7c(seek record, mode): generic move-toward-target step
+constexpr uint32_t kMoveTowardTarget = 0x0C0A0C7C; // ai_guard_step(seek record, mode): generic move-toward-target step
 
 // Fields of the match context.
 constexpr uint32_t kContextFocus = 24;      // word: record with a side byte (+8) and a position (+28, +32)
@@ -34,7 +34,7 @@ constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 
 }  // namespace
 
-// sub_0c0a4752 @0C0A4752: in phase 5, when the actor's side matches the focus record's, the mover is sent (force 4)
+// ai_seek_position_step @0C0A4752: in phase 5, when the actor's side matches the focus record's, the mover is sent (force 4)
 // to (direction * 51.2, 0) on its side with the heading from that point toward the focus position. In phase 9 the
 // seek record's flag is cleared and the mover is sent (force 1) to the actor's position with the actor's heading.
 // Every other case - including phase 5 with another side - is the generic step sub_0c0a0c7c(seek, 1). All three
@@ -83,7 +83,7 @@ void seek_position_step(uint32_t seek, ContextPointer context) {
     tail_call_game<void>(kMoveTowardTarget, seek, kMoveMode);
 }
 
-// sub_0c0a06dc: puts a seek record into the seek state (slot 11 of the action dispatcher): unless it already is in
+// ai_enter_seek: puts a seek record into the seek state (slot 11 of the action dispatcher): unless it already is in
 // it, the state becomes 7 and the seek step runs at once. In match phase 2 its byte +9 is cleared. Either way the
 // mover's AI state code (read before the step runs) becomes 7. Returns 964, the value the original leaves in r0.
 int32_t enter_seek(uint32_t seek, ContextPointer context) {

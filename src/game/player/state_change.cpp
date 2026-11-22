@@ -11,7 +11,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kUpdateRolePose = 0x0C0E68E0;   // player_ai_update_role_pose(ai, mode)
-constexpr uint32_t kEvaluate = 0x0C0E25F4;         // sub_0c0e25f4(ai, entry) -> float
+constexpr uint32_t kEvaluate = 0x0C0E25F4;         // ai_action_weight(ai, entry) -> float
 constexpr uint32_t kTestFlags = 0x0C0E4C66;        // player_test_flags_0x18(player) -> 1 when set
 
 // Fields of the match context and the records it points to.

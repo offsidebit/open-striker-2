@@ -11,11 +11,11 @@ namespace {
 constexpr uint32_t kReadSideValues = 0x0C0BE3C0;     // match_read_side_values(&first, &second): current value
 constexpr uint32_t kPlaySoundEffectB = 0x0C116052;   // snd_play_se_b(effect)
 constexpr uint32_t kPlayerEligible = 0x0C0FDBD2;     // player_eligible_check(team)
-constexpr uint32_t kTeamIntroStep = 0x0C0FDC32;      // sub_0c0fdc32(team)
-constexpr uint32_t kIntroHudStep = 0x0C0EB0C2;       // sub_0c0eb0c2()
+constexpr uint32_t kTeamIntroStep = 0x0C0FDC32;      // player_card_check(team)
+constexpr uint32_t kIntroHudStep = 0x0C0EB0C2;       // hud_clear_corner_box()
 constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_phase_0c0bd8fa(phase)
 constexpr uint32_t kSoundCueReset = 0x0C115F6A;      // snd_cue_reset_7()
-constexpr uint32_t kIntroMidpoint = 0x0C0926FE;      // sub_0c0926fe()
+constexpr uint32_t kIntroMidpoint = 0x0C0926FE;      // match_set_all_players_state()
 
 // Voice cue table: 8 bytes per side value, +0 a frame offset, +4 a sound.
 constexpr uint32_t kVoiceCues = 0x0C17B6F8;
@@ -96,11 +96,11 @@ void intro_countdown(ContextPointer context) {
 // (a tail call).
 void kickoff_start_play(ContextPointer context) {
     constexpr uint32_t kTeamTable = 0x4C, kTeamCount = 2, kPlayerTable = 0xC4;
-    constexpr uint32_t kPrepareReset = 0x0C06A990;     // sub_0c06a990(linked + 0x274, player)
+    constexpr uint32_t kPrepareReset = 0x0C06A990;     // ai_refresh_from_entry(linked + 0x274, player)
     constexpr uint32_t kResetToDefault = 0x0C06B038;   // player_reset_to_default(linked + 0x274, player)
-    constexpr uint32_t kCameraReset = 0x0C078BA8;      // sub_0c078ba8(camera, 1, 0)
-    constexpr uint32_t kTeamStartStep = 0x0C0FDC98;    // sub_0c0fdc98(team)
-    constexpr uint32_t kRefreshHud = 0x0C09ADE6;       // sub_0c09ade6(word at 0C2E4974)
+    constexpr uint32_t kCameraReset = 0x0C078BA8;      // player_set_flags_pair(camera, 1, 0)
+    constexpr uint32_t kTeamStartStep = 0x0C0FDC98;    // team_choose_formation(team)
+    constexpr uint32_t kRefreshHud = 0x0C09ADE6;       // hud_panel_start(word at 0C2E4974)
     constexpr uint32_t kHudWord = 0x0C2E4974;
     constexpr uint32_t kKickoffCuePlayed = 0x0C2E209C;
     constexpr uint32_t kKickoffCue = 87;
@@ -143,7 +143,7 @@ void kickoff_start_play(ContextPointer context) {
 }
 
 // attract_title_step: attract title step. At 300 frames left it runs
-// sub_0c08f618 and clears the camera's +8 word (raising flag 2); below 120
+// screen_fade_reset and clears the camera's +8 word (raising flag 2); below 120
 // it sets 0C25B774. Every frame it places sprite frame 3 on layer 0 and,
 // while fading in (more than 240 frames left) or out (fewer than 60), draws
 // the title sprite 17856 with alpha = frames from the fade end / 60. When
@@ -158,7 +158,7 @@ void attract_title_step(ContextPointer context) {
     constexpr uint32_t kSpriteLayerAlloc = 0x0C122798; // sprite_layer_alloc(layer, x, y, frame)
     constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
     constexpr uint32_t kSceneDone = 0x0C0E9070;        // util_thunk_122cc0()
-    constexpr uint32_t kNextScene = 0x0C0A85F0;        // sub_0c0a85f0()
+    constexpr uint32_t kNextScene = 0x0C0A85F0;        // asset_release_scene_handles()
     constexpr uint32_t kStateFrames = 0x18, kStateScene = 0x06;
     constexpr uint32_t kTitleSprite = 17856;
     constexpr int32_t kSetupFrame = 300, kLateFrame = 120, kFadeInEnd = 240, kFadeOutStart = 60;

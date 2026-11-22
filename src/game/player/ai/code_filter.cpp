@@ -31,7 +31,7 @@ constexpr uint32_t kSideEntity = 4;          // word
 
 }  // namespace
 
-// sub_0c05c99e @0C05C99E: 1 when the AI record `ai` may use its action code in the situation of `player`, else 0.
+// ai_code_allowed @0C05C99E: 1 when the AI record `ai` may use its action code in the situation of `player`, else 0.
 // Codes 64, 67, 68, 69, 63, 71, 72, 73, 109, 111, 116, 123, 127 are refused. Code 110 is refused unless the match
 // allows it and the line's float is at least 3.47 and the team's angle differs from the line's by under 28671;
 // code 124 is refused when the player is near the middle of the pitch (|x| < 27.5, |z| < 25.1), the match flag is

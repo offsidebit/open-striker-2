@@ -26,7 +26,7 @@ constexpr uint32_t kFrameBytes = 4;                // the saved return address
 
 }  // namespace
 
-// sub_0c0695d4 @0C0695D4(block, entry): `block` is a team block, `entry` a player of a team. When the entry belongs to
+// ai_team_state_block_init @0C0695D4(block, entry): `block` is a team block, `entry` a player of a team. When the entry belongs to
 // the first side's team and its player index is the one recorded in that team's record (+792), the block receives
 // the second default record and its flag becomes 1 when the team record's byte at +58 (+59 when the sides float
 // at +32 is not above zero) is non-zero. Otherwise it receives the first default record and the flag stays as it is.

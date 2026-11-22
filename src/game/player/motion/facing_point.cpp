@@ -16,7 +16,7 @@ namespace vs2::game::player {
 // ahead is then set to the position plus (sin, cos) of the heading.
 void motion_record_update_facing(uint32_t record, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 40;  // r11..r13, pr and six local words
-    constexpr uint32_t kStanceAngle = 0x0C0BA760;  // sub_0c0ba760(record) -> angle
+    constexpr uint32_t kStanceAngle = 0x0C0BA760;  // player_queue_angle(record) -> angle
     constexpr uint32_t kStateOwner = 0xB0;         // word of the match state: a player number
     constexpr uint32_t kWorldTracked = 0x3898;     // pointer in the world record
     constexpr uint32_t kTrackedX = 0x08, kTrackedZ = 0x10;

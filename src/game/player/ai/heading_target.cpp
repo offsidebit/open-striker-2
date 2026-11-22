@@ -68,7 +68,7 @@ float onto_band_edge(uint32_t player, float limit, ContextPointer context) {
 
 }  // namespace
 
-// sub_0c0ae7f8 @0C0AE7F8: sets the target record of the player's team (`targets` + 44 * team):
+// ai_place_heading_target @0C0AE7F8: sets the target record of the player's team (`targets` + 44 * team):
 //  * +24: the line at +-3.785 on the player's side (mirrored in the wide band); when the player is within the near
 //    distance of it or beyond the far one (23.885 / 37.785 wide, 18.2 / 30.215 narrow) the player's lateral
 //    position moved by that distance instead, otherwise the line itself;
@@ -131,7 +131,7 @@ void place_heading_target(uint32_t targets, uint32_t player, ContextPointer cont
     store<float>(target + kTargetDepth, depth);
 }
 
-// sub_0c0ae4e2 @0C0AE4E2: sets the first target point of the player's team (`targets` + 44 * team, the team byte
+// ai_place_first_target @0C0AE4E2: sets the first target point of the player's team (`targets` + 44 * team, the team byte
 // taken unsigned here):
 //  * +16 as the lateral coordinate of place_heading_target, except that the wide band also needs the world's owner
 //    word to equal the player's byte +12 and the world's byte +15504 to be zero ("owner case");

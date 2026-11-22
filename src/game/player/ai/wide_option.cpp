@@ -43,7 +43,7 @@ constexpr uint32_t kContextTeams = 76;    // inline team pointers
 constexpr uint32_t kContextPlayers = 196; // inline player pointers
 
 constexpr uint32_t kNearestInCone = 0x0C0E4D5C;  // team_nearest_in_cone(asker, side, heading, near, far, band)
-constexpr uint32_t kNearestInLane = 0x0C0E1936;  // sub_0c0e1936(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
+constexpr uint32_t kNearestInLane = 0x0C0E1936;  // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
 
 constexpr float kHalfLength = 52.5f;
 constexpr float kMinWideZ = 0x1.419998p+4f;    // game value 20.0999985
@@ -77,7 +77,7 @@ int32_t heading_difference(uint32_t heading, uint32_t step) {
 
 }  // namespace
 
-// sub_0c07f390. Returns 1 when an option was found (and recorded), else 0.
+// ai_check_wide_option. Returns 1 when an option was found (and recorded), else 0.
 int32_t check_wide_option(uint32_t step, uint32_t player, ContextPointer context) {
     constexpr uint32_t kAiLocal = 0;
     GuestFrame frame(44);  // six saved registers, three saved floats, the return address and the AI record

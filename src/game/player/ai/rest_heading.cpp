@@ -49,7 +49,7 @@ int32_t magnitude(int32_t value) { return value >= 0 ? value : -value; }
 
 }  // namespace
 
-// sub_0c07d618
+// ai_pick_rest_heading
 int32_t pick_rest_heading(uint32_t step, uint32_t player, ContextPointer context) {
     // Locals of the original's frame.
     constexpr uint32_t kNearest = 0;     // word: the cone search's result, later the index of the second candidate

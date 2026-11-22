@@ -11,8 +11,8 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kRatioRoundUp = 0x0C109E6A;     // ratio_round_up(a, b): a / b in whole units, rounded up
-constexpr uint32_t kTrackLookup = 0x0C071D50;      // sub_0c071d50(world, steps, &x, &y, [&z]) -> 0 without track
-constexpr uint32_t kEvaluateTarget = 0x0C065C02;   // sub_0c065c02(player, pair, point, candidate, time, rate)
+constexpr uint32_t kTrackLookup = 0x0C071D50;      // match_track_sample_at(world, steps, &x, &y, [&z]) -> 0 without track
+constexpr uint32_t kEvaluateTarget = 0x0C065C02;   // ai_intercept_point_judge(player, pair, point, candidate, time, rate)
 constexpr uint32_t kCopyToCandidate = 0x0C065820;  // vec3_copy_to_0x1c(candidate, source)
 constexpr uint32_t kRotateByAngle = 0x0C109EB0;    // vec_rotate2_angle(dst, src, angle)
 
@@ -54,8 +54,8 @@ uint32_t reach_point(uint32_t object, uint32_t player) {
 
 }  // namespace
 
-// sub_0c065874 @0C065874: the track point `steps` = ceil((time - window) / rate) ahead must exist and pass
-// sub_0c065c02, whose result is returned (1 = usable). A usable point is dropped (0) when the AI record is idle and
+// ai_intercept_test @0C065874: the track point `steps` = ceil((time - window) / rate) ahead must exist and pass
+// ai_intercept_point_judge, whose result is returned (1 = usable). A usable point is dropped (0) when the AI record is idle and
 // the point is too high: for kinds 77..79 of a player with +13 clear above 2.85, otherwise when the height above
 // the reach point squared exceeds the pair tolerance squared, doubled twice against a side not owning the ball.
 // With a track the candidate gets the point and its offset from the reach point turned by the player's heading.
@@ -121,7 +121,7 @@ int32_t ai_intercept_test(uint32_t player, float time, uint32_t pair, uint32_t c
 
 namespace {
 
-constexpr uint32_t kAnchorPoint = 0x0C068B74;      // sub_0c068b74(player, which): anchor 0 or 1 into the scratch record
+constexpr uint32_t kAnchorPoint = 0x0C068B74;      // ai_place_at_player_anchor(player, which): anchor 0 or 1 into the scratch record
 constexpr uint32_t kSetPoint = 0x0C065812;         // vec3_set_at_0x1c(candidate, x, y, z)
 
 constexpr uint32_t kContextScratch = 296;          // word: scratch record the anchors are written to (+1136, +1144)
@@ -141,7 +141,7 @@ constexpr float kMinusZero = -0.0f;
 
 }  // namespace
 
-// sub_0c065a38 @0C065A38: tests the AI record's own point (+524, +528) as an intercept target with sub_0c065c02 (pair
+// ai_point_target_test @0C065A38: tests the AI record's own point (+524, +528) as an intercept target with sub_0c065c02 (pair
 // 0), the point taken relative to the gap between the player's two anchor points. A usable point becomes the
 // candidate's point and offset (result 1). Otherwise, in AI mode 2, the candidate gets the direction from anchor 0
 // to the AI point, scaled by the object's reach, and its angle (result 0). The direction angle is guarded like in

@@ -62,7 +62,7 @@ int16_t clamp_error(int32_t error, int32_t limit) {
 
 }  // namespace
 
-// sub_0c0f8dd8 @0C0F8DD8: steers `record` (the match's kick record) for the kicking `player`. Only kinds 4, 5, 6 and
+// kick_steering @0C0F8DD8: steers `record` (the match's kick record) for the kicking `player`. Only kinds 4, 5, 6 and
 // 10 are steered. A target heading is derived from the context's base heading and a fixed turn (mirrored by bit 1
 // of the player's flags); the signed error to it decides which half of the rate row applies, how much the spin and
 // the two accumulators grow and how the heading and the turn offset move.

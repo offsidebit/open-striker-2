@@ -62,7 +62,7 @@ uint32_t ball_sample(ContextPointer context) {
 
 }  // namespace
 
-// sub_0c0b3c74: 1 when the entry may go ahead, else 0.
+// ball_entry_heading_allowed: 1 when the entry may go ahead, else 0.
 int32_t entry_heading_allowed(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kLocalWorld = 0, kLocalSample = 4;
     const SavedMacl savedMacl;

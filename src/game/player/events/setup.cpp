@@ -50,7 +50,7 @@ constexpr uint32_t kEventSecondAngle = 0x44;  // s16
 constexpr uint32_t kEventPlayerFlags = 0x118;  // words indexed by kAiEventIndex; 1 = take the second angle
 
 // Game routines.
-constexpr uint32_t kEventGate = 0x0C0E5D48;         // sub_0c0e5d48(ai)
+constexpr uint32_t kEventGate = 0x0C0E5D48;         // ai_event_reset_state(ai)
 constexpr uint32_t kEventCleanup = 0x0C0E5ED8;      // player_event_cleanup(ai)
 constexpr uint32_t kPolarOffset = 0x0C0E4EF8;       // math_polar_offset16(angle, &x, &z, base x, base z, radius)
 constexpr uint32_t kClampAngle = 0x0C0F23BA;        // player_clamp_angle_idx(event) -> angle
@@ -144,8 +144,8 @@ void hand_over(uint32_t ai, ContextPointer context, uint32_t routine) {
 
 // Mode 1.
 void ai_event_mode1_setup(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNotifyFirst = 0x0C069320;   // sub_0c069320(block)
-    constexpr uint32_t kNotifySecond = 0x0C069334;  // sub_0c069334(block, player)
+    constexpr uint32_t kNotifyFirst = 0x0C069320;   // ai_event_block_default(block)
+    constexpr uint32_t kNotifySecond = 0x0C069334;  // ai_event_block_mode1(block, player)
     constexpr uint32_t kHandOver = 0x0C09C996;
     constexpr uint32_t kFrameBytes = 20;            // r11..r13, pr and a slot
     {
@@ -172,7 +172,7 @@ void ai_event_mode1_setup(uint32_t ai, ContextPointer context) {
 
 // Mode 3.
 void ai_event_mode3_setup(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNotify = 0x0C0693CC;    // sub_0c0693cc(block, player)
+    constexpr uint32_t kNotify = 0x0C0693CC;    // ai_event_block_mode3(block, player)
     constexpr uint32_t kHandOver = 0x0C09C9F6;
     constexpr uint32_t kFrameBytes = 20;        // r11..r13, pr and a slot
     {
@@ -195,7 +195,7 @@ void ai_event_mode3_setup(uint32_t ai, ContextPointer context) {
 
 // Mode 5.
 void ai_event_mode5_setup(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNotify = 0x0C069418;    // sub_0c069418(block, player)
+    constexpr uint32_t kNotify = 0x0C069418;    // ai_event_block_mode5(block, player)
     constexpr uint32_t kHandOver = 0x0C09CA0C;  // thunk_to_sub_0c09cb68
     constexpr uint32_t kFrameBytes = 16;        // r12, r13, pr and a slot
     {
@@ -225,7 +225,7 @@ void ai_event_mode5_setup(uint32_t ai, ContextPointer context) {
 
 // Mode 7.
 void ai_event_mode7_setup(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNotify = 0x0C069480;    // sub_0c069480(block, player)
+    constexpr uint32_t kNotify = 0x0C069480;    // ai_event_block_mode7(block, player)
     constexpr uint32_t kHandOver = 0x0C09CA1C;
     constexpr uint32_t kFrameBytes = 16;        // r12, r13, pr and a slot
     {
@@ -253,7 +253,7 @@ void ai_event_mode7_setup(uint32_t ai, ContextPointer context) {
 
 // Mode 4.
 void ai_event_mode4_setup(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNotify = 0x0C069648;    // sub_0c069648(block, player)
+    constexpr uint32_t kNotify = 0x0C069648;    // ai_event_block_mode4(block, player)
     constexpr uint32_t kHandOver = 0x0C09CAE0;  // thunk_to_sub_0c09cb68_0c09cae0
     constexpr uint32_t kFrameBytes = 16;        // r12, r13, pr and a slot
     {
@@ -323,8 +323,8 @@ constexpr uint32_t kLevelValueRowSize = 28;
 constexpr uint32_t kTeamMode = 0x02;               // s8 of a team record
 constexpr uint32_t kTeamCode = 0x00;               // s8 of a team record: index of its side block
 
-constexpr uint32_t kRestX = 0x0C0E50E2;            // sub_0c0e50e2(player) -> x of the player's rest point
-constexpr uint32_t kRestZ = 0x0C0E5108;            // sub_0c0e5108(player) -> its z
+constexpr uint32_t kRestX = 0x0C0E50E2;            // player_slot_mean_extent(player) -> x of the player's rest point
+constexpr uint32_t kRestZ = 0x0C0E5108;            // player_count_offset(player) -> its z
 constexpr uint32_t kPickLevelRow = 0x0C0FEFCA;     // sub_0c0fefca(team, row, 1) -> row
 constexpr uint32_t kApplyLevels = 0x0C0E5516;      // ai_apply_level_table
 

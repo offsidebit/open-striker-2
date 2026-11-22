@@ -11,7 +11,7 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawModel = 0x0C11462A;   // sub_0c11462a(model): draws a model by index
+constexpr uint32_t kDrawModel = 0x0C11462A;   // model_draw_index_saved_mtx(model): draws a model by index
 constexpr uint32_t kOverlayModel = 28847;
 
 void show_message(ContextPointer context, uint32_t model) {

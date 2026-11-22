@@ -28,7 +28,7 @@ constexpr uint32_t kSampleX = 8, kSampleZ = 16;
 // The heading is computed twice, through the angle routine the context's first word points to, as the original does.
 // The original keeps the offset as a 3-vector (dx, dz, -1) and only calls the routine when its third component is
 // negative - always; the other path would take an uninitialised frame word, mirrored here.
-int32_t sub_0c0bd3b8(uint32_t player, ContextPointer context) {
+int32_t ball_travel_aligned(uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 56;       // return address and 52 bytes of locals
     constexpr uint32_t kUnsetFrameWord = 40;   // frame word never written by the original
     constexpr uint32_t kStateSide = 0xCC, kTouchFrames = 0xA0;
@@ -91,4 +91,4 @@ int32_t sub_0c0bd3b8(uint32_t player, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0BD3B8, player_ball_travel_aligned, game::player::sub_0c0bd3b8)
+VS2_GAME_FUNCTION(0x0C0BD3B8, player_ball_travel_aligned, game::player::ball_travel_aligned)

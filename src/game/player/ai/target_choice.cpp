@@ -11,11 +11,11 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kReferencePoint = 0x0C0BCA84;  // sub_0c0bca84(reference, player, out a, out b)
+constexpr uint32_t kReferencePoint = 0x0C0BCA84;  // ai_track_intercept_point(reference, player, out a, out b)
 constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(state) -> s8 code (9: none)
 constexpr uint32_t kField78Active = 0x0C0E52C2;    // player_get_field78_active(state) -> s8 code (9: none)
 constexpr uint32_t kApproachChoice = 0x0C0E21C0;  // ball_approach_choice(player, heading, out word, out x, a, b; out z)
-constexpr uint32_t kPredictPoint = 0x0C0E2330;    // sub_0c0e2330(player, table, heading, out word, a, b; out x, out z)
+constexpr uint32_t kPredictPoint = 0x0C0E2330;    // ai_choose_drop_point(player, table, heading, out word, a, b; out x, out z)
 constexpr uint32_t kWeightAdjust = 0x0C0E5058;     // ai_action_weight_adjust(player, distance) -> weight
 
 // Point tables handed to the prediction helper.

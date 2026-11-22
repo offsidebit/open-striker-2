@@ -149,7 +149,7 @@ void setting_panel_draw(ContextPointer context) {
     tail_call_game(kDrawSpriteAlpha, switchFrame, kSwitchX, y, 1.0f, 1.0f, switchDepth, 1.0f);
 }
 
-// sub_0c0ecc18: draws one entry of the setting panel's rows at (x, y): a
+// hud_draw_setting_row_entry: draws one entry of the setting panel's rows at (x, y): a
 // marker chosen by `column` and `row` from the 2 x 2 table at 0C16D8E2,
 // shifted right by the column's offset (0C16D8F4: 8 or 16 units), then the
 // row's label (table 0C16D8EA) and, one label height below it, the label's
@@ -192,7 +192,7 @@ namespace {
 void draw_setting_panel_rows(float y) {
     constexpr uint32_t kFramePanel = 17857, kFramePanelEdge = 17868;
     constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;
-    constexpr uint32_t kDrawRowEntry = 0x0C0ECC18;         // sub_0c0ecc18(unused, column, row, x, y, z)
+    constexpr uint32_t kDrawRowEntry = 0x0C0ECC18;         // hud_draw_setting_row_entry(unused, column, row, x, y, z)
     constexpr float kPanelDepth = 0x1.bd70a2p-1f;          // 0.87 (0x3F5EB851)
     constexpr float kBorder = 0x1.999998p+0f;              // 1.6 (0x3FCCCCCC)
     constexpr float kPanelX = 224.0f, kPanelYOffset = 8.0f, kPanelWidth = 192.0f, kPanelHeight = 48.0f;
@@ -210,7 +210,7 @@ void draw_setting_panel_rows(float y) {
 }
 }  // namespace
 
-// sub_0c1133cc: the frame of the setting panel, drawn every frame while it is
+// hud_draw_setting_panel_frame: the frame of the setting panel, drawn every frame while it is
 // up. A backdrop fades in with the square of the frame counter (alpha
 // counter^2 / 64 * 0.9, at most 0.9); after 8 frames the bordered panel
 // follows, 6 rows high in switch mode (flags 0x30), 19 in match states 0 and

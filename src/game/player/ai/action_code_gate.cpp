@@ -12,7 +12,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kMathAngleOffsetPoint = 0x0C109F36;  // sub_0c109f36(point, base, angle, fr4, fr5, fr6)
+constexpr uint32_t kMathAngleOffsetPoint = 0x0C109F36;  // math_point_in_front_band(point, base, angle, fr4, fr5, fr6)
 
 // AI record.
 constexpr uint32_t kAiDescriptor = 0x00;     // word: descriptor record (type byte +17, id word +0)

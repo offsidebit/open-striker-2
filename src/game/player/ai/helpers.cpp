@@ -129,6 +129,7 @@ int32_t slot_from_id(uint32_t id) {
 // Time left (in the entry's u16 time units, as float) of the entry the lookup finds for the two arguments, relative to
 // `now`; 1.0 if the range check of the first argument passes, 0.0 if the entry is not in the future.
 float time_left(uint32_t object, uint32_t key, float now) {
+    GuestFrame frame(12);  // saved fr15 and pr, one local
     if (call_game<int32_t>(kRangeFlagFunction, object, key, now) == 1) return 1.0f;
     const float stamp = static_cast<float>(load<uint16_t>(key + 4));
     if (now > stamp) return 0.0f;
@@ -138,6 +139,7 @@ float time_left(uint32_t object, uint32_t key, float now) {
 // Integer (truncated) result of (entry time - key's float at +0x4A0) / key's float at +0x4A8, where the entry is
 // looked up from the two arguments and its time is the u16 at +4. 1 when the range check of `key` passes.
 int32_t steps_until_entry(uint32_t object, uint32_t key) {
+    GuestFrame frame(12);  // saved r13 and pr, one local
     if (call_game<int32_t>(kRangeFlagFunction, key, key) == 1) return 1;
     const uint32_t entry = call_game<uint32_t>(kEntryLookupFunction, object, key);
     const float time = static_cast<float>(load<uint16_t>(entry + 4));
@@ -148,6 +150,7 @@ int32_t steps_until_entry(uint32_t object, uint32_t key) {
 // Copies the floats at +0x470 and +0x478 of the context's +0x128 record to out[0], out[1], after two lookups whose
 // results are not used (the second is made with the entry's u16 time and may have side effects).
 void store_context_pair(uint32_t out, uint32_t a, uint32_t b, ContextPointer context) {
+    GuestFrame frame(20);  // saved r13 and pr, three locals
     constexpr uint32_t kSideEffectFunction = 0x0C0DA91A;
     const uint32_t entry = call_game<uint32_t>(kEntryLookupFunction, a, b);
     const uint32_t record = load<uint32_t>(context.address + 296);  // read between the two calls, as the original
@@ -161,6 +164,7 @@ void store_context_pair(uint32_t out, uint32_t a, uint32_t b, ContextPointer con
 // Classifies `record` by its type byte: 1 for types 1, 24, 26 (and 23/9, or 17, when the range check of `second`
 // passes), 2 for types 2, 3, 13, 14, else 0. Type 17 additionally needs the record's word to lie in 332..334.
 int32_t classify_by_type(uint32_t record, uint32_t second) {
+    GuestFrame frame(20);  // saved pr, four locals
     const uint32_t type = load<uint8_t>(load<uint32_t>(record) + kObjectTypeOffset);
     switch (type) {
         case 1: case 24: case 26:
@@ -183,6 +187,7 @@ int32_t classify_by_type(uint32_t record, uint32_t second) {
 // is 0. The state argument is chosen by the byte at +0xCD (1: record +0x28 with code 125; 4: table lookup with code
 // 90; otherwise the same lookup with code 85). Marks +0xCC and returns 1 when it started.
 uint32_t start_state_once(uint32_t player, uint32_t record, ContextPointer context) {
+    GuestFrame frame(20);  // saved r10..r13 and pr
     if (load<uint8_t>(player + 204) == 1) return 0;
     if (load<uint8_t>(player + 205) == 0) return 0;
     uint32_t code = 85;
@@ -204,6 +209,7 @@ uint32_t start_state_once(uint32_t player, uint32_t record, ContextPointer conte
 // byte +0x11 of the context's +4 record's entry is 49 it also asks the zone scan (with 2.5 and 1.5) and returns 0 if
 // that reports 1. Returns 1 when it gets through; failing the early tests gives 0.
 uint32_t chase_allowed(uint32_t player, uint32_t other, uint32_t record, ContextPointer context) {
+    GuestFrame frame(8);  // saved pr, one local
     constexpr float kFar = 2.5f;
     constexpr float kNear = 1.5f;
     switch (load<uint8_t>(record)) {

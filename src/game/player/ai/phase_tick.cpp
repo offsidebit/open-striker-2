@@ -55,10 +55,10 @@ constexpr uint32_t kTeamCountdowns = 0x0C25B74C;  // s16 per team
 constexpr int16_t kCountdownStart = 20;
 
 constexpr uint32_t kClearState = 0x0C09C840;    // player_clear_state_record(record)
-constexpr uint32_t kSetSlot = 0x0C09CB96;       // sub_0c09cb96(record, slot); reads the context
-constexpr uint32_t kPushEvent = 0x0C070C16;     // sub_0c070c16(world, x, y, z)
+constexpr uint32_t kSetSlot = 0x0C09CB96;       // player_set_action_slot(record, slot); reads the context
+constexpr uint32_t kPushEvent = 0x0C070C16;     // match_ring_begin_at_point(world, x, y, z)
 constexpr uint32_t kMarkPass = 0x0C0A48AE;      // ai_mark_pass_candidates(subject, 6, 1)
-constexpr uint32_t kInsertEvent = 0x0C070FA8;   // sub_0c070fa8(world, side, word, 0, time, 0, 0)
+constexpr uint32_t kInsertEvent = 0x0C070FA8;   // match_ring_launch(world, side, word, 0, time, 0, 0)
 constexpr uint32_t kClearCard = 0x0C0EAA64;     // hud_clear_player_card()
 constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(player, mode, value, x, z)
 constexpr uint32_t kTeamStat = 0x0C0E883E;      // team_stat_inc_02(team slot)
@@ -74,7 +74,7 @@ constexpr uint8_t kCodePhase12 = 7;
 
 }  // namespace
 
-// sub_0c09cbd2 (see the file comment).
+// ai_phase_tick (see the file comment).
 void phase_tick(uint32_t state, ContextPointer context) {
     constexpr uint32_t kLocalWorld = 0;
     const uint32_t ctx = context.address;

@@ -19,7 +19,7 @@ namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kMatchToken = 0x0C108134;          // text_match_token(sequence, cursor, input)
-constexpr uint32_t kEntryLocked = 0x0C1082DC;         // sub_0c1082dc(entry, side): nonzero skips sequence 3
+constexpr uint32_t kEntryLocked = 0x0C1082DC;         // hud_entry_needs_display(entry, side): nonzero skips sequence 3
 constexpr uint32_t kPlaySoundEffect = 0x0C11603E;     // snd_play_se_a(effect)
 constexpr uint32_t kPlaySoundEffectB = 0x0C116052;    // snd_play_se_b(effect)
 constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;    // sprite_layer_alloc(layer, x, y, frame)
@@ -121,7 +121,7 @@ uint32_t place_entry_label(uint32_t indexArgument) {
 // word +0x08 is set. In `mode` 1 the sprites are placed on layer 0 - while
 // both sides' inputs match, only in the first (unselected) or second
 // (selected) half of a 32-frame blink - otherwise they go through
-// sub_0c12287c.
+// sprite_layer_free_at_position.
 void draw_entry_character(ContextPointer context, uint32_t entry, uint32_t mode, uint32_t character,
                           uint32_t selected) {
     constexpr uint32_t kGridCell = 0x0C108566;       // text_char_grid_cell(character, &column, &row)

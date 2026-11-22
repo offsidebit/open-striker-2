@@ -7,7 +7,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kFreeLane = 0x0C0E33BE;   // sub_0c0e33be(player, zone mask): 1 when the player has a free lane
+constexpr uint32_t kFreeLane = 0x0C0E33BE;   // ai_point_is_free_lane(player, zone mask): 1 when the player has a free lane
 constexpr uint32_t kAlertTable = 0x0C2CB0D0; // words, here indexed by the actor's team index
 
 // Fields of the match context.
@@ -30,7 +30,7 @@ constexpr uint32_t kPlayerTeamIndex = 14;    // s8
 
 }  // namespace
 
-// sub_0c0a3120 @0C0A3120: returns 4.758 while the state clock (+184) is below 120, for kind 11, and in mode 1 when the
+// ai_scaled_reach_distance @0C0A3120: returns 4.758 while the state clock (+184) is below 120, for kind 11, and in mode 1 when the
 // ball owner has a free lane (zone mask 3). Otherwise `value` times the actor team's scale (+52) plus 36.07, clamped
 // to [0, 76.07] and mapped onto [0, 16.43]; halved when the actor's alert word is set, the mode is not 3 and the
 // second record's float +148 exceeds 30; plus 4.758.

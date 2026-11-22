@@ -100,6 +100,7 @@ void asset_fill_info(uint32_t source_address, uint32_t output_address) {
 // Clears an info record and sets its defaults.
 void asset_init_info(uint32_t info_address) {
     const AssetInfo info(info_address);
+    GuestFrame frame(8);  // saved r14 and pr
     call_game<uint32_t>(kMemSetBytes, info_address, 0u, kInfoSize);
     info.set_scale(1.0f);
     info.set_word_a(kInfoDefaultA);

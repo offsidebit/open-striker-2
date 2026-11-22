@@ -50,7 +50,7 @@ constexpr int32_t kPlayerTotal = 22;
 
 }  // namespace
 
-// sub_0c0b6d20 @0C0B6D20: `player` (r5, a player record) asks for a partner among the five farthest of its team's
+// player_request_partner_actions @0C0B6D20: `player` (r5, a player record) asks for a partner among the five farthest of its team's
 // seven nearest team mates: the last one that is more than 6 away and has a larger |x| than the player is stored as
 // the partner index at +500 of `request` (r6). Without a valid partner the phase record's word +32 is cleared and
 // nothing else happens. Otherwise the partner and the requester get action requests, the pending action and the team

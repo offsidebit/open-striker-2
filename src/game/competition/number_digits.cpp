@@ -4,7 +4,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;   // hud_draw_unit_sprite(asset, x, y, scale)
@@ -63,7 +63,7 @@ void draw_three_digit_number(int32_t value, float x, float y) {
                     kThreeDigitScale);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C080FF0, sub_0c080ff0, game::player::draw_two_digit_number)
-VS2_GAME_FUNCTION(0x0C0860E8, sub_0c0860e8, game::player::draw_three_digit_number)
+VS2_GAME_FUNCTION(0x0C080FF0, sub_0c080ff0, game::competition::draw_two_digit_number)
+VS2_GAME_FUNCTION(0x0C0860E8, sub_0c0860e8, game::competition::draw_three_digit_number)

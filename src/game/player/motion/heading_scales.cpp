@@ -7,7 +7,7 @@
 
 namespace vs2::game::player {
 
-// sub_0c0b3bc2 @0C0B3BC2: reads the heading angle (word +148, taken as an absolute value, low 15 bits) and its
+// player_scale_by_heading @0C0B3BC2: reads the heading angle (word +148, taken as an absolute value, low 15 bits) and its
 // cosine c. The factors are a = 1 + 0.2 * |c| and b = 1 + 0.2 * (1 - |c|). The base record (word +136) supplies
 // six floats which are scaled and stored in the record itself: +88 -> +196, +76 -> +184, +72 -> +180, +68 -> +176
 // (all times a), +80 -> +188, +84 -> +192 (times b). The original leaves a stray value in its result register.

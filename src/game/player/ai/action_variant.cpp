@@ -68,7 +68,7 @@ uint32_t grouped_variant(int32_t code, bool& found) {
 
 }  // namespace
 
-// sub_0c05cefa @0C05CEFA: the action entry `record` should use for `player`.
+// ai_action_variant @0C05CEFA: the action entry `record` should use for `player`.
 uint32_t action_variant(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
     const int32_t objectId = load<int16_t>(player + kPlayerObjectId);

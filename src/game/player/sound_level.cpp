@@ -13,7 +13,7 @@ constexpr uint32_t kBroadcast10A5 = 0x0C1250F8;  // snd_broadcast_command_10a5(v
 
 }  // namespace
 
-// sub_0c095178 @0C095178: stores `offset` at +24 of `record`, then sends the level
+// snd_send_level @0C095178: stores `offset` at +24 of `record`, then sends the level
 //   clamp(clamp(clock / 256, 1, 27) - offset + 100, 0, 127), limited to the ceiling byte,
 // to the sound channels with both broadcast commands. The original loads a constant 1 into the lower bound
 // register and tests it, so only the "lower bound is 1" arm of its code is reachable.

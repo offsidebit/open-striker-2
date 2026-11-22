@@ -54,10 +54,10 @@ constexpr uint32_t kSlotKindForward = 60;    // byte of a slot record: kind whil
 constexpr uint32_t kSlotKindBackward = 61;   // byte of a slot record: kind otherwise
 constexpr uint32_t kSlotIndex = 776;         // word of a slot record: index into kContextPlayers
 
-constexpr uint32_t kClassify = 0x0C05D1B2;     // sub_0c05d1b2(sub-record, player): category in the low byte
+constexpr uint32_t kClassify = 0x0C05D1B2;     // ai_classify_by_type(sub-record, player): category in the low byte
 constexpr uint32_t kMotionFlag = 0x0C07EB04;   // player_check_motion_flag(player)
 constexpr uint32_t kAngleBiased = 0x0C0E4EEC;  // player_get_angle16_biased(record)
-constexpr uint32_t kBandCheck = 0x0C07F390;    // sub_0c07f390(step, player)
+constexpr uint32_t kBandCheck = 0x0C07F390;    // ai_check_wide_option(step, player)
 constexpr uint32_t kTurningFast = 0x0C0E50C4;  // player_is_turning_fast(player): low byte 1 when fast
 
 constexpr int32_t kHalfTurn = 32767;      // heading of the +z direction is 32767, of the -z direction 0
@@ -104,7 +104,7 @@ void reset_step(uint32_t step) {
 
 }  // namespace
 
-// sub_0c07e62c: stage-3 gate. Passes when the team's first entity classifies as 1 or is of type 17 / kind 3, or,
+// ai_stage_three_gate: stage-3 gate. Passes when the team's first entity classifies as 1 or is of type 17 / kind 3, or,
 // with a second entity, when that one is of type 17 / kind 3. Blocked by the context flag. Resets the step on failure.
 int32_t stage_three_gate(uint32_t step, uint32_t player, ContextPointer context) {
     bool passed = false;
@@ -125,7 +125,7 @@ int32_t stage_three_gate(uint32_t step, uint32_t player, ContextPointer context)
     return passed ? 1 : 0;
 }
 
-// sub_0c07e6c0: stage-2 gate. While the sub-flag is clear and the slot kind (for the player's direction) is 2, the
+// ai_stage_two_gate: stage-2 gate. While the sub-flag is clear and the slot kind (for the player's direction) is 2, the
 // band check (allowed by team mode byte 0 or 1) passes the step outright. Otherwise the step goes on when the player
 // is on the active side or the team's entities are of kind 3; else the step and its sub-state are reset.
 int32_t stage_two_gate(uint32_t step, uint32_t player, ContextPointer context) {
@@ -164,7 +164,7 @@ int32_t stage_two_gate(uint32_t step, uint32_t player, ContextPointer context) {
     return passed ? 1 : 0;
 }
 
-// sub_0c07e7aa: late-phase heading check in stage 2. Passes when the player's motion flag is set and its heading,
+// ai_late_phase_heading_check: late-phase heading check in stage 2. Passes when the player's motion flag is set and its heading,
 // rounded to an eighth of a turn, lies within 12287 units of its z direction. Does not reset anything.
 int32_t late_phase_heading_check(uint32_t step, uint32_t player, ContextPointer context) {
     constexpr int32_t kTolerance = 12287;
@@ -183,7 +183,7 @@ int32_t late_phase_heading_check(uint32_t step, uint32_t player, ContextPointer 
     return static_cast<uint16_t>(difference) > kTolerance ? 0 : 1;
 }
 
-// sub_0c07ea56: direction check. Fails when the team's first entity classifies as 1; otherwise passes when the
+// ai_heading_direction_check: direction check. Fails when the team's first entity classifies as 1; otherwise passes when the
 // rounded heading is within 20479 units of the step's target heading and within 12287 units of the z direction.
 int32_t heading_direction_check(uint32_t step, uint32_t player) {
     constexpr int32_t kTargetTolerance = 20479;
@@ -202,7 +202,7 @@ int32_t heading_direction_check(uint32_t step, uint32_t player) {
     return static_cast<uint16_t>(toDirection) > kDirectionTolerance ? 0 : 1;
 }
 
-// sub_0c07eb28: picks one of two diagonal headings for a sideways move and returns it. Which pair depends on whether
+// ai_pick_side_heading: picks one of two diagonal headings for a sideways move and returns it. Which pair depends on whether
 // the player turns far (more than 20479 units between the step's headings, or |x| beyond 47.5) and on the sign of x;
 // the z sign picks the candidates; the one farther from the opposing record's heading wins (ties to the first).
 int32_t pick_side_heading(uint32_t step, uint32_t player, ContextPointer context) {
@@ -234,7 +234,7 @@ int32_t pick_side_heading(uint32_t step, uint32_t player, ContextPointer context
     return static_cast<int32_t>(magnitudeFirst >= magnitudeSecond ? first : second);
 }
 
-// sub_0c07edf8: late-phase check in stage 2 for a fast player: |z| beyond 9.1, motion flag not 1 and the step's
+// ai_late_phase_fast_check: late-phase check in stage 2 for a fast player: |z| beyond 9.1, motion flag not 1 and the step's
 // heading within 4095 units of the z direction.
 int32_t late_phase_fast_check(uint32_t step, uint32_t player, ContextPointer context) {
     constexpr float kFastZ = 0x1.233332p+3f;  // game value 9.09999943 (0x41119999)
@@ -253,7 +253,7 @@ int32_t late_phase_fast_check(uint32_t step, uint32_t player, ContextPointer con
     return static_cast<uint16_t>(difference) >= kTolerance ? 0 : 1;
 }
 
-// sub_0c07ee72: heading for the step, the step's heading rounded to an eighth of a turn and nudged by 8191 units
+// ai_nudged_step_heading: heading for the step, the step's heading rounded to an eighth of a turn and nudged by 8191 units
 // relative to the opposing record's heading. Mode 0/1 nudges towards it, mode 3+ away from it, mode 2 never nudges;
 // no nudge when the difference exceeds 16383. Returns the low 16 bits.
 int32_t nudged_step_heading(uint32_t step, uint32_t player, ContextPointer context) {
@@ -284,7 +284,7 @@ int32_t nudged_step_heading(uint32_t step, uint32_t player, ContextPointer conte
     return static_cast<int32_t>(heading & 0xFFFF);
 }
 
-// sub_0c07f6a8: writes a pair of candidate headings for a turn to `out` (+0 primary, +4 secondary). A turn of 12287
+// ai_choose_turn_headings: writes a pair of candidate headings for a turn to `out` (+0 primary, +4 secondary). A turn of 12287
 // units or more away from the reversed start heading keeps the start heading; one under 4095 picks fixed diagonals
 // by the turn's sign and the player's slot; in between both are offsets from the target heading, chosen by the slot
 // and whether the player turns fast. A primary within 4095 units of the diagonal for the player's z side falls back
@@ -356,7 +356,7 @@ constexpr float kPercent = 100.0f;
 
 }  // namespace
 
-// sub_0c07e85e @0C07E85E: 1 when the step's heading may stand. A percentage roll (0..99) is compared with a
+// ai_heading_may_stand @0C07E85E: 1 when the step's heading may stand. A percentage roll (0..99) is compared with a
 // threshold of 70 + 15 * AI rank - 5 * step mode. The step's heading (+28) is refreshed by its sub-flag (+33): 1 the
 // start heading, 2 the AI heading, else the followed player's AI heading. With the world flag set it may always
 // stand; otherwise the turn from the aimed heading (+16) to the heading rounded to an octant decides, against 3/16

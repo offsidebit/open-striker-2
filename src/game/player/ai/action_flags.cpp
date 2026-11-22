@@ -33,7 +33,7 @@ constexpr uint32_t kFlagTwo = 0x2, kFlagFour = 0x4;
 
 }  // namespace
 
-// sub_0c06ab60 @0C06AB60: in phase 10, by the action code:
+// ai_collect_action_flags @0C06AB60: in phase 10, by the action code:
 //   23: when the mode byte is 28 and the state's number is the player's, bit 2 unless the blend compare holds;
 //   625, 628, 570, 572: bit 2 unless the blend compare holds, then bit 4 when the player's s16 +68 is 584 or 23;
 //   573: bit 4;   574: bit 2 when the player's flag bit 1 is set;   906, 551: bit 2 when the player's team is 0;
@@ -87,7 +87,7 @@ void ai_action_flags(uint32_t record, uint32_t player, uint32_t flags, ContextPo
     }
 }
 
-// sub_0c06ad10: the conflict test behind bit 4 of sub_0c06a9f8's flag word. Two 5-bit fields are compared: the
+// ai_action_field_conflict: the conflict test behind bit 4 of sub_0c06a9f8's flag word. Two 5-bit fields are compared: the
 // player's own (bits 18..14 of word +24 of the AI record's first record) and the action's (bits 23..19 of word +24
 // of the action record). Before that, unless the player's byte +13 is set, a few situations count as a conflict
 // outright: an action of type 71 or above while the AI state is below 71, a set byte +23 in the side's record, an

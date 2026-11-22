@@ -7,7 +7,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kComputeActionCode = 0x0C0B1DF8;  // sub_0c0b1df8(a, b) -> action code 0..7
+constexpr uint32_t kComputeActionCode = 0x0C0B1DF8;  // action_code_from_angle(a, b) -> action code 0..7
 constexpr uint32_t kFrameBytes = 4;                  // pr
 
 // The action code for the same two arguments, as a byte.

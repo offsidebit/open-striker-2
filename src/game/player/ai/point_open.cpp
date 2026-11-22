@@ -13,7 +13,7 @@ namespace {
 constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
 constexpr uint32_t kHeadingInWindow = 0x0C09DF94;  // ai_heading_in_target_window(player, x, z) -> s8
 constexpr uint32_t kTeamAnyInCone = 0x0C0E4C8A;    // team_any_in_cone(asker, team, heading, band0, band1, offset)
-constexpr uint32_t kTimerGate = 0x0C0E3828;        // sub_0c0e3828(player, number, 90, 30)
+constexpr uint32_t kTimerGate = 0x0C0E3828;        // player_ai_mark_player_on_cycle(player, number, 90, 30)
 
 constexpr uint32_t kContextPlayers = 196;   // match context: words, the player records
 
@@ -31,7 +31,7 @@ constexpr uint32_t kPlayerTeamIndex = 14;   // s8
 
 }  // namespace
 
-// sub_0c0a20bc @0C0A20BC: for the player whose index is the record's word +4: picks his AI point, then runs the
+// ai_target_point_open @0C0A20BC: for the player whose index is the record's word +4: picks his AI point, then runs the
 // distance (<= 20.1), window and - unless `skipDiamond` - diamond tests twice in a row, exactly as the original does
 // (the second round re-reads the distance and the point; the diamond test reuses the point read first). Then fails
 // when team_any_in_cone finds one of the actor's team (bands 0..6, offset 2) along the record's heading (+244).

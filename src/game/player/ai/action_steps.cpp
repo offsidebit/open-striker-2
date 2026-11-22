@@ -28,7 +28,7 @@ constexpr uint32_t kPathBFunction = 0x0C07C804;           // (action record, ent
 constexpr uint32_t kPathCFunction = 0x0C07D9D0;           // (action record, entity)
 constexpr uint32_t kFinalStepFunction = 0x0C07EF28;       // (action record, entity), tail-called
 
-constexpr uint32_t kCrossFunction = 0x0C07D0E8;           // sub_0c07d0e8: cross / long pass evaluation
+constexpr uint32_t kCrossFunction = 0x0C07D0E8;           // ai_evaluate_cross_action: cross / long pass evaluation
 constexpr uint32_t kStateFiveCheckFunction = 0x0C07E85E;  // (player, owner)
 constexpr uint32_t kDirectionSignFunction = 0x0C07EE72;   // (player, owner)
 constexpr uint32_t kSlotRefreshFunction = 0x0C0E7654;     // (record, value)

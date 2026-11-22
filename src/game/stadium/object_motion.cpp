@@ -51,7 +51,7 @@ constexpr int16_t kPhaseEndTurns = 2;     // state 24 goes back to state 0
 
 }  // namespace
 
-// sub_0c091c94: restarts an object's phase from its id (id * 0x543200) and picks a phase rate from `period`:
+// stadium_object_restart: restarts an object's phase from its id (id * 0x543200) and picks a phase rate from `period`:
 // period / 30 + rand * (period / 300) - period / 600, stored as 16 bits. The unsigned quotient is converted to a
 // float the way the compiler does it (signed conversion, plus 2^32 when the top bit is set).
 void stadium_object_restart(uint32_t object, uint32_t period) {
@@ -70,7 +70,7 @@ void stadium_object_restart(uint32_t object, uint32_t period) {
     store<uint16_t>(object + kObjectPhaseRate, static_cast<uint16_t>(rate));
 }
 
-// sub_0c091cf8: writes the phase's sine and cosine times `amplitude` (the angle runs at half speed in match phase
+// stadium_object_step: writes the phase's sine and cosine times `amplitude` (the angle runs at half speed in match phase
 // 9) and advances the phase by the global rate times the object's phase rate.
 void stadium_object_step(uint32_t object, float amplitude, ContextPointer context) {
     constexpr uint32_t kFastShift = 7, kSlowShift = 8;
@@ -87,7 +87,7 @@ void stadium_object_step(uint32_t object, float amplitude, ContextPointer contex
     store<uint32_t>(object + kObjectPhase, load<uint32_t>(object + kObjectPhase) + advance);
 }
 
-// sub_0c091d94: one tick of a stadium object (see the top of the file). States 0..5 are the entry points: each
+// stadium_object_update: one tick of a stadium object (see the top of the file). States 0..5 are the entry points: each
 // restarts the phase and sets up amplitude, target and lean, then moves to its waiting state. Odd states other
 // than 1, 3 and 5, and states from 25 up, only run the common step.
 void stadium_object_update(uint32_t object, ContextPointer context) {

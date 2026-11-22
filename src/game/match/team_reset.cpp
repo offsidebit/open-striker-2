@@ -1,7 +1,7 @@
 // The reset chain of a team record (the controller's +0x4C records): each
 // stage stores its block of fields and then continues into the next stage as
 // a tail call - team_init_side into sub_0c0fd752 into sub_0c0fd7ce into
-// sub_0c0fdd30 (the kit colours). In the original the first three simply fall
+// team_setup_formation (the kit colours). In the original the first three simply fall
 // through into the next function's code once their frame is popped.
 //
 // Most fields are only known by their reset values; they are named by offset.
@@ -16,9 +16,9 @@ namespace vs2::game::match {
 namespace {
 
 constexpr uint32_t kTeamIndex = 0;             // s8: the team's side, also its slot in the match record
-constexpr uint32_t kResetCounters = 0x0C0FD752; // sub_0c0fd752(team)
-constexpr uint32_t kResetFlags = 0x0C0FD7CE;   // sub_0c0fd7ce(team)
-constexpr uint32_t kSetKitColors = 0x0C0FDD30; // sub_0c0fdd30(team)
+constexpr uint32_t kResetCounters = 0x0C0FD752; // team_reset_counters(team)
+constexpr uint32_t kResetFlags = 0x0C0FD7CE;   // team_reset_markers(team)
+constexpr uint32_t kSetKitColors = 0x0C0FDD30; // team_setup_formation(team)
 
 }  // namespace
 
@@ -96,7 +96,7 @@ void init_team_side(uint32_t team, uint32_t side, ContextPointer context) {
     tail_call_game(kResetCounters, team);
 }
 
-// sub_0c0fd752: marks the team active (+120) unless its slot's byte +24 is 1,
+// team_reset_counters: marks the team active (+120) unless its slot's byte +24 is 1,
 // clears its counters around +912..+957, resets its players' state
 // (player_reset_state_600) and continues with sub_0c0fd7ce.
 void reset_team_counters(uint32_t team, ContextPointer context) {
@@ -122,7 +122,7 @@ void reset_team_counters(uint32_t team, ContextPointer context) {
     tail_call_game(kResetFlags, team);
 }
 
-// sub_0c0fd7ce: +192 tells whether the team is not the one named by the s32
+// team_reset_markers: +192 tells whether the team is not the one named by the s32
 // at +44 of the controller's +8 record (+193 is its negation); copies the
 // team's anchor words (+4..+12, +36..+44) into several marker blocks with
 // zeroed float triples, sets the unset markers (-2) of +240..+283, +800,

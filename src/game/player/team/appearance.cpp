@@ -72,7 +72,7 @@ void set_weight(uint32_t triple, float value) {
 
 }  // namespace
 
-// sub_0c095324 @0C095324: refreshes the appearance ids of the current team. In mode 1 every player with parts gets
+// player_refresh_team_appearance @0C095324: refreshes the appearance ids of the current team. In mode 1 every player with parts gets
 // its id from one of two per-player tables (by descriptor kind). Otherwise three particular players flip between
 // two ids when their kind and recorded state disagree, and finally the team's first player, when its descriptor is
 // 638 and its value at +1184 exceeds 170, gets a weight set (scaled by (180 - value) / 10 below 180, else a reset

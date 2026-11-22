@@ -9,7 +9,7 @@
 #include "gfx/vector_unit.h"
 #include "libc/runtime.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
@@ -143,6 +143,6 @@ int32_t match_intro_screen_step(uint32_t screen, ContextPointer context) {
     return load<int8_t>(screen + kScreenFrame) > kLastFrame ? 1 : 0;
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C085E68, match_intro_screen_step, game::player::match_intro_screen_step)
+VS2_GAME_FUNCTION(0x0C085E68, match_intro_screen_step, game::competition::match_intro_screen_step)

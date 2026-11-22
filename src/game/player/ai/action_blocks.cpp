@@ -33,7 +33,7 @@ constexpr uint32_t kBallState = 125;          // u8: 0..3 allow the kind-7 block
 
 }  // namespace
 
-// sub_0c05b8da: writes the first (and, for kind 3, the second) parameter block for (mode, kind) into `blocks` and
+// ai_select_action_blocks: writes the first (and, for kind 3, the second) parameter block for (mode, kind) into `blocks` and
 // returns a case number. Mode and kind are bytes of the fifth and sixth (stack) arguments, `code` the byte of the
 // seventh. The second block word is cleared first.
 //  - mode 1: kind 1, 2, 3 give cases 3, 4, 5; kind 7 gives case 1 (block "kind 7 allowed") when the world's gate byte

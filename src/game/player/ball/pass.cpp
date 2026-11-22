@@ -9,16 +9,16 @@ namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kCheckThreshold = 0x0C09CB84;   // sub_0c09cb84(input) -> non-zero when over the threshold
+constexpr uint32_t kCheckThreshold = 0x0C09CB84;   // player_target_action_code_ge_71(input) -> non-zero when over the threshold
 constexpr uint32_t kCancelInvalidPass = 0x0C0E718C;  // player_ai_cancel_invalid_pass(ai)
-constexpr uint32_t kUpdatePassTarget = 0x0C0E7248;   // sub_0c0e7248(ai)
+constexpr uint32_t kUpdatePassTarget = 0x0C0E7248;   // ai_update_pass_state(ai)
 constexpr uint32_t kSyncStateFlag = 0x0C068F28;      // player_sync_state_flag(block, value)
 constexpr uint32_t kRunEventAction = 0x0C0DBDC4;     // player_run_event_action(player, number) -> code
-constexpr uint32_t kTimerGate = 0x0C0E3828;          // sub_0c0e3828(player, number, limit, window)
+constexpr uint32_t kTimerGate = 0x0C0E3828;          // player_ai_mark_player_on_cycle(player, number, limit, window)
 constexpr uint32_t kSetTargetIfFree = 0x0C0E4C18;    // player_set_target_if_free(ai, candidate)
-constexpr uint32_t kTrySwitchState = 0x0C0E4A44;     // sub_0c0e4a44(ai, index) -> 1 when switched
-constexpr uint32_t kSteeringTarget = 0x0C0CA3CE;     // sub_0c0ca3ce(team byte, number, x*, z*)
-constexpr uint32_t kPickSideParam = 0x0C0E3584;      // sub_0c0e3584(player, mode) -> value
+constexpr uint32_t kTrySwitchState = 0x0C0E4A44;     // player_try_switch_state(ai, index) -> 1 when switched
+constexpr uint32_t kSteeringTarget = 0x0C0CA3CE;     // player_receiver_lead_point(team byte, number, x*, z*)
+constexpr uint32_t kPickSideParam = 0x0C0E3584;      // player_ease_heading_to_point(player, mode) -> value
 constexpr uint32_t kMoveTo = 0x0C0C86E4;             // player_move_to(ai, mode, value, flag, x, z)
 constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;    // player_check_match_owner() -> 1 when it holds
 constexpr uint32_t kField78Active = 0x0C0E52C2;      // player_get_field78_active(ai) -> byte

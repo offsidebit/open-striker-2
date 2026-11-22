@@ -205,7 +205,7 @@ void scene_events(ContextPointer context, uint32_t side) {
 // (+60 beyond it, +61 otherwise) is 2, the request is cleared.
 void play_events(ContextPointer context, uint32_t side) {
     constexpr uint32_t kFrameBytes = 24;             // five saved registers and pr
-    constexpr uint32_t kActionStates = 0x0C101E40;   // sub_0c101e40(team)
+    constexpr uint32_t kActionStates = 0x0C101E40;   // team_update_action_targets(team)
     constexpr uint32_t kUpdateCodes = 0x0C100848;    // team_update_codes(team)
     constexpr uint32_t kUpdateRoles = 0x0C100B2C;    // team_update_role_codes(team)
     constexpr uint32_t kChooseMarked = 0x0C100DB2;   // team_choose_marked_pair(team)
@@ -215,10 +215,10 @@ void play_events(ContextPointer context, uint32_t side) {
     constexpr uint32_t kQueueContact = 0x0C1059D4;   // player_queue_event9_if_needed(side)
     constexpr uint32_t kQueueChanged = 0x0C1055E2;   // player_queue_event6_if_changed(side)
     constexpr uint32_t kQueueEntry = 0x0C105606;     // team_queue_entry_events(side)
-    constexpr uint32_t kQueueTargets = 0x0C1056E8;   // sub_0c1056e8(side)
+    constexpr uint32_t kQueueTargets = 0x0C1056E8;   // team_queue_target_events(side)
     constexpr uint32_t kQueueLead = 0x0C1054D8;      // team_queue_lead_events(side)
     constexpr uint32_t kCutPoint = 0x0C105A2C;       // team_cut_point(selection, side)
-    constexpr uint32_t kMarking = 0x0C105CBC;        // sub_0c105cbc(selection, side)
+    constexpr uint32_t kMarking = 0x0C105CBC;        // team_choose_support_players(selection, side)
     constexpr uint32_t kTargetPoint = 0x0C1061A8;    // team_entry_update_target_point(selection, side)
     constexpr uint32_t kClearPending = 0x0C096E72;   // ai_clear_pending(record)
     constexpr int32_t kPlayModeStop = 10;
@@ -332,8 +332,8 @@ void side_routines(uint32_t side, uint32_t first, uint32_t last) {
 // the match mode on `side`: 0 normal play, 1 and 3 team routine pairs, 2 the
 // scripted scenes; other modes do nothing more.
 void team_dispatch_by_mode(ContextPointer context, uint32_t selection, uint32_t side) {
-    constexpr uint32_t kMode1First = 0x0C0B8B76, kMode1Last = 0x0C0B7E7E;   // sub_0c0b8b76, sub_0c0b7e7e
-    constexpr uint32_t kMode3First = 0x0C0B73EC, kMode3Last = 0x0C0B77E8;   // sub_0c0b73ec, sub_0c0b77e8
+    constexpr uint32_t kMode1First = 0x0C0B8B76, kMode1Last = 0x0C0B7E7E;   // team_dispatch_side_routine_a, sub_0c0b7e7e
+    constexpr uint32_t kMode3First = 0x0C0B73EC, kMode3Last = 0x0C0B77E8;   // team_choose_action_code, sub_0c0b77e8
     {
         GuestFrame frame(8);   // one saved register and pr
         call_game(kResetSelection, selection);

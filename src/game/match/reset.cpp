@@ -31,7 +31,7 @@ void apply(const GlobalStore (&stores)[N]) {
 
 }  // namespace
 
-// sub_0c10aa64: clears the game-state block around 0C35DEC0 (and three words
+// match_reset_game_state: clears the game-state block around 0C35DEC0 (and three words
 // near 0C35D8A8) at game start; 0C35DEC0 is set to 1 and 0C35DEB6 to 0xFF.
 void reset_game_state() {
     static constexpr GlobalStore kStores[] = {
@@ -68,7 +68,7 @@ void reset_match_vars(uint8_t full) {
 }
 
 
-// sub_0c0bd924: resets the kick-off state: clears the sprite layer flags and
+// match_reset_kickoff_state: resets the kick-off state: clears the sprite layer flags and
 // the gauge layers, clears the globals around 0C25B77C, copies the current
 // slot byte to 0C25B785, and sets up three words of the match state - in
 // state 6 all cleared; otherwise +56 from the 0C17B66C entry chosen by
@@ -79,10 +79,10 @@ void reset_match_vars(uint8_t full) {
 // match state's first two bytes.
 void reset_kickoff_state(ContextPointer context) {
     constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;    // util_thunk_122cc0()
-    constexpr uint32_t kResetGauges = 0x0C0EC024;         // sub_0c0ec024()
+    constexpr uint32_t kResetGauges = 0x0C0EC024;         // hud_reset_gauge_layers()
     constexpr uint32_t kModeSetting = 0x0C1131AE;         // match_mode_setting_c() -> u8 index
-    constexpr uint32_t kPickEntry = 0x0C113164;           // sub_0c113164() -> u8 index
-    constexpr uint32_t kAfterReset = 0x0C0765CA;          // sub_0c0765ca()
+    constexpr uint32_t kPickEntry = 0x0C113164;           // match_phase_stat_code() -> u8 index
+    constexpr uint32_t kAfterReset = 0x0C0765CA;          // snd_queues_reset()
     constexpr uint32_t kSettingTable = 0x0C17B66C, kEntryTable = 0x0C17B620;    // s32 per index
     constexpr uint32_t kFlag25B77C = 0x0C25B77C;
     constexpr uint32_t kStateKind = 8;                    // s16 in the match state
@@ -144,7 +144,7 @@ int32_t reset_state(ContextPointer context) {
     constexpr uint32_t kPaused = 0x0C2D82B0;          // s16
     constexpr uint32_t kSavedSubstate = 0x0C25B764;   // u8
     constexpr uint32_t kSideMarks = 0x0C2C0248;       // two s32 words
-    constexpr uint32_t kModeSetup = 0x0C097610;       // sub_0c097610()
+    constexpr uint32_t kModeSetup = 0x0C097610;       // match_undo_setup()
     constexpr uint32_t kCueCommand8 = 0x0C115F4A;     // snd_cue_cmd_8()
     constexpr uint32_t kStopAllSounds = 0x0C115F5A;   // snd_send_stop_all()
     constexpr uint32_t kCueCommand12 = 0x0C115F88;    // snd_cue_cmd_12(value)

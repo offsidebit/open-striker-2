@@ -35,7 +35,7 @@ int32_t distance_bonus(int32_t distance) {
 
 }  // namespace
 
-// sub_0c07dfe0 @0C07DFE0: weight for acting on `target` at heading `angle`, or -2 to reject it.
+// ai_target_weight @0C07DFE0: weight for acting on `target` at heading `angle`, or -2 to reject it.
 // `subject` has its heading word at +12, a mode byte at +32 (1 or 2 limit the reachable angle unless the target is
 // blocked), and a role at +1 whose table entry scales a random 0..1 bonus added to the result.
 int32_t target_weight(uint32_t subject, uint32_t target, uint32_t angle, ContextPointer context) {

@@ -43,7 +43,7 @@ constexpr uint32_t kContextPlayers = 196;
 constexpr uint32_t kOptionsMode = 10;    // u8: 5 makes the entry code irrelevant
 
 constexpr uint32_t kOwnerKnown = 0x0C0B192A;  // player_ball_owner_is_known(record)
-constexpr uint32_t kLaneCheck = 0x0C0B0A8C;   // sub_0c0b0a8c(record, player)
+constexpr uint32_t kLaneCheck = 0x0C0B0A8C;   // ball_check_entry_lane(record, player)
 constexpr uint32_t kBoostedActions[] = {0x0C135AE4, 0x0C135B44, 0x0C135D24, 0x0C135D84};
 
 constexpr uint8_t kOptionsModeAny = 5, kObjectTypeBoost = 11, kCodeLate = 8;
@@ -67,7 +67,7 @@ void boost_speed(uint32_t entry, float factor) {
 
 }  // namespace
 
-// sub_0c0b16a6 (see the file comment).
+// ball_boost_entry_speed (see the file comment).
 void boost_entry_speed(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
     const SavedMacl savedMacl;

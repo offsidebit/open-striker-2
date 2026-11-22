@@ -190,7 +190,7 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
     constexpr int32_t kStateFarKind = 7, kStatePaired = 5, kStateDefault = 3;
     constexpr uint32_t kOtherTeamIndex = 15;  // player s8
     constexpr uint32_t kTeamNamedPlayer = 776;  // team word: a player number
-    constexpr uint32_t kSelectAction = 0x0C0E3622;   // sub_0c0e3622(player, index) -> action
+    constexpr uint32_t kSelectAction = 0x0C0E3622;   // ai_turn_heading(player, index) -> action
     constexpr uint32_t kMoveToRefined = 0x0C0C873C;  // player_move_to_refined(ai, mode, value, bounds, x, z) + kind
     constexpr uint32_t kPhaseUnbounded = 8;
     constexpr uint32_t kRefineKind = 2;

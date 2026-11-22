@@ -232,6 +232,7 @@ void player_ground_pos(uint32_t recordAddress, uint32_t outX, uint32_t outZ, Con
 // to the end (or to 1.0 going backward) instead of wrapping around;
 // the new frame is stored through player_anim_set_frame and the byte at +0x50 becomes 0xFF, +0x5E zero.
 void player_anim_step(uint32_t player) {
+    GuestFrame guestFrame(12);  // saved r12, r13 and pr
     constexpr uint32_t kTick = 0x08, kFlags = 0x18;
     constexpr uint32_t kFrame = 0x4A0, kEnd = 0x4A4, kIncrement = 0x4A8;
     constexpr uint32_t kMarkerByte = 0x50, kClearedByte = 0x5E;
@@ -287,6 +288,7 @@ void player_anim_step(uint32_t player) {
 // The clamped offset is doubled for a few combinations of the team's lane bytes (+0x3A/+0x3B) and the player's action
 // code, while the world's float at +0x3968 is large and the player is not the controlled one.
 float player_step_axis(uint32_t player, uint32_t axis, ContextPointer context) {
+    GuestFrame frame(20);  // saved r12, r13, fr14, fr15 and pr
     constexpr uint32_t kTeamScale = 0x34, kTeamSpeedSelect = 0xC0, kTeamOffset = 0x2B4, kTeamLaneAbove = 0x3A;
     constexpr uint32_t kTeamLaneBelow = 0x3B, kTeamAltAction = 0x7C;
     constexpr uint32_t kAxisValues = 0x144, kSpeedTableA = 0x118, kSpeedTableB = 0x170;
@@ -327,6 +329,7 @@ float player_step_axis(uint32_t player, uint32_t axis, ContextPointer context) {
 // Stores the team scale times the player's value for the axis (table +0x118, or +0x170 when the team's byte +0xC0 is
 // set) at `valueOut`, then the axis step (player_step_axis) at `stepOut`; returns the step.
 float player_move_axis(uint32_t player, uint32_t axis, uint32_t valueOut, uint32_t stepOut, ContextPointer context) {
+    GuestFrame frame(16);  // saved r8, r13 and pr, one local
     constexpr uint32_t kTeamScale = 0x34, kTeamSpeedSelect = 0xC0;
     constexpr uint32_t kSpeedTableA = 0x118, kSpeedTableB = 0x170;
     const MatchContext ctx(context);

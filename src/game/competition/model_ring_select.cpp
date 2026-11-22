@@ -8,7 +8,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
@@ -162,6 +162,6 @@ int32_t model_ring_select_step(uint32_t ring, ContextPointer context) {
     return fade > kFadeLastFrame ? 1 : 0;
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C085090, model_ring_select_step, game::player::model_ring_select_step)
+VS2_GAME_FUNCTION(0x0C085090, model_ring_select_step, game::competition::model_ring_select_step)

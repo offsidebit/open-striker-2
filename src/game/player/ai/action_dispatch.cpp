@@ -52,7 +52,7 @@ constexpr uint32_t kSampleX = 8;
 constexpr uint32_t kThresholdTier = 0x0C0A236E;  // ai_threshold_tier(record, x) -> tier
 constexpr uint32_t kSetTargetPos = 0x0C0C869C;   // player_set_target_pos(player, mode, value, x, z)
 constexpr uint32_t kClearState = 0x0C09C840;     // player_clear_state_record(record)
-constexpr uint32_t kSetSlot = 0x0C09CB96;        // sub_0c09cb96(record, slot)
+constexpr uint32_t kSetSlot = 0x0C09CB96;        // player_set_action_slot(record, slot)
 constexpr uint32_t kChooseActor = 0x0C09D218;    // ai_choose_actor_slot(record)
 constexpr uint32_t kActionCodeLate = 0x0C09CB84; // player_target_action_code_ge_71(record)
 

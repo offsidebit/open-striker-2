@@ -11,7 +11,7 @@
 
 namespace vs2::game::hud {
 
-// sub_0c10952e: plays entry `a` against entry `b` and returns 0 when `a`
+// match_resolve_contest: plays entry `a` against entry `b` and returns 0 when `a`
 // wins, 1 when `b` does. The weaker entry's share is its strength, adjusted
 // by the rules, over the sum with the stronger one's; each round it wins
 // when that share exceeds a random value.

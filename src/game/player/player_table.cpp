@@ -27,10 +27,10 @@ constexpr uint32_t kMatchMode = 16;          // s16: match mode (1 selects the l
 
 constexpr uint32_t kResetSlot = 0x0C091C5C;        // player_reset_slot(record)
 constexpr uint32_t kInitAiSlots = 0x0C08EFD0;      // util_init_ai_slots()
-constexpr uint32_t kCountdownMessage = 0x0C094474;  // sub_0c094474(target, time)
+constexpr uint32_t kCountdownMessage = 0x0C094474;  // match_raise_counter(target, time)
 constexpr uint32_t kCountdownTarget = 0x0C2E208C;   // word: first argument of the countdown message
 constexpr uint32_t kResetLayerOffsets = 0x0C0E8BA4;  // hud_reset_layer_offsets()
-constexpr uint32_t kApplyStatCallbacks = 0x0C0E8BD0;  // sub_0c0e8bd0()
+constexpr uint32_t kApplyStatCallbacks = 0x0C0E8BD0;  // hud_clear_layer_flags()
 
 uint32_t match_record(ContextPointer context) { return load<uint32_t>(context.address + kContextMatch); }
 
@@ -50,7 +50,7 @@ void reset_all_players() {
 // player_init_table @0C0926A4: points every table entry at its record, numbers the record, resets it, and then
 // clears the secondary table. (The original's multiply saves and restores MACL, so nothing of it is visible.)
 void init_player_table() {
-    GuestFrame frame(36);  // six saved registers, the return address and MACL
+    GuestFrame frame(32);  // six saved registers, the return address and MACL
     for (int32_t index = 0; index < kRecordCount; ++index) {
         const uint32_t entry = kPointerTable + 4 * static_cast<uint32_t>(index);
         const uint32_t record = kRecordStore + static_cast<uint32_t>(index) * kRecordSize;
@@ -63,7 +63,7 @@ void init_player_table() {
     }
 }
 
-// sub_0c0926fe @0C0926FE: sets state 5 on every record (last to first); then, unless the match mode is 0, sends the
+// match_set_all_players_state @0C0926FE: sets state 5 on every record (last to first); then, unless the match mode is 0, sends the
 // countdown message with 180 (mode 1) or 120 as its time. Returns the message's result, or 0.
 int32_t set_all_players_state(ContextPointer context) {
     constexpr uint8_t kState = 5;
@@ -77,7 +77,7 @@ int32_t set_all_players_state(ContextPointer context) {
     return tail_call_game<int32_t>(kCountdownMessage, target, mode == 1 ? kLongCountdown : kShortCountdown);
 }
 
-// sub_0c09a972 @0C09A972: selects a slot in the match record (indices of 16 and above become 0), remembering the
+// match_select_slot @0C09A972: selects a slot in the match record (indices of 16 and above become 0), remembering the
 // previous one, then resets the HUD layer offsets and re-applies the team stat callbacks (a tail call).
 void set_match_slot(uint32_t slot, ContextPointer context) {
     constexpr uint32_t kSlotLimit = 16;

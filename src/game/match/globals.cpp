@@ -24,7 +24,7 @@ void clear_ball_state() {
     store<uint32_t>(kSetWord, 1);
 }
 
-// sub_0c0c85fa: stores a mode byte and three parameter bytes.
+// match_set_state_bytes: stores a mode byte and three parameter bytes.
 //
 // Mode 1 given while the stored mode already is 1 raises the "repeated" byte
 // (it is cleared otherwise). Mode 2 is not stored: it resets the stored mode to

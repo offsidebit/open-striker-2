@@ -21,7 +21,7 @@ constexpr uint32_t kStep = kMeter + 0x08;                                 // u8
 constexpr uint32_t kLevel = kMeter + 0x0B;                                // s8
 
 constexpr uint32_t kComputeLevel = 0x0C0CD5DE;     // hud_compute_meter_level(match byte +11, match byte +10)
-constexpr uint32_t kUpdateLevelMeter = 0x0C0CD810;  // sub_0c0cd810(), below
+constexpr uint32_t kUpdateLevelMeter = 0x0C0CD810;  // hud_update_level_meter(), below
 constexpr uint32_t kMeterAux = 0x0C0CD86A;         // sub_0c0cd86a()
 constexpr uint32_t kPlaceMeter = 0x0C0CD96C;       // (x, y, step), through sprite_layer_alloc
 constexpr uint32_t kPlaceMeterB = 0x0C0CD9B2;      // (x, y, step), through sub_0c12287c
@@ -46,7 +46,7 @@ uint32_t meter_column() {
 
 }  // namespace
 
-// sub_0c0cd810: recomputes the meter's level from the match record's bytes
+// hud_update_level_meter: recomputes the meter's level from the match record's bytes
 // +11 and +10 and maps it, clamped to 0..38, to the shown step; at match
 // byte +11 = 6 a step of 8 is shown as 9.
 void update_level_meter(ContextPointer context) {
@@ -71,7 +71,7 @@ void update_level_meter(ContextPointer context) {
     }
 }
 
-// sub_0c0cd8d8: while either enable word is set, updates the meter (and
+// hud_refresh_level_meter: while either enable word is set, updates the meter (and
 // runs sub_0c0cd86a) and draws it with sprite_layer_alloc.
 void refresh_level_meter(ContextPointer context) {
     if (load<uint32_t>(kEnableA) == 0 && load<uint32_t>(kEnableB) == 0) return;
@@ -85,7 +85,7 @@ void refresh_level_meter(ContextPointer context) {
     tail_call_game(kPlaceMeter, meter_column(), row, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kStep))));
 }
 
-// sub_0c0cd92e: updates the meter and draws it with the second sprite entry
+// hud_show_level_meter: updates the meter and draws it with the second sprite entry
 // point, unconditionally.
 void show_level_meter(ContextPointer context) {
     uint32_t row;

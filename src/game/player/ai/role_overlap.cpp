@@ -29,7 +29,7 @@ bool meets_role(uint32_t side, uint32_t mask) {
 
 }  // namespace
 
-// sub_0c0655c8 @0C0655C8: verdict from the role masks of the two side records against the context's two mask
+// ai_role_overlap @0C0655C8: verdict from the role masks of the two side records against the context's two mask
 // words: 2 when the second mask word meets the role of the side(s) taking part, otherwise 1 when the first mask
 // word does, else 0. The two gate bytes of the pair record choose which sides take part: both gates set uses the
 // side picked by `order` (side A when the control word +120 is non-zero, side B when it is zero), only the first

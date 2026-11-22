@@ -101,7 +101,7 @@ Step linked_checks(uint32_t player, uint32_t other, uint32_t profile, uint32_t p
 
 }  // namespace
 
-// sub_0c0629b4 @0C0629B4: 1 when the action is vetoed, else 0.
+// ai_action_vetoed @0C0629B4: 1 when the action is vetoed, else 0.
 int32_t action_vetoed(uint32_t player, uint32_t other, uint32_t pair, uint32_t modeWord, ContextPointer context) {
     const uint32_t profile = load<uint32_t>(other + kOtherProfile);
     if (load<int8_t>(player + kPlayerState) != load<int8_t>(profile + kProfileState)) return 1;

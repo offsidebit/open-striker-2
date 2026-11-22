@@ -12,7 +12,7 @@ constexpr uint32_t kTeamPointer = Player::kTeamPointer;
 constexpr uint32_t kEnterStateFunction = refs::kEnterState;
 constexpr uint32_t kPairGetFieldFunction = refs::kPairGetField;
 constexpr uint32_t kActiveIntentFunction = 0x0C07061E;    // active_intent below
-constexpr uint32_t kSetRateFunction = 0x0C0DAE38;         // sub_0c0dae38: stores the animation rate/end value
+constexpr uint32_t kSetRateFunction = 0x0C0DAE38;         // player_set_value_4a4_clear_flag_100: stores the animation rate/end value
 constexpr uint32_t kTimeOffset = 0x4A0;                   // float at +0x4A0 of a player
 constexpr uint32_t kDifferenceLimit = 0x1FFF;  // limit for a 16-bit difference (nothing else known)
 
@@ -78,6 +78,7 @@ int32_t active_intent(uint32_t player, uint32_t other, ContextPointer context) {
 // it is selected: the rate/end function is called with that value, +0x2B is set to 1 and the entry address is stored
 // at +0x94.
 void select_active_entry(uint32_t player, uint32_t other) {
+    GuestFrame frame(24);  // saved r9..r13 and pr
     constexpr float kOffset = -8.0f;
     if (call_game<uint32_t>(kActiveIntentFunction, player, other) == 0) return;
     uint32_t entry = load<uint32_t>(load<uint32_t>(player) + 8);
@@ -111,6 +112,7 @@ void select_active_entry(uint32_t player, uint32_t other) {
 // Then sets +0x86 and enters state 84 for the partner's team record (+0x274) with the partner and the context
 // table's entry for its byte +0x0C.
 uint32_t start_pair_state(uint32_t player, uint32_t other, ContextPointer context) {
+    GuestFrame frame(20);  // saved r11..r13 and pr, one local
     const uint32_t team = load<uint32_t>(other + kTeamPointer);
     const uint32_t entry = load<uint32_t>(load<uint32_t>(context.address + 56) +
                                           4 * static_cast<uint32_t>(load<int16_t>(other + 68)));

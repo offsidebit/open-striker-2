@@ -8,9 +8,9 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kCheckPlayer = 0x0C0BD3B8;     // sub_0c0bd3b8(player) -> non-zero when the player may act
+constexpr uint32_t kCheckPlayer = 0x0C0BD3B8;     // ball_travel_aligned(player) -> non-zero when the player may act
 constexpr uint32_t kPointInTriangle = 0x0C109AF4;  // math_point_in_triangle(px, pz, ax, az, bx, bz, cx, cz) -> 1/0
-constexpr uint32_t kNotifyRecord = 0x0C0AD7DE;     // sub_0c0ad7de(record)
+constexpr uint32_t kNotifyRecord = 0x0C0AD7DE;     // ai_reset_sub_records(record)
 
 }  // namespace
 
@@ -19,10 +19,10 @@ constexpr uint32_t kNotifyRecord = 0x0C0AD7DE;     // sub_0c0ad7de(record)
 // 17
 // always may (mode 1); then the match state's special case (word +152 = 1, byte +156 = 6, owner byte +17 set: mode 8),
 // the owner's flags +103 (mode 2) and +100 (mode 1), the kinds of the player's object (17, 4, 5, 11, 12: mode 1); then
-// sub_0c0bd3b8 decides, or - when the context record's word +160 is above 8, the match state's slot +204 is the
+// player_ball_travel_aligned decides, or - when the context record's word +160 is above 8, the match state's slot +204 is the
 // player's, the owner's byte +556 is clear, the object's byte +16 is not 1 - the player's position inside the
 // triangle formed by two of the world's reference points and the owner's point (mode 2).
-int32_t sub_0c0bcec4(uint32_t request, uint32_t player, ContextPointer context) {
+int32_t may_take_ball(uint32_t request, uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerOwner = 3328, kPlayerSide = 14, kPlayerSlot = 12, kPlayerId = 68;
     constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
     constexpr uint32_t kCtxTeams = 76, kCtxModeRecord = 52, kCtxObjects = 56, kCtxState = 8, kCtxBall = 20;
@@ -91,4 +91,4 @@ int32_t sub_0c0bcec4(uint32_t request, uint32_t player, ContextPointer context) 
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0BCEC4, player_may_take_ball, game::player::sub_0c0bcec4)
+VS2_GAME_FUNCTION(0x0C0BCEC4, player_may_take_ball, game::player::may_take_ball)

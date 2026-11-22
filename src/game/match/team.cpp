@@ -16,7 +16,7 @@ uint32_t team_stat_address(uint32_t team, uint32_t index) {
     return kTeamStats + team * kTeamStride + index * kEntryStride;
 }
 
-// sub_0c0f295c: resets the two 11-word arrays of the record (callers pass a
+// team_clear_slot_arrays: resets the two 11-word arrays of the record (callers pass a
 // pointer taken from their context at +0x18): words from +0x118 to 0, words
 // from +0xEC to -2 (the game's "none" marker), interleaved as the original.
 void clear_slot_arrays(uint32_t record) {
@@ -56,7 +56,7 @@ public:
 
 }  // namespace
 
-// sub_0c108648: initialises a record: two -2 markers, cleared counters, a flag
+// team_init_competition_record: initialises a record: two -2 markers, cleared counters, a flag
 // set at +0xA1, and every bracket slot cleared (pair high byte, pair low byte,
 // then the single byte, slot by slot, as the original).
 void init_competition_record(uint32_t recordAddress) {

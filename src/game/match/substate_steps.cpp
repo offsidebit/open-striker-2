@@ -71,7 +71,7 @@ void countdown_tick(ContextPointer context) {
     constexpr uint32_t kLoadSound = 0x0C1246BC;          // snd_channel_load_sound(sound, channel, volume)
     constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;   // util_thunk_122cc0()
     constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;    // asset_slot_update(entry)
-    constexpr uint32_t kUpdateDisplay = 0x0C0932AC;      // sub_0c0932ac(record)
+    constexpr uint32_t kUpdateDisplay = 0x0C0932AC;      // hud_display_read_clock(record)
     constexpr uint32_t kNoopWithByte = 0x0C116C40;       // util_noop_0c116c40(value)
     constexpr uint32_t kScreenFadeReset = 0x0C08F618;   // screen_fade_reset()
     constexpr uint32_t kAssetByIndex = 0x0C193040;       // u16 per index: the asset entry
@@ -155,7 +155,7 @@ void demo_match_step(ContextPointer context) {
     constexpr uint32_t kDrawScoreRow = 0x0C0A5E50;       // hud_draw_score_row()
     constexpr uint32_t kDispatchState = 0x0C0975EC;      // match_dispatch_state()
     constexpr uint32_t kPlayTrack = 0x0C116066;          // snd_play_track_global(track)
-    constexpr uint32_t kMatchSetup = 0x0C097610;         // sub_0c097610()
+    constexpr uint32_t kMatchSetup = 0x0C097610;         // match_undo_setup()
     constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;   // util_thunk_122cc0()
     constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;    // asset_slot_update(entry)
     constexpr uint32_t kReleaseGroup = 0x0C0EC45C;       // asset_group_release_all(group)
@@ -204,14 +204,14 @@ void demo_match_step(ContextPointer context) {
 
 // match_end_to_scene @0C0C7582: the match-end timer (+0x20 of the match state) counts down while
 // positive; when it is zero a pending request (the byte at 0C345FA6) first has to be reported done by
-// sub_0c11e920(1), after which it is cleared. With no request outstanding the state block is
+// vmu_card_sync_step(1), after which it is cleared. With no request outstanding the state block is
 // re-initialised, the match-over flag is set and the scene switches: mode 6 when the match state's +80
 // is 6, mode 5 when the goal-of-the-day halfword (0C2E486C) is set, otherwise mode 1. Modes 6 and 5
 // leave a 16-frame step timer, mode 1 a 120-frame one. Finally the gauge layers are reset and the
 // state bytes cleared (a tail call).
 void end_to_scene(ContextPointer context) {
     constexpr uint32_t kPendingRequest = 0x0C345FA6;     // u8
-    constexpr uint32_t kRequestDone = 0x0C11E920;        // sub_0c11e920(1): non-zero once done
+    constexpr uint32_t kRequestDone = 0x0C11E920;        // vmu_card_sync_step(1): non-zero once done
     constexpr uint32_t kInitStateBlock = 0x0C0ABC8A;     // match_init_state_block()
     constexpr uint32_t kMatchOver = 0x0C2DCEBC;          // u32 flag
     constexpr uint32_t kSetPhase = 0x0C0A4A48;           // match_set_phase(mode)

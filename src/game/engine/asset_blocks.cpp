@@ -102,7 +102,7 @@ uint32_t release_asset_entries(uint32_t block_address) {
     }
     if ((block.bank() | block.sub_bank()) == 0) return 0;
 
-    GuestFrame frame(28);  // six saved registers and the return address
+    GuestFrame frame(32);  // saved r8..r14 and pr
     const uint32_t table = block.table();
     call_game<void>(kSetActiveBank, block.bank());
     for (uint32_t i = 0; i < block.entry_count(); ++i) {

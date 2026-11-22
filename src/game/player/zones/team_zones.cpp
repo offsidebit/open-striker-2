@@ -18,7 +18,7 @@ constexpr uint32_t kExtentBand = 0x0C100456;     // player_extent_band(team, dis
 constexpr uint32_t kCombinedZone = 0x0C1004C0;   // player_combined_zone(team, x, z) -> 0..3
 constexpr uint32_t kClassifyPoint = 0x0C100564;  // player_classify_point(team, x, z) -> one flag bit
 constexpr uint32_t kClearCounters = 0x0C0FFB1E;  // player_clear_flags_0x2d0(team)
-constexpr uint32_t kSearchTarget = 0x0C1010F0;   // sub_0c1010f0(team) -> slot
+constexpr uint32_t kSearchTarget = 0x0C1010F0;   // player_search_target_slot(team) -> slot
 constexpr uint32_t kIsSwitchCandidate = 0x0C0FF904;  // player_is_switch_candidate(byte*) -> 0/1
 
 constexpr uint32_t kTeamOwnRow = 0x00;      // s8: counter row of the team

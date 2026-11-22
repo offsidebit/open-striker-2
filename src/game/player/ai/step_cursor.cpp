@@ -65,9 +65,9 @@ constexpr uint32_t kScriptPhaseNOther = 0x0C12CFE8;
 constexpr uint32_t kRelativeScriptA = 0x0C12D138, kRelativeScriptB = 0x0C12D150;
 constexpr uint32_t kRelativeScriptC = 0x0C12D168, kRelativeScriptD = 0x0C12D180;
 
-constexpr uint32_t kAdvanceCursor = 0x0C07F36C;     // sub_0c07f36c(step): advance the cursor
-constexpr uint32_t kTargetPriority = 0x0C0686F4;    // sub_0c0686f4(sub-record, player): non-zero when engaged
-constexpr uint32_t kPickScript = 0x0C07F0FC;        // sub_0c07f0fc(step)
+constexpr uint32_t kAdvanceCursor = 0x0C07F36C;     // ai_advance_step_cursor(step): advance the cursor
+constexpr uint32_t kTargetPriority = 0x0C0686F4;    // ai_target_in_window(sub-record, player): non-zero when engaged
+constexpr uint32_t kPickScript = 0x0C07F0FC;        // ai_pick_step_script(step)
 constexpr uint32_t kPickOtherScript = 0x0C07F5DA;   // (step)
 constexpr uint32_t kRefreshSlotTable = 0x0C0E7654;  // player_refresh_slot_table(step, value)
 
@@ -78,7 +78,7 @@ uint32_t current_entry(uint32_t step) {
 
 }  // namespace
 
-// sub_0c07f0fc: when the step's slot (by its phase byte) is enabled, starts the script for that phase and the
+// ai_pick_step_script: when the step's slot (by its phase byte) is enabled, starts the script for that phase and the
 // match's direction (positive direction or not) at entry 0.
 void pick_script(uint32_t step, ContextPointer context) {
     const float direction = load<float>(load<uint32_t>(context.address + kContextMatch) + kMatchDirection);
@@ -95,7 +95,7 @@ void pick_script(uint32_t step, ContextPointer context) {
     store<int8_t>(step + kStepCursor, 0);
 }
 
-// sub_0c07f65c: value of the current script entry. For the first entry of the four relative scripts the match's
+// ai_script_entry_value: value of the current script entry. For the first entry of the four relative scripts the match's
 // half-time count is subtracted. Returns the low 16 bits.
 int32_t script_entry_value(uint32_t step, ContextPointer context) {
     const int32_t cursor = load<int8_t>(step + kStepCursor);
@@ -113,7 +113,7 @@ int32_t script_entry_value(uint32_t step, ContextPointer context) {
     return static_cast<int32_t>(value & 0xFFFF);
 }
 
-// sub_0c07f274: per-frame cue handling of a step. Finishes the step when the slot's two cue bytes differ; while
+// ai_step_follow_cues: per-frame cue handling of a step. Finishes the step when the slot's two cue bytes differ; while
 // the world's cue is active and owned by the player of the step's phase, advances the cursor on a matching cue
 // (code 1 always, codes 2..4 when the team entity's cue byte is 1..3); finally advances it once more when the
 // player is engaged and the script has ended.
@@ -157,7 +157,7 @@ void step_follow_cues(uint32_t step, uint32_t player, ContextPointer context) {
     tail_call_game<void>(kAdvanceCursor, step);
 }
 
-// sub_0c07ec8c: when the step's owning AI step is finished, chooses a refresh value from the type of the entity
+// ai_step_select_refresh: when the step's owning AI step is finished, chooses a refresh value from the type of the entity
 // the player follows (frame-count limits 330 / 300, the match's side mode, reach comparisons), may start a new
 // script, then refreshes the slot table with that value. Returns 1 when it refreshed, 0 for unknown entity types
 // or when the owning step is still running.
@@ -238,7 +238,7 @@ int32_t step_action_select(uint32_t selector, ContextPointer context) {
     return refresh(0, value);
 }
 
-// sub_0c07f052: one frame of a player's step script. After the cue handling, unless the step has finished, the
+// ai_step_apply_entry: one frame of a player's step script. After the cue handling, unless the step has finished, the
 // current entry's byte 1 selects a refresh of the player's slot table (1 -> 1, 2 -> 3, 3 -> 5; any other code does
 // nothing and returns 0). Then the entry's value, a heading, is snapped to the nearest eighth of a turn and stored
 // in the player's AI record (the selector of step_action_select), the selection is marked armed, and 1 is returned.

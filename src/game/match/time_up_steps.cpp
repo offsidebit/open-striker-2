@@ -13,7 +13,7 @@ namespace vs2::game::match {
 // and sound 308 and draws the team header; sets up the match statistics of the record's row (+11). With the scores
 // level the step timer becomes 380 with a match mode set, otherwise 290 (190 when the mode's setting A is set),
 // copied to 0C2E4730 in state +0x12 = 9 when setting A is clear; then the "time up" banner (outside mode 6) and
-// sub_0c0b9ed0 on the controller's +0x1C record. With a winner the timer becomes 380 or 190; in record mode 2
+// player_enter_state_12 on the controller's +0x1C record. With a winner the timer becomes 380 or 190; in record mode 2
 // (+9) sub_0c0b9dea, the match info, side count, team scores, sub_0c0c8550 and the ball state reset follow,
 // otherwise the "time up" banner; then the sound queues are reset and, when the winning side's slot is in use
 // (byte +24), the queue gets bytes for that side. Finally the replay rate (0C29E120) is set to 256, the pair
@@ -26,7 +26,7 @@ void time_up_step(ContextPointer context) {
     constexpr uint32_t kInitMatchStats = 0x0C0E8588;    // team_init_match_stats(row)
     constexpr uint32_t kModeSettingA = 0x0C1130EE;      // match_mode_setting_a() -> u8
     constexpr uint32_t kShowTimeUp = 0x0C0E9ABE;        // hud_show_time_up()
-    constexpr uint32_t kLevelRoutine = 0x0C0B9ED0;      // sub_0c0b9ed0(record)
+    constexpr uint32_t kLevelRoutine = 0x0C0B9ED0;      // player_enter_state_12(record)
     constexpr uint32_t kWinnerRoutine = 0x0C0B9DEA;     // sub_0c0b9dea(record)
     constexpr uint32_t kDrawMatchInfo = 0x0C0E928C;     // hud_draw_match_info()
     constexpr uint32_t kDrawSideCount = 0x0C0EADFA;     // hud_draw_side_count()

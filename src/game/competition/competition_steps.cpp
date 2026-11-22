@@ -9,10 +9,10 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "controller_fields.h"
+#include "match/controller_fields.h"
 #include "guest.h"
 
-namespace vs2::game::match {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kStateMode = 0x08;                // match state: s16 match mode
@@ -25,10 +25,10 @@ constexpr uint32_t kKnockoutRecordPointer = 0x0C2DB094;
 // The two teams' slot records for outfield player `player` (0..9): the first team's players are slots 1..10, the
 // second team's 12..21.
 uint32_t first_team_player(ContextPointer context, int32_t player) {
-    return load<uint32_t>(context.address + controller_fields::kSlotRecords + 4 * static_cast<uint32_t>(player + 1));
+    return load<uint32_t>(context.address + match::controller_fields::kSlotRecords + 4 * static_cast<uint32_t>(player + 1));
 }
 uint32_t second_team_player(ContextPointer context, int32_t player) {
-    return load<uint32_t>(context.address + controller_fields::kSlotRecords + 4 * static_cast<uint32_t>(player + 12));
+    return load<uint32_t>(context.address + match::controller_fields::kSlotRecords + 4 * static_cast<uint32_t>(player + 12));
 }
 
 // Copies the byte +14 of the ten outfield players of both teams into the ten-byte rows `homeRow` and `awayRow` of
@@ -61,9 +61,9 @@ int32_t enter_phase_27_if_mode(ContextPointer context) {
     constexpr uint32_t kPhase = 27;
     constexpr uint32_t kTimer = 32;
     GuestFrame frame(4);    // saved pr
-    if (load<int16_t>(load<uint32_t>(context.address + controller_fields::kMatchState) + kStateMode) == 0) return 0;
+    if (load<int16_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateMode) == 0) return 0;
     call_game(kSetPhase, kPhase);
-    store<uint32_t>(load<uint32_t>(context.address + controller_fields::kMatchState) + kStateTimer, kTimer);
+    store<uint32_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateTimer, kTimer);
     return 1;
 }
 
@@ -111,7 +111,7 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
     GuestFrame frame(40);
     constexpr uint32_t kFirstPair = 8, kSecondPair = 4;
 
-    const int16_t mode = load<int16_t>(load<uint32_t>(context.address + controller_fields::kMatchState) + kStateMode);
+    const int16_t mode = load<int16_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateMode);
     if (mode == kSessionMode) {
         const uint32_t record = load<uint32_t>(kSessionRecordPointer);
         const int32_t pairIndex = load<int16_t>(record + kSessionPairIndex);
@@ -151,17 +151,17 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
 void start_competition_match(uint32_t record, ContextPointer context) {
     constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;       // match_init_slot_record(side)
     constexpr uint32_t kClearListedFlags = 0x0C085A70;     // player_clear_listed_flags()
-    constexpr uint32_t kContinue = 0x0C0855FA;             // sub_0c0855fa(a, b, cells, slot)
+    constexpr uint32_t kContinue = 0x0C0855FA;             // match_set_up_sides(a, b, cells, slot)
     constexpr uint32_t kRecordCurrentSlot = 0x0A;          // match record: s8
     constexpr uint32_t kRecordByte11 = 0x0B;               // match record: u8
     constexpr uint32_t kFirstWord = 6064, kSecondWord = 6066, kCells = 12;
     int32_t slot;
     {
         GuestFrame frame(16);    // saved pr and 12 bytes of locals
-        slot = load<int8_t>(load<uint32_t>(context.address + controller_fields::kMatchRecord) + kRecordCurrentSlot);
+        slot = load<int8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordCurrentSlot);
         call_game(kInitSlotRecord, 0u);
         call_game(kInitSlotRecord, 1u);
-        store<uint8_t>(load<uint32_t>(context.address + controller_fields::kMatchRecord) + kRecordByte11, 0);
+        store<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordByte11, 0);
         call_game(kClearListedFlags);
     }
     tail_call_game(kContinue, record + kFirstWord, record + kSecondWord, record + kCells, slot);
@@ -175,18 +175,18 @@ void store_bracket_entry(uint32_t record, ContextPointer context) {
     constexpr uint32_t kRoundRows[] = {198, 206, 210, 212};
     constexpr uint32_t kRoundCount = 4;
     constexpr uint32_t kEntry = 0, kValue = 4;
-    const uint32_t round = load<uint8_t>(load<uint32_t>(context.address + controller_fields::kMatchRecord) +
+    const uint32_t round = load<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) +
                                          kRecordRound);
     if (round >= kRoundCount) return;
     const uint32_t entry = record + kRoundRows[round] + load<uint32_t>(record + kEntry);
     store<uint8_t>(entry, static_cast<uint8_t>(load<uint32_t>(record + kValue)));
 }
 
-}  // namespace vs2::game::match
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C0845BC, match_enter_phase_27_if_mode, game::match::enter_phase_27_if_mode)
-VS2_GAME_FUNCTION(0x0C0845E0, match_release_assets, game::match::release_match_assets)
-VS2_GAME_FUNCTION(0x0C084602, competition_store_player_bytes, game::match::store_competition_player_bytes)
-VS2_GAME_FUNCTION(0x0C084A00, competition_start_match, game::match::start_competition_match)
-VS2_GAME_FUNCTION(0x0C084A3C, competition_start_match_b, game::match::start_competition_match)
-VS2_GAME_FUNCTION(0x0C1096D0, competition_store_bracket_entry, game::match::store_bracket_entry)
+VS2_GAME_FUNCTION(0x0C0845BC, match_enter_phase_27_if_mode, game::competition::enter_phase_27_if_mode)
+VS2_GAME_FUNCTION(0x0C0845E0, match_release_assets, game::competition::release_match_assets)
+VS2_GAME_FUNCTION(0x0C084602, competition_store_player_bytes, game::competition::store_competition_player_bytes)
+VS2_GAME_FUNCTION(0x0C084A00, competition_start_match, game::competition::start_competition_match)
+VS2_GAME_FUNCTION(0x0C084A3C, competition_start_match_b, game::competition::start_competition_match)
+VS2_GAME_FUNCTION(0x0C1096D0, competition_store_bracket_entry, game::competition::store_bracket_entry)

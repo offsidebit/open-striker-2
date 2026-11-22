@@ -11,7 +11,7 @@ constexpr uint32_t kTeamPointer = Player::kTeamPointer;
 constexpr uint32_t kEnterStateFunction = refs::kEnterState;
 constexpr uint32_t kRandomFunction = refs::kRandomAbs;
 constexpr uint32_t kSoundEffectFunction = 0x0C116052;  // snd_play_se_b
-constexpr uint32_t kScanFunction = 0x0C05BA00;         // sub_0c05ba00
+constexpr uint32_t kScanFunction = 0x0C05BA00;         // ai_other_player_lower_profile
 constexpr uint32_t kSoundEffectCode = 150;
 
 }  // namespace
@@ -23,6 +23,7 @@ constexpr uint32_t kSoundEffectCode = 150;
 //   - Without it: needs bits 2..3 of the other's team word +0xB4, and the +8 record's float +0xD0 strictly
 //     between 0.8 and 1.8, then a 1 in 20 roll: state 51 or 82 depending on a coin flip.
 int32_t roll_reaction(uint32_t player, uint32_t other, ContextPointer context) {
+    GuestFrame frame(24);  // saved r8, r12, r13, fr15, pr and macl
     constexpr float kTwo = 2.0f;
     constexpr float kLow = 0x1.999998p-1f;   // game value 0.79999995
     constexpr float kHigh = 0x1.cccccc0p+0f;  // game value 1.79999995

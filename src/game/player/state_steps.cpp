@@ -33,7 +33,7 @@ uint32_t move_target(uint32_t ai, uint32_t player) {
 
 }  // namespace
 
-// sub_0c06d564: the per-frame state step. While the side's +496 slot is set and the block's +118 byte clear, an
+// ai_step_player_state: the per-frame state step. While the side's +496 slot is set and the block's +118 byte clear, an
 // idle AI (byte +45 clear) either finishes a class-1 move flagged at +113 (sub_0c06da14 sets +45) or, for a human
 // player with +135 set, or after sub_0c06d860 with the block's +480 word clear, runs sub_0c06e7d4. Otherwise a class-1
 // move flagged at +113 ends once the animation time passes the AI's +328 time plus 3 (the state block at +276 and the
@@ -43,16 +43,16 @@ uint32_t move_target(uint32_t ai, uint32_t player) {
 // +45, call sub_0c066fb2 and sub_0c0a48ae, hand sub_0c070fa8 the move's parameters (from the +20 controller record,
 // or the descriptor's +128/+132 and the event ring's two head values) and play the descriptor's sound.
 void step_player_state(uint32_t ai, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFinish = 0x0C06DA14;         // sub_0c06da14(ai, player): non-zero when the move finished
-    constexpr uint32_t kResume = 0x0C06D860;         // sub_0c06d860(ai, player)
-    constexpr uint32_t kIdleStep = 0x0C06E7D4;       // sub_0c06e7d4(ai, player)
+    constexpr uint32_t kFinish = 0x0C06DA14;         // ai_finish_class1_move(ai, player): non-zero when the move finished
+    constexpr uint32_t kResume = 0x0C06D860;         // ai_should_reposition(ai, player)
+    constexpr uint32_t kIdleStep = 0x0C06E7D4;       // ai_scan_pairs(ai, player)
     constexpr uint32_t kClearBlock = 0x0C0657DC;     // player_clear_state_block(block)
-    constexpr uint32_t kRestart = 0x0C0702D4;        // sub_0c0702d4(player, flag)
-    constexpr uint32_t kControllerReset = 0x0C0AD7DE;  // sub_0c0ad7de(controller)
-    constexpr uint32_t kControllerSet = 0x0C0AD808;  // sub_0c0ad808(controller, player, mode)
-    constexpr uint32_t kStartMove = 0x0C066FB2;      // sub_0c066fb2(player, descriptor)
-    constexpr uint32_t kMoveAnimation = 0x0C0A48AE;  // sub_0c0a48ae(player, value, flag)
-    constexpr uint32_t kMoveTarget = 0x0C070FA8;     // sub_0c070fa8(events, side, a, b, x, y, z)
+    constexpr uint32_t kRestart = 0x0C0702D4;        // ai_release_mode_flag(player, flag)
+    constexpr uint32_t kControllerReset = 0x0C0AD7DE;  // ai_reset_sub_records(controller)
+    constexpr uint32_t kControllerSet = 0x0C0AD808;  // ball_start_action_generic(controller, player, mode)
+    constexpr uint32_t kStartMove = 0x0C066FB2;      // ai_start_move_probe_target(player, descriptor)
+    constexpr uint32_t kMoveAnimation = 0x0C0A48AE;  // ai_mark_pass_candidates(player, value, flag)
+    constexpr uint32_t kMoveTarget = 0x0C070FA8;     // match_ring_launch(events, side, a, b, x, y, z)
     constexpr uint32_t kQueueHead1 = 0x0C07122A;     // match_queue_a_head_value1(events)
     constexpr uint32_t kQueueHead2 = 0x0C07124C;     // match_queue_a_head_value2(events)
     constexpr uint32_t kPlaySound = 0x0C11603E;      // snd_play_se_a(id)

@@ -96,7 +96,10 @@ uint32_t port_d_bits_8_9() {
 }
 
 // 1 unless the drive check reports exactly 1.
-int gd_drive_is_busy() { return call_game<uint32_t>(kGdCheckDrive) == 1 ? 0 : 1; }
+int gd_drive_is_busy() {
+    GuestFrame frame(4);  // pr
+    return call_game<uint32_t>(kGdCheckDrive) == 1 ? 0 : 1;
+}
 
 // Calls the device object's function at +0x54 with the arguments as given;
 // 0 when there is no device. (The argument registers are all forwarded.)
@@ -126,6 +129,7 @@ void gd_error_to_status() {
 // flag is set; while it is set and the device state byte is not 4, the
 // fatal handler runs and the flag is cleared again.
 void fatal_check_drive_state() {
+    GuestFrame frame(8);  // saved r13 and pr
     if (call_game<uint32_t>(kDeviceCall54) == kDeviceCall54Trigger) store<uint32_t>(kDriveErrorFlag, 1);
     if (load<uint32_t>(kDriveErrorFlag) == 0) return;
     if (load<uint8_t>(kDeviceStateByte) == kDeviceStateOk) return;
@@ -135,6 +139,7 @@ void fatal_check_drive_state() {
 
 // Reads timer counter 0 and remembers it.
 uint32_t timer_sample() {
+    GuestFrame frame(4);  // pr
     const uint32_t value = call_game<uint32_t>(kTimerRead);
     store<uint32_t>(kTimerSample, value);
     return value;
@@ -143,13 +148,17 @@ uint32_t timer_sample() {
 // Flushes the frame, then runs the frame finisher (whose argument registers
 // are whatever the flush left, i.e. none are passed).
 uint32_t frame_flush_and_finish() {
-    call_game<void>(kFrameFlush);
+    {
+        GuestFrame frame(4);  // pr
+        call_game<void>(kFrameFlush);
+    }
     return tail_call_game<uint32_t>(kFrameFinish);
 }
 
 // Flushes and finishes the frame, resets the timer (the reset helper is a
 // jump into 0x0C04B44C with 0x0C1AC130 in the first argument); returns 0.
 int frame_flush_and_reset_timer() {
+    GuestFrame frame(4);  // pr
     frame_flush_and_finish();
     call_game<uint32_t>(kTimerResetTarget, kTimerResetArgument);
     return 0;
@@ -160,10 +169,14 @@ int frame_flush_and_reset_timer() {
 uint32_t reset_timer_record() { return tail_call_game<uint32_t>(kTimerResetTarget, kTimerResetArgument); }
 
 // Calls the TA-guarded helper (0x0C022FA4) with the arguments as given.
-uint32_t ta_guarded_call(uint32_t a, uint32_t b) { return call_game<uint32_t>(kTaGuarded, a, b); }
+uint32_t ta_guarded_call(uint32_t a, uint32_t b) {
+    GuestFrame frame(4);  // pr
+    return call_game<uint32_t>(kTaGuarded, a, b);
+}
 
 // Forwards to the byte-compare helper with all argument registers.
 uint32_t compare_memory_forward(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+    GuestFrame frame(4);  // pr
     return call_game<uint32_t>(kMemCompareHelper, a, b, c, d);
 }
 
@@ -185,14 +198,16 @@ uint32_t release_part_textures(uint32_t model) {
 // OR of all results. The parser gets (a, b, cursor, &cursor) and a zero fifth
 // argument on the stack.
 uint32_t parse_blocks(uint32_t a, uint32_t b) {
-    GuestFrame frame(8);
-    const uint32_t cursor = frame[4];
-    store<uint32_t>(cursor, 0);
+    GuestFrame frame(24);  // saved r13, r14 and pr, and three local words: a at +8, b at +4, the cursor at +0
+    store<uint32_t>(frame[8], a);
+    store<uint32_t>(frame[4], b);
+    store<uint32_t>(frame[0], 0);
     uint32_t result = 0;
     do {
-        store<uint32_t>(frame[0], 0);
-        result |= call_game<uint32_t>(kParseBlock, a, b, load<uint32_t>(cursor), cursor);
-    } while (load<uint32_t>(cursor) != 0);
+        PushedWords pushed{0};
+        result |= call_game<uint32_t>(kParseBlock, load<uint32_t>(frame[8]), load<uint32_t>(frame[4]),
+                                      load<uint32_t>(frame[0]), frame[0]);
+    } while (load<uint32_t>(frame[0]) != 0);
     return result;
 }
 

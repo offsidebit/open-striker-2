@@ -10,15 +10,15 @@
 
 namespace vs2::game::match {
 
-// sub_0c093d5e: sends channel commands B and C with 0 and the pair (0, 0),
+// snd_start_class_sounds: sends channel commands B and C with 0 and the pair (0, 0),
 // then the bank and the sound of `index`'s class, then command B with 0, C
 // with 127 and - as a tail call - the pair (0, 127).
 void start_class_sounds(uint32_t index) {
-    constexpr uint32_t kChannelsB = 0x0C1250F8;     // sub_0c1250f8(level)
-    constexpr uint32_t kChannelsC = 0x0C12517E;     // sub_0c12517e(level)
-    constexpr uint32_t kSendPair = 0x0C124EC4;      // sub_0c124ec4(a, b)
-    constexpr uint32_t kSendBank = 0x0C124FF4;      // sub_0c124ff4(bank)
-    constexpr uint32_t kSendSound = 0x0C124F28;     // sub_0c124f28(sound)
+    constexpr uint32_t kChannelsB = 0x0C1250F8;     // snd_broadcast_command_10a5(level)
+    constexpr uint32_t kChannelsC = 0x0C12517E;     // snd_broadcast_command_a6(level)
+    constexpr uint32_t kSendPair = 0x0C124EC4;      // snd_send_global_10a4(a, b)
+    constexpr uint32_t kSendBank = 0x0C124FF4;      // snd_send_channels(bank)
+    constexpr uint32_t kSendSound = 0x0C124F28;     // snd_send_global(sound)
     constexpr uint32_t kClassOf = 0x0C0FD11C;       // util_lookup_byte_0c(index) -> class 0..7
     constexpr int32_t kSilent = 0, kFull = 127;
     constexpr int32_t kBankFor0And1 = 442, kBankFor2And3 = 441, kBankOther = 440;

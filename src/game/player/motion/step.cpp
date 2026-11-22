@@ -14,7 +14,7 @@ constexpr uint32_t kPlayerTeamByte = 0x0C;  // s8: index into the match context'
 
 // Game routines called through the game's calling convention.
 constexpr uint32_t kAxisValue = 0x0C0C9A04;    // player_get_axis_value(player) -> axis rule
-constexpr uint32_t kZoneCounter = 0x0C0C9A62;  // sub_0c0c9a62(player, counter*)
+constexpr uint32_t kZoneCounter = 0x0C0C9A62;  // ai_step_zone_counter(player, counter*)
 constexpr uint32_t kBoundaryCounter = 0x0C0C9B92;  // player_step_counter_at_boundary(player, counter*)
 constexpr uint32_t kMoveAxis = 0x0C0C984A;     // player_move_axis(player, counter, x*, z*) -> float
 constexpr uint32_t kCoverCorrection = 0x0C0C9C64;  // player_step_cover_correction(player, x*, z*)

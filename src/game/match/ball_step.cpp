@@ -44,11 +44,11 @@ struct Snapshot {
 constexpr uint32_t kSnapshot = 0x0C2C02D8;
 
 constexpr uint32_t kSwapStateBlock = 0x0C072CE4;     // obj_swap_state_block(object, direction)
-constexpr uint32_t kCollideBounds = 0x0C0750AC;      // sub_0c0750ac(context, object, x, z): non-zero on change
-constexpr uint32_t kClampStep = 0x0C07436C;          // sub_0c07436c(object)
-constexpr uint32_t kStepMotion = 0x0C073996;         // sub_0c073996(context, object, four bounds)
+constexpr uint32_t kCollideBounds = 0x0C0750AC;      // ball_collide_goal_frame(context, object, x, z): non-zero on change
+constexpr uint32_t kClampStep = 0x0C07436C;          // ball_check_out_of_play(object)
+constexpr uint32_t kStepMotion = 0x0C073996;         // ball_step_goal_nets(context, object, four bounds)
 constexpr uint32_t kCornerFlagBounce = 0x0C074C94;   // stadium_corner_flag_bounce(context, object, pole x, z)
-constexpr uint32_t kModeMotion = 0x0C07452C;         // sub_0c07452c(context, object)
+constexpr uint32_t kModeMotion = 0x0C07452C;         // obj_update_motion(context, object)
 
 // Per stadium mode (byte pointed at by the context's +0x20): the drawer of the
 // mode's model zone.
@@ -72,7 +72,7 @@ constexpr uint32_t kX = 0, kY = 1, kZ = 2;
 
 }  // namespace
 
-// sub_0c072d70: one step of the moving object (see the file comment). The
+// match_step_moving_object: one step of the moving object (see the file comment). The
 // heading stored in the snapshot comes from the current object's first
 // method, given the planar vector in fr4/fr5 (as math_read_angle_signed
 // does).
@@ -142,15 +142,15 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
     }
 }
 
-// sub_0c073110: when the object's snapshot sequence (+0x3990) equals the ring's
+// match_replay_snapshot_to_ring: when the object's snapshot sequence (+0x3990) equals the ring's
 // counter (+4), replays the snapshot into the event ring: pushes its position
 // (sub_0c070c16), inserts its words and planar values (sub_0c070fa8), restores
 // the word at +0x3C88 and commits the replay note. A set one-shot byte at
 // +0x398C is then cleared and sound effect 249 played.
 void replay_snapshot(ContextPointer context, uint32_t objectAddress) {
     constexpr uint32_t kRingCounter = 0x04;
-    constexpr uint32_t kPushPosition = 0x0C070C16;    // sub_0c070c16(object, x, y, z)
-    constexpr uint32_t kInsertEvent = 0x0C070FA8;     // sub_0c070fa8(context, object, three words, three floats)
+    constexpr uint32_t kPushPosition = 0x0C070C16;    // match_ring_begin_at_point(object, x, y, z)
+    constexpr uint32_t kInsertEvent = 0x0C070FA8;     // match_ring_launch(context, object, three words, three floats)
     constexpr uint32_t kCommitNote = 0x0C0D77DE;      // replay_commit_note(context)
     constexpr uint32_t kPlaySoundEffect = 0x0C11603E; // snd_play_se_a(effect)
     constexpr uint32_t kOneShot = 0x398C;             // s8

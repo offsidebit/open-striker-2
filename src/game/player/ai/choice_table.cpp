@@ -28,7 +28,7 @@ constexpr uint32_t kTablesOtherSides[] = {0x0C12D0A8, 0x0C12D0C0, 0x0C12D0D8, 0x
 
 }  // namespace
 
-// sub_0c07f15a @0C07F15A: for the controlled side's AI record, picks (random 0..3) one of four tables, keeping it
+// ai_pick_choice_table @0C07F15A: for the controlled side's AI record, picks (random 0..3) one of four tables, keeping it
 // with probability 0.7 and when the state counter is positive. On success the record gets the table address at +8
 // and mark 0 at +12; any refusal after the side check marks it -2 instead. Sides that are not ready do nothing.
 void pick_choice_table(uint32_t record, ContextPointer context) {
@@ -60,7 +60,7 @@ void pick_choice_table(uint32_t record, ContextPointer context) {
 }
 
 
-// sub_0c06249e @0C06249E: decides the pair {code, flag} of bytes written to `result` for `player`, from its side
+// ai_pick_pass_code @0C06249E: decides the pair {code, flag} of bytes written to `result` for `player`, from its side
 // record S (the context's side record for the player's slot, +14) and the match phase. `table_owner` is only read
 // at +137 (a byte that, when 1, marks the side record's byte +23).
 //   * S word +36 zero: {0, 1}.

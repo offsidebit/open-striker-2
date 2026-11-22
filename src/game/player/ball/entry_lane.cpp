@@ -16,8 +16,8 @@ namespace {
 
 constexpr uint32_t kClassifyAction = 0x0C0B1EDE;  // ball_classify_action_b(side, word) -> class 0, 1 or 2
 constexpr uint32_t kBallDistance = 0x0C0B13A8;    // ball_dist_to_point(record) -> float
-constexpr uint32_t kNearestInLane = 0x0C0E1936;   // sub_0c0e1936(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
-constexpr uint32_t kBallHeading = 0x0C0B140C;     // sub_0c0b140c(record): heading from the ball to the target
+constexpr uint32_t kNearestInLane = 0x0C0E1936;   // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
+constexpr uint32_t kBallHeading = 0x0C0B140C;     // ball_entry_heading(record): heading from the ball to the target
 constexpr uint32_t kPolarPoint = 0x0C0B0CE4;      // player_polar_point_around_world_ref(record, heading, radius)
 
 // Ball AI record.
@@ -67,7 +67,7 @@ constexpr uint32_t kTurnedAway = 1456;  // heading added when the member faces a
 
 }  // namespace
 
-// sub_0c0b0a8c (see the file comment).
+// ball_check_entry_lane (see the file comment).
 void check_entry_lane(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kLocalSample = 0, kLocalWorldB = 4, kLocalWorldA = 8;
     const SavedMacl savedMacl;

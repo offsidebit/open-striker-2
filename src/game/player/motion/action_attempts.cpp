@@ -23,16 +23,16 @@ namespace {
 uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
 
 constexpr uint32_t kDispatchKind = 0x0C0ED614;   // snd_dispatch_kind(player, other, word, mode) + pushed kind pointer
-constexpr uint32_t kResolveAction = 0x0C0616AE;  // sub_0c0616ae(player, other, action, record) + three pushed words
-constexpr uint32_t kApplyAction = 0x0C061078;    // sub_0c061078(player, other, record, action) + four pushed words
-constexpr uint32_t kPrepareAction = 0x0C062004;  // sub_0c062004(player, other, out byte, flag)
+constexpr uint32_t kResolveAction = 0x0C0616AE;  // ai_pipeline_resolve_action_word(player, other, action, record) + three pushed words
+constexpr uint32_t kApplyAction = 0x0C061078;    // ai_pipeline_apply_action(player, other, record, action) + four pushed words
+constexpr uint32_t kPrepareAction = 0x0C062004;  // ai_pipeline_prepare_action(player, other, out byte, flag)
 constexpr uint32_t kZoneValueRel = 0x0C0E6E88;   // player_zone_value_rel(other, cell)
-constexpr uint32_t kPassFlag = 0x0C06249E;       // sub_0c06249e(player, other, out byte)
-constexpr uint32_t kPassingLane = 0x0C0625C2;    // sub_0c0625c2(player, other, out byte)
-constexpr uint32_t kClearPassState = 0x0C070378; // sub_0c070378(player, other, flag): tentatively clears pass state
-constexpr uint32_t kTeamPose = 0x0C0E6B64;       // sub_0c0e6b64(team, flag): tentatively a pose update
+constexpr uint32_t kPassFlag = 0x0C06249E;       // ai_pick_pass_code(player, other, out byte)
+constexpr uint32_t kPassingLane = 0x0C0625C2;    // ai_zone_cell_pair(player, other, out byte)
+constexpr uint32_t kClearPassState = 0x0C070378; // ai_reset_on_state_entry(player, other, flag): tentatively clears pass state
+constexpr uint32_t kTeamPose = 0x0C0E6B64;       // ai_update_pose(team, flag): tentatively a pose update
 constexpr uint32_t kRandomAbs = 0x0C10AA1C;      // rand_float_abs()
-constexpr uint32_t kTeamTiming = 0x0C0E4E9A;     // sub_0c0e4e9a(team, frames): result stored as the team's +96 word
+constexpr uint32_t kTeamTiming = 0x0C0E4E9A;     // player_predicted_ball_heading(team, frames): result stored as the team's +96 word
 
 
 // Fields of `player`.
@@ -95,7 +95,7 @@ void set_action_mode_byte(uint32_t action, uint8_t modeBits) {
 
 }  // namespace
 
-// sub_0c05f0cc: in state 1 (and, for a controlled player, only with descriptor type 1, or type 26 when the object
+// ai_attempt_type24_action: in state 1 (and, for a controlled player, only with descriptor type 1, or type 26 when the object
 // it points at is of type 23), prepares an action; when the preparation leaves its byte clear, runs the pipeline in
 // mode 2 and applies the action if it resolved to an object of type 24. Returns 1 when applied.
 int32_t attempt_type24_action(uint32_t player, uint32_t other, ContextPointer context) {
@@ -141,7 +141,7 @@ int32_t attempt_type24_action(uint32_t player, uint32_t other, ContextPointer co
     return 1;
 }
 
-// sub_0c060830: runs the pipeline in mode 0 with kind 8, the pass flag (state 80) or the passing-lane check
+// ai_attempt_pass_action: runs the pipeline in mode 0 with kind 8, the pass flag (state 80) or the passing-lane check
 // deciding its pointer byte; applies the result unless `other` has repeat testing on (bit 8) and the action is the
 // one already in progress with the same side bit. Always returns 1.
 int32_t attempt_pass_action(uint32_t player, uint32_t other) {
@@ -175,7 +175,7 @@ int32_t attempt_pass_action(uint32_t player, uint32_t other) {
     return 1;
 }
 
-// sub_0c05fdc4: for a controlled player in state 7 or 9 whose role is 6 (with the team not busy) or who points at
+// ai_attempt_mark_action: for a controlled player in state 7 or 9 whose role is 6 (with the team not busy) or who points at
 // an object of type 3: clears the pass state, restarts the team timer, runs the pipeline in mode 1 and applies the
 // action - unless it is the action in progress (same index and, without repeat testing, the same time). When the
 // apply step's result byte is 0 or 1 and the role is 6, marks the player and, with a positive rate, sets the team
@@ -228,7 +228,7 @@ int32_t attempt_mark_action(uint32_t player, uint32_t other, ContextPointer cont
     return 1;
 }
 
-// sub_0c05fbf8: for an uncontrolled player whose `other` passes player_test_flags_0x18 (and, with repeat testing on,
+// ai_attempt_support_actions: for an uncontrolled player whose `other` passes player_test_flags_0x18 (and, with repeat testing on,
 // whose +68 word is not -1): while the player's +117 count is above 1, up to four times, runs the pipeline in mode 1
 // and applies the action - pushing 1 as the first flag unless the resolved object's byte +24 is 2. Each pass first
 // turns the player's code byte +199 into 2 when the saved code was 20, 21 or 89, and takes the zone value of the
@@ -297,7 +297,7 @@ int32_t attempt_support_actions(uint32_t player, uint32_t other, ContextPointer 
     return 1;
 }
 
-// sub_0c06066c: in match phase 2, `other`'s action id (s16 +68) selects a preset action. Ids 469, 470 and 473 copy
+// ai_apply_phase2_preset_action: in match phase 2, `other`'s action id (s16 +68) selects a preset action. Ids 469, 470 and 473 copy
 // the preset word at 0C12BAD2 and pick its mode at random: mode 1 when rand * (options +44) / 6 truncates to 1,
 // otherwise mode 20..29 when the +20 record's byte +126 is -2, else mode 30. Id 472 (with the options' byte +9
 // equal to `other`'s byte +14 and the per-slot byte at options +324 equal to 7) copies 0C12BAD4, takes its mode
@@ -359,12 +359,12 @@ uint32_t apply_preset_action(uint32_t player, uint32_t other, ContextPointer con
                               frame[kAction]);
 }
 
-// sub_0c063dec: when the team's byte +24 is 4, sets the player's code +197 to 4 (its old value becomes the kind)
+// ai_attempt_code4_action: when the team's byte +24 is 4, sets the player's code +197 to 4 (its old value becomes the kind)
 // and, for a player whose byte +137 is 1 and whose situation code (sub_0c06459a) is non-zero, sets the code +199 to
 // 89 and runs the pipeline in mode 0 (preparing with flag 1); returns 1 when the action resolved to object 520 or 521
 // and the apply step returned 1. With the team byte not 4, a code +197 of 4 is cleared. Returns 0 otherwise.
 int32_t attempt_code4_action(uint32_t player, uint32_t other) {
-    constexpr uint32_t kSituation = 0x0C06459A;  // sub_0c06459a(player, other): situation code
+    constexpr uint32_t kSituation = 0x0C06459A;  // ai_situation_code(player, other): situation code
     constexpr uint32_t kCode = 197, kNextCode = 199, kReady = 137;  // bytes of `player`
     constexpr uint8_t kTeamMode = 4, kCodeValue = 4, kNextCodeValue = 89, kReadyValue = 1;
     constexpr uint32_t kTargetA = 520, kTargetB = 521;
@@ -400,12 +400,12 @@ int32_t attempt_code4_action(uint32_t player, uint32_t other) {
     return call_game<uint8_t>(kApplyAction, player, other, record, frame[kAction]) == kAppliedValue ? 1 : 0;
 }
 
-// sub_0c05e3d0: for a player with the request byte +40 set, chooses the record for its code +199 - an animation key
+// ai_perform_requested_action: for a player with the request byte +40 set, chooses the record for its code +199 - an animation key
 // (codes 49..51, 82..85, 92, 96, 101, 125), a target object (codes 18, 19, 81, 93..95, 97..100), the preset record
 // with a preset word whose mode comes from the selected player's float +1184 (code 90), or the kind dispatch (any
 // other code) - resolves the action (except for code 90) and applies it. When applied (result byte 1) it clears the
 // context's +16 controller record if that one belongs to `other`'s side, stores `other`'s +1184 rate through
-// sub_0c0dae38, sets byte +42, stores the 16-bit difference of the player's +12 and `other`'s +44 words at +20, clears
+// player_set_value_4a4_clear_flag_100, sets byte +42, stores the 16-bit difference of the player's +12 and `other`'s +44 words at +20, clears
 // the bytes +40/+41 and returns 1; otherwise it restores the code +199, clears +40 and returns 0.
 int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer context) {
     constexpr uint32_t kCellForDifference = 0x0C062478;  // ai_cell_value_for_difference(player, other, out)
@@ -413,7 +413,7 @@ int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer
     constexpr uint32_t kTargetObject = 0x0C0EE470;       // player_select_target_obj(player, other, word, 0)
     constexpr uint32_t kCellForPosition = 0x0C062430;    // sub_0c062430(player, other, out)
     constexpr uint32_t kClearController = 0x0C0F5824;    // player_clear_state_flags(controller)
-    constexpr uint32_t kStoreRate = 0x0C0DAE38;          // sub_0c0dae38(record, rate)
+    constexpr uint32_t kStoreRate = 0x0C0DAE38;          // player_set_value_4a4_clear_flag_100(record, rate)
     constexpr uint32_t kPresetRecord = 0x0C12BE14;
     constexpr uint32_t kPresetWordSide = 0x0C12BAE0, kPresetWordPlain = 0x0C12BADE;
     constexpr uint32_t kCode = 197, kNextCode = 199;     // bytes of `player`
@@ -489,7 +489,7 @@ int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer
     return 1;
 }
 
-// sub_0c060268: paired preset actions. Skipped (returning 1) for a controlled player. Otherwise, with the player's
+// ai_apply_paired_presets: paired preset actions. Skipped (returning 1) for a controlled player. Otherwise, with the player's
 // code +197 cleared for the duration when its state is 1, `other`'s action id (s16 +68) selects:
 //  * ids 0..2: when `other` is its team's current player (team table entry +776 equals its byte +12) and the
 //    partner named by the team of `other`'s byte +15 qualifies (match flag at +14680 of the context's +4 record, the
@@ -499,7 +499,7 @@ int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer
 //  * ids 392..395: unless the match flag is set, applies the preset word at 0C12BAA4 to `player` with `other`.
 // Returns 1 when something was applied (0 otherwise), after restoring the code +197.
 int32_t apply_paired_presets(uint32_t player, uint32_t other, ContextPointer context) {
-    constexpr uint32_t kSpecialState = 0x0C0E4C42;  // sub_0c0e4c42(record): 1 when its +0x2FE state is special
+    constexpr uint32_t kSpecialState = 0x0C0E4C42;  // player_owner_action_is_special(record): 1 when its +0x2FE state is special
     constexpr uint32_t kPresetRecord = 0x0C12BE14;
     constexpr uint32_t kPresetFlaggedA = 0x0C12BAAA, kPresetFlaggedB = 0x0C12BAAC;
     constexpr uint32_t kPresetPlainA = 0x0C12BAAE, kPresetPlainB = 0x0C12BAB0;
@@ -584,12 +584,12 @@ done:
     return load<int32_t>(frame[kResult]);
 }
 
-// sub_0c05edb6: the general action attempt for mode `mode`. Gives up (returning 0 at once) for a controlled player
+// ai_attempt_general_action: the general action attempt for mode `mode`. Gives up (returning 0 at once) for a controlled player
 // with descriptor byte +19 set, without the team's +208/+556 flags, or when the context's +8 record names `other`'s
 // side. Then, unless the state byte excludes it (30 always proceeds; others need a clear +19 byte of the +0 record
 // and, besides 26, neither +18 type 7 nor state 23), it takes the zone pair of the team's cell (the second value
 // goes to the team's +92 word), tries sub_0c06342a for a team in phase 6 (gated by a timer below 5/36 or by
-// sub_0c063210, and by the context's side), and otherwise runs the pipeline: an action resolving to an object of
+// ai_track_side_test, and by the context's side), and otherwise runs the pipeline: an action resolving to an object of
 // type 23 (or 9 with the team's +120 word 1) is applied first with flag 6; if that result byte is above 1, or for
 // other objects, the action is prepared and resolved again and - unless a controlled player's role id matches it -
 // applied when it targets an object of type 26 (with `other`'s bit 10 set or a state other than 26).
@@ -597,8 +597,8 @@ done:
 // word and +117 count (to 3).
 int32_t attempt_general_action(uint32_t player, uint32_t other, uint32_t mode, ContextPointer context) {
     constexpr uint32_t kZonePair = 0x0C0E6E9E;     // player_zone_pair_rel(other, cell, out byte, out word)
-    constexpr uint32_t kTimerGate = 0x0C063210;    // sub_0c063210(player, other)
-    constexpr uint32_t kPhaseAction = 0x0C06342A;  // sub_0c06342a(player, other, mode)
+    constexpr uint32_t kTimerGate = 0x0C063210;    // ai_track_side_test(player, other)
+    constexpr uint32_t kPhaseAction = 0x0C06342A;  // ai_attempt_phase6_action(player, other, mode)
     constexpr uint32_t kNextCode = 199, kLink = 68, kCount = 117;  // restored on the way out
     constexpr uint8_t kRestoredCount = 3;
     constexpr uint32_t kRecordFlags = 19, kRecordType = 18;         // bytes of the descriptor and +0 records
@@ -732,7 +732,7 @@ int32_t attempt_general_action(uint32_t player, uint32_t other, uint32_t mode, C
     return result;
 }
 
-// sub_0c05e81a: the action attempt with a pass budget. After sub_0c05ebc8 allows it, a code byte is chosen - 7 when
+// ai_attempt_budgeted_action: the action attempt with a pass budget. After sub_0c05ebc8 allows it, a code byte is chosen - 7 when
 // `other` is its team's current player and sub_0c0adf18 accepts, else from the team phase +964 (6: 4 when a match
 // timer passed 100/9, otherwise 8 or 1 by the player's byte +49; 3: 9; 4: 10; other phases: 8 or 1) - and the action
 // is prepared with it (and, for a controlled player, must pass sub_0c0629b4). Then up to one pass (two when the kind
@@ -743,11 +743,11 @@ int32_t attempt_general_action(uint32_t player, uint32_t other, uint32_t mode, C
 // set when the last object's byte +19 is 2 and the result is 4, else cleared, the player's +199 code, +68 word and
 // +117 count (to 3) are restored and the +20 record's word +272 is cleared. Returns 1 when an action was applied.
 int32_t attempt_budgeted_action(uint32_t player, uint32_t other, uint8_t mode, ContextPointer context) {
-    constexpr uint32_t kChaseLimit = 0x0C05EBC8;   // sub_0c05ebc8(player, other, mode): 0 vetoes the attempt
-    constexpr uint32_t kDecide = 0x0C0ADF18;       // sub_0c0adf18(controller, other, out byte)
-    constexpr uint32_t kAllowed = 0x0C0629B4;      // sub_0c0629b4(player, other, out byte, code)
+    constexpr uint32_t kChaseLimit = 0x0C05EBC8;   // ai_eligibility_test(player, other, mode): 0 vetoes the attempt
+    constexpr uint32_t kDecide = 0x0C0ADF18;       // ai_action_list_gate(controller, other, out byte)
+    constexpr uint32_t kAllowed = 0x0C0629B4;      // ai_action_vetoed(player, other, out byte, code)
     constexpr uint32_t kClearWord = 0x0C0EF106;    // misc_word_0c2cb0e0_clear()
-    constexpr uint32_t kRangeCheck = 0x0C067F9C;   // sub_0c067f9c(other)
+    constexpr uint32_t kRangeCheck = 0x0C067F9C;   // ai_type_range_flag(other)
     constexpr uint32_t kCurrentCode = 197, kNextCode = 199, kLink = 68, kCount = 117, kBusy = 127, kAlt = 49;
     constexpr uint8_t kRestoredCount = 3;
     constexpr uint32_t kContextTeams = 76, kContextFlags = 84, kTeamCurrent = 776, kSideFlag = 156;
@@ -885,7 +885,7 @@ int32_t attempt_budgeted_action(uint32_t player, uint32_t other, uint8_t mode, C
     return result;
 }
 
-// sub_0c06342a: the phase-6 action of sub_0c05edb6. Up to one pass (two when the player's +197 code - the kind - is
+// ai_attempt_phase6_action: the phase-6 action of sub_0c05edb6. Up to one pass (two when the player's +197 code - the kind - is
 // 0 or `mode` is 1; one more for the +68/+117/+199 state 43/4/7) runs the pipeline in `mode` (preparing with flag 1)
 // and applies the action with flag 1; returns 1 as soon as the apply step's result byte is 0 or 1, else 0.
 int32_t attempt_phase_action(uint32_t player, uint32_t other, uint32_t mode) {

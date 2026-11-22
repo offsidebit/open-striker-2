@@ -100,13 +100,13 @@ void shootout_intro_step(ContextPointer context) {
 // scores, sets the play block's words +44/+48 to 0 and 1, runs sub_0c0f48bc on the controller's +0x18 record, refreshes
 // the players' poses, plays sound 100 and goes straight on to the next step.
 void shootout_setup_step(ContextPointer context) {
-    constexpr uint32_t kOnceRoutine = 0x0C0BD6D4;       // sub_0c0bd6d4()
+    constexpr uint32_t kOnceRoutine = 0x0C0BD6D4;       // match_switch_sides()
     constexpr uint32_t kResetPowerGauge = 0x0C08E41C;   // hud_reset_power_gauge()
-    constexpr uint32_t kShootoutRoutine = 0x0C0F4A92;   // sub_0c0f4a92()
+    constexpr uint32_t kShootoutRoutine = 0x0C0F4A92;   // pk_shootout_draw_panel()
     constexpr uint32_t kDrawMatchInfo = 0x0C0E928C;     // hud_draw_match_info()
     constexpr uint32_t kDrawSideCount = 0x0C0EADFA;     // hud_draw_side_count()
     constexpr uint32_t kDrawTeamScores = 0x0C0AD314;    // hud_draw_team_scores()
-    constexpr uint32_t kFlaggedRoutine = 0x0C0F48BC;    // sub_0c0f48bc(record)
+    constexpr uint32_t kFlaggedRoutine = 0x0C0F48BC;    // ai_build_side_lists(record)
     constexpr uint32_t kRefreshPoses = 0x0C092784;      // player_refresh_poses()
     constexpr uint32_t kPlaySoundB = 0x0C116052;        // snd_play_se_b(effect)
     constexpr uint32_t kPlayFirst = 44, kPlaySecond = 48;
@@ -216,8 +216,8 @@ void shootout_kick_step(ContextPointer context) {
     constexpr uint32_t kRefreshSlotTable = 0x0C0E7654;  // player_refresh_slot_table(slot, kind)
     constexpr uint32_t kBallOutOfPlay = 0x0C07321C;     // match_check_ball_out_of_play(world)
     constexpr uint32_t kSwapTeamLeader = 0x0C0AD224;    // match_swap_team_leader()
-    constexpr uint32_t kKickOutcome = 0x0C0F49EA;       // sub_0c0f49ea(record, scored)
-    constexpr uint32_t kKickTest = 0x0C0F1B24;          // sub_0c0f1b24() -> non-zero
+    constexpr uint32_t kKickOutcome = 0x0C0F49EA;       // player_commit_attempt(record, scored)
+    constexpr uint32_t kKickTest = 0x0C0F1B24;          // player_ball_in_reach_or_wide() -> non-zero
     constexpr uint32_t kPlaySoundB = 0x0C116052;        // snd_play_se_b(effect)
     constexpr uint32_t kSettleResult = 0x0C0F5058;      // pk_shootout_settle_result(record)
     constexpr uint32_t kContextWorld = 0x04, kContextActionState = 0x10, kContextKindTable = 0x38;

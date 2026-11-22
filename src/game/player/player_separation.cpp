@@ -66,7 +66,7 @@ void push(uint32_t player, uint32_t heading, float amount) {
 
 }  // namespace
 
-// sub_0c07b88c: for every pair of colliding slots (i < j, j in i's mask, not the excluded pair) closer than 0.6,
+// player_separate_overlapping: for every pair of colliding slots (i < j, j in i's mask, not the excluded pair) closer than 0.6,
 // pushes them apart by the overlap. An anchored player stays put and the other one takes the whole push along its
 // heading turned by 2048; otherwise the push is split by weight (at least a fifth for the first player), each along
 // its own heading. Both slots are marked as pushed.

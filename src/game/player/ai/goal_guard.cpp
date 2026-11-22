@@ -16,7 +16,7 @@ constexpr uint32_t kBallAwayFromLines = 0x0C0A1F58;   // ai_ball_away_from_lines
 constexpr uint32_t kCoverPointStep = 0x0C0A158A;      // ai_cover_point_step(actor)
 constexpr uint32_t kTargetWinsRace = 0x0C0A2C86;      // ai_target_wins_race(actor, target, 1) -> 1: target first
 constexpr uint32_t kMoveTowardTarget = 0x0C0A0C7C;    // ai_guard_step(actor, kind)
-constexpr uint32_t kSetSlot = 0x0C09CB96;             // sub_0c09cb96(actor, slot)
+constexpr uint32_t kSetSlot = 0x0C09CB96;             // player_set_action_slot(actor, slot)
 constexpr uint32_t kPressOwnerTarget = 0x0C0A3798;    // ai_press_owner_target(actor) -> owner player or 0
 constexpr uint32_t kPickTargetPoint = 0x0C0E447E;     // player_ai_pick_target_point(player)
 constexpr uint32_t kSteerToPoint = 0x0C0A408E;        // ai_steer_to_point(actor, mode, heading, x, z)
@@ -89,7 +89,7 @@ void press_owner(uint32_t ctx, uint32_t actor, uint32_t player, uint32_t owner) 
 
 }  // namespace
 
-// sub_0c09d5ce @0C09D5CE.
+// ai_goal_guard_step @0C09D5CE.
 void ai_goal_guard_step(uint32_t actor, ContextPointer context) {
     const uint32_t ctx = context.address;
     // Four saved registers, four saved floats, the return address and the +4 record kept as a local.
@@ -163,7 +163,7 @@ constexpr uint32_t kCountLimit = 3;
 
 }  // namespace
 
-// sub_0c09d218 @0C09D218: chooses the actor's next slot from its mode (+11; when it is 0 the situation code is
+// ai_choose_actor_slot @0C09D218: chooses the actor's next slot from its mode (+11; when it is 0 the situation code is
 // refreshed first and the mode re-read) and sets it with sub_0c09cb96, which the original reaches by a tail branch.
 //   mode 0: slot 3 while the match holds (+216 == 1); 0 when the flag +10 is set or one of the opposing control
 //           targets accepts the actor; otherwise the movement record is sent to its AI point and the slot is 7.

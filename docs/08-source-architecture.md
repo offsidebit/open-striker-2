@@ -26,6 +26,9 @@ src/game/       game functions rewritten by hand (tier 2), by subsystem;
                 motion/ (movement, animation, actions and targets), ball/
                 (ball, kicks, passes), team/ (team records, slots, pairs,
                 ranking), zones/ (pitch zones, distances, contact), events/
+  competition/  the competition around the matches: team selection, the
+                group stage and bracket, the draws, the intro and rating
+                screens
   match/ hud/ camera/ stadium/ engine/ gfx/ math/ input/ save/ sound/
                 one directory per game subsystem
 src/devtools/   headless runner on the interpreter (boot trace for build.sh)

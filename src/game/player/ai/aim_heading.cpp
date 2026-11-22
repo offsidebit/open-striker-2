@@ -40,7 +40,7 @@ int32_t half_toward_zero(int32_t value) { return (value + (value < 0 ? 1 : 0)) >
 
 }  // namespace
 
-// sub_0c0678b4 @0C0678B4: updates the aim for `target`; `player` is handed to the clamp.
+// ai_update_aim_heading @0C0678B4: updates the aim for `target`; `player` is handed to the clamp.
 void update_aim_heading(uint32_t player, uint32_t target, ContextPointer context) {
     constexpr uint32_t kShortStep = 36, kLongStep = 54;
     const uint32_t ctx = context.address;

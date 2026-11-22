@@ -45,9 +45,9 @@ constexpr uint32_t kProfileHolder = 552;      // word
 constexpr uint32_t kProfileSlotB = 964;       // s8
 constexpr uint32_t kProfileSlotA = 965;       // s8
 
-constexpr uint32_t kTakeMatchingEntry = 0x0C070798;  // sub_0c070798(player, other)
-constexpr uint32_t kPhaseCheck = 0x0C0630A0;         // sub_0c0630a0(player, other, word)
-constexpr uint32_t kStartPairState = 0x0C070378;  // sub_0c070378(player, other, restart)
+constexpr uint32_t kTakeMatchingEntry = 0x0C070798;  // ai_take_matching_entry(player, other)
+constexpr uint32_t kPhaseCheck = 0x0C0630A0;         // ai_heading_between_posts(player, other, word)
+constexpr uint32_t kStartPairState = 0x0C070378;  // ai_reset_on_state_entry(player, other, restart)
 
 enum class Outcome { None, Start, Restart };
 
@@ -153,7 +153,7 @@ Outcome decide(uint32_t player, uint32_t other, uint32_t ctx) {
 
 }  // namespace
 
-// sub_0c0698b0 @0C0698B0: starts (restart flag 0) or restarts (flag 1) the paired state of `player` with `other`
+// ai_refresh_pair_state @0C0698B0: starts (restart flag 0) or restarts (flag 1) the paired state of `player` with `other`
 // when the conditions above hold; the call is the original's tail jump.
 void refresh_pair_state(uint32_t player, uint32_t other, ContextPointer context) {
     switch (decide(player, other, context.address)) {

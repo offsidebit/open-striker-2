@@ -31,7 +31,7 @@ constexpr uint32_t kContextObjects = 56;
 
 constexpr uint32_t kRatioRoundUp = 0x0C109E6A;  // ratio_round_up(a, b): whole steps of b in a, rounded up
 constexpr uint32_t kRangeFlag = 0x0C067F9C;     // ai_type_range_flag(player) -> non-zero when in range
-constexpr uint32_t kEvaluate = 0x0C0662C6;      // sub_0c0662c6(player, a, b, entry, time) + &point, result pushed
+constexpr uint32_t kEvaluate = 0x0C0662C6;      // ai_plan_pair_contact(player, a, b, entry, time) + &point, result pushed
 constexpr uint32_t kCopyVec3 = 0x0C065820;      // vec3_copy_to_0x1c(record, source)
 
 constexpr int32_t kResultRestricted = 8;
@@ -39,7 +39,7 @@ constexpr uint8_t kResultMet = 1;
 
 }  // namespace
 
-// sub_0c0661c8: returns the evaluator's result (8 without evaluating when the zone is restricted and out of range;
+// ai_evaluate_target_move: returns the evaluator's result (8 without evaluating when the zone is restricted and out of range;
 // the result record is then cleared). The zone's result point takes the record's x/z; a result of 1 also copies
 // the AI record's +552 word into the zone and the zone point into the record (+0x1C vector, +40/+44).
 int32_t evaluate_target_move(uint32_t player, uint32_t a, uint32_t /*unused*/, uint32_t b, ContextPointer context) {

@@ -31,12 +31,12 @@ constexpr int8_t kKindBlocked = 3;
 
 constexpr uint32_t kMotionFlag = 0x0C07EB04;    // player_check_motion_flag(player)
 constexpr uint32_t kNearestInCone = 0x0C0E4D5C; // team_nearest_in_cone(asker, slot, heading, near, far, offset)
-constexpr uint32_t kTargetAhead = 0x0C07F7EA;   // sub_0c07f7ea(step, player, target)
-constexpr uint32_t kApply = 0x0C07DD00;         // sub_0c07dd00(step, player, phase, flag)
+constexpr uint32_t kTargetAhead = 0x0C07F7EA;   // ai_target_ahead_of_ball(step, player, target)
+constexpr uint32_t kApply = 0x0C07DD00;         // ai_fill_lane_action_record(step, player, phase, flag)
 
 }  // namespace
 
-// sub_0c07f7ea: whether the target (word at `target`) lies on the far side of the ball in z: the threshold is
+// ai_target_ahead_of_ball: whether the target (word at `target`) lies on the far side of the ball in z: the threshold is
 // +1.8925 or -1.8925 depending on which side of 0 and of +-24.965 the match record's x lies. The first two
 // arguments are not read.
 int32_t target_ahead_of_ball(uint32_t /*step*/, uint32_t /*player*/, uint32_t target, ContextPointer context) {
@@ -56,7 +56,7 @@ int32_t target_ahead_of_ball(uint32_t /*step*/, uint32_t /*player*/, uint32_t ta
     return z > kOffsetZ ? 0 : 1;
 }
 
-// sub_0c07d3c0: see the file comment. The cone's heading depends on the slot (the first slot aims along the
+// ai_setup_clear_action: see the file comment. The cone's heading depends on the slot (the first slot aims along the
 // pitch, the others across it) and the side of z; its reach grows with the mode's base distance plus a third of the
 // distance to the end; the near limit is the median-style pick of 10, |z| + 20.1 and |z| - 9.1. Returns 1 when an
 // action was set up.

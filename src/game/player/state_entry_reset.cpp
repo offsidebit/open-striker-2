@@ -12,7 +12,7 @@ namespace {
 constexpr uint32_t kClearStateBlock = 0x0C0657DC;   // player_clear_state_block(block): zeroes 13 words
 constexpr uint32_t kSetTimingValue = 0x0C0DAE38;    // player_set_value_4a4_clear_flag_100(player, value)
 constexpr uint32_t kReleaseModeFlag = 0x0C0702D4;   // ai_release_mode_flag(player, reload)
-constexpr uint32_t kUpdateActionState = 0x0C0E77E4; // sub_0c0e77e4(ai)
+constexpr uint32_t kUpdateActionState = 0x0C0E77E4; // player_update_action_latch(ai)
 
 constexpr uint32_t kTimingTable = 0x0C1A092C;       // word per state code: record whose first u16 is a frame count
 constexpr uint32_t kTypeTraitTable = 0x0C12BF13;    // one byte per 4, indexed by the record's kind; bit 0x20 tested
@@ -56,7 +56,7 @@ float state_frame_count(uint32_t player) {
 
 }  // namespace
 
-// sub_0c070378 @0C070378: `entry` 1 first clears the latch flags and the latched block. When the record's block flag
+// ai_reset_on_state_entry @0C070378: `entry` 1 first clears the latch flags and the latched block. When the record's block flag
 // (+208) is 1: the player's timing value (+1188) is set to the state's frame count if it differs, flag 0x100 is set
 // for descriptors with bit 0x20 (+25), and flags 0x400/0x800 are dropped once the frame count minus the evaluation
 // exceeds the timing limit. Then: the mode flag is released unless the kind's trait has bit 0x20 or the state is 506,

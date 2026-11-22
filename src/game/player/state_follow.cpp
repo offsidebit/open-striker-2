@@ -53,7 +53,7 @@ constexpr float kStepLimit = 1e-6f;                         // 0x358637BD
 
 }  // namespace
 
-// sub_0c0789cc @0C0789CC: one step of the follow state. `value` is stored to +120 (and +124); `holdTime`, `byte95`
+// player_follow_state_step @0C0789CC: one step of the follow state. `value` is stored to +120 (and +124); `holdTime`, `byte95`
 // and `byte102` arm the hold.
 //  * Hold not running (+92 != 1): stores both floats, sets +93 and the hold time, clears +95 and, on the followed
 //    player's side, sets the near (+-1) and far (+-20) limits around its float +1144 (the negative side when that

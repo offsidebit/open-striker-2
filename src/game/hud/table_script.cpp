@@ -18,7 +18,7 @@ constexpr int32_t kRowsPerHalf = 5;                // rows 0..4 and 5..9
 
 }  // namespace
 
-// sub_0c0cc81a @0C0CC81A: `frame` is the screen's frame counter. Only on whole seconds (second = frame / 60)
+// hud_table_script_step @0C0CC81A: `frame` is the screen's frame counter. Only on whole seconds (second = frame / 60)
 // does anything happen:
 //   2          heading 1, then row 0 as the final call
 //   3, 4, 5, 6 row 1, 2, 3, 4

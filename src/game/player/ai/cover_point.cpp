@@ -12,7 +12,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kInCornerZone = 0x0C0A487A;   // player_in_corner_zone(x, z)
-constexpr uint32_t kFindNearest = 0x0C0A27E8;    // sub_0c0a27e8(team, &number, x, z) -> distance of the nearest player
+constexpr uint32_t kFindNearest = 0x0C0A27E8;    // team_nearest_outfield_in_half(team, &number, x, z) -> distance of the nearest player
 constexpr uint32_t kSteerToPoint = 0x0C0A408E;   // ai_steer_to_point(record, mode, heading, x, z)
 
 // Fields of the match context and the records it points to.
@@ -41,7 +41,7 @@ constexpr uint32_t kAiAimHeading = 244;     // s16
 
 }  // namespace
 
-// sub_0c0a158a @0C0A158A: choice 2 or 1 when the state's player (+60, a team-mate of the world's team +14516 that the
+// ai_cover_point_step @0C0A158A: choice 2 or 1 when the state's player (+60, a team-mate of the world's team +14516 that the
 // actor's opponents match) aims within a quarter turn of his heading and the ball is in a corner zone (2 when the
 // ball is within 24.1 of the centre line in z). Otherwise choice 1 when an opponent is within 2.44 of the first
 // reference point, 3 when one is within 1.83 of the second, 1 when the ball is within 22.1 of the centre line, else

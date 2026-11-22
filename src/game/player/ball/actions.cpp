@@ -27,7 +27,7 @@ constexpr uint32_t kModeValue = 16, kModeFrame = 32;
 // Answers a handover during mode 16 (before frame 540): when the owner has a target player and one of the two owners
 // is in the states 6 or 7, both owners get the same ball action request (code 5), with the parameter block and value
 // chosen by the team's list flag (+192) and the frame parity. The second request is a tail call.
-void sub_0c0b8372(uint32_t player, ContextPointer context) {
+void answer_handover(uint32_t player, ContextPointer context) {
     constexpr int32_t kModeHandover = 16;
     constexpr int32_t kFrameLimit = 540;
     constexpr uint32_t kOwnerState = 484;       // word: state code, 6 and 7 are the handover states
@@ -72,7 +72,7 @@ void sub_0c0b8372(uint32_t player, ContextPointer context) {
 // player standing within 4 units of the active player's owner point raises request 21 (parameter block
 // 0x0C1398A0, code 6) for its owner and nudges the owner's point (+512/+516) a few units from its own, clearing +520
 // and recording the active slot at +504.
-void sub_0c0b9a3c(uint32_t player, ContextPointer context) {
+void request_close_to_active(uint32_t player, ContextPointer context) {
     constexpr uint32_t kStateActive = 176;      // word in the match state: slot of the active player, -2 for none
     constexpr uint32_t kCtxPhaseRecord = 28;    // word: record whose byte +204 is a phase code
     constexpr uint32_t kPhaseByte = 204;
@@ -120,5 +120,5 @@ void sub_0c0b9a3c(uint32_t player, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0B8372, player_answer_handover, game::player::sub_0c0b8372)
-VS2_GAME_FUNCTION(0x0C0B9A3C, player_request_close_to_active, game::player::sub_0c0b9a3c)
+VS2_GAME_FUNCTION(0x0C0B8372, player_answer_handover, game::player::answer_handover)
+VS2_GAME_FUNCTION(0x0C0B9A3C, player_request_close_to_active, game::player::request_close_to_active)

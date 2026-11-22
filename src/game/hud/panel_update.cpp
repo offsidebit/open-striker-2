@@ -13,14 +13,14 @@ namespace {
 
 constexpr uint32_t kStateTwoFlag = 0x0C09C7A0;     // player_state_two_flag(word): layer for the slots
 constexpr uint32_t kHideSlotRect = 0x0C09AF72;     // hud_hide_slot_rect(unused, slot, layer)
-constexpr uint32_t kDrawPlayerSlot = 0x0C09B67C;   // sub_0c09b67c(panel, slot, layer)
+constexpr uint32_t kDrawPlayerSlot = 0x0C09B67C;   // hud_draw_side_slot(panel, slot, layer)
 constexpr uint32_t kNoopWithStackArgument = 0x0C116BE4;    // util_noop_0c116be4(0, 41, 63, 45, [stack] 1)
 constexpr uint32_t kMeterUpdate = 0x0C09C228;      // hud_panel_reset_meters(panel)
 constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;  // gfx_set_slot_position(slot, x, y)
 constexpr uint32_t kSlotCount = 2;
 constexpr uint32_t kResetPowerGauge = 0x0C08E41C;  // hud_reset_power_gauge(context)
-constexpr uint32_t kPlaceRecordSprite = 0x0C09C738;    // sub_0c09c738(sprite)
-constexpr uint32_t kDrawSpriteAt = 0x0C09C6FC;     // sub_0c09c6fc(sprite)
+constexpr uint32_t kPlaceRecordSprite = 0x0C09C738;    // hud_place_record_sprite(sprite)
+constexpr uint32_t kDrawSpriteAt = 0x0C09C6FC;     // hud_alloc_blend_sprite(sprite)
 constexpr uint32_t kSetSpriteKind = 0x0C09C6DE;    // player_set_slot_state_word(sprite, value)
 constexpr uint32_t kScreenOriginY = 0x0C12251A;    // engine_word_0c362308_get()
 
@@ -88,7 +88,7 @@ void panel_update_meter(uint32_t panel_address) {
     panel.set_float_18(0.0f);
 }
 
-// sub_0c09ad32: re-places the panel's sprites: for each slot and each of its
+// hud_panel_place_sprites: re-places the panel's sprites: for each slot and each of its
 // three sprites, sets the sprite's kind from the panel's +0x04 counter and
 // places it; outside sub-state 9 also moves it to row 53 below the screen
 // origin and draws it.
@@ -114,12 +114,12 @@ void panel_place_sprites(ContextPointer context, uint32_t panel_address) {
     }
 }
 
-// sub_0c09aace: the panel's per-frame update: the meter, the power gauge
+// hud_update_panel: the panel's per-frame update: the meter, the power gauge
 // reset, the slots' redraw and (as a tail call) the sprites' placement.
 void panel_update(ContextPointer context, uint32_t panel) {
     constexpr uint32_t kMeterStep = 0x0C09AAF8;    // hud_panel_update_meter(panel)
     constexpr uint32_t kRedrawSlots = 0x0C09B0C4;  // hud_panel_redraw_slots(panel)
-    constexpr uint32_t kPlaceSprites = 0x0C09AD32; // sub_0c09ad32(panel)
+    constexpr uint32_t kPlaceSprites = 0x0C09AD32; // hud_panel_place_sprites(panel)
     {
         GuestFrame frame(8);    // saved r13 and pr
         call_game(kMeterStep, panel);
@@ -129,7 +129,7 @@ void panel_update(ContextPointer context, uint32_t panel) {
     tail_call_game(kPlaceSprites, context, panel);
 }
 
-// sub_0c09aa56: resets the power gauge and clears both slots' rectangles on
+// hud_panel_clear_slots: resets the power gauge and clears both slots' rectangles on
 // layers 0 and 2, then puts every panel sprite on row 53 below the screen
 // origin and places it.
 void panel_clear_slots(ContextPointer context, uint32_t panel) {

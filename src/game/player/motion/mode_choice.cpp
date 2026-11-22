@@ -14,8 +14,8 @@ constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactiv
 constexpr uint32_t kField78Active = 0x0C0E52C2;    // player_get_field78_active(owner) -> s8
 constexpr uint32_t kTraitSet = 0x0C0BD338;         // player_object_trait_set(player) -> 1 when set
 constexpr uint32_t kCanAct = 0x0C0BD282;           // player_can_act(player) -> 1 when it may act
-constexpr uint32_t kPairCheckB = 0x0C0E3D12;       // sub_0c0e3d12(player, opponent) -> 1
-constexpr uint32_t kPairCheckA = 0x0C0E3968;       // sub_0c0e3968(player, opponent) -> 1
+constexpr uint32_t kPairCheckB = 0x0C0E3D12;       // player_pair_check_b(player, opponent) -> 1
+constexpr uint32_t kPairCheckA = 0x0C0E3968;       // player_pair_check_a(player, opponent) -> 1
 constexpr uint32_t kLerpFraction = 0x0C10A02A;     // math_lerp_frac16(fraction, from, to) -> float
 
 // Fields of the player.

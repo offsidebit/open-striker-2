@@ -42,7 +42,7 @@ uint32_t sprite_layer_alloc_flags(uint32_t layer, uint32_t x, uint32_t y, uint32
     return sprite;
 }
 
-// sub_0c122e6a: for an existing layer that has sprites, sets bit 2 of its record's flags and stores the four
+// sprite_layer_set_words: for an existing layer that has sprites, sets bit 2 of its record's flags and stores the four
 // words `first`, `second`, `third` and the stack argument at +4 .. +16 of the record (looked up again for each
 // store, as the original does).
 void sprite_layer_set_words(int32_t layer, uint32_t first, uint32_t second, uint32_t third) {

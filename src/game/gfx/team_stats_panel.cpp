@@ -96,7 +96,7 @@ uint32_t side_label(ContextPointer context, uint32_t code, uint32_t side) {
 
 }  // namespace
 
-// sub_0c0eb610: draws the panel for row `row` of the team statistics table at (x, y), the two stack arguments,
+// hud_draw_team_stats_panel: draws the panel for row `row` of the team statistics table at (x, y), the two stack arguments,
 // moved 32 units right in mode 2. `firstCode` / `secondCode` are the text codes labelling the two sides. The
 // title sprite is placed at the left edge, or ending at column 79 when the match record's current slot is not 0.
 void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstCode, uint32_t secondCode,

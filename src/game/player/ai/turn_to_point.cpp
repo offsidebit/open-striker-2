@@ -19,9 +19,9 @@ constexpr uint32_t kTrackPoint = 0x0C071E08;      // match_track_point(world, en
 constexpr uint32_t kRotate2 = 0x0C109EB0;         // vec_rotate2_angle(out, in, angle)
 constexpr uint32_t kAdd2 = 0x0C109E9C;            // vec_add2(out, a, b)
 constexpr uint32_t kDispatchKind = 0x0C0ED614;    // anim_key_dispatch(record, player, descriptor, mode) + kind pointer
-constexpr uint32_t kResolveAction = 0x0C0616AE;   // sub_0c0616ae(record, player, action, value) + three pushed words
+constexpr uint32_t kResolveAction = 0x0C0616AE;   // ai_pipeline_resolve_action_word(record, player, action, value) + three pushed words
 constexpr uint32_t kResetOnStateEntry = 0x0C070378;  // ai_reset_on_state_entry(record, player, mode)
-constexpr uint32_t kApplyAction = 0x0C061078;     // sub_0c061078(record, player, value, action) + four pushed words
+constexpr uint32_t kApplyAction = 0x0C061078;     // ai_pipeline_apply_action(record, player, value, action) + four pushed words
 
 constexpr uint32_t kTrackSteps = 0x0C1A092C;      // words: per step id, a record whose u16 +0 is the step length
 
@@ -74,7 +74,7 @@ uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<
 
 }  // namespace
 
-// sub_0c05ff6c
+// ai_step_turn_to_point
 int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer context) {
     // Locals of the original's frame.
     constexpr uint32_t kKind = 0;            // byte: kind for the animation dispatch; later the saved heading

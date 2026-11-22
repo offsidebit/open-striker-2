@@ -8,12 +8,12 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kInitFromEntityFunction = 0x0C06B43E;  // player_init_from_entity
-constexpr uint32_t kPrepareFunction = 0x0C06A9F8;          // sub_0c06a9f8: result is passed on to the next call
-constexpr uint32_t kBlendFunction = 0x0C0DA5A6;            // sub_0c0da5a6
-constexpr uint32_t kScoreFunction = 0x0C068AFC;            // sub_0c068afc: returns a float
-constexpr uint32_t kChooseActionFunction = 0x0C063790;     // sub_0c063790
-constexpr uint32_t kSecondCheckFunction = 0x0C063DEC;      // sub_0c063dec
-constexpr uint32_t kThirdCheckFunction = 0x0C063F04;       // sub_0c063f04
+constexpr uint32_t kPrepareFunction = 0x0C06A9F8;          // ai_build_entry_flag_word: result is passed on to the next call
+constexpr uint32_t kBlendFunction = 0x0C0DA5A6;            // player_anim_switch
+constexpr uint32_t kScoreFunction = 0x0C068AFC;            // ai_kind_height_difference: returns a float
+constexpr uint32_t kChooseActionFunction = 0x0C063790;     // ai_action_decider_first
+constexpr uint32_t kSecondCheckFunction = 0x0C063DEC;      // ai_attempt_code4_action
+constexpr uint32_t kThirdCheckFunction = 0x0C063F04;       // ai_attempt_kind4_action
 
 }  // namespace
 
@@ -23,6 +23,7 @@ constexpr uint32_t kThirdCheckFunction = 0x0C063F04;       // sub_0c063f04
 // score function's result is stored as the float at +0xA8, and the byte +0xC5 is cleared when it equals the byte at
 // +0x13 of the record at +4. What the individual values mean has not been established.
 void refresh_from_entry(uint32_t player, uint32_t other) {
+    GuestFrame frame(16);  // saved r12, r13 and pr, one local
     const uint32_t prepared = call_game<uint32_t>(kPrepareFunction, player, other);
     call_game<void>(kBlendFunction, other, static_cast<uint32_t>(load<uint16_t>(player + 210)), prepared,
                     load<float>(player + 212), load<float>(player + 216), load<float>(other + 1188));

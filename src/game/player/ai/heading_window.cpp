@@ -25,7 +25,7 @@ uint32_t abs16(int32_t difference) { return static_cast<uint16_t>(difference >= 
 
 }  // namespace
 
-// sub_0c09df94 @0C09DF94: 1 when the player's heading points into the window seen from (x, z). When the point
+// ai_heading_in_target_window @0C09DF94: 1 when the player's heading points into the window seen from (x, z). When the point
 // classifies as inside (flag 4), the test is instead that the slot's heading and the player's differ by less than
 // 20479.
 int32_t heading_in_target_window(uint32_t player, float x, float z, ContextPointer context) {

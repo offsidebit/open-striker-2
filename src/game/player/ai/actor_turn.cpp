@@ -17,7 +17,7 @@ constexpr uint32_t kStepTowardMasked = 0x0C05AB7C;   // s16_step_toward_masked(c
 constexpr uint32_t kSetTargetPos = 0x0C0C869C;       // player_set_target_pos(record, mode, heading, x, z)
 constexpr uint32_t kUpdateAirborne = 0x0C09CEC8;     // player_update_airborne_flags(actor)
 constexpr uint32_t kActionCodeGe71 = 0x0C09CB84;     // player_target_action_code_ge_71(actor) -> non-zero
-constexpr uint32_t kSetSlot = 0x0C09CB96;            // sub_0c09cb96(actor, slot)
+constexpr uint32_t kSetSlot = 0x0C09CB96;            // player_set_action_slot(actor, slot)
 
 constexpr uint32_t kContextAngle = 0;                // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextWorld = 4;                // word: world record
@@ -100,7 +100,7 @@ void turn_and_move(uint32_t ctx, uint32_t actor, uint32_t player, uint32_t movem
 
 }  // namespace
 
-// sub_0c09f104 @0C09F104. After the turn: when the target's action code is below 71 and either the movement flag
+// ai_actor_turn_step @0C09F104. After the turn: when the target's action code is below 71 and either the movement flag
 // +556 is set or its float +148 is below 5.1132, the slot becomes 7; otherwise, when the match side differs from
 // the player's, the slot becomes 0. The movement record's state byte +964 is 7 on exit.
 void ai_actor_turn_step(uint32_t actor, ContextPointer context) {

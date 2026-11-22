@@ -46,7 +46,7 @@ constexpr uint32_t kFrameBytes = 112, kLocalDistances = 48;
 
 }  // namespace
 
-// sub_0c0e2330(player, row, now, outSequence, x, z; [stack] outX, outZ): among the row's drop records whose
+// ai_choose_drop_point(player, row, now, outSequence, x, z; [stack] outX, outZ): among the row's drop records whose
 // sequence is after `now`, picks the one nearest to the player - measured from the point above the player at twice
 // the row's threshold height, with the drop height doubled too unless one of the state flags 0x6C is set. Every
 // candidate of the first list takes a slot of the distance list (1e6 when it does not qualify); of the second list

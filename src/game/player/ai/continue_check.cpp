@@ -8,7 +8,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kPickPreferred = 0x0C0E40D4;  // player_pick_preferred(number, number) -> the preferred number
-constexpr uint32_t kMoveClamped = 0x0C0A2C86;    // sub_0c0a2c86(record, player, 0): non-zero when it moved
+constexpr uint32_t kMoveClamped = 0x0C0A2C86;    // ai_target_wins_race(record, player, 0): non-zero when it moved
 
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextWorld = 4;       // word: world record
@@ -38,7 +38,7 @@ constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 
 }  // namespace
 
-// sub_0c09ea04 @0C09EA04: returns 1 unless the actor is the player player_pick_preferred chooses between him and his
+// ai_continue_check @0C09EA04: returns 1 unless the actor is the player player_pick_preferred chooses between him and his
 // team's current player. Then, when the partner's flag 0x20 is set or the actor owns the ball, it returns 0 if the
 // actor is close to the record's point (squared distance below 43.73 in mode 1; below 37.37 in the other modes, and
 // only while the ball's float +20 is below 1.111). Otherwise, when the state's slot player (+204, not -2) belongs to

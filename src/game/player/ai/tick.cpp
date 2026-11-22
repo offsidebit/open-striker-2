@@ -33,7 +33,7 @@ uint32_t side_controller(ContextPointer context, int32_t side) {
 constexpr uint32_t kDispatchAction = 0x0C09CF2C;   // player_dispatch_action(controller)
 constexpr uint32_t kHoldZ = 0x0C0E5108;            // float(player): second coordinate of the hold point
 constexpr uint32_t kHoldX = 0x0C0E50E2;            // float(player): first coordinate of the hold point
-constexpr uint32_t kRequestStateA = 0x0C0BCEC4;    // sub_0c0bcec4(request, player) -> nonzero when served
+constexpr uint32_t kRequestStateA = 0x0C0BCEC4;    // may_take_ball(request, player) -> nonzero when served
 constexpr uint32_t kRequestStateB = 0x0C0BCE64;    // player_anim_check(request, player) -> nonzero when served
 constexpr uint32_t kDefaultStepA = 0x0C0DE800;     // default step when the team's list flag is 0
 constexpr uint32_t kDefaultStepB = 0x0C0DAE5C;     // default step otherwise
@@ -118,7 +118,7 @@ constexpr uint32_t kRequest8StepB = 0x0C0DAEE4;    // request 8 otherwise
 
 // Per-frame action-request update of a player's AI record (0C0BC446); `request` is the AI record's byte pair at
 // +0x3C4. See update_request for the rules; when none applies, the team's default step runs as a tail call.
-void sub_0c0bc446(uint32_t request, uint32_t player, ContextPointer context) {
+void ai_update_request(uint32_t request, uint32_t player, ContextPointer context) {
     const PlayerRecord self(player);
     const uint32_t ai = self.ai();
     const TeamRecord team(MatchContext(context).team(self.side()));  // read once, before the calls
@@ -136,7 +136,7 @@ void sub_0c0bc446(uint32_t request, uint32_t player, ContextPointer context) {
 // goes there; otherwise the ball record's player decides (heading difference over 0x4FFF, side and pass count) whether
 // the request is handled as is or a fresh AI point is picked (player_ai_pick_target_point) and set or moved to.
 // Request 8 runs the team's step routine.
-void sub_0c0bc5c6(uint32_t request, uint32_t player, ContextPointer context) {
+void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context) {
     constexpr uint32_t kBallSlot = 0x7E;           // s8 in the ball record: player number, -2 for none
     constexpr uint32_t kBallPasses = 0xA0;         // word in the ball record
     constexpr uint32_t kBallSlotBase = 0x58;       // address of this field (ball record +0x58) is kept in a local
@@ -271,12 +271,12 @@ void sub_0c0bc5c6(uint32_t request, uint32_t player, ContextPointer context) {
 // record +0x18, byte +10) is up the record's point +0x1D0/+0x1D4 is set directly in mode 1. A record flagged at +0xB9,
 // or a match state 1 in phase 6, moves to the point +0x1C8/+0x1CC; otherwise player_step_motion proposes the point,
 // and the team's slot +0x334 player moves there in mode 4, everyone else in mode 1. The "value" of each move is
-// sub_0c0e3584(player, 0); the move routine 0C0C873C takes a fifth, stacked argument, always 0. Returns the result of
+// player_ease_heading_to_point(player, 0); the move routine 0C0C873C takes a fifth, stacked argument, always 0. Returns the result of
 // the last call, which the original leaves in place.
-int32_t sub_0c0daee4(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kPointValue = 0x0C0E3584;   // sub_0c0e3584(player, 0) -> the "value" word of a move
+int32_t ai_request8_move_to_point(uint32_t player, ContextPointer context) {
+    constexpr uint32_t kPointValue = 0x0C0E3584;   // player_ease_heading_to_point(player, 0) -> the "value" word of a move
     constexpr uint32_t kStepMotion = 0x0C0C97B6;   // player_step_motion(ai, &x, &z)
-    constexpr uint32_t kMoveToStacked = 0x0C0C873C;  // sub_0c0c873c(ai, mode, value, flag, x, z; stacked word)
+    constexpr uint32_t kMoveToStacked = 0x0C0C873C;  // player_move_to_refined(ai, mode, value, flag, x, z; stacked word)
     constexpr uint32_t kCtxFlagRecord = 0x18;      // match context word: record whose byte +10 is a flag
     constexpr uint32_t kFlagByte = 10;
     constexpr uint32_t kAiDirectX = 0x1D0, kAiDirectZ = 0x1D4;
@@ -451,7 +451,7 @@ void player_ai_tick(uint32_t ai, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0BC446, ai_update_request, game::player::sub_0c0bc446)
-VS2_GAME_FUNCTION(0x0C0BC5C6, ai_serve_request, game::player::sub_0c0bc5c6)
-VS2_GAME_FUNCTION(0x0C0DAEE4, ai_request8_move_to_point, game::player::sub_0c0daee4)
+VS2_GAME_FUNCTION(0x0C0BC446, ai_update_request, game::player::ai_update_request)
+VS2_GAME_FUNCTION(0x0C0BC5C6, ai_serve_request, game::player::ai_serve_request)
+VS2_GAME_FUNCTION(0x0C0DAEE4, ai_request8_move_to_point, game::player::ai_request8_move_to_point)
 VS2_GAME_FUNCTION(0x0C0E66DC, player_ai_tick, game::player::player_ai_tick)

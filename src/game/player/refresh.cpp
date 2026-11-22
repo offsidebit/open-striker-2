@@ -32,7 +32,7 @@ int32_t player_refresh_slot_b(uint32_t player) {
 // True when the team slot `player->team` (+0x0C) takes part in the current match mode. The mode is the 16-bit word at
 // +16 of the record the context keeps at +0x34; each mode has its own rule, all of them comparing the slot with one of
 // the slots the match state names (record at context +8) or with the controllers' sides.
-int32_t sub_0c0e111c(uint32_t player, ContextPointer context) {
+int32_t slot_in_match_mode(uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerOwner = 0xD00;      // word: record of the player's owner
     constexpr uint32_t kPlayerSide = 14;          // s8: side index into the context's team table
     constexpr uint32_t kPlayerSlot = 12;          // s8: team slot
@@ -119,4 +119,4 @@ int32_t sub_0c0e111c(uint32_t player, ContextPointer context) {
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C0E688E, player_refresh_slot_b, game::player::player_refresh_slot_b)
-VS2_GAME_FUNCTION(0x0C0E111C, player_slot_in_match_mode, game::player::sub_0c0e111c)
+VS2_GAME_FUNCTION(0x0C0E111C, player_slot_in_match_mode, game::player::slot_in_match_mode)

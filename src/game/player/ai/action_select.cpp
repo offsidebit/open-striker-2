@@ -37,26 +37,26 @@ constexpr uint32_t kRefresh = 0x0C0E7654;         // player_refresh_slot_table(t
 constexpr uint32_t kOwnerCheck = 0x0C07E5F6;      // ai_active_owner_check(step, player)
 constexpr uint32_t kSlotIsActive = 0x0C07E844;    // ai_slot_is_active(player)
 constexpr uint32_t kSnapHeading = 0x0C07EC1E;     // player_angle_step_to_snap(step, player)
-constexpr uint32_t kCheckB = 0x0C07CFF8;          // sub_0c07cff8(step, player)
-constexpr uint32_t kLateHeading = 0x0C07E7AA;     // sub_0c07e7aa(step, player)
-constexpr uint32_t kDirection = 0x0C07EA56;       // sub_0c07ea56(step, player)
-constexpr uint32_t kSideHeading = 0x0C07EB28;     // sub_0c07eb28(step, player): heading
-constexpr uint32_t kStageThree = 0x0C07E62C;      // sub_0c07e62c(step, player)
-constexpr uint32_t kStateFive = 0x0C07E85E;       // sub_0c07e85e(step, player)
-constexpr uint32_t kStageTwo = 0x0C07E6C0;        // sub_0c07e6c0(step, player)
-constexpr uint32_t kNudgedHeading = 0x0C07EE72;   // sub_0c07ee72(step, player): heading
-constexpr uint32_t kIdle = 0x0C07D8E4;            // sub_0c07d8e4(step, player)
-constexpr uint32_t kTackle = 0x0C07CDA4;          // sub_0c07cda4(step, player)
-constexpr uint32_t kClear = 0x0C07D3C0;           // sub_0c07d3c0(step, player)
-constexpr uint32_t kBandCheck = 0x0C07F390;       // sub_0c07f390(step, player); its result is not used
-constexpr uint32_t kWindowA = 0x0C07CA74;         // sub_0c07ca74(step, player)
-constexpr uint32_t kWindowB = 0x0C07CBB4;         // sub_0c07cbb4(step, player)
-constexpr uint32_t kAfterCross = 0x0C07CD40;      // sub_0c07cd40(step, player)
-constexpr uint32_t kMove = 0x0C07D618;            // sub_0c07d618(step, player)
+constexpr uint32_t kCheckB = 0x0C07CFF8;          // ai_action_check_heading(step, player)
+constexpr uint32_t kLateHeading = 0x0C07E7AA;     // ai_late_phase_heading_check(step, player)
+constexpr uint32_t kDirection = 0x0C07EA56;       // ai_heading_direction_check(step, player)
+constexpr uint32_t kSideHeading = 0x0C07EB28;     // ai_pick_side_heading(step, player): heading
+constexpr uint32_t kStageThree = 0x0C07E62C;      // ai_stage_three_gate(step, player)
+constexpr uint32_t kStateFive = 0x0C07E85E;       // ai_heading_may_stand(step, player)
+constexpr uint32_t kStageTwo = 0x0C07E6C0;        // ai_stage_two_gate(step, player)
+constexpr uint32_t kNudgedHeading = 0x0C07EE72;   // ai_nudged_step_heading(step, player): heading
+constexpr uint32_t kIdle = 0x0C07D8E4;            // ai_action_check_hold(step, player)
+constexpr uint32_t kTackle = 0x0C07CDA4;          // ai_check_action_start(step, player)
+constexpr uint32_t kClear = 0x0C07D3C0;           // ai_setup_clear_action(step, player)
+constexpr uint32_t kBandCheck = 0x0C07F390;       // ai_check_wide_option(step, player); its result is not used
+constexpr uint32_t kWindowA = 0x0C07CA74;         // ai_action_window_a(step, player)
+constexpr uint32_t kWindowB = 0x0C07CBB4;         // ai_action_window_b(step, player)
+constexpr uint32_t kAfterCross = 0x0C07CD40;      // ai_action_after_cross(step, player)
+constexpr uint32_t kMove = 0x0C07D618;            // ai_pick_rest_heading(step, player)
 
 }  // namespace
 
-// sub_0c07c804: see the file comment. The order of the checks is the game's priority order.
+// ai_select_action: see the file comment. The order of the checks is the game's priority order.
 void select_ai_action(uint32_t step, uint32_t player, ContextPointer context) {
     GuestFrame frame(24);  // four saved registers, the return address and one local byte
     const int8_t slotIndex = load<int8_t>(player + kPlayerSlot);

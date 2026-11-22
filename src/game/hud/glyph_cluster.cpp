@@ -1,4 +1,4 @@
-// sub_0c1097a8: draws a cluster of glyph sprites on layer 1. Each glyph is a frame number (s16) from a
+// hud_draw_glyph_cluster: draws a cluster of glyph sprites on layer 1. Each glyph is a frame number (s16) from a
 // table; a row is three glyphs side by side, the advance between neighbours coming from the width bytes
 // of two entries of the sprite layout table.
 #include <cstdint>
@@ -35,7 +35,7 @@ void draw_row(uint32_t function, uint32_t x, uint32_t y, uint32_t row) {
 
 }  // namespace
 
-// sub_0c1097a8 @0C1097A8: draws at (x, y), the low bytes of the first two arguments. Type 4 draws the
+// hud_draw_glyph_cluster @0C1097A8: draws at (x, y), the low bytes of the first two arguments. Type 4 draws the
 // first four rows of the frame table through sub_0c12287c; any other type draws its own row
 // (table + 6 * type) through sprite_layer_alloc.
 void glyph_cluster(uint32_t x, uint32_t y, uint32_t type) {

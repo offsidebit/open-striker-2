@@ -52,7 +52,7 @@ constexpr uint32_t kSeOpen = 297, kSeClose = 290;
 constexpr uint32_t kSaveUpdateRecord = 0x0C1117F2;  // save_update_record(port)
 constexpr uint32_t kPanelInput = 0x0C11368C;   // hud_setting_panel_input(port) -> nonzero while it stays up
 constexpr uint32_t kPanelDraw = 0x0C1137E4;    // hud_setting_panel_draw()
-constexpr uint32_t kOverlayUpdate = 0x0C11397E;  // sub_0c11397e()
+constexpr uint32_t kOverlayUpdate = 0x0C11397E;  // hud_overlay_update()
 constexpr uint32_t kNoDeviceStep = 0x0C114058;   // sub_0c114058(): the step while a port has no device
 constexpr uint32_t kPanelFrame = 0x0C1133CC;   // hud_draw_setting_panel_frame()
 

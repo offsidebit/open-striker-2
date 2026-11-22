@@ -55,19 +55,19 @@ int32_t nearest_member(ContextPointer context, uint32_t team, uint32_t offset, f
 
 }  // namespace
 
-// sub_0c0e1aa0: the nearest member of `team` to (x, z), skipping flagged players.
+// team_find_nearest_member: the nearest member of `team` to (x, z), skipping flagged players.
 int32_t team_find_nearest_member(ContextPointer context, uint32_t team, uint32_t offset, float x, float z) {
     return nearest_member(context, team, offset, x, z, [](int32_t) { return false; });
 }
 
-// sub_0c0e1b1a: the same, also skipping player `first`.
+// team_find_nearest_excl1: the same, also skipping player `first`.
 int32_t team_find_nearest_excl1(ContextPointer context, uint32_t team, uint32_t first, uint32_t offset, float x,
                                 float z) {
     return nearest_member(context, team, offset, x, z,
                           [first](int32_t i) { return first == static_cast<uint32_t>(i); });
 }
 
-// sub_0c0e1ba8: the same, also skipping players `first` and `second`.
+// team_find_nearest_excl2: the same, also skipping players `first` and `second`.
 int32_t team_find_nearest_excl2(ContextPointer context, uint32_t team, uint32_t first, uint32_t second,
                                 uint32_t offset, float x, float z) {
     return nearest_member(context, team, offset, x, z, [first, second](int32_t i) {
@@ -75,7 +75,7 @@ int32_t team_find_nearest_excl2(ContextPointer context, uint32_t team, uint32_t 
     });
 }
 
-// sub_0c0ff0e8: for the players from the range record's word at +4 up to its
+// team_clear_round_flags: for the players from the range record's word at +4 up to its
 // word at +0x2C (inclusive, the end re-read every time), clears the byte at
 // +0x23D and the word at +0x3E0 of their second record.
 void team_clear_round_flags(ContextPointer context, uint32_t range) {
@@ -89,7 +89,7 @@ void team_clear_round_flags(ContextPointer context, uint32_t range) {
     }
 }
 
-// sub_0c0ff130: per-frame synchronisation of a ball-state record. Copies the
+// match_ball_state_sync: per-frame synchronisation of a ball-state record. Copies the
 // byte at +0xC0 to +0xC1; drops the word at +0x328 (when it is 1) if the
 // structure behind the controller's +8 says so; then, while the word at +0x78
 // is zero, counts frames in the word at +0x3B4 as long as a bit of the
@@ -142,7 +142,7 @@ int32_t map_cell_flags_at(ContextPointer context, uint32_t team, uint32_t positi
     return load<int8_t>(kMap + 2 * static_cast<uint32_t>(cell) + static_cast<uint32_t>(flag));
 }
 
-// sub_0c072030: 1 when the float at +8 of the object behind +0x3898 of
+// match_position_outside_window: 1 when the float at +8 of the object behind +0x3898 of
 // `world` is outside the window of +-33.37: beyond the upper limit for a team
 // whose flag byte (+0x30) is zero, below the lower limit otherwise.
 int32_t position_outside_window(ContextPointer context, uint32_t world, uint32_t team) {
@@ -154,7 +154,7 @@ int32_t position_outside_window(ContextPointer context, uint32_t world, uint32_t
     return !(coordinate > -kLimit);
 }
 
-// sub_0c0945d6: adds a scaled value to the 16-bit score accumulator at
+// match_add_score_part: adds a scaled value to the 16-bit score accumulator at
 // 0C2E2098: the team record's signed byte at +0x3BC times 1000, times the
 // float at +0x48 truncated, each product taken as 16-bit values by the
 // original's multiplies.
@@ -245,7 +245,7 @@ void team_clear_slot_flags(ContextPointer context, uint32_t record) {
     }
 }
 
-// sub_0c0f130c: the same kind of bookkeeping driven by the float at +0x20 of
+// team_sync_slot_refs: the same kind of bookkeeping driven by the float at +0x20 of
 // `record` (its sign picks which of the team's two selector bytes, +0x3A or
 // +0x3B, chooses the 5-byte row of one of two tables at 0C16DDA2 / 0C16DDE3).
 // For the team of `record` the three slot words are copied in the order the
@@ -285,7 +285,7 @@ void team_sync_slot_refs(ContextPointer context, uint32_t record) {
     }
 }
 
-// sub_0c0d18a4: copies the three saved float words per player (arrays of 22 at
+// replay_restore_positions: copies the three saved float words per player (arrays of 22 at
 // 0C29DF48, 0C29DFA0 and 0C29DFF8) into the players' position fields
 // (+0x470, +0x474, +0x478), for every player record whose first word is set.
 void replay_restore_positions(ContextPointer context) {
@@ -302,7 +302,7 @@ void replay_restore_positions(ContextPointer context) {
     }
 }
 
-// sub_0c0d1ac2: restores the saved per-player state of a replay for the 22
+// replay_reset_players: restores the saved per-player state of a replay for the 22
 // players: two flag bits (32 and 128) of the word at +0x18 from a word per
 // player at 0C29E054, the second record's byte +0x0F from a byte per player at
 // 0C29E104, and the word at +0x4CC from the array at 0C29E0AC; then the two
@@ -332,7 +332,7 @@ void replay_reset_players(ContextPointer context) {
     store<int32_t>(controller.team(1) + kTeamWord, load<int8_t>(kTeamBytes + 1));
 }
 
-// sub_0c0ff1a8: updates the lateral value of a ball-state record. A limit
+// match_ball_zone_update: updates the lateral value of a ball-state record. A limit
 // (starting at the float at +8 of the object behind +0x3898 of the world
 // record) is raised to a reference float or to the owner's float whenever the
 // record's side byte (+0x3C or +0x3D, chosen by the comparison) is 3; the
@@ -394,7 +394,7 @@ void ball_zone_update(ContextPointer context, uint32_t record) {
     store<uint32_t>(record + kCopyTarget, load<uint32_t>(record + kCopySource));
 }
 
-// sub_0c071db2: fetches the x/z pair of entry `index` (relative to the
+// match_track_pos: fetches the x/z pair of entry `index` (relative to the
 // track's first entry, the word at +4) of an event track into the two output
 // words. An index past the track's end (the word at +8) first asks the track
 // to extend (0C072A3C) unless its mode (+0x14) is 15, then takes the last
@@ -403,6 +403,10 @@ int32_t track_position(uint32_t track, uint32_t index, uint32_t outputA, uint32_
     constexpr uint32_t kFirst = 4, kEnd = 8, kMode = 20;
     constexpr uint32_t kExtend = 0x0C072A3C, kEntryXZ = 0x0C070F2E;
     constexpr int32_t kFixedMode = 15;
+    // Saved r12, r13, pr and copies of the two output pointers.
+    GuestFrame frame(20);
+    store<uint32_t>(frame[4], outputA);
+    store<uint32_t>(frame[0], outputB);
     index += load<uint32_t>(track + kFirst);
     if (static_cast<int32_t>(index) <= load<int32_t>(track + kEnd)) {
         call_game(kEntryXZ, track, index, outputA, outputB);
@@ -443,20 +447,23 @@ int32_t track_point(uint32_t track, uint32_t index, uint32_t output) {
     return load<int32_t>(track + kMode) == kFixedMode || extended != 0 ? 1 : 0;
 }
 
-// sub_0c0e3584: an angle for a player record, from the point it is heading
+// player_ease_heading_to_point: an angle for a player record, from the point it is heading
 // to. The point is a pair of floats in the player's team record, scaled by
 // 3.785 and 52.375 and taken relative to the player's position (+0x470,
 // +0x478); the angle function whose address is the first word of the
 // controller turns it into an angle, which is compared with the word at +0x84
 // of the player's second record and a sixth of the difference is added to that
 // word. The second argument is not used.
-uint32_t heading_target_angle(ContextPointer context, uint32_t player, uint32_t /*unused*/) {
+uint32_t heading_target_angle(ContextPointer context, uint32_t player, uint32_t unusedArgument) {
     constexpr uint32_t kTeamIndex = 14, kPlayerY = 1144, kPlayerX = 1136;
     constexpr uint32_t kWorldPointer = 4, kBallPointer = 14488, kBallValue = 16;
     constexpr uint32_t kSelectorA = 58, kSelectorB = 59, kPoints = 64, kSecondPoint = 12;
     constexpr uint32_t kExtra = 3328, kExtraWord = 132;
     constexpr float kScaleA = 3.7849998f, kScaleB = 52.375f;    // 0x40723D70, 0x42518000
     constexpr float kSteps = 6.0f;
+    // Saved r12, r13, fr13..fr15, pr and the copy of the unused second argument (only compared, for T, at the end).
+    GuestFrame frame(28);
+    store<uint32_t>(frame[0], unusedArgument);
     const MatchContext controller(context);
     const uint32_t teamIndex = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kTeamIndex)));
     const uint32_t team = controller.team(teamIndex);
@@ -481,14 +488,14 @@ uint32_t heading_target_angle(ContextPointer context, uint32_t player, uint32_t 
 }
 
 
-// sub_0c0b59ea: after sub_0c08eadc re-initialises the AI slot table, resets
+// match_reset_player_side_blocks: after sub_0c08eadc re-initialises the AI slot table, resets
 // 0C2E6764 to -2, the byte +204 of the controller's +28 record and 0C2E6760,
 // and the block +472..+523 of every player's +0xD00 record: two words to -1,
 // two to -2, two floats to 0.0, a halfword and the rest of the words to 0.
 // The fields' meanings are not established; the stores keep the original's
 // order.
 void reset_player_side_blocks(ContextPointer context) {
-    constexpr uint32_t kInitAiSlots = 0x0C08EADC;     // sub_0c08eadc()
+    constexpr uint32_t kInitAiSlots = 0x0C08EADC;     // player_init_lane_entries_alias()
     constexpr uint32_t kWord6764 = 0x0C2E6764, kByte6760 = 0x0C2E6760;
     constexpr uint32_t kRecord28 = 28, kRecordByte = 204;
     constexpr int32_t kUnsetA = -1, kUnsetB = -2;
@@ -520,7 +527,7 @@ void reset_player_side_blocks(ContextPointer context) {
 }
 
 
-// sub_0c0f7d46: a rating of `player` from -3 to 8. A tier from the speed
+// match_player_rating: a rating of `player` from -3 to 8. A tier from the speed
 // float at +0xFC of its team-side record (-2 up to 5, 0 up to 10, 1 up to 15,
 // 2 up to 20, else 3) loses 5 near a side line (|z| under 5.66 and |x| past
 // 47.06); with no partner recorded at +220 of the team-side record it loses

@@ -3,7 +3,7 @@
 #include "abi.h"
 #include "guest.h"
 
-namespace vs2::game::match {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kMatchPairs = 0x0C192D14;     // s8 pairs {first, second} per (round, match)
@@ -52,6 +52,6 @@ int32_t advance_group_cursor(uint32_t record) {
     return 0;
 }
 
-}  // namespace vs2::game::match
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C08AD80, group_advance_cursor, game::match::advance_group_cursor)
+VS2_GAME_FUNCTION(0x0C08AD80, group_advance_cursor, game::competition::advance_group_cursor)

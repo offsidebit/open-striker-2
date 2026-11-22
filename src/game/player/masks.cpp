@@ -19,7 +19,7 @@ constexpr uint32_t kCtxFlags = 64;              // word: match-wide pose flags
 // row masks that the flags both hit gives a result code 1..8 (0 when none) and a limit word stored at `out` (nothing
 // is stored for 0). Combinations tried in order: (+32 and +40) 2, (+32 and +36) 8, (+28 and +40) 4,
 // (+28 and +36) 6, +32 alone 1, +28 alone 5, +40 alone 3, +36 alone 7.
-int32_t sub_0c0e16c0(uint32_t slot, uint32_t out, ContextPointer context) {
+int32_t classify_pose_flags(uint32_t slot, uint32_t out, ContextPointer context) {
     constexpr uint32_t kMaskA = 28, kMaskB = 32, kMaskC = 36, kMaskD = 40;
     const uint32_t slotIndex = static_cast<uint32_t>(static_cast<int8_t>(slot));
     const uint32_t entryAddress = context.address + kCtxTeamTable + 4 * slotIndex;
@@ -50,7 +50,7 @@ int32_t sub_0c0e16c0(uint32_t slot, uint32_t out, ContextPointer context) {
 // team's pose row the limit word at +52 (and clears the flag again when the row offers nothing), and, for teams whose
 // word at +784 is 2 or more and whose row is touched by one of the two match flag words, clears the context's word at
 // +284 of the record it points to when that word is 1.
-void sub_0c0e68fe(uint32_t record, ContextPointer context) {
+void update_pose_limit(uint32_t record, ContextPointer context) {
     constexpr uint32_t kRecordTeamSlot = 12, kRecordLimit = 52, kRecordFlag = 101;
     constexpr uint32_t kMaskA = 28, kMaskB = 32, kMaskC = 36, kMaskD = 40;
     constexpr uint32_t kCtxFlagsB = 68, kCtxFlagsC = 72, kCtxRecord = 20;
@@ -111,7 +111,7 @@ void sub_0c0e68fe(uint32_t record, ContextPointer context) {
 // Which of the states 2/3/4 the record enters depends on pose-row masks of its team against the match flag words
 // (context +60/+68), its team's word at +948 (< 60), the world bytes at +14680/+14681 and the record the context
 // keeps at +16. The countdown is reloaded (20, 30 or 50 frames), set to 1, or runs down.
-void sub_0c0e6eb4(uint32_t record, ContextPointer context) {
+void step_pose_state(uint32_t record, ContextPointer context) {
     constexpr uint32_t kRecordOther = 4, kRecordSlot = 12, kRecordState = 28, kRecordLatched = 32;
     constexpr uint32_t kRecordCountdown = 36, kRecordStable = 48, kRecordFlag = 104, kRecordCodeA = 765,
                        kRecordCodeB = 766;
@@ -216,6 +216,6 @@ void sub_0c0e6eb4(uint32_t record, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0E16C0, player_classify_pose_flags, game::player::sub_0c0e16c0)
-VS2_GAME_FUNCTION(0x0C0E68FE, player_update_pose_limit, game::player::sub_0c0e68fe)
-VS2_GAME_FUNCTION(0x0C0E6EB4, player_step_pose_state, game::player::sub_0c0e6eb4)
+VS2_GAME_FUNCTION(0x0C0E16C0, player_classify_pose_flags, game::player::classify_pose_flags)
+VS2_GAME_FUNCTION(0x0C0E68FE, player_update_pose_limit, game::player::update_pose_limit)
+VS2_GAME_FUNCTION(0x0C0E6EB4, player_step_pose_state, game::player::step_pose_state)

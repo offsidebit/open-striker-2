@@ -15,12 +15,12 @@ namespace {
 
 constexpr uint32_t kCompareXSide = 0x0C064578;    // ai_compare_x_side(record, player): -1 or 1
 constexpr uint32_t kCandidateRating = 0x0C06465C; // ai_candidate_rating(record, player): 0, 1 or 2
-constexpr uint32_t kSelectTarget = 0x0C0641AE;    // sub_0c0641ae(record, player, pass, out heading): 1 when found
-constexpr uint32_t kBestOption = 0x0C06492C;      // sub_0c06492c(player): index into kOptions
+constexpr uint32_t kSelectTarget = 0x0C0641AE;    // ai_kind4_target_search(record, player, pass, out heading): 1 when found
+constexpr uint32_t kBestOption = 0x0C06492C;      // ai_kind4_best_option_index(player): index into kOptions
 constexpr uint32_t kMapCell = 0x0C0E16AA;         // map_cell_lookup_value(angle)
 constexpr uint32_t kDispatchKind = 0x0C0ED614;    // anim_key_dispatch(record, player, descriptor, mode) + kind pointer
-constexpr uint32_t kResolveAction = 0x0C0616AE;   // sub_0c0616ae(record, player, action, value) + three pushed words
-constexpr uint32_t kApplyAction = 0x0C061078;     // sub_0c061078(record, player, value, action) + four pushed words
+constexpr uint32_t kResolveAction = 0x0C0616AE;   // ai_pipeline_resolve_action_word(record, player, action, value) + three pushed words
+constexpr uint32_t kApplyAction = 0x0C061078;     // ai_pipeline_apply_action(record, player, value, action) + four pushed words
 
 constexpr uint32_t kOptions = 0x0C12BCB4;         // 4-byte options: sub-kind byte, then a u16 turn at +2
 
@@ -47,7 +47,7 @@ uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<
 
 }  // namespace
 
-// sub_0c063f04
+// ai_attempt_kind4_action
 int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer context) {
     // Locals of the original's frame.
     constexpr uint32_t kSide = 0;          // byte: the player's x side, -1 or 1

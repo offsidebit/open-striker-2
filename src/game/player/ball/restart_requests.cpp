@@ -43,7 +43,7 @@ constexpr uint32_t kNoParameter = 0, kFlags = 6, kOthersParameter = 30, kOthersF
 
 }  // namespace
 
-// sub_0c0b637c @0C0B637C: records the restart's action request for `subject` (a player record): by situation byte
+// player_request_restart_actions @0C0B637C: records the restart's action request for `subject` (a player record): by situation byte
 // 1/2 the home request with a 60 timer, 0 the default request, any other value the delayed request with a 180 timer
 // (and the no-zone request when the world word is -2). A mode (1 when the side's byte at +24 is set, 2 otherwise,
 // 0 for the other situations) is kept for the second part: in match phase 9 the 11 players of team `team_index`

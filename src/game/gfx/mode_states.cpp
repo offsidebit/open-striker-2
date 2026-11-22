@@ -70,11 +70,11 @@ void mode_substate_dispatch(ContextPointer context) {
 // out: sets 0C2855CC when the shown entry (or, in mode 1, either of the two entries) has flag 0x40, updates the
 // HUD, plays the announcement 110-114 chosen by the setup's byte +11, waits 300 frames and advances.
 void mode_substate_announce(ContextPointer context) {
-    constexpr uint32_t kTeamStats = 0x0C0E8BA4;                          // sub_0c0e8ba4()
+    constexpr uint32_t kTeamStats = 0x0C0E8BA4;                          // hud_reset_layer_offsets()
     constexpr uint32_t kGetEngineWord = 0x0C1230DA, kSetEngineWord = 0x0C1230E0;
     constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;                   // util_thunk_122cc0()
-    constexpr uint32_t kSlideOut = 0x0C0EC190, kSlideIn = 0x0C0EC144;    // sub_0c0ec190(n) / sub_0c0ec144(n)
-    constexpr uint32_t kHudReset = 0x0C10874E, kHudUpdate = 0x0C108774;  // sub_0c10874e() / sub_0c108774(record)
+    constexpr uint32_t kSlideOut = 0x0C0EC190, kSlideIn = 0x0C0EC144;    // sprite_layers_set_pos_negated(n) / sub_0c0ec144(n)
+    constexpr uint32_t kHudReset = 0x0C10874E, kHudUpdate = 0x0C108774;  // hud_reset_slot_4_alias() / sub_0c108774(record)
     constexpr uint32_t kPlayVoice = 0x0C116052;                          // snd_play_se_b(id)
     constexpr uint32_t kHighlight = 0x0C2855CC;
     constexpr int32_t kReloadAt = 10, kSlideThreshold = 8;
@@ -133,8 +133,8 @@ void mode_substate_announce(ContextPointer context) {
 void mode_substate_digit_row(ContextPointer context) {
     constexpr uint32_t kCameraReset = 0x0C08E836;   // camera_reset_defaults()
     constexpr uint32_t kQueryFlag = 0x0C116BB0;     // util_noop_0c116bb0(&flag): an empty stub
-    constexpr uint32_t kDigitRow = 0x0C10931C;      // sub_0c10931c(record, value)
-    constexpr uint32_t kTeamFlags = 0x0C1086EE;     // sub_0c1086ee(record)
+    constexpr uint32_t kDigitRow = 0x0C10931C;      // hud_draw_state_row(record, value)
+    constexpr uint32_t kTeamFlags = 0x0C1086EE;     // hud_meter_select_step(record)
     constexpr uint32_t kDigitValue = 0x0C2CB0E8;
     constexpr int32_t kFlagSkip = 1, kWaitFrames = 45;
     GuestFrame frame(12);   // saved register, pr and the flag
@@ -172,7 +172,7 @@ void mode_substate_player_list(ContextPointer context) {
     constexpr uint32_t kPendingBit = 2, kEnabledBits = 0x705, kTeamShift = 4;   // 16 bits a team
     constexpr uint32_t kJingle = 290, kCueValue = 127, kSpriteLayer = 4, kAssetGroup = 26, kAssetEntry = 25;
     constexpr int32_t kChannels = 11;
-    constexpr uint32_t kAssignA[] = {512, 9, 32}, kAssignB[] = {480, 11, 4};   // sub_0c1246bc arguments
+    constexpr uint32_t kAssignA[] = {512, 9, 32}, kAssignB[] = {480, 11, 4};   // snd_channel_load_sound arguments
     constexpr uint32_t kPhase = 10, kTrack = 28;
     constexpr int32_t kWaitWithFlag = 75, kWaitWithoutFlag = 45;
     {

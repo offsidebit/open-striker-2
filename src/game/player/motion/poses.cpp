@@ -77,8 +77,8 @@ constexpr uint32_t kPoseObjects = 0x0C2E4428;   // 56 object words
 constexpr uint32_t kLevelRows = 0x0C2E65BC;     // rows of 80 bytes per level, 40 per side; byte +10 is a base
 constexpr uint32_t kMeterRecord = 0x0C2E6750;   // signed bytes: +9 offset, +10 scale of the meter term
 constexpr uint32_t kPhase13Level = 0x0C29E15A;  // signed byte: the level used in phase 13
-constexpr uint32_t kComputeMeter = 0x0C0CD5DE;  // sub_0c0cd5de(level index, side)
-constexpr uint32_t kSetupPose = 0x0C092B64;     // sub_0c092b64(object, index)
+constexpr uint32_t kComputeMeter = 0x0C0CD5DE;  // hud_compute_meter_level(level index, side)
+constexpr uint32_t kSetupPose = 0x0C092B64;     // effect_setup_slot_from_table(object, index)
 constexpr int32_t kPoseObjectCount = 56;
 
 constexpr uint32_t kContextSides = 12;          // context word: record with side byte +10, level byte +11 and
@@ -135,10 +135,10 @@ namespace {
 constexpr uint32_t kClampedFixedValue = 0x0C0A878C;   // player_clamped_fixed_value(player) -> animation time
 constexpr uint32_t kEvaluatePose = 0x0C0A8876;        // anim_evaluate_pose(player, time, pose, mode)
 constexpr uint32_t kMirrorPoseX = 0x0C0A8C1E;         // player_mirror_pose_x(player)
-constexpr uint32_t kInterpolatePose = 0x0C0AA5B8;     // sub_0c0aa5b8(player): blends towards the snapshot
+constexpr uint32_t kInterpolatePose = 0x0C0AA5B8;     // player_snapshot_rotate_to_heading(player): blends towards the snapshot
 constexpr uint32_t kPoseDiff = 0x0C0AA4F4;            // player_pose_diff(player)
 constexpr uint32_t kFoldAngleTriplets = 0x0C0AA456;   // math_fold_angle_triplets(triplets)
-constexpr uint32_t kBlendFraction = 0x0C0AA548;       // sub_0c0aa548(player)
+constexpr uint32_t kBlendFraction = 0x0C0AA548;       // player_pose_add_fading_offset(player)
 constexpr uint32_t kAddEnvelope = 0x0C0AA6B8;         // model_add_envelope(player)
 
 constexpr uint32_t kPoseFlags = 24;          // word

@@ -1,4 +1,4 @@
-// sub_0c0d1da0: whether a side is in a position to score, as the restart
+// match_side_can_score: whether a side is in a position to score, as the restart
 // logic sees it (callers: the resume check 0C0C1244 and 0C0C6FE0).
 //
 // The side to test comes from a 2-bit field of the current replay record

@@ -22,7 +22,7 @@ constexpr int16_t kMainMode = 3;
 
 }  // namespace
 
-// sub_0c097d3c: one frame of a timed scene on the match state's +0x1C
+// match_timed_scene_step: one frame of a timed scene on the match state's +0x1C
 // counter: caches the slot states (unless the stub-owned flag says not to),
 // resets the camera, draws the meter while more than 10 frames are left and
 // builds packets (2, 10) at 10. When the counter runs out the asset group 27
@@ -36,7 +36,7 @@ void timed_scene_step(ContextPointer context) {
     constexpr uint32_t kScreenFadeStart = 0x0C08F6A6;   // screen_fade_start(flags, frames)
     constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // util_thunk_122cc0()
     constexpr uint32_t kReleaseGroup = 0x0C0EC45C;     // asset_group_release_all(group)
-    constexpr uint32_t kSetSlotIndex = 0x0C09A972;     // sub_0c09a972(index)
+    constexpr uint32_t kSetSlotIndex = 0x0C09A972;     // match_select_slot(index)
     constexpr uint32_t kCounter = 0x1C;
     constexpr int32_t kMeterFrames = 10, kRestart = 45;
     GuestFrame frame(8);    // pr and the flag
@@ -59,7 +59,7 @@ void timed_scene_step(ContextPointer context) {
     store<int32_t>(match_state(context) + kCounter, kRestart);
 }
 
-// sub_0c094474: in the main mode, raises the record's counter (+0x20) to
+// match_raise_counter: in the main mode, raises the record's counter (+0x20) to
 // `value`. When the counter was zero (or the phase is 1) it plays effect 327
 // and always takes the value; otherwise only a larger value is taken. Its
 // result is what the original leaves in r0 - the mode word outside the main
@@ -85,7 +85,7 @@ int32_t raise_counter(ContextPointer context, uint32_t record, int32_t value) {
     return result;
 }
 
-// sub_0c093e5a: clears the record's first word after the position check and
+// match_reset_record_block: clears the record's first word after the position check and
 // (outside scene 0 of the main mode) sound cue 8, points 0C2E2060 at the
 // block 0C2E2038 and resets that block (sub_0c094904).
 void reset_record(ContextPointer context, uint32_t record) {
@@ -106,7 +106,7 @@ void reset_record(ContextPointer context, uint32_t record) {
     tail_call_game(kResetBlock, kBlock);
 }
 
-// sub_0c094d26: sets the record's delay (+20) from the id of its current
+// match_pick_event_delay: sets the record's delay (+20) from the id of its current
 // entry (12-byte entries from +36, indexed by +28; the id is the word at +4):
 // 200 for id 316, 90 or 72 for id 427 (by the entry's first byte being 3),
 // 100 for id 390 and 0 otherwise. The id is then played as a sound effect
@@ -138,7 +138,7 @@ void pick_event_delay(uint32_t record) {
     if (id != 0) tail_call_game(kPlaySoundEffect, id);
 }
 
-// sub_0c0bb3de: 6 when `player` is the match record's current kicker (byte
+// match_kicker_code: 6 when `player` is the match record's current kicker (byte
 // +35) and the context's +8 record's word +176 is 9 modulo 11 (the game's
 // float remainder), otherwise -1.
 int32_t kicker_code(ContextPointer context, uint32_t player) {
@@ -151,11 +151,11 @@ int32_t kicker_code(ContextPointer context, uint32_t player) {
     return state == kKickState ? 6 : -1;
 }
 
-// sub_0c0a8430: starts the team event (sub_0c0abd80) for each side whose
+// match_begin_pressed_team_events: starts the team event (sub_0c0abd80) for each side whose
 // pressed flag (0C25B768 + 4 * side) is 1.
 void begin_pressed_team_events() {
     constexpr uint32_t kPressed = 0x0C25B768;
-    constexpr uint32_t kTeamEventBegin = 0x0C0ABD80;   // sub_0c0abd80(side)
+    constexpr uint32_t kTeamEventBegin = 0x0C0ABD80;   // match_begin_side_turn(side)
     GuestFrame frame(20);    // r13, r12, r11, r10 and pr
     for (uint32_t side = 0; side < 2; ++side) {
         if (load<int32_t>(kPressed + 4 * side) == 1) call_game(kTeamEventBegin, side);
@@ -165,7 +165,7 @@ void begin_pressed_team_events() {
 namespace {
 
 constexpr uint32_t kReleaseGroup = 0x0C0EC45C;     // asset_group_release_all(group)
-constexpr uint32_t kHudReset = 0x0C09A9AA;         // sub_0c09a9aa()
+constexpr uint32_t kHudReset = 0x0C09A9AA;         // hud_reset_banners()
 constexpr uint32_t kStadiumGroups = 0x0C165254;    // asset group per stadium
 constexpr uint32_t kStadium = 0x0C2DCEB8;          // u32
 
@@ -175,8 +175,8 @@ void release_stadium_group() {
 
 }  // namespace
 
-// sub_0c097610: resets the match setup: the position table, the AI slots,
-// sub_0c092f84 and the flag triplet; unless this is scene 5 of mode 1 it
+// match_undo_setup: resets the match setup: the position table, the AI slots,
+// camera_reset_for_display_block and the flag triplet; unless this is scene 5 of mode 1 it
 // issues sound cue 63, releases sound channels 11..1 and plays sound 507 on
 // channel 10; in the main mode it releases asset group 10 and resets the HUD.
 // Finally the stadium's asset group is released and the setup flags
@@ -184,11 +184,11 @@ void release_stadium_group() {
 void undo_match_setup(ContextPointer context) {
     constexpr uint32_t kInitPositions = 0x0C090F8C;    // rand_init_pos_table_thunk()
     constexpr uint32_t kInitAiSlots = 0x0C08F016;      // ai_init_slots_thunk()
-    constexpr uint32_t kSetup92f84 = 0x0C092F84;       // sub_0c092f84()
+    constexpr uint32_t kSetup92f84 = 0x0C092F84;       // camera_reset_for_display_block()
     constexpr uint32_t kClearFlags = 0x0C0955A4;       // util_clear_flag_triplet_thunk()
     constexpr uint32_t kSoundCue = 0x0C115F88;         // snd_cue_cmd_12(cue)
-    constexpr uint32_t kReleaseChannel = 0x0C124834;   // sub_0c124834(channel)
-    constexpr uint32_t kAssignChannel = 0x0C1246BC;    // sub_0c1246bc(sound, channel, mode)
+    constexpr uint32_t kReleaseChannel = 0x0C124834;   // snd_channel_release(channel)
+    constexpr uint32_t kAssignChannel = 0x0C1246BC;    // snd_channel_load_sound(sound, channel, mode)
     constexpr uint32_t kSetupFlag = 0x0C29DD18, kStateSetup = 76;
     GuestFrame frame(12);    // r13, r12 and pr
     call_game(kInitPositions);
@@ -210,7 +210,7 @@ void undo_match_setup(ContextPointer context) {
     store<uint32_t>(match_state(context) + kStateSetup, 0);
 }
 
-// sub_0c0a8500: enters attract scene 6 for 1800 frames in phase 1: resets the
+// match_enter_attract_scene: enters attract scene 6 for 1800 frames in phase 1: resets the
 // event block (and the match setup when it was made), places slots 2 and 3,
 // releases the attract asset slots and groups (0, 14, 23, the group the u16
 // table 0C193040 gives for the byte at 0C2DB4B4, 1 and the stadium's) and
@@ -218,7 +218,7 @@ void undo_match_setup(ContextPointer context) {
 void enter_title_scene(ContextPointer context) {
     constexpr uint32_t kSetPhase = 0x0C0A4A48;         // match_set_phase(phase)
     constexpr uint32_t kScreenFadeReset = 0x0C08F618;   // screen_fade_reset()
-    constexpr uint32_t kMatchSetup = 0x0C097610;       // sub_0c097610()
+    constexpr uint32_t kMatchSetup = 0x0C097610;       // match_undo_setup()
     constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // util_thunk_122cc0()
     constexpr uint32_t kSlotPosition = 0x0C0EC1DC;     // gfx_set_slot_position(slot, x, y)
     constexpr uint32_t kNoop116c44 = 0x0C116C44;       // util_noop_0c116c44(a, b, c)

@@ -78,7 +78,7 @@ void player_move_to(uint32_t player, uint32_t mode, uint32_t value, float x, flo
     constexpr uint32_t kSkipByte = 0x3C4;
     constexpr uint8_t kSkipValue = 2;
     constexpr uint32_t kModeAdjusted = 4;
-    const GuestFrame frame(12);
+    const GuestFrame frame(24);  // saved r12, r13 and pr, then value, z and x
     store<float>(frame[4], z);
     store<float>(frame[8], x);
     store<uint32_t>(frame[0], value);
@@ -149,7 +149,7 @@ int32_t player_action_submit_target(uint32_t player, ContextPointer context) {
 // Submits the point that the ground-position routine (0C0CA2DE) gives for the action record, mode 1.
 int32_t player_action_submit_ground(uint32_t player) {
     const uint32_t record = action_record(player);
-    const GuestFrame frame(8);
+    const GuestFrame frame(20);  // saved r12, r13 and pr; the point is the first two of the eight bytes of locals
     call_game<void>(kGroundPos, record, frame[0], frame[4]);
     const float x = load<float>(frame[0]);
     const float z = load<float>(frame[4]);
@@ -240,6 +240,7 @@ int32_t player_act_submit_vel(uint32_t player) { return player_action_submit_gro
 
 // Moves the record towards slot `slot`'s point of the first event list, with the action chosen by the AI (0C0E3622, 0).
 int32_t player_act_table_submit(uint32_t player, uint32_t slot) {
+    GuestFrame frame(20);  // saved fr14, fr15 and pr, two locals
     const uint32_t entry = kSlotTable + (slot & 0xFF) * kSlotSize;
     const float x = load<float>(entry + kSlotX);
     const float z = load<float>(entry + kSlotZ);
@@ -251,6 +252,7 @@ int32_t player_act_table_submit(uint32_t player, uint32_t slot) {
 
 // The same, and the record's marked player is set to 25 afterwards.
 int32_t player_act_submit_b(uint32_t player, uint32_t slot) {
+    GuestFrame frame(20);  // saved r13, fr14, fr15 and pr, one local
     const uint32_t record = action_record(player);
     const uint32_t entry = kSlotTable + (slot & 0xFF) * kSlotSize;
     const float x = load<float>(entry + kSlotX);
@@ -264,6 +266,7 @@ int32_t player_act_submit_b(uint32_t player, uint32_t slot) {
 // Computes a target (0C0C87A4, mode 2) for the point at +0x58 of the table the context holds at +0x14, with the action
 // chosen by the AI for index 3, and sets the record's marked player to 25.
 int32_t player_act_submit_c(uint32_t player, ContextPointer context) {
+    GuestFrame frame(20);  // saved r13, fr14, fr15 and pr, one local
     constexpr uint32_t kTable = 0x14, kTableOffset = 0x58;
     const uint32_t table = load<uint32_t>(context.address + kTable) + kTableOffset;
     const uint32_t record = action_record(player);
@@ -277,6 +280,7 @@ int32_t player_act_submit_c(uint32_t player, ContextPointer context) {
 
 // The same for the point at +0x10 of the table at +0x18 of the context.
 int32_t player_act_submit_d(uint32_t player, ContextPointer context) {
+    GuestFrame frame(20);  // saved r13, fr14, fr15 and pr, one local
     constexpr uint32_t kTable = 0x18;
     constexpr uint32_t kTableX = 0x10, kTableZ = 0x14;
     const uint32_t table = load<uint32_t>(context.address + kTable);
@@ -481,7 +485,7 @@ int32_t player_act_apply_preset_and_hold(uint32_t player, ContextPointer context
     constexpr uint32_t kRecordApplyTarget = 0x274;  // record + 0x274 is the first argument of the apply step
     constexpr uint32_t kPresetActionWord = 0x0C138994;
     constexpr uint32_t kPresetRecord = 0x0C12BE14;
-    constexpr uint32_t kApplyAction = 0x0C061078;  // sub_0c061078(target, player, preset, action) + four pushed words
+    constexpr uint32_t kApplyAction = 0x0C061078;  // ai_pipeline_apply_action(target, player, preset, action) + four pushed words
     constexpr uint32_t kHoldMode = 1;
     constexpr uint32_t kPositionX = 0x470, kPositionZ = 0x478;
     const MatchContext ctx(context);

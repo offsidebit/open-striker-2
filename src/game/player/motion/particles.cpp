@@ -42,7 +42,7 @@ float clamp_step(float value) {
 
 }  // namespace
 
-// sub_0c09560e @0C09560E: spawns particles for a player moving from (prevX, prevZ) to (x, z) when one of the two
+// player_spawn_motion_particles @0C09560E: spawns particles for a player moving from (prevX, prevZ) to (x, z) when one of the two
 // heights (offset by the foot height) is below the ground. The spread per axis is clamped to 0.2; nothing is spawned
 // when the horizontal step is short compared with the scale. The count is 25 * scale * step-squared (at least 1).
 void spawn_motion_particles(uint32_t player, float x, float height, float z, float prevX, float prevHeight,
@@ -123,7 +123,7 @@ constexpr uint32_t kPlayerDescriptor = 68;   // s16: zero for players without a 
 constexpr uint32_t kLeftFootBone = 1920 + 896 + 48;   // floats x, y, z of the left foot's bone
 constexpr uint32_t kRightFootBone = 1920 + 704 + 48;  // floats x, y, z of the right foot's bone
 
-constexpr uint32_t kSpawnParticles = 0x0C09560E;  // sub_0c09560e(player, x, y, z, prevX, prevY, prevZ, scale)
+constexpr uint32_t kSpawnParticles = 0x0C09560E;  // player_spawn_motion_particles(player, x, y, z, prevX, prevY, prevZ, scale)
 
 void set_point(uint32_t point, float x, float y, float z) {
     store<float>(point + 0, x);
@@ -133,7 +133,7 @@ void set_point(uint32_t point, float x, float y, float z) {
 
 }  // namespace
 
-// sub_0c0959b8 @0C0959B8: when time advanced this tick (the original branches into the body at 0C0957B4): moves
+// player_step_feet_and_particles @0C0959B8: when time advanced this tick (the original branches into the body at 0C0957B4): moves
 // every tracked foot to its bone, spraying particles for feet that were tracked and may spray, then advances the
 // particle pool: velocities are damped by 0.9 (the vertical one after gravity), and particles below -0.15 die.
 void step_feet_and_particles(ContextPointer context) {

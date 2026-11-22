@@ -40,7 +40,7 @@ void replay_reset() {
     store<uint32_t>(kField164, 0);
 }
 
-// sub_0c0d1b8c: address of the record of `kind` (0 = the block itself, 1..4
+// replay_record_address: address of the record of `kind` (0 = the block itself, 1..4
 // as above; other kinds give the block) for capture frame `frame`.
 uint32_t replay_record_address(uint32_t kind, int32_t frame) {
     constexpr int32_t kFirstBufferFrames = 10000;
@@ -104,7 +104,7 @@ void replay_begin(ContextPointer context) {
     store<uint8_t>(kModeByte, static_cast<uint8_t>(load<int16_t>(MatchContext(context).match_state() + kModeOffset)));
 }
 
-// sub_0c0d77c4: remembers a touch while the replay note is idle (word at
+// replay_note_touch: remembers a touch while the replay note is idle (word at
 // 0C2E48A0 zero): the index passed in, and the
 // word at +14504 of the world object behind the controller's +4.
 void replay_note_touch(ContextPointer context, uint32_t touch) {
@@ -115,7 +115,7 @@ void replay_note_touch(ContextPointer context, uint32_t touch) {
     store<uint32_t>(kTime, load<uint32_t>(load<uint32_t>(context.address + 4) + kTimeOffset));
 }
 
-// sub_0c0d77de: while the replay note is idle, copies the remembered touch
+// replay_commit_note: while the replay note is idle, copies the remembered touch
 // and time into the committed pair (0C2E48AC/B0) and two floats of the ball
 // object (+12 and +16 of the object behind +14488 of the world) to
 // 0C2E48B4/B8; then, in every case, marks the note taken (1) and the time

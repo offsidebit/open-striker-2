@@ -18,7 +18,7 @@ constexpr uint32_t kPlayerFlags = 24;         // word: bit 1 reverses the entity
 constexpr uint32_t kPlayerHeading = 44;       // word
 constexpr uint32_t kPlayerTurning = 13;       // s8
 
-constexpr uint32_t kBoundsByType = 0x0C067E10;  // sub_0c067e10(ai, player, out bounds)
+constexpr uint32_t kBoundsByType = 0x0C067E10;  // ai_bounds_by_type(ai, player, out bounds)
 constexpr uint32_t kTripleSame = 16, kTripleOpposite = 28;  // frame offsets of the two triples
 constexpr uint32_t kTripleStep = 4, kTripleDivisor = 8;
 
@@ -32,7 +32,7 @@ uint32_t magnitude16(int32_t value) {
 
 }  // namespace
 
-// sub_0c067c74 @0C067C74: one turning step of `player` for `ai`.
+// ai_turn_toward @0C067C74: one turning step of `player` for `ai`.
 void turn_toward(uint32_t ai, uint32_t player) {
     constexpr int32_t kFastSpeed = 4095;
     constexpr float kRateBase = 9.0f;

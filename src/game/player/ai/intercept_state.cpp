@@ -152,7 +152,7 @@ void start_intercept(uint32_t record, uint32_t player, uint32_t ctx, const Guest
 
 }  // namespace
 
-// sub_0c06ceec @0C06CEEC: the per-frame upkeep of the intercept held by `record` (an AI state record of `player`),
+// ai_refresh_intercept @0C06CEEC: the per-frame upkeep of the intercept held by `record` (an AI state record of `player`),
 // as summarised at the top of the file. An active intercept-mode entry keeps its candidate while the player's frame
 // has not passed the record's time and ai_intercept_test still accepts it (its aim halved when the state codes say
 // so); a failed test drops it unless the world's last touch is the one it was made for. A point-mode entry is

@@ -10,9 +10,9 @@ namespace {
 
 constexpr uint32_t kCellLookupValue = 0x0C0E16AA;  // map_cell_lookup_value(coordinate)
 constexpr uint32_t kCellLookupPair = 0x0C0E1684;   // map_cell_lookup_pair(coordinate, out_a, out_b)
-constexpr uint32_t kTypePriority = 0x0C0688BC;     // sub_0c0688bc(unused, record, mode) -> key count
+constexpr uint32_t kTypePriority = 0x0C0688BC;     // ai_type_priority(unused, record, mode) -> key count
 constexpr uint32_t kAdvanceKeys = 0x0C0EF0CE;      // player_anim_advance_keys(player, cursor*, count)
-constexpr uint32_t kPickPairBest = 0x0C0E41D4;     // sub_0c0e41d4(candidate, current) -> preferred one
+constexpr uint32_t kPickPairBest = 0x0C0E41D4;     // player_pick_pair_best(candidate, current) -> preferred one
 
 constexpr uint32_t kKeyTable = 4;    // word in an animation owner record: address of its key table
 constexpr uint32_t kCellOrigin = 0x2C;  // word in the record: the origin the 16-bit cell coordinate is taken from

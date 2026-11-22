@@ -63,7 +63,7 @@ void insert_ranked(uint32_t zone, uint32_t valueBase, uint32_t slotBase, int32_t
 
 // Rebuilds both rankings of the zone record `zone` from the players in its slot range. Players whose owner has the
 // exclusion byte 1 are skipped.
-void sub_0c0ff4d8(uint32_t zone, ContextPointer context) {
+void rebuild_zone_rankings(uint32_t zone, ContextPointer context) {
     const MatchContext ctx(context);
     // Group A starts from the first slot (+4) in all three entries, group B from the last slot (+44).
     for (uint32_t i = 0; i < 3; ++i) {
@@ -91,7 +91,7 @@ void sub_0c0ff4d8(uint32_t zone, ContextPointer context) {
 
 // Draws `count` (at most 3) unit sprites in a row on the HUD, starting at x = 32 (or 592 when `rightSide` is non-zero),
 // 24 units apart (to the left for the right side). Does nothing in the match modes 14, 27 and 9.
-void sub_0c0e8da6(uint32_t rightSide, uint32_t count, ContextPointer context) {
+void hud_draw_unit_row(uint32_t rightSide, uint32_t count, ContextPointer context) {
     constexpr uint32_t kCtxModeRecord = 52;
     constexpr uint32_t kModeValue = 16;
     constexpr int32_t kModeA = 14, kModeB = 27, kModeC = 9;
@@ -126,5 +126,5 @@ void sub_0c0e8da6(uint32_t rightSide, uint32_t count, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0FF4D8, player_rebuild_zone_rankings, game::player::sub_0c0ff4d8)
-VS2_GAME_FUNCTION(0x0C0E8DA6, hud_draw_unit_row, game::player::sub_0c0e8da6)
+VS2_GAME_FUNCTION(0x0C0FF4D8, player_rebuild_zone_rankings, game::player::rebuild_zone_rankings)
+VS2_GAME_FUNCTION(0x0C0E8DA6, hud_draw_unit_row, game::player::hud_draw_unit_row)

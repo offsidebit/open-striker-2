@@ -65,7 +65,7 @@ uint32_t team_player_point(uint32_t team, uint32_t slot, ContextPointer context)
 
 }  // namespace
 
-// sub_0c0f205e @0C0F205E: see the file comment. The scan record names two teams. Nothing happens when the first
+// player_pair_nearest_players @0C0F205E: see the file comment. The scan record names two teams. Nothing happens when the first
 // team's state byte (+60 when the record's direction is positive, else +61) is 3. Every second-team slot gets a
 // "taken" flag: set for locked slots, for slot 0 and for every slot in mode 4, clear otherwise. Then each claimer
 // of the first team whose point is within 20.1 of the line and not beyond a mode-dependent depth limit (a limit

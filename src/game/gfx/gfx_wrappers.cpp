@@ -19,6 +19,8 @@ int32_t pvr_write_reg_thunk(uint32_t first, uint32_t second, uint32_t third, uin
 // Writes `value` to PVR register 0xB8 (184); always returns 0.
 int32_t pvr_set_reg_0xb8(uint32_t value) {
     constexpr uint32_t kRegister = 184;
+    GuestFrame frame(8);  // pr and one local word holding the value
+    store<uint32_t>(frame[0], value);
     call_game<int32_t>(kPvrWriteReg, kRegister, value);
     return 0;
 }
@@ -33,9 +35,10 @@ void gfx_flush_ae38(uint32_t value) {
 // caller's stack pointer on entry).
 void gfx_set_param_a(uint32_t packed) {
     constexpr uint32_t kSetRegister0xB0 = 0x0C04AD6E;
-    constexpr uint32_t kFrameBytes = 8;
+    constexpr uint32_t kFrameBytes = 12;   // saved r14 and pr, and one local word holding the colour
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], packed);
+    const PushedWords pushed{packed};
     call_game(kSetRegister0xB0);
 }
 
@@ -62,13 +65,23 @@ void effect_send_stub(uint32_t first, uint32_t second) {
 // 0 when the VMU slot's flag is clear, else -1; the wrappers below run their target only for a clear flag.
 int32_t vmu_call_unless_busy_a(uint32_t slot, uint32_t argument) {
     constexpr uint32_t kTarget = 0x0C0339FC;
-    if (call_game<uint32_t>(kSlotFlag, slot) != 0) return -1;
+    {
+        GuestFrame frame(12);  // pr and two local words: slot, argument
+        store<uint32_t>(frame[0], slot);
+        store<uint32_t>(frame[4], argument);
+        if (call_game<uint32_t>(kSlotFlag, slot) != 0) return -1;
+    }
     return tail_call_game<int32_t>(kTarget, slot, argument);
 }
 
 int32_t vmu_call_unless_busy_b(uint32_t slot, uint32_t argument) {
     constexpr uint32_t kTarget = 0x0C03475A;
-    if (call_game<uint32_t>(kSlotFlag, slot) != 0) return -1;
+    {
+        GuestFrame frame(12);  // pr and two local words: slot, argument
+        store<uint32_t>(frame[0], slot);
+        store<uint32_t>(frame[4], argument);
+        if (call_game<uint32_t>(kSlotFlag, slot) != 0) return -1;
+    }
     return tail_call_game<int32_t>(kTarget, slot, argument);
 }
 
@@ -77,7 +90,15 @@ int32_t vmu_call_unless_busy_b(uint32_t slot, uint32_t argument) {
 void tex_upload_block(uint32_t destination, uint32_t source, uint32_t sizeCode) {
     constexpr uint32_t kHeaderBytes = 4;
     constexpr uint32_t kLog2Code = 0x0C04DD80, kSizeTable = 0x0C12B340, kDmaCopyBlock = 0x0C058B60;
-    const uint32_t code = call_game<uint32_t>(kLog2Code, sizeCode, sizeCode);
+    uint32_t code;
+    {
+        GuestFrame frame(16);  // pr and three local words: the size code, the source, the destination past the header
+        store<uint32_t>(frame[0], sizeCode);
+        store<uint32_t>(frame[8], source);
+        store<uint32_t>(frame[4], destination + kHeaderBytes);
+        code = call_game<uint32_t>(kLog2Code, sizeCode, sizeCode);
+        store<uint32_t>(frame[0], code);
+    }
     const uint32_t length = load<uint32_t>(kSizeTable + code * 4) + kHeaderBytes;
     tail_call_game(kDmaCopyBlock, destination + kHeaderBytes, source, length);
 }
@@ -85,6 +106,7 @@ void tex_upload_block(uint32_t destination, uint32_t source, uint32_t sizeCode) 
 // Flushes the two frame-buffer sort queues.
 void tex_flush_sort_queues() {
     constexpr uint32_t kSortQueue = 0x0C0557AE, kFlushPair = 0x0C0557EE;
+    GuestFrame frame(4);  // pr
     call_game(kSortQueue);
     call_game(kFlushPair);
 }
@@ -93,6 +115,7 @@ void tex_flush_sort_queues() {
 // head pointers: (+8, +12, +0, +4) go to the processing routine. Returns the first non-zero result, else 0.
 uint32_t tex_flush_sort_pair() {
     constexpr uint32_t kFirstLists = 0x0C18AE1C, kSecondLists = 0x0C18AE30, kProcessList = 0x0C0567EC;
+    GuestFrame frame(8);  // saved r14 and pr
     auto process = [](uint32_t lists) {
         return call_game<uint32_t>(kProcessList, lists + 8, lists + 12, lists, lists + 4);
     };

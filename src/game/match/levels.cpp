@@ -34,7 +34,7 @@ void ramp_crowd_amount() {
 
 }  // namespace
 
-// sub_0c094f98: every tenth frame (by the match state's frame count, +0x2C),
+// match_step_level_toward_distance: every tenth frame (by the match state's frame count, +0x2C),
 // moves the level at +0x18 of `record` one step towards the pair distance of
 // the record at 0C2E208C minus 10, truncated and kept within 0..70, and hands
 // a changed level to sub_0c095178. Then, while the float at 0C2E2090 is below
@@ -45,7 +45,7 @@ void step_levels(ContextPointer context, uint32_t record) {
     constexpr uint32_t kLevel = 0x18;
     constexpr uint32_t kPairOwner = 0x0C2E208C;          // word: the record the distance is measured for
     constexpr uint32_t kPairDistance = 0x0C095248;      // ai_player_pair_distance(context, owner): float
-    constexpr uint32_t kSetLevel = 0x0C095178;          // sub_0c095178(owner, level)
+    constexpr uint32_t kSetLevel = 0x0C095178;          // snd_send_level(owner, level)
     constexpr float kDistanceOffset = -10.0f;
     constexpr int32_t kMaxLevel = 70;
 
@@ -77,7 +77,7 @@ void step_levels(ContextPointer context, uint32_t record) {
     ramp_crowd_amount();
 }
 
-// sub_0c094d98: per-frame update of the s16 balance at 0C2E2098 and of the
+// match_update_balance: per-frame update of the s16 balance at 0C2E2098 and of the
 // counters of `record`, for the side named by the word at +0x58 of the
 // context's +0x08 record. In sub-states 2 and 19 both counters (+0x0C,
 // +0x10) count up; outside sub-state 19 the side's own counter (+0x0C + 4 *
@@ -534,7 +534,7 @@ void start_levels(uint32_t record, ContextPointer context) {
     constexpr uint32_t kRaiseCounter = 0x0C094474;        // match_raise_counter(record, value)
     constexpr uint32_t kPhaseCode = 0x0C113164;           // match_phase_stat_code() -> u8
     constexpr uint32_t kSidesPaired = 0x0C094848;         // match_sides_state_pair() -> 1 when paired
-    constexpr uint32_t kSetLevel = 0x0C095178;            // sub_0c095178(owner, level)
+    constexpr uint32_t kSetLevel = 0x0C095178;            // snd_send_level(owner, level)
     constexpr uint32_t kPairOwner = 0x0C2E208C;           // word: the record the levels are kept for
     constexpr uint32_t kContextSoundRecord = 0x20;        // context: pointer to the class byte
     constexpr uint32_t kBalance = 0x0C2E2098;             // s16
@@ -583,7 +583,7 @@ void step_level_by_state(uint32_t record, ContextPointer context) {
     constexpr uint32_t kLevel = 0x18;
     constexpr uint32_t kPairOwner = 0x0C2E208C;          // word: the record the distance is measured for
     constexpr uint32_t kPairDistance = 0x0C095248;      // ai_player_pair_distance(context, owner): float
-    constexpr uint32_t kSetLevel = 0x0C095178;          // sub_0c095178(owner, level)
+    constexpr uint32_t kSetLevel = 0x0C095178;          // snd_send_level(owner, level)
     constexpr float kDistanceOffset = -10.0f;
     constexpr int32_t kMaxLevel = 70, kRaisedTarget = 60;
     int32_t level;

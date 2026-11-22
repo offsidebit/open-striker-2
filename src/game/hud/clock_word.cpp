@@ -25,7 +25,7 @@ uint32_t packed_digits(uint32_t field) {
 
 }  // namespace
 
-// sub_0c10ced4 @0C10CED4: reads the clock and stores a word at `out` whose bytes, from the most
+// hud_read_clock_word @0C10CED4: reads the clock and stores a word at `out` whose bytes, from the most
 // significant, are the packed digits of the clock record's four bytes at +3, +4, +5 and +6 (offsets
 // from the start of the record; the first lies in the 0xFF000000 byte, the last in 0xFF).
 void clock_word(uint32_t out) {

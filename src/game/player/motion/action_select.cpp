@@ -10,7 +10,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kTestFlags18 = 0x0C0E4C66;     // player_test_flags_0x18(owner) -> nonzero when set
-constexpr uint32_t kOwnerCheck = 0x0C067F9C;      // sub_0c067f9c(owner) -> nonzero
+constexpr uint32_t kOwnerCheck = 0x0C067F9C;      // ai_type_range_flag(owner) -> nonzero
 constexpr uint32_t kClearLatchWord = 0x0C0EF106;  // misc_word_0c2cb0e0_clear()
 constexpr uint32_t kDefaultAction = 0x0C0EE1E4;   // player_default_action(player) -> action byte
 constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(owner) -> s8
@@ -60,7 +60,7 @@ void take_latch(uint32_t record, uint8_t bit, uint8_t action) {
 // record that finds neither latch free gets 8 (and the latch word is cleared); everything else asks sub_0c0ee1e4. Rows
 // are 60 bytes: actions 5, 7, 8 use row 1, 9 row 2, 77 row 3, 33 row 4, 32 row 5, 89/22/21 row
 // 6, 20 row 7, all others row 0.
-uint32_t sub_0c0edfde(uint32_t record, uint32_t owner, uint32_t source, uint32_t type, ContextPointer context) {
+uint32_t choose_action_row(uint32_t record, uint32_t owner, uint32_t source, uint32_t type, ContextPointer context) {
     constexpr int32_t kNoAnim = -1;
     constexpr uint32_t kSourceTable = 4;   // word in `source`: pointer to the action table pointer
     constexpr uint32_t kRowBytes = 60;
@@ -244,5 +244,5 @@ int32_t player_default_action(uint32_t player, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0EDFDE, player_choose_action_row, game::player::sub_0c0edfde)
+VS2_GAME_FUNCTION(0x0C0EDFDE, player_choose_action_row, game::player::choose_action_row)
 VS2_GAME_FUNCTION(0x0C0EE1E4, player_default_action, game::player::player_default_action)

@@ -14,7 +14,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kArcRadius = 0x0C0A3120;   // sub_0c0a3120(actor, reference x) -> radius (float)
+constexpr uint32_t kArcRadius = 0x0C0A3120;   // ai_scaled_reach_distance(actor, reference x) -> radius (float)
 
 constexpr uint32_t kContextAngle = 0;         // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextControls = 76;     // control record per side; float +76 is the side's sign
@@ -37,7 +37,7 @@ float root_or_zero(float square) { return kMinSquare > square ? 0.0f : std::sqrt
 
 }  // namespace
 
-// sub_0c0a2ed6 @0C0A2ED6: writes the guarded point to *outX, *outZ.
+// ai_guard_arc_point @0C0A2ED6: writes the guarded point to *outX, *outZ.
 void ai_guard_arc_point(uint32_t actor, uint32_t outX, uint32_t outZ, ContextPointer context) {
     const uint32_t ctx = context.address;
     // Three saved registers, four saved floats, the return address and 20 bytes of locals: the distance (+0), the
@@ -136,7 +136,7 @@ constexpr uint32_t kGuardArcPoint = 0x0C0A2ED6;     // ai_guard_arc_point(actor,
 constexpr uint32_t kChaseHeading = 0x0C0A45D4;      // ai_chase_world_point(actor) -> passed on
 constexpr uint32_t kSetTargetPos = 0x0C0C869C;      // player_set_target_pos(record, mode, heading, x, z)
 constexpr uint32_t kSteerToPoint = 0x0C0A408E;      // ai_steer_to_point(actor, mode, heading, x, z)
-constexpr uint32_t kSteerStep = 0x0C0A0EE4;         // sub_0c0a0ee4(actor) -> passed on
+constexpr uint32_t kSteerStep = 0x0C0A0EE4;         // ai_update_follow(actor) -> passed on
 
 constexpr uint32_t kContextWorld = 4;               // word: world record, the ball record at +14488
 constexpr uint32_t kContextFocus = 24;              // word: focus record (x +28, z +32)
@@ -169,7 +169,7 @@ uint32_t opponent_of(uint32_t ctx, uint32_t player, uint32_t sideField) {
 
 }  // namespace
 
-// sub_0c0a0c7c @0C0A0C7C: sets the actor's reference point by `kind` and steers toward its guarded point.
+// ai_guard_step @0C0A0C7C: sets the actor's reference point by `kind` and steers toward its guarded point.
 //   kind 0: the ball (far = beyond x 52.5);   kind 1: the focus point, moving the movement record directly;
 //   kind 3: the AI point of the opponent named by the own side's control;
 //   other: the AI point of the opponent named by the other side's control, or failing that (point beyond the

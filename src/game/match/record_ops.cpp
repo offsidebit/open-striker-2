@@ -15,7 +15,7 @@ namespace {
 constexpr uint32_t kGetSlotState = 0x0C0AC750;     // match_get_slot_state(side)
 constexpr uint32_t kSlotFlagBit0 = 0x0C0ABB30;     // player_get_flag_bit0(slot)
 constexpr uint32_t kRandomAbs = 0x0C10AA1C;        // rand_float_abs()
-constexpr uint32_t kInitTeamSlots = 0x0C0ABC1E;    // sub_0c0abc1e()
+constexpr uint32_t kInitTeamSlots = 0x0C0ABC1E;    // match_init_both_slot_records()
 
 constexpr int8_t kNoSide = -2;                     // slot state / slot index meaning "none"
 
@@ -79,7 +79,7 @@ void init_state_block(ContextPointer context) {
     tail_call_game(kInitTeamSlots);
 }
 
-// sub_0c0abba0: writes the pair (first, second) for `value`. When both sides
+// match_side_pair: writes the pair (first, second) for `value`. When both sides
 // are taken it asks both for their state: neither has one -> (value,
 // value ^ 1); only the second has one -> (1, 0); the first has one ->
 // (0, 1). Otherwise the pair is (1, 0) when the second side is taken and
@@ -110,12 +110,12 @@ void side_pair(ContextPointer context, uint32_t value, uint32_t firstOut, uint32
     }
 }
 
-// sub_0c0ad268 / sub_0c0ad2ae: the slot's byte +16 (or +17) over its share
+// match_slot_ratio_16 / sub_0c0ad2ae: the slot's byte +16 (or +17) over its share
 // sum (see slot_ratio), as a float.
 float slot_ratio_16(ContextPointer context, uint32_t slotIndex) { return slot_ratio(context, slotIndex, 0x10); }
 float slot_ratio_17(ContextPointer context, uint32_t slotIndex) { return slot_ratio(context, slotIndex, 0x11); }
 
-// sub_0c0ad388: in mode 0, whether the current slot (+0x0A) has flag bit 0
+// match_active_side_ready: in mode 0, whether the current slot (+0x0A) has flag bit 0
 // set; in mode 1, whether slots 0 and 1 both have it; 0 in other modes.
 int32_t active_side_ready(ContextPointer context) {
     GuestFrame frame(4);    // pr
@@ -131,7 +131,7 @@ int32_t active_side_ready(ContextPointer context) {
     }
 }
 
-// sub_0c0ad42a: a random timer of 0..30 frames (+0x22) with the limit at
+// match_randomize_timer: a random timer of 0..30 frames (+0x22) with the limit at
 // +0x23 lifted to 255. The original first searches the 32 u16 at
 // 0C2DB4B4 + 200 for their minimum and then ignores it; that search only
 // reads memory, so it is left out.
@@ -144,7 +144,7 @@ void randomize_timer(ContextPointer context) {
     store<uint8_t>(MatchRecord(context).address() + kTimerLimit, kNoLimit);
 }
 
-// sub_0c0ac908: updates the rating of `side` (u32 at +0x10 + 4 * side of the
+// match_update_side_rating: updates the rating of `side` (u32 at +0x10 + 4 * side of the
 // match record) and its step counter (+0x18 + 4 * side). The inputs are the
 // side's share of the two teams' scores (+912 of the team records, as a
 // percentage of their sum + 1), the difference of the teams' bytes +124 and
@@ -157,7 +157,7 @@ void randomize_timer(ContextPointer context) {
 // rating to 23, 15 or 7 once it leaves -14..43. What the rating drives is not
 // established.
 void update_side_rating(ContextPointer context, uint32_t sideArgument) {
-    constexpr uint32_t kPhaseCode = 0x0C113164;        // sub_0c113164(): the current phase code
+    constexpr uint32_t kPhaseCode = 0x0C113164;        // match_phase_stat_code(): the current phase code
     constexpr uint32_t kCodeTable = 0x0C17B620;        // one s32 per phase code
     constexpr uint32_t kSchedule = 0x0C1353E8;         // 76 bytes per phase code: s32 per step
     constexpr uint32_t kScheduleStride = 76;

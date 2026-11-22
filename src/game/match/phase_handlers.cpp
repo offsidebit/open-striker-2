@@ -46,7 +46,7 @@ constexpr uint32_t kDisplayValue = 168;              // u32 value formatted by s
 constexpr uint32_t kDisplayPending = 172;            // u8 cleared before the display is refreshed
 constexpr uint32_t kDisplayShown = 173;              // s8, zero while the display still has to be refreshed
 
-constexpr uint32_t kFormatNumber = 0x0C09311C;       // sub_0c09311c(display, value)
+constexpr uint32_t kFormatNumber = 0x0C09311C;       // hud_display_apply_clock(display, value)
 constexpr uint32_t kDisplayStep = 0x0C093C18;        // hud_display_state_step(display)
 constexpr uint32_t kSetStateBytes = 0x0C0C85FA;      // match_set_state_bytes(a, b, c, d)
 constexpr uint32_t kPlaceScaledPanels = 0x0C0EA02E;  // hud_place_scaled_panels()
@@ -56,22 +56,22 @@ constexpr uint32_t kSoundCue8 = 0x0C115F4A;          // snd_cue_cmd_8()
 constexpr uint32_t kPlaySound = 0x0C11603E;          // snd_play_se_a(id)
 constexpr uint32_t kResetMatchState = 0x0C0C816E;    // match_setup_restart()
 constexpr uint32_t kTeamClearRoundFlags = 0x0C0FF0E8;  // team_clear_round_flags(team)
-constexpr uint32_t kPlayerStepState = 0x0C095D2E;    // sub_0c095d2e(players)
+constexpr uint32_t kPlayerStepState = 0x0C095D2E;    // ai_players_frame_step(players)
 constexpr uint32_t kTeamFrameUpdate = 0x0C0FF0B8;    // match_frame_update_0c0ff0b8(team)
-constexpr uint32_t kPlayerCheckPair = 0x0C0961E6;    // sub_0c0961e6(players)
-constexpr uint32_t kControlSwitchCheck = 0x0C0FF6E6; // sub_0c0ff6e6(team)
+constexpr uint32_t kPlayerCheckPair = 0x0C0961E6;    // ai_pair_step_entry(players)
+constexpr uint32_t kControlSwitchCheck = 0x0C0FF6E6; // team_follow_active_slot(team)
 constexpr uint32_t kPairDistance = 0x0C096240;       // ai_pair_distance_to_record(players)
 constexpr uint32_t kMatchInfoPanels = 0x0C0E928C;    // hud_draw_match_info()
 constexpr uint32_t kSideCount = 0x0C0EADFA;        // hud_draw_side_count()
 constexpr uint32_t kTeamScores = 0x0C0AD314;         // hud_draw_team_scores()
-constexpr uint32_t kMatchEvent = 0x0C0E99A6;         // sub_0c0e99a6()
+constexpr uint32_t kMatchEvent = 0x0C0E99A6;         // hud_show_time_banner()
 constexpr uint32_t kSetAllPlayersState = 0x0C0926FE; // match_set_all_players_state()
 constexpr uint32_t kClearBallState = 0x0C0B59CC;     // match_clear_ball_state()
 constexpr uint32_t kSoundQueuesReset = 0x0C0765CA;   // snd_queues_reset()
 constexpr uint32_t kSetSlotField36 = 0x0C0AD2F4;     // match_set_slot_field_36(side, value)
 constexpr uint32_t kPlayerEligibleCheck = 0x0C0FDBD2;  // player_eligible_check(team)
 constexpr uint32_t kPlaybackStep = 0x0C0D0380;      // replay_playback_step(): 1 when the playback ended
-constexpr uint32_t kInitSlot = 0x0C0D2AB8;           // sub_0c0d2ab8(record)
+constexpr uint32_t kInitSlot = 0x0C0D2AB8;           // player_init_goal_replay_slot(record)
 constexpr uint32_t kAddEvent = 0x0C0D0038;           // replay_start_goal_playback(restore, index, window)
 
 // Fields of the pair record (context +0x08; ai_pair_distance_to_record keeps the pair's distance at +208).
@@ -97,11 +97,11 @@ constexpr uint32_t kSideRecordPoint = 36;            // side record (context +0x
 constexpr uint32_t kStateWord60 = 60;                // match state: s32
 
 constexpr uint32_t kLookupPoseIndices = 0x0C0DFFE8;  // player_lookup_pose_indices(player)
-constexpr uint32_t kZoneCheck = 0x0C0655C8;          // sub_0c0655c8() -> u8
-constexpr uint32_t kClampSteps = 0x0C0C00D4;         // sub_0c0c00d4(kind, frames, flag)
+constexpr uint32_t kZoneCheck = 0x0C0655C8;          // ai_role_overlap() -> u8
+constexpr uint32_t kClampSteps = 0x0C0C00D4;         // match_decision_draw_sprites(kind, frames, flag)
 constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_phase_0c0bd8fa(phase)
 constexpr uint32_t kClassifyPoint = 0x0C100564;      // player_classify_point(team, x, z) -> flag bit
-constexpr uint32_t kCheckFlag = 0x0C0BEE80;          // sub_0c0bee80()
+constexpr uint32_t kCheckFlag = 0x0C0BEE80;          // match_late_lead_check()
 constexpr uint32_t kStartStateClip = 0x0C0E0234;     // player_start_state_clip(player)
 
 // Goal step (match_goal_step).
@@ -124,7 +124,7 @@ constexpr uint32_t kSlotRecordGoals = 14;            // slot record: u8 counter 
 // The window of the handler table that starts with match_goal_step.
 constexpr uint32_t kGoalSteps = 0x0C13A0F0;
 
-constexpr uint32_t kResetPlayers = 0x0C0B59EA;       // sub_0c0b59ea()
+constexpr uint32_t kResetPlayers = 0x0C0B59EA;       // match_reset_player_side_blocks()
 constexpr uint32_t kClearLayerFlag0 = 0x0C122C3C;    // sprite_layer_clear_flag0_all(layer)
 constexpr uint32_t kHideSlotRect = 0x0C09AF72;       // hud_hide_slot_rect(value, slot, flag)
 constexpr uint32_t kPlacePanelSprites = 0x0C09AD32;  // hud_panel_place_sprites(value)

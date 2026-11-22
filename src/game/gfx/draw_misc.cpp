@@ -20,6 +20,7 @@ SpriteLayerEntry sprite_entry(uint32_t index) {
 
 // Sends the view/projection state to the hardware when its dirty bits are set, then clears those bits (0x70).
 void gfx_flush_dirty_state() {
+    GuestFrame frame(8);  // saved r13 and pr
     constexpr uint32_t kDirtyProjection = 0x40, kDirtyView = 0x30;
     constexpr uint32_t kApplyProjection = 0x0C1147FC, kApplyView = 0x0C114894;
     const uint32_t flags = render_state.flags();
@@ -30,6 +31,7 @@ void gfx_flush_dirty_state() {
 
 // Flushes the dirty state, then the fade/scale update when its bit (0x08) is set.
 void gfx_flush_dirty_state_and_scale() {
+    GuestFrame frame(4);  // pr
     constexpr uint32_t kDirtyScale = 0x08;
     constexpr uint32_t kUpdateScaleFade = 0x0C114C50;
     gfx_flush_dirty_state();
@@ -42,7 +44,10 @@ void gfx_flush_frame() {
     constexpr uint32_t kFlushing = 0x0C1BAF1C;
     constexpr uint32_t kRenderFrameSubmit = 0x0C04C120, kFlipWait = 0x0C04BBE0;
     store<uint32_t>(kFlushing, 1);
-    call_game(kRenderFrameSubmit);
+    {
+        GuestFrame frame(4);  // pr
+        call_game(kRenderFrameSubmit);
+    }
     store<uint32_t>(kFlushing, 0);
     tail_call_game(kFlipWait);
 }
@@ -82,6 +87,7 @@ void gfx_mtx_copy16(uint32_t destination, uint32_t source) {
 
 // Applies the per-layer offset to every sprite layer. The count is re-read each time round.
 void sprite_layer_draw_all() {
+    GuestFrame frame(12);  // saved r13, r14 and pr
     constexpr uint32_t kApplyOffset = 0x0C122924;
     for (int32_t index = 0; index < load<int32_t>(kSpriteLayerCount); ++index) call_game(kApplyOffset, index);
 }
@@ -138,6 +144,7 @@ void gfx_set_color_u8x3(int32_t red, int32_t green, int32_t blue) {
 
 // 0 when the VMU/TA slot flag is clear, else -1.
 int32_t ta_check_idle() {
+    GuestFrame frame(4);  // pr
     constexpr uint32_t kSlotFlag = 0x0C032C38;
     return call_game<int32_t>(kSlotFlag) == 0 ? 0 : -1;
 }
@@ -146,6 +153,7 @@ int32_t ta_check_idle() {
 // (consecutive across the four) and the same word pair (value at `valueAddress`, zero) twice. The first three
 // vertices are flagged 0xE0000000, the last 0xF0000000 (end of strip). The empty hook is told where each ends.
 void ta_write_strip_vertex(uint32_t destination, uint32_t source, uint32_t valueAddress) {
+    GuestFrame frame(32);  // saved r8..r14 and pr
     constexpr uint32_t kHook = 0x0C0375AA;
     constexpr uint32_t kStripFlag = 0xE0000000, kEndFlag = 0xF0000000;
     constexpr uint32_t kVertexCount = 4;
@@ -299,6 +307,7 @@ void gfx_set_slot_position(uint32_t index, int32_t x, int32_t y) {
 // Clips the segment (a, b) against the near plane at the shared near distance (z at +8 of each point), moving the
 // end point that lies behind it onto the plane. Returns 0 when both points are behind it, else 1.
 int32_t gfx_clip_line_near(uint32_t a, uint32_t b) {
+    GuestFrame frame(12);  // saved r13, r14 and pr
     constexpr uint32_t kNearPlane = 0x0C20E19C, kClipOnPlane = 0x0C02D770;
     const float near = load<float>(kNearPlane);
     if (near > Float3(a).z()) {
@@ -337,6 +346,7 @@ void effect_draw_model(uint32_t effect) {
 // Applies pending render-state changes: bit 0 fog (density, table and colour), bit 1 a default state table,
 // bit 7 the palette. Each bit is cleared as it is handled.
 void gfx_apply_dirty_render_state() {
+    GuestFrame frame(8);  // saved r13 and pr
         constexpr uint32_t kDirtyFog = 0x01, kDirtyDefaults = 0x02, kDirtyPalette = 0x80;
     constexpr uint32_t kFloatPack = 0x0C028160, kApplyFogDensity = 0x0C028140, kSetFogTable = 0x0C028150;
     constexpr uint32_t kApplyFogColor = 0x0C028100, kApplyDefaults = 0x0C025C90, kPalFlush = 0x0C025880;
@@ -366,11 +376,14 @@ void gfx_compose_view_matrices() {
     constexpr uint32_t kStoreVector = 0x0C0289F0, kViewBuffer = 0x0C1AD650;
     constexpr uint32_t kScreenMatrix = 0x0C1AD538, kBuildScreen = 0x0C02B450, kLinesCore = 0x0C029420;
     constexpr uint32_t kBufferB = 0x0C1AD5D0, kBufferC = 0x0C1AD610, kLoadMatrix = 0x0C0290D0;
-    call_game(kStoreVector, kViewBuffer);
-    call_game(kBuildScreen, kScreenMatrix);
-    call_game(kLinesCore, kViewBuffer);
-    call_game(kStoreVector, kBufferB);
-    call_game(kStoreVector, kBufferC);
+    {
+        GuestFrame frame(12);  // saved r13, r14 and pr
+        call_game(kStoreVector, kViewBuffer);
+        call_game(kBuildScreen, kScreenMatrix);
+        call_game(kLinesCore, kViewBuffer);
+        call_game(kStoreVector, kBufferB);
+        call_game(kStoreVector, kBufferC);
+    }
     tail_call_game(kLoadMatrix, kViewBuffer);
 }
 
@@ -392,9 +405,12 @@ void sprite_layer_set_position(int32_t index, int32_t first, int32_t second, int
 // value on to the next stage.
 void sprite_layer_set_handler(int32_t index, uint32_t value) {
     constexpr uint32_t kNextStage = 0x0C026130;
-    if (index >= load<int32_t>(kSpriteLayerCount)) return;
-    if (sprite_layer_get_checked(index) == 0) return;
-    if (value != 0) SpriteLayerRecord(sprite_entry(index).layer()).set_handler(value);
+    {
+        GuestFrame frame(12);  // saved r13, r14 and pr
+        if (index >= load<int32_t>(kSpriteLayerCount)) return;
+        if (sprite_layer_get_checked(index) == 0) return;
+        if (value != 0) SpriteLayerRecord(sprite_entry(index).layer()).set_handler(value);
+    }
     tail_call_game(kNextStage, value);
 }
 

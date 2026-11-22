@@ -22,7 +22,7 @@ constexpr float kMinusZero = -0.0f;            // the original adds -0.0 to both
 
 }  // namespace
 
-// sub_0c06d42a @0C06D42A. The direction (dx, dz, -1) is kept in a stack vector; the angle is taken four times from
+// ai_face_selected @0C06D42A. The direction (dx, dz, -1) is kept in a stack vector; the angle is taken four times from
 // it (each time behind a test that its third component is negative, which it always is - when it is not, the
 // original takes the stack word after the vector instead, so the rewrite does too). The difference to the heading
 // is folded to its absolute value as a 16-bit number; below 8191 the heading becomes the angle.

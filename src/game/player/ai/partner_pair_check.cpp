@@ -10,7 +10,7 @@
 
 namespace vs2::game::player {
 
-// sub_0c06c6ec(player) -> 1 or 0. The context (r14) is the match context: +8 the match state, +40 the pair record,
+// ai_partner_pair_check(player) -> 1 or 0. The context (r14) is the match context: +8 the match state, +40 the pair record,
 // +56 the object table, +0x4C the teams, +0xC4 the players.
 int32_t partner_pair_check(uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 36;   // r9, r11..r13, pr and 16 bytes of locals

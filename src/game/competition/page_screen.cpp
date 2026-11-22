@@ -5,7 +5,7 @@
 #include "abi.h"
 #include "guest.h"
 
-namespace vs2::game::match {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kPlaySoundA = 0x0C11603E;         // snd_play_se_a(id)
@@ -58,7 +58,7 @@ bool confirm_pressed(uint32_t side) {
 
 }  // namespace
 
-// sub_0c08a298 @0C08A298: one tick of the opening phase. Plays the opening sound on the first tick, draws the title
+// screen_opening_phase_tick @0C08A298: one tick of the opening phase. Plays the opening sound on the first tick, draws the title
 // and lets the eight pages fade in (page n at timer - 20n, clamped to 0..160). The timer counts up to 360, where it
 // waits for the button of the options' side (side 2 in the modes above 1); the button, also earlier, sounds the
 // confirmation and jumps to 360 or, at 360, on to 361. From there two prompt sprites stay up and a sprite fades with
@@ -107,6 +107,6 @@ void opening_phase_tick(uint32_t screen, ContextPointer context) {
     }
 }
 
-}  // namespace vs2::game::match
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C08A298, screen_opening_phase_tick, game::match::opening_phase_tick)
+VS2_GAME_FUNCTION(0x0C08A298, screen_opening_phase_tick, game::competition::opening_phase_tick)

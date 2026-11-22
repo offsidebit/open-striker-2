@@ -43,7 +43,7 @@ constexpr int32_t kNoPlayer = -2;
 
 constexpr uint32_t kAlerts = 0x0C2CB0D0;  // one word per player number
 
-constexpr uint32_t kFindPlayer = 0x0C09DF30;  // sub_0c09df30(number): -2 when not found
+constexpr uint32_t kFindPlayer = 0x0C09DF30;  // ai_active_slot_index(number): -2 when not found
 
 uint32_t world(ContextPointer context) { return load<uint32_t>(context.address + kContextWorld); }
 
@@ -95,7 +95,7 @@ void choose_code(const TeamAi& ai, uint32_t team, ContextPointer context) {
 
 }  // namespace
 
-// sub_0c09d400 @0C09D400: sets the situation code: 1 when this team is the active one, 3 when one of its two
+// ai_update_situation_code @0C09D400: sets the situation code: 1 when this team is the active one, 3 when one of its two
 // players is found, 2 during a pass, otherwise from the shot state (0/6 without a shot, 2/4/5/6 by the shot's
 // offset); during a pass or a near shot it may raise an alert. Finally the pending word is dropped unless the action
 // still belongs to the team's first player or the world's first byte is 1.

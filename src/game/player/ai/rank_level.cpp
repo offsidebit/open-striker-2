@@ -22,11 +22,11 @@ constexpr uint32_t kClockElapsed = 48;
 constexpr uint32_t kPhaseDelays = 0x0C17B620; // words per match phase code: time before the level drops (halved)
 
 constexpr uint32_t kGoalClear = 0x0C0ACD7C;   // goal_is_clear_to_score()
-constexpr uint32_t kPhaseCode = 0x0C113164;   // sub_0c113164(): current match phase code
+constexpr uint32_t kPhaseCode = 0x0C113164;   // match_phase_stat_code(): current match phase code
 
 }  // namespace
 
-// sub_0c07c678: see the file comment. The level drops when the elapsed time has passed a threshold (half the phase
+// ai_adjusted_rank_level: see the file comment. The level drops when the elapsed time has passed a threshold (half the phase
 // delay plus 120 per possession point above 50% and 600 per goal of lead, at most 3), unless the team is in mode 3,
 // and only when the team leads by 2+, leads by 1 with 52%+ possession, or is level with 52%+ possession and a
 // non-zero row count. The result is clamped to 0..4.

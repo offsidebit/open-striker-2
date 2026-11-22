@@ -21,7 +21,7 @@ namespace {
 
 constexpr uint32_t kOffsetByAngle = 0x0C0A46E0;     // math_offset_point_by_angle(record, &x, &z, x, z, distance)
 constexpr uint32_t kCopyPoseAnimation = 0x0C0E0106; // player_copy_pose_animation(player, 0)
-constexpr uint32_t kSetSlot = 0x0C09CB96;           // sub_0c09cb96(record, slot); reads the context
+constexpr uint32_t kSetSlot = 0x0C09CB96;           // player_set_action_slot(record, slot); reads the context
 constexpr uint32_t kClearStateRecord = 0x0C09C840;  // player_clear_state_record(record)
 
 // Saved r8..r13 (24), fr15, pr and macl (12), then the two words math_offset_point_by_angle writes.

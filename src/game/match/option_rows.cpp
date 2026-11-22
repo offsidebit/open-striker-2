@@ -29,7 +29,7 @@ constexpr uint32_t kButton4Free = 0x0C1157E0;       // input_button_4_free(pad)
 constexpr uint32_t kPhaseStatCode = 0x0C113164;     // match_phase_stat_code()
 constexpr uint32_t kModeSettingC = 0x0C1131AE;      // match_mode_setting_c()
 constexpr uint32_t kModeSettingA = 0x0C1130EE;      // match_mode_setting_a()
-constexpr uint32_t kStoreModeSettingA = 0x0C113272; // sub_0c113272(value): stores what match_mode_setting_a reads
+constexpr uint32_t kStoreModeSettingA = 0x0C113272; // player_record_phase_value(value): stores what match_mode_setting_a reads
 
 constexpr uint32_t kRowLocks = 0x0C1A0660;          // per row: pointer to 7 s8 fixed values by mode index, or 0
 constexpr int8_t kUnlocked = -1;

@@ -71,7 +71,7 @@ void bounce_text_step() {
     call_game(kPutStringBlock, kString, kTextBuffer, steady ? 0u : 20u, 0u);
 }
 
-// sub_0c10b816: the same text block growing in instead (callers use one or
+// match_grow_text_step: the same text block growing in instead (callers use one or
 // the other). Up to frame 6 the shown frame is twice the frame and the
 // offset half of it; up to frame 20 they are frame + 6 and frame / 3 (the
 // game's float division), the block counting as settled from frame 14. The
@@ -291,7 +291,7 @@ void vmu_timeline_frame() {
     constexpr uint32_t kFrameBytes = 36;              // six saved registers, pr and two words of locals
     constexpr uint32_t kTimelineEntry = 0x0C35DEBA;   // u8: the current timeline entry
     constexpr uint32_t kTimeline = 0x0C17B5F8;        // two bytes per entry: start frame, first row
-    constexpr uint32_t kDrawBlock = 0x0C10C73E;       // sub_0c10c73e(block, buffer, size, flag)
+    constexpr uint32_t kDrawBlock = 0x0C10C73E;       // vmu_screen_dissolve(block, buffer, size, flag)
     constexpr int32_t kRestart = 360, kClosingStart = 278, kGrowStart = 283, kOpenStart = 307;
     constexpr int32_t kCounterRestart = 346, kCounterHeld = 312, kEntryLast = 5;
     constexpr int32_t kScrollInEnd = 5, kScrollOutStart = 268;

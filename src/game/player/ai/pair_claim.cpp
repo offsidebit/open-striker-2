@@ -31,7 +31,7 @@ constexpr uint32_t kSideThreshold = 124;          // s8
 
 }  // namespace
 
-// sub_0c064e28 @0C064E28: returns 0 (no decision), 1 or 2. `first` and `second` are player records.
+// ai_claim_decision @0C064E28: returns 0 (no decision), 1 or 2. `first` and `second` are player records.
 int32_t claim_decision(uint32_t first, uint32_t second, ContextPointer context) {
     constexpr int32_t kNarrow = 8191, kWide = 24575;
     constexpr uint32_t kClassMask = 0xC;

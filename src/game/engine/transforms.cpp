@@ -37,6 +37,7 @@ constexpr uint32_t kMultiMode = 0x80;
 // matching hook addresses in the GBR-relative block.
 void update_object_transforms() {
     if (load<int32_t>(kModeWord) > 0) {
+        GuestFrame frame(12);  // saved r13, r14 and pr
         uint32_t record = kRecords;
         for (int i = 0; i < kRecordCount; ++i, record += kRecordSize) {
             if (load<int32_t>(record) <= 0) continue;
@@ -49,6 +50,7 @@ void update_object_transforms() {
         store<uint32_t>(g_cpu.gbr + kGbrHookB, kMultiHookB);
         store<uint32_t>(g_cpu.gbr + kGbrMode, kMultiMode);
     } else {
+        GuestFrame frame(4);  // pr
         call_game<void>(kTransformDirection, kRecords + kDirectionInOffset, kRecords + kDirectionOutOffset);
         store<uint32_t>(g_cpu.gbr + kGbrHookA, kSingleHookA);
         store<uint32_t>(g_cpu.gbr + kGbrHookB, kSingleHookB);

@@ -134,7 +134,7 @@ void player_request_pair_restart(uint32_t first_index, uint32_t second_index, Co
 // by the match state's word +176). With option byte +9 equal to 2, codes 24 and 25 use the table 0x0C1395E0 instead
 // when the active player's side entry of the options (36-byte entries from +36) has byte +8 equal to 16 and a
 // non-zero byte +24, and the player's byte +12 is 7 modulo 11. A pending action 180 at (0, 0) follows; then
-// sub_0c0e1816 fills the player list of the player's team (+240) from the player's position, 3 entries on odd match
+// player_collect_team_neighbours fills the player list of the player's team (+240) from the player's position, 3 entries on odd match
 // ticks and 4 on even ones, and every listed player after the first gets the ball request (0, 30, 3) on its +0xD00
 // record. Returns 1.
 int32_t player_request_action_with_mates(uint32_t code, ContextPointer context) {
@@ -148,7 +148,7 @@ int32_t player_request_action_with_mates(uint32_t code, ContextPointer context) 
     constexpr uint32_t kPlayerTeam = 3328, kPlayerNumber = 12, kPlayerSide = 14, kPlayerX = 1136, kPlayerZ = 1144;
     constexpr uint32_t kTeamNeighbours = 240;  // words in the team record: player indices
     constexpr uint32_t kSetPendingAction = 0x0C0B96DC, kRequestWithBit = 0x0C0B5A7E;
-    constexpr uint32_t kCollectNeighbours = 0x0C0E1816;  // sub_0c0e1816(count, side, flag, x, z)
+    constexpr uint32_t kCollectNeighbours = 0x0C0E1816;  // player_collect_team_neighbours(count, side, flag, x, z)
     constexpr uint32_t kCode24 = 24, kCode25 = 25, kCode26 = 26, kCode27 = 27, kCode28 = 28;
     constexpr uint32_t kTable24 = 0x0C138A60, kTable25And27 = 0x0C138AB0, kTable26 = 0x0C139590, kTable28 = 0x0C139E00;
     constexpr uint32_t kTableSpecial = 0x0C1395E0;

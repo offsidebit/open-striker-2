@@ -25,7 +25,7 @@ uint32_t float_to_unsigned(float value) {
 
 }  // namespace
 
-// sub_0c0be244: while the match runs (not paused through 0C2D82B0, the scene
+// match_update_stadium_objects: while the match runs (not paused through 0C2D82B0, the scene
 // switch 0C2DCEBC not 1, the state's word at +0x4C set) and a stadium mode
 // record is present (+0x20), runs sub_0c0959b8 when the context's word at
 // +0x6C is set, then sub_0c091d94 on the first n objects of the table at
@@ -38,8 +38,8 @@ void update_stadium_objects(ContextPointer context) {
     constexpr uint32_t kStateRunning = 0x4C;         // word of the match state
     constexpr uint32_t kModePointer = 0x20;          // context word: points at the stadium mode byte
     constexpr uint32_t kBallFlag = 0x6C;             // context word
-    constexpr uint32_t kBallTick = 0x0C0959B8;       // sub_0c0959b8(context)
-    constexpr uint32_t kObjectUpdate = 0x0C091D94;   // sub_0c091d94(context, object)
+    constexpr uint32_t kBallTick = 0x0C0959B8;       // player_step_feet_and_particles(context)
+    constexpr uint32_t kObjectUpdate = 0x0C091D94;   // stadium_object_update(context, object)
     constexpr uint32_t kObjects = 0x0C2E42A8;        // table of object pointers
     constexpr uint32_t kGroupCounts = 0x0C17AA7E;    // s8 per mode from 4: number of groups of three
     constexpr uint32_t kFlagSource = 0x0C2E4718, kFlagCopy = 0x0C2E4719;

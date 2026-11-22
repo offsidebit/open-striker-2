@@ -46,13 +46,13 @@ constexpr int32_t kSpecialId = 506;
 
 constexpr uint32_t kMotionFlags = 0x0C12BF13;  // byte +3 of the 4-byte motion table entries
 constexpr uint8_t kMotionNoReposition = 0x40;
-constexpr uint32_t kNeighbourActive = 0x0C067F06;  // sub_0c067f06(ai, player) -> 1 when a neighbour is active
+constexpr uint32_t kNeighbourActive = 0x0C067F06;  // ai_group_has_ready_player(ai, player) -> 1 when a neighbour is active
 
 bool side_matches(int32_t value, int32_t side) { return value == kNone || value == side; }
 
 }  // namespace
 
-// sub_0c06d860 @0C06D860: 1 when the player should reposition, else 0.
+// ai_should_reposition @0C06D860: 1 when the player should reposition, else 0.
 int32_t should_reposition(uint32_t ai, uint32_t player, ContextPointer context) {
     constexpr float kNearWindow = 6.0f;
     constexpr int32_t kMinCount = 8;

@@ -22,9 +22,9 @@ namespace vs2::game::player {
 // runs sub_0c0f5a9c.
 void ai_record_set_depth(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 12;  // r13, pr and a slot
-    constexpr uint32_t kRoutineA = 0x0C0F5F84;  // sub_0c0f5f84(record, player) -> zero to set the flag
-    constexpr uint32_t kRoutineB = 0x0C0F5CBA;  // sub_0c0f5cba(record, player)
-    constexpr uint32_t kRoutineC = 0x0C0F5A9C;  // sub_0c0f5a9c(record, player)
+    constexpr uint32_t kRoutineA = 0x0C0F5F84;  // shot_apply_post_aim(record, player) -> zero to set the flag
+    constexpr uint32_t kRoutineB = 0x0C0F5CBA;  // shot_adjust_aim(record, player)
+    constexpr uint32_t kRoutineC = 0x0C0F5A9C;  // shot_choose_aim(record, player)
     constexpr uint32_t kPlayerSide = 0x0E, kPlayerObject = 0x44;  // s8, s16
     constexpr uint32_t kPlayerAi = 0xD00;
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;

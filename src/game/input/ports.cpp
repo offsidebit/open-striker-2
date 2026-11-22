@@ -50,13 +50,18 @@ bool take_lock() {
 }  // namespace
 
 // Calls maple_get_request_entry and returns its result.
-uint32_t touch_request_entry(uint32_t index) { return call_game<uint32_t>(kGetRequestEntry, index); }
+uint32_t touch_request_entry(uint32_t index) {
+    GuestFrame frame(4);  // pr
+    return call_game<uint32_t>(kGetRequestEntry, index);
+}
 
 // True when the port slot's entry is valid (first byte nonzero) and the
 // request entry's first word has bit 1 set.
 int port_is_ready(uint32_t slot) {
     const uint32_t port = load<uint32_t>(kPortIndexTable + 4 * slot);
+    GuestFrame frame(12);  // saved r14, pr and a local word: the port entry
     const uint32_t entry = call_game<uint32_t>(kGetPortEntry, port);
+    store<uint32_t>(frame[0], entry);
     const uint32_t request = call_game<uint32_t>(kGetRequestEntry, port);
     if (load<int8_t>(entry) == 0) return 0;
     return (load<uint32_t>(request) & 2) != 0 ? 1 : 0;
@@ -66,8 +71,11 @@ int port_is_ready(uint32_t slot) {
 // (0x0C03D8F4) reports 0.
 int port_can_start(uint32_t slot) {
     const uint32_t port = load<uint32_t>(kPortIndexTable + 4 * slot);
+    GuestFrame frame(16);  // saved r14, pr and two local words: the request entry (+0), the port entry (+4)
     const uint32_t entry = call_game<uint32_t>(kGetPortEntry, port);
+    store<uint32_t>(frame[4], entry);
     const uint32_t request = call_game<uint32_t>(kGetRequestEntry, port);
+    store<uint32_t>(frame[0], request);
     if (load<int8_t>(entry) == 0) return 0;
     if (call_game<uint32_t>(kTryClaimPort, port) != 0) return 0;
     return (load<uint32_t>(request) & 2) != 0 ? 1 : 0;
@@ -81,6 +89,8 @@ uint32_t port_info_record(uint32_t slot) { return slot * kPortInfoStride + kPort
 // of byte2), bytes at +6 (bits 6-7 of byte3) and +7 (bit 5 of byte3).
 // Returns 0, or -1 when the device returns no data.
 int port_read_info(uint32_t output_address, uint32_t port) {
+    GuestFrame frame(12);  // saved r14, pr and a local word: the port
+    store<uint32_t>(frame[0], port);
     const uint32_t data_address = call_game<uint32_t>(kDeviceGetData, port, 4u);
     if (data_address == 0) return -1;
     const DeviceInfoRecord output(output_address);
@@ -103,7 +113,7 @@ int check_ready() {
         return kErrorDmaActive;
     }
     if (!take_lock()) {
-        GuestFrame frame(4);
+        GuestFrame frame(8);  // pr and the pushed message
         store<uint32_t>(frame[0], kBusyMessage);
         call_game<void>(kReportError, context.address());
         return kErrorLockBusy;
@@ -113,7 +123,7 @@ int check_ready() {
 
 // Sends Maple command 1 with no arguments; returns the sender's result.
 uint32_t send_command_1(uint32_t port) {
-    GuestFrame frame(8);
+    GuestFrame frame(12);  // pr and the two pushed zero words
     store<uint32_t>(frame[0], 0);
     store<uint32_t>(frame[4], 0);
     return call_game<uint32_t>(kSendCommand, port, 1u, 0u, 0u);
@@ -121,7 +131,7 @@ uint32_t send_command_1(uint32_t port) {
 
 // Sends Maple command 9 with a single argument word (passed by pointer).
 uint32_t send_command_9(uint32_t port, uint32_t argument) {
-    GuestFrame frame(12);
+    GuestFrame frame(16);  // pr, the argument word and the two pushed zero words
     store<uint32_t>(frame[0], 0);
     store<uint32_t>(frame[4], 0);
     store<uint32_t>(frame[8], argument);
@@ -141,7 +151,7 @@ void dma_start_frame() {
     const MapleContext context = MapleContext::current();
     MapleDmaState(context.dma_state()).set_command_buffer(buffer);
     MapleDmaState(context.dma_state()).set_enable(1);
-    GuestFrame frame(12);
+    GuestFrame frame(24);  // saved r13, r14 and pr, the word at +8 whose address is passed, two pushed zero words
     store<uint32_t>(frame[0], 0);
     store<uint32_t>(frame[4], 0);
     store<uint32_t>(frame[8], 1);

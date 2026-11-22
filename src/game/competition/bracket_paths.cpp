@@ -5,7 +5,7 @@
 #include "abi.h"
 #include "guest.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
@@ -43,7 +43,7 @@ int32_t mirrored_x(uint32_t piece) {
 
 }  // namespace
 
-// sub_0c088fb8 @0C088FB8(round, cell, lit, layout, opacity): draws the path of `cell` in `round` - the pieces of the
+// bracket_draw_path @0C088FB8(round, cell, lit, layout, opacity): draws the path of `cell` in `round` - the pieces of the
 // round's list for the cell's parity - at `opacity`, lit or plain. Cells from 8 >> round on (1 from round 3) are in
 // the right half and drawn mirrored.
 void draw_bracket_path(int32_t round, int32_t cell, uint32_t lit, uint32_t layout, float opacity) {
@@ -83,6 +83,6 @@ void draw_bracket_path(int32_t round, int32_t cell, uint32_t lit, uint32_t layou
     }
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C088FB8, bracket_draw_path, game::player::draw_bracket_path)
+VS2_GAME_FUNCTION(0x0C088FB8, bracket_draw_path, game::competition::draw_bracket_path)

@@ -27,10 +27,10 @@ constexpr uint32_t kSlotStride = 0x40;
 constexpr uint32_t kSlotA = 19, kSlotB = 18;
 
 constexpr uint32_t kCopyPosition = 0x0C109950;     // vec_copy_xyz_0x30(record, &x, &y, &z): copies +0x30..+0x38
-constexpr uint32_t kPushPosition = 0x0C070C16;     // sub_0c070c16(ring, x, y, z): new ring entry at the point
+constexpr uint32_t kPushPosition = 0x0C070C16;     // match_ring_begin_at_point(ring, x, y, z): new ring entry at the point
 constexpr uint32_t kEventClear = 0x0C0711A0;       // match_event_clear(ring, owner)
-constexpr uint32_t kBlend = 0x0C0DA884;            // sub_0c0da884(player, flags, value)
-constexpr uint32_t kPairOffset = 0x0C07BCC0;       // sub_0c07bcc0(player, pair, &x, &y, &z (on the stack))
+constexpr uint32_t kBlend = 0x0C0DA884;            // player_probe_pose(player, flags, value)
+constexpr uint32_t kPairOffset = 0x0C07BCC0;       // ai_pair_midpoint3(player, pair, &x, &y, &z (on the stack))
 
 constexpr float kHalf = 0.5f;
 
@@ -56,7 +56,7 @@ void push_and_finish(ContextPointer context, uint32_t record, uint32_t object, f
 
 }  // namespace
 
-// sub_0c067618: like restart_ring_at_midpoint, after running the blend helper
+// match_restart_ring_weighted: like restart_ring_at_midpoint, after running the blend helper
 // on `object` with flags 0x840000. With a positive weight (capped at 1) the
 // point moves from the midpoint towards a second point: the pair-0 offset of
 // `object` (sub_0c07bcc0, writing slot B's locals; it leaves them unchanged
@@ -88,7 +88,7 @@ void restart_ring_weighted(ContextPointer context, uint32_t record, uint32_t obj
     push_and_finish(context, record, object, x, y, z);
 }
 
-// sub_0c067c40: runs the blend helper on `object` with flags 0x2200, then
+// match_blend_and_compare_slots: runs the blend helper on `object` with flags 0x2200, then
 // tells whether the second float of the source player's slot 21 (+0x34) is
 // greater than that of slot 20.
 int32_t blend_and_compare_slots(ContextPointer context, uint32_t /*unused*/, uint32_t object) {

@@ -38,7 +38,7 @@ constexpr uint32_t kOutChosen = 204;   // word in the output record: last chosen
 constexpr uint32_t kOutTargets = 8;    // word per slot: chosen target
 constexpr uint32_t kOutPreferred = 16;  // word per slot: preferred player confirmed
 
-constexpr uint32_t kResolveTarget = 0x0C0E41D4;  // sub_0c0e41d4(target, fallback)
+constexpr uint32_t kResolveTarget = 0x0C0E41D4;  // player_pick_pair_best(target, fallback)
 constexpr uint32_t kFindNearest = 0x0C0E1B1A;    // team_find_nearest_excl1(slot, side, 0, x, z)
 constexpr uint32_t kRoleCheck = 0x0C0E4B7C;      // player_role_check_0x11(player)
 constexpr uint32_t kPickPreferred = 0x0C0E40D4;  // player_pick_preferred(target, preferred)
@@ -49,7 +49,7 @@ uint32_t player_of(ContextPointer context, int32_t number) {
 
 }  // namespace
 
-// sub_0c096aa2 @0C096AA2: chooses the target of a slot for the given action code (23..27 have their own rules).
+// ai_choose_slot_target @0C096AA2: chooses the target of a slot for the given action code (23..27 have their own rules).
 // Returns 1 when a target was stored in the output's per-slot table, 0 otherwise.
 int32_t choose_slot_target(uint32_t out, uint32_t slotIndex, int32_t code, ContextPointer context) {
     GuestFrame frame(36);  // six saved registers, the return address and two local words
@@ -137,7 +137,7 @@ constexpr uint32_t kRequestOwnGroup = 28;    // word in the request: slot whose 
 constexpr uint32_t kRequestOtherGroup = 36;  // word: slot whose group is evaluated
 constexpr uint32_t kRequestReference = 80;   // word: reference player number
 
-constexpr uint32_t kInRange = 0x0C1099AA;     // sub_0c1099aa(handle, x, z, refX, refZ, 0, 10, 5)
+constexpr uint32_t kInRange = 0x0C1099AA;     // math_point_in_view_band(handle, x, z, refX, refZ, 0, 10, 5)
 constexpr uint32_t kField78Active = 0x0C0E52C2;  // player_get_field78_active(sub-record)
 
 uint32_t slot_record(ContextPointer context, uint32_t byteOffset) {
@@ -153,7 +153,7 @@ void clear_group_flags(uint32_t group, ContextPointer context) {
 
 }  // namespace
 
-// sub_0c096d30 @0C096D30: in match mode 6 clears the flag of every player of the first two slots' groups. Otherwise
+// ai_update_group_flags @0C096D30: in match mode 6 clears the flag of every player of the first two slots' groups. Otherwise
 // it clears the flags of the request's own group and sets the flag of each player of the other group that is in a
 // forced state, is not faster than 11.2 and within range of the reference player, or whose field-78 code is 8 or 10.
 void update_group_flags(uint32_t request, ContextPointer context) {

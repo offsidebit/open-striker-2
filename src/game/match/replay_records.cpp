@@ -138,7 +138,7 @@ uint32_t replay_read_kind4_record(ContextPointer context, int32_t frame) {
 // crosswise, as the game does: the +8 record's slot (0C29DD34) to the world's
 // owner word +0x38A8 and the world's owner (0C29DD38) to the +8 record's +0x50.
 void replay_restore_ball(ContextPointer context, uint32_t new_track) {
-    constexpr uint32_t kBeginTrack = 0x0C070E30;        // sub_0c070e30(world, x, y, z)
+    constexpr uint32_t kBeginTrack = 0x0C070E30;        // match_begin_event_track(world, x, y, z)
     constexpr uint32_t kSetPosition = 0x0C071FE2;       // match_event_set_position(world, x, y, z)
     constexpr uint32_t kSavedPosition = 0x0C29DD28;     // three floats
     constexpr uint32_t kFrameRecord8Slot = 0x0C29DD34, kFrameWorldOwner = 0x0C29DD38;

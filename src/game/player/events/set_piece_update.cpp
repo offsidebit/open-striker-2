@@ -76,7 +76,7 @@ constexpr float kWideX = 26.25f;
 
 }  // namespace
 
-// sub_0c0f2a88 @0C0F2A88: updates the set-piece scan record `scan` (fields as in player_pair_nearest_players).
+// set_piece_update_actions @0C0F2A88: updates the set-piece scan record `scan` (fields as in player_pair_nearest_players).
 // The wanted spot is limited to the pitch (|x| 52, |z| 33.5; a spot in the corner zone beyond |x| 47.06 is moved to
 // x = +-48.06), stored, and the distance and heading from the taker's spot to the team's target point are recorded.
 // For a team of the first kind the spot is classified against the goal-line corners and the pitch zones and, by

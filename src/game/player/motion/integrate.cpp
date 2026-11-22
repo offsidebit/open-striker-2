@@ -61,7 +61,7 @@ void store_signed_result(uint32_t record, uint32_t row) {
 
 }  // namespace
 
-// sub_0c0b12b2 @0C0B12B2: re-evaluates the record when its value at +140 exceeds the profile's limit (+64) or
+// player_evaluate_motion @0C0B12B2: re-evaluates the record when its value at +140 exceeds the profile's limit (+64) or
 // `force` is non-zero. Without `force` the row's scale is first multiplied by limit / value. The results are
 //   +208 = (B48 * s + B52) * s + B56     +140 = (B0 * s + B4) * s + B8
 //   +144 = trunc(B12 * s + B16)          +152 = B20 * s + B24
@@ -89,7 +89,7 @@ void evaluate_motion(uint32_t record, uint32_t force) {
     }
 }
 
-// sub_0c0b145a @0C0B145A: fills the motion record's current 44-byte row (selected by byte +132) with a starting
+// player_start_motion_row @0C0B145A: fills the motion record's current 44-byte row (selected by byte +132) with a starting
 // pose, then marks it consumed. Returns 1 when the follow-up update (sub_0c0b34cc) ran for a normal case and
 // 0 when the row was set from a profile pose or the record is in one of the excluded configurations.
 //   * Row byte +37 == 6: pose from the record's row for the player's slot (+14): floats +12 and +16 of that row.
@@ -113,7 +113,7 @@ int32_t start_motion_row(uint32_t record, uint32_t player, ContextPointer contex
     constexpr uint32_t kStateKind = 10;
     constexpr uint8_t kStateKindSpecial = 5;
     constexpr uint32_t kDistanceFunction = 0x0C0B13A8;  // ball_dist_to_point(record)
-    constexpr uint32_t kUpdateFunction = 0x0C0B34CC;    // sub_0c0b34cc(record, player)
+    constexpr uint32_t kUpdateFunction = 0x0C0B34CC;    // ball_motion_row_followup_update(record, player)
     constexpr int8_t kConsumed = -2;
 
     SavedMacl saved_macl;
@@ -156,7 +156,7 @@ int32_t start_motion_row(uint32_t record, uint32_t player, ContextPointer contex
 }
 
 
-// sub_0c0b0f30 @0C0B0F30: verdict on the motion record's current row for player `other`: 1 (go), -1 (hold) or, for
+// player_motion_row_verdict @0C0B0F30: verdict on the motion record's current row for player `other`: 1 (go), -1 (hold) or, for
 // the special profiles, the team-mark sign. `record` is the motion record of the functions above; the row is the
 // 44-byte row selected by byte +132.
 //   * Mode byte +236 == 2: 1 unless the entry code is blocked.
@@ -222,14 +222,14 @@ int32_t row_verdict(uint32_t record, uint32_t other, ContextPointer context) {
 }
 
 
-// sub_0c0b1110 @0C0B1110: one motion step: for the ramp profile the row's scale is first clamped into
+// player_advance_motion @0C0B1110: one motion step: for the ramp profile the row's scale is first clamped into
 // [B68, 1.1 * B72]; then the profile is evaluated like evaluate_motion does. For player actions of kind 12 or 16 the
 // signed byte at +174 is refreshed from row_verdict before the signed result is stored. Finally, when the mode
 // byte (+236) is set, the row is the pose row or the flag bytes +281/+282 read 1 and 2, the heading word (+148)
 // is moved back by the profile's third polynomial.
 void advance_motion(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kRampProfile = 0x0C137524;
-    constexpr uint32_t kRowVerdict = 0x0C0B0F30;   // sub_0c0b0f30(record, player)
+    constexpr uint32_t kRowVerdict = 0x0C0B0F30;   // player_motion_row_verdict(record, player)
     constexpr uint32_t kContextKinds = 56;      // word: address of the object table (one word per object)
     constexpr uint32_t kPlayerCode = 68;           // s16
     constexpr uint32_t kKindCode = 100;            // word
@@ -278,7 +278,7 @@ void advance_motion(uint32_t record, uint32_t player, ContextPointer context) {
 }
 
 
-// sub_0c0b1c30 @0C0B1C30: counts consecutive checks in which the side's lane byte (+60 while the player is on the
+// player_count_lane_settled @0C0B1C30: counts consecutive checks in which the side's lane byte (+60 while the player is on the
 // positive x half, else +61) equals 3 both now and for the position shifted 4 side units along x: byte +289 of the
 // motion record counts them and the third one reports the player's slot (+14) to the score text routine (a tail
 // call). Any miss resets the counter.
@@ -316,7 +316,7 @@ void count_settled(uint32_t record, uint32_t player, ContextPointer context) {
 }
 
 
-// sub_0c0b0570 @0C0B0570: starts the motion record's second row (index 2) with `mode` (stored at +173): the row gets
+// player_start_second_motion_row @0C0B0570: starts the motion record's second row (index 2) with `mode` (stored at +173): the row gets
 // kind 3, scale 7.0 and, for mode 2, the side's mark byte (+796) and a begin-record call; the heading word (+148)
 // is the side's angle (+112) plus a quarter-turn-ish offset of +-88 degrees (the sign from player flag bit 1) and is
 // handed to the predicted-position routine. The profile is then the ramp profile, evaluated as in evaluate_motion

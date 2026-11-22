@@ -186,7 +186,7 @@ void update_target_pose(ContextPointer context, uint32_t subjectAddress) {
 // ball is more than one unit high its height is followed at 0.2 of it (0.12
 // beyond z = -31); otherwise at height 0.
 void follow_ball(ContextPointer context, uint32_t record) {
-    constexpr uint32_t kUpdate = 0x0C079CB4;            // sub_0c079cb4(record)
+    constexpr uint32_t kUpdate = 0x0C079CB4;            // player_ease_motion_offsets(record)
     constexpr uint32_t kSetPosition = 0x0C079B6A;       // player_set_position(record, x, y, z)
     constexpr uint32_t kOffsetX = 0x90, kOffsetY = 0x94, kOffsetZ = 0x98;
     constexpr float kHeightFollow = 0x1.999998p-3f;     // 0.2 as the game stores it (0x3E4CCCCC)

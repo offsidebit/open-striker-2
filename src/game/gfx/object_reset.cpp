@@ -15,7 +15,7 @@ void obj_reset_keep_header(uint32_t record) {
     constexpr uint32_t kRecordBytes = 4096;
     constexpr uint32_t kFillWords = 0x0C10CD8E;          // mem_fill_u32(destination, value, bytes)
     constexpr uint32_t kAnimSet = 0x0C0DA4E0;            // player_anim_set_0c0da4e0(record, anim, flags, a, b)
-    constexpr uint32_t kSetupVectors = 0x0C0DA3DC;       // sub_0c0da3dc(record)
+    constexpr uint32_t kSetupVectors = 0x0C0DA3DC;       // player_pose_record_init(record)
     constexpr uint32_t kIndex = 12;                      // s8
     constexpr uint32_t kIndexBlock = 100, kIndexBlocks = 0x0C2CB198;
     constexpr int kIndexBlockShift = 11;                 // 2048-byte blocks

@@ -48,7 +48,7 @@ constexpr uint32_t kPassRadiusA = 12, kPassRadiusB = 16;
 constexpr uint32_t kCopyContextPoint = 0x0C068958;  // ai_copy_context_point(out, key, player)
 constexpr uint32_t kStepsUntilEntry = 0x0C0686AE;   // ai_steps_until_entry(record, player) -> steps
 constexpr uint32_t kTrackPoint = 0x0C071E08;        // match_track_point(world, index, out) -> 0 when none
-constexpr uint32_t kTactics = 0x0C0E2988;           // sub_0c0e2988(profile, target, 1, out, pushed point)
+constexpr uint32_t kTactics = 0x0C0E2988;           // ai_project_action_points(profile, target, 1, out, pushed point)
 
 constexpr float kTinySquare = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
 constexpr float kNegativeZero = -0.0f;          // (0x80000000) added to both deltas, as the original does

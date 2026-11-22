@@ -11,12 +11,12 @@ constexpr uint32_t kScale = 124;   // float, 1.0 after the clear
 constexpr uint32_t kPhase = 14;    // byte
 constexpr uint32_t kFlag = 9;      // byte
 
-constexpr uint32_t kClearState = 0x0C09C840;  // sub_0c09c840(record)
-constexpr uint32_t kSetSlot = 0x0C09CB96;     // sub_0c09cb96(record, slot); also reads the context (r14)
+constexpr uint32_t kClearState = 0x0C09C840;  // player_clear_state_record(record)
+constexpr uint32_t kSetSlot = 0x0C09CB96;     // player_set_action_slot(record, slot); also reads the context (r14)
 
 }  // namespace
 
-// sub_0c09c840 @0C09C840: clears the record (bytes 8..23, 32..35, 44..47, 60..62, 68, 80, 81, 88, 100..102 and
+// player_clear_state_record @0C09C840: clears the record (bytes 8..23, 32..35, 44..47, 60..62, 68, 80, 81, 88, 100..102 and
 // 154..157; halfwords 120 and 152; words and floats elsewhere) and sets the scale at +124 to 1.0.
 void clear_player_state(uint32_t record) {
     constexpr uint32_t kWords[] = {104, 96, 92, 84, 76, 72, 64, 56, 52, 48,
@@ -32,7 +32,7 @@ void clear_player_state(uint32_t record) {
     for (const uint32_t offset : kFloats) store<float>(record + offset, 0.0f);
 }
 
-// sub_0c09cb68 @0C09CB68: clears the record, puts it in slot 11, then sets phase 2 and flag 1.
+// player_init_state_record @0C09CB68: clears the record, puts it in slot 11, then sets phase 2 and flag 1.
 void init_player_state(uint32_t record) {
     constexpr int32_t kInitialSlot = 11;
     constexpr uint8_t kInitialPhase = 2, kInitialFlag = 1;

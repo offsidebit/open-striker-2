@@ -9,7 +9,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kDistanceBand = 0x0C1003FC;  // player_distance_band(record, distance) -> 0..3
-constexpr uint32_t kOwnerCheck = 0x0C0E33BE;    // sub_0c0e33be(player, 3) -> non-zero / zero
+constexpr uint32_t kOwnerCheck = 0x0C0E33BE;    // ai_point_is_free_lane(player, 3) -> non-zero / zero
 
 // Team record fields.
 constexpr uint32_t kOtherSide = 1;           // s8: index into MatchContext::team of the opposing team

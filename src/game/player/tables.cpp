@@ -11,7 +11,7 @@ namespace vs2::game::player {
 // A signed byte of one of eight 11-wide tables, as a float. `kind` selects the table (0..3), `row` the row: rows below
 // 24 live in the first group of tables, the others (row - 24) in the second; `column` is the offset inside the row.
 // Unknown kinds give 0. The tables are plain byte arrays in the game data.
-float sub_0c0c96ea(uint32_t kind, uint32_t row, uint32_t column) {
+float table_byte_as_float(uint32_t kind, uint32_t row, uint32_t column) {
     constexpr int32_t kRowsInFirstGroup = 24;
     constexpr int32_t kRowWidth = 11;
     // Base addresses per kind 0, 1, 2, 3 for the first and the second group of rows.
@@ -38,7 +38,7 @@ float sub_0c0c96ea(uint32_t kind, uint32_t row, uint32_t column) {
 // position of its team (float +72 of the team record scaled by 52.614...). The speed is 50 up to a distance of 10, then
 // a ramp (4 per unit, centred on 15) to 15, a ramp of 2 per unit (centred on 20) to 20, one centred on 25 to 25, and 90
 // beyond.
-void sub_0c0f742c(uint32_t record, uint32_t player, ContextPointer context) {
+void set_speed_by_distance(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kRecordPending = 16, kRecordDistance = 64, kRecordSpeed = 72;
     constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144, kPlayerSide = 14;
     constexpr uint32_t kTeamScale = 72;
@@ -82,7 +82,7 @@ void sub_0c0f742c(uint32_t record, uint32_t player, ContextPointer context) {
 // 2, 22: 6; 0: 8; 9: 10; 15: 12; otherwise 2 when byte +17 is 2, else 0) and indexes each table row; entries equal to
 // 0xFFFF leave the slot alone. Nothing happens for a player whose byte +13 is set, or whose bytes +16 and +14 match
 // the pair kept at +34/+35 of the record the context has at +12.
-void sub_0c0e0106(uint32_t player, ContextPointer context) {
+void copy_pose_animation(uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerFlag = 13, kPlayerSide = 14, kPlayerPose = 16, kPlayerKind = 17;
     constexpr uint32_t kCtxPair = 12, kPairPose = 34, kPairSide = 35;
     constexpr uint32_t kSlotBase = 3332;
@@ -128,7 +128,7 @@ void sub_0c0e0106(uint32_t player, ContextPointer context) {
 // +3382, +3420 and +3458 (only for a player whose byte +13 is zero), skipping slots that hold 0xFFFF. Does nothing for
 // a player whose flag byte +83 has bit 4 set, or whose bytes +16 and +14 match the pair at +34/+35 of the context's
 // record at +12.
-void sub_0c0e0234(uint32_t player, ContextPointer context) {
+void start_state_clip(uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerFlags = 83, kPlayerSide = 14, kPlayerPose = 16, kPlayerClipBits = 17,
                        kPlayerClipByte = 18, kPlayerStyle = 13;
     constexpr uint32_t kCtxPair = 12, kPairPose = 34, kPairSide = 35, kCtxModeRecord = 52, kCtxTeams = 76;
@@ -193,7 +193,7 @@ void sub_0c0e0234(uint32_t player, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0C96EA, player_table_byte_as_float, game::player::sub_0c0c96ea)
-VS2_GAME_FUNCTION(0x0C0F742C, player_set_speed_by_distance, game::player::sub_0c0f742c)
-VS2_GAME_FUNCTION(0x0C0E0106, player_copy_pose_animation, game::player::sub_0c0e0106)
-VS2_GAME_FUNCTION(0x0C0E0234, player_start_state_clip, game::player::sub_0c0e0234)
+VS2_GAME_FUNCTION(0x0C0C96EA, player_table_byte_as_float, game::player::table_byte_as_float)
+VS2_GAME_FUNCTION(0x0C0F742C, player_set_speed_by_distance, game::player::set_speed_by_distance)
+VS2_GAME_FUNCTION(0x0C0E0106, player_copy_pose_animation, game::player::copy_pose_animation)
+VS2_GAME_FUNCTION(0x0C0E0234, player_start_state_clip, game::player::start_state_clip)

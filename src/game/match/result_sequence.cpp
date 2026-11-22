@@ -157,7 +157,7 @@ void result_jingle_step(ContextPointer context) {
 // corners (1), starts the state clip of the 22 players, runs replay_prepare_goal_replays and sub_0c0d2ab8 on the motion
 // record, sets the step timer to 65 and goes straight on to the next step.
 void result_table_step(ContextPointer context) {
-    constexpr uint32_t kOnceRoutine = 0x0C0BD6D4;       // sub_0c0bd6d4()
+    constexpr uint32_t kOnceRoutine = 0x0C0BD6D4;       // match_switch_sides()
     constexpr uint32_t kApplyClock = 0x0C09311C;        // hud_display_apply_clock(display, value)
     constexpr uint32_t kDisplayStep = 0x0C093C18;       // hud_display_state_step(display)
     constexpr uint32_t kSetStateBytes = 0x0C0C85FA;     // match_set_state_bytes(a, b, c, d)
@@ -168,7 +168,7 @@ void result_table_step(ContextPointer context) {
     constexpr uint32_t kDrawCorners = 0x0C0CC788;       // hud_table_draw_corners(kind)
     constexpr uint32_t kStartStateClip = 0x0C0E0234;    // player_start_state_clip(player)
     constexpr uint32_t kReplayPrepare = 0x0C0D05DA;     // replay_prepare_goal_replays()
-    constexpr uint32_t kMotionRoutine = 0x0C0D2AB8;     // sub_0c0d2ab8(record)
+    constexpr uint32_t kMotionRoutine = 0x0C0D2AB8;     // player_init_goal_replay_slot(record)
     constexpr uint32_t kOnceRequest = 0x0C25B780;       // u32
     constexpr int32_t kAskOnce = 1;
     constexpr uint32_t kDisplayValue = 168, kDisplayCode = 172, kDisplayShown = 173;

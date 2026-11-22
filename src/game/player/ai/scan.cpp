@@ -13,7 +13,7 @@ namespace {
 constexpr uint32_t kPlayerTable = 196;            // in the context: one pointer per player
 constexpr uint32_t kTypeTraitTable = 0x0C12BF13;  // one byte per 4 bytes; bit 0x10 is tested here
 constexpr uint32_t kRolePickFunction = 0x0C06511A;
-constexpr uint32_t kAngleCheckFunction = 0x0C0F85BC;  // sub_0c0f85bc(record, angle, out, 5): non-zero on success
+constexpr uint32_t kAngleCheckFunction = 0x0C0F85BC;  // player_heading_within_goal_posts(record, angle, out, 5): non-zero on success
 constexpr uint32_t kChaseTargetFunction = 0x0C06F7B6;
 
 uint32_t player_at(ContextPointer context, uint32_t index) {
@@ -100,6 +100,7 @@ int32_t limit_check_candidate(uint32_t outIndex, ContextPointer context) {
 // helper for `other`; otherwise, when limit_check_candidate accepts, sets byte +0x341 to 3 in the chosen player's team
 // record.
 void mark_target(uint32_t player, uint32_t other, ContextPointer context) {
+    GuestFrame frame(12);  // saved pr and two locals; the index found below is at the first
     switch (load<uint8_t>(player + 138)) {
         case 2:
         case 13:
@@ -108,7 +109,6 @@ void mark_target(uint32_t player, uint32_t other, ContextPointer context) {
         default:
             break;
     }
-    GuestFrame frame(8);
     if (limit_check_candidate(frame[0], context) == 0) return;
     const uint32_t chosen = player_at(context, load<uint32_t>(frame[0]));
     store<uint8_t>(Player(chosen).team() + 833, 3);
@@ -120,6 +120,7 @@ void mark_target(uint32_t player, uint32_t other, ContextPointer context) {
 // `player` is clear, the byte +0x77 of `other`'s team record is 1 and its id (+0x44) is not 512 or 513, the answer is
 // that of the role pick helper; else 1 exactly when byte +0xCB is clear.
 int32_t start_gate(uint32_t player, uint32_t other, uint32_t candidate, ContextPointer context) {
+    GuestFrame frame(12);  // saved r13 and pr, one local
     const uint32_t team = Player(other).team();
     const int32_t id = load<int16_t>(other + 68);
     const int32_t candidateId = load<int8_t>(candidate + 12);
@@ -158,6 +159,7 @@ int32_t angle_gate(uint32_t player, uint32_t other, uint32_t record, uint32_t fl
 // key = `player`'s byte +0x0C and a second mask (0x1E000 when the word at +0x3C0 of `player`'s team record is 16,
 // else 0x1E00). Returns 1 when both are non-zero, else 0.
 int32_t pair_fields_present(uint32_t player, uint32_t other, ContextPointer context) {
+    GuestFrame frame(20);  // saved r13 and pr, three locals
     constexpr uint32_t kFirstMask = 0x0001FE00;
     const uint32_t secondMask = load<uint32_t>(Player(player).team() + 960) == 16 ? 0x0001E000u : 7680u;
     const uint32_t table = load<uint32_t>(context.address + 40);

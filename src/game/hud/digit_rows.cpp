@@ -34,9 +34,9 @@ constexpr uint32_t kMatchAltCode = 0x22;          // u8 of the match record
 constexpr uint32_t kUnused = 255;
 
 constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kPlaceGlyph = 0x0C10976C;          // sub_0c10976c(x, y, code, part)
+constexpr uint32_t kPlaceGlyph = 0x0C10976C;          // hud_place_glyph(x, y, code, part)
 constexpr uint32_t kPlaceGlyphAlloc = 0x0C109730;     // as sub_0c10976c, through sprite_layer_alloc
-constexpr uint32_t kDrawRowFrame = 0x0C1097A8;        // sub_0c1097a8(x, y, style)
+constexpr uint32_t kDrawRowFrame = 0x0C1097A8;        // hud_draw_glyph_cluster(x, y, style)
 constexpr uint32_t kGlyphLayer = 1;
 
 // x of the frame drawn before a row: two units left of it for style 0 (the
@@ -51,7 +51,7 @@ uint32_t row_entry(int32_t row) { return kRowEntries + static_cast<uint32_t>(row
 
 }  // namespace
 
-// sub_0c10976c: places part `part` of glyph `code` at (x, y) on layer 1.
+// hud_place_glyph: places part `part` of glyph `code` at (x, y) on layer 1.
 void place_glyph(uint32_t x, uint32_t y, uint32_t code, uint32_t part) {
     const uint32_t frame = kGlyphFrames + static_cast<uint32_t>(static_cast<int8_t>(code)) * kGlyphEntryBytes +
                            (part & 0xFF) * 2;
@@ -59,7 +59,7 @@ void place_glyph(uint32_t x, uint32_t y, uint32_t code, uint32_t part) {
                    static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame))));
 }
 
-// sub_0c10931c: draws, every 40 frames of `timer`, the row of the owner's
+// hud_draw_state_row: draws, every 40 frames of `timer`, the row of the owner's
 // code for the current slot's state: the first row (from 0, at most 17)
 // whose code is that state. In the first half-period's frame the parts go
 // 0, 1, 2; twenty frames later the frame is drawn in style 4 and the parts
@@ -104,7 +104,7 @@ void draw_state_row(ContextPointer context, uint32_t owner, int32_t timer) {
     }
 }
 
-// sub_0c109468: draws row `row` (an s16) with the owner's code for it (or the
+// hud_draw_owner_row: draws row `row` (an s16) with the owner's code for it (or the
 // alternate code, when the match record's +0x22 byte is that code): only
 // part 1 when the owner's word for the code is 1, otherwise the row's frame
 // and part 0 (a tail call).

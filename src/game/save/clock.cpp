@@ -82,7 +82,7 @@ uint32_t bcd_to_decimal(uint32_t bcd) { return (bcd >> 4) * 10 + (bcd & 15); }
 // otherwise returns `fallback`. (A read that reports failure is replaced by
 // the fallback too.)
 uint32_t rtc_read_stable(uint32_t fallback) {
-    GuestFrame frame(12);
+    GuestFrame frame(44);  // saved r8..r14 and pr, and 12 bytes of locals (the pointer at +0, the two samples)
     const uint32_t buffer = frame[4];
     store<uint32_t>(frame[0], buffer);
     for (int i = 0; i < kReadAttempts; ++i) {
@@ -96,6 +96,7 @@ uint32_t rtc_read_stable(uint32_t fallback) {
 // Periodic clock update: bit 0 of the flags refreshes the last value with a
 // stable read, bit 1 replaces it with a consensus read.
 void rtc_tick() {
+    GuestFrame frame(4);  // pr
     if ((load<uint32_t>(kRtcFlags) & 1) == 0) {
         const uint32_t value = call_game<uint32_t>(kRtcReadStable, load<uint32_t>(kRtcLastSeconds));
         store<uint32_t>(kRtcLastSeconds, value);
@@ -127,6 +128,7 @@ uint32_t rtc_weekday_formula(uint32_t year, uint32_t month, uint32_t day) {
 // then the weekday byte (+7) and the moon's age in days (+8) are computed from it.
 // Returns the flags word.
 uint32_t rtc_get_datetime(uint32_t date) {
+    GuestFrame frame(12);  // saved r13, r14 and pr
     if ((load<uint32_t>(kRtcFlags) & 1) == 1) {
         const uint32_t seconds = call_game<uint32_t>(kRtcReadConsensus, 0u);
         call_game<void>(kSecondsToDate, seconds, date);

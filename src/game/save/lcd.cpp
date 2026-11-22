@@ -77,6 +77,7 @@ uint32_t invoke_slot_hook(uint32_t index, uint32_t b, uint32_t c, uint32_t d) {
 
 // Bit i set when port slot i (0-7) reports ready.
 uint32_t ready_port_mask() {
+    GuestFrame frame(24);  // saved r10..r14 and pr
     uint32_t mask = 0;
     for (int slot = 0; slot < kPortSlotCount; ++slot) {
         if (call_game<uint32_t>(kPortIsReady, static_cast<uint32_t>(slot)) != 0) mask |= 1u << slot;
@@ -87,7 +88,7 @@ uint32_t ready_port_mask() {
 // 1 when the slot's device description matches the LCD unit: function word
 // 14, and unpacked fields 1, 192, 1, 0, 0.
 int is_lcd_device(uint32_t slot) {
-    GuestFrame frame(12);
+    GuestFrame frame(20);  // saved r14 and pr, and 12 bytes of locals (the slot at +0, the info record at +4)
     store<uint32_t>(frame[0], slot);
     const uint32_t request = call_game<uint32_t>(kTouchRequestEntry, slot);
     const uint32_t info_address = frame[4];
@@ -121,14 +122,14 @@ uint32_t lcd_blit_mode(uint32_t a, uint32_t b, uint32_t mode, uint32_t d) {
 // signed, as the original does) and returns 0, or -1 when the follow-up
 // slot command fails.
 int lcd_blit(uint32_t slot, uint32_t first, uint32_t second) {
+    GuestFrame frame(20);  // saved r13, r14 and pr, and two local words: first (+0), second (+4)
+    store<uint32_t>(frame[0], first);
+    store<uint32_t>(frame[4], second);
     if (call_game<uint32_t>(kIsLcdDevice, slot) == 0) return kBlitNotLcd;
     const uint32_t index = load<uint8_t>(kLcdIndexTable + slot);
     const uint32_t record = sign_extend_16(static_cast<uint32_t>(multiply_s16(index, kLcdRecordSize))) + kLcdRecords;
     call_game<uint32_t>(kLcdBlitMode, record, first, second, 0u);
-    GuestFrame frame(12);
-    store<uint32_t>(frame[0], 0);
-    store<uint32_t>(frame[4], record);
-    store<uint32_t>(frame[8], kSlotCommandSize);
+    const PushedWords pushed{kSlotCommandSize, record, 0u};
     const int32_t result = call_game<int32_t>(kSlotCommand, slot, kSlotCommandCode, 0u, 0u);
     return result >= 0 ? 0 : -1;
 }
@@ -138,7 +139,9 @@ int lcd_blit(uint32_t slot, uint32_t first, uint32_t second) {
 // slots 2/8/14/20) selects a row, the second request entry's byte the column.
 uint32_t slot_combined_byte(uint32_t slot) {
     const uint32_t kind = load<uint8_t>(kSlotKindTable + slot);
+    GuestFrame frame(12);  // saved r14, pr and a local word: the first request entry
     const uint32_t first = call_game<uint32_t>(kTouchRequestEntry, kind);
+    store<uint32_t>(frame[0], first);
     const uint32_t second = call_game<uint32_t>(kTouchRequestEntry, slot);
     const bool is_special = slot == 2 || slot == 8 || slot == 14 || slot == 20;
     const uint32_t column = load<uint8_t>(second + kRequestFieldOffset);

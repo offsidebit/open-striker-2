@@ -19,7 +19,7 @@ namespace {
 constexpr uint32_t kDrawFramedBar = 0x0C08BFD0;    // hud_draw_framed_bar(column, row, width, frame, alpha) [highlight]
 constexpr uint32_t kDrawCellIcon = 0x0C08C1FC;     // hud_draw_cell_icon(column, row, kind, animated) [pushed word]
 constexpr uint32_t kDrawIconStrip = 0x0C08C294;    // hud_draw_icon_strip(column, row, kind)
-constexpr uint32_t kDrawNumber = 0x0C08C302;       // sub_0c08c302(column, row, value): a number capped at 99
+constexpr uint32_t kDrawNumber = 0x0C08C302;       // hud_draw_cell_number(column, row, value): a number capped at 99
 constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 
 constexpr float kCellSize = 8.0f;
@@ -179,8 +179,8 @@ int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
     constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;    // hud_draw_unit_sprite(asset, x, y, z)
     constexpr uint32_t kSetDrawRect = 0x0C0ED3D8;       // gfx_set_draw_rect(left, top, right, bottom)
     constexpr uint32_t kUpperRows = 0x0C089AA0;         // ai_set_three_rows(record, cells, row shift, column shift)
-    constexpr uint32_t kLowerRows = 0x0C089B88;         // sub_0c089b88(record, cells, row shift, column shift)
-    constexpr uint32_t kDrawClipped = 0x0C0ED414;       // sub_0c0ed414(asset, x, y, z, alpha), inside the draw rect
+    constexpr uint32_t kLowerRows = 0x0C089B88;         // group_table_draw(record, cells, row shift, column shift)
+    constexpr uint32_t kDrawClipped = 0x0C0ED414;       // gfx_draw_asset_clipped(asset, x, y, z, alpha), inside the draw rect
     constexpr uint32_t kButton4Free = 0x0C1157E0;       // input_button_4_free(side)
     constexpr uint32_t kPlaySound = 0x0C11603E;         // snd_play_se_a(sound)
     constexpr uint32_t kSessionRecord = 0x0C2DA628;     // u32: a record whose byte +2 is a mode

@@ -1,4 +1,4 @@
-// sub_0c11397e: the per-frame step of the overlay record at 0C2D8198. Its byte at +282 is a small state
+// hud_overlay_update: the per-frame step of the overlay record at 0C2D8198. Its byte at +282 is a small state
 // (0 idle, 1 and 2 waiting for a confirm, anything else reset) and its halfword at +280 collects button
 // bits. What the two buttons (bit 6 = 64 and bit 7 = 128, which must both be set to confirm) stand for in
 // the game is not established, so they are named by their bit values.
@@ -33,15 +33,15 @@ constexpr uint32_t kReleaseGroup = 0x0C0EC45C;     // asset_group_release_all(gr
 constexpr uint32_t kResetBanners = 0x0C09A9AA;     // hud_reset_banners()
 constexpr uint32_t kRandomizeTimer = 0x0C0AD42A;   // match_randomize_timer()
 constexpr uint32_t kInitStateBlock = 0x0C0ABC8A;   // match_init_state_block()
-constexpr uint32_t kInitAfterRestart = 0x0C0ABD80; // sub_0c0abd80(value)
+constexpr uint32_t kInitAfterRestart = 0x0C0ABD80; // match_begin_side_turn(value)
 constexpr uint32_t kSetPhase = 0x0C0A4A48;         // match_set_phase(phase)
-constexpr uint32_t kPrepareRestart = 0x0C0BD6D4;   // sub_0c0bd6d4()
+constexpr uint32_t kPrepareRestart = 0x0C0BD6D4;   // match_switch_sides()
 constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_a(effect)
 constexpr uint32_t kMatchSelector = 84;            // match state: s32
 
 }  // namespace
 
-// sub_0c11397e @0C11397E: per stage of the overlay (byte +282):
+// hud_overlay_update @0C11397E: per stage of the overlay (byte +282):
 //   0  clears bits 1 and 2 of the buttons and sets the two timers of the record at 0C2E2060 (when there
 //      is one) to 900, then plays effect 297;
 //   1  needs bits 64 and 128 both set to go on, otherwise toggles bit 64 and plays effect 289. Going on

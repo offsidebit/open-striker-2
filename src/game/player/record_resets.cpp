@@ -31,7 +31,7 @@ void fill_no_entry_pairs(uint32_t address, uint32_t pairs) {
 
 }  // namespace
 
-// sub_0c086864: bytes +0..+7 and halfword +8 cleared, 34 "no entry" pairs from +12, then a 16 x 10 byte grid from
+// ai_reset_mark_record: bytes +0..+7 and halfword +8 cleared, 34 "no entry" pairs from +12, then a 16 x 10 byte grid from
 // +80 cleared.
 void reset_mark_record(uint32_t record) {
     constexpr uint32_t kPairs = 0x0C, kPairCount = 34;
@@ -43,7 +43,7 @@ void reset_mark_record(uint32_t record) {
     for (uint32_t row = record + kGrid; row < record + kGrid + kGridSize; row += kGridRow) clear_bytes(row, kGridRow);
 }
 
-// sub_0c089428: a header of cleared bytes, 32 entries pairing a "no entry" pair (from +15) with an 8-byte block (at
+// ai_reset_pair_table: a header of cleared bytes, 32 entries pairing a "no entry" pair (from +15) with an 8-byte block (at
 // +256) and a 10-byte block (at +512), 16 more "no entry" pairs (+79), 8 rows of 18 cleared bytes (+111), and the
 // 40 x 13 byte table at 0C25AC20 cleared.
 void reset_pair_table(uint32_t record) {
@@ -80,7 +80,7 @@ void reset_pair_table(uint32_t record) {
     for (uint32_t entry = kTable; entry < kTable + kTableSize; entry += kTableRow) clear_bytes(entry, kTableRow);
 }
 
-// sub_0c07f8ec: resets a record that lists 39 items in six groups. Header bytes (+1 = 3, +2 = 1, +8 = -2, the
+// ai_reset_group_record: resets a record that lists 39 items in six groups. Header bytes (+1 = 3, +2 = 1, +8 = -2, the
 // rest 0) and 16 bytes at +6222 are cleared; for each item i: the pair at +6064 + 2i becomes (112, -2), its index
 // byte at +6142 + i is i and its flag at +6238 + i is cleared, its 39 three-byte cells at +17 + 117i are cleared
 // (the third byte of cell i set to 7) and its 10 bytes at +6278 + 10i cleared. Then the two 40-byte index tables
@@ -169,7 +169,7 @@ void reset_group_record(uint32_t record) {
     store<uint8_t>(kDisplayFlag, 0);
 }
 
-// sub_0c084acc: clears the record (+0, +22, +41, ten halfwords from +2, ten bytes from +31, bytes +23..+29, the
+// ai_reset_option_record: clears the record (+0, +22, +41, ten halfwords from +2, ten bytes from +31, bytes +23..+29, the
 // count at +30), lists at +31 the indices of the ten options of the table at 0C12DCA0 whose mask word (+12) is zero
 // or shares a bit with the word at 0C2DB4B4 + 48, then runs two display helpers on the context's record at +36 and
 // clears the byte at 0C345FA4.
@@ -184,8 +184,8 @@ void reset_option_record(uint32_t record, ContextPointer context) {
     constexpr uint32_t kContextDisplay = 36;  // in the context: display record
     constexpr uint32_t kDisplayValue = 168;   // word of the display record
     constexpr uint32_t kDisplayFlag = 0x0C345FA4;
-    constexpr uint32_t kFormatNumber = 0x0C09311C;  // sub_0c09311c(display, value)
-    constexpr uint32_t kDisplayStep = 0x0C093C18;   // sub_0c093c18(display)
+    constexpr uint32_t kFormatNumber = 0x0C09311C;  // hud_display_apply_clock(display, value)
+    constexpr uint32_t kDisplayStep = 0x0C093C18;   // hud_display_state_step(display)
 
     GuestFrame frame(24);  // three saved registers, the return address and two local words
     store<uint8_t>(record + 0, 0);

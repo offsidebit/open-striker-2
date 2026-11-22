@@ -62,7 +62,7 @@ private:
 
 }  // namespace
 
-// sub_0c0db4dc @0C0DB4DC: a player whose action record has kind 16 stays where it is (the common tail below).
+// player_hold_line_step @0C0DB4DC: a player whose action record has kind 16 stays where it is (the common tail below).
 // Otherwise, while the match timer is between 60 and 100 (exclusive) and the action is not 615, the player is
 // sent toward (team line * 10, -34 behind its own z) with the angle from its position, after running the
 // action-key dispatch and the zone lookup and resolving its action word. When the timer is past 100 the packed

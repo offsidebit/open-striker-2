@@ -53,7 +53,7 @@ void increment16(uint32_t address) { store<uint16_t>(address, static_cast<uint16
 
 }  // namespace
 
-// sub_0c076c5c: counts one occurrence of the pair (first, second) in both
+// stat_count_pair: counts one occurrence of the pair (first, second) in both
 // tables: the first's two counters and the second's first counter. Each
 // counter is read and written in turn, so first == second counts twice.
 void count_pair(uint8_t first, uint8_t second) {
@@ -65,7 +65,7 @@ void count_pair(uint8_t first, uint8_t second) {
     }
 }
 
-// sub_0c076cb4: records a duration. Buckets are one step wide above a first
+// stat_record_duration: records a duration. Buckets are one step wide above a first
 // limit (bucket 0: up to 7200, bucket 1: up to 10800, ...; the last bucket
 // takes everything longer); 3600 per step suggests frames at 60 Hz, i.e. one
 // minute (an inference). Also keeps the sum, minimum and maximum.
@@ -85,14 +85,14 @@ void record_duration(uint32_t duration) {
     if (duration > load<uint32_t>(stats.duration_max())) store<uint32_t>(stats.duration_max(), duration);
 }
 
-// sub_0c076e0a: adds to the two running totals.
+// stat_add_totals: adds to the two running totals.
 void add_totals(uint32_t amount1, uint32_t amount2) {
     const PlayStats stats;
     store<uint32_t>(stats.total1(), load<uint32_t>(stats.total1()) + amount1);
     store<uint32_t>(stats.total2(), load<uint32_t>(stats.total2()) + amount2);
 }
 
-// sub_0c076cfe: counts a finished session of match slot `side`: one more session in all and for the slot's
+// stat_record_session: counts a finished session of match slot `side`: one more session in all and for the slot's
 // selection (its state byte, +8), and - when the slot's count (+6) is not zero - that count's bucket (one per
 // count up to 9, then 10..29 in steps of 5, then 30..39, 40..49 and 50 or more), the overall best and the
 // selection's best (kept in both tables). Then the save image is sealed: the commit counter is decremented, the

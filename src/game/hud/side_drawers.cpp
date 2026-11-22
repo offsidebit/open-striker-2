@@ -22,7 +22,7 @@ namespace {
 
 // Game functions called from here.
 constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;      // sprite_layer_alloc(layer, x, y, frame)
-constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;         // sub_0c0e8bf2(a, value, b, layer, [stack] x, y, frame)
+constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;         // hud_draw_number_row(a, value, b, layer, [stack] x, y, frame)
 constexpr uint32_t kHideMeterText = 0x0C09B44C;         // hud_hide_meter_text(slot)
 constexpr uint32_t kDrawMeterBar = 0x0C09B3B4;          // hud_draw_marker_pair(side, a, column, b, [stack] column)
 constexpr uint32_t kDrawStatusCells = 0x0C09C424;       // (panel, side, mode)
@@ -98,7 +98,7 @@ bool use_plain_cells(ContextPointer context, uint32_t side, uint32_t state) {
 
 }  // namespace
 
-// sub_0c09b1dc: the status drawer. Shows the panel timer in seconds next to
+// hud_draw_side_status: the status drawer. Shows the panel timer in seconds next to
 // the side's row, then either the status cells (state 37, or slot word +0x14
 // = 1) or, after hiding the meter text, the side's meter bar: highlighted
 // when the side's mask entry meets the controller's mask and slot byte +0x18
@@ -182,7 +182,7 @@ void draw_side_status(ContextPointer context, uint32_t panel, uint32_t sideArgum
     }
 }
 
-// sub_0c09b67c: the slot drawer. From the sub-state and the side's team
+// hud_draw_side_slot: the slot drawer. From the sub-state and the side's team
 // record it sets the side's flag (+0x10), its two words +0x28/+0x30 and its
 // two cell words (+0x38) in the panel record, then draws the cells: plain
 // (state 37 or slot word +0x14 = 1, as a tail call) or paired with the two
@@ -416,7 +416,7 @@ void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sid
     place(layer + 1, secondX, secondMarker);
 }
 
-// sub_0c09bfd4: slides the panel's two slot sprites (layers 2 and 3) while
+// hud_slide_panel_slots: slides the panel's two slot sprites (layers 2 and 3) while
 // its value (+4, counted down here) is in 10..42: 2 units per frame up
 // while it is above 26, down otherwise, never below the rest position 0.
 // Below 26 the bar layout is drawn. When the count runs out the panel is

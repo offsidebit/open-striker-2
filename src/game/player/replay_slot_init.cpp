@@ -48,7 +48,7 @@ constexpr uint8_t kPoseActions[19] = {33, 34, 35, 36, 37, 38, 39, 48, 40, 42, 43
 
 }  // namespace
 
-// sub_0c0d2ab8 @0C0D2AB8: clears the player's flags, marks it busy and chooses its action code (+206):
+// player_init_goal_replay_slot @0C0D2AB8: clears the player's flags, marks it busy and chooses its action code (+206):
 //  * phase 15: 28/29 or 19/21 from bit 0 of (counter + 2 - a field of the replayed goal record); the lower code of
 //    each pair is used when the code is still 255 (unset);
 //  * other phases except 13: 14, 17, 25 or 26 in phases 1 and 5 (by the best goal of the day and the replayed

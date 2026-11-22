@@ -28,13 +28,13 @@ constexpr int16_t kStageWithInfo = 11;
 constexpr int32_t kStepFrames = 360;
 
 constexpr uint32_t kSetStateBytes = 0x0C0C85FA;    // match_set_state_bytes(a, b, c, d)
-constexpr uint32_t kUpdatePanel = 0x0C09AACE;      // sub_0c09aace(value)
+constexpr uint32_t kUpdatePanel = 0x0C09AACE;      // hud_update_panel(value)
 constexpr uint32_t kPanelValue = 0x0C2E4974;
 constexpr uint32_t kResetState = 0x0C0C816E;       // match_setup_restart()
-constexpr uint32_t kSetPlayerStates = 0x0C0926FE;  // sub_0c0926fe()
+constexpr uint32_t kSetPlayerStates = 0x0C0926FE;  // match_set_all_players_state()
 constexpr uint32_t kMatchInfo = 0x0C0E928C;        // hud_draw_match_info()
-constexpr uint32_t kPenaltyList = 0x0C0EADFA;      // sub_0c0eadfa()
-constexpr uint32_t kMatchEvent = 0x0C0E99A6;       // sub_0c0e99a6()
+constexpr uint32_t kPenaltyList = 0x0C0EADFA;      // hud_draw_side_count()
+constexpr uint32_t kMatchEvent = 0x0C0E99A6;       // hud_show_time_banner()
 constexpr uint32_t kTeamStatInc3 = 0x0C0E88D6;     // team_stat_inc_03(side)
 constexpr uint32_t kTeamStatInc4 = 0x0C0E88FE;     // team_stat_inc_04(side)
 constexpr uint32_t kTeamDispatch = 0x0C104F60;     // team_dispatch_by_mode(team, value)
@@ -42,8 +42,8 @@ constexpr uint32_t kPlayerDispatch = 0x0C102C08;   // player_dispatch_by_mode(pl
 
 constexpr uint32_t kMinuteMarker = 0x0C0EA90C;     // hud_draw_minute_marker(side, frames)
 constexpr uint32_t kSetPhase = 0x0C0BD8FA;         // match_set_phase_0c0bd8fa(phase)
-constexpr uint32_t kSetFlagsPair = 0x0C078BA8;     // sub_0c078ba8(record, byte, value): +0x5C and +0x64
-constexpr uint32_t kPlayerCard = 0x0C0EAA64;       // sub_0c0eaa64()
+constexpr uint32_t kSetFlagsPair = 0x0C078BA8;     // player_set_flags_pair(record, byte, value): +0x5C and +0x64
+constexpr uint32_t kPlayerCard = 0x0C0EAA64;       // hud_clear_player_card()
 constexpr uint32_t kCrowdReaction = 0x0C094618;        // match_goal_crowd_reaction(side)
 constexpr uint32_t kRefreshSlots = 0x0C0E7654;     // player_refresh_slot_table(record, slot)
 constexpr uint32_t kRandomAbs = 0x0C10AA1C;        // rand_float_abs()
@@ -70,7 +70,7 @@ uint32_t active_player(ContextPointer context, uint32_t sideData) {
 // Which parts of the common start a sequence's first step runs.
 struct StartSteps {
     bool matchInfo;          // the info panels at stage 11
-    bool playerStates;       // sub_0c0926fe
+    bool playerStates;       // match_set_all_players_state
     uint32_t teamStat;       // team_stat_inc_* for the side byte, or 0
     bool dispatch;           // team_dispatch_by_mode and player_dispatch_by_mode
 };
@@ -162,7 +162,7 @@ uint8_t focus_state(ContextPointer context) { return load<uint8_t>(focus_record(
 
 }  // namespace
 
-// sub_0c0bfac0, sub_0c0bfc58, sub_0c0bfdea, sub_0c0c071c: first steps of
+// match_sequence_a_start, sub_0c0bfc58, sub_0c0bfdea, sub_0c0c071c: first steps of
 // sequences. The later ones also show the match info panels at stage 11 and
 // set every player's state; the third and fourth count a statistic for the
 // side (statistic 3 and 4); the fourth skips the mode refresh.
@@ -175,7 +175,7 @@ void sequence_d_start(ContextPointer context) {
     start_sequence(context, 0x0C13A0D8, {true, false, kTeamStatInc4, false});
 }
 
-// sub_0c0c0026: first step of the sequence at 0C13A0D0. The side (word +120
+// match_sequence_e_start: first step of the sequence at 0C13A0D0. The side (word +120
 // of the context's +8 record) gets its counter at +956 of its team record
 // and the player at +124 its counter at +260 of the player's team record
 // incremented, the side's score part is added and its score text updated,
@@ -208,13 +208,13 @@ void sequence_e_start(ContextPointer context) {
     next_step(context, 0x0C13A0D0);
 }
 
-// sub_0c0bf3c8: first step of the phase at 0C13A0B0. Unless the flag at
+// match_phase_start: first step of the phase at 0C13A0B0. Unless the flag at
 // +173 of the context's +0x24 record is set it clears the byte at +172 and
 // formats the number at +168 into the record; then the match state's +40 is
 // cleared, the step advanced and the new step's handler run (a call, not a
 // tail call here), ending in 0C0E0620.
 void phase_start(ContextPointer context) {
-    constexpr uint32_t kFormatNumber = 0x0C09311C;     // sub_0c09311c(record, value)
+    constexpr uint32_t kFormatNumber = 0x0C09311C;     // hud_display_apply_clock(record, value)
     constexpr uint32_t kAfterStep = 0x0C0E0620;
     constexpr uint32_t kTable = 0x0C13A0B0;
     constexpr uint32_t kNumberRecord = 0x24, kFlag = 173, kByte = 172, kNumber = 168;
@@ -236,7 +236,7 @@ void phase_start(ContextPointer context) {
     tail_call_game(kAfterStep);
 }
 
-// sub_0c0bfb50: waits for an event of type 18. When it comes the phase
+// match_sequence_a_wait: waits for an event of type 18. When it comes the phase
 // becomes 2, the focus record (context +0x1C) in state 4 gets the flag pair
 // (1, 50) and the player card is shown.
 // The timer's end loads action slot 1.
@@ -261,7 +261,7 @@ void sequence_a_wait(ContextPointer context) {
     tail_call_game(kRefreshSlots, team, kActionSlot);
 }
 
-// sub_0c0bfccc: waits for an event of type 12. When it comes the word at
+// match_sequence_b_wait: waits for an event of type 12. When it comes the word at
 // 0C2E209C becomes 4, the phase 2, the focus record gets (1, 80) for subtype 44 and
 // (1, 40) otherwise, and the player card is shown. The timer's end loads
 // action slot 4.
@@ -288,7 +288,7 @@ void sequence_b_wait(ContextPointer context) {
     tail_call_game(kRefreshSlots, team, kActionSlot);
 }
 
-// sub_0c0bfeb8: waits for an event of type 10. When it comes the phase
+// match_sequence_c_wait: waits for an event of type 10. When it comes the phase
 // becomes 2 and the word at 0C2E209C 5, a focus record in state 6 gets (1, 20) for
 // subtype 38 and (1, 40) otherwise, the player card is shown and, in the
 // main mode, the flag pair at 0C2E6530 is set (the byte telling whether the
@@ -337,11 +337,11 @@ void sequence_c_wait(ContextPointer context) {
     tail_call_game(kRefreshSlots, team, slot);
 }
 
-// sub_0c0c1244 (0C13A0F4): counts the step timer down and waits until the
+// match_resume_check (0C13A0F4): counts the step timer down and waits until the
 // replay playback step (replay_playback_step) or a pending flag (0C349F18) says so, or
 // the ball-crossing test holds once the timer has gone negative. Then it
 // picks the next phase: 14 or 20 (20 when play can be resumed at once, by
-// sub_0c0bf41c) in the normal case, 7 (and mode 2 of the context's +8
+// match_call_action_code_1) in the normal case, 7 (and mode 2 of the context's +8
 // record) when that record is in mode 3, 1 with a player reset at stage 10,
 // otherwise 5, 4 or 1 by the state word +14748 of the context's +4 record.
 // Every exit hides message 0x4C05's layers (0, 1, 5), issues sound cue 95
@@ -353,10 +353,10 @@ void resume_check(ContextPointer context) {
     constexpr uint32_t kFlag29e168 = 0x0C29E168;       // u8
     constexpr uint32_t kCueQuiet = 0x0C25B77C;         // u32
     constexpr uint32_t kReplayPlaybackStep = 0x0C0D0380;   // replay_playback_step(): non-zero when done
-    constexpr uint32_t kBallCrossed = 0x0C0D1DA0;      // sub_0c0d1da0()
-    constexpr uint32_t kResumeNow = 0x0C0BF41C;        // sub_0c0bf41c()
-    constexpr uint32_t kResetPlayer = 0x0C077F18;      // sub_0c077f18(player)
-    constexpr uint32_t kShowMessage = 0x0C0EADE2;      // sub_0c0eade2()
+    constexpr uint32_t kBallCrossed = 0x0C0D1DA0;      // match_side_can_score()
+    constexpr uint32_t kResumeNow = 0x0C0BF41C;        // match_call_action_code_1()
+    constexpr uint32_t kResetPlayer = 0x0C077F18;      // player_init_motion_state(player)
+    constexpr uint32_t kShowMessage = 0x0C0EADE2;      // hud_place_default_sprite()
     constexpr uint32_t kClearLayerFlag = 0x0C122C3C;   // sprite_layer_clear_flag0_all(layer)
     constexpr uint32_t kSoundCue = 0x0C115F88;         // snd_cue_cmd_12(cue)
     constexpr uint32_t kModeRecord = 0x08, kModeWord = 112;
@@ -418,10 +418,10 @@ void set_mode(ContextPointer context, uint32_t mode) {
     constexpr uint32_t kScene = 6, kWord8 = 8, kFrames = 0x18;
     constexpr uint32_t kSavedScene = 0x0C25B764, kWord25b770 = 0x0C25B770;
     constexpr int16_t kKeepWord8A = 10, kKeepWord8B = 3, kReleaseMode = 7;
-    constexpr uint32_t kReleaseChannel = 0x0C124834;   // sub_0c124834(channel)
+    constexpr uint32_t kReleaseChannel = 0x0C124834;   // snd_channel_release(channel)
     constexpr uint32_t kCheckPosition = 0x0C093D24;    // match_check_pos_cond()
     constexpr uint32_t kResetLayerOffsets = 0x0C0E8BA4;    // hud_reset_layer_offsets()
-    constexpr uint32_t kClearLayerFlags = 0x0C0E8BD0;  // sub_0c0e8bd0()
+    constexpr uint32_t kClearLayerFlags = 0x0C0E8BD0;  // hud_clear_layer_flags()
     constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // util_thunk_122cc0()
     {
         GuestFrame frame(8);    // r13 and pr
@@ -454,7 +454,7 @@ void sequence_d_wait(ContextPointer context) {
     constexpr uint8_t kSubtypeFar = 50, kSubtypeNear = 49, kTypeA = 14, kTypeB = 3;
     constexpr uint32_t kPlayerValue = 1184;        // player: float compared with the thresholds
     constexpr uint32_t kFocus = 7, kActionSlot = 4;
-    constexpr uint32_t kMarkSlots = 0x0C0F2418;    // sub_0c0f2418(side record, mode)
+    constexpr uint32_t kMarkSlots = 0x0C0F2418;    // player_mark_side_slots(side record, mode)
     constexpr uint32_t kClearStatBoxes = 0x0C0EA7D4;  // hud_clear_stat_boxes()
     constexpr uint32_t kHoldWord = 0x10;           // context: u32 address of a word that keeps the timer running
     constexpr uint32_t kStateWord60 = 60;

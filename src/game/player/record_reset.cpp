@@ -8,7 +8,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kInitSlot = 0x0C0690F6;       // sub_0c0690f6(record + 628): AI slot initialisation
+constexpr uint32_t kInitSlot = 0x0C0690F6;       // ai_record_init(record + 628): AI slot initialisation
 constexpr uint32_t kClearStruct = 0x0C0BC418;    // util_clear_struct(record + 964)
 constexpr uint32_t kInitStepRecord = 0x0C07C5D0; // player_init_step_record(record + 1004)
 constexpr uint32_t kFinish = 0x0C07BE18;         // sub_0c07be18(record + 1056): ends the reset (tail call)

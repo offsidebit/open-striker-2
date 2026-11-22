@@ -41,6 +41,7 @@ void player_anim_advance_keys(uint32_t player, uint32_t cursorAddress, int32_t c
 // distance is below a tiny threshold) and both headings (+0x21C, +0x238; low 16 bits of the vtable-style routine at
 // *context, called with the target minus the object position).
 void player_update_move_delta(uint32_t player, ContextPointer context) {
+    GuestFrame frame(12);  // saved r12, r13 and pr
     constexpr uint32_t kTargetX = 0x20C, kTargetZ = 0x210;
     constexpr uint32_t kDistance = 0x220, kPreviousDistance = 0x224;
     constexpr uint32_t kHeading = 0x21C, kSecondHeading = 0x238;

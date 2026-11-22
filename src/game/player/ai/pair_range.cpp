@@ -21,7 +21,7 @@ constexpr uint32_t kOtherZ = 1144;
 
 }  // namespace
 
-// sub_0c07e10e @0C07E10E: returns 5 (action not chosen), 0, 1, or 2 (the stronger form).
+// ai_pair_range_result @0C07E10E: returns 5 (action not chosen), 0, 1, or 2 (the stronger form).
 // The 100-point roll must exceed 100 - 20 * (kind + bonus + 1) where `kind` is the byte at +1 of `player` and
 // `bonus` the signed byte at +46. When the context's flag is set the nearest player is searched with the slot at
 // +14 of `other` and the result may be 0/1 by team state; otherwise the slot at +15 is used and the result is 2 when

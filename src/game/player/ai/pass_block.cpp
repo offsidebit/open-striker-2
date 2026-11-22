@@ -43,20 +43,20 @@ constexpr uint32_t kTargetStateArg = 40;       // word passed to player_enter_st
 constexpr uint32_t kMatchWords = 120;          // three words in the match record: +120, +124, +128
 constexpr uint32_t kFlagsWord = 276;
 
-constexpr uint32_t kLaneCheck = 0x0C0654B0;        // sub_0c0654b0(partner, target)
-constexpr uint32_t kRangeCheck = 0x0C0653D4;       // sub_0c0653d4(partner, target, out)
+constexpr uint32_t kLaneCheck = 0x0C0654B0;        // ai_pair_fields_present(partner, target)
+constexpr uint32_t kRangeCheck = 0x0C0653D4;       // ai_pair_mask_check(partner, target, out)
 constexpr uint32_t kCollisionRadii = 0x0C06553A;   // player_get_collision_radii(player, out_a, out_b)
-constexpr uint32_t kSetAnimPair = 0x0C0DAE46;      // sub_0c0dae46(player, a, b)
-constexpr uint32_t kUpdateFlags = 0x0C0650A4;      // sub_0c0650a4(player, partner, target)
+constexpr uint32_t kSetAnimPair = 0x0C0DAE46;      // player_set_pair_0x494(player, a, b)
+constexpr uint32_t kUpdateFlags = 0x0C0650A4;      // ai_start_gate(player, partner, target)
 constexpr uint32_t kClearStateBlock = 0x0C0657DC;  // player_clear_state_block(block)
-constexpr uint32_t kMotionIndex = 0x0C065028;      // sub_0c065028(player, partner, target)
+constexpr uint32_t kMotionIndex = 0x0C065028;      // ai_pick_action_code_store_index(player, partner, target)
 constexpr uint32_t kEnterState = 0x0C07030E;       // player_enter_state(record, player, value, code)
 constexpr uint32_t kPlaySound = 0x0C116052;        // snd_play_se_b(id)
-constexpr uint32_t kSetModeFlag = 0x0C0702D4;      // sub_0c0702d4(player, flag)
+constexpr uint32_t kSetModeFlag = 0x0C0702D4;      // ai_release_mode_flag(player, flag)
 
 }  // namespace
 
-// sub_0c06ffe8 @0C06FFE8: returns 1 when the block was carried out, else 0.
+// ai_pass_block_check @0C06FFE8: returns 1 when the block was carried out, else 0.
 int32_t pass_block_check(uint32_t player, uint32_t partner, ContextPointer context) {
     constexpr float kPartnerKey = 0.7f;            // (0x3F333333)
     constexpr float kTargetKey = 0x1.999998p-4f;   // game value 0.099999994 (0x3DCCCCCC)

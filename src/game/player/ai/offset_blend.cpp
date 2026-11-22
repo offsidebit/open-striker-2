@@ -18,7 +18,7 @@ constexpr uint32_t kPlayerHeading = 44;           // word
 
 }  // namespace
 
-// sub_0c068dba @0C068DBA: for a clock in [1, 30] reads the table row for its whole part, shifts it by -0.4 (clock
+// ai_blend_offset @0C068DBA: for a clock in [1, 30] reads the table row for its whole part, shifts it by -0.4 (clock
 // >= 19) or by -0.4 * clock / 18 (below 19), and places `placed`: first at the offset's length from `anchor` in
 // the direction of the angle routine on the shifted row (added to or subtracted from the anchor's heading,
 // `reverse` selects the sign). While the clock is below 30 a second offset from the placed player's own position

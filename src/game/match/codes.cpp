@@ -20,7 +20,7 @@ int32_t code_to_index(uint8_t code) {
     return kNotFound;
 }
 
-// sub_0c07096c: maps an action code to a related one by adding a fixed step
+// action_code_shift: maps an action code to a related one by adding a fixed step
 // per code group; codes outside every group give 0 (not the code itself).
 // The whole 32-bit value is compared.
 int32_t related_action_code(int32_t code) {

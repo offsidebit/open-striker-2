@@ -143,7 +143,7 @@ uint32_t set_bit_if(uint32_t word, uint32_t bit, uint32_t condition) {
 
 }  // namespace
 
-// sub_0c04ea00: packs the changed render-state fields of `context` into its polygon header words; returns 0.
+// pvr_pack_polygon_header: packs the changed render-state fields of `context` into its polygon header words; returns 0.
 int32_t pack_polygon_header(uint32_t address) {
     const VertexContext context(address);
     uint32_t isp = context.isp_tsp();

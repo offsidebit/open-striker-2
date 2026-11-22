@@ -38,7 +38,7 @@ int32_t halve(int32_t value) { return (value + (value < 0 ? 1 : 0)) >> 1; }
 
 }  // namespace
 
-// sub_0c0ace88 @0C0ACE88: nothing (result 0) unless the side's team word +120 is non-zero and the other team's is
+// player_update_side_rating @0C0ACE88: nothing (result 0) unless the side's team word +120 is non-zero and the other team's is
 // not 1. Otherwise a step is formed: with the match record's +11 set it is 2 * ratio17 - ratio16 (both truncated)
 // plus a bonus from the slots' bytes +15 (2 for a halved difference of 0, 1 for 1, -1 for 2, -2 above), averaged
 // with the mean of the two scores; without it the step is 0. A step beyond +-3 is pulled back by 3 and decides the

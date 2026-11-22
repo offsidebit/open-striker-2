@@ -14,15 +14,15 @@ namespace {
 
 constexpr uint32_t kCameraFraming = 0x0C0E0660;      // camera_update_framing()
 constexpr uint32_t kUpdateVisibility = 0x0C0E0AC8;   // player_update_visibility(player)
-constexpr uint32_t kRefreshNow = 0x0C0DDACC;         // sub_0c0ddacc(player): the immediate refresh
-constexpr uint32_t kRefreshDeferred = 0x0C0DD6AC;    // sub_0c0dd6ac(player): the refresh of the ordered pass
+constexpr uint32_t kRefreshNow = 0x0C0DDACC;         // model_draw_players_b(player): the immediate refresh
+constexpr uint32_t kRefreshDeferred = 0x0C0DD6AC;    // model_draw_players_a(player): the refresh of the ordered pass
 constexpr uint32_t kSlotRoleByte = 0x0C0952CC;       // player_slot_role_byte(side) -> s8 role
 constexpr uint32_t kRoleExtra = 0x0C0DC934;          // 0C0DC934(player, value, scale)
-constexpr uint32_t kRoleSprite = 0x0C0DC740;         // sub_0c0dc740(player, kind, index, a, b, c, d)
+constexpr uint32_t kRoleSprite = 0x0C0DC740;         // player_draw_role_marker(player, kind, index, a, b, c, d)
 constexpr uint32_t kRoleGroup = 0x0C08CE3E;          // sub_0c08ce3e(player, side)
 constexpr uint32_t kDisplayExtra = 0x0C0DCA44;       // 0C0DCA44(player, x, y)
 constexpr uint32_t kTeamAppearance = 0x0C095324;     // player_refresh_team_appearance()
-constexpr uint32_t kTeamExtras = 0x0C08CF2A;         // sub_0c08cf2a()
+constexpr uint32_t kTeamExtras = 0x0C08CF2A;         // hud_draw_slot_models_scaled()
 
 constexpr uint32_t kWord2855C8 = 0x0C2855C8;         // u32 cleared each frame
 constexpr uint32_t kVisibilityFlag = 0x0C2C0250;     // u32 cleared each frame and before each refresh in mode 1

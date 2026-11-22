@@ -35,7 +35,7 @@ constexpr uint32_t kLoadSound = 0x0C1246BC;          // snd_channel_load_sound(s
 constexpr uint32_t kPlayTrack = 0x0C115FE4;          // snd_play_track(track)
 constexpr uint32_t kShowTimeUpBox = 0x0C0E9E82;      // hud_show_boxed_message_19376()
 constexpr uint32_t kSlotTimingReady = 0x0C0AB478;    // match_slot_timing_ready(slot)
-constexpr uint32_t kProcessSlotEvents = 0x0C0ABFB4;  // sub_0c0abfb4(slot)
+constexpr uint32_t kProcessSlotEvents = 0x0C0ABFB4;  // match_close_side_session(slot)
 constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_phase_0c0bd8fa(phase)
 
 constexpr uint32_t kHoldTimer = 0x0C25ABD4;          // word: while nonzero the timer is held at its start

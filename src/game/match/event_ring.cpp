@@ -609,7 +609,7 @@ void queue_a_push(ContextPointer context, uint32_t ringAddress, uint32_t sequenc
 // change, extends the track by 30 samples (sub_0c072a3c).
 void mark_track(ContextPointer context, uint32_t ringAddress) {
     constexpr uint32_t kMode = 0x14, kSource = 0x38A0, kCopy = 0x38A4, kChanged = 0x38C4;
-    constexpr uint32_t kExtendTrack = 0x0C072A3C;  // sub_0c072a3c(context, ring, samples)
+    constexpr uint32_t kExtendTrack = 0x0C072A3C;  // match_queue_extend(context, ring, samples)
     constexpr int32_t kModeReplay = 15;
     constexpr uint32_t kExtension = 30;
     if (load<int32_t>(ringAddress + kMode) == kModeReplay) return;
@@ -775,7 +775,7 @@ void reset_all_events(uint32_t ringAddress) {
     store<uint8_t>(ringAddress + 0x398C, 1);
 }
 
-// sub_0c07317a: starts the ring record for `side`: its team's player at
+// match_start_event_side: starts the ring record for `side`: its team's player at
 // +0x318 becomes the owner (and the entry owner), the group and frame count
 // restart, a first event is begun at the position of the context's +0x18
 // record (sub_0c070e30, with 0.11408) and inserted with zero values
@@ -785,8 +785,8 @@ void start_side(ContextPointer context, uint32_t ringAddress, uint32_t side) {
     constexpr uint32_t kTeamOwner = 0x318;
     constexpr uint32_t kOwner = 0x38A8, kEntryOwner = 0x38C0, kOwnerGroup = 0x38B4, kFrames = 0x38B8;
     constexpr uint32_t kPositionRecord = 0x18, kSourceWordPointer = 0x38;
-    constexpr uint32_t kBeginEvent = 0x0C070E30;     // sub_0c070e30(context, ring, x, height, z)
-    constexpr uint32_t kInsertEvent = 0x0C070FA8;    // sub_0c070fa8(context, ring, three words, three floats)
+    constexpr uint32_t kBeginEvent = 0x0C070E30;     // match_begin_event_track(context, ring, x, height, z)
+    constexpr uint32_t kInsertEvent = 0x0C070FA8;    // match_ring_launch(context, ring, three words, three floats)
     constexpr uint32_t kFinish = 0x0C0D7754;         // sub_0c0d7754()
     constexpr float kStartHeight = 0x1.D3458Cp-4f;   // 0.11408 (0x3DE9A2C6)
     {
@@ -898,9 +898,9 @@ void launch(ContextPointer context, uint32_t ringAddress, int32_t owner, uint32_
 // early in mode 15. Returns 1, or 0 without doing anything when the track
 // would grow past 511 samples.
 int32_t queue_extend(ContextPointer context, uint32_t ringAddress, int32_t samples) {
-    constexpr uint32_t kExtendOnce = 0x0C072130;     // sub_0c072130(context, ring)
+    constexpr uint32_t kExtendOnce = 0x0C072130;     // match_ring_update_object_velocity(context, ring)
     constexpr uint32_t kQueueAPush = 0x0C07196A;     // match_queue_a_push(context, ring, sequence)
-    constexpr uint32_t kStepObject = 0x0C072D70;     // sub_0c072d70(context, object)
+    constexpr uint32_t kStepObject = 0x0C072D70;     // match_step_moving_object(context, object)
     constexpr uint32_t kRecordSample = 0x0C07280C;   // match_ring_record_sample(context, ring)
     constexpr uint32_t kMode = 0x14, kStop = 0x1C;
     constexpr int32_t kModeReplay = 15, kMaxLength = 511;
@@ -933,11 +933,11 @@ int32_t queue_extend(ContextPointer context, uint32_t ringAddress, int32_t sampl
 // is pushed afterwards; a track shorter than 60 samples is then extended to
 // 60 (sub_0c072a3c).
 void queue_reset(ContextPointer context, uint32_t ringAddress) {
-    constexpr uint32_t kExtendOnce = 0x0C072130;     // sub_0c072130(context, ring)
+    constexpr uint32_t kExtendOnce = 0x0C072130;     // match_ring_update_object_velocity(context, ring)
     constexpr uint32_t kQueueAPush = 0x0C07196A;     // match_queue_a_push(context, ring, sequence)
-    constexpr uint32_t kStepObject = 0x0C072D70;     // sub_0c072d70(context, object)
+    constexpr uint32_t kStepObject = 0x0C072D70;     // match_step_moving_object(context, object)
     constexpr uint32_t kRecordSample = 0x0C07280C;   // match_ring_record_sample(context, ring)
-    constexpr uint32_t kExtendTrack = 0x0C072A3C;    // sub_0c072a3c(context, ring, samples)
+    constexpr uint32_t kExtendTrack = 0x0C072A3C;    // match_queue_extend(context, ring, samples)
     constexpr uint32_t kMode = 0x14, kStop = 0x1C, kWord0C = 0x0C, kWord10 = 0x10, kWord3C84 = 0x3C84;
     constexpr uint32_t kBLast = 0x3950;
     constexpr int32_t kModeReplay = 15, kMaxEnd = 511, kMinSamples = 60;
@@ -969,7 +969,7 @@ void queue_reset(ContextPointer context, uint32_t ringAddress) {
     call_game(kExtendTrack, context, ringAddress, static_cast<uint32_t>(kMinSamples - end()));
 }
 
-// sub_0c070e30: begins a new track at (x, y, z): resets all events, clears
+// match_begin_event_track: begins a new track at (x, y, z): resets all events, clears
 // two words of the context's +0x08 record (+0x78 = -2, +0x6C = 0), starts the
 // first entry (match_event_init_entry), sets +0x38A0/+0x38A4 to 1/0, empties
 // both queues (queue A's first entry 511) and their flags, restarts the
@@ -983,7 +983,7 @@ void begin_track(ContextPointer context, uint32_t ringAddress, float x, float y,
     constexpr uint32_t kNoop = 0x0C116B84;           // util_noop_0c116b84(0)
     constexpr uint32_t kClearSlots = 0x0C0CC0AC;     // util_clear_slots(slots)
     constexpr uint32_t kSlotsPointer = 0x0C2E1F50;
-    constexpr uint32_t kFinish = 0x0C08EADC;         // sub_0c08eadc()
+    constexpr uint32_t kFinish = 0x0C08EADC;         // player_init_lane_entries_alias()
     constexpr uint32_t kSideRecord = 0x08, kSideWord78 = 0x78, kSideWord6C = 0x6C;
     constexpr uint32_t kAEntries = 0x3908, kBEntries = 0x3930, kQueueBytes = 32;
     constexpr uint32_t kAHead = 0x392C, kALast = 0x3928, kBHead = 0x3954, kBLast = 0x3950;

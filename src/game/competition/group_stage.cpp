@@ -17,7 +17,7 @@
 #include "abi.h"
 #include "guest.h"
 
-namespace vs2::game::match {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kRandomFloat = 0x0C10AA1C;     // rand_float_abs(): a float in [0, 1]
@@ -26,7 +26,7 @@ constexpr uint32_t kRandomSeed = 0x0C0275C0;      // rand_seed(seed)
 constexpr uint32_t kModeSettingA = 0x0C1130EE;    // match_mode_setting_a() -> u8
 constexpr uint32_t kModeSettingC = 0x0C1131AE;    // match_mode_setting_c() -> u8
 constexpr uint32_t kSimulateMatch = 0x0C085368;   // group_simulate_match(first, second, result, other result)
-constexpr uint32_t kSetUpMatch = 0x0C0855FA;      // sub_0c0855fa(first cell, second cell, swap flag, mode byte)
+constexpr uint32_t kSetUpMatch = 0x0C0855FA;      // match_set_up_sides(first cell, second cell, swap flag, mode byte)
 constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;  // match_init_slot_record(side)
 constexpr uint32_t kClearListedFlags = 0x0C085A70;  // player_clear_listed_flags(): clears +14 of the 22 players
 
@@ -128,7 +128,7 @@ bool recode_margin_win(uint32_t margin) {
 
 }  // namespace
 
-// sub_0c085368 @0C085368: simulates a match between team codes `first` and `second` and writes the result from each
+// group_simulate_match @0C085368: simulates a match between team codes `first` and `second` and writes the result from each
 // side's point of view to `firstResult` and `secondResult`. It also sets the competition record's byte +161.
 // Unless match setting C is 4 a draw comes first, with a chance of 0.3 less 0.3 per 0.65 of strength difference:
 // both sides then score the same (0 when a draw of 5 * random is below 1e-7, else sqrt(5 * random)), and the draw is
@@ -219,7 +219,7 @@ void simulate_match(uint32_t first, uint32_t second, uint32_t firstResult, uint3
     }
 }
 
-// sub_0c089506 @0C089506: the draw. Seeds the random generator from the match state, copies the 32 cells from
+// group_draw @0C089506: the draw. Seeds the random generator from the match state, copies the 32 cells from
 // `source` into the group record and swaps every cell with a random one ((random + position) mod 32), so the teams
 // fall into random groups.
 void draw_groups(uint32_t record, uint32_t source, ContextPointer context) {
@@ -248,7 +248,7 @@ void draw_groups(uint32_t record, uint32_t source, ContextPointer context) {
     }
 }
 
-// sub_0c0895d2 @0C0895D2: plays out the group matches ahead of the record's position for as long as the next group
+// group_simulate_marked @0C0895D2: plays out the group matches ahead of the record's position for as long as the next group
 // has the mark 'p' on all four cells: both matches of the round (from the record's match index on) are simulated -
 // only the first team's result is kept - and the position moves to the next group, wrapping to the next round after
 // the eighth. It stops at the first group with an unmarked cell or after the last round.
@@ -291,7 +291,7 @@ void simulate_marked_groups(uint32_t record) {
     }
 }
 
-// sub_0c08ae74 @0C08AE74: prepares the group record's next match for play: resets both sides' slot records, clears
+// group_prepare_match @0C08AE74: prepares the group record's next match for play: resets both sides' slot records, clears
 // the options byte +11, sets the match up between the two teams' cells (sub_0c0855fa, which also decides whether
 // the sides are swapped), clears the players' byte +14 and then gives each of the ten outfield players of both
 // elevens (entries 1..10 and 12..21 of the context's player list) the byte of its team's block at +512 - the first
@@ -329,9 +329,9 @@ void prepare_group_match(uint32_t record, ContextPointer context) {
     }
 }
 
-}  // namespace vs2::game::match
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C085368, group_simulate_match, game::match::simulate_match)
-VS2_GAME_FUNCTION(0x0C089506, group_draw, game::match::draw_groups)
-VS2_GAME_FUNCTION(0x0C0895D2, group_simulate_marked, game::match::simulate_marked_groups)
-VS2_GAME_FUNCTION(0x0C08AE74, group_prepare_match, game::match::prepare_group_match)
+VS2_GAME_FUNCTION(0x0C085368, group_simulate_match, game::competition::simulate_match)
+VS2_GAME_FUNCTION(0x0C089506, group_draw, game::competition::draw_groups)
+VS2_GAME_FUNCTION(0x0C0895D2, group_simulate_marked, game::competition::simulate_marked_groups)
+VS2_GAME_FUNCTION(0x0C08AE74, group_prepare_match, game::competition::prepare_group_match)

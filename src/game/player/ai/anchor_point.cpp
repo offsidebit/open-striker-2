@@ -50,7 +50,7 @@ uint32_t kind_offset(uint32_t record, int32_t kind) {
 
 }  // namespace
 
-// sub_0c068afc: the height (y) of the team's kind offset minus that of the player's own kind, in the entity record
+// ai_kind_height_difference: the height (y) of the team's kind offset minus that of the player's own kind, in the entity record
 // `holder` names. 1.5 when status bit 2 of the player is set, 0 when the two kinds are equal (the player's kind byte
 // is signed, the team's unsigned, as in the original).
 float kind_height_difference(uint32_t holder, uint32_t player) {
@@ -68,7 +68,7 @@ float kind_height_difference(uint32_t holder, uint32_t player) {
     return team - own;
 }
 
-// sub_0c068b74: the placed record goes to anchor A (`which` == 1) or B of the player's current object, relative to
+// ai_place_at_player_anchor: the placed record goes to anchor A (`which` == 1) or B of the player's current object, relative to
 // the player's reference point and turned by its heading, plus the player's position. The x offset is mirrored when
 // bit 1 of the player's flags is set.
 void place_at_player_anchor(uint32_t player, uint32_t which, ContextPointer context) {
@@ -92,7 +92,7 @@ void place_at_player_anchor(uint32_t player, uint32_t which, ContextPointer cont
     store<float>(placed + kPlacedZ, load<float>(placed + kPlacedZ) + load<float>(player + kPlayerZ));
 }
 
-// sub_0c068cb8: the record's (x, z) becomes the anchor (ax, az) turned by `heading` plus (dx, dz). The anchor is one
+// ai_place_at_turned_anchor: the record's (x, z) becomes the anchor (ax, az) turned by `heading` plus (dx, dz). The anchor is one
 // of the object's two pairs, chosen by the fifth (stack) argument's low byte - a word some callers do not push, so
 // the byte is whatever their frame holds there, exactly as in the original.
 void place_at_turned_anchor(uint32_t /*unused*/, uint32_t objectIndex, uint32_t flags, uint32_t heading, float dx,
@@ -108,7 +108,7 @@ void place_at_turned_anchor(uint32_t /*unused*/, uint32_t objectIndex, uint32_t 
     place_turned(placed, ax, az, unit, dx, dz);
 }
 
-// sub_0c068d30: like sub_0c068cb8 with the object's anchor A moved by the kind offset (x, z) of `player`'s kind
+// ai_place_at_kind_anchor: like sub_0c068cb8 with the object's anchor A moved by the kind offset (x, z) of `player`'s kind
 // before the mirroring and the turn.
 void place_at_kind_anchor(uint32_t player, uint32_t objectIndex, uint32_t flags, uint32_t heading, float dx,
                           float dz, ContextPointer context) {

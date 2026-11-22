@@ -27,11 +27,11 @@ public:
     static constexpr uint32_t kFlag = 136;      // byte: saved to +148 by the reset
 };
 
-constexpr uint32_t kInitMotionBlock = 0x0C095B16;  // sub_0c095b16(block)
+constexpr uint32_t kInitMotionBlock = 0x0C095B16;  // player_init_motion_block(block)
 
 }  // namespace
 
-// sub_0c095b16 @0C095B16: restarts the block from its two parameters: state 2, every slot unset, counters zero.
+// player_init_motion_block @0C095B16: restarts the block from its two parameters: state 2, every slot unset, counters zero.
 // The original's multiply saves and restores MACL.
 void init_motion_block(uint32_t address) {
     constexpr int32_t kInitialState = 2;
@@ -69,7 +69,7 @@ void init_motion_block(uint32_t address) {
     block.set(220, 0);
 }
 
-// sub_0c095ac4 @0C095AC4: resets the parameters (0 and 1) and a few counters, restarts the block, and keeps a copy
+// player_reset_motion_block @0C095AC4: resets the parameters (0 and 1) and a few counters, restarts the block, and keeps a copy
 // of its two slots and flag at +140, +144 and +148.
 void reset_motion_block(uint32_t address) {
     const MotionBlock block(address);
@@ -107,11 +107,11 @@ constexpr uint32_t kSubFlag = 185;       // byte in the sub-record: 0 in phase 5
 constexpr uint32_t kSelectSlotA = 0x0C0EF26A;  // player_select_slot_a(team, slot)
 constexpr uint32_t kSelectSlotB = 0x0C0EF2A0;  // player_select_slot_b(team, slot)
 constexpr uint32_t kClearSlotArrays = 0x0C0F295C;  // team_clear_slot_arrays(team)
-constexpr uint32_t kBeginAction = 0x0C0EF2C2;  // sub_0c0ef2c2(team)
-constexpr uint32_t kActionUpdate = 0x0C0EF78C;   // sub_0c0ef78c(team)
-constexpr uint32_t kActionResolve = 0x0C0EFBF4;  // sub_0c0efbf4(team)
-constexpr uint32_t kActionDispatch = 0x0C0F00C8;  // sub_0c0f00c8(team)
-constexpr uint32_t kAllActions = 0x0C0F2A88;     // sub_0c0f2a88(team)
+constexpr uint32_t kBeginAction = 0x0C0EF2C2;  // player_reset_and_pair_all(team)
+constexpr uint32_t kActionUpdate = 0x0C0EF78C;   // player_set_piece_setup_b(team)
+constexpr uint32_t kActionResolve = 0x0C0EFBF4;  // player_set_piece_setup(team)
+constexpr uint32_t kActionDispatch = 0x0C0F00C8;  // set_piece_setup_corner(team)
+constexpr uint32_t kAllActions = 0x0C0F2A88;     // set_piece_update_actions(team)
 constexpr uint32_t kSetPieceAction = 0x0C0F441E;  // 0c0f441e(team)
 
 uint32_t team_record(ContextPointer context) { return load<uint32_t>(context.address + kContextTeam); }
@@ -121,7 +121,7 @@ int16_t match_phase(ContextPointer context) {
 
 }  // namespace
 
-// sub_0c095bf4 @0C095BF4: restarts the block and starts the action of the current match phase: both of the team's
+// player_start_block_action @0C095BF4: restarts the block and starts the action of the current match phase: both of the team's
 // slots are selected from the block's parameters, the slots' pending words cleared, every player's flag +185 set
 // (cleared in phase 5), and the phase's action routine run; the action kind goes to +156 (0 when the phase has no
 // action), and +164/+160 restart at 600 and 2.

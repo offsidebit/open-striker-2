@@ -18,7 +18,7 @@ namespace {
 constexpr uint32_t kTargetInWindow = 0x0C0686F4;    // ai_target_in_window(record, player)
 constexpr uint32_t kBlendCompare = 0x0C067C40;      // match_blend_and_compare_slots(record, player) -> u8
 constexpr uint32_t kActionTiming = 0x0C0ED754;      // snd_object_update(record): value handed to the apply step
-constexpr uint32_t kApplyAction = 0x0C061078;       // sub_0c061078(record, player, value, action) + four pushed words
+constexpr uint32_t kApplyAction = 0x0C061078;       // ai_pipeline_apply_action(record, player, value, action) + four pushed words
 constexpr uint32_t kReleaseModeFlag = 0x0C0702D4;   // ai_release_mode_flag(player, mode)
 
 constexpr uint32_t kPresetPlain = 0x0C12BAE6;       // action word used when the blend comparison fails
@@ -65,7 +65,7 @@ uint32_t magnitude_u16(int32_t value) { return static_cast<uint32_t>(value >= 0 
 
 }  // namespace
 
-// sub_0c05f8cc
+// ai_try_partner_action
 int32_t try_partner_action(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kOffsetSide = 0, kBlendResult = 4, kSine = 8, kCosine = 12, kAction = 16;
     constexpr uint32_t kOffset = 20;   // three floats: dx, dz and -1

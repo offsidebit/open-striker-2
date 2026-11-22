@@ -4,7 +4,7 @@
 // globals that replay_read_kind1_record fills when it reads a recorded frame (the ball
 // position at 0C29DD28, the +8 record's slot word - the player on the ball -
 // at 0C29DD34 with a flag at 0C29DD3C, the world's owner word at 0C29DD38).
-// sub_0c0d113c pushes the frame's three event words and re-applies every
+// match_replay_apply_players pushes the frame's three event words and re-applies every
 // player whose recorded frame changed; sub_0c0d122c sets up a player's slot
 // and, for an action of kind 12 or 16 whose contact point matches the ball,
 // looks ahead for the frame in which the player gets the ball.
@@ -39,9 +39,9 @@ constexpr uint32_t kFrameLimit = 0x0C29E134;      // frames at or beyond it are 
 
 constexpr uint32_t kSetWords = 0x0C071FFC;        // match_event_set_words(ring, w0, w1, w2)
 constexpr uint32_t kReadFrame = 0x0C0D09F8;       // replay_read_kind1_record(frame, 0)
-constexpr uint32_t kSetSlot = 0x0C0DAE1E;         // sub_0c0dae1e(player, flags, a, b, value, e (on the stack))
+constexpr uint32_t kSetSlot = 0x0C0DAE1E;         // player_set_part_values(player, flags, a, b, value, e (on the stack))
 constexpr uint32_t kSetAnimation = 0x0C0DA4E0;    // player_anim_set_0c0da4e0(player, action, flags, value, rate)
-constexpr uint32_t kApplySlot = 0x0C0D122C;       // sub_0c0d122c(time, player index)
+constexpr uint32_t kApplySlot = 0x0C0D122C;       // match_replay_apply_slot(time, player index)
 
 uint32_t per_player(uint32_t array, uint32_t index) { return array + 4 * index; }
 
@@ -61,7 +61,7 @@ void set_slot(uint32_t player, uint32_t flags, int32_t a, int32_t b, float value
 
 }  // namespace
 
-// sub_0c0d122c: sets up player `index` for the recorded time `time`.
+// match_replay_apply_slot: sets up player `index` for the recorded time `time`.
 void apply_slot(ContextPointer context, uint32_t time, uint32_t index) {
     constexpr uint32_t kResetFlags = 0x80000000u;
     constexpr uint32_t kAction = 0x38;                 // context: table of action records
@@ -120,7 +120,7 @@ void apply_slot(ContextPointer context, uint32_t time, uint32_t index) {
     set_slot(player, flags, first, whole, offset, last);
 }
 
-// sub_0c0d113c: pushes the frame's event words into the ring and re-applies
+// match_replay_apply_players: pushes the frame's event words into the ring and re-applies
 // the players: every present player gets its recorded time; in mode 0 only
 // those marked present whose applied time differs from `time` are re-applied.
 // A re-applied player gets its slot (sub_0c0d122c) and its animation, with
@@ -151,7 +151,7 @@ void apply_players(ContextPointer context, int32_t mode, uint32_t time) {
     }
 }
 
-// sub_0c0d0ef6: reads the per-player kind-2 records (taken every 4th frame) around the replayed `frame`, `fraction`
+// replay_read_player_frame: reads the per-player kind-2 records (taken every 4th frame) around the replayed `frame`, `fraction`
 // (0..255) of a frame further on. A record holds a word per player (+0, 22 of them), a time byte per player (+88)
 // and three event bytes (+110..+112).
 //

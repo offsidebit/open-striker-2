@@ -9,7 +9,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
@@ -364,6 +364,6 @@ void team_select_grid_step(uint32_t record, ContextPointer context) {
     tail_call_game<void>(kDrawRemaining, static_cast<uint32_t>(withoutPlayer), 380.0f, 328.0f);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C08104E, team_select_grid_step, game::player::team_select_grid_step)
+VS2_GAME_FUNCTION(0x0C08104E, team_select_grid_step, game::competition::team_select_grid_step)

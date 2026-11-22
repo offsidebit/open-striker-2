@@ -30,7 +30,7 @@ uint32_t post_angle(uint32_t ctx, float dx, float dz) {
 
 }  // namespace
 
-// sub_0c062f7a @0C062F7A: 1 when the heading of `ai` (offset by the team) aims into the goal for `player`, else 0.
+// ai_heading_on_goal @0C062F7A: 1 when the heading of `ai` (offset by the team) aims into the goal for `player`, else 0.
 int32_t heading_on_goal(uint32_t ai, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
     GuestFrame frame(36);  // three saved registers, three floats, the return address and two local words
@@ -66,7 +66,7 @@ int32_t heading_on_goal(uint32_t ai, uint32_t player, ContextPointer context) {
     return 1;
 }
 
-// sub_0c0630a0 @0C0630A0: 1 when `heading` (a 16-bit angle) points between two posts, else 0. The posts are at
+// ai_heading_between_posts @0C0630A0: 1 when `heading` (a 16-bit angle) points between two posts, else 0. The posts are at
 // x = 52.375 times the team's sign factor (+72, so on one of the goal lines) and z = 7.57 times the team's
 // two post factors (+64, +68). Unless the context's +16 record has its +68 value above 40, the two directions to the
 // posts are first opened by 45 degrees each (vec_rotate2_angle by +8191 and -8191). The heading lies between them

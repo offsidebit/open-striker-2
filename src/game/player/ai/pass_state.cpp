@@ -70,7 +70,7 @@ bool clock_kind_limited(uint32_t clock) {
 
 }  // namespace
 
-// sub_0c0e7248(ai): with a pass kind requested, decides the AI's state:
+// ai_update_pass_state(ai): with a pass kind requested, decides the AI's state:
 //  * while the clock record (kind 7 or 8) is within a margin (12, 16 or 32 by its limit mode) of 360, or the AI
 //    is busy (+668), the state is cleared - for kinds 7/8 only - and the clock's pending byte set;
 //  * a pending clock byte first clears the pass state (player_clear_pass_state);

@@ -12,7 +12,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kEnterStep = 0x0C07FB38;            // team_select_setup_step(record): 1 when confirmed
@@ -715,8 +715,8 @@ void team_select_choose_step(uint32_t record, ContextPointer context) {
     tail_call_game<void>(kGridStep, record);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C07FB38, team_select_setup_step, game::player::team_select_setup_step)
-VS2_GAME_FUNCTION(0x0C08035C, team_select_choose_step, game::player::team_select_choose_step)
-VS2_GAME_FUNCTION(0x0C08099C, team_select_screen_step, game::player::team_select_screen_step)
+VS2_GAME_FUNCTION(0x0C07FB38, team_select_setup_step, game::competition::team_select_setup_step)
+VS2_GAME_FUNCTION(0x0C08035C, team_select_choose_step, game::competition::team_select_choose_step)
+VS2_GAME_FUNCTION(0x0C08099C, team_select_screen_step, game::competition::team_select_screen_step)

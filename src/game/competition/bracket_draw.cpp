@@ -6,7 +6,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kRandSeed = 0x0C0275C0;   // rand_seed(seed)
@@ -35,7 +35,7 @@ void copy_cell(uint32_t destination, uint32_t source) {
 
 }  // namespace
 
-// sub_0c0868b6 @0C0868B6(record, cells, count): seeds the random generator from the match state and swaps each of
+// bracket_draw @0C0868B6(record, cells, count): seeds the random generator from the match state and swaps each of
 // the first `count` cells with a random one of them, then fills the bracket:
 //   * four teams: the first round gets, for each group g, the cells 4k + g in its entries 2g and 2g + 1; the
 //     quarter-finals pair cell g with cell g + 4; the semi-finals hold cells 0..3; the bracket starts at the
@@ -89,6 +89,6 @@ void draw_bracket(uint32_t record, uint32_t cells, int32_t count, ContextPointer
     store<int8_t>(record + kShownRound, load<int8_t>(record + kStartRound));
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C0868B6, bracket_draw, game::player::draw_bracket)
+VS2_GAME_FUNCTION(0x0C0868B6, bracket_draw, game::competition::draw_bracket)

@@ -48,7 +48,7 @@ constexpr uint32_t kSetShadowScale = 0x0C02BD70;  // thunk to pvr_set_reg_0x74_s
 
 }  // namespace
 
-// sub_0c093476: resets six fields of the record, in the original's order.
+// hud_clear_fields: resets six fields of the record, in the original's order.
 void clear_fields(uint32_t recordAddress) {
     constexpr uint32_t kUnset = 0xFF;
     const DisplayRecord record(recordAddress);

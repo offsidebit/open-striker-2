@@ -35,7 +35,7 @@ void ball_store_predicted_pos(uint32_t ball, uint32_t angle, float radius, float
 }
 
 // The same, centred on the world's reference point (the position record the world keeps at +14488: floats +8 and +16).
-void sub_0c0b0ce4(uint32_t ball, uint32_t angle, float radius, ContextPointer context) {
+void polar_point_around_world_ref(uint32_t ball, uint32_t angle, float radius, ContextPointer context) {
     constexpr uint32_t kWorldRecord = 14488;
     constexpr uint32_t kRecordX = 8, kRecordZ = 16;
     const SavedMacl savedMacl;
@@ -57,7 +57,7 @@ void sub_0c0b0ce4(uint32_t ball, uint32_t angle, float radius, ContextPointer co
 
 // True when the ball's entry float at +8 reaches 8 and the ball's owner pointer (+136) is one of six known game
 // records (0x0C135AE4 plus 0, 96, 192, 288, 576 or 672).
-int32_t sub_0c0b192a(uint32_t ball) {
+int32_t ball_owner_is_known(uint32_t ball) {
     constexpr uint32_t kEntryReach = 8, kBallOwner = 136;
     constexpr float kReachLimit = 8.0f;
     constexpr uint32_t kRecordBase = 0x0C135AE4;
@@ -75,7 +75,7 @@ int32_t sub_0c0b192a(uint32_t ball) {
 // 191, 233, the ball's entry has the kind 8 (byte +37) and the ball's 16-bit word at +148 is less than 4095 away from
 // the
 // 16-bit word at +6 of the world's reference record.
-int32_t sub_0c0b1f12(uint32_t ball, uint32_t player, ContextPointer context) {
+int32_t is_valid_ball_target(uint32_t ball, uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerId = 68, kEntryKind = 37, kBallAngle = 148;
     constexpr uint32_t kWorldRecord = 14488, kRecordAngle = 6;
     constexpr uint32_t kExcludedIds[] = {907, 908, 191, 233};
@@ -99,7 +99,7 @@ int32_t sub_0c0b1f12(uint32_t ball, uint32_t player, ContextPointer context) {
 // The player record the frame check works with: normally the active player (or the one a context record names when
 // the match state's flag is set or mode 9 applies); when the ball's byte +204 is 31 and that player's target is a
 // record whose id is 629 and whose float +1184 exceeds 150, that target instead.
-uint32_t sub_0c0baa86(uint32_t ball, ContextPointer context) {
+uint32_t frame_check_target(uint32_t ball, ContextPointer context) {
     constexpr uint32_t kFlagWord = 0x0C2E677C;
     constexpr uint32_t kCtxModeRecord = 52, kModeValue = 16, kCtxLookup = 24;
     constexpr uint32_t kLookupSide = 8, kLookupSlot = 9, kTeamSlot = 792, kStateActive = 176;
@@ -148,7 +148,7 @@ uint32_t sub_0c0baa86(uint32_t ball, ContextPointer context) {
 // owner's flag bytes +753/+754. When the ball's reference (+136) is one of the two known records and the player's
 // side (word +24 bit 1) agrees with the sign of the heading difference to the owner's word +680, the ball takes that
 // heading and is moved through sub_0c0b0ce4 with the entry's radius; byte +127 is set to -2.
-void sub_0c0b1ccc(uint32_t ball, uint32_t player, ContextPointer context) {
+void reset_ball_after_take(uint32_t ball, uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerSide = 14, kPlayerOwner = 3328, kPlayerFlags = 24;
     constexpr uint32_t kTeamPending = 952;
     constexpr uint32_t kBallA = 276, kBallB = 168, kBallC = 160, kBallD = 284, kBallOwnerWord = 220, kBallE = 288,
@@ -157,7 +157,7 @@ void sub_0c0b1ccc(uint32_t ball, uint32_t player, ContextPointer context) {
     constexpr uint32_t kBallRef = 136, kBallHeading = 148, kBallRadius = 8, kBallAfterByte = 39;
     constexpr uint32_t kBallTail = 88;  // the sub-record at +88 with the radius float (+8) and a byte (+39)
     constexpr uint32_t kRefA = 0x0C1367A4, kRefB = 0x0C136984;
-    constexpr uint32_t kMoveBall = 0x0C0B0CE4;    // sub_0c0b0ce4(ball, angle, radius)
+    constexpr uint32_t kMoveBall = 0x0C0B0CE4;    // polar_point_around_world_ref(ball, angle, radius)
     constexpr uint32_t kSavedBytes = 16;          // two saved registers, return address and one local
     constexpr int32_t kNoSlot = -2;
 
@@ -192,8 +192,8 @@ void sub_0c0b1ccc(uint32_t ball, uint32_t player, ContextPointer context) {
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C0B0C74, ball_store_predicted_pos, game::player::ball_store_predicted_pos)
-VS2_GAME_FUNCTION(0x0C0B0CE4, player_polar_point_around_world_ref, game::player::sub_0c0b0ce4)
-VS2_GAME_FUNCTION(0x0C0B192A, player_ball_owner_is_known, game::player::sub_0c0b192a)
-VS2_GAME_FUNCTION(0x0C0B1F12, player_is_valid_ball_target, game::player::sub_0c0b1f12)
-VS2_GAME_FUNCTION(0x0C0BAA86, player_frame_check_target, game::player::sub_0c0baa86)
-VS2_GAME_FUNCTION(0x0C0B1CCC, player_reset_ball_after_take, game::player::sub_0c0b1ccc)
+VS2_GAME_FUNCTION(0x0C0B0CE4, player_polar_point_around_world_ref, game::player::polar_point_around_world_ref)
+VS2_GAME_FUNCTION(0x0C0B192A, player_ball_owner_is_known, game::player::ball_owner_is_known)
+VS2_GAME_FUNCTION(0x0C0B1F12, player_is_valid_ball_target, game::player::is_valid_ball_target)
+VS2_GAME_FUNCTION(0x0C0BAA86, player_frame_check_target, game::player::frame_check_target)
+VS2_GAME_FUNCTION(0x0C0B1CCC, player_reset_ball_after_take, game::player::reset_ball_after_take)

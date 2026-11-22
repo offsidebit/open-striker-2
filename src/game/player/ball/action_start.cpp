@@ -9,9 +9,9 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSetActionState = 0x0C0AD808;   // sub_0c0ad808(record, player, mode): the generic action start
+constexpr uint32_t kSetActionState = 0x0C0AD808;   // ball_start_action_generic(record, player, mode): the generic action start
 constexpr uint32_t kAngleAbsDiff = 0x0C0F0FF4;     // player_angle_abs_diff(focus)
-constexpr uint32_t kTryPass = 0x0C0F1054;          // sub_0c0f1054(focus)
+constexpr uint32_t kTryPass = 0x0C0F1054;          // team_update_aim_point(focus)
 constexpr uint32_t kBeginRecord = 0x0C0B06EC;      // ai_begin_record_for_source(record, player)
 constexpr uint32_t kStorePredicted = 0x0C0B0C74;   // ball_store_predicted_pos(record, heading, t, x, z)
 
@@ -59,8 +59,8 @@ float quadratic(uint32_t coefficients, float t) {
 
 }  // namespace
 
-// sub_0c0afeda @0C0AFEDA: stores `mode` (+173) and entry index 2. A player in state 418 goes through the generic
-// sub_0c0ad808(record, player, mode) instead (a tail call). Otherwise the record gets the curve table, entry 2 kind
+// ball_start_action_type2 @0C0AFEDA: stores `mode` (+173) and entry index 2. A player in state 418 goes through the generic
+// ball_start_action_generic(record, player, mode) instead (a tail call). Otherwise the record gets the curve table, entry 2 kind
 // 10, the side codes are refreshed, the entry takes the team's side code and parameter 9, the record the player's
 // heading (and, in mode 2, the record is bound to the player). After the predicted position at the focus point
 // the curves give +208, +140, +144 (frames) and +152; +156 is cleared; +144 and +140 are clamped to the table's
@@ -135,7 +135,7 @@ constexpr uint32_t kObjectKind = 17;               // u8: kind 43 keeps the turn
 
 }  // namespace
 
-// sub_0c0b039c @0C0B039C: the variant of start_ball_action above used by the AI updates (0C06B2D2, 0C06BC10, ...).
+// ball_start_action_turned @0C0B039C: the variant of start_ball_action above used by the AI updates (0C06B2D2, 0C06BC10, ...).
 // A player in state 442 goes through sub_0c0ad808. Otherwise the entry gets kind 0, the team's side code and
 // parameter 15, and the heading is the player's turned by 910 units - backwards when the focus point's x * z is
 // negative; in mode 2 it is the player's own heading unless his object kind is 43, and the record is bound to the
@@ -209,7 +209,7 @@ void start_ball_action_turned(uint32_t record, uint32_t player, uint32_t mode, C
 
 namespace {
 
-constexpr uint32_t kShotAngle = 0x0C0AE7F8;        // sub_0c0ae7f8(record, player)
+constexpr uint32_t kShotAngle = 0x0C0AE7F8;        // ai_place_heading_target(record, player)
 constexpr uint32_t kContextAngle = 0;              // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextWorld = 4;              // word: world record, the ball record at +14488
 constexpr uint32_t kContextGoals = 84;             // one record per side; word +116 a heading
@@ -246,7 +246,7 @@ uint32_t snap_to_octant(uint32_t heading) {
 
 }  // namespace
 
-// sub_0c0b0d3a @0C0B0D3A: sets the action record's heading (+148). The cases, in the original's order: the active
+// ball_action_heading @0C0B0D3A: sets the action record's heading (+148). The cases, in the original's order: the active
 // entry's kind 6 aims from the ball to the side entry's point A; object kinds 82/83 take the side's goal heading;
 // kind 39 runs sub_0c0ae7f8 and aims from the ball to point B; object state 418 takes the AI's +660; an AI player
 // without a frozen focus takes the AI heading (+52). Otherwise the rest heading (+224) is taken and, unless the

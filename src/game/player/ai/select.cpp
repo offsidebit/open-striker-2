@@ -15,7 +15,7 @@ constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_poin
 constexpr uint32_t kCombinedZone = 0x0C1004C0;     // player_combined_zone(team, x, z) -> 0..3 or other
 constexpr uint32_t kClassifyPoint = 0x0C100564;    // player_classify_point(team, x, z) -> class bits
 constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, &x, &z, x0, z0, distance)
-constexpr uint32_t kLaneBlocked = 0x0C0E1936;      // sub_0c0e1936(side, 1, x0, z0, x1, z1, margin, factor) -> -2
+constexpr uint32_t kLaneBlocked = 0x0C0E1936;      // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor) -> -2
 constexpr uint32_t kStepToward = 0x0C05AB7C;       // s16_step_toward_masked(from, to, max step) -> u16
 constexpr uint32_t kGetAxisValue = 0x0C0C9A04;     // player_get_axis_value(ai) -> s8
 constexpr uint32_t kFreeLane = 0x0C0E33BE;
@@ -48,7 +48,7 @@ int32_t heading_distance(int16_t a, int16_t b) {
 // the team heading (+0x58) and the lane factor. The aim heading must be within a quarter turn of the facing, the team
 // heading within the zone's turn of it; then the point is free when the match flags it (state +0xD8 == 1 and the
 // point's class has a bit of 0x1C) or when no opponent blocks the lane to the probe point in the team heading.
-int32_t sub_0c0e33be(uint32_t player, uint32_t zoneMask, ContextPointer context) {
+int32_t ai_point_is_free_lane(uint32_t player, uint32_t zoneMask, ContextPointer context) {
     struct ZoneRule {
         uint32_t maskBit;
         float distance;
@@ -106,7 +106,7 @@ int32_t sub_0c0e33be(uint32_t player, uint32_t zoneMask, ContextPointer context)
 // when the team takes part (+0x7D not 1, the match state's +0x34 not the team's id, +0x2DD clear), the record's slot
 // byte (+0x11, or +0x13 for a team with +0x7C set) matches the team's lane byte for the half the ball is in, and the
 // player is on the side of the line +0x40/+0x44 x 22.67 that the team's half flag names.
-void sub_0c0c9a62(uint32_t ai, uint32_t counter, ContextPointer context) {
+void ai_step_zone_counter(uint32_t ai, uint32_t counter, ContextPointer context) {
     constexpr uint32_t kAiSide = 0x0C;           // s8: side, index into MatchContext::team
     constexpr uint32_t kStateActiveSlot = 0x50;  // word in the match state: index of the active player
     constexpr uint32_t kStateTeamId = 0x34;      // word in the match state
@@ -164,7 +164,7 @@ void sub_0c0c9a62(uint32_t ai, uint32_t counter, ContextPointer context) {
 // mode 2 does the same unless the player is the team's marked slot and its flags +0xB4 have no bit of 0x12, after
 // asking the axis value and the free-lane test which zone mask (3, 6 or 12) applies: a free lane allows the turn at
 // most 0x0FFF / 0x1555 a frame, no free lane keeps the heading. Other modes step at most 0x2AAA.
-uint32_t sub_0c0e3622(uint32_t player, uint32_t mode, ContextPointer context) {
+uint32_t ai_turn_heading(uint32_t player, uint32_t mode, ContextPointer context) {
     constexpr uint32_t kAiRank = 0xB0;           // s8: rank of the record; 3 always outranks
     constexpr uint32_t kAiKeptHeading = 0x70;    // word returned in mode 3
     constexpr uint32_t kAiFlags = 0xB4;          // word: flag bits
@@ -273,6 +273,6 @@ uint32_t sub_0c0e3622(uint32_t player, uint32_t mode, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0C9A62, ai_step_zone_counter, game::player::sub_0c0c9a62)
-VS2_GAME_FUNCTION(0x0C0E33BE, ai_point_is_free_lane, game::player::sub_0c0e33be)
-VS2_GAME_FUNCTION(0x0C0E3622, ai_turn_heading, game::player::sub_0c0e3622)
+VS2_GAME_FUNCTION(0x0C0C9A62, ai_step_zone_counter, game::player::ai_step_zone_counter)
+VS2_GAME_FUNCTION(0x0C0E33BE, ai_point_is_free_lane, game::player::ai_point_is_free_lane)
+VS2_GAME_FUNCTION(0x0C0E3622, ai_turn_heading, game::player::ai_turn_heading)

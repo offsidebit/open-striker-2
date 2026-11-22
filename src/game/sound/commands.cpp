@@ -54,13 +54,19 @@ uint32_t sign_extended_byte(uint32_t address) {
 // Requests the bank, then sends command 0x70000002 with the stored byte
 // (sign-extended, as the original loads it).
 uint32_t play_effect_a(uint32_t bank) {
-    call_game<void>(kBankRequest, bank);
+    {
+        GuestFrame frame(4);  // pr
+        call_game<void>(kBankRequest, bank);
+    }
     return tail_call_game<uint32_t>(kSoundCommand, kCommandSeA, sign_extended_byte(kSeArgumentA));
 }
 
 // Requests the bank, then sends command 0x70000003 with the stored byte.
 uint32_t play_effect_b(uint32_t bank) {
-    call_game<void>(kBankRequest, bank);
+    {
+        GuestFrame frame(4);  // pr
+        call_game<void>(kBankRequest, bank);
+    }
     return tail_call_game<uint32_t>(kSoundCommand, kCommandSeB, sign_extended_byte(kSeArgumentB));
 }
 
@@ -80,14 +86,20 @@ void voice_cue_tick() {
 // Clears the cue timer, resets global command 0x10A4 and sends command 0x70000000.
 uint32_t cue_reset_main() {
     store<uint32_t>(kCueCountdown, 0);
-    call_game<uint32_t>(kGlobalCommand, 0u, 4260u, 0u);
+    {
+        GuestFrame frame(4);  // pr
+        call_game<uint32_t>(kGlobalCommand, 0u, 4260u, 0u);
+    }
     return tail_call_game<uint32_t>(kSoundCommand, kCommandReset, 0u);
 }
 
 // Same with command 0x70000007.
 uint32_t cue_reset_7() {
     store<uint32_t>(kCueCountdown, 0);
-    call_game<uint32_t>(kGlobalCommand, 0u, 4260u, 0u);
+    {
+        GuestFrame frame(4);  // pr
+        call_game<uint32_t>(kGlobalCommand, 0u, 4260u, 0u);
+    }
     return tail_call_game<uint32_t>(kSoundCommand, kCommandCue7, 0u);
 }
 
@@ -108,11 +120,11 @@ uint32_t cue_command_8() {
 // the local's second byte, which is written back to the object. Returns the
 // callee's result.
 uint32_t object_update(uint32_t object, uint32_t second) {
-    GuestFrame frame(16);
-    const uint32_t local = frame[8];
+    GuestFrame frame(16);  // saved r13 and pr, and 8 bytes of locals
+    const uint32_t local = frame[0];
     store<uint8_t>(local + 4, load<uint8_t>(object + kObjectByteOffset));
     store<uint8_t>(local, 0);
-    store<uint32_t>(frame[0], local);  // fifth argument, on the stack
+    const PushedWords pushed{local};  // fifth argument, on the stack: the address of the locals
     const uint32_t result = call_game<uint32_t>(kObjectUpdate, object, second, load<uint32_t>(object), 0u);
     store<uint8_t>(object + kObjectByteOffset, load<uint8_t>(local + 4));
     return result;
@@ -136,7 +148,11 @@ int global_command(uint32_t channel, uint32_t code, uint32_t value) {
     switch (code) {
         case 0xA4: {
             const uint32_t first = ((0x7F00 & value) << 8) + 0x70A4;
-            const uint32_t result = call_game<uint32_t>(kQueueCommand, first);
+            uint32_t result;
+            {
+                GuestFrame frame(12);  // saved r13, r14 and pr
+                result = call_game<uint32_t>(kQueueCommand, first);
+            }
             if (result != 0) return static_cast<int>(result);
             word = ((kValueMask7 & value) << 16) + 0xA4;
             break;

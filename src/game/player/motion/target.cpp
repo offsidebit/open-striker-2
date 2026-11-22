@@ -15,7 +15,7 @@ constexpr uint32_t kResolveTargetIndex = 0x0C0DE3B0;  // player_replay_action_ta
 // Replay playback: the readers below unpack the recorded frame `frame` into the tables that follow them.
 constexpr uint32_t kReadKind4Record = 0x0C0D19EC;  // replay_read_kind4_record(frame, 0)
 constexpr uint32_t kReadPlayerFrame = 0x0C0D0EF6;  // replay_read_player_frame(frame, 0)
-constexpr uint32_t kReadBallFrame = 0x0C0D09F8;    // sub_0c0d09f8(frame, 0): ball position and owner of the frame
+constexpr uint32_t kReadBallFrame = 0x0C0D09F8;    // replay_read_kind1_record(frame, 0): ball position and owner of the frame
 
 constexpr uint32_t kCaptureMode = 0x0C29E168;      // s8: 5 while a replay plays
 constexpr uint32_t kReplayOffset = 0x0C29E128;     // s32: frame being played, relative to the write position
@@ -207,7 +207,7 @@ int32_t replay_action_target(uint32_t player, ContextPointer context) {
 // in +0x4D0..+0x4D8. Index 0..24 is a player record of the match context; 26/27 are the two goal mouths (+-52.5 on
 // x), 28 and 29 points kept in the context, 30 a point relative to the player's own record and 31 leaves the position
 // untouched. Everything else takes the position from the world record.
-void sub_0c0de188(uint32_t player, ContextPointer context) {
+void resolve_target_position(uint32_t player, ContextPointer context) {
     constexpr uint32_t kSavedBytes = 24;  // three saved registers, the return address and two local words
     constexpr int32_t kIndexMax = 25;
     constexpr int32_t kIndexGoalA = 26, kIndexGoalB = 27, kIndexPointA = 28, kIndexPointB = 29, kIndexRelative = 30,
@@ -315,5 +315,5 @@ void sub_0c0de188(uint32_t player, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0DE188, player_resolve_target_position, game::player::sub_0c0de188)
+VS2_GAME_FUNCTION(0x0C0DE188, player_resolve_target_position, game::player::resolve_target_position)
 VS2_GAME_FUNCTION(0x0C0DE3B0, player_replay_action_target, game::player::replay_action_target)

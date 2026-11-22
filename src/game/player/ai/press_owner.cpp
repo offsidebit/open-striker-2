@@ -9,8 +9,8 @@ namespace {
 
 constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;  // player_check_match_owner() (reads only the context)
 constexpr uint32_t kKindFlagTest = 0x0C10A056;     // player_kind_flag_test(kind, mask)
-constexpr uint32_t kFreeLane = 0x0C0E33BE;         // sub_0c0e33be(player, zone mask): 1 when the player has a free lane
-constexpr uint32_t kNearestInLane = 0x0C0E1936;    // sub_0c0e1936(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
+constexpr uint32_t kFreeLane = 0x0C0E33BE;         // ai_point_is_free_lane(player, zone mask): 1 when the player has a free lane
+constexpr uint32_t kNearestInLane = 0x0C0E1936;    // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
 
 // Fields of the match context.
 constexpr uint32_t kContextState = 8;       // word: match state record; its word at +80 is the ball owner's index
@@ -30,10 +30,10 @@ constexpr uint32_t kSeekActor = 0;          // word of the AI record: the actor'
 
 }  // namespace
 
-// sub_0c0a3798 @0C0A3798: returns the ball owner's player record, or 0. The owner qualifies when the actor's team
+// ai_press_owner_target @0C0A3798: returns the ball owner's player record, or 0. The owner qualifies when the actor's team
 // record flag (+192) is not 1, the owner is not the actor itself, player_check_match_owner agrees, the owner is within
 // 40 units (squared distance <= 1600), his team's kind passes flag test 12, he has no free lane (zone mask 12), and
-// sub_0c0e1936 finds nobody in the lane from the owner to the actor (margin 2, factor 1.5).
+// player_nearest_in_lane finds nobody in the lane from the owner to the actor (margin 2, factor 1.5).
 uint32_t ai_press_owner_target(uint32_t record, ContextPointer context) {
     constexpr int8_t kTeamDisabled = 1;
     constexpr float kMaxDistanceSquared = 1600.0f;

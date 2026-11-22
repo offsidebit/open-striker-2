@@ -13,15 +13,25 @@ constexpr uint32_t kBlockKind = 3;
 constexpr uint32_t kDataSize = 20, kFormatFlags = 24, kBlockHandle = 28;
 
 // Walks a table of 16-byte slot records (terminated by a record whose second word is -1) and ORs together the
-// result of `visit` for every slot.
+// result of `visit` for every slot. The original keeps the index (+0), the combined result (+4) and the slot (+8) in
+// the caller's frame; they are mirrored there.
 template <typename Visit>
-uint32_t visit_slot_table(uint32_t table, Visit visit) {
+uint32_t visit_slot_table(const GuestFrame& frame, uint32_t table, Visit visit) {
     constexpr uint32_t kSlotBytes = 16, kTerminatorOffset = 4;
     constexpr int32_t kTerminator = -1;
     uint32_t combined = 0;
     uint32_t slot = table;
-    for (uint32_t index = 0; load<int32_t>(slot + kTerminatorOffset) != kTerminator; ++index, slot += kSlotBytes) {
+    uint32_t index = 0;
+    store<uint32_t>(frame[4], combined);
+    store<uint32_t>(frame[0], index);
+    store<uint32_t>(frame[8], slot);
+    while (load<int32_t>(slot + kTerminatorOffset) != kTerminator) {
         combined |= visit(index);
+        store<uint32_t>(frame[4], combined);
+        slot += kSlotBytes;
+        store<uint32_t>(frame[8], slot);
+        ++index;
+        store<uint32_t>(frame[0], index);
     }
     return combined;
 }
@@ -31,7 +41,10 @@ uint32_t visit_slot_table(uint32_t table, Visit visit) {
 // Binds every slot of the table to `second`; returns the OR of the per-slot results.
 uint32_t gfx_tex_bind_all(uint32_t table, uint32_t second) {
     constexpr uint32_t kBindSlot = 0x0C02BFCC;
-    return visit_slot_table(table, [&](uint32_t index) {
+    GuestFrame frame(24);  // pr and five local words: index, combined, slot, second, table
+    store<uint32_t>(frame[16], table);
+    store<uint32_t>(frame[12], second);
+    return visit_slot_table(frame, table, [&](uint32_t index) {
         return call_game<uint32_t>(kBindSlot, table, second, index, 0u);
     });
 }
@@ -39,7 +52,10 @@ uint32_t gfx_tex_bind_all(uint32_t table, uint32_t second) {
 // Releases every slot of the table; returns the OR of the per-slot results.
 uint32_t gfx_tex_release_all(uint32_t table, uint32_t second) {
     constexpr uint32_t kReleaseSlot = 0x0C02C550;
-    return visit_slot_table(table, [&](uint32_t index) {
+    GuestFrame frame(24);  // pr and five local words: index, combined, slot, second, table
+    store<uint32_t>(frame[16], table);
+    store<uint32_t>(frame[12], second);
+    return visit_slot_table(frame, table, [&](uint32_t index) {
         return call_game<uint32_t>(kReleaseSlot, table, second, index, 0u);
     });
 }
@@ -47,7 +63,10 @@ uint32_t gfx_tex_release_all(uint32_t table, uint32_t second) {
 // Queries every slot of the table; returns the OR of the per-slot attribute masks.
 uint32_t gfx_tex_query_all(uint32_t table) {
     constexpr uint32_t kQuerySlot = 0x0C02C3A8;
-    return visit_slot_table(table, [&](uint32_t index) { return call_game<uint32_t>(kQuerySlot, table, index, 0u); });
+    GuestFrame frame(20);  // pr and four local words: index, combined, slot, table
+    store<uint32_t>(frame[12], table);
+    return visit_slot_table(frame, table,
+                            [&](uint32_t index) { return call_game<uint32_t>(kQuerySlot, table, index, 0u); });
 }
 
 // Flushes the sort queues, then recomputes the registers of every texture slot (60-byte records starting at the
@@ -56,6 +75,7 @@ void tex_refresh_all() {
     constexpr uint32_t kSlotTablePointer = 0x0C1BE578, kSlotCount = 0x0C1BE57C;
     constexpr uint32_t kSlotBytes = 60, kDataPointer = 40;
     constexpr uint32_t kFlushSortQueues = 0x0C04DA94, kComputeRegisters = 0x0C025470;
+    GuestFrame frame(16);  // saved r12..r14 and pr
     call_game(kFlushSortQueues);
     uint32_t slot = load<uint32_t>(kSlotTablePointer);
     for (int32_t index = 0; index < load<int32_t>(kSlotCount); ++index, slot += kSlotBytes) {
@@ -69,6 +89,7 @@ uint32_t tex_compute_data_size(uint32_t descriptor) {
     constexpr uint32_t kFlagCompressed = 0x08, kFlagPlanar = 0x20;
     constexpr uint32_t kSizeBlock = 0x0C04DFBC, kSizeCompressed = 0x0C04DED4, kSizePlanar = 0x0C04DF32;
     constexpr uint32_t kSizeTwiddled = 0x0C04DE80;
+    GuestFrame frame(8);  // saved r14 and pr
     uint32_t size;
     if ((load<uint32_t>(descriptor) & kKindMask) == kBlockKind) {
         size = call_game<uint32_t>(kSizeBlock, descriptor);
@@ -85,6 +106,7 @@ uint32_t tex_compute_data_size(uint32_t descriptor) {
 // Frees the memory behind a descriptor: the special kind through its own routine, the others by block handle.
 void tex_free_slot(uint32_t descriptor) {
     constexpr uint32_t kFreeBlockKind = 0x0C0553F0, kFreeBlock = 0x0C0552FA;
+    GuestFrame frame(8);  // saved r14 and pr
     if ((load<uint32_t>(descriptor) & kKindMask) == kBlockKind) call_game(kFreeBlockKind, descriptor);
     else call_game(kFreeBlock, load<uint32_t>(descriptor + kBlockHandle));
 }
@@ -94,6 +116,7 @@ void tex_free_slot(uint32_t descriptor) {
 uint32_t tex_alloc_by_format(uint32_t descriptor) {
     constexpr uint32_t kComputeFormat = 0x0C04DAA8, kAllocBlockKind = 0x0C0551B2, kAllocTexture = 0x0C054FE0;
     constexpr uint32_t kReportError = 0x0C0589D2, kOutOfMemory = 3;
+    GuestFrame frame(12);  // saved r13, r14 and pr
     const uint32_t format = call_game<uint32_t>(kComputeFormat, descriptor);
     if (format != 0) return format;
     uint32_t result;

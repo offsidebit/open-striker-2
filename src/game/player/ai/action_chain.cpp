@@ -21,7 +21,7 @@ constexpr uint32_t kBallLostCode = 18;
 constexpr uint32_t kStateAlone = 18;             // code handed to the new state when no pair matched
 constexpr uint32_t kStatePaired = 19;            // ... when the pair lookup found something
 
-constexpr uint32_t kReactionCheck = 0x0C06FBD4;  // sub_0c06fbd4 (ai/actions.cpp)
+constexpr uint32_t kReactionCheck = 0x0C06FBD4;  // ai_roll_reaction (ai/actions.cpp)
 constexpr uint32_t kZoneEntryCheck = 0x0C06FCC0;
 constexpr uint32_t kGoalkeeperZoneCheck = 0x0C06FE5C;
 constexpr uint32_t kPassBlockCheck = 0x0C06FFE8;

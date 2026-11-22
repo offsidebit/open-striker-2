@@ -139,7 +139,7 @@ bool adjust_by_second(const Side& first, const Side& second, uint32_t player, ui
 
 }  // namespace
 
-// sub_0c066b8a @0C066B8A: sets the scales of the pair record `pair` for `player`.
+// ai_pair_scales @0C066B8A: sets the scales of the pair record `pair` for `player`.
 void pair_scales(uint32_t player, uint32_t pair, ContextPointer context) {
     const Side first(pair + kPairFirst);
     const Side second(pair + kPairSecond);

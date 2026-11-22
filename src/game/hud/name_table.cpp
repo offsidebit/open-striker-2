@@ -26,7 +26,7 @@ constexpr uint32_t kNameTableCounter = 0x0C2855CC;
 
 }  // namespace
 
-// sub_0c10774e: clears the table: four words, the global counter, and the five
+// hud_clear_name_table: clears the table: four words, the global counter, and the five
 // byte pairs (the last one to -2), in the original's order.
 void clear_name_table(uint32_t tableAddress) {
     constexpr int8_t kEmpty = -2;

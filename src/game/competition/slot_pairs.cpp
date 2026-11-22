@@ -6,7 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kEntryBytes = 4;      // two pairs of two bytes
@@ -79,7 +79,7 @@ void read_slot_pairs_alt(uint32_t record, uint32_t first, uint32_t second) {
 void start_slot_pairs(uint32_t entry, ContextPointer context) {
     constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;       // match_init_slot_record(side)
     constexpr uint32_t kClearListedFlags = 0x0C085A70;     // player_clear_listed_flags()
-    constexpr uint32_t kCheckPairs = 0x0C0855FA;           // sub_0c0855fa(first pair, second pair, word, side)
+    constexpr uint32_t kCheckPairs = 0x0C0855FA;           // match_set_up_sides(first pair, second pair, word, side)
     constexpr uint32_t kContextSlotsRecord = 12;           // context word: record with the side (+10) and mode (+11)
     constexpr uint32_t kRecordSide = 10, kRecordMode = 11;
     constexpr uint32_t kEntryMode = 0, kEntryByte = 1, kEntryTable = 2;
@@ -118,7 +118,7 @@ void start_round_match(uint32_t record, uint32_t /*unused*/, uint32_t /*unused*/
     constexpr uint32_t kReadPairs = 0x0C086AE4;            // read_slot_pairs(record, &first, &second, fallback)
     constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;       // match_init_slot_record(side)
     constexpr uint32_t kClearListedFlags = 0x0C085A70;     // player_clear_listed_flags()
-    constexpr uint32_t kSetUpMatch = 0x0C0855FA;           // sub_0c0855fa(first pair, second pair, swap flag, mode)
+    constexpr uint32_t kSetUpMatch = 0x0C0855FA;           // match_set_up_sides(first pair, second pair, swap flag, mode)
     constexpr uint32_t kContextMatchRecord = 12, kMatchRecordByte11 = 11;
     constexpr uint32_t kContextPlayers = 108;              // context: player pointers, one word per player
     constexpr uint32_t kPlayerByte14 = 14;
@@ -317,11 +317,11 @@ void assign_match_sides(uint32_t firstCell, uint32_t secondCell, ContextPointer 
     store<uint8_t>(load<uint32_t>(matchRecord) + kRecordSecondUnmarked, marked(secondCell) ? 0 : 1);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C086AE4, sub_0c086ae4, game::player::read_slot_pairs)
-VS2_GAME_FUNCTION(0x0C086B56, sub_0c086b56, game::player::read_slot_pairs_alt)
-VS2_GAME_FUNCTION(0x0C086032, sub_0c086032, game::player::start_slot_pairs)
-VS2_GAME_FUNCTION(0x0C087E2C, sub_0c087e2c, game::player::start_round_match)
-VS2_GAME_FUNCTION(0x0C086D2A, sub_0c086d2a, game::player::play_unattended_rounds)
-VS2_GAME_FUNCTION(0x0C085898, sub_0c085898, game::player::assign_match_sides)
+VS2_GAME_FUNCTION(0x0C086AE4, sub_0c086ae4, game::competition::read_slot_pairs)
+VS2_GAME_FUNCTION(0x0C086B56, sub_0c086b56, game::competition::read_slot_pairs_alt)
+VS2_GAME_FUNCTION(0x0C086032, sub_0c086032, game::competition::start_slot_pairs)
+VS2_GAME_FUNCTION(0x0C087E2C, sub_0c087e2c, game::competition::start_round_match)
+VS2_GAME_FUNCTION(0x0C086D2A, sub_0c086d2a, game::competition::play_unattended_rounds)
+VS2_GAME_FUNCTION(0x0C085898, sub_0c085898, game::competition::assign_match_sides)

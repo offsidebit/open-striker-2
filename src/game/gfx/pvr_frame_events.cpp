@@ -196,7 +196,7 @@ void pvr_start_render() {
 int32_t ta_start_slot_lists() {
     constexpr int32_t kQueued = 1, kFilling = 2;
     constexpr uint32_t kTaFifo = 0x10000000, kSendBurst = 16;
-    // sub_0c0546a0(fifo, source, length, burst, [&status]): 256 on failure.
+    // ta_dma_send_block(fifo, source, length, burst, [&status]): 256 on failure.
     constexpr uint32_t kSendBlock = 0x0C0546A0;
     constexpr int32_t kSendFailed = 256;
     constexpr uint32_t kSoftResetTa = 1, kListInitStart = 0x80000000;

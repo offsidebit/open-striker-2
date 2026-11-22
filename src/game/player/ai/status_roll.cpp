@@ -18,7 +18,7 @@ constexpr uint32_t kControlTuning = 72;
 
 }  // namespace
 
-// sub_0c07db6c @0C07DB6C: decides whether a player keeps its current status. `status_address` holds the current
+// ai_roll_status @0C07DB6C: decides whether a player keeps its current status. `status_address` holds the current
 // status byte; the result is that status (sign-extended) or 5, which means "none".
 // The strength of the player (profile float times the +0x478 float of `other`) is binned into five bands
 // (below -20.1, -9.1, 9.1, 20.1, above); the band selects a base score from kBandTable, together with the average of

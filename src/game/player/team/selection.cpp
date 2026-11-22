@@ -10,8 +10,8 @@ namespace {
 // Game routines called through the game's calling convention.
 constexpr uint32_t kRoleCheck = 0x0C0E4B7C;        // player_role_check_0x11(player) -> 0/1
 constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kSwitchCheckA = 0x0C0E3968;     // sub_0c0e3968(player, other) -> non-zero blocks the switch
-constexpr uint32_t kSwitchCheckB = 0x0C0E3D12;     // sub_0c0e3d12(player, other) -> non-zero blocks the switch
+constexpr uint32_t kSwitchCheckA = 0x0C0E3968;     // player_pair_check_a(player, other) -> non-zero blocks the switch
+constexpr uint32_t kSwitchCheckB = 0x0C0E3D12;     // player_pair_check_b(player, other) -> non-zero blocks the switch
 constexpr uint32_t kFindNearest = 0x0C0E1B1A;      // team_find_nearest_excl1(team, excluded, mode, x, z) -> number
 constexpr uint32_t kPushListA = 0x0C104CD0;        // player_event_queue2_push(player, code)
 

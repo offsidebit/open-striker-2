@@ -11,9 +11,9 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kSetSpeedByDistance = 0x0C0F742C;  // player_set_speed_by_distance(record, player)
-constexpr uint32_t kKickUpdateA = 0x0C0F6358;         // sub_0c0f6358(record, player)
-constexpr uint32_t kKickUpdateB = 0x0C0F67C8;         // sub_0c0f67c8(record, player)
-constexpr uint32_t kKickUpdateC = 0x0C0F6EF2;         // sub_0c0f6ef2(record, player)
+constexpr uint32_t kKickUpdateA = 0x0C0F6358;         // player_kick_speed_a(record, player)
+constexpr uint32_t kKickUpdateB = 0x0C0F67C8;         // player_kick_angle_b(record, player)
+constexpr uint32_t kKickUpdateC = 0x0C0F6EF2;         // player_kick_term_c(record, player)
 
 // Kick record fields.
 constexpr uint32_t kRecordTargetX = 32, kRecordTargetZ = 36;  // floats: the target point, when +92 is set

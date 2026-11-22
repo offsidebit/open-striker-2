@@ -3,7 +3,7 @@
 #include "abi.h"
 #include "guest.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kRandomNext = 0x0C027580;       // rand_next(): 15-bit value
@@ -100,6 +100,6 @@ void pick_random_entries(uint32_t out, uint32_t source, ContextPointer context) 
     store<uint8_t>(out + kOutLastCode, chosenIs37 ? kCodeIfChosen37 : kCodeOtherwise);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C085D6C, sub_0c085d6c, game::player::pick_random_entries)
+VS2_GAME_FUNCTION(0x0C085D6C, sub_0c085d6c, game::competition::pick_random_entries)

@@ -40,13 +40,13 @@ constexpr uint32_t kProfileMode23 = 23;        // byte
 constexpr uint32_t kProfileMode24 = 24;        // byte
 constexpr uint32_t kProfileBlock = 104;        // byte
 
-constexpr uint32_t kShotCheck = 0x0C0F8188;         // sub_0c0f8188(other)
-constexpr uint32_t kLinkCheck = 0x0C062E94;         // sub_0c062e94(player, other)
-constexpr uint32_t kLinkStart = 0x0C070378;         // sub_0c070378(player, other, 0)
+constexpr uint32_t kShotCheck = 0x0C0F8188;         // may_go_for_ball(other)
+constexpr uint32_t kLinkCheck = 0x0C062E94;         // ai_heading_window_check(player, other)
+constexpr uint32_t kLinkStart = 0x0C070378;         // ai_reset_on_state_entry(player, other, 0)
 constexpr uint32_t kResetActionSlot = 0x0C0F5790;   // player_reset_action_slot_state(controller, other)
 constexpr uint32_t kClearStateFlags = 0x0C0F5824;   // player_clear_state_flags(controller)
-constexpr uint32_t kControllerStepA = 0x0C0F58BA;   // sub_0c0f58ba(controller, other)
-constexpr uint32_t kControllerStepB = 0x0C0F755C;   // sub_0c0f755c(controller, other)
+constexpr uint32_t kControllerStepA = 0x0C0F58BA;   // ai_record_set_depth(controller, other)
+constexpr uint32_t kControllerStepB = 0x0C0F755C;   // player_update_timer_state(controller, other)
 constexpr uint32_t kControllerFinish = 0x0C0F84AC;  // (controller, other)
 
 enum class Tail { None, Finish, ResetAction };
@@ -158,7 +158,7 @@ Tail shot_ready_body(uint32_t player, uint32_t other, uint32_t ctx) {
 
 }  // namespace
 
-// sub_0c06cc44 @0C06CC44: per-frame controller upkeep for `player` against `other` (see the file comment).
+// ai_shot_ready_update @0C06CC44: per-frame controller upkeep for `player` against `other` (see the file comment).
 void shot_ready_update(uint32_t player, uint32_t other, ContextPointer context) {
     const uint32_t ctx = context.address;
     switch (shot_ready_body(player, other, ctx)) {

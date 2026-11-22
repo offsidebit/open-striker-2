@@ -33,7 +33,7 @@ constexpr uint32_t kLinkFlag = 0xEC;         // u8 of the linked record: 1 adds 
 constexpr uint32_t kExcludedRecord = 0x14;   // context word: record whose byte at +0x7E names a player to skip
 constexpr uint32_t kExcludedNumber = 0x7E;
 
-constexpr uint32_t kComparePair = 0x0C0E40D4;    // sub_0c0e40d4(context, a, b): the preferred of two numbers
+constexpr uint32_t kComparePair = 0x0C0E40D4;    // player_pick_preferred(context, a, b): the preferred of two numbers
 constexpr uint32_t kRoleCheck = 0x0C0E4B7C;      // player_role_check_0x11(context, player)
 constexpr int32_t kNone = -2;
 
@@ -107,13 +107,13 @@ void pick_nearest_players(ContextPointer context, uint32_t teamAddress) {
 void team_frame_update(ContextPointer context, uint32_t team) {
     static constexpr uint32_t kSteps[] = {
         0x0C0FF130,   // match_ball_state_sync
-        0x0C0FF4D8,   // sub_0c0ff4d8
+        0x0C0FF4D8,   // player_rebuild_zone_rankings
         0x0C0FF1A8,   // match_ball_zone_update
-        0x0C0FF92E,   // sub_0c0ff92e
+        0x0C0FF92E,   // team_compute_band_thresholds
         0x0C0FFA3A,   // player_update_all_in_range
         0x0C0FFB5C,   // player_classify_position
-        0x0C0FFC1E,   // sub_0c0ffc1e
-        0x0C0FFE22,   // sub_0c0ffe22
+        0x0C0FFC1E,   // team_update_level
+        0x0C0FFE22,   // player_calc_motion_speed
         0x0C0FF2D2,   // player_update_ball_distance
     };
     {
@@ -155,7 +155,7 @@ constexpr uint32_t kTeamPicks = 0x284;           // two words of the team record
 
 }  // namespace
 
-// sub_0c1028d8: for the team named by the word at +0x24 of the context's
+// match_reset_team_selection_a: for the team named by the word at +0x24 of the context's
 // +0x08 record: clears the first player event queue, rolls the players'
 // flags, resets the team's two picks and words 0..4 of `selection` to -2, and
 // ends in sub_0c102544.
@@ -178,7 +178,7 @@ void reset_team_selection_a(ContextPointer context, uint32_t selection) {
     tail_call_game(kTeamUpdate, context, teamAddress);
 }
 
-// sub_0c104c20: the same for the team named by +0x1C, with the second event
+// match_reset_team_selection_b: the same for the team named by +0x1C, with the second event
 // queue and words 0, 3..5 and 12..13 of `selection`.
 void reset_team_selection_b(ContextPointer context, uint32_t selection) {
     constexpr uint32_t kSideRecord = 0x08, kTeamIndex = 0x1C;
@@ -198,7 +198,7 @@ void reset_team_selection_b(ContextPointer context, uint32_t selection) {
     tail_call_game(kTeamUpdate, context, teamAddress);
 }
 
-// sub_0c0708a8: for the two teams named by the bytes at +0x0E and +0x0F of
+// match_set_team_speeds: for the two teams named by the bytes at +0x0E and +0x0F of
 // `record`, sets the speed of each team's eleven players (their linked
 // records) with player_set_speed(link, team slot 0/1, value), the value being
 // the first team's byte at +0x2B0.
@@ -221,7 +221,7 @@ void set_team_speeds(ContextPointer context, uint32_t record) {
     }
 }
 
-// sub_0c070a22: a value per action code 181..201 (45, 50, 55, 60 or 65; 0 for
+// match_action_code_value: a value per action code 181..201 (45, 50, 55, 60 or 65; 0 for
 // other codes).
 float action_code_value(uint32_t code) {
     static constexpr float kValues[] = {50, 50, 60, 60, 60, 50, 45, 55, 60, 55, 45,

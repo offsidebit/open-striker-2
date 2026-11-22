@@ -69,7 +69,7 @@ float clamped_radius(uint32_t entry, ContextPointer context) {
 
 }  // namespace
 
-// sub_0c0b19a4: sets the aim point (see the file comment). Returns 1 for a curved descriptor with entry code 6,
+// ball_aim_entry_point: sets the aim point (see the file comment). Returns 1 for a curved descriptor with entry code 6,
 // else 0.
 int32_t aim_entry_point(uint32_t record, ContextPointer context) {
     const SavedMacl savedMacl;

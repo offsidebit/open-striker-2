@@ -8,7 +8,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kRandSeed = 0x0C0275C0;          // rand_seed(seed)
@@ -159,6 +159,6 @@ void match_set_up_sides(uint32_t firstCell, uint32_t secondCell, uint32_t swapFl
     if (load<int8_t>(load<uint32_t>(matchRecord) + kRecordCodeB) == kCodeRandomWord) draw_random_word(kRandomWordB);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C0855FA, match_set_up_sides, game::player::match_set_up_sides)
+VS2_GAME_FUNCTION(0x0C0855FA, match_set_up_sides, game::competition::match_set_up_sides)

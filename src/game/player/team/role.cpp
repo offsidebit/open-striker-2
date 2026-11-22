@@ -29,7 +29,7 @@ bool kind_in(uint32_t kind, std::initializer_list<uint32_t> kinds) {
 // flag, +0x22C s8 flag, +0x274 aim record.
 // Order: latch the pose bytes, look the pose up on the map grid (or clear it, depending on the pose class and the
 // match flags), clear it again when the aim clamp disagrees, then update the unchanged-frames counter.
-void sub_0c0e6b64(uint32_t ai, uint32_t modeArgument, ContextPointer context) {
+void ai_update_pose(uint32_t ai, uint32_t modeArgument, ContextPointer context) {
     constexpr uint32_t kAiPlayer = 0x00, kAiTeamSlot = 0x0C, kAiGate = 0x16, kAiClass = 0x17;
     constexpr uint32_t kAiAnchor = 0x34, kAiPose = 0x40, kAiPrevPose = 0x42, kAiLatchA = 0x44, kAiLatchB = 0x45;
     constexpr uint32_t kAiStable = 0x48, kAiAngle = 0x60, kAiFlag65 = 0x65, kAiBlocked = 0x22C;
@@ -132,4 +132,4 @@ void sub_0c0e6b64(uint32_t ai, uint32_t modeArgument, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0E6B64, ai_update_pose, game::player::sub_0c0e6b64)
+VS2_GAME_FUNCTION(0x0C0E6B64, ai_update_pose, game::player::ai_update_pose)

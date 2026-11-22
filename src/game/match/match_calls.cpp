@@ -10,23 +10,26 @@
 
 namespace vs2::game::match {
 
-// sub_0c0e8bd0: clears flag 4 of sprite layers 0..5.
+// hud_clear_layer_flags: clears flag 4 of sprite layers 0..5.
 void clear_layer_flags() {
     constexpr uint32_t kClearFlag4 = 0x0C122F0A;
     constexpr uint32_t kLayerCount = 6;
+    GuestFrame frame(16);   // saved r11..r13 and pr
     for (uint32_t layer = 0; layer < kLayerCount; ++layer) call_game(kClearFlag4, layer);
 }
 
-// sub_0c071946: when the byte at +8 of the object at 0C2E1F50's pointer is 1,
+// match_notify_active_object: when the byte at +8 of the object at 0C2E1F50's pointer is 1,
 // hands that object to 0C0CBFAE.
 void notify_active_object() {
     constexpr uint32_t kObjectPointer = 0x0C2E1F50, kStateByte = 8, kActive = 1;
     constexpr uint32_t kHandler = 0x0C0CBFAE;
+    GuestFrame frame(8);    // saved pr and a local holding the pointer's address
+    store<uint32_t>(frame[0], kObjectPointer);
     const uint32_t object = load<uint32_t>(kObjectPointer);
     if (load<uint8_t>(object + kStateByte) == kActive) call_game(kHandler, load<uint32_t>(kObjectPointer));
 }
 
-// sub_0c0944b4: counts down the word at +0x20 of a record (when it is not
+// match_countdown_sound: counts down the word at +0x20 of a record (when it is not
 // zero) and plays sound effect 0x148 when it reaches zero.
 void countdown_sound(uint32_t record) {
     constexpr uint32_t kCountdown = 0x20, kPlaySoundEffect = 0x0C11603E;
@@ -43,12 +46,15 @@ void countdown_sound(uint32_t record) {
 void mode_jump_in_play(ContextPointer context) {
     constexpr uint32_t kHandlerTable = 0x0C13A0B0, kPhaseOffset = 0x14;
     constexpr uint32_t kAfterHandler = 0x0C0767FA;
-    const int32_t phase = load<int16_t>(MatchContext(context).match_state() + kPhaseOffset);
-    call_game(load<uint32_t>(kHandlerTable + 4 * static_cast<uint32_t>(phase)), context);
+    {
+        GuestFrame frame(4);    // saved pr
+        const int32_t phase = load<int16_t>(MatchContext(context).match_state() + kPhaseOffset);
+        call_game(load<uint32_t>(kHandlerTable + 4 * static_cast<uint32_t>(phase)), context);
+    }
     tail_call_game(kAfterHandler, context);
 }
 
-// sub_0c113164: a byte of the statistics block at 0C2DB4B4 chosen by the match
+// match_phase_stat_code: a byte of the statistics block at 0C2DB4B4 chosen by the match
 // phase (s16 at +8 of the match state): the bytes at +42 for phases 7 and 8,
 // +26 for 12, none (0) for 4 and otherwise one of the bytes at +22 + 4 * (phase
 // modulo 6).
@@ -100,25 +106,37 @@ void mode_jump_0c708e(ContextPointer context) { run_phase_handler(context, 0x0C1
 void mode_jump_0c74ae(ContextPointer context) { run_phase_handler(context, 0x0C13A2A8); }
 
 void mode_jump_0be382(ContextPointer context) {
-    run_phase_handler(context, 0x0C13A0A0);
+    {
+        GuestFrame frame(4);    // saved pr
+        run_phase_handler(context, 0x0C13A0A0);
+    }
     tail_call_game(kAfterHandler, context);
 }
 
 void mode_jump_0bee46(ContextPointer context) {
-    run_phase_handler(context, 0x0C13A0A8);
+    {
+        GuestFrame frame(4);    // saved pr
+        run_phase_handler(context, 0x0C13A0A8);
+    }
     tail_call_game(kAfterHandler, context);
 }
 
 void mode_jump_0c0dbc(ContextPointer context) {
-    run_phase_handler(context, 0x0C13A0F0);
+    {
+        GuestFrame frame(4);    // saved pr
+        run_phase_handler(context, 0x0C13A0F0);
+    }
     tail_call_game(kAfterHandler, context);
 }
 
 // The same with the golden-goal check between the handler and the common routine.
 void mode_jump_checked(ContextPointer context, uint32_t table) {
-    run_phase_handler(context, table);
-    call_game(kGoldenGoalCheck, context);
-    call_game(kAfterHandler, context);
+    {
+        GuestFrame frame(4);   // saved pr
+        run_phase_handler(context, table);
+        call_game(kGoldenGoalCheck, context);
+    }
+    tail_call_game(kAfterHandler, context);
 }
 
 void mode_jump_0bfaa4(ContextPointer context) { mode_jump_checked(context, 0x0C13A0B8); }
@@ -127,10 +145,10 @@ void mode_jump_0bfdce(ContextPointer context) { mode_jump_checked(context, 0x0C1
 void mode_jump_0c000a(ContextPointer context) { mode_jump_checked(context, 0x0C13A0D0); }
 void mode_jump_0c06d4(ContextPointer context) { mode_jump_checked(context, 0x0C13A0D8); }
 
-// sub_0c0bf41c: calls 0C113202 with 1.
+// match_call_action_code_1: calls 0C113202 with 1.
 void call_action_code_1() { tail_call_game(0x0C113202, 1u); }
 
-// sub_0c107748 / sub_0c10874e: reset HUD slot 4 through 0C0ECB9C.
+// hud_reset_slot_4 / sub_0c10874e: reset HUD slot 4 through 0C0ECB9C.
 void reset_hud_slot_4() { tail_call_game(0x0C0ECB9C, 4u); }
 
 // team_stat_clear_all: zeroes the 400-byte team statistics table at 0C2E65BC.
@@ -139,31 +157,35 @@ void team_stat_clear_all() {
     tail_call_game(kMemFillWords, kTeamStats, 0u, kTableBytes);
 }
 
-// sub_0c0ab478: whether the timing check (slot_timing_check) for threshold 9
+// match_slot_timing_ready: whether the timing check (slot_timing_check) for threshold 9
 // comes out as exactly 1.
 int32_t slot_timing_ready(ContextPointer context, uint32_t index) {
     constexpr uint32_t kSlotTimingCheck = 0x0C0AB4B4;
     constexpr uint32_t kSelector = 9;
+    GuestFrame frame(4);    // saved pr
     return call_game<int32_t>(kSlotTimingCheck, context, index, kSelector) == 1;
 }
 
-// sub_0c0abc1e: initialises both side records (init_slot_record 0 and 1).
+// match_init_both_slot_records: initialises both side records (init_slot_record 0 and 1).
 void init_both_slot_records(ContextPointer context) {
     constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A, kSideCount = 2;
+    GuestFrame frame(12);   // saved r12, r13 and pr
     for (uint32_t side = 0; side < kSideCount; ++side) call_game(kInitSlotRecord, context, side);
 }
 
-// sub_0c0ad5d8 / sub_0c0ad5f6: whether the current slot (signed byte at +10 of
+// match_current_slot_flag_bit8 / sub_0c0ad5f6: whether the current slot (signed byte at +10 of
 // the match record) has bit 8 (0x100) / bit 6 (0x40) of its flags set, through
 // player_get_flag_bit8 / player_get_flag_bit6.
 int32_t current_slot_flag_bit8(ContextPointer context) {
     constexpr uint32_t kGetFlagBit8 = 0x0C0ABB5C;
+    GuestFrame frame(4);    // saved pr
     const uint32_t slot = static_cast<uint32_t>(static_cast<int32_t>(MatchRecord(context).current_slot()));
     return call_game<uint32_t>(kGetFlagBit8, context, slot) != 0;
 }
 
 int32_t current_slot_flag_bit6(ContextPointer context) {
     constexpr uint32_t kGetFlagBit6 = 0x0C0ABB74;
+    GuestFrame frame(4);    // saved pr
     const uint32_t slot = static_cast<uint32_t>(static_cast<int32_t>(MatchRecord(context).current_slot()));
     return call_game<uint32_t>(kGetFlagBit6, context, slot) != 0;
 }
@@ -187,11 +209,12 @@ void dispatch_state(ContextPointer context) {
     tail_call_game(kFinish, context);
 }
 
-// sub_0c09491e: resets a small record (90 in two words, the rest cleared, -2
+// match_reset_message_record: resets a small record (90 in two words, the rest cleared, -2
 // in the word at +0x18) after a call to 0C0948D8 with the word at 0C2E2060.
 void reset_message_record(uint32_t record) {
     constexpr uint32_t kMessageSource = 0x0C2E2060, kSendMessage = 0x0C0948D8;
     constexpr uint32_t kInitial = 90;
+    GuestFrame frame(8);    // saved r13 and pr
     call_game(kSendMessage, load<uint32_t>(kMessageSource));
     store<uint32_t>(record + 12, kInitial);
     store<uint32_t>(record + 16, kInitial);
@@ -207,6 +230,7 @@ void substate_call_timer(ContextPointer context) {
     constexpr uint32_t kHandlers = 0x0C1351DC, kFieldOffset = 6, kTimer = 24;
     constexpr int32_t kTimerLimit = 255;
     const MatchContext controller(context);
+    GuestFrame frame(4);    // saved pr
     const int32_t field = load<int16_t>(controller.match_state() + kFieldOffset);
     call_game(load<uint32_t>(kHandlers + 4 * static_cast<uint32_t>(field)), context);
     const uint32_t state = controller.match_state();
@@ -236,12 +260,13 @@ void set_phase(ContextPointer context, uint32_t phase) {
 void goal_net_reset() {
     constexpr uint32_t kSlotWords = 0x0C2DDFD0, kSlotCount = 4, kUpdateSlot = 0x0C0CB01E;
     constexpr uint32_t kCleared = 0x0C2DDF48, kFlag = 0x0C2DDF50;
+    GuestFrame frame(12);   // saved r12, r13 and pr
     for (uint32_t i = 0; i < kSlotCount; ++i) call_game(kUpdateSlot, load<uint32_t>(kSlotWords + 4 * i));
     store<uint32_t>(kFlag, 0);
     store<uint32_t>(kCleared, 0);
 }
 
-// sub_0c0948d8: when the message word found through the record (+0x24 table of
+// match_send_event_message: when the message word found through the record (+0x24 table of
 // 12-byte entries indexed by +0x1C, word at +8) is not zero, plays it as a
 // sound effect.
 void send_event_message(uint32_t record) {

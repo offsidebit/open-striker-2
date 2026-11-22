@@ -2,7 +2,7 @@
 #include "abi.h"
 #include "guest.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;   // hud_draw_bordered_panel(centre, edge, border, x, y, w, h, a, z)
@@ -37,6 +37,6 @@ void draw_selection_panel(int32_t step) {
                          kMarkerDepth, kMarkerAlpha);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C08796C, sub_0c08796c, game::player::draw_selection_panel)
+VS2_GAME_FUNCTION(0x0C08796C, sub_0c08796c, game::competition::draw_selection_panel)

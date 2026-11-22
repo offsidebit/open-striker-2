@@ -24,8 +24,8 @@ constexpr uint32_t kInSideRectangle = 0x0C0A206C;  // player_in_side_rectangle(x
 constexpr uint32_t kHeadingInWindow = 0x0C09DF94;  // ai_heading_in_target_window(player, x, z) -> s8
 constexpr uint32_t kTrackPos = 0x0C071DB2;         // match_track_pos(world, index, &x, &z)
 constexpr uint32_t kMoveToPoint = 0x0C0A150C;      // sub_0c0a150c(record, x, z)
-constexpr uint32_t kSetSlot = 0x0C09CB96;          // sub_0c09cb96(record, slot)
-constexpr uint32_t kInterceptStep = 0x0C0A10E2;    // sub_0c0a10e2(record)
+constexpr uint32_t kSetSlot = 0x0C09CB96;          // player_set_action_slot(record, slot)
+constexpr uint32_t kInterceptStep = 0x0C0A10E2;    // ai_intercept_step(record)
 constexpr uint32_t kChaseStep = 0x0C0A3FBC;        // ai_chase_step(record)
 constexpr uint32_t kBallAwayFromLines = 0x0C0A1F58;  // ai_ball_away_from_lines(record) -> non-zero
 constexpr uint32_t kCoverPointStep = 0x0C0A158A;   // ai_cover_point_step(record)
@@ -283,7 +283,7 @@ void ai_defend_step(uint32_t record, ContextPointer context) {
     call_game<void>(kGuardStep, record, kGuardMode);
 }
 
-// sub_0c09de70 @0C09DE70: looks up the opposing team's current player, takes the active slot of the actor's team,
+// ai_defend_enter @0C09DE70: looks up the opposing team's current player, takes the active slot of the actor's team,
 // picks the AI points of the actor and of that player, and switches the record to mode 7 (clearing +16) if it is
 // not there yet. When the ball owner changed (state +80 != +84) and the slot is valid, the opponent's AI point is
 // classified against the actor's team; with class bits 0x60 the team's flag word becomes 2 (phase bit 0 set) or 1.

@@ -15,7 +15,7 @@ constexpr uint32_t kPlayerWindowLength = 1192;  // float
 constexpr uint32_t kProfileSide = 24;         // s8: selects the second threshold of codes 318..321
 constexpr uint32_t kAcceptBit = 10, kRejectBit = 11;
 
-constexpr uint32_t kTypePriority = 0x0C0688BC;  // sub_0c0688bc(unused, record, mode) -> priority
+constexpr uint32_t kTypePriority = 0x0C0688BC;  // ai_type_priority(unused, record, mode) -> priority
 constexpr int32_t kMinPriority = 2;
 
 constexpr int32_t kTypeTwoWindows = 10;       // tests the windows at 17 and 31
@@ -49,7 +49,7 @@ bool in_window(float threshold, float start, float length) {
 
 }  // namespace
 
-// sub_0c0686f4 @0C0686F4: 1 when the action `record` applies to `player`, else 0.
+// ai_target_in_window @0C0686F4: 1 when the action `record` applies to `player`, else 0.
 int32_t target_in_window(uint32_t record, uint32_t player) {
     constexpr float kNearWindow = 17.0f, kFarWindow = 31.0f;
     GuestFrame frame(24);  // five saved registers and the return address

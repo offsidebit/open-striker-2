@@ -7,7 +7,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 
-namespace vs2::game::player {
+namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
@@ -74,7 +74,7 @@ bool button_4_confirmed(uint32_t side) {
 
 }  // namespace
 
-// sub_0c0876d0 @0C0876D0(record): one frame of the bracket screen's replay. It draws the bracket (sub_0c086dbc) and:
+// bracket_screen_step @0C0876D0(record): one frame of the bracket screen's replay. It draws the bracket (sub_0c086dbc) and:
 //   * at the played position (round and match): past the final it marks the screen done (step 2, frame -100);
 //     otherwise it waits for button 4, then records whether the button came alone (+6 = 0 when button 4 was pressed
 //     with none of 0x703 held, else 1) and moves to step 1;
@@ -170,7 +170,7 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
     store<int16_t>(record + kFrame, 0);
 }
 
-// sub_0c087da2 @0C087DA2(record): the bracket screen, by its step (+7): step 0 replays the rounds
+// bracket_screen_run @0C087DA2(record): the bracket screen, by its step (+7): step 0 replays the rounds
 // (step_bracket_screen) and returns 0; step 1 continues in the step at 0C087A14 (a jump, after the
 // original restored its frame) and returns what it returns; any other step draws the bracket, fades the screen out
 // from frame 61 over 40 frames and returns 1 once the frame counter passes 100.
@@ -201,7 +201,7 @@ int32_t run_bracket_screen(uint32_t record) {
     return tail_call_game<int32_t>(kStepMatchStart, record);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C0876D0, bracket_screen_step, game::player::step_bracket_screen)
-VS2_GAME_FUNCTION(0x0C087DA2, bracket_screen_run, game::player::run_bracket_screen)
+VS2_GAME_FUNCTION(0x0C0876D0, bracket_screen_step, game::competition::step_bracket_screen)
+VS2_GAME_FUNCTION(0x0C087DA2, bracket_screen_run, game::competition::run_bracket_screen)

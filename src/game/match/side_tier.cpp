@@ -30,7 +30,7 @@ constexpr uint8_t kKindPaired = 2;
 int32_t side_tier_changed(ContextPointer context, uint32_t sideArgument) {
     constexpr uint32_t kHoldRecord = 0x0C2E4974;
     constexpr uint32_t kHoldCount = 4;
-    constexpr uint32_t kUpdateValue = 0x0C0AC908;   // sub_0c0ac908(context, team index)
+    constexpr uint32_t kUpdateValue = 0x0C0AC908;   // match_update_side_rating(context, team index)
     constexpr int32_t kTier0From = 22, kTier1From = 8;
 
     const uint32_t team = MatchContext(context).team(sideArgument & 0xFF);

@@ -16,8 +16,8 @@ constexpr uint32_t kSetFixedPair = 0x0C0F0ABA;     // util_set_fixed_pair_b(even
 constexpr uint32_t kAssignRows = 0x0C0F1468;       // team_assign_row_positions(event)
 constexpr uint32_t kSetPiecePoints = 0x0C0F0418;   // player_set_piece_points_b(event, player)
 constexpr uint32_t kSyncPositions = 0x0C0F5422;    // player_sync_pos_vec(event)
-constexpr uint32_t kScanPair = 0x0C0F205E;         // sub_0c0f205e(event)
-constexpr uint32_t kScanTeam = 0x0C0F1BFC;         // sub_0c0f1bfc(event)
+constexpr uint32_t kScanPair = 0x0C0F205E;         // player_pair_nearest_players(event)
+constexpr uint32_t kScanTeam = 0x0C0F1BFC;         // set_piece_clear_spot_area(event)
 constexpr uint32_t kUpdateFloatPairs = 0x0C0F518A; // team_update_player_float_pairs(event)
 
 // Saved r8..r13, fr13..fr15 and pr, plus 16 bytes of locals.

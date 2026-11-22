@@ -4,7 +4,7 @@
 
 namespace vs2::game::player {
 
-// sub_0c085a70 @0C085A70: clears the byte at +14 of each of the 22 records whose addresses are stored from +108 in
+// player_clear_listed_flags @0C085A70: clears the byte at +14 of each of the 22 records whose addresses are stored from +108 in
 // the current object. Always leaves 0 as its result.
 int32_t clear_listed_flags(ContextPointer context) {
     constexpr uint32_t kListOffset = 108;
@@ -19,7 +19,7 @@ int32_t clear_listed_flags(ContextPointer context) {
     return 0;
 }
 
-// sub_0c084988 @0C084988: ranks `count` signed words in descending order, writing each rank to the parallel array
+// rank_words_descending @0C084988: ranks `count` signed words in descending order, writing each rank to the parallel array
 // `ranks` (0 for the largest value, equal values share a rank, ranks increase by one per distinct value). The
 // search walks down from the maximum one unit at a time, so it relies on the values being integers.
 void rank_words_descending(uint32_t values, uint32_t ranks, uint32_t count) {

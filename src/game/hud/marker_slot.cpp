@@ -20,7 +20,7 @@ constexpr uint32_t kMarkerLayer = 0;
 
 }  // namespace
 
-// sub_0c1076ee @0C1076EE: hides the markers of `slot`'s side (hud_hide_side_markers), then allocates
+// hud_draw_marker_by_slot @0C1076EE: hides the markers of `slot`'s side (hud_hide_side_markers), then allocates
 // the marker sprite on layer 0 at the row of the slot (25 for slot 0, otherwise 46), 46 and the frame
 // picked by the side (a signed byte, 8 bytes per side) and the slot record's byte +7. The allocation is
 // a tail call.

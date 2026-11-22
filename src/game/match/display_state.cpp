@@ -1,7 +1,7 @@
 // The display state byte at 0C35DEB7 (its readers pick a banner/pose by it)
 // and the random variant byte 0C35DEC1 that comes with some states.
 //
-// sub_0c10be36 derives the state from the match end code (u8 at +156 of the
+// match_pick_display_state derives the state from the match end code (u8 at +156 of the
 // context's +8 record), the result kind (+4 of that record) and, for some
 // kinds, from bytes of the records at context +0x10 / +0x14 and +0x04. The
 // meaning of the individual codes is not established; the values are the

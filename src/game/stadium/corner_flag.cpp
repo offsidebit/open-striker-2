@@ -1,6 +1,6 @@
 // The moving object's collision with a corner flag pole.
 //
-// sub_0c072d70 (match/ball_step.cpp) calls this every step with the pole of
+// match_step_moving_object (match/ball_step.cpp) calls this every step with the pole of
 // the quarter of the pitch the object is in: (+-52.47, +-33.97), the corners
 // of the 105 x 68 pitch. The pole is a vertical cylinder whose radius (0.144,
 // presumably the pole plus the ball's radius) and height (1.394) are

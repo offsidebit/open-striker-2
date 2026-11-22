@@ -20,7 +20,7 @@ constexpr uint32_t kTrackPos = 0x0C071DB2;     // match_track_pos(world, index, 
 
 }  // namespace
 
-// sub_0c0a4804 @0C0A4804: action code for a side (0 or 1) from its table entry's masks. Mask C selects 1 or 2 (2
+// ai_slot_action_code @0C0A4804: action code for a side (0 or 1) from its table entry's masks. Mask C selects 1 or 2 (2
 // when the second context mask also meets it), mask D selects -1 or -2 the same way and wins when it applies; the
 // second side gets the opposite sign.
 int32_t slot_action_code(uint32_t side, ContextPointer context) {
@@ -41,7 +41,7 @@ int32_t slot_action_code(uint32_t side, ContextPointer context) {
     return code;
 }
 
-// sub_0c0a3a10 @0C0A3A10: for a pair {subject, controller record} whose controller type byte is 20, 1 when the
+// ai_near_track_point @0C0A3A10: for a pair {subject, controller record} whose controller type byte is 20, 1 when the
 // subject is close to the controller's track point: the track point is the entry `lead` steps ahead (lead = the
 // controller's float +116 minus the subject's float +1184, at least 1) and the test is distance / lead < 1.4 /
 // float(+116) + 0.6.

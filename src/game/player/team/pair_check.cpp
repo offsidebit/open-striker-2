@@ -177,7 +177,7 @@ int32_t player_pair_with_opponent(uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
     constexpr int32_t kListed = 5;
     constexpr uint32_t kPairKindsMatch = 0x0C0BB7F8;    // player_pair_kinds_match(player)
-    constexpr uint32_t kCollectNearest = 0x0C0E1816;    // sub_0c0e1816(count, team, flag, x, z)
+    constexpr uint32_t kCollectNearest = 0x0C0E1816;    // player_collect_team_neighbours(count, team, flag, x, z)
     const MatchContext ctx(context);
     const SavedMacl savedMacl;
     const GuestFrame frame(kFrameBytes);

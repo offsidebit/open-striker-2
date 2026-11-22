@@ -17,7 +17,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kActionCodeAtLeast71 = 0x0C09CB84;  // player_target_action_code_ge_71(record) -> int
-constexpr uint32_t kSetSlot = 0x0C09CB96;              // sub_0c09cb96(record, slot); reads the context
+constexpr uint32_t kSetSlot = 0x0C09CB96;              // player_set_action_slot(record, slot); reads the context
 constexpr uint32_t kFindClearHeading = 0x0C0A3878;     // ai_find_clear_target_heading(record, &heading, x, z)
 constexpr uint32_t kFindClearNarrow = 0x0C0A393E;      // ai_find_clear_target_narrow(record, &heading, x, z)
 constexpr uint32_t kConeClearBothSides = 0x0C0A1E4A;   // ai_cone_clear_both_sides(record, heading) -> int

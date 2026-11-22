@@ -30,12 +30,12 @@ void replace_action_word(uint32_t action, uint32_t preset) {
 
 }  // namespace
 
-// sub_0c0628ae: the low family (indices 35..41).
+// ai_apply_low_index_preset: the low family (indices 35..41).
 void apply_low_index_preset(uint32_t action) {
     replace_action_word(action, preset_word(kLowPresets, action_index(action), kLowFirst, kLowLast));
 }
 
-// sub_0c062940: the high family (indices 383..386).
+// ai_apply_high_index_preset: the high family (indices 383..386).
 void apply_high_index_preset(uint32_t action) {
     replace_action_word(action, preset_word(kHighPresets, action_index(action), kHighFirst, kHighLast));
 }

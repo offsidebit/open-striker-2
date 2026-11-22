@@ -51,7 +51,7 @@ uint32_t absolute_u16(int16_t value) {
 
 }  // namespace
 
-// sub_0c078eb4 @0C078EB4.
+// motion_target_heading @0C078EB4.
 int32_t motion_target_heading(uint32_t record, ContextPointer context) {
     const uint32_t ctx = context.address;
     GuestFrame frame(20);   // four saved registers and the return address
@@ -127,7 +127,7 @@ void player_action_step(uint32_t record, int32_t limit, ContextPointer context) 
     constexpr uint32_t kFixedTeam0 = 47104, kFixedTeam1 = 18432;
     constexpr uint32_t kSubStateReversed = 2;
     constexpr uint32_t kTimerScaleShift = 14;
-    constexpr uint32_t kFollowHeading = 0x0C0BA760;  // sub_0c0ba760(record) -> heading
+    constexpr uint32_t kFollowHeading = 0x0C0BA760;  // player_queue_angle(record) -> heading
     constexpr uint32_t kApproachAngle = 0x0C07A474;  // math_approach_angle16(current, target, step)
     const GuestFrame frame(kFrameBytes);
     auto active_player = [&] {

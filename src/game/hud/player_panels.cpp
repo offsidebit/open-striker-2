@@ -25,16 +25,16 @@ constexpr uint32_t kDrawPowerGauge = 0x0C08E608;         // hud_draw_power_gauge
 constexpr uint32_t kSetGaugeValue = 0x0C08E58C;          // hud_set_gauge_value(player, kind, value, max)
 constexpr uint32_t kResetPowerGauge = 0x0C08E41C;        // hud_reset_power_gauge(context)
 constexpr uint32_t kDrawSlotGauge = 0x0C09B01C;          // hud_draw_slot_gauge(context)
-constexpr uint32_t kDrawGaugeLayout = 0x0C09BFD4;        // sub_0c09bfd4(context, panel)
+constexpr uint32_t kDrawGaugeLayout = 0x0C09BFD4;        // hud_slide_panel_slots(context, panel)
 constexpr uint32_t kDrawBarLayout = 0x0C09C0AA;          // hud_draw_bar_layout(context, panel)
 constexpr uint32_t kHideSlotRect = 0x0C09AF72;           // hud_hide_slot_rect(unused, slot, layer)
 constexpr uint32_t kDrawSidePanels = 0x0C09B11C;         // hud_draw_side_panels(context, panel)
-constexpr uint32_t kDrawPlayerStatus = 0x0C09B1DC;       // sub_0c09b1dc(context, panel, side, kind)
-constexpr uint32_t kDrawMarkerFlags = 0x0C09B4A8;        // sub_0c09b4a8(context, panel, side, kind)
-constexpr uint32_t kDrawPlayerSlot = 0x0C09B67C;         // sub_0c09b67c(context, panel, side, kind)
-constexpr uint32_t kPanelKind = 0x0C09C7A0;              // sub_0c09c7a0(context, value): 2 or 0
-constexpr uint32_t kSetSpriteKind = 0x0C09C6DE;          // sub_0c09c6de(sprite, value)
-constexpr uint32_t kDrawSpriteAt = 0x0C09C6FC;           // sub_0c09c6fc(sprite)
+constexpr uint32_t kDrawPlayerStatus = 0x0C09B1DC;       // hud_draw_side_status(context, panel, side, kind)
+constexpr uint32_t kDrawMarkerFlags = 0x0C09B4A8;        // hud_draw_side_marker(context, panel, side, kind)
+constexpr uint32_t kDrawPlayerSlot = 0x0C09B67C;         // hud_draw_side_slot(context, panel, side, kind)
+constexpr uint32_t kPanelKind = 0x0C09C7A0;              // player_state_two_flag(context, value): 2 or 0
+constexpr uint32_t kSetSpriteKind = 0x0C09C6DE;          // player_set_slot_state_word(sprite, value)
+constexpr uint32_t kDrawSpriteAt = 0x0C09C6FC;           // hud_alloc_blend_sprite(sprite)
 constexpr uint32_t kCellBlinkTest = 0x0C09C1F0;          // hud_cell_blink_on(): 1 or 0
 
 // Word added to the y coordinate of every HUD row (read through its getter

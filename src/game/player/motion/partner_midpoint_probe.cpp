@@ -35,7 +35,7 @@ constexpr float kSideB = -0x1.78d4fcp-4f;      // game value -0.09199999 (0xBDBC
 
 }  // namespace
 
-// sub_0c0bc008 @0C0BC008: with a partner (record word +500 is not -2) marks the player's team flag byte, takes the
+// player_probe_to_partner_midpoint @0C0BC008: with a partner (record word +500 is not -2) marks the player's team flag byte, takes the
 // midpoint between the player and its partner and shifts it by (forward, side) = (-0.8, -0.094) for action 549,
 // (-0.395, -0.092) for action 610 and nothing otherwise, rotated into the direction from the player to the partner,
 // then advances the player's animation probe to that point. Nothing happens without a partner.

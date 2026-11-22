@@ -40,7 +40,7 @@ bool one_mask(uint32_t ctx, uint32_t indexRecord, uint32_t which) {
 
 }  // namespace
 
-// sub_0c063534 @0C063534: stores the point for `player` into `out` (x +0, z +4).
+// ai_side_point @0C063534: stores the point for `player` into `out` (x +0, z +4).
 void side_point(uint32_t out, uint32_t /*unused*/, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
     const int32_t side = load<int8_t>(player + kPlayerTeam);

@@ -35,6 +35,7 @@ int32_t mode_byte(uint32_t player, bool beyond) {
 // Angle (16 bits) from a point to one of the player's stored positions (+0x2EC/+0x2E8 for which == 3, else
 // +0x2F4/+0x2F0), by the routine the context points to (its first word).
 int32_t player_angle_to_point(uint32_t player, uint32_t which, float x, float z, ContextPointer context) {
+    GuestFrame frame(16);  // saved r13, fr14, fr15 and pr
     constexpr uint32_t kStoredZ3 = 0x2EC, kStoredZ = 0x2F4;
     const uint32_t routine = load<uint32_t>(context.address);
     const uint32_t zOffset = which == 3 ? kStoredZ3 : kStoredZ;
@@ -48,6 +49,7 @@ int32_t player_angle_to_point(uint32_t player, uint32_t which, float x, float z,
 // a segment test. Gives 4 when the segment hits, else the player's signed index byte (+0x3A when z is above 0, else
 // +0x3B).
 int32_t player_probe_cell(uint32_t player, uint32_t slot, float x, float z) {
+    GuestFrame frame(32);  // saved r12, r13, fr13..fr15 and pr, two locals
     constexpr uint32_t kTable = 0x40;
     constexpr uint32_t kIndexAbove = 0x3A, kIndexBelow = 0x3B;
     constexpr int32_t kHit = 4;
@@ -66,6 +68,7 @@ int32_t player_probe_cell(uint32_t player, uint32_t slot, float x, float z) {
 
 // Combines the distance band, the extent band and two probes of the point into a zone code 0..3.
 int32_t player_combined_zone(uint32_t player, float x, float z) {
+    GuestFrame frame(28);  // saved r11..r13, fr14, fr15 and pr, one local
     constexpr int32_t kProbeSelectA = 2, kProbeSelectB = 3;
     constexpr int32_t kProbeHit = 4;
     const int32_t bandA = call_game<int32_t>(kDistanceBand, player, x);
@@ -121,6 +124,7 @@ int32_t player_classify_point(uint32_t player, float x, float z) {
 // Samples the tracked object's position against the player's team: angles to its stored positions 3 and 2 (+0xF0,
 // +0xF4) and distances to them (+0xF8, +0xFC).
 void player_sample_field_zones(uint32_t player, ContextPointer context) {
+    GuestFrame frame(16);  // saved r11..r13 and pr
     constexpr uint32_t kAngle3 = 0xF0, kAngle2 = 0xF4, kDistance3 = 0xF8, kDistance2 = 0xFC;
     const MatchContext ctx(context);
     const uint32_t object = load<uint32_t>(player);
@@ -136,6 +140,7 @@ void player_sample_field_zones(uint32_t player, ContextPointer context) {
 // Asks for a target priority of the player's object; when it is 1, lets the object's record try an action and stores
 // the result byte at +0xE4 of the record the object points to (+0xD00).
 void player_refresh_slot_a(uint32_t player) {
+    GuestFrame frame(16);  // saved r8, r12, r13 and pr
     constexpr uint32_t kPriorityArg = 0x274, kActionArg = 0x3C4;
     constexpr uint32_t kRecordPointer = 0xD00, kResultByte = 0xE4;
     const uint32_t object = load<uint32_t>(player);
@@ -155,15 +160,22 @@ void player_anim_frame(uint32_t player) {
     constexpr uint32_t kCounter = 0x2C, kPhase = 0x28, kCounterCopy = 0x30;
     constexpr uint32_t kSlotNumber = 0x2FE;
     constexpr uint32_t kClearMask = 0xFFFFEFFF, kHalfTurn = 0x8000;
-    call_game<void>(kAnimStep, player);
-    call_game<void>(kSnapshotPose, player, 0u);
-    call_game<void>(kDrawObject, player);
+    {
+        const GuestFrame frame(8);  // saved r13 and pr
+        call_game<void>(kAnimStep, player);
+        call_game<void>(kSnapshotPose, player, 0u);
+        call_game<void>(kDrawObject, player);
+    }
     const uint32_t flags = load<uint32_t>(player + kFlags) & kClearMask;
     const uint32_t counter = load<uint32_t>(player + kCounter);
     store<uint32_t>(player + kFlags, flags);
     store<uint32_t>(player + kFlagsCopy, flags);
     store<uint8_t>(player + kByteTarget, load<uint8_t>(player + kByteSource));
-    call_game<void>(kResolveTarget, player);
+    {
+        // The original pops that frame and enters the shared tail, which pushes r12, r13 and pr afresh.
+        const GuestFrame frame(12);
+        call_game<void>(kResolveTarget, player);
+    }
     const uint32_t phase = static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(player + kSlotNumber)) + counter +
                                                  kHalfTurn);
     store<uint32_t>(player + kPhase, phase);
@@ -174,6 +186,7 @@ void player_anim_frame(uint32_t player) {
 // record). The previous distance and heading move to +0x2FC and +0x304; the new ones go to +0x2F8 (0 when the squared
 // distance is below a tiny threshold) and +0x300 (16-bit heading by the routine the context points to).
 void player_update_ball_distance(uint32_t player, ContextPointer context) {
+    GuestFrame frame(20);  // saved r13 and pr, three locals
     constexpr uint32_t kDistance = 0x2F8, kPreviousDistance = 0x2FC;
     constexpr uint32_t kHeading = 0x300, kPreviousHeading = 0x304;
     constexpr uint32_t kBallRecord = 0x3898;

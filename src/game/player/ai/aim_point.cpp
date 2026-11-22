@@ -32,7 +32,7 @@ float clamp_coordinate(float value, uint32_t team, uint32_t above, uint32_t belo
 
 // The record's team index is its u8 +0x08. The point 21 units from the team's named player (team +0x318) along the
 // record's angle (+0x3C) is clamped (x by 52, z by 33 times the team's limit factors) and stored at +0x10/+0x14. Then
-// sub_0c0f1194 and player_action_find_target give new values for the bytes +0x0D and +0x0E; a changed byte moves its
+// player_pick_first_candidate and player_action_find_target give new values for the bytes +0x0D and +0x0E; a changed byte moves its
 // old value to +0x0C or +0x0F. Returns player_action_find_target's result (one caller passes it on).
 int32_t team_update_aim_point(uint32_t record, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 24;  // r11..r13, pr and the two output floats
@@ -45,7 +45,7 @@ int32_t team_update_aim_point(uint32_t record, ContextPointer context) {
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
     constexpr float kReach = 21.0f;
     constexpr uint32_t kPolarOffset = 0x0C0E4EF8;   // math_polar_offset16(angle, &x, &z, base x, base z, radius)
-    constexpr uint32_t kFirstChoice = 0x0C0F1194;   // sub_0c0f1194(record) -> value
+    constexpr uint32_t kFirstChoice = 0x0C0F1194;   // player_pick_first_candidate(record) -> value
     constexpr uint32_t kFindTarget = 0x0C0F1260;    // player_action_find_target(record) -> index
 
     const GuestFrame frame(kFrameBytes);

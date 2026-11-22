@@ -163,7 +163,7 @@ float reach_height(uint32_t object, uint32_t index) {
 
 }  // namespace
 
-// sub_0c065e8c @0C065E8C: tests the option (fifth argument) for `player` and fills the candidate (sixth argument).
+// ai_test_option_contact @0C065E8C: tests the option (fifth argument) for `player` and fills the candidate (sixth argument).
 // The ball track is sampled where the option's object can make contact - the option's steps to the object's contact
 // frame plus the player's steps to its entry - and the option is then planned with ai_plan_pair_contact at the
 // option's own contact time. Results: 8 when the AI state record is active but out of range, 9 without a track
@@ -297,7 +297,7 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
     return result;
 }
 
-// sub_0c0662c6 @0C0662C6: plans a contact between `player` (its entry `entry`, time `time`) and an action option
+// ai_plan_pair_contact @0C0662C6: plans a contact between `player` (its entry `entry`, time `time`) and an action option
 // and runs the pair contact test on the plan, returning its result (1 within reach, 3/4 not), or 0 when an object
 // index is out of range or a rate is not positive, 6 when neither side moves and 5 when the target point's height
 // (+4 of the fifth argument) does not suit the option's object. The context's placed record is moved one step
@@ -480,7 +480,7 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
     return call_game<int32_t>(kPairContactTest, player, plan, candidate);
 }
 
-// sub_0c06675c @0C06675C: 1 when `height` is playable by `object` for pair number `pair` (always for pair 0).
+// ai_contact_height_ok @0C06675C: 1 when `height` is playable by `object` for pair number `pair` (always for pair 0).
 // Kinds 77..79 of a player with +13 clear only need the height not above 2.85. Eligible objects compare the height
 // with their reach point: rising objects (kind 17, ids 322..325) need it 0..0.3 above, ids 362/363 of kinds 10 and 7
 // within 0.6, kinds 10 and 7 when `other` has a pair number above 2 (mode not 2, code not 6) within 0.15 -

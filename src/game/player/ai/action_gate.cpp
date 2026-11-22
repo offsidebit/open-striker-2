@@ -8,9 +8,9 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kChooseAction = 0x0C063790;   // sub_0c063790(record, player) -> non-zero when it acted
-constexpr uint32_t kActionState4 = 0x0C063DEC;   // sub_0c063dec(record, player) -> non-zero when it acted
-constexpr uint32_t kUpdateTargets = 0x0C063F04;  // sub_0c063f04(record, player) -> non-zero when it acted
+constexpr uint32_t kChooseAction = 0x0C063790;   // ai_action_decider_first(record, player) -> non-zero when it acted
+constexpr uint32_t kActionState4 = 0x0C063DEC;   // ai_attempt_code4_action(record, player) -> non-zero when it acted
+constexpr uint32_t kUpdateTargets = 0x0C063F04;  // ai_attempt_kind4_action(record, player) -> non-zero when it acted
 
 constexpr uint32_t kContextWorld = 4;            // word: world record; s8 at +0 is its mode (2 holds the AI back)
 constexpr uint32_t kContextMatch = 8;            // word: match record
@@ -35,7 +35,7 @@ constexpr uint8_t kActionState4Value = 4, kMode85Excluded = 4;
 
 }  // namespace
 
-// sub_0c0636ac @0C0636AC. The AI goes ahead unless the match side differs from the player's, the player's control
+// ai_try_actions @0C0636AC. The AI goes ahead unless the match side differs from the player's, the player's control
 // is in mode 1, the ball is below 1.5, the world mode is not 2 and either mode +208 is not 1 or the descriptor's
 // +19 is clear and its +24 is 1. Going ahead: when the control's side is the player's own, the three deciders are
 // tried in order, otherwise only the first; the result is 1 when a decider acted.

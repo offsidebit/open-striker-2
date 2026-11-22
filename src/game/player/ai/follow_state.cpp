@@ -42,7 +42,7 @@ uint32_t angle_gap(int32_t from, int32_t to) {
 
 }  // namespace
 
-// sub_0c0a0ee4 @0C0A0EE4: updates the follow record `follow` (see the file comment). Returns 6 when the record's
+// ai_update_follow @0C0A0EE4: updates the follow record `follow` (see the file comment). Returns 6 when the record's
 // flag is set and its kind is 6, otherwise 16 (the value the original leaves in its result register after clearing
 // byte +16).
 int32_t update_follow(uint32_t follow, ContextPointer context) {
@@ -117,7 +117,7 @@ int32_t update_follow(uint32_t follow, ContextPointer context) {
 }
 
 
-// sub_0c0a1d0e @0C0A1D0E: ends a follow: the followed player `target` is sent to a point 0.7 units behind the
+// ai_finish_follow @0C0A1D0E: ends a follow: the followed player `target` is sent to a point 0.7 units behind the
 // goal (+160, +168 of the record) along the direction the actor faces, the actor's mode is cleared and the target's
 // distance (+544) and its state word (+264 = 25) are set. The direction is the angle from the actor to the goal
 // when the goal's x is under 1.0 in magnitude or the goal is more than 0.7 from the actor; otherwise it is the

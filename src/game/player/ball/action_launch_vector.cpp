@@ -54,7 +54,7 @@ constexpr float kMinimumSpeed = 0x1.79c71ap+3f;    // game value 11.805554 (0x41
 
 }  // namespace
 
-// sub_0c0b1fb0 @0C0B1FB0: fills the launch fields of `action` (+140 speed, +144 angle, +148 turn, +152 lift, +156
+// ball_action_set_launch_vector @0C0B1FB0: fills the launch fields of `action` (+140 speed, +144 angle, +148 turn, +152 lift, +156
 // side) for `player`. The ball's velocity (x, z) gives a base speed and, through the folded angle, a factor that
 // shrinks with the angle; the speed band (three scales by the base speed) and a falloff for a base speed under 15.3
 // mix with the pose word at +84 of the player's pose record into the x and z components, whose length is the speed

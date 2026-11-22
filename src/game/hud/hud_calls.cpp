@@ -18,7 +18,7 @@ constexpr uint32_t kHudAssets = 0x0C2D8198;           // block of asset entry ha
 constexpr uint32_t kClearRange = 0x0C116684;          // slot_table_clear_range(entry, count)
 constexpr uint32_t kInsertRange = 0x0C1168AC;         // slot_table_insert_range(entry, count)
 constexpr uint32_t kAssetLoad = 0x0C122F6C;           // asset_load(id, destination)
-constexpr uint32_t kAssetLoadEntry = 0x0C1237C0;      // sub_0c1237c0(entry, data, size)
+constexpr uint32_t kAssetLoadEntry = 0x0C1237C0;      // asset_bind_block(entry, data, size)
 constexpr uint32_t kAssetData = kHudAssets + 208;     // word: where banner assets are loaded
 
 // Releases the banner slot whose entry handle is at `entry` (count at
@@ -32,16 +32,20 @@ void release_banner_slot(uint32_t entry, uint32_t count) {
 
 }  // namespace
 
-// sub_0c0eade2: places a sprite layer entry: the layer index comes from
+// hud_place_default_sprite: places a sprite layer entry: the layer index comes from
 // 0C122514 (plus 7), as layer type 0 / group 3 and the frame 19461.
 void place_default_sprite() {
     constexpr uint32_t kLayerQuery = 0x0C122514;
     constexpr uint32_t kLayerOffset = 7, kGroup = 3, kFrame = 19461;
-    const uint32_t layer = call_game<uint32_t>(kLayerQuery);
+    uint32_t layer;
+    {
+        GuestFrame frame(4);    // saved pr
+        layer = call_game<uint32_t>(kLayerQuery);
+    }
     tail_call_game(kFreeSpritesAt, 0u, kGroup, layer + kLayerOffset, kFrame);
 }
 
-// sub_0c09c738: the same placement for a record: its sprite (+0x1C), two
+// hud_place_record_sprite: the same placement for a record: its sprite (+0x1C), two
 // arguments (+0x08, +0x0C) and a frame picked from the table of 16-bit values
 // that starts at the record, by its index (+0x10).
 void place_record_sprite(uint32_t record) {
@@ -51,13 +55,16 @@ void place_record_sprite(uint32_t record) {
               load<uint32_t>(record + kArgumentB), frame);
 }
 
-// sub_0c09a9aa: resets the HUD banners: releases them all (for the object at
+// hud_reset_banners: resets the HUD banners: releases them all (for the object at
 // +0x20 of the context), then releases both sets of sound channels.
 void reset_banners(ContextPointer context) {
     constexpr uint32_t kBannerReleaseAll = 0x0C11696C, kReleaseSlots = 0x0C115CA8;
     constexpr uint32_t kBannerOwner = 0x20;
-    call_game(kBannerReleaseAll, context, load<uint32_t>(context.address + kBannerOwner));
-    call_game(kReleaseSlots, context, 0u);
+    {
+        GuestFrame frame(4);    // saved pr
+        call_game(kBannerReleaseAll, context, load<uint32_t>(context.address + kBannerOwner));
+        call_game(kReleaseSlots, context, 0u);
+    }
     tail_call_game(kReleaseSlots, context, 1u);
 }
 
@@ -65,6 +72,7 @@ void reset_banners(ContextPointer context) {
 // clears its slot range (count taken from +0x114), frees it and forgets it.
 void release_slot_a() {
     constexpr uint32_t kEntry = 144, kCount = 276, kClearRange = 0x0C116684;
+    GuestFrame frame(8);    // saved r13 and pr
     if (load<uint32_t>(kHudAssets + kEntry) == 0) return;
     call_game(kClearRange, load<uint32_t>(kHudAssets + kEntry), load<uint32_t>(kHudAssets + kCount));
     call_game(kAssetFreeEntry, load<uint32_t>(kHudAssets + kEntry));
@@ -75,11 +83,15 @@ void release_slot_a() {
 // when they are set (the handles stay).
 void release_slots_c() {
     constexpr uint32_t kEntryA = 176, kEntryB = 180;
-    if (load<uint32_t>(kHudAssets + kEntryA) != 0) call_game(kAssetFreeEntry, load<uint32_t>(kHudAssets + kEntryA));
+    {
+        GuestFrame frame(8);    // saved r13 and pr
+        if (load<uint32_t>(kHudAssets + kEntryA) != 0) call_game(kAssetFreeEntry, load<uint32_t>(kHudAssets + kEntryA));
+    }
+    // The original frees the second entry with a jump, after popping its frame.
     if (load<uint32_t>(kHudAssets + kEntryB) != 0) call_game(kAssetFreeEntry, load<uint32_t>(kHudAssets + kEntryB));
 }
 
-// sub_0c1082dc: 1 when the entry has to be shown. It does not need to be
+// hud_entry_needs_display: 1 when the entry has to be shown. It does not need to be
 // when none of the two sides' flag words has bit 0x100 or 0x40 set, the
 // neighbouring entry's byte (+0x1E + (1 - side)) is not 38 and neither the word
 // at +8 nor the word at +0x10 of the entry is 1.
@@ -170,7 +182,7 @@ void banner_load_b(uint32_t banner, uint32_t dataA, uint32_t dataB) {
         call_game(kAssetLoadEntry, load<uint32_t>(slot.entry), load<uint32_t>(kAssetData), size);
     };
     {
-        GuestFrame frame(32);    // saved r11..r13, pr and 20 bytes of locals
+        GuestFrame frame(36);    // saved r11..r13, pr and 20 bytes of locals
         const uint32_t firstSize = load<uint16_t>(kFirst.size);
         call_game(kReleaseSlotsB);
         load_slot(kFirst, firstSize, dataA);
@@ -319,7 +331,7 @@ void load_banner_set(uint32_t set, ContextPointer context) {
                    static_cast<int32_t>(load<int8_t>(set + kCodes + 2)));
 }
 
-// sub_0c09a99c: shows the player banner for the object at +0x20 of the
+// hud_show_player_banner_pair: shows the player banner for the object at +0x20 of the
 // context (hud_load_banner_set), then runs 0C115908 as a tail call.
 void show_player_banner_pair(ContextPointer context) {
     constexpr uint32_t kLoadBannerSet = 0x0C1168E8, kAfterBanner = 0x0C115908;

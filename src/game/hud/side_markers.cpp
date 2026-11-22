@@ -15,7 +15,7 @@ namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kScreenOriginY = 0x0C12251A;     // engine_word_0c362308_get()
-constexpr uint32_t kLayerSetRow = 0x0C122E6A;       // sub_0c122e6a(layer, a, b, c, [stack] y)
+constexpr uint32_t kLayerSetRow = 0x0C122E6A;       // sprite_layer_set_words(layer, a, b, c, [stack] y)
 constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame): sprite or 0
 constexpr uint32_t kStateKeys = 0x0C17ADBE;         // 3 bytes per slot state
 constexpr uint32_t kKeyOrder = 0x0C17AD74;          // u8 rank per key

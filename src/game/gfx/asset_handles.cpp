@@ -10,8 +10,8 @@ namespace vs2::game::gfx {
 void asset_release_scene_handles() {
     constexpr uint32_t kScene = 0x0C2D8198;
     constexpr uint32_t kRefreshTextures = 0x0C025320;   // tex_refresh_all()
-    constexpr uint32_t kRelease = 0x0C123680;           // sub_0c123680(handle)
-    constexpr uint32_t kAfterRelease = 0x0C123DB8;      // sub_0c123db8()
+    constexpr uint32_t kRelease = 0x0C123680;           // asset_release_entries(handle)
+    constexpr uint32_t kAfterRelease = 0x0C123DB8;      // engine_asset_requery_banks()
     constexpr uint32_t kPackControlWord = 0x0C027C30;   // gfx_pack_control_word()
     constexpr uint32_t kPairsA = 128, kPairsB = 136, kPairCount = 2;
     constexpr uint32_t kSingles[] = {144, 148, 152, 156, 160, 176, 180, 212, 196, 200};

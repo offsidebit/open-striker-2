@@ -14,7 +14,7 @@ namespace {
 
 constexpr uint32_t kFocusHeading = 0x0C0F23BA;     // player_clamp_angle_idx(focus) -> heading
 constexpr uint32_t kPolarPoint = 0x0C0B0CE4;       // player_polar_point_around_world_ref(record, heading, radius)
-constexpr uint32_t kSetActionState = 0x0C0AD808;   // sub_0c0ad808(record, player, mode): the generic action start
+constexpr uint32_t kSetActionState = 0x0C0AD808;   // ball_start_action_generic(record, player, mode): the generic action start
 constexpr uint32_t kNearestMate = 0x0C0E1BA8;      // team_find_nearest_excl2(team, a, b, flag, x, z) -> index
 constexpr uint32_t kBeginRecord = 0x0C0B06EC;      // ai_begin_record_for_source(record, player)
 constexpr uint32_t kEntryCodeBlocked = 0x0C0B1088; // ai_entry_code_blocked(player) -> 0 or 1
@@ -102,7 +102,7 @@ float turn_scale(uint32_t player, int32_t turn, bool sideFlag) {
 
 }  // namespace
 
-// sub_0c0b0094 @0C0B0094: starts the action on `record` for `player` in `mode` (see the file comment). In mode 2
+// ball_start_action_with_turn @0C0B0094: starts the action on `record` for `player` in `mode` (see the file comment). In mode 2
 // an object that is not of kind 38 also goes through the generic sub_0c0ad808, the entry's side code -2 is replaced
 // by the nearest mate, and the record is bound to the player.
 void start_ball_action_with_turn(uint32_t record, uint32_t player, uint32_t mode, ContextPointer context) {

@@ -13,7 +13,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kPickTargetPoint = 0x0C0E447E;   // player_ai_pick_target_point(player)
-constexpr uint32_t kFindNearest = 0x0C0A27E8;       // sub_0c0a27e8(side, &number, x, z)
+constexpr uint32_t kFindNearest = 0x0C0A27E8;       // team_nearest_outfield_in_half(side, &number, x, z)
 
 constexpr uint32_t kContextAngle = 0;               // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextWorld = 4;               // word: world record; +4 is the frame counter
@@ -51,7 +51,7 @@ uint32_t absolute_u16(int16_t value) {
 
 }  // namespace
 
-// sub_0c0a2c86 @0C0A2C86: 1 when the actor's cost exceeds the target's (the target gets there first), else 0.
+// ai_target_wins_race @0C0A2C86: 1 when the actor's cost exceeds the target's (the target gets there first), else 0.
 int32_t ai_target_wins_race(uint32_t actor, uint32_t target, uint32_t findNearest, ContextPointer context) {
     const uint32_t ctx = context.address;
     // Six saved registers, two saved floats, the return address and three local words: the nearest player's number

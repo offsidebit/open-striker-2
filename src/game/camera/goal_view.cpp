@@ -42,7 +42,7 @@ constexpr uint32_t kTanU16 = 0x0C027970;           // math_tan_u16(angle)
 
 }  // namespace
 
-// sub_0c07a4b4: in state 7 of the target, and when the record for the side the
+// camera_goal_mouth_off_screen: in state 7 of the target, and when the record for the side the
 // context's team does not play on (context +0x54 + 4 * side) has a non-zero
 // word at +28, projects the two posts of the goal at x = -52.5 (side byte 1)
 // or +52.5 and returns 1 when the farther projected x is beyond 318 (off the
@@ -78,7 +78,7 @@ int32_t goal_mouth_off_screen(ContextPointer context, uint32_t targetAddress) {
     return 0;
 }
 
-// sub_0c078bd4: sets the pitch goal (+88) from the camera state and the
+// camera_update_pitch: sets the pitch goal (+88) from the camera state and the
 // target's position, eases the pitch (+84) towards it by a per-state step,
 // and returns the tangent of (pitch + 6) degrees.
 //

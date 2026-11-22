@@ -14,7 +14,7 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kUploadPalette = 0x0C114E7A;   // sub_0c114e7a(first entry, colours, count)
+constexpr uint32_t kUploadPalette = 0x0C114E7A;   // pal_load_entries_clamped(first entry, colours, count)
 constexpr uint32_t kCardPalettes = 0x0C19A0C0;    // two palette pointers per card
 constexpr uint32_t kFirstEntry = 992;
 constexpr uint32_t kColours = 16;
@@ -34,7 +34,7 @@ uint16_t fade_colour(int32_t colour, int32_t weight) {
 
 }  // namespace
 
-// sub_0c0fcea8 (hud_upload_card_palettes): uploads the card's two palettes.
+// hud_upload_card_palettes (hud_upload_card_palettes): uploads the card's two palettes.
 // While bit 0x20 of the match record's words at +0x40/+0x64 is set (and the
 // word at 0C2855CC is clear) both are faded first, into a local copy: colour
 // i by the weight table at 0C17AA4C plus the card's fade (word +0x14 / 8, at
@@ -48,7 +48,7 @@ void upload_card_palettes(ContextPointer context, uint32_t card) {
     constexpr uint32_t kLocalPalettes = 20;       // the faded copy in the frame: 2 x 16 halfwords
     const SavedMacl savedMacl;
     // Six saved registers, pr, MACL and 84 bytes of locals.
-    GuestFrame frame(120);
+    GuestFrame frame(116);
 
     bool fade = false;
     if (load<uint32_t>(kOverride) == 0) {

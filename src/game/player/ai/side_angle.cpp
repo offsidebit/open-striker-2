@@ -43,7 +43,7 @@ int32_t signed_byte(uint32_t address) { return load<int8_t>(address); }
 
 }  // namespace
 
-// sub_0c07c004 @0C07C004: returns the 16-bit angle for `player`'s side. Lane choice comes from comparing the
+// ai_side_angle @0C07C004: returns the 16-bit angle for `player`'s side. Lane choice comes from comparing the
 // entity (a context record selected by the match) with a line stored in the match; the side's flags decide whether
 // the angle is a blend of lane values (in degrees, scaled to 65536 per turn) or the stored angle (+88), possibly
 // moved by 8191 toward the team's angle (+124).

@@ -13,15 +13,15 @@ namespace {
 
 // Game routines called through the game's calling convention.
 constexpr uint32_t kPartnerIndex = 0x0C10415C;   // player_choose_partner(player) -> player index
-constexpr uint32_t kEvaluateA = 0x0C0E3968;      // sub_0c0e3968(player, holder) -> byte
-constexpr uint32_t kEvaluateB = 0x0C0E3D12;      // sub_0c0e3d12(player, holder) -> byte
+constexpr uint32_t kEvaluateA = 0x0C0E3968;      // player_pair_check_a(player, holder) -> byte
+constexpr uint32_t kEvaluateB = 0x0C0E3D12;      // player_pair_check_b(player, holder) -> byte
 constexpr uint32_t kPickPreferred = 0x0C0E40D4;  // player_pick_preferred(side, holder side) -> side
 constexpr uint32_t kTurnDeltaAbs = 0x0C0E38D8;   // player_turn_delta_abs(player) -> 1 when turned
 constexpr uint32_t kPickPairBest = 0x0C0E41D4;   // player_pick_pair_best(side, side) -> side
 constexpr uint32_t kQueuePush = 0x0C10297A;      // player_event_queue_push(side, state)
 constexpr uint32_t kQueuePushEx = 0x0C102A20;    // player_event_queue_push_ex(side, state, extra)
 constexpr uint32_t kQueueState = 0x0C1040BA;     // player_queue_state_event(side, mode)
-constexpr uint32_t kPlanFormation = 0x0C103704;  // sub_0c103704(output, side)
+constexpr uint32_t kPlanFormation = 0x0C103704;  // team_send_window_runners(output, side)
 constexpr uint32_t kStorePair = 0x0C10413A;      // player_store_pair(output, first, second)
 
 // Saved r8..r13, fr15 and pr, plus 48 bytes of locals.
