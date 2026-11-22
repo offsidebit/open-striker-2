@@ -2691,3 +2691,4 @@
 0c086d2a competition_play_unattended_rounds plays out knockout rounds whose two teams are both unattended (mark 112): contest, store the round result, advance the round, while the round byte (+3) is at most 4
 0c08796c competition_draw_selection_panel draws the bordered selection panel at x = 88 + 32 * step, then the marker sprite at x = 292 + 32 * step
 0c087e2c competition_start_round_match starts a knockout-round match from the round's two pairs (competition_read_slot_pairs) and copies both teams' 10-byte player rows from the record's +80 table, sides swapped by byte +5
+0c11eeec vmu_file_screen_step one frame of the memory card screen that saves or loads a part of VS2_DATA_CNF (argument: operation; 0..2 settings, 3..7 replay, 8+ record)
