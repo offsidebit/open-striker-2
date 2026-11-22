@@ -150,6 +150,16 @@ std::string first_difference(const MachineState& want, uint32_t entrySp, ResultR
     };
     if (result == ResultRegister::R0 && reg("r0 (result)", w.r[0], g.r[0])) return buf;
     if (result == ResultRegister::FR0 && reg("fr0 (result)", w.fr.u[0], g.fr.u[0])) return buf;
+    if (result == ResultRegister::AllRegisters) {
+        static const char* const kScratch[] = {"r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7"};
+        for (int i = 0; i < 8; ++i)
+            if (reg(kScratch[i], w.r[i], g.r[i])) return buf;
+        static const char* const kScratchFloat[] = {"fr0", "fr1", "fr2", "fr3", "fr4",  "fr5",
+                                                    "fr6", "fr7", "fr8", "fr9", "fr10", "fr11"};
+        for (int i = 0; i < 12; ++i)
+            if (reg(kScratchFloat[i], w.fr.u[i], g.fr.u[i])) return buf;
+        if (reg("T bit", w.t, g.t) || reg("fpul", w.fpul, g.fpul)) return buf;
+    }
     static const char* const kSaved[] = {"r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"};
     for (int i = 8; i < 16; ++i)
         if (reg(kSaved[i - 8], w.r[i], g.r[i])) return buf;

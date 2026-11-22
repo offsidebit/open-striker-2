@@ -494,4 +494,4 @@ void set_piece_form_wall(uint32_t scan, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0F3B20, sub_0c0f3b20, game::player::set_piece_form_wall)
+VS2_GAME_FUNCTION(0x0C0F3B20, set_piece_form_wall, game::player::set_piece_form_wall)

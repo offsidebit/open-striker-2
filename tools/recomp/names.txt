@@ -703,7 +703,7 @@
 0c05ac48 ai_select_and_run_action per-player AI action selection (record, player), called from ai_player_attempt_dispatcher: classifies the situation byte +84, picks the selector table and action blocks (ai_pick_selector_table, ai_select_action_blocks, variants and vetoes) and runs the action pipeline 0C062004 (x5), 0C0616AE (x2), 0C061078
 0c05b7c2 ai_try_set_code7_ball_fast gate chain on the player's profile float +148 (< 10), match state +60 == -2, a flag argument, world +24 and a ball-heading test, refused when ai_other_player_lower_profile holds; sets the AI code byte +24 to 7 and returns 1 when the ball record's float +20 is at least 3.4722, else 0
 0c05b8da ai_select_action_blocks pick the parameter block(s) for an AI action by mode and kind; returns a case number
-0c05ba00 ai_other_player_lower_profile 1 when another player (of 22) has a lower profile float +148 and is of type 17/4/5, or (world gate +14680 aside) has code +168 of 2 or more other than 9, float +544 below 1.0 and ai_type_range_flag set; else 0
+0c05ba00 ai_other_player_lower_profile 1 when another player has a lower AI rating (+148): plain scan over modes 17/4/5 when world +14680 is 0, else (unless the team status bits 0xC and own AI state > 2) one with AI state >= 2 other than 9, target distance +544 below 1 and ai_type_range_flag 1
 0c05bb08 ai_option_code_by_distance_or_edge returns an option code from the argument kind (1..3): squared distance to the partner slot against 25^2 gives 4, 3, 8 or 10 (kind 3 also tests AI byte +217 and the object code 39); other kinds test |x| > 37.5 and |z| < 20.1 for 7 else 5; -2 when the match state does not allow
 0c05bc54 ai_chase_allowed 1 when the record kind and the player's state byte allow a chase (with the zone scan for kind 49)
 0c05bcd8 ai_candidate_gate_by_kind 1/0 gate for a candidate action of two players: chase test (ai_chase_allowed), position gate ai_action_code_position_gate, then by record kind +180: 4 -> ai_zone_action_check, 8 -> ai_entry_code_fits_zone, else ai_code_allowed
@@ -797,7 +797,7 @@
 0c0661c8 ai_evaluate_target_move runs the target evaluator for a zone record and copies the resulting point into the AI record on result 1; 8 when the zone is restricted and out of range
 0c0662c6 ai_plan_pair_contact plan a contact between a player and an action option (placed point, step counts, distance shares) and run ai_pair_contact_test; 0/5/6 when impossible
 0c06675c ai_contact_height_ok 1 when a height is within the reach-point window of an action entry for a pair number (may write the offset to the candidate +24)
-0c066968 ai_pair_contact_test contact test of an action pair against an object; returns 1 (within reach) or 3/4 (not turned / turned)
+0c066968 ai_pair_contact_test tests a contact plan against a player: turned flag (heading off by >= 16383), shares vs reach x scale per side; writes direction/length/heading/steps to the candidate and returns 1 (within reach) or 3/4 (out of reach, not turned / turned)
 0c066b8a ai_pair_scales sets the scales of a pair record's two sides for a player (10.0 when the second code is 455)
 0c066fb2 ai_start_move_probe_target ai_start_move_probe_target(player, descriptor): starts a move toward the move target in the AI states 82/83/77/79; probes the player pose three times (player_probe_pose) and copies the xyz vectors
 0c06746c ai_adjust_aim_offset nudges the aim offset angle by 109 per mode, clamps it and moves the player by the polar point difference
@@ -812,7 +812,7 @@
 0c067c74 ai_turn_toward one turning step of a player toward the AI wanted heading
 0c067e10 ai_bounds_by_type fills the angle/speed bound record for the player entity by its type, then adjusts the second angle bound
 0c067f06 ai_group_has_ready_player 1 when one of the first two groups has a ready player (trait bit, reach and byte +0x71 tests)
-0c067f9c ai_type_range_flag 1 when the player is in range for its object kind
+0c067f9c ai_type_range_flag 1 when the player is in range for the kind of its current object (kinds 23/9 return their limit test, kind 17 ids 332..334, kind 24 second object, AI code 8 with the side record flag)
 0c06811c ai_zone_limit_reached remaining distance to the zone limit of a type-23 object; returns 1 when the limit was reached
 0c06821a ai_speed_limit_shortfall for type 9 ids 352..358 writes how far the speed fell short of the id limit; returns 1 when reached
 0c0682a0 ai_time_left_for_entry time left of the looked-up entry relative to now (1.0 when the range check passes, 0.0 when past)
@@ -2027,7 +2027,7 @@
 0c0f2a88 set_piece_update_actions Per-frame update of a set-piece scan record: limits the spot, picks heading, lane and run, resets slot tables and prepares both teams players
 0c0f32a8 player_action_assign_points gives a player its part in the team action record: taker points, waiting point in front of the goal, designated side point, step target, event entry or rolled slot state
 0c0f3774 player_action_support_point direct/held point of a player the team play byte hands to the action: per-level support x, step-axis z, kept 11.15 from the spot, pushed out of the shot cone for deep spots
-0c0f3b20 sub_0c0f3b20 tentative: player_action_trajectory - build the player's trajectory samples (2024 bytes), calls 0c0f54a6 and 0c0f43b6
+0c0f3b20 set_piece_form_wall set piece: puts the defending team's free-kick wall 9.15 from the ball toward its goal, wide enough to hide both posts, fills it from the formation table (2 or up to 5 players, locked in their slots, one remembered at +335) and, in team state 3, gives actions 8 and 7 to two more defenders
 0c0f43b6 player_copy_vel_from_track copies the +148/+192 velocity pairs of a slot into a team-mate AI record (+456..+468)
 0c0f5162 player_check_slot_team 1 when the player named by slot byte +0x154 has the given team byte (+0x0e)
 0c0f518a team_update_player_float_pairs for every player of both teams fills the float pair at +0x470/+0x478 (computed for pair-flag side records, else copied from +0x1D0/+0x1D4)
@@ -2691,5 +2691,5 @@
 0c086d2a competition_play_unattended_rounds plays out knockout rounds whose two teams are both unattended (mark 112): contest, store the round result, advance the round, while the round byte (+3) is at most 4
 0c08796c competition_draw_selection_panel draws the bordered selection panel at x = 88 + 32 * step, then the marker sprite at x = 292 + 32 * step
 0c087e2c competition_start_round_match starts a knockout-round match from the round's two pairs (competition_read_slot_pairs) and copies both teams' 10-byte player rows from the record's +80 table, sides swapped by byte +5
-0c11eeec vmu_file_screen_step one frame of the memory card screen that saves or loads a part of VS2_DATA_CNF (argument: operation; 0..2 settings, 3..7 replay, 8+ record)
 0c086dbc bracket_screen_draw draws the knockout bracket screen at the shown position: round title, plain lines, lit winners' paths (dimmed but the champion's once decided), and per cell a team label with name, pulsing frame for the shown match, backing bar and marker
+0c11eeec vmu_file_screen_step memory card screen that saves or loads one part of VS2_DATA_CNF (operation <=2 settings, 3..7 replay, >=8 record): one frame, phase byte 0C349F24

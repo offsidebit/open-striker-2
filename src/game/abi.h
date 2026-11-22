@@ -260,14 +260,23 @@ private:
 
 // Calls `Fn` with its arguments taken from the SH-4 registers and returns to
 // the caller (pc = pr), as the original's `rts` would.
+//
+// A few originals (compiler helpers, hand-written library code) do not follow
+// the C calling convention: they take operands in, and return results through,
+// registers of their own choosing. Their rewrites take the whole register file
+// (`void fn(Sh4Ctx& cpu)`) and name the registers they use locally.
 template <auto Fn>
 void call_native(Sh4Ctx* c) {
-    abi::invoke(Fn, c, std::make_index_sequence<abi::arity(Fn)>{});
+    if constexpr (std::is_invocable_v<decltype(Fn), Sh4Ctx&>) Fn(*c);
+    else abi::invoke(Fn, c, std::make_index_sequence<abi::arity(Fn)>{});
     c->pc = c->pr;
 }
 
-// Where a function returns its result.
-enum class ResultRegister { None, R0, FR0 };
+// Where a function returns its result. `AllRegisters` is for the register-level
+// rewrites above: with no convention to rely on, every register is a result.
+enum class ResultRegister { None, R0, FR0, AllRegisters };
+
+constexpr ResultRegister result_register(void (*)(Sh4Ctx&)) { return ResultRegister::AllRegisters; }
 
 template <typename R, typename... A>
 constexpr ResultRegister result_register(R (*)(A...)) {
