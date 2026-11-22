@@ -104,7 +104,7 @@ other processes: median frame work 5.4 ms, p99 11 ms).
 
 ## Validating the FPU-mode assumption
 
-`cmake -DCMAKE_CXX_FLAGS=-DVS2_FPSCR_AUDIT` builds an audit binary that records
+`cmake -DCMAKE_CXX_FLAGS=-DVS2_FPSCR_AUDIT` builds an audit binary (src/devtools/fpscr_audit.cpp) that records
 the FPU mode every function is entered with. Over 2 × 30,000 frames: PR was
 never set (so single precision is exact), SZ varies between callers (so it
 stays dynamic, mirrored in a local).

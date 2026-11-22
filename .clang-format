@@ -1,0 +1,25 @@
+# Style of the hand-written sources (src/): 4-space indent, 120 columns, attached braces.
+BasedOnStyle: Google
+IndentWidth: 4
+ColumnLimit: 120
+AccessModifierOffset: -4
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: true
+DerivePointerAlignment: false
+PointerAlignment: Left
+IncludeBlocks: Preserve
+SortIncludes: Never
+SpacesBeforeTrailingComments: 2
+ReflowComments: false
+AlignTrailingComments:
+  Kind: Leave
+AlignConsecutiveDeclarations: false
+AlignConsecutiveAssignments: false
+AlignConsecutiveMacros: false
+BreakBeforeTernaryOperators: true
+Cpp11BracedListStyle: true
+FixNamespaceComments: true
+NamespaceIndentation: None

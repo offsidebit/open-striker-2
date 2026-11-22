@@ -45,17 +45,34 @@ static void widen_b(Sh4Ctx* c) {
     if (g_widescreen) c->fr.f[4] = (float)(c->fr.f[4] * (g_wideVisW / 640.0));
 }
 
-void gfx_set_perspective(Sh4Ctx* c)   { widen_a(c); gfx_set_perspective_orig(c); }
-void gfx_set_perspective_c(Sh4Ctx* c) { widen_a(c); gfx_set_perspective_c_orig(c); }
-void gfx_set_perspective_y(Sh4Ctx* c) { widen_b(c); gfx_set_perspective_y_orig(c); }
-void gfx_set_perspective_y2(Sh4Ctx* c){ widen_b(c); gfx_set_perspective_y2_orig(c); }
+void gfx_set_perspective(Sh4Ctx* c) {
+    widen_a(c);
+    gfx_set_perspective_orig(c);
+}
+void gfx_set_perspective_c(Sh4Ctx* c) {
+    widen_a(c);
+    gfx_set_perspective_c_orig(c);
+}
+void gfx_set_perspective_y(Sh4Ctx* c) {
+    widen_b(c);
+    gfx_set_perspective_y_orig(c);
+}
+void gfx_set_perspective_y2(Sh4Ctx* c) {
+    widen_b(c);
+    gfx_set_perspective_y2_orig(c);
+}
 
 // 2D sprites (menu backdrops, panels) size themselves from the viewport width
 // (corner = x * scale * width); give them the original 640.
 void gfx_draw_sprite(Sh4Ctx* c) {
-    if (!g_widescreen) { gfx_draw_sprite_orig(c); return; }
+    if (!g_widescreen) {
+        gfx_draw_sprite_orig(c);
+        return;
+    }
     const uint32_t w = R32(0x8C18A8B4);
-    const float f640 = 640.0f; uint32_t u; std::memcpy(&u, &f640, 4);
+    const float f640 = 640.0f;
+    uint32_t u;
+    std::memcpy(&u, &f640, 4);
     W32(0x8C18A8B4, u);
     gfx_draw_sprite_orig(c);
     W32(0x8C18A8B4, w);
@@ -69,12 +86,15 @@ void gfx_draw_sprite(Sh4Ctx* c) {
 void gfx_emit_line(Sh4Ctx* c) {
     if (g_widescreen) {
         const uint32_t x0u = R32(0x8C18A8BC);
-        float x0; std::memcpy(&x0, &x0u, 4);
+        float x0;
+        std::memcpy(&x0, &x0u, 4);
         for (uint32_t p : {c->r[5], c->r[6]}) {
             const uint32_t u = R32(p);
-            float x; std::memcpy(&x, &u, 4);
+            float x;
+            std::memcpy(&x, &u, 4);
             x += x0;
-            uint32_t v; std::memcpy(&v, &x, 4);
+            uint32_t v;
+            std::memcpy(&v, &x, 4);
             W32(p, v);
         }
     }

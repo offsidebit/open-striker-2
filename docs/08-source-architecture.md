@@ -13,7 +13,8 @@ src/cpu/        SH-4 context and helpers (sh4ctx.h), CPU services (sh4core.cpp),
 src/hw/         Dreamcast hardware: memory map (mem.cpp), Holly system bus,
                 video registers, maple, GD-ROM (holly.cpp), tile accelerator
                 (ta.cpp), sound chip (aica.cpp), BIOS (bios.cpp), boot (boot.cpp)
-src/platform/   the host: SDL main loop, input, audio, frame pacing (main.cpp),
+src/platform/   the host: SDL main loop and pacing (main.cpp), input, diagnostics,
+                display list -> triangles, texture cache,
                 OpenGL renderer (gl_renderer.cpp), PNG
 src/port/       what this port changes in the game: widescreen, idle waits,
                 native coroutines for the game's task scheduler
@@ -31,7 +32,7 @@ src/game/       game functions rewritten by hand (tier 2), by subsystem;
                 screens
   match/ hud/ camera/ stadium/ engine/ gfx/ math/ input/ save/ sound/
                 one directory per game subsystem
-src/devtools/   headless runner on the interpreter (boot trace for build.sh)
+src/devtools/   headless runner on the interpreter (boot trace for build.sh); fpscr_audit.cpp (VS2_FPSCR_AUDIT builds)
 tools/recomp/   recompilers (recomp.py, armrecomp.py), instruction semantics
                 (sem.py) and their data: names.txt, subsystems.txt,
                 idle_loops.txt, vs2_flow.txt

@@ -4,6 +4,7 @@
 #include <unordered_map>
 #include <vector>
 #include "dc.h"
+#include "registers.h"
 
 namespace vs2 {
 
@@ -16,13 +17,24 @@ int g_logLevel = 1;
 
 // ---------------------------------------------------------------------------
 // unhandled-access census
-struct Unh { uint64_t count = 0; uint32_t lastVal = 0; int size = 0; bool write = false; const char* kind = ""; };
+struct Unh {
+    uint64_t count = 0;
+    uint32_t lastVal = 0;
+    int size = 0;
+    bool write = false;
+    const char* kind = "";
+};
 static std::map<uint32_t, Unh> g_unh;
 void note_unhandled(const char* kind, uint32_t addr, uint32_t val, int size, bool write) {
     Unh& u = g_unh[(addr & ~3u) | (write ? 1u : 0u)];
     if (u.count == 0 && g_logLevel >= 1)
-        std::fprintf(stderr, "[unh] %s %s%d %08x = %08x (pc~%08x)\n", kind, write ? "W" : "R", size * 8, addr, val, g_cpu.pc);
-    ++u.count; u.lastVal = val; u.size = size; u.write = write; u.kind = kind;
+        std::fprintf(stderr, "[unh] %s %s%d %08x = %08x (pc~%08x)\n", kind, write ? "W" : "R", size * 8, addr, val,
+                     g_cpu.pc);
+    ++u.count;
+    u.lastVal = val;
+    u.size = size;
+    u.write = write;
+    u.kind = kind;
 }
 void print_unhandled() {
     std::fprintf(stderr, "---- unhandled register accesses: %zu distinct ----\n", g_unh.size());
@@ -74,9 +86,13 @@ bool g_hwWritesSuppressed = false;
 // Bumped on every VRAM write and palette change: while it is unchanged, a
 // texture the renderer validated at this epoch is still current.
 uint64_t g_texEpoch = 1;
+uint32_t g_vramPageGen[kVramSize / 4096];   // per-4 KB generation counters of texture memory
 uint32_t g_qacr[2];   // store-queue address control (QACR0/1): CPU state the rewrite checker restores
 
-struct Tmu { uint32_t tcor = 0xFFFFFFFF, tcnt = 0xFFFFFFFF, tcr = 0; double frac = 0; };
+struct Tmu {
+    uint32_t tcor = 0xFFFFFFFF, tcnt = 0xFFFFFFFF, tcr = 0;
+    double frac = 0;
+};
 static Tmu tmu[3];
 static uint32_t TSTR = 0, TOCR = 0;
 static uint64_t tmuLast = 0;
@@ -102,7 +118,10 @@ void tmu_update() {
         uint64_t whole = (uint64_t)ticks;
         t.frac = ticks - (double)whole;
         if (whole == 0) continue;
-        if (whole <= t.tcnt) { t.tcnt -= (uint32_t)whole; continue; }
+        if (whole <= t.tcnt) {
+            t.tcnt -= (uint32_t)whole;
+            continue;
+        }
         // underflow(s)
         uint64_t rem = whole - t.tcnt - 1;
         uint64_t period = (uint64_t)t.tcor + 1;
@@ -114,40 +133,42 @@ void tmu_update() {
 
 static uint32_t p4_read(uint32_t a, int size) {
     switch (a) {
-    case 0xFF000020: return TRA;
-    case 0xFF000024: return EXPEVT;
-    case 0xFF000028: return INTEVT;
-    case 0xFF000038: return g_qacr[0];
-    case 0xFF00003C: return g_qacr[1];
-    case 0xFF000030: return 0x040205C1;   // PVR (processor version) SH7750
-    case 0xFF80002C: return PCTRA;
-    case 0xFF800030: {
-        // Cable detection (bits 9:8): 0 = VGA. Low bits per Chankast/Flycast logic.
-        uint32_t v = 0;
-        if ((PCTRA & 0xF) == 0x8 || (PCTRA & 0xF) == 0xB) v = 3;
-        if ((PCTRA & 0xF) == 0xB && (PDTRA & 0xF) == 2) v = 0;
-        else if ((PCTRA & 0xF) == 0xC && (PDTRA & 0xF) == 2) v = 3;
-        return v | (0u << 8);
+        case reg::kSh4Tra: return TRA;
+        case reg::kSh4Expevt: return EXPEVT;
+        case reg::kSh4Intevt: return INTEVT;
+        case reg::kSh4Qacr0: return g_qacr[0];
+        case reg::kSh4Qacr1: return g_qacr[1];
+        case reg::kSh4ProcessorVersion: return 0x040205C1;   // PVR (processor version) SH7750
+        case reg::kSh4Pctra: return PCTRA;
+        case reg::kSh4Pdtra: {
+            // Cable detection (bits 9:8): 0 = VGA. Low bits per Chankast/Flycast logic.
+            uint32_t v = 0;
+            if ((PCTRA & 0xF) == 0x8 || (PCTRA & 0xF) == 0xB) v = 3;
+            if ((PCTRA & 0xF) == 0xB && (PDTRA & 0xF) == 2)
+                v = 0;
+            else if ((PCTRA & 0xF) == 0xC && (PDTRA & 0xF) == 2)
+                v = 3;
+            return v | (0u << 8);
+        }
+        case reg::kSh4Rfcr: return 0x0011;    // RFCR: refresh counter (BIOS polls it)
+        case reg::kSh4Icr: return ICR;
+        case reg::kSh4Ipra: return IPRA;
+        case reg::kSh4Iprb: return IPRB;
+        case reg::kSh4Iprc: return IPRC;
+        case reg::kSh4Tocr: return TOCR;
+        case reg::kSh4Tstr: return TSTR;
+        case reg::kSh4Dmaor: return DMAOR;
+        case reg::kSh4Scfsr2: return 0x60;        // SCIF SCFSR2: TEND|TDFE
+        case reg::kSh4Scfdr2: return 0;           // SCFDR2
     }
-    case 0xFF800028: return 0x0011;    // RFCR: refresh counter (BIOS polls it)
-    case 0xFFD00000: return ICR;
-    case 0xFFD00004: return IPRA;
-    case 0xFFD00008: return IPRB;
-    case 0xFFD0000C: return IPRC;
-    case 0xFFD80000: return TOCR;
-    case 0xFFD80004: return TSTR;
-    case 0xFFA00040: return DMAOR;
-    case 0xFFE80010: return 0x60;        // SCIF SCFSR2: TEND|TDFE
-    case 0xFFE8001C: return 0;           // SCFDR2
-    }
-    if (a >= 0xFFD80008 && a < 0xFFD8002C) {
+    if (a >= reg::kSh4TimerChannels && a < reg::kSh4TimerChannelsEnd) {
         tmu_update();
-        int i = (a - 0xFFD80008) / 12, r = (a - 0xFFD80008) % 12;
+        int i = (a - reg::kSh4TimerChannels) / 12, r = (a - reg::kSh4TimerChannels) % 12;
         if (r == 0) return tmu[i].tcor;
         if (r == 4) return tmu[i].tcnt;
         return tmu[i].tcr;
     }
-    if (a >= 0xFFA00000 && a < 0xFFA00040) {
+    if (a >= reg::kSh4DmacBase && a < reg::kSh4Dmaor) {
         int ch = (a >> 4) & 3, r = a & 0xF;
         return r == 0 ? SAR[ch] : r == 4 ? DAR[ch] : r == 8 ? DMATCR[ch] : CHCR[ch];
     }
@@ -158,36 +179,60 @@ static uint32_t p4_read(uint32_t a, int size) {
 
 static void p4_write(uint32_t a, uint32_t v, int size) {
     switch (a) {
-    case 0xFF000020: TRA = v; return;
-    case 0xFF000024: EXPEVT = v; return;
-    case 0xFF000028: INTEVT = v; return;
-    case 0xFF000038: g_qacr[0] = v; return;
-    case 0xFF00003C: g_qacr[1] = v; return;
-    case 0xFF80002C: PCTRA = v; return;
-    case 0xFF800030: PDTRA = v; return;
-    case 0xFFD00000: ICR = v; return;
-    case 0xFFD00004: IPRA = v & 0xFFFF; irq_recheck(); return;
-    case 0xFFD00008: IPRB = v & 0xFFFF; irq_recheck(); return;
-    case 0xFFD0000C: IPRC = v & 0xFFFF; irq_recheck(); return;
-    case 0xFFD80000: TOCR = v; return;
-    case 0xFFD80004: tmu_update(); TSTR = v & 7; return;
-    case 0xFFA00040: DMAOR = v; return;
-    case 0xFFE8000C: std::fputc((int)(v & 0xFF), stderr); return;   // SCIF TX
+        case reg::kSh4Tra: TRA = v; return;
+        case reg::kSh4Expevt: EXPEVT = v; return;
+        case reg::kSh4Intevt: INTEVT = v; return;
+        case reg::kSh4Qacr0: g_qacr[0] = v; return;
+        case reg::kSh4Qacr1: g_qacr[1] = v; return;
+        case reg::kSh4Pctra: PCTRA = v; return;
+        case reg::kSh4Pdtra: PDTRA = v; return;
+        case reg::kSh4Icr: ICR = v; return;
+        case reg::kSh4Ipra:
+            IPRA = v & 0xFFFF;
+            irq_recheck();
+            return;
+        case reg::kSh4Iprb:
+            IPRB = v & 0xFFFF;
+            irq_recheck();
+            return;
+        case reg::kSh4Iprc:
+            IPRC = v & 0xFFFF;
+            irq_recheck();
+            return;
+        case reg::kSh4Tocr: TOCR = v; return;
+        case reg::kSh4Tstr:
+            tmu_update();
+            TSTR = v & 7;
+            return;
+        case reg::kSh4Dmaor: DMAOR = v; return;
+        case reg::kSh4Scftdr2: std::fputc((int)(v & 0xFF), stderr); return;   // SCIF TX
     }
-    if (a >= 0xFFD80008 && a < 0xFFD8002C) {
+    if (a >= reg::kSh4TimerChannels && a < reg::kSh4TimerChannelsEnd) {
         tmu_update();
-        int i = (a - 0xFFD80008) / 12, r = (a - 0xFFD80008) % 12;
-        if (r == 0) tmu[i].tcor = v;
-        else if (r == 4) tmu[i].tcnt = v;
-        else { tmu[i].tcr = v & 0x3FF; irq_recheck(); }
+        int i = (a - reg::kSh4TimerChannels) / 12, r = (a - reg::kSh4TimerChannels) % 12;
+        if (r == 0)
+            tmu[i].tcor = v;
+        else if (r == 4)
+            tmu[i].tcnt = v;
+        else {
+            tmu[i].tcr = v & 0x3FF;
+            irq_recheck();
+        }
         return;
     }
-    if (a >= 0xFFA00000 && a < 0xFFA00040) {
+    if (a >= reg::kSh4DmacBase && a < reg::kSh4Dmaor) {
         int ch = (a >> 4) & 3, r = a & 0xF;
-        if (r == 0) SAR[ch] = v; else if (r == 4) DAR[ch] = v; else if (r == 8) DMATCR[ch] = v; else CHCR[ch] = v;
+        if (r == 0)
+            SAR[ch] = v;
+        else if (r == 4)
+            DAR[ch] = v;
+        else if (r == 8)
+            DMATCR[ch] = v;
+        else
+            CHCR[ch] = v;
         return;
     }
-    if ((a & 0xFFF00000) == 0xFF900000) return;  // SDMR (SDRAM mode register)
+    if ((a & 0xFFF00000) == reg::kSh4Sdmr) return;  // SDMR (SDRAM mode register)
     if (g_p4.find(a) == g_p4.end()) note_unhandled("p4", a, v, size, true);
     g_p4[a] = v;
 }
@@ -210,13 +255,20 @@ int irq_pending_level(uint32_t* intevt);   // holly part lives in holly.cpp
 int holly_irl_level(uint32_t* intevt);
 
 int irq_pending_level(uint32_t* intevt) {
-    int best = 0; uint32_t ev = 0;
+    int best = 0;
+    uint32_t ev = 0;
     int hl = holly_irl_level(&ev);
-    if (hl > best) { best = hl; *intevt = ev; }
+    if (hl > best) {
+        best = hl;
+        *intevt = ev;
+    }
     tmu_update();
     const int tprio[3] = {(int)((IPRA >> 12) & 15), (int)((IPRA >> 8) & 15), (int)((IPRA >> 4) & 15)};
     for (int i = 0; i < 3; ++i) {
-        if ((tmu[i].tcr & 0x120) == 0x120 && tprio[i] > best) { best = tprio[i]; *intevt = 0x400 + 0x20 * i; }
+        if ((tmu[i].tcr & 0x120) == 0x120 && tprio[i] > best) {
+            best = tprio[i];
+            *intevt = 0x400 + 0x20 * i;
+        }
     }
     return best;
 }
@@ -224,7 +276,11 @@ int irq_pending_level(uint32_t* intevt) {
 void sh4_raise_exception(Sh4Ctx* c, uint32_t vector_offset, uint32_t intevt, uint32_t resumePc) {
     INTEVT = intevt;
     static int nlog = 0;
-    if (nlog < 20 && g_logLevel >= 1) { ++nlog; std::fprintf(stderr, "[irq] intevt=%03x vec=%08x from pc=%08x sr=%08x\n", intevt, c->vbr + vector_offset, resumePc, get_sr(c)); }
+    if (nlog < 20 && g_logLevel >= 1) {
+        ++nlog;
+        std::fprintf(stderr, "[irq] intevt=%03x vec=%08x from pc=%08x sr=%08x\n", intevt, c->vbr + vector_offset,
+                     resumePc, get_sr(c));
+    }
     c->spc = resumePc;
     c->ssr = get_sr(c);
     c->sgr = c->r[15];
@@ -252,8 +308,10 @@ void mem_sq_flush(uint32_t a) {
         // interrupt) cannot be withheld in a replay.
         const bool windowBefore = interrupt_window();
         const auto pendingBefore = g_cpu.pendingIrq;
-        if (toTileAccelerator) ta_write_block(src);
-        else ta_texture_write(dst, src, 32);
+        if (toTileAccelerator)
+            ta_write_block(src);
+        else
+            ta_texture_write(dst, src, 32);
         if (raises_interrupt(windowBefore, pendingBefore)) ++g_hwOpaqueAccesses;
         return;
     }
@@ -263,8 +321,16 @@ void mem_sq_flush(uint32_t a) {
 
 // ---------------------------------------------------------------------------
 // slow-path memory
-template <typename T> static inline T rd(const uint8_t* p) { T v; std::memcpy(&v, p, sizeof v); return v; }
-template <typename T> static inline void wr(uint8_t* p, T v) { std::memcpy(p, &v, sizeof v); }
+template <typename T>
+static inline T rd(const uint8_t* p) {
+    T v;
+    std::memcpy(&v, p, sizeof v);
+    return v;
+}
+template <typename T>
+static inline void wr(uint8_t* p, T v) {
+    std::memcpy(p, &v, sizeof v);
+}
 
 #ifdef VS2_TIMING_SYNC
 // Synchronised timing: every access to hardware (anything outside main RAM)
@@ -281,7 +347,7 @@ static uint32_t read_any(uint32_t a, int size) {
     ++g_hwOpaqueAccesses;
     if (g_traceHw) std::fprintf(stderr, "[hwtrace] read%d %08x\n", size, a);
     if (a >= 0xE0000000) {
-        if (a >= 0xFF000000) return p4_read(a, size);
+        if (a >= reg::kSh4P4Begin) return p4_read(a, size);
         if (a < 0xE4000000) return g_sq[(a >> 5) & 1][(a >> 2) & 7];
         if (a >= 0xF0000000) return 0;                // cache / TLB arrays
         note_unhandled("p4x", a, 0, size, false);
@@ -304,9 +370,9 @@ static uint32_t read_any(uint32_t a, int size) {
         uint8_t* q = g_aram + (p & 0x1FFFFF);
         return size == 1 ? *q : size == 2 ? rd<uint16_t>(q) : rd<uint32_t>(q);
     }
-    if (p >= 0x005F6800 && p < 0x005F8000) return holly_read(p, size);
-    if (p >= 0x005F8000 && p < 0x005FA000) return pvr_read(p);
-    if (p >= 0x00700000 && p < 0x00720000) return aica_read(p, size);
+    if (p >= reg::kSystemBusBegin && p < reg::kSystemBusEnd) return holly_read(p, size);
+    if (p >= reg::kPvrBegin && p < reg::kPvrEnd) return pvr_read(p);
+    if (p >= reg::kAicaRegisters && p < reg::kAicaEnd) return aica_read(p, size);
     if (p < 0x00200000) return 0;                    // boot ROM (not present)
     if (p >= 0x00200000 && p < 0x00220000) return 0xFFFFFFFFu >> (32 - 8 * size);   // flash: erased
     note_unhandled("mem", a, 0, size, false);
@@ -319,7 +385,7 @@ static void write_any(uint32_t a, uint32_t v, int size) {
     if (g_traceHw) std::fprintf(stderr, "[hwtrace] write%d %08x = %08x\n", size, a, v);
     // The store queues and QACR are CPU state (the checker restores and compares them); everything else is a
     // hardware write, which the checker logs and, in a replay, withholds.
-    const bool cpuState = (a >= 0xE0000000 && a < 0xE4000000) || a == 0xFF000038 || a == 0xFF00003C;
+    const bool cpuState = (a >= 0xE0000000 && a < 0xE4000000) || a == reg::kSh4Qacr0 || a == reg::kSh4Qacr1;
     if (!cpuState) {
         if (g_hwWriteLog) {
             g_hwWriteLog->push_back(a);
@@ -338,36 +404,87 @@ static void write_any(uint32_t a, uint32_t v, int size) {
 
 static void write_device(uint32_t a, uint32_t v, int size) {
     if (a >= 0xE0000000) {
-        if (a >= 0xFF000000) { p4_write(a, v, size); return; }
-        if (a < 0xE4000000) { g_sq[(a >> 5) & 1][(a >> 2) & 7] = v; return; }
+        if (a >= reg::kSh4P4Begin) {
+            p4_write(a, v, size);
+            return;
+        }
+        if (a < 0xE4000000) {
+            g_sq[(a >> 5) & 1][(a >> 2) & 7] = v;
+            return;
+        }
         if (a >= 0xF0000000) return;                  // cache / TLB arrays
         note_unhandled("p4x", a, v, size, true);
         return;
     }
     if ((a & 0xFC000000) == 0x7C000000) {
         uint8_t* p = g_ocram + (a & 0x1FFF);
-        if (size == 1) *p = (uint8_t)v; else if (size == 2) wr<uint16_t>(p, (uint16_t)v); else wr<uint32_t>(p, v);
+        if (size == 1)
+            *p = (uint8_t)v;
+        else if (size == 2)
+            wr<uint16_t>(p, (uint16_t)v);
+        else
+            wr<uint32_t>(p, v);
         return;
     }
     const uint32_t p = a & 0x1FFFFFFF;
     auto put = [&](uint8_t* q) {
-        if (size == 1) *q = (uint8_t)v; else if (size == 2) wr<uint16_t>(q, (uint16_t)v); else wr<uint32_t>(q, v);
+        if (size == 1)
+            *q = (uint8_t)v;
+        else if (size == 2)
+            wr<uint16_t>(q, (uint16_t)v);
+        else
+            wr<uint32_t>(q, v);
     };
-    extern uint32_t g_vramPageGen[]; extern uint64_t g_texEpoch;
-    if (p >= 0x04000000 && p < 0x05000000) { ++g_vramPageGen[(p & 0x7FFFFF) >> 12]; ++g_texEpoch; put(g_vram + (p & 0x7FFFFF)); return; }
-    if (p >= 0x05000000 && p < 0x06000000) { uint32_t o = vram32_to_64(p); ++g_vramPageGen[o >> 12]; ++g_texEpoch; put(g_vram + o); return; }
-    if (p >= 0x00800000 && p < 0x00A00000) { put(g_aram + (p & 0x1FFFFF)); return; }
-    if (p >= 0x005F6800 && p < 0x005F8000) { holly_write(p, v, size); return; }
-    if (p >= 0x005F8000 && p < 0x005FA000) { pvr_write(p, v); return; }
-    if (p >= 0x00700000 && p < 0x00720000) { aica_write(p, v, size); return; }
-    if (p >= 0x10000000 && p < 0x10800000) {
-        // Direct (non-SQ) TA FIFO writes: accumulate into 32-byte blocks.
-        static uint8_t blk[32]; static int fill = 0;
-        uint8_t tmp[4]; std::memcpy(tmp, &v, 4);
-        for (int i = 0; i < size; ++i) { blk[fill++] = tmp[i]; if (fill == 32) { ta_write_block(blk); fill = 0; } }
+    if (p >= 0x04000000 && p < 0x05000000) {
+        ++g_vramPageGen[(p & 0x7FFFFF) >> 12];
+        ++g_texEpoch;
+        put(g_vram + (p & 0x7FFFFF));
         return;
     }
-    if (p >= 0x11000000 && p < 0x12000000) { uint8_t tmp[4]; std::memcpy(tmp, &v, 4); ta_texture_write(p, tmp, size); return; }
+    if (p >= 0x05000000 && p < 0x06000000) {
+        uint32_t o = vram32_to_64(p);
+        ++g_vramPageGen[o >> 12];
+        ++g_texEpoch;
+        put(g_vram + o);
+        return;
+    }
+    if (p >= 0x00800000 && p < 0x00A00000) {
+        put(g_aram + (p & 0x1FFFFF));
+        return;
+    }
+    if (p >= reg::kSystemBusBegin && p < reg::kSystemBusEnd) {
+        holly_write(p, v, size);
+        return;
+    }
+    if (p >= reg::kPvrBegin && p < reg::kPvrEnd) {
+        pvr_write(p, v);
+        return;
+    }
+    if (p >= reg::kAicaRegisters && p < reg::kAicaEnd) {
+        aica_write(p, v, size);
+        return;
+    }
+    if (p >= 0x10000000 && p < 0x10800000) {
+        // Direct (non-SQ) TA FIFO writes: accumulate into 32-byte blocks.
+        static uint8_t blk[32];
+        static int fill = 0;
+        uint8_t tmp[4];
+        std::memcpy(tmp, &v, 4);
+        for (int i = 0; i < size; ++i) {
+            blk[fill++] = tmp[i];
+            if (fill == 32) {
+                ta_write_block(blk);
+                fill = 0;
+            }
+        }
+        return;
+    }
+    if (p >= 0x11000000 && p < 0x12000000) {
+        uint8_t tmp[4];
+        std::memcpy(tmp, &v, 4);
+        ta_texture_write(p, tmp, size);
+        return;
+    }
     note_unhandled("mem", a, v, size, true);
 }
 
@@ -391,18 +508,26 @@ static void call_count_dump() {
     }
 }
 void call_log(Sh4Ctx* c, uint32_t target) {
-    if (g_callCounts) { ++(*g_callCounts)[target & 0x1FFFFFFF]; return; }
+    if (g_callCounts) {
+        ++(*g_callCounts)[target & 0x1FFFFFFF];
+        return;
+    }
     static const uint64_t from = getenv("VS2_CALLLOG_FROM") ? strtoull(getenv("VS2_CALLLOG_FROM"), nullptr, 10) : 0;
-    extern uint64_t g_frames;
     if (g_frames < from) return;
-    if (++g_callLogN > 30000000) { std::fclose(g_callLog); g_callLog = nullptr; return; }
-    std::fprintf(g_callLog, "%08x r4=%08x r5=%08x r6=%08x r15=%08x\n", target & 0x1FFFFFFF, c->r[4], c->r[5], c->r[6], c->r[15]);
+    if (++g_callLogN > 30000000) {
+        std::fclose(g_callLog);
+        g_callLog = nullptr;
+        return;
+    }
+    std::fprintf(g_callLog, "%08x r4=%08x r5=%08x r6=%08x r15=%08x\n", target & 0x1FFFFFFF, c->r[4], c->r[5], c->r[6],
+                 c->r[15]);
 }
 
 void mem_init() {
     if (const char* p = getenv("VS2_CALLLOG")) g_callLog = std::fopen(p, "w");
     if (const char* p = getenv("VS2_CALLCOUNT")) {
-        g_callCountPath = p; g_callCounts = new std::unordered_map<uint32_t, uint64_t>;
+        g_callCountPath = p;
+        g_callCounts = new std::unordered_map<uint32_t, uint64_t>;
         g_callLog = std::fopen("/dev/null", "w");   // enables the call hook
         std::atexit(call_count_dump);
     }

@@ -18,10 +18,14 @@ extern "C" const uint32_t vs2_ip_bin_size, vs2_program_image_size;
 
 bool boot_from_disc(const std::string& discPath, uint32_t* entry) {
     mem_init();
-    if (!disc_open(discPath)) { std::fprintf(stderr, "cannot open disc image %s\n", discPath.c_str()); return false; }
+    if (!disc_open(discPath)) {
+        std::fprintf(stderr, "cannot open disc image %s\n", discPath.c_str());
+        return false;
+    }
     std::memcpy(g_ram + 0x8000, vs2_ip_bin, vs2_ip_bin_size);
     std::memcpy(g_ram + 0x10000, vs2_program_image, vs2_program_image_size);
-    LOGI("boot: program image (%u bytes, built in) at 8c010000; assets from %s", vs2_program_image_size, discPath.c_str());
+    LOGI("boot: program image (%u bytes, built in) at 8c010000; assets from %s", vs2_program_image_size,
+         discPath.c_str());
     bios_install(&g_cpu);
     widescreen_boot_patch();   // src/port/widescreen_boot.cpp (no-op unless --widescreen)
     // The first 64 KB of 1ST_READ.BIN is Katana's system startup: it installs the

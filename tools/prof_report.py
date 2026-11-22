@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Symbolize a VS2_PROFILE sample file: prof_report.py <prof.txt> <vs2 binary> [top N].
 
-The file starts with "base <addr of prof_start>", then one sampled host PC per
-line. Addresses are mapped through `nm` relative to prof_start.
+The file starts with "base <addr of vs2::profiler_start>", then one sampled host PC per
+line. Addresses are mapped through `nm` relative to vs2::profiler_start.
 """
 import bisect, collections, subprocess, sys
 
@@ -15,7 +15,7 @@ for line in subprocess.run(["nm", "-C", "-S", "--defined-only", binary], capture
     p = line.split(" ", 3)
     if len(p) == 4 and p[2] in "tTwW":
         syms.append((int(p[0], 16), int(p[1], 16), p[3]))
-        if p[3].startswith("prof_start"):
+        if p[3].startswith("vs2::profiler_start("):
             anchor = int(p[0], 16)
 syms.sort()
 starts = [s[0] for s in syms]

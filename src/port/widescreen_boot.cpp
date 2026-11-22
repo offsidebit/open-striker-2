@@ -8,7 +8,11 @@ namespace vs2 {
 // Applied once at boot: the viewport the engine starts with lives in its data.
 void widescreen_boot_patch() {
     if (!g_widescreen) return;
-    auto putf = [](uint32_t a, float v) { uint32_t u; std::memcpy(&u, &v, 4); W32(a, u); };
+    auto putf = [](uint32_t a, float v) {
+        uint32_t u;
+        std::memcpy(&u, &v, 4);
+        W32(a, u);
+    };
     putf(0x8C18A8BC, -(g_wideVisW - 640.0f) * 0.5f);   // viewport x0
     putf(0x8C18A8B4, g_wideVisW);                       // viewport width
     // Game-side "is it on screen?" tests project a point with the camera focal

@@ -115,12 +115,13 @@ together. The rules are data: `tools/recomp/subsystems.txt`.
 | `hw/mem.cpp` | memory map, SH-4 on-chip peripherals (timers, DMA, store queues) |
 | `hw/holly.cpp` | Holly system bus: interrupts, DMA, video timing, Maple (pad + VMU) |
 | `hw/bios.cpp`, `hw/boot.cpp` | Dreamcast BIOS syscalls, GD-ROM reads straight from the `.cdi`, flash settings, boot |
-| `hw/ta.cpp`, `platform/gl_renderer.cpp` | PowerVR2 tile accelerator → OpenGL 3.3 renderer |
+| `hw/ta.cpp`, `platform/display_list.cpp`, `platform/texture_cache.cpp`, `platform/gl_renderer.cpp` | PowerVR2 tile accelerator: TA command stream → triangles and batches, texture decoding and cache, OpenGL 3.3 drawing |
+| `hw/registers.h` | named addresses of the Holly, PowerVR2, AICA and SH-4 peripheral registers |
 | `hw/aica.cpp`, `hw/arm.h` | AICA sound chip: 64 voices, ADPCM, envelopes, LFO, DSP reverb; ARM7 core state |
 | `cpu/rc_runtime.cpp` | dispatch of indirect calls, interrupt delivery at safe points, idle points |
 | `cpu/sh4core.cpp` | CPU services: fatal errors, interrupt acceptance, SLEEP, TRAPA |
 | `port/tasks.cpp` | engine task scheduler (native coroutines) |
-| `platform/main.cpp` | window, input, audio output, frame pacing, options |
+| `platform/main.cpp`, `platform/input.cpp`, `platform/diagnostics.cpp` | options, window, frame loop and pacing; keyboard/controller and scripted input; benchmark, frame-time log and sampling profiler |
 
 ## Timing
 

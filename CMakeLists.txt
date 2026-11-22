@@ -41,7 +41,9 @@ endfunction()
 vs2_hw_library(vs2hw ON)
 vs2_hw_library(vs2hw_interp OFF)
 
-set(PLATFORM_SOURCES src/platform/main.cpp src/platform/gl_renderer.cpp src/platform/png.cpp)
+set(PLATFORM_SOURCES src/platform/main.cpp src/platform/input.cpp src/platform/diagnostics.cpp
+                     src/platform/display_list.cpp src/platform/texture_cache.cpp src/platform/gl_renderer.cpp
+                     src/platform/png.cpp)
 
 # ---------------------------------------------------------------------------
 # The game: statically recompiled SH-4 code, the native port layer and the
@@ -51,7 +53,7 @@ file(GLOB_RECURSE GAME_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/game/*.cpp)
 if(RC_SOURCES)
   add_executable(vs2
     ${PLATFORM_SOURCES}
-    src/cpu/rc_runtime.cpp
+    src/cpu/rc_runtime.cpp src/devtools/fpscr_audit.cpp
     src/port/tasks.cpp src/port/widescreen.cpp src/port/idle.cpp
     ${GAME_SOURCES}
     ${RC_SOURCES})
@@ -69,7 +71,7 @@ endif()
 # ---------------------------------------------------------------------------
 # Development builds on the reference interpreter: the headless boot tracer
 # that ./build.sh runs before recompiling, and an interpreted SDL build.
-add_executable(vs2_headless src/devtools/main_headless.cpp src/devtools/headless_stubs.cpp)
+add_executable(vs2_headless src/devtools/main_headless.cpp)
 target_link_libraries(vs2_headless PRIVATE vs2hw_interp)
 
 add_executable(vs2_interp ${PLATFORM_SOURCES})

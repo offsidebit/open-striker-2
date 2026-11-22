@@ -48,33 +48,64 @@ inline uint32_t arm_rd32r(uint32_t a) {   // unaligned LDR rotates the word
 // barrel shifter, immediate amount (amt 0 encodes LSR/ASR #32 and RRX)
 inline uint32_t arm_shi(Arm* a, uint32_t v, int type, int amt, uint32_t* co) {
     switch (type) {
-    case 0: *co = (v >> (32 - amt)) & 1; return v << amt;                     // LSL (amt>0)
-    case 1: if (!amt) { *co = v >> 31; return 0; } *co = (v >> (amt - 1)) & 1; return v >> amt;
-    case 2: if (!amt) { *co = v >> 31; return (uint32_t)((int32_t)v >> 31); }
-            *co = (v >> (amt - 1)) & 1; return (uint32_t)((int32_t)v >> amt);
-    default:
-        if (!amt) { *co = v & 1; return (a->c << 31) | (v >> 1); }           // RRX
-        *co = (v >> (amt - 1)) & 1; return (v >> amt) | (v << (32 - amt));
+        case 0: *co = (v >> (32 - amt)) & 1; return v << amt;                     // LSL (amt>0)
+        case 1:
+            if (!amt) {
+                *co = v >> 31;
+                return 0;
+            }
+            *co = (v >> (amt - 1)) & 1;
+            return v >> amt;
+        case 2:
+            if (!amt) {
+                *co = v >> 31;
+                return (uint32_t)((int32_t)v >> 31);
+            }
+            *co = (v >> (amt - 1)) & 1;
+            return (uint32_t)((int32_t)v >> amt);
+        default:
+            if (!amt) {
+                *co = v & 1;
+                return (a->c << 31) | (v >> 1);
+            }           // RRX
+            *co = (v >> (amt - 1)) & 1;
+            return (v >> amt) | (v << (32 - amt));
     }
 }
 // barrel shifter, register amount (0..255)
 inline uint32_t arm_shr(Arm*, uint32_t v, int type, uint32_t amt, uint32_t* co) {
     if (amt == 0) return v;
     switch (type) {
-    case 0:
-        if (amt < 32) { *co = (v >> (32 - amt)) & 1; return v << amt; }
-        *co = amt == 32 ? (v & 1) : 0; return 0;
-    case 1:
-        if (amt < 32) { *co = (v >> (amt - 1)) & 1; return v >> amt; }
-        *co = amt == 32 ? (v >> 31) : 0; return 0;
-    case 2:
-        if (amt < 32) { *co = (v >> (amt - 1)) & 1; return (uint32_t)((int32_t)v >> amt); }
-        *co = v >> 31; return (uint32_t)((int32_t)v >> 31);
-    default: {
-        uint32_t s = amt & 31;
-        if (s == 0) { *co = v >> 31; return v; }
-        *co = (v >> (s - 1)) & 1; return (v >> s) | (v << (32 - s));
-    }
+        case 0:
+            if (amt < 32) {
+                *co = (v >> (32 - amt)) & 1;
+                return v << amt;
+            }
+            *co = amt == 32 ? (v & 1) : 0;
+            return 0;
+        case 1:
+            if (amt < 32) {
+                *co = (v >> (amt - 1)) & 1;
+                return v >> amt;
+            }
+            *co = amt == 32 ? (v >> 31) : 0;
+            return 0;
+        case 2:
+            if (amt < 32) {
+                *co = (v >> (amt - 1)) & 1;
+                return (uint32_t)((int32_t)v >> amt);
+            }
+            *co = v >> 31;
+            return (uint32_t)((int32_t)v >> 31);
+        default: {
+            uint32_t s = amt & 31;
+            if (s == 0) {
+                *co = v >> 31;
+                return v;
+            }
+            *co = (v >> (s - 1)) & 1;
+            return (v >> s) | (v << (32 - s));
+        }
     }
 }
 

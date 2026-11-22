@@ -21,12 +21,13 @@ src/
               the recompiled code runs on, and the reference interpreter
   hw/         the Dreamcast hardware: memory map, system bus + video registers +
               controller/VMU + GD-ROM (holly), tile accelerator, sound chip, BIOS
-  platform/   the host side: SDL window/input/audio (main.cpp), OpenGL renderer, PNG
+  platform/   the host side: SDL window and frame loop (main.cpp), input, diagnostics,
+              display-list conversion, texture cache, OpenGL renderer, PNG
   port/       changes this port makes to the game: widescreen, idle waits,
               native coroutines for the game's task system
   game/       game functions rewritten by hand as readable C++ (they replace the
               recompiled originals, which stay available as <name>_orig)
-  devtools/   headless runner on the interpreter (boot trace used by build.sh)
+  devtools/   headless runner on the interpreter (boot trace used by build.sh), FPU-mode audit
 tools/
   recomp/     the SH-4 and ARM7 recompilers, instruction semantics, and the
               knowledge they use: names.txt (function names), idle_loops.txt

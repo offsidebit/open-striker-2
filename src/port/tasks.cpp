@@ -69,9 +69,13 @@ void switch_to(Coro* to) {
 
 // Restore the register state a jmp_buf describes (mirrors the game's longjmp).
 void load_jmpbuf(Sh4Ctx* c, uint32_t b) {
-    c->r[15] = R32(b + 0); c->r[14] = R32(b + 4); c->pr = R32(b + 8);
+    c->r[15] = R32(b + 0);
+    c->r[14] = R32(b + 4);
+    c->pr = R32(b + 8);
     for (int i = 13, o = 12; i >= 1; --i, o += 4) c->r[i] = R32(b + o);
-    c->mach = R32(b + 68); c->macl = R32(b + 72); c->gbr = R32(b + 76);
+    c->mach = R32(b + 68);
+    c->macl = R32(b + 72);
+    c->gbr = R32(b + 76);
     for (int i = 0; i < 16; ++i) c->fr.u[i] = R32(b + 80 + i * 4);
     c->fpul = R32(b + 144);
     set_fpscr(c, R32(b + 148));
@@ -103,7 +107,8 @@ Coro* coro_for(uint32_t task) {
         g_coros.erase(it);
     }
     Coro* k = new Coro();
-    k->task = task; k->gen = gen;
+    k->task = task;
+    k->gen = gen;
     k->stack = mmap(nullptr, kHostStack, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     getcontext(&k->uc);
     k->uc.uc_stack.ss_sp = k->stack;
@@ -160,9 +165,13 @@ void F_0c043a2c(Sh4Ctx* c) {
             W32(t + 0x20, 0x0C04391Eu);
         } else if (st == 3) {
             const Sh4Ctx saved = g_cpu;
-            c->r[4] = sched; c->r[5] = t; c->pr = 0xFFFFFFF0u;
+            c->r[4] = sched;
+            c->r[5] = t;
+            c->pr = 0xFFFFFFF0u;
             F_0c043892(c);
-            const uint64_t cyc = c->cycles; g_cpu = saved; g_cpu.cycles = cyc;
+            const uint64_t cyc = c->cycles;
+            g_cpu = saved;
+            g_cpu.cycles = cyc;
         }
     }
     W32(sched + 0x204, R32(sched + 0x204) + 1);
