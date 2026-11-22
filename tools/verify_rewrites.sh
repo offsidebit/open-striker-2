@@ -86,7 +86,7 @@ run_check() {
 # Sessions as seed:frames. Seeds 303 and 13 run long enough to finish matches and reach the result and
 # tournament screens the first two never see. VS2_VERIFY_SESSIONS overrides the list (e.g. "77:12001" for a
 # quick check).
-sessions=(${VS2_VERIFY_SESSIONS:-77:12001 51:20001 303:40001 13:40001})
+sessions=(${VS2_VERIFY_SESSIONS:-77:12001 51:20001 303:40001 13:40001 17:40001})
 for session in "${sessions[@]}"; do
     run_check "${session%%:*}" "${session##*:}" &
 done

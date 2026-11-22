@@ -2692,3 +2692,4 @@
 0c08796c competition_draw_selection_panel draws the bordered selection panel at x = 88 + 32 * step, then the marker sprite at x = 292 + 32 * step
 0c087e2c competition_start_round_match starts a knockout-round match from the round's two pairs (competition_read_slot_pairs) and copies both teams' 10-byte player rows from the record's +80 table, sides swapped by byte +5
 0c11eeec vmu_file_screen_step one frame of the memory card screen that saves or loads a part of VS2_DATA_CNF (argument: operation; 0..2 settings, 3..7 replay, 8+ record)
+0c086dbc bracket_screen_draw draws the knockout bracket screen at the shown position: round title, plain lines, lit winners' paths (dimmed but the champion's once decided), and per cell a team label with name, pulsing frame for the shown match, backing bar and marker
