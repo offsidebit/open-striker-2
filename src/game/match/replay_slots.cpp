@@ -40,7 +40,7 @@ constexpr uint32_t kFrameLimit = 0x0C29E134;      // frames at or beyond it are 
 constexpr uint32_t kSetWords = 0x0C071FFC;        // match_event_set_words(ring, w0, w1, w2)
 constexpr uint32_t kReadFrame = 0x0C0D09F8;       // replay_read_kind1_record(frame, 0)
 constexpr uint32_t kSetSlot = 0x0C0DAE1E;         // player_set_part_values(player, flags, a, b, value, e (on the stack))
-constexpr uint32_t kSetAnimation = 0x0C0DA4E0;    // player_anim_set_0c0da4e0(player, action, flags, value, rate)
+constexpr uint32_t kSetAnimation = 0x0C0DA4E0;    // player_anim_set(player, action, flags, value, rate)
 constexpr uint32_t kApplySlot = 0x0C0D122C;       // match_replay_apply_slot(time, player index)
 
 uint32_t per_player(uint32_t array, uint32_t index) { return array + 4 * index; }

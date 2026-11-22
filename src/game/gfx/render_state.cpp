@@ -15,8 +15,8 @@ constexpr uint32_t kDirtyColors = 0x10;
 constexpr uint32_t kDirtyScale = 0x08;
 
 // Other fixed library globals returned by the getters.
-constexpr uint32_t kStateBlockPointer = 0x0C362248;
-constexpr uint32_t kStateFloat = 0x0C36228C;
+constexpr uint32_t kViewMatrixCopy = 0x0C362248;    // the matrix gfx_save_matrix_pair stores a second time
+constexpr uint32_t kFocalLengthCopy = 0x0C36228C;   // 320 / tan(fov / 2), stored by the field-of-view setter
 constexpr uint32_t kMatrixBlock = 0x0C361FBC;
 constexpr uint32_t kModeFlags = 0x0C361F6C;
 
@@ -51,8 +51,8 @@ void gfx_set_draw_rect(float first, float second, float third, float fourth) {
     rect.set_w(fourth);
 }
 
-uint32_t gfx_get_state_block() { return kStateBlockPointer; }
-float gfx_get_state_float() { return load<float>(kStateFloat); }
+uint32_t gfx_get_view_matrix() { return kViewMatrixCopy; }
+float gfx_get_focal_length() { return load<float>(kFocalLengthCopy); }
 uint32_t gfx_get_matrix_block() { return kMatrixBlock; }
 uint32_t gfx_get_mode_flags() { return load<uint32_t>(kModeFlags); }
 
@@ -142,8 +142,8 @@ uint32_t sprite_layer_get_count(int32_t index) { return sprite_entry(index).coun
 }  // namespace vs2::game::gfx
 
 VS2_GAME_FUNCTION(0x0C0ED3D8, gfx_set_draw_rect, game::gfx::gfx_set_draw_rect)
-VS2_GAME_FUNCTION(0x0C114238, gfx_get_state_0c362248, game::gfx::gfx_get_state_block)
-VS2_GAME_FUNCTION(0x0C11428E, gfx_get_state_word_0c36228c, game::gfx::gfx_get_state_float)
+VS2_GAME_FUNCTION(0x0C114238, gfx_get_view_matrix, game::gfx::gfx_get_view_matrix)
+VS2_GAME_FUNCTION(0x0C11428E, gfx_get_focal_length, game::gfx::gfx_get_focal_length)
 VS2_GAME_FUNCTION(0x0C11442C, gfx_get_matrix_block, game::gfx::gfx_get_matrix_block)
 VS2_GAME_FUNCTION(0x0C1147B0, gfx_get_mode_flags, game::gfx::gfx_get_mode_flags)
 VS2_GAME_FUNCTION(0x0C114A1C, gfx_set_blend_pair_clamped, game::gfx::gfx_set_blend_pair_clamped)

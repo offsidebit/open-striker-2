@@ -1,4 +1,4 @@
-// Steps of the handler window at 0C13A258 (run by match_mode_jump_0c580c, see match_calls.cpp), the end of the playing
+// Steps of the handler window at 0C13A264 (run by match_mode_jump_time_up, see match_calls.cpp), the end of the playing
 // time. Each step works on the match state (the controller's +0x34 record): its s16 +0x14 is the step, its s32 +0x20
 // the step timer, its s16 +0x08 the match mode (6 skips the sounds and banners).
 #include <cstdint>

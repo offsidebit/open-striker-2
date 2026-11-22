@@ -87,6 +87,27 @@ constexpr uint32_t kPhaseOffset = 0x14;            // s16 of the match state: th
 constexpr uint32_t kAfterHandler = 0x0C0767FA;     // common routine run after a phase handler
 constexpr uint32_t kGoldenGoalCheck = 0x0C0C7CC0;  // match_check_golden_goal
 
+// Windows of the handler table 0C13A0A0.. (one per match phase, indexed by the step at +0x14).
+constexpr uint32_t kIntroSteps = 0x0C13A0A0;           // phase 0: team set-up, intro countdown
+constexpr uint32_t kKickoffSteps = 0x0C13A0A8;         // phase 1: restart, kick-off
+constexpr uint32_t kSequenceASteps = 0x0C13A0B8;       // phase 3
+constexpr uint32_t kSequenceBSteps = 0x0C13A0C0;       // phase 4
+constexpr uint32_t kSequenceCSteps = 0x0C13A0C8;       // phase 5
+constexpr uint32_t kSequenceESteps = 0x0C13A0D0;       // phase 6
+constexpr uint32_t kSequenceDSteps = 0x0C13A0D8;       // phase 7
+constexpr uint32_t kPreKickoffSteps = 0x0C13A0E8;      // phase 10: clock and score display, then phase 1
+constexpr uint32_t kGoalSteps = 0x0C13A0F0;            // phase 11: goal bookkeeping, resume check
+constexpr uint32_t kGoalReplaySteps = 0x0C13A0F8;      // phase 12: goal replay, players back in formation
+constexpr uint32_t kPeriodEndSteps = 0x0C13A200;       // phase 20: half-time / time-up banner, statistics
+constexpr uint32_t kChangeEndsSteps = 0x0C13A208;      // phase 21: sides switched, teams placed again
+constexpr uint32_t kTeamRebuildSteps = 0x0C13A220;     // phase 23: teams formed again, then phase 0
+constexpr uint32_t kTimeUpSteps = 0x0C13A264;          // phase 14: match_time_up_step, countdown
+constexpr uint32_t kCompetitionEndSteps = 0x0C13A258;  // phase 27: prompt, then on to the competition's flow
+constexpr uint32_t kShootoutSteps = 0x0C13A26C;        // phase 9: pk_shootout_*_step
+constexpr uint32_t kResultSteps = 0x0C13A294;          // phase 15: result jingle, table, replays
+constexpr uint32_t kNextGameSteps = 0x0C13A2A0;        // phase 16: countdown screen before the next game
+constexpr uint32_t kSessionEndSteps = 0x0C13A2A8;      // phase 17: match end, scene switch
+
 // Runs the handler of the current phase from a table of code addresses.
 void run_phase_handler(ContextPointer context, uint32_t table) {
     const int32_t phase = load<int16_t>(MatchContext(context).match_state() + kPhaseOffset);
@@ -95,36 +116,38 @@ void run_phase_handler(ContextPointer context, uint32_t table) {
 
 }  // namespace
 
-// match_mode_jump_*: per-state routines that only run the phase handler found
-// in one of the handler tables (0C13A0A0..0C13A2A8), some of them followed by
-// the golden-goal check and/or the common routine 0C0767FA.
-void mode_jump_0c0a56(ContextPointer context) { run_phase_handler(context, 0x0C13A0E8); }
-void mode_jump_0c13a0(ContextPointer context) { run_phase_handler(context, 0x0C13A0F8); }
-void mode_jump_0c4164(ContextPointer context) { run_phase_handler(context, 0x0C13A220); }
-void mode_jump_0c59e4(ContextPointer context) { run_phase_handler(context, 0x0C13A264); }
-void mode_jump_0c708e(ContextPointer context) { run_phase_handler(context, 0x0C13A2A0); }
-void mode_jump_0c74ae(ContextPointer context) { run_phase_handler(context, 0x0C13A2A8); }
+// match_mode_jump_*: the entries of the per-phase table at 0C13A030 (indexed by
+// the match phase, s16 +0x10 of the match state; see match_set_play_phase), each
+// named after its phase. They only run the step handler found in their window of
+// the handler table, some of them followed by the golden-goal check and/or the
+// common routine 0C0767FA.
+void mode_jump_pre_kickoff(ContextPointer context) { run_phase_handler(context, kPreKickoffSteps); }
+void mode_jump_goal_replay(ContextPointer context) { run_phase_handler(context, kGoalReplaySteps); }
+void mode_jump_team_rebuild(ContextPointer context) { run_phase_handler(context, kTeamRebuildSteps); }
+void mode_jump_time_up(ContextPointer context) { run_phase_handler(context, kTimeUpSteps); }
+void mode_jump_next_game(ContextPointer context) { run_phase_handler(context, kNextGameSteps); }
+void mode_jump_session_end(ContextPointer context) { run_phase_handler(context, kSessionEndSteps); }
 
-void mode_jump_0be382(ContextPointer context) {
+void mode_jump_intro(ContextPointer context) {
     {
         GuestFrame frame(4);    // saved pr
-        run_phase_handler(context, 0x0C13A0A0);
+        run_phase_handler(context, kIntroSteps);
     }
     tail_call_game(kAfterHandler, context);
 }
 
-void mode_jump_0bee46(ContextPointer context) {
+void mode_jump_kickoff(ContextPointer context) {
     {
         GuestFrame frame(4);    // saved pr
-        run_phase_handler(context, 0x0C13A0A8);
+        run_phase_handler(context, kKickoffSteps);
     }
     tail_call_game(kAfterHandler, context);
 }
 
-void mode_jump_0c0dbc(ContextPointer context) {
+void mode_jump_goal(ContextPointer context) {
     {
         GuestFrame frame(4);    // saved pr
-        run_phase_handler(context, 0x0C13A0F0);
+        run_phase_handler(context, kGoalSteps);
     }
     tail_call_game(kAfterHandler, context);
 }
@@ -139,16 +162,16 @@ void mode_jump_checked(ContextPointer context, uint32_t table) {
     tail_call_game(kAfterHandler, context);
 }
 
-void mode_jump_0bfaa4(ContextPointer context) { mode_jump_checked(context, 0x0C13A0B8); }
-void mode_jump_0bfc0e(ContextPointer context) { mode_jump_checked(context, 0x0C13A0C0); }
-void mode_jump_0bfdce(ContextPointer context) { mode_jump_checked(context, 0x0C13A0C8); }
-void mode_jump_0c000a(ContextPointer context) { mode_jump_checked(context, 0x0C13A0D0); }
-void mode_jump_0c06d4(ContextPointer context) { mode_jump_checked(context, 0x0C13A0D8); }
+void mode_jump_sequence_a(ContextPointer context) { mode_jump_checked(context, kSequenceASteps); }
+void mode_jump_sequence_b(ContextPointer context) { mode_jump_checked(context, kSequenceBSteps); }
+void mode_jump_sequence_c(ContextPointer context) { mode_jump_checked(context, kSequenceCSteps); }
+void mode_jump_sequence_e(ContextPointer context) { mode_jump_checked(context, kSequenceESteps); }
+void mode_jump_sequence_d(ContextPointer context) { mode_jump_checked(context, kSequenceDSteps); }
 
 // match_call_action_code_1: calls 0C113202 with 1.
 void call_action_code_1() { tail_call_game(0x0C113202, 1u); }
 
-// hud_reset_slot_4 / sub_0c10874e: reset HUD slot 4 through 0C0ECB9C.
+// hud_reset_slot_4 / hud_reset_slot_4_alias: reset HUD slot 4 through 0C0ECB9C.
 void reset_hud_slot_4() { tail_call_game(0x0C0ECB9C, 4u); }
 
 // team_stat_clear_all: zeroes the 400-byte team statistics table at 0C2E65BC.
@@ -173,7 +196,7 @@ void init_both_slot_records(ContextPointer context) {
     for (uint32_t side = 0; side < kSideCount; ++side) call_game(kInitSlotRecord, context, side);
 }
 
-// match_current_slot_flag_bit8 / sub_0c0ad5f6: whether the current slot (signed byte at +10 of
+// match_current_slot_flag_bit8 / match_current_slot_flag_bit6: whether the current slot (signed byte at +10 of
 // the match record) has bit 8 (0x100) / bit 6 (0x40) of its flags set, through
 // player_get_flag_bit8 / player_get_flag_bit6.
 int32_t current_slot_flag_bit8(ContextPointer context) {
@@ -239,11 +262,11 @@ void substate_call_timer(ContextPointer context) {
     if (timer > kTimerLimit) store<int32_t>(controller.match_state() + kTimer, kTimerLimit);
 }
 
-// match_set_phase_0c0bd8fa: moves the match state to `phase` (0 when it is 28
+// match_set_play_phase: moves the match state to `phase` (0 when it is 28
 // or more, unsigned), remembering the old one, clears the sub-phase, marks
 // the word at +0x24 as unset and goes on with 0C093F68 for the word at
 // 0C2E208C.
-void set_phase(ContextPointer context, uint32_t phase) {
+void set_play_phase(ContextPointer context, uint32_t phase) {
     constexpr uint32_t kPhase = 16, kPreviousPhase = 18, kSubPhase = 20, kUnsetWord = 36;
     constexpr uint32_t kPhaseCount = 28, kNextStep = 0x0C093F68, kNextArgument = 0x0C2E208C;
     const MatchContext controller(context);
@@ -277,9 +300,9 @@ void send_event_message(uint32_t record) {
     if (message != 0) call_game(kPlaySoundEffect, message);
 }
 
-// match_mode_jump_0c0904 (entry 4 of the mode table at 0C13A040): runs the current step of the window at 0C13A0E0 (the
-// s16 at +0x14 of the match state), then the golden-goal check and, as a tail call, 0C0767FA.
-void mode_jump_golden_goal(ContextPointer context) {
+// match_mode_jump_timed_restart (phase 8, entry 4 of the mode table at 0C13A040): runs the current step of the window
+// at 0C13A0E0 (the s16 at +0x14 of the match state), then the golden-goal check and, as a tail call, 0C0767FA.
+void mode_jump_timed_restart(ContextPointer context) {
     constexpr uint32_t kHandlerTable = 0x0C13A0E0, kPhaseOffset = 0x14;
     constexpr uint32_t kCheckGoldenGoal = 0x0C0C7CC0;   // match_check_golden_goal()
     constexpr uint32_t kAfterHandler = 0x0C0767FA;
@@ -302,27 +325,28 @@ uint32_t phase_handler(ContextPointer context, uint32_t table) {
 
 }  // namespace
 
-// match_mode_jump_0c3692, match_mode_jump_0c3a54, match_mode_jump_0c580c (entries of the mode table from 0C13A080):
-// jump to the handler of the current phase in the windows at 0C13A200, 0C13A208 and 0C13A258.
-void mode_jump_0c3692(ContextPointer context) { tail_call_game(phase_handler(context, 0x0C13A200)); }
-void mode_jump_0c3a54(ContextPointer context) { tail_call_game(phase_handler(context, 0x0C13A208)); }
-void mode_jump_0c580c(ContextPointer context) { tail_call_game(phase_handler(context, 0x0C13A258)); }
+// match_mode_jump_period_end, match_mode_jump_change_ends, match_mode_jump_competition_end (phases 20, 21 and 27,
+// entries of the mode table from 0C13A080): jump to the handler of the current phase in the windows at 0C13A200,
+// 0C13A208 and 0C13A258.
+void mode_jump_period_end(ContextPointer context) { tail_call_game(phase_handler(context, kPeriodEndSteps)); }
+void mode_jump_change_ends(ContextPointer context) { tail_call_game(phase_handler(context, kChangeEndsSteps)); }
+void mode_jump_competition_end(ContextPointer context) { tail_call_game(phase_handler(context, kCompetitionEndSteps)); }
 
-// match_mode_jump_0c61f2 (entry 5 of the mode table at 0C13A040): runs the handler of the current phase in the window
-// at 0C13A26C, then the common routine 0C0767FA as a tail call.
-void mode_jump_0c61f2(ContextPointer context) {
+// match_mode_jump_penalty_shootout (phase 9, entry 5 of the mode table at 0C13A040): runs the handler of the current
+// phase in the window at 0C13A26C, then the common routine 0C0767FA as a tail call.
+void mode_jump_penalty_shootout(ContextPointer context) {
     {
         GuestFrame frame(4);    // saved pr
-        call_game(phase_handler(context, 0x0C13A26C));
+        call_game(phase_handler(context, kShootoutSteps));
     }
     tail_call_game(kAfterHandler);
 }
 
-// match_mode_jump_0c6c74 (entry 11 of the mode table at 0C13A040): the same with the window at 0C13A294.
-void mode_jump_0c6c74(ContextPointer context) {
+// match_mode_jump_result (phase 15, entry 11 of the mode table at 0C13A040): the same with the window at 0C13A294.
+void mode_jump_result(ContextPointer context) {
     {
         GuestFrame frame(4);    // saved pr
-        call_game(phase_handler(context, 0x0C13A294));
+        call_game(phase_handler(context, kResultSteps));
     }
     tail_call_game(kAfterHandler);
 }
@@ -334,20 +358,20 @@ VS2_GAME_FUNCTION(0x0C071946, match_notify_active_object, game::match::notify_ac
 VS2_GAME_FUNCTION(0x0C0944B4, match_countdown_sound, game::match::countdown_sound)
 VS2_GAME_FUNCTION(0x0C0BF374, match_mode_jump_in_play, game::match::mode_jump_in_play)
 VS2_GAME_FUNCTION(0x0C113164, match_phase_stat_code, game::match::phase_code)
-VS2_GAME_FUNCTION(0x0C0C0A56, match_mode_jump_0c0a56, game::match::mode_jump_0c0a56)
-VS2_GAME_FUNCTION(0x0C0C13A0, match_mode_jump_0c13a0, game::match::mode_jump_0c13a0)
-VS2_GAME_FUNCTION(0x0C0C4164, match_mode_jump_0c4164, game::match::mode_jump_0c4164)
-VS2_GAME_FUNCTION(0x0C0C59E4, match_mode_jump_0c59e4, game::match::mode_jump_0c59e4)
-VS2_GAME_FUNCTION(0x0C0C708E, match_mode_jump_0c708e, game::match::mode_jump_0c708e)
-VS2_GAME_FUNCTION(0x0C0C74AE, match_mode_jump_0c74ae, game::match::mode_jump_0c74ae)
-VS2_GAME_FUNCTION(0x0C0BE382, match_mode_jump_0be382, game::match::mode_jump_0be382)
-VS2_GAME_FUNCTION(0x0C0BEE46, match_mode_jump_0bee46, game::match::mode_jump_0bee46)
-VS2_GAME_FUNCTION(0x0C0C0DBC, match_mode_jump_0c0dbc, game::match::mode_jump_0c0dbc)
-VS2_GAME_FUNCTION(0x0C0BFAA4, match_mode_jump_0bfaa4, game::match::mode_jump_0bfaa4)
-VS2_GAME_FUNCTION(0x0C0BFC0E, match_mode_jump_0bfc0e, game::match::mode_jump_0bfc0e)
-VS2_GAME_FUNCTION(0x0C0BFDCE, match_mode_jump_0bfdce, game::match::mode_jump_0bfdce)
-VS2_GAME_FUNCTION(0x0C0C000A, match_mode_jump_0c000a, game::match::mode_jump_0c000a)
-VS2_GAME_FUNCTION(0x0C0C06D4, match_mode_jump_0c06d4, game::match::mode_jump_0c06d4)
+VS2_GAME_FUNCTION(0x0C0C0A56, match_mode_jump_pre_kickoff, game::match::mode_jump_pre_kickoff)
+VS2_GAME_FUNCTION(0x0C0C13A0, match_mode_jump_goal_replay, game::match::mode_jump_goal_replay)
+VS2_GAME_FUNCTION(0x0C0C4164, match_mode_jump_team_rebuild, game::match::mode_jump_team_rebuild)
+VS2_GAME_FUNCTION(0x0C0C59E4, match_mode_jump_time_up, game::match::mode_jump_time_up)
+VS2_GAME_FUNCTION(0x0C0C708E, match_mode_jump_next_game, game::match::mode_jump_next_game)
+VS2_GAME_FUNCTION(0x0C0C74AE, match_mode_jump_session_end, game::match::mode_jump_session_end)
+VS2_GAME_FUNCTION(0x0C0BE382, match_mode_jump_intro, game::match::mode_jump_intro)
+VS2_GAME_FUNCTION(0x0C0BEE46, match_mode_jump_kickoff, game::match::mode_jump_kickoff)
+VS2_GAME_FUNCTION(0x0C0C0DBC, match_mode_jump_goal, game::match::mode_jump_goal)
+VS2_GAME_FUNCTION(0x0C0BFAA4, match_mode_jump_sequence_a, game::match::mode_jump_sequence_a)
+VS2_GAME_FUNCTION(0x0C0BFC0E, match_mode_jump_sequence_b, game::match::mode_jump_sequence_b)
+VS2_GAME_FUNCTION(0x0C0BFDCE, match_mode_jump_sequence_c, game::match::mode_jump_sequence_c)
+VS2_GAME_FUNCTION(0x0C0C000A, match_mode_jump_sequence_e, game::match::mode_jump_sequence_e)
+VS2_GAME_FUNCTION(0x0C0C06D4, match_mode_jump_sequence_d, game::match::mode_jump_sequence_d)
 VS2_GAME_FUNCTION(0x0C0BF41C, match_call_action_code_1, game::match::call_action_code_1)
 VS2_GAME_FUNCTION(0x0C107748, hud_reset_slot_4, game::match::reset_hud_slot_4)
 VS2_GAME_FUNCTION(0x0C10874E, hud_reset_slot_4_alias, game::match::reset_hud_slot_4)
@@ -359,12 +383,12 @@ VS2_GAME_FUNCTION(0x0C0AD5F6, match_current_slot_flag_bit6, game::match::current
 VS2_GAME_FUNCTION(0x0C0975EC, match_dispatch_state, game::match::dispatch_state)
 VS2_GAME_FUNCTION(0x0C09491E, match_reset_message_record, game::match::reset_message_record)
 VS2_GAME_FUNCTION(0x0C0A7864, menu_substate_call_timer, game::match::substate_call_timer)
-VS2_GAME_FUNCTION(0x0C0BD8FA, match_set_phase_0c0bd8fa, game::match::set_phase)
+VS2_GAME_FUNCTION(0x0C0BD8FA, match_set_play_phase, game::match::set_play_phase)
 VS2_GAME_FUNCTION(0x0C0CB07C, goal_net_reset, game::match::goal_net_reset)
 VS2_GAME_FUNCTION(0x0C0948D8, match_send_event_message, game::match::send_event_message)
-VS2_GAME_FUNCTION(0x0C0C0904, match_mode_jump_0c0904, game::match::mode_jump_golden_goal)
-VS2_GAME_FUNCTION(0x0C0C3692, match_mode_jump_0c3692, game::match::mode_jump_0c3692)
-VS2_GAME_FUNCTION(0x0C0C3A54, match_mode_jump_0c3a54, game::match::mode_jump_0c3a54)
-VS2_GAME_FUNCTION(0x0C0C580C, match_mode_jump_0c580c, game::match::mode_jump_0c580c)
-VS2_GAME_FUNCTION(0x0C0C61F2, match_mode_jump_0c61f2, game::match::mode_jump_0c61f2)
-VS2_GAME_FUNCTION(0x0C0C6C74, match_mode_jump_0c6c74, game::match::mode_jump_0c6c74)
+VS2_GAME_FUNCTION(0x0C0C0904, match_mode_jump_timed_restart, game::match::mode_jump_timed_restart)
+VS2_GAME_FUNCTION(0x0C0C3692, match_mode_jump_period_end, game::match::mode_jump_period_end)
+VS2_GAME_FUNCTION(0x0C0C3A54, match_mode_jump_change_ends, game::match::mode_jump_change_ends)
+VS2_GAME_FUNCTION(0x0C0C580C, match_mode_jump_competition_end, game::match::mode_jump_competition_end)
+VS2_GAME_FUNCTION(0x0C0C61F2, match_mode_jump_penalty_shootout, game::match::mode_jump_penalty_shootout)
+VS2_GAME_FUNCTION(0x0C0C6C74, match_mode_jump_result, game::match::mode_jump_result)

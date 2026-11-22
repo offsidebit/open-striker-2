@@ -32,8 +32,8 @@ constexpr uint32_t kDescOffsetX = 0x28, kDescOffsetZ = 0x2C;   // floats in a de
 // clears the words +0x74/+0x78, flag 0x40 the words +0x34/+0x38. The frame count, the root offset (mirrored in x by
 // flag 2) and the start point are then refreshed. The original leaves the last field offset (0x4AC) in the result
 // register; it is returned so that callers passing the result on see the same value.
-int32_t player_anim_set_0c0da4e0(uint32_t record, int32_t anim, uint32_t flags, float frame, float rate,
-                                 ContextPointer context) {
+int32_t start_animation(uint32_t record, int32_t anim, uint32_t flags, float frame, float rate,
+                        ContextPointer context) {
     constexpr int32_t kMaxAnim = 0x3A0;
     constexpr uint32_t kFallbackFlags = 0x50;
     constexpr uint32_t kKeptFlags = 0x60A0, kStartedFlag = 0x1000;
@@ -85,4 +85,4 @@ int32_t player_anim_set_0c0da4e0(uint32_t record, int32_t anim, uint32_t flags, 
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0DA4E0, player_anim_set_0c0da4e0, game::player::player_anim_set_0c0da4e0)
+VS2_GAME_FUNCTION(0x0C0DA4E0, player_anim_set, game::player::start_animation)

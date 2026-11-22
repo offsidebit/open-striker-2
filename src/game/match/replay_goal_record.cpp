@@ -32,7 +32,7 @@ namespace {
 constexpr uint32_t kRandomUnit = 0x0C10AA1C;          // rand_float_abs() -> [0, 1]
 constexpr uint32_t kRecordAddress = 0x0C0D1B8C;       // replay_record_address(kind, frame)
 constexpr uint32_t kCopyWords = 0x0C0CDA18;           // mem_copy_words(destination, source, words)
-constexpr uint32_t kCopyBytes = 0x0C10CDD0;           // mem_copy_words_0c10cdd0(destination, source, bytes)
+constexpr uint32_t kCopyBytes = 0x0C10CDD0;           // mem_copy_words_then_low_bytes(destination, source, bytes)
 constexpr uint32_t kStartGoalPlayback = 0x0C0D0038;   // replay_start_goal_playback(restore, index, window)
 constexpr uint32_t kReadBallFrame = 0x0C0D09F8;       // replay_read_kind1_record(frame, fraction): ball -> 0C29DD28
 constexpr uint32_t kReadPlayerFrame = 0x0C0D0EF6;     // replay_read_player_frame(frame, fraction)

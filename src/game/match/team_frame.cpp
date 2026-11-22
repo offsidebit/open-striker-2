@@ -37,7 +37,7 @@ constexpr uint32_t kComparePair = 0x0C0E40D4;    // player_pick_preferred(contex
 constexpr uint32_t kRoleCheck = 0x0C0E4B7C;      // player_role_check_0x11(context, player)
 constexpr int32_t kNone = -2;
 
-// The shared tail of match_frame_update_0c0ff0b8 (its own entry at 0C0FF376):
+// The shared tail of match_team_frame_update (its own entry at 0C0FF376):
 // scans the team's players, skipping the excluded one and those passing the
 // role check, for the two smallest distances (starting from 500), and
 // collects the flagged ones; stores the preferred of the two nearest and,
@@ -100,7 +100,7 @@ void pick_nearest_players(ContextPointer context, uint32_t teamAddress) {
 
 }  // namespace
 
-// match_frame_update_0c0ff0b8: the team's per-frame update: ball state sync,
+// match_team_frame_update: the team's per-frame update: ball state sync,
 // speed bands, ball zone, zone from motion, the players in range, position
 // classification, position state, motion speed and ball distance (each a game
 // function on the team), then the nearest-player pick.
@@ -233,7 +233,7 @@ float action_code_value(uint32_t code) {
 
 }  // namespace vs2::game::match
 
-VS2_GAME_FUNCTION(0x0C0FF0B8, match_frame_update_0c0ff0b8, game::match::team_frame_update)
+VS2_GAME_FUNCTION(0x0C0FF0B8, match_team_frame_update, game::match::team_frame_update)
 VS2_GAME_FUNCTION(0x0C1028D8, match_reset_team_selection_a, game::match::reset_team_selection_a)
 VS2_GAME_FUNCTION(0x0C104C20, match_reset_team_selection_b, game::match::reset_team_selection_b)
 VS2_GAME_FUNCTION(0x0C0708A8, match_set_team_speeds, game::match::set_team_speeds)

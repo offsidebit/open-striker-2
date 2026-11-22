@@ -26,7 +26,7 @@ namespace vs2::game::camera {
 namespace {
 
 constexpr uint32_t kSinCosAngle = 0x0C0906B8;      // math_sincos_angle(pitch, yaw, &side, &up, [&forward])
-constexpr uint32_t kGraphicsState = 0x0C114238;    // gfx_get_state_0c362248() -> view
+constexpr uint32_t kGraphicsState = 0x0C114238;    // gfx_get_view_matrix() -> view
 constexpr uint32_t kFocal = 0x0C1147B6;            // camera_get_focal() -> float
 constexpr uint32_t kProjectPoint = 0x0C10CE0C;     // camera_project_point(view, &x, &y, x, y, z, offset, focal)
 constexpr uint32_t kSetDrawScale = 0x0C02B420;     // gfx_set_ctx_1(float)

@@ -11,7 +11,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kAnimSet = 0x0C0DA4E0;        // player_anim_set_0c0da4e0(record, anim, flags, frame, rate)
+constexpr uint32_t kAnimSet = 0x0C0DA4E0;        // player_anim_set(record, anim, flags, frame, rate)
 constexpr uint32_t kSetFrame = 0x0C0DA85E;       // player_anim_set_frame(record, frame)
 constexpr uint32_t kClampedFixed = 0x0C0A878C;   // player_clamped_fixed_value(record) -> value
 constexpr uint32_t kEvaluatePose = 0x0C0A8876;   // anim_evaluate_pose(record, value, rootOut, 2)

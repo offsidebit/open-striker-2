@@ -89,7 +89,9 @@ int32_t sb_g2apro_set(uint32_t first, uint32_t second) {
     return 0;
 }
 
-// Callbacks of the Katana library that do nothing in this build.
+// Callbacks of the Katana library that do nothing in this build. kmiExCallBackFunc runs callback i of the table
+// 0C23A88C for event bit i of 0C23A90C; this one fills slot 0 (render done, bit 0x01) and slot 5 (TA list done,
+// bit 0x20).
 void km_empty_callback() {}
 
 // Validates and stores the clip rectangle (x0, y0)-(x1, y1) in the two clip register shadows. Returns 0, or
@@ -198,8 +200,8 @@ int32_t ta_init_default_state() {
 VS2_GAME_FUNCTION(0x0C025930, dma_reset_ch2, game::gfx::dma_reset_ch2)
 VS2_GAME_FUNCTION(0x0C026150, ta_write_header_word, game::gfx::ta_write_header_word)
 VS2_GAME_FUNCTION(0x0C0436C8, sb_g2apro_set, game::gfx::sb_g2apro_set)
-VS2_GAME_FUNCTION(0x0C04A072, km_empty_callback_04a072, game::gfx::km_empty_callback)
-VS2_GAME_FUNCTION(0x0C04A0A8, km_empty_callback_04a0a8, game::gfx::km_empty_callback)
+VS2_GAME_FUNCTION(0x0C04A072, km_render_done_callback, game::gfx::km_empty_callback)
+VS2_GAME_FUNCTION(0x0C04A0A8, km_list_done_callback, game::gfx::km_empty_callback)
 // 0C04A0B0 pvr_wait_callback is the same empty callback, but the port overrides it as an idle point
 // (src/port/idle.cpp), so it is not bound here.
 VS2_GAME_FUNCTION(0x0C04B082, ta_set_clip_rect, game::gfx::ta_set_clip_rect)

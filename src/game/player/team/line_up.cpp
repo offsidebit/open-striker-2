@@ -13,7 +13,7 @@ namespace {
 
 constexpr uint32_t kRankPlayers = 0x0C0C13D8;    // team_rank_players_by_level(&ids, &scores)
 constexpr uint32_t kRandomAbs = 0x0C10AA1C;      // rand_float_abs() -> 0..1
-constexpr uint32_t kSetAnimation = 0x0C0DA4E0;   // player_anim_set_0c0da4e0(player, anim, flags, rate, frame)
+constexpr uint32_t kSetAnimation = 0x0C0DA4E0;   // player_anim_set(player, anim, flags, rate, frame)
 constexpr uint32_t kSetPartValues = 0x0C0DAE1E;  // player_set_part_values(player, mask, a, b, value; c on the stack)
 
 // Saved r8..r13, fr12..fr15, pr and MACL, plus 184 bytes of locals (the ranked id lists among them).

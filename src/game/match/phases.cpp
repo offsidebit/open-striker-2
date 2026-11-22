@@ -13,7 +13,7 @@ constexpr uint32_t kPlaySoundEffectB = 0x0C116052;   // snd_play_se_b(effect)
 constexpr uint32_t kPlayerEligible = 0x0C0FDBD2;     // player_eligible_check(team)
 constexpr uint32_t kTeamIntroStep = 0x0C0FDC32;      // player_card_check(team)
 constexpr uint32_t kIntroHudStep = 0x0C0EB0C2;       // hud_clear_corner_box()
-constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_phase_0c0bd8fa(phase)
+constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_play_phase(phase)
 constexpr uint32_t kSoundCueReset = 0x0C115F6A;      // snd_cue_reset_7()
 constexpr uint32_t kIntroMidpoint = 0x0C0926FE;      // match_set_all_players_state()
 

@@ -18,7 +18,7 @@ constexpr uint32_t kStepObject = 0x0C072D70;      // match_step_moving_object(ri
 constexpr uint32_t kRecordSample = 0x0C07280C;    // match_ring_record_sample(ring)
 constexpr uint32_t kHandleEvents = 0x0C072FAE;    // match_ring_handle_events(ring)
 constexpr uint32_t kBeginAtPoint = 0x0C070C16;    // match_ring_begin_at_point(ring, x, y, z)
-constexpr uint32_t kCopyWords = 0x0C10CDD0;       // mem_copy_words_0c10cdd0(destination, source, bytes)
+constexpr uint32_t kCopyWords = 0x0C10CDD0;       // mem_copy_words_then_low_bytes(destination, source, bytes)
 
 // The ring record.
 constexpr uint32_t kState = 0x00;                 // u8: 2 = no event handling after the restart

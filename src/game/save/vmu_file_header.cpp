@@ -10,7 +10,7 @@ namespace {
 
 constexpr uint32_t kFillWords = 0x0C10CD8E;        // mem_fill_u32(destination, value, bytes)
 constexpr uint32_t kCopyString = 0x0C02FCDC;       // vmu_header_copy_str(destination, source)
-constexpr uint32_t kCopyWords = 0x0C10CDD0;        // mem_copy_words_0c10cdd0(destination, source, bytes)
+constexpr uint32_t kCopyWords = 0x0C10CDD0;        // mem_copy_words_then_low_bytes(destination, source, bytes)
 constexpr uint32_t kMakeFileImage = 0x0C0233C0;    // vmu_make_backup_file_image(image, description) -> blocks
 constexpr uint32_t kBlockCount = 0x0C0235B8;       // util_block_count(icons, eye-catch type, data bytes)
 constexpr uint32_t kInitSlot = 0x0C023180;         // vmu_init_slot(port, name, image, blocks; header, flags)

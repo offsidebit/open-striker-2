@@ -27,13 +27,13 @@ constexpr uint32_t kStepEffects = 0x0C091AEC;          // effect_table_frame_ste
 constexpr uint32_t kDrawEffects = 0x0C0929E4;          // effect_frame_draw_all()
 
 // Per-section draw routines, all taking the section index.
-constexpr uint32_t kDrawSectionKind0 = 0x0C0FA518;        // stadium_draw_object_trio_16ef84
-constexpr uint32_t kDrawSectionKind0Upper = 0x0C0FA5C2;   // stadium_draw_object_trio_16f3a4
-constexpr uint32_t kDrawSectionKind1 = 0x0C0FAE80;        // stadium_draw_object_trio_17075c
-constexpr uint32_t kDrawSectionKind2 = 0x0C0FB554;        // stadium_draw_object_trio_1718cc
-constexpr uint32_t kDrawSectionKind2Middle = 0x0C0FB5DA;  // stadium_draw_object_trio_1712ec
-constexpr uint32_t kDrawSectionKind2Upper = 0x0C0FB662;   // stadium_draw_object_trio_170d6c
-constexpr uint32_t kDrawSectionKind3 = 0x0C0FBA04;        // stadium_draw_object_trio_172554
+constexpr uint32_t kDrawSectionKind0 = 0x0C0FA518;        // stadium_draw_section_kind0
+constexpr uint32_t kDrawSectionKind0Upper = 0x0C0FA5C2;   // stadium_draw_section_kind0_upper
+constexpr uint32_t kDrawSectionKind1 = 0x0C0FAE80;        // stadium_draw_section_kind1
+constexpr uint32_t kDrawSectionKind2 = 0x0C0FB554;        // stadium_draw_section_kind2
+constexpr uint32_t kDrawSectionKind2Middle = 0x0C0FB5DA;  // stadium_draw_section_kind2_middle
+constexpr uint32_t kDrawSectionKind2Upper = 0x0C0FB662;   // stadium_draw_section_kind2_upper
+constexpr uint32_t kDrawSectionKind3 = 0x0C0FBA04;        // stadium_draw_section_kind3
 constexpr uint32_t kDrawSectionModels = 0x0C0FCDF4;       // stadium_draw_object_trio_param(section, models)
 
 constexpr uint32_t kSectionInView = 0x0C2E4508;        // u32 per section: 1 in view

@@ -184,7 +184,7 @@ uint32_t ai_turn_heading(uint32_t player, uint32_t mode, ContextPointer context)
     constexpr uint32_t kStepStrong = 0x1FFF, kStepDefault = 0x2AAA;
     constexpr uint32_t kTurnStrong = 0x0FFF, kTurnWeak = 0x1555;
     constexpr int32_t kAxisFree = 3, kAxisLanes = 2;
-    constexpr uint32_t kZonesNear = 3, kZonesMiddle = 6, kZonesFar = 12;  // zone masks for sub_0c0e33be
+    constexpr uint32_t kZonesNear = 3, kZonesMiddle = 6, kZonesFar = 12;  // zone masks for ai_point_is_free_lane
     constexpr uint32_t kSavedBytes = 28;   // six registers and the return address
     constexpr uint32_t kLocalBytes = 8;
     constexpr uint32_t kLocalSlotBytes = 0, kLocalTurn = 4;

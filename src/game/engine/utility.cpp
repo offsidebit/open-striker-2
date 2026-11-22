@@ -12,7 +12,7 @@ constexpr int kMaxStringLength = 12;
 
 constexpr uint32_t kPortDRegister = 0xFF800030;  // PDTRA
 constexpr uint32_t kPortDMask = 0x0300;
-constexpr uint32_t kFlag0C18AB50 = 0x0C18AB50;
+constexpr uint32_t kWriteBlockHook = 0x0C18AB50;  // word: optional callback io_port_write_blocks calls when nonzero
 
 constexpr uint32_t kCrcTable = 0x0C12A968;  // 256 halfwords
 constexpr uint32_t kCrcInitial = 0x0000FFFF;
@@ -57,7 +57,8 @@ int string_length(uint32_t string) {
 // Port D data register masked with 0x0300.
 uint32_t read_port_d_masked() { return load<uint16_t>(kPortDRegister) & kPortDMask; }
 
-void clear_pending_flag() { store<uint32_t>(kFlag0C18AB50, 0); }
+// Removes the optional callback of io_port_write_blocks.
+void clear_write_hook() { store<uint32_t>(kWriteBlockHook, 0); }
 
 // 1 if the first `count` bytes are equal, else 0.
 int bytes_equal(uint32_t a, uint32_t b, int32_t count) {
@@ -146,7 +147,7 @@ void write_u16_at_offset(uint32_t base, uint32_t offset, uint32_t value) {
 
 VS2_GAME_FUNCTION(0x0C035CF8, str_length, game::engine::string_length)
 VS2_GAME_FUNCTION(0x0C03ED0E, engine_read_port_d_masked, game::engine::read_port_d_masked)
-VS2_GAME_FUNCTION(0x0C03ED20, engine_clear_flag_0c18ab50, game::engine::clear_pending_flag)
+VS2_GAME_FUNCTION(0x0C03ED20, io_clear_write_hook, game::engine::clear_write_hook)
 VS2_GAME_FUNCTION(0x0C03F404, util_compare_bytes_thunk, game::engine::bytes_equal)
 VS2_GAME_FUNCTION(0x0C03F440, util_copy_bytes_thunk, game::engine::copy_bytes)
 VS2_GAME_FUNCTION(0x0C03F454, util_fill_ff_bytes, game::engine::fill_ff_bytes)

@@ -46,7 +46,7 @@ void copy_pair(uint32_t destination, uint32_t source) {
 
 }  // namespace
 
-// sub_0c086ae4 @0C086AE4: mode byte at +3, table index byte at +0. Copies the entry's first pair to `first` and its
+// competition_read_slot_pairs @0C086AE4: mode byte at +3, table index byte at +0. Copies the entry's first pair to `first` and its
 // second pair to `second`. For a mode without an entry the first pair is the record's own two bytes at +0 and the
 // second pair is read from `fallbackSecond`.
 void read_slot_pairs(uint32_t record, uint32_t first, uint32_t second, uint32_t fallbackSecond) {
@@ -59,7 +59,7 @@ void read_slot_pairs(uint32_t record, uint32_t first, uint32_t second, uint32_t 
     copy_pair(second, secondSource);
 }
 
-// sub_0c086b56 @0C086B56: the same with the mode byte at +4 and the table index byte at +1; a mode without an entry
+// competition_read_slot_pairs_alt @0C086B56: the same with the mode byte at +4 and the table index byte at +1; a mode without an entry
 // reads both pairs from the same place at +72 (the original's second pair does not follow the first).
 void read_slot_pairs_alt(uint32_t record, uint32_t first, uint32_t second) {
     constexpr uint32_t kModeByte = 4, kIndexByte = 1, kDefaultPair = 72;
@@ -71,10 +71,10 @@ void read_slot_pairs_alt(uint32_t record, uint32_t first, uint32_t second) {
     copy_pair(second, secondSource);
 }
 
-// sub_0c086032 @0C086032(entry): the side recorded in the context's +12 record (signed byte +10) gets the pair
+// competition_start_slot_pairs @0C086032(entry): the side recorded in the context's +12 record (signed byte +10) gets the pair
 // (0, entry byte +1) and the other side the pair (112, the entry's byte at +2 + signed byte +0), both written to a
 // local array of two pairs. Then both side slot records are initialised, the entry's first byte is stored at +11 of
-// the +12 record, the listed flags are cleared and sub_0c0855fa gets the two pairs (and, as a third argument, the
+// the +12 record, the listed flags are cleared and match_set_up_sides gets the two pairs (and, as a third argument, the
 // local word before them) with the side index.
 void start_slot_pairs(uint32_t entry, ContextPointer context) {
     constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;       // match_init_slot_record(side)
@@ -106,9 +106,9 @@ void start_slot_pairs(uint32_t entry, ContextPointer context) {
     call_game<void>(kCheckPairs, pairs, pairs + kSecondPairOffset, frame[0], static_cast<uint32_t>(side));
 }
 
-// sub_0c087e2c @0C087E2C(record, _, _, fallbackSecond): starts a match of a knockout round. The round's two pairs
+// competition_start_round_match @0C087E2C(record, _, _, fallbackSecond): starts a match of a knockout round. The round's two pairs
 // (read_slot_pairs) name the teams by their id, the second byte of a pair; both side slot records are initialised,
-// the record's byte +3 is stored at +11 of the context's +12 record, sub_0c0855fa sets the match up from the two
+// the record's byte +3 is stored at +11 of the context's +12 record, match_set_up_sides sets the match up from the two
 // pairs, the record's swap byte (+5) and its mode byte (+6), and the listed flags are cleared. When both teams are
 // found among the record's 16 two-byte cells at +12 (the last cell with the id wins) their 10-byte rows of the table
 // at +80 are copied into byte +14 of the ten outfield players of each side, the two sides exchanged when the swap
@@ -162,7 +162,7 @@ void start_round_match(uint32_t record, uint32_t /*unused*/, uint32_t /*unused*/
     }
 }
 
-// sub_0c086d2a @0C086D2A(record, _, _, fallbackSecond): plays out knockout rounds that need no human player. While the
+// competition_play_unattended_rounds @0C086D2A(record, _, _, fallbackSecond): plays out knockout rounds that need no human player. While the
 // record's round byte (+3) is at most 4 and the first byte of both pairs read for it (read_slot_pairs) is 112 ('p',
 // the mark of an unattended team), the match record's byte +11 becomes the round number plus one (at most 3), the
 // teams (the second bytes of the pairs) play a contest against the competition record, whose result goes to
@@ -213,7 +213,7 @@ void play_unattended_rounds(uint32_t record, uint32_t /*unused*/, uint32_t /*unu
 
 namespace {
 
-// One side of sub_0c085898: the match record's per-side words depend on the side's team code (the second byte of
+// One side of competition_assign_match_sides: the match record's per-side words depend on the side's team code (the second byte of
 // its cell): 38 and 39 are special codes, 3 raises the side's own word to 8.
 void set_up_side(uint32_t matchRecord, uint32_t slot, uint32_t cell, uint32_t ownWord) {
     constexpr uint32_t kRecordFlag = 35, kRecordValue = 34;
@@ -253,7 +253,7 @@ void set_up_side(uint32_t matchRecord, uint32_t slot, uint32_t cell, uint32_t ow
 
 }  // namespace
 
-// sub_0c085898 @0C085898(firstCell, secondCell): gives the two sides of a match to the two cells ({mark, team code}
+// competition_assign_match_sides @0C085898(firstCell, secondCell): gives the two sides of a match to the two cells ({mark, team code}
 // bytes; the mark 112 is 'p'). The sides may be exchanged first:
 //  * both cells marked: no exchange;
 //  * neither marked: the match record's byte +8 becomes 1 and the cell with the smaller mark goes first;
@@ -319,9 +319,9 @@ void assign_match_sides(uint32_t firstCell, uint32_t secondCell, ContextPointer 
 
 }  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C086AE4, sub_0c086ae4, game::competition::read_slot_pairs)
-VS2_GAME_FUNCTION(0x0C086B56, sub_0c086b56, game::competition::read_slot_pairs_alt)
-VS2_GAME_FUNCTION(0x0C086032, sub_0c086032, game::competition::start_slot_pairs)
-VS2_GAME_FUNCTION(0x0C087E2C, sub_0c087e2c, game::competition::start_round_match)
-VS2_GAME_FUNCTION(0x0C086D2A, sub_0c086d2a, game::competition::play_unattended_rounds)
-VS2_GAME_FUNCTION(0x0C085898, sub_0c085898, game::competition::assign_match_sides)
+VS2_GAME_FUNCTION(0x0C086AE4, competition_read_slot_pairs, game::competition::read_slot_pairs)
+VS2_GAME_FUNCTION(0x0C086B56, competition_read_slot_pairs_alt, game::competition::read_slot_pairs_alt)
+VS2_GAME_FUNCTION(0x0C086032, competition_start_slot_pairs, game::competition::start_slot_pairs)
+VS2_GAME_FUNCTION(0x0C087E2C, competition_start_round_match, game::competition::start_round_match)
+VS2_GAME_FUNCTION(0x0C086D2A, competition_play_unattended_rounds, game::competition::play_unattended_rounds)
+VS2_GAME_FUNCTION(0x0C085898, competition_assign_match_sides, game::competition::assign_match_sides)

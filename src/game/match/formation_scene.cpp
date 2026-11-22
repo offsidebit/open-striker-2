@@ -17,7 +17,7 @@ namespace {
 constexpr uint32_t kUpdatePlayers = 0x0C0C1B90;      // player_update_all()
 constexpr uint32_t kSceneSetup = 0x0C0C1590;         // scene_line_up_players()
 constexpr uint32_t kRandFloat = 0x0C10AA1C;          // rand_float_abs() -> [0, 1]
-constexpr uint32_t kSetAnimation = 0x0C0DA4E0;       // player_anim_set_0c0da4e0(player, animation, flags, a, b)
+constexpr uint32_t kSetAnimation = 0x0C0DA4E0;       // player_anim_set(player, animation, flags, a, b)
 constexpr uint32_t kClearHudFields = 0x0C093476;     // hud_clear_fields(display)
 constexpr uint32_t kHudDefaultFields = 0x0C0932C6;   // hud_record_set_default_fields(display)
 constexpr uint32_t kDrawRows = 0x0C08F3F4;           // hud_draw_sprite_17866_rows()

@@ -61,24 +61,33 @@ constexpr uint32_t kPlainFrame = 20, kLiftedFrame = 28;
 constexpr float kLiftHigh = 0x1.999998p-2f;    // 0.4 (0x3ECCCCCC)
 constexpr float kLiftLow = 0x1.999998p-3f;     // 0.2 (0x3E4CCCCC)
 
+// Model id tables (three s16 per group) of the per-kind section drawers called by stadium_frame_dispatch.
+constexpr uint32_t kKind0Models = 0x0C16EF84;
+constexpr uint32_t kKind0UpperModels = 0x0C16F3A4;
+constexpr uint32_t kKind1Models = 0x0C17075C;
+constexpr uint32_t kKind2Models = 0x0C1718CC;
+constexpr uint32_t kKind2MiddleModels = 0x0C1712EC;
+constexpr uint32_t kKind2UpperModels = 0x0C170D6C;
+constexpr uint32_t kKind3Models = 0x0C172554;
+
 }  // namespace
 
-void draw_trio_17075c(uint32_t section) { draw_group(section, 0x0C17075C, 0.0f, false, kPlainFrame); }
-void draw_trio_1718cc(uint32_t section) { draw_group(section, 0x0C1718CC, 0.0f, false, kPlainFrame); }
-void draw_trio_1712ec(uint32_t section) { draw_group(section, 0x0C1712EC, 0.0f, false, kPlainFrame); }
-void draw_trio_170d6c(uint32_t section) { draw_group(section, 0x0C170D6C, 0.0f, false, kPlainFrame); }
+void draw_section_kind1(uint32_t section) { draw_group(section, kKind1Models, 0.0f, false, kPlainFrame); }
+void draw_section_kind2(uint32_t section) { draw_group(section, kKind2Models, 0.0f, false, kPlainFrame); }
+void draw_section_kind2_middle(uint32_t section) { draw_group(section, kKind2MiddleModels, 0.0f, false, kPlainFrame); }
+void draw_section_kind2_upper(uint32_t section) { draw_group(section, kKind2UpperModels, 0.0f, false, kPlainFrame); }
 void draw_trio_models(uint32_t section, uint32_t models) { draw_group(section, models, 0.0f, false, kPlainFrame); }
-void draw_trio_172554(uint32_t section) { draw_group(section, 0x0C172554, kLiftHigh, true, kLiftedFrame); }
-void draw_trio_16f3a4(uint32_t section) { draw_group(section, 0x0C16F3A4, kLiftLow, true, kLiftedFrame); }
-void draw_trio_16ef84(uint32_t section) { draw_group(section, 0x0C16EF84, kLiftLow, true, kLiftedFrame); }
+void draw_section_kind3(uint32_t section) { draw_group(section, kKind3Models, kLiftHigh, true, kLiftedFrame); }
+void draw_section_kind0_upper(uint32_t section) { draw_group(section, kKind0UpperModels, kLiftLow, true, kLiftedFrame); }
+void draw_section_kind0(uint32_t section) { draw_group(section, kKind0Models, kLiftLow, true, kLiftedFrame); }
 
 }  // namespace vs2::game::stadium
 
-VS2_GAME_FUNCTION(0x0C0FAE80, stadium_draw_object_trio_17075c, game::stadium::draw_trio_17075c)
-VS2_GAME_FUNCTION(0x0C0FB554, stadium_draw_object_trio_1718cc, game::stadium::draw_trio_1718cc)
-VS2_GAME_FUNCTION(0x0C0FB5DA, stadium_draw_object_trio_1712ec, game::stadium::draw_trio_1712ec)
-VS2_GAME_FUNCTION(0x0C0FB662, stadium_draw_object_trio_170d6c, game::stadium::draw_trio_170d6c)
+VS2_GAME_FUNCTION(0x0C0FAE80, stadium_draw_section_kind1, game::stadium::draw_section_kind1)
+VS2_GAME_FUNCTION(0x0C0FB554, stadium_draw_section_kind2, game::stadium::draw_section_kind2)
+VS2_GAME_FUNCTION(0x0C0FB5DA, stadium_draw_section_kind2_middle, game::stadium::draw_section_kind2_middle)
+VS2_GAME_FUNCTION(0x0C0FB662, stadium_draw_section_kind2_upper, game::stadium::draw_section_kind2_upper)
 VS2_GAME_FUNCTION(0x0C0FCDF4, stadium_draw_object_trio_param, game::stadium::draw_trio_models)
-VS2_GAME_FUNCTION(0x0C0FBA04, stadium_draw_object_trio_172554, game::stadium::draw_trio_172554)
-VS2_GAME_FUNCTION(0x0C0FA5C2, stadium_draw_object_trio_16f3a4, game::stadium::draw_trio_16f3a4)
-VS2_GAME_FUNCTION(0x0C0FA518, stadium_draw_object_trio_16ef84, game::stadium::draw_trio_16ef84)
+VS2_GAME_FUNCTION(0x0C0FBA04, stadium_draw_section_kind3, game::stadium::draw_section_kind3)
+VS2_GAME_FUNCTION(0x0C0FA5C2, stadium_draw_section_kind0_upper, game::stadium::draw_section_kind0_upper)
+VS2_GAME_FUNCTION(0x0C0FA518, stadium_draw_section_kind0, game::stadium::draw_section_kind0)

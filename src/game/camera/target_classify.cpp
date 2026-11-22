@@ -10,7 +10,7 @@
 // exit); here they are locals. camera_project_point multiplies through math_mtx_postmultiply, which copies the
 // caller's fr12 to FPUL and restores fr12..fr15 into the bank it leaves in front: the original's fr12 is still the
 // entry value there, as here, so FPUL agrees, and the other three are restored over by the original's epilogue.
-// Its other callees (camera_outside_zone, camera_get_focal, gfx_get_state_0c362248, camera_pick_follow_target)
+// Its other callees (camera_outside_zone, camera_get_focal, gfx_get_view_matrix, camera_pick_follow_target)
 // take only the arguments passed here (bank-aware liveness); the planar distances go through fipr
 // (planar_length_squared), as the original computes them.
 #include <cmath>
@@ -25,7 +25,7 @@ namespace {
 
 constexpr uint32_t kPickFollowTarget = 0x0C0BA0EC;   // camera_pick_follow_target(subject)
 constexpr uint32_t kOutsideZone = 0x0C07A436;        // camera_outside_zone(x, z) -> byte
-constexpr uint32_t kGraphicsState = 0x0C114238;      // gfx_get_state_0c362248() -> view
+constexpr uint32_t kGraphicsState = 0x0C114238;      // gfx_get_view_matrix() -> view
 constexpr uint32_t kFocal = 0x0C1147B6;              // camera_get_focal() -> float
 constexpr uint32_t kProjectPoint = 0x0C10CE0C;       // camera_project_point(view, &x, &y, x, y, z, offset, focal)
 

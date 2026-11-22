@@ -23,7 +23,7 @@ constexpr uint32_t kFrameBytes = 12;                  // saved fr14, fr15 and th
 
 }  // namespace
 
-// sub_0c08796c @0C08796C(step): the panel at x = 88 + 32 * step, then - as a tail call - the marker sprite at
+// competition_draw_selection_panel @0C08796C(step): the panel at x = 88 + 32 * step, then - as a tail call - the marker sprite at
 // x = 292 + 32 * step on top of it.
 void draw_selection_panel(int32_t step) {
     const float left = static_cast<float>(step) * kStepWidth;
@@ -39,4 +39,4 @@ void draw_selection_panel(int32_t step) {
 
 }  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C08796C, sub_0c08796c, game::competition::draw_selection_panel)
+VS2_GAME_FUNCTION(0x0C08796C, competition_draw_selection_panel, game::competition::draw_selection_panel)

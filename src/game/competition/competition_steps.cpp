@@ -57,7 +57,7 @@ void copy_player_bytes(ContextPointer context, uint32_t recordPointer, uint32_t 
 // match_enter_phase_27_if_mode: while a match mode is set (match state +8 non-zero), moves the match to phase 27 with a
 // 32-frame step timer and returns 1; returns 0 otherwise. The match state pointer is read again after the phase change.
 int32_t enter_phase_27_if_mode(ContextPointer context) {
-    constexpr uint32_t kSetPhase = 0x0C0BD8FA;      // match_set_phase_0c0bd8fa(phase)
+    constexpr uint32_t kSetPhase = 0x0C0BD8FA;      // match_set_play_phase(phase)
     constexpr uint32_t kPhase = 27;
     constexpr uint32_t kTimer = 32;
     GuestFrame frame(4);    // saved pr
@@ -92,7 +92,7 @@ void release_match_assets() {
 // * mode 1, group stage record: group g = byte +0, matchday d = byte +1, match m = byte +2; the pairing table at
 //   0C192D14 gives the two teams' places in the group (s8 pair at entry 2 * d + m), the team being 4 * g + place;
 //   table at +512, swap byte +4;
-// * modes 2 and 12, knockout record: sub_0c086ae4 fills two byte pairs with the teams of the current round, and the
+// * modes 2 and 12, knockout record: competition_read_slot_pairs fills two byte pairs with the teams of the current round, and the
 //   teams are looked up by their id (second byte) among the 16 two-byte cells at +12; the last cell that matches
 //   wins and nothing is stored unless both teams are found; table at +80, swap byte +5.
 // Other modes store nothing.
@@ -103,11 +103,11 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
     constexpr uint32_t kGroupPairings = 0x0C192D14;     // s8 place pairs, two matches per matchday
     constexpr uint32_t kGroup = 0, kMatchday = 1, kMatch = 2, kGroupTable = 512, kGroupSwap = 4;
     constexpr int32_t kTeamsPerGroup = 4;
-    constexpr uint32_t kRoundTeams = 0x0C086AE4;        // sub_0c086ae4(record, &first, &second, fallback)
+    constexpr uint32_t kRoundTeams = 0x0C086AE4;        // competition_read_slot_pairs(record, &first, &second, fallback)
     constexpr uint32_t kKnockoutCells = 12, kKnockoutTable = 80, kKnockoutSwap = 5;
     constexpr uint32_t kCellTeam = 1;                   // s8 team id in a two-byte cell
     constexpr int32_t kKnockoutCellCount = 16, kNotFound = -1;
-    // Saved r8..r13 and pr, and 12 bytes of locals: the two byte pairs sub_0c086ae4 fills are at +8 and +4.
+    // Saved r8..r13 and pr, and 12 bytes of locals: the two byte pairs competition_read_slot_pairs fills are at +8 and +4.
     GuestFrame frame(40);
     constexpr uint32_t kFirstPair = 8, kSecondPair = 4;
 
@@ -127,7 +127,7 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
         copy_player_bytes(context, kGroupRecordPointer, kGroupSwap, kGroupTable, load<int8_t>(pairing) + groupBase,
                           load<int8_t>(pairing + 1) + groupBase);
     } else if (mode == kKnockoutMode || mode == kKnockoutMode12) {
-        // sub_0c086ae4 reads its fourth argument only for a round byte outside 0..4; the original passes on the r7
+        // competition_read_slot_pairs reads its fourth argument only for a round byte outside 0..4; the original passes on the r7
         // it was entered with.
         call_game(kRoundTeams, load<uint32_t>(kKnockoutRecordPointer), frame[kFirstPair], frame[kSecondPair],
                   roundFallback);

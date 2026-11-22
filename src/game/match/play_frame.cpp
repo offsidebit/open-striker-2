@@ -22,7 +22,7 @@ namespace {
 // Game functions called from here.
 constexpr uint32_t kBallEntrySideCode = 0x0C0AD9C8;  // ball_entry_side_code(a, b, c): 2 when it holds
 constexpr uint32_t kRingLaunch = 0x0C070FA8;         // match_ring_launch(ring, a, direction, b, x, y, z)
-constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_phase_0c0bd8fa(phase)
+constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_play_phase(phase)
 constexpr uint32_t kClearPlayerCard = 0x0C0EAA64;    // hud_clear_player_card()
 constexpr uint32_t kCheckGoldenGoal = 0x0C0C7CC0;    // match_check_golden_goal(): 0 ends the checks
 constexpr uint32_t kCheckSituation = 0x0C0C7E40;     // match_check_play_situation(): 0 ends the checks

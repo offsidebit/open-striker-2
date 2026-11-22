@@ -41,7 +41,7 @@ constexpr uint32_t kTeamDispatch = 0x0C104F60;     // team_dispatch_by_mode(team
 constexpr uint32_t kPlayerDispatch = 0x0C102C08;   // player_dispatch_by_mode(player, value)
 
 constexpr uint32_t kMinuteMarker = 0x0C0EA90C;     // hud_draw_minute_marker(side, frames)
-constexpr uint32_t kSetPhase = 0x0C0BD8FA;         // match_set_phase_0c0bd8fa(phase)
+constexpr uint32_t kSetPhase = 0x0C0BD8FA;         // match_set_play_phase(phase)
 constexpr uint32_t kSetFlagsPair = 0x0C078BA8;     // player_set_flags_pair(record, byte, value): +0x5C and +0x64
 constexpr uint32_t kPlayerCard = 0x0C0EAA64;       // hud_clear_player_card()
 constexpr uint32_t kCrowdReaction = 0x0C094618;        // match_goal_crowd_reaction(side)

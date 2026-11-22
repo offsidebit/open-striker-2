@@ -132,4 +132,4 @@ int32_t pick_point_and_move(uint32_t player, ContextPointer context) {
 
 }  // namespace vs2::game::engine
 
-VS2_GAME_FUNCTION(0x0C0DBBB6, thunk_to_sub_0c0dbc1e, game::engine::pick_point_and_move)
+VS2_GAME_FUNCTION(0x0C0DBBB6, player_act_walk_to_ai_point_thunk, game::engine::pick_point_and_move)

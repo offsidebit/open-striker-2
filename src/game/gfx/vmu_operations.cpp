@@ -35,7 +35,7 @@ int32_t vmu_begin_operation_1(uint32_t slot) {
     return 0;
 }
 
-// Runs 0C0353B8(slot, argument) unless the slot is busy.
+// Runs vmu_slot_next_entry (0C0353B8) on (slot, argument) unless the slot is busy.
 int32_t vmu_next_entry_unless_busy(uint32_t slot, uint32_t argument) {
     constexpr uint32_t kTarget = 0x0C0353B8;
     {
@@ -64,5 +64,5 @@ int32_t vmu_begin_operation_11(uint32_t slot, uint32_t name, uint32_t a, uint32_
 }  // namespace vs2::game::gfx
 
 VS2_GAME_FUNCTION(0x0C022A18, vmu_begin_operation_1, game::gfx::vmu_begin_operation_1)
-VS2_GAME_FUNCTION(0x0C023094, vmu_guarded_0c0353b8, game::gfx::vmu_next_entry_unless_busy)
+VS2_GAME_FUNCTION(0x0C023094, vmu_next_entry_unless_busy, game::gfx::vmu_next_entry_unless_busy)
 VS2_GAME_FUNCTION(0x0C023128, vmu_begin_operation_11, game::gfx::vmu_begin_operation_11)

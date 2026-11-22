@@ -62,8 +62,9 @@ void effect_send_stub(uint32_t first, uint32_t second) {
     tail_call_game(kSend, second, static_cast<int32_t>(static_cast<int8_t>(first)));
 }
 
-// 0 when the VMU slot's flag is clear, else -1; the wrappers below run their target only for a clear flag.
-int32_t vmu_call_unless_busy_a(uint32_t slot, uint32_t argument) {
+// -1 when the VMU slot's flag is set; otherwise the two wrappers below tail-call their card routine.
+// Reads the card's information block of `slot` into `argument` (0C0339FC: 32 bytes of volume data, the date, ...).
+int32_t vmu_read_card_info_unless_busy(uint32_t slot, uint32_t argument) {
     constexpr uint32_t kTarget = 0x0C0339FC;
     {
         GuestFrame frame(12);  // pr and two local words: slot, argument
@@ -74,7 +75,9 @@ int32_t vmu_call_unless_busy_a(uint32_t slot, uint32_t argument) {
     return tail_call_game<int32_t>(kTarget, slot, argument);
 }
 
-int32_t vmu_call_unless_busy_b(uint32_t slot, uint32_t argument) {
+// Looks up the file named `argument` on the card of `slot` (0C03475A, through vmu_find_entry_by_name): 0 when it
+// exists, a negative card error otherwise.
+int32_t vmu_find_file_unless_busy(uint32_t slot, uint32_t argument) {
     constexpr uint32_t kTarget = 0x0C03475A;
     {
         GuestFrame frame(12);  // pr and two local words: slot, argument
@@ -132,8 +135,8 @@ VS2_GAME_FUNCTION(0x0C028100, gfx_set_param_a, game::gfx::gfx_set_param_a)
 VS2_GAME_FUNCTION(0x0C025C90, gfx_apply_default_state, game::gfx::gfx_apply_default_state)
 VS2_GAME_FUNCTION(0x0C114E72, gfx_set_mode, game::gfx::gfx_set_palette_format)
 VS2_GAME_FUNCTION(0x0C0E056A, effect_send_stub, game::gfx::effect_send_stub)
-VS2_GAME_FUNCTION(0x0C022B7C, ta_guarded_0c0339fc, game::gfx::vmu_call_unless_busy_a)
-VS2_GAME_FUNCTION(0x0C022FA4, ta_guarded_0c03475a, game::gfx::vmu_call_unless_busy_b)
+VS2_GAME_FUNCTION(0x0C022B7C, vmu_read_card_info_unless_busy, game::gfx::vmu_read_card_info_unless_busy)
+VS2_GAME_FUNCTION(0x0C022FA4, vmu_find_file_unless_busy, game::gfx::vmu_find_file_unless_busy)
 VS2_GAME_FUNCTION(0x0C04E040, tex_upload_block, game::gfx::tex_upload_block)
 VS2_GAME_FUNCTION(0x0C04DA94, tex_flush_sort_queues, game::gfx::tex_flush_sort_queues)
 VS2_GAME_FUNCTION(0x0C0557EE, tex_flush_sort_pair, game::gfx::tex_flush_sort_pair)

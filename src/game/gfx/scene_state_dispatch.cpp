@@ -21,16 +21,24 @@ void dispatch(ContextPointer context, uint32_t table, uint32_t field) {
 
 }  // namespace
 
-void scene_dispatch_098894(ContextPointer context) { dispatch(context, 0x0C134648, kSubstateWord); }
-void scene_dispatch_098b16(ContextPointer context) { dispatch(context, 0x0C134690, kSubstateWord); }
-void scene_dispatch_09a52e(ContextPointer context) { dispatch(context, 0x0C134724, kSubstateWord); }
-void scene_dispatch_09a604(ContextPointer context) { dispatch(context, 0x0C134734, kSubstateWord); }
-void scene_dispatch_0a7f7e(ContextPointer context) { dispatch(context, 0x0C1351F8, kPhaseStepWord); }
+// Handler tables of the match scene's states (entry n of 0C134590), indexed by the sub-state.
+constexpr uint32_t kBracketHandlers = 0x0C134690;          // state 6: knockout bracket (bracket_screen_run)
+constexpr uint32_t kModelRingHandlers = 0x0C134648;        // state 9: model-ring selection (model_ring_select_step)
+constexpr uint32_t kMatchIntroHandlers = 0x0C134724;       // state 10: pre-match intro (match_intro_screen_step)
+constexpr uint32_t kRatingScreenHandlers = 0x0C134734;     // state 11: rating screen (rating_screen_draw)
+// Handler table of game phase 8 (entry 8 of 0C135124), indexed by the step within the phase.
+constexpr uint32_t kSavedGoalsHandlers = 0x0C1351F8;       // phase 8: saved goals viewer (vmu_saved_goals_screen_step)
+
+void dispatch_model_ring_select(ContextPointer context) { dispatch(context, kModelRingHandlers, kSubstateWord); }
+void dispatch_bracket(ContextPointer context) { dispatch(context, kBracketHandlers, kSubstateWord); }
+void dispatch_match_intro(ContextPointer context) { dispatch(context, kMatchIntroHandlers, kSubstateWord); }
+void dispatch_rating_screen(ContextPointer context) { dispatch(context, kRatingScreenHandlers, kSubstateWord); }
+void dispatch_saved_goals_step(ContextPointer context) { dispatch(context, kSavedGoalsHandlers, kPhaseStepWord); }
 
 }  // namespace vs2::game::gfx
 
-VS2_GAME_FUNCTION(0x0C098894, scene_substate_jump_098894, game::gfx::scene_dispatch_098894)
-VS2_GAME_FUNCTION(0x0C098B16, scene_substate_jump_098b16, game::gfx::scene_dispatch_098b16)
-VS2_GAME_FUNCTION(0x0C09A52E, scene_substate_jump_09a52e, game::gfx::scene_dispatch_09a52e)
-VS2_GAME_FUNCTION(0x0C09A604, scene_substate_jump_09a604, game::gfx::scene_dispatch_09a604)
-VS2_GAME_FUNCTION(0x0C0A7F7E, scene_phase_step_jump_0a7f7e, game::gfx::scene_dispatch_0a7f7e)
+VS2_GAME_FUNCTION(0x0C098894, scene_model_ring_select_dispatch, game::gfx::dispatch_model_ring_select)
+VS2_GAME_FUNCTION(0x0C098B16, scene_bracket_dispatch, game::gfx::dispatch_bracket)
+VS2_GAME_FUNCTION(0x0C09A52E, scene_match_intro_dispatch, game::gfx::dispatch_match_intro)
+VS2_GAME_FUNCTION(0x0C09A604, scene_rating_screen_dispatch, game::gfx::dispatch_rating_screen)
+VS2_GAME_FUNCTION(0x0C0A7F7E, scene_saved_goals_step_dispatch, game::gfx::dispatch_saved_goals_step)

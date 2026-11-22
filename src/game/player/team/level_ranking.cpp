@@ -84,7 +84,7 @@ void team_rank_players_by_level(uint32_t ids, uint32_t scores, ContextPointer co
 
 // Walks all 22 players in level order (team_rank_players_by_level). For an active player (s16 +0x44 non-zero):
 //  * beyond z = 30 it is put back on the line z = 30 at x = (11 - rank) * 0.7 (negated for the first team), its
-//    animation is reset (player_anim_set_0c0da4e0(player, 0, +0x18, 1, 1)) and its heading word +0x2C cleared;
+//    animation is reset (player_anim_set(player, 0, +0x18, 1, 1)) and its heading word +0x2C cleared;
 //  * otherwise, once the frame counter at 0C29E19E reaches 300, its heading word steps towards the per-rank target
 //    (table 0C13A12C) by the per-rank step (0C13A184), added for the second team and subtracted for the first,
 //    unless it is already equal.
@@ -92,7 +92,7 @@ void player_update_all(ContextPointer context) {
     constexpr uint32_t kFrameBytes = 204;  // r10..r13, fr15, pr, macl and the two 88-byte lists
     constexpr uint32_t kScoresOffset = 0, kIdsOffset = 88;
     constexpr uint32_t kRankPlayers = 0x0C0C13D8;   // team_rank_players_by_level
-    constexpr uint32_t kAnimSet = 0x0C0DA4E0;       // player_anim_set_0c0da4e0(player, value, word, a, b)
+    constexpr uint32_t kAnimSet = 0x0C0DA4E0;       // player_anim_set(player, value, word, a, b)
     constexpr uint32_t kFrameCounter = 0x0C29E19E;  // u16
     constexpr uint32_t kHeadingTargets = 0x0C13A12C, kHeadingSteps = 0x0C13A184;  // words per rank
     constexpr uint32_t kPlayerActive = 0x44;        // s16

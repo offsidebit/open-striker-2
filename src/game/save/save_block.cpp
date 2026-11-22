@@ -25,7 +25,7 @@ constexpr uint32_t kCrcTable = 0x0C23ABC4;          // 256 halfwords, built at r
 constexpr uint32_t kCrcInitial = 0xFFFF;
 
 constexpr uint32_t kFillWords = 0x0C10CD8E;         // mem_fill_u32(destination, value, bytes)
-constexpr uint32_t kCopyWords = 0x0C10CDD0;         // mem_copy_words_0c10cdd0(destination, source, bytes)
+constexpr uint32_t kCopyWords = 0x0C10CDD0;         // mem_copy_words_then_low_bytes(destination, source, bytes)
 constexpr uint32_t kAfterReset = 0x0C10A224;        // tail-called at the end of a reset
 constexpr uint32_t kCommitBlock = 0x0C076B42;       // save_commit_block(kind)
 

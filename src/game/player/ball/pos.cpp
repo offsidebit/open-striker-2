@@ -147,7 +147,7 @@ uint32_t frame_check_target(uint32_t ball, ContextPointer context) {
 // the
 // owner's flag bytes +753/+754. When the ball's reference (+136) is one of the two known records and the player's
 // side (word +24 bit 1) agrees with the sign of the heading difference to the owner's word +680, the ball takes that
-// heading and is moved through sub_0c0b0ce4 with the entry's radius; byte +127 is set to -2.
+// heading and is moved through player_polar_point_around_world_ref with the entry's radius; byte +127 is set to -2.
 void reset_ball_after_take(uint32_t ball, uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerSide = 14, kPlayerOwner = 3328, kPlayerFlags = 24;
     constexpr uint32_t kTeamPending = 952;

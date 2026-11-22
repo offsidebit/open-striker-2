@@ -25,7 +25,7 @@ constexpr uint32_t kSetModeHandlers = 0x0C032D98;    // (mode)
 constexpr uint32_t kInitWorkBuffers = 0x0C032EF8;    // (arg, slot mask, count)
 constexpr uint32_t kInitWorkNew = 0x0C032EBC;        // (arg, slot mask, count)
 constexpr uint32_t kSetActiveIndex = 0x0C0324E0;
-constexpr uint32_t kAfterInit = 0x0C03ED20;
+constexpr uint32_t kClearWriteHook = 0x0C03ED20;   // io_clear_write_hook()
 constexpr uint32_t kHandlerFlagOffset = 8;           // word of the handler block: 0 with a count, 1 without
 
 constexpr uint32_t kSlotCount = 8;
@@ -59,7 +59,7 @@ uint32_t init_handler_table(uint32_t argument, uint32_t slot_mask, uint32_t coun
     store<uint32_t>(kWorkCursor, 0);
     call_game<uint32_t>(kSetActiveIndex, kActiveIndexReset);
     call_game<uint32_t>(kSetMemory, kWorkEntries, 0u, load<uint32_t>(kWorkEntryCount) * kWorkEntryBytes);
-    call_game<uint32_t>(kAfterInit);
+    call_game<uint32_t>(kClearWriteHook);
     return 0;
 }
 

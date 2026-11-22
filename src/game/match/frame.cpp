@@ -83,7 +83,7 @@ void state_dispatch(ContextPointer context) {
     constexpr uint32_t kFlushDirtyState = 0x0C114502; // gfx_flush_dirty_state()
     constexpr uint32_t kNoop = 0x0C07F8E8;            // util_noop_0c07f8e8()
     constexpr uint32_t kPhaseHandlers = 0x0C135124;   // code address per phase
-    constexpr uint32_t kSeedStep = 0x0C10A91C;        // rand_fill_seed_0c10a91c()
+    constexpr uint32_t kSeedStep = 0x0C10A91C;        // rand_reseed_object()
     constexpr uint32_t kVoiceCueTick = 0x0C115F24;    // voice_cue_tick()
     constexpr uint32_t kSetColourU8 = 0x0C114DA6;     // gfx_set_color_u8x3(r, g, b)
     constexpr uint32_t kSetScalePair = 0x0C114E4E;    // gfx_set_scale_pair(a, b)

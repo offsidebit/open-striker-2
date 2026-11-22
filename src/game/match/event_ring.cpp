@@ -738,11 +738,11 @@ void event_clear(ContextPointer context, uint32_t ringAddress, int32_t owner) {
 }
 
 // match_ring_restart_samples: records a sample, copies the second ring slot
-// over the first (mem_copy_words_0c10cdd0, 28 bytes) and points the previous
+// over the first (mem_copy_words_then_low_bytes, 28 bytes) and points the previous
 // and current entries at the first and the second.
 void restart_samples(ContextPointer context, uint32_t ringAddress) {
     constexpr uint32_t kRecordSample = 0x0C07280C;   // match_ring_record_sample(context, ring)
-    constexpr uint32_t kCopyWords = 0x0C10CDD0;      // mem_copy_words_0c10cdd0(destination, source, bytes)
+    constexpr uint32_t kCopyWords = 0x0C10CDD0;      // mem_copy_words_then_low_bytes(destination, source, bytes)
     const EventRing ring(ringAddress);
     GuestFrame frame(12);   // one saved register, pr and a local
     call_game(kRecordSample, context, ringAddress);

@@ -231,7 +231,7 @@ void player_ground_pos(uint32_t recordAddress, uint32_t outX, uint32_t outZ, Con
 // (+0x18) has one of the "busy" bits 0x1200 set. Reaching the end sets flag 0x800, and 0x200 when the frame is clamped
 // to the end (or to 1.0 going backward) instead of wrapping around;
 // the new frame is stored through player_anim_set_frame and the byte at +0x50 becomes 0xFF, +0x5E zero.
-void player_anim_step(uint32_t player) {
+void advance_animation(uint32_t player) {
     GuestFrame guestFrame(12);  // saved r12, r13 and pr
     constexpr uint32_t kTick = 0x08, kFlags = 0x18;
     constexpr uint32_t kFrame = 0x4A0, kEnd = 0x4A4, kIncrement = 0x4A8;
@@ -347,7 +347,7 @@ float player_move_axis(uint32_t player, uint32_t axis, uint32_t valueOut, uint32
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0DA72E, player_anim_step_0c0da72e, game::player::player_anim_step)
+VS2_GAME_FUNCTION(0x0C0DA72E, player_anim_step, game::player::advance_animation)
 
 VS2_GAME_FUNCTION(0x0C0BC5A0, player_can_move, game::player::player_can_move)
 VS2_GAME_FUNCTION(0x0C0BAB3C, player_count_kick_frames, game::player::player_count_kick_frames)

@@ -1,4 +1,4 @@
-// The sequence of the handler window at 0C13A294 (run by match_mode_jump_0c6c74, see match_calls.cpp), shown when a
+// The sequence of the handler window at 0C13A294 (run by match_mode_jump_result, see match_calls.cpp), shown when a
 // match is over: a jingle chosen by the result, the team statistics table over the cleared sprite layers, and the goal
 // replays, after which the match moves on to its next phase. Each step works on the match state (the controller's
 // +0x34 record): its s16 +0x14 is the step, its s32 +0x20 the step timer.
@@ -31,7 +31,7 @@ constexpr uint32_t kRecordCurrent = 10;              // s8 current side
 constexpr uint32_t kRecordRound = 11;                // u8, 0..4 and beyond
 constexpr uint32_t kRecordByte33 = 33;               // u8
 
-constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_phase_0c0bd8fa(phase)
+constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_play_phase(phase)
 constexpr uint32_t kScreenFadeReset = 0x0C08F618;    // screen_fade_reset()
 constexpr uint32_t kScreenFadeStart = 0x0C08F6A6;    // screen_fade_start(kind, frames)
 constexpr uint32_t kClearLayerFlag0 = 0x0C122C3C;    // sprite_layer_clear_flag0_all(layer)

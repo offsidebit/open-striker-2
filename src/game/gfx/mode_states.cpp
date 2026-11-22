@@ -262,17 +262,23 @@ void mode_reset_to_phase_0(ContextPointer context) {
     tail_call_game(kSetPhase, context, 0u);
 }
 
-// Jump stubs of the presentation code.
-void mode_presentation_jump_a() { tail_call_game(0x0C11050E); }
-void mode_presentation_jump_b() { tail_call_game(0x0C111A92); }
+// Jump stubs of the menu scene's sub-state table (0C1351C8, entries 8 and 10) into the screen handlers.
+void jump_to_options_screen() {
+    constexpr uint32_t kOptionsScreen = 0x0C11050E;       // options menu frame (menu_options_step, 5 rows)
+    tail_call_game(kOptionsScreen);
+}
+void jump_to_sound_options_screen() {
+    constexpr uint32_t kSoundOptionsScreen = 0x0C111A92;  // sound options frame (stereo/mono, volumes)
+    tail_call_game(kSoundOptionsScreen);
+}
 
 }  // namespace vs2::game::gfx
 
-VS2_GAME_FUNCTION(0x0C097A6E, scene_substate_jump_097a6e, game::gfx::mode_substate_dispatch)
+VS2_GAME_FUNCTION(0x0C097A6E, mode_substate_dispatch, game::gfx::mode_substate_dispatch)
 VS2_GAME_FUNCTION(0x0C097A84, mode_substate_announce, game::gfx::mode_substate_announce)
 VS2_GAME_FUNCTION(0x0C097C9C, mode_substate_digit_row, game::gfx::mode_substate_digit_row)
 VS2_GAME_FUNCTION(0x0C09787E, mode_substate_player_list, game::gfx::mode_substate_player_list)
-VS2_GAME_FUNCTION(0x0C0A7F66, gfx_presentation_jump_0c11050e, game::gfx::mode_presentation_jump_a)
-VS2_GAME_FUNCTION(0x0C0A7F72, gfx_presentation_jump_0c111a92, game::gfx::mode_presentation_jump_b)
+VS2_GAME_FUNCTION(0x0C0A7F66, menu_jump_options_screen, game::gfx::jump_to_options_screen)
+VS2_GAME_FUNCTION(0x0C0A7F72, menu_jump_sound_options_screen, game::gfx::jump_to_sound_options_screen)
 VS2_GAME_FUNCTION(0x0C0E0508, mode_set_entry_state, game::gfx::mode_set_entry_state)
 VS2_GAME_FUNCTION(0x0C0A4D46, mode_reset_to_phase_0, game::gfx::mode_reset_to_phase_0)

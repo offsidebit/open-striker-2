@@ -32,8 +32,8 @@ public:
     uint8_t state() const { return load<uint8_t>(at(176)); }    // state code (the byte player_set_state writes)
 };
 
-constexpr uint32_t kGetViewState = 0x0C114238;     // gfx_get_state_0c362248(): the view block
-constexpr uint32_t kGetViewScale = 0x0C11428E;     // gfx_get_state_word_0c36228c(): float of the view block
+constexpr uint32_t kGetViewState = 0x0C114238;     // gfx_get_view_matrix(): the view block
+constexpr uint32_t kGetViewScale = 0x0C11428E;     // gfx_get_focal_length(): float of the view block
 constexpr uint32_t kProjectPoint = 0x0C10CE0C;     // camera_project_point(view, &sx, &sy, x, y, z, w, scale)
 constexpr uint32_t kOutsideZone = 0x0C07A436;      // camera_outside_zone(x, z)
 constexpr uint32_t kPickStateParam = 0x0C0BA036;   // camera_pick_state_param(record): sets the pitch goal

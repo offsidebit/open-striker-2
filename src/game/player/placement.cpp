@@ -6,7 +6,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kAnimSetFunction = 0x0C0DA4E0;    // player_anim_set_0c0da4e0(entity, a, b)
+constexpr uint32_t kAnimSetFunction = 0x0C0DA4E0;    // player_anim_set(entity, a, b)
 constexpr uint32_t kInitFromEntityFunction = 0x0C06B43E;  // player_init_from_entity(player, entity)
 }  // namespace
 

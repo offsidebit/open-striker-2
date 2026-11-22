@@ -40,7 +40,7 @@ uint32_t signed_byte(uint32_t address) {
 
 }  // namespace
 
-// sub_0c085d6c @0C085D6C(out, source): fills `out` with the entry chosen in `source` (+1), four other entries (+2..+5)
+// competition_pick_random_entries @0C085D6C(out, source): fills `out` with the entry chosen in `source` (+1), four other entries (+2..+5)
 // and a code byte (+6) that is 38 when the chosen entry is 37 and 37 otherwise. The numbers 0..31 and a table of
 // flags (all clear, the chosen entry's set) are shuffled with the same random swaps, so the flags stay with their
 // numbers; the first four numbers whose flag is clear are then taken and their flags set. The loop counters live in
@@ -102,4 +102,4 @@ void pick_random_entries(uint32_t out, uint32_t source, ContextPointer context) 
 
 }  // namespace vs2::game::competition
 
-VS2_GAME_FUNCTION(0x0C085D6C, sub_0c085d6c, game::competition::pick_random_entries)
+VS2_GAME_FUNCTION(0x0C085D6C, competition_pick_random_entries, game::competition::pick_random_entries)

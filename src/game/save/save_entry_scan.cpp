@@ -41,12 +41,12 @@ uint32_t guarded_record_call(uint32_t target, uint32_t slot, uint32_t record) {
 
 }  // namespace
 
-// vmu_checked_call_03481c: (slot, record) -> -1 when the slot's flag word is nonzero, else the result of 0C03481C.
+// vmu_checked_read_record: (slot, record) -> -1 when the slot's flag word is nonzero, else the result of 0C03481C.
 uint32_t vmu_checked_read_record(uint32_t slot, uint32_t record) {
     return guarded_record_call(kReadRecord, slot, record);
 }
 
-// vmu_checked_call_03491e: the same guard in front of 0C03491E.
+// vmu_checked_read_next_record: the same guard in front of 0C03491E.
 uint32_t vmu_checked_read_next_record(uint32_t slot, uint32_t record) {
     return guarded_record_call(kReadNextRecord, slot, record);
 }
@@ -97,7 +97,7 @@ int32_t save_entry_scan(uint32_t slot, uint32_t base, uint32_t count, uint32_t o
 
 }  // namespace vs2::game::save
 
-VS2_GAME_FUNCTION(0x0C022BD8, vmu_checked_call_03481c, game::save::vmu_checked_read_record)
-VS2_GAME_FUNCTION(0x0C022C06, vmu_checked_call_03491e, game::save::vmu_checked_read_next_record)
+VS2_GAME_FUNCTION(0x0C022BD8, vmu_checked_read_record, game::save::vmu_checked_read_record)
+VS2_GAME_FUNCTION(0x0C022C06, vmu_checked_read_next_record, game::save::vmu_checked_read_next_record)
 VS2_GAME_FUNCTION(0x0C121F96, save_record_has_signature, game::save::record_has_signature)
 VS2_GAME_FUNCTION(0x0C121FCE, save_entry_scan, game::save::save_entry_scan)

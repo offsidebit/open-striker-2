@@ -11,14 +11,14 @@ namespace {
 
 constexpr uint32_t kFlagTriplet = 0x0C2E46B0;  // three byte flags
 
-// Two tables reset together: 64 records of 28 bytes (two halfwords cleared) and 22 records of 24 bytes
-// (six floats set to -200000).
-constexpr uint32_t kTableA = 0x0C25AE28;
-constexpr uint32_t kTableABytes = 1792;
-constexpr uint32_t kTableAStride = 28;
-constexpr uint32_t kTableB = 0x0C25B528;
-constexpr uint32_t kTableBBytes = 528;
-constexpr uint32_t kTableBStride = 24;
+// Two tables reset together: the particle pool, 64 records of 28 bytes (two halfwords cleared), and the foot tracks,
+// two 3-float points per player for 22 players in records of 24 bytes (six floats set to -200000).
+constexpr uint32_t kParticlePool = 0x0C25AE28;
+constexpr uint32_t kParticlePoolBytes = 1792;
+constexpr uint32_t kParticleStride = 28;
+constexpr uint32_t kFootTracks = 0x0C25B528;
+constexpr uint32_t kFootTracksBytes = 528;
+constexpr uint32_t kFootTrackStride = 24;
 constexpr float kFarAway = -200000.0f;  // 0xC8435000
 
 constexpr uint32_t kSlotWords = 0x0C2E6750;  // words, indexed by an 8-bit slot number
@@ -43,8 +43,8 @@ public:
     void set_flag_2(uint8_t v) const { store<uint8_t>(at(2), v); }
 };
 
-// A 28-byte record of table A: two halfwords at the start are cleared by the reset.
-class TableARecord : public GuestRecord {
+// A 28-byte particle record: two halfwords at the start are cleared by the reset.
+class ParticleRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
     void set_half_0(uint16_t v) const { store<uint16_t>(at(0), v); }
@@ -130,20 +130,20 @@ int clear_flag_triplet() {
     return 0;
 }
 
-// Resets the two tables above (table B holds positions parked far away) (each loop runs at least once and stops at the
-// first address past the end).
-void reset_position_tables() {
-    uint32_t record = kTableA;
+// Resets the two tables above (the foot track points are parked far away); each loop runs at least once and stops at
+// the first address past the end.
+void reset_particles_and_foot_tracks() {
+    uint32_t record = kParticlePool;
     do {
-        TableARecord(record).set_half_0(0);
-        TableARecord(record).set_half_2(0);
-        record += kTableAStride;
-    } while (record < kTableA + kTableABytes);
-    record = kTableB;
+        ParticleRecord(record).set_half_0(0);
+        ParticleRecord(record).set_half_2(0);
+        record += kParticleStride;
+    } while (record < kParticlePool + kParticlePoolBytes);
+    record = kFootTracks;
     do {
         for (uint32_t offset : {20u, 8u, 16u, 4u, 12u, 0u}) store<float>(record + offset, kFarAway);
-        record += kTableBStride;
-    } while (record < kTableB + kTableBBytes);
+        record += kFootTrackStride;
+    } while (record < kFootTracks + kFootTracksBytes);
 }
 
 // Resets a record: bytes +38/+39 of its three 44-byte sub-records (last first) to -2, then a list of fields
@@ -264,7 +264,7 @@ void store_row_masks(uint32_t row, uint32_t second, uint32_t third, uint32_t fou
 VS2_GAME_FUNCTION(0x0C093CF2, util_bcd_to_int, game::engine::bcd_to_binary)
 VS2_GAME_FUNCTION(0x0C095598, util_clear_flag_triplet, game::engine::clear_flag_triplet)
 VS2_GAME_FUNCTION(0x0C0955A4, util_clear_flag_triplet_thunk, game::engine::clear_flag_triplet)
-VS2_GAME_FUNCTION(0x0C0955CC, engine_reset_tables_0c25ae28, game::engine::reset_position_tables)
+VS2_GAME_FUNCTION(0x0C0955CC, engine_reset_particles_and_foot_tracks, game::engine::reset_particles_and_foot_tracks)
 VS2_GAME_FUNCTION(0x0C0AD772, ai_reset_slot_record, game::engine::reset_record_defaults)
 VS2_GAME_FUNCTION(0x0C0CBE30, engine_gather_model_points, game::engine::gather_points)
 VS2_GAME_FUNCTION(0x0C0CBEB4, engine_load_vertex_sets, game::engine::load_vertex_sets)

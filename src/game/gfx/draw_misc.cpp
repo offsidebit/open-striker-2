@@ -417,7 +417,7 @@ void sprite_layer_set_handler(int32_t index, uint32_t value) {
 }  // namespace vs2::game::gfx
 
 VS2_GAME_FUNCTION(0x0C114502, gfx_flush_dirty_state, game::gfx::gfx_flush_dirty_state)
-VS2_GAME_FUNCTION(0x0C1144D6, gfx_flush_frame_0c1144d6, game::gfx::gfx_flush_dirty_state_and_scale)
+VS2_GAME_FUNCTION(0x0C1144D6, gfx_flush_dirty_state_and_scale, game::gfx::gfx_flush_dirty_state_and_scale)
 VS2_GAME_FUNCTION(0x0C025980, gfx_flush_frame, game::gfx::gfx_flush_frame)
 VS2_GAME_FUNCTION(0x0C025880, pal_flush, game::gfx::pal_flush)
 VS2_GAME_FUNCTION(0x0C029F40, gfx_mtx_translate_neg, game::gfx::gfx_mtx_translate_neg)

@@ -1,4 +1,4 @@
-// The penalty shootout: the steps of the handler window at 0C13A26C (run by match_mode_jump_0c61f2, see
+// The penalty shootout: the steps of the handler window at 0C13A26C (run by match_mode_jump_penalty_shootout, see
 // match_calls.cpp; names.txt calls its sixth step pk_shootout_after_kick) and the routines they share. Each step works
 // on the match state (the controller's +0x34 record): its s16 +0x14 is the step, its s32 +0x20 the step timer. A step
 // that finishes increments the step and, for some, runs the window's next entry at once (a tail call).
@@ -404,7 +404,7 @@ void shootout_after_kick_step(ContextPointer context) {
 // 3, sub_0c087fa0 with the knockout record in modes 2 and 12 - and notes it in 0C25B785 (0 for 1, 1 for 2). When the
 // state's word +84 is 1 the result is first mapped 1 -> 2 and then 2 -> 1, one after the other as the original
 // does (so a 1 stays 1 and a 2 becomes 1). sub_0c087fa0 can also read the fourth argument register (through
-// sub_0c086ae4, for a round byte outside 0..4), which the original passes on unchanged from its caller; it is left
+// competition_read_slot_pairs, for a round byte outside 0..4), which the original passes on unchanged from its caller; it is left
 // untouched here too.
 void report_shootout_result(ContextPointer context) {
     constexpr uint32_t kSessionResult = 0x0C083708;     // sub_0c083708(record, result)

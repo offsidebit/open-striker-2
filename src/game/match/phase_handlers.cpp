@@ -57,7 +57,7 @@ constexpr uint32_t kPlaySound = 0x0C11603E;          // snd_play_se_a(id)
 constexpr uint32_t kResetMatchState = 0x0C0C816E;    // match_setup_restart()
 constexpr uint32_t kTeamClearRoundFlags = 0x0C0FF0E8;  // team_clear_round_flags(team)
 constexpr uint32_t kPlayerStepState = 0x0C095D2E;    // ai_players_frame_step(players)
-constexpr uint32_t kTeamFrameUpdate = 0x0C0FF0B8;    // match_frame_update_0c0ff0b8(team)
+constexpr uint32_t kTeamFrameUpdate = 0x0C0FF0B8;    // match_team_frame_update(team)
 constexpr uint32_t kPlayerCheckPair = 0x0C0961E6;    // ai_pair_step_entry(players)
 constexpr uint32_t kControlSwitchCheck = 0x0C0FF6E6; // team_follow_active_slot(team)
 constexpr uint32_t kPairDistance = 0x0C096240;       // ai_pair_distance_to_record(players)
@@ -99,7 +99,7 @@ constexpr uint32_t kStateWord60 = 60;                // match state: s32
 constexpr uint32_t kLookupPoseIndices = 0x0C0DFFE8;  // player_lookup_pose_indices(player)
 constexpr uint32_t kZoneCheck = 0x0C0655C8;          // ai_role_overlap() -> u8
 constexpr uint32_t kClampSteps = 0x0C0C00D4;         // match_decision_draw_sprites(kind, frames, flag)
-constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_phase_0c0bd8fa(phase)
+constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_play_phase(phase)
 constexpr uint32_t kClassifyPoint = 0x0C100564;      // player_classify_point(team, x, z) -> flag bit
 constexpr uint32_t kCheckFlag = 0x0C0BEE80;          // match_late_lead_check()
 constexpr uint32_t kStartStateClip = 0x0C0E0234;     // player_start_state_clip(player)
@@ -556,7 +556,7 @@ uint32_t goal_records_step(ContextPointer context) {
 namespace {
 
 // The window of the handler table that starts with match_timed_restart_step (the dispatcher of the mode is
-// match_mode_jump_0c0904).
+// match_mode_jump_timed_restart).
 constexpr uint32_t kTimedRestartSteps = 0x0C13A0E0;
 
 }  // namespace
