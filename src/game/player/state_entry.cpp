@@ -66,6 +66,16 @@ void enter_state_6(uint32_t player) {
     tail_call_game<void>(kSetStateFunction, player, 6u);
 }
 
+// State 8 entry: clear flags and set the state. The original keeps the player pushed across the clearing call.
+void enter_state_8(uint32_t player) {
+    {
+        const GuestFrame frame(4);  // the saved return address
+        const PushedWords pushedPlayer{player};
+        call_game<void>(kClearFlagsFunction, player);
+    }
+    tail_call_game<void>(kSetStateFunction, player, 8u);
+}
+
 // State 3 or 4 entry: clear flags; state 3 when the record's word +0x78 is set and its float at +0x20 is not above 0
 // (the heading word at +0x60 is then left alone), else state 4 with the heading word stored.
 void enter_state_3_or_4(uint32_t player, ContextPointer context) {
@@ -141,3 +151,4 @@ VS2_GAME_FUNCTION(0x0C068698, ai_entry_time_float, game::player::entry_time)
 VS2_GAME_FUNCTION(0x0C062478, ai_cell_value_for_difference, game::player::cell_difference)
 VS2_GAME_FUNCTION(0x0C0657A6, ai_type_has_trait_one, game::player::has_trait_one)
 VS2_GAME_FUNCTION(0x0C064FE6, ai_pick_action_code, game::player::pick_action_code)
+VS2_GAME_FUNCTION(0x0C0782F2, player_enter_state_8, game::player::enter_state_8)

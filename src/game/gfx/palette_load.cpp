@@ -17,6 +17,31 @@ uint32_t clamp_to(uint32_t value, uint32_t limit) { return value > limit ? limit
 
 }  // namespace
 
+// Copies `count` entries from `source` into the palette shadow from entry `first` (one 32-bit word per entry;
+// 16-bit palette formats copy halfwords into the low half of each word), then marks the palette for upload.
+// The palette format byte and the dirty byte are in the graphics library's data block, which the library keeps in
+// the global base register (gfx_init_mode points it at 0C20E180). Returns 1. As in the original, a count of 0 wraps
+// around (the loop tests after the copy).
+int32_t pal_copy_entries(uint32_t first, uint32_t source, uint32_t count) {
+    constexpr uint32_t kPaletteShadow = 0x0C20E200;            // uploaded to the PVR by pal_flush
+    constexpr uint32_t kLibraryDirty = 0, kLibraryFormat = 1;  // bytes of the library data block
+    const uint32_t library = g_cpu.gbr;                         // read once: the library's data block
+    const bool wordEntries = load<int8_t>(library + kLibraryFormat) == kArgb8888;
+    uint32_t entry = kPaletteShadow + 4 * first;
+    do {
+        if (wordEntries) {
+            store<uint32_t>(entry, load<uint32_t>(source));
+            source += 4;
+        } else {
+            store<uint16_t>(entry, load<uint16_t>(source));
+            source += 2;
+        }
+        entry += 4;
+    } while (--count != 0);
+    store<uint8_t>(library + kLibraryDirty, 1);
+    return 1;
+}
+
 // Copies `count` 16-bit palette entries from `source` to the palette from entry `first`. Unless the palette flags
 // have bit 0x8000 set, the entries go through a frame buffer first with each colour channel limited to about 3/4
 // of its range (24 of 31, 48 of 63 for the green of RGB565, 12 of 15 for ARGB4444; alpha is kept). For a 32-bit
@@ -80,3 +105,4 @@ int32_t pal_load_entries_clamped(uint32_t first, uint32_t source, int32_t count)
 }  // namespace vs2::game::gfx
 
 VS2_GAME_FUNCTION(0x0C114E7A, pal_load_entries_clamped, game::gfx::pal_load_entries_clamped)
+VS2_GAME_FUNCTION(0x0C028670, pal_copy_entries, game::gfx::pal_copy_entries)

@@ -222,6 +222,52 @@ int32_t gfx_line_outcode(uint32_t point) {
     return code;
 }
 
+// The line clipper's side planes pass through the eye: x = k * depth (left/right) and y = k * depth (top/bottom),
+// k being one of the outcode bounds. These two write the point where the segment start-end meets such a plane.
+// A segment of constant depth meets it at that depth; when the clipped coordinate is constant as well, the other
+// coordinate already in `out` (the endpoint being replaced) is kept.
+void gfx_clip_point_to_x_slope(uint32_t from, uint32_t to, uint32_t out, float slope) {
+    const Float3 start(from), end(to), clipped(out);
+    const float x0 = start.x(), y0 = start.y(), z0 = start.z();
+    const float dy = end.y() - y0;
+    const float dz = end.z() - z0;
+    const float dx = end.x() - x0;
+    float x, y, z;
+    if (dz == 0.0f) {
+        z = z0;
+        x = slope * z0;
+        y = dx == 0.0f ? clipped.y() : dy * (x - x0) / dx + y0;
+    } else {
+        z = (dz * x0 - dx * z0) / (slope * dz - dx);
+        x = slope * z;
+        y = dy * (z - z0) / dz + y0;
+    }
+    clipped.set_x(x);
+    clipped.set_y(y);
+    clipped.set_z(z);
+}
+
+void gfx_clip_point_to_y_slope(uint32_t from, uint32_t to, uint32_t out, float slope) {
+    const Float3 start(from), end(to), clipped(out);
+    const float x0 = start.x(), y0 = start.y(), z0 = start.z();
+    const float dy = end.y() - y0;
+    const float dz = end.z() - z0;
+    const float dx = end.x() - x0;
+    float x, y, z;
+    if (dz == 0.0f) {
+        z = z0;
+        y = slope * z0;
+        x = dy == 0.0f ? clipped.x() : dx * (y - y0) / dy + x0;
+    } else {
+        z = (dz * y0 - dy * z0) / (slope * dz - dy);
+        y = slope * z;
+        x = dx * (z - z0) / dz + x0;
+    }
+    clipped.set_x(x);
+    clipped.set_y(y);
+    clipped.set_z(z);
+}
+
 }  // namespace vs2::game::gfx
 
 VS2_GAME_FUNCTION(0x0C02AF00, gfx_screen_matrix, game::gfx::gfx_screen_matrix)
@@ -238,3 +284,5 @@ VS2_GAME_FUNCTION(0x0C02D3E0, gfx_set_line_state_a, game::gfx::gfx_set_line_stat
 VS2_GAME_FUNCTION(0x0C02D3F0, gfx_set_line_state_b, game::gfx::gfx_set_line_state_b)
 VS2_GAME_FUNCTION(0x0C02D770, gfx_clip_intersect_near, game::gfx::gfx_clip_intersect_near)
 VS2_GAME_FUNCTION(0x0C02D7B0, gfx_line_outcode, game::gfx::gfx_line_outcode)
+VS2_GAME_FUNCTION(0x0C02D870, gfx_clip_point_to_x_slope, game::gfx::gfx_clip_point_to_x_slope)
+VS2_GAME_FUNCTION(0x0C02D900, gfx_clip_point_to_y_slope, game::gfx::gfx_clip_point_to_y_slope)

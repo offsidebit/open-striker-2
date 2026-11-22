@@ -145,6 +145,8 @@ int32_t action_window_b(uint32_t player, uint32_t owner) {
     } else {
         store<uint8_t>(frame[kStatusLocal], 0);
     }
+    // None of the three tests passed: the action does not apply (and the status roll is not made).
+    if (load<uint8_t>(frame[kStatusLocal]) == kNoResult) return 0;
     const uint32_t phase = choose_phase(player, owner, frame[kStatusLocal], true);
     if (phase == 0) return 0;
     return commit_action(player, owner, ownerRecord, phase);

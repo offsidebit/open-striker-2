@@ -598,6 +598,91 @@ void show_time_up() {
     tail_call_game(kTextPrintAt, 0u, x, y, kText);
 }
 
+// hud_show_half_time: the same for the "half time" text (0C16D8A8).
+void show_half_time() {
+    constexpr uint32_t kTextPrintAt = 0x0C0E8CE8;    // text_print_at(layer, x, y, text)
+    constexpr uint32_t kText = 0x0C16D8A8;
+    constexpr uint32_t kBannerEntry = 0x0C1A7274;
+    constexpr uint32_t kTop = 5;
+    uint32_t y;
+    {
+        GuestFrame frame(4);    // saved pr
+        call_game(kDrawBannerFrame);
+        GuestFrame savedText(4);
+        store<uint32_t>(savedText[0], kText);
+        y = call_game<uint32_t>(kScreenWord04) + kTop;
+    }
+    const uint32_t x = static_cast<uint32_t>(centred(LayoutEntry(kBannerEntry).width()) + 1);
+    tail_call_game(kTextPrintAt, 0u, x, y, kText);
+}
+
+// hud_show_result_banner: the result banner, centred like the time-up text, 5 rows below the screen word: with both
+// sides' slots in use (byte +24 of the match record's slots 0 and 1) the text " P  WINS " (0C16D8B4) and, five columns
+// further right, the winner's number sprite (19407 or 19408 from 0C199796; the winner from match_second_side_won) - a
+// tail call; otherwise " YOU WIN " (0C16D8C0) when the winner's slot is in use, else "GAME SET! " (0C16D8CC), as
+// a tail call. Each text address is kept on the stack across the screen-word call.
+void show_result_banner(ContextPointer context) {
+    constexpr uint32_t kTextPrintAt = 0x0C0E8CE8;    // text_print_at(layer, x, y, text)
+    constexpr uint32_t kSecondSideWon = 0x0C0E9B1A;  // match_second_side_won() -> 0 / 1
+    constexpr uint32_t kPlayerWinsText = 0x0C16D8B4, kYouWinText = 0x0C16D8C0, kGameSetText = 0x0C16D8CC;
+    constexpr uint32_t kWinnerSprites = 0x0C199796;  // s16 per side
+    constexpr uint32_t kBannerEntry = 0x0C1A7274;
+    constexpr uint32_t kTop = 5;
+    constexpr int32_t kNumberColumns = 6;
+    constexpr uint32_t kMatchRecord = 0x0C, kSlots = 36, kSlotSize = 36, kSlotInUse = 24;
+    const auto slot_in_use = [&](uint32_t side) {
+        return load<int8_t>(load<uint32_t>(context.address + kMatchRecord) + kSlots + kSlotSize * side + kSlotInUse);
+    };
+    const auto text_row = [&](uint32_t text) {
+        GuestFrame savedText(4);
+        store<uint32_t>(savedText[0], text);
+        return call_game<uint32_t>(kScreenWord04) + kTop;
+    };
+    const auto text_column = [] { return static_cast<uint32_t>(centred(LayoutEntry(kBannerEntry).width()) + 1); };
+    bool bothInUse;
+    uint32_t text = 0, y, numberX = 0;
+    int32_t sprite = 0;
+    {
+        // Saved r10..r13, pr and 12 bytes of locals.
+        GuestFrame frame(32);
+        const uint32_t winner = call_game<uint32_t>(kSecondSideWon);
+        call_game(kDrawBannerFrame);
+        bothInUse = slot_in_use(0) != 0 && slot_in_use(1) != 0;
+        if (bothInUse) {
+            const uint32_t textY = text_row(kPlayerWinsText);
+            call_game(kTextPrintAt, 0u, text_column(), textY, kPlayerWinsText);
+            sprite = load<int16_t>(kWinnerSprites + 2 * winner);
+            y = call_game<uint32_t>(kScreenWord04) + kTop;
+            numberX = static_cast<uint32_t>(centred(LayoutEntry(kBannerEntry).width()) + kNumberColumns);
+        } else {
+            text = slot_in_use(winner) != 0 ? kYouWinText : kGameSetText;
+            y = text_row(text);
+        }
+    }
+    if (bothInUse) {
+        tail_call_game(kSpriteAlloc, 0u, numberX, y, sprite);
+        return;
+    }
+    tail_call_game(kTextPrintAt, 0u, text_column(), y, text);
+}
+
+// hud_clear_banner_rows: clears the banner rows on layers 0 and 1: the full width (0..80) from 4 rows below the screen
+// word at 0C362304, as high as the banner entry 0C1A7274. The pushed y1 of the first clear stays on the stack for the
+// second.
+void clear_banner_rows() {
+    constexpr uint32_t kBannerEntry = 0x0C1A7274;
+    constexpr uint32_t kTopOffset = 4;
+    constexpr uint32_t kLeft = 0;
+    // Saved r12, r13 and pr.
+    GuestFrame frame(12);
+    const uint32_t top = call_game<uint32_t>(kScreenWord04) + kTopOffset;
+    const uint32_t bottom = top + LayoutEntry(kBannerEntry).height();
+    PushedWords first{bottom};
+    call_game(kSpriteLayerHideRect, 0u, kLeft, top, static_cast<uint32_t>(kRowWidth));
+    PushedWords second{bottom};
+    call_game(kSpriteLayerHideRect, 1u, kLeft, top, static_cast<uint32_t>(kRowWidth));
+}
+
 // sub_0c0ea7d4: clears the two stat boxes on layer 0: the left one from
 // (4, 33) - its size from layout entries 2039, 2041, 2043 and frame 3004 -
 // the right one ending at x = 76, each again moved down by the screen
@@ -865,3 +950,6 @@ VS2_GAME_FUNCTION(0x0C0A5E44, hud_place_panel_four_cells, game::hud::hide_panel_
 VS2_GAME_FUNCTION(0x0C0EAC5E, hud_draw_caption_bars, game::hud::draw_caption_bars)
 VS2_GAME_FUNCTION(0x0C0E98F8, hud_show_clock_each_second, game::hud::show_clock_each_second)
 VS2_GAME_FUNCTION(0x0C0E99A6, hud_show_time_banner, game::hud::show_time_banner)
+VS2_GAME_FUNCTION(0x0C0E9AEC, hud_show_half_time, game::hud::show_half_time)
+VS2_GAME_FUNCTION(0x0C0E9FEE, hud_clear_banner_rows, game::hud::clear_banner_rows)
+VS2_GAME_FUNCTION(0x0C0E9B94, hud_show_result_banner, game::hud::show_result_banner)

@@ -553,9 +553,110 @@ uint32_t goal_records_step(ContextPointer context) {
     return tail_call_game<uint32_t>(kAddEvent, 1u, index, 0u);
 }
 
+namespace {
+
+// The window of the handler table that starts with match_timed_restart_step (the dispatcher of the mode is
+// match_mode_jump_0c0904).
+constexpr uint32_t kTimedRestartSteps = 0x0C13A0E0;
+
+}  // namespace
+
+// match_timed_restart_step: step 0 of the window at 0C13A0E0. Sets the four state bytes to 1, refreshes the panel (in
+// match mode 3, the state's +4), restarts the match, counts statistic 4 for the team of the controller's +0x18 record
+// (byte +8), sets the pair owner's word +0 (0C2E208C) to 8 and the step timer to 360, and runs the window's next
+// step at once (a tail call).
+void timed_restart_step(ContextPointer context) {
+    constexpr uint32_t kSetStateBytes = 0x0C0C85FA;      // match_set_state_bytes(a, b, c, d)
+    constexpr uint32_t kUpdatePanel = 0x0C09AACE;        // hud_update_panel(value)
+    constexpr uint32_t kSetupRestart = 0x0C0C816E;       // match_setup_restart()
+    constexpr uint32_t kTeamStatInc04 = 0x0C0E88FE;      // team_stat_inc_04(team)
+    constexpr uint32_t kPairOwner = 0x0C2E208C;          // word: the record the levels are kept for (levels.cpp)
+    constexpr uint32_t kFlaggedState = 0x18, kFlaggedTeam = 8;
+    constexpr uint32_t kOwnerState = 8;
+    constexpr int32_t kTimer = 360;
+    uint32_t next;
+    {
+        GuestFrame frame(4);    // saved pr
+        call_game(kSetStateBytes, 1, 1, 1, 1);
+        if (load<int16_t>(match_state(context) + kStateMode) == kMainMode) {
+            call_game(kUpdatePanel, load<uint32_t>(kPanelValue));
+        }
+        call_game(kSetupRestart);
+        call_game(kTeamStatInc04, load<uint8_t>(load<uint32_t>(context.address + kFlaggedState) + kFlaggedTeam));
+        store<uint32_t>(load<uint32_t>(kPairOwner), kOwnerState);
+        store<int32_t>(match_state(context) + kStateTimer, kTimer);
+        const uint32_t step = match_state(context) + kStateStep;
+        store<int16_t>(step, static_cast<int16_t>(load<int16_t>(step) + 1));
+        const int32_t index = load<int16_t>(match_state(context) + kStateStep);
+        next = load<uint32_t>(kTimedRestartSteps + 4 * static_cast<uint32_t>(index));
+    }
+    tail_call_game(next);
+}
+
+// match_timed_restart_wait_step: step 1 of the window at 0C13A0E0. The player concerned is the match object whose index
+// is the word +792 of the record the controller's +0x18 record points at (its word +120 non-zero hides the minute
+// marker); his halfword +68 picks a record of the controller's +0x38 table. Shows the minute marker for the team (+0x18
+// record's byte +8) and the step timer; when that record's byte +16 is 16, moves to phase 2, sets the flags pair (1,
+// 78) of the controller's +0x1C record and clears the player card and the stat boxes. Then the step timer counts down
+// to -60 (only while it is positive or the word at the controller's +0x10 record is non-zero, otherwise the step ends
+// at once); at the end the player's slot record (+3328) gets byte +23 = 2 and player_refresh_slot_table(slot, 5)
+// runs as a tail call.
+void timed_restart_wait_step(ContextPointer context) {
+    constexpr uint32_t kDrawMinuteMarker = 0x0C0EA90C;   // hud_draw_minute_marker(team, frames)
+    constexpr uint32_t kSetFlagsPair = 0x0C078BA8;       // player_set_flags_pair(record, flag, value)
+    constexpr uint32_t kClearPlayerCard = 0x0C0EAA64;    // hud_clear_player_card()
+    constexpr uint32_t kClearStatBoxes = 0x0C0EA7D4;     // hud_clear_stat_boxes()
+    constexpr uint32_t kRefreshSlotTable = 0x0C0E7654;   // player_refresh_slot_table(slot, kind)
+    constexpr uint32_t kFlaggedState = 0x18, kFlaggedTeam = 8;
+    constexpr uint32_t kActionState = 0x10, kFlagsRecord = 0x1C, kKindTable = 0x38, kObjects = 196;
+    constexpr uint32_t kPlayerIndex = 792, kMarkerHidden = 120;   // words of the +0x18 record's own record
+    constexpr uint32_t kObjectKind = 68, kObjectSlotRecord = 3328;
+    constexpr uint32_t kKindByte = 16;
+    constexpr uint8_t kKindLeavesPlay = 16;
+    constexpr uint32_t kPhase = 2, kFlag = 1, kFlagValue = 78;
+    constexpr uint32_t kSlotByte23 = 23;
+    constexpr uint8_t kSlotByte23Value = 2;
+    constexpr uint32_t kRefreshKind = 5;
+    constexpr int32_t kTimerEnd = -60;
+    const uint32_t holder = load<uint32_t>(load<uint32_t>(context.address + kFlaggedState));
+    const auto player_object = [&] {
+        return load<uint32_t>(context.address + kObjects + 4 * load<uint32_t>(holder + kPlayerIndex));
+    };
+    uint32_t slot;
+    {
+        // Saved r13, pr and a local (the kind record).
+        GuestFrame frame(12);
+        const int32_t kind = load<int16_t>(player_object() + kObjectKind);
+        const uint32_t kindRecord = load<uint32_t>(load<uint32_t>(context.address + kKindTable) + 4 * kind);
+        if (load<uint32_t>(holder + kMarkerHidden) == 0) {
+            const int32_t team = load<int8_t>(load<uint32_t>(context.address + kFlaggedState) + kFlaggedTeam);
+            call_game(kDrawMinuteMarker, team, load<uint32_t>(match_state(context) + kStateTimer));
+        }
+        if (load<uint8_t>(kindRecord + kKindByte) == kKindLeavesPlay) {
+            call_game(kSetPhase, kPhase);
+            call_game(kSetFlagsPair, load<uint32_t>(context.address + kFlagsRecord), kFlag, kFlagValue);
+            call_game(kClearPlayerCard);
+            call_game(kClearStatBoxes);
+        }
+        const uint32_t state = match_state(context);
+        const bool counting = load<int32_t>(state + kStateTimer) > 0 ||
+                              load<uint32_t>(load<uint32_t>(context.address + kActionState)) != 0;
+        if (counting) {
+            const int32_t timer = load<int32_t>(state + kStateTimer);
+            store<int32_t>(state + kStateTimer, timer - 1);
+            if (timer > kTimerEnd) return;
+        }
+        slot = load<uint32_t>(player_object() + kObjectSlotRecord);
+        store<uint8_t>(slot + kSlotByte23, kSlotByte23Value);
+    }
+    tail_call_game(kRefreshSlotTable, slot, kRefreshKind);
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0BF05C, match_restart_step, game::match::restart_step)
 VS2_GAME_FUNCTION(0x0C0C0432, match_pair_decision_step, game::match::decision_step)
 VS2_GAME_FUNCTION(0x0C0C0E20, match_goal_step, game::match::goal_step)
 VS2_GAME_FUNCTION(0x0C0C2110, match_goal_records_step, game::match::goal_records_step)
+VS2_GAME_FUNCTION(0x0C0C0920, match_timed_restart_step, game::match::timed_restart_step)
+VS2_GAME_FUNCTION(0x0C0C09AC, match_timed_restart_wait_step, game::match::timed_restart_wait_step)

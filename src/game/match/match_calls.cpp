@@ -176,9 +176,14 @@ void dispatch_state(ContextPointer context) {
     constexpr uint32_t kKickoffCheck = 0x0C09A794, kFinish = 0x0C0ABCF4;
     constexpr int16_t kKickoffField = 3;
     const MatchContext controller(context);
-    const int32_t state = load<int16_t>(controller.match_state() + kStateOffset);
-    call_game(load<uint32_t>(kHandlers + 4 * static_cast<uint32_t>(state)), context);
-    if (load<int16_t>(controller.match_state() + kFieldOffset) == kKickoffField) call_game(kKickoffCheck, context);
+    {
+        // The saved return address: handlers keep addresses of their own stack locals in game records, so they
+        // must run at the original's stack depth.
+        GuestFrame frame(4);
+        const int32_t state = load<int16_t>(controller.match_state() + kStateOffset);
+        call_game(load<uint32_t>(kHandlers + 4 * static_cast<uint32_t>(state)), context);
+        if (load<int16_t>(controller.match_state() + kFieldOffset) == kKickoffField) call_game(kKickoffCheck, context);
+    }
     tail_call_game(kFinish, context);
 }
 
@@ -247,6 +252,56 @@ void send_event_message(uint32_t record) {
     if (message != 0) call_game(kPlaySoundEffect, message);
 }
 
+// match_mode_jump_0c0904 (entry 4 of the mode table at 0C13A040): runs the current step of the window at 0C13A0E0 (the
+// s16 at +0x14 of the match state), then the golden-goal check and, as a tail call, 0C0767FA.
+void mode_jump_golden_goal(ContextPointer context) {
+    constexpr uint32_t kHandlerTable = 0x0C13A0E0, kPhaseOffset = 0x14;
+    constexpr uint32_t kCheckGoldenGoal = 0x0C0C7CC0;   // match_check_golden_goal()
+    constexpr uint32_t kAfterHandler = 0x0C0767FA;
+    {
+        GuestFrame frame(4);    // saved pr
+        const int32_t phase = load<int16_t>(MatchContext(context).match_state() + kPhaseOffset);
+        call_game(load<uint32_t>(kHandlerTable + 4 * static_cast<uint32_t>(phase)));
+        call_game(kCheckGoldenGoal);
+    }
+    tail_call_game(kAfterHandler);
+}
+
+namespace {
+
+// The handler of the current phase from a table of code addresses, for a tail jump.
+uint32_t phase_handler(ContextPointer context, uint32_t table) {
+    const int32_t phase = load<int16_t>(MatchContext(context).match_state() + kPhaseOffset);
+    return load<uint32_t>(table + 4 * static_cast<uint32_t>(phase));
+}
+
+}  // namespace
+
+// match_mode_jump_0c3692, match_mode_jump_0c3a54, match_mode_jump_0c580c (entries of the mode table from 0C13A080):
+// jump to the handler of the current phase in the windows at 0C13A200, 0C13A208 and 0C13A258.
+void mode_jump_0c3692(ContextPointer context) { tail_call_game(phase_handler(context, 0x0C13A200)); }
+void mode_jump_0c3a54(ContextPointer context) { tail_call_game(phase_handler(context, 0x0C13A208)); }
+void mode_jump_0c580c(ContextPointer context) { tail_call_game(phase_handler(context, 0x0C13A258)); }
+
+// match_mode_jump_0c61f2 (entry 5 of the mode table at 0C13A040): runs the handler of the current phase in the window
+// at 0C13A26C, then the common routine 0C0767FA as a tail call.
+void mode_jump_0c61f2(ContextPointer context) {
+    {
+        GuestFrame frame(4);    // saved pr
+        call_game(phase_handler(context, 0x0C13A26C));
+    }
+    tail_call_game(kAfterHandler);
+}
+
+// match_mode_jump_0c6c74 (entry 11 of the mode table at 0C13A040): the same with the window at 0C13A294.
+void mode_jump_0c6c74(ContextPointer context) {
+    {
+        GuestFrame frame(4);    // saved pr
+        call_game(phase_handler(context, 0x0C13A294));
+    }
+    tail_call_game(kAfterHandler);
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0E8BD0, hud_clear_layer_flags, game::match::clear_layer_flags)
@@ -282,3 +337,9 @@ VS2_GAME_FUNCTION(0x0C0A7864, menu_substate_call_timer, game::match::substate_ca
 VS2_GAME_FUNCTION(0x0C0BD8FA, match_set_phase_0c0bd8fa, game::match::set_phase)
 VS2_GAME_FUNCTION(0x0C0CB07C, goal_net_reset, game::match::goal_net_reset)
 VS2_GAME_FUNCTION(0x0C0948D8, match_send_event_message, game::match::send_event_message)
+VS2_GAME_FUNCTION(0x0C0C0904, match_mode_jump_0c0904, game::match::mode_jump_golden_goal)
+VS2_GAME_FUNCTION(0x0C0C3692, match_mode_jump_0c3692, game::match::mode_jump_0c3692)
+VS2_GAME_FUNCTION(0x0C0C3A54, match_mode_jump_0c3a54, game::match::mode_jump_0c3a54)
+VS2_GAME_FUNCTION(0x0C0C580C, match_mode_jump_0c580c, game::match::mode_jump_0c580c)
+VS2_GAME_FUNCTION(0x0C0C61F2, match_mode_jump_0c61f2, game::match::mode_jump_0c61f2)
+VS2_GAME_FUNCTION(0x0C0C6C74, match_mode_jump_0c6c74, game::match::mode_jump_0c6c74)

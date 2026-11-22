@@ -16,6 +16,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "libc/runtime.h"
 #include "match_record.h"
 
 namespace vs2::game::match {
@@ -174,6 +175,71 @@ void replay_record_frame(ContextPointer context) {
     }
 }
 
+// replay_copy_goal_record: copies goal record `from` (120 bytes at 0C29E1A0) onto record `to` and the capture frames
+// behind it. The capture data starts at the record's first capture frame (u16 per record at 0C29E170). Records 7..10
+// keep a shorter capture: when one of them is the target and its first event frame (+0) is beyond 176, the copy starts
+// (start - 192) frames later, the record's event frames are moved back by as much, its +0/+6/+8 halfwords become
+// 176, 16 and 146, and leading events before frame 16 are dropped (the rest moved down, the 5-bit event count at
+// +10 decremented). Then 2304 words of capture data are copied when either record is one of 7..10, otherwise
+// 4800. MACL is saved and restored around the products, as the original does.
+void replay_copy_goal_record(int32_t to, int32_t from) {
+    constexpr uint32_t kRecordAddress = 0x0C0D1B8C;     // replay_record_address(kind, frame)
+    constexpr uint32_t kGoalRecords = 0x0C29E1A0, kGoalRecordSize = 120;
+    constexpr uint32_t kCaptureStarts = 0x0C29E170;     // u16 per goal record
+    constexpr uint32_t kBallKind = 0;
+    constexpr int32_t kFirstShortRecord = 7, kShortRecordsEnd = 11;
+    constexpr uint32_t kFirstFrame = 0, kHalf6 = 6, kHalf8 = 8, kEventCountByte = 10, kEvents = 24, kEventSize = 12;
+    constexpr uint32_t kEventCountField = 2821;          // bitfield of the halfword at +10: offset 11, width 5
+    constexpr int32_t kShortStart = 176, kShortShift = 192;
+    constexpr int16_t kShortHalf6 = 16;
+    constexpr uint32_t kHalf8Offset = 65506;             // +8 = +0 - 30
+    constexpr int16_t kFirstKeptFrame = 16;
+    constexpr uint32_t kShortWords = 2304, kLongWords = 4800;
+    const auto is_short = [](int32_t record) { return record >= kFirstShortRecord && record < kShortRecordsEnd; };
+    const auto capture_start = [](int32_t record) {
+        return static_cast<uint32_t>(load<uint16_t>(kCaptureStarts + 2 * static_cast<uint32_t>(record)));
+    };
+    const auto event_count = [](uint32_t record) { return load<int8_t>(record + kEventCountByte) & 0x1F; };
+    const SavedMacl savedMacl;
+    // Saved r8..r13, pr, MACL and 12 bytes of locals.
+    GuestFrame frame(44);
+    const uint32_t target = kGoalRecords + multiply_32(kGoalRecordSize, static_cast<uint32_t>(to));
+    const uint32_t source = kGoalRecords + multiply_32(kGoalRecordSize, static_cast<uint32_t>(from));
+    copy_words_unrolled(target, source, kGoalRecordSize);
+    uint32_t captureSource = call_game<uint32_t>(kRecordAddress, kBallKind, capture_start(from));
+    bool shortCopy = false;
+    if (is_short(to)) {
+        shortCopy = true;
+        const int32_t start = load<uint16_t>(target + kFirstFrame);
+        const uint32_t shift = static_cast<uint32_t>(start - kShortShift);
+        if (start > kShortStart) {
+            captureSource = call_game<uint32_t>(kRecordAddress, kBallKind, capture_start(from) + shift);
+            store<int16_t>(target + kHalf6, kShortHalf6);
+            store<int16_t>(target + kFirstFrame, static_cast<int16_t>(kShortStart));
+            store<int16_t>(target + kHalf8, static_cast<int16_t>(
+                static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(target + kFirstFrame))) + kHalf8Offset));
+            for (int32_t event = 0; event < event_count(target); ++event) {
+                const uint32_t entry = target + kEvents + kEventSize * static_cast<uint32_t>(event);
+                store<int16_t>(entry, static_cast<int16_t>(static_cast<uint32_t>(load<int16_t>(entry)) - shift));
+            }
+            while (load<int16_t>(target + kEvents) < kFirstKeptFrame) {
+                for (int32_t event = 0; event < event_count(target) - 1; ++event) {
+                    const uint32_t entry = target + kEvents + kEventSize * static_cast<uint32_t>(event);
+                    copy_struct_words(entry, entry + kEventSize, kEventSize);
+                }
+                bitfield_store_u16(target + kEventCountByte, kEventCountField,
+                                   static_cast<uint32_t>(event_count(target) - 1));
+            }
+        }
+    }
+    const uint32_t captureTarget = call_game<uint32_t>(kRecordAddress, kBallKind, capture_start(to));
+    if (is_short(from)) shortCopy = true;
+    const uint32_t words = shortCopy ? kShortWords : kLongWords;
+    for (uint32_t word = 0; word < words; ++word) {
+        store<uint32_t>(captureTarget + 4 * word, load<uint32_t>(captureSource + 4 * word));
+    }
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0CDAF6, replay_reset, game::match::replay_reset)
@@ -182,3 +248,4 @@ VS2_GAME_FUNCTION(0x0C0CDB64, replay_begin, game::match::replay_begin)
 VS2_GAME_FUNCTION(0x0C0D77C4, replay_note_touch, game::match::replay_note_touch)
 VS2_GAME_FUNCTION(0x0C0D77DE, replay_commit_note, game::match::replay_commit_note)
 VS2_GAME_FUNCTION(0x0C0CDBAC, replay_record_frame, game::match::replay_record_frame)
+VS2_GAME_FUNCTION(0x0C0D1C1A, replay_copy_goal_record, game::match::replay_copy_goal_record)

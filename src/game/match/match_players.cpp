@@ -576,6 +576,15 @@ int32_t player_rating(ContextPointer context, uint32_t player) {
     return clamped > kHighest ? kHighest : clamped;
 }
 
+// player_set_default_heading_window: opens the heading window of `record` symmetrically: the lower bound (s16 +0x42) to
+// -1820 and the upper bound (s16 +0x40) to +1820 (about 10 degrees in 1/65536 turns; see team_fit_heading_window).
+void set_default_heading_window(uint32_t record) {
+    constexpr uint32_t kRecordUpper = 0x40, kRecordLower = 0x42;     // s16
+    constexpr int16_t kHalfWindow = 1820;
+    store<int16_t>(record + kRecordLower, -kHalfWindow);
+    store<int16_t>(record + kRecordUpper, kHalfWindow);
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0E1AA0, team_find_nearest_member, game::match::team_find_nearest_member)
@@ -597,3 +606,4 @@ VS2_GAME_FUNCTION(0x0C0E3584, player_ease_heading_to_point, game::match::heading
 VS2_GAME_FUNCTION(0x0C0FF1A8, match_ball_zone_update, game::match::ball_zone_update)
 VS2_GAME_FUNCTION(0x0C0B59EA, match_reset_player_side_blocks, game::match::reset_player_side_blocks)
 VS2_GAME_FUNCTION(0x0C0F7D46, match_player_rating, game::match::player_rating)
+VS2_GAME_FUNCTION(0x0C0F0C4A, player_set_default_heading_window, game::match::set_default_heading_window)

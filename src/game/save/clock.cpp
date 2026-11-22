@@ -25,6 +25,7 @@ constexpr uint32_t kRtcReadRaw = 0x0C023BB4;     // writes one raw clock value t
 constexpr uint32_t kRtcReadStable = 0x0C023AD0;
 constexpr uint32_t kRtcReadConsensus = 0x0C023B48;
 constexpr uint32_t kSecondsToDate = 0x0C023990;  // (seconds, output date record)
+constexpr uint32_t kWeekdayFormula = 0x0C023C08; // (year, month, day): 0..6
 constexpr uint32_t kMoonAgeDays = 0x0C023C44;    // (date record): the moon's age in days, stored at +8
 constexpr uint32_t kDateOffsetWeekday = 7;
 constexpr uint32_t kDateOffsetMoonAge = 8;
@@ -188,6 +189,84 @@ void rtc_date_to_seconds(uint32_t date_address, uint32_t seconds_out) {
     store<uint32_t>(seconds_out, seconds);
 }
 
+// Starts the clock service: takes a confirmed reading as the last clock value, clears the read flags, runs one tick
+// and registers the tick as a callback of interrupt event 0x900 with priority 92 (its handle is kept at 0C1AB6B8).
+// Returns 0.
+int32_t rtc_init() {
+    constexpr uint32_t kTickHandle = 0x0C1AB6B8;
+    constexpr uint32_t kRtcTick = 0x0C0237DC;
+    constexpr uint32_t kEnableIrqSource = 0x0C0222D0;   // irq_enable_source(event, function, priority, argument)
+    constexpr int16_t kTickEvent = 0x900;
+    constexpr uint32_t kTickPriority = 92;
+    GuestFrame frame(4);   // return address
+    store<uint32_t>(kRtcLastSeconds, call_game<uint32_t>(kRtcReadConsensus));
+    store<uint32_t>(kRtcFlags, 0);
+    call_game(kRtcTick);
+    store<uint32_t>(kTickHandle, call_game<uint32_t>(kEnableIrqSource, kTickEvent, kRtcTick, kTickPriority, 0u));
+    return 0;
+}
+
+// Converts a clock value in seconds since 1950-01-01 into the date record: year, month, day, hour, minute, second,
+// weekday (+7) and the moon's age (+8). The year comes from whole 365-day years less one day per elapsed leap
+// year (every fourth year from 1952), stepping back a year when that runs past the year's start. The month search
+// in a leap year compares the day with the table plus one from March on, and a leap-year day after February is
+// then taken back by one - the original's own way of placing February 29th.
+void rtc_seconds_to_date(uint32_t seconds, uint32_t date_address) {
+    constexpr uint32_t kDaysBeforeMonthTable = 0x0C129B28;   // the same 12 words as kDaysBeforeMonth, copied
+    constexpr uint32_t kSecondsPerMinuteU = 60, kMinutesPerHourU = 60, kHoursPerDay = 24, kMonths = 12;
+    constexpr uint32_t kYear = 0, kMonth = 2, kDay = 3, kHour = 4, kMinute = 5, kSecond = 6;
+    GuestFrame frame(4 + 4 + kDaysBeforeMonthBytes);   // r14, return address and the table copy
+    const uint32_t daysBefore = frame[0];
+    copy_struct_words(daysBefore, kDaysBeforeMonthTable, kDaysBeforeMonthBytes);
+    const auto days_before = [daysBefore](uint32_t month) { return load<uint32_t>(daysBefore + 4 * month); };
+    const auto leap_year = [date_address] { return game_mod(load<uint16_t>(date_address + kYear), 4) == 0; };
+
+    // The divisions are made in this order with the runtime's division ladders (they leave the status bits).
+    store<uint8_t>(date_address + kSecond, static_cast<uint8_t>(game_umod(seconds, kSecondsPerMinuteU)));
+    uint32_t value = game_udiv(seconds, kSecondsPerMinuteU);
+    store<uint8_t>(date_address + kMinute, static_cast<uint8_t>(game_umod(value, kMinutesPerHourU)));
+    value = game_udiv(value, kMinutesPerHourU);
+    store<uint8_t>(date_address + kHour, static_cast<uint8_t>(game_umod(value, kHoursPerDay)));
+    const uint32_t days = game_udiv(value, kHoursPerDay);
+    const uint32_t years = game_udiv(days, kDaysPerYear);
+    uint32_t dayOfYear = game_umod(days, kDaysPerYear);
+
+    const uint32_t leapDays = (years + 1) >> 2;
+    if (leapDays > dayOfYear) {
+        dayOfYear += kDaysPerYear - leapDays;
+        store<uint16_t>(date_address + kYear, static_cast<uint16_t>(years + kEpochYear - 1));
+        if (leap_year()) ++dayOfYear;
+    } else {
+        dayOfYear -= leapDays;
+        store<uint16_t>(date_address + kYear, static_cast<uint16_t>(years + kEpochYear));
+    }
+
+    uint32_t month = 1;
+    if (leap_year()) {
+        if (dayOfYear >= days_before(1)) {
+            for (month = 2; month < kMonths; ++month) {
+                if (dayOfYear < days_before(month) + 1) break;
+            }
+        }
+    } else {
+        for (; month < kMonths; ++month) {
+            if (dayOfYear < days_before(month)) break;
+        }
+    }
+    store<uint8_t>(date_address + kMonth, static_cast<uint8_t>(month));
+    store<uint8_t>(date_address + kDay, static_cast<uint8_t>(dayOfYear - days_before(month - 1) + 1));
+    if (leap_year() && load<uint8_t>(date_address + kMonth) > static_cast<uint32_t>(kFebruary)) {
+        store<int8_t>(date_address + kDay, static_cast<int8_t>(load<int8_t>(date_address + kDay) - 1));
+    }
+
+    const int16_t year = load<int16_t>(date_address + kYear);
+    const int8_t month8 = load<int8_t>(date_address + kMonth), day8 = load<int8_t>(date_address + kDay);
+    const uint32_t weekday = call_game<uint32_t>(kWeekdayFormula, year, month8, day8);
+    store<uint8_t>(date_address + kDateOffsetWeekday, static_cast<uint8_t>(weekday));
+    const uint32_t moonAge = call_game<uint32_t>(kMoonAgeDays, date_address);
+    store<uint8_t>(date_address + kDateOffsetMoonAge, static_cast<uint8_t>(moonAge));
+}
+
 // The moon's age in whole days (0..29) on a date: the time since the reference new moon, folded into one synodic
 // month (counted backwards for dates before it).
 uint32_t rtc_moon_age_days(uint32_t date) {
@@ -229,6 +308,8 @@ void rtc_read_date_bcd(uint32_t output, uint32_t date_address) {
 VS2_GAME_FUNCTION(0x0C023AD0, rtc_read_stable, game::save::rtc_read_stable)
 VS2_GAME_FUNCTION(0x0C0237DC, rtc_tick_isr, game::save::rtc_tick)
 VS2_GAME_FUNCTION(0x0C023C08, rtc_weekday_formula, game::save::rtc_weekday_formula)
+VS2_GAME_FUNCTION(0x0C0237A4, rtc_init, game::save::rtc_init)
+VS2_GAME_FUNCTION(0x0C023990, rtc_seconds_to_date, game::save::rtc_seconds_to_date)
 VS2_GAME_FUNCTION(0x0C023806, rtc_get_datetime, game::save::rtc_get_datetime)
 VS2_GAME_FUNCTION(0x0C036522, rtc_decode_year, game::save::rtc_decode_date)
 VS2_GAME_FUNCTION(0x0C036484, rtc_bcd_to_dec, game::save::bcd_to_decimal)

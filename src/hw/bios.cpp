@@ -268,8 +268,9 @@ static void hle_misc(Sh4Ctx* c) {
 }
 
 void bios_call(Sh4Ctx* c, uint32_t pc) {
-    extern uint64_t g_hwAccesses;
-    ++g_hwAccesses;   // BIOS state lives outside game memory: not replayable by the rewrite checker
+    extern uint64_t g_hwAccesses, g_hwOpaqueAccesses;
+    ++g_hwAccesses;
+    ++g_hwOpaqueAccesses;   // BIOS state lives outside game memory: not replayable by the rewrite checker
     const int id = (int)(((pc - kHleBase) & 0x1FFFFFFF) / 16);
     if (g_logLevel >= 3 || (g_logLevel >= 1 && !(id == HLE_GD && (c->r[7] == 1 || c->r[7] == 2))))
         std::fprintf(stderr, "[bios] vec=%d r4=%08x r5=%08x r6=%08x r7=%08x pr=%08x\n", id, c->r[4], c->r[5], c->r[6], c->r[7], c->pr);

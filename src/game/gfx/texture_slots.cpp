@@ -114,6 +114,60 @@ void tex_slots_setup(uint32_t table, int32_t count) {
     }
 }
 
+// Loads a texture into slot `slot`: allocates its video memory from the texture header (format halfwords +0/+2,
+// size word +4; the allocator's status, 0 for success, goes to the slot's +40) and on success passes the data to
+// kmLoadTexture - unless the optional source hook at 0C18A608 (nothing in the game installs one) supplies other
+// data for the header. Counts every call in kSlotCounterB. Returns 1 when the allocation failed, else 0.
+int32_t tex_load_slot(uint32_t header, uint32_t slot, uint32_t data) {
+    constexpr uint32_t kFrameBytes = 24;   // r14, r13, pr, macl and two locals
+    constexpr uint32_t kAllocByFormat = 0x0C04D28C;   // tex_alloc_by_format(slot, format, kind, size): status
+    constexpr uint32_t kLoadTexture = 0x0C04D4DA;     // kmLoadTexture(slot, data, 0, 0)
+    constexpr uint32_t kSourceHook = 0x0C18A608;      // word: optional hook(header) -> replacement data or 0
+    constexpr uint32_t kHeaderFormat = 0, kHeaderKind = 2, kHeaderSize = 4;
+    SavedMacl savedMacl;   // the original pushes MACL around its multiplication
+    GuestFrame frame(kFrameBytes);
+    const uint32_t slotOffset = multiply_32(slot, kSlotStride);
+    const uint32_t entry = load<uint32_t>(kSlotTablePointer) + slotOffset;
+    store<uint32_t>(kSlotCounterB, load<uint32_t>(kSlotCounterB) + 1);
+    const int16_t format = load<int16_t>(header + kHeaderFormat), kind = load<int16_t>(header + kHeaderKind);
+    const uint32_t size = load<uint32_t>(header + kHeaderSize);
+    const uint32_t status = call_game<uint32_t>(kAllocByFormat, entry, format, kind, size);
+    store<uint32_t>(entry + kSlotFieldA, status);
+    if (status != 0) return 1;
+
+    const uint32_t hook = load<uint32_t>(kSourceHook);
+    if (hook != 0) {
+        const uint32_t replacement = call_game<uint32_t>(hook, header);
+        if (replacement != 0) data = replacement;
+    }
+    call_game(kLoadTexture, load<uint32_t>(kSlotTablePointer) + slotOffset, data, 0u, 0u);
+    return 0;
+}
+
+// Builds a slot's two attribute words from its size, format and flags, in the layout of the PVR's polygon words:
+// +48 gets the size codes as the TSP word's low six bits (width code << 3 | height code), +52 the texture
+// control word - mip-mapped (flag bit 0 -> bit 31), VQ compressed (flag bit 3 -> bit 30), the pixel format bits
+// 27..29 of +8, non-twiddled scan order (bit 26, set when flag bit 2 is clear), stride select (flag bit 4 -> bit 25)
+// and the texture address in 8-byte units.
+void tex_slot_compute_regs(uint32_t slot) {
+    constexpr uint32_t kFormat = 8, kWidth = 12, kHeight = 16, kFlags = 24, kTextureAddress = 28;
+    constexpr uint32_t kFlagMipmap = 1, kFlagTwiddled = 4, kFlagVq = 8, kFlagStride = 16;
+    constexpr uint32_t kPixelFormatBits = 0x38000000;
+    // A size that is not a power of two 8..1024 passes through unchanged; the shift keeps whatever it brings.
+    const uint32_t widthCode = static_cast<uint32_t>(tex_size_to_code(load<uint32_t>(slot + kWidth)));
+    const uint32_t heightCode = static_cast<uint32_t>(tex_size_to_code(load<uint32_t>(slot + kHeight)));
+    store<uint32_t>(slot + kSlotAttrLow, (widthCode << 3) | heightCode);
+
+    const uint32_t flags = load<uint32_t>(slot + kFlags);
+    uint32_t control = (flags & kFlagMipmap) << 31;
+    control |= (flags & kFlagVq) << 27;
+    control |= load<uint32_t>(slot + kFormat) & kPixelFormatBits;
+    control |= (~flags & kFlagTwiddled) << 24;
+    control |= (flags & kFlagStride) << 21;
+    control |= load<uint32_t>(slot + kTextureAddress) >> 3;
+    store<uint32_t>(slot + kSlotAttrHigh, control);
+}
+
 // Same merge as tex_get_slot_attr, but from the default attribute block, and
 // the high word keeps its upper 5 bits.
 void tex_apply_default_attr(uint32_t descriptor) {
@@ -148,9 +202,11 @@ void tex_set_alloc_context(uint32_t context) { store<uint32_t>(kTextureAllocCont
 VS2_GAME_FUNCTION(0x0C0250D0, tex_set_active_bank, game::gfx::tex_set_active_bank)
 VS2_GAME_FUNCTION(0x0C025230, tex_alloc_index, game::gfx::tex_alloc_index)
 VS2_GAME_FUNCTION(0x0C0252B0, tex_free_index, game::gfx::tex_free_index)
+VS2_GAME_FUNCTION(0x0C024F50, tex_load_slot, game::gfx::tex_load_slot)
 VS2_GAME_FUNCTION(0x0C025370, tex_size_to_code, game::gfx::tex_size_to_code)
 VS2_GAME_FUNCTION(0x0C025410, tex_get_slot_attr, game::gfx::tex_get_slot_attr)
 VS2_GAME_FUNCTION(0x0C025440, tex_slots_setup, game::gfx::tex_slots_setup)
+VS2_GAME_FUNCTION(0x0C025470, tex_slot_compute_regs, game::gfx::tex_slot_compute_regs)
 VS2_GAME_FUNCTION(0x0C0255E0, tex_apply_default_attr, game::gfx::tex_apply_default_attr)
 VS2_GAME_FUNCTION(0x0C025630, tex_entry_table_init, game::gfx::tex_entry_table_init)
 VS2_GAME_FUNCTION(0x0C0258D0, tex_set_alloc_context, game::gfx::tex_set_alloc_context)

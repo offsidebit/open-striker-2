@@ -30,13 +30,13 @@ constexpr uint32_t kClass4AfterKind6 = 0x0C0DA1E0;   // goal_event_class4_after_
 constexpr uint32_t kCountPasses = 0x0C0D9D9E;        // goal_count_pass_events(goal)
 constexpr uint32_t kStaysLow = 0x0C0DA0BE;           // goal_event_stays_low(goal, event)
 constexpr uint32_t kShotTestA = 0x0C0DA160;          // sub_0c0da160(goal, shot)
-constexpr uint32_t kFrameTest = 0x0C0DA06A;          // sub_0c0da06a(goal, frame)
+constexpr uint32_t kFrameTest = 0x0C0DA06A;          // goal_conceding_keeper_state_high(goal, frame)
 constexpr uint32_t kRunStartKind = 0x0C0DA23A;       // goal_run_start_kind_check(goal, event)
 constexpr uint32_t kRunPoints = 0x0C0D9EE8;          // goal_score_run_points(goal, from, to, factor)
 constexpr uint32_t kSumSeries = 0x0C0DA2FA;          // math_sum_series(count, step)
 constexpr uint32_t kBuildUp = 0x0C0D8D58;            // goal_score_build_up(goal, points, assist, scorer, shot)
 constexpr uint32_t kClearToScore = 0x0C0ACD7C;       // goal_is_clear_to_score()
-constexpr uint32_t kReplayCommand = 0x0C0D1C1A;      // sub_0c0d1c1a(6, 0)
+constexpr uint32_t kReplayCommand = 0x0C0D1C1A;      // replay_copy_goal_record(6, 0)
 constexpr uint32_t kReplayRecordAddress = 0x0C0D1B8C;   // replay_record_address(kind, frame)
 constexpr uint32_t kCopyWords = 0x0C0F92A4;          // util_copy_words_shift16(source, offset, count)
 constexpr uint32_t kTeamStatAdd = 0x0C0E88A4;        // team_stat_add_10(team, value)
@@ -523,6 +523,26 @@ void goal_evaluate_score(ContextPointer context) {
     call_game(kTeamStatAdd, scoring_side(), points);
 }
 
+// goal_conceding_keeper_state_high: whether, at replay frame `frame` (at least 16), the conceding team's first player
+// (index 11 * the side that did not score) is in a state of 75 or more: the replay frame is read, the player's entry of
+// 0C29DDA4 picks an entry of the controller's object table, and its byte +17 is compared. MACL is saved and restored
+// around the product, as the original does.
+int32_t conceding_keeper_state_high(uint32_t goal, int32_t frame, ContextPointer context) {
+    constexpr uint32_t kReplayObjectIndices = 0x0C29DDA4;   // u32 object table index per player
+    constexpr int32_t kFirstFrame = 16;
+    constexpr uint8_t kHighState = 75;
+    const SavedMacl savedMacl;
+    // Saved r13, pr, MACL and a local.
+    GuestFrame stack(16);
+    const uint32_t scoringSide = bitfield_extract_s16(goal + kScoringSideField, kScoringSideBits);
+    const uint32_t keeper = multiply_32(kPlayersPerTeam, 1 - scoringSide);
+    call_game(kReadPlayerFrame, frame >= kFirstFrame ? frame : kFirstFrame, 0);
+    const uint32_t objectIndex = load<uint32_t>(kReplayObjectIndices + 4 * keeper);
+    const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kObjectTable) + 4 * objectIndex);
+    return load<uint8_t>(object + kObjectState17) >= kHighState ? 1 : 0;
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0D7848, goal_evaluate_score, game::match::goal_evaluate_score)
+VS2_GAME_FUNCTION(0x0C0DA06A, goal_conceding_keeper_state_high, game::match::conceding_keeper_state_high)

@@ -139,7 +139,22 @@ void draw_side_rows(uint32_t x, uint32_t firstY, uint32_t secondY) {
     tail_call_game(kDrawSideRow, x, secondY & 0xFF, kSecondSide, kStyle);
 }
 
+// hud_draw_side_rows_styled: the same with a style: side 0 at `firstY`, side 1 at the low byte of `secondY`, both in
+// `style` (as a signed byte).
+void draw_side_rows_styled(uint32_t x, uint32_t firstY, uint32_t secondY, uint32_t style) {
+    constexpr uint32_t kDrawSideRow = 0x0C0E9556;     // hud_draw_side_row(x, y, side, style)
+    constexpr uint32_t kFirstSide = 0, kSecondSide = 1;
+    const int32_t rowStyle = static_cast<int8_t>(style);
+    {
+        // Saved pr and three locals.
+        GuestFrame frame(16);
+        call_game(kDrawSideRow, x, firstY, kFirstSide, rowStyle);
+    }
+    tail_call_game(kDrawSideRow, x, secondY & 0xFF, kSecondSide, rowStyle);
+}
+
 }  // namespace vs2::game::hud
 
 VS2_GAME_FUNCTION(0x0C0E9556, hud_draw_side_row, game::hud::draw_side_row)
 VS2_GAME_FUNCTION(0x0C0E97CA, hud_draw_side_rows, game::hud::draw_side_rows)
+VS2_GAME_FUNCTION(0x0C0E97EE, hud_draw_side_rows_styled, game::hud::draw_side_rows_styled)

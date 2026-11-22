@@ -42,6 +42,36 @@ void maple_vblank_handler() {
     call_game(callback, 0, kCallbackSecondArgument, counters.vblanks(), 0);
 }
 
+// Per-vblank work of the Maple driver, run from the interrupt with interrupts masked (it raises SR.IMASK to 15 and
+// leaves it there; the exception return restores SR). While the last frame's DMA is still flagged in flight
+// (0C1B1F4C) it only clears the flag and counts a skipped vblank (0C1B1F50). Otherwise it counts a serviced vblank
+// (counters +12), polls the driver, starts the next frame's DMA and calls every non-null entry of the 32-word
+// callback table at 0C1B19D8 (each word is read twice, as in the original).
+void sys_run_vblank_callbacks() {
+    constexpr uint32_t kFrameInFlight = 0x0C1B1F4C, kFramesSkipped = 0x0C1B1F50;
+    constexpr uint32_t kServicedVblanks = kCounters + 12;
+    constexpr uint32_t kServicePoll = 0x0C030EEC;       // maple_service_poll
+    constexpr uint32_t kStartFrameDma = 0x0C03096A;     // maple_dma_start_frame
+    constexpr uint32_t kCallbackTable = 0x0C1B19D8;
+    constexpr uint32_t kCallbackCount = 32;
+    constexpr uint32_t kImaskBits = 0xF0;
+    GuestFrame frame(24);   // r10..r14 and pr
+    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kImaskBits) | kImaskBits);
+    if (load<uint32_t>(kFrameInFlight) != 0) {
+        store<uint32_t>(kFrameInFlight, 0);
+        store<uint32_t>(kFramesSkipped, load<uint32_t>(kFramesSkipped) + 1);
+        return;
+    }
+    store<uint32_t>(kServicedVblanks, load<uint32_t>(kServicedVblanks) + 1);
+    call_game(kServicePoll);
+    call_game(kStartFrameDma);
+    for (uint32_t i = 0; i < kCallbackCount; ++i) {
+        const uint32_t entry = kCallbackTable + 4 * i;
+        if (load<uint32_t>(entry) != 0) call_game(load<uint32_t>(entry));
+    }
+}
+
 }  // namespace vs2::game::input
 
 VS2_GAME_FUNCTION(0x0C0308BC, maple_vblank_handler, game::input::maple_vblank_handler)
+VS2_GAME_FUNCTION(0x0C0308FE, sys_run_vblank_callbacks, game::input::sys_run_vblank_callbacks)

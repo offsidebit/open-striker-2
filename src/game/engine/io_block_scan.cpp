@@ -85,6 +85,61 @@ int32_t scan_block_table(uint32_t slot_address) {
     }
 }
 
+// Opens flash partition `partition` (1..4) for the flash manager, with `buffer` as its work buffer: the manager state
+// (0C1C01F0, published through 0C18AB58) gets the partition, its offset and size from the BIOS, the number of
+// 64-byte blocks holding the block bitmap (+24: size / 32768 rounded up) and the last data block (+20), and its
+// request words cleared. The partition's first block must carry the "KATANA_FLASH" header (12 bytes) with the
+// partition number at byte 16 and a format of 0 or 1 at byte 17 (kept at +2). Then the work buffer is filled with
+// 0xFF and the block table scanned. Returns 0 or the scan's error; -7 for a bad partition number, -1 when the
+// header cannot be read, -8 for a bad header.
+int32_t flash_manager_open(int32_t partition, uint32_t buffer) {
+    constexpr uint32_t kStatePointer = 0x0C18AB58, kState = 0x0C1C01F0;
+    constexpr uint32_t kFlashInfo = 0x0C03F350;       // bios_call_index0(partition, &{offset, size})
+    constexpr uint32_t kCompareBytes = 0x0C03F404;    // (a, b, count): 1 when equal
+    constexpr uint32_t kFillErased = 0x0C03F454;      // (destination, count): fills with 0xFF
+    constexpr uint32_t kScanBlockTable = 0x0C03F544;  // io_block_scan_table(state)
+    constexpr uint32_t kHeaderSignature = 0x0C12A8F4; // "KATANA_FLASH____"
+    constexpr uint32_t kSignatureBytes = 12;
+    constexpr uint32_t kPartition = 0, kFormat = 2, kOffset = 4, kSize = 8, kBuffer = 12, kLastBlock = 20;
+    constexpr uint32_t kBitmapBlocks = 24, kRequest = 28, kResult = 32, kCode = 44, kHeaderBlock = 52;
+    constexpr uint32_t kHeaderPartition = 16, kHeaderFormat = 17;
+    constexpr uint32_t kBitmapBytesMinusOne = 32767;   // one 64-byte bitmap block covers 32768 bytes
+    constexpr int32_t kBitmapShift = 15;
+    constexpr int32_t kBadPartition = -7, kReadFailed = -1, kBadHeader = -8;
+    constexpr int32_t kFirstPartition = 1, kPartitionLimit = 5;
+    GuestFrame frame(24);   // r13, r14, pr, the buffer and the BIOS's {offset, size}
+    if (partition < kFirstPartition || partition >= kPartitionLimit) return kBadPartition;
+    const auto state = [] { return load<uint32_t>(kStatePointer); };   // re-read for every access, as the original
+    store<uint32_t>(kStatePointer, kState);
+    const uint32_t info = frame[4];
+    call_game(kFlashInfo, partition, info);
+    store<int16_t>(state() + kPartition, static_cast<int16_t>(partition));
+    store<uint32_t>(state() + kOffset, load<uint32_t>(info));
+    store<uint32_t>(state() + kSize, load<uint32_t>(info + 4));
+    const uint32_t size = load<uint32_t>(state() + kSize);
+    store<int32_t>(state() + kBitmapBlocks, static_cast<int32_t>(size + kBitmapBytesMinusOne) >> kBitmapShift);
+    const int32_t blocks = load<int32_t>(state() + kSize) >> kBlockShift;
+    store<int32_t>(state() + kLastBlock, blocks - load<int32_t>(state() + kBitmapBlocks) - 1);
+    store<uint32_t>(state() + kBuffer, buffer);
+    store<uint32_t>(state() + kRequest, 0);
+    store<uint32_t>(state() + kResult, 0);
+    store<uint32_t>(state() + kCode, 0);
+    const uint32_t headerBlock = state() + kHeaderBlock;
+    if (static_cast<int32_t>(call_game<uint32_t>(kFlashRead, load<uint32_t>(state() + kOffset), headerBlock,
+                                                 kBlockBytes)) == kReadFailed) {
+        return kReadFailed;
+    }
+    const uint32_t header = state() + kHeaderBlock;
+    if (call_game<uint32_t>(kCompareBytes, header, kHeaderSignature, kSignatureBytes) == 0) return kBadHeader;
+    if (load<int8_t>(header + kHeaderPartition) != load<int16_t>(state() + kPartition)) return kBadHeader;
+    store<int16_t>(state() + kFormat, load<int8_t>(header + kHeaderFormat));
+    const int16_t format = load<int16_t>(state() + kFormat);
+    if (format != 0 && format != 1) return kBadHeader;
+    call_game(kFillErased, load<uint32_t>(state() + kBuffer), load<uint32_t>(state() + kSize));
+    return call_game<int32_t>(kScanBlockTable, state());
+}
+
 }  // namespace vs2::game::engine
 
 VS2_GAME_FUNCTION(0x0C03F544, io_block_scan_table, game::engine::scan_block_table)
+VS2_GAME_FUNCTION(0x0C03F864, flash_manager_open, game::engine::flash_manager_open)

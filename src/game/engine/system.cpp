@@ -62,6 +62,60 @@ void callback_table_init() {
     CallbackNode(node).set_next(0);
 }
 
+// Finds the row of the interrupt event table (13 rows of 8 bytes: event id halfword, list index byte at +2,
+// interrupt mask word at +4) whose id equals `event`; 0 when none does.
+uint32_t irq_find_slot(int16_t event) {
+    constexpr uint32_t kEventTable = 0x0C18A510;
+    constexpr uint32_t kEventRows = 13, kEventRowSize = 8;
+    uint32_t row = kEventTable;
+    for (uint32_t i = 0; i < kEventRows; ++i, row += kEventRowSize) {
+        if (load<int16_t>(row) == event) return row;
+    }
+    return 0;
+}
+
+// Runs irq_vsync_init, then records where the second half of the exception vector area starts (VBR + 0x800,
+// read after the init) at 0C1AB690.
+void irq_store_vbr_table_base() {
+    constexpr uint32_t kVsyncInit = 0x0C022278;
+    constexpr uint32_t kVectorTableBase = 0x0C1AB690;
+    constexpr uint32_t kVectorTableOffset = 0x800;
+    GuestFrame frame(4);   // return address
+    call_game(kVsyncInit);
+    store<uint32_t>(kVectorTableBase, g_cpu.vbr + kVectorTableOffset);
+}
+
+// Takes a node from the free list and adds `function(argument)` to callback list `list` with `priority` (0 becomes
+// 1, anything from 0x10000 on 65535). The node goes after the first node whose priority is at least as high, or at
+// the end; into an empty list as its head (a non-empty list never gets a new head). Returns the node's handle
+// word (list << 16 | priority), or 0 when no node is free.
+uint32_t callback_add(uint32_t list, uint32_t function, uint32_t priority, uint32_t argument) {
+    constexpr uint32_t kFunction = 0, kNext = 4, kArgument = 8, kHandle = 12;
+    constexpr uint32_t kPriorityLimit = 0x10000, kMaxPriority = 0xFFFF;
+    const uint32_t node = load<uint32_t>(kCallbackFreeList);
+    if (node == 0) return 0;
+    store<uint32_t>(kCallbackFreeList, load<uint32_t>(node + kNext));
+    if (priority == 0) priority = 1;
+    store<uint32_t>(node + kFunction, function);
+    if (priority >= kPriorityLimit) priority = kMaxPriority;
+    store<uint32_t>(node + kNext, 0);
+    store<uint32_t>(node + kArgument, argument);
+    store<uint32_t>(node + kHandle, list << 16 | priority);
+
+    const uint32_t head = kCallbackHeads + 4 * list;
+    uint32_t after = load<uint32_t>(head);
+    if (after == 0) {
+        store<uint32_t>(head, node);
+    } else {
+        while ((load<uint32_t>(after + kHandle) & 0xFFFF) < priority && load<uint32_t>(after + kNext) != 0) {
+            after = load<uint32_t>(after + kNext);
+        }
+        store<uint32_t>(node + kNext, load<uint32_t>(after + kNext));
+        store<uint32_t>(after + kNext, node);
+    }
+    return load<uint32_t>(node + kHandle);
+}
+
 // Data-cache purge of `count` 32-byte blocks. The recompiled port keeps no
 // cache, so there is nothing to do.
 void cache_purge(uint32_t, uint32_t) {}
@@ -155,6 +209,9 @@ void copy_bytes(uint32_t source, uint32_t destination, int32_t count) {
 }  // namespace vs2::game::engine
 
 VS2_GAME_FUNCTION(0x0C021FD0, util_cb_table_init, game::engine::callback_table_init)
+VS2_GAME_FUNCTION(0x0C02201A, irq_find_slot, game::engine::irq_find_slot)
+VS2_GAME_FUNCTION(0x0C02203A, util_cb_add, game::engine::callback_add)
+VS2_GAME_FUNCTION(0x0C0223C8, irq_store_vbr_table_base, game::engine::irq_store_vbr_table_base)
 VS2_GAME_FUNCTION(0x0C022670, mem_cache_purge, game::engine::cache_purge)
 VS2_GAME_FUNCTION(0x0C0235B8, util_block_count, game::engine::block_count)
 VS2_GAME_FUNCTION(0x0C024E80, mem_pool_init, game::engine::mem_pool_init)

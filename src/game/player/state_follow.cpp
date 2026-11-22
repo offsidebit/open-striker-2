@@ -14,6 +14,7 @@ constexpr uint32_t kSetPosition = 0x0C079B6A;        // player_set_position(play
 constexpr uint32_t kSmoothFollow = 0x0C079968;       // camera_smooth_follow(player, rate)
 constexpr uint32_t kStepTowardTarget = 0x0C079E64;   // player_step_toward_target_limited(player, limit)
 constexpr uint32_t kUpdateMovement = 0x0C079F2C;     // player_update_movement(player)
+constexpr uint32_t kClassifyTarget = 0x0C0794AE;     // camera_classify_target(player); uses the context
 
 constexpr uint32_t kContextWorld = 0x04;         // context word: the world record
 constexpr uint32_t kContextControl = 0x18;       // context word: address of the word holding the control record
@@ -136,6 +137,21 @@ void follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t b
     tail_call_game<void>(kUpdateMovement, self);
 }
 
+// player_follow_target_step @0C0789A0: the camera classifies the player's target, follows it at half rate, the player
+// steps toward its target by at most `limit` and the usual movement update finishes. The limit is kept in a stack slot
+// of the original's frame (two saved words and one local).
+void follow_target_step(uint32_t self, float limit) {
+    {
+        const GuestFrame frame(12);
+        store<float>(frame[0], limit);
+        call_game<void>(kClassifyTarget, self);
+        call_game<void>(kSmoothFollow, self, kFollowRate);
+        call_game<void>(kStepTowardTarget, self, load<float>(frame[0]));
+    }
+    tail_call_game<void>(kUpdateMovement, self);
+}
+
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C0789CC, player_follow_state_step, game::player::follow_state_step)
+VS2_GAME_FUNCTION(0x0C0789A0, player_follow_target_step, game::player::follow_target_step)

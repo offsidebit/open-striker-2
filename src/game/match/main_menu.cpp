@@ -42,6 +42,8 @@ constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(spr
 constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;    // hud_draw_unit_sprite(sprite, x, y, z)
 constexpr uint32_t kDrawCorners = 0x0C0CC788;       // hud_table_draw_corners(kind)
 constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;  // hud_draw_sprite_scaled(sprite, x, y, z, alpha)
+// hud_draw_bordered_panel(centre, edge, border, x, y, width, height, alpha, z)
+constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;
 
 constexpr int32_t kGridColumns = 80;
 constexpr float kColumnWidth = 8.0f;
@@ -342,7 +344,92 @@ void main_menu_select_step(ContextPointer context) {
     }
 }
 
+// The two panels drawn over the menu by its sub-screens (sub_0c0a7110, sub_0c0a74d0): both use the menu's second
+// cursor byte, a bordered panel of sprites 17857 (centre) and 17863 (edges) at opacity 0.95, and the main menu's
+// pulse for the selected entry, scaled by 0.85.
+namespace {
+
+constexpr uint32_t kPanelCentre = 17857, kPanelEdge = 17863;
+constexpr float kPanelBorder = 4.0f;
+constexpr float kPanelOpacity = 0x1.e66666p-1f;     // 0.95
+constexpr float kEntryDepth = 0x1.02ddfcp-9f;       // 0.001975 (0x3B016EFE)
+constexpr float kEntryOpacity = 0x1.b33332p-1f;     // 0.85 as the game stores it (0x3F599999)
+constexpr float kEntrySpacing = 32.0f;
+
+// The opacity of entry `entry`: 0.85, pulsing like the main menu's (|frames % 60 - 30| / 50 + 0.4 times as much)
+// while the second cursor is on it.
+float entry_opacity(ContextPointer context) {
+    constexpr int32_t kPulsePeriod = 60, kPulseMiddle = 30;
+    constexpr float kPulseRange = 50.0f, kPulseFloor = 0x1.999998p-2f;    // 0.4
+    constexpr uint32_t kStateFrames = 0x2C;
+    const int32_t frames = load<int32_t>(MatchContext(context).match_state() + kStateFrames);
+    const float phase = static_cast<float>(game_mod(frames, kPulsePeriod) - kPulseMiddle);
+    return kEntryOpacity * (std::fabs(phase) / kPulseRange + kPulseFloor);
+}
+
+}  // namespace
+
+// menu_draw_three_entry_panel: a panel of three entries, one sprite each (0C192FBE for the selected one, 0C192FB8
+// otherwise, s16 per entry), centred on the grid 32 units apart from y = 260. The panel is as wide as the layout width
+// of sprite 4688 plus two columns, centred one column further left, at y = 252 and 112 high.
+void draw_three_entry_panel(ContextPointer context) {
+    constexpr uint32_t kPanelSizeSprite = 4688;     // its layout width sizes the panel
+    constexpr uint32_t kSelectedSprites = 0x0C192FBE, kPlainSprites = 0x0C192FB8;
+    constexpr float kPanelY = 252.0f, kPanelHeight = 112.0f, kFirstEntryY = 260.0f;
+    constexpr int32_t kEntries = 3;
+    // Saved r8..r13, fr12..fr15 and pr.
+    GuestFrame frame(44);
+    const int32_t panelColumns = static_cast<int32_t>(layout_width(kPanelSizeSprite));
+    const float panelX = static_cast<float>((kGridColumns - panelColumns) / 2 - 1) * kColumnWidth;
+    const float panelWidth = static_cast<float>(panelColumns + 2) * kColumnWidth;
+    call_game(kDrawBorderedPanel, kPanelCentre, kPanelEdge, kPanelBorder, panelX, kPanelY, panelWidth, kPanelHeight,
+              kPanelOpacity, kMenuDepth);
+    float y = kFirstEntryY;
+    for (int32_t entry = 0; entry < kEntries; ++entry, y += kEntrySpacing) {
+        const bool selected = load<int8_t>(kSecondCursor) == entry;
+        const float opacity = selected ? entry_opacity(context) : kEntryOpacity;
+        const uint32_t sprites = selected ? kSelectedSprites : kPlainSprites;
+        const int32_t sprite = load<int16_t>(sprites + 2 * static_cast<uint32_t>(entry));
+        const float x = centred_x(kGridColumns - static_cast<int32_t>(layout_width(static_cast<uint32_t>(sprite))));
+        call_game(kDrawSpriteScaled, sprite, x, y, kEntryDepth, opacity);
+    }
+}
+
+// menu_draw_two_entry_panel: a panel of two entries, each a sprite (0C192FC8 for the selected one, 0C192FC4 otherwise,
+// s16 per entry) followed one column after its layout width by sprite 21056 (selected) or 21045, from y = 296, 32 units
+// apart. The panel is 176 x 80 at y = 288; its x and the entries' x are centred by the layout widths of sprites 4672
+// and 4679 plus one column (the entries 16 units in).
+void draw_two_entry_panel(ContextPointer context) {
+    constexpr uint32_t kFirstSizeSprite = 4672, kSecondSizeSprite = 4679;
+    constexpr uint32_t kSelectedSprites = 0x0C192FC8, kPlainSprites = 0x0C192FC4;
+    constexpr int32_t kSelectedTail = 21056, kPlainTail = 21045;
+    constexpr int32_t kCentreColumn = 38;
+    constexpr float kPanelY = 288.0f, kPanelWidth = 176.0f, kPanelHeight = 80.0f, kFirstEntryY = 296.0f;
+    constexpr float kEntryIndent = 16.0f;
+    constexpr int32_t kEntries = 2;
+    // Saved r8..r13, fr12..fr15, pr and a local (the base opacity).
+    GuestFrame frame(48);
+    const int32_t columns = static_cast<int32_t>(layout_width(kFirstSizeSprite) + layout_width(kSecondSizeSprite)) + 1;
+    const float panelX = static_cast<float>(kCentreColumn - columns / 2) * kColumnWidth;
+    call_game(kDrawBorderedPanel, kPanelCentre, kPanelEdge, kPanelBorder, panelX, kPanelY, kPanelWidth, kPanelHeight,
+              kPanelOpacity, kMenuDepth);
+    const float x = panelX + kEntryIndent;
+    float y = kFirstEntryY;
+    for (int32_t entry = 0; entry < kEntries; ++entry, y += kEntrySpacing) {
+        const bool selected = load<int8_t>(kSecondCursor) == entry;
+        const int32_t tail = selected ? kSelectedTail : kPlainTail;
+        const uint32_t sprites = selected ? kSelectedSprites : kPlainSprites;
+        const int32_t sprite = load<int16_t>(sprites + 2 * static_cast<uint32_t>(entry));
+        const float opacity = selected ? entry_opacity(context) : kEntryOpacity;
+        call_game(kDrawSpriteScaled, sprite, x, y, kEntryDepth, opacity);
+        const int32_t width = static_cast<int32_t>(layout_width(static_cast<uint32_t>(sprite)) + 1);
+        call_game(kDrawSpriteScaled, tail, kColumnWidth * static_cast<float>(width) + x, y, kEntryDepth, opacity);
+    }
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0A79D8, menu_main_draw, game::match::draw_main_menu)
 VS2_GAME_FUNCTION(0x0C0A7C64, menu_main_select_step, game::match::main_menu_select_step)
+VS2_GAME_FUNCTION(0x0C0A6CEC, menu_draw_three_entry_panel, game::match::draw_three_entry_panel)
+VS2_GAME_FUNCTION(0x0C0A6E3C, menu_draw_two_entry_panel, game::match::draw_two_entry_panel)

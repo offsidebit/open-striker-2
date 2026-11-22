@@ -356,6 +356,79 @@ void team_dispatch_by_mode(ContextPointer context, uint32_t selection, uint32_t 
     }
 }
 
+// ball_request_indexed_action: requests (ball_set_action_request, a tail call) for `owner` one of five action tables,
+// chosen by `index` % 5 (the caller passes the owner's word +8): 0C139680, 0C1396A0, 0C1396C0, 0C139880 or 0C1396E0,
+// each with the arguments 0 and 6. A negative remainder requests nothing.
+void request_indexed_action(int32_t index, uint32_t owner) {
+    constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;   // ball_set_action_request(owner, table, a, b)
+    constexpr uint32_t kTables[] = {0x0C139680, 0x0C1396A0, 0x0C1396C0, 0x0C139880, 0x0C1396E0};
+    constexpr int32_t kTableCount = 5;
+    constexpr uint32_t kRequestA = 0, kRequestB = 6;
+    const int32_t choice = game_mod(index, kTableCount);
+    if (choice < 0 || choice >= kTableCount) return;
+    tail_call_game(kSetActionRequest, owner, kTables[choice], kRequestA, kRequestB);
+}
+
+// match_pair_for_duel: pairs the match objects `first` and `second` (indices into the controller's object table) for a
+// duel. The heading from the second to the first ((x, z) at +1136/+1144, through the context's direction routine)
+// and the midpoint of the two go to both players' AI slot records (object +3328): the second gets the heading, the
+// first the opposite heading (+0x8000), both the midpoint (+512, +516), the flag bits 322 in their word +480 and
+// the other player's byte +12 in their word +500. Before that, each gets an action request by its team's s8 +192
+// (the team of the player's side byte +14): 0C139B90 with 14 when it is set - for the first player only when it is
+// exactly 1 - otherwise 0C139B00 with 12, both with 7.
+void pair_for_duel(uint32_t first, uint32_t second, ContextPointer context) {
+    constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;   // ball_set_action_request(owner, table, a, b)
+    constexpr uint32_t kObjects = 196;                   // controller: 26 pointers to the match objects
+    constexpr uint32_t kTeams = 76;                      // controller: a pointer per side
+    constexpr uint32_t kObjectSlotRecord = 3328, kObjectX = 1136, kObjectZ = 1144;
+    constexpr uint32_t kObjectByte12 = 12, kObjectSide = 14;
+    constexpr uint32_t kTeamMode = 192;                  // team: s8
+    constexpr uint32_t kSetTable = 0x0C139B90, kClearTable = 0x0C139B00;
+    constexpr uint32_t kSetArgument = 14, kClearArgument = 12, kRequestArgument = 7;
+    constexpr uint32_t kSlotFlags = 480, kSlotPartnerByte = 500, kSlotMidX = 512, kSlotMidZ = 516;
+    constexpr uint32_t kSlotHeading = 520;
+    constexpr uint32_t kDuelFlags = 322;
+    constexpr uint32_t kHalfTurn = 32768;
+    constexpr float kHalf = 0.5f;
+    // Saved r9..r13, fr12..fr15, pr and 12 bytes of locals.
+    GuestFrame frame(52);
+    const uint32_t secondObject = load<uint32_t>(context.address + kObjects + 4 * second);
+    const uint32_t firstObject = load<uint32_t>(context.address + kObjects + 4 * first);
+    const uint32_t firstSlot = load<uint32_t>(firstObject + kObjectSlotRecord);
+    const uint32_t secondSlot = load<uint32_t>(secondObject + kObjectSlotRecord);
+    const float firstX = load<float>(firstObject + kObjectX), secondX = load<float>(secondObject + kObjectX);
+    const float firstZ = load<float>(firstObject + kObjectZ), secondZ = load<float>(secondObject + kObjectZ);
+    const float midX = (firstX + secondX) * kHalf;
+    const float midZ = (firstZ + secondZ) * kHalf;
+    const int32_t heading = static_cast<int16_t>(context_angle(context, firstX - secondX, firstZ - secondZ));
+    const uint16_t opposite = static_cast<uint16_t>(static_cast<uint32_t>(heading) + kHalfTurn);
+    const auto team_mode = [&](uint32_t object) {
+        const int32_t side = load<int8_t>(object + kObjectSide);
+        return load<int8_t>(load<uint32_t>(context.address + kTeams + 4 * static_cast<uint32_t>(side)) + kTeamMode);
+    };
+    if (team_mode(secondObject) == 0) {
+        call_game(kSetActionRequest, secondSlot, kClearTable, kClearArgument, kRequestArgument);
+    } else {
+        call_game(kSetActionRequest, secondSlot, kSetTable, kSetArgument, kRequestArgument);
+    }
+    if (team_mode(firstObject) == 1) {
+        call_game(kSetActionRequest, firstSlot, kSetTable, kSetArgument, kRequestArgument);
+    } else {
+        call_game(kSetActionRequest, firstSlot, kClearTable, kClearArgument, kRequestArgument);
+    }
+    const auto place = [&](uint32_t slot, uint32_t slotHeading, uint32_t partner) {
+        store<uint32_t>(slot + kSlotHeading, slotHeading);
+        store<float>(slot + kSlotMidX, midX);
+        store<float>(slot + kSlotMidZ, midZ);
+        store<uint32_t>(slot + kSlotFlags, load<uint32_t>(slot + kSlotFlags) | kDuelFlags);
+        store<int32_t>(slot + kSlotPartnerByte, load<int8_t>(partner + kObjectByte12));
+    };
+    place(secondSlot, static_cast<uint16_t>(heading), firstObject);
+    place(firstSlot, opposite, secondObject);
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C104F60, team_dispatch_by_mode, game::match::team_dispatch_by_mode)
+VS2_GAME_FUNCTION(0x0C0B7B92, ball_request_indexed_action, game::match::request_indexed_action)
+VS2_GAME_FUNCTION(0x0C0B7F66, match_pair_for_duel, game::match::pair_for_duel)

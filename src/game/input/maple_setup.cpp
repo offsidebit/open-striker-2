@@ -104,7 +104,29 @@ void reset_tables(uint32_t context, uint32_t second, uint32_t third) {
     store<uint8_t>(kSingleByteB, kSingleByteBValue);
 }
 
+// Starts the driver with all interrupts masked: resets its state tables, sets up its context with the two DMA
+// buffers (maple_init_context(send, 0xC000, receive)), takes the first snapshot of the ports and marks the driver
+// started (0C1B1F18 = 1). Restores the interrupt level and returns maple_init_context's result.
+uint32_t maple_set_context_init(uint32_t receive_buffer, uint32_t send_buffer) {
+    constexpr uint32_t kInitState = 0x0C030A88;      // maple_init_state()
+    constexpr uint32_t kInitContext = 0x0C03D070;    // maple_init_context(send buffer, -, receive buffer)
+    constexpr uint32_t kSnapshotPorts = 0x0C030A46;  // maple_snapshot_ports()
+    constexpr uint32_t kDriverStarted = 0x0C1B1F18;
+    constexpr uint32_t kUnusedSize = 0xC000;         // set in the second argument register, never read
+    constexpr uint32_t kImaskShift = 4, kImaskBits = 0xF0;
+    GuestFrame frame(16);   // return address and three locals
+    const uint32_t savedLevel = (get_sr(&g_cpu) >> kImaskShift) & 15;
+    set_sr(&g_cpu, get_sr(&g_cpu) | kImaskBits);
+    call_game(kInitState);
+    const uint32_t result = call_game<uint32_t>(kInitContext, send_buffer, kUnusedSize, receive_buffer);
+    call_game(kSnapshotPorts);
+    store<uint32_t>(kDriverStarted, 1);
+    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kImaskBits) | savedLevel << kImaskShift);
+    return result;
+}
+
 }  // namespace vs2::game::input
 
 VS2_GAME_FUNCTION(0x0C030A88, maple_init_state, game::input::init_state)
 VS2_GAME_FUNCTION(0x0C031D40, maple_reset_tables, game::input::reset_tables)
+VS2_GAME_FUNCTION(0x0C030B9C, maple_set_context_init, game::input::maple_set_context_init)

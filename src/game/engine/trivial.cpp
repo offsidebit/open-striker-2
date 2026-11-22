@@ -41,6 +41,9 @@ uint32_t jump_to_0c122cc0(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { retu
 uint32_t jump_to_0c021d74(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return forward(0x0C021D74, a, b, c, d); }
 uint32_t jump_to_0c032bf0(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return forward(0x0C032BF0, a, b, c, d); }
 uint32_t jump_to_0c03d904(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return forward(0x0C03D904, a, b, c, d); }
+// Continues into the display-state step of the HUD (hud_display_state_step), which takes the display record in the
+// first argument; a tail call, so the step returns straight to our caller.
+void jump_to_hud_display_state_step(uint32_t display) { tail_call_game(0x0C093C18, display); }
 // Same, but the second argument is replaced by 0 before jumping.
 uint32_t jump_to_0c021dda_with_zero(uint32_t a, uint32_t, uint32_t c, uint32_t d) {
     return forward(0x0C021DDA, a, 0, c, d);
@@ -76,6 +79,7 @@ VS2_GAME_FUNCTION(0x0C116BCC, util_noop_0c116bcc, game::engine::do_nothing)
 VS2_GAME_FUNCTION(0x0C116BD4, util_noop_0c116bd4, game::engine::do_nothing)
 VS2_GAME_FUNCTION(0x0C116BE4, util_noop_0c116be4, game::engine::do_nothing)
 VS2_GAME_FUNCTION(0x0C116BF0, util_noop_0c116bf0, game::engine::do_nothing)
+VS2_GAME_FUNCTION(0x0C116C30, util_noop_0c116c30, game::engine::do_nothing)
 VS2_GAME_FUNCTION(0x0C116C28, util_noop_0c116c28, game::engine::do_nothing)
 VS2_GAME_FUNCTION(0x0C116C40, util_noop_0c116c40, game::engine::do_nothing)
 VS2_GAME_FUNCTION(0x0C116C44, util_noop_0c116c44, game::engine::do_nothing)
@@ -96,6 +100,7 @@ VS2_GAME_FUNCTION(0x0C0E9070, util_thunk_122cc0, game::engine::jump_to_0c122cc0)
 VS2_GAME_FUNCTION(0x0C020786, thunk_to_sub_0c021d74, game::engine::jump_to_0c021d74)
 VS2_GAME_FUNCTION(0x0C0229FA, thunk_to_sub_0c032bf0, game::engine::jump_to_0c032bf0)
 VS2_GAME_FUNCTION(0x0C0313D4, thunk_to_sub_0c03d904, game::engine::jump_to_0c03d904)
+VS2_GAME_FUNCTION(0x0C092FCC, thunk_to_sub_0c093c18, game::engine::jump_to_hud_display_state_step)
 VS2_GAME_FUNCTION(0x0C021538, thunk_to_sub_0c021dda_r5_0, game::engine::jump_to_0c021dda_with_zero)
 
 VS2_GAME_FUNCTION(0x0C1224DE, gd_get_error_code, game::engine::get_word_0c1aa84c)

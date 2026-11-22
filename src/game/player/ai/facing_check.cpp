@@ -11,7 +11,7 @@ namespace {
 constexpr uint32_t kPairGetField = refs::kPairGetField;   // obj_pair_get_field(table, key, mask): non-zero on a match
 
 constexpr uint32_t kContextTable = 40;       // word: pair table
-constexpr uint32_t kContextKinds = 56;       // words: kind records indexed by the other's action code (s16 +68)
+constexpr uint32_t kContextKinds = 56;       // word: table of kind records, indexed by the other's action code (s16 +68)
 
 constexpr uint32_t kPlayerFlags = 24;        // word; bit 1 reverses the other's turn direction
 constexpr uint32_t kPlayerId = 12;           // s8
@@ -25,10 +25,11 @@ constexpr uint32_t kTeamLevel = 833;         // byte: written facing level
 
 }  // namespace
 
-// sub_0c06f95a @0C06F95A: returns 1 when player `first` may deal with player `second` (both pair-table lookups
+// Returns 1 when player `first` may deal with player `second` (both pair-table lookups
 // succeed within a window of 16383 on the heading, or the teams share a flag bit and the angle between them is
 // small), else 0. As a side effect the facing level of each team is written: the first team's level (0, 1 or 3)
-// and the second's (0, 2 or 3).
+// and the second's (0, 2 or 3). When the pair-table path decides, or the teams share no flag bit, the original
+// never sets the register it stores as the second team's level: that byte is whatever the caller had in r11.
 int32_t check_facing(uint32_t first, uint32_t second, ContextPointer context) {
     constexpr uint32_t kPairMask = 0x19800;
     constexpr int32_t kWindow = 16383;
@@ -40,9 +41,9 @@ int32_t check_facing(uint32_t first, uint32_t second, ContextPointer context) {
     const uint32_t team_first = load<uint32_t>(first + Player::kTeamPointer);
     const uint32_t team_second = load<uint32_t>(second + Player::kTeamPointer);
     const uint32_t code = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(second + kPlayerCode)));
-    const uint32_t kind = load<uint32_t>(context.address + kContextKinds + 4 * code);
-    uint8_t level = 0;       // facing level written to the first team
-    int32_t second_level = 0;  // facing level written to the second team
+    const uint32_t kind = load<uint32_t>(load<uint32_t>(context.address + kContextKinds) + 4 * code);
+    uint8_t level = 0;                    // facing level written to the first team
+    uint32_t second_level = g_cpu.r[11];  // facing level written to the second team; the caller's r11 until set
     int32_t result = 0;
 
     // The other's heading after its action's turn offset (negated when its flag bit 1 is set).
@@ -59,10 +60,7 @@ int32_t check_facing(uint32_t first, uint32_t second, ContextPointer context) {
         const bool both = call_game<uint32_t>(kPairGetField, table, first_id, kPairMask) != 0 &&
                           call_game<uint32_t>(kPairGetField, table, second_id, kPairMask) != 0;
         result = both ? 1 : 0;
-        if (result == 1) {
-            second_level = 3;
-            level = static_cast<uint8_t>(window >= kClose ? 1 : 3);
-        }
+        if (result == 1) level = static_cast<uint8_t>(window >= kClose ? 1 : 3);
     } else {
         const bool shared = (static_cast<int32_t>(load<int8_t>(team_first + kTeamMask)) &
                              static_cast<int32_t>(load<int8_t>(team_second + kTeamMask))) != 0;

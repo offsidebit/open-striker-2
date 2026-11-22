@@ -45,10 +45,36 @@ uint32_t g_sq[2][8];
 // Accesses that left main RAM (hardware registers, video/sound memory, store
 // queue flushes); the rewrite checker uses the count to tell pure functions apart.
 uint64_t g_hwAccesses = 0;
+// Whether a device write just made an interrupt deliverable (the synchronised timing model's interrupt window
+// opened, or a request is pending): such a write cannot be withheld in a replay.
+static bool raises_interrupt(bool windowBefore, uint32_t pendingBefore) {
+#ifdef VS2_TIMING_SYNC
+    if (g_irqWindow != windowBefore) return true;
+#else
+    (void)windowBefore;
+#endif
+    return g_cpu.pendingIrq != pendingBefore;
+}
+static bool interrupt_window() {
+#ifdef VS2_TIMING_SYNC
+    return g_irqWindow;
+#else
+    return false;
+#endif
+}
+
+// Support for the rewrite checker (src/game/rewrite_check.cpp), which runs a function twice. Hardware writes are
+// write-only effects it can compare instead of repeating: while g_hwWriteLog is set every hardware write is
+// appended to it (address, size, value; a store-queue block as address, 32 and its eight words), and while
+// g_hwWritesSuppressed is set the write is logged but not performed. Reads and BIOS calls cannot be replayed;
+// g_hwOpaqueAccesses counts them.
+uint64_t g_hwOpaqueAccesses = 0;
+std::vector<uint32_t>* g_hwWriteLog = nullptr;
+bool g_hwWritesSuppressed = false;
 // Bumped on every VRAM write and palette change: while it is unchanged, a
 // texture the renderer validated at this epoch is still current.
 uint64_t g_texEpoch = 1;
-static uint32_t QACR[2];
+uint32_t g_qacr[2];   // store-queue address control (QACR0/1): CPU state the rewrite checker restores
 
 struct Tmu { uint32_t tcor = 0xFFFFFFFF, tcnt = 0xFFFFFFFF, tcr = 0; double frac = 0; };
 static Tmu tmu[3];
@@ -91,8 +117,8 @@ static uint32_t p4_read(uint32_t a, int size) {
     case 0xFF000020: return TRA;
     case 0xFF000024: return EXPEVT;
     case 0xFF000028: return INTEVT;
-    case 0xFF000038: return QACR[0];
-    case 0xFF00003C: return QACR[1];
+    case 0xFF000038: return g_qacr[0];
+    case 0xFF00003C: return g_qacr[1];
     case 0xFF000030: return 0x040205C1;   // PVR (processor version) SH7750
     case 0xFF80002C: return PCTRA;
     case 0xFF800030: {
@@ -135,8 +161,8 @@ static void p4_write(uint32_t a, uint32_t v, int size) {
     case 0xFF000020: TRA = v; return;
     case 0xFF000024: EXPEVT = v; return;
     case 0xFF000028: INTEVT = v; return;
-    case 0xFF000038: QACR[0] = v; return;
-    case 0xFF00003C: QACR[1] = v; return;
+    case 0xFF000038: g_qacr[0] = v; return;
+    case 0xFF00003C: g_qacr[1] = v; return;
     case 0xFF80002C: PCTRA = v; return;
     case 0xFF800030: PDTRA = v; return;
     case 0xFFD00000: ICR = v; return;
@@ -211,10 +237,27 @@ void sh4_raise_exception(Sh4Ctx* c, uint32_t vector_offset, uint32_t intevt, uin
 void mem_sq_flush(uint32_t a) {
     ++g_hwAccesses;
     const int q = (a >> 5) & 1;
-    const uint32_t dst = ((QACR[q] & 0x1C) << 24) | (a & 0x03FFFFE0);
+    const uint32_t dst = ((g_qacr[q] & 0x1C) << 24) | (a & 0x03FFFFE0);
     const uint8_t* src = (const uint8_t*)g_sq[q];
-    if (dst >= 0x10000000 && dst < 0x10800000) { ta_write_block(src); return; }
-    if (dst >= 0x11000000 && dst < 0x12000000) { ta_texture_write(dst, src, 32); return; }
+    const bool toTileAccelerator = dst >= 0x10000000 && dst < 0x10800000;
+    const bool toTextureMemory = dst >= 0x11000000 && dst < 0x12000000;
+    if (toTileAccelerator || toTextureMemory) {
+        if (g_hwWriteLog) {
+            g_hwWriteLog->push_back(dst);
+            g_hwWriteLog->push_back(32);
+            g_hwWriteLog->insert(g_hwWriteLog->end(), g_sq[q], g_sq[q] + 8);
+        }
+        if (g_hwWritesSuppressed) return;
+        // As in write_any: a block that changes what the CPU sees at once (it completes a list and raises the
+        // interrupt) cannot be withheld in a replay.
+        const bool windowBefore = interrupt_window();
+        const auto pendingBefore = g_cpu.pendingIrq;
+        if (toTileAccelerator) ta_write_block(src);
+        else ta_texture_write(dst, src, 32);
+        if (raises_interrupt(windowBefore, pendingBefore)) ++g_hwOpaqueAccesses;
+        return;
+    }
+    // Anywhere else: eight ordinary writes (main RAM, or hardware through the slow path, which logs them).
     for (int i = 0; i < 8; ++i) W32(dst + i * 4, g_sq[q][i]);
 }
 
@@ -235,6 +278,7 @@ constexpr uint64_t kHwAccessCycles = 64;
 bool g_traceHw = false;
 static uint32_t read_any(uint32_t a, int size) {
     HW_ACCESS_COST();
+    ++g_hwOpaqueAccesses;
     if (g_traceHw) std::fprintf(stderr, "[hwtrace] read%d %08x\n", size, a);
     if (a >= 0xE0000000) {
         if (a >= 0xFF000000) return p4_read(a, size);
@@ -269,9 +313,30 @@ static uint32_t read_any(uint32_t a, int size) {
     return 0;
 }
 
+static void write_device(uint32_t a, uint32_t v, int size);
 static void write_any(uint32_t a, uint32_t v, int size) {
     HW_ACCESS_COST();
     if (g_traceHw) std::fprintf(stderr, "[hwtrace] write%d %08x = %08x\n", size, a, v);
+    // The store queues and QACR are CPU state (the checker restores and compares them); everything else is a
+    // hardware write, which the checker logs and, in a replay, withholds.
+    const bool cpuState = (a >= 0xE0000000 && a < 0xE4000000) || a == 0xFF000038 || a == 0xFF00003C;
+    if (!cpuState) {
+        if (g_hwWriteLog) {
+            g_hwWriteLog->push_back(a);
+            g_hwWriteLog->push_back(static_cast<uint32_t>(size));
+            g_hwWriteLog->push_back(v);
+        }
+        if (g_hwWritesSuppressed) return;
+    }
+    // A write that changes what the CPU sees at once (an interrupt mask that makes a pending interrupt
+    // deliverable) is more than a write-only effect: a replay that withholds it would go a different way.
+    const bool windowBefore = interrupt_window();
+    const auto pendingBefore = g_cpu.pendingIrq;
+    write_device(a, v, size);
+    if (raises_interrupt(windowBefore, pendingBefore)) ++g_hwOpaqueAccesses;
+}
+
+static void write_device(uint32_t a, uint32_t v, int size) {
     if (a >= 0xE0000000) {
         if (a >= 0xFF000000) { p4_write(a, v, size); return; }
         if (a < 0xE4000000) { g_sq[(a >> 5) & 1][(a >> 2) & 7] = v; return; }

@@ -155,10 +155,10 @@ int32_t sub_0c0bb7f8(uint32_t pair, ContextPointer context) {
 // Submits a target-position request for the player (the owner's velocity pair is passed on as the point): mode 4 when
 // both components, floats at +464/+468, are within 9.15 of zero, else mode 1; the parameter is the owner's word at
 // +520. The result 7 is a constant the original leaves behind.
-int32_t sub_0c0df8a4(uint32_t player) {
+int32_t request_target_position(uint32_t player) {
     constexpr uint32_t kPlayerOwner = 3328;
     constexpr uint32_t kOwnerVelocityX = 464, kOwnerVelocityZ = 468, kOwnerParameter = 520;
-    constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(player, mode, parameter, x, z)
+    constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(owner, mode, parameter, x, z)
     constexpr uint32_t kSavedBytes = 12;            // one saved register, the return address and one local
     constexpr int32_t kModeSlow = 4, kModeFast = 1;
     constexpr int32_t kResult = 7;
@@ -174,7 +174,7 @@ int32_t sub_0c0df8a4(uint32_t player) {
     }
     const GuestFrame frame(kSavedBytes);
     store<uint8_t>(frame[0], static_cast<uint8_t>(mode));
-    call_game<void>(kSetTargetPos, player, static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(mode))),
+    call_game<void>(kSetTargetPos, owner, static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(mode))),
                     load<uint32_t>(owner + kOwnerParameter), x, z);
     return kResult;
 }
@@ -206,5 +206,5 @@ VS2_GAME_FUNCTION(0x0C0CD2C0, player_reset_slot_request, game::player::sub_0c0cd
 VS2_GAME_FUNCTION(0x0C0B1DF8, player_action_code_from_angle, game::player::sub_0c0b1df8)
 VS2_GAME_FUNCTION(0x0C0C8084, player_keep_current_target, game::player::sub_0c0c8084)
 VS2_GAME_FUNCTION(0x0C0BB7F8, player_pair_kinds_match, game::player::sub_0c0bb7f8)
-VS2_GAME_FUNCTION(0x0C0DF8A4, player_request_target_position, game::player::sub_0c0df8a4)
+VS2_GAME_FUNCTION(0x0C0DF8A4, player_request_target_position, game::player::request_target_position)
 VS2_GAME_FUNCTION(0x0C0F25F8, player_store_pos_xy, game::player::player_store_pos_xy)

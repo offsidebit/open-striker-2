@@ -355,6 +355,42 @@ void draw_team_scores(ContextPointer context) {
     tail_call_game(kScoreStub, kSecondX, kDigits, tens, units);
 }
 
+namespace {
+
+// The asset slot +128 of the block and its fixed slot-table range.
+constexpr uint32_t kFixedEntry = kHudAssets + 128;
+constexpr uint32_t kFixedEntryCount = 26611;
+
+}  // namespace
+
+// hud_load_fixed_entry: loads the fixed asset slot +128: takes its entry handle from 0C1A2790, loads asset 405 into it
+// and asset 406 into the data word, sets up the entry with the size at 0C1A27E6 and inserts its 26611 entries into the
+// slot table (a tail jump).
+void load_fixed_entry() {
+    constexpr uint32_t kEntryHandle = 0x0C1A2790;
+    constexpr uint32_t kSize = 0x0C1A27E6;        // s16
+    constexpr uint32_t kEntryAsset = 405, kDataAsset = 406;
+    {
+        GuestFrame frame(8);    // saved r13 and pr
+        store<uint32_t>(kFixedEntry, load<uint32_t>(kEntryHandle));
+        call_game(kAssetLoad, kEntryAsset, load<uint32_t>(kFixedEntry));
+        call_game(kAssetLoad, kDataAsset, load<uint32_t>(kAssetData));
+        call_game(kAssetLoadEntry, load<uint32_t>(kFixedEntry), load<uint32_t>(kAssetData),
+                  static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kSize))));
+    }
+    tail_call_game(kInsertRange, load<uint32_t>(kFixedEntry), kFixedEntryCount);
+}
+
+// hud_release_fixed_entry: releases the fixed asset slot +128 when it is loaded: clears its 26611 slot-table entries,
+// frees it and forgets it.
+void release_fixed_entry() {
+    GuestFrame frame(8);    // saved r13 and pr
+    if (load<uint32_t>(kFixedEntry) == 0) return;
+    call_game(kClearRange, load<uint32_t>(kFixedEntry), kFixedEntryCount);
+    call_game(kAssetFreeEntry, load<uint32_t>(kFixedEntry));
+    store<uint32_t>(kFixedEntry, 0);
+}
+
 }  // namespace vs2::game::hud
 
 VS2_GAME_FUNCTION(0x0C0EADE2, hud_place_default_sprite, game::hud::place_default_sprite)
@@ -373,3 +409,5 @@ VS2_GAME_FUNCTION(0x0C09A99C, hud_show_player_banner_pair, game::hud::show_playe
 VS2_GAME_FUNCTION(0x0C1168E8, hud_load_banner_set, game::hud::load_banner_set)
 VS2_GAME_FUNCTION(0x0C0AD314, hud_draw_team_scores, game::hud::draw_team_scores)
 VS2_GAME_FUNCTION(0x0C1166B8, hud_load_assets, game::hud::load_assets)
+VS2_GAME_FUNCTION(0x0C11697E, hud_load_fixed_entry, game::hud::load_fixed_entry)
+VS2_GAME_FUNCTION(0x0C1169E0, hud_release_fixed_entry, game::hud::release_fixed_entry)

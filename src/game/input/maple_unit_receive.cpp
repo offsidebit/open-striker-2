@@ -60,6 +60,45 @@ uint32_t completed_reply_word(uint32_t unit_offset) {
 
 }  // namespace
 
+// Status-byte reply of one port (the port's first unit). The port's 8-byte record holds the current byte (+0),
+// the previous one (+1), the bits that went from clear to set (+2) and from set to clear (+3), and a count of
+// missed replies (+4). A reply whose first word is a no-response code (-256 or -1) only counts: once the count
+// exceeds the driver's limit the byte is forced to 0 (edges computed as usual) and -1 is returned, before that
+// nothing changes and the result is 0. Any other reply resets the count and supplies the new byte - byte 1 of
+// the word in status mode 1, byte 2 otherwise.
+int32_t maple_recv_status_byte_edges(uint32_t port) {
+    constexpr uint32_t kPortFirstUnit = 0x0C12A888;  // words: index of each port's first unit
+    constexpr uint32_t kStatusMode = 4292;           // context word: 1 selects byte 1 of the reply word
+    constexpr uint32_t kMissLimit = 4316;            // context word: missed replies tolerated
+    constexpr uint32_t kCurrent = 0, kPrevious = 1, kSetEdges = 2, kClearEdges = 3, kMissCount = 4;
+    constexpr int32_t kNoReply = -256, kNoDevice = -1;
+    const uint32_t record = context() + kPortInfo + kPortInfoStride * port;
+    const uint32_t reply = load<uint32_t>(completed_reply_word(4 * load<uint32_t>(kPortFirstUnit + 4 * port)));
+    const int32_t code = static_cast<int32_t>(reply);
+
+    int8_t status;
+    int32_t result;
+    if (code == kNoReply || code == kNoDevice) {
+        store<uint32_t>(record + kMissCount, load<uint32_t>(record + kMissCount) + 1);
+        const uint32_t limit = load<uint32_t>(context() + kMissLimit);
+        if (load<uint32_t>(record + kMissCount) <= limit) return 0;
+        status = 0;
+        result = -1;
+    } else {
+        const bool firstByte = load<int32_t>(context() + kStatusMode) == 1;
+        status = static_cast<int8_t>(reply >> (firstByte ? 8 : 16));
+        result = 0;
+        store<uint32_t>(record + kMissCount, 0);
+    }
+    store<int8_t>(record + kPrevious, load<int8_t>(record + kCurrent));
+    store<int8_t>(record + kCurrent, status);
+    const int8_t previous = load<int8_t>(record + kPrevious);
+    const int8_t current = load<int8_t>(record + kCurrent);
+    store<int8_t>(record + kSetEdges, static_cast<int8_t>((previous ^ current) & current));
+    store<int8_t>(record + kClearEdges, static_cast<int8_t>((previous ^ current) & ~current));
+    return result;
+}
+
 // Saves the unit's previous values, runs the handler of the unit's kind (or the plain edge
 // computation for kind 0) on its reply, and collects the resulting edge bits. Returns the
 // handler's result.
@@ -101,3 +140,4 @@ int32_t maple_receive_unit(int32_t unit, int32_t port) {
 }  // namespace vs2::game::input
 
 VS2_GAME_FUNCTION(0x0C03E304, maple_receive_unit, game::input::maple_receive_unit)
+VS2_GAME_FUNCTION(0x0C03E23E, maple_recv_status_byte_edges, game::input::maple_recv_status_byte_edges)

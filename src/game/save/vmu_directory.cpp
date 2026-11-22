@@ -42,6 +42,55 @@ uint32_t entry_count(uint32_t record) { return DriveHeader(DriveRecord(record).h
 
 }  // namespace
 
+// Reads the card's directory into the drive's directory buffer: from the header's directory location, one 512-byte
+// block after the other, following the allocation table (vmu_call_mode_handler gives the next block) until the
+// header's block count is reached or the chain ends (0xFFFA). Returns 0, or the read's negative error.
+int32_t vmu_read_dir_blocks(uint32_t drive) {
+    constexpr uint32_t kFrameBytes = 32;   // r8..r14 and pr
+    constexpr uint32_t kNextBlock = 0x0C03627C;   // vmu_call_mode_handler(drive, block) -> next block
+    constexpr uint32_t kEndOfChain = 0xFFFA;
+    GuestFrame frame(kFrameBytes);
+    const DriveRecord record(drive_record(drive));
+    const DriveHeader header(record.header());
+    const int32_t blocks = header.directory_blocks();
+    uint32_t block = header.directory_location();
+    uint32_t buffer = record.directory();
+    if (blocks <= 0) return 0;
+    for (int32_t i = 0; i < blocks; ++i, buffer += kBlockBytes) {
+        const int32_t result = call_game<int32_t>(kReadBlock, drive, block & 0xFFFF, buffer);
+        if (result < 0) return result;
+        const uint32_t next = call_game<uint32_t>(kNextBlock, drive, block & 0xFFFF);
+        if ((next & 0xFFFF) == kEndOfChain) return 0;
+        block = next;
+    }
+    return 0;
+}
+
+// Writes the drive's allocation table back to the card, block by block from the header's table location, and marks
+// each written block in the table as the end of a chain (0xFFFA). A failed write marks that block 0xFFFF and returns
+// the error; otherwise 0.
+int32_t vmu_write_fat_blocks(uint32_t drive) {
+    constexpr uint32_t kFrameBytes = 32;   // r8..r14 and pr
+    constexpr uint32_t kWriteBlock = 0x0C03268C;   // vmu_entry_write_blocks(drive, block number, buffer)
+    constexpr uint32_t kEndOfChain = 0xFFFA, kUnreadable = 0xFFFF;
+    GuestFrame frame(kFrameBytes);
+    const DriveRecord record(drive_record(drive));
+    const int32_t blocks = DriveHeader(record.header()).fat_blocks();
+    for (int32_t i = 0; i < blocks; ++i) {
+        const uint32_t offset = static_cast<uint32_t>(i);
+        const uint32_t buffer = (offset << kBlockShift) + record.table();
+        const int32_t result = call_game<int32_t>(kWriteBlock, drive,
+                                                  DriveHeader(record.header()).fat_location() + offset, buffer);
+        const uint32_t written = DriveHeader(record.header()).fat_location() + offset;
+        if (result < 0) {
+            call_game(kWriteTableValue, drive, written, kUnreadable);
+            return result;
+        }
+        call_game(kWriteTableValue, drive, written, kEndOfChain);
+    }
+    return 0;
+}
+
 // Last table index whose value equals `value` (16 bits), searching downwards;
 // -1 when there is none.
 int32_t find_last_table_value(uint32_t drive, uint32_t value) {
@@ -63,6 +112,9 @@ uint32_t write_table_value(uint32_t drive, uint32_t index, uint32_t value) {
         return index;
     }
     const uint32_t handler = load<uint32_t>(load<uint32_t>(kModeBlockPointer) + kWriteHandlerOffset);
+    // The original jumps with r0 still holding the index (its `mov r5,r0` for the compare), and some handlers
+    // return that r0 unchanged.
+    g_cpu.r[0] = index;
     return tail_call_game<uint32_t>(handler, DriveRecord(record).table(), index << 1, value);
 }
 
@@ -168,3 +220,5 @@ VS2_GAME_FUNCTION(0x0C03618C, vmu_allocate_block, game::save::allocate_block)
 VS2_GAME_FUNCTION(0x0C035F0C, vmu_read_drive_blocks, game::save::read_drive_blocks)
 VS2_GAME_FUNCTION(0x0C035D5C, vmu_parse_entry, game::save::copy_entry_fields)
 VS2_GAME_FUNCTION(0x0C035DE4, vmu_find_entry_by_name, game::save::find_entry_by_name)
+VS2_GAME_FUNCTION(0x0C035A1E, vmu_read_dir_blocks, game::save::vmu_read_dir_blocks)
+VS2_GAME_FUNCTION(0x0C035F66, vmu_write_fat_blocks, game::save::vmu_write_fat_blocks)

@@ -196,6 +196,40 @@ uint32_t parse_blocks(uint32_t a, uint32_t b) {
     return result;
 }
 
+// The system information block the BIOS fills at 8C000068 (sysinfo call 0): 13 bytes from the flash, of which
+// +8/+9 (8C000070) are replaced here by the two flash bytes at 0x1A05E - unless those are both 0xFF (erased) or
+// the flash read fails. The written bytes are purged from the data cache. Returns sysinfo call 0's result.
+uint32_t sys_bios_read_info(uint32_t argument) {
+    constexpr uint32_t kSysInfoInit = 0x0C036EF0;   // sys_bios_call_0
+    constexpr uint32_t kFlashRead = 0x0C03F364;     // bios_call_index1(flash offset, destination, bytes)
+    constexpr uint32_t kCachePurge = 0x0C051CA6;    // (address, bytes)
+    constexpr uint32_t kFlashOffset = 0x0001A05E, kBytes = 2;
+    constexpr uint32_t kInfoBytes = 0x8C000070;
+    constexpr uint8_t kErased = 0xFF;
+    GuestFrame frame(20);   // return address and four locals; the flash bytes land at +4
+    const uint32_t bytes = frame[4];
+    const uint32_t result = call_game<uint32_t>(kSysInfoInit, argument);
+    if (call_game<uint32_t>(kFlashRead, kFlashOffset, bytes, kBytes) == 0 &&
+        (load<uint8_t>(bytes) != kErased || load<uint8_t>(bytes + 1) != kErased)) {
+        store<int8_t>(kInfoBytes, load<int8_t>(bytes));
+        store<int8_t>(kInfoBytes + 1, load<int8_t>(bytes + 1));
+        call_game(kCachePurge, kInfoBytes, kBytes);
+    }
+    return result;
+}
+
+// The digit at +12 of the system information block (sysinfo call 3 returns its address), '0'..'3' as 0..3 and
+// anything else as 0, after refreshing the block with sys_bios_read_info(0).
+int32_t sys_info_digit_index() {
+    constexpr uint32_t kReadInfo = 0x0C036E74;      // sys_bios_read_info
+    constexpr uint32_t kSysInfoAddress = 0x0C036F18;   // sys_bios_call_3: the block's address (no arguments read)
+    constexpr uint32_t kDigit = 12;
+    GuestFrame frame(4);   // return address
+    call_game(kReadInfo, 0u);
+    const int8_t digit = load<int8_t>(call_game<uint32_t>(kSysInfoAddress) + kDigit);
+    return digit >= '1' && digit <= '3' ? digit - '0' : 0;
+}
+
 void clear_misc_word() { store<uint32_t>(kMiscWord, 0); }
 
 // Ratio a / b in whole units, rounded up when the remainder exceeds a small
@@ -245,3 +279,5 @@ VS2_GAME_FUNCTION(0x0C036EF0, sys_bios_call_0, game::engine::system_call_0)
 VS2_GAME_FUNCTION(0x0C03000C, gd_bios_call_3_ret1, game::engine::gd_call_3_then_one)
 VS2_GAME_FUNCTION(0x0C0301EC, gd_bios_call_0_wrap, game::engine::gd_call_0_command_24)
 VS2_GAME_FUNCTION(0x0C03ECFC, engine_port_d_bits_8_9, game::engine::port_d_bits_8_9)
+VS2_GAME_FUNCTION(0x0C036E74, sys_bios_read_info, game::engine::sys_bios_read_info)
+VS2_GAME_FUNCTION(0x0C032454, sys_info_digit_index, game::engine::sys_info_digit_index)

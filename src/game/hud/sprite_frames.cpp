@@ -66,7 +66,25 @@ void draw_tile_grid(float z) {
     }
 }
 
+// hud_draw_top_strip: a strip of five sprites (18608..18612) side by side, 128 units apart from x = 0, at y = 32 and
+// depth `z` (the last as a tail call).
+void draw_top_strip(float z) {
+    constexpr uint32_t kFirstSprite = 18608;
+    constexpr int32_t kPieces = 5;
+    constexpr float kTop = 32.0f;
+    constexpr float kPieceX[kPieces] = {0.0f, 128.0f, 256.0f, 384.0f, 512.0f};
+    {
+        // Saved fr14, fr15 and pr.
+        GuestFrame frame(12);
+        for (int32_t piece = 0; piece + 1 < kPieces; ++piece) {
+            call_game(kDrawUnitSprite, kFirstSprite + piece, kPieceX[piece], kTop, z);
+        }
+    }
+    tail_call_game(kDrawUnitSprite, kFirstSprite + kPieces - 1, kPieceX[kPieces - 1], kTop, z);
+}
+
 }  // namespace vs2::game::hud
 
 VS2_GAME_FUNCTION(0x0C0ED2E0, hud_draw_bordered_panel, game::hud::draw_bordered_panel)
 VS2_GAME_FUNCTION(0x0C0ED1B6, hud_draw_tile_grid, game::hud::draw_tile_grid)
+VS2_GAME_FUNCTION(0x0C0ED294, hud_draw_top_strip, game::hud::draw_top_strip)

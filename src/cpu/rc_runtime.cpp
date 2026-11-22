@@ -117,6 +117,7 @@ static void rc_spin_idle(uint32_t pc) {
 }
 
 uint64_t g_interruptsTaken = 0;     // read by the rewrite checker
+extern uint64_t g_hwOpaqueAccesses;   // src/hw/mem.cpp
 
 void rc_events(Sh4Ctx* c, uint32_t resumePc) {
     if (g_quit) { extern void frontend_shutdown(); frontend_shutdown(); std::exit(0); }
@@ -129,7 +130,14 @@ void rc_events(Sh4Ctx* c, uint32_t resumePc) {
         lastCycles = c->cycles;
         g_rcSpin = 0;
     }
-    if (c->cycles >= g_rcNextEvent) { hw_advance(0); g_rcNextEvent = c->cycles + 2000; }
+    if (c->cycles >= g_rcNextEvent) {
+        // Hardware time caught up with an event. If that raises an interrupt request the code since the last
+        // check cannot be replayed by the rewrite checker: the event will not happen a second time.
+        const auto pendingBefore = c->pendingIrq;
+        hw_advance(0);
+        g_rcNextEvent = c->cycles + 2000;
+        if (c->pendingIrq != pendingBefore) ++g_hwOpaqueAccesses;
+    }
     if (!c->pendingIrq) return;
     // interrupts are taken only right after an idle point (see rc_runtime.h)
     // Raised by hardware outside a window: stays pending in the interrupt

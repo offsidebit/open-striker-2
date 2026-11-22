@@ -299,7 +299,77 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
     return lastField;
 }
 
+// replay_goals_step: one frame of the goal replays after a match. Plays a frame (replay_playback_step); when that
+// playback has ended, counts the goal record index 0C29E15A on and answers what sub_0c0d0706 answers for the new
+// index (it looks for the next record to play); otherwise answers 0.
+int32_t replay_goals_step(ContextPointer context) {
+    constexpr uint32_t kPlaybackStep = 0x0C0D0380;      // replay_playback_step() -> non-zero once ended
+    constexpr uint32_t kNextRecord = 0x0C0D0706;        // sub_0c0d0706(index)
+    constexpr uint32_t kRecordIndex = 0x0C29E15A;       // u8 index of the goal record being replayed
+    GuestFrame frame(4);    // saved pr
+    if (call_game<uint32_t>(kPlaybackStep, context) == 0) return 0;
+    const uint8_t index = static_cast<uint8_t>(load<int8_t>(kRecordIndex) + 1);
+    store<uint8_t>(kRecordIndex, index);
+    return call_game<int32_t>(kNextRecord, static_cast<uint32_t>(index));
+}
+
+// replay_prepare_goal_replays: prepares the goal replays after a match for the side being shown (the match record's
+// current side, or with a match mode set (state +8) the side noted at 0C25B785). Counts that side's goals among records
+// 7 and up (the scoring side is the bit field at +10 of each 120-byte goal record; the record count is the byte at
+// 0C29E159) into 0C29E15C, then walks the replay index 0C29E15B down from the last record to 7: without a match
+// mode it stops at the side's last goal; with one it counts the side's goals once more on the way down. Then the
+// replays start from record 7 (sub_0c0d0706, a tail call). MACL is saved and restored around the products.
+void prepare_goal_replays(ContextPointer context) {
+    constexpr uint32_t kStartReplays = 0x0C0D0706;      // sub_0c0d0706(index)
+    constexpr uint32_t kGoalRecords = 0x0C29E1A0, kGoalRecordSize = 120;
+    constexpr uint32_t kScoringSideField = 10, kScoringSideBits = 1026;
+    constexpr uint32_t kRecordCount = 0x0C29E159;       // u8
+    constexpr uint32_t kSideGoals = 0x0C29E15C;         // u8
+    constexpr uint32_t kReplayIndex = 0x0C29E15B;       // s8
+    constexpr uint32_t kNotedSide = 0x0C25B785;         // s8
+    constexpr uint32_t kStateMode = 0x08;               // match state: s16
+    constexpr int32_t kFirstReplayRecord = 7;
+    const auto mode = [&] { return load<int16_t>(MatchContext(context).match_state() + kStateMode); };
+    const auto scoring_side = [](uint32_t record) {
+        return bitfield_extract_s16(record + kScoringSideField, kScoringSideBits);
+    };
+    const auto current_side = [&] {
+        return static_cast<uint32_t>(static_cast<int32_t>(MatchRecord(context).current_slot()));
+    };
+    const auto noted_side = [] { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kNotedSide))); };
+    const auto count_goal = [] { store<int8_t>(kSideGoals, static_cast<int8_t>(load<int8_t>(kSideGoals) + 1)); };
+    {
+        const SavedMacl savedMacl;
+        // Saved r11..r13, pr and MACL.
+        GuestFrame frame(20);
+        store<uint8_t>(kSideGoals, 0);
+        uint32_t record = kGoalRecords + kGoalRecordSize * kFirstReplayRecord;
+        for (int32_t index = kFirstReplayRecord; index < static_cast<int32_t>(load<uint8_t>(kRecordCount));
+             ++index, record += kGoalRecordSize) {
+            if (mode() == 0) {
+                if (scoring_side(record) == current_side()) count_goal();
+            } else if (scoring_side(record) == noted_side()) {
+                count_goal();
+            }
+        }
+        store<int8_t>(kReplayIndex, static_cast<int8_t>(load<int8_t>(kRecordCount) - 1));
+        while (load<int8_t>(kReplayIndex) >= kFirstReplayRecord) {
+            const int32_t index = load<int8_t>(kReplayIndex);
+            const uint32_t goal = kGoalRecords + static_cast<uint32_t>(multiply_s16(kGoalRecordSize, index));
+            if (mode() == 0) {
+                if (scoring_side(goal) == current_side()) break;
+            } else if (scoring_side(goal) == noted_side()) {
+                count_goal();
+            }
+            store<int8_t>(kReplayIndex, static_cast<int8_t>(load<int8_t>(kReplayIndex) - 1));
+        }
+    }
+    tail_call_game(kStartReplays, static_cast<uint32_t>(kFirstReplayRecord));
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0D0380, replay_playback_step, game::match::replay_playback_step)
 VS2_GAME_FUNCTION(0x0C0D0038, replay_start_goal_playback, game::match::replay_start_goal_playback)
+VS2_GAME_FUNCTION(0x0C0D06E4, replay_goals_step, game::match::replay_goals_step)
+VS2_GAME_FUNCTION(0x0C0D05DA, replay_prepare_goal_replays, game::match::prepare_goal_replays)

@@ -614,6 +614,17 @@ void scene_10_results(ContextPointer context) {
     store<int8_t>(kAlternate, static_cast<int8_t>(load<int8_t>(kAlternate) ^ 1));
 }
 
+// match_scene_21_run_state (scene 21 of the handler table): runs the match state machine once, then the common scene
+// end 0C0A4FE4 (a tail call), like the interrupt scene does after an interrupted demonstration.
+void run_state_then_end_scene() {
+    constexpr uint32_t kSceneEnd = 0x0C0A4FE4;    // sub_0c0a4fe4()
+    {
+        GuestFrame frame(4);    // pr
+        call_game(kDispatchState);
+    }
+    tail_call_game(kSceneEnd);
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0A4F1C, match_attract_step, game::match::attract_step)
@@ -627,3 +638,4 @@ VS2_GAME_FUNCTION(0x0C0A5F90, match_scene_8_lineup, game::match::scene_8_lineup)
 VS2_GAME_FUNCTION(0x0C0A60DE, match_scene_10_results, game::match::scene_10_results)
 VS2_GAME_FUNCTION(0x0C0A5412, match_scene_0_opening, game::match::scene_0_opening)
 VS2_GAME_FUNCTION(0x0C0A5B8E, match_scene_6_title, game::match::scene_6_title)
+VS2_GAME_FUNCTION(0x0C0A6612, match_scene_21_run_state, game::match::run_state_then_end_scene)

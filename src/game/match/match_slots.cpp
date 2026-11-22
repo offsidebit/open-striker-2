@@ -259,6 +259,13 @@ int32_t slot_timing_check(ContextPointer context, uint32_t index, uint32_t selec
     return load<uint8_t>(kLimitByte) >= (extra & 0x0F) ? 0 : 1;
 }
 
+// team_stat_set_01: sets byte +1 of the team's two statistics entries (players 0 and 1) to `first` and `second`.
+void team_stat_set_01(uint32_t first, uint32_t second, ContextPointer context) {
+    const uint32_t team = MatchRecord(context).team();
+    store<uint8_t>(team_stat_address(team, 0) + 1, static_cast<uint8_t>(first));
+    store<uint8_t>(team_stat_address(team, 1) + 1, static_cast<uint8_t>(second));
+}
+
 // team_stat_inc_02 / 03 / 04: bump byte +2, +3 or +4 of the team statistics
 // entry for player `index`.
 void team_stat_inc_02(ContextPointer context, uint32_t index) {
@@ -821,6 +828,88 @@ void slot_transition_apply(ContextPointer context, uint32_t side, uint32_t flag)
     }
 }
 
+// match_close_current_side_game: closes the game of the current side (the match record's slot +10): counts the record's
+// byte +11 up (twice when it was 4 and `single` is zero), copies the side's score (+14) to byte +209 of the
+// controller's +0x1C record, adds it to the side's goals-for byte (+16) and the other side's score to its goals-against
+// byte (+17), moves it to +15 (last game) and clears it, re-initialises the other side's slot, counts the byte +1 of
+// the controller's +0x20 record up (capped at 3) and clears the record's byte +33. The two slots are the ones of the
+// record as it was on entry; the record pointer itself is re-read for every later access.
+void close_current_side_game(uint32_t single, ContextPointer context) {
+    constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;        // match_init_slot_record(side)
+    constexpr uint32_t kRecordByte11 = 0x0B, kRecordByte33 = 33;
+    constexpr uint32_t kSlotScore = 0x0E, kSlotLastScore = 0x0F, kSlotGoalsFor = 0x10, kSlotGoalsAgainst = 0x11;
+    constexpr uint32_t kCopyRecord = 0x1C, kCopyByte = 209, kTurnRecord = 0x20, kTurnCount = 1;
+    constexpr uint8_t kByte11Doubled = 4;
+    constexpr int32_t kTurnCountCap = 3;
+    const auto record = [&] { return load<uint32_t>(context.address + 0x0C); };
+    const auto add_byte = [](uint32_t address, int8_t amount) {
+        store<int8_t>(address, static_cast<int8_t>(load<int8_t>(address) + amount));
+    };
+    // Saved r13 and pr.
+    GuestFrame frame(8);
+    const MatchRecord entryRecord(record());
+    const int32_t current = entryRecord.current_slot();
+    const uint32_t other = static_cast<uint32_t>(current) ^ 1;
+    const uint32_t slot = entryRecord.slot_at(static_cast<uint32_t>(current));
+    const uint32_t otherSlot = entryRecord.slot_at(other);
+    if (load<uint8_t>(entryRecord.address() + kRecordByte11) == kByte11Doubled && (single & 0xFF) == 0) {
+        add_byte(record() + kRecordByte11, 1);
+    }
+    add_byte(record() + kRecordByte11, 1);
+    store<int8_t>(load<uint32_t>(context.address + kCopyRecord) + kCopyByte, load<int8_t>(slot + kSlotScore));
+    add_byte(slot + kSlotGoalsFor, load<int8_t>(slot + kSlotScore));
+    add_byte(slot + kSlotGoalsAgainst, load<int8_t>(otherSlot + kSlotScore));
+    store<int8_t>(slot + kSlotLastScore, load<int8_t>(slot + kSlotScore));
+    store<int8_t>(slot + kSlotScore, 0);
+    call_game(kInitSlotRecord, other);
+    const uint32_t turnCount = load<uint32_t>(context.address + kTurnRecord) + kTurnCount;
+    const int8_t turns = static_cast<int8_t>(load<int8_t>(turnCount) + 1);
+    store<int8_t>(turnCount, turns);
+    if (static_cast<uint8_t>(turns) > kTurnCountCap) {
+        store<int8_t>(load<uint32_t>(context.address + kTurnRecord) + kTurnCount, kTurnCountCap);
+    }
+    store<uint8_t>(record() + kRecordByte33, 0);
+}
+
+// match_apply_side_setting_bits: copies three bits of `side`'s setting byte in `settings` (+18 for side 0, +16 for the
+// other) into the side's slot record: bit 2 (0x04) to byte +7, bit 0 to byte +12 and bit 1 (0x02) to the hold word +32,
+// each as 0 or 1. The byte is read once per bit and the match record once per store, as in the original.
+void apply_side_setting_bits(uint32_t settings, uint32_t side, ContextPointer context) {
+    constexpr uint32_t kFirstSideByte = 18, kOtherSideByte = 16;
+    constexpr uint32_t kSlotByte7 = 7, kSlotByte12 = 12;
+    constexpr uint8_t kBitForByte7 = 0x04, kBitForByte12 = 0x01, kBitForHold = 0x02;
+    const uint32_t setting = settings + (side == 0 ? kFirstSideByte : kOtherSideByte);
+    const auto bit = [&](uint8_t mask) { return static_cast<uint8_t>((load<int8_t>(setting) & mask) != 0 ? 1 : 0); };
+    const uint8_t byte7 = bit(kBitForByte7);
+    const uint8_t byte12 = static_cast<uint8_t>(load<int8_t>(setting) & kBitForByte12);
+    const int32_t hold = bit(kBitForHold);
+    store<uint8_t>(MatchRecord(context).slot_at(side) + kSlotByte7, byte7);
+    store<uint8_t>(MatchRecord(context).slot_at(side) + kSlotByte12, byte12);
+    store<int32_t>(MatchRecord(context).slot_at(side) + SlotRecord::kHold, hold);
+}
+
+// match_second_side_won: 1 when the second side has won: its score (slot byte +14) is above the first side's (compared
+// as unsigned words of the sign-extended bytes, as the original does), or the scores are level, the match mode's
+// setting A is set and the shootout result (byte +125 of the controller's +0x18 record) is 2. Otherwise 0.
+int32_t second_side_won(ContextPointer context) {
+    constexpr uint32_t kModeSettingA = 0x0C1130EE;      // match_mode_setting_a() -> u8
+    constexpr uint32_t kFlaggedState = 0x18, kShootoutResult = 125;
+    constexpr uint8_t kSecondSideResult = 2;
+    // Saved pr and two locals.
+    GuestFrame frame(12);
+    const auto score = [&](uint32_t side) {
+        return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(MatchRecord(context).slot_at(side) +
+                                                                       SlotRecord::kCounter)));
+    };
+    if (score(0) != score(1)) {
+        // The record is looked up again for the second comparison.
+        return score(0) > score(1) ? 0 : 1;
+    }
+    if ((call_game<uint32_t>(kModeSettingA) & 0xFF) == 0) return 0;
+    const uint32_t flagged = load<uint32_t>(context.address + kFlaggedState);
+    return load<uint8_t>(flagged + kShootoutResult) == kSecondSideResult ? 1 : 0;
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0ABD48, match_inc_team_counter, game::match::inc_team_counter)
@@ -850,3 +939,7 @@ VS2_GAME_FUNCTION(0x0C0AC22C, match_update_slot_roles, game::match::update_slot_
 VS2_GAME_FUNCTION(0x0C0ABE58, match_finish_side_game, game::match::finish_side_game)
 VS2_GAME_FUNCTION(0x0C0ABFB4, match_close_side_session, game::match::close_side_session)
 VS2_GAME_FUNCTION(0x0C085A8C, match_slot_transition_apply, game::match::slot_transition_apply)
+VS2_GAME_FUNCTION(0x0C0ABF14, match_close_current_side_game, game::match::close_current_side_game)
+VS2_GAME_FUNCTION(0x0C0D1EFC, match_apply_side_setting_bits, game::match::apply_side_setting_bits)
+VS2_GAME_FUNCTION(0x0C0E8820, team_stat_set_01, game::match::team_stat_set_01)
+VS2_GAME_FUNCTION(0x0C0E9B1A, match_second_side_won, game::match::second_side_won)

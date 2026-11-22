@@ -16,13 +16,17 @@
 // VS2_CHECK_REWRITES=abort stops the program there. A summary of checked
 // calls per function is printed at exit.
 //
+//   * the hardware writes, in order: registers and the 32-byte blocks sent to
+//     the tile accelerator and texture memory through the store queues. The
+//     original performs them; the rewrite's are withheld and compared.
+//
 // The comparison replays the call, so it only works for functions whose
-// effects are all in memory and the CPU. An original that touches hardware
-// (registers, store-queue flushes) would do so twice, and one during which
-// control leaves the function (a task switch, an interrupt) would have the
-// rest of the game's work undone by the restore. Such a function is reported
-// once, keeps the original's result, and from then on runs unchecked - the
-// image/audio oracle covers it.
+// effects can be undone or compared. An original that reads hardware or calls
+// the BIOS cannot be replayed (the second read may differ), and one during
+// which control leaves the function (a task switch, an interrupt) would have
+// the rest of the game's work undone by the restore. Such a function is
+// reported once, keeps the original's result, and from then on runs unchecked
+// - the image/audio oracle covers it.
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -33,7 +37,10 @@
 #include "abi.h"
 
 namespace vs2 {
-extern uint64_t g_hwAccesses;
+extern uint64_t g_hwAccesses, g_hwOpaqueAccesses;
+extern std::vector<uint32_t>* g_hwWriteLog;
+extern bool g_hwWritesSuppressed;
+extern uint32_t g_qacr[2];
 extern bool g_traceHw;
 extern uint32_t g_sq[2][8];
 extern bool g_irqWindow;
@@ -81,9 +88,10 @@ std::map<std::string, FunctionStats>* g_stats = nullptr;
 // Everything a function can change that the comparison looks at.
 struct MachineState {
     // Main RAM only: writes to video or sound memory go through the hardware
-    // path, which already makes a function not replayable (below).
+    // path and are compared as hardware writes.
     std::vector<uint8_t> ram;
     uint32_t storeQueues[2][8];
+    uint32_t queueAddressControl[2];
     Sh4Ctx cpu;
     uint64_t hwAccesses, interruptsTaken, taskSwitches;
     bool irqWindow;
@@ -91,6 +99,7 @@ struct MachineState {
     void capture() {
         ram.assign(g_ram, g_ram + kRamSize);
         std::memcpy(storeQueues, g_sq, sizeof storeQueues);
+        std::memcpy(queueAddressControl, g_qacr, sizeof queueAddressControl);
         cpu = g_cpu;
         hwAccesses = g_hwAccesses;
         interruptsTaken = g_interruptsTaken;
@@ -100,6 +109,7 @@ struct MachineState {
     void restore() const {
         std::memcpy(g_ram, ram.data(), kRamSize);
         std::memcpy(g_sq, storeQueues, sizeof storeQueues);
+        std::memcpy(g_qacr, queueAddressControl, sizeof queueAddressControl);
         g_cpu = cpu;
         g_hwAccesses = hwAccesses;
         g_irqWindow = irqWindow;
@@ -155,9 +165,43 @@ std::string first_difference(const MachineState& want, uint32_t entrySp, ResultR
     for (int q = 0; q < 2; ++q)
         for (int i = 0; i < 8; ++i)
             if (reg("store queue", want.storeQueues[q][i], g_sq[q][i])) return buf;
+    for (int q = 0; q < 2; ++q)
+        if (reg("store queue address control (QACR)", want.queueAddressControl[q], g_qacr[q])) return buf;
     if (reg("sr", get_sr(&w) & ~SR_T, get_sr(&g) & ~SR_T) || reg("hardware accesses", want.hwAccesses, g_hwAccesses))
         return buf;
     if (reg("emulated time", w.cycles, g.cycles) || reg("interrupt window", want.irqWindow, g_irqWindow)) return buf;
+    return {};
+}
+
+// First difference between the hardware writes of the original and of the rewrite (logs as src/hw/mem.cpp
+// records them: address, size, then one value or, for a 32-byte store-queue block, eight words), or an empty string.
+std::string first_write_difference(const std::vector<uint32_t>& want, const std::vector<uint32_t>& got) {
+    char buf[320];
+    constexpr uint32_t kBlockSize = 32;
+    const auto describe = [](const std::vector<uint32_t>& log, size_t at, char* out, size_t outSize) {
+        if (at >= log.size()) {
+            std::snprintf(out, outSize, "nothing");
+        } else if (log[at + 1] == kBlockSize) {
+            std::snprintf(out, outSize, "block to %08x (%08x %08x %08x %08x %08x %08x %08x %08x)", log[at], log[at + 2],
+                          log[at + 3], log[at + 4], log[at + 5], log[at + 6], log[at + 7], log[at + 8], log[at + 9]);
+        } else {
+            std::snprintf(out, outSize, "write%u %08x = %08x", log[at + 1], log[at], log[at + 2]);
+        }
+    };
+    size_t w = 0, g = 0;
+    for (int index = 0; w < want.size() || g < got.size(); ++index) {
+        const size_t wantLength = w < want.size() ? (want[w + 1] == kBlockSize ? 10 : 3) : 0;
+        const size_t gotLength = g < got.size() ? (got[g + 1] == kBlockSize ? 10 : 3) : 0;
+        if (wantLength != gotLength || !std::equal(want.begin() + w, want.begin() + w + wantLength, got.begin() + g)) {
+            char a[128], b[128];
+            describe(want, w, a, sizeof a);
+            describe(got, g, b, sizeof b);
+            std::snprintf(buf, sizeof buf, "hardware write %d: original %s, rewrite %s", index, a, b);
+            return buf;
+        }
+        w += wantLength;
+        g += gotLength;
+    }
     return {};
 }
 
@@ -210,14 +254,28 @@ void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, c
     }
 
     static MachineState snapshots[kMaxDepth][2];
+    static std::vector<uint32_t> writeLogs[kMaxDepth][2];
     MachineState& before = snapshots[depth][0];
     MachineState& expected = snapshots[depth][1];
+    std::vector<uint32_t>& originalWrites = writeLogs[depth][0];
+    std::vector<uint32_t>& rewriteWrites = writeLogs[depth][1];
+    std::vector<uint32_t>* const enclosingLog = g_hwWriteLog;
+    const bool enclosingSuppressed = g_hwWritesSuppressed;
     if (depth == 0) switchesAtOutermostCheck = g_taskSwitches;
     before.capture();
+    const uint64_t opaqueBefore = g_hwOpaqueAccesses;
+
+    // The original runs for real (or, inside an enclosing replay, as withheld as that replay is); its hardware
+    // writes are what the enclosing check, if any, sees of this call.
+    originalWrites.clear();
+    g_hwWriteLog = &originalWrites;
     ++depth;
     original(c);
     --depth;
-    const char* leftFunction = g_hwAccesses != before.hwAccesses           ? "touches hardware"
+    g_hwWriteLog = enclosingLog;
+    if (enclosingLog) enclosingLog->insert(enclosingLog->end(), originalWrites.begin(), originalWrites.end());
+
+    const char* leftFunction = g_hwOpaqueAccesses != opaqueBefore            ? "reads hardware"
                                : g_taskSwitches != before.taskSwitches       ? "switches tasks"
                                : g_interruptsTaken != before.interruptsTaken ? "was interrupted"
                                                                              : nullptr;
@@ -229,18 +287,24 @@ void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, c
     }
     expected.capture();
     before.restore();
-    // VS2_TRACE_HW_IN=<name>: list the hardware accesses of that rewrite's replays (the original's must be none,
-    // or it would not have been replayed), which pinpoints a "hardware accesses" mismatch.
+    // VS2_TRACE_HW_IN=<name>: list the hardware accesses of that rewrite's replays, which pinpoints a
+    // "hardware accesses" or "hardware write" mismatch.
     static const char* traced = std::getenv("VS2_TRACE_HW_IN");
     const bool enclosingTrace = g_traceHw;
     g_traceHw = enclosingTrace || (traced && std::strcmp(traced, name) == 0);
+    rewriteWrites.clear();
+    g_hwWriteLog = &rewriteWrites;
+    g_hwWritesSuppressed = true;
     ++depth;
     rewrite(c);
     --depth;
+    g_hwWriteLog = enclosingLog;
+    g_hwWritesSuppressed = enclosingSuppressed;
     g_traceHw = enclosingTrace;
     ++stats.checked;
 
-    const std::string diff = first_difference(expected, before.cpu.r[15], result);
+    std::string diff = first_difference(expected, before.cpu.r[15], result);
+    if (diff.empty()) diff = first_write_difference(originalWrites, rewriteWrites);
     if (diff.empty()) return;
     ++stats.mismatches;
     std::fprintf(stderr, "[rewrite] MISMATCH in %s (call %llu, r4=%08x r5=%08x r6=%08x r7=%08x): %s\n", name,

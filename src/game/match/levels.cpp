@@ -281,7 +281,7 @@ void goal_crowd_reaction(ContextPointer context, uint32_t side) {
 //          which keeps running the side sounds
 //   18/19  a call (19: effect 313 when the owner is unchanged, else 310) and
 //          step 20, which keeps running the side sounds
-// Steps 0, 7, 14 and the unused values do nothing. "Side sounds" is sub_0c095074 on the
+// Steps 0, 7, 14 and the unused values do nothing. "Side sounds" is match_step_level_by_state on the
 // record 0C2E208C points to.
 void state_step(ContextPointer context, uint32_t record) {
     constexpr uint32_t kFrameBytes = 36;                  // six saved registers, pr and two words of locals
@@ -300,7 +300,7 @@ void state_step(ContextPointer context, uint32_t record) {
     constexpr uint32_t kOwnerByte = 0x0C094F76;           // ai_match_owner_byte(): byte or -2
     constexpr uint32_t kStepLevels = 0x0C094F98;          // match_step_level_toward_distance(record)
     constexpr uint32_t kEventMessage = 0x0C0948D8;        // match_send_event_message(record)
-    constexpr uint32_t kSideSounds = 0x0C095074;          // sub_0c095074(record)
+    constexpr uint32_t kSideSounds = 0x0C095074;          // match_step_level_by_state(record)
     constexpr uint32_t kPlayStepEnd = 0x0C094966;         // sub_0c094966(record)
 
     // Sequence record fields.
@@ -523,9 +523,119 @@ void state_step(ContextPointer context, uint32_t record) {
     if (finalRoutine != 0) tail_call_game(finalRoutine, finalArgument);
 }
 
+// match_start_levels: starts the levels of a match: the class sounds of the byte the context's +0x20 record points at,
+// `record`'s words +0x20, +0x08 and +0x10 cleared and +0x04 set to 4, the pair owner's counter raised to 480, the
+// balance (0C2E2098) set to the halfword at 0C2E45E4 minus 16384, the word at 0C2E209C to -2, the crowd delta to
+// 7200 / (0.875 * the 0C17B620 entry of the current phase code), and the crowd amount to 2160 (0x4506FFFF, just
+// below) when the two sides' states form a matching pair, else 0. Finally, as a tail call, sub_0c095178 sends the
+// owner the level 70.
+void start_levels(uint32_t record, ContextPointer context) {
+    constexpr uint32_t kClassSounds = 0x0C093D5E;         // snd_start_class_sounds(index)
+    constexpr uint32_t kRaiseCounter = 0x0C094474;        // match_raise_counter(record, value)
+    constexpr uint32_t kPhaseCode = 0x0C113164;           // match_phase_stat_code() -> u8
+    constexpr uint32_t kSidesPaired = 0x0C094848;         // match_sides_state_pair() -> 1 when paired
+    constexpr uint32_t kSetLevel = 0x0C095178;            // sub_0c095178(owner, level)
+    constexpr uint32_t kPairOwner = 0x0C2E208C;           // word: the record the levels are kept for
+    constexpr uint32_t kContextSoundRecord = 0x20;        // context: pointer to the class byte
+    constexpr uint32_t kBalance = 0x0C2E2098;             // s16
+    constexpr uint32_t kHeading = 0x0C2E45E4;             // s16
+    constexpr uint32_t kWord209C = 0x0C2E209C;
+    constexpr uint32_t kPhaseDelays = 0x0C17B620;         // s32 per phase code
+    constexpr uint32_t kRecordWord04 = 0x04, kRecordWord08 = 0x08, kRecordWord10 = 0x10, kRecordWord20 = 0x20;
+    constexpr uint32_t kRecordWord04Start = 4;
+    constexpr uint32_t kStartCounter = 480;
+    constexpr int16_t kHeadingOffset = -16384;
+    constexpr int32_t kWord209CStart = -2;
+    constexpr float kDelayScale = 0.875f, kDeltaNumerator = 7200.0f;
+    constexpr float kPairedAmount = 0x1.0dfffep+11f;      // 2159.99976 (0x4506FFFF)
+    constexpr uint32_t kStartLevel = 70;
+    {
+        GuestFrame frame(8);    // saved r13 and pr
+        const uint32_t soundRecord = load<uint32_t>(context.address + kContextSoundRecord);
+        call_game(kClassSounds, static_cast<int32_t>(load<int8_t>(soundRecord)));
+        store<uint32_t>(record + kRecordWord20, 0);
+        store<uint32_t>(record + kRecordWord04, kRecordWord04Start);
+        store<uint32_t>(record + kRecordWord08, 0);
+        store<uint32_t>(record + kRecordWord10, 0);
+        call_game(kRaiseCounter, load<uint32_t>(kPairOwner), kStartCounter);
+        store<int16_t>(kBalance, static_cast<int16_t>(load<int16_t>(kHeading) + kHeadingOffset));
+        store<int32_t>(kWord209C, kWord209CStart);
+        const uint32_t code = call_game<uint32_t>(kPhaseCode) & 0xFF;
+        const float delay = static_cast<float>(load<int32_t>(kPhaseDelays + 4 * code)) * kDelayScale;
+        store<float>(kAmountDelta, kDeltaNumerator / delay);
+        store<float>(kAmount, call_game<int32_t>(kSidesPaired) == 1 ? kPairedAmount : 0.0f);
+    }
+    tail_call_game(kSetLevel, load<uint32_t>(kPairOwner), kStartLevel);
+}
+
+// match_step_level_by_state: moves the level at +0x18 of `record` one step towards a target chosen by the record's
+// state word (+0x00), on the frames where the match state's frame count (+0x2C) is a multiple of the state's period,
+// and hands a changed level to sub_0c095178 (a tail call):
+//   * states 9 and 16: target 60, every frame;
+//   * states 10 and 17: target 0, every 4th frame;
+//   * states 11, 12 and 20: target 0, every frame;
+//   * any other state: every 2nd frame, the pair distance minus 10, truncated and kept within 0..70 (0 below 0;
+//     the distance is measured again for the upper clamp and once more for the value), as in sub_0c094f98.
+// The original sets a flag to 1 just before testing it, so a fourth arm of its code (target 70 or 0 by the distance,
+// period 2) is unreachable and not reproduced.
+void step_level_by_state(uint32_t record, ContextPointer context) {
+    constexpr uint32_t kStateFrames = 0x2C;
+    constexpr uint32_t kLevel = 0x18;
+    constexpr uint32_t kPairOwner = 0x0C2E208C;          // word: the record the distance is measured for
+    constexpr uint32_t kPairDistance = 0x0C095248;      // ai_player_pair_distance(context, owner): float
+    constexpr uint32_t kSetLevel = 0x0C095178;          // sub_0c095178(owner, level)
+    constexpr float kDistanceOffset = -10.0f;
+    constexpr int32_t kMaxLevel = 70, kRaisedTarget = 60;
+    int32_t level;
+    {
+        GuestFrame frame(16);   // saved r11..r13 and pr
+        int32_t period, target;
+        switch (load<int32_t>(record)) {
+        case 9:
+        case 16:
+            period = 1;
+            target = kRaisedTarget;
+            break;
+        case 10:
+        case 17:
+            period = 4;
+            target = 0;
+            break;
+        case 11:
+        case 12:
+        case 20:
+            period = 1;
+            target = 0;
+            break;
+        default: {
+            period = 2;
+            const auto distance_level = [&] {
+                const float distance = call_game<float>(kPairDistance, context, load<uint32_t>(kPairOwner));
+                return static_cast<int32_t>(op_ftrc(distance + kDistanceOffset));
+            };
+            target = 0;
+            if (distance_level() >= 0) target = kMaxLevel >= distance_level() ? distance_level() : kMaxLevel;
+            break;
+        }
+        }
+        const int32_t frames = load<int32_t>(MatchContext(context).match_state() + kStateFrames);
+        if (game_mod(frames, period) != 0) return;
+        level = load<int32_t>(record + kLevel);
+        if (level < target) {
+            ++level;
+        } else if (level > target) {
+            --level;
+        }
+        if (load<int32_t>(record + kLevel) == level) return;
+    }
+    tail_call_game(kSetLevel, load<uint32_t>(kPairOwner), static_cast<uint32_t>(level));
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C094F98, match_step_level_toward_distance, game::match::step_levels)
 VS2_GAME_FUNCTION(0x0C094D98, match_update_balance, game::match::update_balance)
 VS2_GAME_FUNCTION(0x0C094618, match_goal_crowd_reaction, game::match::goal_crowd_reaction)
 VS2_GAME_FUNCTION(0x0C094094, match_state_step, game::match::state_step)
+VS2_GAME_FUNCTION(0x0C093EBC, match_start_levels, game::match::start_levels)
+VS2_GAME_FUNCTION(0x0C095074, match_step_level_by_state, game::match::step_level_by_state)
