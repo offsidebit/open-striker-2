@@ -22,10 +22,9 @@ void player_probe_behind_target(uint32_t player, ContextPointer context) {
     const GuestFrame frame(kFrameBytes);
     const uint32_t team = load<uint32_t>(player + kPlayerTeamRecord);
     const uint32_t target = load<uint32_t>(context.address + kCtxPlayers + 4 * load<uint32_t>(team + kTeamTarget));
-    const int32_t angle = static_cast<int16_t>(context_angle(context, load<float>(target + kPlayerX) -
-                                                             load<float>(player + kPlayerX),
-                                                             load<float>(target + kPlayerZ) -
-                                                             load<float>(player + kPlayerZ)));
+    const int32_t angle =
+        static_cast<int16_t>(context_angle(context, load<float>(target + kPlayerX) - load<float>(player + kPlayerX),
+                                           load<float>(target + kPlayerZ) - load<float>(player + kPlayerZ)));
     const math::SineCosine direction = math::fsca_sin_cos(static_cast<uint32_t>(angle) & 0xFFFF);
     store<float>(frame[kSinSlot], direction.sin);
     store<float>(frame[kCosSlot], direction.cos);

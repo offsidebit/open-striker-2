@@ -14,7 +14,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;   // ai_reset_sub_records(ball)
+constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;   // ai_record_reset_entries(ball)
 constexpr uint32_t kClearPassState = 0x0C0E75AC;    // player_clear_pass_state(ai)
 constexpr uint32_t kClearPending = 0x0C096E72;      // ai_clear_pending(players)
 constexpr uint32_t kPolarOffset = 0x0C0E4EF8;       // math_polar_offset16(angle, a out, b out, a, b, radius)

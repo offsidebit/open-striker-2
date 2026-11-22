@@ -106,8 +106,7 @@ int32_t update_unit_state(uint32_t unit_bit, uint32_t masks, uint32_t port, uint
         status.set_mode(kModeNone);
     }
 
-    if (status.current() != 0 && status.request() != 0 &&
-        MapleContext::current().byte_order_flag() == 1) {
+    if (status.current() != 0 && status.request() != 0 && MapleContext::current().byte_order_flag() == 1) {
         const int32_t word = load<int32_t>(frame);
         if (word != kFrameNone && word != kFrameEmpty) {
             // The frame's first byte is its length in words, not counting the header word.

@@ -82,8 +82,10 @@ void player_init_goal_replay_slot(uint32_t player, ContextPointer context) {
             const uint32_t difference = counter - bitfield_extract_u32(record + 16, packed);
             const bool odd = (difference & 1) == 1;
             const bool unset = load<uint8_t>(player + kPlayerActionCode) == kActionUnset;
-            if (odd) set_code(unset ? 21 : 29);
-            else set_code(unset ? 19 : 28);
+            if (odd)
+                set_code(unset ? 21 : 29);
+            else
+                set_code(unset ? 19 : 28);
         }
         store<uint8_t>(kReplayFlag, 0);
         if (phase_main() != 13) {

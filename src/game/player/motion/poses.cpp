@@ -129,13 +129,13 @@ void refresh_poses(ContextPointer context) {
     for (int32_t i = 0; i < kPoseObjectCount; ++i) call_game<void>(kSetupPose, load<uint32_t>(kPoseObjects + 4 * i), i);
 }
 
-
 namespace {
 
 constexpr uint32_t kClampedFixedValue = 0x0C0A878C;   // player_clamped_fixed_value(player) -> animation time
 constexpr uint32_t kEvaluatePose = 0x0C0A8876;        // anim_evaluate_pose(player, time, pose, mode)
 constexpr uint32_t kMirrorPoseX = 0x0C0A8C1E;         // player_mirror_pose_x(player)
-constexpr uint32_t kInterpolatePose = 0x0C0AA5B8;     // player_snapshot_rotate_to_heading(player): blends towards the snapshot
+constexpr uint32_t kInterpolatePose =
+    0x0C0AA5B8;     // player_snapshot_rotate_to_heading(player): blends towards the snapshot
 constexpr uint32_t kPoseDiff = 0x0C0AA4F4;            // player_pose_diff(player)
 constexpr uint32_t kFoldAngleTriplets = 0x0C0AA456;   // math_fold_angle_triplets(triplets)
 constexpr uint32_t kBlendFraction = 0x0C0AA548;       // player_pose_add_fading_offset(player)

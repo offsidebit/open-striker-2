@@ -112,8 +112,7 @@ int32_t option_gate(ContextPointer context, uint32_t slot, uint32_t player, uint
     // Options 278 and 280 need the AI record's two headings at least 24575 apart.
     if (optionId == 278 || optionId == 280) {
         const uint32_t ai = load<uint32_t>(player + kPlayerAi);
-        const int32_t gap =
-            static_cast<int16_t>(load<uint32_t>(ai + kAiHeadingA) - load<uint32_t>(ai + kAiHeadingB));
+        const int32_t gap = static_cast<int16_t>(load<uint32_t>(ai + kAiHeadingA) - load<uint32_t>(ai + kAiHeadingB));
         const uint32_t size = static_cast<uint32_t>(gap >= 0 ? gap : -gap) & 0xFFFF;
         if (!(static_cast<int32_t>(size) >= static_cast<int32_t>(kHeadingGap))) return 0;
     }

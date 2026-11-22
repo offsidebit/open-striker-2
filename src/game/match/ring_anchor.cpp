@@ -27,10 +27,10 @@ constexpr uint32_t kSlotStride = 0x40;
 constexpr uint32_t kSlotA = 19, kSlotB = 18;
 
 constexpr uint32_t kCopyPosition = 0x0C109950;     // vec_copy_xyz_0x30(record, &x, &y, &z): copies +0x30..+0x38
-constexpr uint32_t kPushPosition = 0x0C070C16;     // match_ring_begin_at_point(ring, x, y, z): new ring entry at the point
-constexpr uint32_t kEventClear = 0x0C0711A0;       // match_event_clear(ring, owner)
-constexpr uint32_t kBlend = 0x0C0DA884;            // player_probe_pose(player, flags, value)
-constexpr uint32_t kPairOffset = 0x0C07BCC0;       // ai_pair_midpoint3(player, pair, &x, &y, &z (on the stack))
+constexpr uint32_t kPushPosition = 0x0C070C16;  // match_ring_begin_at_point(ring, x, y, z): new ring entry at the point
+constexpr uint32_t kEventClear = 0x0C0711A0;  // match_event_clear(ring, owner)
+constexpr uint32_t kBlend = 0x0C0DA884;  // player_probe_pose(player, flags, value)
+constexpr uint32_t kPairOffset = 0x0C07BCC0;  // ai_pair_midpoint3(player, pair, &x, &y, &z (on the stack))
 
 constexpr float kHalf = 0.5f;
 
@@ -64,7 +64,7 @@ void push_and_finish(ContextPointer context, uint32_t record, uint32_t object, f
 void restart_ring_weighted(ContextPointer context, uint32_t record, uint32_t object, float weight) {
     constexpr uint32_t kBlendFlags = 0x00840000;
     constexpr uint32_t kPair = 1;
-    GuestFrame frame(48);    // r13, r12, fr15, fr14, pr and 28 bytes of locals
+    GuestFrame frame(48);  // r13, r12, fr15, fr14, pr and 28 bytes of locals
     const uint32_t source = load<uint32_t>(context.address + kSourcePlayer);
     call_game(kBlend, object, kBlendFlags, load<float>(object + kBlendSpeed));
     copy_slot_positions(frame, source);
@@ -74,7 +74,7 @@ void restart_ring_weighted(ContextPointer context, uint32_t record, uint32_t obj
     if (weight > 0.0f) {
         if (weight > 1.0f) weight = 1.0f;
         {
-            GuestFrame stackArgument(4);    // the fifth argument: where the z goes
+            GuestFrame stackArgument(4);  // the fifth argument: where the z goes
             store<uint32_t>(stackArgument[0], frame[20]);
             call_game(kPairOffset, object, kPair, frame[12], frame[16]);
         }
@@ -94,7 +94,7 @@ void restart_ring_weighted(ContextPointer context, uint32_t record, uint32_t obj
 int32_t blend_and_compare_slots(ContextPointer context, uint32_t /*unused*/, uint32_t object) {
     constexpr uint32_t kBlendFlags = 0x2200;
     constexpr uint32_t kSlotHigh = 21, kSlotLow = 20, kSecondFloat = 0x34;
-    GuestFrame frame(12);    // pr and 8 bytes of locals
+    GuestFrame frame(12);  // pr and 8 bytes of locals
     const uint32_t source = load<uint32_t>(context.address + kSourcePlayer);
     call_game(kBlend, object, kBlendFlags, load<float>(object + kBlendSpeed));
     const float high = load<float>(slot_address(source, kSlotHigh) + kSecondFloat);

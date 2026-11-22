@@ -10,7 +10,7 @@ namespace {
 constexpr uint32_t kTeamPointer = Player::kTeamPointer;
 constexpr uint32_t kEnterStateFunction = refs::kEnterState;
 constexpr uint32_t kRandomFunction = refs::kRandomAbs;
-constexpr uint32_t kSoundEffectFunction = 0x0C116052;  // snd_play_se_b
+constexpr uint32_t kSoundEffectFunction = 0x0C116052;  // snd_play_se_command_3
 constexpr uint32_t kScanFunction = 0x0C05BA00;         // ai_other_player_lower_profile
 constexpr uint32_t kSoundEffectCode = 150;
 

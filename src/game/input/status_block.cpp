@@ -9,13 +9,13 @@
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kThresholdHigh = 0x0C1B24F0;     // byte: trigger value at or above which the trigger counts as released
-constexpr uint32_t kThresholdLow = 0x0C1B24F1;      // byte: trigger value at or below which it counts as pressed
-constexpr uint32_t kHysteresisFirst = 0x0C1B24F2;   // byte per port: first trigger was above the high threshold
+constexpr uint32_t kThresholdHigh = 0x0C1B24F0;  // byte: trigger value at or above which the trigger counts as released
+constexpr uint32_t kThresholdLow = 0x0C1B24F1;  // byte: trigger value at or below which it counts as pressed
+constexpr uint32_t kHysteresisFirst = 0x0C1B24F2;  // byte per port: first trigger was above the high threshold
 constexpr uint32_t kHysteresisSecond = 0x0C1B250A;  // byte per port: same for the second trigger
-constexpr uint32_t kPadModeFlag = 0x0C1B24EC;       // word: zero inverts the whole button word
+constexpr uint32_t kPadModeFlag = 0x0C1B24EC;  // word: zero inverts the whole button word
 
-constexpr uint32_t kButtonsBaseline = 0xFFFF0000;   // upper half of the button word is always set
+constexpr uint32_t kButtonsBaseline = 0xFFFF0000;  // upper half of the button word is always set
 constexpr uint32_t kFirstTriggerBit = 0x00020000;
 constexpr uint32_t kSecondTriggerBit = 0x00010000;
 
@@ -26,9 +26,7 @@ constexpr uint32_t kFeatureBits[kAnalogCount] = {0x00010000, 0x00020000, 0x00040
 constexpr int32_t kStickCenter = 128;
 
 // Sign-extended byte as the original loads it (and then compares unsigned).
-uint32_t signed_byte(uint32_t address) {
-    return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address)));
-}
+uint32_t signed_byte(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
 
 // Updates one trigger bit of the button word with hysteresis. `value` is the
 // trigger byte; `flag_address` remembers whether it was last seen above the

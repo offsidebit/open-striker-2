@@ -28,7 +28,7 @@ uint32_t side_team_number(ContextPointer context, uint32_t side) {
 
 }  // namespace
 
-// stadium_board_draw_numbers_b: draws the board models 25635, 26648 and 26654, the two sides' team numbers (option
+// stadium_board_draw_numbers_models_25635: draws the board models 25635, 26648 and 26654, the two sides' team numbers (option
 // side byte +18; the side order swaps when the match clock record's word +84 is 1) at the positions 0C16EBEC and
 // 0C16EBF8 with the digit models 0C16EC74, and ends with the board model 25636 of the stadium record (a tail call).
 void draw_board_numbers_b(ContextPointer context) {
@@ -66,9 +66,7 @@ void draw_board_timer_numbers(ContextPointer context) {
     constexpr float kSpacing = 0x1.e3c6a8p+1f;          // 3.7795 (0x4071E354)
     constexpr float kTimerOuter = 0x1.31e4f4p+1f;       // 2.3898 (0x4018F27A)
     constexpr float kTimerInner = 0x1.b1e4f6p+1f;       // 3.3898 (0x4058F27B)
-    const auto phase = [&] {
-        return load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase);
-    };
+    const auto phase = [&] { return load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase); };
     {
         GuestFrame frame(16);    // saved r12, r13, fr15 and pr
         call_game(kDrawSavedModel, kTimerModel);
@@ -88,7 +86,7 @@ void draw_board_timer_numbers(ContextPointer context) {
     tail_call_game(kDrawBoardModel, load<uint32_t>(context.address + kCtxStadium), kBoardModel, 0u, 0u);
 }
 
-// stadium_board_draw_numbers_a: draws the board models 25540, 26621 and 26633 and the two sides' team numbers at
+// stadium_board_draw_numbers_models_25540: draws the board models 25540, 26621 and 26633 and the two sides' team numbers at
 // 0C16EB88 and 0C16EB94 (digit models 0C16EB74, spaced along z; side 1 first when the clock record's word +84 is
 // 1), the second one as a tail call.
 void draw_board_numbers_a(ContextPointer context) {
@@ -149,7 +147,7 @@ void draw_board_team_numbers(ContextPointer context) {
 
 }  // namespace vs2::game::stadium
 
-VS2_GAME_FUNCTION(0x0C0FBAE0, stadium_board_draw_numbers_b, game::stadium::draw_board_numbers_b)
+VS2_GAME_FUNCTION(0x0C0FBAE0, stadium_board_draw_numbers_models_25635, game::stadium::draw_board_numbers_b)
 VS2_GAME_FUNCTION(0x0C0FB700, stadium_board_draw_timer_numbers, game::stadium::draw_board_timer_numbers)
-VS2_GAME_FUNCTION(0x0C0FAF06, stadium_board_draw_numbers_a, game::stadium::draw_board_numbers_a)
+VS2_GAME_FUNCTION(0x0C0FAF06, stadium_board_draw_numbers_models_25540, game::stadium::draw_board_numbers_a)
 VS2_GAME_FUNCTION(0x0C0FC600, stadium_board_draw_team_numbers, game::stadium::draw_board_team_numbers)

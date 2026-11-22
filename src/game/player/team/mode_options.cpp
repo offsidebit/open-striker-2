@@ -23,17 +23,13 @@ uint32_t player_mode_allowed_bits(uint32_t bits, ContextPointer context) {
     switch (mode()) {
         case 0:
         case 6:
-        case 4:
-            return 0;
+        case 4: return 0;
         case 1:
-        case 12:
-            return 1;
+        case 12: return 1;
         case 5:
         case 7:
-        case 8:
-            return mask(kSpecialMask);
-        default:
-            break;
+        case 8: return mask(kSpecialMask);
+        default: break;
     }
     // The mode is read again for the cycle.
     const int32_t slot = game_mod(mode(), kModeCycle);

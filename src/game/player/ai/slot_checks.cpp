@@ -159,16 +159,16 @@ int32_t away_from_lines(uint32_t holder, ContextPointer context) {
     constexpr uint32_t kTimedGateFunction = 0x0C0E3828;
     GuestFrame frame(12);   // r13, r12 and pr
     const uint32_t player = load<uint32_t>(holder);
-    const uint32_t slot_pointer = load<uint32_t>(
-        context.address + kContextRecordArray + static_cast<uint32_t>(load<int8_t>(player + kHolderPlayerSlot)) * 4);
+    const uint32_t slot_pointer = load<uint32_t>(context.address + kContextRecordArray +
+                                                 static_cast<uint32_t>(load<int8_t>(player + kHolderPlayerSlot)) * 4);
     const float limit = game_float(0x4180CCCC);
     const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBall);
     if (limit > std::fabs(load<float>(ball + 16))) return 0;
     const uint32_t ball_again = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBall);
     if (game_float(0x42057AE1) > std::fabs(load<float>(ball_again + 8))) return 0;
     if (load<uint8_t>(holder + 8) == 2) return 1;
-    const uint32_t other = load<uint32_t>(context.address + kContextPlayerArray +
-                                          load<uint32_t>(slot_pointer + kPlayerSlotWord) * 4);
+    const uint32_t other =
+        load<uint32_t>(context.address + kContextPlayerArray + load<uint32_t>(slot_pointer + kPlayerSlotWord) * 4);
     if (limit > std::fabs(load<float>(other + kPlayerPositionZ))) return 0;
     if (game_float(0x421047AE) > std::fabs(load<float>(other + kPlayerPositionX))) return 0;
     call_game<void>(kTimedGateFunction, player, static_cast<int32_t>(load<int8_t>(other + 12)), 90, 30);

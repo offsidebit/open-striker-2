@@ -15,7 +15,8 @@ constexpr uint32_t kCrc16 = 0x0C043B08;         // (byte count, data)
 // I/O request record fields.
 constexpr uint32_t kRequestError = 2;           // halfword: nonzero when the request failed
 constexpr uint32_t kRequestBlocks = 12;         // word: address of the block array
-constexpr uint32_t kRequestBlockIndex = 40;     // word: index of the block to check (blocks are 64 bytes, first one skipped)
+constexpr uint32_t kRequestBlockIndex =
+    40;     // word: index of the block to check (blocks are 64 bytes, first one skipped)
 constexpr uint32_t kRequestPayloadBuffer = 48;  // word: where the 60 payload bytes are copied
 
 // Block layout: halfword marker, 60 payload bytes, halfword CRC of the first 62 bytes.
@@ -58,8 +59,8 @@ uint32_t strings_equal_limited(uint32_t first, uint32_t second) {
 int32_t check_block_crc(uint32_t request) {
     GuestFrame frame(12);
     if (load<uint16_t>(request + kRequestError) != 0) return kResultRequestFailed;
-    const uint32_t block =
-        load<uint32_t>(request + kRequestBlocks) + ((load<uint32_t>(request + kRequestBlockIndex) + 1) << kBlockSizeShift);
+    const uint32_t block = load<uint32_t>(request + kRequestBlocks) +
+                           ((load<uint32_t>(request + kRequestBlockIndex) + 1) << kBlockSizeShift);
     call_game<void>(kCopyBytes, block + kPayloadOffset, load<uint32_t>(request + kRequestPayloadBuffer), kPayloadSize);
     if (load<uint16_t>(block) == kBlankMarker) return kResultOk;
     const uint32_t crc = call_game<uint32_t>(kCrc16, kCrcCoveredBytes, block) & 0xFFFF;

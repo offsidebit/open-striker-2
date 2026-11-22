@@ -65,26 +65,17 @@ uint32_t dispatch_port_requests() {
         const bool in_use = MapleContext::current().port_active_signed(port) != 0;
         if (in_use && MaplePortRecord(record).busy() == 0) {
             switch (MaplePortRecord(record).request()) {
-                case kRequestDeviceInfo:
-                    call_game<uint32_t>(kSendCommand1, port);
-                    break;
-                case kRequestCommand2:
-                    call_game<uint32_t>(kSendCommand2, port);
-                    break;
-                case kRequestCommand3:
-                    call_game<uint32_t>(kSendCommand3, port);
-                    break;
-                case kRequestCommand4:
-                    call_game<uint32_t>(kSendCommand4, port);
-                    break;
+                case kRequestDeviceInfo: call_game<uint32_t>(kSendCommand1, port); break;
+                case kRequestCommand2: call_game<uint32_t>(kSendCommand2, port); break;
+                case kRequestCommand3: call_game<uint32_t>(kSendCommand3, port); break;
+                case kRequestCommand4: call_game<uint32_t>(kSendCommand4, port); break;
                 case kRequestGetCondition: {
                     // The argument word is passed as is unless its low bit is set, then it becomes 1.
                     const uint32_t word = load<uint32_t>(arguments);
                     call_game<uint32_t>(kSendCommand9, port, (word & 1) != 0 ? 1u : word);
                     break;
                 }
-                default:
-                    break;
+                default: break;
             }
         }
         arguments += kPortArgsStride;

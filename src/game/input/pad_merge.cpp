@@ -79,10 +79,10 @@ void merge_port_states(ContextPointer context) {
         masks.pressed |= (load<uint32_t>(port1 + kPortPressed) & kButtons) << kPort1Shift;
         masks.released |= (load<uint32_t>(port1 + kPortReleased) & kButtons) << kPort1Shift;
         // The original records port 1's analog releases in port 0's bits (0x1 and 0x100) - kept as it is.
-        analog_button(masks, load<int16_t>(port1 + kPortAnalogA), kAnalogBitA << kPort1Shift, kAnalogBitA,
-                      previousHeld, previousPressed);
-        analog_button(masks, load<int16_t>(port1 + kPortAnalogB), kAnalogBitB << kPort1Shift, kAnalogBitB,
-                      previousHeld, previousPressed);
+        analog_button(masks, load<int16_t>(port1 + kPortAnalogA), kAnalogBitA << kPort1Shift, kAnalogBitA, previousHeld,
+                      previousPressed);
+        analog_button(masks, load<int16_t>(port1 + kPortAnalogB), kAnalogBitB << kPort1Shift, kAnalogBitB, previousHeld,
+                      previousPressed);
     }
 
     store<uint32_t>(context.address + kCtxHeld, masks.held);

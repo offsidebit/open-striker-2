@@ -18,20 +18,19 @@ constexpr uint32_t kBusyMessage = 0x0C12A818;          // string handed to the f
 constexpr uint32_t kGetPortEntry = 0x0C0310EE;         // maple_get_port_entry
 constexpr uint32_t kGetRequestEntry = 0x0C03D87A;      // maple_get_request_entry
 constexpr uint32_t kReportError = 0x0C03D820;          // takes a message pointer on the stack
-constexpr uint32_t kSendCommand = 0x0C03DCF8;          // maple_send_command(port, code, argument pointer, count, ...)
-constexpr uint32_t kDeviceGetData = 0x0C0313DA;        // kdDevGetFD(port, 4): pointer to the device info bytes
-constexpr uint32_t kTryClaimPort = 0x0C03D8F4;         // returns nonzero when the port cannot be used
-
+constexpr uint32_t kSendCommand = 0x0C03DCF8;  // maple_send_command(port, code, argument pointer, count, ...)
+constexpr uint32_t kDeviceGetData = 0x0C0313DA;  // kdDevGetFD(port, 4): pointer to the device info bytes
+constexpr uint32_t kTryClaimPort = 0x0C03D8F4;  // returns nonzero when the port cannot be used
 
 // Frame DMA kick-off.
-constexpr uint32_t kFrameCount = 0x0C1B1F2C;           // number of frames queued
+constexpr uint32_t kFrameCount = 0x0C1B1F2C;  // number of frames queued
 constexpr uint32_t kFrameCountCopy = 0x0C1B1F34;
 constexpr uint32_t kFrameStarted = 0x0C1B1F4C;
 constexpr uint32_t kFrameBuffer = 0x0C1B1F54;
 constexpr uint32_t kBufferPhysicalMask = 0x1FFFFFE0;
-constexpr uint32_t kBufferHeader = 32;                 // the command words start 32 bytes into the aligned buffer
+constexpr uint32_t kBufferHeader = 32;  // the command words start 32 bytes into the aligned buffer
 constexpr uint32_t kUncachedBase = 0xA0000000;
-constexpr uint32_t kDmaControlWord = 0x80000200;       // low half: constant; high half: frames - 1
+constexpr uint32_t kDmaControlWord = 0x80000200;  // low half: constant; high half: frames - 1
 constexpr uint32_t kStartDma = 0x0C03DF70;
 constexpr uint32_t kStartDmaMode = 9;
 
@@ -176,7 +175,7 @@ VS2_GAME_FUNCTION(0x0C031102, maple_touch_request_entry, game::input::touch_requ
 VS2_GAME_FUNCTION(0x0C03F238, io_port_is_ready, game::input::port_is_ready)
 VS2_GAME_FUNCTION(0x0C03F278, io_port_can_start, game::input::port_can_start)
 VS2_GAME_FUNCTION(0x0C1233B4, pad_port_get, game::input::port_info_record)
-VS2_GAME_FUNCTION(0x0C031522, pad_read_port_info_b, game::input::port_read_info)
+VS2_GAME_FUNCTION(0x0C031522, pad_read_port_info_from_kddevgetfd, game::input::port_read_info)
 VS2_GAME_FUNCTION(0x0C03D682, maple_check_ready, game::input::check_ready)
 VS2_GAME_FUNCTION(0x0C03E8B8, maple_cmd_send_cmd1, game::input::send_command_1)
 VS2_GAME_FUNCTION(0x0C03E856, maple_cmd_send_cmd9, game::input::send_command_9)

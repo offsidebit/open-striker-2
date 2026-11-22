@@ -59,22 +59,22 @@ void player_request_random_action(uint32_t owner, ContextPointer context) {
         if (load<uint8_t>(options + kOptionsMode) == kModeSix) {
             const float roll = call_game<float>(refs::kRandomAbs) * float_from_bits(kSixCases);
             switch (static_cast<int32_t>(op_ftrc(roll))) {
-            case 0: table = kTableC; break;
-            case 1: table = kTableD; break;
-            case 2: table = kTableB; break;
-            case 3:
-            case 4: table = kTableE; break;
-            default: table = kTableA; break;
+                case 0: table = kTableC; break;
+                case 1: table = kTableD; break;
+                case 2: table = kTableB; break;
+                case 3:
+                case 4: table = kTableE; break;
+                default: table = kTableA; break;
             }
         } else {
             const float roll = call_game<float>(refs::kRandomAbs) * float_from_bits(kFiveCases);
             switch (static_cast<int32_t>(op_ftrc(roll))) {
-            case 0: table = kTableC; break;
-            case 1: table = kTableD; break;
-            case 2: table = kTableB; break;
-            case 3: table = kTableF; break;
-            case 4: table = kTableA; break;
-            default: table = kTableB; break;
+                case 0: table = kTableC; break;
+                case 1: table = kTableD; break;
+                case 2: table = kTableB; break;
+                case 3: table = kTableF; break;
+                case 4: table = kTableA; break;
+                default: table = kTableB; break;
             }
         }
     }
@@ -126,8 +126,9 @@ int32_t player_pair_distance_check(uint32_t first, uint32_t second, ContextPoint
     } else if (kind == 7) {
         reject = distance > kFive && load<int32_t>(second_team + kTeamState) != kTeamStateBusy;
     } else if (kind == 8) {
-        const uint32_t slot = load<uint32_t>(context.address + kSlotRecords + 4 * static_cast<uint32_t>(
-                                                 static_cast<int32_t>(load<int8_t>(first + kPlayerSlotIndex))));
+        const uint32_t slot =
+            load<uint32_t>(context.address + kSlotRecords +
+                           4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(first + kPlayerSlotIndex))));
         const float anchor = load<float>(slot + kSlotScale) * kSlotUnit;
         const float ox = load<float>(first + kPlayerPositionX) - anchor;
         const float oz = load<float>(first + kPlayerPositionZ) - kAnchorBack;
@@ -198,10 +199,12 @@ int32_t player_pair_with_opponent(uint32_t player, ContextPointer context) {
     if (call_game<int32_t>(kPairKindsMatch, player) != 0) {
         if (load<int8_t>(team_entry(kPlayerOwnTeam) + kEntryKind) == kKindNinth) {
             partner = multiply_s16(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerOtherTeam))),
-                                   kTeamSize) + kNinth;
+                                   kTeamSize) +
+                      kNinth;
         } else if (load<int8_t>(team_entry(kPlayerOwnTeam) + kEntryKind) == kKindSecond) {
             partner = multiply_s16(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerOtherTeam))),
-                                   kTeamSize) + kSecond;
+                                   kTeamSize) +
+                      kSecond;
         }
         if (partner != kNoPartner) store<int32_t>(ai + kPartner, partner);
     }

@@ -108,9 +108,7 @@ void asset_init_info(uint32_t info_address) {
 }
 
 // Stores three floats at +4, +8, +12.
-void asset_set_vector(uint32_t record, float x, float y, float z) {
-    AssetInfo(record).set_vector(x, y, z);
-}
+void asset_set_vector(uint32_t record, float x, float y, float z) { AssetInfo(record).set_vector(x, y, z); }
 
 // Stores two words at +40/+48/+52 and a float at +44 (fields of an info record).
 void asset_set_info_fields(uint32_t info_address, uint32_t word_a, uint32_t word_b, uint32_t word_c, float scale) {
@@ -202,7 +200,7 @@ uint32_t asset_get_rect(uint32_t index) {
 }
 
 // Installs the loader's name tables and load area end, clears its status words and marks the status fresh
-// (a tail call into engine_word_0c1aa854_set in the original).
+// (a tail call into asset_wait_mode_set in the original).
 void asset_load_table(uint32_t table_a, uint32_t table_b, uint32_t area_end) {
     store<uint32_t>(kNameTableA, table_a);
     store<uint32_t>(kNameTableB, table_b);

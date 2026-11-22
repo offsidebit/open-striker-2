@@ -100,11 +100,11 @@ Tail shot_ready_body(uint32_t player, uint32_t other, uint32_t ctx) {
         } else {
             const uint32_t ctl = controller();
             const uint32_t world = load<uint32_t>(ctx + kContextWorld);
-            clear = load<int32_t>(ctl + kControllerState) == 1 && load<uint32_t>(ctl + kControllerMode) == 0 &&
-                    load<int8_t>(world + kWorldPending) == 1 &&
-                    load<int32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldOwner) ==
-                        load<int8_t>(other + kOtherSide) &&
-                    load<uint8_t>(player + kPlayerAction) == 2;
+            clear =
+                load<int32_t>(ctl + kControllerState) == 1 && load<uint32_t>(ctl + kControllerMode) == 0 &&
+                load<int8_t>(world + kWorldPending) == 1 &&
+                load<int32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldOwner) == load<int8_t>(other + kOtherSide) &&
+                load<uint8_t>(player + kPlayerAction) == 2;
         }
         if (clear) call_game<void>(kClearStateFlags, controller());
     }
@@ -162,14 +162,13 @@ Tail shot_ready_body(uint32_t player, uint32_t other, uint32_t ctx) {
 void shot_ready_update(uint32_t player, uint32_t other, ContextPointer context) {
     const uint32_t ctx = context.address;
     switch (shot_ready_body(player, other, ctx)) {
-    case Tail::None:
-        return;
-    case Tail::Finish:
-        tail_call_game<void>(kControllerFinish, load<uint32_t>(ctx + kContextController), other);
-        return;
-    case Tail::ResetAction:
-        tail_call_game<void>(kResetActionSlot, load<uint32_t>(ctx + kContextController), other);
-        return;
+        case Tail::None: return;
+        case Tail::Finish:
+            tail_call_game<void>(kControllerFinish, load<uint32_t>(ctx + kContextController), other);
+            return;
+        case Tail::ResetAction:
+            tail_call_game<void>(kResetActionSlot, load<uint32_t>(ctx + kContextController), other);
+            return;
     }
 }
 

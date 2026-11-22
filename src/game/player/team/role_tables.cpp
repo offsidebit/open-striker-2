@@ -177,14 +177,20 @@ void team_build_role_tables(uint32_t team, ContextPointer context) {
         list_role(second);
     };
     if (shapeD == 3) {
-        if (shapeBOne) list_pair(0x86, 0x88);
-        else list_role(0x87);
+        if (shapeBOne)
+            list_pair(0x86, 0x88);
+        else
+            list_role(0x87);
     } else if (shapeD == 4) {
-        if (shapeBOne) list_role(0x87);
-        else list_pair(0x88, 0x86);
+        if (shapeBOne)
+            list_role(0x87);
+        else
+            list_pair(0x88, 0x86);
     } else {
-        if (shapeBOne) list_pair(0x88, 0x86);
-        else list_role(0x87);
+        if (shapeBOne)
+            list_pair(0x88, 0x86);
+        else
+            list_role(0x87);
     }
     if (load<int8_t>(team + kShapeC) != 3) {
         list_role(0x8D);

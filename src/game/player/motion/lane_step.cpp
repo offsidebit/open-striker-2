@@ -134,9 +134,12 @@ bool ball_waiting(ContextPointer context) {
 // signed by its side of the pitch.
 void lay_out_lane(uint32_t record, uint32_t player) {
     const float distance = std::fabs(load<float>(player + kPlayerZ));
-    if (kLaneWidth > distance) set_lane(record, 0);
-    else if (kOuterLane > distance) set_lane(record, 1);
-    else set_lane(record, kMaxLane);
+    if (kLaneWidth > distance)
+        set_lane(record, 0);
+    else if (kOuterLane > distance)
+        set_lane(record, 1);
+    else
+        set_lane(record, kMaxLane);
     if (0.0f > load<float>(player + kPlayerZ)) set_lane(record, -lane(record));
     store<uint8_t>(record + kRecordMode, 2);
     store<uint32_t>(record + kRecordLaidOut, 1);
@@ -191,30 +194,31 @@ void step_by_code(ContextPointer context, uint32_t record, uint32_t player, uint
 // waits, a random drift preset), then nothing.
 void step_opening(ContextPointer context, uint32_t record, uint32_t player, uint32_t ai) {
     switch (load<uint8_t>(record + kRecordStep)) {
-    case 0: {
-        const float roll = call_game<float>(kRandomAbs);
-        bool moved = false;
-        if (roll > kRandomLeft) {
-            set_lane(record, lane(record) - 1);
-            moved = true;
-        } else if (kRandomRight > roll) {
-            set_lane(record, lane(record) + 1);
-            moved = true;
+        case 0: {
+            const float roll = call_game<float>(kRandomAbs);
+            bool moved = false;
+            if (roll > kRandomLeft) {
+                set_lane(record, lane(record) - 1);
+                moved = true;
+            } else if (kRandomRight > roll) {
+                set_lane(record, lane(record) + 1);
+                moved = true;
+            }
+            if (moved) target_lane(context, player, ai, record);
+            break;
         }
-        if (moved) target_lane(context, player, ai, record);
-        break;
-    }
-    case 1:
-        if (!ball_waiting(context)) steer_to_player(record, player, ai);
-        break;
-    case 2:
-        if (call_game<float>(kRandomAbs) > kRandomFlip) {
-            if (lane(record) < 0) set_drift(record, kDriftLimit);
-            else if (lane(record) > 0) set_drift(record, -kDriftLimit);
-        }
-        break;
-    default:
-        return;
+        case 1:
+            if (!ball_waiting(context)) steer_to_player(record, player, ai);
+            break;
+        case 2:
+            if (call_game<float>(kRandomAbs) > kRandomFlip) {
+                if (lane(record) < 0)
+                    set_drift(record, kDriftLimit);
+                else if (lane(record) > 0)
+                    set_drift(record, -kDriftLimit);
+            }
+            break;
+        default: return;
     }
     store<uint8_t>(record + kRecordStep, load<uint8_t>(record + kRecordStep) + 1);
 }
@@ -244,8 +248,8 @@ void place_at_event(ContextPointer context, const GuestFrame& frame, uint32_t re
     const int32_t counter = drift(record);
     if (load<int8_t>(record + kRecordLeadSeen) == 0 &&
         load<int16_t>(kSideTimers + 2 * load<int8_t>(player + kPlayerSide)) == 0) {
-        const int32_t distance = call_game<int32_t>(kQueueLead, load<uint32_t>(context.address + kCtxWorld),
-                                                    int32_t{0}, frame[kLeadX], frame[kLeadZ]);
+        const int32_t distance = call_game<int32_t>(kQueueLead, load<uint32_t>(context.address + kCtxWorld), int32_t{0},
+                                                    frame[kLeadX], frame[kLeadZ]);
         if (distance > 0 && std::fabs(load<float>(frame[kLeadX])) > kHalfLength) {
             call_game<void>(kTeamStatInc, int32_t{load<int8_t>(player + kPlayerOtherSide)});
             store<uint8_t>(record + kRecordLeadSeen, 1);
@@ -256,8 +260,10 @@ void place_at_event(ContextPointer context, const GuestFrame& frame, uint32_t re
     // when the event is ahead and as this side when it is behind, as the original's two tests give).
     const float dz = load<float>(record + kRecordPointZ) - load<float>(player + kPlayerZ);
     int32_t direction;
-    if (dz > 0.0f) direction = counter > 0 ? 1 : -1;
-    else direction = counter >= 0 ? -1 : 1;
+    if (dz > 0.0f)
+        direction = counter > 0 ? 1 : -1;
+    else
+        direction = counter >= 0 ? -1 : 1;
 
     if (std::fabs(static_cast<float>(counter)) > kFarCode) {
         if (direction > 0) {

@@ -85,16 +85,16 @@ public:
 class ChannelRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint32_t sound() const { return load<uint32_t>(at(0)); }              // sound loaded in the channel, -1 when free
+    uint32_t sound() const { return load<uint32_t>(at(0)); }  // sound loaded in the channel, -1 when free
     void set_sound(uint32_t v) const { store<uint32_t>(at(0), v); }
     int32_t in_use() const { return load<int8_t>(at(4)); }
     void set_in_use(uint8_t v) const { store<uint8_t>(at(4), v); }
     void set_flag_byte(uint32_t index, uint8_t v) const { store<uint8_t>(at(kChannelFlagsFirst + index), v); }
-    void clear_byte(uint32_t offset) const { store<uint8_t>(at(offset), 0); }   // +4..+10 on release
-    int32_t stop_voice_13() const { return load<int8_t>(at(5)); }         // on release, voice command 0x1300A0
-    int32_t stop_voice_12() const { return load<int8_t>(at(6)); }         // on release, voice command 0x1200A0
-    int32_t broadcasts() const { return load<int8_t>(at(8)); }            // takes part in the broadcasts (reset on release)
-    int32_t stop_voice_11() const { return load<int8_t>(at(9)); }         // on release, voice command 0x1100A0
+    void clear_byte(uint32_t offset) const { store<uint8_t>(at(offset), 0); }  // +4..+10 on release
+    int32_t stop_voice_13() const { return load<int8_t>(at(5)); }  // on release, voice command 0x1300A0
+    int32_t stop_voice_12() const { return load<int8_t>(at(6)); }  // on release, voice command 0x1200A0
+    int32_t broadcasts() const { return load<int8_t>(at(8)); }  // takes part in the broadcasts (reset on release)
+    int32_t stop_voice_11() const { return load<int8_t>(at(9)); }  // on release, voice command 0x1100A0
 };
 
 LogRecord record() { return LogRecord(kRing + (load<uint32_t>(kRingWriteIndex) << kRecordShift)); }
@@ -344,7 +344,6 @@ void broadcast_a6(uint32_t value) {
     broadcast(value, kLogCommand, kCode, kError, kSiteAfterLog);
 }
 
-
 namespace {
 
 // sound_command's tables and codes.
@@ -356,7 +355,7 @@ constexpr int32_t kStackLimit = 0x70000014;
 // Voice command codes (the driver's per-voice commands; their meaning is not known beyond the channel flags they
 // are sent for).
 constexpr uint32_t kVoiceCode11 = 0x1100A0, kVoiceCode12 = 0x1200A0, kVoiceCode13 = 0x1300A0;
-constexpr uint32_t kVoiceCode4 = 0x400A0;           // sent once to voice 0 after command 0 has run over all voices
+constexpr uint32_t kVoiceCode4 = 0x400A0;  // sent once to voice 0 after command 0 has run over all voices
 constexpr uint32_t kCode04A0 = 0x4A0, kCode05A0 = 0x5A0, kCode10A0 = 0x10A0, kCode11A0 = 0x11A0;
 constexpr uint32_t kCode02A0 = 0x2A0, kCode03A0 = 0x3A0, kCode09A0 = 0x9A0, kCode0AA0 = 0xAA0;
 
@@ -398,80 +397,80 @@ void sound_command(uint32_t command, int32_t value) {
     const uint32_t argument = static_cast<uint32_t>(value);
     const uint32_t voices = static_cast<uint32_t>(kChannelCount);
     switch (index) {
-    case 0:  // every voice in use: all three voice flags and the broadcasts, then voice 0 once more
-        for (uint32_t voice = 0; voice < voices; ++voice) {
-            const ChannelRecord channel = channel_record(voice);
-            if (channel.in_use() == 0) continue;
-            if (channel.stop_voice_13() != 0) voice_command_logged(command, voice, kVoiceCode13, 0);
-            if (channel.stop_voice_11() != 0) voice_command_logged(command, voice, kVoiceCode11, 0);
-            if (channel.broadcasts() != 0) broadcast_off();
-            if (channel.stop_voice_12() != 0) voice_command_logged(command, voice, kVoiceCode12, 0);
+        case 0:  // every voice in use: all three voice flags and the broadcasts, then voice 0 once more
+            for (uint32_t voice = 0; voice < voices; ++voice) {
+                const ChannelRecord channel = channel_record(voice);
+                if (channel.in_use() == 0) continue;
+                if (channel.stop_voice_13() != 0) voice_command_logged(command, voice, kVoiceCode13, 0);
+                if (channel.stop_voice_11() != 0) voice_command_logged(command, voice, kVoiceCode11, 0);
+                if (channel.broadcasts() != 0) broadcast_off();
+                if (channel.stop_voice_12() != 0) voice_command_logged(command, voice, kVoiceCode12, 0);
+            }
+            // Sent to voice 0 but logged with the loop's final voice number.
+            log_full(command, kVoiceCode4, 0, voices, call_game<uint32_t>(kVoiceCommand, 0u, kVoiceCode4, 0u));
+            break;
+        case 1:
+        case 4:
+        case 7: {
+            const uint32_t code = index == 1 ? kCode04A0 : index == 4 ? kCode05A0 : kVoiceCode12;
+            const uint32_t sent = index == 7 ? 0 : argument;
+            for (uint32_t voice = 0; voice < voices; ++voice) {
+                const ChannelRecord channel = channel_record(voice);
+                if (channel.in_use() == 0 || channel.stop_voice_12() == 0) continue;
+                voice_command_logged(command, voice, code, sent);
+            }
+            break;
         }
-        // Sent to voice 0 but logged with the loop's final voice number.
-        log_full(command, kVoiceCode4, 0, voices, call_game<uint32_t>(kVoiceCommand, 0u, kVoiceCode4, 0u));
-        break;
-    case 1:
-    case 4:
-    case 7: {
-        const uint32_t code = index == 1 ? kCode04A0 : index == 4 ? kCode05A0 : kVoiceCode12;
-        const uint32_t sent = index == 7 ? 0 : argument;
-        for (uint32_t voice = 0; voice < voices; ++voice) {
-            const ChannelRecord channel = channel_record(voice);
-            if (channel.in_use() == 0 || channel.stop_voice_12() == 0) continue;
-            voice_command_logged(command, voice, code, sent);
+        case 2:
+        case 5:
+            for (uint32_t voice = 0; voice < voices; ++voice) {
+                const ChannelRecord channel = channel_record(voice);
+                if (channel.in_use() == 0 || channel.stop_voice_13() == 0) continue;
+                voice_command_logged(command, voice, index == 2 ? kCode10A0 : kCode11A0, argument);
+            }
+            break;
+        case 3:
+        case 6:
+            for (uint32_t voice = 0; voice < voices; ++voice) {
+                const ChannelRecord channel = channel_record(voice);
+                if (channel.in_use() == 0 || channel.stop_voice_11() == 0) continue;
+                voice_command_logged(command, voice, index == 3 ? kCode10A0 : kCode11A0, argument);
+            }
+            break;
+        case 8:  // starts at voice 1
+            for (uint32_t voice = 1; voice < voices; ++voice) {
+                const ChannelRecord channel = channel_record(voice);
+                if (channel.in_use() == 0) continue;
+                if (channel.stop_voice_13() != 0) voice_command_logged(command, voice, kVoiceCode13, 0);
+                if (channel.broadcasts() != 0) broadcast_off();
+            }
+            break;
+        case 9:
+            for (uint32_t voice = 0; voice < voices; ++voice) {
+                const ChannelRecord channel = channel_record(voice);
+                if (channel.in_use() == 0) continue;
+                if (channel.stop_voice_11() != 0) voice_command_logged(command, voice, kVoiceCode11, 0);
+                if (channel.broadcasts() != 0) broadcast_off();
+            }
+            break;
+        case 10:
+        case 11:  // every voice, in use or not
+            for (uint32_t voice = 0; voice < voices; ++voice) {
+                voice_command_logged(command, voice, index == 10 ? kCode02A0 : kCode03A0, 0);
+            }
+            break;
+        case 12:
+        case 13: {
+            // Command 12 sends a quarter of the value (arithmetic shift) but logs the value itself.
+            const uint32_t sent = index == 12 ? static_cast<uint32_t>(value >> 2) : argument;
+            for (uint32_t voice = 0; voice < voices; ++voice) {
+                const ChannelRecord channel = channel_record(voice);
+                if (channel.in_use() == 0) continue;
+                if (channel.stop_voice_12() == 0 && channel.stop_voice_11() == 0) continue;
+                voice_command_logged(command, voice, index == 12 ? kCode0AA0 : kCode09A0, sent, argument);
+            }
+            break;
         }
-        break;
-    }
-    case 2:
-    case 5:
-        for (uint32_t voice = 0; voice < voices; ++voice) {
-            const ChannelRecord channel = channel_record(voice);
-            if (channel.in_use() == 0 || channel.stop_voice_13() == 0) continue;
-            voice_command_logged(command, voice, index == 2 ? kCode10A0 : kCode11A0, argument);
-        }
-        break;
-    case 3:
-    case 6:
-        for (uint32_t voice = 0; voice < voices; ++voice) {
-            const ChannelRecord channel = channel_record(voice);
-            if (channel.in_use() == 0 || channel.stop_voice_11() == 0) continue;
-            voice_command_logged(command, voice, index == 3 ? kCode10A0 : kCode11A0, argument);
-        }
-        break;
-    case 8:  // starts at voice 1
-        for (uint32_t voice = 1; voice < voices; ++voice) {
-            const ChannelRecord channel = channel_record(voice);
-            if (channel.in_use() == 0) continue;
-            if (channel.stop_voice_13() != 0) voice_command_logged(command, voice, kVoiceCode13, 0);
-            if (channel.broadcasts() != 0) broadcast_off();
-        }
-        break;
-    case 9:
-        for (uint32_t voice = 0; voice < voices; ++voice) {
-            const ChannelRecord channel = channel_record(voice);
-            if (channel.in_use() == 0) continue;
-            if (channel.stop_voice_11() != 0) voice_command_logged(command, voice, kVoiceCode11, 0);
-            if (channel.broadcasts() != 0) broadcast_off();
-        }
-        break;
-    case 10:
-    case 11:  // every voice, in use or not
-        for (uint32_t voice = 0; voice < voices; ++voice) {
-            voice_command_logged(command, voice, index == 10 ? kCode02A0 : kCode03A0, 0);
-        }
-        break;
-    case 12:
-    case 13: {
-        // Command 12 sends a quarter of the value (arithmetic shift) but logs the value itself.
-        const uint32_t sent = index == 12 ? static_cast<uint32_t>(value >> 2) : argument;
-        for (uint32_t voice = 0; voice < voices; ++voice) {
-            const ChannelRecord channel = channel_record(voice);
-            if (channel.in_use() == 0) continue;
-            if (channel.stop_voice_12() == 0 && channel.stop_voice_11() == 0) continue;
-            voice_command_logged(command, voice, index == 12 ? kCode0AA0 : kCode09A0, sent, argument);
-        }
-        break;
-    }
     }
 }
 

@@ -27,9 +27,7 @@ constexpr uint32_t kClampAimOffset = 0x0C0674FC;   // ai_clamp_aim_offset(player
 constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, out x, out z, x, z, radius)
 constexpr uint32_t kShiftPosition = 0x0C0DADE4;    // player_shift_position(player, dx, dz)
 
-bool is_fixed_id(int32_t id) {
-    return id == 420 || id == 421 || id == 444 || id == 445 || id == 433 || id == 434;
-}
+bool is_fixed_id(int32_t id) { return id == 420 || id == 421 || id == 444 || id == 445 || id == 433 || id == 434; }
 
 bool is_short_step_id(int32_t id) {
     return id == 423 || id == 425 || id == 437 || id == 439 || id == 447 || id == 449 || id == 462 || id == 464;

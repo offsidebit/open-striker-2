@@ -64,7 +64,6 @@ void team_init_ratings(uint32_t team, ContextPointer context) {
     }
 }
 
-
 // team_init_match_stats @0C0E8588: initialises a team's statistics: the possession, rating and colour
 // initialisers run in turn (sub_0c0e8968, team_calc_possession_pct, and the two above), then the match
 // record's bytes at +42 and +78 are copied into the two entries' byte +10 (the second entry's +10 is

@@ -46,9 +46,9 @@ int32_t message_in_range(uint32_t /*unused*/, uint32_t player, uint32_t point, u
                          ContextPointer context) {
     constexpr uint32_t kCodeNear = 275;
     constexpr float kNearRange = 1.5f;
-    constexpr float kMargin = -0x1.333332p-2f;   // game value -0.299999982 (0xBE999999)
-    constexpr float kMinimum = 0x1.999998p-3f;   // game value 0.199999988 (0x3E4CCCCC)
-    constexpr float kSpread = 0x1.333332p-1f;    // game value 0.599999964 (0x3F199999)
+    constexpr float kMargin = -0x1.333332p-2f;  // game value -0.299999982 (0xBE999999)
+    constexpr float kMinimum = 0x1.999998p-3f;  // game value 0.199999988 (0x3E4CCCCC)
+    constexpr float kSpread = 0x1.333332p-1f;  // game value 0.599999964 (0x3F199999)
     const uint32_t ctx = context.address;
     GuestFrame frame(20);  // two saved registers, one float, the return address and one local word
 

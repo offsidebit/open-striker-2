@@ -68,17 +68,21 @@ inline void bitfield_store_u16(uint32_t address, uint32_t packed, uint32_t value
 // The compiler's struct-assignment helpers rt_struct_copy_a/_b (0C02FB2C / 0C02FB38, the entries for an even and an
 // odd word count into one unrolled ladder): `bytes` / 4 words copied from `source` to `destination`, highest word
 // first, each load issued before the store of the word above it - so an overlapping copy behaves as the original's.
-// They change only r0 (the last word loaded) and their own saved r3.
-inline void copy_struct_words(uint32_t destination, uint32_t source, uint32_t bytes) {
+// The ladder loads the words alternately into r0 and r3 (r3 is restored on return), so r0 ends holding the word it
+// loaded from offset 4, which this returns (for a copy of at least two words).
+inline uint32_t copy_struct_words(uint32_t destination, uint32_t source, uint32_t bytes) {
     uint32_t offset = bytes - 4;
     uint32_t pending = load<uint32_t>(source + offset);
+    uint32_t secondWord = pending;
     while (offset != 0) {
         const uint32_t next = load<uint32_t>(source + offset - 4);
+        if (offset == 8) secondWord = next;
         store<uint32_t>(destination + offset, pending);
         pending = next;
         offset -= 4;
     }
     store<uint32_t>(destination, pending);
+    return secondWord;
 }
 
 // The unsigned division ladder shared by rt_unsigned_div and rt_unsigned_mod: div0u, then 32 rounds of rotcl + div1

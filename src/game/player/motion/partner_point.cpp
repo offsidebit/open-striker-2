@@ -18,7 +18,7 @@ constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;       // math_polar_offset16(ang
 constexpr uint32_t kPolarPointExtended = 0x0C0E4F38;  // player_polar_point_extended(player, angle, &x, &z, x, z, r)
 constexpr uint32_t kPartnerPoint = 0x0C0DBE40;        // player_partner_point(player, partner, &x, &z; flag)
 constexpr uint32_t kClassifyPoint = 0x0C100564;       // player_classify_point(team, x, z) -> class bits
-constexpr uint32_t kNearestExcluding = 0x0C0E1C2E;    // team_nearest_member_excluding(team, a, b, c, x, z; d, offset)
+constexpr uint32_t kNearestExcluding = 0x0C0E1C2E;  // team_nearest_member_excluding(team, a, b, c, x, z; d, offset)
 
 }  // namespace
 
@@ -39,17 +39,17 @@ void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint
     constexpr uint32_t kPlayerSide = 0x0E;  // s8, index into MatchContext::team
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
     constexpr uint32_t kPlayerAi = 0xD00;
-    constexpr uint32_t kAiFacing = 0xF0;             // s16
-    constexpr uint32_t kAiAimHeading = 0xF4;         // s16
+    constexpr uint32_t kAiFacing = 0xF0;  // s16
+    constexpr uint32_t kAiAimHeading = 0xF4;  // s16
     constexpr uint32_t kAiRank = 0xF8, kAiReach = 0xFC;  // floats
     constexpr uint32_t kAiAimX = 0x20C, kAiAimZ = 0x210;
     constexpr uint32_t kAiTargetX = 0x240, kAiTargetZ = 0x244;
     // Team record.
-    constexpr uint32_t kTeamSlotAbove = 0x3A, kTeamSlotBelow = 0x3B;    // s8, chosen by the sign of a z
+    constexpr uint32_t kTeamSlotAbove = 0x3A, kTeamSlotBelow = 0x3B;  // s8, chosen by the sign of a z
     constexpr uint32_t kTeamModeBeyond = 0x3C, kTeamModeWithin = 0x3D;  // s8, chosen by an x comparison
-    constexpr uint32_t kTeamReach = 0x40;        // float per slot
-    constexpr uint32_t kTeamSideScale = 0x4C;    // float: every x bound below is a multiple of it
-    constexpr uint32_t kTeamHeading = 0x5C;      // s16
+    constexpr uint32_t kTeamReach = 0x40;  // float per slot
+    constexpr uint32_t kTeamSideScale = 0x4C;  // float: every x bound below is a multiple of it
+    constexpr uint32_t kTeamHeading = 0x5C;  // s16
     // Match state.
     constexpr uint32_t kStateTaker = 0x3C, kStateOwner = 0x50, kStatePhaseTime = 0xB8;
 
@@ -61,9 +61,9 @@ void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint
     constexpr float kNearPartner = 6.0f;
     constexpr int32_t kEighthTurn = 4095, kSixteenthTurn = 2047, kQuarterTurn = 8191;
     constexpr float kGoalZoneX = 0x1.3647aep+6f;  // 77.57 (0x429B23D7)
-    const float kFarPostX = 0x1.807ae0p+5f;       // 48.06 (0x42403D70)
+    const float kFarPostX = 0x1.807ae0p+5f;  // 48.06 (0x42403D70)
     constexpr float kGoalLineX = 41.5f;
-    const float kSlotDepth = 0x1.a47ae0p+1f;      // 3.285 (0x40523D70)
+    const float kSlotDepth = 0x1.a47ae0p+1f;  // 3.285 (0x40523D70)
     constexpr float kSlotX = 51.875f;
     constexpr uint32_t kFrameBytes = 68;  // r8-r13, fr13-fr15, pr and 28 bytes of locals
 
@@ -97,9 +97,7 @@ void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint
     const int8_t slot = load<int8_t>(team + (baseZ > 0.0f ? kTeamSlotAbove : kTeamSlotBelow));
 
     // The context's direction routine (dx, dz) -> 16-bit angle.
-    const auto direction = [&](float dx, float dz) {
-        return context_angle(context.address, dx, dz);
-    };
+    const auto direction = [&](float dx, float dz) { return context_angle(context.address, dx, dz); };
     // How far, as an unsigned 16-bit angle, the direction of (dx, dz) lies from the team's heading. The original asks
     // twice: once for the sign of the difference, once for its size.
     const auto turn_from_team = [&](const auto& delta) {
@@ -125,8 +123,8 @@ void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint
                                                       load<float>(partner + kPlayerZ) - load<float>(owner + kPlayerZ));
         int32_t offset, limit;
         if (kNearPartner > partnerDistance) {
-            const int16_t facingGap = static_cast<int16_t>(load<int16_t>(ownerAi + kAiAimHeading) -
-                                                           load<int16_t>(partnerAi + kAiFacing));
+            const int16_t facingGap =
+                static_cast<int16_t>(load<int16_t>(ownerAi + kAiAimHeading) - load<int16_t>(partnerAi + kAiFacing));
             const uint16_t gap = static_cast<uint16_t>(facingGap >= 0 ? facingGap : -facingGap);
             if (gap < kEighthTurn) {
                 offset = side == kSlotTurnsBack ? -kEighthTurn : kEighthTurn;
@@ -195,19 +193,19 @@ int32_t player_choose_partner(uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerNumber = 0x0C, kPlayerSide = 0x0E;  // s8
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
     constexpr uint32_t kPlayerAi = 0xD00;
-    constexpr uint32_t kAiUnavailable = 0xEC;   // u8: 1 keeps the role player out
+    constexpr uint32_t kAiUnavailable = 0xEC;  // u8: 1 keeps the role player out
     // Team record.
     constexpr uint32_t kTeamModeBeyond = 0x3C, kTeamModeWithin = 0x3D;  // s8, chosen by an x comparison
-    constexpr uint32_t kTeamMargin = 0x48;      // float
+    constexpr uint32_t kTeamMargin = 0x48;  // float
     constexpr uint32_t kTeamUseFixedRoles = 0x7C;  // s8: 0 maps roles through the formation codes
-    constexpr uint32_t kTeamLineMode = 0x80;    // s8
+    constexpr uint32_t kTeamLineMode = 0x80;  // s8
     constexpr uint32_t kTeamFixedRoles = 0x9D;  // s8 per role: player number
-    constexpr uint32_t kTeamShapeD = 0x14F;     // s8
+    constexpr uint32_t kTeamShapeD = 0x14F;  // s8
     constexpr uint32_t kTeamRoleCodes = 0x17E;  // s8 per role: slot code
     constexpr uint32_t kTeamCodeSlots = 0x183 - 47;  // + slot code: player number (slot codes are slot + 47)
-    constexpr uint32_t kTeamBlocked = 0x328;    // word: 1 keeps every role player out
-    constexpr uint32_t kTeamChaser = 0x368;     // word: player number, -2 for none
-    constexpr uint32_t kTeamLineFar = 0x370;    // float
+    constexpr uint32_t kTeamBlocked = 0x328;  // word: 1 keeps every role player out
+    constexpr uint32_t kTeamChaser = 0x368;  // word: player number, -2 for none
+    constexpr uint32_t kTeamLineFar = 0x370;  // float
     // Match state.
     constexpr uint32_t kStateForce = 0xD8;
 
@@ -256,8 +254,8 @@ int32_t player_choose_partner(uint32_t player, ContextPointer context) {
     } else {
         role[0] = load<int8_t>(team + kTeamFixedRoles + 1);
         role[1] = load<int8_t>(team + kTeamFixedRoles + 3);
-        role[2] = load<int8_t>(team + kTeamLineMode) == kLineModeInner ? kNone
-                                                                      : load<int8_t>(team + kTeamFixedRoles + 2);
+        role[2] =
+            load<int8_t>(team + kTeamLineMode) == kLineModeInner ? kNone : load<int8_t>(team + kTeamFixedRoles + 2);
     }
     const auto unavailable = [&](int32_t number) {
         return load<uint8_t>(load<uint32_t>(ctx.player(number) + kPlayerAi) + kAiUnavailable) == 1;
@@ -285,12 +283,12 @@ int32_t player_choose_partner(uint32_t player, ContextPointer context) {
     };
     if (load<int8_t>(team + kTeamLineMode) != kLineModeInner) {
         if (role[2] == kNone) return search(role[0], role[1], role[2]);
-        const float playerDistance = planar_distance(load<float>(player + kPlayerX) - pointX,
-                                                     load<float>(player + kPlayerZ) - pointX);
+        const float playerDistance =
+            planar_distance(load<float>(player + kPlayerX) - pointX, load<float>(player + kPlayerZ) - pointX);
         if (!keep(playerDistance, role[2])) role[2] = kNone;
     } else {
-        const float playerDistance = planar_distance(load<float>(player + kPlayerX) - pointX,
-                                                     load<float>(player + kPlayerZ) - pointZ);
+        const float playerDistance =
+            planar_distance(load<float>(player + kPlayerX) - pointX, load<float>(player + kPlayerZ) - pointZ);
         if (role[0] != kNone && !keep(playerDistance, role[0])) role[0] = kNone;
         if (role[1] != kNone && !keep(playerDistance, role[1])) role[1] = kNone;
     }

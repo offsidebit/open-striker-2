@@ -66,8 +66,7 @@ void anim_evaluate_pose(uint32_t model, uint32_t time, uint32_t out, int32_t mod
         const uint32_t count = load<uint8_t>(counts++);
         if (count != 0 && static_cast<int32_t>(count) > 0) {
             do {
-                next = (byte_times ? load<uint8_t>(times + (key & 0xFFFF))
-                                   : load<uint16_t>(times + 2 * (key & 0xFFFF)))
+                next = (byte_times ? load<uint8_t>(times + (key & 0xFFFF)) : load<uint16_t>(times + 2 * (key & 0xFFFF)))
                        << 8;
                 if (next == time) {
                     where = kOnKey;

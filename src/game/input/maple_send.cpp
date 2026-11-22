@@ -14,23 +14,23 @@ constexpr uint32_t kUnitAddresses = 0x0C12A870;    // byte per port: the Maple a
 
 // Driver context words.
 constexpr uint32_t kPortRecordBytes = 44;
-constexpr uint32_t kWritePosition = 4044;          // word: start of the last command (the next write position while 4056 is 0)
-constexpr uint32_t kLastCommandWords = 4056;       // words of the last command, descriptor included
+constexpr uint32_t kWritePosition = 4044;  // word: start of the last command (the next write position while 4056 is 0)
+constexpr uint32_t kLastCommandWords = 4056;  // words of the last command, descriptor included
 constexpr uint32_t kQueuedBytes = 4060;
-constexpr uint32_t kNextTag = 4064;                // word: tag of the next command, 1..0x7FFFFFFF
-constexpr uint32_t kReplyBuffers = 4072;           // two banks of one word per port, 96 bytes apart
+constexpr uint32_t kNextTag = 4064;  // word: tag of the next command, 1..0x7FFFFFFF
+constexpr uint32_t kReplyBuffers = 4072;  // two banks of one word per port, 96 bytes apart
 constexpr uint32_t kReplyBankBytes = 96;
-constexpr uint32_t kReplyBank = 4276;              // byte: 0 or 1, the bank being filled
-constexpr uint32_t kFillerWords = 4300;            // filler between two commands to the same port (0: none)
+constexpr uint32_t kReplyBank = 4276;  // byte: 0 or 1, the bank being filled
+constexpr uint32_t kFillerWords = 4300;  // filler between two commands to the same port (0: none)
 
 constexpr uint32_t kTagMask = 0x7FFFFFFF;
-constexpr uint32_t kDescriptorWords = 3;           // DMA descriptor (2 words) and frame header
+constexpr uint32_t kDescriptorWords = 3;  // DMA descriptor (2 words) and frame header
 
 // Port record of the context.
 class PortRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    int8_t command() const { return load<int8_t>(at(6)); }   // the command in flight, 0 when idle
+    int8_t command() const { return load<int8_t>(at(6)); }  // the command in flight, 0 when idle
     void set_command(int8_t v) const { store<int8_t>(at(6), v); }
     uint32_t tag() const { return load<uint32_t>(at(24)); }
     void set_tag(uint32_t v) const { store<uint32_t>(at(24), v); }
@@ -87,8 +87,8 @@ uint32_t maple_send_command(uint32_t port, uint32_t code, uint32_t arguments, in
     }
 
     // Step past the previous command.
-    store<uint32_t>(context() + kWritePosition, load<uint32_t>(context() + kWritePosition) +
-                                                    (load<uint32_t>(context() + kLastCommandWords) << 2));
+    store<uint32_t>(context() + kWritePosition,
+                    load<uint32_t>(context() + kWritePosition) + (load<uint32_t>(context() + kLastCommandWords) << 2));
     const uint32_t lengthByte = words & 0xFF;
     uint32_t out = load<uint32_t>(context() + kWritePosition);
     store<uint32_t>(out, (portBits << 16) | lengthByte);

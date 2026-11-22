@@ -6,11 +6,11 @@
 namespace vs2::game::gfx {
 
 // Builds the scene configuration block (63 words, passed by value on the stack) with the game's default values and
-// hands it to ta_config_scene (0C05A120), which packs it into the tile accelerator's registers. Word 28 of the
+// hands it to pvr_set_video_timing (0C05A120), which packs it into the tile accelerator's registers. Word 28 of the
 // block is 22 when the allocation mode at 0C23A65C is 6 and 31 otherwise; 0C23A97C is set to 480 and its two
 // neighbours to 480 + 40 and 40 (the word at +12 of the block).
 void ta_setup_default_scene() {
-    constexpr uint32_t kConfigScene = 0x0C05A120;     // ta_config_scene(block by value)
+    constexpr uint32_t kConfigScene = 0x0C05A120;     // pvr_set_video_timing(block by value)
     constexpr uint32_t kAllocMode = 0x0C23A65C;
     constexpr int32_t kShortListMode = 6;
     constexpr uint32_t kBlockBytes = 252;

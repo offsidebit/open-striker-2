@@ -52,88 +52,85 @@ bool first_kind_2_or_13(const Side& first) { return first.kind() == 2 || first.k
 // Adjustments by the second entry's kind. Returns false when the original returns at once (kind 15 case).
 bool adjust_by_second(const Side& first, const Side& second, uint32_t player, uint32_t ctx) {
     switch (second.kind()) {
-    case 23:
-        if (code_in(second.code(), 369, 377)) {
-            first.setB(kNarrow);
-            first.setA(kNarrow);
-        }
-        return true;
-    case 10: {
-        const int32_t code = second.code();
-        if (code == 351) {
-            second.setB(kNarrow);
-            first.setB(kNarrow);
-        } else if (code == 359) {
-            second.setB(kSlightlyWide);
-            first.setB(kSlightlyWide);
-        } else if (code == 397) {
-            second.setB(kDouble);
-            first.setB(kDouble);
-        }
-        // On the player's own side of the match, everything shrinks by 0.8.
-        if (load<int8_t>(player + kPlayerFlag) == 0) return true;
-        if (load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide) != load<int8_t>(player + kPlayerSide)) {
+        case 23:
+            if (code_in(second.code(), 369, 377)) {
+                first.setB(kNarrow);
+                first.setA(kNarrow);
+            }
+            return true;
+        case 10: {
+            const int32_t code = second.code();
+            if (code == 351) {
+                second.setB(kNarrow);
+                first.setB(kNarrow);
+            } else if (code == 359) {
+                second.setB(kSlightlyWide);
+                first.setB(kSlightlyWide);
+            } else if (code == 397) {
+                second.setB(kDouble);
+                first.setB(kDouble);
+            }
+            // On the player's own side of the match, everything shrinks by 0.8.
+            if (load<int8_t>(player + kPlayerFlag) == 0) return true;
+            if (load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide) != load<int8_t>(player + kPlayerSide)) {
+                return true;
+            }
+            first.setA(first.scaleA() * kNarrow);
+            first.setB(first.scaleB() * kNarrow);
+            second.setA(second.scaleA() * kNarrow);
+            second.setB(second.scaleB() * kNarrow);
             return true;
         }
-        first.setA(first.scaleA() * kNarrow);
-        first.setB(first.scaleB() * kNarrow);
-        second.setA(second.scaleA() * kNarrow);
-        second.setB(second.scaleB() * kNarrow);
-        return true;
-    }
-    case 8:
-        second.setB(kDouble);
-        return true;
-    case 25:
-        if (first_kind_2_or_13(first)) {
-            second.setA(kSlightlyNarrow);
-            first.setA(kSlightlyNarrow);
-        }
-        return true;
-    case 62: {
-        second.setB(kOneAndHalf);
-        const int32_t code = second.code();
-        if (code == 264) {
-            second.setB(kWide);
-            second.setA(kDouble);
-        } else if (code == 281 || code == 285) {
-            second.setA(kDouble);
-        } else if (code == 280) {
-            second.setA(kDouble);
-            second.setB(kDouble);
-        } else if (code_in(code, 171, 174)) {
+        case 8: second.setB(kDouble); return true;
+        case 25:
             if (first_kind_2_or_13(first)) {
-                second.setA(kFairlyWide);
-                first.setA(kFairlyWide);
+                second.setA(kSlightlyNarrow);
+                first.setA(kSlightlyNarrow);
+            }
+            return true;
+        case 62: {
+            second.setB(kOneAndHalf);
+            const int32_t code = second.code();
+            if (code == 264) {
+                second.setB(kWide);
+                second.setA(kDouble);
+            } else if (code == 281 || code == 285) {
+                second.setA(kDouble);
+            } else if (code == 280) {
+                second.setA(kDouble);
+                second.setB(kDouble);
+            } else if (code_in(code, 171, 174)) {
+                if (first_kind_2_or_13(first)) {
+                    second.setA(kFairlyWide);
+                    first.setA(kFairlyWide);
+                } else {
+                    second.setA(kOneAndHalf);
+                }
             } else {
                 second.setA(kOneAndHalf);
             }
-        } else {
-            second.setA(kOneAndHalf);
+            return true;
         }
-        return true;
-    }
-    case 61: {
-        const int32_t code = second.code();
-        if (code == 282 || code == 283 || code == 284 || code == 278) {
-            second.setA(kDouble);
-            second.setB(kDouble);
-        } else if (code == 268 || code == 269 || code == 270 || code == 261 || code == 262) {
-            second.setB(kHalf);
+        case 61: {
+            const int32_t code = second.code();
+            if (code == 282 || code == 283 || code == 284 || code == 278) {
+                second.setA(kDouble);
+                second.setB(kDouble);
+            } else if (code == 268 || code == 269 || code == 270 || code == 261 || code == 262) {
+                second.setB(kHalf);
+            }
+            return true;
         }
-        return true;
-    }
-    case 15: {
-        const uint32_t entry = first.entry();
-        if (load<uint8_t>(entry + kEntryByte16) == 2 && load<uint32_t>(entry + kEntryWord84) == 0) {
-            second.setA(kNarrow);
-            first.setA(kNarrow);
-            return false;
+        case 15: {
+            const uint32_t entry = first.entry();
+            if (load<uint8_t>(entry + kEntryByte16) == 2 && load<uint32_t>(entry + kEntryWord84) == 0) {
+                second.setA(kNarrow);
+                first.setA(kNarrow);
+                return false;
+            }
+            return true;
         }
-        return true;
-    }
-    default:
-        return true;
+        default: return true;
     }
 }
 
@@ -156,29 +153,29 @@ void pair_scales(uint32_t player, uint32_t pair, ContextPointer context) {
         first.setA(kTen);
     }
     switch (first.kind()) {
-    case 14:
-        if (code_in(first.code(), 364, 368)) {
-            first.setB(kNarrow);
-            first.setA(kNarrow);
+        case 14:
+            if (code_in(first.code(), 364, 368)) {
+                first.setB(kNarrow);
+                first.setA(kNarrow);
+            }
+            return;
+        case 15:
+            first.setA(kSixTenths);
+            first.setB(kSixTenths);
+            return;
+        default: {
+            const int32_t code = first.code();
+            if (code_in(code, 401, 412)) {
+                second.setB(kThreeTenths);
+                second.setA(kThreeTenths);
+                first.setB(kThreeTenths);
+                first.setA(kThreeTenths);
+            } else if (code == 84 || code == 85 || code == 86) {
+                first.setA(kWide);
+                first.setB(kTenth);
+            }
+            return;
         }
-        return;
-    case 15:
-        first.setA(kSixTenths);
-        first.setB(kSixTenths);
-        return;
-    default: {
-        const int32_t code = first.code();
-        if (code_in(code, 401, 412)) {
-            second.setB(kThreeTenths);
-            second.setA(kThreeTenths);
-            first.setB(kThreeTenths);
-            first.setA(kThreeTenths);
-        } else if (code == 84 || code == 85 || code == 86) {
-            first.setA(kWide);
-            first.setB(kTenth);
-        }
-        return;
-    }
     }
 }
 

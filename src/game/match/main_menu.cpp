@@ -56,9 +56,7 @@ uint32_t layout_width(uint32_t sprite) {
 
 // x of a run `columns` wide centred on the grid (halved towards zero, as the
 // original's signed division).
-float centred_x(int32_t columns) {
-    return static_cast<float>(columns / 2) * kColumnWidth;
-}
+float centred_x(int32_t columns) { return static_cast<float>(columns / 2) * kColumnWidth; }
 
 }  // namespace
 
@@ -153,8 +151,8 @@ constexpr uint32_t kSubstateTimer = 0x18;           // s32
 constexpr uint32_t kMemoryCardFlowStep = 0x0C11E920;   // vmu_flow_phase_step(phase): non-zero once done
 constexpr uint32_t kSetPhase = 0x0C0A4A48;          // match_set_phase(mode)
 constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;   // asset_slot_update(group)
-constexpr uint32_t kPlaySoundA = 0x0C11603E;        // snd_play_se_a(effect)
-constexpr uint32_t kPlaySoundB = 0x0C116052;        // snd_play_se_b(effect)
+constexpr uint32_t kPlaySoundA = 0x0C11603E;        // snd_play_se_command_2(effect)
+constexpr uint32_t kPlaySoundB = 0x0C116052;        // snd_play_se_command_3(effect)
 constexpr uint32_t kSoundCue = 0x0C115F88;          // snd_cue_cmd_12(value)
 constexpr uint32_t kButton2Free = 0x0C115842;       // input_button_2_free(pad)
 constexpr uint32_t kButton4Free = 0x0C1157E0;       // input_button_4_free(pad)
@@ -255,38 +253,38 @@ void run_entry(ContextPointer context) {
     constexpr uint32_t kEntry3Mode = 12, kEntry3Group = 12;
     const auto state = [&context] { return MatchContext(context).match_state(); };
     switch (load<int8_t>(kCursor)) {
-    case 0:
-        store<int16_t>(state() + kSubstate, kEntry0Substate);
-        store<int8_t>(kCursor, 0);
-        store<uint32_t>(kHoldTimer, 0);
-        call_game(kAssetLoad, kEntry0Asset, load<uint32_t>(kLoadBuffer));
-        call_game(kClearLayerFlag, kEntry0Layer);
-        break;
-    case 1:
-        store<int16_t>(state() + kSubstate, kEntry1Substate);
-        store<uint32_t>(kHoldTimer, 0);
-        store<int8_t>(kCursor, kEntry1Cursor);
-        store<int8_t>(kSecondCursor, kEntry1Cursor);
-        store<uint8_t>(kPortFlags, 0);
-        store<uint8_t>(kPortFlags + 1, 0);
-        call_game(kCopyPortBlock, 0u);
-        call_game(kCopyPortBlock, 1u);
-        break;
-    case 2:
-        store<int16_t>(state() + kSubstate, kEntry2Substate);
-        store<int8_t>(kCursor, 0);
-        store<uint32_t>(kHoldTimer, 0);
-        call_game(kSoundCue, kEntry2Cue);
-        break;
-    case 3:
-        call_game(kSetPhase, kEntry3Mode);
-        call_game(kReleaseGroup, kEntry3Group);
-        store<int8_t>(kCursor, 0);
-        store<uint32_t>(kHoldTimer, 0);
-        break;
-    default:    // entry 4 (and any other value): raise the memory-card request
-        store<uint8_t>(kPendingRequest, 1);
-        break;
+        case 0:
+            store<int16_t>(state() + kSubstate, kEntry0Substate);
+            store<int8_t>(kCursor, 0);
+            store<uint32_t>(kHoldTimer, 0);
+            call_game(kAssetLoad, kEntry0Asset, load<uint32_t>(kLoadBuffer));
+            call_game(kClearLayerFlag, kEntry0Layer);
+            break;
+        case 1:
+            store<int16_t>(state() + kSubstate, kEntry1Substate);
+            store<uint32_t>(kHoldTimer, 0);
+            store<int8_t>(kCursor, kEntry1Cursor);
+            store<int8_t>(kSecondCursor, kEntry1Cursor);
+            store<uint8_t>(kPortFlags, 0);
+            store<uint8_t>(kPortFlags + 1, 0);
+            call_game(kCopyPortBlock, 0u);
+            call_game(kCopyPortBlock, 1u);
+            break;
+        case 2:
+            store<int16_t>(state() + kSubstate, kEntry2Substate);
+            store<int8_t>(kCursor, 0);
+            store<uint32_t>(kHoldTimer, 0);
+            call_game(kSoundCue, kEntry2Cue);
+            break;
+        case 3:
+            call_game(kSetPhase, kEntry3Mode);
+            call_game(kReleaseGroup, kEntry3Group);
+            store<int8_t>(kCursor, 0);
+            store<uint32_t>(kHoldTimer, 0);
+            break;
+        default:    // entry 4 (and any other value): raise the memory-card request
+            store<uint8_t>(kPendingRequest, 1);
+            break;
     }
 }
 
@@ -337,10 +335,10 @@ void main_menu_select_step(ContextPointer context) {
         exit = select_step(context);
     }
     switch (exit) {
-    case SelectExit::kReturn: return;
-    case SelectExit::kUpdateAssets: tail_call_game(kAssetSlotUpdate, kNextAssetGroup); return;
-    case SelectExit::kBackCue: tail_call_game(kSoundCue, kCueValue); return;
-    case SelectExit::kDrawMenu: tail_call_game(kDrawMainMenu); return;
+        case SelectExit::kReturn: return;
+        case SelectExit::kUpdateAssets: tail_call_game(kAssetSlotUpdate, kNextAssetGroup); return;
+        case SelectExit::kBackCue: tail_call_game(kSoundCue, kCueValue); return;
+        case SelectExit::kDrawMenu: tail_call_game(kDrawMainMenu); return;
     }
 }
 

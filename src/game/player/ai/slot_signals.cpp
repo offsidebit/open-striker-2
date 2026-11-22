@@ -14,9 +14,9 @@ constexpr uint32_t kEntrySize = 44;
 constexpr uint32_t kEntryMaskC = 36, kEntryMaskD = 40;
 constexpr uint32_t kContextMask = 60;          // word: the masks above are tested against it and against +68
 constexpr uint32_t kContextOtherMask = 68;     // word
-constexpr uint32_t kContextEntries = 92;       // per side: word address of a record whose first word indexes the table
+constexpr uint32_t kContextEntries = 92;  // per side: word address of a record whose first word indexes the table
 
-constexpr uint32_t kTrackPos = 0x0C071DB2;     // match_track_pos(world, index, out x, out z)
+constexpr uint32_t kTrackPos = 0x0C071DB2;  // match_track_pos(world, index, out x, out z)
 
 }  // namespace
 
@@ -55,7 +55,7 @@ int32_t near_track_point(uint32_t pair, ContextPointer context) {
     constexpr uint32_t kSubjectX = 1136, kSubjectZ = 1144;
     constexpr uint32_t kContextWorld = 4;
     constexpr float kCoincident = 0x1.ad7f28p-24f;
-    constexpr float kScale = 0x1.666666p+0f;   // game value 1.39999998
+    constexpr float kScale = 0x1.666666p+0f;  // game value 1.39999998
     constexpr float kOffset = 0x1.333332p-1f;  // game value 0.599999964
 
     GuestFrame frame(24);  // saved registers, fr15, the return address and the two output floats

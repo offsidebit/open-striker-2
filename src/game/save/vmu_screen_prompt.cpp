@@ -44,7 +44,7 @@ constexpr uint32_t kFirstShown = 0x0C349F29;         // byte: first card of the 
 constexpr uint32_t kPadPressed = 68;                 // word of the context: pad bits tested for up and down
 constexpr uint32_t kUpMask = 0x00100010, kDownMask = 0x00200020;
 constexpr uint32_t kSeCursor = 292;
-constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_a(effect)
+constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_command_2(effect)
 constexpr uint32_t kListBegin = 0x0C11A9B8;          // (12)
 constexpr uint32_t kListWindow = 0x0C0ED0B2;         // (0, 4, 39, 12): called once per frame before the rows
 constexpr uint32_t kListRow = 0x0C11956A;            // (sprite 13 + row, row, 7 * row + 17, 0), once per card
@@ -87,8 +87,8 @@ void vmu_screen_draw_prompt(uint32_t layout, uint32_t variant, ContextPointer co
     GuestFrame frame(40);
     const uint32_t state = load<uint32_t>(context.address + kScreenState);
     const int32_t timer = load<int32_t>(state + kStateTimer);
-    const float pulse = std::fabs(static_cast<float>(game_mod(timer, kPulsePeriod) - kPulseCentre)) / kPulseSpan +
-                        kPulseBase;
+    const float pulse =
+        std::fabs(static_cast<float>(game_mod(timer, kPulsePeriod) - kPulseCentre)) / kPulseSpan + kPulseBase;
     store<float>(frame[0], pulse);
     const auto pulseAlpha = [&] { return load<float>(frame[0]); };
 

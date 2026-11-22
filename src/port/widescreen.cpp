@@ -21,13 +21,18 @@
 
 namespace vs2 {
 
+void gfx_set_viewport_rewritten(Sh4Ctx* c);
+void gfx_set_perspective_rewritten(Sh4Ctx* c);
+void gfx_draw_sprite_rewritten(Sh4Ctx* c);
+void gfx_emit_line_rewritten(Sh4Ctx* c);
+
 void gfx_set_viewport(Sh4Ctx* c) {
     if (g_widescreen && c->fr.f[4] == 0.0f && c->fr.f[6] == 640.0f) {
         const float extra = (g_wideVisW - 640.0f) * 0.5f;
         c->fr.f[4] = -extra;
         c->fr.f[6] = g_wideVisW;
     }
-    gfx_set_viewport_orig(c);
+    gfx_set_viewport_rewritten(c);
 }
 
 // Convention A (x = cot(a/2), y = aspect * cot(a/2)): widen the angle so
@@ -47,26 +52,26 @@ static void widen_b(Sh4Ctx* c) {
 
 void gfx_set_perspective(Sh4Ctx* c) {
     widen_a(c);
-    gfx_set_perspective_orig(c);
+    gfx_set_perspective_rewritten(c);
 }
-void gfx_set_perspective_c(Sh4Ctx* c) {
+void gfx_set_perspective_no_frustum(Sh4Ctx* c) {
     widen_a(c);
-    gfx_set_perspective_c_orig(c);
+    gfx_set_perspective_no_frustum_orig(c);
 }
-void gfx_set_perspective_y(Sh4Ctx* c) {
+void gfx_set_perspective_vertical(Sh4Ctx* c) {
     widen_b(c);
-    gfx_set_perspective_y_orig(c);
+    gfx_set_perspective_vertical_orig(c);
 }
-void gfx_set_perspective_y2(Sh4Ctx* c) {
+void gfx_set_perspective_vertical_no_frustum(Sh4Ctx* c) {
     widen_b(c);
-    gfx_set_perspective_y2_orig(c);
+    gfx_set_perspective_vertical_no_frustum_orig(c);
 }
 
 // 2D sprites (menu backdrops, panels) size themselves from the viewport width
 // (corner = x * scale * width); give them the original 640.
 void gfx_draw_sprite(Sh4Ctx* c) {
     if (!g_widescreen) {
-        gfx_draw_sprite_orig(c);
+        gfx_draw_sprite_rewritten(c);
         return;
     }
     const uint32_t w = R32(0x8C18A8B4);
@@ -74,7 +79,7 @@ void gfx_draw_sprite(Sh4Ctx* c) {
     uint32_t u;
     std::memcpy(&u, &f640, 4);
     W32(0x8C18A8B4, u);
-    gfx_draw_sprite_orig(c);
+    gfx_draw_sprite_rewritten(c);
     W32(0x8C18A8B4, w);
 }
 
@@ -98,7 +103,7 @@ void gfx_emit_line(Sh4Ctx* c) {
             W32(p, v);
         }
     }
-    gfx_emit_line_orig(c);
+    gfx_emit_line_rewritten(c);
 }
 
 }  // namespace vs2

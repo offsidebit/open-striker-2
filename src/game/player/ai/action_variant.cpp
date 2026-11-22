@@ -21,26 +21,25 @@ enum Variant : uint32_t { kBase = 0, kFirst = 378, kSecond = 379, kThird = 380, 
 uint32_t windowed_variant(int32_t code, float window, bool& found) {
     found = true;
     switch (code) {
-    case 378:
-        if (14.0f > window) return kBase;
-        break;
-    case 379:
-        if (9.0f > window) return kBase;
-        if (15.0f > window) return kFirst;
-        break;
-    case 380:
-        if (8.0f > window) return kBase;
-        if (12.0f > window) return kFirst;
-        if (16.0f > window) return kSecond;
-        break;
-    case 381:
-        if (8.0f > window) return kBase;
-        if (10.0f > window) return kFirst;
-        if (13.0f > window) return kSecond;
-        if (17.0f > window) return kThird;
-        break;
-    default:
-        break;
+        case 378:
+            if (14.0f > window) return kBase;
+            break;
+        case 379:
+            if (9.0f > window) return kBase;
+            if (15.0f > window) return kFirst;
+            break;
+        case 380:
+            if (8.0f > window) return kBase;
+            if (12.0f > window) return kFirst;
+            if (16.0f > window) return kSecond;
+            break;
+        case 381:
+            if (8.0f > window) return kBase;
+            if (10.0f > window) return kFirst;
+            if (13.0f > window) return kSecond;
+            if (17.0f > window) return kThird;
+            break;
+        default: break;
     }
     found = false;
     return kBase;  // unused: found is false
@@ -49,20 +48,36 @@ uint32_t windowed_variant(int32_t code, float window, bool& found) {
 uint32_t grouped_variant(int32_t code, bool& found) {
     found = true;
     switch (code) {
-    case 33: case 34: case 369: case 179: case 332:
-    case 352: case 353: case 354: case 355: case 356: case 357: case 358:
-        return kBase;
-    case 35: case 36: case 370: case 371: case 333:
-        return kFirst;
-    case 37: case 38: case 372: case 373: case 334:
-        return kSecond;
-    case 39: case 40: case 374: case 375:
-        return kThird;
-    case 41: case 376: case 377:
-        return kFourth;
-    default:
-        found = false;
-        return kBase;  // unused: found is false
+        case 33:
+        case 34:
+        case 369:
+        case 179:
+        case 332:
+        case 352:
+        case 353:
+        case 354:
+        case 355:
+        case 356:
+        case 357:
+        case 358: return kBase;
+        case 35:
+        case 36:
+        case 370:
+        case 371:
+        case 333: return kFirst;
+        case 37:
+        case 38:
+        case 372:
+        case 373:
+        case 334: return kSecond;
+        case 39:
+        case 40:
+        case 374:
+        case 375: return kThird;
+        case 41:
+        case 376:
+        case 377: return kFourth;
+        default: found = false; return kBase;  // unused: found is false
     }
 }
 

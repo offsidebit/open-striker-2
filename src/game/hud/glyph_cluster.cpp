@@ -21,9 +21,7 @@ constexpr uint32_t kLayer = 1;
 constexpr uint32_t kRowsType = 4;                  // the type drawn as four rows from the start of the table
 constexpr uint32_t kRowCount = 4;
 
-uint32_t frame_number(uint32_t address) {
-    return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(address)));
-}
+uint32_t frame_number(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(address))); }
 
 // The three glyphs of the row at `row`, left to right; the advances are read when each is drawn.
 void draw_row(uint32_t function, uint32_t x, uint32_t y, uint32_t row) {

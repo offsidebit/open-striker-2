@@ -11,7 +11,6 @@ namespace {
 constexpr uint32_t kContext = 0x0C1BF0C8;
 constexpr uint32_t kPortTable = 0x0C12A888;        // four words: the ports to probe
 
-
 constexpr uint32_t kBufferAlignment = 32;
 constexpr uint32_t kUncachedBase = 0xA0000000;
 constexpr uint32_t kConfigSignature = 0x6155404F;

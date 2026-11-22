@@ -48,12 +48,16 @@ void draw_model(uint32_t index, float fraction, bool relativeToModelMatrix) {
     if (relativeToModelMatrix) call_game(kMatrixMultiply, kModelMatrix);
     const bool partial = 1.0f > fraction;
     if (ModelEntry(entry).flags() & kFlagWholeDraw) {
-        if (partial) call_game(kDrawSetupB, entry, fraction);
-        else call_game(kDrawSetupA, entry);
+        if (partial)
+            call_game(kDrawSetupB, entry, fraction);
+        else
+            call_game(kDrawSetupA, entry);
     } else {
         call_game(kPrepareScene);
-        if (partial) call_game(kDrawWholeB, entry, fraction);
-        else call_game(kDrawWholeA, entry);
+        if (partial)
+            call_game(kDrawWholeB, entry, fraction);
+        else
+            call_game(kDrawWholeA, entry);
     }
     call_game(kMatrixPop, 1);
 }
@@ -98,11 +102,15 @@ void model_draw_index_saved_mtx(uint32_t index) {
         vector_unit::load_matrix(kModelMatrix);
         const bool partial = 1.0f > kFraction;
         if (ModelEntry(entry).flags() & kFlagWholeDraw) {
-            if (partial) call_game(kDrawSetupB, entry, kFraction);
-            else call_game(kDrawSetupA, entry);
+            if (partial)
+                call_game(kDrawSetupB, entry, kFraction);
+            else
+                call_game(kDrawSetupA, entry);
         } else {
-            if (partial) call_game(kDrawWholeB, entry, kFraction);
-            else call_game(kDrawWholeA, entry);
+            if (partial)
+                call_game(kDrawWholeB, entry, kFraction);
+            else
+                call_game(kDrawWholeA, entry);
         }
     }
     tail_call_game(kMatrixPop, 1);
@@ -153,7 +161,7 @@ void gfx_draw_submit(uint32_t entry) {
     constexpr uint32_t kBlock = 0x0C1BED08;           // parameter block {attributes, 0, source word}
     constexpr uint32_t kSourceA = 0x0C1B16D0, kSourceB = 0x0C1B16D4;
     constexpr uint32_t kEmitVertices = 0x0C03B860;
-        constexpr uint32_t kNoSecondary = 0xFFFFFFFF;
+    constexpr uint32_t kNoSecondary = 0xFFFFFFFF;
 
     {
         GuestFrame frame(8);  // pr and the pushed entry
@@ -187,7 +195,7 @@ VS2_GAME_FUNCTION(0x0C1146EE, model_draw_index_fast, game::gfx::model_draw_index
 VS2_GAME_FUNCTION(0x0C1146F0, model_draw_index_lerp_fast, game::gfx::model_draw_index_lerp_fast)
 VS2_GAME_FUNCTION(0x0C11452E, model_draw_index, game::gfx::model_draw_index)
 VS2_GAME_FUNCTION(0x0C11462A, model_draw_index_saved_mtx, game::gfx::model_draw_index_saved_mtx)
-VS2_GAME_FUNCTION(0x0C02B5C0, gfx_draw_setup_a, game::gfx::model_begin_draw)
-VS2_GAME_FUNCTION(0x0C02B620, gfx_draw_setup_b, game::gfx::model_begin_draw_fraction)
-VS2_GAME_FUNCTION(0x0C02BD10, gfx_draw_pass_b, game::gfx::model_push_and_load_basis)
+VS2_GAME_FUNCTION(0x0C02B5C0, gfx_draw_setup_int, game::gfx::model_begin_draw)
+VS2_GAME_FUNCTION(0x0C02B620, gfx_draw_setup_fraction, game::gfx::model_begin_draw_fraction)
+VS2_GAME_FUNCTION(0x0C02BD10, gfx_model_push_and_load_basis, game::gfx::model_push_and_load_basis)
 VS2_GAME_FUNCTION(0x0C02BDF0, gfx_draw_submit, game::gfx::gfx_draw_submit)

@@ -45,18 +45,18 @@ float clamp_step(float value) {
 // player_spawn_motion_particles @0C09560E: spawns particles for a player moving from (prevX, prevZ) to (x, z) when one of the two
 // heights (offset by the foot height) is below the ground. The spread per axis is clamped to 0.2; nothing is spawned
 // when the horizontal step is short compared with the scale. The count is 25 * scale * step-squared (at least 1).
-void spawn_motion_particles(uint32_t player, float x, float height, float z, float prevX, float prevHeight,
-                            float prevZ, float scale) {
-    constexpr float kSlowSpeed = 0x1.999998p-2f;     // game value 0.399999976 (0x3ECCCCCC)
-    constexpr float kSlowOffset = -0x1.c28f5cp-3f;   // game value -0.219999999 (0xBE6147AE)
-    constexpr float kFastOffset = -0x1.581062p-5f;   // game value -0.0419999994 (0xBD2C0831)
+void spawn_motion_particles(uint32_t player, float x, float height, float z, float prevX, float prevHeight, float prevZ,
+                            float scale) {
+    constexpr float kSlowSpeed = 0x1.999998p-2f;  // game value 0.399999976 (0x3ECCCCCC)
+    constexpr float kSlowOffset = -0x1.c28f5cp-3f;  // game value -0.219999999 (0xBE6147AE)
+    constexpr float kFastOffset = -0x1.581062p-5f;  // game value -0.0419999994 (0xBD2C0831)
     constexpr float kMinStepScale = 0x1.70a3d4p-6f;  // game value 0.0224999972 (0x3CB851EA)
     constexpr float kCountScale = 25.0f;
-    constexpr float kSpreadScale = 0x1.47ae14p-1f;   // game value 0.639999986 (0x3F23D70A)
-    constexpr float kRandomScale = 0x1.999998p-4f;   // game value 0.099999994 (0x3DCCCCCC)
-    constexpr float kRandomBias = -0x1.999998p-5f;   // game value -0.049999997 (0xBD4CCCCC)
-    constexpr float kDamping = 0x1.999998p-1f;       // game value 0.799999952 (0x3F4CCCCC)
-    constexpr float kStartHeight = 0x1.333332p-2f;   // game value 0.299999982 (0x3E999999)
+    constexpr float kSpreadScale = 0x1.47ae14p-1f;  // game value 0.639999986 (0x3F23D70A)
+    constexpr float kRandomScale = 0x1.999998p-4f;  // game value 0.099999994 (0x3DCCCCCC)
+    constexpr float kRandomBias = -0x1.999998p-5f;  // game value -0.049999997 (0xBD4CCCCC)
+    constexpr float kDamping = 0x1.999998p-1f;  // game value 0.799999952 (0x3F4CCCCC)
+    constexpr float kStartHeight = 0x1.333332p-2f;  // game value 0.299999982 (0x3E999999)
     constexpr int16_t kNewLife = 1;
 
     GuestFrame frame(68);  // six saved registers, four float registers, return address, MACL, five local words
@@ -114,16 +114,17 @@ constexpr int32_t kTrackedPlayers = 22;
 constexpr uint32_t kLeftFoot = 0, kRightFoot = 12;
 constexpr uint32_t kFrameStep = 0x0C29E120;  // word: frames elapsed this tick
 
-constexpr uint32_t kContextPlayers = 196;    // one word per player in the context
-constexpr uint32_t kPlayerPosture = 19;      // s8: above 2 the feet are not tracked
-constexpr uint32_t kPlayerFlags = 28;        // word: 0x2000 = has a body, 0x1000 = feet do not spray
+constexpr uint32_t kContextPlayers = 196;  // one word per player in the context
+constexpr uint32_t kPlayerPosture = 19;  // s8: above 2 the feet are not tracked
+constexpr uint32_t kPlayerFlags = 28;  // word: 0x2000 = has a body, 0x1000 = feet do not spray
 constexpr uint32_t kHasBody = 0x2000;
 constexpr uint32_t kNoSpray = 0x1000;
-constexpr uint32_t kPlayerDescriptor = 68;   // s16: zero for players without a descriptor
-constexpr uint32_t kLeftFootBone = 1920 + 896 + 48;   // floats x, y, z of the left foot's bone
+constexpr uint32_t kPlayerDescriptor = 68;  // s16: zero for players without a descriptor
+constexpr uint32_t kLeftFootBone = 1920 + 896 + 48;  // floats x, y, z of the left foot's bone
 constexpr uint32_t kRightFootBone = 1920 + 704 + 48;  // floats x, y, z of the right foot's bone
 
-constexpr uint32_t kSpawnParticles = 0x0C09560E;  // player_spawn_motion_particles(player, x, y, z, prevX, prevY, prevZ, scale)
+constexpr uint32_t kSpawnParticles =
+    0x0C09560E;  // player_spawn_motion_particles(player, x, y, z, prevX, prevY, prevZ, scale)
 
 void set_point(uint32_t point, float x, float y, float z) {
     store<float>(point + 0, x);
@@ -137,12 +138,12 @@ void set_point(uint32_t point, float x, float y, float z) {
 // every tracked foot to its bone, spraying particles for feet that were tracked and may spray, then advances the
 // particle pool: velocities are damped by 0.9 (the vertical one after gravity), and particles below -0.15 die.
 void step_feet_and_particles(ContextPointer context) {
-    constexpr float kStepScale = 0x1.0p-8f;          // 1/256 (0x3B800000)
+    constexpr float kStepScale = 0x1.0p-8f;  // 1/256 (0x3B800000)
     constexpr float kUntrackedLimit = -200.0f;
     constexpr float kUntracked = -400.0f;
     constexpr float kGravityScale = 0x1.64840ep-9f;  // game value 0.00272 (0x3B324207)
-    constexpr float kDamping = 0x1.cccccc0p-1f;      // game value 0.899999976 (0x3F666666)
-    constexpr float kFloor = -0x1.333332p-3f;        // game value -0.149999991 (0xBE199999)
+    constexpr float kDamping = 0x1.cccccc0p-1f;  // game value 0.899999976 (0x3F666666)
+    constexpr float kFloor = -0x1.333332p-3f;  // game value -0.149999991 (0xBE199999)
     constexpr int8_t kMaxTrackedPosture = 2;
 
     if (load<uint32_t>(kFrameStep) == 0) return;
@@ -162,8 +163,8 @@ void step_feet_and_particles(ContextPointer context) {
         const uint32_t leftBone = player + kLeftFootBone;
         const float leftX = load<float>(leftBone), leftY = load<float>(leftBone + 4), leftZ = load<float>(leftBone + 8);
         set_point(left, leftX, leftY, leftZ);
-        const bool sprays = load<int16_t>(player + kPlayerDescriptor) != 0 &&
-                            (load<uint32_t>(player + kPlayerFlags) & kNoSpray) == 0;
+        const bool sprays =
+            load<int16_t>(player + kPlayerDescriptor) != 0 && (load<uint32_t>(player + kPlayerFlags) & kNoSpray) == 0;
         if (prevLeftX > kUntrackedLimit && sprays) {
             call_game<void>(kSpawnParticles, player, leftX, leftY, leftZ, prevLeftX, prevLeftY, prevLeftZ, scale);
         }
@@ -176,8 +177,7 @@ void step_feet_and_particles(ContextPointer context) {
         const float rightZ = load<float>(rightBone + 8);
         set_point(right, rightX, rightY, rightZ);
         if (prevRightX > kUntrackedLimit && sprays) {
-            call_game<void>(kSpawnParticles, player, rightX, rightY, rightZ, prevRightX, prevRightY, prevRightZ,
-                            scale);
+            call_game<void>(kSpawnParticles, player, rightX, rightY, rightZ, prevRightX, prevRightY, prevRightZ, scale);
         }
     }
 

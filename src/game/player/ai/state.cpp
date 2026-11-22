@@ -71,7 +71,7 @@ void sync_state_flag_0xc5(uint32_t player, uint32_t match) {
     const uint32_t team = load<uint32_t>(match + kTeamPointer);
     const uint8_t code = load<uint8_t>(team + kTeamStateCode);
     const uint32_t offset = code < sizeof kCapabilityOffsets / sizeof *kCapabilityOffsets ? kCapabilityOffsets[code]
-                                                                                       : kCapabilityOffsets[0];
+                                                                                          : kCapabilityOffsets[0];
     const uint32_t descriptor = load<uint32_t>(player);
     if (load<uint8_t>(descriptor + offset) == 0) {
         store<uint8_t>(player + kStateFlagOut, 0);
@@ -117,8 +117,8 @@ uint32_t angle_step_to_snap(uint32_t player, uint32_t match) {
     const uint32_t team = load<uint32_t>(match + kTeamPointer);
     const int32_t source = load<int32_t>(team + kTeamAngleSource);
     const int32_t snapStep = source >= 0 ? kAngleSnap : -kAngleSnap;
-    int32_t target = static_cast<int32_t>(static_cast<uint32_t>(source) + static_cast<uint32_t>(snapStep)) &
-                     kAngleSnapMask;
+    int32_t target =
+        static_cast<int32_t>(static_cast<uint32_t>(source) + static_cast<uint32_t>(snapStep)) & kAngleSnapMask;
     const int32_t current = load<int32_t>(player + kPlayerAngle);
     const int32_t difference = static_cast<int16_t>(static_cast<uint32_t>(target) - static_cast<uint32_t>(current));
     const int32_t distance = difference >= 0 ? difference : -difference;

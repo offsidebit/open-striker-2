@@ -130,13 +130,20 @@ bool counter_fade(float& fade) {
         g_cpu.fpul = static_cast<uint32_t>(frames);
         fade = fade * (static_cast<float>(frames) * step);
     };
-    if (counter > 1223 && !(counter > 1226)) scale(counter - 1223, kFadeStep);
-    else if (counter > 1241 && !(counter > 1244)) scale(1244 - counter, kFadeStep);
-    else if (counter > 1244 && !(counter > 1256)) return false;
-    else if (counter > 1256 && !(counter > 1259)) scale(counter - 1256, kFadeStep);
-    else if (counter > 1322 && !(counter > 1328)) scale(1328 - counter, kSlowFadeStep);
-    else if (counter > 1328 && !(counter > 1336)) return false;
-    else if (counter > 1336 && !(counter > 1339)) scale(counter - 1336, kFadeStep);
+    if (counter > 1223 && !(counter > 1226))
+        scale(counter - 1223, kFadeStep);
+    else if (counter > 1241 && !(counter > 1244))
+        scale(1244 - counter, kFadeStep);
+    else if (counter > 1244 && !(counter > 1256))
+        return false;
+    else if (counter > 1256 && !(counter > 1259))
+        scale(counter - 1256, kFadeStep);
+    else if (counter > 1322 && !(counter > 1328))
+        scale(1328 - counter, kSlowFadeStep);
+    else if (counter > 1328 && !(counter > 1336))
+        return false;
+    else if (counter > 1336 && !(counter > 1339))
+        scale(counter - 1336, kFadeStep);
     return true;
 }
 
@@ -186,8 +193,8 @@ void draw_flare_chain(ContextPointer context) {
     }
     {
         PushedWords forward{frame[kFarDirection + 8]};
-        call_game(kSinCosAngle, farPitch, static_cast<uint32_t>(static_cast<int16_t>(farYaw)),
-                  frame[kFarDirection], frame[kFarDirection + 4]);
+        call_game(kSinCosAngle, farPitch, static_cast<uint32_t>(static_cast<int16_t>(farYaw)), frame[kFarDirection],
+                  frame[kFarDirection + 4]);
     }
     const uint16_t negatedPitch = static_cast<uint16_t>(-static_cast<int32_t>(farPitch));
 
@@ -243,13 +250,13 @@ void draw_flare_chain(ContextPointer context) {
     const int16_t nearPitch = static_cast<int16_t>(doubledPitch - pitch_with_pushed(context, doubledPitch));
     g_cpu.fpul = farYaw;
     const float yawTurns = -static_cast<float>(static_cast<int32_t>(farYaw)) / kTurn;
-    const int32_t doubledYaw = doubled_difference(
-        yawTurns, turns(static_cast<uint16_t>(heading_with_pushed(context, float_bits(yawTurns)))));
+    const int32_t doubledYaw =
+        doubled_difference(yawTurns, turns(static_cast<uint16_t>(heading_with_pushed(context, float_bits(yawTurns)))));
     const int32_t nearYaw = doubledYaw - heading_with_pushed(context, doubledYaw);
     {
         PushedWords forward{frame[kNearDirection + 8]};
-        call_game(kSinCosAngle, static_cast<uint32_t>(static_cast<int32_t>(nearPitch)),
-                  static_cast<uint32_t>(nearYaw), frame[kNearDirection], frame[kNearDirection + 4]);
+        call_game(kSinCosAngle, static_cast<uint32_t>(static_cast<int32_t>(nearPitch)), static_cast<uint32_t>(nearYaw),
+                  frame[kNearDirection], frame[kNearDirection + 4]);
     }
 
     const Vec3 nearDirection = load_vec3(frame[kNearDirection]);

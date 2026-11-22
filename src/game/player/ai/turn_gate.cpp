@@ -15,23 +15,23 @@ constexpr uint32_t kContextSlotRecords = 76;          // in the context: words i
 constexpr uint32_t kContextIndexRecords = 196;        // in the context: words indexed by a slot record's index
 constexpr uint32_t kSlotRecordIndex = 776;            // word of a slot record: index into the second table
 constexpr uint32_t kSlotRecordValue = 88;             // word of a slot record: copied into the first record
-constexpr uint32_t kOwnerHeading = 132;               // halfword of an owner record: heading (also a word, see below)
-constexpr uint32_t kPartnerHeading = 124;             // halfword of the partner's owner record: heading
-constexpr uint32_t kFirstValue = 4;                   // word of the first record: value, also written at the end
-constexpr uint32_t kFirstLevel = 0;                   // byte of the first record: level 0..2 picks the ratio
-constexpr uint32_t kNoStage = 19;                     // stage value meaning "nothing happened"
-constexpr uint32_t kStageAccept = 6;                  // stage value when the turn is allowed
-constexpr float kAnglesPerDegree = 0x1.6C16C0p+7f;    // game value 182.044434 (65536 / 360)
-constexpr float kRatioLevel0 = 0x1.4p+0f;             // 1.25
-constexpr float kRatioLevel1 = 0x1.333332p+0f;        // game value 1.19999993
-constexpr float kRatioLevel2 = 0x1.266666p+0f;        // game value 1.14999998
-constexpr float kRatioOther = 0x1.199998p+0f;         // game value 1.0999999
+constexpr uint32_t kOwnerHeading = 132;  // halfword of an owner record: heading (also a word, see below)
+constexpr uint32_t kPartnerHeading = 124;  // halfword of the partner's owner record: heading
+constexpr uint32_t kFirstValue = 4;  // word of the first record: value, also written at the end
+constexpr uint32_t kFirstLevel = 0;  // byte of the first record: level 0..2 picks the ratio
+constexpr uint32_t kNoStage = 19;  // stage value meaning "nothing happened"
+constexpr uint32_t kStageAccept = 6;  // stage value when the turn is allowed
+constexpr float kAnglesPerDegree = 0x1.6C16C0p+7f;  // game value 182.044434 (65536 / 360)
+constexpr float kRatioLevel0 = 0x1.4p+0f;  // 1.25
+constexpr float kRatioLevel1 = 0x1.333332p+0f;  // game value 1.19999993
+constexpr float kRatioLevel2 = 0x1.266666p+0f;  // game value 1.14999998
+constexpr float kRatioOther = 0x1.199998p+0f;  // game value 1.0999999
 constexpr float kDegreesKind1 = 135.0f;
 constexpr float kDegreesKind2 = 112.5f;
-constexpr uint32_t kRefreshFunction = 0x0C0E7654;     // (record, stage)
-constexpr uint32_t kStageFunction = 0x0C07BF82;       // (first, second, &stage): non-zero when it decided the stage
-constexpr uint32_t kFallbackFunction = 0x0C07C004;    // (second): value to store when the stage function decided
-constexpr uint32_t kKindFunction = 0x0C07C254;        // (first, second): kind 0..3, low byte
+constexpr uint32_t kRefreshFunction = 0x0C0E7654;  // (record, stage)
+constexpr uint32_t kStageFunction = 0x0C07BF82;  // (first, second, &stage): non-zero when it decided the stage
+constexpr uint32_t kFallbackFunction = 0x0C07C004;  // (second): value to store when the stage function decided
+constexpr uint32_t kKindFunction = 0x0C07C254;  // (first, second): kind 0..3, low byte
 
 }  // namespace
 
@@ -62,8 +62,8 @@ void turn_gate(uint32_t first, uint32_t second, ContextPointer context) {
             const uint32_t index = load<uint32_t>(partnerSlotRecord + kSlotRecordIndex);
             const uint32_t partnerRecord = load<uint32_t>(ctx + kContextIndexRecords + 4 * index);
             const uint32_t partnerOwner = load<uint32_t>(partnerRecord + kOwnerOffset);
-            const int32_t difference = static_cast<int16_t>(
-                load<int16_t>(owner + kOwnerHeading) - load<int16_t>(partnerOwner + kPartnerHeading));
+            const int32_t difference = static_cast<int16_t>(load<int16_t>(owner + kOwnerHeading) -
+                                                            load<int16_t>(partnerOwner + kPartnerHeading));
             const int32_t magnitude = difference >= 0 ? difference : -difference;
             const int32_t angle = static_cast<int32_t>(static_cast<uint32_t>(magnitude) & 0xFFFF);
 
@@ -100,42 +100,41 @@ void turn_gate(uint32_t first, uint32_t second, ContextPointer context) {
     }
 }
 
-
 namespace {
 
-constexpr uint32_t kProbeCell = 0x0C100360;           // player_probe_cell(controller, mode, x, z): 4 on a hit
-constexpr uint32_t kLerpFrac16 = 0x0C10A02A;          // math_lerp_frac16(fraction, from, to) -> float
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;           // rand_float_abs() -> [0, 1)
+constexpr uint32_t kProbeCell = 0x0C100360;  // player_probe_cell(controller, mode, x, z): 4 on a hit
+constexpr uint32_t kLerpFrac16 = 0x0C10A02A;  // math_lerp_frac16(fraction, from, to) -> float
+constexpr uint32_t kRandomAbs = 0x0C10AA1C;  // rand_float_abs() -> [0, 1)
 
 // Second player and his team record.
-constexpr uint32_t kSecondFlags = 83;                 // s8: bits 0xA0 skip the random gate, bit 8 checks the hold table
+constexpr uint32_t kSecondFlags = 83;  // s8: bits 0xA0 skip the random gate, bit 8 checks the hold table
 constexpr uint32_t kTeamSlotA = 12, kTeamSlotB = 13;  // s8: indices into the options' 36-byte rows
-constexpr uint32_t kTeamPenalty = 260;                // s8: count; lowers the chance by 5 each, above 1 gives kind 0/1
+constexpr uint32_t kTeamPenalty = 260;  // s8: count; lowers the chance by 5 each, above 1 gives kind 0/1
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;  // floats: position
 
 // The partner (the second player's group player) and his team record.
-constexpr uint32_t kMateHeading = 124;                // s16 of the partner's team record
-constexpr uint32_t kMateRole = 178;                   // s8: 0 or 1 raise the chance
-constexpr uint32_t kMateFlags = 180;                  // word: bit 0x10, 0x0C and 0x01 are tested
-constexpr uint32_t kMateReach = 252;                  // float: below 35 counts in mode 8
-constexpr uint32_t kMatePair = 628;                   // two words: records whose type byte +17 raise the chance
+constexpr uint32_t kMateHeading = 124;  // s16 of the partner's team record
+constexpr uint32_t kMateRole = 178;  // s8: 0 or 1 raise the chance
+constexpr uint32_t kMateFlags = 180;  // word: bit 0x10, 0x0C and 0x01 are tested
+constexpr uint32_t kMateReach = 252;  // float: below 35 counts in mode 8
+constexpr uint32_t kMatePair = 628;  // two words: records whose type byte +17 raise the chance
 
 // Context records.
 constexpr uint32_t kCtxWorld = 4, kCtxMatch = 8, kCtxOptions = 12;
-constexpr uint32_t kWorldFlag14680 = 14680;           // s8: 1 rules any turn out
-constexpr uint32_t kMatchPhase = 4;                   // word of the match record
-constexpr uint32_t kOptionRows = 36, kOptionRowStride = 36, kOptionRowLevel = 14;   // byte per row
-constexpr uint32_t kControllerSideA = 60, kControllerSideB = 61;   // s8: 3 lets the random gate run
-constexpr uint32_t kGroupBonus = 956;                 // s8 of the group record: positive adds 5
-constexpr uint32_t kHoldTable = 0x0C2C0248;           // word per team slot
+constexpr uint32_t kWorldFlag14680 = 14680;  // s8: 1 rules any turn out
+constexpr uint32_t kMatchPhase = 4;  // word of the match record
+constexpr uint32_t kOptionRows = 36, kOptionRowStride = 36, kOptionRowLevel = 14;  // byte per row
+constexpr uint32_t kControllerSideA = 60, kControllerSideB = 61;  // s8: 3 lets the random gate run
+constexpr uint32_t kGroupBonus = 956;  // s8 of the group record: positive adds 5
+constexpr uint32_t kHoldTable = 0x0C2C0248;  // word per team slot
 
-constexpr float kMinDistanceSquared = 0x1.ad7f28p-24f;   // game value 9.99999941e-08
-constexpr float kMinDistance = 0x1.999998p-2f;           // game value 0.399999976
+constexpr float kMinDistanceSquared = 0x1.ad7f28p-24f;  // game value 9.99999941e-08
+constexpr float kMinDistance = 0x1.999998p-2f;  // game value 0.399999976
 constexpr float kLerpFrom = 3.0f;
-constexpr float kReachLevel0 = 0x1.e66666p+1f;           // game value 3.79999995
+constexpr float kReachLevel0 = 0x1.e66666p+1f;  // game value 3.79999995
 constexpr float kReachLevel1 = 4.0f;
-constexpr float kReachLevel2 = 0x1.0cccccp+2f;           // game value 4.19999981
-constexpr float kReachOther = 0x1.199998p+2f;            // game value 4.39999962
+constexpr float kReachLevel2 = 0x1.0cccccp+2f;  // game value 4.19999981
+constexpr float kReachOther = 0x1.199998p+2f;  // game value 4.39999962
 constexpr float kMateReachLimit = 35.0f;
 constexpr int32_t kQuarterTurn = 16383;
 constexpr uint8_t kCellHit = 4;
@@ -207,9 +206,7 @@ int32_t turn_gate_kind(uint32_t first, uint32_t second, ContextPointer context) 
 
     switch (load<int32_t>(load<uint32_t>(ctx + kCtxMatch) + kMatchPhase)) {
         case 2:
-        case 3:
-            phaseOpen = true;
-            break;
+        case 3: phaseOpen = true; break;
         case 5:
             if ((load<uint32_t>(mateTeam + kMateFlags) & 0x10) != 0 ||
                 (cell == kCellHit && (mateRole == 0 || mateRole == 1)))
@@ -219,8 +216,7 @@ int32_t turn_gate_kind(uint32_t first, uint32_t second, ContextPointer context) 
             if (cell == kCellHit && (mateRole == 0 || kMateReachLimit > load<float>(mateTeam + kMateReach)))
                 phaseCellB = true;
             break;
-        default:
-            break;
+        default: break;
     }
     if (!phaseCellA && !phaseCellB && !phaseOpen) return 0;
 
@@ -232,7 +228,7 @@ int32_t turn_gate_kind(uint32_t first, uint32_t second, ContextPointer context) 
     if (!passAtOnce) {
         if (!(1.0f > levelGap)) return 0;
         const int32_t side = load<float>(mate + kPlayerX) > 0.0f ? load<int8_t>(controller + kControllerSideA)
-                                                                  : load<int8_t>(controller + kControllerSideB);
+                                                                 : load<int8_t>(controller + kControllerSideB);
         if (side != 3) return 0;
         if ((load<uint32_t>(mateTeam + kMateFlags) & 0x0C) != 0) return 0;
 
@@ -242,8 +238,10 @@ int32_t turn_gate_kind(uint32_t first, uint32_t second, ContextPointer context) 
         if ((mateFlags & 0x10) != 0) {
             chance = 20;
         } else if ((load<uint32_t>(mateTeam + kMateFlags) & 1) != 0) {
-            if (mateRole == 0) chance = 20;
-            else if (mateRole == 1) chance = 10;
+            if (mateRole == 0)
+                chance = 20;
+            else if (mateRole == 1)
+                chance = 10;
         }
         if (phaseCellA) chance += 10;
         if (phaseCellB) chance += mateRole != 0 ? 10 : 20;

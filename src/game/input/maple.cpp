@@ -106,9 +106,7 @@ uint32_t mask_to_28_bits(uint32_t address) { return kAddressMask28 & address; }
 uint32_t device_entry(uint32_t index) { return context().port_table() + record_offset(index, kPortStride); }
 
 // Request record `index` of the context (120-byte records from +1100).
-uint32_t request_entry(uint32_t index) {
-    return context().request_table() + record_offset(index, kRequestStride);
-}
+uint32_t request_entry(uint32_t index) { return context().request_table() + record_offset(index, kRequestStride); }
 
 void set_dma_base() { context().set_dma_base(kMapleDmaRegisters); }
 

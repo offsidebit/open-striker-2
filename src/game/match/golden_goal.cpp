@@ -16,9 +16,9 @@ namespace {
 constexpr uint32_t kShowGoldenBanner = 0x0C0E9A34;  // hud_show_golden_banner()
 constexpr uint32_t kShowVGoalText = 0x0C0E9A62;     // hud_show_vgoal_text()
 constexpr uint32_t kShowGGoalText = 0x0C0E9A90;     // hud_show_ggoal_text()
-constexpr uint32_t kModeSettingC = 0x0C1131AE;      // match_mode_setting_c() -> byte
+constexpr uint32_t kModeSettingC = 0x0C1131AE;      // match_mode_setting_column2() -> byte
 constexpr uint32_t kModeAllowedBits = 0x0C113202;   // player_mode_allowed_bits(bits) -> non-zero when allowed
-constexpr uint32_t kPlaySoundB = 0x0C116052;        // snd_play_se_b(id)
+constexpr uint32_t kPlaySoundB = 0x0C116052;        // snd_play_se_command_3(id)
 
 constexpr uint32_t kPaused = 0x0C2D82B0;            // s16: non-zero while the game is paused
 constexpr uint32_t kSettings = 0x0C2DB4B4;          // settings record; s8 +0: zero announces V GOAL

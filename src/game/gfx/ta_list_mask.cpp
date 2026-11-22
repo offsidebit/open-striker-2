@@ -40,10 +40,10 @@ int32_t build_list_mask(uint32_t opaque, uint32_t opaqueModifier, uint32_t trans
             if (load<uint32_t>(kDirectList) == kFirstDirectList + list) store<uint32_t>(extra + 4 * list, 1);
         }
     }
-    const uint32_t counts[kListTypes] = {
-        opaque + load<uint32_t>(extra), opaqueModifier + load<uint32_t>(extra + 4),
-        translucent + load<uint32_t>(extra + 8), translucentModifier + load<uint32_t>(extra + 12),
-        load<uint32_t>(punchThroughSlot) + load<uint32_t>(extra + 16)};
+    const uint32_t counts[kListTypes] = {opaque + load<uint32_t>(extra), opaqueModifier + load<uint32_t>(extra + 4),
+                                         translucent + load<uint32_t>(extra + 8),
+                                         translucentModifier + load<uint32_t>(extra + 12),
+                                         load<uint32_t>(punchThroughSlot) + load<uint32_t>(extra + 16)};
     store<uint32_t>(punchThroughSlot, counts[4]);
     store<uint32_t>(kEnabledLists, 0);
     int32_t used = 0;
@@ -82,14 +82,16 @@ uint32_t pack_list_options(uint32_t opaque, uint32_t opaqueModifier, uint32_t tr
         if (opaque != 0) code[kOpaque] = kThirtyTwoWords;
         if (translucent != 0) code[kTranslucent] = kThirtyTwoWords;
         if (opaque != 0 && translucent != 0) {
-            if (opaque >= translucent) code[kTranslucent] = kSixteenWords;
-            else code[kOpaque] = kSixteenWords;
+            if (opaque >= translucent)
+                code[kTranslucent] = kSixteenWords;
+            else
+                code[kOpaque] = kSixteenWords;
         }
     }
     if (load<uint32_t>(kSingleBuffer) == 1) {
         // Each candidate is tested against a fresh read of the mode word.
         constexpr uint32_t kDirectCode[kListTypes] = {kThirtyTwoWords, kSixteenWords, kThirtyTwoWords, kSixteenWords,
-                                                     kThirtyTwoWords};
+                                                      kThirtyTwoWords};
         for (uint32_t list = 0; list < kListTypes; ++list) {
             if (load<uint32_t>(kDirectList) == kFirstDirectList + list) code[list] = kDirectCode[list];
         }

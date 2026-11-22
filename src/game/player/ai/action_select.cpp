@@ -49,8 +49,8 @@ constexpr uint32_t kIdle = 0x0C07D8E4;            // ai_action_check_hold(step, 
 constexpr uint32_t kTackle = 0x0C07CDA4;          // ai_check_action_start(step, player)
 constexpr uint32_t kClear = 0x0C07D3C0;           // ai_setup_clear_action(step, player)
 constexpr uint32_t kBandCheck = 0x0C07F390;       // ai_check_wide_option(step, player); its result is not used
-constexpr uint32_t kWindowA = 0x0C07CA74;         // ai_action_window_a(step, player)
-constexpr uint32_t kWindowB = 0x0C07CBB4;         // ai_action_window_b(step, player)
+constexpr uint32_t kWindowA = 0x0C07CA74;         // ai_action_window_position_windows(step, player)
+constexpr uint32_t kWindowB = 0x0C07CBB4;         // ai_action_window_three_tests(step, player)
 constexpr uint32_t kAfterCross = 0x0C07CD40;      // ai_action_after_cross(step, player)
 constexpr uint32_t kMove = 0x0C07D618;            // ai_pick_rest_heading(step, player)
 
@@ -133,18 +133,17 @@ void select_ai_action(uint32_t step, uint32_t player, ContextPointer context) {
                 }
                 call_game<int32_t>(kBandCheck, step, player);
                 switch (load<int8_t>(team + kTeamTactic)) {
-                case 0:
-                    if (passes(kWindowA)) return;
-                    break;
-                case 1:
-                case 2:
-                    if (passes(kWindowB)) return;
-                    break;
-                case 3:
-                    if (passes(kAfterCross)) return;
-                    break;
-                default:
-                    break;
+                    case 0:
+                        if (passes(kWindowA)) return;
+                        break;
+                    case 1:
+                    case 2:
+                        if (passes(kWindowB)) return;
+                        break;
+                    case 3:
+                        if (passes(kAfterCross)) return;
+                        break;
+                    default: break;
                 }
                 if (!passes(kMove)) return;
                 reset = true;

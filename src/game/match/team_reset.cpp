@@ -28,10 +28,10 @@ constexpr uint32_t kSetKitColors = 0x0C0FDD30; // team_setup_formation(team)
 // also as 16-bit angles at +96..+102 and widened to words at +80..+92), the x
 // of the two goal lines (+744, +752: the signs at +76 and +72 times 52.5,
 // half the pitch length), a few unset markers, the team's event state
-// (player_handle_event_b with event 0) - and continues with sub_0c0fd752.
+// (player_handle_team_event_latch with event 0) - and continues with sub_0c0fd752.
 // MACL is pushed on entry and popped before the jump.
 void init_team_side(uint32_t team, uint32_t side, ContextPointer context) {
-    constexpr uint32_t kHandleEvent = 0x0C0FD994;     // player_handle_event_b(team, event)
+    constexpr uint32_t kHandleEvent = 0x0C0FD994;     // player_handle_team_event_latch(team, event)
     constexpr uint32_t kOtherSide = 1;                // u8
     constexpr uint32_t kActive = 120;                 // s32, as sub_0c0fd752 sets it
     constexpr uint32_t kSlotByte24 = 0x18;

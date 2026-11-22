@@ -31,7 +31,7 @@ uint32_t abs16(int32_t difference) { return static_cast<uint16_t>(difference >= 
 int32_t heading_in_target_window(uint32_t player, float x, float z, ContextPointer context) {
     constexpr int32_t kInsideTolerance = 20479;
     constexpr float kNearScale = 0x1.e47ae0p+1f;  // game value 3.78499985 (0x40723D70)
-    constexpr float kSideScale = 52.375f;         // 0x42518000
+    constexpr float kSideScale = 52.375f;  // 0x42518000
     constexpr float kOtherScale = 0x1.747ae0p+5f;  // game value 46.5599976 (0x423A3D70)
 
     GuestFrame frame(36);  // two saved registers, four float registers, the return address and two local words
@@ -51,10 +51,8 @@ int32_t heading_in_target_window(uint32_t player, float x, float z, ContextPoint
     const float firstX = load<float>(point + 8) * (side == 1 ? kSideScale : kOtherScale);
     const float secondX = load<float>(point + 8) * (side != 0 ? kOtherScale : kSideScale);
 
-    const uint32_t first =
-        static_cast<uint16_t>(context_angle(context.address, firstX - x, farZ - z));
-    const uint32_t second =
-        static_cast<uint16_t>(context_angle(context.address, secondX - x, nearZ - z));
+    const uint32_t first = static_cast<uint16_t>(context_angle(context.address, firstX - x, farZ - z));
+    const uint32_t second = static_cast<uint16_t>(context_angle(context.address, secondX - x, nearZ - z));
 
     // Middle of the window and half its width, both as 16-bit angles (the halving rounds toward zero).
     const int32_t span = static_cast<int16_t>(second - first);
@@ -64,6 +62,24 @@ int32_t heading_in_target_window(uint32_t player, float x, float z, ContextPoint
     return halfWidth > static_cast<int32_t>(abs16(offset)) ? 1 : 0;
 }
 
+// 1 when the player's profile has bit 4 of its flags word (+180) and the heading the player's slot selects (by the
+// sign of the player's float +1144) lies within 8191 units of the profile's heading half-word (+96); else 0.
+int32_t heading_within_window(uint32_t player, ContextPointer context) {
+    constexpr uint32_t kProfile = 3328;
+    constexpr uint32_t kWindow = 8191;
+    const uint32_t profile = load<uint32_t>(player + kProfile);
+    if ((load<uint32_t>(profile + 180) & 0x10) == 0) return 0;
+    const uint32_t slot = load<uint32_t>(context.address + 76 +
+                                         static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + 14))) * 4);
+    const int32_t selector = load<float>(player + 1144) > 0.0f ? load<int8_t>(slot + 58) : load<int8_t>(slot + 59);
+    const uint32_t heading = load<uint32_t>(slot + 80 + static_cast<uint32_t>(selector) * 4) + 32768u;
+    const uint32_t profile_heading = static_cast<uint32_t>(load<int16_t>(profile + 96));
+    const int32_t difference = static_cast<int16_t>((heading & 0xFFFF) - profile_heading);
+    const uint32_t magnitude = (difference >= 0 ? difference : -difference) & 0xFFFF;
+    return magnitude > kWindow ? 0 : 1;
+}
+
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C09DF94, ai_heading_in_target_window, game::player::heading_in_target_window)
+VS2_GAME_FUNCTION(0x0C0AE794, ai_heading_within_window, game::player::heading_within_window)

@@ -71,10 +71,9 @@ void player_probe_advance_masked(uint32_t player, uint32_t mask, float endFrame)
     store<uint32_t>(guestFrame[0], mask);
     store<float>(guestFrame[4], endFrame);
     const PushedWords stackArguments{kAdvance, load<uint32_t>(player + kHeading)};
-    call_game<void>(kProbe, player, anim_id(player), load<uint32_t>(player + kAnimFlags),
-                    load<uint32_t>(guestFrame[0]), load<float>(player + kFrame), load<float>(guestFrame[4]),
-                    load<float>(player + kPositionX), load<float>(player + kPositionZ), load<float>(player + kScaleX),
-                    load<float>(player + kScaleZ));
+    call_game<void>(kProbe, player, anim_id(player), load<uint32_t>(player + kAnimFlags), load<uint32_t>(guestFrame[0]),
+                    load<float>(player + kFrame), load<float>(guestFrame[4]), load<float>(player + kPositionX),
+                    load<float>(player + kPositionZ), load<float>(player + kScaleX), load<float>(player + kScaleZ));
 }
 
 namespace {

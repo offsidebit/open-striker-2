@@ -62,8 +62,10 @@ void gfx_set_latency_default() {
 void gfx_set_latency_mode(uint32_t mode) {
     constexpr uint32_t kLatencyKind = 1;
     uint32_t latency = 0x20;
-    if (mode == 2) latency = 0x22;
-    else if (mode == 4) latency = 0x24;
+    if (mode == 2)
+        latency = 0x22;
+    else if (mode == 4)
+        latency = 0x24;
     if (configuration_pending()) {
         context_block.set_latency(latency);
         return;
@@ -72,7 +74,7 @@ void gfx_set_latency_mode(uint32_t mode) {
 }
 
 // Sets a PVR address word (uncached alias, | 0xA0000000): stored while pending, else passed to 0C04B440.
-void gfx_set_pvr_reg_a(uint32_t address) {
+void gfx_set_pvr_uncached_address(uint32_t address) {
     constexpr uint32_t kUncached = 0xA0000000;
     constexpr uint32_t kApply = 0x0C04B440;
     const uint32_t value = kUncached | address;
@@ -105,7 +107,7 @@ void gfx_use_second_modifier() {
 }
 
 // Forwards both arguments to 0C04B5C8.
-void gfx_set_callback_b(uint32_t first, uint32_t second) {
+void gfx_configure_render_hook(uint32_t first, uint32_t second) {
     constexpr uint32_t kTarget = 0x0C04B5C8;
     tail_call_game(kTarget, first, second);
 }
@@ -167,7 +169,7 @@ int32_t pvr_set_reg_0x78(float value) {
 // hardware option, records it and initialises the hardware (returns 0).
 int32_t gfx_init_kamui_mode(int32_t mode) {
     constexpr uint32_t kPrepare = 0x0C057584;
-    constexpr uint32_t kGetHardwareOption = 0x0C057520;   // cfg_get_hw_option(name, fallback, value)
+    constexpr uint32_t kGetHardwareOption = 0x0C057520;   // kamui_config_lookup(name, fallback, value)
     constexpr uint32_t kOptionName = 0x0C12B1E8, kOptionFallback = 0x0C12B1F0;
     constexpr uint32_t kHardwareOption = 0x0C23A678;
     constexpr uint32_t kInitializeHardware = 0x0C057882;   // kmiInitializeHardware
@@ -177,8 +179,8 @@ int32_t gfx_init_kamui_mode(int32_t mode) {
     GuestFrame frame(kFrameBytes);
     call_game(kPrepare);
     if (mode > kLastMode || mode < 0) return 2;
-    const uint32_t option = call_game<uint32_t>(kGetHardwareOption, kOptionName, kOptionFallback,
-                                                static_cast<uint32_t>(mode) & kModeMask);
+    const uint32_t option =
+        call_game<uint32_t>(kGetHardwareOption, kOptionName, kOptionFallback, static_cast<uint32_t>(mode) & kModeMask);
     store<uint32_t>(kHardwareOption, option);
     call_game(kInitializeHardware);   // takes no arguments
     return 0;
@@ -213,7 +215,7 @@ void ta_config_pvr_regs() {
         uint32_t offset, source;
     };
     static constexpr RegisterWord kPlain[] = {
-        {0x68, 0x0C23A910}, {0x6C, 0x0C23A914}, {0x5C, 0x0C23A91C}, {0x4C, 0x0C23A920},
+        {0x68, 0x0C23A910},  {0x6C, 0x0C23A914}, {0x5C, 0x0C23A91C}, {0x4C, 0x0C23A920},
         {0x118, 0x0C23A958}, {0xF4, 0x0C23A95C}, {0x48, 0x0C23A928},
     };
     constexpr uint32_t kRegister0x44 = 0x44, kSource0x44 = 0x0C23A924, kClearBit0 = ~1u;
@@ -290,7 +292,8 @@ void ta_set_frame_geometry(ContextPointer saved, uint32_t format, uint32_t custo
     if (custom == 1) {
         const uint32_t aligned = (height + kAlign) & ~kAlign;
         const uint32_t control = load<uint32_t>(kPendingFbControl);
-        store<uint32_t>(kPendingFbControl, (control & kFbControlKeep) | kFbControlCustom | ((aligned >> 5) & 0x1F) << 16);
+        store<uint32_t>(kPendingFbControl,
+                        (control & kFbControlKeep) | kFbControlCustom | ((aligned >> 5) & 0x1F) << 16);
         frame_height = static_cast<int32_t>(aligned);
     } else if (load<uint32_t>(kHardwareOption) == 1) {
         frame_height = 480;
@@ -318,11 +321,11 @@ VS2_GAME_FUNCTION(0x0C026020, gfx_set_clear_color, game::gfx::gfx_set_clear_colo
 VS2_GAME_FUNCTION(0x0C0261E0, gfx_forward_reset, game::gfx::gfx_forward_reset)
 VS2_GAME_FUNCTION(0x0C026330, gfx_set_latency_default, game::gfx::gfx_set_latency_default)
 VS2_GAME_FUNCTION(0x0C0263F0, gfx_set_latency_mode, game::gfx::gfx_set_latency_mode)
-VS2_GAME_FUNCTION(0x0C0264C0, gfx_set_pvr_reg_a, game::gfx::gfx_set_pvr_reg_a)
+VS2_GAME_FUNCTION(0x0C0264C0, gfx_set_pvr_uncached_address, game::gfx::gfx_set_pvr_uncached_address)
 VS2_GAME_FUNCTION(0x0C0266A0, gfx_viewport_setup, game::gfx::gfx_viewport_setup)
 VS2_GAME_FUNCTION(0x0C026B80, gfx_set_fn_pair, game::gfx::gfx_set_fn_pair)
 VS2_GAME_FUNCTION(0x0C026BA0, gfx_use_second_modifier, game::gfx::gfx_use_second_modifier)
-VS2_GAME_FUNCTION(0x0C026BF0, gfx_set_callback_b, game::gfx::gfx_set_callback_b)
+VS2_GAME_FUNCTION(0x0C026BF0, gfx_configure_render_hook, game::gfx::gfx_configure_render_hook)
 VS2_GAME_FUNCTION(0x0C027C80, gfx_init_regs, game::gfx::gfx_init_regs)
 VS2_GAME_FUNCTION(0x0C02BD50, gfx_init_modes, game::gfx::gfx_init_modes)
 VS2_GAME_FUNCTION(0x0C04F71C, pvr_set_reg_0x74_sign, game::gfx::pvr_set_reg_0x74_sign)

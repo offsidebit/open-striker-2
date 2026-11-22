@@ -150,9 +150,12 @@ int32_t choose_direction(uint32_t player, uint32_t classification, int32_t cell,
 
     if (classification == kClassAhead || classification == kClassNear) {
         switch (cell) {
-        case 1: case 0: case 2: return inner();
-        case 3: case 4: return middle();
-        default: return outer();
+            case 1:
+            case 0:
+            case 2: return inner();
+            case 3:
+            case 4: return middle();
+            default: return outer();
         }
     }
     if (classification == kClassMiddle) return outer();
@@ -160,11 +163,11 @@ int32_t choose_direction(uint32_t player, uint32_t classification, int32_t cell,
     int32_t direction = cell;
     if (call_game<int32_t>(kPointIsFreeLane, player, 7) == 1) {
         switch (cell) {
-        case 3: direction = 0; break;
-        case 4: direction = 2; break;
-        case 5: direction = 3; break;
-        case 7: direction = 4; break;
-        default: break;  // any other map value is kept
+            case 3: direction = 0; break;
+            case 4: direction = 2; break;
+            case 5: direction = 3; break;
+            case 7: direction = 4; break;
+            default: break;  // any other map value is kept
         }
     } else if (call_game<int32_t>(kPointIsFreeLane, player, 8) == 1) {
         if (cell == 1 || cell == 0 || cell == 2) {
@@ -185,13 +188,14 @@ int32_t choose_direction(uint32_t player, uint32_t classification, int32_t cell,
     const float distance = 0.0f > z ? -z : z;
     if (!(distance > kWideZ)) return direction;
     switch (direction) {
-    case 1: case 0: return inner();
-    case 2: return side == 1 ? 0 : 2;
-    case 3: return middle();
-    case 4: return side == 1 ? 3 : 4;
-    case 5: return side != 0 ? 5 : 7;
-    case 7: return side == 1 ? 5 : 7;
-    default: return outer();
+        case 1:
+        case 0: return inner();
+        case 2: return side == 1 ? 0 : 2;
+        case 3: return middle();
+        case 4: return side == 1 ? 3 : 4;
+        case 5: return side != 0 ? 5 : 7;
+        case 7: return side == 1 ? 5 : 7;
+        default: return outer();
     }
 }
 
@@ -202,18 +206,18 @@ Spread choose_spread(int32_t direction, int32_t side, uint32_t probe, int32_t ba
     const bool probeHit = probe == kProbeHit;
 
     switch (direction) {
-    case 1:
-        if (probeHit) return side == 0 ? kSpread22Back : kSpread22;
-        return side == 0 ? kSpread30Back : kSpread30;
-    case 0: return probeHit ? kSpread22Back : kSpread30Back;
-    case 2: return probeHit ? kSpread22 : kSpread30;
-    case 3: return kind_set(3) ? kSpread15 : kSpread22;
-    case 4: return kind_set(3) ? kSpread15Back : kSpread22Back;
-    case 5: return kind_set(kind) ? kSpread15 : kSpread22;
-    case 7: return kind_set(kind) ? kSpread15Back : kSpread22Back;
-    default:
-        if (kind_set(kind)) return side != 0 ? kSpread22Back : kSpread22;
-        return side != 0 ? kSpread30Back : kSpread30;
+        case 1:
+            if (probeHit) return side == 0 ? kSpread22Back : kSpread22;
+            return side == 0 ? kSpread30Back : kSpread30;
+        case 0: return probeHit ? kSpread22Back : kSpread30Back;
+        case 2: return probeHit ? kSpread22 : kSpread30;
+        case 3: return kind_set(3) ? kSpread15 : kSpread22;
+        case 4: return kind_set(3) ? kSpread15Back : kSpread22Back;
+        case 5: return kind_set(kind) ? kSpread15 : kSpread22;
+        case 7: return kind_set(kind) ? kSpread15Back : kSpread22Back;
+        default:
+            if (kind_set(kind)) return side != 0 ? kSpread22Back : kSpread22;
+            return side != 0 ? kSpread30Back : kSpread30;
     }
 }
 
@@ -309,17 +313,16 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
     };
     store<uint32_t>(points + kPointAngle, angle16(static_cast<int32_t>(baseAngle) + spread.first));
     place_point(0);
-    store<uint32_t>(points + kPointAngle + 4,
-                    angle16(load<int32_t>(points + kPointAngle) + spread.second));
+    store<uint32_t>(points + kPointAngle + 4, angle16(load<int32_t>(points + kPointAngle) + spread.second));
     place_point(1);
 
     // Mates for each point: the zone list that map_cell_flags_at picks for the point's angle word (the same
     // lookup as for the owner's cell above).
     MateLists lists{};
     for (int32_t point = 0; point < kPointCount; ++point) {
-        const int32_t zone = static_cast<int8_t>(call_game<uint32_t>(
-            kMapCellFlags, static_cast<int32_t>(load<int8_t>(player + kPlayerSide)),
-            load<uint32_t>(points + kPointAngle + 4 * point)));
+        const int32_t zone = static_cast<int8_t>(
+            call_game<uint32_t>(kMapCellFlags, static_cast<int32_t>(load<int8_t>(player + kPlayerSide)),
+                                load<uint32_t>(points + kPointAngle + 4 * point)));
         const uint32_t list = team + kTeamZoneLists + 4 * zone;
         for (uint32_t i = 0; i < 4; ++i) {
             const int8_t mate = load<int8_t>(list + i);
@@ -336,8 +339,8 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
         const int32_t candidate = load<int8_t>(record + kRecordPlayer);
         if (candidate != kNobody && load<int8_t>(player + kPlayerNumber) != candidate &&
             reach > player_distance_from(ctx.player(candidate), x, z)) {
-            store<int8_t>(team + kTeamPending, load<int8_t>(load<uint32_t>(context.address + kCtxPlayerRecord) +
-                                                            kRecordPlayer));
+            store<int8_t>(team + kTeamPending,
+                          load<int8_t>(load<uint32_t>(context.address + kCtxPlayerRecord) + kRecordPlayer));
         }
     } else if (reach > player_distance_from(ctx.player(load<int8_t>(team + kTeamPending)), x, z)) {
         store<int8_t>(team + kTeamPending, kNobody);

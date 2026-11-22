@@ -23,20 +23,23 @@ constexpr int32_t kTypeTwoWindows = 10;       // tests the windows at 17 and 31
 // Threshold for a type code; 0 for codes without one.
 float threshold_for(int32_t type, int8_t side) {
     switch (type) {
-    case 4: return 17.0f;
-    case 5: return 15.0f;
-    case 8: case 9: return 9.0f;
-    case 42: return 16.0f;
-    case 43: return 23.0f;
-    case 11: return 15.0f;
-    case 318: return side == 0 ? 10.0f : 15.0f;
-    case 319: return side == 0 ? 10.0f : 15.0f;
-    case 320: return side == 0 ? 11.0f : 16.0f;
-    case 321: return side == 0 ? 12.0f : 17.0f;
-    case 322: case 323: return 18.0f;
-    case 324: case 325: return 19.0f;
-    case 455: return 25.0f;
-    default: return 0.0f;
+        case 4: return 17.0f;
+        case 5: return 15.0f;
+        case 8:
+        case 9: return 9.0f;
+        case 42: return 16.0f;
+        case 43: return 23.0f;
+        case 11: return 15.0f;
+        case 318: return side == 0 ? 10.0f : 15.0f;
+        case 319: return side == 0 ? 10.0f : 15.0f;
+        case 320: return side == 0 ? 11.0f : 16.0f;
+        case 321: return side == 0 ? 12.0f : 17.0f;
+        case 322:
+        case 323: return 18.0f;
+        case 324:
+        case 325: return 19.0f;
+        case 455: return 25.0f;
+        default: return 0.0f;
     }
 }
 

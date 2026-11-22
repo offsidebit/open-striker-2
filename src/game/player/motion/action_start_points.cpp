@@ -61,7 +61,7 @@ uint32_t find_role(uint32_t row, int32_t role) {
 // (mode byte 2) is pulled back to the team's depth (+76) times a factor, and a player outside the action team's
 // named pair whose point is within 9.55 of the centre is moved out to 9.55 times the depth.
 void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 56;   // r8..r13, fr12..fr15, pr and 12 bytes of locals
+    constexpr uint32_t kFrameBytes = 56;  // r8..r13, fr12..fr15, pr and 12 bytes of locals
     constexpr uint32_t kLocalX = 0, kLocalZ = 4;
     const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
@@ -70,7 +70,7 @@ void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPoin
     const int32_t formation = load<int8_t>(team + kTeamFormation);
     const bool fixedRoles = load<int8_t>(team + kTeamFixedRoles) != 0;
     const int32_t role = load<int8_t>(ai + (fixedRoles ? kAiRoleFixed : kAiRoleDefault));
-    const uint32_t pointX = frame[kLocalX], pointZ = frame[kLocalZ];   // the point being built
+    const uint32_t pointX = frame[kLocalX], pointZ = frame[kLocalZ];  // the point being built
     const auto table_float = [&](int32_t kind, int32_t row, int32_t column) {
         return load<float>(team + kTeamScale) * call_game<float>(kTableByteAsFloat, kind, row, column);
     };
@@ -113,13 +113,25 @@ void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPoin
                     store<int32_t>(team + field, load<int8_t>(player + kPlayerNumber));
                 };
                 switch (entry) {
-                case 3: radius = 8.0f; mark(kTeamMarkA); break;
-                case 4: radius = 8.0f; mark(kTeamMarkB); break;
-                case 8: radius = 12.0f; mark(kTeamMarkA); break;
-                case 9: radius = 12.0f; mark(kTeamMarkB); break;
-                case 1:
-                case 2: radius = 6.0f; break;
-                default: radius = 2.0f; break;
+                    case 3:
+                        radius = 8.0f;
+                        mark(kTeamMarkA);
+                        break;
+                    case 4:
+                        radius = 8.0f;
+                        mark(kTeamMarkB);
+                        break;
+                    case 8:
+                        radius = 12.0f;
+                        mark(kTeamMarkA);
+                        break;
+                    case 9:
+                        radius = 12.0f;
+                        mark(kTeamMarkB);
+                        break;
+                    case 1:
+                    case 2: radius = 6.0f; break;
+                    default: radius = 2.0f; break;
                 }
             } else {
                 store<float>(pointX, table_float(0, firstRow, swappedRow ? 4 : 3));

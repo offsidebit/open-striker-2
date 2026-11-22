@@ -10,7 +10,7 @@ namespace {
 
 constexpr uint32_t kCheckPlayer = 0x0C0BD3B8;     // ball_travel_aligned(player) -> non-zero when the player may act
 constexpr uint32_t kPointInTriangle = 0x0C109AF4;  // math_point_in_triangle(px, pz, ax, az, bx, bz, cx, cz) -> 1/0
-constexpr uint32_t kNotifyRecord = 0x0C0AD7DE;     // ai_reset_sub_records(record)
+constexpr uint32_t kNotifyRecord = 0x0C0AD7DE;     // ai_record_reset_entries(record)
 
 }  // namespace
 

@@ -43,7 +43,7 @@ constexpr uint32_t kAiSwitchResult = 0x3C4; // s8: returned when the state switc
 
 constexpr uint32_t kSetTargetIfFree = 0x0C0E4C18;  // player_set_target_if_free(ai, team slot)
 constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kEvalPair = 0x0C0E3D12;         // player_pair_check_b(player, partner) -> 1 or not
+constexpr uint32_t kEvalPair = 0x0C0E3D12;         // player_pair_check_lerp_and_intersection(player, partner) -> 1 or not
 constexpr uint32_t kTrySwitchState = 0x0C0E4A44;   // player_try_switch_state(ai, state) -> 1 when switched
 constexpr uint32_t kEaseHeading = 0x0C0E3584;      // player_ease_heading_to_point(player, 0) -> heading
 constexpr uint32_t kMoveTo = 0x0C0C86E4;           // player_move_to(ai, mode, value, flag, x, z)

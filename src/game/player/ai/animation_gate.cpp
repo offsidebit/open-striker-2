@@ -16,9 +16,9 @@ int32_t ai_anim_id_46_66_gate(uint32_t /*unused*/, uint32_t record, ContextPoint
     constexpr int32_t kFirstAnimation = 46, kAnimationCount = 21;
     constexpr float kShortPeak = 12.0f;
     // The original's jump table: the animations whose entry leads straight to the "no" answer.
-    constexpr bool kAlwaysNo[kAnimationCount] = {false, false, false, true, true, false, false, false, true, true,
-                                                 false, false, false, true, true, false, false, false, false, false,
-                                                 false};
+    constexpr bool kAlwaysNo[kAnimationCount] = {false, false, false, true,  true,  false, false,
+                                                 false, true,  true,  false, false, false, true,
+                                                 true,  false, false, false, false, false, false};
     const int16_t animation = load<int16_t>(record + kAnimation);
     // The object is fetched before the range test, so for any animation id.
     const uint32_t object = load<uint32_t>(context_word(context, kCtxObjects) + 4 * static_cast<uint32_t>(animation));

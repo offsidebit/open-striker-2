@@ -22,9 +22,9 @@ template <size_t N>
 void apply(const GlobalStore (&stores)[N]) {
     for (const GlobalStore& s : stores) {
         switch (s.size) {
-        case 1: store<uint8_t>(s.address, static_cast<uint8_t>(s.value)); break;
-        case 2: store<uint16_t>(s.address, static_cast<uint16_t>(s.value)); break;
-        default: store<uint32_t>(s.address, s.value); break;
+            case 1: store<uint8_t>(s.address, static_cast<uint8_t>(s.value)); break;
+            case 2: store<uint16_t>(s.address, static_cast<uint16_t>(s.value)); break;
+            default: store<uint32_t>(s.address, s.value); break;
         }
     }
 }
@@ -35,11 +35,10 @@ void apply(const GlobalStore (&stores)[N]) {
 // near 0C35D8A8) at game start; 0C35DEC0 is set to 1 and 0C35DEB6 to 0xFF.
 void reset_game_state() {
     static constexpr GlobalStore kStores[] = {
-        {0x0C35DEC3, 1, 0},    {0x0C35DEC2, 1, 0}, {0x0C35DEC1, 1, 0}, {0x0C35DEC4, 4, 0},
-        {0x0C35DEC8, 4, 0},    {0x0C35DEC0, 1, 1}, {0x0C35DEBB, 1, 0}, {0x0C35DEBC, 1, 0},
-        {0x0C35DEBD, 1, 0},    {0x0C35D8A8, 4, 0}, {0x0C35DEB5, 1, 0}, {0x0C35DEB6, 1, 0xFF},
-        {0x0C35DEB7, 1, 0},    {0x0C35DEB8, 1, 0}, {0x0C35D8AC, 4, 0}, {0x0C35D8B0, 4, 0},
-        {0x0C35DEB9, 1, 0},    {0x0C35DEBA, 1, 0}, {0x0C35DEBE, 1, 0}, {0x0C35DEBF, 1, 0},
+        {0x0C35DEC3, 1, 0}, {0x0C35DEC2, 1, 0},    {0x0C35DEC1, 1, 0}, {0x0C35DEC4, 4, 0}, {0x0C35DEC8, 4, 0},
+        {0x0C35DEC0, 1, 1}, {0x0C35DEBB, 1, 0},    {0x0C35DEBC, 1, 0}, {0x0C35DEBD, 1, 0}, {0x0C35D8A8, 4, 0},
+        {0x0C35DEB5, 1, 0}, {0x0C35DEB6, 1, 0xFF}, {0x0C35DEB7, 1, 0}, {0x0C35DEB8, 1, 0}, {0x0C35D8AC, 4, 0},
+        {0x0C35D8B0, 4, 0}, {0x0C35DEB9, 1, 0},    {0x0C35DEBA, 1, 0}, {0x0C35DEBE, 1, 0}, {0x0C35DEBF, 1, 0},
     };
     apply(kStores);
 }
@@ -49,38 +48,37 @@ void reset_game_state() {
 // clears 0C349F2A and 0C345FA5. Ends with 0C349E34 = 1 and 0C349F44/45 = 0xFF.
 void reset_match_vars(uint8_t full) {
     static constexpr GlobalStore kFullOnly[] = {
-        {0x0C349F16, 1, 0xFF}, {0x0C349F2A, 1, 0}, {0x0C345FA5, 1, 0},
+        {0x0C349F16, 1, 0xFF},
+        {0x0C349F2A, 1, 0},
+        {0x0C345FA5, 1, 0},
     };
     static constexpr GlobalStore kAlways[] = {
-        {0x0C349E30, 1, 0}, {0x0C349E32, 1, 0}, {0x0C349E33, 1, 0}, {0x0C349F2E, 2, 0},
-        {0x0C349F30, 2, 0}, {0x0C349F19, 1, 0}, {0x0C349F1A, 1, 0}, {0x0C349F17, 1, 0},
-        {0x0C349F18, 1, 0}, {0x0C349E35, 1, 0}, {0x0C349F38, 4, 0}, {0x0C349F34, 4, 0},
-        {0x0C349F28, 1, 0}, {0x0C345FAC, 4, 0}, {0x0C345FA6, 1, 0}, {0x0C345FA7, 1, 0},
-        {0x0C345FA8, 1, 0}, {0x0C349F1C, 1, 0}, {0x0C349F1B, 1, 0}, {0x0C349F1D, 1, 0},
-        {0x0C349F20, 1, 0}, {0x0C349F21, 1, 0}, {0x0C349F22, 1, 0}, {0x0C349F23, 1, 0},
-        {0x0C349F24, 1, 0}, {0x0C349F26, 1, 0}, {0x0C349F25, 1, 0}, {0x0C349F3C, 4, 0},
-        {0x0C349F40, 4, 0}, {0x0C349F29, 1, 0}, {0x0C349F1E, 1, 0}, {0x0C349F27, 1, 0},
-        {0x0C349F32, 2, 0}, {0x0C349E31, 1, 0}, {0x0C349E34, 1, 1}, {0x0C349F2B, 1, 0},
-        {0x0C349F2C, 1, 0}, {0x0C349F44, 1, 0xFF}, {0x0C349F45, 1, 0xFF},
+        {0x0C349E30, 1, 0}, {0x0C349E32, 1, 0}, {0x0C349E33, 1, 0},    {0x0C349F2E, 2, 0},    {0x0C349F30, 2, 0},
+        {0x0C349F19, 1, 0}, {0x0C349F1A, 1, 0}, {0x0C349F17, 1, 0},    {0x0C349F18, 1, 0},    {0x0C349E35, 1, 0},
+        {0x0C349F38, 4, 0}, {0x0C349F34, 4, 0}, {0x0C349F28, 1, 0},    {0x0C345FAC, 4, 0},    {0x0C345FA6, 1, 0},
+        {0x0C345FA7, 1, 0}, {0x0C345FA8, 1, 0}, {0x0C349F1C, 1, 0},    {0x0C349F1B, 1, 0},    {0x0C349F1D, 1, 0},
+        {0x0C349F20, 1, 0}, {0x0C349F21, 1, 0}, {0x0C349F22, 1, 0},    {0x0C349F23, 1, 0},    {0x0C349F24, 1, 0},
+        {0x0C349F26, 1, 0}, {0x0C349F25, 1, 0}, {0x0C349F3C, 4, 0},    {0x0C349F40, 4, 0},    {0x0C349F29, 1, 0},
+        {0x0C349F1E, 1, 0}, {0x0C349F27, 1, 0}, {0x0C349F32, 2, 0},    {0x0C349E31, 1, 0},    {0x0C349E34, 1, 1},
+        {0x0C349F2B, 1, 0}, {0x0C349F2C, 1, 0}, {0x0C349F44, 1, 0xFF}, {0x0C349F45, 1, 0xFF},
     };
     if (full != 0) apply(kFullOnly);
     apply(kAlways);
 }
 
-
 // match_reset_kickoff_state: resets the kick-off state: clears the sprite layer flags and
 // the gauge layers, clears the globals around 0C25B77C, copies the current
 // slot byte to 0C25B785, and sets up three words of the match state - in
 // state 6 all cleared; otherwise +56 from the 0C17B66C entry chosen by
-// match_mode_setting_c, and +48 and +52 either cleared (while 0C25B77C is
+// match_mode_setting_column2, and +48 and +52 either cleared (while 0C25B77C is
 // set - it was cleared just before, but the original tests it) or taken from
 // the 0C17B620 entry chosen by sub_0c113164 and 300. Then clears the event
 // globals around 0C2E4718, runs sub_0c0765ca and clears 0C2C0244 and the
 // match state's first two bytes.
 void reset_kickoff_state(ContextPointer context) {
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;    // util_thunk_122cc0()
+    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;    // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kResetGauges = 0x0C0EC024;         // hud_reset_gauge_layers()
-    constexpr uint32_t kModeSetting = 0x0C1131AE;         // match_mode_setting_c() -> u8 index
+    constexpr uint32_t kModeSetting = 0x0C1131AE;         // match_mode_setting_column2() -> u8 index
     constexpr uint32_t kPickEntry = 0x0C113164;           // match_phase_stat_code() -> u8 index
     constexpr uint32_t kAfterReset = 0x0C0765CA;          // snd_queues_reset()
     constexpr uint32_t kSettingTable = 0x0C17B66C, kEntryTable = 0x0C17B620;    // s32 per index
@@ -90,7 +88,10 @@ void reset_kickoff_state(ContextPointer context) {
     constexpr int16_t kKindCleared = 6;
     constexpr int32_t kWord52Default = 300;
     static constexpr GlobalStore kFirstStores[] = {
-        {0x0C2E46BC, 2, 0}, {kFlag25B77C, 4, 0}, {0x0C25B780, 4, 0}, {0x0C25B784, 1, 0},
+        {0x0C2E46BC, 2, 0},
+        {kFlag25B77C, 4, 0},
+        {0x0C25B780, 4, 0},
+        {0x0C25B784, 1, 0},
     };
     static constexpr GlobalStore kEventStores[] = {
         {0x0C2E4720, 4, 0}, {0x0C2E4724, 4, 0}, {0x0C2E4728, 4, 0}, {0x0C2E471C, 1, 0}, {0x0C2E471B, 1, 0},

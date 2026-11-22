@@ -23,33 +23,33 @@ namespace {
 constexpr uint32_t kRandomFloat = 0x0C10AA1C;     // rand_float_abs(): a float in [0, 1]
 constexpr uint32_t kRandomNext = 0x0C027580;      // rand_next(): 15-bit value
 constexpr uint32_t kRandomSeed = 0x0C0275C0;      // rand_seed(seed)
-constexpr uint32_t kModeSettingA = 0x0C1130EE;    // match_mode_setting_a() -> u8
-constexpr uint32_t kModeSettingC = 0x0C1131AE;    // match_mode_setting_c() -> u8
+constexpr uint32_t kModeSettingA = 0x0C1130EE;    // match_mode_setting_column3() -> u8
+constexpr uint32_t kModeSettingC = 0x0C1131AE;    // match_mode_setting_column2() -> u8
 constexpr uint32_t kSimulateMatch = 0x0C085368;   // group_simulate_match(first, second, result, other result)
-constexpr uint32_t kSetUpMatch = 0x0C0855FA;      // match_set_up_sides(first cell, second cell, swap flag, mode byte)
+constexpr uint32_t kSetUpMatch = 0x0C0855FA;  // match_set_up_sides(first cell, second cell, swap flag, mode byte)
 constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;  // match_init_slot_record(side)
 constexpr uint32_t kClearListedFlags = 0x0C085A70;  // player_clear_listed_flags(): clears +14 of the 22 players
 
-constexpr uint32_t kStrengths = 0x0C17B228;       // float per team code
+constexpr uint32_t kStrengths = 0x0C17B228;  // float per team code
 constexpr uint32_t kCompetitionRecord = 0x0C2E4B74;  // u32: address of the competition record
-constexpr uint32_t kCompetitionRules = 161;       // u8 of the competition record: set to 1 by a simulation
-constexpr uint32_t kMatchPairs = 0x0C192D14;      // s8 pairs {first, second} per (round, match)
+constexpr uint32_t kCompetitionRules = 161;  // u8 of the competition record: set to 1 by a simulation
+constexpr uint32_t kMatchPairs = 0x0C192D14;  // s8 pairs {first, second} per (round, match)
 
-constexpr uint32_t kContextClock = 0x34;          // context word: the match state record
-constexpr uint32_t kContextOptions = 0x0C;        // context word: the match options record
-constexpr uint32_t kOptionsByte11 = 11;           // options: u8 cleared before a group match is set up
-constexpr uint32_t kContextPlayers = 108;         // context: 22 player pointers, two elevens
-constexpr uint32_t kPlayerByte14 = 14;            // player: u8 taken from the team's 10-byte block
-constexpr uint32_t kSeedOffset = 44;              // match state: s32 that seeds the draw
+constexpr uint32_t kContextClock = 0x34;  // context word: the match state record
+constexpr uint32_t kContextOptions = 0x0C;  // context word: the match options record
+constexpr uint32_t kOptionsByte11 = 11;  // options: u8 cleared before a group match is set up
+constexpr uint32_t kContextPlayers = 108;  // context: 22 player pointers, two elevens
+constexpr uint32_t kPlayerByte14 = 14;  // player: u8 taken from the team's 10-byte block
+constexpr uint32_t kSeedOffset = 44;  // match state: s32 that seeds the draw
 
 // Group record fields.
-constexpr uint32_t kNextGroup = 0;   // s8
-constexpr uint32_t kRound = 1;       // s8
-constexpr uint32_t kMatch = 2;       // s8
-constexpr uint32_t kCells = 15;      // {mark, team code} per cell
+constexpr uint32_t kNextGroup = 0;  // s8
+constexpr uint32_t kRound = 1;  // s8
+constexpr uint32_t kMatch = 2;  // s8
+constexpr uint32_t kCells = 15;  // {mark, team code} per cell
 constexpr uint32_t kSidesSwapped = 4;  // u8: non-zero when the first team plays as the second side
-constexpr uint32_t kMatchMode = 5;   // s8: handed to the match set-up
-constexpr uint32_t kResults = 111;   // three bytes per match
+constexpr uint32_t kMatchMode = 5;  // s8: handed to the match set-up
+constexpr uint32_t kResults = 111;  // three bytes per match
 constexpr uint32_t kTeamBlocks = 512;  // ten bytes per cell, one per outfield player
 constexpr int32_t kOutfieldPlayers = 10, kElevenSize = 11;
 constexpr uint32_t kCellSize = 2, kCellTeam = 1;
@@ -60,18 +60,18 @@ constexpr int8_t kSimulatedMark = 'p';
 // A three-byte match result.
 constexpr uint32_t kGoalsFor = 0, kGoalsAgainst = 1, kOutcome = 2;
 constexpr uint8_t kOutcomeWin = 1, kOutcomeLoss = 2, kOutcomeDraw = 3;
-constexpr uint8_t kOutcomeLevelWin = 4, kOutcomeLevelLoss = 5;    // a draw settled for one side
+constexpr uint8_t kOutcomeLevelWin = 4, kOutcomeLevelLoss = 5;  // a draw settled for one side
 constexpr uint8_t kOutcomeMarginWin = 6, kOutcomeMarginLoss = 7;  // a one-goal win, sometimes recoded
 
-constexpr int32_t kStrengthTableSize = 38;               // codes from here on draw a random strength
-constexpr float kRandomStrengthScale = 0x1.999998p-1f;   // 0.8 (0x3F4CCCCC)
+constexpr int32_t kStrengthTableSize = 38;  // codes from here on draw a random strength
+constexpr float kRandomStrengthScale = 0x1.999998p-1f;  // 0.8 (0x3F4CCCCC)
 constexpr float kGoalScale = 5.0f;
-constexpr float kStrengthSpread = 0.65f;                 // 0x3F266666
-constexpr float kDrawChance = 0x1.333332p-2f;            // 0.3 (0x3E999999): also the recoding chance
-constexpr float kNoGoalLimit = 0x1.ad7f28p-24f;          // 1e-7 (0x33D6BF94)
+constexpr float kStrengthSpread = 0.65f;  // 0x3F266666
+constexpr float kDrawChance = 0x1.333332p-2f;  // 0.3 (0x3E999999): also the recoding chance
+constexpr float kNoGoalLimit = 0x1.ad7f28p-24f;  // 1e-7 (0x33D6BF94)
 constexpr float kHalf = 0.5f;
-constexpr uint8_t kAlwaysSettle = 4;                     // setting value: a draw is always settled
-constexpr uint8_t kNoDraws = 4;                          // setting value: no draws at all
+constexpr uint8_t kAlwaysSettle = 4;  // setting value: a draw is always settled
+constexpr uint8_t kNoDraws = 4;  // setting value: no draws at all
 
 uint32_t float_bits(float value) {
     uint32_t bits;

@@ -33,7 +33,7 @@ public:
 // Zone B: beyond |z| = 41.1, four x bands of (upper, lower) bounds at 0C192800; the first band with
 // lower <= |x| <= upper bounces the ball off a box of half width 100,
 // height 1.35 and depth 41.1.
-void ball_rebound_board_zone_b(uint32_t ball) {
+void ball_rebound_board_zone_table_b(uint32_t ball) {
     constexpr float kZoneDepth = 41.0999985f;   // 0x42246666
     constexpr float kHalfWidth = 100.0f;
     constexpr float kBoardHeight = 1.3499999f;   // 0x3FACCCCC
@@ -53,7 +53,7 @@ void ball_rebound_board_zone_b(uint32_t ball) {
 // Zone C: unless |x| < 52.5 and |z| < 34, the first of four x bands of (upper, lower) bounds at 0C12C1A0 that
 // contains |x| bounces the ball off a box of half width 100, height 1.24 and depth 40; then, with |z| below 7.34 or
 // within (8.2, 30.6), a box of half width 60.5, height 1.24 and depth 100 follows as a tail call.
-void ball_rebound_board_zone_c(uint32_t ball) {
+void ball_rebound_board_zone_table_c_with_goal_strip(uint32_t ball) {
     constexpr float kInnerX = 52.5f, kInnerZ = 34.0f;
     constexpr float kBandDepth = 40.0f;
     constexpr float kHalfWidth = 100.0f;
@@ -85,5 +85,5 @@ void ball_rebound_board_zone_c(uint32_t ball) {
 
 }  // namespace vs2::game::match
 
-VS2_GAME_FUNCTION(0x0C075CDA, ball_rebound_board_zone_b, game::match::ball_rebound_board_zone_b)
-VS2_GAME_FUNCTION(0x0C075DA4, ball_rebound_board_zone_c, game::match::ball_rebound_board_zone_c)
+VS2_GAME_FUNCTION(0x0C075CDA, ball_rebound_board_zone_table_b, game::match::ball_rebound_board_zone_table_b)
+VS2_GAME_FUNCTION(0x0C075DA4, ball_rebound_board_zone_table_c_with_goal_strip, game::match::ball_rebound_board_zone_table_c_with_goal_strip)

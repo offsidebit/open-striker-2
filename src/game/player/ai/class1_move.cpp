@@ -28,7 +28,7 @@ constexpr uint32_t kClearPendingUnless = 0x0C096EA0;   // ai_clear_pending_unles
 constexpr uint32_t kSetPending = 0x0C096EEA;           // ai_set_pending(pairs, id, frames)
 constexpr uint32_t kPairLaunchAim = 0x0C0A3AC4;        // ai_pair_launch_aim(controller, &heading, &pitch, &speed)
 constexpr uint32_t kMarkPassCandidates = 0x0C0A48AE;   // ai_mark_pass_candidates(player, value, flag)
-constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;      // ai_reset_sub_records(ball action)
+constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;      // ai_record_reset_entries(ball action)
 constexpr uint32_t kStartActionGeneric = 0x0C0AD808;   // ball_start_action_generic(ball action, player, mode)
 constexpr uint32_t kStartActionWithTurn = 0x0C0B0094;  // ball_start_action_with_turn(ball action, player, mode)
 constexpr uint32_t kStartActionTurned = 0x0C0B039C;    // ball_start_action_turned(ball action, player, mode)
@@ -39,7 +39,7 @@ constexpr uint32_t kKickPrepare = 0x0C0F77C0;          // player_kick_aim_headin
 constexpr uint32_t kKickAim = 0x0C0F86FC;              // player_kick_adjust_flight(kick, player, 0)
 constexpr uint32_t kKickSteering = 0x0C0F8DD8;         // kick_steering(kick, player)
 constexpr uint32_t kReadAngleSigned = 0x0C10996E;      // math_read_angle_signed(x, y) -> folded angle
-constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_a(id)
+constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_command_2(id)
 
 constexpr uint32_t kSoundState = 0x0C2E208C;  // pointer to a sound state record (+12 mode, +16 value)
 constexpr uint32_t kSoundFlag = 0x0C2855CC;   // word: 1 suppresses the special sound of move 17
@@ -230,323 +230,326 @@ int32_t finish_class1_move(uint32_t move, uint32_t player, ContextPointer contex
     call_game<void>(kMarkPassCandidates, player, load<uint32_t>(descriptor() + kDescPassValue), 1u);
 
     switch (code()) {
-    case 4:
-        if ((status() & 0x80) != 0 && load<uint32_t>(world() + kWorldOwner) != id()) {
-            call_game<void>(kResetSubRecords, ball_action());
+        case 4:
+            if ((status() & 0x80) != 0 && load<uint32_t>(world() + kWorldOwner) != id()) {
+                call_game<void>(kResetSubRecords, ball_action());
+                break;
+            }
+            [[fallthrough]];
+        case 11:
+        case 58:
+            call_game<void>(kStartActionGeneric, ball_action(), player, 2u);
+            probe();
+            if (load<float>(ball_action() + kBallHeight) > kHighBall) {
+                const uint32_t shifted =
+                    call_game<uint32_t>(kActionCodeShift, load<int16_t>(player + kPlayerAnimation));
+                if (shifted != 0) place(shifted, false);
+            }
+            launch_from_ball();
+            mark_launched();
+            play_move_sound();
+            break;
+        case 5:
+        case 12:
+        case 60:
+        case 25: {
+            call_game<void>(kStartActionGeneric, ball_action(), player, 2u);
+            probe();
+            store<int8_t>(ball_action() + kBallFlag268, -2);
+            const uint32_t action = ball_action();
+            if (load<float>(action + kBallHeight) > kVeryHighBall && load<uint32_t>(action + kBallFlag312) == 0) {
+                constexpr uint32_t kHighShift = 141;
+                const uint32_t shifted =
+                    call_game<uint32_t>(kActionCodeShift, load<int16_t>(player + kPlayerAnimation));
+                if (shifted == kHighShift) {
+                    place(shifted, true);
+                } else if (shifted != 0) {
+                    place(shifted, false);
+                }
+            }
+            launch_from_ball();
+            mark_launched();
+            play_move_sound();
             break;
         }
-        [[fallthrough]];
-    case 11:
-    case 58:
-        call_game<void>(kStartActionGeneric, ball_action(), player, 2u);
-        probe();
-        if (load<float>(ball_action() + kBallHeight) > kHighBall) {
-            const uint32_t shifted = call_game<uint32_t>(kActionCodeShift, load<int16_t>(player + kPlayerAnimation));
-            if (shifted != 0) place(shifted, false);
-        }
-        launch_from_ball();
-        mark_launched();
-        play_move_sound();
-        break;
-    case 5:
-    case 12:
-    case 60:
-    case 25: {
-        call_game<void>(kStartActionGeneric, ball_action(), player, 2u);
-        probe();
-        store<int8_t>(ball_action() + kBallFlag268, -2);
-        const uint32_t action = ball_action();
-        if (load<float>(action + kBallHeight) > kVeryHighBall && load<uint32_t>(action + kBallFlag312) == 0) {
-            constexpr uint32_t kHighShift = 141;
-            const uint32_t shifted = call_game<uint32_t>(kActionCodeShift, load<int16_t>(player + kPlayerAnimation));
-            if (shifted == kHighShift) {
-                place(shifted, true);
-            } else if (shifted != 0) {
-                place(shifted, false);
+        case 57:
+        case 59: {
+            constexpr int32_t kFirstAimedId = 886, kLastAimedId = 895;
+            const int32_t descId = static_cast<int32_t>(load<uint32_t>(descriptor() + kDescId));
+            if (descId >= kFirstAimedId && descId <= kLastAimedId) {
+                // Aimed along the ball's velocity: pitch from its angle, speed 0.45 of its planar speed (at least
+                // 11.81); the pitch is kept within 2048..10240 (an angle beyond is replaced by its negation if larger).
+                constexpr int32_t kPitchBase = 3072, kPitchMin = 2048, kPitchMax = 10240;
+                const uint32_t ballA = load<uint32_t>(world() + kWorldBall);
+                const int32_t angle = call_game<int32_t>(kReadAngleSigned, load<float>(ballA + kBallVelocityB),
+                                                         load<float>(ballA + kBallVelocityA));
+                int32_t pitch = kPitchBase - angle;
+                const uint32_t ballB = load<uint32_t>(world() + kWorldBall);
+                float speed =
+                    planar_distance(load<float>(ballB + kBallVelocityB), load<float>(ballB + kBallVelocityA)) *
+                    kSpeedFactor;
+                if (kMinSpeed > speed) speed = kMinSpeed;
+                if (pitch > kPitchMax) {
+                    pitch = -angle > kPitchMax ? -angle : kPitchMax;
+                } else if (pitch < kPitchMin) {
+                    pitch = kPitchMin;
+                }
+                probe();
+                launch(heading, static_cast<uint32_t>(pitch), speed, load<float>(descriptor() + kDescY), kAimedZ);
+            } else {
+                call_game<void>(kStartActionGeneric, ball_action(), player, 2u);
+                probe();
+                launch_from_ball();
+                mark_launched();
             }
+            play_move_sound();
+            break;
         }
-        launch_from_ball();
-        mark_launched();
-        play_move_sound();
-        break;
-    }
-    case 57:
-    case 59: {
-        constexpr int32_t kFirstAimedId = 886, kLastAimedId = 895;
-        const int32_t descId = static_cast<int32_t>(load<uint32_t>(descriptor() + kDescId));
-        if (descId >= kFirstAimedId && descId <= kLastAimedId) {
-            // Aimed along the ball's velocity: pitch from its angle, speed 0.45 of its planar speed (at least
-            // 11.81); the pitch is kept within 2048..10240 (an angle beyond is replaced by its negation if larger).
-            constexpr int32_t kPitchBase = 3072, kPitchMin = 2048, kPitchMax = 10240;
-            const uint32_t ballA = load<uint32_t>(world() + kWorldBall);
-            const int32_t angle = call_game<int32_t>(kReadAngleSigned, load<float>(ballA + kBallVelocityB),
-                                                     load<float>(ballA + kBallVelocityA));
-            int32_t pitch = kPitchBase - angle;
-            const uint32_t ballB = load<uint32_t>(world() + kWorldBall);
-            float speed = planar_distance(load<float>(ballB + kBallVelocityB), load<float>(ballB + kBallVelocityA)) *
-                          kSpeedFactor;
-            if (kMinSpeed > speed) speed = kMinSpeed;
-            if (pitch > kPitchMax) {
-                pitch = -angle > kPitchMax ? -angle : kPitchMax;
-            } else if (pitch < kPitchMin) {
-                pitch = kPitchMin;
-            }
-            probe();
-            launch(heading, static_cast<uint32_t>(pitch), speed, load<float>(descriptor() + kDescY), kAimedZ);
-        } else {
+        case 49:
+        case 48:
+        case 44:
             call_game<void>(kStartActionGeneric, ball_action(), player, 2u);
             probe();
             launch_from_ball();
             mark_launched();
-        }
-        play_move_sound();
-        break;
-    }
-    case 49:
-    case 48:
-    case 44:
-        call_game<void>(kStartActionGeneric, ball_action(), player, 2u);
-        probe();
-        launch_from_ball();
-        mark_launched();
-        play_move_sound();
-        break;
-    case 43:
-        probe();
-        call_game<void>(kStartActionTurned, ball_action(), player, 2u);
-        launch_from_ball();
-        mark_launched();
-        play_move_sound();
-        break;
-    case 39:
-    case 38:
-        probe();
-        call_game<void>(kStartActionWithTurn, ball_action(), player, 2u);
-        launch_from_ball();
-        mark_launched();
-        play_move_sound();
-        break;
-    case 31:
-        probe();
-        call_game<void>(kStartSecondMotionRow, ball_action(), player, 1u);
-        launch_from_ball();
-        mark_launched();
-        play_move_sound();
-        store<int8_t>(ball_action() + kBallFlag268, -2);
-        if (load<int8_t>(context_word(context, kCtxControlRecord) + kControlEvent) != 0) {
-            // A set piece: it is over; the receiver of the player's team aims at the ball action's pass point.
-            constexpr uint32_t kPendingFrames = 300;
-            store<int8_t>(context_word(context, kCtxControlRecord) + kControlEvent, 0);
-            store<uint8_t>(pairs() + kPairFlag156, 1);
-            call_game<void>(kSetPending, pairs(), id(), kPendingFrames);
-            const uint32_t receiver =
-                load<uint32_t>(player_record(load<uint32_t>(team(side()) + kTeamReceiver)) + kPlayerAi);
-            store<float>(receiver + kAiAimB, load<float>(ball_action() + kBallPassB));
-            store<float>(receiver + kAiAimA, load<float>(ball_action() + kBallPassA));
-        }
-        break;
-    case 8:
-    case 7: {
-        claim_pair();
-        probe();
-        if (status() & 4) call_game<void>(kPlaySound, 129u);
-        const uint32_t desc = descriptor();
-        launch(heading, load<uint32_t>(desc + kDescPitch), load<float>(desc + kDescSpeed), load<float>(desc + kDescY),
-               load<float>(desc + kDescZ));
-        break;
-    }
-    case 9: {
-        probe();
-        float speed = load<float>(descriptor() + kDescSpeed);
-        if (load<uint8_t>(ai + kAiMode24) == 1) {
-            const int16_t animation = load<int16_t>(player + kPlayerAnimation);
-            if (animation == 352 || animation == 353 || animation == 354) {
-                speed = speed * kFastAnimationScale;
-            } else if (animation == 355 || animation == 356 || animation == 357 || animation == 358) {
-                speed = speed * kSlowAnimationScale;
-            }
-        }
-        const uint32_t desc = descriptor();
-        launch(heading, load<uint32_t>(desc + kDescPitch), speed, load<float>(desc + kDescY),
-               load<float>(desc + kDescZ));
-        play_move_sound();
-        break;
-    }
-    case 6:
-        claim_pair();
-        call_game<void>(kFaceSelected, player);
-        break;
-    case 10: {
-        heading = (load<uint32_t>(move + kMoveAltHeading) + turn()) & 0xFFFF;
-        claim_pair();
-        probe();
-        const uint32_t kickRecord = kick();
-        uint32_t desc;
-        float speed;
-        if (load<uint32_t>(kickRecord) == 1 && load<uint32_t>(kickRecord + 4) == 1) {
-            desc = descriptor();
-            speed = load<float>(desc + kDescSpeed) * 1.0f;  // the original multiplies by 1.0 (fldi1)
-        } else {
-            if (status() & 4) call_game<void>(kPlaySound, 129u);
-            desc = descriptor();
-            speed = load<float>(desc + kDescSpeed);
-        }
-        launch(heading, load<uint32_t>(desc + kDescPitch), speed, load<float>(desc + kDescY),
-               load<float>(desc + kDescZ));
-        play_move_sound();
-        break;
-    }
-    case 15: {
-        if (load<uint32_t>(pairs() + kPairPlayerA) != kNone) {
-            call_game<void>(kReleaseModeFlag, player_record(load<uint32_t>(pairs() + kPairPlayerA)), 1u);
-        }
-        if (load<uint32_t>(ball_action() + kBallFlag276) == 1 && load<uint32_t>(team(side()) + kTeamTarget) == id() &&
-            call_game<uint32_t>(kOutsideWindow, world(), side()) == 0) {
-            store<uint32_t>(ball_action() + kBallFlag276, 0);
-        }
-        if (load<int8_t>(move + kMoveFlag126) == 1) store<uint8_t>(move + kMoveFlag126, 0);
-        const uint32_t worldRecord = world();
-        const uint32_t ballRecord = load<uint32_t>(worldRecord + kWorldBall);
-        call_game<void>(kRingBeginAtPoint, worldRecord, load<float>(ballRecord + kBallX),
-                        load<float>(ballRecord + kBallPosY), load<float>(ballRecord + kBallPosZ));
-        // Throw-in actions (ids 525..536): near a touchline (|z| > 31.5) a heading within a 4096 window short of
-        // the quarter turn facing away from it snaps onto that quarter turn.
-        constexpr uint32_t kFirstThrowId = 525, kThrowIds = 12;
-        if (load<uint32_t>(descriptor() + kDescId) - kFirstThrowId < kThrowIds) {
-            constexpr int32_t kQuarter = 16383, kThreeQuarters = 49151;
-            const int32_t value = static_cast<int32_t>(heading);
-            if (load<float>(load<uint32_t>(world() + kWorldBall) + kBallPosZ) > kTouchlineZ) {
-                if (value < kThreeQuarters && value > 45055) {
-                    heading = kThreeQuarters;
-                } else if (value > kQuarter && value < 20479) {
-                    heading = kQuarter;
-                }
-            } else if (-kTouchlineZ > load<float>(load<uint32_t>(world() + kWorldBall) + kBallPosZ)) {
-                if (value > kThreeQuarters && value < 53247) {
-                    heading = kThreeQuarters;
-                } else if (value < kQuarter && value > 12287) {
-                    heading = kQuarter;
-                }
-            }
-        }
-        const uint32_t desc = descriptor();
-        launch(heading, load<uint32_t>(desc + kDescPitch), kThrowSpeed, load<float>(desc + kDescY),
-               load<float>(desc + kDescZ));
-        break;
-    }
-    case 17: {
-        probe();
-        const int16_t animation = load<int16_t>(player + kPlayerAnimation);
-        if (load<uint32_t>(ai + kAiMode28) == 3 && animation >= 332 &&
-            load<int16_t>(player + kPlayerAnimation) <= 335) {
-            constexpr uint32_t kHeaderPitch = 12288;
-            const uint32_t desc = descriptor();
-            launch(heading, kHeaderPitch, kHeaderSpeed, load<float>(desc + kDescY), load<float>(desc + kDescZ));
-            store<uint8_t>(world() + kWorldFlag15505, 1);
-        } else {
-            const uint32_t desc = descriptor();
-            const float z = load<float>(desc + kDescZ);
-            const float y = load<float>(desc + kDescY);
-            float factor;
-            {
-                // The original keeps z and y pushed on the stack across the call.
-                const PushedWords pushed{float_bits(z), float_bits(y)};
-                factor = call_game<float>(kActionFactor, move, player);
-            }
-            launch(heading, load<uint32_t>(descriptor() + kDescPitch), factor, y, z);
-        }
-        // Sound 273 for a kind-9 player of the options' side (unless suppressed), else the move's.
-        constexpr uint8_t kNoSide = 255;
-        const uint8_t optionsSide = load<uint8_t>(context_word(context, kCtxOptions) + kOptionsSide35);
-        if (optionsSide != kNoSide && optionsSide == side() && load<int8_t>(player + kPlayerKind) == 9 &&
-            load<uint32_t>(kSoundFlag) != 1) {
-            call_game<void>(kPlaySound, 273u);
-        } else {
             play_move_sound();
+            break;
+        case 43:
+            probe();
+            call_game<void>(kStartActionTurned, ball_action(), player, 2u);
+            launch_from_ball();
+            mark_launched();
+            play_move_sound();
+            break;
+        case 39:
+        case 38:
+            probe();
+            call_game<void>(kStartActionWithTurn, ball_action(), player, 2u);
+            launch_from_ball();
+            mark_launched();
+            play_move_sound();
+            break;
+        case 31:
+            probe();
+            call_game<void>(kStartSecondMotionRow, ball_action(), player, 1u);
+            launch_from_ball();
+            mark_launched();
+            play_move_sound();
+            store<int8_t>(ball_action() + kBallFlag268, -2);
+            if (load<int8_t>(context_word(context, kCtxControlRecord) + kControlEvent) != 0) {
+                // A set piece: it is over; the receiver of the player's team aims at the ball action's pass point.
+                constexpr uint32_t kPendingFrames = 300;
+                store<int8_t>(context_word(context, kCtxControlRecord) + kControlEvent, 0);
+                store<uint8_t>(pairs() + kPairFlag156, 1);
+                call_game<void>(kSetPending, pairs(), id(), kPendingFrames);
+                const uint32_t receiver =
+                    load<uint32_t>(player_record(load<uint32_t>(team(side()) + kTeamReceiver)) + kPlayerAi);
+                store<float>(receiver + kAiAimB, load<float>(ball_action() + kBallPassB));
+                store<float>(receiver + kAiAimA, load<float>(ball_action() + kBallPassA));
+            }
+            break;
+        case 8:
+        case 7: {
+            claim_pair();
+            probe();
+            if (status() & 4) call_game<void>(kPlaySound, 129u);
+            const uint32_t desc = descriptor();
+            launch(heading, load<uint32_t>(desc + kDescPitch), load<float>(desc + kDescSpeed),
+                   load<float>(desc + kDescY), load<float>(desc + kDescZ));
+            break;
         }
-        break;
-    }
-    case 28:
-    case 27: {
-        probe();
-        call_game<void>(kKickPrepare, kick(), player);
-        if (load<uint32_t>(kick() + kKickTarget) == kNone) call_game<void>(kKickRecordUpdate, kick(), player);
-        call_game<void>(kKickAim, kick(), player, 0u);
-        const uint32_t record = kick();
-        float speed = load<float>(record + kKickSpeed);
-        uint32_t pitch = load<uint32_t>(record + kKickPitch);
-        if (status() & 0x80) {
-            pitch = boosted(pitch);
-            speed = speed * kKickScale;
+        case 9: {
+            probe();
+            float speed = load<float>(descriptor() + kDescSpeed);
+            if (load<uint8_t>(ai + kAiMode24) == 1) {
+                const int16_t animation = load<int16_t>(player + kPlayerAnimation);
+                if (animation == 352 || animation == 353 || animation == 354) {
+                    speed = speed * kFastAnimationScale;
+                } else if (animation == 355 || animation == 356 || animation == 357 || animation == 358) {
+                    speed = speed * kSlowAnimationScale;
+                }
+            }
+            const uint32_t desc = descriptor();
+            launch(heading, load<uint32_t>(desc + kDescPitch), speed, load<float>(desc + kDescY),
+                   load<float>(desc + kDescZ));
+            play_move_sound();
+            break;
         }
-        launch_kick(pitch, speed);
-        finish_kick();
-        break;
-    }
-    case 50:
-    case 54:
-    case 61:
-    case 62: {
-        probe();
-        call_game<void>(kKickPrepare, kick(), player);
-        if (load<uint32_t>(kick() + kKickTarget) == kNone || code() == 62 || code() == 61) {
-            call_game<void>(kKickRecordUpdate, kick(), player);
+        case 6:
+            claim_pair();
+            call_game<void>(kFaceSelected, player);
+            break;
+        case 10: {
+            heading = (load<uint32_t>(move + kMoveAltHeading) + turn()) & 0xFFFF;
+            claim_pair();
+            probe();
+            const uint32_t kickRecord = kick();
+            uint32_t desc;
+            float speed;
+            if (load<uint32_t>(kickRecord) == 1 && load<uint32_t>(kickRecord + 4) == 1) {
+                desc = descriptor();
+                speed = load<float>(desc + kDescSpeed) * 1.0f;  // the original multiplies by 1.0 (fldi1)
+            } else {
+                if (status() & 4) call_game<void>(kPlaySound, 129u);
+                desc = descriptor();
+                speed = load<float>(desc + kDescSpeed);
+            }
+            launch(heading, load<uint32_t>(desc + kDescPitch), speed, load<float>(desc + kDescY),
+                   load<float>(desc + kDescZ));
+            play_move_sound();
+            break;
         }
-        if (code() == 50) call_game<void>(kKickSteering, kick(), player);
-        const uint32_t record = kick();
-        float speed = load<float>(record + kKickSpeed);
-        uint32_t pitch = load<uint32_t>(record + kKickPitch);
-        if (status() & 0x80) {
-            const uint8_t kind = code();
-            if (kind == 50 || kind == 54) {
+        case 15: {
+            if (load<uint32_t>(pairs() + kPairPlayerA) != kNone) {
+                call_game<void>(kReleaseModeFlag, player_record(load<uint32_t>(pairs() + kPairPlayerA)), 1u);
+            }
+            if (load<uint32_t>(ball_action() + kBallFlag276) == 1 &&
+                load<uint32_t>(team(side()) + kTeamTarget) == id() &&
+                call_game<uint32_t>(kOutsideWindow, world(), side()) == 0) {
+                store<uint32_t>(ball_action() + kBallFlag276, 0);
+            }
+            if (load<int8_t>(move + kMoveFlag126) == 1) store<uint8_t>(move + kMoveFlag126, 0);
+            const uint32_t worldRecord = world();
+            const uint32_t ballRecord = load<uint32_t>(worldRecord + kWorldBall);
+            call_game<void>(kRingBeginAtPoint, worldRecord, load<float>(ballRecord + kBallX),
+                            load<float>(ballRecord + kBallPosY), load<float>(ballRecord + kBallPosZ));
+            // Throw-in actions (ids 525..536): near a touchline (|z| > 31.5) a heading within a 4096 window short of
+            // the quarter turn facing away from it snaps onto that quarter turn.
+            constexpr uint32_t kFirstThrowId = 525, kThrowIds = 12;
+            if (load<uint32_t>(descriptor() + kDescId) - kFirstThrowId < kThrowIds) {
+                constexpr int32_t kQuarter = 16383, kThreeQuarters = 49151;
+                const int32_t value = static_cast<int32_t>(heading);
+                if (load<float>(load<uint32_t>(world() + kWorldBall) + kBallPosZ) > kTouchlineZ) {
+                    if (value < kThreeQuarters && value > 45055) {
+                        heading = kThreeQuarters;
+                    } else if (value > kQuarter && value < 20479) {
+                        heading = kQuarter;
+                    }
+                } else if (-kTouchlineZ > load<float>(load<uint32_t>(world() + kWorldBall) + kBallPosZ)) {
+                    if (value > kThreeQuarters && value < 53247) {
+                        heading = kThreeQuarters;
+                    } else if (value < kQuarter && value > 12287) {
+                        heading = kQuarter;
+                    }
+                }
+            }
+            const uint32_t desc = descriptor();
+            launch(heading, load<uint32_t>(desc + kDescPitch), kThrowSpeed, load<float>(desc + kDescY),
+                   load<float>(desc + kDescZ));
+            break;
+        }
+        case 17: {
+            probe();
+            const int16_t animation = load<int16_t>(player + kPlayerAnimation);
+            if (load<uint32_t>(ai + kAiMode28) == 3 && animation >= 332 &&
+                load<int16_t>(player + kPlayerAnimation) <= 335) {
+                constexpr uint32_t kHeaderPitch = 12288;
+                const uint32_t desc = descriptor();
+                launch(heading, kHeaderPitch, kHeaderSpeed, load<float>(desc + kDescY), load<float>(desc + kDescZ));
+                store<uint8_t>(world() + kWorldFlag15505, 1);
+            } else {
+                const uint32_t desc = descriptor();
+                const float z = load<float>(desc + kDescZ);
+                const float y = load<float>(desc + kDescY);
+                float factor;
+                {
+                    // The original keeps z and y pushed on the stack across the call.
+                    const PushedWords pushed{float_bits(z), float_bits(y)};
+                    factor = call_game<float>(kActionFactor, move, player);
+                }
+                launch(heading, load<uint32_t>(descriptor() + kDescPitch), factor, y, z);
+            }
+            // Sound 273 for a kind-9 player of the options' side (unless suppressed), else the move's.
+            constexpr uint8_t kNoSide = 255;
+            const uint8_t optionsSide = load<uint8_t>(context_word(context, kCtxOptions) + kOptionsSide35);
+            if (optionsSide != kNoSide && optionsSide == side() && load<int8_t>(player + kPlayerKind) == 9 &&
+                load<uint32_t>(kSoundFlag) != 1) {
+                call_game<void>(kPlaySound, 273u);
+            } else {
+                play_move_sound();
+            }
+            break;
+        }
+        case 28:
+        case 27: {
+            probe();
+            call_game<void>(kKickPrepare, kick(), player);
+            if (load<uint32_t>(kick() + kKickTarget) == kNone) call_game<void>(kKickRecordUpdate, kick(), player);
+            call_game<void>(kKickAim, kick(), player, 0u);
+            const uint32_t record = kick();
+            float speed = load<float>(record + kKickSpeed);
+            uint32_t pitch = load<uint32_t>(record + kKickPitch);
+            if (status() & 0x80) {
                 pitch = boosted(pitch);
                 speed = speed * kKickScale;
-            } else {
-                // The pitch is negated and kept within +-2730.
-                constexpr int32_t kPitchLimit = 2730;
-                const int32_t negated = -static_cast<int32_t>(pitch);
-                pitch = static_cast<uint32_t>(negated < -kPitchLimit  ? -kPitchLimit
-                                              : negated > kPitchLimit ? kPitchLimit
-                                                                      : negated);
-                speed = speed * kClampedKickScale;
             }
+            launch_kick(pitch, speed);
+            finish_kick();
+            break;
         }
-        launch_kick(pitch, speed);
-        finish_kick();
-        break;
-    }
-    case 77:
-    case 78: {
-        const uint32_t controller = load<uint32_t>(ctx + kCtxControllers + 4 * side());
-        store<uint32_t>(controller + kControllerFlag36, 1);
-        call_game<void>(kRestartRingAtMidpoint, move, player);
-        play_move_sound();
-        store<uint32_t>(load<uint32_t>(kSoundState) + 12, 3);
-        store<uint32_t>(load<uint32_t>(kSoundState) + 16, 15);
-        break;
-    }
-    case 79: {
-        const uint32_t controller = load<uint32_t>(ctx + kCtxControllers + 4 * side());
-        call_game<void>(kPairLaunchAim, controller, frame[kLocalAimHeading], frame[kLocalAimPitch],
-                        frame[kLocalAimSpeed]);
-        probe();
-        const float first = call_game<float>(kQueueAHeadValue1, world());
-        float second;
-        {
-            // The original keeps the first value pushed on the stack across the second call.
-            const PushedWords pushed{float_bits(first)};
-            second = call_game<float>(kQueueAHeadValue2, world());
+        case 50:
+        case 54:
+        case 61:
+        case 62: {
+            probe();
+            call_game<void>(kKickPrepare, kick(), player);
+            if (load<uint32_t>(kick() + kKickTarget) == kNone || code() == 62 || code() == 61) {
+                call_game<void>(kKickRecordUpdate, kick(), player);
+            }
+            if (code() == 50) call_game<void>(kKickSteering, kick(), player);
+            const uint32_t record = kick();
+            float speed = load<float>(record + kKickSpeed);
+            uint32_t pitch = load<uint32_t>(record + kKickPitch);
+            if (status() & 0x80) {
+                const uint8_t kind = code();
+                if (kind == 50 || kind == 54) {
+                    pitch = boosted(pitch);
+                    speed = speed * kKickScale;
+                } else {
+                    // The pitch is negated and kept within +-2730.
+                    constexpr int32_t kPitchLimit = 2730;
+                    const int32_t negated = -static_cast<int32_t>(pitch);
+                    pitch = static_cast<uint32_t>(negated < -kPitchLimit  ? -kPitchLimit
+                                                  : negated > kPitchLimit ? kPitchLimit
+                                                                          : negated);
+                    speed = speed * kClampedKickScale;
+                }
+            }
+            launch_kick(pitch, speed);
+            finish_kick();
+            break;
         }
-        launch(static_cast<uint16_t>(load<int16_t>(frame[kLocalAimHeading])),
-               static_cast<uint16_t>(load<int16_t>(frame[kLocalAimPitch])), load<float>(frame[kLocalAimSpeed]), second,
-               first);
-        play_move_sound();
-        store<uint32_t>(load<uint32_t>(kSoundState) + 12, 2);
-        store<uint32_t>(load<uint32_t>(kSoundState) + 16, 15);
-        break;
-    }
-    default:
-        break;
+        case 77:
+        case 78: {
+            const uint32_t controller = load<uint32_t>(ctx + kCtxControllers + 4 * side());
+            store<uint32_t>(controller + kControllerFlag36, 1);
+            call_game<void>(kRestartRingAtMidpoint, move, player);
+            play_move_sound();
+            store<uint32_t>(load<uint32_t>(kSoundState) + 12, 3);
+            store<uint32_t>(load<uint32_t>(kSoundState) + 16, 15);
+            break;
+        }
+        case 79: {
+            const uint32_t controller = load<uint32_t>(ctx + kCtxControllers + 4 * side());
+            call_game<void>(kPairLaunchAim, controller, frame[kLocalAimHeading], frame[kLocalAimPitch],
+                            frame[kLocalAimSpeed]);
+            probe();
+            const float first = call_game<float>(kQueueAHeadValue1, world());
+            float second;
+            {
+                // The original keeps the first value pushed on the stack across the second call.
+                const PushedWords pushed{float_bits(first)};
+                second = call_game<float>(kQueueAHeadValue2, world());
+            }
+            launch(static_cast<uint16_t>(load<int16_t>(frame[kLocalAimHeading])),
+                   static_cast<uint16_t>(load<int16_t>(frame[kLocalAimPitch])), load<float>(frame[kLocalAimSpeed]),
+                   second, first);
+            play_move_sound();
+            store<uint32_t>(load<uint32_t>(kSoundState) + 12, 2);
+            store<uint32_t>(load<uint32_t>(kSoundState) + 16, 15);
+            break;
+        }
+        default: break;
     }
 
     store<uint8_t>(move + kMoveFlag113, 0);

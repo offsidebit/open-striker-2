@@ -21,7 +21,7 @@ public:
 };
 
 constexpr uint32_t kTouchRequestEntry = 0x0C031102;   // maple_touch_request_entry(index)
-constexpr uint32_t kReadPortInfo = 0x0C031522;        // pad_read_port_info_b(output, request entry)
+constexpr uint32_t kReadPortInfo = 0x0C031522;        // pad_read_port_info_from_kddevgetfd(output, request entry)
 constexpr uint32_t kPortIsReady = 0x0C03F238;         // io_port_is_ready(slot)
 constexpr uint32_t kIsLcdDevice = 0x0C02406E;         // vmu_is_lcd_device(slot)
 constexpr uint32_t kLcdBlitMode = 0x0C0240E4;
@@ -152,8 +152,8 @@ uint32_t slot_combined_byte(uint32_t slot) {
 // Calls the first handler of the mode block (offset 12) with the word at +36
 // of the 328-byte slot record and `value * 2`; other registers pass through.
 uint32_t call_mode_handler(uint32_t index, uint32_t value, uint32_t c, uint32_t d) {
-    const uint32_t record = sign_extend_16(static_cast<uint32_t>(multiply_s16(index, kDriveRecordBytes))) +
-                            kDriveRecords;
+    const uint32_t record =
+        sign_extend_16(static_cast<uint32_t>(multiply_s16(index, kDriveRecordBytes))) + kDriveRecords;
     const uint32_t handler = load<uint32_t>(load<uint32_t>(kModeBlockPointer) + kReadHandlerOffset);
     return tail_call_game<uint32_t>(handler, load<uint32_t>(record + kRecordArgumentOffset), value << 1, c, d);
 }

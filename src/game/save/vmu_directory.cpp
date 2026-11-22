@@ -79,8 +79,8 @@ int32_t vmu_write_fat_blocks(uint32_t drive) {
     for (int32_t i = 0; i < blocks; ++i) {
         const uint32_t offset = static_cast<uint32_t>(i);
         const uint32_t buffer = (offset << kBlockShift) + record.table();
-        const int32_t result = call_game<int32_t>(kWriteBlock, drive,
-                                                  DriveHeader(record.header()).fat_location() + offset, buffer);
+        const int32_t result =
+            call_game<int32_t>(kWriteBlock, drive, DriveHeader(record.header()).fat_location() + offset, buffer);
         const uint32_t written = DriveHeader(record.header()).fat_location() + offset;
         if (result < 0) {
             call_game(kWriteTableValue, drive, written, kUnreadable);
@@ -97,8 +97,9 @@ int32_t find_last_table_value(uint32_t drive, uint32_t value) {
     GuestFrame frame(20);
     const uint32_t record = drive_record(drive);
     for (int32_t index = static_cast<int32_t>(entry_count(record)) - 1; index >= 0; --index) {
-        const uint32_t found = call_game<uint32_t>(read_handler(), DriveRecord(record).table(),
-                                                  static_cast<uint32_t>(index) << 1) & 0xFFFF;
+        const uint32_t found =
+            call_game<uint32_t>(read_handler(), DriveRecord(record).table(), static_cast<uint32_t>(index) << 1) &
+            0xFFFF;
         if (found == (value & 0xFFFF)) return index;
     }
     return kNotFound;

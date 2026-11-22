@@ -59,8 +59,8 @@ int32_t side_relation_check(uint32_t first, uint32_t second, ContextPointer cont
 
     const uint32_t partner = static_cast<uint32_t>(load<int8_t>(second + kPartnerSlot));
     const uint32_t slotRecord = load<uint32_t>(context.address + kContextSlotRecords + 4 * partner);
-    const uint32_t indexRecord = load<uint32_t>(context.address + kContextIndexRecords +
-                                                4 * load<uint32_t>(slotRecord + kSlotRecordIndex));
+    const uint32_t indexRecord =
+        load<uint32_t>(context.address + kContextIndexRecords + 4 * load<uint32_t>(slotRecord + kSlotRecordIndex));
     const uint32_t pairOwner = load<uint32_t>(indexRecord + kOwnerOffset);
     const uint32_t table = load<uint32_t>(context.address + kContextEntityTable);
     const auto entityAt = [table](int32_t id) { return load<uint32_t>(table + 4 * static_cast<uint32_t>(id)); };

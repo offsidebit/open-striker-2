@@ -44,9 +44,8 @@ uint32_t gfx_tex_bind_all(uint32_t table, uint32_t second) {
     GuestFrame frame(24);  // pr and five local words: index, combined, slot, second, table
     store<uint32_t>(frame[16], table);
     store<uint32_t>(frame[12], second);
-    return visit_slot_table(frame, table, [&](uint32_t index) {
-        return call_game<uint32_t>(kBindSlot, table, second, index, 0u);
-    });
+    return visit_slot_table(frame, table,
+                            [&](uint32_t index) { return call_game<uint32_t>(kBindSlot, table, second, index, 0u); });
 }
 
 // Releases every slot of the table; returns the OR of the per-slot results.
@@ -55,9 +54,8 @@ uint32_t gfx_tex_release_all(uint32_t table, uint32_t second) {
     GuestFrame frame(24);  // pr and five local words: index, combined, slot, second, table
     store<uint32_t>(frame[16], table);
     store<uint32_t>(frame[12], second);
-    return visit_slot_table(frame, table, [&](uint32_t index) {
-        return call_game<uint32_t>(kReleaseSlot, table, second, index, 0u);
-    });
+    return visit_slot_table(
+        frame, table, [&](uint32_t index) { return call_game<uint32_t>(kReleaseSlot, table, second, index, 0u); });
 }
 
 // Queries every slot of the table; returns the OR of the per-slot attribute masks.
@@ -95,9 +93,12 @@ uint32_t tex_compute_data_size(uint32_t descriptor) {
         size = call_game<uint32_t>(kSizeBlock, descriptor);
     } else {
         const uint32_t flags = load<uint32_t>(descriptor + kFormatFlags);
-        if (flags & kFlagCompressed) size = call_game<uint32_t>(kSizeCompressed, descriptor);
-        else if (flags & kFlagPlanar) size = call_game<uint32_t>(kSizePlanar, descriptor);
-        else size = call_game<uint32_t>(kSizeTwiddled, descriptor);
+        if (flags & kFlagCompressed)
+            size = call_game<uint32_t>(kSizeCompressed, descriptor);
+        else if (flags & kFlagPlanar)
+            size = call_game<uint32_t>(kSizePlanar, descriptor);
+        else
+            size = call_game<uint32_t>(kSizeTwiddled, descriptor);
     }
     store<uint32_t>(descriptor + kDataSize, size);
     return size;
@@ -107,8 +108,10 @@ uint32_t tex_compute_data_size(uint32_t descriptor) {
 void tex_free_slot(uint32_t descriptor) {
     constexpr uint32_t kFreeBlockKind = 0x0C0553F0, kFreeBlock = 0x0C0552FA;
     GuestFrame frame(8);  // saved r14 and pr
-    if ((load<uint32_t>(descriptor) & kKindMask) == kBlockKind) call_game(kFreeBlockKind, descriptor);
-    else call_game(kFreeBlock, load<uint32_t>(descriptor + kBlockHandle));
+    if ((load<uint32_t>(descriptor) & kKindMask) == kBlockKind)
+        call_game(kFreeBlockKind, descriptor);
+    else
+        call_game(kFreeBlock, load<uint32_t>(descriptor + kBlockHandle));
 }
 
 // Builds the format descriptor and, when that yields nothing, allocates the texture block. A result of 3 (out of

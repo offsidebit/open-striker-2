@@ -138,9 +138,9 @@ void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer contex
         return;
     }
 
-    const bool closeHold = anim_class(playerAnim) == 23 ||
-                           (kNearRating > ballRating && load<uint8_t>(playerAi + kAiFlag836) == 1 &&
-                            anim_class(load<uint32_t>(frame[kLocalWord])) == 1);
+    const bool closeHold =
+        anim_class(playerAnim) == 23 || (kNearRating > ballRating && load<uint8_t>(playerAi + kAiFlag836) == 1 &&
+                                         anim_class(load<uint32_t>(frame[kLocalWord])) == 1);
     if (closeHold) {
         advance_probe();
         take_ball_position();

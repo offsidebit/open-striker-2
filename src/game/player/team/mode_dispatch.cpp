@@ -6,7 +6,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kResetSelection = 0x0C1028D8;  // match_reset_team_selection_a(selection)
+constexpr uint32_t kResetSelection = 0x0C1028D8;  // match_reset_team_selection_first_queue(selection)
 
 // The handlers of the match modes 0..3 (the match state's first word), each taking the team's side.
 constexpr uint32_t kModeHandlers[] = {

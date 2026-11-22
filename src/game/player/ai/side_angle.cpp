@@ -68,8 +68,8 @@ uint32_t side_angle(uint32_t player, ContextPointer context) {
     const float line = load<float>(load<uint32_t>(match + kMatchLine) + kLineValue);
     const float entity_z = load<float>(entity + kPlayerZ);
     const float player_z = load<float>(player + kPlayerZ);
-    const uint32_t side = load<uint32_t>(context.address + kContextSides +
-                                         4 * static_cast<uint32_t>(signed_byte(player + kPlayerSlot)));
+    const uint32_t side =
+        load<uint32_t>(context.address + kContextSides + 4 * static_cast<uint32_t>(signed_byte(player + kPlayerSlot)));
 
     const auto pick_lane = [&](bool first) { return signed_byte(side + (first ? kSideLaneA : kSideLaneB)); };
     const auto lane_float = [&](uint32_t lane) { return load<float>(side + kSideLanes + 4 * lane); };

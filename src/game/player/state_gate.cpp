@@ -19,7 +19,14 @@ constexpr uint32_t kSyncStateFlag = 0x0C068F28;  // player_sync_state_flag(playe
 
 bool phase_blocks_entry(int32_t phase) {
     switch (phase) {
-        case 0: case 1: case 3: case 4: case 5: case 7: case 8: case 9: return true;
+        case 0:
+        case 1:
+        case 3:
+        case 4:
+        case 5:
+        case 7:
+        case 8:
+        case 9: return true;
         default: return false;
     }
 }

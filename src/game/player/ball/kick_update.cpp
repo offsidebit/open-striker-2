@@ -11,9 +11,9 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kSetSpeedByDistance = 0x0C0F742C;  // player_set_speed_by_distance(record, player)
-constexpr uint32_t kKickUpdateA = 0x0C0F6358;         // player_kick_speed_a(record, player)
-constexpr uint32_t kKickUpdateB = 0x0C0F67C8;         // player_kick_angle_b(record, player)
-constexpr uint32_t kKickUpdateC = 0x0C0F6EF2;         // player_kick_term_c(record, player)
+constexpr uint32_t kKickUpdateA = 0x0C0F6358;         // player_kick_speed_by_object_kind(record, player)
+constexpr uint32_t kKickUpdateB = 0x0C0F67C8;         // player_kick_angle_by_skill_and_power(record, player)
+constexpr uint32_t kKickUpdateC = 0x0C0F6EF2;         // player_kick_curve_term_by_power(record, player)
 
 // Kick record fields.
 constexpr uint32_t kRecordTargetX = 32, kRecordTargetZ = 36;  // floats: the target point, when +92 is set
@@ -99,9 +99,7 @@ void scale_speed(uint32_t record, float factor) {
     store<float>(record + kRecordSpeed, load<float>(record + kRecordSpeed) * factor);
 }
 
-int32_t angle_magnitude(int32_t angle) {
-    return (angle >= 0 ? angle : -angle) & 0xFFFF;
-}
+int32_t angle_magnitude(int32_t angle) { return (angle >= 0 ? angle : -angle) & 0xFFFF; }
 
 }  // namespace
 
@@ -614,7 +612,7 @@ void kick_term_c(uint32_t record, uint32_t player, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0F6358, player_kick_speed_a, game::player::kick_speed_a)
-VS2_GAME_FUNCTION(0x0C0F67C8, player_kick_angle_b, game::player::kick_angle_b)
-VS2_GAME_FUNCTION(0x0C0F6EF2, player_kick_term_c, game::player::kick_term_c)
+VS2_GAME_FUNCTION(0x0C0F6358, player_kick_speed_by_object_kind, game::player::kick_speed_a)
+VS2_GAME_FUNCTION(0x0C0F67C8, player_kick_angle_by_skill_and_power, game::player::kick_angle_b)
+VS2_GAME_FUNCTION(0x0C0F6EF2, player_kick_curve_term_by_power, game::player::kick_term_c)
 VS2_GAME_FUNCTION(0x0C0F72E8, player_kick_record_update, game::player::kick_record_update)

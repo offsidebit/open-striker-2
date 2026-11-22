@@ -144,9 +144,7 @@ void update_pass_state(uint32_t ai, ContextPointer context) {
     if (gate == 4) return clear_and_finish();
 
     auto world_mode_one = [&] { return load<int8_t>(load<uint32_t>(ctx + kCtxWorld) + kWorldMode) == 1; };
-    auto no_holder = [&] {
-        return load<int32_t>(load<uint32_t>(ctx + kCtxMatchState) + kMatchHolder) == kNoPlayer;
-    };
+    auto no_holder = [&] { return load<int32_t>(load<uint32_t>(ctx + kCtxMatchState) + kMatchHolder) == kNoPlayer; };
 
     const int32_t kind = load<int32_t>(ai + kAiPassKind);
     if (load<uint8_t>(ownTeam + kTeamPassBlock) == 0) {

@@ -108,8 +108,7 @@ void set_direct_and_held(uint32_t ai, float x, float z) {
 void wait_in_front_of_goal(ContextPointer context, uint32_t ai, uint32_t team) {
     const uint32_t ball = load<uint32_t>(MatchContext(context).world() + kWorldBall);
     if (kCentralX > std::fabs(load<float>(ball + kBallX)) ||
-        std::fabs(load<float>(load<uint32_t>(MatchContext(context).world() + kWorldBall) + kBallZ)) >
-            kHalfGoalWidth) {
+        std::fabs(load<float>(load<uint32_t>(MatchContext(context).world() + kWorldBall) + kBallZ)) > kHalfGoalWidth) {
         store<float>(ai + kDirectX, kHalf * load<float>(team + kTeamAttack) + load<float>(team + kTeamFrontX));
         store<float>(ai + kDirectZ, load<float>(team + kTeamFrontZ));
     } else {
@@ -130,8 +129,8 @@ void wait_in_front_of_goal(ContextPointer context, uint32_t ai, uint32_t team) {
 // The designated player (+340): when the target point is close enough to the goal for its angle off the goal line,
 // it goes 5 units to one side of the point (which side from the pose flags, or the post for the point's z), then
 // 5 units back along the goal's direction; otherwise it plays the point itself and the designation is cleared.
-void designated_player(const GuestFrame& frame, ContextPointer context, uint32_t action, uint32_t player,
-                       uint32_t ai, uint32_t team) {
+void designated_player(const GuestFrame& frame, ContextPointer context, uint32_t action, uint32_t player, uint32_t ai,
+                       uint32_t team) {
     const float goalX = load<float>(team + kTeamAttack) * kHalfPitchLength;
     // The original adds 0 to -z and -0 to z (bit-exact no-ops except for the sign of a zero).
     const float fromPointX = goalX - load<float>(action + kActionPointX);
@@ -174,9 +173,9 @@ void designated_player(const GuestFrame& frame, ContextPointer context, uint32_t
     const uint32_t sideAngle = static_cast<uint16_t>(op_ftrc(side * kQuarterTurnF) + toGoal);
     call_game<void>(kPolarOffset, sideAngle, frame[kLocalSideX], frame[kLocalSideZ],
                     load<float>(action + kActionPointX), load<float>(action + kActionPointZ), kSideDistance);
-    call_game<void>(kPolarOffset, static_cast<uint32_t>(static_cast<uint16_t>(toGoal + kHalfTurn)),
-                    frame[kLocalSideX], frame[kLocalSideZ], load<float>(frame[kLocalSideX]),
-                    load<float>(frame[kLocalSideZ]), kSideDistance);
+    call_game<void>(kPolarOffset, static_cast<uint32_t>(static_cast<uint16_t>(toGoal + kHalfTurn)), frame[kLocalSideX],
+                    frame[kLocalSideZ], load<float>(frame[kLocalSideX]), load<float>(frame[kLocalSideZ]),
+                    kSideDistance);
     set_direct_and_held(ai, load<float>(frame[kLocalSideX]), load<float>(frame[kLocalSideZ]));
 }
 
@@ -262,7 +261,6 @@ void action_assign_points(uint32_t action, uint32_t player, ContextPointer conte
     }
     play_or_step(action, player, team);
 }
-
 
 namespace {
 
@@ -377,8 +375,8 @@ void action_support_point(uint32_t action, uint32_t player, ContextPointer conte
             static_cast<uint16_t>(context_angle(context, target_x() - spot_x(), -spot_z() + -kHalfGoalWidth));
         const int32_t opening = static_cast<int16_t>(toSecondPost - load<uint32_t>(frame[kLocalPostHeading]));
         // Half the opening (a non-negative 16-bit value, so the compiler's signed halving is a plain shift).
-        const int32_t halfOpening = static_cast<int16_t>(
-            static_cast<int32_t>(static_cast<uint16_t>(opening < 0 ? -opening : opening)) >> 1);
+        const int32_t halfOpening =
+            static_cast<int16_t>(static_cast<int32_t>(static_cast<uint16_t>(opening < 0 ? -opening : opening)) >> 1);
         // The tangent is computed twice, once for the sign test and once for the value, as the original does.
         float halfWidth;
         if (0.0f > call_game<float>(kTanU16, halfOpening) * targetDistance) {
@@ -389,8 +387,8 @@ void action_support_point(uint32_t action, uint32_t player, ContextPointer conte
 
         const uint32_t playByte = spot_x() + load<float>(frame[kLocalAhead]) > x ? kTeamPlayA : kTeamPlayB;
         if (load<int8_t>(team + playByte) == kTeamPlayAhead) x = spot_x() + load<float>(frame[kLocalAhead]);
-        const int32_t inside = call_game<int32_t>(kInViewBand, toTarget, x, z, spot_x(), spot_z(), 0.0f,
-                                                  targetDistance, halfWidth * 2.0f);
+        const int32_t inside =
+            call_game<int32_t>(kInViewBand, toTarget, x, z, spot_x(), spot_z(), 0.0f, targetDistance, halfWidth * 2.0f);
         if (inside == 1) {
             const uint32_t toPoint = static_cast<uint16_t>(context_angle(context, x - spot_x(), z - spot_z()));
             const int32_t side = static_cast<int16_t>(

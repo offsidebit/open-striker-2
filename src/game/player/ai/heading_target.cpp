@@ -52,9 +52,7 @@ constexpr uint8_t kClassTwo = 2, kClassThree = 3;
 constexpr int32_t kAngleLimit = 24575;         // the part of the turn beyond this is taken off
 constexpr float kNoDistance = 0x1.ad7f28p-24f; // 1e-7 (0x33D6BF94)
 
-int32_t heading_to(ContextPointer context, float x, float z) {
-    return context_angle(context.address, x, z);
-}
+int32_t heading_to(ContextPointer context, float x, float z) { return context_angle(context.address, x, z); }
 
 // The lateral coordinate moved onto the band edge `limit` away from the player, along the direction to the
 // player's own position as the original computes it (a zero x difference, so the direction is straight along z).
@@ -121,12 +119,12 @@ void place_heading_target(uint32_t targets, uint32_t player, ContextPointer cont
     const float scale = load<float>(teamRecord + kTeamScale);
     float depth;
     switch (best) {
-    case 2: depth = scale * kFactorTwo; break;
-    case 3: depth = scale * kDepthBase; break;
-    case 4: depth = scale * kFactorFour; break;
-    case 5: depth = scale * kFactorFive; break;
-    case 6: depth = scale * kFactorSix; break;
-    default: depth = scale * kFallbackFactor; break;
+        case 2: depth = scale * kFactorTwo; break;
+        case 3: depth = scale * kDepthBase; break;
+        case 4: depth = scale * kFactorFour; break;
+        case 5: depth = scale * kFactorFive; break;
+        case 6: depth = scale * kFactorSix; break;
+        default: depth = scale * kFallbackFactor; break;
     }
     store<float>(target + kTargetDepth, depth);
 }
@@ -187,7 +185,7 @@ void place_first_target(uint32_t targets, uint32_t player, ContextPointer contex
     const uint32_t direction = static_cast<uint16_t>(call_game<int32_t>(directionFunction, dx, dz));
     const int32_t sense = static_cast<int16_t>(teamAngle - reference) >= 0 ? 1 : -1;
     const int8_t flag = load<float>(player + kPlayerLateral) > 0.0f ? load<int8_t>(team + kTeamSideFlagPositive)
-                                                                     : load<int8_t>(team + kTeamSideFlagNegative);
+                                                                    : load<int8_t>(team + kTeamSideFlagNegative);
     const uint8_t sideFlag = static_cast<uint8_t>(flag);
 
     bool turn = false;

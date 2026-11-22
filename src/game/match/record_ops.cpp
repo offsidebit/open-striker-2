@@ -121,13 +121,11 @@ int32_t active_side_ready(ContextPointer context) {
     GuestFrame frame(4);    // pr
     const auto flag = [](int32_t slot) { return static_cast<uint8_t>(call_game<uint32_t>(kSlotFlagBit0, slot)) != 0; };
     switch (load<uint8_t>(MatchRecord(context).address() + kMode)) {
-    case 0:
-        return flag(load<int8_t>(MatchRecord(context).address() + kSlotA)) ? 1 : 0;
-    case 1:
-        if (!flag(0)) return 0;
-        return flag(1) ? 1 : 0;
-    default:
-        return 0;
+        case 0: return flag(load<int8_t>(MatchRecord(context).address() + kSlotA)) ? 1 : 0;
+        case 1:
+            if (!flag(0)) return 0;
+            return flag(1) ? 1 : 0;
+        default: return 0;
     }
 }
 

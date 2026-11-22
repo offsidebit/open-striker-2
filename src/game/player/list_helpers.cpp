@@ -1,6 +1,8 @@
-// Small helpers over the lists of records kept by the caller's "current object" (r14).
+// Small helpers over the lists of records kept by the caller's "current object" (r14), and the emptying of the two
+// player event lists.
 #include "abi.h"
 #include "guest.h"
+#include "player/fields.h"
 
 namespace vs2::game::player {
 
@@ -45,7 +47,15 @@ void rank_words_descending(uint32_t values, uint32_t ranks, uint32_t count) {
     }
 }
 
+// Empties player event list B (its byte count).
+void player_event_queue_clear() { store<uint8_t>(kEventListB, 0); }
+
+// Empties player event list A (its byte count).
+void player_event_queue2_clear() { store<uint8_t>(kEventListA, 0); }
+
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C085A70, player_clear_listed_flags, game::player::clear_listed_flags)
 VS2_GAME_FUNCTION(0x0C084988, rank_words_descending, game::player::rank_words_descending)
+VS2_GAME_FUNCTION(0x0C102962, player_event_queue_clear, game::player::player_event_queue_clear)
+VS2_GAME_FUNCTION(0x0C104CB8, player_event_queue2_clear, game::player::player_event_queue2_clear)

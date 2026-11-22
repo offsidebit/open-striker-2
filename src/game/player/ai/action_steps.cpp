@@ -154,6 +154,6 @@ int32_t action_window_b(uint32_t player, uint32_t owner) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C07CA74, ai_action_window_a, game::player::action_window_a)
-VS2_GAME_FUNCTION(0x0C07CBB4, ai_action_window_b, game::player::action_window_b)
+VS2_GAME_FUNCTION(0x0C07CA74, ai_action_window_position_windows, game::player::action_window_a)
+VS2_GAME_FUNCTION(0x0C07CBB4, ai_action_window_three_tests, game::player::action_window_b)
 VS2_GAME_FUNCTION(0x0C07CD40, ai_action_after_cross, game::player::action_after_cross)

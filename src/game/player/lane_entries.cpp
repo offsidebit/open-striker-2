@@ -34,7 +34,7 @@ constexpr uint32_t kInitEntries = 0x0C08EA96;  // player_init_lane_entries()
 void init_lane_entry(uint32_t entry, uint32_t index, ContextPointer context) {
     constexpr uint32_t kEarlyTime = 1800;
     constexpr float kNearLateral = 53.0f;
-    constexpr float kWideDepth = 0x1.70a3d6p+2f;    // game value 5.75999975 (0x40B851EB)
+    constexpr float kWideDepth = 0x1.70a3d6p+2f;  // game value 5.75999975 (0x40B851EB)
     constexpr float kNarrowDepth = 0x1.0a3d70p+2f;  // game value 4.15999985 (0x40851EB8)
     constexpr float kFarLateral = 12.0f;
     constexpr float kFarDepth = 34.25f;
@@ -68,9 +68,7 @@ void init_lane_entries() {
 }
 
 // player_init_lane_entries_alias: a second entry point that branches straight to init_lane_entries.
-void init_lane_entries_alias() {
-    tail_call_game<void>(kInitEntries);
-}
+void init_lane_entries_alias() { tail_call_game<void>(kInitEntries); }
 
 }  // namespace vs2::game::player
 

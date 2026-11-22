@@ -10,34 +10,35 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kApplyTurnLimit = 0x0C079298;   // player_turn_limit_near_corner(player, 0, value, limit) -> turn value
+constexpr uint32_t kApplyTurnLimit =
+    0x0C079298;  // player_turn_limit_near_corner(player, 0, value, limit) -> turn value
 
 // Fields of the match context and the records it points to.
-constexpr uint32_t kContextWorld = 4;       // word: world record
-constexpr uint32_t kContextState = 8;       // word: match state record
-constexpr uint32_t kContextTeams = 76;      // words: team records
-constexpr uint32_t kContextPlayers = 196;   // words: the player records
+constexpr uint32_t kContextWorld = 4;  // word: world record
+constexpr uint32_t kContextState = 8;  // word: match state record
+constexpr uint32_t kContextTeams = 76;  // words: team records
+constexpr uint32_t kContextPlayers = 196;  // words: the player records
 
-constexpr uint32_t kStateCode = 4;          // word in the match state record: 10 selects the team's word +4
-constexpr uint32_t kStateTeamA = 88;        // word: team index of the first player
-constexpr uint32_t kStateTeamB = 104;       // word: team index of the second player
-constexpr uint32_t kTeamPlayer = 4;         // word in a team record: a player index (used in state 10)
-constexpr uint32_t kTeamCurrent = 776;      // word in a team record: index of the team's current player
-constexpr uint32_t kWorldBall = 14488;      // word in the world record: the ball record
-constexpr uint32_t kBallX = 8, kBallZ = 16; // floats in the ball record
+constexpr uint32_t kStateCode = 4;  // word in the match state record: 10 selects the team's word +4
+constexpr uint32_t kStateTeamA = 88;  // word: team index of the first player
+constexpr uint32_t kStateTeamB = 104;  // word: team index of the second player
+constexpr uint32_t kTeamPlayer = 4;  // word in a team record: a player index (used in state 10)
+constexpr uint32_t kTeamCurrent = 776;  // word in a team record: index of the team's current player
+constexpr uint32_t kWorldBall = 14488;  // word in the world record: the ball record
+constexpr uint32_t kBallX = 8, kBallZ = 16;  // floats in the ball record
 
 // Fields of a player record.
 constexpr uint32_t kPlayerTurnTimer = 160;  // word
-constexpr uint32_t kPlayerTurnMode = 164;   // byte
-constexpr uint32_t kPlayerTurnValue = 36;   // float passed to sub_0c079298
-constexpr uint32_t kPlayerTurnLimit = 44;   // float passed to sub_0c079298
+constexpr uint32_t kPlayerTurnMode = 164;  // byte
+constexpr uint32_t kPlayerTurnValue = 36;  // float passed to sub_0c079298
+constexpr uint32_t kPlayerTurnLimit = 44;  // float passed to sub_0c079298
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 
 float distance_to_ball(uint32_t player, uint32_t ball) {
-    constexpr float kCoincident = 0x1.ad7f28p-24f;   // game value 9.99999994e-08
+    constexpr float kCoincident = 0x1.ad7f28p-24f;  // game value 9.99999994e-08
     const float dx = load<float>(player + kPlayerX) - load<float>(ball + kBallX);
     const float dz = load<float>(player + kPlayerZ) - load<float>(ball + kBallZ);
-    const float squared = dx * dx + dz * dz;          // fmac: dx * dx added to dz * dz
+    const float squared = dx * dx + dz * dz;  // fmac: dx * dx added to dz * dz
     return kCoincident > squared ? 0.0f : std::sqrt(squared);
 }
 
@@ -51,7 +52,7 @@ float distance_to_ball(uint32_t player, uint32_t ball) {
 int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
     constexpr uint32_t kStateCodeAlternate = 10;
     constexpr float kFarFromBall = 15.0f;
-    constexpr uint32_t kHalfTurn = 0xFFFF8000;   // added to the angle, then taken as a signed 16-bit value
+    constexpr uint32_t kHalfTurn = 0xFFFF8000;  // added to the angle, then taken as a signed 16-bit value
     constexpr int32_t kMaxTurn = 2730;
     constexpr uint8_t kModeAim = 10, kModeAimClamped = 11, kModeOwn = 14, kModeMirrored = 2;
     constexpr uint32_t kAimTime = 120, kOwnTime = 240;

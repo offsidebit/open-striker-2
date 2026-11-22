@@ -33,7 +33,7 @@ void gfx_flush_ae38(uint32_t value) {
 
 // Hands a packed colour to the register-0xB0 writer, which takes it on the stack (its argument sits at the
 // caller's stack pointer on entry).
-void gfx_set_param_a(uint32_t packed) {
+void gfx_set_reg_0xb0_packed_colour(uint32_t packed) {
     constexpr uint32_t kSetRegister0xB0 = 0x0C04AD6E;
     constexpr uint32_t kFrameBytes = 12;   // saved r14 and pr, and one local word holding the colour
     GuestFrame frame(kFrameBytes);
@@ -131,7 +131,7 @@ uint32_t tex_flush_sort_pair() {
 VS2_GAME_FUNCTION(0x0C0578EC, pvr_write_reg_thunk, game::gfx::pvr_write_reg_thunk)
 VS2_GAME_FUNCTION(0x0C04AE38, pvr_set_reg_0xb8, game::gfx::pvr_set_reg_0xb8)
 VS2_GAME_FUNCTION(0x0C028140, gfx_flush_ae38, game::gfx::gfx_flush_ae38)
-VS2_GAME_FUNCTION(0x0C028100, gfx_set_param_a, game::gfx::gfx_set_param_a)
+VS2_GAME_FUNCTION(0x0C028100, gfx_set_reg_0xb0_packed_colour, game::gfx::gfx_set_reg_0xb0_packed_colour)
 VS2_GAME_FUNCTION(0x0C025C90, gfx_apply_default_state, game::gfx::gfx_apply_default_state)
 VS2_GAME_FUNCTION(0x0C114E72, gfx_set_mode, game::gfx::gfx_set_palette_format)
 VS2_GAME_FUNCTION(0x0C0E056A, effect_send_stub, game::gfx::effect_send_stub)

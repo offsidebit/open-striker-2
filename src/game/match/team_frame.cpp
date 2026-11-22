@@ -19,22 +19,22 @@ namespace {
 class TeamRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    int32_t lead_player() const { return load<int32_t>(at(0x04)); }    // the first of all players (others from +0x08)
+    int32_t lead_player() const { return load<int32_t>(at(0x04)); }  // the first of all players (others from +0x08)
     int32_t first_player() const { return load<int32_t>(at(0x08)); }
     int32_t last_player() const { return load<int32_t>(at(0x2C)); }
-    uint32_t nearest_pair_address() const { return at(0x32C); }   // combined pick of the two nearest
-    uint32_t flagged_address() const { return at(0x330); }        // combined pick of the flagged players, -2: none
+    uint32_t nearest_pair_address() const { return at(0x32C); }  // combined pick of the two nearest
+    uint32_t flagged_address() const { return at(0x330); }  // combined pick of the flagged players, -2: none
 };
 
-constexpr uint32_t kPlayerNumber = 0x0C;     // s8 of a player record: its number
-constexpr uint32_t kPlayerLink = 0xD00;      // word of a player record
-constexpr uint32_t kLinkDistance = 0x9C;     // float of the linked record
-constexpr uint32_t kLinkFlag = 0xEC;         // u8 of the linked record: 1 adds the player to the flagged pick
-constexpr uint32_t kExcludedRecord = 0x14;   // context word: record whose byte at +0x7E names a player to skip
+constexpr uint32_t kPlayerNumber = 0x0C;  // s8 of a player record: its number
+constexpr uint32_t kPlayerLink = 0xD00;  // word of a player record
+constexpr uint32_t kLinkDistance = 0x9C;  // float of the linked record
+constexpr uint32_t kLinkFlag = 0xEC;  // u8 of the linked record: 1 adds the player to the flagged pick
+constexpr uint32_t kExcludedRecord = 0x14;  // context word: record whose byte at +0x7E names a player to skip
 constexpr uint32_t kExcludedNumber = 0x7E;
 
-constexpr uint32_t kComparePair = 0x0C0E40D4;    // player_pick_preferred(context, a, b): the preferred of two numbers
-constexpr uint32_t kRoleCheck = 0x0C0E4B7C;      // player_role_check_0x11(context, player)
+constexpr uint32_t kComparePair = 0x0C0E40D4;  // player_pick_preferred(context, a, b): the preferred of two numbers
+constexpr uint32_t kRoleCheck = 0x0C0E4B7C;  // player_role_check_0x11(context, player)
 constexpr int32_t kNone = -2;
 
 // The shared tail of match_team_frame_update (its own entry at 0C0FF376):
@@ -47,7 +47,7 @@ void pick_nearest_players(ContextPointer context, uint32_t teamAddress) {
     constexpr float kFarAway = 500.0f;
     const TeamRecord team(teamAddress);
     const MatchContext match(context);
-    GuestFrame frame(52);   // six saved registers, pr and 24 bytes of locals
+    GuestFrame frame(52);  // six saved registers, pr and 24 bytes of locals
 
     // The original also keeps the second distance in a local; it is never read.
     int32_t nearest = team.last_player(), second = team.last_player();
@@ -84,9 +84,9 @@ void pick_nearest_players(ContextPointer context, uint32_t teamAddress) {
         if (load<uint8_t>(link + kLinkFlag) == 1) add_flagged(load<int8_t>(player + kPlayerNumber));
     }
 
-    store<int32_t>(team.nearest_pair_address(), call_game<int32_t>(kComparePair, context,
-                                                                   static_cast<uint32_t>(nearest),
-                                                                   static_cast<uint32_t>(second)));
+    store<int32_t>(
+        team.nearest_pair_address(),
+        call_game<int32_t>(kComparePair, context, static_cast<uint32_t>(nearest), static_cast<uint32_t>(second)));
     if (load<int32_t>(team.flagged_address()) != kNone) {
         const int32_t pick = call_game<int32_t>(kComparePair, context, load<uint32_t>(team.flagged_address()),
                                                 load<uint32_t>(team.nearest_pair_address()));
@@ -106,18 +106,18 @@ void pick_nearest_players(ContextPointer context, uint32_t teamAddress) {
 // function on the team), then the nearest-player pick.
 void team_frame_update(ContextPointer context, uint32_t team) {
     static constexpr uint32_t kSteps[] = {
-        0x0C0FF130,   // match_ball_state_sync
-        0x0C0FF4D8,   // player_rebuild_zone_rankings
-        0x0C0FF1A8,   // match_ball_zone_update
-        0x0C0FF92E,   // team_compute_band_thresholds
-        0x0C0FFA3A,   // player_update_all_in_range
-        0x0C0FFB5C,   // player_classify_position
-        0x0C0FFC1E,   // team_update_level
-        0x0C0FFE22,   // player_calc_motion_speed
-        0x0C0FF2D2,   // player_update_ball_distance
+        0x0C0FF130,  // match_ball_state_sync
+        0x0C0FF4D8,  // player_rebuild_zone_rankings
+        0x0C0FF1A8,  // match_ball_zone_update
+        0x0C0FF92E,  // team_compute_band_thresholds
+        0x0C0FFA3A,  // player_update_all_in_range
+        0x0C0FFB5C,  // player_classify_position
+        0x0C0FFC1E,  // team_update_level
+        0x0C0FFE22,  // player_calc_motion_speed
+        0x0C0FF2D2,  // player_update_ball_distance
     };
     {
-        GuestFrame frame(8);   // one saved register and pr
+        GuestFrame frame(8);  // one saved register and pr
         for (const uint32_t step : kSteps) call_game(step, context, team);
     }
     // The original branches into the pick after popping its frame.
@@ -150,23 +150,23 @@ void fill_none(uint32_t from, uint32_t to) {
     for (uint32_t address = from; address < to; address += 4) store<int32_t>(address, kNone);
 }
 
-constexpr uint32_t kTeamUpdate = 0x0C102544;     // sub_0c102544(context, team)
-constexpr uint32_t kTeamPicks = 0x284;           // two words of the team record, reset to -2
+constexpr uint32_t kTeamUpdate = 0x0C102544;  // sub_0c102544(context, team)
+constexpr uint32_t kTeamPicks = 0x284;  // two words of the team record, reset to -2
 
 }  // namespace
 
-// match_reset_team_selection_a: for the team named by the word at +0x24 of the context's
+// match_reset_team_selection_first_queue: for the team named by the word at +0x24 of the context's
 // +0x08 record: clears the first player event queue, rolls the players'
 // flags, resets the team's two picks and words 0..4 of `selection` to -2, and
 // ends in sub_0c102544.
 void reset_team_selection_a(ContextPointer context, uint32_t selection) {
     constexpr uint32_t kSideRecord = 0x08, kTeamIndex = 0x24;
-    constexpr uint32_t kClearQueue = 0x0C102962;   // player_event_queue_clear
+    constexpr uint32_t kClearQueue = 0x0C102962;  // player_event_queue_clear
     const uint32_t teamAddress =
         MatchContext(context).team(load<uint32_t>(load<uint32_t>(context.address + kSideRecord) + kTeamIndex));
     const TeamRecord team(teamAddress);
     {
-        GuestFrame frame(12);   // two saved registers and pr
+        GuestFrame frame(12);  // two saved registers and pr
         call_game(kClearQueue, selection);
     }
     roll_player_flags(context, team);
@@ -178,16 +178,16 @@ void reset_team_selection_a(ContextPointer context, uint32_t selection) {
     tail_call_game(kTeamUpdate, context, teamAddress);
 }
 
-// match_reset_team_selection_b: the same for the team named by +0x1C, with the second event
+// match_reset_team_selection_second_queue: the same for the team named by +0x1C, with the second event
 // queue and words 0, 3..5 and 12..13 of `selection`.
 void reset_team_selection_b(ContextPointer context, uint32_t selection) {
     constexpr uint32_t kSideRecord = 0x08, kTeamIndex = 0x1C;
-    constexpr uint32_t kClearQueue = 0x0C104CB8;   // player_event_queue2_clear
+    constexpr uint32_t kClearQueue = 0x0C104CB8;  // player_event_queue2_clear
     const uint32_t teamAddress =
         MatchContext(context).team(load<uint32_t>(load<uint32_t>(context.address + kSideRecord) + kTeamIndex));
     const TeamRecord team(teamAddress);
     {
-        GuestFrame frame(12);   // two saved registers and pr
+        GuestFrame frame(12);  // two saved registers and pr
         call_game(kClearQueue, selection);
     }
     roll_player_flags(context, team);
@@ -203,7 +203,7 @@ void reset_team_selection_b(ContextPointer context, uint32_t selection) {
 // records) with player_set_speed(link, team slot 0/1, value), the value being
 // the first team's byte at +0x2B0.
 void set_team_speeds(ContextPointer context, uint32_t record) {
-    constexpr uint32_t kSetSpeed = 0x0C0C9388;    // player_set_speed(context, link, slot, value)
+    constexpr uint32_t kSetSpeed = 0x0C0C9388;  // player_set_speed(context, link, slot, value)
     constexpr uint32_t kFirstTeam = 0x0E, kSecondTeam = 0x0F, kSpeedValue = 0x2B0;
     constexpr uint32_t kPlayers = 11;
     const MatchContext match(context);
@@ -214,7 +214,7 @@ void set_team_speeds(ContextPointer context, uint32_t record) {
         const uint32_t index = load<uint32_t>(team + 4 + 4 * i);
         return load<uint32_t>(match.player(index) + kPlayerLink);
     };
-    GuestFrame frame(28);   // six saved registers and pr
+    GuestFrame frame(28);  // six saved registers and pr
     for (uint32_t i = 0; i < kPlayers; ++i) {
         call_game(kSetSpeed, context, link(first, i), 0u, value);
         call_game(kSetSpeed, context, link(second, i), 1u, value);
@@ -234,7 +234,7 @@ float action_code_value(uint32_t code) {
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0FF0B8, match_team_frame_update, game::match::team_frame_update)
-VS2_GAME_FUNCTION(0x0C1028D8, match_reset_team_selection_a, game::match::reset_team_selection_a)
-VS2_GAME_FUNCTION(0x0C104C20, match_reset_team_selection_b, game::match::reset_team_selection_b)
+VS2_GAME_FUNCTION(0x0C1028D8, match_reset_team_selection_first_queue, game::match::reset_team_selection_a)
+VS2_GAME_FUNCTION(0x0C104C20, match_reset_team_selection_second_queue, game::match::reset_team_selection_b)
 VS2_GAME_FUNCTION(0x0C0708A8, match_set_team_speeds, game::match::set_team_speeds)
 VS2_GAME_FUNCTION(0x0C070A22, match_action_code_value, game::match::action_code_value)

@@ -30,22 +30,33 @@ SpeedRange speed_range_for(uint32_t id) {
     const uint32_t index = id - kFirstEntityId;
     if (index >= kEntityIdCount) return {kOne, kTwentyTwo};
     switch (id) {
-        case 264: case 288: case 289: case 291: case 292: case 293: case 294: case 295:
-            return {kOne, kTen};
-        case 296: case 297: case 298: case 299: case 300: case 301: case 302:
-            return {kOne, kSixteen};
-        case 290: case 303: case 304: case 305: case 306: case 307: case 308:
-            return {kOne, kNineteen};
-        case 287:
-            return {kOne, kNine};
-        case 281:
-            return {kNine, kSixteen};
-        case 285:
-            return {kTen, kFourteen};
-        case 280:
-            return {kTen, kTwenty};
-        default:
-            return {kOne, kTwentyTwo};  // includes ids 309..315
+        case 264:
+        case 288:
+        case 289:
+        case 291:
+        case 292:
+        case 293:
+        case 294:
+        case 295: return {kOne, kTen};
+        case 296:
+        case 297:
+        case 298:
+        case 299:
+        case 300:
+        case 301:
+        case 302: return {kOne, kSixteen};
+        case 290:
+        case 303:
+        case 304:
+        case 305:
+        case 306:
+        case 307:
+        case 308: return {kOne, kNineteen};
+        case 287: return {kOne, kNine};
+        case 281: return {kNine, kSixteen};
+        case 285: return {kTen, kFourteen};
+        case 280: return {kTen, kTwenty};
+        default: return {kOne, kTwentyTwo};  // includes ids 309..315
     }
 }
 

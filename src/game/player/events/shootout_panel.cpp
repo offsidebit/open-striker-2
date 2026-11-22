@@ -10,8 +10,8 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kModeSettingA = 0x0C1130EE;     // match_mode_setting_a() -> the current match mode's setting
-constexpr uint32_t kScreenWord = 0x0C122514;       // engine_word_0c362304_get() -> the panel's top
+constexpr uint32_t kModeSettingA = 0x0C1130EE;     // match_mode_setting_column3() -> the current match mode's setting
+constexpr uint32_t kScreenWord = 0x0C122514;       // gd_status_first_word_get() -> the panel's top
 constexpr uint32_t kSpriteAlloc = 0x0C122798;      // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
 constexpr uint32_t kDrawMarks = 0x0C0F4C46;        // pk_shootout_draw_marks(team, index, 0)
 

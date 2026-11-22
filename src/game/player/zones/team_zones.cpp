@@ -38,7 +38,9 @@ constexpr uint32_t kWorldTargetX = 0x3964, kWorldTargetZ = 0x3968;  // floats of
 constexpr uint32_t kNoneWord = 0xFFFFFFFE;  // -2
 
 // The mode byte that goes with a comparison result: +0x3C when the value is beyond the limit, else +0x3D.
-int32_t mode_byte(uint32_t team, bool beyond) { return load<int8_t>(team + (beyond ? kTeamModeBeyond : kTeamModeWithin)); }
+int32_t mode_byte(uint32_t team, bool beyond) {
+    return load<int8_t>(team + (beyond ? kTeamModeBeyond : kTeamModeWithin));
+}
 
 // Increments the byte counter at `row` + band.
 void count_band(uint32_t row, int32_t band) {
@@ -119,14 +121,14 @@ void team_update_player_zones(uint32_t team, ContextPointer context) {
         const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
         if (load<int8_t>(ai + kAiInactive) == 1) continue;
         store<uint32_t>(ai + kAiPointClass, call_game<uint32_t>(kClassifyPoint, team, load<float>(player + kPositionX),
-                                                                 load<float>(player + kPositionZ)));
+                                                                load<float>(player + kPositionZ)));
         store<uint8_t>(ai + kAiDistanceBand,
                        static_cast<uint8_t>(call_game<int32_t>(kDistanceBand, team, load<float>(player + kPositionX))));
         store<uint8_t>(ai + kAiExtentBand,
                        static_cast<uint8_t>(call_game<int32_t>(kExtentBand, team, load<float>(player + kPositionX))));
-        store<uint8_t>(ai + kAiZone, static_cast<uint8_t>(call_game<int32_t>(kCombinedZone, team,
-                                                                              load<float>(player + kPositionX),
-                                                                              load<float>(player + kPositionZ))));
+        store<uint8_t>(ai + kAiZone,
+                       static_cast<uint8_t>(call_game<int32_t>(kCombinedZone, team, load<float>(player + kPositionX),
+                                                               load<float>(player + kPositionZ))));
         const uint32_t row = team + kTeamCounters + kRowSize * static_cast<uint32_t>(load<int8_t>(team + kTeamOwnRow));
         count_band(row, load<int8_t>(ai + kAiDistanceBand));
     }
@@ -159,21 +161,21 @@ void team_classify_ball_and_target(uint32_t team, ContextPointer context) {
     store<uint8_t>(team + kBallBands + 1,
                    static_cast<uint8_t>(call_game<int32_t>(kExtentBand, team, load<float>(ball() + kBallX))));
     uint32_t object = ball();
-    store<uint8_t>(team + kBallBands + 2, static_cast<uint8_t>(call_game<int32_t>(
-                                              kCombinedZone, team, load<float>(object + kBallX),
-                                              load<float>(object + kBallZ))));
+    store<uint8_t>(team + kBallBands + 2,
+                   static_cast<uint8_t>(call_game<int32_t>(kCombinedZone, team, load<float>(object + kBallX),
+                                                           load<float>(object + kBallZ))));
     object = ball();
-    store<uint32_t>(team + kBallClass,
-                    call_game<uint32_t>(kClassifyPoint, team, load<float>(object + kBallX), load<float>(object + kBallZ)));
+    store<uint32_t>(team + kBallClass, call_game<uint32_t>(kClassifyPoint, team, load<float>(object + kBallX),
+                                                           load<float>(object + kBallZ)));
 
     store<uint8_t>(team + kTargetBands + 0, static_cast<uint8_t>(call_game<int32_t>(
                                                 kDistanceBand, team, load<float>(ctx.world() + kWorldTargetX))));
     store<uint8_t>(team + kTargetBands + 1, static_cast<uint8_t>(call_game<int32_t>(
                                                 kExtentBand, team, load<float>(ctx.world() + kWorldTargetX))));
     uint32_t world = ctx.world();
-    store<uint8_t>(team + kTargetBands + 2, static_cast<uint8_t>(call_game<int32_t>(
-                                                kCombinedZone, team, load<float>(world + kWorldTargetX),
-                                                load<float>(world + kWorldTargetZ))));
+    store<uint8_t>(team + kTargetBands + 2,
+                   static_cast<uint8_t>(call_game<int32_t>(kCombinedZone, team, load<float>(world + kWorldTargetX),
+                                                           load<float>(world + kWorldTargetZ))));
     world = ctx.world();
     store<uint32_t>(team + kTargetClass, call_game<uint32_t>(kClassifyPoint, team, load<float>(world + kWorldTargetX),
                                                              load<float>(world + kWorldTargetZ)));

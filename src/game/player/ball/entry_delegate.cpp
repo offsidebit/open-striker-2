@@ -76,10 +76,10 @@ int8_t class_value(uint32_t anim, uint32_t column) {
 
 // Advances `anim` on the probe from `start` to `end`, moving the reference object (read once on entry, as the
 // original keeps it in a register).
-void advance_unscaled(uint32_t reference, uint32_t player, uint32_t anim, uint32_t flags, uint32_t heading,
-                      float start, float end) {
-    call_game<void>(kProbeAdvanceUnscaled, player, anim, flags, heading, start, end,
-                    load<float>(reference + kPlayerX), load<float>(reference + kPlayerZ));
+void advance_unscaled(uint32_t reference, uint32_t player, uint32_t anim, uint32_t flags, uint32_t heading, float start,
+                      float end) {
+    call_game<void>(kProbeAdvanceUnscaled, player, anim, flags, heading, start, end, load<float>(reference + kPlayerX),
+                    load<float>(reference + kPlayerZ));
 }
 
 }  // namespace

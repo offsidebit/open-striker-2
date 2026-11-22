@@ -8,12 +8,12 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kInitFromEntityFunction = 0x0C06B43E;  // player_init_from_entity
-constexpr uint32_t kPrepareFunction = 0x0C06A9F8;          // ai_build_entry_flag_word: result is passed on to the next call
-constexpr uint32_t kBlendFunction = 0x0C0DA5A6;            // player_anim_switch
-constexpr uint32_t kScoreFunction = 0x0C068AFC;            // ai_kind_height_difference: returns a float
-constexpr uint32_t kChooseActionFunction = 0x0C063790;     // ai_action_decider_first
-constexpr uint32_t kSecondCheckFunction = 0x0C063DEC;      // ai_attempt_code4_action
-constexpr uint32_t kThirdCheckFunction = 0x0C063F04;       // ai_attempt_kind4_action
+constexpr uint32_t kPrepareFunction = 0x0C06A9F8;  // ai_build_entry_flag_word: result is passed on to the next call
+constexpr uint32_t kBlendFunction = 0x0C0DA5A6;  // player_anim_switch
+constexpr uint32_t kScoreFunction = 0x0C068AFC;  // ai_kind_height_difference: returns a float
+constexpr uint32_t kChooseActionFunction = 0x0C063790;  // ai_action_decider_first
+constexpr uint32_t kSecondCheckFunction = 0x0C063DEC;  // ai_attempt_code4_action
+constexpr uint32_t kThirdCheckFunction = 0x0C063F04;  // ai_attempt_kind4_action
 
 }  // namespace
 

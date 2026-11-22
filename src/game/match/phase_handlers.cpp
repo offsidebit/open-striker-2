@@ -53,7 +53,7 @@ constexpr uint32_t kPlaceScaledPanels = 0x0C0EA02E;  // hud_place_scaled_panels(
 constexpr uint32_t kEffectTableRefresh = 0x0C090F50; // effect_table_refresh()
 constexpr uint32_t kSoundCue12 = 0x0C115F88;         // snd_cue_cmd_12(value)
 constexpr uint32_t kSoundCue8 = 0x0C115F4A;          // snd_cue_cmd_8()
-constexpr uint32_t kPlaySound = 0x0C11603E;          // snd_play_se_a(id)
+constexpr uint32_t kPlaySound = 0x0C11603E;          // snd_play_se_command_2(id)
 constexpr uint32_t kResetMatchState = 0x0C0C816E;    // match_setup_restart()
 constexpr uint32_t kTeamClearRoundFlags = 0x0C0FF0E8;  // team_clear_round_flags(team)
 constexpr uint32_t kPlayerStepState = 0x0C095D2E;    // ai_players_frame_step(players)
@@ -134,8 +134,8 @@ constexpr uint32_t kSoundResetMain = 0x0C115F9A;     // snd_cmd_reset_main()
 constexpr uint32_t kReplayDirect = 0x0C0CDC92;       // 0C0CDC92(): replay set-up when the pair's +112 is 3
 constexpr uint32_t kReplayShort = 0x0C0CE3A8;        // 0C0CE3A8()
 constexpr uint32_t kBuildGoalRecord = 0x0C0CE7A8;    // replay_build_goal_record()
-constexpr uint32_t kEngineWordGet = 0x0C1230DA;      // engine_word_0c1aa854_get()
-constexpr uint32_t kEngineWordSet = 0x0C1230E0;      // engine_word_0c1aa854_set(value)
+constexpr uint32_t kEngineWordGet = 0x0C1230DA;      // asset_wait_mode_get()
+constexpr uint32_t kEngineWordSet = 0x0C1230E0;      // asset_wait_mode_set(value)
 constexpr uint32_t kActiveSideReady = 0x0C0AD388;    // match_active_side_ready() -> u8
 constexpr uint32_t kLoadSound = 0x0C1246BC;          // snd_channel_load_sound(id, channel, bank)
 constexpr uint32_t kPlayTrack = 0x0C115FE4;          // snd_play_track(track)
@@ -163,7 +163,7 @@ void for_each_team(ContextPointer context, uint32_t step) {
 // every team's eligible players and runs the window's next step at once (a tail call). The two stack words mirror the
 // original's locals.
 void restart_step(ContextPointer context) {
-    constexpr uint8_t kNoEffects = 0xFF;          // match record +35
+    constexpr uint8_t kNoEffects = 0xFF;  // match record +35
     constexpr uint32_t kMatchRecordEffects = 35;
     constexpr uint32_t kFocusByteA = 204, kFocusByteB = 205;
     constexpr uint32_t kSoundCueLevel = 127;
@@ -171,7 +171,7 @@ void restart_step(ContextPointer context) {
     constexpr int32_t kRestartFrames = 75;
     uint32_t next;
     {
-        GuestFrame frame(28);    // four saved registers, pr and two locals
+        GuestFrame frame(28);  // four saved registers, pr and two locals
         const uint32_t display = context.address + kContextDisplay;
         if (load<int8_t>(load<uint32_t>(display) + kDisplayShown) == 0) {
             store<uint8_t>(load<uint32_t>(display) + kDisplayPending, 0);
@@ -204,9 +204,9 @@ void restart_step(ContextPointer context) {
             store<uint32_t>(frame[0], record.address());
             const uint32_t first = load<uint8_t>(record.slot_at(0) + kSideCounter);
             const uint32_t second = load<uint8_t>(record.slot_at(1) + kSideCounter);
-            const bool shortWhistle = first + second == 0 ||
-                                      (load<int32_t>(match_state(context) + kStateWord84) == 1 &&
-                                       load<int16_t>(match_state(context) + kStateStage) != kStageWithInfo);
+            const bool shortWhistle =
+                first + second == 0 || (load<int32_t>(match_state(context) + kStateWord84) == 1 &&
+                                        load<int16_t>(match_state(context) + kStateStage) != kStageWithInfo);
             if (shortWhistle) {
                 call_game(kPlaySound, kShortWhistle);
             } else {
@@ -261,7 +261,7 @@ void decision_step(ContextPointer context) {
         return kDecisionCounts + static_cast<uint32_t>(3 * code);
     };
 
-    GuestFrame frame(20);    // three saved registers, pr and a local word
+    GuestFrame frame(20);  // three saved registers, pr and a local word
     const uint32_t followed = match.player(load<uint32_t>(decision() + kDecisionFocus));
     call_game(kLookupPoseIndices, followed);
     if (static_cast<uint8_t>(call_game<uint32_t>(kZoneCheck)) == 2) {
@@ -381,8 +381,8 @@ void goal_step(ContextPointer context) {
     const auto pair = [&] { return load<uint32_t>(context.address + kContextPair); };
     uint32_t next;
     {
-        SavedMacl macl;          // pushed on entry, popped before the tail call
-        GuestFrame frame(40);    // six saved registers, pr, macl and two locals
+        SavedMacl macl;  // pushed on entry, popped before the tail call
+        GuestFrame frame(40);  // six saved registers, pr, macl and two locals
         const uint32_t display = context.address + kContextDisplay;
         if (load<int8_t>(load<uint32_t>(display) + kDisplayShown) == 0) {
             store<uint8_t>(load<uint32_t>(display) + kDisplayPending, kDisplayPendingGoal);
@@ -483,8 +483,7 @@ void goal_step(ContextPointer context) {
         const auto recordSide = [&] { return bitfield_extract_s16(goalRecord + kGoalRecordSide, kGoalSideField); };
         const uint32_t team = static_cast<uint8_t>(scoringTeam);
         if (load<int16_t>(state + kStateWord16) == kStateWord16Value &&
-            load<int32_t>(load<uint32_t>(frame[4]) + kPairPlayKind) == kPairLeague &&
-            load<int8_t>(kRestartFlag) == 0 &&
+            load<int32_t>(load<uint32_t>(frame[4]) + kPairPlayKind) == kPairLeague && load<int8_t>(kRestartFlag) == 0 &&
             load<int16_t>(load<uint32_t>(frame[0]) + kStateStage) == kGoalStage &&
             (load<uint8_t>(MatchRecord(context).address() + kRecordMode) == 1 ||
              static_cast<uint32_t>(load<int8_t>(MatchRecord(context).address() + kRecordCurrentSide)) == team ||
@@ -526,7 +525,7 @@ uint32_t goal_records_step(ContextPointer context) {
     constexpr uint8_t kRecordCount = 13;
     uint32_t index;
     {
-        GuestFrame frame(8);    // saved register and pr
+        GuestFrame frame(8);  // saved register and pr
         store<int16_t>(kFrameCounter, static_cast<int16_t>(load<int16_t>(kFrameCounter) + 1));
         if (static_cast<uint16_t>(load<int16_t>(kFrameCounter)) == kClearFrame) {
             uint32_t entry = kPlayerPointers;
@@ -566,17 +565,17 @@ constexpr uint32_t kTimedRestartSteps = 0x0C13A0E0;
 // (byte +8), sets the pair owner's word +0 (0C2E208C) to 8 and the step timer to 360, and runs the window's next
 // step at once (a tail call).
 void timed_restart_step(ContextPointer context) {
-    constexpr uint32_t kSetStateBytes = 0x0C0C85FA;      // match_set_state_bytes(a, b, c, d)
-    constexpr uint32_t kUpdatePanel = 0x0C09AACE;        // hud_update_panel(value)
-    constexpr uint32_t kSetupRestart = 0x0C0C816E;       // match_setup_restart()
-    constexpr uint32_t kTeamStatInc04 = 0x0C0E88FE;      // team_stat_inc_04(team)
-    constexpr uint32_t kPairOwner = 0x0C2E208C;          // word: the record the levels are kept for (levels.cpp)
+    constexpr uint32_t kSetStateBytes = 0x0C0C85FA;  // match_set_state_bytes(a, b, c, d)
+    constexpr uint32_t kUpdatePanel = 0x0C09AACE;  // hud_update_panel(value)
+    constexpr uint32_t kSetupRestart = 0x0C0C816E;  // match_setup_restart()
+    constexpr uint32_t kTeamStatInc04 = 0x0C0E88FE;  // team_stat_inc_04(team)
+    constexpr uint32_t kPairOwner = 0x0C2E208C;  // word: the record the levels are kept for (levels.cpp)
     constexpr uint32_t kFlaggedState = 0x18, kFlaggedTeam = 8;
     constexpr uint32_t kOwnerState = 8;
     constexpr int32_t kTimer = 360;
     uint32_t next;
     {
-        GuestFrame frame(4);    // saved pr
+        GuestFrame frame(4);  // saved pr
         call_game(kSetStateBytes, 1, 1, 1, 1);
         if (load<int16_t>(match_state(context) + kStateMode) == kMainMode) {
             call_game(kUpdatePanel, load<uint32_t>(kPanelValue));
@@ -602,14 +601,14 @@ void timed_restart_step(ContextPointer context) {
 // at once); at the end the player's slot record (+3328) gets byte +23 = 2 and player_refresh_slot_table(slot, 5)
 // runs as a tail call.
 void timed_restart_wait_step(ContextPointer context) {
-    constexpr uint32_t kDrawMinuteMarker = 0x0C0EA90C;   // hud_draw_minute_marker(team, frames)
-    constexpr uint32_t kSetFlagsPair = 0x0C078BA8;       // player_set_flags_pair(record, flag, value)
-    constexpr uint32_t kClearPlayerCard = 0x0C0EAA64;    // hud_clear_player_card()
-    constexpr uint32_t kClearStatBoxes = 0x0C0EA7D4;     // hud_clear_stat_boxes()
-    constexpr uint32_t kRefreshSlotTable = 0x0C0E7654;   // player_refresh_slot_table(slot, kind)
+    constexpr uint32_t kDrawMinuteMarker = 0x0C0EA90C;  // hud_draw_minute_marker(team, frames)
+    constexpr uint32_t kSetFlagsPair = 0x0C078BA8;  // player_set_flags_pair(record, flag, value)
+    constexpr uint32_t kClearPlayerCard = 0x0C0EAA64;  // hud_clear_player_card()
+    constexpr uint32_t kClearStatBoxes = 0x0C0EA7D4;  // hud_clear_stat_boxes()
+    constexpr uint32_t kRefreshSlotTable = 0x0C0E7654;  // player_refresh_slot_table(slot, kind)
     constexpr uint32_t kFlaggedState = 0x18, kFlaggedTeam = 8;
     constexpr uint32_t kActionState = 0x10, kFlagsRecord = 0x1C, kKindTable = 0x38, kObjects = 196;
-    constexpr uint32_t kPlayerIndex = 792, kMarkerHidden = 120;   // words of the +0x18 record's own record
+    constexpr uint32_t kPlayerIndex = 792, kMarkerHidden = 120;  // words of the +0x18 record's own record
     constexpr uint32_t kObjectKind = 68, kObjectSlotRecord = 3328;
     constexpr uint32_t kKindByte = 16;
     constexpr uint8_t kKindLeavesPlay = 16;

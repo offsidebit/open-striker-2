@@ -55,8 +55,7 @@ void swap_words(uint32_t first) {
 void team_rank_players_by_level(uint32_t ids, uint32_t scores, ContextPointer context) {
     const SavedMacl savedMacl;  // the original saves and restores MACL around its multiplications
     for (int32_t team = 0; team < kTeams; ++team) {
-        const uint32_t records =
-            load<uint32_t>(kLevelRecordSets + 4 * static_cast<uint32_t>(team_code(context, team)));
+        const uint32_t records = load<uint32_t>(kLevelRecordSets + 4 * static_cast<uint32_t>(team_code(context, team)));
         const uint32_t teamIds = ids + kListBytes * static_cast<uint32_t>(team);
         const uint32_t teamScores = scores + kListBytes * static_cast<uint32_t>(team);
         for (int32_t k = 0; k < kTeamSize; ++k) {

@@ -88,7 +88,8 @@ void set_action_word(uint32_t source, uint32_t action, uint32_t table, uint32_t 
     } else {
         return;
     }
-    const uint32_t facingRecord = load<uint32_t>(load<uint32_t>(context.address + kContextFacingHolder) + kFacingRecord);
+    const uint32_t facingRecord =
+        load<uint32_t>(load<uint32_t>(context.address + kContextFacingHolder) + kFacingRecord);
     const uint32_t facing = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(facingRecord + kFacingAngle)));
     const int32_t difference = static_cast<int16_t>(facing - (target + static_cast<uint32_t>(shift)));
     const uint32_t distance = static_cast<uint32_t>(difference >= 0 ? difference : -difference) & 0xFFFF;

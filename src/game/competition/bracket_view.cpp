@@ -109,7 +109,8 @@ int8_t session_teams() { return s8(load<uint32_t>(kSessionRecordPointer) + kSess
 
 // Cell `cell` of the run of cells at `cells`. The original addresses entry cell / 2, half cell % 2 - the same place.
 uint32_t cell_at(uint32_t record, uint32_t cells, int32_t cell) {
-    return record + cells + kEntryBytes * static_cast<uint32_t>(cell / 2) + kCellBytes * static_cast<uint32_t>(cell % 2);
+    return record + cells + kEntryBytes * static_cast<uint32_t>(cell / 2) +
+           kCellBytes * static_cast<uint32_t>(cell % 2);
 }
 
 int8_t team_at(uint32_t record, uint32_t cells, int32_t cell) { return s8(cell_at(record, cells, cell) + kTeamCode); }

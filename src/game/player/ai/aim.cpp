@@ -103,15 +103,10 @@ int32_t roll_action(uint32_t progress, uint32_t player, uint32_t out, ContextPoi
     const int32_t roll = static_cast<int32_t>(op_ftrc(random * kScale) & 0xFF);
     if (!(roll > threshold)) return 0;
     switch (load<int8_t>(team + 178)) {
-        case 3:
-            store<uint8_t>(out, 4);
-            return 1;
+        case 3: store<uint8_t>(out, 4); return 1;
         case 2:
-        case 1:
-            store<uint8_t>(out, 3);
-            return 1;
-        default:
-            return 0;
+        case 1: store<uint8_t>(out, 3); return 1;
+        default: return 0;
     }
 }
 
@@ -125,11 +120,17 @@ int32_t candidate_qualifies(uint32_t player, uint32_t other, uint32_t record, Co
     constexpr float kThreshold = 10.0f;
     const uint32_t team = load<uint32_t>(other + kTeamPointer);
     switch (Player(player).byte_0xc7()) {
-        case 74: case 75: case 76: case 113: case 114: break;
+        case 74:
+        case 75:
+        case 76:
+        case 113:
+        case 114: break;
         default: return 0;
     }
     switch (load<uint8_t>(record)) {
-        case 4: case 5: case 6: break;
+        case 4:
+        case 5:
+        case 6: break;
         default: return 0;
     }
     const uint32_t table = load<uint32_t>(load<uint32_t>(context.address + 4) + 15496);

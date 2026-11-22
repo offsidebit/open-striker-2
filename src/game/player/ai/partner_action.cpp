@@ -18,7 +18,8 @@ namespace {
 constexpr uint32_t kTargetInWindow = 0x0C0686F4;    // ai_target_in_window(record, player)
 constexpr uint32_t kBlendCompare = 0x0C067C40;      // match_blend_and_compare_slots(record, player) -> u8
 constexpr uint32_t kActionTiming = 0x0C0ED754;      // snd_object_update(record): value handed to the apply step
-constexpr uint32_t kApplyAction = 0x0C061078;       // ai_pipeline_apply_action(record, player, value, action) + four pushed words
+constexpr uint32_t kApplyAction =
+    0x0C061078;       // ai_pipeline_apply_action(record, player, value, action) + four pushed words
 constexpr uint32_t kReleaseModeFlag = 0x0C0702D4;   // ai_release_mode_flag(player, mode)
 
 constexpr uint32_t kPresetPlain = 0x0C12BAE6;       // action word used when the blend comparison fails

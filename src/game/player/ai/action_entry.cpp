@@ -71,32 +71,31 @@ void ai_start_action_entry(uint32_t record, uint32_t player, ContextPointer cont
     call_game<void>(kResetOnStateEntry, record, player, 0);
 
     switch (load<uint8_t>(entry + kEntryTurnMode)) {
-    case 1:
-        store<uint32_t>(record + kRecordTurn, 0);
-        break;
-    case 2: {
-        const uint32_t turn = load<uint32_t>(load<uint32_t>(record + kRecordDescriptor) + kObjectTurn);
-        store<uint32_t>(record + kRecordTurn, player_mirrored(player) ? 0 - turn : turn);
-        break;
-    }
-    case 3: {
-        const uint32_t mirrored = player_mirrored(player) ? 1 : 0;
-        uint32_t turn = load<uint32_t>(object + kObjectTurn);
-        bool negate;
-        if (mirrored == 0 && load<int8_t>(entry + kEntryMirror) == 0) negate = true;
-        else negate = mirrored == 1 && load<int8_t>(entry + kEntryMirror) == 1;
-        if (negate) turn = 0 - turn;
-        store<uint32_t>(record + kRecordTurn, turn);
-        break;
-    }
-    case 4: {
-        const uint32_t difference =
-            load<uint32_t>(player + kPlayerHeadingA) - load<uint32_t>(player + kPlayerHeadingB);
-        store<int32_t>(record + kRecordTurn, static_cast<int16_t>(difference));
-        break;
-    }
-    default:
-        break;
+        case 1: store<uint32_t>(record + kRecordTurn, 0); break;
+        case 2: {
+            const uint32_t turn = load<uint32_t>(load<uint32_t>(record + kRecordDescriptor) + kObjectTurn);
+            store<uint32_t>(record + kRecordTurn, player_mirrored(player) ? 0 - turn : turn);
+            break;
+        }
+        case 3: {
+            const uint32_t mirrored = player_mirrored(player) ? 1 : 0;
+            uint32_t turn = load<uint32_t>(object + kObjectTurn);
+            bool negate;
+            if (mirrored == 0 && load<int8_t>(entry + kEntryMirror) == 0)
+                negate = true;
+            else
+                negate = mirrored == 1 && load<int8_t>(entry + kEntryMirror) == 1;
+            if (negate) turn = 0 - turn;
+            store<uint32_t>(record + kRecordTurn, turn);
+            break;
+        }
+        case 4: {
+            const uint32_t difference =
+                load<uint32_t>(player + kPlayerHeadingA) - load<uint32_t>(player + kPlayerHeadingB);
+            store<int32_t>(record + kRecordTurn, static_cast<int16_t>(difference));
+            break;
+        }
+        default: break;
     }
 
     store<int16_t>(record + kRecordObjectId, load<int16_t>(entry + kEntryObjectId));

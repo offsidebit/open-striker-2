@@ -14,7 +14,8 @@ namespace {
 
 constexpr uint32_t kFocusHeading = 0x0C0F23BA;     // player_clamp_angle_idx(focus) -> heading
 constexpr uint32_t kPolarPoint = 0x0C0B0CE4;       // player_polar_point_around_world_ref(record, heading, radius)
-constexpr uint32_t kSetActionState = 0x0C0AD808;   // ball_start_action_generic(record, player, mode): the generic action start
+constexpr uint32_t kSetActionState =
+    0x0C0AD808;   // ball_start_action_generic(record, player, mode): the generic action start
 constexpr uint32_t kNearestMate = 0x0C0E1BA8;      // team_find_nearest_excl2(team, a, b, flag, x, z) -> index
 constexpr uint32_t kBeginRecord = 0x0C0B06EC;      // ai_begin_record_for_source(record, player)
 constexpr uint32_t kEntryCodeBlocked = 0x0C0B1088; // ai_entry_code_blocked(player) -> 0 or 1
@@ -86,9 +87,7 @@ float quadratic(uint32_t coefficients, float t) {
 }
 
 // a * t + b.
-float linear(uint32_t coefficients, float t) {
-    return t * load<float>(coefficients) + load<float>(coefficients + 4);
-}
+float linear(uint32_t coefficients, float t) { return t * load<float>(coefficients) + load<float>(coefficients + 4); }
 
 // The scale of the turn value from the team's z-side flag, the turn's sign and the player's entry code
 // (ai_entry_code_blocked, asked once more when the first test fails).
@@ -134,10 +133,10 @@ void start_ball_action_with_turn(uint32_t record, uint32_t player, uint32_t mode
             const uint32_t modeAgain = load<uint8_t>(record + kRecordMode);
             call_game<void>(kSetActionState, record, player, modeAgain);
             if (load<int8_t>(entry + kEntrySideCode) == kNoSideCode) {
-                const int32_t mate = call_game<int32_t>(
-                    kNearestMate, static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)),
-                    load<uint32_t>(team + kTeamMateA), load<uint32_t>(team + kTeamMateB), 1u,
-                    load<float>(entry + kEntryX), load<float>(entry + kEntryZ));
+                const int32_t mate =
+                    call_game<int32_t>(kNearestMate, static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)),
+                                       load<uint32_t>(team + kTeamMateA), load<uint32_t>(team + kTeamMateB), 1u,
+                                       load<float>(entry + kEntryX), load<float>(entry + kEntryZ));
                 store<uint8_t>(entry + kEntrySideCode, static_cast<uint8_t>(mate));
             }
         }
@@ -147,8 +146,7 @@ void start_ball_action_with_turn(uint32_t record, uint32_t player, uint32_t mode
     const float t = load<float>(entry + kEntryParameter);
     store<float>(record + kRecordValueD, quadratic(load<uint32_t>(record + kRecordCurves) + kCurveD, t));
     store<float>(record + kRecordValueA, quadratic(load<uint32_t>(record + kRecordCurves) + kCurveA, t));
-    store<uint32_t>(record + kRecordFrames,
-                    op_ftrc(linear(load<uint32_t>(record + kRecordCurves) + kLineFrames, t)));
+    store<uint32_t>(record + kRecordFrames, op_ftrc(linear(load<uint32_t>(record + kRecordCurves) + kLineFrames, t)));
     store<float>(record + kRecordValueB, linear(load<uint32_t>(record + kRecordCurves) + kLineB, t));
 
     // The turn value.
@@ -157,8 +155,8 @@ void start_ball_action_with_turn(uint32_t record, uint32_t player, uint32_t mode
         const uint32_t ai = load<uint32_t>(player + kPlayerAi);
         if (load<int8_t>(ai + kAiAims) == 0) {
             const int32_t focusHeading = load<int16_t>(load<uint32_t>(ctx + kContextFocus) + kFocusHeadingWord);
-            const int16_t turn = static_cast<int16_t>(load<uint32_t>(player + kPlayerHeading) -
-                                                      static_cast<uint32_t>(focusHeading));
+            const int16_t turn =
+                static_cast<int16_t>(load<uint32_t>(player + kPlayerHeading) - static_cast<uint32_t>(focusHeading));
             turnValue = -((static_cast<float>(turn) / kTurnUnits) * kFocusTurnScale);
         } else {
             const float z = load<float>(player + kPlayerZ);

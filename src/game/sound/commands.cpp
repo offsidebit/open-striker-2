@@ -157,14 +157,9 @@ int global_command(uint32_t channel, uint32_t code, uint32_t value) {
             word = ((kValueMask7 & value) << 16) + 0xA4;
             break;
         }
-        case 0x10A4:
-            word += (value & kChannelMask) << 16;
-            break;
-        case 0x20A4:
-            word += ((value + 64) & kValueMask7) << 16;
-            break;
-        default:
-            return kBadCommand;
+        case 0x10A4: word += (value & kChannelMask) << 16; break;
+        case 0x20A4: word += ((value + 64) & kValueMask7) << 16; break;
+        default: return kBadCommand;
     }
     return static_cast<int>(call_game<uint32_t>(kQueueCommand, word));
 }
@@ -191,21 +186,14 @@ int channel_command(uint32_t channel, uint32_t code, uint32_t value) {
         case 0xA6:
             word += value7 + ((value & 0x80) << 5);  // bit 7 of the value also goes to bit 12
             break;
-        case 0x10A5:
-            word += value7;
-            break;
+        case 0x10A5: word += value7; break;
         case 0xA7:
         case 0x10A7:
         case 0x20A5:
         case 0x30A5:
-        case 0x40A5:
-            word += ((value + 64) & kValueMask7) << 16;
-            break;
-        case 0x50A5:
-            word += (value & kChannelMask) << 16;
-            break;
-        default:
-            return kBadCommand;
+        case 0x40A5: word += ((value + 64) & kValueMask7) << 16; break;
+        case 0x50A5: word += (value & kChannelMask) << 16; break;
+        default: return kBadCommand;
     }
     return static_cast<int>(call_game<uint32_t>(kQueueCommand, word));
 }
@@ -221,31 +209,21 @@ int voice_command(uint32_t voice, uint32_t code, uint32_t value) {
         uint32_t masked;
         switch (code) {
             case 672:
-            case 928:
-                return static_cast<int>(call_game<uint32_t>(kQueueCommand, word));
+            case 928: return static_cast<int>(call_game<uint32_t>(kQueueCommand, word));
             case 416:
             case 1184:
             case 2464:
             case 2720:
-            case 4256:
-                masked = value & kValueMask7;
-                break;
+            case 4256: masked = value & kValueMask7; break;
             case 1440:
             case 1696:
             case 1952:
-            case 4512:
-                masked = (value + 64) & kValueMask7;
-                break;
-            case 7072:
-                masked = value & kChannelMask;
-                break;
+            case 4512: masked = (value + 64) & kValueMask7; break;
+            case 7072: masked = value & kChannelMask; break;
             case 10400:
             case 10656:
-            case 12448:
-                masked = (value - 1) & kChannelMask;
-                break;
-            default:
-                return kBadCommand;
+            case 12448: masked = (value - 1) & kChannelMask; break;
+            default: return kBadCommand;
         }
         word += masked << 16;
     }
@@ -254,8 +232,8 @@ int voice_command(uint32_t voice, uint32_t code, uint32_t value) {
 
 }  // namespace vs2::game::sound
 
-VS2_GAME_FUNCTION(0x0C11603E, snd_play_se_a, game::sound::play_effect_a)
-VS2_GAME_FUNCTION(0x0C116052, snd_play_se_b, game::sound::play_effect_b)
+VS2_GAME_FUNCTION(0x0C11603E, snd_play_se_command_2, game::sound::play_effect_a)
+VS2_GAME_FUNCTION(0x0C116052, snd_play_se_command_3, game::sound::play_effect_b)
 VS2_GAME_FUNCTION(0x0C115F24, voice_cue_tick, game::sound::voice_cue_tick)
 VS2_GAME_FUNCTION(0x0C115F9A, snd_cmd_reset_main, game::sound::cue_reset_main)
 VS2_GAME_FUNCTION(0x0C115F6A, snd_cue_reset_7, game::sound::cue_reset_7)

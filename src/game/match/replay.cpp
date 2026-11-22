@@ -53,8 +53,8 @@ uint32_t replay_record_address(uint32_t kind, int32_t frame) {
     if (frame < kFirstBufferFrames) {
         block = kFirstBuffer + static_cast<uint32_t>(frame >> kFramesPerBlockShift) * kBlockSize;
     } else {
-        const int32_t blockIndex = static_cast<int32_t>(static_cast<uint32_t>(frame) - kFirstBufferFrames) >>
-                                   kFramesPerBlockShift;
+        const int32_t blockIndex =
+            static_cast<int32_t>(static_cast<uint32_t>(frame) - kFirstBufferFrames) >> kFramesPerBlockShift;
         block = load<uint32_t>(kSecondBufferPointer) + static_cast<uint32_t>(blockIndex) * kBlockSize;
     }
 
@@ -216,8 +216,10 @@ void replay_copy_goal_record(int32_t to, int32_t from) {
             captureSource = call_game<uint32_t>(kRecordAddress, kBallKind, capture_start(from) + shift);
             store<int16_t>(target + kHalf6, kShortHalf6);
             store<int16_t>(target + kFirstFrame, static_cast<int16_t>(kShortStart));
-            store<int16_t>(target + kHalf8, static_cast<int16_t>(
-                static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(target + kFirstFrame))) + kHalf8Offset));
+            store<int16_t>(
+                target + kHalf8,
+                static_cast<int16_t>(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(target + kFirstFrame))) +
+                                     kHalf8Offset));
             for (int32_t event = 0; event < event_count(target); ++event) {
                 const uint32_t entry = target + kEvents + kEventSize * static_cast<uint32_t>(event);
                 store<int16_t>(entry, static_cast<int16_t>(static_cast<uint32_t>(load<int16_t>(entry)) - shift));

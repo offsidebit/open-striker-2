@@ -28,22 +28,21 @@ int32_t side_controller_class(int32_t side) {
     }
     int32_t value;
     switch (side) {
-    case 0:
-        value = load<int32_t>(first);
-        if (value != kUnsupported) return value;
-        break;
-    case 1:
-        value = load<int32_t>(second);
-        if (value != kUnsupported) return value;
-        break;
-    case 2:
-        value = load<int32_t>(first);
-        if (value != kUnsupported) return value;
-        value = load<int32_t>(second);
-        if (value != kUnsupported) return value;
-        break;
-    default:
-        return side;
+        case 0:
+            value = load<int32_t>(first);
+            if (value != kUnsupported) return value;
+            break;
+        case 1:
+            value = load<int32_t>(second);
+            if (value != kUnsupported) return value;
+            break;
+        case 2:
+            value = load<int32_t>(first);
+            if (value != kUnsupported) return value;
+            value = load<int32_t>(second);
+            if (value != kUnsupported) return value;
+            break;
+        default: return side;
     }
     return tail_call_game<int32_t>(kShowUnsupported);
 }

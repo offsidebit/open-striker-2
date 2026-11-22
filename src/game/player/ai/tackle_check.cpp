@@ -52,10 +52,10 @@ int32_t check_action_start(uint32_t record, uint32_t player, ContextPointer cont
     constexpr float kRollScale = 50.0f;
     constexpr float kSideScale = 20.0f;
     constexpr float kFarZ = 25.0f;
-    constexpr float kNearZLimit = 0x1.e33330p+3f;     // 15.1 (0x41719998)
-    constexpr float kEdgeX = 0x1.088f5cp+5f;          // 33.07 (0x420447AE)
-    constexpr float kMidZ = 0x1.233332p+3f;           // 9.1 (0x41119999)
-    constexpr float kDegreesToAngle = 0x1.6c16c0p+7f; // 65536 / 360
+    constexpr float kNearZLimit = 0x1.e33330p+3f;  // 15.1 (0x41719998)
+    constexpr float kEdgeX = 0x1.088f5cp+5f;  // 33.07 (0x420447AE)
+    constexpr float kMidZ = 0x1.233332p+3f;  // 9.1 (0x41119999)
+    constexpr float kDegreesToAngle = 0x1.6c16c0p+7f;  // 65536 / 360
     constexpr float kHalf = 0.5f;
     constexpr int32_t kLaneStop = 3;
     constexpr int32_t kWindow = 20479;
@@ -86,8 +86,8 @@ int32_t check_action_start(uint32_t record, uint32_t player, ContextPointer cont
                         static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerId))) ||
                     load<int8_t>(load<uint32_t>(context.address + kContextMatch) + kMatchDisabled) == 1;
     if (!rejected) {
-        const int32_t span = magnitude(wrapped_difference(load<int32_t>(record + kActionHeading),
-                                                          load<int32_t>(record + kActionWanted)));
+        const int32_t span = magnitude(
+            wrapped_difference(load<int32_t>(record + kActionHeading), load<int32_t>(record + kActionWanted)));
         rejected = static_cast<int32_t>(static_cast<uint16_t>(span)) > kWindow;
     }
     if (rejected) return 0;

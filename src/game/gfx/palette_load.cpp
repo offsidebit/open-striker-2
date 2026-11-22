@@ -61,43 +61,45 @@ int32_t pal_load_entries_clamped(uint32_t first, uint32_t source, int32_t count)
     store<uint32_t>(frame[kBufferPointer], out);
     const uint32_t scratch = frame[kScratch];
     switch (state.palette_format()) {
-    case kArgb1555:
-        for (int32_t i = 0; i < count; ++i, out += 2, source += 2) {
-            const uint32_t pixel = load<uint16_t>(source);
-            store<uint32_t>(scratch, field(pixel, 15, 1));
-            const uint32_t red = clamp_to(field(pixel, 10, 31), kLimit5);
-            const uint32_t green = clamp_to(field(pixel, 5, 31), kLimit5);
-            const uint32_t blue = clamp_to(pixel & 31, kLimit5);
-            store<uint16_t>(out, static_cast<uint16_t>(load<uint32_t>(scratch) << 15 | red << 10 | green << 5 | blue));
-        }
-        break;
-    case kRgb565:
-        // The loop counter is kept in the frame here.
-        store<int32_t>(scratch, 0);
-        if (count <= 0) break;
-        do {
-            const uint32_t pixel = load<uint16_t>(source);
-            source += 2;
-            const uint32_t red = clamp_to(field(pixel, 11, 31), kLimit5);
-            const uint32_t green = clamp_to(field(pixel, 5, 63), kLimit6);
-            const uint32_t blue = clamp_to(pixel & 31, kLimit5);
-            store<uint16_t>(out, static_cast<uint16_t>(red << 11 | green << 5 | blue));
-            out += 2;
-            store<int32_t>(scratch, load<int32_t>(scratch) + 1);
-        } while (load<int32_t>(scratch) < count);
-        break;
-    case kArgb4444:
-        for (int32_t i = 0; i < count; ++i, out += 2, source += 2) {
-            const uint32_t pixel = load<uint16_t>(source);
-            store<uint32_t>(scratch, field(pixel, 12, 15));
-            const uint32_t red = clamp_to(field(pixel, 8, 15), kLimit4);
-            const uint32_t green = clamp_to(field(pixel, 4, 15), kLimit4);
-            const uint32_t blue = clamp_to(pixel & 15, kLimit4);
-            store<uint16_t>(out, static_cast<uint16_t>(load<uint32_t>(scratch) << 12 | red << 8 | green << 4 | blue));
-        }
-        break;
-    default:   // kArgb8888 and anything else: the buffer is left unfilled
-        break;
+        case kArgb1555:
+            for (int32_t i = 0; i < count; ++i, out += 2, source += 2) {
+                const uint32_t pixel = load<uint16_t>(source);
+                store<uint32_t>(scratch, field(pixel, 15, 1));
+                const uint32_t red = clamp_to(field(pixel, 10, 31), kLimit5);
+                const uint32_t green = clamp_to(field(pixel, 5, 31), kLimit5);
+                const uint32_t blue = clamp_to(pixel & 31, kLimit5);
+                store<uint16_t>(out,
+                                static_cast<uint16_t>(load<uint32_t>(scratch) << 15 | red << 10 | green << 5 | blue));
+            }
+            break;
+        case kRgb565:
+            // The loop counter is kept in the frame here.
+            store<int32_t>(scratch, 0);
+            if (count <= 0) break;
+            do {
+                const uint32_t pixel = load<uint16_t>(source);
+                source += 2;
+                const uint32_t red = clamp_to(field(pixel, 11, 31), kLimit5);
+                const uint32_t green = clamp_to(field(pixel, 5, 63), kLimit6);
+                const uint32_t blue = clamp_to(pixel & 31, kLimit5);
+                store<uint16_t>(out, static_cast<uint16_t>(red << 11 | green << 5 | blue));
+                out += 2;
+                store<int32_t>(scratch, load<int32_t>(scratch) + 1);
+            } while (load<int32_t>(scratch) < count);
+            break;
+        case kArgb4444:
+            for (int32_t i = 0; i < count; ++i, out += 2, source += 2) {
+                const uint32_t pixel = load<uint16_t>(source);
+                store<uint32_t>(scratch, field(pixel, 12, 15));
+                const uint32_t red = clamp_to(field(pixel, 8, 15), kLimit4);
+                const uint32_t green = clamp_to(field(pixel, 4, 15), kLimit4);
+                const uint32_t blue = clamp_to(pixel & 15, kLimit4);
+                store<uint16_t>(out,
+                                static_cast<uint16_t>(load<uint32_t>(scratch) << 12 | red << 8 | green << 4 | blue));
+            }
+            break;
+        default:   // kArgb8888 and anything else: the buffer is left unfilled
+            break;
     }
     return call_game<int32_t>(kCopyEntries, first, load<uint32_t>(frame[kBufferPointer]), count);
 }

@@ -183,9 +183,9 @@ float owner_value(uint32_t player, ContextPointer context) {
     if (load<uint32_t>(team + kTeamLine) != kNoLine) {
         const float lineX = clamp(kLineScale * load<float>(team + kTeamLineOffset) + load<float>(team + kTeamLineX),
                                   -kHalfLength, kHalfLength);
-        const int32_t hit = call_game<int32_t>(kSegmentHit, frame[kLocalEndX], frame[kLocalEndZ], x, z,
-                                               load<float>(frame[kLocalEndX]), load<float>(frame[kLocalEndZ]), lineX,
-                                               kHalfWidth, lineX, -kHalfWidth);
+        const int32_t hit =
+            call_game<int32_t>(kSegmentHit, frame[kLocalEndX], frame[kLocalEndZ], x, z, load<float>(frame[kLocalEndX]),
+                               load<float>(frame[kLocalEndZ]), lineX, kHalfWidth, lineX, -kHalfWidth);
         if (hit == 1) {
             reach = distance(x - load<float>(frame[kLocalEndX]), z - load<float>(frame[kLocalEndZ]));
         }

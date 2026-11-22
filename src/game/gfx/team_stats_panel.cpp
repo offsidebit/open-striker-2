@@ -112,7 +112,7 @@ void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstC
                                 : kTitleLeftX;
     call_game(kFreeSpritesAt, kTitleLayer, titleX, titleY, kTitleFrame);
 
-    int32_t lineY = 0;   // offset of the current line below y
+    int32_t lineY = 0;  // offset of the current line below y
     call_game(kSpriteAlloc, kPanelLayer, x - 1, y, kHeaderFrame);
 
     const uint32_t stats = kTeamStats + row * kTeamStatsRowBytes;
@@ -187,15 +187,12 @@ void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstC
     const uint32_t labelTop = y + lineY;
     call_game(kSpriteAlloc, kPanelLayer, labelX, labelTop, kFigureLabelFrames[0]);
     call_game(kSpriteAlloc, kPanelLayer, labelX, labelTop + height(kFigureLabelFrames[0]), kFigureLabelFrames[1]);
-    call_game(kSpriteAlloc, kPanelLayer, labelX, labelTop + 2 * height(kFigureLabelFrames[0]),
-              kFigureLabelFrames[2]);
-    call_game(kSpriteAlloc, kPanelLayer, labelX, labelTop + 3 * height(kFigureLabelFrames[0]),
-              kFigureLabelFrames[3]);
+    call_game(kSpriteAlloc, kPanelLayer, labelX, labelTop + 2 * height(kFigureLabelFrames[0]), kFigureLabelFrames[2]);
+    call_game(kSpriteAlloc, kPanelLayer, labelX, labelTop + 3 * height(kFigureLabelFrames[0]), kFigureLabelFrames[3]);
 
     // The figures, one line per byte; the left side gets the full y, the right side its low byte, sign-extended.
     lineY += 1;
-    const int32_t columns[2] = {-height(kFigureSuffixFrame) - width(kValueDigitFrame) - 4,
-                                width(kValueDigitFrame) + 5};
+    const int32_t columns[2] = {-height(kFigureSuffixFrame) - width(kValueDigitFrame) - 4, width(kValueDigitFrame) + 5};
     const uint32_t firstTop = y + lineY;
     for (int32_t side = 0; side < 2; ++side) {
         uint32_t figure = sides[side].figure(kFigureA);

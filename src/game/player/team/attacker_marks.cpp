@@ -164,9 +164,8 @@ void team_assign_attacker_marks(uint32_t team, ContextPointer context) {
         }
     }
 
-    store<int32_t>(team + kTeamFirstAttacker,
-                   call_game<int32_t>(kNearestExcl2, otherIndex, excludedA, excludedB, 1,
-                                      load<float>(team + kTeamPointX), firstZ));
+    store<int32_t>(team + kTeamFirstAttacker, call_game<int32_t>(kNearestExcl2, otherIndex, excludedA, excludedB, 1,
+                                                                 load<float>(team + kTeamPointX), firstZ));
     if (candidate == kNone) {
         const PushedWords pushed{team + kTeamSecondAttacker, 1, static_cast<uint32_t>(kNone)};
         const int32_t second =
@@ -186,12 +185,16 @@ void team_assign_attacker_marks(uint32_t team, ContextPointer context) {
     };
     if (side(first, meanB) == 0) {
         band[0] = 0;
-        if (side(second, meanC) == 1) band[1] = 4;
-        else if (side(second, meanB) == 1) band[1] = side(second, meanA) == 0 ? 1 : 3;
+        if (side(second, meanC) == 1)
+            band[1] = 4;
+        else if (side(second, meanB) == 1)
+            band[1] = side(second, meanA) == 0 ? 1 : 3;
     } else if (side(first, meanC) == 1) {
         band[0] = 4;
-        if (side(second, meanB) == 0) band[1] = 0;
-        else if (side(second, meanC) == 0) band[1] = side(second, meanA) == 1 ? 3 : 1;
+        if (side(second, meanB) == 0)
+            band[1] = 0;
+        else if (side(second, meanC) == 0)
+            band[1] = side(second, meanA) == 1 ? 3 : 1;
     } else if (side(second, meanC) == 1) {
         band[1] = 4;
         band[0] = side(first, meanA) == 0 ? 1 : 3;

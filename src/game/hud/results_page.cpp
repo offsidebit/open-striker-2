@@ -69,41 +69,39 @@ void draw_results_page(uint32_t page, int32_t frame) {
             call_game(kSetLayerWords, kGridLayer, 0u, 4u, 10u);
         }
         switch (frame) {
-        case 60:
-            break;
-        case 120:
-            call_game(kSpriteAlloc, kFrameLayer, kTopX, kTopY, kTopFrame);
-            call_game(kSpriteAlloc, kFrameLayer, kSideX, kSideY, kSideFrame);
-            draw_cells(page, 24, 32, 1, kBlockShown);
-            draw_cells(page, 16, 24, 1, kBlockLeaving);
-            break;
-        case 360:
-        case 728:
-        case 1096:
-            store<uint32_t>(page + kPageSlideFrames, kSlideLength);
-            store<float>(page + kPageSlideOffset, 0.0f);
-            break;
-        case 488:
-            draw_cells(page, 24, 32, 0, kBlockShown);
-            draw_moving_cells(page, 16, 24);
-            draw_cells(page, 8, 16, 1, kBlockLeaving);
-            break;
-        case 856:
-            draw_cells(page, 16, 24, 0, kBlockShown);
-            draw_moving_cells(page, 8, 16);
-            draw_cells(page, 0, 8, 1, kBlockLeaving);
-            break;
-        case 1224:
-            draw_cells(page, 8, 16, 0, kBlockShown);
-            draw_moving_cells(page, 0, 8);
-            break;
-        case 1464:
-            draw_cells(page, 0, 8, 0, kBlockShown);
-            call_game(kSpriteFree, kFrameLayer, kTopX, kTopY, kTopFrame);
-            call_game(kSpriteFree, kFrameLayer, kSideX, kSideY, kSideFrame);
-            break;
-        default:
-            break;
+            case 60: break;
+            case 120:
+                call_game(kSpriteAlloc, kFrameLayer, kTopX, kTopY, kTopFrame);
+                call_game(kSpriteAlloc, kFrameLayer, kSideX, kSideY, kSideFrame);
+                draw_cells(page, 24, 32, 1, kBlockShown);
+                draw_cells(page, 16, 24, 1, kBlockLeaving);
+                break;
+            case 360:
+            case 728:
+            case 1096:
+                store<uint32_t>(page + kPageSlideFrames, kSlideLength);
+                store<float>(page + kPageSlideOffset, 0.0f);
+                break;
+            case 488:
+                draw_cells(page, 24, 32, 0, kBlockShown);
+                draw_moving_cells(page, 16, 24);
+                draw_cells(page, 8, 16, 1, kBlockLeaving);
+                break;
+            case 856:
+                draw_cells(page, 16, 24, 0, kBlockShown);
+                draw_moving_cells(page, 8, 16);
+                draw_cells(page, 0, 8, 1, kBlockLeaving);
+                break;
+            case 1224:
+                draw_cells(page, 8, 16, 0, kBlockShown);
+                draw_moving_cells(page, 0, 8);
+                break;
+            case 1464:
+                draw_cells(page, 0, 8, 0, kBlockShown);
+                call_game(kSpriteFree, kFrameLayer, kTopX, kTopY, kTopFrame);
+                call_game(kSpriteFree, kFrameLayer, kSideX, kSideY, kSideFrame);
+                break;
+            default: break;
         }
 
         const int32_t slideLeft = static_cast<int32_t>(load<uint32_t>(page + kPageSlideFrames)) - 1;

@@ -32,84 +32,84 @@ constexpr uint32_t kSetActionSlot = 0x0C09CB96;        // player_set_action_slot
 constexpr uint32_t kFollowNeedsRetarget = 0x0C0A1C54;  // ai_follow_needs_retarget(record) -> int
 constexpr uint32_t kFollowTrackSampleTry = 0x0C0A267A; // ai_follow_track_sample_try(record) -> int
 constexpr uint32_t kNearestOutfieldInHalf = 0x0C0A27E8;  // team_nearest_outfield_in_half(side, &index, x, z) -> float
-constexpr uint32_t kSteerToPoint = 0x0C0A408E;         // ai_steer_to_point(record, mode, heading, x, z)
-constexpr uint32_t kStepPadLevel = 0x0C0A4154;         // player_step_pad_level(record)
+constexpr uint32_t kSteerToPoint = 0x0C0A408E;  // ai_steer_to_point(record, mode, heading, x, z)
+constexpr uint32_t kStepPadLevel = 0x0C0A4154;  // player_step_pad_level(record)
 constexpr uint32_t kScanNearestTwoSides = 0x0C0A43E6;  // player_scan_nearest_two_sides(record, reach)
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;         // player_set_target_pos(ai, mode, heading, x, z)
-constexpr uint32_t kShiftPosition = 0x0C0DADE4;        // player_shift_position(player, dx, dz)
-constexpr uint32_t kStartStateClip = 0x0C0E0234;       // player_start_state_clip(player)
-constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;        // math_polar_offset16(angle, &a, &b, a0, b0, radius)
-constexpr uint32_t kDrawCardFrame = 0x0C0EA27E;        // hud_draw_card_frame(side)
-constexpr uint32_t kDrawMinuteMarker = 0x0C0EA90C;     // hud_draw_minute_marker(marker, countdown)
-constexpr uint32_t kClearPlayerCard = 0x0C0EAA64;      // hud_clear_player_card()
-constexpr uint32_t kClassifyPoint = 0x0C100564;        // player_classify_point(record, x, z) -> flag
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;         // rand_float_abs() -> [0, 1]
+constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(ai, mode, heading, x, z)
+constexpr uint32_t kShiftPosition = 0x0C0DADE4;  // player_shift_position(player, dx, dz)
+constexpr uint32_t kStartStateClip = 0x0C0E0234;  // player_start_state_clip(player)
+constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;  // math_polar_offset16(angle, &a, &b, a0, b0, radius)
+constexpr uint32_t kDrawCardFrame = 0x0C0EA27E;  // hud_draw_card_frame(side)
+constexpr uint32_t kDrawMinuteMarker = 0x0C0EA90C;  // hud_draw_minute_marker(marker, countdown)
+constexpr uint32_t kClearPlayerCard = 0x0C0EAA64;  // hud_clear_player_card()
+constexpr uint32_t kClassifyPoint = 0x0C100564;  // player_classify_point(record, x, z) -> flag
+constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;  // rand_float_abs() -> [0, 1]
 
 // Saved r8..r13 (24), fr15, pr and macl (12), then 36 bytes of locals.
 constexpr uint32_t kFrameBytes = 24 + 12 + 36;
-constexpr uint32_t kLocalAimX = 0, kLocalAimZ = 4;       // floats: the aimed point (math_polar_offset16's results)
-constexpr uint32_t kLocalOwnNearest = 24;                // word: team_nearest_outfield_in_half's index, own side
-constexpr uint32_t kLocalOtherNearest = 28;              // word: the same for the other side
+constexpr uint32_t kLocalAimX = 0, kLocalAimZ = 4;  // floats: the aimed point (math_polar_offset16's results)
+constexpr uint32_t kLocalOwnNearest = 24;  // word: team_nearest_outfield_in_half's index, own side
+constexpr uint32_t kLocalOtherNearest = 28;  // word: the same for the other side
 
 // The state record handed in.
-constexpr uint32_t kRecordPlayer = 0;        // word: the player record
-constexpr uint32_t kRecordAi = 4;            // word: the player's AI record
-constexpr uint32_t kRecordFlag9 = 9;         // u8: cleared when the slot is dropped
-constexpr uint32_t kRecordActive = 10;       // s8: set to 1 on the first run; zero ends the step at once
-constexpr uint32_t kRecordPhase = 11;        // u8: 7 once set up
-constexpr uint32_t kRecordByte34 = 34;       // u8: cleared on entry unless the current action is of type 20
-constexpr uint32_t kRecordResult = 35;       // u8: the aim's classification (0..3)
-constexpr uint32_t kRecordAimed = 36;        // word: non-zero selects the aimed variant
-constexpr uint32_t kRecordDecided = 40;      // word: 1 once the step has decided
-constexpr uint32_t kRecordAimMode = 48;      // word: 0 undecided, 1 or 2
-constexpr uint32_t kRecordWord56 = 56;       // word: cleared when the slot is dropped
+constexpr uint32_t kRecordPlayer = 0;  // word: the player record
+constexpr uint32_t kRecordAi = 4;  // word: the player's AI record
+constexpr uint32_t kRecordFlag9 = 9;  // u8: cleared when the slot is dropped
+constexpr uint32_t kRecordActive = 10;  // s8: set to 1 on the first run; zero ends the step at once
+constexpr uint32_t kRecordPhase = 11;  // u8: 7 once set up
+constexpr uint32_t kRecordByte34 = 34;  // u8: cleared on entry unless the current action is of type 20
+constexpr uint32_t kRecordResult = 35;  // u8: the aim's classification (0..3)
+constexpr uint32_t kRecordAimed = 36;  // word: non-zero selects the aimed variant
+constexpr uint32_t kRecordDecided = 40;  // word: 1 once the step has decided
+constexpr uint32_t kRecordAimMode = 48;  // word: 0 undecided, 1 or 2
+constexpr uint32_t kRecordWord56 = 56;  // word: cleared when the slot is dropped
 constexpr uint32_t kRecordTrackFollowed = 61;  // u8: set to 1 when the event track sample is followed
 constexpr uint32_t kRecordClipPending = 62;  // s8: non-zero starts the player's state clip once
-constexpr uint32_t kRecordWord64 = 64;       // word: set to 1 with a decision, cleared when the slot is dropped
-constexpr uint32_t kRecordLevelState = 68;   // u8: player_step_pad_level's state (5 kept)
-constexpr uint32_t kRecordSpecialId = 81;    // s8: player_special_id_in_range's result
+constexpr uint32_t kRecordWord64 = 64;  // word: set to 1 with a decision, cleared when the slot is dropped
+constexpr uint32_t kRecordLevelState = 68;  // u8: player_step_pad_level's state (5 kept)
+constexpr uint32_t kRecordSpecialId = 81;  // s8: player_special_id_in_range's result
 constexpr uint32_t kRecordLevelA = 108, kRecordLevelB = 112;  // words: the two scanned levels
 constexpr uint32_t kRecordAimHeading = 116;  // word: the aim heading (the pad-driven level), 65536 = a full turn
-constexpr uint32_t kRecordCountdown = 120;   // u16: frames left for the pad
+constexpr uint32_t kRecordCountdown = 120;  // u16: frames left for the pad
 
 // The player record.
-constexpr uint32_t kPlayerId = 12;           // s8: the player's number
-constexpr uint32_t kPlayerSide = 14;         // s8: index of his side
-constexpr uint32_t kPlayerOtherSide = 15;    // s8: the opposing side's index
-constexpr uint32_t kPlayerAnimation = 68;    // s16
-constexpr uint32_t kPlayerFlags = 83;        // u8
+constexpr uint32_t kPlayerId = 12;  // s8: the player's number
+constexpr uint32_t kPlayerSide = 14;  // s8: index of his side
+constexpr uint32_t kPlayerOtherSide = 15;  // s8: the opposing side's index
+constexpr uint32_t kPlayerAnimation = 68;  // s16
+constexpr uint32_t kPlayerFlags = 83;  // u8
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 
 // The AI record.
-constexpr uint32_t kAiTargetHeading = 132;   // word
-constexpr uint32_t kAiFacing = 244;          // word: binary angle
-constexpr uint32_t kAiAction = 628;          // word: the current action record (u8 +16 type, u8 +17 kind)
-constexpr uint32_t kAiByte741 = 741;         // s8: non-zero (with an action of type 20) skips the set-up
-constexpr uint32_t kAiModeChar = 766;        // u8: 'M', 'P', 'R', 'S' ...; below 'K' drops the slot
-constexpr uint32_t kAiStateCode = 964;       // u8: the AI state chosen
+constexpr uint32_t kAiTargetHeading = 132;  // word
+constexpr uint32_t kAiFacing = 244;  // word: binary angle
+constexpr uint32_t kAiAction = 628;  // word: the current action record (u8 +16 type, u8 +17 kind)
+constexpr uint32_t kAiByte741 = 741;  // s8: non-zero (with an action of type 20) skips the set-up
+constexpr uint32_t kAiModeChar = 766;  // u8: 'M', 'P', 'R', 'S' ...; below 'K' drops the slot
+constexpr uint32_t kAiStateCode = 964;  // u8: the AI state chosen
 constexpr uint32_t kActionType = 16, kActionKind = 17;  // u8s of the action record
 
 // The team record.
-constexpr uint32_t kTeamHeadingRef = 88;     // s16: the heading the aim is compared with
-constexpr uint32_t kTeamMarker = 48;         // s8: the side's minute-marker index
-constexpr uint32_t kTeamLevel = 100;         // u16: the team's base level / heading
+constexpr uint32_t kTeamHeadingRef = 88;  // s16: the heading the aim is compared with
+constexpr uint32_t kTeamMarker = 48;  // s8: the side's minute-marker index
+constexpr uint32_t kTeamLevel = 100;  // u16: the team's base level / heading
 constexpr uint32_t kTeamMate = 852, kTeamMateAlt = 856;  // words: player numbers
 
 // The match context.
 constexpr uint32_t kCtxWorld = 4, kCtxState = 8, kCtxOptions = 12;
-constexpr uint32_t kCtxPadWord = 68;         // word: pad buttons, tested against the side's mask rows
-constexpr uint32_t kCtxTeams = 76;           // team record per side
-constexpr uint32_t kCtxSideLists = 92;       // pointer per side: its first word selects the mask row
-constexpr uint32_t kCtxPlayers = 196;        // player record per number
-constexpr uint32_t kWorldBall = 14488;       // word: the ball record (x +8, z +16)
+constexpr uint32_t kCtxPadWord = 68;  // word: pad buttons, tested against the side's mask rows
+constexpr uint32_t kCtxTeams = 76;  // team record per side
+constexpr uint32_t kCtxSideLists = 92;  // pointer per side: its first word selects the mask row
+constexpr uint32_t kCtxPlayers = 196;  // player record per number
+constexpr uint32_t kWorldBall = 14488;  // word: the ball record (x +8, z +16)
 constexpr uint32_t kBallX = 8, kBallZ = 16;
-constexpr uint32_t kStateOwner = 80;         // word: a player number
-constexpr uint32_t kStateClock = 96;         // s32
+constexpr uint32_t kStateOwner = 80;  // word: a player number
+constexpr uint32_t kStateClock = 96;  // s32
 constexpr uint32_t kOptionsSides = 36, kOptionsSideSize = 36;  // a 36-byte block per side
-constexpr uint32_t kSideTeamCode = 8;        // s8: the side's team code
-constexpr uint32_t kSidePadFlag = 24;        // s8: non-zero lets the pad aim
+constexpr uint32_t kSideTeamCode = 8;  // s8: the side's team code
+constexpr uint32_t kSidePadFlag = 24;  // s8: non-zero lets the pad aim
 
-constexpr uint32_t kPadMasks = 0x0C192EC8;   // 44-byte rows, one per value of a side's list word
+constexpr uint32_t kPadMasks = 0x0C192EC8;  // 44-byte rows, one per value of a side's list word
 constexpr uint32_t kPadMaskRow = 44;
 constexpr uint32_t kMaskModeOne = 8, kMaskModeTwo = 16;
 
@@ -121,21 +121,21 @@ constexpr uint8_t kStateAimed = 7;
 constexpr uint8_t kLevelKept = 5;
 constexpr int16_t kShiftAnimation = 691;
 constexpr int32_t kClockLimit = 600;
-constexpr uint32_t kTargetMode = 4;          // the mode both the target and the steering are given
+constexpr uint32_t kTargetMode = 4;  // the mode both the target and the steering are given
 constexpr uint32_t kTrackSlot = 6, kDroppedSlot = 0;
-constexpr uint32_t kClassifyFar = 0x80;      // player_classify_point's flag for the mate's position
+constexpr uint32_t kClassifyFar = 0x80;  // player_classify_point's flag for the mate's position
 
 constexpr uint32_t kCountdownCrowd = 120, kCountdownCard = 360, kCountdownKeep = 180;
 constexpr int32_t kFramesPerSecond = 60;
 
-constexpr float kShiftXMin = 0x1.a09998p+5f;   // 52.075 (0x42504CCC)
-constexpr float kShiftXMax = 0x1.a56666p+5f;   // 52.675 (0x4252B333)
-constexpr float kShiftZMin = 0x1.be1478p+1f;   // 3.485 (0x405F0A3C)
-constexpr float kShiftZMax = 0x1.0570a2p+2f;   // 4.085 (0x4082B851)
-constexpr float kShiftStep = 0x1.ccccccp-2f;   // 0.45 (0x3EE66666)
+constexpr float kShiftXMin = 0x1.a09998p+5f;  // 52.075 (0x42504CCC)
+constexpr float kShiftXMax = 0x1.a56666p+5f;  // 52.675 (0x4252B333)
+constexpr float kShiftZMin = 0x1.be1478p+1f;  // 3.485 (0x405F0A3C)
+constexpr float kShiftZMax = 0x1.0570a2p+2f;  // 4.085 (0x4082B851)
+constexpr float kShiftStep = 0x1.ccccccp-2f;  // 0.45 (0x3EE66666)
 constexpr float kMateClearance = 10.0f;
 constexpr float kAimRadius = 8.0f;
-constexpr float kRandomSpread = 8192.0f;       // (rand - 0.5) * 8192: +-4096, a sixteenth of a turn either way
+constexpr float kRandomSpread = 8192.0f;  // (rand - 0.5) * 8192: +-4096, a sixteenth of a turn either way
 
 uint32_t side_of(uint32_t player) { return signed_index(load<int8_t>(player + kPlayerSide)); }
 
@@ -162,12 +162,21 @@ bool pad_pressed(ContextPointer context, uint32_t player, uint32_t offset) {
 // 0x10). Codes outside 0..39 give 0.
 bool team_code_marked(int8_t code, uint32_t player) {
     switch (signed_index(code)) {
-    case 0: case 2: case 3: case 8: case 11: case 14: case 22: case 24: case 29: case 31: case 33: case 36: case 39:
-        return true;
-    case 37:
-        return (load<uint8_t>(player + kPlayerFlags) & 0x10) == 0;
-    default:
-        return false;
+        case 0:
+        case 2:
+        case 3:
+        case 8:
+        case 11:
+        case 14:
+        case 22:
+        case 24:
+        case 29:
+        case 31:
+        case 33:
+        case 36:
+        case 39: return true;
+        case 37: return (load<uint8_t>(player + kPlayerFlags) & 0x10) == 0;
+        default: return false;
     }
 }
 
@@ -208,8 +217,8 @@ void pick_aim(uint32_t record, uint32_t player, uint32_t team, ContextPointer co
             const float dz = load<float>(mate + kPlayerZ) - load<float>(player + kPlayerZ);
             const float dx = load<float>(mate + kPlayerX) - load<float>(player + kPlayerX);
             const int16_t heading = static_cast<int16_t>(context_angle(context, dx, dz));
-            const int16_t side = static_cast<int16_t>(static_cast<uint16_t>(heading) -
-                                                      load<int16_t>(team + kTeamHeadingRef));
+            const int16_t side =
+                static_cast<int16_t>(static_cast<uint16_t>(heading) - load<int16_t>(team + kTeamHeadingRef));
             store<uint32_t>(record + kRecordAimHeading,
                             load<uint32_t>(record + (side >= 0 ? kRecordLevelA : kRecordLevelB)));
             store<uint32_t>(record + kRecordAimMode, 2);
@@ -245,15 +254,16 @@ void follow_pad(uint32_t record, uint32_t player, uint32_t action, ContextPointe
         if (load<uint8_t>(action + kActionKind) != kActionKindPad) return;
 
         const uint32_t padWord = load<uint32_t>(context.address + kCtxPadWord);
-        const uint32_t row = kPadMasks + multiply_32(kPadMaskRow,
-                                                     load<uint32_t>(load<uint32_t>(context.address + kCtxSideLists +
-                                                                                   4 * side_of(player))));
-        const bool pressed = (load<uint32_t>(row + kMaskModeOne) & padWord) != 0 ||
-                             (load<uint32_t>(row + kMaskModeTwo) & padWord) != 0;
+        const uint32_t row =
+            kPadMasks +
+            multiply_32(kPadMaskRow,
+                        load<uint32_t>(load<uint32_t>(context.address + kCtxSideLists + 4 * side_of(player))));
+        const bool pressed =
+            (load<uint32_t>(row + kMaskModeOne) & padWord) != 0 || (load<uint32_t>(row + kMaskModeTwo) & padWord) != 0;
         if (pressed || load<int16_t>(record + kRecordCountdown) == 0) {
             // A press of the mode-one buttons, or the end of the countdown, gives mode 1; anything else mode 2.
-            const bool modeTwo = load<int16_t>(record + kRecordCountdown) != 0 &&
-                                 !pad_pressed(context, player, kMaskModeOne);
+            const bool modeTwo =
+                load<int16_t>(record + kRecordCountdown) != 0 && !pad_pressed(context, player, kMaskModeOne);
             store<uint32_t>(record + kRecordAimMode, modeTwo ? 2 : 1);
             store<uint32_t>(record + kRecordWord64, 1);
             store<uint16_t>(record + kRecordCountdown, 0);

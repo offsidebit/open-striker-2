@@ -1,5 +1,5 @@
 // The per-frame update of a player's AI record (the sub-record at +628 of the player's slot record, run by
-// player_refresh_slot_b with the owning player record): pair state, active entry and AI dispatch first, then the
+// player_refresh_slot_frame_update_pair with the owning player record): pair state, active entry and AI dispatch first, then the
 // state change and its follow-up steps, the position shift and the height profile of the current action, and
 // finally the hand-over to the next stage of the update (0C05D2BC) as a tail call.
 #include "abi.h"
@@ -11,46 +11,47 @@ namespace {
 
 constexpr uint32_t kRefreshPairState = 0x0C0698B0;   // ai_refresh_pair_state(record, owner)
 constexpr uint32_t kSelectActiveEntry = 0x0C07057C;  // ai_select_active_entry(record, owner)
-constexpr uint32_t kAiDispatch = 0x0C05DC4C;         // ai_player_attempt_dispatcher(record, owner): the per-player AI dispatcher
+constexpr uint32_t kAiDispatch =
+    0x0C05DC4C;         // ai_player_attempt_dispatcher(record, owner): the per-player AI dispatcher
 constexpr uint32_t kAnimStateUpdate = 0x0C0B8E38;    // player_anim_state_update(owner)
-constexpr uint32_t kTestFlags = 0x0C0E4C66;          // player_test_flags_0x18(owner): 1 when bit 10 is set without 11
+constexpr uint32_t kTestFlags = 0x0C0E4C66;  // player_test_flags_0x18(owner): 1 when bit 10 is set without 11
 constexpr uint32_t kRecordStateChange = 0x0C06A724;  // player_record_state_change(record, owner)
-constexpr uint32_t kRefreshFromEntry = 0x0C06A990;   // ai_refresh_from_entry(record, owner)
-constexpr uint32_t kResetToDefault = 0x0C06B038;     // player_reset_to_default(record, owner)
-constexpr uint32_t kStartFormationStep = 0x0C06A8F2; // ai_start_formation_step(record, owner)
+constexpr uint32_t kRefreshFromEntry = 0x0C06A990;  // ai_refresh_from_entry(record, owner)
+constexpr uint32_t kResetToDefault = 0x0C06B038;  // player_reset_to_default(record, owner)
+constexpr uint32_t kStartFormationStep = 0x0C06A8F2;  // ai_start_formation_step(record, owner)
 constexpr uint32_t kResetOnStateEntry = 0x0C070378;  // ai_reset_on_state_entry(record, owner, mode)
-constexpr uint32_t kShotReadyUpdate = 0x0C06CC44;    // ai_shot_ready_update(record, owner)
-constexpr uint32_t kContinueState = 0x0C06B4BC;      // ai_state_code_step(record, owner)
-constexpr uint32_t kShiftPosition = 0x0C0DADE4;      // player_shift_position(owner, dx, dz)
-constexpr uint32_t kNextStage = 0x0C05D2BC;          // (record, owner), reached by a tail jump
+constexpr uint32_t kShotReadyUpdate = 0x0C06CC44;  // ai_shot_ready_update(record, owner)
+constexpr uint32_t kContinueState = 0x0C06B4BC;  // ai_state_code_step(record, owner)
+constexpr uint32_t kShiftPosition = 0x0C0DADE4;  // player_shift_position(owner, dx, dz)
+constexpr uint32_t kNextStage = 0x0C05D2BC;  // (record, owner), reached by a tail jump
 
 // AI record.
-constexpr uint32_t kRecordDescriptor = 0;     // word: descriptor of the current action
-constexpr uint32_t kRecordLinked = 4;         // word: descriptor of the linked action
+constexpr uint32_t kRecordDescriptor = 0;  // word: descriptor of the current action
+constexpr uint32_t kRecordLinked = 4;  // word: descriptor of the linked action
 constexpr uint32_t kRecordHold = 42, kRecordForce = 43;  // signed bytes: 1 forces the state change
-constexpr uint32_t kRecordHistory = 92;       // 16 bytes: copy of the shift block of the previous frame
+constexpr uint32_t kRecordHistory = 92;  // 16 bytes: copy of the shift block of the previous frame
 constexpr uint32_t kRecordPaired = 112, kRecordActive = 113;  // signed bytes
-constexpr uint32_t kRecordPeakHeight = 168;   // float: height reached at the action's peak
-constexpr uint32_t kRecordLinkedFlag = 208;   // byte: 1 while the record follows its linked descriptor
-constexpr uint32_t kRecordCountdown = 224;    // word: counts down to 0
-constexpr uint32_t kRecordShift = 232;        // 16 bytes from here: the shift (dx, dz) and two more words
+constexpr uint32_t kRecordPeakHeight = 168;  // float: height reached at the action's peak
+constexpr uint32_t kRecordLinkedFlag = 208;  // byte: 1 while the record follows its linked descriptor
+constexpr uint32_t kRecordCountdown = 224;  // word: counts down to 0
+constexpr uint32_t kRecordShift = 232;  // 16 bytes from here: the shift (dx, dz) and two more words
 constexpr uint32_t kRecordShiftZ = 236;
 constexpr int32_t kResetModeEntry = 2;
 
 // Descriptor.
-constexpr uint32_t kDescriptorKind = 24;       // byte
-constexpr uint32_t kDescriptorFlags = 25;      // byte: bit 0 - the action has a height profile
-constexpr uint32_t kDescriptorPeak = 116;      // float: action clock at the peak
-constexpr uint32_t kDescriptorRiseStart = 152; // float: action clock where the rise starts
-constexpr uint32_t kDescriptorFallEnd = 156;   // float: action clock where the fall ends
+constexpr uint32_t kDescriptorKind = 24;  // byte
+constexpr uint32_t kDescriptorFlags = 25;  // byte: bit 0 - the action has a height profile
+constexpr uint32_t kDescriptorPeak = 116;  // float: action clock at the peak
+constexpr uint32_t kDescriptorRiseStart = 152;  // float: action clock where the rise starts
+constexpr uint32_t kDescriptorFallEnd = 156;  // float: action clock where the fall ends
 
 // Owner (player) record.
-constexpr uint32_t kOwnerFlags = 24;          // word: bit 8 forces the state change when the flag test holds
-constexpr uint32_t kOwnerY = 1140;            // float: height
-constexpr uint32_t kOwnerClock = 1184;        // float: position along the current action
-constexpr uint32_t kOwnerTeam = 0xD00;        // word: team record
-constexpr uint32_t kTeamAnimated = 480;       // word: non-zero runs the animation state update
-constexpr uint32_t kTeamKind = 236;           // byte: kind of the descriptor the record follows, or 0
+constexpr uint32_t kOwnerFlags = 24;  // word: bit 8 forces the state change when the flag test holds
+constexpr uint32_t kOwnerY = 1140;  // float: height
+constexpr uint32_t kOwnerClock = 1184;  // float: position along the current action
+constexpr uint32_t kOwnerTeam = 0xD00;  // word: team record
+constexpr uint32_t kTeamAnimated = 480;  // word: non-zero runs the animation state update
+constexpr uint32_t kTeamKind = 236;  // byte: kind of the descriptor the record follows, or 0
 
 constexpr uint32_t kShiftBlockSize = 16;
 
@@ -68,8 +69,8 @@ void frame_update(uint32_t record, uint32_t owner) {
 
         bool changeState = load<int8_t>(record + kRecordHold) == 1 || load<int8_t>(record + kRecordForce) == 1;
         if (!changeState && call_game<int32_t>(kTestFlags, owner) == 1) {
-            changeState = load<uint8_t>(record + kRecordLinkedFlag) == 1 ||
-                          ((load<uint32_t>(owner + kOwnerFlags) >> 8) & 1) == 1;
+            changeState =
+                load<uint8_t>(record + kRecordLinkedFlag) == 1 || ((load<uint32_t>(owner + kOwnerFlags) >> 8) & 1) == 1;
         }
         if (changeState) {
             call_game<void>(kRecordStateChange, record, owner);

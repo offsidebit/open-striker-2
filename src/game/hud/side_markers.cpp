@@ -14,7 +14,7 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kScreenOriginY = 0x0C12251A;     // engine_word_0c362308_get()
+constexpr uint32_t kScreenOriginY = 0x0C12251A;     // gd_status_second_word_get()
 constexpr uint32_t kLayerSetRow = 0x0C122E6A;       // sprite_layer_set_words(layer, a, b, c, [stack] y)
 constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame): sprite or 0
 constexpr uint32_t kStateKeys = 0x0C17ADBE;         // 3 bytes per slot state
@@ -101,8 +101,8 @@ void draw_side_marker(ContextPointer context, uint32_t level, uint32_t sideArgum
     }
     x += kPanelX;
     const uint32_t markerY = kMarkerY + static_cast<uint32_t>(origin_y());
-    mark_sprite(call_game<uint32_t>(kSpriteLayerAlloc, static_cast<uint8_t>(load<int8_t>(frame[0])), x, markerY,
-                                    markerFrame));
+    mark_sprite(
+        call_game<uint32_t>(kSpriteLayerAlloc, static_cast<uint8_t>(load<int8_t>(frame[0])), x, markerY, markerFrame));
 }
 
 // hud_draw_marker_pair @0C09B3B4: two marker sprites side by side on layer 0 in the panel of `side` (x = 48 * side

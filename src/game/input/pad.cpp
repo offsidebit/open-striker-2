@@ -8,7 +8,6 @@
 namespace vs2::game::input {
 namespace {
 
-
 // pad_fill_status
 constexpr uint32_t kPadModeFlag = 0x0C1B24EC;  // word: selects the default markers
 constexpr uint32_t kPadStatusTag = 0x0C12A614;        // word stored at +36 of every cleared status
@@ -128,8 +127,8 @@ void refresh_port_summaries() {
     constexpr int32_t kCapsUnknown = -2;
     constexpr uint32_t kSavedBytes = 32;  // seven registers and the return address
     // Analog fields: {capability bit, slot halfword, summary halfword}.
-    constexpr uint32_t kAnalogFields[][3] = {{0x00020000, 26, 24}, {0x00010000, 24, 26},
-                                             {0x00040000, 28, 28}, {0x00080000, 30, 30}};
+    constexpr uint32_t kAnalogFields[][3] = {
+        {0x00020000, 26, 24}, {0x00010000, 24, 26}, {0x00040000, 28, 28}, {0x00080000, 30, 30}};
     GuestFrame frame(kSavedBytes);
     uint32_t summary_address = kSummaries;
     for (int32_t port = 0; port < kPorts; ++port, summary_address += kSummaryStride) {

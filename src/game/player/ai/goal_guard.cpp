@@ -190,70 +190,69 @@ void ai_choose_actor_slot(uint32_t actor, ContextPointer context) {
             return load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldFlag14680) != 0 ? 3 : 4;
         };
         switch (load<uint8_t>(actor + kActorMode11)) {
-        case 0:
-            if (load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchHold) == 1) {
-                slot = 3;
-            } else if (load<int8_t>(actor + kActorFlag10) != 0 ||
-                       call_game<int32_t>(kTargetWinsRace, actor, opponent_target(ctx, player, kPlayerSide), 1) != 0 ||
-                       call_game<int32_t>(kTargetWinsRace, actor, opponent_target(ctx, player, kPlayerOtherSide), 1) !=
-                           0) {
-                slot = 0;
-            } else {
-                call_game<void>(kPickTargetPoint, player);
-                const uint32_t heading = load<uint32_t>(movement + kMoveHeading);
-                const float z = load<float>(movement + kMovePointZ);
-                const float x = load<float>(movement + kMovePointX);
-                call_game<void>(kSetTargetPos, movement, 4, heading, x, z);
-                store<uint8_t>(actor + kActorLatch, 0);
-                slot = 7;
-            }
-            break;
-        case 1:
-            slot = 5;
-            break;
-        case 2:
-            slot = load<uint8_t>(actor + kActorFlag80) == 1 ? 1 : other_choice();
-            break;
-        case 3: {
-            const int32_t sideNumber = load<int8_t>(player + kPlayerSideNumber);
-            const int32_t side = load<int8_t>(player + kPlayerSide);
-            if (load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide) == sideNumber) {
-                slot = 7;
-            } else if (load<int32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldControlSide) == side ||
-                       count_reached()) {
-                slot = 0;
-            } else {
-                slot = 2;
-            }
-            break;
-        }
-        case 4:
-        case 5:
-        case 6:
-            if (load<uint8_t>(actor + kActorMode11) == 4) {
-                const uint32_t world = load<uint32_t>(ctx + kContextWorld);
-                const int32_t otherSide = load<int8_t>(player + kPlayerOtherSide);
-                if (load<int32_t>(world + kWorldControlSide) == otherSide &&
-                    kDriftBand > std::fabs(load<float>(world + kWorldDrift))) {
-                    const uint32_t ball = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall);
-                    store<uint32_t>(frame[0], ball);
-                    const float ballZ = load<float>(ball + kBallZ);
-                    const bool bothNegative = 0.0f > ballZ && 0.0f > load<float>(world + kWorldDrift);
-                    const bool bothPositive = !bothNegative && ballZ > 0.0f && load<float>(world + kWorldDrift) > 0.0f;
-                    if (bothNegative || bothPositive) store<uint8_t>(actor + kActorDriftFlag, 1);
+            case 0:
+                if (load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchHold) == 1) {
+                    slot = 3;
+                } else if (load<int8_t>(actor + kActorFlag10) != 0 ||
+                           call_game<int32_t>(kTargetWinsRace, actor, opponent_target(ctx, player, kPlayerSide), 1) !=
+                               0 ||
+                           call_game<int32_t>(kTargetWinsRace, actor, opponent_target(ctx, player, kPlayerOtherSide),
+                                              1) != 0) {
+                    slot = 0;
+                } else {
+                    call_game<void>(kPickTargetPoint, player);
+                    const uint32_t heading = load<uint32_t>(movement + kMoveHeading);
+                    const float z = load<float>(movement + kMovePointZ);
+                    const float x = load<float>(movement + kMovePointX);
+                    call_game<void>(kSetTargetPos, movement, 4, heading, x, z);
+                    store<uint8_t>(actor + kActorLatch, 0);
+                    slot = 7;
                 }
+                break;
+            case 1: slot = 5; break;
+            case 2: slot = load<uint8_t>(actor + kActorFlag80) == 1 ? 1 : other_choice(); break;
+            case 3: {
+                const int32_t sideNumber = load<int8_t>(player + kPlayerSideNumber);
+                const int32_t side = load<int8_t>(player + kPlayerSide);
+                if (load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide) == sideNumber) {
+                    slot = 7;
+                } else if (load<int32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldControlSide) == side ||
+                           count_reached()) {
+                    slot = 0;
+                } else {
+                    slot = 2;
+                }
+                break;
             }
-            slot = count_reached() ? 0 : other_choice();
-            break;
-        default: {
-            const uint32_t world = load<uint32_t>(ctx + kContextWorld);
-            if (load<uint32_t>(world + kWorldStop) != 0) break;
-            const uint32_t stamp = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldStamp);
-            const bool unchanged = load<uint32_t>(actor + kActorStamp) == stamp;
-            if (unchanged && (load<uint8_t>(actor + kActorSlot) == 6 || load<uint8_t>(actor + kActorSlot) == 7)) break;
-            slot = 4;
-            break;
-        }
+            case 4:
+            case 5:
+            case 6:
+                if (load<uint8_t>(actor + kActorMode11) == 4) {
+                    const uint32_t world = load<uint32_t>(ctx + kContextWorld);
+                    const int32_t otherSide = load<int8_t>(player + kPlayerOtherSide);
+                    if (load<int32_t>(world + kWorldControlSide) == otherSide &&
+                        kDriftBand > std::fabs(load<float>(world + kWorldDrift))) {
+                        const uint32_t ball = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall);
+                        store<uint32_t>(frame[0], ball);
+                        const float ballZ = load<float>(ball + kBallZ);
+                        const bool bothNegative = 0.0f > ballZ && 0.0f > load<float>(world + kWorldDrift);
+                        const bool bothPositive =
+                            !bothNegative && ballZ > 0.0f && load<float>(world + kWorldDrift) > 0.0f;
+                        if (bothNegative || bothPositive) store<uint8_t>(actor + kActorDriftFlag, 1);
+                    }
+                }
+                slot = count_reached() ? 0 : other_choice();
+                break;
+            default: {
+                const uint32_t world = load<uint32_t>(ctx + kContextWorld);
+                if (load<uint32_t>(world + kWorldStop) != 0) break;
+                const uint32_t stamp = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldStamp);
+                const bool unchanged = load<uint32_t>(actor + kActorStamp) == stamp;
+                if (unchanged && (load<uint8_t>(actor + kActorSlot) == 6 || load<uint8_t>(actor + kActorSlot) == 7))
+                    break;
+                slot = 4;
+                break;
+            }
         }
     }
     if (slot != kKeep) tail_call_game<void>(kSetSlot, actor, slot);

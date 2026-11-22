@@ -110,35 +110,36 @@ void record_state_change(uint32_t record, uint32_t player, ContextPointer contex
     store<float>(player + kPlayerScaleA, 1.0f);
     store<uint8_t>(record + kRecordCount, 0);
     for (const uint32_t offset : kResetBytes) store<uint8_t>(record + offset, 0);
-    store<float>(player + kPlayerEvaluation,
-                 call_game<float>(kEvaluate, ai, load<uint32_t>(record + kRecordEntry)));
+    store<float>(player + kPlayerEvaluation, call_game<float>(kEvaluate, ai, load<uint32_t>(record + kRecordEntry)));
 
     switch (load<uint8_t>(record + kRecordKind)) {
-    case 10:
-        if (load<uint32_t>(load<uint32_t>(record + kRecordEntry)) == kEntryCode) {
-            store<int32_t>(load<uint32_t>(context.address + kContextState) + kStateSlotA, kNoSlot);
-            store<int32_t>(load<uint32_t>(context.address + kContextState) + kStateSlotB, kNoSlot);
-        }
-        break;
-    case 56: case 55: case 34: case 70:
-        if (call_game<int32_t>(kTestFlags, player) == 1) {
-            store<uint8_t>(ai + kAiFlag, 0);
-            if (load<int8_t>(record + kRecordPair) == 1) store<uint8_t>(record + kRecordPair, 0);
-            store<uint8_t>(record + kRecordPair + 1, 0);
-        }
-        break;
-    case 15:
-        store<uint8_t>(record + kRecordByte133, 0);
-        break;
-    case 77: case 78:
-        store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) & kFlagsClearBit0);
-        break;
-    case 5: case 12: case 59: case 60:
-        store<uint8_t>(record + kRecordByte125, 0);
-        store<uint8_t>(record + kRecordByte126, 0);
-        break;
-    default:
-        break;
+        case 10:
+            if (load<uint32_t>(load<uint32_t>(record + kRecordEntry)) == kEntryCode) {
+                store<int32_t>(load<uint32_t>(context.address + kContextState) + kStateSlotA, kNoSlot);
+                store<int32_t>(load<uint32_t>(context.address + kContextState) + kStateSlotB, kNoSlot);
+            }
+            break;
+        case 56:
+        case 55:
+        case 34:
+        case 70:
+            if (call_game<int32_t>(kTestFlags, player) == 1) {
+                store<uint8_t>(ai + kAiFlag, 0);
+                if (load<int8_t>(record + kRecordPair) == 1) store<uint8_t>(record + kRecordPair, 0);
+                store<uint8_t>(record + kRecordPair + 1, 0);
+            }
+            break;
+        case 15: store<uint8_t>(record + kRecordByte133, 0); break;
+        case 77:
+        case 78: store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) & kFlagsClearBit0); break;
+        case 5:
+        case 12:
+        case 59:
+        case 60:
+            store<uint8_t>(record + kRecordByte125, 0);
+            store<uint8_t>(record + kRecordByte126, 0);
+            break;
+        default: break;
     }
 
     if ((load<uint32_t>(player + kPlayerFlags) & kFlagsBothSet) == kFlagsBothSet)

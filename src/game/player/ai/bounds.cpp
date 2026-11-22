@@ -23,9 +23,7 @@ constexpr uint32_t kBoundD = 16;                // word
 constexpr uint32_t kBoundE = 20;                // float
 
 // |value| as 16 bits, the way the original takes it (negative values are negated first).
-uint32_t magnitude16(int32_t value) {
-    return static_cast<uint32_t>(value >= 0 ? value : -value) & 0xFFFF;
-}
+uint32_t magnitude16(int32_t value) { return static_cast<uint32_t>(value >= 0 ? value : -value) & 0xFFFF; }
 
 }  // namespace
 
@@ -72,8 +70,8 @@ void bounds_by_type(uint32_t player, uint32_t /*unused*/, uint32_t bounds) {
     const float second = static_cast<float>(static_cast<int32_t>(magnitude16(secondBound))) * ratio;
     if (second > first) {
         const int32_t value = load<int32_t>(bounds + kBoundA);
-        const uint32_t scaled = value >= 0 ? (static_cast<uint32_t>(value) & 0xFFFF)
-                                           : 0u - (static_cast<uint32_t>(-value) & 0xFFFF);
+        const uint32_t scaled =
+            value >= 0 ? (static_cast<uint32_t>(value) & 0xFFFF) : 0u - (static_cast<uint32_t>(-value) & 0xFFFF);
         const float quotient = static_cast<float>(static_cast<int32_t>(scaled)) / ratio;
         store<uint32_t>(bounds + kBoundB, op_ftrc(quotient));
     }

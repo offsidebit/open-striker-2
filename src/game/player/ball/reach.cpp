@@ -24,8 +24,9 @@ constexpr uint32_t kWorldBallNow = 0x3898, kWorldBallBefore = 0x389C;  // pointe
 constexpr uint32_t kWorldFlag = 0x3958;                                // s8 flag
 constexpr uint32_t kSampleX = 8, kSampleZ = 16, kSampleValue = 20;     // floats of a ball sample
 
-constexpr uint32_t kSegmentsCross = 0x0C109C4A;  // math_segments_cross(ax, az, bx, bz, cx, cz, dx, dz) -> 1 when crossing
-constexpr uint32_t kListScanA = 0x0C0E51EA;      // player_list_scan_a(slot) -> first byte of the event entry
+constexpr uint32_t kSegmentsCross =
+    0x0C109C4A;  // math_segments_cross(ax, az, bx, bz, cx, cz, dx, dz) -> 1 when crossing
+constexpr uint32_t kListScanA = 0x0C0E51EA;      // player_list_a_first_byte(slot) -> first byte of the event entry
 constexpr uint32_t kMotionGate = 0x0C062E94;     // ai_heading_window_check(owner + 0x274, player) -> 0 when blocked
 
 }  // namespace
@@ -124,10 +125,19 @@ int32_t may_go_for_ball(uint32_t player, ContextPointer context) {
 
     const uint32_t objectKind = kind();
     switch (objectKind) {
-    case 45: case 46: case 47: case 51: case 52: case 53: case 27: case 28: case 50: case 54: case 61: case 62:
-        return 1;
-    default:
-        break;
+        case 45:
+        case 46:
+        case 47:
+        case 51:
+        case 52:
+        case 53:
+        case 27:
+        case 28:
+        case 50:
+        case 54:
+        case 61:
+        case 62: return 1;
+        default: break;
     }
     const auto owner_distance = [&]() { return load<float>(owner + kOwnerDistance); };
     // The thresholds shared by the "crossed" and "reaching" outcomes.

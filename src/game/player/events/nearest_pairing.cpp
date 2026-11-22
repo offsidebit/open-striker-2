@@ -73,8 +73,8 @@ uint32_t team_player_point(uint32_t team, uint32_t slot, ContextPointer context)
 // nor taken; that player's point is moved one unit from the claimer toward the first team's target point, the old
 // point is kept in +456/+460 and the slot becomes taken.
 void player_pair_nearest_players(uint32_t scan, ContextPointer context) {
-    SavedCalleeSavedFloats saved_floats;   // the original keeps fr12..fr15 saved around its constants
-    GuestFrame frame(196);                 // 6 registers, 4 floats and the return address, plus 152 bytes of locals
+    SavedCalleeSavedFloats saved_floats;  // the original keeps fr12..fr15 saved around its constants
+    GuestFrame frame(196);  // 6 registers, 4 floats and the return address, plus 152 bytes of locals
     const uint32_t first_team =
         load<uint32_t>(context.address + kContextTeams + 4 * load<uint8_t>(scan + kScanFirstTeam));
     const uint32_t second_team =
@@ -152,9 +152,9 @@ void player_pair_nearest_players(uint32_t scan, ContextPointer context) {
         const int32_t best = load<int8_t>(frame[kLocalBest]);
         if (best == kNoPlayer) continue;
 
-        const int32_t angle = static_cast<int16_t>(call_game<int32_t>(
-            angle_routine, load<float>(first_team + kTeamTargetA) - load<float>(frame[kLocalA]),
-            load<float>(first_team + kTeamTargetB) - load<float>(frame[kLocalB])));
+        const int32_t angle = static_cast<int16_t>(
+            call_game<int32_t>(angle_routine, load<float>(first_team + kTeamTargetA) - load<float>(frame[kLocalA]),
+                               load<float>(first_team + kTeamTargetB) - load<float>(frame[kLocalB])));
         call_game<void>(kPolarOffset16, static_cast<uint32_t>(angle) & 0xFFFF, frame[kLocalA], frame[kLocalB],
                         load<float>(frame[kLocalA]), load<float>(frame[kLocalB]), kStep);
 

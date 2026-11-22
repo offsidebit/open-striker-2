@@ -16,8 +16,8 @@ namespace {
 constexpr uint32_t kTanU16 = 0x0C027970;              // math_tan_u16(angle) -> float
 constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;       // math_polar_offset16(angle, &x, &z, x, z, radius)
 constexpr uint32_t kActionEventOffset = 0x0C0F2A02;   // player_action_event_offset(scan, action, &x, &z)
-constexpr uint32_t kMoveRoleToPoint = 0x0C0F43B6;     // player_copy_vel_from_track(scan, point, role) -> player index
-constexpr uint32_t kReassignBlocked = 0x0C0F54A6;     // team_reassign_blocked_slots(scan, team, count, players*)
+constexpr uint32_t kMoveRoleToPoint = 0x0C0F43B6;  // player_copy_vel_from_track(scan, point, role) -> player index
+constexpr uint32_t kReassignBlocked = 0x0C0F54A6;  // team_reassign_blocked_slots(scan, team, count, players*)
 
 // The formation tables of the wall: 13 rows of 9 role bytes each, one table per side flag of the team (see
 // kTeamSideFlag). Bytes 0 and 1 are the roles of a two-player wall, bytes 3, 2, 4, 5 and 6 those of the five spots
@@ -25,82 +25,82 @@ constexpr uint32_t kReassignBlocked = 0x0C0F54A6;     // team_reassign_blocked_s
 constexpr uint32_t kWallRolesFlagClear = 0x0C16E0A8;
 constexpr uint32_t kWallRolesFlagSet = 0x0C16E11D;
 constexpr uint32_t kWallRoleRowSize = 9;
-constexpr uint32_t kRowTwoPlayerWall = 0;   // two bytes
+constexpr uint32_t kRowTwoPlayerWall = 0;  // two bytes
 constexpr uint32_t kRowWideWall[] = {3, 2, 4, 5, 6};
 constexpr uint32_t kRowExtraRoles[] = {7, 8};
 
 // Fields of the match context (r14).
-constexpr uint32_t kContextTeams = 76;     // words: team records
+constexpr uint32_t kContextTeams = 76;  // words: team records
 constexpr uint32_t kContextPlayers = 196;  // words: player records
 
 // Fields of the scan record.
-constexpr uint32_t kScanDefendingTeam = 9;     // u8: index into the context's teams
-constexpr uint32_t kScanBallX = 28, kScanBallZ = 32;   // floats: the spot of the kick
-constexpr uint32_t kScanGoalDistance = 44;     // float: distance from the spot to the attacking team's target
-constexpr uint32_t kScanWallHalfWidth = 48;    // float
-constexpr uint32_t kScanWallX = 52, kScanWallZ = 56;   // floats: centre of the wall
-constexpr uint32_t kScanWallHeading = 68;      // s16: direction from the defended goal to the ball
-constexpr uint32_t kScanPointX = 148;          // floats, one per wall spot
-constexpr uint32_t kScanPointZ = 192;          // floats, one per wall spot
-constexpr uint32_t kScanSlotAction = 236;      // words, one per team slot: action code given to that slot
-constexpr uint32_t kScanSlotLocked = 280;      // words, one per team slot: 1 = keeps its place
-constexpr uint32_t kScanWallEndSlot = 335;     // s8: team slot of one end player of the wall, -2 = none
+constexpr uint32_t kScanDefendingTeam = 9;  // u8: index into the context's teams
+constexpr uint32_t kScanBallX = 28, kScanBallZ = 32;  // floats: the spot of the kick
+constexpr uint32_t kScanGoalDistance = 44;  // float: distance from the spot to the attacking team's target
+constexpr uint32_t kScanWallHalfWidth = 48;  // float
+constexpr uint32_t kScanWallX = 52, kScanWallZ = 56;  // floats: centre of the wall
+constexpr uint32_t kScanWallHeading = 68;  // s16: direction from the defended goal to the ball
+constexpr uint32_t kScanPointX = 148;  // floats, one per wall spot
+constexpr uint32_t kScanPointZ = 192;  // floats, one per wall spot
+constexpr uint32_t kScanSlotAction = 236;  // words, one per team slot: action code given to that slot
+constexpr uint32_t kScanSlotLocked = 280;  // words, one per team slot: 1 = keeps its place
+constexpr uint32_t kScanWallEndSlot = 335;  // s8: team slot of one end player of the wall, -2 = none
 
 // Fields of the defending team's record.
-constexpr uint32_t kTeamIndex = 0;             // s8: its own index, passed to team_reassign_blocked_slots
-constexpr uint32_t kTeamPlayers = 4;           // words: player index of each slot
-constexpr uint32_t kTeamFirstOutfield = 8;     // word: player index of slot 1
-constexpr uint32_t kTeamLastPlayer = 44;       // word: player index of slot 10
-constexpr uint32_t kTeamSideFlag = 58;         // s8 at +58 (positive z) and +59 (otherwise)
-constexpr uint32_t kTeamState = 60;            // s8 at +60 (wall beyond the line depth) and +61 (otherwise)
-constexpr uint32_t kTeamDepthScale = 72;       // float
-constexpr uint32_t kTeamDepthBase = 76;        // float
-constexpr uint32_t kTeamWallRow = 284;         // s8: row of the wall formation tables
-constexpr uint32_t kTeamRoleSlot = 347;        // s8 per role: the team slot that plays it
-constexpr uint32_t kTeamGoalX = 744, kTeamGoalZ = 748;   // floats: the goal the team defends
+constexpr uint32_t kTeamIndex = 0;  // s8: its own index, passed to team_reassign_blocked_slots
+constexpr uint32_t kTeamPlayers = 4;  // words: player index of each slot
+constexpr uint32_t kTeamFirstOutfield = 8;  // word: player index of slot 1
+constexpr uint32_t kTeamLastPlayer = 44;  // word: player index of slot 10
+constexpr uint32_t kTeamSideFlag = 58;  // s8 at +58 (positive z) and +59 (otherwise)
+constexpr uint32_t kTeamState = 60;  // s8 at +60 (wall beyond the line depth) and +61 (otherwise)
+constexpr uint32_t kTeamDepthScale = 72;  // float
+constexpr uint32_t kTeamDepthBase = 76;  // float
+constexpr uint32_t kTeamWallRow = 284;  // s8: row of the wall formation tables
+constexpr uint32_t kTeamRoleSlot = 347;  // s8 per role: the team slot that plays it
+constexpr uint32_t kTeamGoalX = 744, kTeamGoalZ = 748;  // floats: the goal the team defends
 
 // Fields of a player record and of its point record.
-constexpr uint32_t kPlayerTeamSlot = 13;       // s8
-constexpr uint32_t kPlayerPoint = 3328;        // word: the point record
-constexpr uint32_t kPointTeamSlot = 8;         // word
-constexpr uint32_t kPointBlocked = 15;         // s8: 1 = the player cannot be used
-constexpr uint32_t kPointX = 464, kPointZ = 468;   // floats
+constexpr uint32_t kPlayerTeamSlot = 13;  // s8
+constexpr uint32_t kPlayerPoint = 3328;  // word: the point record
+constexpr uint32_t kPointTeamSlot = 8;  // word
+constexpr uint32_t kPointBlocked = 15;  // s8: 1 = the player cannot be used
+constexpr uint32_t kPointX = 464, kPointZ = 468;  // floats
 
 // The original's frame: the offsets after its prologue. Several words serve two purposes, one per part of the
 // function. The rewrite writes every word where the original does, loop counters included.
-constexpr uint32_t kLocalCounter = 0;          // word: loop counter; 2 (the number of extra roles) in the last part
-constexpr uint32_t kLocalFlagSet = 4;          // word: the side flag was set (1) or clear (0); then a loop counter
-constexpr uint32_t kLocalParity = 8;           // word: which side of the wall a wide spot is on; then an address
-constexpr uint32_t kLocalRoleRow = 12;         // word: address of the formation row; then an address
-constexpr uint32_t kLocalPolarX = 16, kLocalPolarZ = 20;   // floats: results of math_polar_offset16
-constexpr uint32_t kLocalFlagClear = 24;       // word: the side flag was clear; then the extra role being resolved
-constexpr uint32_t kLocalPickedAddress = 28;   // word: address of kLocalPicked
-constexpr uint32_t kLocalWallAddress = 32;     // word: address of kLocalWallPlayers
-constexpr uint32_t kLocalBestPlayer = 36;      // word: nearest free player found, -2 = none
-constexpr uint32_t kLocalActionZ = 40;         // 2 floats: target points of the actions 8 and 7
-constexpr uint32_t kLocalActionX = 48;         // 2 floats
-constexpr uint32_t kLocalPicked = 56;          // 2 words: players settled for the actions, -2 = not yet
-constexpr uint32_t kLocalActionPlayer = 64;    // 2 words: player index chosen for each action
-constexpr uint32_t kLocalSpotUsed = 72;        // 5 bytes: wide spot taken; then its index in kLocalWallPlayers
-constexpr uint32_t kLocalActionPoint = 72;     // 2 words (later): point record of each action's first choice
-constexpr uint32_t kLocalWallPlayers = 80;     // 5 words: player indices of the wall
-constexpr uint32_t kLocalWallPoints = 100;     // 5 words: their point records
-constexpr uint32_t kLocalAngles = 120;         // 2 words: directions to the posts, then the two wall directions
+constexpr uint32_t kLocalCounter = 0;  // word: loop counter; 2 (the number of extra roles) in the last part
+constexpr uint32_t kLocalFlagSet = 4;  // word: the side flag was set (1) or clear (0); then a loop counter
+constexpr uint32_t kLocalParity = 8;  // word: which side of the wall a wide spot is on; then an address
+constexpr uint32_t kLocalRoleRow = 12;  // word: address of the formation row; then an address
+constexpr uint32_t kLocalPolarX = 16, kLocalPolarZ = 20;  // floats: results of math_polar_offset16
+constexpr uint32_t kLocalFlagClear = 24;  // word: the side flag was clear; then the extra role being resolved
+constexpr uint32_t kLocalPickedAddress = 28;  // word: address of kLocalPicked
+constexpr uint32_t kLocalWallAddress = 32;  // word: address of kLocalWallPlayers
+constexpr uint32_t kLocalBestPlayer = 36;  // word: nearest free player found, -2 = none
+constexpr uint32_t kLocalActionZ = 40;  // 2 floats: target points of the actions 8 and 7
+constexpr uint32_t kLocalActionX = 48;  // 2 floats
+constexpr uint32_t kLocalPicked = 56;  // 2 words: players settled for the actions, -2 = not yet
+constexpr uint32_t kLocalActionPlayer = 64;  // 2 words: player index chosen for each action
+constexpr uint32_t kLocalSpotUsed = 72;  // 5 bytes: wide spot taken; then its index in kLocalWallPlayers
+constexpr uint32_t kLocalActionPoint = 72;  // 2 words (later): point record of each action's first choice
+constexpr uint32_t kLocalWallPlayers = 80;  // 5 words: player indices of the wall
+constexpr uint32_t kLocalWallPoints = 100;  // 5 words: their point records
+constexpr uint32_t kLocalAngles = 120;  // 2 words: directions to the posts, then the two wall directions
 
 constexpr float kMaxWallDistance = 70.0f;
-constexpr float kWallDistance = 9.15f;                   // game value 9.15 (0x41126666)
-constexpr float kPostZ = 0x1.e47aep+1f;                  // game value 3.785 (0x40723D70)
-constexpr float kNegativePostZ = -0x1.e47aep+1f;         // game value -3.785 (0xC0723D70)
-constexpr float kWideWallHalfWidth = 0.76f;              // 0x3F428F5C: beyond it the wall gets up to five players
-constexpr float kPlayerSpacing = 0.76f;                  // 0x3F428F5C
-constexpr float kHalfSpacing = 0.38f;                    // 0x3EC28F5C
-constexpr float kMinusHalfSpacing = -0.38f;              // 0xBEC28F5C
+constexpr float kWallDistance = 9.15f;  // game value 9.15 (0x41126666)
+constexpr float kPostZ = 0x1.e47aep+1f;  // game value 3.785 (0x40723D70)
+constexpr float kNegativePostZ = -0x1.e47aep+1f;  // game value -3.785 (0xC0723D70)
+constexpr float kWideWallHalfWidth = 0.76f;  // 0x3F428F5C: beyond it the wall gets up to five players
+constexpr float kPlayerSpacing = 0.76f;  // 0x3F428F5C
+constexpr float kHalfSpacing = 0.38f;  // 0x3EC28F5C
+constexpr float kMinusHalfSpacing = -0.38f;  // 0xBEC28F5C
 constexpr float kNearGoalTwoPlayers = 35.0f;
 constexpr float kNearGoalWide = 30.0f;
 constexpr float kDepthScaleFactor = 5.0f;
-constexpr float kDepthBaseFactor = 0x1.208f5cp+5f;       // game value 36.07 (0x421047AE)
+constexpr float kDepthBaseFactor = 0x1.208f5cp+5f;  // game value 36.07 (0x421047AE)
 constexpr float kNoDistance = 500.0f;
-constexpr float kTinySquared = 0x1.ad7f28p-24f;          // game value 9.9999994e-08 (0x33D6BF94)
+constexpr float kTinySquared = 0x1.ad7f28p-24f;  // game value 9.9999994e-08 (0x33D6BF94)
 constexpr uint32_t kHalfTurn = 32768, kQuarterTurn = 16383, kThreeQuarterTurn = 49153;
 constexpr uint32_t kTwoPlayerWall = 2, kWideWallSpots = 5, kExtraRoles = 2;
 constexpr int32_t kExtraActions[] = {8, 7};
@@ -183,8 +183,7 @@ void measure_wall(const Wall& wall) {
     }
     store<uint32_t>(wall.local(kLocalAngles + 4), static_cast<uint16_t>(toOtherPost));
 
-    const int32_t spread =
-        static_cast<int16_t>(wall.load_local(kLocalAngles + 4) - wall.load_local(kLocalAngles));
+    const int32_t spread = static_cast<int16_t>(wall.load_local(kLocalAngles + 4) - wall.load_local(kLocalAngles));
     // |tan| * 9.15: the tangent is taken a second time for the value kept.
     float halfWidth;
     if (0.0f > half_angle_tangent(spread) * kWallDistance) {
@@ -224,8 +223,8 @@ void choose_end_of_two(const Wall& wall) {
     const uint32_t first = wall.load_local(kLocalWallPoints);
     const bool firstFurther = load<float>(first + kPointZ) > load<float>(second + kPointZ);
     const int8_t pointSide = team_pair_byte(wall.team, kTeamSideFlag, firstFurther);
-    const uint32_t chosen = pointSide == wallSide ? wall.load_local(kLocalWallPoints)
-                                                  : wall.load_local(kLocalWallPoints + 4);
+    const uint32_t chosen =
+        pointSide == wallSide ? wall.load_local(kLocalWallPoints) : wall.load_local(kLocalWallPoints + 4);
     store<uint8_t>(wall.scan + kScanWallEndSlot, static_cast<uint8_t>(load<uint32_t>(chosen + kPointTeamSlot)));
 }
 
@@ -245,7 +244,7 @@ int32_t build_two_player_wall(const Wall& wall, uint32_t row) {
 
     wall.store_local(kLocalCounter, wall.local(kLocalWallPlayers));
     {
-        PushedWords pushed{wall.local(kLocalWallPlayers)};   // kept across the call by the original
+        PushedWords pushed{wall.local(kLocalWallPlayers)};  // kept across the call by the original
         wall.store_local(kLocalWallPlayers, move_role_to_point(wall, 0, row, kRowTwoPlayerWall));
     }
     wall.store_local(kLocalWallPlayers + 4, move_role_to_point(wall, 1, row, kRowTwoPlayerWall + 1));
@@ -329,7 +328,7 @@ int32_t build_wide_wall(const Wall& wall, uint32_t row, bool flagSet) {
         store<uint8_t>(wall.local(kLocalSpotUsed) + spot, static_cast<uint8_t>(count));
         uint32_t player;
         {
-            PushedWords pushed{entry};   // the original keeps the list entry's address pushed across the call
+            PushedWords pushed{entry};  // the original keeps the list entry's address pushed across the call
             player = move_role_to_point(wall, static_cast<int32_t>(spot), row, kRowWideWall[spot]);
         }
         ++count;
@@ -411,8 +410,8 @@ void find_replacement(const Wall& wall, uint32_t role, int32_t wallCount) {
 // The player for extra role `role`: its first choice, unless blocked, already picked or in the wall.
 void settle_extra_role(const Wall& wall, uint32_t role, int32_t wallCount) {
     const uint32_t chosen = wall.local(kLocalActionPlayer + 4 * role);
-    bool used = listed(wall.local(kLocalPicked), static_cast<int32_t>(wall.load_local(kLocalCounter)),
-                       load<uint32_t>(chosen));
+    bool used =
+        listed(wall.local(kLocalPicked), static_cast<int32_t>(wall.load_local(kLocalCounter)), load<uint32_t>(chosen));
     if (wallCount > 0 && listed(wall.local(kLocalWallPlayers), wallCount, load<uint32_t>(chosen))) used = true;
     const uint32_t point = wall.load_local(kLocalActionPoint + 4 * role);
     if (load<int8_t>(point + kPointBlocked) == kBlocked || used) find_replacement(wall, role, wallCount);
@@ -464,7 +463,7 @@ void assign_extra_defenders(const Wall& wall, int32_t wallCount) {
 // defenders are only assigned when the team's state byte (+60 when the wall lies beyond 5 * depth scale + 36.07 *
 // depth base, else +61) is 3. What the side flags (+58/+59), the state and the actions 8 and 7 mean is not known.
 void set_piece_form_wall(uint32_t scan, ContextPointer context) {
-    GuestFrame frame(168);   // 6 registers, 3 floats and pr, plus 128 bytes of locals
+    GuestFrame frame(168);  // 6 registers, 3 floats and pr, plus 128 bytes of locals
     const uint32_t team =
         load<uint32_t>(context.address + kContextTeams + 4 * load<uint8_t>(scan + kScanDefendingTeam));
     const Wall wall{scan, team, context, frame};

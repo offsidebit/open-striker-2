@@ -17,7 +17,7 @@ namespace {
 constexpr uint32_t kSettings = 0x0C2DB4B4;
 constexpr uint32_t kSaveBlock = 0x0C2DBD9C;
 
-constexpr uint32_t kModeSetting = 0x0C1130EE;  // match_mode_setting_a() -> the setting of the current match mode
+constexpr uint32_t kModeSetting = 0x0C1130EE;  // match_mode_setting_column3() -> the setting of the current match mode
 constexpr uint32_t kUpdateRecord = 0x0C1117F2; // save_update_record(port)
 
 // One bit field written by the pack: the settings byte at `source` (masked, shifted right by `shift`) goes into
@@ -32,7 +32,7 @@ struct PackedField {
 
 // In the original's order (some words receive fields from several groups).
 constexpr PackedField kFieldsBeforeMode[] = {
-    {19, 3, 0, 0, 0x1E02},  {22, 63, 0, 16, 0x0006}, {26, 63, 0, 16, 0x0606}, {30, 63, 0, 16, 0x1206},
+    {19, 3, 0, 0, 0x1E02},   {22, 63, 0, 16, 0x0006}, {26, 63, 0, 16, 0x0606}, {30, 63, 0, 16, 0x1206},
     {34, 63, 0, 16, 0x0C06}, {42, 63, 0, 16, 0x1806}, {23, 63, 0, 20, 0x0C06}, {31, 63, 0, 20, 0x0606},
     {27, 63, 0, 24, 0x0306}, {35, 63, 0, 20, 0x0006}, {43, 63, 0, 20, 0x1206}, {21, 63, 3, 12, 0x1303},
     {29, 63, 0, 12, 0x1603}, {33, 63, 0, 12, 0x1C03}, {41, 63, 0, 12, 0x1903}, {24, 7, 0, 24, 0x0003},
@@ -41,11 +41,11 @@ constexpr PackedField kFieldsBeforeMode[] = {
 constexpr uint32_t kModeWord = 24, kModePacked = 0x0E03;
 constexpr uint8_t kModeMask = 7;
 constexpr PackedField kFieldsAfterMode[] = {
-    {0, 7, 0, 24, 0x0903},   {18, 3, 0, 24, 0x0C02},  {2, 7, 0, 0, 0x0003},    {3, 7, 0, 0, 0x0303},
-    {4, 7, 0, 0, 0x0603},    {5, 7, 0, 0, 0x0903},    {6, 7, 0, 0, 0x0C03},    {7, 7, 0, 0, 0x0F03},
-    {8, 7, 0, 0, 0x1503},    {9, 7, 0, 0, 0x1203},    {10, 7, 0, 0, 0x1803},   {11, 7, 0, 0, 0x1B03},
-    {12, 7, 0, 12, 0x0603},  {13, 7, 0, 12, 0x0903},  {14, 7, 0, 8, 0x1A03},   {15, 7, 0, 8, 0x1D03},
-    {16, 7, 0, 12, 0x0003},  {17, 7, 0, 12, 0x0303},  {45, 127, 0, 8, 0x0C07}, {46, 127, 0, 8, 0x1307},
+    {0, 7, 0, 24, 0x0903},    {18, 3, 0, 24, 0x0C02}, {2, 7, 0, 0, 0x0003},    {3, 7, 0, 0, 0x0303},
+    {4, 7, 0, 0, 0x0603},     {5, 7, 0, 0, 0x0903},   {6, 7, 0, 0, 0x0C03},    {7, 7, 0, 0, 0x0F03},
+    {8, 7, 0, 0, 0x1503},     {9, 7, 0, 0, 0x1203},   {10, 7, 0, 0, 0x1803},   {11, 7, 0, 0, 0x1B03},
+    {12, 7, 0, 12, 0x0603},   {13, 7, 0, 12, 0x0903}, {14, 7, 0, 8, 0x1A03},   {15, 7, 0, 8, 0x1D03},
+    {16, 7, 0, 12, 0x0003},   {17, 7, 0, 12, 0x0303}, {45, 127, 0, 8, 0x0C07}, {46, 127, 0, 8, 0x1307},
     {47, 127, 0, 12, 0x0C07},
 };
 constexpr uint32_t kWideSource = 48, kWideWord = 8, kWidePacked = 0x000C;  // 12-bit word

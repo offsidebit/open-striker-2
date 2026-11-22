@@ -148,8 +148,10 @@ int32_t ta_queue_frame_lists() {
             close_list(list, words(list));
             if (!record_peak_and_check_overflow(list, words(list))) continue;
             for (uint32_t other = 0; other < kListCount; ++other) {
-                if (skipped(other)) store<uint32_t>(words(other).length, 0);
-                else reset_list(other, words(other), header);
+                if (skipped(other))
+                    store<uint32_t>(words(other).length, 0);
+                else
+                    reset_list(other, words(other), header);
             }
             call_game(kOverflowCallback, kOverflowKind);
             break;
@@ -174,8 +176,10 @@ int32_t ta_queue_frame_lists() {
             if (!list_enabled(list)) store<uint32_t>(words(list).length, 0);
             if (!list_enabled(list) || !record_peak_and_check_overflow(list, words(list))) continue;
             for (uint32_t other = 0; other < kListCount; ++other) {
-                if (list_enabled(other)) reset_list(other, words(other), header);
-                else store<uint32_t>(words(other).length, 0);
+                if (list_enabled(other))
+                    reset_list(other, words(other), header);
+                else
+                    store<uint32_t>(words(other).length, 0);
             }
             call_game(kOverflowCallback, kOverflowKind);
             break;

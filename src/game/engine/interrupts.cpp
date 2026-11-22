@@ -11,17 +11,7 @@
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kImaskShift = 4, kImaskBits = 0xF0;
 constexpr uint32_t kAllMasked = 15, kTimerLevel = 14;
-
-uint32_t interrupt_mask() { return (get_sr(&g_cpu) >> kImaskShift) & 15; }
-
-// Returns the new SR (several originals leave it in r0).
-uint32_t set_interrupt_mask(uint32_t level) {
-    const uint32_t sr = (get_sr(&g_cpu) & ~kImaskBits) | (level & 15) << kImaskShift;
-    set_sr(&g_cpu, sr);
-    return sr;
-}
 
 }  // namespace
 
@@ -50,20 +40,15 @@ void sys_set_cache_mode(uint32_t mode) {
     constexpr uint32_t kInvalidateBoth = 0x808;    // OCI | ICI
     GuestFrame frame(24);   // r11..r14, return address and the saved mode
     const uint32_t savedSr = get_sr(&g_cpu);
-    set_sr(&g_cpu, savedSr | kImaskBits);
+    set_sr(&g_cpu, savedSr | kInterruptMaskBits);
     const uint32_t current = load<uint32_t>(kCacheControl);
     if (current & kInstructionCacheOn) call_game(kInvalidateArrays, kInstructionArrays);
     switch (current & kOperandCacheBits) {
-    case kCopyBack:
-    case kCopyBackAlt:
-        call_game(kInvalidateArrays, kOperandArraysCopyBack);
-        break;
-    case kWriteThrough:
-    case kWriteThroughAlt:
-        call_game(kInvalidateArrays, kOperandArraysWriteThrough);
-        break;
-    default:
-        break;
+        case kCopyBack:
+        case kCopyBackAlt: call_game(kInvalidateArrays, kOperandArraysCopyBack); break;
+        case kWriteThrough:
+        case kWriteThroughAlt: call_game(kInvalidateArrays, kOperandArraysWriteThrough); break;
+        default: break;
     }
     store<uint32_t>(kCacheControl, kInvalidateBoth);
     store<uint32_t>(kCacheControl, mode);
@@ -76,7 +61,7 @@ void sys_set_cache_mode(uint32_t mode) {
 uint32_t irq_vector_swap(uint32_t code, uint32_t handler) {
     constexpr uint32_t kTableOffset = 0x200, kFirstCode = 0x200, kCodeStepShift = 3;
     const uint32_t savedSr = get_sr(&g_cpu);
-    set_sr(&g_cpu, savedSr | kImaskBits);
+    set_sr(&g_cpu, savedSr | kInterruptMaskBits);
     const uint32_t slot = g_cpu.vbr + ((code - kFirstCode) >> kCodeStepShift) + kTableOffset;
     const uint32_t previous = load<uint32_t>(slot);
     store<uint32_t>(slot, handler);

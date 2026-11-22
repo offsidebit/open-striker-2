@@ -36,9 +36,7 @@ uint32_t team_record(ContextPointer context, uint32_t team_index) {
     return MatchContext(context).team(static_cast<int32_t>(team_index & 0xFF));
 }
 
-bool world_flag_set(ContextPointer context) {
-    return load<int8_t>(MatchContext(context).world() + kWorldFlag) == 1;
-}
+bool world_flag_set(ContextPointer context) { return load<int8_t>(MatchContext(context).world() + kWorldFlag) == 1; }
 
 // Queues the given player's state event: its AI's pending state when there is one, otherwise state 9 when the world
 // flag is set, otherwise the default state.
@@ -87,8 +85,7 @@ void team_queue_lead_events(uint32_t team_index, ContextPointer context) {
         if (world_flag_set(context)) {
             tail_call_game<void>(kEnqueueEvent9, static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)));
         } else {
-            tail_call_game<void>(kQueue2Push, static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)),
-                                 kDefaultState);
+            tail_call_game<void>(kQueue2Push, static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)), kDefaultState);
         }
         return;
     }

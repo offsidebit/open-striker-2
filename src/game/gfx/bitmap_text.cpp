@@ -26,8 +26,8 @@ void bitmap_draw_text(uint32_t buffer, uint32_t text, uint32_t x, uint32_t y) {
     call_game(kExpandRows, second_page != 0 ? kSecondPageOffset : kFirstPageOffset, frame[kImageAt]);
     const uint32_t first_char = frame[kTableAt] + second_page;
     for (int32_t i = 0; i < kMaxChars; ++i) {
-        const int32_t glyph = static_cast<int32_t>(load<uint8_t>(text + static_cast<uint32_t>(i))) -
-                              load<int8_t>(first_char);
+        const int32_t glyph =
+            static_cast<int32_t>(load<uint8_t>(text + static_cast<uint32_t>(i))) - load<int8_t>(first_char);
         if (glyph < 0) return;
         const int32_t glyph_column = game_mod(glyph, kGlyphsPerRow) * kGlyphWidth;
         const int32_t first_row = game_div(glyph, kGlyphsPerRow) * kGlyphRowPitch + 1;

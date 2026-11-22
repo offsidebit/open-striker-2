@@ -92,8 +92,8 @@ int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t o
     call_game<void>(kPolarOffset, facing, frame[kLocalRayX], frame[kLocalRayZ], load<float>(player + kPlayerX),
                     load<float>(player + kPlayerZ), kRayLength);
     const float lineZ = load<float>(frame[kLocalCrossZ]);
-    if (call_game<uint32_t>(kSegmentIntersection, frame[kLocalCrossX], frame[kLocalCrossZ], areaStartX, lineZ,
-                            areaEndX, lineZ, load<float>(player + kPlayerX), load<float>(player + kPlayerZ),
+    if (call_game<uint32_t>(kSegmentIntersection, frame[kLocalCrossX], frame[kLocalCrossZ], areaStartX, lineZ, areaEndX,
+                            lineZ, load<float>(player + kPlayerX), load<float>(player + kPlayerZ),
                             load<float>(frame[kLocalRayX]), load<float>(frame[kLocalRayZ])) == 0) {
         return 0;
     }

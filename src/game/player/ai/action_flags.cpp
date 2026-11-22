@@ -55,35 +55,46 @@ void ai_action_flags(uint32_t record, uint32_t player, uint32_t flags, ContextPo
     const auto team_is = [&](int8_t team) { return load<int8_t>(player + kPlayerTeamIndex) == team; };
 
     switch (load<uint32_t>(load<uint32_t>(record + kRecordAction))) {
-    case 23: {
-        if (load<uint8_t>(load<uint32_t>(context.address + kContextMode) + kModeByte) != kModeTested) return;
-        const uint32_t number = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateNumber);
-        if (static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber))) != number) return;
-        if (!blend_holds()) set(kFlagTwo);
-        return;
-    }
-    case 625: case 628: case 570: case 572: {
-        if (!blend_holds()) set(kFlagTwo);
-        const int16_t anim = load<int16_t>(player + kPlayerAnim);
-        if (anim == kAnimA || anim == kAnimB) set(kFlagFour);
-        return;
-    }
-    case 573:
-        set(kFlagFour);
-        return;
-    case 906: case 551:
-        if (team_is(0)) set(kFlagTwo);
-        return;
-    case 574:
-        if (((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0) set(kFlagTwo);
-        return;
-    case 606: case 487: case 562: case 575: case 576: case 560: case 561: case 581: case 563: case 564: case 566:
-    case 636:
-        set(kFlagFour);
-        if (team_is(1)) set(kFlagTwo);
-        return;
-    default:
-        return;
+        case 23: {
+            if (load<uint8_t>(load<uint32_t>(context.address + kContextMode) + kModeByte) != kModeTested) return;
+            const uint32_t number = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateNumber);
+            if (static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber))) != number) return;
+            if (!blend_holds()) set(kFlagTwo);
+            return;
+        }
+        case 625:
+        case 628:
+        case 570:
+        case 572: {
+            if (!blend_holds()) set(kFlagTwo);
+            const int16_t anim = load<int16_t>(player + kPlayerAnim);
+            if (anim == kAnimA || anim == kAnimB) set(kFlagFour);
+            return;
+        }
+        case 573: set(kFlagFour); return;
+        case 906:
+        case 551:
+            if (team_is(0)) set(kFlagTwo);
+            return;
+        case 574:
+            if (((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0) set(kFlagTwo);
+            return;
+        case 606:
+        case 487:
+        case 562:
+        case 575:
+        case 576:
+        case 560:
+        case 561:
+        case 581:
+        case 563:
+        case 564:
+        case 566:
+        case 636:
+            set(kFlagFour);
+            if (team_is(1)) set(kFlagTwo);
+            return;
+        default: return;
     }
 }
 

@@ -209,8 +209,8 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
                 // The slot is loaded from the part's own entry, not from the reference.
                 const uint32_t loadEntry = table + static_cast<uint32_t>(texture) * kTableEntryBytes;
                 loadedOne = true;
-                result |= call_game<int32_t>(kLoadSlot, loadEntry, slotIndex,
-                                             load<uint32_t>(loadEntry + kEntryLoadArgument));
+                result |=
+                    call_game<int32_t>(kLoadSlot, loadEntry, slotIndex, load<uint32_t>(loadEntry + kEntryLoadArgument));
                 call_game(kClearSlot, slotIndex);
                 store<int32_t>(slot + kSlotOwner, slotIndex);
             }

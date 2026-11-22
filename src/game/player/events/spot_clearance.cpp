@@ -100,8 +100,8 @@ void set_piece_clear_spot_area(uint32_t event, ContextPointer context) {
             if (load<uint8_t>(event + kEventMode) == kModeNarrow) {
                 const float z = load<float>(frame[kLocalZ]);
                 if (kNarrowBand > (0.0f > z ? -z : z))
-                    store<float>(frame[kLocalX], clamp(load<float>(frame[kLocalX]), -kNarrowHalfLength,
-                                                       kNarrowHalfLength));
+                    store<float>(frame[kLocalX],
+                                 clamp(load<float>(frame[kLocalX]), -kNarrowHalfLength, kNarrowHalfLength));
             }
 
             const float dx = load<float>(event + kEventSpotX) - load<float>(frame[kLocalX]);
@@ -112,8 +112,7 @@ void set_piece_clear_spot_area(uint32_t event, ContextPointer context) {
                 if (load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockState) == kClockStateFixed) {
                     // The next fixed position of the player's side; both tables advance.
                     const uint32_t position =
-                        side == static_cast<int32_t>(load<uint8_t>(event + kEventTeam)) ? eventPosition
-                                                                                         : otherPosition;
+                        side == static_cast<int32_t>(load<uint8_t>(event + kEventTeam)) ? eventPosition : otherPosition;
                     store<float>(frame[kLocalX], load<float>(position) * load<float>(eventTeam + kTeamSign));
                     store<float>(frame[kLocalZ], load<float>(position + 4) * load<float>(eventTeam + kTeamSign));
                     otherPosition += kPositionSize;

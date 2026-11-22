@@ -19,7 +19,7 @@ constexpr uint32_t kPlayerValueX = 1136;    // float
 constexpr uint32_t kPlayerValueZ = 1144;    // float
 constexpr uint32_t kOwnerTarget = 500;      // word: slot of the player the owner targets, -2 for none
 constexpr int32_t kNoTarget = -2;
-constexpr uint32_t kCtxModeRecord = 52;     // word: record with the match mode (s16 at +16) and the frame counter (+32)
+constexpr uint32_t kCtxModeRecord = 52;  // word: record with the match mode (s16 at +16) and the frame counter (+32)
 constexpr uint32_t kModeValue = 16, kModeFrame = 32;
 
 }  // namespace
@@ -30,7 +30,7 @@ constexpr uint32_t kModeValue = 16, kModeFrame = 32;
 void answer_handover(uint32_t player, ContextPointer context) {
     constexpr int32_t kModeHandover = 16;
     constexpr int32_t kFrameLimit = 540;
-    constexpr uint32_t kOwnerState = 484;       // word: state code, 6 and 7 are the handover states
+    constexpr uint32_t kOwnerState = 484;  // word: state code, 6 and 7 are the handover states
     constexpr uint32_t kBlockEvenA = 0x0C139C40, kBlockOddA = 0x0C139C20;  // used when the flag is clear
     constexpr uint32_t kBlockEvenB = 0x0C139DE0, kBlockOddB = 0x0C139D10;  // used when the flag is set
     constexpr uint32_t kValueA = 13, kValueB = 15;
@@ -73,8 +73,8 @@ void answer_handover(uint32_t player, ContextPointer context) {
 // 0x0C1398A0, code 6) for its owner and nudges the owner's point (+512/+516) a few units from its own, clearing +520
 // and recording the active slot at +504.
 void request_close_to_active(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kStateActive = 176;      // word in the match state: slot of the active player, -2 for none
-    constexpr uint32_t kCtxPhaseRecord = 28;    // word: record whose byte +204 is a phase code
+    constexpr uint32_t kStateActive = 176;  // word in the match state: slot of the active player, -2 for none
+    constexpr uint32_t kCtxPhaseRecord = 28;  // word: record whose byte +204 is a phase code
     constexpr uint32_t kPhaseByte = 204;
     constexpr uint32_t kOwnerPointX = 512, kOwnerPointZ = 516, kOwnerPointY = 520, kOwnerActive = 504;
     constexpr uint8_t kPhaseSkipped = 10;
@@ -89,8 +89,8 @@ void request_close_to_active(uint32_t player, ContextPointer context) {
     const MatchContext ctx(context);
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
     const uint32_t state = ctx.state();
-    const uint32_t activeOwner = load<uint32_t>(ctx.player(static_cast<int32_t>(load<uint32_t>(state + kStateActive))) +
-                                                kPlayerOwner);
+    const uint32_t activeOwner =
+        load<uint32_t>(ctx.player(static_cast<int32_t>(load<uint32_t>(state + kStateActive))) + kPlayerOwner);
     if (load<uint8_t>(load<uint32_t>(context.address + kCtxPhaseRecord) + kPhaseByte) == kPhaseSkipped) return;
     if (static_cast<int32_t>(load<uint32_t>(state + kStateActive)) == kNoTarget) return;
     const int8_t side = load<int8_t>(player + kPlayerSide);

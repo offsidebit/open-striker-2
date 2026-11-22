@@ -54,9 +54,8 @@ void sys_run_vblank_callbacks() {
     constexpr uint32_t kStartFrameDma = 0x0C03096A;     // maple_dma_start_frame
     constexpr uint32_t kCallbackTable = 0x0C1B19D8;
     constexpr uint32_t kCallbackCount = 32;
-    constexpr uint32_t kImaskBits = 0xF0;
     GuestFrame frame(24);   // r10..r14 and pr
-    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kImaskBits) | kImaskBits);
+    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | kInterruptMaskBits);
     if (load<uint32_t>(kFrameInFlight) != 0) {
         store<uint32_t>(kFrameInFlight, 0);
         store<uint32_t>(kFramesSkipped, load<uint32_t>(kFramesSkipped) + 1);

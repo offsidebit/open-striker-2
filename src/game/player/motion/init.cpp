@@ -144,6 +144,6 @@ void init_state_b(uint32_t player, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C07725A, player_init_state_a, game::player::init_state_a)
-VS2_GAME_FUNCTION(0x0C077CA4, player_init_state_b, game::player::init_state_b)
+VS2_GAME_FUNCTION(0x0C07725A, player_init_state_two_param_sets, game::player::init_state_a)
+VS2_GAME_FUNCTION(0x0C077CA4, player_init_state_from_slot_record, game::player::init_state_b)
 VS2_GAME_FUNCTION(0x0C077F18, player_init_motion_state, game::player::init_motion_state)

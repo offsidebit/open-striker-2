@@ -94,10 +94,10 @@ void put_icon(int32_t icon, uint32_t side) {
         put_block(bitmap, 0, special.top, special.right, special.bottom, special.screenStep * sideX, 0);
     };
     switch (icon) {
-    case 37: put_special(kIcon37); return;
-    case 38: put_special(kIcon38); return;
-    case 39: put_special(kIcon39); return;
-    default: break;
+        case 37: put_special(kIcon37); return;
+        case 38: put_special(kIcon38); return;
+        case 39: put_special(kIcon39); return;
+        default: break;
     }
     const uint32_t cell = game_umod(static_cast<uint32_t>(icon), kIconsPerBitmap);
     const int32_t left = static_cast<int32_t>(game_umod(cell, kIconSheetWidth)) * kIconWidth;
@@ -126,8 +126,8 @@ void match_vmu_banner_digits(uint32_t frame, ContextPointer context) {
         const uint32_t record = load<uint32_t>(context.address + kCtxScoreRecord);
         const uint32_t entry = record + kSideEntries + kSideEntryBytes * side;
         int32_t icon = load<int8_t>(entry + kEntryIcon);
-        const uint32_t score = load<uint8_t>(entry + kEntryScore) > kMaxScore ? kMaxScore
-                                                                               : load<uint8_t>(entry + kEntryScore);
+        const uint32_t score =
+            load<uint8_t>(entry + kEntryScore) > kMaxScore ? kMaxScore : load<uint8_t>(entry + kEntryScore);
         if (load<uint8_t>(load<uint32_t>(context.address + kCtxScoreRecord) + kRecordMarkedSide) == side) {
             icon = load<uint32_t>(kAlternateIcon) != 0 ? 39 : 38;
         }
@@ -138,9 +138,8 @@ void match_vmu_banner_digits(uint32_t frame, ContextPointer context) {
         const bool twoDigits = score >= 10;
         if (load<int8_t>(kScoringSide) != sideX) {
             if (twoDigits) {
-                put_digit(kSmallDigits, tens, 28 * sideX + 2, [&] {
-                    put_digit(kSmallDigits, units, 28 * sideX + 10, noop);
-                });
+                put_digit(kSmallDigits, tens, 28 * sideX + 2,
+                          [&] { put_digit(kSmallDigits, units, 28 * sideX + 10, noop); });
             } else {
                 put_digit(kSmallDigits, units, 26 * sideX + 7, noop);
             }
@@ -148,9 +147,7 @@ void match_vmu_banner_digits(uint32_t frame, ContextPointer context) {
         }
 
         if (twoDigits) {
-            put_digit(kLargeDigits, tens, 30 * sideX, [&] {
-                put_digit(kLargeDigits, units, 30 * sideX + 9, noop);
-            });
+            put_digit(kLargeDigits, tens, 30 * sideX, [&] { put_digit(kLargeDigits, units, 30 * sideX + 9, noop); });
             frame = game_umod(frame, 20);
             if (frame >= 12) continue;
             const uint32_t mode = frame & 3;

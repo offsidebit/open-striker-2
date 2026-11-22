@@ -10,11 +10,11 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kOffsetTable = 0x0C192634;     // 8-byte rows {x, z}: the offset at clock value 1..30
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;     // math_polar_offset16(angle, &out_x, &out_z, base_x, base_z, radius)
+constexpr uint32_t kPolarOffset = 0x0C0E4EF8;  // math_polar_offset16(angle, &out_x, &out_z, base_x, base_z, radius)
 
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
-constexpr uint32_t kPlayerClock = 1184;           // float
-constexpr uint32_t kPlayerHeading = 44;           // word
+constexpr uint32_t kPlayerClock = 1184;  // float
+constexpr uint32_t kPlayerHeading = 44;  // word
 
 }  // namespace
 
@@ -28,7 +28,7 @@ void blend_offset(uint32_t anchor, uint32_t placed, uint32_t reverse, ContextPoi
     constexpr float kClockMin = 1.0f;
     constexpr float kRampStart = 19.0f;
     constexpr float kRampLength = 18.0f;
-    constexpr float kRampShift = 0x1.999998p-2f;    // game value 0.399999976 (0x3ECCCCCC)
+    constexpr float kRampShift = 0x1.999998p-2f;  // game value 0.399999976 (0x3ECCCCCC)
     constexpr float kCoincident = 0x1.ad7f28p-24f;  // game value 9.99999994e-08
 
     GuestFrame frame(40);  // three saved registers, four saved floats, the return address and two output floats
@@ -38,16 +38,16 @@ void blend_offset(uint32_t anchor, uint32_t placed, uint32_t reverse, ContextPoi
 
     const uint32_t row = kOffsetTable + 8 * static_cast<uint32_t>(op_ftrc(clock) - 1);
     const float row_b = load<float>(row + 4);
-    const float row_a = kRampStart > clock ? load<float>(row) - clock * kRampShift / kRampLength
-                                           : load<float>(row) + -kRampShift;
+    const float row_a =
+        kRampStart > clock ? load<float>(row) - clock * kRampShift / kRampLength : load<float>(row) + -kRampShift;
     const float squared = (0.0f - row_a) * (0.0f - row_a) + (0.0f - row_b) * (0.0f - row_b);
     const float length = kCoincident > squared ? 0.0f : std::sqrt(squared);
 
     const uint32_t angle_routine = load<uint32_t>(context.address);
     const int32_t routine_angle = static_cast<int16_t>(call_game<int32_t>(angle_routine, row_b, row_a));
     const uint32_t heading = load<uint32_t>(anchor + kPlayerHeading);
-    const uint32_t angle = reverse != 0 ? heading - static_cast<uint32_t>(routine_angle)
-                                        : heading + static_cast<uint32_t>(routine_angle);
+    const uint32_t angle =
+        reverse != 0 ? heading - static_cast<uint32_t>(routine_angle) : heading + static_cast<uint32_t>(routine_angle);
     call_game<void>(kPolarOffset, angle & 0xFFFF, frame[0], frame[4], load<float>(anchor + kPlayerX),
                     load<float>(anchor + kPlayerZ), length);
 

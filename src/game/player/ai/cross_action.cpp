@@ -81,9 +81,7 @@ int32_t evaluate_cross(uint32_t step, uint32_t player, ContextPointer context) {
         return call_game<int32_t>(kAnyInCone, player, side, heading, inner, outer, width) != 0;
     };
     const auto current_heading = [&] { return load<uint32_t>(step + kStepHeading); };
-    const auto world_override = [&] {
-        return load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldConeOverride);
-    };
+    const auto world_override = [&] { return load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldConeOverride); };
 
     const uint32_t entryHeading = load<uint32_t>(step + kStepHeading);  // kept when both turn headings are occupied
     const uint32_t ownSide = side_record(kPlayerSide);

@@ -35,8 +35,7 @@ uint32_t owner_of(ContextPointer context, uint32_t index) {
 // neither blocked nor taken, measured from the entry's position (+464/+468; distance 0 below 1e-7 squared, nothing
 // farther than 500); with no candidate it becomes -2. Afterwards the indices are written back and the four position
 // floats of each entry are stored into the owner record of the player now holding it.
-void reassign_blocked_slots(uint32_t /*unused*/, int32_t side, int32_t count, uint32_t slots,
-                            ContextPointer context) {
+void reassign_blocked_slots(uint32_t /*unused*/, int32_t side, int32_t count, uint32_t slots, ContextPointer context) {
     const MatchContext ctx(context);
     const float kMinSquared = float_from_bits(0x33D6BF94);  // 9.9999994e-8
     constexpr float kFarthest = 500.0f;

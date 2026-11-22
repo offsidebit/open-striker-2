@@ -62,9 +62,7 @@ int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format,
     auto get = [block](uint32_t offset) { return load<uint32_t>(block + offset); };
     auto local = [&frame](uint32_t offset) { return load<uint32_t>(frame[offset]); };
     auto set_local = [&frame](uint32_t offset, uint32_t value) { store<uint32_t>(frame[offset], value); };
-    auto timing = [&frame](uint32_t table) {
-        return load<uint32_t>(frame[table] + 4 * load<uint32_t>(kModeIndex));
-    };
+    auto timing = [&frame](uint32_t table) { return load<uint32_t>(frame[table] + 4 * load<uint32_t>(kModeIndex)); };
 
     copy_table(frame[kBitsPerPixelAt], kBitsPerPixelTable, kBitsPerPixelBytes);
     copy_table(frame[kTimingAAt], kTimingATable, kTimingBytes);
@@ -98,34 +96,33 @@ int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format,
         }
     }
     switch (bitsPerPixel) {
-    case 16:
-        if (format == 3) {
-            set(48, 3);
-            set(60, 0);
-        } else if (format == 0) {
-            set(48, 1);
-            set(60, 1);
-        } else if (format == 1) {
-            set(48, 0);
-            set(60, 0);
-        } else {
-            set(48, 1);
-            set(60, 1);
-        }
-        set(44, formatWord);
-        break;
-    case 24:
-        set(48, 4);
-        set(60, 2);
-        set(44, 0);
-        break;
-    case 32:
-        set(48, 6);
-        set(60, 3);
-        set(44, 0);
-        break;
-    default:
-        break;  // +44, +48 and +60 keep whatever the frame held
+        case 16:
+            if (format == 3) {
+                set(48, 3);
+                set(60, 0);
+            } else if (format == 0) {
+                set(48, 1);
+                set(60, 1);
+            } else if (format == 1) {
+                set(48, 0);
+                set(60, 0);
+            } else {
+                set(48, 1);
+                set(60, 1);
+            }
+            set(44, formatWord);
+            break;
+        case 24:
+            set(48, 4);
+            set(60, 2);
+            set(44, 0);
+            break;
+        case 32:
+            set(48, 6);
+            set(60, 3);
+            set(44, 0);
+            break;
+        default: break;  // +44, +48 and +60 keep whatever the frame held
     }
 
     const int32_t lineBits = static_cast<int32_t>(multiply_32(static_cast<uint32_t>(bitsPerPixel), width));
@@ -155,9 +152,12 @@ int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format,
             set(8, 1);
         }
     };
-    if (scan == 1) fields((flags() & kFixedBase) != 0);
-    else if ((flags() & kBit0) != 0) fields(false);
-    else fields((flags() & kFixedBase) != 0);
+    if (scan == 1)
+        fields((flags() & kFixedBase) != 0);
+    else if ((flags() & kBit0) != 0)
+        fields(false);
+    else
+        fields((flags() & kFixedBase) != 0);
     set(4, get(4) - 1);
 
     if (sixthArgument != 0) {

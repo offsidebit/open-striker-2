@@ -36,17 +36,17 @@ float clamp_coordinate(float value, uint32_t team, uint32_t above, uint32_t belo
 // old value to +0x0C or +0x0F. Returns player_action_find_target's result (one caller passes it on).
 int32_t team_update_aim_point(uint32_t record, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 24;  // r11..r13, pr and the two output floats
-    constexpr uint32_t kRecordTeam = 0x08;      // u8
-    constexpr uint32_t kRecordAngle = 0x3C;     // s16
+    constexpr uint32_t kRecordTeam = 0x08;  // u8
+    constexpr uint32_t kRecordAngle = 0x3C;  // s16
     constexpr uint32_t kRecordPointX = 0x10, kRecordPointZ = 0x14;
-    constexpr uint32_t kRecordFirstOld = 0x0C, kRecordFirst = 0x0D;    // s8
+    constexpr uint32_t kRecordFirstOld = 0x0C, kRecordFirst = 0x0D;  // s8
     constexpr uint32_t kRecordSecond = 0x0E, kRecordSecondOld = 0x0F;  // s8
     constexpr uint32_t kTeamNamed = 0x318;
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
     constexpr float kReach = 21.0f;
-    constexpr uint32_t kPolarOffset = 0x0C0E4EF8;   // math_polar_offset16(angle, &x, &z, base x, base z, radius)
-    constexpr uint32_t kFirstChoice = 0x0C0F1194;   // player_pick_first_candidate(record) -> value
-    constexpr uint32_t kFindTarget = 0x0C0F1260;    // player_action_find_target(record) -> index
+    constexpr uint32_t kPolarOffset = 0x0C0E4EF8;  // math_polar_offset16(angle, &x, &z, base x, base z, radius)
+    constexpr uint32_t kFirstChoice = 0x0C0F1194;  // player_pick_first_candidate(record) -> value
+    constexpr uint32_t kFindTarget = 0x0C0F1260;  // player_action_find_target(record) -> index
 
     const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);

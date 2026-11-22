@@ -49,9 +49,7 @@ void stamp_and_back_up() {
 uint32_t encode_image() { return call_game<uint32_t>(kEncode, kImage, 0, kEncodedHalfwords); }
 
 // Keeps a CRC halfword in the frame word the original uses for it and compares it with a computed CRC.
-bool crc_matches(uint32_t slot, uint32_t computed) {
-    return load<uint16_t>(slot) == static_cast<uint16_t>(computed);
-}
+bool crc_matches(uint32_t slot, uint32_t computed) { return load<uint16_t>(slot) == static_cast<uint16_t>(computed); }
 
 }  // namespace
 

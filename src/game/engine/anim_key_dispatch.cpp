@@ -17,13 +17,13 @@ struct KindEntry {
 // Kinds 0, 1, 2, 3, 4, 7 and 8; any other kind uses the entry of kind 0.
 KindEntry kind_entry(uint32_t kind) {
     switch (kind) {
-    case 1: return {161, 0x0C199E8C};
-    case 2: return {162, 0x0C199EA8};
-    case 3: return {163, 0x0C199EC4};
-    case 4: return {164, 0x0C199EDC};
-    case 7: return {165, 0x0C199F04};
-    case 8: return {166, 0x0C199F1C};
-    default: return {160, 0x0C199E5C};
+        case 1: return {161, 0x0C199E8C};
+        case 2: return {162, 0x0C199EA8};
+        case 3: return {163, 0x0C199EC4};
+        case 4: return {164, 0x0C199EDC};
+        case 7: return {165, 0x0C199F04};
+        case 8: return {166, 0x0C199F1C};
+        default: return {160, 0x0C199E5C};
     }
 }
 

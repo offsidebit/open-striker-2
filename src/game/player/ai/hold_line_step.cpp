@@ -101,8 +101,8 @@ int32_t player_hold_line_step(uint32_t player, ContextPointer context) {
         const float behind = -load<float>(player + kPlayerZ) + kLineBehind;
         const float ahead = team_line() * kLineFactor;
         const uint32_t angle_routine = load<uint32_t>(context.address + kContextAngleRoutine);
-        const int32_t angle = static_cast<int16_t>(call_game<int32_t>(
-            angle_routine, ahead - load<float>(player + kPlayerX), behind));
+        const int32_t angle =
+            static_cast<int16_t>(call_game<int32_t>(angle_routine, ahead - load<float>(player + kPlayerX), behind));
         const uint32_t heading = static_cast<uint32_t>(angle) & 0xFFFF;
         {
             PushedWords kind_pointer{frame[0]};  // the fifth argument of the next calls, and a word the original keeps

@@ -17,27 +17,27 @@ constexpr uint32_t kUpdatePitch = 0x0C078BD4;        // camera_update_pitch(reco
 constexpr uint32_t kTargetHeading = 0x0C078EB4;      // motion_target_heading(record) -> heading
 constexpr uint32_t kApplyTurnRate = 0x0C078E6C;      // player_apply_turn_rate(record) -> heading
 constexpr uint32_t kClampOffset = 0x0C07A452;        // math_clamp_offset_float(target, value, limit) -> float
-constexpr uint32_t kStepState11 = 0x0C0D3480;        // camera_replay_shot_step(record): run in state 11 instead of the step
-constexpr uint32_t kStepState15 = 0x0C0D76B8;        // sub_0c0d76b8(record): run in state 15 instead of the step
-constexpr uint32_t kStepTowardTarget = 0x0C07A2A8;   // player_step_toward_target_clamped(record)
-constexpr uint32_t kKind6Step = 0x0C078904;          // sub_0c078904(record): extra step for kind 6
+constexpr uint32_t kStepState11 = 0x0C0D3480;  // camera_replay_shot_step(record): run in state 11 instead of the step
+constexpr uint32_t kStepState15 = 0x0C0D76B8;  // sub_0c0d76b8(record): run in state 15 instead of the step
+constexpr uint32_t kStepTowardTarget = 0x0C07A2A8;  // player_step_toward_target_clamped(record)
+constexpr uint32_t kKind6Step = 0x0C078904;  // sub_0c078904(record): extra step for kind 6
 
-constexpr uint32_t kPositionZ = 8;                   // float
-constexpr uint32_t kLookAtX = 24, kLookAtZ = 32;     // floats
+constexpr uint32_t kPositionZ = 8;  // float
+constexpr uint32_t kLookAtX = 24, kLookAtZ = 32;  // floats
 constexpr uint32_t kDesiredX = 48, kDesiredY = 52, kDesiredZ = 56;  // floats
-constexpr uint32_t kHoldActive = 92;                 // byte: 1 while a hold runs
-constexpr uint32_t kLimitsEasing = 93;               // byte: non-zero while the limits ease toward the outer values
-constexpr uint32_t kDistance = 124;                  // float
-constexpr uint32_t kState = 176;                     // byte
-constexpr uint32_t kLimitFarNegative = 180, kLimitFarPositive = 184;    // floats: limits of the position's z
+constexpr uint32_t kHoldActive = 92;  // byte: 1 while a hold runs
+constexpr uint32_t kLimitsEasing = 93;  // byte: non-zero while the limits ease toward the outer values
+constexpr uint32_t kDistance = 124;  // float
+constexpr uint32_t kState = 176;  // byte
+constexpr uint32_t kLimitFarNegative = 180, kLimitFarPositive = 184;  // floats: limits of the position's z
 constexpr uint32_t kLimitNearNegative = 188, kLimitNearPositive = 192;  // floats: limits of the look-at z
-constexpr uint32_t kKind = 205;                      // byte
+constexpr uint32_t kKind = 205;  // byte
 
 constexpr uint8_t kStateWidenA = 2, kStateWidenB = 3, kStateEleven = 11, kStateFifteen = 15;
 constexpr uint8_t kKindSix = 6;
 
-constexpr float kFastStep = 0x1.999998p-3f;          // game value 0.199999988 (0x3E4CCCCC)
-constexpr float kSlowStep = 0x1.999998p-5f;          // game value 0.049999997 (0x3D4CCCCC)
+constexpr float kFastStep = 0x1.999998p-3f;  // game value 0.199999988 (0x3E4CCCCC)
+constexpr float kSlowStep = 0x1.999998p-5f;  // game value 0.049999997 (0x3D4CCCCC)
 
 // One coordinate and its pair of limits, with the outer values the limits ease toward. An easing step is 0.2 when the
 // coordinate lies beyond a point half a unit inside the outer value (which, having passed the outer value, it always

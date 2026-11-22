@@ -70,29 +70,29 @@ constexpr uint32_t kOutsidePostMargin = static_cast<uint32_t>(-546);
 constexpr uint32_t kPostMargin = 1820;
 
 // Floats (exact bits of the game's constants).
-constexpr float kWideX = 0x1.208f5cp+5f;            // 36.07 (0x421047AE)
+constexpr float kWideX = 0x1.208f5cp+5f;  // 36.07 (0x421047AE)
 constexpr float kNearPower = 28.0f;
 constexpr float kSpreadNarrow = 4.0f, kSpreadWide = 6.0f;
-constexpr float kSpreadScale = 0x1.d3458cp-4f;      // 0.11408 (0x3DE9A2C6)
+constexpr float kSpreadScale = 0x1.d3458cp-4f;  // 0.11408 (0x3DE9A2C6)
 constexpr float kPowerDivisor = 32.0f;
 constexpr float kWideTurnSlowdown = 0x1.b33332p-1f;  // 0.85 (0x3F599999)
-constexpr float kTurnSlowdown = 0x1.e66666p-1f;     // 0.95 (0x3F733333)
+constexpr float kTurnSlowdown = 0x1.e66666p-1f;  // 0.95 (0x3F733333)
 constexpr float kShotReach = 30.0f, kTurnReach = 25.0f, kCloseReach = 5.0f;
-constexpr float kHalfGoalWidth = 0x1.d47aep+1f;     // 3.66 (0x406A3D70)
+constexpr float kHalfGoalWidth = 0x1.d47aep+1f;  // 3.66 (0x406A3D70)
 constexpr float kPowerOffset = -16.0f, kPowerToAngle = 4096.0f, kAngleBase = 8192.0f;
 constexpr float kTurnBlend = 100.0f;
-constexpr float kFarX = 0x1.787aep+5f;              // 47.06 (0x423C3D70)
-constexpr float kFarZ = 0x1.723d7p+2f;              // 5.785 (0x40B91EB8)
-constexpr float kRatingToAngle = 0x1.6c16cp+7f;     // 182.04443 = 65536 / 360 (0x43360B60)
-constexpr float kGoalAreaX = 0x1.a19998p+5f;        // 52.2 (0x4250CCCC)
+constexpr float kFarX = 0x1.787aep+5f;  // 47.06 (0x423C3D70)
+constexpr float kFarZ = 0x1.723d7p+2f;  // 5.785 (0x40B91EB8)
+constexpr float kRatingToAngle = 0x1.6c16cp+7f;  // 182.04443 = 65536 / 360 (0x43360B60)
+constexpr float kGoalAreaX = 0x1.a19998p+5f;  // 52.2 (0x4250CCCC)
 
 // Frame of the original (r8..r13, fr15, pr and 28 bytes of locals).
 constexpr uint32_t kFrameBytes = 60;
-constexpr uint32_t kLocalPostHeading = 0;    // out word of the first goal-post check (later the team heading)
-constexpr uint32_t kLocalAim = 4;            // the ball record, then the aim heading, then the class byte
-constexpr uint32_t kLocalRatedHeading = 8;   // out word of the rated goal-post check
+constexpr uint32_t kLocalPostHeading = 0;  // out word of the first goal-post check (later the team heading)
+constexpr uint32_t kLocalAim = 4;  // the ball record, then the aim heading, then the class byte
+constexpr uint32_t kLocalRatedHeading = 8;  // out word of the rated goal-post check
 constexpr uint32_t kLocalLow = 12, kLocalHigh = 16;  // turn limits of a limited action
-constexpr uint32_t kLocalGoalCheck = 20;     // out word of the goal-heading check
+constexpr uint32_t kLocalGoalCheck = 20;  // out word of the goal-heading check
 constexpr uint32_t kLocalWorld = 24;
 
 bool targets_goal(uint32_t kick) {
@@ -156,9 +156,9 @@ void aim_shot(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32_t 
             store<uint32_t>(kick + kKickHeading, load<uint32_t>(ai + kAiGoalHeading));
             return;
         }
-        const uint32_t blended = lerp_heading(load<uint32_t>(ai + kAiGoalHeading),
-                                              load<uint32_t>(frame[kLocalPostHeading]), kPowerDivisor,
-                                              load<float>(kick + kKickPower));
+        const uint32_t blended =
+            lerp_heading(load<uint32_t>(ai + kAiGoalHeading), load<uint32_t>(frame[kLocalPostHeading]), kPowerDivisor,
+                         load<float>(kick + kKickPower));
         store<uint32_t>(kick + kKickHeading, blended);
         return;
     }
@@ -167,8 +167,7 @@ void aim_shot(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32_t 
     const float power = load<float>(kick + kKickPower);
     const int32_t limit =
         static_cast<int32_t>(op_ftrc(kAngleBase + -((power + kPowerOffset) * kPowerToAngle / kPowerDivisor)));
-    const int32_t spread =
-        static_cast<int16_t>(load<int16_t>(ai + kAiReference) - load<int16_t>(ai + kAiGoalHeading));
+    const int32_t spread = static_cast<int16_t>(load<int16_t>(ai + kAiReference) - load<int16_t>(ai + kAiGoalHeading));
     if (static_cast<int32_t>(abs16(spread)) >= limit) return;
     const uint32_t blended = lerp_heading(load<uint32_t>(frame[kLocalAim]), load<uint32_t>(ai + kAiReference),
                                           kPowerDivisor, load<float>(kick + kKickPower));
@@ -213,9 +212,8 @@ void aim_turn(const GuestFrame& frame, ContextPointer context, uint32_t kick, ui
     if (within_goal_posts(player, load<uint32_t>(ai + kAiGoalHeading), frame[kLocalGoalCheck], kPostMargin) != 1) {
         return;
     }
-    const uint32_t blended = lerp_heading(load<uint32_t>(ai + kAiGoalHeading),
-                                          load<uint32_t>(frame[kLocalPostHeading]), kTurnBlend,
-                                          load<float>(kick + kKickPower));
+    const uint32_t blended = lerp_heading(load<uint32_t>(ai + kAiGoalHeading), load<uint32_t>(frame[kLocalPostHeading]),
+                                          kTurnBlend, load<float>(kick + kKickPower));
     store<uint32_t>(kick + kKickHeading, blended);
 }
 
@@ -225,7 +223,7 @@ void aim_turn(const GuestFrame& frame, ContextPointer context, uint32_t kick, ui
 void aim_limited(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32_t desc, uint32_t base,
                  uint32_t mirrored) {
     {
-        PushedWords limitArguments{1, mirrored};   // the variant, then the side at @(0,r15)
+        PushedWords limitArguments{1, mirrored};  // the variant, then the side at @(0,r15)
         call_game<void>(kTurnLimits, player, desc, frame[kLocalLow], frame[kLocalHigh]);
         // The words stay pushed while the turn is clamped.
         clamp_kick_heading(kick, player, base, mirrored, static_cast<int32_t>(load<uint32_t>(frame[kLocalLow])),
@@ -294,24 +292,19 @@ void kick_aim_heading(uint32_t kick, uint32_t player, ContextPointer context) {
     store<uint32_t>(frame[kLocalAim], aim);
 
     switch (load<uint8_t>(desc + kDescClass)) {
-    case kClassShotA:
-    case kClassShotB:
-        if (targets_goal(kick)) {
-            aim_shot(frame, kick, player, desc, ai, base, mirrored);
-        } else {
-            aim_turn(frame, context, kick, player, desc, ai, base, mirrored);
-        }
-        break;
-    case kClassTurnA:
-    case kClassTurnB:
-        aim_turn(frame, context, kick, player, desc, ai, base, mirrored);
-        break;
-    case kClassLimitedA:
-    case kClassLimitedB:
-        aim_limited(frame, kick, player, desc, base, mirrored);
-        break;
-    default:
-        break;
+        case kClassShotA:
+        case kClassShotB:
+            if (targets_goal(kick)) {
+                aim_shot(frame, kick, player, desc, ai, base, mirrored);
+            } else {
+                aim_turn(frame, context, kick, player, desc, ai, base, mirrored);
+            }
+            break;
+        case kClassTurnA:
+        case kClassTurnB: aim_turn(frame, context, kick, player, desc, ai, base, mirrored); break;
+        case kClassLimitedA:
+        case kClassLimitedB: aim_limited(frame, kick, player, desc, base, mirrored); break;
+        default: break;
     }
 
     if (!(kGoalAreaX > std::fabs(load<float>(player + kPlayerX))) &&
@@ -330,23 +323,22 @@ void kick_aim_heading(uint32_t kick, uint32_t player, ContextPointer context) {
     }
 }
 
-
 namespace {
 
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;   // rand_float_abs() -> 0..1
+constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;  // rand_float_abs() -> 0..1
 
 // More of the kick record.
-constexpr uint32_t kKickPitch = 44;            // word: the kick's pitch (a signed 16-bit angle)
-constexpr uint32_t kKickDirection = 48;        // word: a heading compared with the team's forward heading
-constexpr uint32_t kKickCurve = 60;            // float: sideways curve of the ball (sign opposite to the turn)
-constexpr uint32_t kKickAlternatePower = 72;   // float: the power used when the third argument is non-zero
-constexpr uint32_t kKickCurveSide = 89;        // u8: 0 straight, 1 or 2 the side the kick curves to
+constexpr uint32_t kKickPitch = 44;  // word: the kick's pitch (a signed 16-bit angle)
+constexpr uint32_t kKickDirection = 48;  // word: a heading compared with the team's forward heading
+constexpr uint32_t kKickCurve = 60;  // float: sideways curve of the ball (sign opposite to the turn)
+constexpr uint32_t kKickAlternatePower = 72;  // float: the power used when the third argument is non-zero
+constexpr uint32_t kKickCurveSide = 89;  // u8: 0 straight, 1 or 2 the side the kick curves to
 
 // More of the player, AI, team and world records.
-constexpr uint32_t kPlayerId = 12;             // s8
-constexpr uint32_t kAiHeading52 = 52;          // word: a heading of the AI record
-constexpr uint32_t kWorldBallOwner = 14504;    // word: id of the player owning the ball
-constexpr uint32_t kClockPhase = 16;           // s16 of the context's +0x34 record: curves only while it is 2
+constexpr uint32_t kPlayerId = 12;  // s8
+constexpr uint32_t kAiHeading52 = 52;  // word: a heading of the AI record
+constexpr uint32_t kWorldBallOwner = 14504;  // word: id of the player owning the ball
+constexpr uint32_t kClockPhase = 16;  // s16 of the context's +0x34 record: curves only while it is 2
 constexpr int32_t kCurvePhase = 2;
 
 // Target kinds (kick +88).
@@ -356,14 +348,14 @@ constexpr uint32_t kKindCross = 10;
 // side, once for the other), one set for kind 10 at +24, one for the other kinds.
 constexpr uint32_t kFlightRows = 0x0C16E7B0;
 constexpr uint32_t kFlightRowsCross = 24;
-constexpr uint32_t kRowOutward = 12;           // second row of a set
+constexpr uint32_t kRowOutward = 12;  // second row of a set
 constexpr uint32_t kRowCurve = 0, kRowSpeed = 4, kRowPitch = 8;
 
-constexpr int32_t kCurveTurn = 5461;           // 30 degrees
-constexpr int32_t kAnimationNoAdjust = 159;    // animation id that keeps a weak kick unchanged
+constexpr int32_t kCurveTurn = 5461;  // 30 degrees
+constexpr int32_t kAnimationNoAdjust = 159;  // animation id that keeps a weak kick unchanged
 constexpr int32_t kTenthsOffset = 10;
 constexpr int32_t kInwardLimit = 2730, kOutwardLimit = 3640;  // 15 and 20 degrees
-constexpr uint32_t kCurveHeadingStep = 910;    // 5 degrees
+constexpr uint32_t kCurveHeadingStep = 910;  // 5 degrees
 constexpr uint32_t kCurveHeadingStepBack = 64626;  // -5 degrees as a 16-bit angle
 
 constexpr float kWeakPower = 32.0f;
@@ -373,7 +365,7 @@ constexpr float kRatioToTenths = 10.0f;
 constexpr float kInwardDivisor = 3640.0f, kOutwardDivisor = 4551.0f;
 constexpr float kInwardCrossTurn = 364.0f, kOutwardCrossTurn = 910.0f;
 constexpr float kCurveFullPower = 100.0f, kCurveScale = 8.0f, kCurveDivisor = 68.0f;
-constexpr float kDegreesToAngle = 0x1.6c16cp+7f;   // 182.04443 = 65536 / 360 (0x43360B60)
+constexpr float kDegreesToAngle = 0x1.6c16cp+7f;  // 182.04443 = 65536 / 360 (0x43360B60)
 
 uint32_t is_mirrored(uint32_t player) { return (load<uint32_t>(player + kPlayerFlags) >> 1) & 1; }
 
@@ -397,7 +389,7 @@ void apply_curve_side(uint32_t kick) {
 // far the kick's heading may stay off the player's base heading; the difference adds curve and speed and changes
 // the pitch (kind 10: the heading) through the flight rows.
 void adjust_flight(uint32_t kick, uint32_t player, uint32_t alternatePower) {
-    GuestFrame frame(36);   // r10..r13, fr12..fr15 and pr
+    GuestFrame frame(36);  // r10..r13, fr12..fr15 and pr
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t baseHeading = load<uint32_t>(ai + kAiBaseHeading);
     if (kWeakPower > load<float>(kick + kKickPower) && load<int16_t>(player + kPlayerAnimation) == kAnimationNoAdjust) {
@@ -450,23 +442,27 @@ void adjust_flight(uint32_t kick, uint32_t player, uint32_t alternatePower) {
 }
 
 struct ShotCurve {
-    uint32_t turn;   // 16-bit angle added (side 1) or taken off (side 2)
-    float curve;     // stored negated for side 1
+    uint32_t turn;  // 16-bit angle added (side 1) or taken off (side 2)
+    float curve;  // stored negated for side 1
 };
 
 // The curve of a shot by animation code; false for codes that do not curve.
 bool shot_curve(uint32_t code, ShotCurve& out) {
     switch (code) {
-    case 160: case 161: case 162: out = {910, 18.75f}; return true;
-    case 163: out = {910, 22.5f}; return true;
-    case 165: out = {1092, 11.25f}; return true;
-    case 164: out = {1092, 22.5f}; return true;
-    case 166: out = {910, 7.5f}; return true;
-    case 871: out = {1274, 22.5f}; return true;
-    case 872: out = {728, 3.75f}; return true;
-    case 167: case 168: out = {182, 15.0f}; return true;
-    case 169: case 170: out = {546, 15.0f}; return true;
-    default: return false;
+        case 160:
+        case 161:
+        case 162: out = {910, 18.75f}; return true;
+        case 163: out = {910, 22.5f}; return true;
+        case 165: out = {1092, 11.25f}; return true;
+        case 164: out = {1092, 22.5f}; return true;
+        case 166: out = {910, 7.5f}; return true;
+        case 871: out = {1274, 22.5f}; return true;
+        case 872: out = {728, 3.75f}; return true;
+        case 167:
+        case 168: out = {182, 15.0f}; return true;
+        case 169:
+        case 170: out = {546, 15.0f}; return true;
+        default: return false;
     }
 }
 
@@ -498,15 +494,15 @@ void curve_shot(ContextPointer context, uint32_t kick, uint32_t player) {
 // turns off the jitter of very strong kicks and the shortcut for a power below 70 (which otherwise skips the rows).
 void kick_adjust_flight(uint32_t kick, uint32_t player, uint32_t alternatePower, ContextPointer context) {
     {
-        GuestFrame frame(8);   // r13 and the AI record
+        GuestFrame frame(8);  // r13 and the AI record
         const uint32_t ai = load<uint32_t>(player + kPlayerAi);
         store<uint32_t>(frame[0], ai);
         const uint32_t team = player_team(context, player);
         const uint32_t teamForward = static_cast<uint32_t>(load<int16_t>(team + kTeamForward));
         const int32_t offForward = static_cast<int16_t>(load<uint32_t>(kick + kKickDirection) - teamForward);
         store<uint8_t>(kick + kKickCurveSide, 0);
-        const int32_t aiSide = static_cast<int16_t>(load<uint32_t>(ai + kAiHeading52) -
-                                                    load<uint32_t>(kick + kKickDirection));
+        const int32_t aiSide =
+            static_cast<int16_t>(load<uint32_t>(ai + kAiHeading52) - load<uint32_t>(kick + kKickDirection));
         const MatchContext ctx(context);
         if (load<int16_t>(context_word(context, kCtxClock) + kClockPhase) == kCurvePhase &&
             static_cast<int32_t>(abs16(offForward)) > kCurveTurn &&
@@ -517,14 +513,14 @@ void kick_adjust_flight(uint32_t kick, uint32_t player, uint32_t alternatePower,
         }
     }
     switch (load<uint8_t>(kick + kKickTargetKind)) {
-    case 4: case 5: case 6: case kKindCross:
-        adjust_flight(kick, player, alternatePower);
-        break;
-    case 1: case 2: case 3:
-        curve_shot(context, kick, player);
-        break;
-    default:
-        break;
+        case 4:
+        case 5:
+        case 6:
+        case kKindCross: adjust_flight(kick, player, alternatePower); break;
+        case 1:
+        case 2:
+        case 3: curve_shot(context, kick, player); break;
+        default: break;
     }
 }
 

@@ -115,8 +115,8 @@ int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, ui
                                                     load<float>(player + kPlayerZ) - load<float>(frame[kRefZ]));
     const float toPoint = planar_length_squared(load<float>(player + kPlayerX) - load<float>(point),
                                                 load<float>(player + kPlayerZ) - load<float>(point + 4));
-    const float steps = static_cast<float>(call_game<int32_t>(
-        kRatioRoundUp, time - load<float>(player + kPlayerWindow), load<float>(frame[kRate])));
+    const float steps = static_cast<float>(
+        call_game<int32_t>(kRatioRoundUp, time - load<float>(player + kPlayerWindow), load<float>(frame[kRate])));
 
     // The speed needed to cover the reference-to-point distance in that many steps (computed twice, as the
     // original does when the distance is not negligible).

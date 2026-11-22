@@ -75,10 +75,15 @@ int32_t zone_action_check(uint32_t player, uint32_t speedSource, ContextPointer 
             const int32_t slot = load<int8_t>(speedSource + kSlotIndexOffset);
             return load<uint32_t>(world + kWorldSelectedSlot) != static_cast<uint32_t>(slot) ? 1 : 0;
         }
-        case 68: case 69: case 66: case 67: case 62: case 124: case 110: case 70:
-            return 0;
-        default:
-            return 1;
+        case 68:
+        case 69:
+        case 66:
+        case 67:
+        case 62:
+        case 124:
+        case 110:
+        case 70: return 0;
+        default: return 1;
     }
 }
 
@@ -130,8 +135,10 @@ int32_t speed_limit_shortfall(uint32_t player, uint32_t outShortfall, ContextPoi
     float limit;
     switch (id - kFirstId) {
         case 0: limit = kLimitIdA; break;                       // 352
-        case 1: case 3: limit = kLimitHigh; break;              // 353, 355
-        case 2: case 6: limit = kLimitLow; break;               // 354, 358
+        case 1:
+        case 3: limit = kLimitHigh; break;              // 353, 355
+        case 2:
+        case 6: limit = kLimitLow; break;               // 354, 358
         case 4: limit = kLimitIdB; break;                       // 356
         case 5: limit = kLimitIdC; break;                       // 357
         default: return 0;

@@ -15,31 +15,34 @@ namespace {
 
 constexpr uint32_t kCompareXSide = 0x0C064578;    // ai_compare_x_side(record, player): -1 or 1
 constexpr uint32_t kCandidateRating = 0x0C06465C; // ai_candidate_rating(record, player): 0, 1 or 2
-constexpr uint32_t kSelectTarget = 0x0C0641AE;    // ai_kind4_target_search(record, player, pass, out heading): 1 when found
+constexpr uint32_t kSelectTarget =
+    0x0C0641AE;    // ai_kind4_target_search(record, player, pass, out heading): 1 when found
 constexpr uint32_t kBestOption = 0x0C06492C;      // ai_kind4_best_option_index(player): index into kOptions
 constexpr uint32_t kMapCell = 0x0C0E16AA;         // map_cell_lookup_value(angle)
-constexpr uint32_t kDispatchKind = 0x0C0ED614;    // anim_key_dispatch(record, player, descriptor, mode) + kind pointer
-constexpr uint32_t kResolveAction = 0x0C0616AE;   // ai_pipeline_resolve_action_word(record, player, action, value) + three pushed words
-constexpr uint32_t kApplyAction = 0x0C061078;     // ai_pipeline_apply_action(record, player, value, action) + four pushed words
+constexpr uint32_t kDispatchKind = 0x0C0ED614;  // anim_key_dispatch(record, player, descriptor, mode) + kind pointer
+constexpr uint32_t kResolveAction =
+    0x0C0616AE;  // ai_pipeline_resolve_action_word(record, player, action, value) + three pushed words
+constexpr uint32_t kApplyAction =
+    0x0C061078;  // ai_pipeline_apply_action(record, player, value, action) + four pushed words
 
-constexpr uint32_t kOptions = 0x0C12BCB4;         // 4-byte options: sub-kind byte, then a u16 turn at +2
+constexpr uint32_t kOptions = 0x0C12BCB4;  // 4-byte options: sub-kind byte, then a u16 turn at +2
 
-constexpr uint32_t kContextObjects = 56;          // word of the match context: table of object pointers
-constexpr uint32_t kObjectKind = 17;              // byte
+constexpr uint32_t kContextObjects = 56;  // word of the match context: table of object pointers
+constexpr uint32_t kObjectKind = 17;  // byte
 
-constexpr uint32_t kRecordDescriptor = 0;         // word: current descriptor
-constexpr uint32_t kRecordHeading = 52;           // word
-constexpr uint32_t kRecordKind = 197;             // byte: action kind
-constexpr uint32_t kRecordSubKind = 199;          // byte: action sub-kind
-constexpr uint32_t kDescriptorTurn = 84;          // word: heading offset
-constexpr uint32_t kPlayerFlags = 24;             // word: bit 1 mirrors the descriptor's turn
-constexpr uint32_t kPlayerTeam = 0xD00;           // word: team record
-constexpr uint32_t kTeamMode = 24;                // byte: 4 allows this action
+constexpr uint32_t kRecordDescriptor = 0;  // word: current descriptor
+constexpr uint32_t kRecordHeading = 52;  // word
+constexpr uint32_t kRecordKind = 197;  // byte: action kind
+constexpr uint32_t kRecordSubKind = 199;  // byte: action sub-kind
+constexpr uint32_t kDescriptorTurn = 84;  // word: heading offset
+constexpr uint32_t kPlayerFlags = 24;  // word: bit 1 mirrors the descriptor's turn
+constexpr uint32_t kPlayerTeam = 0xD00;  // word: team record
+constexpr uint32_t kTeamMode = 24;  // byte: 4 allows this action
 
 constexpr uint8_t kKind = 4;
 constexpr uint8_t kSubKindRated = 23, kSubKindFound = 126;
 constexpr uint8_t kObjectKindA = 16, kObjectKindB = 15;
-constexpr float kDegree = 0x1.6C16C0p+7f;         // game value 182.044434: binary angle units per degree
+constexpr float kDegree = 0x1.6C16C0p+7f;  // game value 182.044434: binary angle units per degree
 constexpr uint32_t kSmallTurn = 45, kLargeTurn = 90;  // degrees
 constexpr uint32_t kGapStraight = 2047, kGapSmall = 6143, kGapLarge = 10239;
 
@@ -50,14 +53,14 @@ uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<
 // ai_attempt_kind4_action
 int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer context) {
     // Locals of the original's frame.
-    constexpr uint32_t kSide = 0;          // byte: the player's x side, -1 or 1
-    constexpr uint32_t kFound = 4;         // word: heading found by a target search
-    constexpr uint32_t kKindCopy = 8;      // byte: the record's kind on entry, handed to the animation dispatch
+    constexpr uint32_t kSide = 0;  // byte: the player's x side, -1 or 1
+    constexpr uint32_t kFound = 4;  // word: heading found by a target search
+    constexpr uint32_t kKindCopy = 8;  // byte: the record's kind on entry, handed to the animation dispatch
     constexpr uint32_t kSubKindCopy = 12;  // byte: the record's sub-kind on entry, restored on failure
-    constexpr uint32_t kTeam = 16;         // word
-    constexpr uint32_t kCell = 20;         // byte: map cell value in the chosen direction
-    constexpr uint32_t kCellHigh = 21;     // byte: 0
-    constexpr uint32_t kAction = 24;       // the resolved action word
+    constexpr uint32_t kTeam = 16;  // word
+    constexpr uint32_t kCell = 20;  // byte: map cell value in the chosen direction
+    constexpr uint32_t kCellHigh = 21;  // byte: 0
+    constexpr uint32_t kAction = 24;  // the resolved action word
     const SavedMacl savedMacl;
     GuestFrame frame(64);  // six saved registers, a saved float, return address, MACL and 28 bytes of locals
 
@@ -90,8 +93,10 @@ int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer co
     if (rating != 0) {
         store<uint8_t>(record + kRecordSubKind, kSubKindRated);
         int32_t turn = 0;
-        if (rating == 1) turn = side_turn(kSmallTurn);
-        else if (rating == 2) turn = side_turn(kLargeTurn);
+        if (rating == 1)
+            turn = side_turn(kSmallTurn);
+        else if (rating == 2)
+            turn = side_turn(kLargeTurn);
         look_up_cell(turn);
     } else {
         bool chosen = false;

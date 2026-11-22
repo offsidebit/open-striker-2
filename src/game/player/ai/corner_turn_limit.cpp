@@ -41,21 +41,16 @@ int32_t turn_limit_near_corner(uint32_t record, int32_t limit, float x, float z)
         limit = kNearLimit;
         uint32_t value = kDefaultValue;
         switch (state) {
-        case 6:
-        case 8:
-            if (load<uint8_t>(record + kRecordAction) == 3) value = kCornerValue;
-            break;
-        case 14:
-            value = kCornerValue;
-            break;
-        case 10:
-        case 11:
-        case 12:
-        case 13:
-            value = kBlockedValue;
-            break;
-        default:
-            break;
+            case 6:
+            case 8:
+                if (load<uint8_t>(record + kRecordAction) == 3) value = kCornerValue;
+                break;
+            case 14: value = kCornerValue; break;
+            case 10:
+            case 11:
+            case 12:
+            case 13: value = kBlockedValue; break;
+            default: break;
         }
         store<uint32_t>(record + kRecordTurnValue, value);
         store<uint8_t>(record + kRecordTurnMode, kNearMode);

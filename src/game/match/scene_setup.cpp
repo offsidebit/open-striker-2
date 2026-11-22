@@ -24,7 +24,7 @@ constexpr uint32_t kReplayReset = 0x0C0CDAF6;           // replay_reset()
 constexpr uint32_t kReplayBegin = 0x0C0CDB64;           // replay_begin()
 constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;          // rand_float_abs() -> float
 constexpr uint32_t kClearPendingRoles = 0x0C0FDDF0;     // team_clear_pending_roles(side)
-constexpr uint32_t kHandleEventB = 0x0C0FD994;          // player_handle_event_b(side, code)
+constexpr uint32_t kHandleEventB = 0x0C0FD994;          // player_handle_team_event_latch(side, code)
 constexpr uint32_t kChooseFormation = 0x0C0FDC98;       // team_choose_formation(side)
 constexpr uint32_t kResetCounters = 0x0C0FD752;         // team_reset_counters(side)
 constexpr uint32_t kSetupParts = 0x0C0DFB14;            // player_setup_parts(object)
@@ -51,15 +51,15 @@ constexpr uint32_t kPairDistance = 0x0C096240;          // ai_pair_distance_to_r
 constexpr uint32_t kStartEventSide = 0x0C07317A;        // match_start_event_side(ring, side)
 constexpr uint32_t kClearSlotTable = 0x0C0AD7DA;        // util_clear_slot_table_jump(table)
 constexpr uint32_t kInitActionState = 0x0C0F5714;       // player_init_action_state(record)
-constexpr uint32_t kInitStateB = 0x0C077CA4;            // player_init_state_b(record)
+constexpr uint32_t kInitStateB = 0x0C077CA4;            // player_init_state_from_slot_record(record)
 constexpr uint32_t kRecordInitWithSlots = 0x0C09A9F4;   // match_record_init_with_slots(record)
 constexpr uint32_t kDrawSideRows = 0x0C0E97CA;          // hud_draw_side_rows(a, b, c)
 constexpr uint32_t kResetEngineTables = 0x0C0955CC;     // engine_reset_particles_and_foot_tracks()
 constexpr uint32_t kSidesStatePair = 0x0C094848;        // match_sides_state_pair() -> int
 constexpr uint32_t kRefreshPoses = 0x0C092784;          // player_refresh_poses()
 constexpr uint32_t kRefreshEffectTable = 0x0C090F50;    // effect_table_refresh()
-constexpr uint32_t kNoop116bd4 = 0x0C116BD4;            // util_noop_0c116bd4()
-constexpr uint32_t kNoop116b94 = 0x0C116B94;            // util_noop_0c116b94()
+constexpr uint32_t kNoop116bd4 = 0x0C116BD4;            // match_scene_setup_players_hook_b_noop()
+constexpr uint32_t kNoop116b94 = 0x0C116B94;            // match_scene_setup_players_hook_a_noop()
 constexpr uint32_t kPlaceScaledPanels = 0x0C0EA02E;     // hud_place_scaled_panels()
 constexpr uint32_t kScreenFadeStart = 0x0C08F6A6;       // screen_fade_start(flags, frames)
 constexpr uint32_t kResetPlayerTables = 0x0C0E137A;     // team_reset_player_tables()
@@ -376,8 +376,8 @@ void scene_setup_teams_players(ContextPointer context) {
     call_game(kPlaceScaledPanels);
     {
         const uint32_t matchState = state();
-        const bool slowFade = load<uint32_t>(matchState + kStateContinued) == 1 &&
-                              load<int16_t>(matchState + kStateMode8) != 0;
+        const bool slowFade =
+            load<uint32_t>(matchState + kStateContinued) == 1 && load<int16_t>(matchState + kStateMode8) != 0;
         call_game(kScreenFadeStart, 3, slowFade ? 40 : 10);
     }
     store<uint32_t>(kSetupDone, 1);
@@ -393,8 +393,10 @@ void scene_setup_teams_players(ContextPointer context) {
     }
     store<uint8_t>(record() + kRecordByte32, 0);
     if (fresh()) {
-        if (load<int8_t>(record() + kRecordTeam) == 0) call_game(kClearTeamStats);
-        else call_game(kClearTeamStatsOf, load<uint8_t>(record() + kRecordTeam));
+        if (load<int8_t>(record() + kRecordTeam) == 0)
+            call_game(kClearTeamStats);
+        else
+            call_game(kClearTeamStatsOf, load<uint8_t>(record() + kRecordTeam));
     }
     {
         const uint32_t sideValue = state() + kStateSideValue;

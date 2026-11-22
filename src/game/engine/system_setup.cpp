@@ -125,10 +125,8 @@ uint32_t combined_drive_status() {
     if (load<uint32_t>(frame[0]) == 0) return 1;
     switch (status) {
         case 1:
-        case 3:
-            return 2;
-        default:
-            return 0;
+        case 3: return 2;
+        default: return 0;
     }
 }
 
@@ -191,7 +189,7 @@ VS2_GAME_FUNCTION(0x0C051814, cpu_write_ccr, game::engine::cpu_write_ccr)
 VS2_GAME_FUNCTION(0x0C04993C, sys_hardware_init, game::engine::hardware_init)
 VS2_GAME_FUNCTION(0x0C1222A4, file_is_open, game::engine::ta_is_not_busy)
 VS2_GAME_FUNCTION(0x0C12249C, gd_map_error_code, game::engine::map_drive_status_to_error)
-VS2_GAME_FUNCTION(0x0C03248E, sys_check_status_b, game::engine::combined_drive_status)
+VS2_GAME_FUNCTION(0x0C03248E, sys_combined_drive_status, game::engine::combined_drive_status)
 VS2_GAME_FUNCTION(0x0C03032E, gd_send_cmd_0x28, game::engine::gd_send_command_28)
 VS2_GAME_FUNCTION(0x0C10A13A, engine_get_clock_year_month_day, game::engine::get_clock_year_month_day)
 VS2_GAME_FUNCTION(0x0C1220E0, engine_ta_guarded_pair, game::engine::ta_guarded_pair)

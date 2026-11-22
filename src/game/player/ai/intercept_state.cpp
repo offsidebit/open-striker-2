@@ -214,7 +214,7 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
                 store<int8_t>(stored + kCandidateUsable, load<int8_t>(localCandidate + kCandidateUsable));
                 for (const uint32_t offset : {kCandidateDirection, kCandidateDirection + 4, kCandidateHeight,
                                               kCandidatePoint, kCandidatePoint + 4, kCandidatePoint + 8}) {
-                    store<uint32_t>(stored + offset, load<uint32_t>(localCandidate + offset));   // float bits
+                    store<uint32_t>(stored + offset, load<uint32_t>(localCandidate + offset));  // float bits
                 }
                 store<uint32_t>(stored + kCandidateLead, load<uint32_t>(localCandidate + kCandidateLead));
             } else {

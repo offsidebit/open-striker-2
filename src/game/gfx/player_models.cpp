@@ -38,34 +38,36 @@ void draw_bone_models(uint32_t player, uint32_t view, uint32_t count) {
 constexpr uint32_t kModelDrawIndexUnit = 0x0C1145A6, kModelDrawIndexLerp = 0x0C1145A8;
 constexpr uint32_t kSetContext1 = 0x0C02B420;        // gfx_set_ctx_1(value)
 constexpr uint32_t kMatrixTranslate = 0x0C029F60;    // gfx_mtx_translate(vec3)
-constexpr uint32_t kDrawMarker = 0x0C0DD01C;         // sub_0c0dd01c(player, kind, x, z): returns a s8 slot, < 0: none
-constexpr uint32_t kDrawMarkerSlot = 0x0C0DD5A8;     // sub_0c0dd5a8(player, kind, slot, x, z)
+constexpr uint32_t kDrawMarker = 0x0C0DD01C;  // sub_0c0dd01c(player, kind, x, z): returns a s8 slot, < 0: none
+constexpr uint32_t kDrawMarkerSlot = 0x0C0DD5A8;  // sub_0c0dd5a8(player, kind, slot, x, z)
 
 // Offsets in the player record.
-constexpr uint32_t kTeamIndex = 12;                  // s8
-constexpr uint32_t kMarkerKind = 13;                 // s8
-constexpr uint32_t kSetIndex = 17;                   // s8
-constexpr uint32_t kModelSet = 20;                   // s8: selects the row of 38 part models
-constexpr uint32_t kFlags = 28;                      // word; 0x2000: drawn in this pass
+constexpr uint32_t kTeamIndex = 12;  // s8
+constexpr uint32_t kMarkerKind = 13;  // s8
+constexpr uint32_t kSetIndex = 17;  // s8
+constexpr uint32_t kModelSet = 20;  // s8: selects the row of 38 part models
+constexpr uint32_t kFlags = 28;  // word; 0x2000: drawn in this pass
 constexpr uint32_t kGroundX = 1136, kGroundZ = 1144;
-constexpr uint32_t kScaled = 1244;                   // word: non-zero when the parts have their own scale
-constexpr uint32_t kPartScales = 1248;               // three floats per part
-constexpr uint32_t kPartContext = 1512;              // one float per part, for gfx_set_ctx_1
-constexpr uint32_t kPartModels = 3332;               // s16 model indices, 38 per model set, -1: none
-constexpr uint32_t kOwner = 3328;                    // word: record whose word +200 is the marker mode
+constexpr uint32_t kScaled = 1244;  // word: non-zero when the parts have their own scale
+constexpr uint32_t kPartScales = 1248;  // three floats per part
+constexpr uint32_t kPartContext = 1512;  // one float per part, for gfx_set_ctx_1
+constexpr uint32_t kPartModels = 3332;  // s16 model indices, 38 per model set, -1: none
+constexpr uint32_t kOwner = 3328;  // word: record whose word +200 is the marker mode
 
 // The model of a part, drawn reduced (fraction 0.3) in one particular situation of the match - context +52's
 // halfwords +4 == 3 and +16 == 11, the match record (context +8) word +112 == 3 with the player not in the team at
 // its word +124, and byte +208 of context +28's record == 1 - and at full size otherwise.
 void draw_part_model(uint32_t player, uint32_t context, int16_t model) {
-    constexpr float kReducedFraction = 0x1.333332p-2f;   // 0.3 as the game stores it
+    constexpr float kReducedFraction = 0x1.333332p-2f;  // 0.3 as the game stores it
     const uint32_t index = static_cast<uint32_t>(static_cast<int32_t>(model));
     const uint32_t state = load<uint32_t>(context + 52);
     const bool reduced = load<int16_t>(state + 4) == 3 && load<int32_t>(load<uint32_t>(context + 8) + 112) == 3 &&
                          load<int8_t>(player + kTeamIndex) != load<int32_t>(load<uint32_t>(context + 8) + 124) &&
                          load<uint8_t>(load<uint32_t>(context + 28) + 208) == 1 && load<int16_t>(state + 16) == 11;
-    if (reduced) call_game(kModelDrawIndexLerp, index, kReducedFraction);
-    else call_game(kModelDrawIndexUnit, index);
+    if (reduced)
+        call_game(kModelDrawIndexLerp, index, kReducedFraction);
+    else
+        call_game(kModelDrawIndexUnit, index);
 }
 
 // When the player's parts are scaled, scales the current matrix by the part's triple and passes its context value.
@@ -83,16 +85,16 @@ void apply_part_scale(uint32_t player, uint32_t part) {
 // the bones listed at 0C17B838, each translated by an offset from the table at 0C17B840 (or 0C17B9F0 for marker
 // kind 0) chosen by the set indices +17 and +20; then the markers under the player (sub_0c0dd01c /
 // sub_0c0dd5a8, kinds 0..3, by the flags at 0C285C2C, 0C285C2B and 0C2E48F8).
-void model_draw_players_a(uint32_t player, ContextPointer context) {
-    vector_unit::require_single_moves("model_draw_players_a entered with FPSCR.SZ=1");
+void model_draw_players_full_set(uint32_t player, ContextPointer context) {
+    vector_unit::require_single_moves("model_draw_players_full_set entered with FPSCR.SZ=1");
     constexpr uint32_t kDrawnThisPass = 0x2000;
     constexpr int32_t kModelsPerSet = 38;
     constexpr uint32_t kBodyParts = 16, kExtraPartsEnd = 19;
-    constexpr uint32_t kExtraBones = 0x0C17B838;       // s16 bone numbers of the extra parts
+    constexpr uint32_t kExtraBones = 0x0C17B838;  // s16 bone numbers of the extra parts
     constexpr uint32_t kOffsets = 0x0C17B840, kOffsetsKind0 = 0x0C17B9F0;
     constexpr uint32_t kOffsetPartBytes = 144, kOffsetSetBytes = 48, kOffsetRowBytes = 12;
-    constexpr uint32_t kMarkersEnabled = 0x0C285C2C, kSlotMarkersEnabled = 0x0C285C2B;   // s8 flags
-    constexpr uint32_t kMarkerPass = 0x0C2E48F8;                                          // s8 flag
+    constexpr uint32_t kMarkersEnabled = 0x0C285C2C, kSlotMarkersEnabled = 0x0C285C2B;  // s8 flags
+    constexpr uint32_t kMarkerPass = 0x0C2E48F8;  // s8 flag
     constexpr int32_t kMarkerModeA = 4, kMarkerModeB = 1;
     constexpr int8_t kNoSlotMarkerKind = 5;
     constexpr int32_t kMarkerKinds = 4;
@@ -102,8 +104,8 @@ void model_draw_players_a(uint32_t player, ContextPointer context) {
     enum class Tail { None, Marker, MarkerSlot } tail = Tail::None;
     int32_t tailKind = 0, tailSlot = 0;
     {
-        SavedMacl savedMacl;    // the original saves MACL; the setters it calls change it
-        GuestFrame frame(64);   // r8-r13, fr15, pr, macl and 28 bytes of locals
+        SavedMacl savedMacl;  // the original saves MACL; the setters it calls change it
+        GuestFrame frame(64);  // r8-r13, fr15, pr, macl and 28 bytes of locals
         if ((load<uint32_t>(player + kFlags) & kDrawnThisPass) == 0) return;
         const int32_t modelSet = load<int8_t>(player + kModelSet);
         const uint32_t models = player + kPartModels + static_cast<uint32_t>(kModelsPerSet * modelSet);
@@ -162,12 +164,14 @@ void model_draw_players_a(uint32_t player, ContextPointer context) {
     }
     // The original pops its frame (restoring MACL) and branches to the marker routine.
     const float x = load<float>(player + kGroundX), z = load<float>(player + kGroundZ);
-    if (tail == Tail::Marker) tail_call_game(kDrawMarker, player, tailKind, x, z);
-    else tail_call_game(kDrawMarkerSlot, player, tailKind, tailSlot, x, z);
+    if (tail == Tail::Marker)
+        tail_call_game(kDrawMarker, player, tailKind, x, z);
+    else
+        tail_call_game(kDrawMarkerSlot, player, tailKind, tailSlot, x, z);
 }
 
 // The other form of the deferred refresh, used by match_players_frame_update for a player whose hide requests
-// (+3772 / +3773) are set: the same flag test, part scaling and reduced-draw rule as model_draw_players_a, but
+// (+3772 / +3773) are set: the same flag test, part scaling and reduced-draw rule as model_draw_players_full_set, but
 //  - the part models are always the first row at +3332 (no model-set row), and parts 11 and 14 are left out of the
 //    16 body parts;
 //  - the offsets of parts 16..18 are chosen by the set index +17 only (no model-set row either);
@@ -178,28 +182,28 @@ void model_draw_players_a(uint32_t player, ContextPointer context) {
 //  - the markers: with 0C285C2C set, kind 0 alone when the marker pass flag 0C2E48F8 is clear, else kinds 0 then 2
 //    for a player left of the centre line (x < 0) and 1 then 3 otherwise; with 0C285C2B set (and the usual
 //    conditions), kind 2 and, when it gives a slot, the slot marker of kind 3; else kind 0 or the four-kind scan of
-//    model_draw_players_a.
-void model_draw_players_b(uint32_t player, ContextPointer context) {
-    vector_unit::require_single_moves("model_draw_players_b entered with FPSCR.SZ=1");
+//    model_draw_players_full_set.
+void model_draw_players_deferred_refresh(uint32_t player, ContextPointer context) {
+    vector_unit::require_single_moves("model_draw_players_deferred_refresh entered with FPSCR.SZ=1");
     constexpr uint32_t kDrawnThisPass = 0x2000;
     constexpr uint32_t kBodyParts = 16, kExtraPartsEnd = 19;
-    constexpr uint32_t kLeftOutA = 11, kLeftOutB = 14;   // body parts drawn from the pose tables instead
-    constexpr uint32_t kExtraBones = 0x0C17B838;       // s16 bone numbers of the extra parts
+    constexpr uint32_t kLeftOutA = 11, kLeftOutB = 14;  // body parts drawn from the pose tables instead
+    constexpr uint32_t kExtraBones = 0x0C17B838;  // s16 bone numbers of the extra parts
     constexpr uint32_t kOffsets = 0x0C17B840, kOffsetsKind0 = 0x0C17B9F0;
     constexpr uint32_t kOffsetPartBytes = 144, kOffsetSetBytes = 48;
-    constexpr uint32_t kPose = 16, kSide = 14;         // s8
-    constexpr uint32_t kPoseRows = 0x0C1651BC;         // word per pose: base of its 14-byte rows
+    constexpr uint32_t kPose = 16, kSide = 14;  // s8
+    constexpr uint32_t kPoseRows = 0x0C1651BC;  // word per pose: base of its 14-byte rows
     constexpr int16_t kPoseRowBytes = 14;
-    constexpr uint32_t kPairSelector = 2;              // halfword of the row; its top two bits pick the pair
-    constexpr uint32_t kPairSelectorBits = 2;          // bitfield (offset 0, width 2) for bitfield_extract_s16
-    constexpr uint32_t kPairTableA = 0x0C1932D8, kPairTableB = 0x0C1934A0;              // s16 model pairs
+    constexpr uint32_t kPairSelector = 2;  // halfword of the row; its top two bits pick the pair
+    constexpr uint32_t kPairSelectorBits = 2;  // bitfield (offset 0, width 2) for bitfield_extract_s16
+    constexpr uint32_t kPairTableA = 0x0C1932D8, kPairTableB = 0x0C1934A0;  // s16 model pairs
     constexpr uint32_t kPairTableAltA = 0x0C193668, kPairTableAltB = 0x0C193830;
     constexpr uint32_t kPairsPerPose = 3, kPairBytes = 4;
     constexpr uint32_t kAlternateFlag = 0x0C1A0918;
     constexpr int8_t kAlternateSide = 1;
     constexpr uint32_t kTableBoneA1 = 11, kTableBoneA2 = 14, kTableBoneB1 = 20, kTableBoneB2 = 21;
-    constexpr uint32_t kMarkersEnabled = 0x0C285C2C, kSlotMarkersEnabled = 0x0C285C2B;   // s8 flags
-    constexpr uint32_t kMarkerPass = 0x0C2E48F8;                                          // s8 flag
+    constexpr uint32_t kMarkersEnabled = 0x0C285C2C, kSlotMarkersEnabled = 0x0C285C2B;  // s8 flags
+    constexpr uint32_t kMarkerPass = 0x0C2E48F8;  // s8 flag
     constexpr int8_t kNoSlotMarkerKind = 5;
     constexpr int32_t kMarkerKinds = 4;
     const uint32_t ctx = context.address;
@@ -211,8 +215,8 @@ void model_draw_players_b(uint32_t player, ContextPointer context) {
     enum class Tail { None, Marker, MarkerSlot } tail = Tail::None;
     int32_t tailKind = 0, tailSlot = 0;
     {
-        SavedMacl savedMacl;    // the original saves MACL; it multiplies, and so do the setters it calls
-        GuestFrame frame(56);   // r8-r13, fr15, pr, macl and 20 bytes of locals
+        SavedMacl savedMacl;  // the original saves MACL; it multiplies, and so do the setters it calls
+        GuestFrame frame(56);  // r8-r13, fr15, pr, macl and 20 bytes of locals
         if ((load<uint32_t>(player + kFlags) & kDrawnThisPass) == 0) return;
         const uint32_t models = player + kPartModels;
 
@@ -239,14 +243,16 @@ void model_draw_players_b(uint32_t player, ContextPointer context) {
         const int32_t pose = load<int8_t>(player + kPose);
         const uint32_t rows = load<uint32_t>(kPoseRows + 4 * static_cast<uint32_t>(pose));
         const int32_t rowOffset = multiply_s16(kPoseRowBytes, load<int8_t>(player + kMarkerKind));
-        const uint32_t pair = bitfield_extract_s16(rows + static_cast<uint32_t>(rowOffset) + kPairSelector,
-                                                   kPairSelectorBits);
+        const uint32_t pair =
+            bitfield_extract_s16(rows + static_cast<uint32_t>(rowOffset) + kPairSelector, kPairSelectorBits);
         const uint32_t entry = kPairBytes * (pair + kPairsPerPose * static_cast<uint32_t>(pose));
         const bool alternate = load<int16_t>(load<uint32_t>(ctx + 52) + 8) != 0 &&
                                load<int8_t>(player + kSide) == kAlternateSide && load<uint32_t>(kAlternateFlag) != 0;
         const uint32_t pairA = (alternate ? kPairTableAltA : kPairTableA) + entry;
         const uint32_t pairB = (alternate ? kPairTableAltB : kPairTableB) + entry;
-        const struct { uint32_t bone, model; } tableModels[] = {
+        const struct {
+            uint32_t bone, model;
+        } tableModels[] = {
             {kTableBoneA1, pairA}, {kTableBoneA2, pairA + 2}, {kTableBoneB1, pairB}, {kTableBoneB2, pairB + 2}};
         for (const auto& drawn : tableModels) {
             vector_unit::load_matrix(bone_matrix(drawn.bone));
@@ -289,8 +295,10 @@ void model_draw_players_b(uint32_t player, ContextPointer context) {
     }
     // The original pops its frame (restoring MACL) and branches to the marker routine.
     const float x = load<float>(player + kGroundX), z = load<float>(player + kGroundZ);
-    if (tail == Tail::Marker) tail_call_game(kDrawMarker, player, tailKind, x, z);
-    else tail_call_game(kDrawMarkerSlot, player, tailKind, tailSlot, x, z);
+    if (tail == Tail::Marker)
+        tail_call_game(kDrawMarker, player, tailKind, x, z);
+    else
+        tail_call_game(kDrawMarkerSlot, player, tailKind, tailSlot, x, z);
 }
 
 // The six- and ten-model sets of a player (`player`), drawn under the matrix at `view`.
@@ -313,15 +321,15 @@ void model_draw_ground_shadow(uint32_t player, int32_t layer, uint32_t orientati
     vector_unit::require_single_moves("model_draw_ground_shadow entered with FPSCR.SZ=1");
     constexpr uint32_t kPositionX = 1136, kPositionZ = 1144;
     constexpr float kLift = 0.04f, kLayerStep = 0.005f;
-    constexpr uint32_t kOrientationFlip = 24;           // float [6] of the orientation
+    constexpr uint32_t kOrientationFlip = 24;  // float [6] of the orientation
     constexpr uint32_t kHalfTurn = 32768;
     constexpr int32_t kQuarterTurn = 16384;
-    constexpr uint32_t kStretchAngle = 0x0C2E4946, kSetAngle = 0x0C2E4944;   // u16 binary angles
-    constexpr float kStretchLimit = 0x1.1eb85p-2f;      // 0.28 as the game stores it
+    constexpr uint32_t kStretchAngle = 0x0C2E4946, kSetAngle = 0x0C2E4944;  // u16 binary angles
+    constexpr float kStretchLimit = 0x1.1eb85p-2f;  // 0.28 as the game stores it
     constexpr float kStretch = 1.15f, kMaxStretch = 4.0f;
-    constexpr uint32_t kSetContext1 = 0x0C02B420;      // gfx_set_ctx_1(value)
+    constexpr uint32_t kSetContext1 = 0x0C02B420;  // gfx_set_ctx_1(value)
     constexpr uint32_t kShadowModel = 28858;
-    GuestFrame frame(40);   // fr14, fr15, pr and 28 bytes of locals
+    GuestFrame frame(40);  // fr14, fr15, pr and 28 bytes of locals
 
     vector_unit::load_identity();
     const float height = kLift - static_cast<float>(layer) * kLayerStep;
@@ -348,5 +356,5 @@ void model_draw_ground_shadow(uint32_t player, int32_t layer, uint32_t orientati
 VS2_GAME_FUNCTION(0x0C0DCF24, model_draw_indexed_set6, game::gfx::model_draw_indexed_set6)
 VS2_GAME_FUNCTION(0x0C0DCFA0, model_draw_indexed_set10, game::gfx::model_draw_indexed_set10)
 VS2_GAME_FUNCTION(0x0C0DCDC4, model_draw_ground_shadow, game::gfx::model_draw_ground_shadow)
-VS2_GAME_FUNCTION(0x0C0DD6AC, model_draw_players_a, game::gfx::model_draw_players_a)
-VS2_GAME_FUNCTION(0x0C0DDACC, model_draw_players_b, game::gfx::model_draw_players_b)
+VS2_GAME_FUNCTION(0x0C0DD6AC, model_draw_players_full_set, game::gfx::model_draw_players_full_set)
+VS2_GAME_FUNCTION(0x0C0DDACC, model_draw_players_deferred_refresh, game::gfx::model_draw_players_deferred_refresh)

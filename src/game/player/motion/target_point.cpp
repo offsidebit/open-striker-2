@@ -41,7 +41,7 @@ float planar_distance(float dx, float dz) {
 // the player is at least the reach (4.2 for kind 1 or a sub-record state 4, else 3.6) away from it, the ball field
 // +0x14 is at least 1.1 and the point is at least 0.4 away from the ball. Returns the target setter's result.
 void ai_set_target_point_refined(uint32_t ai, uint32_t mode, uint32_t value, uint32_t kindArgument, float x, float z,
-                     ContextPointer context) {
+                                 ContextPointer context) {
     constexpr uint32_t kAiSubRecord = 0x274;      // word: sub-record whose byte +0x12 is a state
     constexpr uint32_t kSubRecordState = 0x12;
     constexpr uint8_t kStateFar = 4;
@@ -67,7 +67,7 @@ void ai_set_target_point_refined(uint32_t ai, uint32_t mode, uint32_t value, uin
 
     if (load<uint8_t>(ai + kAiForced) == 1) {
         return call_game<void>(kSetTargetPos, ai, mode, value, load<float>(ai + kAiForcedX),
-                                  load<float>(ai + kAiForcedZ));
+                               load<float>(ai + kAiForcedZ));
     }
     const bool refine = !(reach > planar_distance(self.x() - x, self.z() - z)) &&
                         !(kMinBallField14 > load<float>(ball_record(ctx) + kBallField14)) &&
@@ -78,8 +78,7 @@ void ai_set_target_point_refined(uint32_t ai, uint32_t mode, uint32_t value, uin
     const uint32_t adjuster = kind == 1 || kind == 2 ? kAdjustNear : kind == 3 ? kAdjustClamp : kAdjustAngle;
     call_game<void>(adjuster, ai, frame[kLocalX], frame[kLocalZ], x, z);
     // The result in r0 is whatever the setter leaves there (incidental; it is passed through, never tested).
-    return call_game<void>(kSetTargetPos, ai, mode, value, load<float>(frame[kLocalX]),
-                              load<float>(frame[kLocalZ]));
+    return call_game<void>(kSetTargetPos, ai, mode, value, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
 }
 
 }  // namespace vs2::game::player

@@ -10,8 +10,8 @@ namespace vs2::game::stadium {
 // the mode byte of the display record (context +36, +2) is 2 the routine at 0C0FD060 follows as a tail call.
 void frame_update(ContextPointer context, uint32_t stadium) {
     constexpr uint32_t kUploadPalettes = 0x0C0FCEA8;       // hud_upload_card_palettes(stadium)
-    constexpr uint32_t kDrawLayout0 = 0x0C0F9F68;          // stadium_draw_visible_sections_a
-    constexpr uint32_t kDrawLayout1 = 0x0C0FAB4C;          // stadium_draw_visible_sections_b
+    constexpr uint32_t kDrawLayout0 = 0x0C0F9F68;          // stadium_draw_visible_sections_25862
+    constexpr uint32_t kDrawLayout1 = 0x0C0FAB4C;          // stadium_draw_visible_sections_25610
     constexpr uint32_t kDrawLayout2 = 0x0C0FB028;          // stadium_draw_stand_sections
     constexpr uint32_t kDrawLayout3 = 0x0C0FB88C;          // stadium_draw_section_row
     constexpr uint32_t kDrawOtherLayouts = 0x0C0FBBAE;     // stadium_draw_kind_sections

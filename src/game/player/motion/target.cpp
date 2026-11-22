@@ -15,7 +15,8 @@ constexpr uint32_t kResolveTargetIndex = 0x0C0DE3B0;  // player_replay_action_ta
 // Replay playback: the readers below unpack the recorded frame `frame` into the tables that follow them.
 constexpr uint32_t kReadKind4Record = 0x0C0D19EC;  // replay_read_kind4_record(frame, 0)
 constexpr uint32_t kReadPlayerFrame = 0x0C0D0EF6;  // replay_read_player_frame(frame, 0)
-constexpr uint32_t kReadBallFrame = 0x0C0D09F8;    // replay_read_kind1_record(frame, 0): ball position and owner of the frame
+constexpr uint32_t kReadBallFrame =
+    0x0C0D09F8;    // replay_read_kind1_record(frame, 0): ball position and owner of the frame
 
 constexpr uint32_t kCaptureMode = 0x0C29E168;      // s8: 5 while a replay plays
 constexpr uint32_t kReplayOffset = 0x0C29E128;     // s32: frame being played, relative to the write position
@@ -97,8 +98,8 @@ int32_t replay_action_target(uint32_t player, ContextPointer context) {
     };
 
     read_state(cursor);
-    const int8_t namedSlot = load<int8_t>(player + kPlayerSide) == 0 ? load<int8_t>(kPlaybackTeam)
-                                                                      : load<int8_t>(kPlaybackTeam + 1);
+    const int8_t namedSlot =
+        load<int8_t>(player + kPlayerSide) == 0 ? load<int8_t>(kPlaybackTeam) : load<int8_t>(kPlaybackTeam + 1);
     if (load<int8_t>(player + kPlayerTeamSlot) != namedSlot) return kKeep;
 
     // Is there an active action now or soon? The kind-4 state 16 frames ahead decides how to look.

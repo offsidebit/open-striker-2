@@ -34,7 +34,8 @@ constexpr uint32_t kWorldTrackLast = 8; // world word: last usable track index
 constexpr uint32_t kActionCodeLate = 0x0C09CB84;  // player_target_action_code_ge_71(step)
 constexpr uint32_t kBaseCost = 0x0C0A2A20;        // follow_base_cost below
 constexpr uint32_t kEntryCost = 0x0C0A2972;       // follow_entry_cost below
-constexpr uint32_t kTrackEntryFor = 0x0C0A2AD8;   // ai_follow_track_index_for_allowance(step, fr4 = allowance): a track index, 0 for none
+constexpr uint32_t kTrackEntryFor =
+    0x0C0A2AD8;   // ai_follow_track_index_for_allowance(step, fr4 = allowance): a track index, 0 for none
 constexpr uint32_t kEventXyz = 0x0C070F50;        // match_event_get_xyz(world, index, &x, &y, &z on the stack)
 
 // Base cost parts: (allowance, count) pairs.
@@ -204,8 +205,7 @@ void follow_refresh_target(uint32_t step, ContextPointer context) {
     GuestFrame frame(8);  // saved register and the return address
     const int32_t chosen = load<int32_t>(step + kStepTrackIndex);
     int32_t index = chosen;
-    if (chosen == 0 ||
-        chosen > load<int32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldTrackLast)) {
+    if (chosen == 0 || chosen > load<int32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldTrackLast)) {
         index = load<int32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldTrackLast);
         store<uint32_t>(step + kStepTrackIndex, 0);
     }

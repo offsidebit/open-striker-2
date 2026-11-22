@@ -25,8 +25,14 @@ constexpr uint32_t kWordD8AC = 0x0C35D8AC, kWordD8B0 = 0x0C35D8B0;
 
 constexpr uint32_t kDrawScreen = 0x0C10BFF0;       // sub_0c10bff0(context, screen)
 
-enum Screen : uint8_t { kScreenIdle = 0, kScreenPlay = 1, kScreenDevice = 2, kScreenSpecial = 3,
-                        kScreenEventA = 5, kScreenEventB = 6 };
+enum Screen : uint8_t {
+    kScreenIdle = 0,
+    kScreenPlay = 1,
+    kScreenDevice = 2,
+    kScreenSpecial = 3,
+    kScreenEventA = 5,
+    kScreenEventB = 6
+};
 
 // The screen for phase 3: only sub-mode 2 has screens, chosen by the event
 // code (0..20; other codes and sub-modes show the idle screen).
@@ -59,24 +65,24 @@ void vmu_select_screen(ContextPointer context, uint32_t phase, uint32_t subMode,
     } else {
         uint8_t screen = kScreenIdle;
         switch (phase & 0xFF) {
-        case 0: case 4: case 9: case 8:
-            break;
-        case 1:
-            // A running hold counts down and shows the idle screen meanwhile.
-            if (load<int8_t>(kHoldFrames) != 0) {
-                store<int8_t>(kHoldFrames, static_cast<int8_t>(load<int8_t>(kHoldFrames) - 1));
-            } else {
-                screen = kScreenPlay;
-            }
-            break;
-        case 7: case 2: case 5: case 6:
-            screen = kScreenPlay;
-            break;
-        case 3:
-            screen = event_screen(context, static_cast<uint8_t>(subMode), static_cast<uint8_t>(event));
-            break;
-        default:
-            break;
+            case 0:
+            case 4:
+            case 9:
+            case 8: break;
+            case 1:
+                // A running hold counts down and shows the idle screen meanwhile.
+                if (load<int8_t>(kHoldFrames) != 0) {
+                    store<int8_t>(kHoldFrames, static_cast<int8_t>(load<int8_t>(kHoldFrames) - 1));
+                } else {
+                    screen = kScreenPlay;
+                }
+                break;
+            case 7:
+            case 2:
+            case 5:
+            case 6: screen = kScreenPlay; break;
+            case 3: screen = event_screen(context, static_cast<uint8_t>(subMode), static_cast<uint8_t>(event)); break;
+            default: break;
         }
         store<uint8_t>(kScreen, screen);
 

@@ -88,9 +88,7 @@ uint32_t opposing_record(uint32_t player, uint32_t context) {
 }
 
 // The z-direction heading the player moves in: 32767 when its z is positive, else 0.
-uint32_t z_heading(uint32_t player) {
-    return load<float>(player + kPlayerZ) > 0.0f ? kHalfTurn : 0;
-}
+uint32_t z_heading(uint32_t player) { return load<float>(player + kPlayerZ) > 0.0f ? kHalfTurn : 0; }
 
 bool entity_kind_is(uint32_t team, uint32_t pointerOffset, uint32_t field, uint8_t value) {
     return load<uint8_t>(load<uint32_t>(team + pointerOffset) + field) == value;
@@ -340,18 +338,18 @@ void choose_turn_headings(uint32_t step, uint32_t player, uint32_t out) {
 
 namespace {
 
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;          // rand_float_abs() -> 0..1
-constexpr uint32_t kLateFastCheck = 0x0C07EDF8;      // ai_late_phase_fast_check(step, player)
+constexpr uint32_t kRandomAbs = 0x0C10AA1C;  // rand_float_abs() -> 0..1
+constexpr uint32_t kLateFastCheck = 0x0C07EDF8;  // ai_late_phase_fast_check(step, player)
 
-constexpr uint32_t kStepTarget = 2;                  // s8: player index whose AI heading is followed
+constexpr uint32_t kStepTarget = 2;  // s8: player index whose AI heading is followed
 constexpr int8_t kNoTarget = -2;
-constexpr uint32_t kStepFastFlag = 40;               // word: the late-phase fast check's verdict (0/1)
-constexpr uint32_t kTeamRank = 178;                  // s8 of the AI record
-constexpr uint32_t kTeamHeading = 244;               // u16 of the AI record
-constexpr uint32_t kWorldOwnerSide = 14504;          // word of the world record
+constexpr uint32_t kStepFastFlag = 40;  // word: the late-phase fast check's verdict (0/1)
+constexpr uint32_t kTeamRank = 178;  // s8 of the AI record
+constexpr uint32_t kTeamHeading = 244;  // u16 of the AI record
+constexpr uint32_t kWorldOwnerSide = 14504;  // word of the world record
 
-constexpr int32_t kWideLimit = 20479, kWiderLimit = 28671;   // about 5/16 and 7/16 of a turn
-constexpr int32_t kOctantsLimit = 12287;                     // 3/16 of a turn
+constexpr int32_t kWideLimit = 20479, kWiderLimit = 28671;  // about 5/16 and 7/16 of a turn
+constexpr int32_t kOctantsLimit = 12287;  // 3/16 of a turn
 constexpr float kPercent = 100.0f;
 
 }  // namespace
@@ -364,7 +362,7 @@ constexpr float kPercent = 100.0f;
 // stage and the roll.
 int32_t ai_heading_may_stand(uint32_t step, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
-    GuestFrame frame(28);   // five saved registers, the return address and the classifier's byte
+    GuestFrame frame(28);  // five saved registers, the return address and the classifier's byte
     const float roll = call_game<float>(kRandomAbs) * kPercent;
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);
     const int32_t chance = static_cast<int32_t>(op_ftrc(roll));

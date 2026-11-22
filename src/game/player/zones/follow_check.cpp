@@ -29,9 +29,9 @@ int32_t ai_follow_needs_retarget(uint32_t record, ContextPointer context) {
     const float x = load<float>(player + kPlayerX), z = load<float>(player + kPlayerZ);
     float nearest = call_game<float>(kNearestInHalf, static_cast<uint32_t>(load<int8_t>(player + kPlayerSideA)),
                                      frame[kOutFirst], x, z);
-    const float second = call_game<float>(kNearestInHalf, static_cast<uint32_t>(load<int8_t>(player + kPlayerSideB)),
-                                          frame[kOutSecond], load<float>(player + kPlayerX),
-                                          load<float>(player + kPlayerZ));
+    const float second =
+        call_game<float>(kNearestInHalf, static_cast<uint32_t>(load<int8_t>(player + kPlayerSideB)), frame[kOutSecond],
+                         load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
     if (nearest > second) {
         store<uint32_t>(frame[kOutFirst], load<uint32_t>(frame[kOutSecond]));
         nearest = second;
@@ -46,8 +46,8 @@ int32_t ai_follow_needs_retarget(uint32_t record, ContextPointer context) {
         const int32_t turn = static_cast<int16_t>(angle - heading);
         if (static_cast<uint16_t>(turn >= 0 ? turn : -turn) > kTurnLimit) return 1;
     }
-    const int32_t teamWord = static_cast<int32_t>(load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) +
-                                                                  kWorldTeamWord));
+    const int32_t teamWord =
+        static_cast<int32_t>(load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldTeamWord));
     if (teamWord != load<int8_t>(player + kPlayerTeam)) return 0;
     return load<int32_t>(load<uint32_t>(context.address + kCtxState) + kStateClock) > kClockLimit ? 1 : 0;
 }

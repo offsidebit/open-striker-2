@@ -113,15 +113,14 @@ uint32_t maple_set_context_init(uint32_t receive_buffer, uint32_t send_buffer) {
     constexpr uint32_t kSnapshotPorts = 0x0C030A46;  // maple_snapshot_ports()
     constexpr uint32_t kDriverStarted = 0x0C1B1F18;
     constexpr uint32_t kUnusedSize = 0xC000;         // set in the second argument register, never read
-    constexpr uint32_t kImaskShift = 4, kImaskBits = 0xF0;
     GuestFrame frame(16);   // return address and three locals
-    const uint32_t savedLevel = (get_sr(&g_cpu) >> kImaskShift) & 15;
-    set_sr(&g_cpu, get_sr(&g_cpu) | kImaskBits);
+    const uint32_t savedLevel = (get_sr(&g_cpu) >> kInterruptMaskShift) & 15;
+    set_sr(&g_cpu, get_sr(&g_cpu) | kInterruptMaskBits);
     call_game(kInitState);
     const uint32_t result = call_game<uint32_t>(kInitContext, send_buffer, kUnusedSize, receive_buffer);
     call_game(kSnapshotPorts);
     store<uint32_t>(kDriverStarted, 1);
-    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kImaskBits) | savedLevel << kImaskShift);
+    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | savedLevel << kInterruptMaskShift);
     return result;
 }
 

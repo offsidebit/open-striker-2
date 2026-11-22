@@ -31,7 +31,7 @@ constexpr uint32_t kRow2Setting = kConfig + 18;
 constexpr uint32_t kRow3Setting = kConfig + 0;
 constexpr uint32_t kRow3Entries = 0x0C1A08F4;   // u32 asset-group entry per row-3 value
 
-constexpr uint32_t kPlaySound = 0x0C11603E;     // snd_play_se_a(effect)
+constexpr uint32_t kPlaySound = 0x0C11603E;     // snd_play_se_command_2(effect)
 constexpr uint32_t kButton4Free = 0x0C1157E0;   // input_button_4_free(pad)
 constexpr uint32_t kReleaseEntry = 0x0C0EC5A4;  // asset_group_release_entry(group, entry)
 constexpr uint32_t kLoadEntry = 0x0C0EC4C6;     // asset_group_load_entry(group, entry)
@@ -79,35 +79,35 @@ int32_t options_menu_step(ContextPointer context, uint32_t pad) {
 
     int32_t result = 0;
     switch (load<int8_t>(kCursor)) {
-    case 0:
-        // Four values: a remainder by masking, with the sign of the dividend as C's %.
-        store<uint8_t>(kRow0Setting, adjust(load<uint8_t>(kRow0Setting), 1, 3, [](int32_t v) { return v % 4; }));
-        break;
-    case 1:
-        if (pressed(right | left)) {
-            store<uint8_t>(kRow1Flags, static_cast<uint8_t>(load<uint8_t>(kRow1Flags) ^ kRow1Bit));
-            call_game(kPlaySound, kChangeSound);
+        case 0:
+            // Four values: a remainder by masking, with the sign of the dividend as C's %.
+            store<uint8_t>(kRow0Setting, adjust(load<uint8_t>(kRow0Setting), 1, 3, [](int32_t v) { return v % 4; }));
+            break;
+        case 1:
+            if (pressed(right | left)) {
+                store<uint8_t>(kRow1Flags, static_cast<uint8_t>(load<uint8_t>(kRow1Flags) ^ kRow1Bit));
+                call_game(kPlaySound, kChangeSound);
+            }
+            break;
+        case 2:
+            store<uint8_t>(kRow2Setting,
+                           adjust(load<uint8_t>(kRow2Setting), 1, 2, [](int32_t v) { return game_mod(v, 3); }));
+            break;
+        case 3: {
+            const uint8_t value = adjust(load<uint8_t>(kRow3Setting), 1, 4, [](int32_t v) { return game_mod(v, 5); });
+            if (value == load<uint8_t>(kRow3Setting)) break;
+            call_game(kReleaseEntry, kRow3Group, load<uint32_t>(kRow3Entries + 4 * load<uint8_t>(kRow3Setting)));
+            store<uint8_t>(kRow3Setting, value);
+            call_game(kLoadEntry, kRow3Group, load<uint32_t>(kRow3Entries + 4 * load<uint8_t>(kRow3Setting)));
+            break;
         }
-        break;
-    case 2:
-        store<uint8_t>(kRow2Setting,
-                       adjust(load<uint8_t>(kRow2Setting), 1, 2, [](int32_t v) { return game_mod(v, 3); }));
-        break;
-    case 3: {
-        const uint8_t value = adjust(load<uint8_t>(kRow3Setting), 1, 4, [](int32_t v) { return game_mod(v, 5); });
-        if (value == load<uint8_t>(kRow3Setting)) break;
-        call_game(kReleaseEntry, kRow3Group, load<uint32_t>(kRow3Entries + 4 * load<uint8_t>(kRow3Setting)));
-        store<uint8_t>(kRow3Setting, value);
-        call_game(kLoadEntry, kRow3Group, load<uint32_t>(kRow3Entries + 4 * load<uint8_t>(kRow3Setting)));
-        break;
-    }
-    default:    // row 4 (and any other value)
-        if (call_game<int32_t>(kButton4Free, pad) != 0) {
-            result = 1;
-            call_game(kPlaySound, kLeaveSoundA);
-            call_game(kPlaySound, kLeaveSoundB);
-        }
-        break;
+        default:    // row 4 (and any other value)
+            if (call_game<int32_t>(kButton4Free, pad) != 0) {
+                result = 1;
+                call_game(kPlaySound, kLeaveSoundA);
+                call_game(kPlaySound, kLeaveSoundB);
+            }
+            break;
     }
     return result;
 }

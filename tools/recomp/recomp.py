@@ -47,8 +47,10 @@ for _root, _dirs, _files in os.walk(GAME_SRC):
             _path = os.path.join(_root, _f)
             for _m in re.finditer(r"^VS2_GAME_FUNCTION\(0x([0-9A-Fa-f]{8}),\s*(\w+),", open(_path).read(), re.M):
                 _rel = os.path.relpath(_path, os.path.join(GAME_SRC, "..", ".."))
-                REWRITES[int(_m.group(1), 16)] = (_m.group(2), _rel)
-                OVERRIDES[int(_m.group(1), 16)] = f"native rewrite ({_rel})"
+                # Keyed by physical address; the binding itself may name the mirror the code runs from (P2 for
+                # the boot shims), which is the address its entry safe point resumes at.
+                REWRITES[int(_m.group(1), 16) & 0x1FFFFFFF] = (_m.group(2), _rel)
+                OVERRIDES[int(_m.group(1), 16) & 0x1FFFFFFF] = f"native rewrite ({_rel})"
 
 
 class Code:
@@ -287,6 +289,7 @@ def run_alias(a):
 REG = "r{}".format          # general registers live in C locals inside a function
 NAMES = {}                  # address -> (identifier, description), from recomp/names.txt
 IDLE_LOOPS = {}             # loop head -> what the game waits for, from recomp/idle_loops.txt
+NOTES = {}                  # function entry -> comment lines for functions that stay generated, from recomp/notes.txt
 
 
 SUBSYSTEMS = {}             # subsystem -> description, from recomp/subsystems.txt (in file order)
@@ -677,6 +680,9 @@ def emit_function(fn, all_funcs, out):
         out.append(f"// {NAMES[fn.entry][0]} @ {fn.entry:08x}: {NAMES[fn.entry][1]}")
     else:
         out.append(f"// sub_{fn.entry:08x}")
+    if fn.entry in NOTES:
+        out.append("//")
+        out.extend(f"// {line}".rstrip() for line in NOTES[fn.entry])
     out.append(f"void {name}(Sh4Ctx* c) {{")
     out.append(f"  RC_ENTER(c, 0x{fn.entry | A:08x}u);")
     if used:
@@ -783,6 +789,22 @@ def main():
                 continue
             a, why = line.rstrip("\n").split(" ", 1)
             IDLE_LOOPS[int(a, 16) & PHYS] = why
+    # notes.txt: "@<address>" starts a function's note, the lines up to the next "@" are its text ("#" lines are
+    # comments of the file itself).
+    notes_path = os.path.join(os.path.dirname(__file__), "notes.txt")
+    if os.path.exists(notes_path):
+        current = None
+        for line in open(notes_path):
+            line = line.rstrip("\n")
+            if line.startswith("#"):
+                continue
+            if line.startswith("@"):
+                current = NOTES.setdefault(int(line[1:].split()[0], 16) & PHYS, [])
+            elif current is not None:
+                current.append(line)
+        for lines in NOTES.values():
+            while lines and not lines[-1].strip():
+                lines.pop()
     globals_path = os.path.join(os.path.dirname(__file__), "globals.txt")
     for line in open(globals_path):
         if line.startswith("#") or not line.strip():

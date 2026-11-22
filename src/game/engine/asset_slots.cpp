@@ -42,8 +42,8 @@ int32_t asset_slot_update(uint32_t group) {
         };
 
         // Entries whose first word is non-zero are skipped; the others are bound unless already resident.
-        const bool unbound = load<uint32_t>(entry) == 0 &&
-                             (call_game<uint32_t>(kLookupIndex, asset_index()) & 0xFFFF) == 0;
+        const bool unbound =
+            load<uint32_t>(entry) == 0 && (call_game<uint32_t>(kLookupIndex, asset_index()) & 0xFFFF) == 0;
         if (unbound) {
             result = bind();
             if (result < 0) {

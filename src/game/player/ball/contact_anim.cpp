@@ -9,7 +9,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kFindKey = 0x0C0ED7B2;       // player_anim_find_key_b(ai + 628, player, descriptor, 0)
+constexpr uint32_t kFindKey = 0x0C0ED7B2;       // player_anim_find_key_for_contact(ai + 628, player, descriptor, 0)
 constexpr uint32_t kSectorLookup = 0x0C0E1684;  // map_cell_lookup_pair(angle, &sector, &word)
 
 constexpr uint32_t kAiRecord = 3328;            // player word

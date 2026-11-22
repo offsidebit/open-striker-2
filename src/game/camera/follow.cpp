@@ -94,12 +94,12 @@ void smooth_follow(ContextPointer context, uint32_t subjectAddress, float dead_z
                 rate = toward(delta, kMode84Rate);
             } else if (phase == kPhase10 || phase == kPhase9) {
                 switch (subject.substate()) {
-                case 7:
-                case 5: rate = toward(delta, kSubstate7Or5Rate); break;
-                case 3:
-                case 4: rate = toward(delta, kSubstate3Or4Rate); break;
-                case 0: rate = toward(delta, kSubstate0Rate); break;
-                default: rate = toward(delta, kDefaultRate); break;
+                    case 7:
+                    case 5: rate = toward(delta, kSubstate7Or5Rate); break;
+                    case 3:
+                    case 4: rate = toward(delta, kSubstate3Or4Rate); break;
+                    case 0: rate = toward(delta, kSubstate0Rate); break;
+                    default: rate = toward(delta, kDefaultRate); break;
                 }
             } else {
                 rate = toward(delta, kDefaultRate);
@@ -152,21 +152,21 @@ void update_target_pose(ContextPointer context, uint32_t subjectAddress) {
 
     float value;
     switch (subject.substate()) {
-    case 1:
-    case 2: value = load<int16_t>(player + kPlayerAction) == kAction576 ? kTargetAction576 : kTargetDefault; break;
-    case 3:
-    case 4: value = subject.state() == 29 ? kTargetWider : kTargetDefault; break;
-    case 5:
-    case 6: value = kTargetMiddle; break;
-    case 7: value = kTargetNear; break;
-    default: {
-        const uint8_t state = subject.state();
-        value = kTargetWide;
-        if (state == 24 || state == 25 || state == 26 || state == 28) {
-            value = call_game<int32_t>(kCameraStateLimit, subjectAddress) >= kLimitWide ? kTargetWide : kTargetNear;
+        case 1:
+        case 2: value = load<int16_t>(player + kPlayerAction) == kAction576 ? kTargetAction576 : kTargetDefault; break;
+        case 3:
+        case 4: value = subject.state() == 29 ? kTargetWider : kTargetDefault; break;
+        case 5:
+        case 6: value = kTargetMiddle; break;
+        case 7: value = kTargetNear; break;
+        default: {
+            const uint8_t state = subject.state();
+            value = kTargetWide;
+            if (state == 24 || state == 25 || state == 26 || state == 28) {
+                value = call_game<int32_t>(kCameraStateLimit, subjectAddress) >= kLimitWide ? kTargetWide : kTargetNear;
+            }
+            break;
         }
-        break;
-    }
     }
     store<float>(target, value);
 

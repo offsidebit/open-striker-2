@@ -184,9 +184,8 @@ void draw_object_models(uint32_t ring, ContextPointer context) {
     GuestFrame frame(kFrameBytes);
     const uint32_t options = load<uint32_t>(context.address + kCtxOptions);
     store<uint32_t>(frame[kLocalOptions], options);
-    const bool highlighted =
-        ((load<uint32_t>(options + kOptionsWordB) | load<uint32_t>(options + kOptionsWordA)) & kHighlightBit) ==
-        kHighlightBit;
+    const bool highlighted = ((load<uint32_t>(options + kOptionsWordB) | load<uint32_t>(options + kOptionsWordA)) &
+                              kHighlightBit) == kHighlightBit;
     if (0.0f > load<float>(sample(ring) + kSampleY)) store<float>(sample(ring) + kSampleY, kMinHeight);
 
     place_object(ring, highlighted, frame);

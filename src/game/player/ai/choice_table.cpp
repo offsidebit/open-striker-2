@@ -59,7 +59,6 @@ void pick_choice_table(uint32_t record, ContextPointer context) {
     store<uint8_t>(record + kRecordMark, 0);
 }
 
-
 // ai_pick_pass_code @0C06249E: decides the pair {code, flag} of bytes written to `result` for `player`, from its side
 // record S (the context's side record for the player's slot, +14) and the match phase. `table_owner` is only read
 // at +137 (a byte that, when 1, marks the side record's byte +23).
@@ -84,7 +83,7 @@ void pick_pass_code(uint32_t table_owner, uint32_t player, uint32_t result, Cont
     constexpr uint32_t kMatchHalfA = 244, kMatchHalfB = 540;
     constexpr uint32_t kRoleRows = 36, kRoleRowSize = 36, kRoleFlag = 24;
     constexpr uint32_t kOwnerFlag = 137;
-    constexpr float kEdge = 0x1.9e6666p+5f;   // 51.8 (0x424F3333)
+    constexpr float kEdge = 0x1.9e6666p+5f;  // 51.8 (0x424F3333)
     constexpr float kRandomRange = 3.0f;
     constexpr int8_t kCodeEdge = 5, kCodeBase = 4, kCodeOne = 1, kCodeFirst = 2, kCodeSecond = 8;
     constexpr uint8_t kStoredSpecial = 5;
@@ -128,20 +127,11 @@ void pick_pass_code(uint32_t table_owner, uint32_t player, uint32_t result, Cont
     const int16_t span = static_cast<int16_t>(load<int16_t>(match + kMatchHalfB) - load<int16_t>(match + kMatchHalfA));
     const int8_t away = span >= 0 ? kCodeFirst : kCodeSecond;
     switch (load<uint8_t>(side + kSideKind)) {
-    case 0:
-        put(kCodeOne, 0);
-        break;
-    case 1:
-        put(kCodeOne, 1);
-        break;
-    case 2:
-        put(away, 0);
-        break;
-    case 3:
-        put(away, 1);
-        break;
-    default:
-        break;
+        case 0: put(kCodeOne, 0); break;
+        case 1: put(kCodeOne, 1); break;
+        case 2: put(away, 0); break;
+        case 3: put(away, 1); break;
+        default: break;
     }
     if (load<uint8_t>(table_owner + kOwnerFlag) == 1 && load<uint32_t>(side + kSideTrigger) != 0) {
         store<uint8_t>(side + kSideMark, 1);

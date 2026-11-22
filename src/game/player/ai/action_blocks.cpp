@@ -50,12 +50,8 @@ int32_t select_action_blocks(uint32_t out, uint32_t player, uint32_t value, uint
     const uint32_t mode = stack_argument<uint32_t>(0) & 0xFF;
     if (mode == kModeOne) {
         switch (kind) {
-            case 1:
-                store<uint32_t>(blocks, kBlockMode1Kind1);
-                return 3;
-            case 2:
-                store<uint32_t>(blocks, kBlockMode1Kind2);
-                return 4;
+            case 1: store<uint32_t>(blocks, kBlockMode1Kind1); return 3;
+            case 2: store<uint32_t>(blocks, kBlockMode1Kind2); return 4;
             case 3:
                 store<uint32_t>(blocks, kBlockMode1Kind3);
                 store<uint32_t>(blocks + 4, kBlockMode1Kind3Second);
@@ -77,22 +73,15 @@ int32_t select_action_blocks(uint32_t out, uint32_t player, uint32_t value, uint
                 }
                 break;
             }
-            default:
-                break;
+            default: break;
         }
         store<uint32_t>(blocks, kBlockDefault);
         return 2;
     }
     switch (kind) {
-        case 7:
-            store<uint32_t>(blocks, kBlockKind7);
-            return 6;
-        case 1:
-            store<uint32_t>(blocks, kBlockKind1);
-            return 7;
-        case 2:
-            store<uint32_t>(blocks, kBlockKind2);
-            return 8;
+        case 7: store<uint32_t>(blocks, kBlockKind7); return 6;
+        case 1: store<uint32_t>(blocks, kBlockKind1); return 7;
+        case 2: store<uint32_t>(blocks, kBlockKind2); return 8;
         case 3:
             store<uint32_t>(blocks, kBlockKind3);
             store<uint32_t>(blocks + 4, kBlockKind3Second);

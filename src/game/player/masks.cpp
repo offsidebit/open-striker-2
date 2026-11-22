@@ -10,8 +10,8 @@ namespace {
 
 constexpr uint32_t kPoseRowTable = 0x0C192EC8;  // 44-byte rows indexed by a team entry's first word
 constexpr uint32_t kPoseRowSize = 44;
-constexpr uint32_t kCtxTeamTable = 92;          // inline array of team entry pointers, indexed by team slot
-constexpr uint32_t kCtxFlags = 64;              // word: match-wide pose flags
+constexpr uint32_t kCtxTeamTable = 92;  // inline array of team entry pointers, indexed by team slot
+constexpr uint32_t kCtxFlags = 64;  // word: match-wide pose flags
 
 }  // namespace
 
@@ -175,8 +175,7 @@ void step_pose_state(uint32_t record, ContextPointer context) {
                 }
             }
         }
-        if (!stateThree && otherByte == 1 &&
-            load<uint32_t>(other + 16) == load<uint32_t>(record + kRecordOther)) {
+        if (!stateThree && otherByte == 1 && load<uint32_t>(other + 16) == load<uint32_t>(record + kRecordOther)) {
             stateThree = true;
         }
         if (stateThree) {

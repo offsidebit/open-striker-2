@@ -156,7 +156,6 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
     }
 }
 
-
 // The candidate evaluator of ball_pass_scan: rates team-mate `mate` as the receiver of a pass from `player`, whose
 // ball AI record is `ai`; `distance` is the mate's AI distance, (x, z) the probe point, `slope` the value window's
 // slope. The best candidate so far is kept in two words of the caller: its turn (stack argument) and its value.
@@ -337,8 +336,8 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
     const float targetZ = velocityZ + (weight * (lead(kLocalLeadZ) * scale) + load<float>(mate + kPositionZ));
 
     const uint32_t reference = load<uint32_t>(ctx.world() + kWorldReference);
-    const uint32_t targetAngle = static_cast<uint16_t>(
-        angleTo(targetX - load<float>(reference + 8), targetZ - load<float>(reference + 16)));
+    const uint32_t targetAngle =
+        static_cast<uint16_t>(angleTo(targetX - load<float>(reference + 8), targetZ - load<float>(reference + 16)));
     const int16_t turn = static_cast<int16_t>(targetAngle - load<int16_t>(ai + kAngle));
     if (load<uint32_t>(ai + kLimitTurns) != 0 &&
         turn_between(targetAngle, load<uint32_t>(player + kHeading)) > kLimitTurn) {
@@ -388,8 +387,8 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
         toleranceDegrees = 33.75f;
     } else {
         const float laneLine = load<float>(team + kLaneWidths + 4 * sideFlag) * kWingBand;
-        const int8_t mateSide = load<int8_t>(team + (load<float>(mate + kPositionZ) > laneLine ? kSidePositive
-                                                                                                : kSideNegative));
+        const int8_t mateSide =
+            load<int8_t>(team + (load<float>(mate + kPositionZ) > laneLine ? kSidePositive : kSideNegative));
         if (mateSide == sideFlag && call_game<int32_t>(kAngleInsideArc, team, load<uint32_t>(ai + kAngle),
                                                        load<float>(player + kPositionZ), kArc) != 0) {
             const float edge = offIdeal > 0.0f ? load<float>(ai + kFarDistance) : load<float>(ai + kNearDistance);

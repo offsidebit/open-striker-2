@@ -56,9 +56,7 @@ public:
     // presumably non-zero once there is a previous entry (not verified).
     uint32_t delta_enable() const { return load<uint32_t>(at(0x18)); }
     // The ring itself: 512 entries from +0x98.
-    RingEntry slot(uint32_t sequence) const {
-        return RingEntry(at(0x98) + (sequence & kSlotMask) * RingEntry::kSize);
-    }
+    RingEntry slot(uint32_t sequence) const { return RingEntry(at(0x98) + (sequence & kSlotMask) * RingEntry::kSize); }
     // Pointers to the entry being written and the one written before it.
     uint32_t current_pointer_address() const { return at(0x3898); }
     uint32_t previous_pointer_address() const { return at(0x389C); }
@@ -336,8 +334,7 @@ void record_sample(ContextPointer context, uint32_t ringAddress) {
     uint32_t angle;
     {
         GuestFrame frame(20);   // two saved registers, fr15, pr and macl
-        angle = call_game<uint32_t>(kReadAngleSigned, context, ring.velocity_x(), ring.velocity_z(),
-                                    ring.velocity_x());
+        angle = call_game<uint32_t>(kReadAngleSigned, context, ring.velocity_x(), ring.velocity_z(), ring.velocity_x());
     }
     if (0.0f > ring.velocity_z()) speed = -speed;
 
@@ -526,7 +523,7 @@ void handle_events(ContextPointer context, uint32_t ringAddress) {
     constexpr uint32_t kOneShot = 0x398C;           // s8: 1 while a sound is pending
     constexpr uint32_t kQueuedSequence = 0x3994;    // -2: none
     constexpr uint32_t kQueuedSound = 0x3C80;
-    constexpr uint32_t kPlaySoundEffect = 0x0C11603E;   // snd_play_se_a(effect)
+    constexpr uint32_t kPlaySoundEffect = 0x0C11603E;   // snd_play_se_command_2(effect)
     constexpr uint32_t kFinish = 0x0C0D777E;            // sub_0c0d777e(context)
     constexpr uint32_t kStepSound = 250;
     constexpr int16_t kFlagBonus = 128;
@@ -545,11 +542,11 @@ void handle_events(ContextPointer context, uint32_t ringAddress) {
             store<int16_t>(ringAddress + kPreviousKindWord, kind_word());
             copy_struct_words(ringAddress + kCurrentEvent, event, kEventSize);
             switch (load<int8_t>(event + kEventKind)) {
-            case 1: set_kind_word(8); break;
-            case 3: set_kind_word(32); break;
-            case 2: set_kind_word(16); break;
-            case 4: set_kind_word(64); break;
-            default: break;
+                case 1: set_kind_word(8); break;
+                case 3: set_kind_word(32); break;
+                case 2: set_kind_word(16); break;
+                case 4: set_kind_word(64); break;
+                default: break;
             }
             if (load<int8_t>(event + kEventFlag) == 1) set_kind_word(kind_word() + kFlagBonus);
             const int8_t step = load<int8_t>(event + kEventStep);
@@ -571,10 +568,11 @@ void handle_events(ContextPointer context, uint32_t ringAddress) {
                 store<int8_t>(ringAddress + kOneShot, 0);
                 uint32_t sound = 0;
                 switch (load<int32_t>(ringAddress + kQueuedSound)) {
-                case 1: sound = 252; break;
-                case 2: sound = kStepSound; break;
-                case 3: case 4: sound = 280; break;
-                default: break;
+                    case 1: sound = 252; break;
+                    case 2: sound = kStepSound; break;
+                    case 3:
+                    case 4: sound = 280; break;
+                    default: break;
                 }
                 if (sound != 0) call_game(kPlaySoundEffect, sound);
             }
@@ -799,8 +797,7 @@ void start_side(ContextPointer context, uint32_t ringAddress, uint32_t side) {
         const uint32_t position = load<uint32_t>(context.address + kPositionRecord);
         call_game(kBeginEvent, context, ringAddress, load<float>(position + 28), kStartHeight,
                   load<float>(position + 32));
-        call_game(kInsertEvent, context, ringAddress, load<uint32_t>(ringAddress + kOwner), 0u, 0u, 0.0f, 0.0f,
-                  0.0f);
+        call_game(kInsertEvent, context, ringAddress, load<uint32_t>(ringAddress + kOwner), 0u, 0u, 0.0f, 0.0f, 0.0f);
         const uint32_t word = load<uint32_t>(load<uint32_t>(context.address + kSourceWordPointer));
         store<uint32_t>(ringAddress + 0x3C8C, word);
         store<uint32_t>(ringAddress + 0x3C88, word);
@@ -867,7 +864,9 @@ void launch(ContextPointer context, uint32_t ringAddress, int32_t owner, uint32_
     const math::SineCosine direction = math::fsca_sin_cos(angle);
     store<float>(ringAddress + kVelocityAlong, direction.sin * speed);
     store<float>(ringAddress + kVelocityAcross, std::fabs(direction.cos * speed));
-    const auto clamp_spin = [&](float spin) { return -kMaxSpin > spin ? -kMaxSpin : spin > kMaxSpin ? kMaxSpin : spin; };
+    const auto clamp_spin = [&](float spin) {
+        return -kMaxSpin > spin ? -kMaxSpin : spin > kMaxSpin ? kMaxSpin : spin;
+    };
     store<float>(ringAddress + kSpinA, clamp_spin(spinA));
     store<float>(ringAddress + kSpinB, clamp_spin(spinB));
     store<uint32_t>(ringAddress + kWord4C, word & 0xFFFF);
@@ -980,7 +979,7 @@ void begin_track(ContextPointer context, uint32_t ringAddress, float x, float y,
     constexpr uint32_t kInitEntry = 0x0C072084;      // match_event_init_entry(ring, x, y, z)
     constexpr uint32_t kRestartSamples = 0x0C072ABC; // match_ring_restart_samples(context, ring)
     constexpr uint32_t kGoalNetReset = 0x0C0CB07C;   // goal_net_reset()
-    constexpr uint32_t kNoop = 0x0C116B84;           // util_noop_0c116b84(0)
+    constexpr uint32_t kNoop = 0x0C116B84;           // match_event_track_hook_noop(0)
     constexpr uint32_t kClearSlots = 0x0C0CC0AC;     // util_clear_slots(slots)
     constexpr uint32_t kSlotsPointer = 0x0C2E1F50;
     constexpr uint32_t kFinish = 0x0C08EADC;         // player_init_lane_entries_alias()

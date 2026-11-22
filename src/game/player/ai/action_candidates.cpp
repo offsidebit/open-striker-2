@@ -74,8 +74,8 @@ void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t paramete
     const uint32_t team = ctx.team(teamIndex);
     const uint32_t entry = out + multiply_32(kEntryBytes, static_cast<uint32_t>(static_cast<int32_t>(teamIndex)));
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
-    const uint32_t anim = load<uint32_t>(load<uint32_t>(context.address + kCtxAnimRecords) +
-                                         4 * load<int16_t>(player + kPlayerAnim));
+    const uint32_t anim =
+        load<uint32_t>(load<uint32_t>(context.address + kCtxAnimRecords) + 4 * load<int16_t>(player + kPlayerAnim));
     const bool mirrored = ((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0;
     const uint32_t animTurn = mirrored ? 0u - load<uint32_t>(anim + kAnimTurn) : load<uint32_t>(anim + kAnimTurn);
     const uint32_t aim = load<uint32_t>(ai + kAiAim);
@@ -143,8 +143,10 @@ void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t paramete
         return static_cast<int16_t>(angleTo(x - x, -load<float>(player + kPlayerZ) + 0.0f) - aim);
     };
     int32_t ownGap;
-    if (ownTurn() >= 0) ownGap = ownTurn();
-    else ownGap = -ownTurn();
+    if (ownTurn() >= 0)
+        ownGap = ownTurn();
+    else
+        ownGap = -ownTurn();
     uint32_t angle;
     const auto towardsAim = [&] {
         const float dz = load<float>(entry + kEntryAimZ) - load<float>(player + kPlayerZ);

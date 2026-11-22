@@ -51,7 +51,7 @@ constexpr int32_t kLeftEnded = 20, kLeftSteered = 556, kLeftFar = 152, kLeftNear
 // Returns the value the original leaves in r0 (20, 556, 152 or 22), which ai_guard_step returns in turn.
 int32_t ai_chase_world_point(uint32_t actor, ContextPointer context) {
     const uint32_t ctx = context.address;
-    SavedMacl macl;          // pushed on entry, popped on exit
+    SavedMacl macl;  // pushed on entry, popped on exit
     // Two saved registers, two saved floats, pr, macl and the word at +0 (the world, then the heading).
     GuestFrame frame(28);
     const uint32_t local = frame[0];
@@ -71,8 +71,8 @@ int32_t ai_chase_world_point(uint32_t actor, ContextPointer context) {
     const int32_t teamSlot = load<int8_t>(player + kPlayerTeamSlot);
     const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * static_cast<uint32_t>(teamSlot));
     const float ahead = load<float>(team + kTeamDirection) * kAheadDistance;
-    const float side = load<float>(load<uint32_t>(ctx + kContextWorld) + kWorldPointZ) > 0.0f ? kSideOffset
-                                                                                             : -kSideOffset;
+    const float side =
+        load<float>(load<uint32_t>(ctx + kContextWorld) + kWorldPointZ) > 0.0f ? kSideOffset : -kSideOffset;
     const uint32_t pointWorld = load<uint32_t>(ctx + kContextWorld);
     store<uint32_t>(local, pointWorld);
     const float dz = load<float>(pointWorld + kWorldPointZ) - side;

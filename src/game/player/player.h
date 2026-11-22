@@ -44,24 +44,24 @@ public:
     float float_0x4a0() const { return load<float>(at(0x4A0)); }
     float float_0x4a8() const { return load<float>(at(0x4A8)); }
     // Byte fields that several AI predicates test; meanings not established.
-    uint8_t byte_0x53() const { return load<uint8_t>(at(0x53)); }    // flag bits 0x80, 0xA0 tested [0C06FBD4]
-    uint8_t byte_0x75() const { return load<uint8_t>(at(0x75)); }    // 0, 1 or larger [0C061600, 0C07061E]
-    uint8_t byte_0x89() const { return load<uint8_t>(at(0x89)); }    // 13 and 15 are special [0C0674FC]
-    uint8_t byte_0x8a() const { return load<uint8_t>(at(0x8A)); }    // 24 and 26 are special [0C07061E]
-    uint8_t byte_0xc7() const { return load<uint8_t>(at(0xC7)); }    // 74..76, 113, 114 are special [0C05BC54]
+    uint8_t byte_0x53() const { return load<uint8_t>(at(0x53)); }  // flag bits 0x80, 0xA0 tested [0C06FBD4]
+    uint8_t byte_0x75() const { return load<uint8_t>(at(0x75)); }  // 0, 1 or larger [0C061600, 0C07061E]
+    uint8_t byte_0x89() const { return load<uint8_t>(at(0x89)); }  // 13 and 15 are special [0C0674FC]
+    uint8_t byte_0x8a() const { return load<uint8_t>(at(0x8A)); }  // 24 and 26 are special [0C07061E]
+    uint8_t byte_0xc7() const { return load<uint8_t>(at(0xC7)); }  // 74..76, 113, 114 are special [0C05BC54]
 };
 
 // Addresses of game functions and tables that several player rewrites use.
 namespace refs {
-constexpr uint32_t kEnterState = 0x0C07030E;      // player_enter_state(player, record, value, code)
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;       // rand_float_abs()
-constexpr uint32_t kRangeFlag = 0x0C067F9C;       // ai_type_range_flag(object, ...): non-zero when in range
-constexpr uint32_t kScanZone = 0x0C05C622;        // ai_scan_players_in_zone(object, object, record, fr4, fr5)
-constexpr uint32_t kPairGetField = 0x0C07A8E8;    // obj_pair_get_field(table, key, mask)
-constexpr uint32_t kEntryLookup = 0x0C0ED754;     // snd_object_update(a, b): returns an entry whose u16 at +4 is a time
-constexpr uint32_t kPairTable = 0x0C1929E0;       // 8-byte rows {first, second} of player slot indices
-constexpr uint32_t kSlotMaskTable = 0x0C1939F8;   // one word per slot index
-constexpr uint32_t kSlotArray = 0x780;            // offset in a player: 64-byte slot records
+constexpr uint32_t kEnterState = 0x0C07030E;  // player_enter_state(player, record, value, code)
+constexpr uint32_t kRandomAbs = 0x0C10AA1C;  // rand_float_abs()
+constexpr uint32_t kRangeFlag = 0x0C067F9C;  // ai_type_range_flag(object, ...): non-zero when in range
+constexpr uint32_t kScanZone = 0x0C05C622;  // ai_scan_players_in_zone(object, object, record, fr4, fr5)
+constexpr uint32_t kPairGetField = 0x0C07A8E8;  // obj_pair_get_field(table, key, mask)
+constexpr uint32_t kEntryLookup = 0x0C0ED754;  // snd_object_update(a, b): returns an entry whose u16 at +4 is a time
+constexpr uint32_t kPairTable = 0x0C1929E0;  // 8-byte rows {first, second} of player slot indices
+constexpr uint32_t kSlotMaskTable = 0x0C1939F8;  // one word per slot index
+constexpr uint32_t kSlotArray = 0x780;  // offset in a player: 64-byte slot records
 constexpr uint32_t kSlotStride = 0x40;
 }  // namespace refs
 

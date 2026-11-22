@@ -27,9 +27,9 @@ namespace {
 constexpr uint32_t kAiPlayer = 0x00;       // word: the player record
 constexpr uint32_t kAiNumber = 0x04;       // word: the player's number, compared with the team's named players
 constexpr uint32_t kAiEventIndex = 0x08;   // word: index into the event's per-player table (+0x118)
-constexpr uint32_t kAiSide = 0x0C;         // s8: the player's team, index into the context's team and controller arrays
-constexpr uint32_t kAiHandsOver = 0x11;    // s8: zero when the side's controller is to be told about the event
-constexpr uint32_t kAiRole = 0x17;         // u8: role in the event, 2 or 1 (see role_for_team)
+constexpr uint32_t kAiSide = 0x0C;  // s8: the player's team, index into the context's team and controller arrays
+constexpr uint32_t kAiHandsOver = 0x11;  // s8: zero when the side's controller is to be told about the event
+constexpr uint32_t kAiRole = 0x17;  // u8: role in the event, 2 or 1 (see role_for_team)
 constexpr uint32_t kAiStateBlock = 0x274;  // inline state block handed to the notify routines
 
 // Fields of the player record.
@@ -37,24 +37,24 @@ constexpr uint32_t kPlayerHeading = 0x2C;  // word: a 16-bit heading
 constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
 
 // Fields of a team record.
-constexpr uint32_t kTeamGoalX = 0x48;      // float: x of the point the first named player faces in mode 1
-constexpr uint32_t kTeamRoleMode = 0x78;   // word: 1 gives the first named player role 2, anything else role 1
+constexpr uint32_t kTeamGoalX = 0x48;  // float: x of the point the first named player faces in mode 1
+constexpr uint32_t kTeamRoleMode = 0x78;  // word: 1 gives the first named player role 2, anything else role 1
 constexpr uint32_t kTeamFirstNamed = 0x318, kTeamSecondNamed = 0x31C;  // words: player numbers
 
 // The match context and the event record.
-constexpr uint32_t kCtxEvent = 0x18;       // pointer: the event record
-constexpr uint32_t kEventSide = 0x08;      // u8: the team the event belongs to
+constexpr uint32_t kCtxEvent = 0x18;  // pointer: the event record
+constexpr uint32_t kEventSide = 0x08;  // u8: the team the event belongs to
 constexpr uint32_t kEventX = 0x1C, kEventZ = 0x20;  // floats: the event's point
-constexpr uint32_t kEventAngle = 0x3C;     // s16
+constexpr uint32_t kEventAngle = 0x3C;  // s16
 constexpr uint32_t kEventSecondAngle = 0x44;  // s16
 constexpr uint32_t kEventPlayerFlags = 0x118;  // words indexed by kAiEventIndex; 1 = take the second angle
 
 // Game routines.
-constexpr uint32_t kEventGate = 0x0C0E5D48;         // ai_event_reset_state(ai)
-constexpr uint32_t kEventCleanup = 0x0C0E5ED8;      // player_event_cleanup(ai)
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;       // math_polar_offset16(angle, &x, &z, base x, base z, radius)
-constexpr uint32_t kClampAngle = 0x0C0F23BA;        // player_clamp_angle_idx(event) -> angle
-constexpr uint32_t kTargetModePlaced = 4;           // player_set_target_pos mode of a placed player
+constexpr uint32_t kEventGate = 0x0C0E5D48;  // ai_event_reset_state(ai)
+constexpr uint32_t kEventCleanup = 0x0C0E5ED8;  // player_event_cleanup(ai)
+constexpr uint32_t kPolarOffset = 0x0C0E4EF8;  // math_polar_offset16(angle, &x, &z, base x, base z, radius)
+constexpr uint32_t kClampAngle = 0x0C0F23BA;  // player_clamp_angle_idx(event) -> angle
+constexpr uint32_t kTargetModePlaced = 4;  // player_set_target_pos mode of a placed player
 
 // Distances of the placed player from the event's point, and the turn of mode 4.
 constexpr float kMode3Radius = 9.0f;
@@ -65,9 +65,7 @@ constexpr uint32_t kMode4TurnBack = 0xFC72;  // -910 as the 16-bit word the game
 
 uint32_t event_record(ContextPointer context) { return load<uint32_t>(context.address + kCtxEvent); }
 
-uint32_t team_of(uint32_t ai, ContextPointer context) {
-    return MatchContext(context).team(load<int8_t>(ai + kAiSide));
-}
+uint32_t team_of(uint32_t ai, ContextPointer context) { return MatchContext(context).team(load<int8_t>(ai + kAiSide)); }
 
 // Whether the event belongs to the AI's team. The event's side is read unsigned and the AI's signed, so a negative
 // side never matches.
@@ -110,8 +108,7 @@ void place_at_event(uint32_t ai, uint32_t player, ContextPointer context, const 
 
 // The event angle as the first named player's heading.
 void take_event_angle(uint32_t player, ContextPointer context, uint32_t field) {
-    store<uint32_t>(player + kPlayerHeading,
-                    static_cast<uint16_t>(load<int16_t>(event_record(context) + field)));
+    store<uint32_t>(player + kPlayerHeading, static_cast<uint16_t>(load<int16_t>(event_record(context) + field)));
 }
 
 // Whether the AI's player is one of the two its team names for the event. The first test of each handler.
@@ -144,10 +141,10 @@ void hand_over(uint32_t ai, ContextPointer context, uint32_t routine) {
 
 // Mode 1.
 void ai_event_mode1_setup(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNotifyFirst = 0x0C069320;   // ai_event_block_default(block)
+    constexpr uint32_t kNotifyFirst = 0x0C069320;  // ai_event_block_default(block)
     constexpr uint32_t kNotifySecond = 0x0C069334;  // ai_event_block_mode1(block, player)
     constexpr uint32_t kHandOver = 0x0C09C996;
-    constexpr uint32_t kFrameBytes = 20;            // r11..r13, pr and a slot
+    constexpr uint32_t kFrameBytes = 20;  // r11..r13, pr and a slot
     {
         const GuestFrame frame(kFrameBytes);
         const uint32_t team = team_of(ai, context);
@@ -172,9 +169,9 @@ void ai_event_mode1_setup(uint32_t ai, ContextPointer context) {
 
 // Mode 3.
 void ai_event_mode3_setup(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNotify = 0x0C0693CC;    // ai_event_block_mode3(block, player)
+    constexpr uint32_t kNotify = 0x0C0693CC;  // ai_event_block_mode3(block, player)
     constexpr uint32_t kHandOver = 0x0C09C9F6;
-    constexpr uint32_t kFrameBytes = 20;        // r11..r13, pr and a slot
+    constexpr uint32_t kFrameBytes = 20;  // r11..r13, pr and a slot
     {
         const GuestFrame frame(kFrameBytes);
         const uint32_t team = team_of(ai, context);
@@ -195,9 +192,9 @@ void ai_event_mode3_setup(uint32_t ai, ContextPointer context) {
 
 // Mode 5.
 void ai_event_mode5_setup(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNotify = 0x0C069418;    // ai_event_block_mode5(block, player)
-    constexpr uint32_t kHandOver = 0x0C09CA0C;  // thunk_to_sub_0c09cb68
-    constexpr uint32_t kFrameBytes = 16;        // r12, r13, pr and a slot
+    constexpr uint32_t kNotify = 0x0C069418;  // ai_event_block_mode5(block, player)
+    constexpr uint32_t kHandOver = 0x0C09CA0C;  // player_init_state_record_thunk
+    constexpr uint32_t kFrameBytes = 16;  // r12, r13, pr and a slot
     {
         const GuestFrame frame(kFrameBytes);
         const uint32_t team = team_of(ai, context);
@@ -225,9 +222,9 @@ void ai_event_mode5_setup(uint32_t ai, ContextPointer context) {
 
 // Mode 7.
 void ai_event_mode7_setup(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNotify = 0x0C069480;    // ai_event_block_mode7(block, player)
+    constexpr uint32_t kNotify = 0x0C069480;  // ai_event_block_mode7(block, player)
     constexpr uint32_t kHandOver = 0x0C09CA1C;
-    constexpr uint32_t kFrameBytes = 16;        // r12, r13, pr and a slot
+    constexpr uint32_t kFrameBytes = 16;  // r12, r13, pr and a slot
     {
         const GuestFrame frame(kFrameBytes);
         const uint32_t team = team_of(ai, context);
@@ -253,9 +250,9 @@ void ai_event_mode7_setup(uint32_t ai, ContextPointer context) {
 
 // Mode 4.
 void ai_event_mode4_setup(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNotify = 0x0C069648;    // ai_event_block_mode4(block, player)
-    constexpr uint32_t kHandOver = 0x0C09CAE0;  // thunk_to_sub_0c09cb68_0c09cae0
-    constexpr uint32_t kFrameBytes = 16;        // r12, r13, pr and a slot
+    constexpr uint32_t kNotify = 0x0C069648;  // ai_event_block_mode4(block, player)
+    constexpr uint32_t kHandOver = 0x0C09CAE0;  // player_init_state_record_thunk_b
+    constexpr uint32_t kFrameBytes = 16;  // r12, r13, pr and a slot
     {
         const GuestFrame frame(kFrameBytes);
         const uint32_t team = team_of(ai, context);
@@ -283,50 +280,50 @@ void ai_event_mode4_setup(uint32_t ai, ContextPointer context) {
 namespace {
 
 // Fields of the AI record written by the per-event reset (meanings not established beyond what is noted).
-constexpr uint32_t kAiRoleCode = 0x08;          // word: 9, 4, 10 and 0 select the player flag bits set below
-constexpr uint32_t kAiCleared0x68 = 0x68;       // u8, cleared
+constexpr uint32_t kAiRoleCode = 0x08;  // word: 9, 4, 10 and 0 select the player flag bits set below
+constexpr uint32_t kAiCleared0x68 = 0x68;  // u8, cleared
 constexpr uint32_t kAiCleared0x7a = 0x7A, kAiCleared0x7b = 0x7B;  // u8, cleared
-constexpr uint32_t kAiEventDistance = 0x94;     // float, copied to +0x98
+constexpr uint32_t kAiEventDistance = 0x94;  // float, copied to +0x98
 constexpr uint32_t kAiEventDistanceCopy = 0x98;
 constexpr uint32_t kAiClearedWordA = 0xBC, kAiClearedWordB = 0xC4;  // words, cleared
 constexpr uint32_t kAiNoneA = 0xDC, kAiNoneB = 0xE0, kAiNoneC = 0x108;  // words, set to -2 ("none")
-constexpr uint32_t kAiLevelValues = 0x258;      // six floats from the level table, then a level byte (+0x270)
+constexpr uint32_t kAiLevelValues = 0x258;  // six floats from the level table, then a level byte (+0x270)
 constexpr uint32_t kAiLevelByte = 0x270;
 
 // Fields of the player record.
-constexpr uint32_t kPlayerTeamSlot = 0x0C;      // s8: compared with the team's named players
-constexpr uint32_t kPlayerLevelRow = 0x0D;      // s8: row of the player's level record; non-zero enables the bias
-constexpr uint32_t kPlayerSide = 0x0E;          // s8: index into the context's team array
-constexpr uint32_t kPlayerLevelSet = 0x10;      // s8: index into kLevelRecordSets
-constexpr uint32_t kPlayerFlags = 0x53;         // u8: flag bits set from the AI's role code
-constexpr uint32_t kPlayerAi = 0xD00;           // word: the player's AI record
-constexpr uint32_t kAiRepositionFlag = 0x0F;    // s8 of that AI record: 1 moves unnamed players to their rest point
+constexpr uint32_t kPlayerTeamSlot = 0x0C;  // s8: compared with the team's named players
+constexpr uint32_t kPlayerLevelRow = 0x0D;  // s8: row of the player's level record; non-zero enables the bias
+constexpr uint32_t kPlayerSide = 0x0E;  // s8: index into the context's team array
+constexpr uint32_t kPlayerLevelSet = 0x10;  // s8: index into kLevelRecordSets
+constexpr uint32_t kPlayerFlags = 0x53;  // u8: flag bits set from the AI's role code
+constexpr uint32_t kPlayerAi = 0xD00;  // word: the player's AI record
+constexpr uint32_t kAiRepositionFlag = 0x0F;  // s8 of that AI record: 1 moves unnamed players to their rest point
 
 // The options record (context +0x0C) holds a 36-byte block per side from +0x24.
 constexpr uint32_t kCtxOptions = 0x0C;
 constexpr uint32_t kOptionsSideBlocks = 0x24, kOptionsSideBlockSize = 36;
-constexpr uint32_t kSideBlockMode = 0x08;       // s8: 37 enables the role flags
+constexpr uint32_t kSideBlockMode = 0x08;  // s8: 37 enables the role flags
 constexpr uint32_t kSideBlockLevelFlag = 0x18;  // s8: zero (with kOptionsLevelFlag zero) lowers the levels by one
-constexpr uint32_t kOptionsLevelFlag = 0x0D;    // s8
-constexpr int8_t kSpecialMode = 37;             // the mode code both the side blocks and team records test
+constexpr uint32_t kOptionsLevelFlag = 0x0D;  // s8
+constexpr int8_t kSpecialMode = 37;  // the mode code both the side blocks and team records test
 
 // Per-side words read by the event reset.
-constexpr uint32_t kSideRoleTable = 0x0C2C023C;   // word per side: 0 or 1 selects the flag sets below
+constexpr uint32_t kSideRoleTable = 0x0C2C023C;  // word per side: 0 or 1 selects the flag sets below
 constexpr uint32_t kSideLevelReapply = 0x0C2C0248;  // word per side: non-zero re-runs ai_apply_level_table
-constexpr uint32_t kRoleTenEnable = 0x0C2C0244;    // a single word
+constexpr uint32_t kRoleTenEnable = 0x0C2C0244;  // a single word
 
 // Level data.
 constexpr uint32_t kLevelRecordSets = 0x0C1651BC;  // pointer per set to 14-byte records of 2-bit levels
 constexpr uint32_t kLevelRecordSize = 14;
-constexpr uint32_t kLevelValueRows = 0x0C163A1C;   // 28-byte rows (seven floats) indexed by a level
+constexpr uint32_t kLevelValueRows = 0x0C163A1C;  // 28-byte rows (seven floats) indexed by a level
 constexpr uint32_t kLevelValueRowSize = 28;
-constexpr uint32_t kTeamMode = 0x02;               // s8 of a team record
-constexpr uint32_t kTeamCode = 0x00;               // s8 of a team record: index of its side block
+constexpr uint32_t kTeamMode = 0x02;  // s8 of a team record
+constexpr uint32_t kTeamCode = 0x00;  // s8 of a team record: index of its side block
 
-constexpr uint32_t kRestX = 0x0C0E50E2;            // player_slot_mean_extent(player) -> x of the player's rest point
-constexpr uint32_t kRestZ = 0x0C0E5108;            // player_count_offset(player) -> its z
-constexpr uint32_t kPickLevelRow = 0x0C0FEFCA;     // sub_0c0fefca(team, row, 1) -> row
-constexpr uint32_t kApplyLevels = 0x0C0E5516;      // ai_apply_level_table
+constexpr uint32_t kRestX = 0x0C0E50E2;  // player_slot_mean_extent(player) -> x of the player's rest point
+constexpr uint32_t kRestZ = 0x0C0E5108;  // player_count_offset(player) -> its z
+constexpr uint32_t kPickLevelRow = 0x0C0FEFCA;  // sub_0c0fefca(team, row, 1) -> row
+constexpr uint32_t kApplyLevels = 0x0C0E5516;  // ai_apply_level_table
 
 constexpr uint32_t kCoincidentSquaredBits = 0x33D6BF94;  // 1e-7: squared distances below it count as zero
 
@@ -372,8 +369,7 @@ void ai_event_reset_state(uint32_t ai, ContextPointer context) {
     const float along = load<float>(player + kPlayerZ) - load<float>(event + kEventX);
     const float alongSquared = along * along;
     const float squared = across * across + alongSquared;
-    store<float>(ai + kAiEventDistance,
-                 float_from_bits(kCoincidentSquaredBits) > squared ? 0.0f : std::sqrt(squared));
+    store<float>(ai + kAiEventDistance, float_from_bits(kCoincidentSquaredBits) > squared ? 0.0f : std::sqrt(squared));
     store<float>(ai + kAiEventDistanceCopy, load<float>(ai + kAiEventDistance));
     constexpr uint32_t kNone = static_cast<uint32_t>(-2);
     store<uint32_t>(ai + kAiNoneC, kNone);
@@ -417,7 +413,7 @@ void ai_event_reset_state(uint32_t ai, ContextPointer context) {
 // non-zero, three of the fields are first lowered by one if the side's options say so and kept within their range.
 void ai_apply_level_table(uint32_t ai, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 36;  // r11..r13, pr, macl and four local words
-    const SavedMacl savedMacl;            // the original saves and restores MACL around its multiplications
+    const SavedMacl savedMacl;  // the original saves and restores MACL around its multiplications
     const GuestFrame frame(kFrameBytes);
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     const uint32_t team = MatchContext(context).team(load<int8_t>(ai + kAiSide));

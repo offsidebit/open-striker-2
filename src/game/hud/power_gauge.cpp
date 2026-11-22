@@ -12,7 +12,7 @@ namespace {
 
 constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
 constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;   // sprite_layer_alloc(layer, x, y, frame): sprite or 0
-constexpr uint32_t kScreenOriginY = 0x0C362308;      // read through engine_word_0c362308_get
+constexpr uint32_t kScreenOriginY = 0x0C362308;      // read through gd_status_second_word_get
 
 constexpr uint32_t kLayout = 0x0C1A2A98;
 constexpr uint32_t kRowA = kLayout + 162;            // bytes +4 (width), +5 (height) of two layout rows
@@ -49,7 +49,8 @@ void draw_power_gauge(float level) {
         } else {
             store<int8_t>(kGaugeX, static_cast<int8_t>(75 - 3 * load<int8_t>(kRowGaugeAlt)));
         }
-        store<int8_t>(kGaugeY, static_cast<int8_t>(LayoutEntry(kRowB).height_signed() + LayoutEntry(kRowA).height_signed() + 32));
+        store<int8_t>(
+            kGaugeY, static_cast<int8_t>(LayoutEntry(kRowB).height_signed() + LayoutEntry(kRowA).height_signed() + 32));
         const auto x = [] { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kGaugeX))); };
         call_game(kSpriteLayerAlloc, 1u, x(), row_bottom(kRowA, kRowB) + 32, kFrameBack);
         call_game(kSpriteLayerAlloc, 1u, x(), row_bottom(kRowA, kRowB) + 35, kFrameEdge);

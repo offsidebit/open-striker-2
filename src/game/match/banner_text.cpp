@@ -60,46 +60,45 @@ void animate_banner_text(ContextPointer context, uint32_t row, uint32_t stage_tw
     GuestFrame frame(32);    // r8..r13, pr and one local word
     const int32_t frame_count = load<int32_t>(kFrame);
     switch (load<uint8_t>(kStage)) {
-    case 0:
-        if (frame_count < kStageZeroFrames) {
-            // The original halves with an arithmetic shift after adding the sign bit: rounding toward zero.
-            store<int32_t>(row, frame_count / 2 + kFirstRow);
-        } else {
-            const uint32_t world = load<uint32_t>(context.address + 4);
-            store<int8_t>(kSavedGoalSide, load<int8_t>(world + kWorldGoalSide));
-            store<uint8_t>(kStage, 1);
-            store<int32_t>(row, kLastRow);
-            store<int32_t>(kFrame, 0);
-        }
-        draw_block(load<uint32_t>(row) * kRowStride);
-        break;
-    case 1:
-        store<uint32_t>(frame[0], kTextBuffer);
-        if (frame_count < kSlideFrames) {
-            const int32_t slide = static_cast<int32_t>(static_cast<uint32_t>(frame_count) * kSlideStep);
-            draw_block(kBlockPosition, kSlideStart - slide, 0, [] {
-                const uint32_t again = load<uint32_t>(kFrame) * kSlideStep;
-                draw_block(kBlockPosition, static_cast<int32_t>(again - kSlideStart), 1);
-            });
-        } else if (frame_count < kHoldWithCellFrames) {
-            draw_block(kBlockPosition);
-            if ((load<uint32_t>(kFrame) & 1) != 0) {
-                GuestFrame arguments(4);
-                store<int32_t>(arguments[0], kCellWord0);
-                call_game(kDrawCell, kTextBuffer, 0u, 0u, kCellArgument);
+        case 0:
+            if (frame_count < kStageZeroFrames) {
+                // The original halves with an arithmetic shift after adding the sign bit: rounding toward zero.
+                store<int32_t>(row, frame_count / 2 + kFirstRow);
+            } else {
+                const uint32_t world = load<uint32_t>(context.address + 4);
+                store<int8_t>(kSavedGoalSide, load<int8_t>(world + kWorldGoalSide));
+                store<uint8_t>(kStage, 1);
+                store<int32_t>(row, kLastRow);
+                store<int32_t>(kFrame, 0);
             }
-        } else if (frame_count < kHoldFrames) {
-            draw_block(kBlockPosition);
-        } else {
-            store<uint8_t>(kStage, 2);
-            store<int32_t>(kFrame, 0);
-        }
-        break;
-    case 2:
-        if ((stage_two_enabled & 0xFF) != 0) call_game(kStageTwo, frame_count);
-        break;
-    default:
-        break;
+            draw_block(load<uint32_t>(row) * kRowStride);
+            break;
+        case 1:
+            store<uint32_t>(frame[0], kTextBuffer);
+            if (frame_count < kSlideFrames) {
+                const int32_t slide = static_cast<int32_t>(static_cast<uint32_t>(frame_count) * kSlideStep);
+                draw_block(kBlockPosition, kSlideStart - slide, 0, [] {
+                    const uint32_t again = load<uint32_t>(kFrame) * kSlideStep;
+                    draw_block(kBlockPosition, static_cast<int32_t>(again - kSlideStart), 1);
+                });
+            } else if (frame_count < kHoldWithCellFrames) {
+                draw_block(kBlockPosition);
+                if ((load<uint32_t>(kFrame) & 1) != 0) {
+                    GuestFrame arguments(4);
+                    store<int32_t>(arguments[0], kCellWord0);
+                    call_game(kDrawCell, kTextBuffer, 0u, 0u, kCellArgument);
+                }
+            } else if (frame_count < kHoldFrames) {
+                draw_block(kBlockPosition);
+            } else {
+                store<uint8_t>(kStage, 2);
+                store<int32_t>(kFrame, 0);
+            }
+            break;
+        case 2:
+            if ((stage_two_enabled & 0xFF) != 0) call_game(kStageTwo, frame_count);
+            break;
+        default: break;
     }
     store<int32_t>(kFrame, load<int32_t>(kFrame) + 1);
 }

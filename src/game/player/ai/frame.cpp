@@ -213,8 +213,8 @@ void player_ai_check_pair_metrics(uint32_t ai, ContextPointer context) {
     store<uint32_t>(pairOffsetSlot, static_cast<uint8_t>(posture));
     uint32_t mode = 0;
     if (static_cast<uint8_t>(posture) == 15 || static_cast<uint8_t>(posture) == 16) {
-        const bool high = (sideBit == 0 && static_cast<uint8_t>(kind) == 16) ||
-                          (sideBit == 1 && static_cast<uint8_t>(kind) == 12);
+        const bool high =
+            (sideBit == 0 && static_cast<uint8_t>(kind) == 16) || (sideBit == 1 && static_cast<uint8_t>(kind) == 12);
         mode = high ? kModeHigh : kModeNone;
     }
     store<uint32_t>(modeSlot, mode);

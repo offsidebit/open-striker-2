@@ -17,51 +17,51 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kDispatchKind = 0x0C0ED614;       // anim_key_dispatch(player, other, word, mode) + kind pointer
-constexpr uint32_t kResolveAction = 0x0C0616AE;      // ai_pipeline_resolve_action_word(player, other, action, record)
-constexpr uint32_t kApplyAction = 0x0C061078;        // ai_pipeline_apply_action(player, other, record, action)
-constexpr uint32_t kAttemptPass = 0x0C060830;        // ai_attempt_pass_action(player, other): returns 1
-constexpr uint32_t kZoneCellPair = 0x0C0625C2;       // ai_zone_cell_pair(player, other, out two bytes)
-constexpr uint32_t kZoneCellPairOffset = 0x0C06263C; // ai_zone_cell_pair_offset(other, out two bytes, flag)
+constexpr uint32_t kResolveAction = 0x0C0616AE;  // ai_pipeline_resolve_action_word(player, other, action, record)
+constexpr uint32_t kApplyAction = 0x0C061078;  // ai_pipeline_apply_action(player, other, record, action)
+constexpr uint32_t kAttemptPass = 0x0C060830;  // ai_attempt_pass_action(player, other): returns 1
+constexpr uint32_t kZoneCellPair = 0x0C0625C2;  // ai_zone_cell_pair(player, other, out two bytes)
+constexpr uint32_t kZoneCellPairOffset = 0x0C06263C;  // ai_zone_cell_pair_offset(other, out two bytes, flag)
 
 // Fields of `player`.
-constexpr uint32_t kPlayerState = 138;               // byte: 75 always takes the scheduled branch
+constexpr uint32_t kPlayerState = 138;  // byte: 75 always takes the scheduled branch
 
 // Fields of `other`.
-constexpr uint32_t kOtherTeamSlot = 14;              // s8: index into the context's controller table
-constexpr uint32_t kOtherFlags = 24;                 // word: bit 8 enables the repeat test
-constexpr uint32_t kOtherActionIndex = 68;           // s16: object index of the action in progress
+constexpr uint32_t kOtherTeamSlot = 14;  // s8: index into the context's controller table
+constexpr uint32_t kOtherFlags = 24;  // word: bit 8 enables the repeat test
+constexpr uint32_t kOtherActionIndex = 68;  // s16: object index of the action in progress
 
 // Fields of the controller record.
-constexpr uint32_t kControllerKindType = 19;         // byte: 1 picks dispatch kind 5, anything else 6
-constexpr uint32_t kControllerTriggered = 23;        // byte: set to 1 when the timed branch runs
-constexpr uint32_t kControllerMode = 34;             // byte: 2 skips the exact-timing case
-constexpr uint32_t kControllerActive = 52;           // word: non-zero allows the early, scaled attempt
-constexpr uint32_t kControllerBusy = 56;             // word: zero allows the kind-6 re-dispatch
-constexpr uint32_t kControllerPass = 61;             // byte: zero turns a scheduled attempt into a pass
-constexpr uint32_t kControllerScheduled = 81;        // byte: non-zero takes the scheduled branch
-constexpr uint32_t kControllerScale = 124;           // float: weight scale of the next applied action
-constexpr uint32_t kControllerTick = 144;            // word: the tick the controller aims at
+constexpr uint32_t kControllerKindType = 19;  // byte: 1 picks dispatch kind 5, anything else 6
+constexpr uint32_t kControllerTriggered = 23;  // byte: set to 1 when the timed branch runs
+constexpr uint32_t kControllerMode = 34;  // byte: 2 skips the exact-timing case
+constexpr uint32_t kControllerActive = 52;  // word: non-zero allows the early, scaled attempt
+constexpr uint32_t kControllerBusy = 56;  // word: zero allows the kind-6 re-dispatch
+constexpr uint32_t kControllerPass = 61;  // byte: zero turns a scheduled attempt into a pass
+constexpr uint32_t kControllerScheduled = 81;  // byte: non-zero takes the scheduled branch
+constexpr uint32_t kControllerScale = 124;  // float: weight scale of the next applied action
+constexpr uint32_t kControllerTick = 144;  // word: the tick the controller aims at
 
 // Match context and object records.
-constexpr uint32_t kContextWorld = 4;                // word: world record; its word +4 is the current tick
-constexpr uint32_t kContextObjects = 56;             // table of object records by object index
-constexpr uint32_t kContextControllers = 84;         // controller record per team slot
+constexpr uint32_t kContextWorld = 4;  // word: world record; its word +4 is the current tick
+constexpr uint32_t kContextObjects = 56;  // table of object records by object index
+constexpr uint32_t kContextControllers = 84;  // controller record per team slot
 constexpr uint32_t kWorldTick = 4;
-constexpr uint32_t kWorldNoLead = 24;                // word: zero adds the object's lead to the frame count
-constexpr uint32_t kObjectClass = 16;                // byte: class 19 keeps its lead when the world word is zero
-constexpr uint32_t kObjectLead = 96;                 // float: frames of lead (truncated)
-constexpr uint32_t kObjectContactFrame = 116;        // float: frame of contact (truncated)
+constexpr uint32_t kWorldNoLead = 24;  // word: zero adds the object's lead to the frame count
+constexpr uint32_t kObjectClass = 16;  // byte: class 19 keeps its lead when the world word is zero
+constexpr uint32_t kObjectLead = 96;  // float: frames of lead (truncated)
+constexpr uint32_t kObjectContactFrame = 116;  // float: frame of contact (truncated)
 
 constexpr uint8_t kStateAlwaysScheduled = 75;
-constexpr uint8_t kKindPair = 8;                     // initial kind byte
+constexpr uint8_t kKindPair = 8;  // initial kind byte
 constexpr uint32_t kModeScheduled = 5, kModePlain = 0, kModeRetry = 6;
 constexpr uint32_t kKindTypeA = 1, kKindA = 5, kKindB = 6;
 constexpr uint8_t kClassKeepsLead = 19;
 constexpr uint8_t kModeNoExact = 2;
-constexpr uint32_t kSpecialIndex = 867;              // the object whose contact frame is taken as 22
+constexpr uint32_t kSpecialIndex = 867;  // the object whose contact frame is taken as 22
 constexpr int32_t kSpecialContactFrame = 22;
-constexpr int32_t kEarlyWindow = 6;                  // frames before the contact frame that still count as on time
-constexpr float kMaxScale = 0x1.e66666p+0f;          // game value 1.89999998
+constexpr int32_t kEarlyWindow = 6;  // frames before the contact frame that still count as on time
+constexpr float kMaxScale = 0x1.e66666p+0f;  // game value 1.89999998
 constexpr uint8_t kApplied = 1;
 
 // Locals of the original's frame (r8..r13, pr and 36 bytes): the kind byte the dispatch reads (and may clear), a
@@ -148,8 +148,8 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
     const uint32_t kind = load<uint8_t>(controller + kControllerKindType) == kKindTypeA ? kKindA : kKindB;
 
     call_game<void>(kZoneCellPair, player, other, frame[kChoice]);
-    uint32_t pairRecord;   // record of the plain dispatch (mode 0)
-    uint32_t cellRecord;   // record of the dispatch with the controller's kind
+    uint32_t pairRecord;  // record of the plain dispatch (mode 0)
+    uint32_t cellRecord;  // record of the dispatch with the controller's kind
     uint32_t object;
     int32_t lead;
     {
@@ -208,8 +208,8 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
         return apply_retry();
     }
     // The mode byte is read once more before the comparison.
-    const bool reachedContact = !exactTiming ||
-                                load<uint8_t>(controller + kControllerMode) == kModeNoExact || frames >= contact;
+    const bool reachedContact =
+        !exactTiming || load<uint8_t>(controller + kControllerMode) == kModeNoExact || frames >= contact;
 
     if (!reachedContact || !(frames >= wrap_add(contact, -kEarlyWindow))) {
         // Fewer frames left than the contact needs: apply with the weight scaled by contact / frames.

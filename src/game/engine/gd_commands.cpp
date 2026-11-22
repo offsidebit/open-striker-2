@@ -64,25 +64,19 @@ uint32_t check_command_result(uint32_t command, uint32_t status) {
     const uint32_t result = call_game<uint32_t>(kGdCheckCommand, command, block);
     const uint32_t word2 = load<uint32_t>(block + 8);
     switch (static_cast<int32_t>(result)) {
-    case kStatusFailed:
-        store<uint32_t>(status + 4, load<uint32_t>(block + 4));
-        store<int32_t>(status, translate_drive_error(load<uint32_t>(block)));
-        return kResultFailed;
-    case kStatusIdle:
-        return kResultIdle;
-    case kStatusDone:
-        store<uint32_t>(status, word2);
-        store<uint32_t>(status + 8, load<uint32_t>(block + 12));
-        return kResultDone;
-    case kStatusBusy:
-        store<uint32_t>(status, word2);
-        return kResultBusy;
-    case kStatusPaused:
-        return kResultPaused;
-    case kStatusAborted:
-        return kResultAborted;
-    default:
-        return result;
+        case kStatusFailed:
+            store<uint32_t>(status + 4, load<uint32_t>(block + 4));
+            store<int32_t>(status, translate_drive_error(load<uint32_t>(block)));
+            return kResultFailed;
+        case kStatusIdle: return kResultIdle;
+        case kStatusDone:
+            store<uint32_t>(status, word2);
+            store<uint32_t>(status + 8, load<uint32_t>(block + 12));
+            return kResultDone;
+        case kStatusBusy: store<uint32_t>(status, word2); return kResultBusy;
+        case kStatusPaused: return kResultPaused;
+        case kStatusAborted: return kResultAborted;
+        default: return result;
     }
 }
 

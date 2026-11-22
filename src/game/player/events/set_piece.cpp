@@ -110,7 +110,7 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
     constexpr uint32_t kRandom = 0x0C10AA1C;         // rand_float_abs() -> 0..1
     constexpr uint32_t kCachedPos = 0x0C073564;      // obj_get_cached_pos_39a4(world, &x, &y, &z)
     constexpr uint32_t kStorePos = 0x0C0F25F8;       // player_store_pos_xy(piece, x, z)
-    constexpr uint32_t kSetFixedPair = 0x0C0F0AAC;   // util_set_fixed_pair_a(piece)
+    constexpr uint32_t kSetFixedPair = 0x0C0F0AAC;   // util_set_fixed_pair_40_degrees(piece)
     constexpr uint32_t kSyncSlotRefs = 0x0C0F130C;   // team_sync_slot_refs(piece)
     constexpr uint32_t kSyncFromInput = 0x0C0F538A;  // player_sync_from_input(piece)
     constexpr uint32_t kFollowUpA = 0x0C0F1BFC, kFollowUpB = 0x0C0F518A;
@@ -196,7 +196,7 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
 // the team get their motion scales. A player of the other team whose AI is busy runs his per-player entry of the
 // event (+236 + 4 * controller byte) through player_action_record_event, or 0C0F263C with the event's point when the
 // entry is -2.
-void player_set_piece_points_b(uint32_t piece, uint32_t player, ContextPointer context) {
+void player_set_piece_points_second_kind(uint32_t piece, uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 28;  // four registers, the return address and the point
     constexpr uint32_t kLocalX = 0, kLocalZ = 4;
     constexpr uint32_t kClampAngle = 0x0C0F23BA;        // player_clamp_angle_idx(event) -> angle
@@ -289,7 +289,7 @@ float clamp_between(float value, float low, float high) {
 // touchline-side z of +-34.9, facing 0 or 32767 by side; the angle points from the spot to the team's target pushed
 // 5 units along the team's +76. Every player of both teams then runs 0C0EF95C twice, around the bookkeeping that
 // fills the player bytes +13 (0C0F1194) and +14 (player_action_find_target).
-void player_set_piece_setup_b(uint32_t piece, ContextPointer context) {
+void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 44;  // six registers, the return address and four local words
     constexpr uint32_t kLocalPosX = 0, kLocalTeamOffset = 4, kLocalPosZ = 8, kLocalPosY = 12;
     constexpr uint32_t kRandom = 0x0C10AA1C;         // rand_float_abs() -> 0..1
@@ -336,8 +336,7 @@ void player_set_piece_setup_b(uint32_t piece, ContextPointer context) {
     const float spotX = clamp_between(load<float>(frame[kLocalPosX]), -kMaxX, kMaxX);
     const float spotZ = 0.0f > load<float>(frame[kLocalPosZ]) ? -kTouchlineZ : kTouchlineZ;
     call_game<void>(kStorePos, piece, spotX, spotZ);
-    store<uint16_t>(piece + kPieceFacing,
-                    0.0f > load<float>(frame[kLocalPosZ]) ? kFacingNegative : kFacingPositive);
+    store<uint16_t>(piece + kPieceFacing, 0.0f > load<float>(frame[kLocalPosZ]) ? kFacingNegative : kFacingPositive);
 
     const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
     const float dz = load<float>(team + kTeamTargetZ) - load<float>(piece + kSpotZ);
@@ -370,5 +369,5 @@ void player_set_piece_setup_b(uint32_t piece, ContextPointer context) {
 
 VS2_GAME_FUNCTION(0x0C0EFDF0, player_set_piece_points, game::player::player_set_piece_points)
 VS2_GAME_FUNCTION(0x0C0EFBF4, player_set_piece_setup, game::player::player_set_piece_setup)
-VS2_GAME_FUNCTION(0x0C0F0418, player_set_piece_points_b, game::player::player_set_piece_points_b)
-VS2_GAME_FUNCTION(0x0C0EF78C, player_set_piece_setup_b, game::player::player_set_piece_setup_b)
+VS2_GAME_FUNCTION(0x0C0F0418, player_set_piece_points_second_kind, game::player::player_set_piece_points_second_kind)
+VS2_GAME_FUNCTION(0x0C0EF78C, player_set_piece_setup_second_kind, game::player::player_set_piece_setup_second_kind)

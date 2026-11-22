@@ -39,10 +39,10 @@ int32_t heading_on_goal(uint32_t ai, uint32_t player, ContextPointer context) {
         load<uint32_t>(ai + kAiHeading) + static_cast<uint32_t>(load<int16_t>(team + kTeamHeadingOffset));
     store<uint16_t>(frame[0], static_cast<uint16_t>(heading));
 
-    const float x = load<int8_t>(team + kTeamMirrored) == 0 ? load<float>(player + kPlayerX)
-                                                             : -load<float>(player + kPlayerX);
-    const float z = load<int8_t>(team + kTeamMirrored) == 0 ? load<float>(player + kPlayerZ)
-                                                             : -load<float>(player + kPlayerZ);
+    const float x =
+        load<int8_t>(team + kTeamMirrored) == 0 ? load<float>(player + kPlayerX) : -load<float>(player + kPlayerX);
+    const float z =
+        load<int8_t>(team + kTeamMirrored) == 0 ? load<float>(player + kPlayerZ) : -load<float>(player + kPlayerZ);
     const float toLine = kGoalLineX - x;
     const uint32_t nearPost = post_angle(ctx, toLine, -kPostZ - z);
     store<uint16_t>(frame[4], static_cast<uint16_t>(nearPost));
@@ -50,7 +50,7 @@ int32_t heading_on_goal(uint32_t ai, uint32_t player, ContextPointer context) {
 
     const int32_t h = load<uint16_t>(frame[0]);
     const int8_t flag = load<float>(player + kPlayerZ) > 0.0f ? load<int8_t>(team + kTeamFlagUpper)
-                                                             : load<int8_t>(team + kTeamFlagLower);
+                                                              : load<int8_t>(team + kTeamFlagLower);
     if (flag == 0) {
         if (h >= 61439) return 1;
         if (!(h >= 12287)) return 1;

@@ -47,9 +47,7 @@ constexpr uint32_t kSetModeFlag = 0x0C0702D4;  // ai_release_mode_flag(player, f
 constexpr float kMetricLimit = 0x1.999998p-2f;  // game value 0.399999976 (0x3ECCCCCC)
 constexpr uint32_t kCodeTurn = 96, kCodeHold = 49;
 
-bool is_role(uint8_t role) {
-    return role == 1 || role == 2 || role == 4 || role == 6 || role == 3 || role == 7;
-}
+bool is_role(uint8_t role) { return role == 1 || role == 2 || role == 4 || role == 6 || role == 3 || role == 7; }
 
 uint32_t member_mask(uint32_t ctx, uint32_t player) {
     return load<uint32_t>(load<uint32_t>(ctx + kContextMasks) + kMaskTable + 4 * load<int8_t>(player + kPlayerSide));
@@ -102,13 +100,12 @@ int32_t zone_entry_check(uint32_t player, ContextPointer context) {
         uint32_t code = kCodeTurn;
         if (role != 1 && role != 2 && role != 6) {
             const float window = load<float>(member + kPlayerWindow);
-            const uint32_t control =
-                load<uint32_t>(ctx + kContextControls + 4 * load<int8_t>(player + kPlayerControl));
+            const uint32_t control = load<uint32_t>(ctx + kContextControls + 4 * load<int8_t>(player + kPlayerControl));
             if (load<uint32_t>(control + kControlActive) != 0 &&
                 !(load<float>(load<uint32_t>(profile + kProfileStateRecord) + kRecordCentre) + -kCentreMargin >
                   window) &&
-                !(window > load<float>(load<uint32_t>(profile + kProfileStateRecord) + kRecordCentre) +
-                               kCentreMargin)) {
+                !(window >
+                  load<float>(load<uint32_t>(profile + kProfileStateRecord) + kRecordCentre) + kCentreMargin)) {
                 code = kCodeHold;
             }
         }
@@ -135,8 +132,8 @@ int32_t keeper_zone_check(uint32_t player, uint32_t partner, ContextPointer cont
         if ((member_mask(ctx, partner) & op_shad(1, index)) == 0) continue;
         const uint32_t member = load<uint32_t>(ctx + kContextPlayers + 4 * index);
         const uint32_t profile = load<uint32_t>(member + kPlayerProfile);
-        const int32_t difference = static_cast<int16_t>(load<uint32_t>(member + kPlayerHeading) -
-                                                        load<uint32_t>(partner + kPlayerHeadingRef));
+        const int32_t difference =
+            static_cast<int16_t>(load<uint32_t>(member + kPlayerHeading) - load<uint32_t>(partner + kPlayerHeadingRef));
         const uint8_t role = static_cast<uint8_t>(load<int8_t>(profile + kProfileRole));
         const int32_t magnitude = static_cast<uint16_t>(difference >= 0 ? difference : -difference);
         const bool far = magnitude > kFarHeading;

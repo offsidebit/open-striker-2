@@ -101,8 +101,7 @@ int32_t entry_side_code(uint32_t mode, uint32_t targetArgument, uint32_t actorAr
     const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldBall);
     const float dz = load<float>(holder + kPlayerZ) - load<float>(ball + kBallZ);
     const float dx = load<float>(holder + kPlayerX) - load<float>(ball + kBallX);
-    const uint32_t toHolder =
-        call_game<uint32_t>(load<uint32_t>(context.address + kCtxDirection), dx, dz) & 0xFFFF;
+    const uint32_t toHolder = call_game<uint32_t>(load<uint32_t>(context.address + kCtxDirection), dx, dz) & 0xFFFF;
 
     // The first window: team 0 is the other side, its +876 line (less 0.5) beyond the attacking team's +836, which
     // is below -1.

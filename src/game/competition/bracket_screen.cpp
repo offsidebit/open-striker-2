@@ -12,15 +12,15 @@ namespace {
 
 constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
 constexpr uint32_t kDrawBracket = 0x0C086DBC;          // sub_0c086dbc(record): draws the bracket as shown
-constexpr uint32_t kDrawAdvance = 0x0C0891A8;          // sub_0c0891a8(round, cell, frame, layout): a winner moving on
-constexpr uint32_t kButton4Free = 0x0C1157E0;          // input_button_4_free(side)
-constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_a(sound)
-constexpr uint32_t kClearLayerFlags = 0x0C122CC0;      // sprite_layer_clear_flags_all()
-constexpr uint32_t kPlacePanelCells = 0x0C0ECB9C;      // hud_place_panel_cells(count)
-constexpr uint32_t kStepReplay = 0x0C0876D0;             // step_bracket_screen(record)
-constexpr uint32_t kStepMatchStart = 0x0C087A14;       // unnamed step entered by a jump: reads the shown slot pairs,
-                                                       // assigns the match sides and draws the bracket
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
+constexpr uint32_t kDrawAdvance = 0x0C0891A8;  // sub_0c0891a8(round, cell, frame, layout): a winner moving on
+constexpr uint32_t kButton4Free = 0x0C1157E0;  // input_button_4_free(side)
+constexpr uint32_t kPlaySound = 0x0C11603E;  // snd_play_se_command_2(sound)
+constexpr uint32_t kClearLayerFlags = 0x0C122CC0;  // sprite_layer_clear_flags_all()
+constexpr uint32_t kPlacePanelCells = 0x0C0ECB9C;  // hud_place_panel_cells(count)
+constexpr uint32_t kStepReplay = 0x0C0876D0;  // step_bracket_screen(record)
+constexpr uint32_t kStepMatchStart = 0x0C087A14;  // unnamed step entered by a jump: reads the shown slot pairs,
+// assigns the match sides and draws the bracket
+constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
 
 // The record.
 constexpr uint32_t kPlayedMatch = 0, kShownMatch = 1, kPlayedRound = 3, kShownRound = 4;
@@ -30,36 +30,36 @@ constexpr uint32_t kButtonNotAlone = 6, kStep = 7, kFrame = 8;
 constexpr uint32_t kRoundTables[] = {12, 44, 60, 68};
 constexpr uint32_t kFinalEntry = 68, kChampion = 72, kLastPairFirstMark = 74, kLastPairSecondMark = 76;
 constexpr uint32_t kEntryBytes = 4, kCellBytes = 2, kTeamCode = 1;
-constexpr int8_t kMark = 112;   // 'p'
+constexpr int8_t kMark = 112;  // 'p'
 constexpr int8_t kFinalRound = 4, kRoundAfterFinal = 4, kMarkedRound = 3;
 constexpr int8_t kStepPlaying = 1, kStepDone = 2;
 constexpr int16_t kDoneFrame = -100;
 constexpr int16_t kAdvanceFrames = 160;
-constexpr int32_t kFirstRoundMatches = 8;               // halved each round
+constexpr int32_t kFirstRoundMatches = 8;  // halved each round
 
 // The match context and the session record.
 constexpr uint32_t kControlRecord = 12, kControlSide = 10;
 constexpr uint32_t kPadPressed = 0x44, kPadHeld = 0x3C;
-constexpr uint32_t kButton4 = 0x4, kBlockingButtons = 1795;   // 0x703
+constexpr uint32_t kButton4 = 0x4, kBlockingButtons = 1795;  // 0x703
 constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
-constexpr uint32_t kSessionMode = 2, kSessionTeams = 1;       // signed bytes
-constexpr int8_t kSharedMode = 1;                             // above it, the screen reads side 2
+constexpr uint32_t kSessionMode = 2, kSessionTeams = 1;  // signed bytes
+constexpr int8_t kSharedMode = 1;  // above it, the screen reads side 2
 constexpr int32_t kSharedSide = 2;
 constexpr int8_t kFourTeams = 4, kEightTeams = 8;
 constexpr uint32_t kLayoutSixteen = 0x0C192B60, kLayoutEight = 0x0C192B80, kLayoutFour = 0x0C192BA0;
 
 constexpr uint32_t kCloseSoundA = 286, kCloseSoundB = 285;
 
-constexpr uint32_t kStepFrameBytes = 32;               // r8..r13, the return address and one local word
-constexpr uint32_t kLayoutLocal = 0;                   // that local: the default layout (see below)
-constexpr uint32_t kScreenFrameBytes = 12;             // r13, fr15 and the return address
+constexpr uint32_t kStepFrameBytes = 32;  // r8..r13, the return address and one local word
+constexpr uint32_t kLayoutLocal = 0;  // that local: the default layout (see below)
+constexpr uint32_t kScreenFrameBytes = 12;  // r13, fr15 and the return address
 
 // The fade at the end of the screen.
 constexpr uint32_t kFadeSprite = 17856;
 constexpr int16_t kFadeStart = 60, kScreenEnd = 100;
 constexpr float kFadeX = -8.0f, kFadeY = -8.0f, kFadeScaleX = 82.0f, kFadeScaleY = 62.0f;
 constexpr float kFadeFrames = 40.0f;
-constexpr float kFadeDepth = 0x1.003ee8p-9f;           // 0.001955 (0x3B001F74)
+constexpr float kFadeDepth = 0x1.003ee8p-9f;  // 0.001955 (0x3B001F74)
 
 int32_t s8(uint32_t address) { return load<int8_t>(address); }
 void set_s8(uint32_t address, int32_t value) { store<int8_t>(address, static_cast<int8_t>(value)); }
@@ -95,8 +95,8 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
     // What sub_0c086dbc leaves in r4 and r5: the original's entry and slot when the round has no table.
     uint32_t entry = g_cpu.r[4], slot = g_cpu.r[5];
 
-    const bool atPlayedPosition = s8(record + kShownRound) == s8(record + kPlayedRound) &&
-                                  s8(record + kPlayedMatch) == s8(record + kShownMatch);
+    const bool atPlayedPosition =
+        s8(record + kShownRound) == s8(record + kPlayedRound) && s8(record + kPlayedMatch) == s8(record + kShownMatch);
     if (atPlayedPosition) {
         if (s8(record + kShownRound) > kRoundAfterFinal) {
             set_s8(record + kStep, kStepDone);
@@ -176,7 +176,7 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
 // from frame 61 over 40 frames and returns 1 once the frame counter passes 100.
 int32_t run_bracket_screen(uint32_t record) {
     {
-        const SavedCalleeSavedFloats savedFloats;   // the original saves and restores fr15
+        const SavedCalleeSavedFloats savedFloats;  // the original saves and restores fr15
         const GuestFrame frame(kScreenFrameBytes);
         call_game(kClearLayerFlags);
         call_game(kPlacePanelCells, 4u);
@@ -189,8 +189,7 @@ int32_t run_bracket_screen(uint32_t record) {
             call_game(kDrawBracket, record);
             if (load<int16_t>(record + kFrame) > kFadeStart) {
                 const float opacity = static_cast<float>(load<int16_t>(record + kFrame) - kFadeStart) / kFadeFrames;
-                call_game(kDrawSpriteAlpha, kFadeSprite, kFadeX, kFadeY, kFadeScaleX, kFadeScaleY, kFadeDepth,
-                          opacity);
+                call_game(kDrawSpriteAlpha, kFadeSprite, kFadeX, kFadeY, kFadeScaleX, kFadeScaleY, kFadeDepth, opacity);
             }
             store<int16_t>(record + kFrame, static_cast<int16_t>(load<int16_t>(record + kFrame) + 1));
             return load<int16_t>(record + kFrame) > kScreenEnd ? 1 : 0;

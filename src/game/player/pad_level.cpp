@@ -10,35 +10,36 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kRefreshTargets = 0x0C0A43E6;     // player_scan_nearest_two_sides(record, reach): refreshes the levels at +108/+112
-constexpr uint32_t kSettleLevel = 0x0C0A4374;        // player_clamp_scan_window(record): settles +116 against the targets
+constexpr uint32_t kRefreshTargets =
+    0x0C0A43E6;     // player_scan_nearest_two_sides(record, reach): refreshes the levels at +108/+112
+constexpr uint32_t kSettleLevel = 0x0C0A4374;  // player_clamp_scan_window(record): settles +116 against the targets
 
-constexpr uint32_t kPadMasks = 0x0C192EC8;           // 44-byte rows, one per value of a side's list word
+constexpr uint32_t kPadMasks = 0x0C192EC8;  // 44-byte rows, one per value of a side's list word
 constexpr uint32_t kPadMaskRow = 44;
 constexpr uint32_t kMaskFirst = 32, kMaskSecond = 28, kMaskTeam = 36, kMaskTeamAlt = 40;
 
-constexpr uint32_t kContextHeld = 60;                // word: held pad buttons
-constexpr uint32_t kContextTeams = 76;               // team record per team slot
-constexpr uint32_t kContextSideLists = 92;           // word per team slot: the side's list word (row index at +0)
+constexpr uint32_t kContextHeld = 60;  // word: held pad buttons
+constexpr uint32_t kContextTeams = 76;  // team record per team slot
+constexpr uint32_t kContextSideLists = 92;  // word per team slot: the side's list word (row index at +0)
 
-constexpr uint32_t kRecordPlayer = 0, kRecordAi = 4;   // words
-constexpr uint32_t kRecordState = 68;                // u8: 3 rising, 7 falling, 5 kept, 0 idle
-constexpr uint32_t kRecordTargets = 108;             // two words: the scanned target levels
-constexpr uint32_t kRecordLevel = 116;               // word
+constexpr uint32_t kRecordPlayer = 0, kRecordAi = 4;  // words
+constexpr uint32_t kRecordState = 68;  // u8: 3 rising, 7 falling, 5 kept, 0 idle
+constexpr uint32_t kRecordTargets = 108;  // two words: the scanned target levels
+constexpr uint32_t kRecordLevel = 116;  // word
 
-constexpr uint32_t kPlayerTeamSlot = 14;             // s8
-constexpr uint32_t kPlayerObjectIndex = 68;          // s16
-constexpr uint32_t kPlayerFrame = 1184, kPlayerFrameRate = 1192;   // floats
+constexpr uint32_t kPlayerTeamSlot = 14;  // s8
+constexpr uint32_t kPlayerObjectIndex = 68;  // s16
+constexpr uint32_t kPlayerFrame = 1184, kPlayerFrameRate = 1192;  // floats
 
-constexpr uint32_t kAiModeChar = 766;                // s8: 'S', 'R', 'M' or 'P'
-constexpr uint32_t kAiModePReady = 765;                 // u8: 1 lets mode 'P' move the level
-constexpr uint32_t kAiStateRecord = 628;             // the AI state record:
-constexpr uint32_t kStateLatchEntry = 4;             //   word: its latched entry (id word +0)
-constexpr uint32_t kStateMessage = 208;              //   u8: 1 while a message is pending
-constexpr uint32_t kStateTime = 328;                 //   float
+constexpr uint32_t kAiModeChar = 766;  // s8: 'S', 'R', 'M' or 'P'
+constexpr uint32_t kAiModePReady = 765;  // u8: 1 lets mode 'P' move the level
+constexpr uint32_t kAiStateRecord = 628;  // the AI state record:
+constexpr uint32_t kStateLatchEntry = 4;  //   word: its latched entry (id word +0)
+constexpr uint32_t kStateMessage = 208;  //   u8: 1 while a message is pending
+constexpr uint32_t kStateTime = 328;  //   float
 
-constexpr uint32_t kTeamLevel = 100;                 // s16 of the team record
-constexpr uint32_t kTeamSwapTargets = 48;            // s8: 1 swaps the two scanned targets
+constexpr uint32_t kTeamLevel = 100;  // s16 of the team record
+constexpr uint32_t kTeamSwapTargets = 48;  // s8: 1 swaps the two scanned targets
 
 constexpr uint8_t kModeS = 'S', kModeR = 'R', kModeM = 'M', kModeP = 'P';
 constexpr int16_t kSpecialObjectS = 862, kSpecialObjectR = 688;
@@ -50,10 +51,8 @@ constexpr float kReachR = 40.0f;
 // The rate at which the level moves for the AI's mode; 0 when it does not move.
 int32_t level_rate(uint32_t player, uint32_t ai, uint8_t mode) {
     switch (mode) {
-        case kModeS:
-            return load<int16_t>(player + kPlayerObjectIndex) == kSpecialObjectS ? kRateSpecialS : kRateS;
-        case kModeR:
-            return load<int16_t>(player + kPlayerObjectIndex) == kSpecialObjectR ? kRateSpecialR : kRateR;
+        case kModeS: return load<int16_t>(player + kPlayerObjectIndex) == kSpecialObjectS ? kRateSpecialS : kRateS;
+        case kModeR: return load<int16_t>(player + kPlayerObjectIndex) == kSpecialObjectR ? kRateSpecialR : kRateR;
         case kModeM: {
             // Only once the player's frame is a step past the state record's time, with a message pending and the
             // latched entry being object 691.
@@ -63,10 +62,8 @@ int32_t level_rate(uint32_t player, uint32_t ai, uint8_t mode) {
             if (load<uint8_t>(state + kStateMessage) != 1) return 0;
             return load<int32_t>(load<uint32_t>(state + kStateLatchEntry)) == kLatchedEntryM ? kRateMP : 0;
         }
-        case kModeP:
-            return load<uint8_t>(ai + kAiModePReady) == 1 ? kRateMP : 0;
-        default:
-            return 0;
+        case kModeP: return load<uint8_t>(ai + kAiModePReady) == 1 ? kRateMP : 0;
+        default: return 0;
     }
 }
 
@@ -78,8 +75,8 @@ int32_t level_rate(uint32_t player, uint32_t ai, uint8_t mode) {
 void player_step_pad_level(uint32_t record, ContextPointer context) {
     const uint32_t ctx = context.address;
     {
-        SavedMacl macl;          // pushed on entry, popped before the fall-through
-        GuestFrame frame(32);    // six saved registers, pr and macl
+        SavedMacl macl;  // pushed on entry, popped before the fall-through
+        GuestFrame frame(32);  // six saved registers, pr and macl
         const uint32_t player = load<uint32_t>(record + kRecordPlayer);
         const uint32_t ai = load<uint32_t>(record + kRecordAi);
         const uint32_t teamSlot = static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot));

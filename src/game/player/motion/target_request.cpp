@@ -24,8 +24,8 @@ int32_t player_request_team_target(uint32_t player, ContextPointer context) {
     const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kCtxObjects) +
                                            4 * static_cast<uint32_t>(load<int16_t>(player + kPlayerObject)));
     const uint32_t id = load<uint32_t>(object);
-    const bool special = id == 627 || id == 635 || id == 628 || id == 629 || id == 625 || id == 626 || id == 610 ||
-                         id == 549;
+    const bool special =
+        id == 627 || id == 635 || id == 628 || id == 629 || id == 625 || id == 626 || id == 610 || id == 549;
     uint32_t mode = kModeDefault;
     if (special) {
         mode = kModeSpecial;

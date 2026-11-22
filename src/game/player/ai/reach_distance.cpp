@@ -7,7 +7,8 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kFreeLane = 0x0C0E33BE;   // ai_point_is_free_lane(player, zone mask): 1 when the player has a free lane
+constexpr uint32_t kFreeLane =
+    0x0C0E33BE;   // ai_point_is_free_lane(player, zone mask): 1 when the player has a free lane
 constexpr uint32_t kAlertTable = 0x0C2CB0D0; // words, here indexed by the actor's team index
 
 // Fields of the match context.
@@ -40,10 +41,10 @@ float scaled_reach_distance(uint32_t record, float value, ContextPointer context
     constexpr uint8_t kModeOwnerLane = 1, kModeNoHalving = 3;
     constexpr uint32_t kZoneMask = 3;
     constexpr int32_t kHasFreeLane = 1;
-    constexpr float kBase = 0x1.308310p+2f;          // game value 4.75799942 (0x40984188)
-    constexpr float kOffset = 36.07f;                // 0x421047AE
-    constexpr float kLimit = 76.07f;                 // 0x429823D7
-    constexpr float kSpan = 16.43f;                  // 0x418370A4
+    constexpr float kBase = 0x1.308310p+2f;  // game value 4.75799942 (0x40984188)
+    constexpr float kOffset = 36.07f;  // 0x421047AE
+    constexpr float kLimit = 76.07f;  // 0x429823D7
+    constexpr float kSpan = 16.43f;  // 0x418370A4
     constexpr float kHalvingThreshold = 30.0f;
     constexpr float kHalf = 0.5f;
 
@@ -67,9 +68,12 @@ float scaled_reach_distance(uint32_t record, float value, ContextPointer context
     // The original evaluates the fmac up to three times; it gives the same value each time.
     const float scaled = value * load<float>(team + kTeamScale) + kOffset;
     float clamped;
-    if (0.0f > scaled) clamped = 0.0f;
-    else if (scaled > kLimit) clamped = kLimit;
-    else clamped = scaled;
+    if (0.0f > scaled)
+        clamped = 0.0f;
+    else if (scaled > kLimit)
+        clamped = kLimit;
+    else
+        clamped = scaled;
 
     float distance = clamped / kLimit * kSpan;
     const int32_t actor_index = load<int8_t>(actor + kPlayerTeamIndex);

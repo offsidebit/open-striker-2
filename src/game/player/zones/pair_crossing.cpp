@@ -79,7 +79,7 @@ constexpr uint32_t kState = 116, kPlayer = 124;
 
 }  // namespace
 
-// player_pair_check_b(player, other) -> 1 when the runs cross. The player with the lower target weight (the first on
+// player_pair_check_lerp_and_intersection(player, other) -> 1 when the runs cross. The player with the lower target weight (the first on
 // a tie) runs crosswise: a segment across its target point, half as wide as the gap between the two headings allows
 // (0.16 to 0.4), turned a quarter of that gap towards the other's heading. The other runs 0.8 along its heading from
 // the point its weighted reach puts ahead of it. They cross when the segments meet and the meeting point is within
@@ -158,7 +158,7 @@ int32_t pair_check_b(uint32_t player, uint32_t other) {
     return kRunLength > mismatch ? 1 : 0;
 }
 
-// player_pair_check_a(player, other) -> 1 when the player's run cuts across the other. The other gets three short
+// player_pair_check_polar_and_intersection(player, other) -> 1 when the player's run cuts across the other. The other gets three short
 // spokes around its target point (0.4 to either side of its heading, 0.05 behind); the player runs 0.8 from the point
 // its weighted reach puts ahead of it (from its target point instead while the world's +14680 flag is set and the
 // other's target kind is 0 or 1). A run that meets neither side spoke fails; one that misses the side-to-side line
@@ -251,5 +251,5 @@ int32_t pair_check_a(uint32_t player, uint32_t other, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0E3D12, player_pair_check_b, game::player::pair_check_b)
-VS2_GAME_FUNCTION(0x0C0E3968, player_pair_check_a, game::player::pair_check_a)
+VS2_GAME_FUNCTION(0x0C0E3D12, player_pair_check_lerp_and_intersection, game::player::pair_check_b)
+VS2_GAME_FUNCTION(0x0C0E3968, player_pair_check_polar_and_intersection, game::player::pair_check_a)

@@ -129,9 +129,7 @@ void select_state_word(uint32_t record, uint32_t player, uint32_t kind_in, uint3
     const uint32_t mode = mode_in & 0xFF;
     const uint32_t entry = load<uint32_t>(load<uint32_t>(context.address + kEntryTable) +
                                           static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + 68))) * 4);
-    const auto ball_out = [&]() {
-        return load<int8_t>(load<uint32_t>(context.address + kWorld) + kBallOutFlag) == 1;
-    };
+    const auto ball_out = [&]() { return load<int8_t>(load<uint32_t>(context.address + kWorld) + kBallOutFlag) == 1; };
     uint32_t state = 0;
     bool set = true;
     if (mode == 0) {
@@ -171,7 +169,7 @@ void select_state_word(uint32_t record, uint32_t player, uint32_t kind_in, uint3
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0AD7DE, ai_reset_sub_records, game::player::reset_sub_records)
+VS2_GAME_FUNCTION(0x0C0AD7DE, ai_record_reset_entries, game::player::reset_sub_records)
 VS2_GAME_FUNCTION(0x0C09C7B8, ai_table_row_overlaps_masks, game::player::table_row_overlaps_masks)
 VS2_GAME_FUNCTION(0x0C0B10BE, ai_slot_code_is_two, game::player::slot_code_is_two)
 VS2_GAME_FUNCTION(0x0C0A2008, ai_store_speed_level, game::player::store_speed_level)

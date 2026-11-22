@@ -53,8 +53,8 @@ int32_t section_visible(ContextPointer context, uint32_t spheres, uint32_t view,
         math::multiply_current_by(view);
         g_cpu.fpul = focalBits;    // the multiply saved the original's fr12, which held the focal length
 
-        const math::Vec4 eye = math::transform(math::current_matrix(), {load<float>(entry), load<float>(entry + 4),
-                                                                        load<float>(entry + 8), 1.0f});
+        const math::Vec4 eye = math::transform(
+            math::current_matrix(), {load<float>(entry), load<float>(entry + 4), load<float>(entry + 8), 1.0f});
         g_cpu.fr.f[4] = eye.x, g_cpu.fr.f[5] = eye.y, g_cpu.fr.f[6] = eye.z, g_cpu.fr.f[7] = eye.w;
         math::store_column(math::current_matrix(), 3, eye);
 

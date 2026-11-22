@@ -25,10 +25,12 @@ constexpr uint32_t kKnockoutRecordPointer = 0x0C2DB094;
 // The two teams' slot records for outfield player `player` (0..9): the first team's players are slots 1..10, the
 // second team's 12..21.
 uint32_t first_team_player(ContextPointer context, int32_t player) {
-    return load<uint32_t>(context.address + match::controller_fields::kSlotRecords + 4 * static_cast<uint32_t>(player + 1));
+    return load<uint32_t>(context.address + match::controller_fields::kSlotRecords +
+                          4 * static_cast<uint32_t>(player + 1));
 }
 uint32_t second_team_player(ContextPointer context, int32_t player) {
-    return load<uint32_t>(context.address + match::controller_fields::kSlotRecords + 4 * static_cast<uint32_t>(player + 12));
+    return load<uint32_t>(context.address + match::controller_fields::kSlotRecords +
+                          4 * static_cast<uint32_t>(player + 12));
 }
 
 // Copies the byte +14 of the ten outfield players of both teams into the ten-byte rows `homeRow` and `awayRow` of
@@ -57,11 +59,12 @@ void copy_player_bytes(ContextPointer context, uint32_t recordPointer, uint32_t 
 // match_enter_phase_27_if_mode: while a match mode is set (match state +8 non-zero), moves the match to phase 27 with a
 // 32-frame step timer and returns 1; returns 0 otherwise. The match state pointer is read again after the phase change.
 int32_t enter_phase_27_if_mode(ContextPointer context) {
-    constexpr uint32_t kSetPhase = 0x0C0BD8FA;      // match_set_play_phase(phase)
+    constexpr uint32_t kSetPhase = 0x0C0BD8FA;  // match_set_play_phase(phase)
     constexpr uint32_t kPhase = 27;
     constexpr uint32_t kTimer = 32;
-    GuestFrame frame(4);    // saved pr
-    if (load<int16_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateMode) == 0) return 0;
+    GuestFrame frame(4);  // saved pr
+    if (load<int16_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateMode) == 0)
+        return 0;
     call_game(kSetPhase, kPhase);
     store<uint32_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateTimer, kTimer);
     return 1;
@@ -70,14 +73,14 @@ int32_t enter_phase_27_if_mode(ContextPointer context) {
 // match_release_assets: releases the match's sprites (every layer's flags), asset group 10 and the asset group listed
 // for the current entry of 0C2DCEB8 (u32 index into the u32 table at 0C165254), then resets the HUD banners.
 void release_match_assets() {
-    constexpr uint32_t kClearSpriteFlags = 0x0C122CC0;   // sprite_layer_clear_flags_all()
+    constexpr uint32_t kClearSpriteFlags = 0x0C122CC0;  // sprite_layer_clear_flags_all()
     constexpr uint32_t kReleaseAssetGroup = 0x0C0EC45C;  // asset_group_release_all(group)
-    constexpr uint32_t kResetBanners = 0x0C09A9AA;       // hud_reset_banners() (reads the context)
+    constexpr uint32_t kResetBanners = 0x0C09A9AA;  // hud_reset_banners() (reads the context)
     constexpr uint32_t kMatchAssetGroup = 10;
-    constexpr uint32_t kGroupIndex = 0x0C2DCEB8;         // u32
-    constexpr uint32_t kGroupTable = 0x0C165254;         // u32 asset group per index
+    constexpr uint32_t kGroupIndex = 0x0C2DCEB8;  // u32
+    constexpr uint32_t kGroupTable = 0x0C165254;  // u32 asset group per index
     {
-        GuestFrame frame(4);    // saved pr
+        GuestFrame frame(4);  // saved pr
         call_game(kClearSpriteFlags);
         call_game(kReleaseAssetGroup, kMatchAssetGroup);
         call_game(kReleaseAssetGroup, load<uint32_t>(kGroupTable + 4 * load<uint32_t>(kGroupIndex)));
@@ -100,18 +103,19 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
                                     uint32_t roundFallback, ContextPointer context) {
     constexpr int16_t kSessionMode = 3, kGroupMode = 1, kKnockoutMode = 2, kKnockoutMode12 = 12;
     constexpr uint32_t kSessionPairs = 4580, kSessionPairIndex = 10, kSessionTable = 6278, kSessionSwap = 12;
-    constexpr uint32_t kGroupPairings = 0x0C192D14;     // s8 place pairs, two matches per matchday
+    constexpr uint32_t kGroupPairings = 0x0C192D14;  // s8 place pairs, two matches per matchday
     constexpr uint32_t kGroup = 0, kMatchday = 1, kMatch = 2, kGroupTable = 512, kGroupSwap = 4;
     constexpr int32_t kTeamsPerGroup = 4;
-    constexpr uint32_t kRoundTeams = 0x0C086AE4;        // competition_read_slot_pairs(record, &first, &second, fallback)
+    constexpr uint32_t kRoundTeams = 0x0C086AE4;  // competition_read_slot_pairs(record, &first, &second, fallback)
     constexpr uint32_t kKnockoutCells = 12, kKnockoutTable = 80, kKnockoutSwap = 5;
-    constexpr uint32_t kCellTeam = 1;                   // s8 team id in a two-byte cell
+    constexpr uint32_t kCellTeam = 1;  // s8 team id in a two-byte cell
     constexpr int32_t kKnockoutCellCount = 16, kNotFound = -1;
     // Saved r8..r13 and pr, and 12 bytes of locals: the two byte pairs competition_read_slot_pairs fills are at +8 and +4.
     GuestFrame frame(40);
     constexpr uint32_t kFirstPair = 8, kSecondPair = 4;
 
-    const int16_t mode = load<int16_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateMode);
+    const int16_t mode =
+        load<int16_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateMode);
     if (mode == kSessionMode) {
         const uint32_t record = load<uint32_t>(kSessionRecordPointer);
         const int32_t pairIndex = load<int16_t>(record + kSessionPairIndex);
@@ -144,21 +148,22 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
     }
 }
 
-// competition_start_match and its identical twin competition_start_match_b: prepare the next match of a competition:
+// competition_start_match and its identical twin competition_start_match_twin: prepare the next match of a competition:
 // re-initialise both sides' slot records, clear byte +11 of the match record and the players' listed flags, then
 // continue in sub_0c0855fa (a tail jump) with the addresses `record` + 6064, + 6066 and + 12 and the match record's
 // current slot (s8 +10, read before the re-initialisation).
 void start_competition_match(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;       // match_init_slot_record(side)
-    constexpr uint32_t kClearListedFlags = 0x0C085A70;     // player_clear_listed_flags()
-    constexpr uint32_t kContinue = 0x0C0855FA;             // match_set_up_sides(a, b, cells, slot)
-    constexpr uint32_t kRecordCurrentSlot = 0x0A;          // match record: s8
-    constexpr uint32_t kRecordByte11 = 0x0B;               // match record: u8
+    constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;  // match_init_slot_record(side)
+    constexpr uint32_t kClearListedFlags = 0x0C085A70;  // player_clear_listed_flags()
+    constexpr uint32_t kContinue = 0x0C0855FA;  // match_set_up_sides(a, b, cells, slot)
+    constexpr uint32_t kRecordCurrentSlot = 0x0A;  // match record: s8
+    constexpr uint32_t kRecordByte11 = 0x0B;  // match record: u8
     constexpr uint32_t kFirstWord = 6064, kSecondWord = 6066, kCells = 12;
     int32_t slot;
     {
-        GuestFrame frame(16);    // saved pr and 12 bytes of locals
-        slot = load<int8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordCurrentSlot);
+        GuestFrame frame(16);  // saved pr and 12 bytes of locals
+        slot =
+            load<int8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordCurrentSlot);
         call_game(kInitSlotRecord, 0u);
         call_game(kInitSlotRecord, 1u);
         store<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordByte11, 0);
@@ -171,12 +176,12 @@ void start_competition_match(uint32_t record, ContextPointer context) {
 // entry (word +0) of the row of the current round (the match record's byte +11): 8 entries at +198 for round 0, then 4
 // at +206, 2 at +210 and 1 at +212. Later rounds store nothing.
 void store_bracket_entry(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kRecordRound = 11;               // match record: u8
+    constexpr uint32_t kRecordRound = 11;  // match record: u8
     constexpr uint32_t kRoundRows[] = {198, 206, 210, 212};
     constexpr uint32_t kRoundCount = 4;
     constexpr uint32_t kEntry = 0, kValue = 4;
-    const uint32_t round = load<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) +
-                                         kRecordRound);
+    const uint32_t round =
+        load<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordRound);
     if (round >= kRoundCount) return;
     const uint32_t entry = record + kRoundRows[round] + load<uint32_t>(record + kEntry);
     store<uint8_t>(entry, static_cast<uint8_t>(load<uint32_t>(record + kValue)));
@@ -188,5 +193,5 @@ VS2_GAME_FUNCTION(0x0C0845BC, match_enter_phase_27_if_mode, game::competition::e
 VS2_GAME_FUNCTION(0x0C0845E0, match_release_assets, game::competition::release_match_assets)
 VS2_GAME_FUNCTION(0x0C084602, competition_store_player_bytes, game::competition::store_competition_player_bytes)
 VS2_GAME_FUNCTION(0x0C084A00, competition_start_match, game::competition::start_competition_match)
-VS2_GAME_FUNCTION(0x0C084A3C, competition_start_match_b, game::competition::start_competition_match)
+VS2_GAME_FUNCTION(0x0C084A3C, competition_start_match_twin, game::competition::start_competition_match)
 VS2_GAME_FUNCTION(0x0C1096D0, competition_store_bracket_entry, game::competition::store_bracket_entry)

@@ -76,9 +76,7 @@ constexpr float kHeldDistance = 2.0f;
 constexpr float kAreaEdgeX = 0x1.208f5cp+5f;   // 36.07 (0x421047AE)
 constexpr float kLineSpacingX = 14.0f, kLineOffsetZ = 3.0f;
 
-int16_t match_phase(ContextPointer context) {
-    return load<int16_t>(context_word(context, kCtxPhaseRecord) + kPhase);
-}
+int16_t match_phase(ContextPointer context) { return load<int16_t>(context_word(context, kCtxPhaseRecord) + kPhase); }
 
 }  // namespace
 
@@ -113,11 +111,14 @@ void penalty_setup(uint32_t action, ContextPointer context) {
             store<uint32_t>(action + kActionRandomAim, 1);
             float aim;
             switch (op_ftrc(call_game<float>(kRandFloatAbs) * kAimChoices)) {
-            case 0: case 1: aim = load<float>(team + kTeamPostA) * kAimWide; break;
-            case 2: case 3: aim = load<float>(team + kTeamPostA) * kAimInside; break;
-            case 4: aim = 0.0f; break;
-            case 5: case 6: aim = load<float>(team + kTeamPostB) * kAimInside; break;
-            default: aim = load<float>(team + kTeamPostB) * kAimWide; break;
+                case 0:
+                case 1: aim = load<float>(team + kTeamPostA) * kAimWide; break;
+                case 2:
+                case 3: aim = load<float>(team + kTeamPostA) * kAimInside; break;
+                case 4: aim = 0.0f; break;
+                case 5:
+                case 6: aim = load<float>(team + kTeamPostB) * kAimInside; break;
+                default: aim = load<float>(team + kTeamPostB) * kAimWide; break;
             }
             store<float>(action + kActionAimZ, aim);
         } else {
@@ -227,8 +228,8 @@ void penalty_place(uint32_t action, uint32_t player, ContextPointer context) {
         const auto slot = [&]() { return load<int8_t>(player + kPlayerSlot); };
         int32_t place = 0;
         while (place < kTeamSize && load<int8_t>(row + static_cast<uint32_t>(place)) != slot()) ++place;
-        const float lineX = kAreaEdgeX * load<float>(kickingTeam + kTeamAttack) +
-                            load<float>(kickingTeam + kTeamLineX) * kLineSpacingX;
+        const float lineX =
+            kAreaEdgeX * load<float>(kickingTeam + kTeamAttack) + load<float>(kickingTeam + kTeamLineX) * kLineSpacingX;
         store<float>(frame[kLocalX], lineX);
         const float spacing = load<float>(team + kTeamPostB);
         store<float>(frame[kLocalZ], spacing * kLineOffsetZ + static_cast<float>(place) * spacing);

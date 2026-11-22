@@ -193,8 +193,8 @@ FinalLoad finish_with_code(uint32_t player, uint32_t team, uint32_t code, const 
     } else if (a == 3 && (is_code(code, 21, 22) || action == 11)) {
         load_rows(player, kFillA, code);
         // Codes 21/22 and code 11 take the variant row for opposite pairings of settings b and c.
-        const bool pairing = action == 11 ? (b == 3 && c == 2) || (b == 4 && c == 1)
-                                          : (b == 3 && c == 1) || (b == 4 && c == 2);
+        const bool pairing =
+            action == 11 ? (b == 3 && c == 2) || (b == 4 && c == 1) : (b == 3 && c == 1) || (b == 4 && c == 2);
         if (pairing) {
             const int8_t v = variant(team);
             return FinalLoad{kFillB, v == 0 || v == 1 ? 37u : 8u};

@@ -86,7 +86,7 @@ void player_probe_toward_ball(uint32_t player, ContextPointer context) {
     constexpr uint32_t kMotionStep = 648;             // word
     constexpr uint32_t kMotionProbe = 628;            // embedded probe record
     constexpr uint32_t kAdvanceToLimit = 0x0C068308;  // player_probe_advance_to_anim_limit(probe, player, heading, ...)
-    constexpr uint32_t kApplyPoseTransform = 0x0C0BB88C;   // player_apply_pose_xform(player)
+    constexpr uint32_t kApplyPoseTransform = 0x0C0BB88C;  // player_apply_pose_xform(player)
     constexpr float kFrames = 23.0f;
     constexpr uint32_t kFrameBytes = 20 + 4;
 

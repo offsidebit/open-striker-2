@@ -85,8 +85,8 @@ void corner_flag_bounce(ContextPointer context, uint32_t objectAddress, float po
     if (object.current(kY) > kPoleHeight && object.previous(kY) > kPoleHeight) return;
 
     // Both positions relative to the pole, in the frame of the step.
-    const int32_t stepAngle = static_cast<int16_t>(direction(object.current(kX) - object.previous(kX),
-                                                             object.current(kZ) - object.previous(kZ)));
+    const int32_t stepAngle = static_cast<int16_t>(
+        direction(object.current(kX) - object.previous(kX), object.current(kZ) - object.previous(kZ)));
     const uint32_t angle = static_cast<uint32_t>(stepAngle) & 0xFFFF;
     const math::SineCosine back = math::fsca_sin_cos(0u - angle);
     // (Only the current position's z is used; the original computes x too.)
@@ -95,8 +95,7 @@ void corner_flag_bounce(ContextPointer context, uint32_t objectAddress, float po
 
     // Where the step's line enters the circle: z = -sqrt(r^2 - x^2).
     const float squaredX = previous.x * previous.x;
-    const float entry = -(kMinSquaredLength > -squaredX + kRadiusSquared ? 0.0f
-                                                                          : std::sqrt(kRadiusSquared - squaredX));
+    const float entry = -(kMinSquaredLength > -squaredX + kRadiusSquared ? 0.0f : std::sqrt(kRadiusSquared - squaredX));
     if (!(kRadius > std::fabs(previous.x))) return;
     if (current.z > entry || entry > previous.z) {
         if (previous.z > entry) return;

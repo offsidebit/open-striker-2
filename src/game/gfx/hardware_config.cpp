@@ -6,7 +6,7 @@
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kGetHardwareOption = 0x0C057520;   // cfg_get_hw_option(name, fallback, value) -> option
+constexpr uint32_t kGetHardwareOption = 0x0C057520;   // kamui_config_lookup(name, fallback, value) -> option
 constexpr uint32_t kPvrWriteRegister = 0x0C058AC4;    // pvr_write_reg(register offset, value)
 constexpr uint32_t kTexBanksReset = 0x0C054B20;       // tex_banks_reset()
 constexpr uint32_t kClaimBlock = 0x0C056560;          // tex_claim_free_slot() -> block record or 0

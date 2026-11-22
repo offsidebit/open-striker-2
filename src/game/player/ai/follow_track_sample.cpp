@@ -82,8 +82,8 @@ int32_t follow_track_sample_try(uint32_t step, ContextPointer context) {
         const float fromSampleZ = load<float>(player + kPlayerZ) - load<float>(frame[kSampleZ]);
         if (planar_length_squared(fromSampleX, fromSampleZ) > kNearSquared) continue;
 
-        const uint32_t inside = call_game<uint32_t>(kInSideRectangle, load<float>(frame[kSampleX]),
-                                                    load<float>(frame[kSampleZ])) & 0xFF;
+        const uint32_t inside =
+            call_game<uint32_t>(kInSideRectangle, load<float>(frame[kSampleX]), load<float>(frame[kSampleZ])) & 0xFF;
         if (inside != 1) continue;
 
         const float dx = load<float>(frame[kSampleX]) - load<float>(player + kPlayerX);

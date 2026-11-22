@@ -12,8 +12,8 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kRandomAbs = 0x0C10AA1C;      // rand_float_abs() -> 0..1
-constexpr uint32_t kPairMidpoint = 0x0C07BD98;   // ai_pair_midpoint(player, row, &x, &z) -> 0 when the row is unusable
-constexpr uint32_t kAngleLimit = 0x0C102502;     // player_angle_within_limit(team, angle, s8) -> index
+constexpr uint32_t kPairMidpoint = 0x0C07BD98;  // ai_pair_midpoint(player, row, &x, &z) -> 0 when the row is unusable
+constexpr uint32_t kAngleLimit = 0x0C102502;  // player_angle_within_limit(team, angle, s8) -> index
 
 // Saved r8..r13, fr14, fr15 and pr, plus 48 bytes of locals.
 constexpr uint32_t kFrameBytes = 6 * 4 + 2 * 4 + 4 + 48;
@@ -24,47 +24,47 @@ constexpr uint32_t kCtxDirection = 0;  // word: the direction routine (dx, dz) -
 constexpr uint32_t kCtxWorld = 4;
 constexpr uint32_t kCtxTeams = 76;
 constexpr uint32_t kCtxPlayers = 196;
-constexpr uint32_t kWorldBall = 14488;       // word: the ball record
-constexpr uint32_t kWorldMarked = 14504;     // word: a player index, -2 for none
+constexpr uint32_t kWorldBall = 14488;  // word: the ball record
+constexpr uint32_t kWorldMarked = 14504;  // word: a player index, -2 for none
 constexpr int32_t kNoPlayer = -2;
 
 // The ball record.
-constexpr uint32_t kBallHeading = 6;         // s16
+constexpr uint32_t kBallHeading = 6;  // s16
 constexpr uint32_t kBallX = 8, kBallHeight = 12, kBallZ = 16;
-constexpr uint32_t kBallTermA = 20, kBallTermB = 24;    // floats: the direction routine of (|B|, A) gives a turn
+constexpr uint32_t kBallTermA = 20, kBallTermB = 24;  // floats: the direction routine of (|B|, A) gives a turn
 
 // The controller record handed in: +0 the player, +4 its AI record.
 constexpr uint32_t kControllerPlayer = 0, kControllerAi = 4;
-constexpr uint32_t kControllerMode = 18;     // u8: non-zero skips the mark test and applies the team heading pull
+constexpr uint32_t kControllerMode = 18;  // u8: non-zero skips the mark test and applies the team heading pull
 
-constexpr uint32_t kPlayerSlot = 12;         // s8: the player's own index (compared with the marked index)
-constexpr uint32_t kPlayerSide = 14;         // s8
-constexpr uint32_t kPlayerState = 68;        // u16
+constexpr uint32_t kPlayerSlot = 12;  // s8: the player's own index (compared with the marked index)
+constexpr uint32_t kPlayerSide = 14;  // s8
+constexpr uint32_t kPlayerState = 68;  // u16
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 
-constexpr uint32_t kAiPairRecord = 628;      // word: a record whose +84 word is a signed angle
+constexpr uint32_t kAiPairRecord = 628;  // word: a record whose +84 word is a signed angle
 constexpr uint32_t kPairAngle = 84;
-constexpr uint32_t kAiHeading = 244;         // s16
-constexpr uint32_t kAiRowCode = 960;         // word: picks the pair-table row
+constexpr uint32_t kAiHeading = 244;  // s16
+constexpr uint32_t kAiRowCode = 960;  // word: picks the pair-table row
 
-constexpr uint32_t kTeamLines = 64;          // floats: z values indexed by player_angle_within_limit, +76 the x sign
+constexpr uint32_t kTeamLines = 64;  // floats: z values indexed by player_angle_within_limit, +76 the x sign
 constexpr uint32_t kTeamSign = 76;
-constexpr uint32_t kTeamLimitCode = 48;      // s8: handed to player_angle_within_limit
-constexpr uint32_t kTeamHeading = 88;        // s16
+constexpr uint32_t kTeamLimitCode = 48;  // s8: handed to player_angle_within_limit
+constexpr uint32_t kTeamHeading = 88;  // s16
 
 // The four ball-height bands: above 2.3, 1.8, 1.0, and the rest.
-constexpr float kHighBall = 0x1.266666p+1f;    // 2.3 (0x40133333)
-constexpr float kMidBall = 0x1.ccccccp+0f;     // 1.8 (0x3FE66666)
+constexpr float kHighBall = 0x1.266666p+1f;  // 2.3 (0x40133333)
+constexpr float kMidBall = 0x1.ccccccp+0f;  // 1.8 (0x3FE66666)
 constexpr float kLowBall = 1.0f;
 constexpr int16_t kTurnHigh = 4096, kTurnLow = 2048, kTurnGround = 0;
-constexpr float kSpeedHigh = 0x1.6f1c6ep+3f;   // 11.47222 (0x41378E37)
-constexpr float kSpeedMid = 0x1.895552p+3f;    // 12.291665 (0x4144AAA9)
-constexpr float kSpeedLow = 0x1.a38e34p+3f;    // 13.111109 (0x4151C71A)
-constexpr float kSpeedGround = 0x1.bdc718p+3f; // 13.930553 (0x415EE38C)
+constexpr float kSpeedHigh = 0x1.6f1c6ep+3f;  // 11.47222 (0x41378E37)
+constexpr float kSpeedMid = 0x1.895552p+3f;  // 12.291665 (0x4144AAA9)
+constexpr float kSpeedLow = 0x1.a38e34p+3f;  // 13.111109 (0x4151C71A)
+constexpr float kSpeedGround = 0x1.bdc718p+3f;  // 13.930553 (0x415EE38C)
 
 constexpr float kLineOuter = 52.0f, kLineInner = 46.5f;  // |x| band near the goal line where the ball's heading is kept
 constexpr float kKeepChance = 0x1.333332p-1f;  // 0.6 (0x3F199999)
-constexpr float kSpeedFactor = 0x1.ccccccp-1f;   // 0.9 (0x3F666666)
+constexpr float kSpeedFactor = 0x1.ccccccp-1f;  // 0.9 (0x3F666666)
 constexpr int32_t kTurnCap = 12288;
 constexpr float kMarkOffset = 8.5f;
 constexpr float kFallbackLine = 47.5f, kFallbackDepth = 33.0f;
@@ -73,8 +73,8 @@ constexpr uint32_t kQuarterTurn = 16383;
 constexpr uint32_t kMarkWindow = 4096;
 constexpr int32_t kPullWindow = 4095;
 
-constexpr uint16_t kStateKeepA = 754, kStateKeepB = 755;           // keep the ball's heading without the roll
-constexpr uint16_t kStateMidpointA = 734, kStateMidpointB = 735;   // aim at pair-table row 2
+constexpr uint16_t kStateKeepA = 754, kStateKeepB = 755;  // keep the ball's heading without the roll
+constexpr uint16_t kStateMidpointA = 734, kStateMidpointB = 735;  // aim at pair-table row 2
 constexpr uint16_t kStateBallA = 751, kStateBallB = 752, kStateBallC = 753;  // aim at the ball
 
 uint32_t ball(ContextPointer context) {
@@ -113,8 +113,8 @@ int32_t base_heading(ContextPointer context, const GuestFrame& frame, uint32_t p
         const float dx = load<float>(frame[kMidpointX]) - load<float>(player + kPlayerX);
         return direction(context, dx, dz);
     }
-    const bool towardBall = pair_angle_size(ai) >= kQuarterTurn || state == kStateBallA || state == kStateBallB ||
-                            state == kStateBallC;
+    const bool towardBall =
+        pair_angle_size(ai) >= kQuarterTurn || state == kStateBallA || state == kStateBallB || state == kStateBallC;
     if (!towardBall) {
         const int32_t row = row_for_code(static_cast<int32_t>(load<uint32_t>(ai + kAiRowCode)));
         if (call_game<int32_t>(kPairMidpoint, player, row, frame[kMidpointX], frame[kMidpointZ]) != 0) {
@@ -200,8 +200,8 @@ void pair_launch_aim(uint32_t controller, uint32_t headingOut, uint32_t turnOut,
         if (offMark < kMarkWindow) {
             const uint32_t offAi = size16(wrapped(load<int16_t>(ai + kAiHeading) - heading));
             if (offAi < kMarkWindow) {
-                const float side = load<float>(other + kPlayerZ) > load<float>(player + kPlayerZ) ? -kMarkOffset
-                                                                                                  : kMarkOffset;
+                const float side =
+                    load<float>(other + kPlayerZ) > load<float>(player + kPlayerZ) ? -kMarkOffset : kMarkOffset;
                 const float dz = -load<float>(player + kPlayerZ) + side;
                 const float dx = load<float>(other + kPlayerX) - load<float>(player + kPlayerX);
                 heading = direction(context, dx, dz);

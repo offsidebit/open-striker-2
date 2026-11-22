@@ -136,156 +136,155 @@ void stadium_object_update(uint32_t object, ContextPointer context) {
     const uint32_t state = load<uint8_t>(object + kObjectState);
     if (state < kStateCount) {
         switch (state) {
-        case 0:
-            restart(kPeriodNormal);
-            set_float(kObjectEaseFrames, kEaseLong);
-            set_float(kObjectAmplitude, kAmplitudeSmall);
-            set_lean_target(kLeanNone);
-            set_float(kObjectTarget, kTargetDown);
-            set_state(6);
-            break;
-        case 6:
-            if (!no_countdown()) set_state(1);
-            break;
-        case 1:
-            restart(kPeriodNormal);
-            set_lean_target(kLeanNone);
-            set_state(10);
-            set_float(kObjectTarget, kTargetDown);
-            set_counter(random_count(kDelayShort));
-            set_float(kObjectEaseFrames, kEaseLong);
-            if (phase() == kPhaseRestartIdle && no_countdown()) set_state(0);
-            break;
-        case 8:
-            if (slowFrame) {
-                if (no_countdown()) count_up();
-                if (load<uint8_t>(object + kObjectCounter) == kCountShort) {
-                    set_state(10);
+            case 0:
+                restart(kPeriodNormal);
+                set_float(kObjectEaseFrames, kEaseLong);
+                set_float(kObjectAmplitude, kAmplitudeSmall);
+                set_lean_target(kLeanNone);
+                set_float(kObjectTarget, kTargetDown);
+                set_state(6);
+                break;
+            case 6:
+                if (!no_countdown()) set_state(1);
+                break;
+            case 1:
+                restart(kPeriodNormal);
+                set_lean_target(kLeanNone);
+                set_state(10);
+                set_float(kObjectTarget, kTargetDown);
+                set_counter(random_count(kDelayShort));
+                set_float(kObjectEaseFrames, kEaseLong);
+                if (phase() == kPhaseRestartIdle && no_countdown()) set_state(0);
+                break;
+            case 8:
+                if (slowFrame) {
+                    if (no_countdown()) count_up();
+                    if (load<uint8_t>(object + kObjectCounter) == kCountShort) {
+                        set_state(10);
+                        set_counter(0);
+                        set_float(kObjectEaseFrames, kEaseLong);
+                    }
+                }
+                if (phase() == kPhaseRestartIdle && no_countdown()) set_state(0);
+                break;
+            case 10:
+                if (slowFrame && count_up() == kCountShort) {
+                    set_state(8);
+                    set_counter(0);
+                    set_float(kObjectTarget, kTargetUp);
+                    set_float(kObjectEaseFrames, kEaseLong);
+                }
+                if (no_countdown()) set_state(0);
+                break;
+            case 2: {
+                restart(kPeriodNormal);
+                set_lean_target(kLeanNone);
+                set_float(kObjectAmplitude, kAmplitudeLarge);
+                set_float(kObjectEaseFrames, kEaseLong);
+                set_counter(random_count(kDelayMedium));
+                const int32_t group = game_div(static_cast<int32_t>(load<uint8_t>(object + kObjectId)), kParityDivisor);
+                if ((group & 1) != 0) {
+                    set_state(12);
+                    set_float(kObjectTarget, kTargetUp);
+                } else {
+                    set_state(14);
+                    set_float(kObjectTarget, kTargetDown);
+                }
+                break;
+            }
+            case 12:
+                if (slowFrame && count_up() >= kCountLong) {
+                    set_state(14);
+                    set_counter(0);
+                    set_float(kObjectTarget, kTargetDown);
+                    set_float(kObjectEaseFrames, kEaseShort);
+                }
+                break;
+            case 14:
+                if (slowFrame && count_up() >= kCountLong) {
+                    set_state(12);
+                    set_counter(0);
+                    set_float(kObjectTarget, kTargetUp);
+                    set_float(kObjectEaseFrames, kEaseShort);
+                }
+                break;
+            case 3: {
+                restart(kPeriodSlow);
+                set_counter(random_count(kDelayLong));
+                store<uint8_t>(object + kObjectCounterB, 0);
+                set_float(kObjectTarget, 0.0f);
+                set_lean_target(kLeanDown);
+                set_float(kObjectEaseFrames, kEaseShort);
+                set_state(16);
+                break;
+            }
+            case 16:
+            case 18: {
+                // These states keep the idle amplitude; the slow-frame flag is read again here.
+                set_float(kObjectAmplitude, kAmplitudeIdle);
+                if (load<int8_t>(kSlowFrame) == 0) break;
+                const uint8_t counted = load<uint8_t>(object + kObjectCounter);
+                count_up();
+                if (counted == kCountWave) {
+                    set_counter(0);
+                    set_state(state == 16 ? 18 : 16);
+                    set_lean_target(state == 16 ? kLeanUp : kLeanDown);
+                }
+                break;
+            }
+            case 4:
+                restart(kPeriodMedium);
+                set_float(kObjectTarget, 0.0f);
+                set_float(kObjectAmplitude, kAmplitudeSmall);
+                set_state(20);
+                set_lean_target(kLeanDownSmall);
+                set_float(kObjectEaseFrames, kEaseShort);
+                break;
+            case 19:
+                if (slowFrame && kRandomChance > call_game<float>(kRandomFloat)) {
+                    set_state(20);
+                    set_lean_target(kLeanDownMedium);
+                }
+                break;
+            case 20:
+                if (slowFrame && kRandomChance > call_game<float>(kRandomFloat)) {
+                    set_lean_target(kLeanSmall);
+                    set_state(19);
+                }
+                break;
+            case 5:
+                restart(kPeriodNormal);
+                set_lean_target(kLeanNone);
+                set_float(kObjectAmplitude, kAmplitudeSmall);
+                set_float(kObjectTarget, kTargetDown);
+                set_state(24);
+                set_float(kObjectEaseFrames, kEaseMedium);
+                set_counter(0);
+                break;
+            case 22:
+                if (slowFrame && count_up() == kCountMedium) {
+                    set_state(24);
+                    set_float(kObjectTarget, kTargetDown);
+                    set_float(kObjectEaseFrames, kEaseLong);
+                    set_counter(0);
+                }
+                break;
+            case 24: {
+                // Objects take turns by groups: the tick / 8 modulo 15 must match the id modulo 15.
+                if (phase() == kPhaseEndTurns) set_state(0);
+                const int32_t slot =
+                    game_div(static_cast<int32_t>(load<uint32_t>(load<uint32_t>(ctx + kContextClock) + kClockTick)),
+                             kTickDivisor);
+                const int32_t turn = game_mod(slot, kGroupSize);
+                if (game_umod(load<uint8_t>(object + kObjectId), kGroupSize) == static_cast<uint32_t>(turn)) {
+                    set_float(kObjectTarget, kTargetUp);
+                    set_state(22);
                     set_counter(0);
                     set_float(kObjectEaseFrames, kEaseLong);
                 }
+                break;
             }
-            if (phase() == kPhaseRestartIdle && no_countdown()) set_state(0);
-            break;
-        case 10:
-            if (slowFrame && count_up() == kCountShort) {
-                set_state(8);
-                set_counter(0);
-                set_float(kObjectTarget, kTargetUp);
-                set_float(kObjectEaseFrames, kEaseLong);
-            }
-            if (no_countdown()) set_state(0);
-            break;
-        case 2: {
-            restart(kPeriodNormal);
-            set_lean_target(kLeanNone);
-            set_float(kObjectAmplitude, kAmplitudeLarge);
-            set_float(kObjectEaseFrames, kEaseLong);
-            set_counter(random_count(kDelayMedium));
-            const int32_t group = game_div(static_cast<int32_t>(load<uint8_t>(object + kObjectId)), kParityDivisor);
-            if ((group & 1) != 0) {
-                set_state(12);
-                set_float(kObjectTarget, kTargetUp);
-            } else {
-                set_state(14);
-                set_float(kObjectTarget, kTargetDown);
-            }
-            break;
-        }
-        case 12:
-            if (slowFrame && count_up() >= kCountLong) {
-                set_state(14);
-                set_counter(0);
-                set_float(kObjectTarget, kTargetDown);
-                set_float(kObjectEaseFrames, kEaseShort);
-            }
-            break;
-        case 14:
-            if (slowFrame && count_up() >= kCountLong) {
-                set_state(12);
-                set_counter(0);
-                set_float(kObjectTarget, kTargetUp);
-                set_float(kObjectEaseFrames, kEaseShort);
-            }
-            break;
-        case 3: {
-            restart(kPeriodSlow);
-            set_counter(random_count(kDelayLong));
-            store<uint8_t>(object + kObjectCounterB, 0);
-            set_float(kObjectTarget, 0.0f);
-            set_lean_target(kLeanDown);
-            set_float(kObjectEaseFrames, kEaseShort);
-            set_state(16);
-            break;
-        }
-        case 16:
-        case 18: {
-            // These states keep the idle amplitude; the slow-frame flag is read again here.
-            set_float(kObjectAmplitude, kAmplitudeIdle);
-            if (load<int8_t>(kSlowFrame) == 0) break;
-            const uint8_t counted = load<uint8_t>(object + kObjectCounter);
-            count_up();
-            if (counted == kCountWave) {
-                set_counter(0);
-                set_state(state == 16 ? 18 : 16);
-                set_lean_target(state == 16 ? kLeanUp : kLeanDown);
-            }
-            break;
-        }
-        case 4:
-            restart(kPeriodMedium);
-            set_float(kObjectTarget, 0.0f);
-            set_float(kObjectAmplitude, kAmplitudeSmall);
-            set_state(20);
-            set_lean_target(kLeanDownSmall);
-            set_float(kObjectEaseFrames, kEaseShort);
-            break;
-        case 19:
-            if (slowFrame && kRandomChance > call_game<float>(kRandomFloat)) {
-                set_state(20);
-                set_lean_target(kLeanDownMedium);
-            }
-            break;
-        case 20:
-            if (slowFrame && kRandomChance > call_game<float>(kRandomFloat)) {
-                set_lean_target(kLeanSmall);
-                set_state(19);
-            }
-            break;
-        case 5:
-            restart(kPeriodNormal);
-            set_lean_target(kLeanNone);
-            set_float(kObjectAmplitude, kAmplitudeSmall);
-            set_float(kObjectTarget, kTargetDown);
-            set_state(24);
-            set_float(kObjectEaseFrames, kEaseMedium);
-            set_counter(0);
-            break;
-        case 22:
-            if (slowFrame && count_up() == kCountMedium) {
-                set_state(24);
-                set_float(kObjectTarget, kTargetDown);
-                set_float(kObjectEaseFrames, kEaseLong);
-                set_counter(0);
-            }
-            break;
-        case 24: {
-            // Objects take turns by groups: the tick / 8 modulo 15 must match the id modulo 15.
-            if (phase() == kPhaseEndTurns) set_state(0);
-            const int32_t slot = game_div(static_cast<int32_t>(load<uint32_t>(load<uint32_t>(ctx + kContextClock) +
-                                                                                kClockTick)),
-                                          kTickDivisor);
-            const int32_t turn = game_mod(slot, kGroupSize);
-            if (game_umod(load<uint8_t>(object + kObjectId), kGroupSize) == static_cast<uint32_t>(turn)) {
-                set_float(kObjectTarget, kTargetUp);
-                set_state(22);
-                set_counter(0);
-                set_float(kObjectEaseFrames, kEaseLong);
-            }
-            break;
-        }
-        default:
-            break;
+            default: break;
         }
     }
 
@@ -293,8 +292,8 @@ void stadium_object_update(uint32_t object, ContextPointer context) {
     if (load<int8_t>(kSlowFrame) != 0) {
         if (load<float>(object + kObjectEaseFrames) > 0.0f) {
             const float frames = load<float>(object + kObjectEaseFrames);
-            const float eased = (frames * load<float>(object + kObjectOffset) + load<float>(object + kObjectTarget)) /
-                                (frames + 1.0f);
+            const float eased =
+                (frames * load<float>(object + kObjectOffset) + load<float>(object + kObjectTarget)) / (frames + 1.0f);
             store<float>(object + kObjectOffset, eased);
             store<float>(object + kObjectEaseFrames, load<float>(object + kObjectEaseFrames) - 1.0f);
         } else {

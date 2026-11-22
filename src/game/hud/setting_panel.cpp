@@ -30,7 +30,7 @@ constexpr uint32_t kButtonDown = 0x10, kButtonUp = 0x20;
 constexpr uint32_t kHeldA = 0x400, kHeldB = 0x200;
 constexpr uint32_t kPlayerShift = 16;
 
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;    // snd_play_se_a(effect)
+constexpr uint32_t kPlaySoundEffect = 0x0C11603E;    // snd_play_se_command_2(effect)
 constexpr uint32_t kSoundLevel = 292, kSoundSwitch = 293;
 
 // Match states (s16 at +0x08 of the match state) in which the level skips 1.
@@ -122,7 +122,8 @@ void setting_panel_draw(ContextPointer context) {
         GuestFrame frame(40);
         const uint32_t title = load<int8_t>(kLevel) == 0 ? kFrameTitleLevel0 : kFrameTitle;
         call_game(kDrawSpriteAlpha, title, kTitleX, y, 1.0f, 1.0f, layer_depth(), 1.0f);
-        const float titleHeight = static_cast<float>(static_cast<int32_t>(LayoutEntry(layout_entry(title)).height() + 1));
+        const float titleHeight =
+            static_cast<float>(static_cast<int32_t>(LayoutEntry(layout_entry(title)).height() + 1));
         const int16_t state = HudMatchState(match::MatchContext(context).match_state()).setting_state();
         y = kLayoutUnit * titleHeight + y;
 
@@ -192,9 +193,9 @@ namespace {
 void draw_setting_panel_rows(float y) {
     constexpr uint32_t kFramePanel = 17857, kFramePanelEdge = 17868;
     constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;
-    constexpr uint32_t kDrawRowEntry = 0x0C0ECC18;         // hud_draw_setting_row_entry(unused, column, row, x, y, z)
-    constexpr float kPanelDepth = 0x1.bd70a2p-1f;          // 0.87 (0x3F5EB851)
-    constexpr float kBorder = 0x1.999998p+0f;              // 1.6 (0x3FCCCCCC)
+    constexpr uint32_t kDrawRowEntry = 0x0C0ECC18;  // hud_draw_setting_row_entry(unused, column, row, x, y, z)
+    constexpr float kPanelDepth = 0x1.bd70a2p-1f;  // 0.87 (0x3F5EB851)
+    constexpr float kBorder = 0x1.999998p+0f;  // 1.6 (0x3FCCCCCC)
     constexpr float kPanelX = 224.0f, kPanelYOffset = 8.0f, kPanelWidth = 192.0f, kPanelHeight = 48.0f;
     constexpr float kAlpha = 0.9f, kEntriesYOffset = 16.0f, kColumn0X = 240.0f, kColumn1X = 344.0f;
 
@@ -222,17 +223,17 @@ void draw_setting_panel_frame(ContextPointer context) {
     constexpr uint32_t kFrameBackdrop = 17859, kFramePanel = 17857, kFramePanelEdge = 17868;
     constexpr uint32_t kFrameArrowOn = 17877, kFrameArrowOff = 17878, kFrameArrowRight = 17882;
     constexpr uint32_t kFrameCursor = 17883, kFrameFooter = 17880;
-    constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;    // hud_draw_bordered_panel (see sprite_frames.cpp)
+    constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;  // hud_draw_bordered_panel (see sprite_frames.cpp)
     constexpr uint32_t kSwitchModeFlags = 0x30, kRowFlags = 0x36, kArrowOnFlag = 0x02, kRowsFlag = 0x40;
-    constexpr uint32_t kRowLayout = kLayout + 8994;        // layout entry of the row (frame 1499)
-    constexpr uint32_t kArrowLeftWidth = kLayout + 8992;   // u8
-    constexpr uint32_t kRowsAdjust = 0x0C1A4D6B;           // u8
-    constexpr float kMaxAlpha = 0.9f, kFadeDivisor = 64.0f, kCursorDepth = 0x1.b33332p-1f;    // 0.85 (0x3F599999)
-    constexpr float kBorder = 0x1.999998p+0f;              // 1.6 (0x3FCCCCCC)
+    constexpr uint32_t kRowLayout = kLayout + 8994;  // layout entry of the row (frame 1499)
+    constexpr uint32_t kArrowLeftWidth = kLayout + 8992;  // u8
+    constexpr uint32_t kRowsAdjust = 0x0C1A4D6B;  // u8
+    constexpr float kMaxAlpha = 0.9f, kFadeDivisor = 64.0f, kCursorDepth = 0x1.b33332p-1f;  // 0.85 (0x3F599999)
+    constexpr float kBorder = 0x1.999998p+0f;  // 1.6 (0x3FCCCCCC)
     constexpr float kPanelX = 224.0f, kPanelY = 128.0f, kPanelWidth = 192.0f;
-    constexpr float kPanelDepth = 0x1.bf0202p-10f;         // 0x3ADF8101
-    constexpr float kArrowsY = 0x1.199998p+7f;             // 140.8 (0x430CCCCC)
-    constexpr float kArrowsDepth = 0x1.b4bb58p-10f;        // 0x3ADA5DAC
+    constexpr float kPanelDepth = 0x1.bf0202p-10f;  // 0x3ADF8101
+    constexpr float kArrowsY = 0x1.199998p+7f;  // 140.8 (0x430CCCCC)
+    constexpr float kArrowsDepth = 0x1.b4bb58p-10f;  // 0x3ADA5DAC
     constexpr float kSwitchRows = 6.0f, kStateRows = 19.0f, kDefaultRows = 18.0f;
     constexpr float kCursorY = 136.0f, kFooterX = 232.0f, kFooterY = 160.0f, kFooterWidth = 22.0f;
     constexpr int32_t kRowWidthUnits = 80, kArrowsWidthUnits = 40;
@@ -273,8 +274,8 @@ void draw_setting_panel_frame(ContextPointer context) {
         } else if ((load<uint16_t>(kFlags) & kRowFlags) != 0) {
             const uint32_t arrow = (load<uint16_t>(kFlags) & kArrowOnFlag) != 0 ? kFrameArrowOn : kFrameArrowOff;
             const uint32_t entry = layout_entry(arrow);
-            const int32_t total = LayoutEntry(entry).width() + load<uint8_t>(kArrowLeftWidth) +
-                                  LayoutEntry(kRowLayout).width() + 1;
+            const int32_t total =
+                LayoutEntry(entry).width() + load<uint8_t>(kArrowLeftWidth) + LayoutEntry(kRowLayout).width() + 1;
             float x = kLayoutUnit * static_cast<float>(kArrowsWidthUnits - total / 2) + -kLayoutUnit;
             call_game(kDrawUnitSprite, arrow, x, kArrowsY, kArrowsDepth);
             x = kLayoutUnit * static_cast<float>(static_cast<int32_t>(LayoutEntry(entry).width())) + x;

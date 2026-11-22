@@ -25,8 +25,8 @@ int32_t player_angle_inside_arc(uint32_t record, uint32_t angle, float side, flo
     const float units = float_from_bits(0x43360B60);  // 182.044434, the game's angle units per degree
     const float zero = 0.0f;
     const uint32_t sideByte = side > zero ? kSideByteHigh : kSideByteLow;
-    int32_t difference =
-        static_cast<int16_t>(angle - load<uint32_t>(record + kReferences + 4 * static_cast<uint32_t>(load<int8_t>(record + sideByte))));
+    int32_t difference = static_cast<int16_t>(
+        angle - load<uint32_t>(record + kReferences + 4 * static_cast<uint32_t>(load<int8_t>(record + sideByte))));
     if (difference < 0) difference = -difference;
     const uint32_t magnitude = static_cast<uint16_t>(difference);
     const float high = load<float>(kLimitTable);

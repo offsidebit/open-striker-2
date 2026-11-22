@@ -32,8 +32,10 @@ void start_class_sounds(uint32_t index) {
         const uint32_t key = static_cast<uint8_t>(load<int8_t>(frame[0]));
         const int32_t bank_class = call_game<int32_t>(kClassOf, key);
         int32_t bank = kBankOther;
-        if (bank_class == 0 || bank_class == 1) bank = kBankFor0And1;
-        else if (bank_class == 2 || bank_class == 3) bank = kBankFor2And3;
+        if (bank_class == 0 || bank_class == 1)
+            bank = kBankFor0And1;
+        else if (bank_class == 2 || bank_class == 3)
+            bank = kBankFor2And3;
         call_game(kSendBank, bank);
         const int32_t sound_class = call_game<int32_t>(kClassOf, key);
         const int32_t sound = sound_class >= 0 && sound_class <= 7 ? kFirstSound + sound_class : kLastSound;

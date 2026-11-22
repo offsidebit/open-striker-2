@@ -1,5 +1,5 @@
-// Per-frame refresh of a player and the "does this team slot take part" predicate used by the visibility update
-//.
+// Per-frame refresh of a player and the "does this team slot take part" predicate used by the visibility update,
+// and the reset of a per-slot request word.
 #include "abi.h"
 #include "guest.h"
 #include "player/player.h"
@@ -18,7 +18,7 @@ constexpr uint32_t kGetField78Active = 0x0C0E52C2;    // player_get_field78_acti
 
 // Runs the frame update on the sub-record at +628 (with the player's first word as owner), then hands the sub-record
 // at +964 to sub_0c0bd572 as a tail call; its result is ours.
-int32_t player_refresh_slot_b(uint32_t player) {
+int32_t player_refresh_slot_frame_update_pair(uint32_t player) {
     constexpr uint32_t kUpdateRecord = 628;   // 628 + player: record updated by player_frame_update
     constexpr uint32_t kTailRecord = 964;     // 964 + player: record handed to the tail callee
     constexpr uint32_t kSavedBytes = 8;       // the original had pushed one register and the return address
@@ -116,7 +116,37 @@ int32_t slot_in_match_mode(uint32_t player, ContextPointer context) {
     return mark == kTeamMarkSelected ? 1 : 0;
 }
 
+// Resets the per-slot request word of slot `slot` (a byte) to 0 and clears two bytes of the request table. The word is
+// meant to be set to 1 only when the match record has a zero 16-bit word at +8, the slot's pose row hits the context
+// flag word (+60), the slot's 36-byte entry has a zero 16-bit word at +4 and the match record's word at +8 is non-zero;
+// the last two tests contradict the first, so the word always ends up 0 (mirrored as written).
+int32_t reset_slot_request(uint32_t slot, ContextPointer context) {
+    constexpr uint32_t kRequestTable = 0x0C2E6750;  // word per slot, then two bytes at +8 and +11 are cleared
+    constexpr uint32_t kPoseRows = 0x0C192EE4;      // 44-byte rows of pose flag words
+    constexpr uint32_t kCtxTeamTable = 92, kCtxFlags = 60, kCtxModeRecord = 52, kCtxSlotEntries = 12;
+    constexpr uint32_t kRowStride = 44, kEntryStride = 36, kEntryHead = 36;
+    constexpr uint32_t kModeWord = 8, kEntryWord = 4;
+    const uint32_t index = slot & 0xFF;
+    const uint32_t modeRecord = load<uint32_t>(context.address + kCtxModeRecord);
+    const uint32_t request = kRequestTable + 4 * index;
+    uint32_t value = 0;
+    if (load<int16_t>(modeRecord + kModeWord) == 0) {
+        const uint32_t entry = load<uint32_t>(context.address + kCtxTeamTable + 4 * index);
+        const uint32_t row = kPoseRows + load<uint32_t>(entry) * kRowStride;
+        if ((load<uint32_t>(row) & load<uint32_t>(context.address + kCtxFlags)) != 0) {
+            const uint32_t slotEntry =
+                load<uint32_t>(context.address + kCtxSlotEntries) + kEntryHead + kEntryStride * index;
+            if (load<int16_t>(slotEntry + kEntryWord) == 0 && load<int16_t>(modeRecord + kModeWord) != 0) value = 1;
+        }
+    }
+    store<uint32_t>(request, value);
+    store<uint8_t>(kRequestTable + 8, 0);
+    store<uint8_t>(kRequestTable + 11, 0);
+    return 0;
+}
+
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0E688E, player_refresh_slot_b, game::player::player_refresh_slot_b)
+VS2_GAME_FUNCTION(0x0C0E688E, player_refresh_slot_frame_update_pair, game::player::player_refresh_slot_frame_update_pair)
 VS2_GAME_FUNCTION(0x0C0E111C, player_slot_in_match_mode, game::player::slot_in_match_mode)
+VS2_GAME_FUNCTION(0x0C0CD2C0, player_reset_slot_request, game::player::reset_slot_request)

@@ -174,30 +174,29 @@ void place_dive(uint32_t state, uint8_t cell, float side, float lateral, float h
     const float farDive = side * kFarDive;
     const auto commit = [&] { store<uint8_t>(state + kStateCommitted, 1); };
     switch (cell) {
-    case 0:
-        if (!(std::fabs(lateral) > kCentreWide)) return commit();
-        store<float>(state + kStateTargetZ, load<float>(state + kStateTargetZ) > 0.0f ? kCentreDive : -kCentreDive);
-        return;
-    case 8:
-        if (-kReadWide > lateral && height > kHighCut) return commit();
-        return set_dive(state, -nearDive, kHighDiveHeight);
-    case 7:
-        if (-kReadWide > lateral && !(height > kMidHigh) && height > kMidLow) return commit();
-        return set_dive(state, -farDive, kMidDiveHeight);
-    case 6:
-        if (-kReadWide > lateral && !(height > kLowCut)) return commit();
-        return set_dive(state, -nearDive, kLowDiveHeight);
-    case 4:
-        if (lateral > kReadWide && !(height > kLowCut)) return commit();
-        return set_dive(state, nearDive, kLowDiveHeight);
-    case 3:
-        if (lateral > kReadWide && !(height > kMidHigh) && height > kMidLow) return commit();
-        return set_dive(state, farDive, kMidDiveHeight);
-    case 2:
-        if (lateral > kReadWide && height > kHighCut) return commit();
-        return set_dive(state, nearDive, kHighDiveHeight);
-    default:
-        return;
+        case 0:
+            if (!(std::fabs(lateral) > kCentreWide)) return commit();
+            store<float>(state + kStateTargetZ, load<float>(state + kStateTargetZ) > 0.0f ? kCentreDive : -kCentreDive);
+            return;
+        case 8:
+            if (-kReadWide > lateral && height > kHighCut) return commit();
+            return set_dive(state, -nearDive, kHighDiveHeight);
+        case 7:
+            if (-kReadWide > lateral && !(height > kMidHigh) && height > kMidLow) return commit();
+            return set_dive(state, -farDive, kMidDiveHeight);
+        case 6:
+            if (-kReadWide > lateral && !(height > kLowCut)) return commit();
+            return set_dive(state, -nearDive, kLowDiveHeight);
+        case 4:
+            if (lateral > kReadWide && !(height > kLowCut)) return commit();
+            return set_dive(state, nearDive, kLowDiveHeight);
+        case 3:
+            if (lateral > kReadWide && !(height > kMidHigh) && height > kMidLow) return commit();
+            return set_dive(state, farDive, kMidDiveHeight);
+        case 2:
+            if (lateral > kReadWide && height > kHighCut) return commit();
+            return set_dive(state, nearDive, kHighDiveHeight);
+        default: return;
     }
 }
 
@@ -215,8 +214,8 @@ void decide(uint32_t state, uint32_t subject, uint32_t player, uint32_t cell, Co
         event = load<int32_t>(world() + kWorldAltEvent);
     }
     const float side = load<float>(team_record(context, subject) + kTeamSide);
-    const uint32_t sample = world() + kWorldSamples +
-                            multiply_32(kWorldSampleBytes, static_cast<uint32_t>(event) & kWorldSampleMask);
+    const uint32_t sample =
+        world() + kWorldSamples + multiply_32(kWorldSampleBytes, static_cast<uint32_t>(event) & kWorldSampleMask);
     const float lateral = load<float>(sample + kSampleZ) * side;
     const float height = load<float>(sample + kSampleY);
     store<uint8_t>(history + 3, static_cast<uint8_t>(load<int8_t>(history + 3) + 1));
@@ -322,10 +321,10 @@ void keeper_shot_guess_step(uint32_t state, ContextPointer context) {
     const uint32_t cell = frame[0];   // s8, also written by pose_cell_store
     store<uint8_t>(cell, 0);
     switch (load<uint8_t>(state + kStatePhase)) {
-    case 0: decide(state, subject, player, cell, context, frame); break;
-    case 1: wait_for_event(state, subject, player, context); break;
-    case 2: release(state, subject, player, context); break;
-    default: break;
+        case 0: decide(state, subject, player, cell, context, frame); break;
+        case 1: wait_for_event(state, subject, player, context); break;
+        case 2: release(state, subject, player, context); break;
+        default: break;
     }
     store<uint8_t>(player + kPlayerAiCode, 7);
 }

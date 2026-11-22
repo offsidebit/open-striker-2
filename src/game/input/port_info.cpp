@@ -37,4 +37,4 @@ int32_t read_port_info(uint32_t out_address, uint32_t request) {
 
 }  // namespace vs2::game::input
 
-VS2_GAME_FUNCTION(0x0C031454, pad_read_port_info_a, game::input::read_port_info)
+VS2_GAME_FUNCTION(0x0C031454, pad_read_port_info_five_fields, game::input::read_port_info)

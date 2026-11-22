@@ -67,8 +67,8 @@ void pick_team_pair(uint32_t first, uint32_t second, ContextPointer context) {
     GuestFrame frame(52);  // six saved registers, fr12, fr14, fr15, the return address and the date words
     const uint32_t year = frame[0], month = frame[4], day = frame[8];
     call_game<uint32_t>(kReadDate, year, month, day);
-    const int32_t weekday = call_game<int32_t>(kDayOfWeek, load<uint32_t>(year), load<uint32_t>(month),
-                                               load<uint32_t>(day));
+    const int32_t weekday =
+        call_game<int32_t>(kDayOfWeek, load<uint32_t>(year), load<uint32_t>(month), load<uint32_t>(day));
     const int32_t bcd_year = load<int32_t>(year);
     const int32_t decimal_year = game_div(bcd_year, 16) * 10 + (bcd_year & 0xF);
     store<int32_t>(year, decimal_year);
@@ -78,8 +78,7 @@ void pick_team_pair(uint32_t first, uint32_t second, ContextPointer context) {
         // A random row of the spring pool, two different places that are not empty.
         uint32_t a, b;
         do {
-            const uint32_t row =
-                kSpringRows + kRowLength * (random_below(static_cast<float>(kSpringRowCount)) & 0xFF);
+            const uint32_t row = kSpringRows + kRowLength * (random_below(static_cast<float>(kSpringRowCount)) & 0xFF);
             store<int8_t>(first, load<int8_t>(row + random_below(row_length)));
             store<int8_t>(second, load<int8_t>(row + random_below(row_length)));
             a = load<uint8_t>(first);

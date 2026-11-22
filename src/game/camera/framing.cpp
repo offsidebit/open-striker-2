@@ -65,9 +65,10 @@ void update_framing(ContextPointer context) {
     const int32_t phase = load<int16_t>(state + 0x10);
     const uint32_t ball = load<uint32_t>(context.address + kBallRecord);
 
-    set_flag(kFarOut, std::fabs(load<float>(ball + kTrackedX)) > kFarLimit ||
-                          std::fabs(load<float>(load<uint32_t>(load<uint32_t>(context.address + kBallRecord) +
-                                                               kTrackedObject) + kObjectX)) > kFarLimit);
+    set_flag(kFarOut,
+             std::fabs(load<float>(ball + kTrackedX)) > kFarLimit ||
+                 std::fabs(load<float>(load<uint32_t>(load<uint32_t>(context.address + kBallRecord) + kTrackedObject) +
+                                       kObjectX)) > kFarLimit);
 
     bool early = false;
     if (phase == 13) {
@@ -89,8 +90,8 @@ void update_framing(ContextPointer context) {
         set_flag(kPhaseGroupB, false);
     }
 
-    const bool stopped = load<int8_t>(kPlayStateByte) == 5 || phase == 8 || phase == 9 || phase == 3 ||
-                         phase == 4 || phase == 5 || phase == 10;
+    const bool stopped = load<int8_t>(kPlayStateByte) == 5 || phase == 8 || phase == 9 || phase == 3 || phase == 4 ||
+                         phase == 5 || phase == 10;
     set_flag(kStopped, stopped);
 
     // Players with the flag bit copy their code byte; the others get 4.
@@ -122,31 +123,30 @@ void update_framing(ContextPointer context) {
     // Each table has a row per average 0..5; other averages leave the values
     // as they are. Phase 7 uses one fixed row.
     const int32_t average = load<int32_t>(kCountAverage);
-    const auto pick = [average](const Framing (&table)[6]) {
+    const auto pick = [average](const Framing(&table)[6]) {
         if (average >= 0 && average <= 5) set_framing(table[average]);
     };
     if (load<int8_t>(kPlayStateByte) == 5 || load<int16_t>(state + 0x04) == 6) {
-        static constexpr Framing kStoppedTable[6] = {
-            {12, 20, 45}, {10, 18, 40}, {8, 16, 35}, {6, 14, 30}, {4, 11, 25}, {2, 8, 20}};
+        static constexpr Framing kStoppedTable[6] = {{12, 20, 45}, {10, 18, 40}, {8, 16, 35},
+                                                     {6, 14, 30},  {4, 11, 25},  {2, 8, 20}};
         pick(kStoppedTable);
-    } else if (phase == 0 || phase == 1 || phase == 14 || phase == 16 || phase == 17 || phase == 18 ||
-               phase == 19) {
-        static constexpr Framing kRestartTable[6] = {
-            {12, 20, 64}, {10, 18, 64}, {8, 16, 64}, {6, 14, 64}, {6, 11, 64}, {6, 8, 64}};
+    } else if (phase == 0 || phase == 1 || phase == 14 || phase == 16 || phase == 17 || phase == 18 || phase == 19) {
+        static constexpr Framing kRestartTable[6] = {{12, 20, 64}, {10, 18, 64}, {8, 16, 64},
+                                                     {6, 14, 64},  {6, 11, 64},  {6, 8, 64}};
         pick(kRestartTable);
     } else if (phase == 9) {
-        static constexpr Framing kPhase9Table[6] = {
-            {0, 8, 19.5f}, {0, 7, 19}, {0, 6, 18.5f}, {0, 5, 18}, {0, 4, 17.5f}, {0, 3, 17}};
+        static constexpr Framing kPhase9Table[6] = {{0, 8, 19.5f}, {0, 7, 19},    {0, 6, 18.5f},
+                                                    {0, 5, 18},    {0, 4, 17.5f}, {0, 3, 17}};
         pick(kPhase9Table);
     } else if (phase == 7) {
         set_framing({0, 12, 32});
     } else if (load<int8_t>(kFarOut) == 0) {
-        static constexpr Framing kNearTable[6] = {
-            {10, 18, 38}, {8, 14, 32}, {4, 10, 26}, {0, 6, 20}, {0, 2, 16}, {0, 0, 12}};
+        static constexpr Framing kNearTable[6] = {{10, 18, 38}, {8, 14, 32}, {4, 10, 26},
+                                                  {0, 6, 20},   {0, 2, 16},  {0, 0, 12}};
         pick(kNearTable);
     } else {
-        static constexpr Framing kFarTable[6] = {
-            {8, 16, 38}, {4, 12, 32}, {0, 8, 26}, {0, 4, 20}, {0, 0, 16}, {0, 0, 12}};
+        static constexpr Framing kFarTable[6] = {{8, 16, 38}, {4, 12, 32}, {0, 8, 26},
+                                                 {0, 4, 20},  {0, 0, 16},  {0, 0, 12}};
         pick(kFarTable);
     }
 }

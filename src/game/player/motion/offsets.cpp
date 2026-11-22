@@ -27,9 +27,7 @@ constexpr uint32_t kTeamHeading = 640;       // word of the team record: binary 
 
 constexpr uint32_t kClampOffset = 0x0C07A452;  // math_clamp_offset_float(value, target, step) -> float
 
-float ease(float value, float target, float step) {
-    return call_game<float>(kClampOffset, value, target, step);
-}
+float ease(float value, float target, float step) { return call_game<float>(kClampOffset, value, target, step); }
 
 }  // namespace
 
@@ -40,18 +38,18 @@ float ease(float value, float target, float step) {
 // Returns the last eased value (lift), which the original leaves in fr0.
 float ease_motion_offsets(uint32_t player, ContextPointer context) {
     constexpr int32_t kModeReach = 2, kModeLow = 3;
-    constexpr float kReachStep = 0x1.bed61ap-6f;      // game value 0.0272727255 (0x3CDF6B0D)
-    constexpr float kOffsetStep = 0x1.bed61ap-5f;     // game value 0.054545451 (0x3D5F6B0D)
-    constexpr float kLowReachStep = 0x1.0c1a0ep-7f;   // game value 0.0081818169 (0x3C060D07)
+    constexpr float kReachStep = 0x1.bed61ap-6f;  // game value 0.0272727255 (0x3CDF6B0D)
+    constexpr float kOffsetStep = 0x1.bed61ap-5f;  // game value 0.054545451 (0x3D5F6B0D)
+    constexpr float kLowReachStep = 0x1.0c1a0ep-7f;  // game value 0.0081818169 (0x3C060D07)
     constexpr float kLowOffsetStep = 0x1.0c1a0ep-6f;  // game value 0.0163636338 (0x3C860D07)
     constexpr float kSpeedDivisor = 30.0f;
     constexpr float kForwardBias = 3.5f;
     constexpr float kLowZLimit = -26.0f;
-    constexpr float kNearEndZ = -0x1.b33330p+3f;      // game value -13.5999985 (0xC1599998)
-    constexpr float kMinForward = 0x1.999998p-1f;     // game value 0.799999952 (0x3F4CCCCC)
+    constexpr float kNearEndZ = -0x1.b33330p+3f;  // game value -13.5999985 (0xC1599998)
+    constexpr float kMinForward = 0x1.999998p-1f;  // game value 0.799999952 (0x3F4CCCCC)
     constexpr float kLiftZ = 29.0f;
     constexpr float kSideLimitX = 47.5f;
-    constexpr float kSideStep = 0x1.47ae14p-7f;       // game value 0.00999999978 (0x3C23D70A)
+    constexpr float kSideStep = 0x1.47ae14p-7f;  // game value 0.00999999978 (0x3C23D70A)
     constexpr float kForwardStepScale = 0.5f;
     constexpr float kLiftStepScale = 0x1.999998p-3f;  // game value 0.199999988 (0x3E4CCCCC)
 

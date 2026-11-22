@@ -58,19 +58,19 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex)
     constexpr uint32_t kPresortMode = 0x0C23A820;      // 1: every entry is a pre-sort entry
     constexpr uint32_t kPassFlags = 0x0C23A660, kMultiPass = 0x20, kLeadingDummy = 0x80;
     constexpr uint32_t kFourPasses = 0x0C23AAC0;
-    constexpr uint32_t kParameterBases = 0x0C23AAC8;   // + 32 * parity: base the dummy object's pointer is relative to
+    constexpr uint32_t kParameterBases = 0x0C23AAC8;  // + 32 * parity: base the dummy object's pointer is relative to
     constexpr uint32_t kBlockSizeCodes = 0x0C23AB0C, kBlockWords = 0x0C18B0D0;
     constexpr uint32_t kTilesX = 0x0C23AAB8, kTilesY = 0x0C23AABC;
     constexpr uint32_t kClipOn = 0x0C23A824, kClipTileX = 0x0C23A828, kClipTileY = 0x0C23A82C;
     constexpr uint32_t kPunchThroughAsTranslucent = 0x0C18B0E0;
     constexpr uint32_t kShareModifier = 0x0C23A830, kModifierFromOpaque = 0x0C23A834;
 
-    constexpr uint32_t kSetTileRegisters = 0x0C058D7C;      // pvr_set_tile_regs(width, height, parity)
-    constexpr uint32_t kCreateDummyObject = 0x0C058E82;     // kmiCreateDummyTranslucentObject(address, base)
-    constexpr uint32_t kWriteDummyObject = 0x0C058EE8;      // ta_write_dummy_object(offset)
-    constexpr uint32_t kWriteVideoMemory = 0x0C058AFC;      // ta_write_fifo_word(offset, source, bytes)
+    constexpr uint32_t kSetTileRegisters = 0x0C058D7C;  // pvr_set_tile_regs(width, height, parity)
+    constexpr uint32_t kCreateDummyObject = 0x0C058E82;  // kmiCreateDummyTranslucentObject(address, base)
+    constexpr uint32_t kWriteDummyObject = 0x0C058EE8;  // ta_write_dummy_object(offset)
+    constexpr uint32_t kWriteVideoMemory = 0x0C058AFC;  // ta_write_fifo_word(offset, source, bytes)
 
-    constexpr uint32_t kFrameBytes = 224;   // seven saved registers, pr and 192 bytes of locals
+    constexpr uint32_t kFrameBytes = 224;  // seven saved registers, pr and 192 bytes of locals
     constexpr uint32_t kFirstEntry = 168, kSecondEntry = 144, kThirdEntry = 120, kFourthEntry = 96;
     constexpr uint32_t kTileYWord = 16, kDummyObjectWord = 20;
     GuestFrame frame(kFrameBytes);
@@ -133,16 +133,15 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex)
             }
         }
         const uint32_t tile = multiply_32(tileY, load<uint32_t>(kTilesX)) + tileX;
-        const uint32_t control = (index == tiles - 1 ? kLastRegion : 0) |
-                                 ((tileY & kTileFieldMask) << kTileYShift) |
+        const uint32_t control = (index == tiles - 1 ? kLastRegion : 0) | ((tileY & kTileFieldMask) << kTileYShift) |
                                  ((tileX & kTileFieldMask) << kTileXShift) | presortBit;
         Lists lists;
         const auto pointer = [&](uint32_t list) {
             return (multiply_32(tile, blockBytes[list]) + listBase[list]) | emptyFlag[list] | clipped;
         };
         for (uint32_t list = kOpaque; list < kPunchThrough; ++list) lists[list] = pointer(list);
-        lists[kPunchThrough] = load<uint32_t>(kPunchThroughAsTranslucent) != 0 ? lists[kTranslucent]
-                                                                                : pointer(kPunchThrough);
+        lists[kPunchThrough] =
+            load<uint32_t>(kPunchThroughAsTranslucent) != 0 ? lists[kTranslucent] : pointer(kPunchThrough);
         if (load<uint32_t>(kShareModifier) != 0) {
             if (load<uint32_t>(kModifierFromOpaque) == 1) {
                 lists[kTranslucentModifier] = lists[kOpaqueModifier];

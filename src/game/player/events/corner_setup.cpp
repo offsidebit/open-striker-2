@@ -12,9 +12,9 @@ namespace {
 constexpr uint32_t kRandomAbs = 0x0C10AA1C;        // rand_float_abs() -> 0..1
 constexpr uint32_t kCachedPos = 0x0C073564;        // obj_get_cached_pos_39a4(world, &x, &y, &z)
 constexpr uint32_t kStorePos = 0x0C0F25F8;         // player_store_pos_xy(event, x, z)
-constexpr uint32_t kSetFixedPair = 0x0C0F0ABA;     // util_set_fixed_pair_b(event)
+constexpr uint32_t kSetFixedPair = 0x0C0F0ABA;     // util_set_fixed_pair_15_degrees(event)
 constexpr uint32_t kAssignRows = 0x0C0F1468;       // team_assign_row_positions(event)
-constexpr uint32_t kSetPiecePoints = 0x0C0F0418;   // player_set_piece_points_b(event, player)
+constexpr uint32_t kSetPiecePoints = 0x0C0F0418;   // player_set_piece_points_second_kind(event, player)
 constexpr uint32_t kSyncPositions = 0x0C0F5422;    // player_sync_pos_vec(event)
 constexpr uint32_t kScanPair = 0x0C0F205E;         // player_pair_nearest_players(event)
 constexpr uint32_t kScanTeam = 0x0C0F1BFC;         // set_piece_clear_spot_area(event)
@@ -73,8 +73,10 @@ constexpr uint32_t kTeamPlayerBytes = 44;
 void roll_count(uint32_t event) {
     const int32_t count = static_cast<int32_t>(op_ftrc(call_game<float>(kRandomAbs) * 11.0f)) + kMinCount;
     store<uint8_t>(event + kEventCount, static_cast<uint8_t>(count));
-    if (load<uint8_t>(event + kEventCount) < kMinCount) store<uint8_t>(event + kEventCount, kMinCount);
-    else if (load<uint8_t>(event + kEventCount) > kMaxCount) store<uint8_t>(event + kEventCount, kMaxCount);
+    if (load<uint8_t>(event + kEventCount) < kMinCount)
+        store<uint8_t>(event + kEventCount, kMinCount);
+    else if (load<uint8_t>(event + kEventCount) > kMaxCount)
+        store<uint8_t>(event + kEventCount, kMaxCount);
 }
 
 }  // namespace
@@ -97,8 +99,10 @@ void set_piece_setup_corner(uint32_t event, ContextPointer context) {
     }
     const int32_t step = op_ftrc(shuffle * 2.0f) != 0 ? -1 : 1;
     store<int8_t>(event + kEventChoiceA, static_cast<int8_t>(load<int8_t>(event + kEventChoiceA) + step));
-    if (load<int8_t>(event + kEventChoiceA) == 3) store<uint8_t>(event + kEventChoiceA, 0);
-    else if (load<int8_t>(event + kEventChoiceA) == -1) store<uint8_t>(event + kEventChoiceA, 2);
+    if (load<int8_t>(event + kEventChoiceA) == 3)
+        store<uint8_t>(event + kEventChoiceA, 0);
+    else if (load<int8_t>(event + kEventChoiceA) == -1)
+        store<uint8_t>(event + kEventChoiceA, 2);
 
     call_game<void>(kCachedPos, load<uint32_t>(context.address + kCtxWorld), frame[kBallX], frame[kBallY],
                     frame[kBallZ]);

@@ -139,7 +139,7 @@ void player_sample_field_zones(uint32_t player, ContextPointer context) {
 
 // Asks for a target priority of the player's object; when it is 1, lets the object's record try an action and stores
 // the result byte at +0xE4 of the record the object points to (+0xD00).
-void player_refresh_slot_a(uint32_t player) {
+void player_refresh_slot_ai_mode(uint32_t player) {
     GuestFrame frame(16);  // saved r8, r12, r13 and pr
     constexpr uint32_t kPriorityArg = 0x274, kActionArg = 0x3C4;
     constexpr uint32_t kRecordPointer = 0xD00, kResultByte = 0xE4;
@@ -176,8 +176,8 @@ void player_anim_frame(uint32_t player) {
         const GuestFrame frame(12);
         call_game<void>(kResolveTarget, player);
     }
-    const uint32_t phase = static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(player + kSlotNumber)) + counter +
-                                                 kHalfTurn);
+    const uint32_t phase =
+        static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(player + kSlotNumber)) + counter + kHalfTurn);
     store<uint32_t>(player + kPhase, phase);
     store<uint32_t>(player + kCounterCopy, counter);
 }
@@ -217,6 +217,6 @@ VS2_GAME_FUNCTION(0x0C100360, player_probe_cell, game::player::player_probe_cell
 VS2_GAME_FUNCTION(0x0C1004C0, player_combined_zone, game::player::player_combined_zone)
 VS2_GAME_FUNCTION(0x0C100564, player_classify_point, game::player::player_classify_point)
 VS2_GAME_FUNCTION(0x0C0E6524, player_sample_field_zones, game::player::player_sample_field_zones)
-VS2_GAME_FUNCTION(0x0C0E6856, player_refresh_slot_a, game::player::player_refresh_slot_a)
+VS2_GAME_FUNCTION(0x0C0E6856, player_refresh_slot_ai_mode, game::player::player_refresh_slot_ai_mode)
 VS2_GAME_FUNCTION(0x0C0DA840, player_anim_frame, game::player::player_anim_frame)
 VS2_GAME_FUNCTION(0x0C0FF2D2, player_update_ball_distance, game::player::player_update_ball_distance)

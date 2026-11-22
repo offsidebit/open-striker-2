@@ -32,8 +32,8 @@ constexpr uint32_t kSeedOffset = 44;               // match state: s32 used to s
 void slot_table_release() {
     GuestFrame frame(20);    // four saved registers and pr
     if (load<uint32_t>(kSlotTableBlock) == 0) return;
-    for (int32_t slot = 0; slot < static_cast<int32_t>(load<uint16_t>(load<uint32_t>(kSlotTableBlock) + kBlockSlotCount));
-         ++slot) {
+    for (int32_t slot = 0;
+         slot < static_cast<int32_t>(load<uint16_t>(load<uint32_t>(kSlotTableBlock) + kBlockSlotCount)); ++slot) {
         call_game(kSlotTableClear, static_cast<uint32_t>(load<uint16_t>(kSlotTableBase)) + static_cast<uint32_t>(slot));
     }
     call_game(kAssetFreeEntry, load<uint32_t>(kSlotTableBlock));

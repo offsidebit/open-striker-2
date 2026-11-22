@@ -47,7 +47,7 @@ constexpr uint32_t kPanelOwnerRecord = 0x0C2E2060;  // word: record whose words 
 constexpr uint32_t kPanelOwnerTimer = 900;
 
 constexpr uint32_t kSoundReset = 0x0C115F9A;   // snd_cmd_reset_main()
-constexpr uint32_t kPlaySe = 0x0C11603E;       // snd_play_se_a(effect)
+constexpr uint32_t kPlaySe = 0x0C11603E;       // snd_play_se_command_2(effect)
 constexpr uint32_t kSeOpen = 297, kSeClose = 290;
 constexpr uint32_t kSaveUpdateRecord = 0x0C1117F2;  // save_update_record(port)
 constexpr uint32_t kPanelInput = 0x0C11368C;   // hud_setting_panel_input(port) -> nonzero while it stays up

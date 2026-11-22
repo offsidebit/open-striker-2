@@ -33,57 +33,57 @@ constexpr uint32_t kPanelFinish = 0x0C11B152;        // (3), also called after t
 constexpr uint32_t kTransitionStep = 0x0C11DDEC;     // vmu_screen_transition_step(screen) -> result
 constexpr uint32_t kButtonA = 0x0C1157E0;            // input_button_4_free(port selector) -> nonzero when pressed
 constexpr uint32_t kButtonB = 0x0C115842;            // input_button_2_free(port selector)
-constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_a(effect)
+constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_command_2(effect)
 constexpr uint32_t kCountPresent = 0x0C11D830;       // vmu_count_present(name, blocks, &status) -> count
 constexpr uint32_t kGetSlotStatus = 0x0C11D764;      // vmu_get_slot_status(name, slot, &status, flag; blocks)
 constexpr uint32_t kGetSlotRecord = 0x0C121F86;      // vmu_get_slot_record(slot) -> record
 constexpr uint32_t kSlotSelectUpdate = 0x0C11C4F2;   // vmu_slot_select_update(mode)
 constexpr uint32_t kUpdatePresentBits = 0x0C11D912;  // vmu_update_present_bits()
-constexpr uint32_t kUpdateFlags = 0x0C11D996;        // vmu_update_flags_b()
+constexpr uint32_t kUpdateFlags = 0x0C11D996;        // vmu_mark_config_file_slots()
 constexpr uint32_t kSlotReady = 0x0C022A12;          // (slot) -> nonzero when the slot's device answers
 constexpr uint32_t kStartAccess = 0x0C1220E0;        // engine_ta_guarded_pair(slot, name) -> nonzero when refused
-constexpr uint32_t kFileOpen = 0x0C122104;           // file_open_handle(slot, destination, name) -> nonzero once read
-constexpr uint32_t kFileIsOpen = 0x0C1222A4;         // file_is_open(slot) -> nonzero once the transfer is over
-constexpr uint32_t kChecksumVerify = 0x0C11DD78;     // save_checksum_verify() -> nonzero when the block is valid
-constexpr uint32_t kChecksumCompute = 0x0C11DD38;    // save_checksum_compute()
-constexpr uint32_t kUnpackSettings = 0x0C112CA6;     // save_unpack_settings_record()
-constexpr uint32_t kPackSettings = 0x0C112874;       // save_pack_settings_record()
-constexpr uint32_t kPackOptionFlags = 0x0C119102;    // option_pack_flags()
-constexpr uint32_t kReadClockFields = 0x0C1222CA;    // rtc_read_fields(destination)
-constexpr uint32_t kBuildFileHeader = 0x0C1221C0;    // vmu_build_file_header(port, data, kind, bytes; 4 stack words)
+constexpr uint32_t kFileOpen = 0x0C122104;  // file_open_handle(slot, destination, name) -> nonzero once read
+constexpr uint32_t kFileIsOpen = 0x0C1222A4;  // file_is_open(slot) -> nonzero once the transfer is over
+constexpr uint32_t kChecksumVerify = 0x0C11DD78;  // save_checksum_verify() -> nonzero when the block is valid
+constexpr uint32_t kChecksumCompute = 0x0C11DD38;  // save_checksum_compute()
+constexpr uint32_t kUnpackSettings = 0x0C112CA6;  // save_unpack_settings_record()
+constexpr uint32_t kPackSettings = 0x0C112874;  // save_pack_settings_record()
+constexpr uint32_t kPackOptionFlags = 0x0C119102;  // option_pack_flags()
+constexpr uint32_t kReadClockFields = 0x0C1222CA;  // rtc_read_fields(destination)
+constexpr uint32_t kBuildFileHeader = 0x0C1221C0;  // vmu_build_file_header(port, data, kind, bytes; 4 stack words)
 
 // Screen state.
-constexpr uint32_t kFrameCounter = 0x0C349F38;        // word: frames since the screen opened
-constexpr uint32_t kPhase = 0x0C349F24;               // byte: screen phase (Phase)
-constexpr uint32_t kProbeMode = 0x0C345FA7;           // byte: sub-mode of the card phase (ProbeMode)
-constexpr uint32_t kActiveSlot = 0x0C345FA8;          // byte: slot of the card operation in progress
-constexpr uint32_t kChoice = 0x0C349F1F;              // byte: 0 none, 1 curtain lifting, 2.. a pending request
-constexpr uint32_t kMessageSlot = 0x0C349F16;         // byte: slot named by the messages, >= 8: the card has no file
-constexpr uint32_t kFoundSlot = 0x0C349F45;           // byte: slot the file is read from and written to
-constexpr uint32_t kScanIndex = 0x0C349F25;           // byte: slot being examined / written
-constexpr uint32_t kCursorSlot = 0x0C349F20;          // signed byte: slot under the cursor, >= 8 none
-constexpr uint32_t kPresentMask = 0x0C349F26;         // byte: bit per slot that holds a card
-constexpr uint32_t kSlotStatus = 0x0C349F44;          // byte: status written by the slot checks (0 = file found)
-constexpr uint32_t kSlotChosen = 0x0C349E33;          // byte: 1 once a card has been chosen on this screen
+constexpr uint32_t kFrameCounter = 0x0C349F38;  // word: frames since the screen opened
+constexpr uint32_t kPhase = 0x0C349F24;  // byte: screen phase (Phase)
+constexpr uint32_t kProbeMode = 0x0C345FA7;  // byte: sub-mode of the card phase (ProbeMode)
+constexpr uint32_t kActiveSlot = 0x0C345FA8;  // byte: slot of the card operation in progress
+constexpr uint32_t kChoice = 0x0C349F1F;  // byte: 0 none, 1 curtain lifting, 2.. a pending request
+constexpr uint32_t kMessageSlot = 0x0C349F16;  // byte: slot named by the messages, >= 8: the card has no file
+constexpr uint32_t kFoundSlot = 0x0C349F45;  // byte: slot the file is read from and written to
+constexpr uint32_t kScanIndex = 0x0C349F25;  // byte: slot being examined / written
+constexpr uint32_t kCursorSlot = 0x0C349F20;  // signed byte: slot under the cursor, >= 8 none
+constexpr uint32_t kPresentMask = 0x0C349F26;  // byte: bit per slot that holds a card
+constexpr uint32_t kSlotStatus = 0x0C349F44;  // byte: status written by the slot checks (0 = file found)
+constexpr uint32_t kSlotChosen = 0x0C349E33;  // byte: 1 once a card has been chosen on this screen
 constexpr uint32_t kOverwriteConfirmed = 0x0C349F1D;  // byte: 1 once the overwrite question was answered "yes"
-constexpr uint32_t kQuestionChoice = 0x0C349F21;      // byte: yes (1) / no (0) of the questions
-constexpr uint32_t kPanelAnswer = 0x0C349F19;         // byte: the message panel's state (an answer closes it)
-constexpr uint32_t kPanelTimer = 0x0C349F1A;          // byte: the message panel's fade timer
-constexpr uint32_t kPanelMessage = 0x0C349E32;        // byte: message last shown by the panel
-constexpr uint32_t kBuildStatus = 0x0C349F1B;         // byte: status of the last block build
+constexpr uint32_t kQuestionChoice = 0x0C349F21;  // byte: yes (1) / no (0) of the questions
+constexpr uint32_t kPanelAnswer = 0x0C349F19;  // byte: the message panel's state (an answer closes it)
+constexpr uint32_t kPanelTimer = 0x0C349F1A;  // byte: the message panel's fade timer
+constexpr uint32_t kPanelMessage = 0x0C349E32;  // byte: message last shown by the panel
+constexpr uint32_t kBuildStatus = 0x0C349F1B;  // byte: status of the last block build
 
 // The save file and the block it holds.
-constexpr uint32_t kFileName = 0x0C17FD78;        // "VS2_DATA_CNF"
-constexpr uint32_t kFileComment = 0x0C17FDB8;     // "VIRTUA STRIKER2  2000.1"
+constexpr uint32_t kFileName = 0x0C17FD78;  // "VS2_DATA_CNF"
+constexpr uint32_t kFileComment = 0x0C17FDB8;  // "VIRTUA STRIKER2  2000.1"
 constexpr uint32_t kFileKind = 0, kIconOffset = 0;
 constexpr uint32_t kSaveBlock = 0x0C2DBD9C;
 constexpr uint32_t kSaveBlockBytes = 4380;
 constexpr uint32_t kBlockCount = kSaveBlock + 4;  // halfword kept at the larger of the file's and the settings'
 constexpr uint32_t kBlockFlags = kSaveBlock + 8;  // top 12 bits of the word: OR of the file's and the settings'
-constexpr uint32_t kFlagsField = 12;              // bit field: offset 0 from the top, 12 bits
-constexpr uint32_t kCountField = 16;              // bit field: the whole halfword
-constexpr uint32_t kSettingsFlags = 0x0C2DB4E4;   // u32: the merged 12-bit field, copied back
-constexpr uint32_t kSettingsCount = 0x0C2DB4E8;   // u16: the merged halfword, copied back
+constexpr uint32_t kFlagsField = 12;  // bit field: offset 0 from the top, 12 bits
+constexpr uint32_t kCountField = 16;  // bit field: the whole halfword
+constexpr uint32_t kSettingsFlags = 0x0C2DB4E4;  // u32: the merged 12-bit field, copied back
+constexpr uint32_t kSettingsCount = 0x0C2DB4E8;  // u16: the merged halfword, copied back
 // The two optional sections of the block, each led by its "present" byte, and the game's copies of them. Both
 // directions copy the whole section, present byte included.
 constexpr uint32_t kReplaySection = 0x0C2DC45C;
@@ -93,8 +93,8 @@ constexpr uint32_t kRecordSection = 0x0C2DCDC8;
 constexpr uint32_t kRecordBuffer = 0x0C2DB3DC;
 constexpr uint32_t kRecordBytes = 196;
 constexpr uint8_t kSectionPresent = 1;
-constexpr uint32_t kRequiredBlocks = 12;          // blocks the file needs
-constexpr uint32_t kRecordFreeBlocks = 58;        // u16 of the slot record
+constexpr uint32_t kRequiredBlocks = 12;  // blocks the file needs
+constexpr uint32_t kRecordFreeBlocks = 58;  // u16 of the slot record
 
 // The title row: sprite 20518 centred on the 80-unit row by the width of layout entry 0C1A8B7C (its raw width byte
 // at +4), at y 24.
@@ -104,28 +104,43 @@ constexpr int32_t kRowWidth = 80;
 constexpr float kLayoutUnit = 8.0f, kTitleY = 24.0f;
 constexpr float kTileGridDepth = 0x1.0624DCp-9f;  // 0.002 as the game stores it (0x3B03126E)
 constexpr float kTopStripDepth = 0x1.057D14p-9f;  // 0.0019949996 (0x3B02BE8A)
-constexpr float kTitleDepth = 0x1.0385C4p-9f;     // 0.0019799997 (0x3B01C2E2)
+constexpr float kTitleDepth = 0x1.0385C4p-9f;  // 0.0019799997 (0x3B01C2E2)
 
 // The jingle played on the screen's 32nd frame.
 constexpr uint32_t kJingleFrame = 32, kJingleTrack = 40;
 
 enum Phase : uint8_t {
-    kPhaseStart = 0, kPhaseCard = 1, kPhaseFreeBlocks = 2, kPhaseSaved = 5, kPhaseLoaded = 6, kPhaseCreated = 7,
-    kPhaseNothingToLoad = 8, kPhaseSlotSelect = 10, kPhaseDamaged = 11, kPhaseLastMessage = 13,
+    kPhaseStart = 0,
+    kPhaseCard = 1,
+    kPhaseFreeBlocks = 2,
+    kPhaseSaved = 5,
+    kPhaseLoaded = 6,
+    kPhaseCreated = 7,
+    kPhaseNothingToLoad = 8,
+    kPhaseSlotSelect = 10,
+    kPhaseDamaged = 11,
+    kPhaseLastMessage = 13,
 };
 // Sub-modes of the card phase (some also stored by the other phases).
 enum ProbeMode : uint8_t {
-    kModeLookUp = 0, kModeRead = 2, kModeWrite = 3, kModeWriting = 4, kModeIdle = 6, kModeFailed = 7,
-    kModeCreateFailed = 9, kModeOverwrite = 11, kModeShown = 12,
+    kModeLookUp = 0,
+    kModeRead = 2,
+    kModeWrite = 3,
+    kModeWriting = 4,
+    kModeIdle = 6,
+    kModeFailed = 7,
+    kModeCreateFailed = 9,
+    kModeOverwrite = 11,
+    kModeShown = 12,
 };
 
 // Requests for vmu_screen_transition_step. Those that depend on the part of the file come in threes (settings,
 // replay, record): the "go on" ones start the save on screen 5; on screen 6 the first returns to the card phase and
 // the other two close the screens. The "end" ones return to the start phase on screen 6 (the last two with the
 // result 3, leaving).
-constexpr uint8_t kRequestNoRoom = 5;         // screen 5: back to the card phase
-constexpr uint8_t kRequestExit = 7;           // screen 6 has no case for it: probe mode 0, the caller gets 1
-constexpr uint8_t kRequestCreateFile = 15;    // screen 6: on to the free-block check of the card under the cursor
+constexpr uint8_t kRequestNoRoom = 5;  // screen 5: back to the card phase
+constexpr uint8_t kRequestExit = 7;  // screen 6 has no case for it: probe mode 0, the caller gets 1
+constexpr uint8_t kRequestCreateFile = 15;  // screen 6: on to the free-block check of the card under the cursor
 constexpr uint8_t kRequestGoOnFirst = 9, kRequestEndFirst = 12;
 constexpr uint32_t kScreenSave = 5, kScreenStart = 6;
 
@@ -136,8 +151,8 @@ constexpr uint8_t kStatusFound = 0, kStatusLoadFallback = 1, kStatusCleared = 0x
 constexpr uint8_t kNoSlot = 0xFF, kNoFileSlot = 8;
 constexpr int8_t kSlotCount = 8;
 constexpr uint8_t kAnswerOk = 1, kAnswerFailed = 2;
-constexpr uint8_t kPanelClosing = 10;          // fade timer stored with an answer
-constexpr int32_t kResultReplayStarted = 2;    // returned by the replay operations on their first frame
+constexpr uint8_t kPanelClosing = 10;  // fade timer stored with an answer
+constexpr int32_t kResultReplayStarted = 2;  // returned by the replay operations on their first frame
 
 constexpr uint32_t kEitherPort = 2;
 // The context word +68 holds the buttons pressed this frame, port 0 in the low half and port 1 in the high half;
@@ -284,16 +299,15 @@ void look_for_file(const Operation& op) {
         return;
     }
     switch (op.code) {
-    case 6:
-    case 8:
-        if (start_access(kModeWrite)) set(kProbeMode, kModeFailed);
-        break;
-    case 7:
-    case 9:
-        if (start_access(kModeRead)) set(kProbeMode, kModeFailed);
-        break;
-    default:
-        break;
+        case 6:
+        case 8:
+            if (start_access(kModeWrite)) set(kProbeMode, kModeFailed);
+            break;
+        case 7:
+        case 9:
+            if (start_access(kModeRead)) set(kProbeMode, kModeFailed);
+            break;
+        default: break;
     }
 }
 
@@ -334,23 +348,21 @@ void load_part(const Operation& op) {
     set(kPhase, kPhaseLoaded);
     set(kProbeMode, kModeLookUp);
     switch (op.part()) {
-    case Part::kSettings:
-        call_game(kUnpackSettings);
-        break;
-    case Part::kReplay:
-        if (load<int8_t>(kReplaySection) != 0) {
-            copy_words_unrolled(kReplayBuffer, kReplaySection, kReplayBytes);
-        } else {
-            nothing_to_load();
-        }
-        break;
-    case Part::kRecord:
-        if (load<int8_t>(kRecordSection) != 0) {
-            copy_bytes(kRecordBuffer, kRecordSection, kRecordBytes);
-        } else {
-            nothing_to_load();
-        }
-        break;
+        case Part::kSettings: call_game(kUnpackSettings); break;
+        case Part::kReplay:
+            if (load<int8_t>(kReplaySection) != 0) {
+                copy_words_unrolled(kReplayBuffer, kReplaySection, kReplayBytes);
+            } else {
+                nothing_to_load();
+            }
+            break;
+        case Part::kRecord:
+            if (load<int8_t>(kRecordSection) != 0) {
+                copy_bytes(kRecordBuffer, kRecordSection, kRecordBytes);
+            } else {
+                nothing_to_load();
+            }
+            break;
     }
     call_game(kPackOptionFlags);
 }
@@ -428,25 +440,23 @@ void write_file(const GuestFrame& frame, const Operation& op) {
     set(kMessageSlot, copy_of(kFoundSlot));
     call_game(kReadClockFields, frame[kStampSlot]);
     switch (op.part()) {
-    case Part::kSettings:
-        merge_settings(frame);
-        break;
-    case Part::kReplay:
-        if (load<int8_t>(kOverwriteConfirmed) == 0 && op.code == 6 && load<int8_t>(kReplaySection) != 0) {
-            ask_overwrite();
-            return;
-        }
-        copy_words_unrolled(kReplaySection, kReplayBuffer, kReplayBytes);
-        set(kReplaySection, kSectionPresent);
-        break;
-    case Part::kRecord:
-        if (load<int8_t>(kOverwriteConfirmed) == 0 && op.code == 8 && load<int8_t>(kRecordSection) != 0) {
-            ask_overwrite();
-            return;
-        }
-        copy_bytes(kRecordSection, kRecordBuffer, kRecordBytes);
-        set(kRecordSection, kSectionPresent);
-        break;
+        case Part::kSettings: merge_settings(frame); break;
+        case Part::kReplay:
+            if (load<int8_t>(kOverwriteConfirmed) == 0 && op.code == 6 && load<int8_t>(kReplaySection) != 0) {
+                ask_overwrite();
+                return;
+            }
+            copy_words_unrolled(kReplaySection, kReplayBuffer, kReplayBytes);
+            set(kReplaySection, kSectionPresent);
+            break;
+        case Part::kRecord:
+            if (load<int8_t>(kOverwriteConfirmed) == 0 && op.code == 8 && load<int8_t>(kRecordSection) != 0) {
+                ask_overwrite();
+                return;
+            }
+            copy_bytes(kRecordSection, kRecordBuffer, kRecordBytes);
+            set(kRecordSection, kSectionPresent);
+            break;
     }
     write_block(frame);
 }
@@ -543,21 +553,12 @@ void notice_back_to_cards(uint32_t message, uint32_t slotArgument) {
 
 void new_file_step(ContextPointer context) {
     switch (load<uint8_t>(kProbeMode)) {
-    case kModeLookUp:
-    case kModeIdle:
-        create_file_question(context);
-        break;
-    case kModeWriting:
-        creating_message();
-        break;
-    case kModeFailed:
-        notice_back_to_cards(2, signed_slot(kMessageSlot));
-        break;
-    case kModeCreateFailed:
-        notice_back_to_cards(13, signed_slot(kFoundSlot));
-        break;
-    default:
-        break;
+        case kModeLookUp:
+        case kModeIdle: create_file_question(context); break;
+        case kModeWriting: creating_message(); break;
+        case kModeFailed: notice_back_to_cards(2, signed_slot(kMessageSlot)); break;
+        case kModeCreateFailed: notice_back_to_cards(13, signed_slot(kFoundSlot)); break;
+        default: break;
     }
 }
 
@@ -576,25 +577,14 @@ int32_t card_step(const GuestFrame& frame, ContextPointer context, const Operati
         return 0;
     }
     switch (load<uint8_t>(kProbeMode)) {
-    case kModeLookUp:
-    case kModeIdle:
-        look_for_file(op);
-        return 0;
-    case kModeOverwrite:
-        return overwrite_question(context);
-    case kModeRead:
-        read_file(op);
-        return 0;
-    case kModeWrite:
-        write_file(frame, op);
-        return 0;
-    case kModeWriting:
-        writing_message();
-        return 0;
-    case kModeFailed:
-        return failure_notice(op);
-    default:
-        return 0;
+        case kModeLookUp:
+        case kModeIdle: look_for_file(op); return 0;
+        case kModeOverwrite: return overwrite_question(context);
+        case kModeRead: read_file(op); return 0;
+        case kModeWrite: write_file(frame, op); return 0;
+        case kModeWriting: writing_message(); return 0;
+        case kModeFailed: return failure_notice(op);
+        default: return 0;
     }
 }
 
@@ -753,28 +743,17 @@ int32_t vmu_file_screen_step(uint32_t operation, ContextPointer context) {
     if (load<int8_t>(kPhase) != kPhaseStart || op.part() == Part::kSettings) draw_backdrop();
 
     switch (load<uint8_t>(kPhase)) {
-    case kPhaseStart:
-        return start_step(op);
-    case kPhaseCard:
-        return card_step(frame, context, op);
-    case kPhaseSlotSelect:
-        return slot_select_step(op);
-    case kPhaseFreeBlocks:
-        return free_block_step(op);
-    case kPhaseNothingToLoad:
-        return nothing_to_load_step(op);
-    case kPhaseLoaded:
-        return done_message_step(op, 6, kFoundSlot);
-    case kPhaseCreated:
-        return done_message_step(op, 5, kScanIndex);
-    case kPhaseSaved:
-        return done_message_step(op, 7, kScanIndex);
-    case kPhaseDamaged:
-        return damaged_step(op);
-    case kPhaseLastMessage:
-        return last_message_step(op);
-    default:
-        return 0;
+        case kPhaseStart: return start_step(op);
+        case kPhaseCard: return card_step(frame, context, op);
+        case kPhaseSlotSelect: return slot_select_step(op);
+        case kPhaseFreeBlocks: return free_block_step(op);
+        case kPhaseNothingToLoad: return nothing_to_load_step(op);
+        case kPhaseLoaded: return done_message_step(op, 6, kFoundSlot);
+        case kPhaseCreated: return done_message_step(op, 5, kScanIndex);
+        case kPhaseSaved: return done_message_step(op, 7, kScanIndex);
+        case kPhaseDamaged: return damaged_step(op);
+        case kPhaseLastMessage: return last_message_step(op);
+        default: return 0;
     }
 }
 

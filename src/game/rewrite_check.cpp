@@ -44,7 +44,7 @@ extern uint32_t g_qacr[2];
 extern bool g_traceHw;
 extern uint32_t g_sq[2][8];
 extern bool g_irqWindow;
-}
+}  // namespace vs2
 
 namespace vs2::game {
 namespace {
@@ -70,8 +70,10 @@ struct DisabledRewrites {
         for (size_t start = 0; start <= list.size();) {
             const size_t end = std::min(list.find(',', start), list.size());
             const std::string name = list.substr(start, end - start);
-            if (name == "all") all = true;
-            else if (!name.empty()) names.insert(name);
+            if (name == "all")
+                all = true;
+            else if (!name.empty())
+                names.insert(name);
             start = end + 1;
         }
     }
@@ -116,9 +118,7 @@ struct MachineState {
     }
 };
 
-bool should_check(const FunctionStats& s) {
-    return !s.touchesHardware && (s.calls <= 64 || s.calls % 4096 == 0);
-}
+bool should_check(const FunctionStats& s) { return !s.touchesHardware && (s.calls <= 64 || s.calls % 4096 == 0); }
 
 // Stack below the caller's stack pointer: the original's own frame (saved
 // registers, locals). Dead once it returns, so not compared.
@@ -133,19 +133,20 @@ std::string first_difference(const MachineState& want, uint32_t entrySp, ResultR
         const bool isRam = got == g_ram;
         for (size_t i = 0; i < w.size(); ++i)
             if (w[i] != got[i] && !(isRam && i >= deadBegin && i < deadEnd)) {
-                std::snprintf(buf, sizeof buf, "%s byte at %08zx: original %02x, rewrite %02x", what, base + i, w[i], got[i]);
+                std::snprintf(buf, sizeof buf, "%s byte at %08zx: original %02x, rewrite %02x", what, base + i, w[i],
+                              got[i]);
                 return true;
             }
         return false;
     };
-    if (memory("RAM", want.ram, g_ram, 0x0C000000))
-        return buf;
+    if (memory("RAM", want.ram, g_ram, 0x0C000000)) return buf;
 
     const Sh4Ctx& w = want.cpu;
     const Sh4Ctx& g = g_cpu;
     const auto reg = [&](const char* name, uint64_t a, uint64_t b) {
         if (a == b) return false;
-        std::snprintf(buf, sizeof buf, "%s: original %llx, rewrite %llx", name, (unsigned long long)a, (unsigned long long)b);
+        std::snprintf(buf, sizeof buf, "%s: original %llx, rewrite %llx", name, (unsigned long long)a,
+                      (unsigned long long)b);
         return true;
     };
     if (result == ResultRegister::R0 && reg("r0 (result)", w.r[0], g.r[0])) return buf;
@@ -164,8 +165,7 @@ std::string first_difference(const MachineState& want, uint32_t entrySp, ResultR
     for (int i = 8; i < 16; ++i)
         if (reg(kSaved[i - 8], w.r[i], g.r[i])) return buf;
     if (reg("return address (pc)", w.pc, g.pc) || reg("pr", w.pr, g.pr) || reg("gbr", w.gbr, g.gbr) ||
-        reg("mach", w.mach, g.mach) || reg("macl", w.macl, g.macl) ||
-        reg("fpscr", w.fpscr, g.fpscr))
+        reg("mach", w.mach, g.mach) || reg("macl", w.macl, g.macl) || reg("fpscr", w.fpscr, g.fpscr))
         return buf;
     for (int i = 12; i < 16; ++i)
         if (reg("fr12..fr15", w.fr.u[i], g.fr.u[i])) return buf;
@@ -247,7 +247,7 @@ void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, c
         original(c);
         return;
     }
-    if (g_mode == CheckMode::Off || depth == kMaxDepth ||
+    if (g_mode == CheckMode::Off || result == ResultRegister::Never || depth == kMaxDepth ||
         (depth > 0 && g_taskSwitches != switchesAtOutermostCheck)) {
         rewrite(c);
         return;
@@ -318,8 +318,8 @@ void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, c
     if (diff.empty()) return;
     ++stats.mismatches;
     std::fprintf(stderr, "[rewrite] MISMATCH in %s (call %llu, r4=%08x r5=%08x r6=%08x r7=%08x): %s\n", name,
-                 (unsigned long long)stats.calls, before.cpu.r[4], before.cpu.r[5], before.cpu.r[6],
-                 before.cpu.r[7], diff.c_str());
+                 (unsigned long long)stats.calls, before.cpu.r[4], before.cpu.r[5], before.cpu.r[6], before.cpu.r[7],
+                 diff.c_str());
     if (g_mode == CheckMode::Abort) std::exit(3);
 }
 

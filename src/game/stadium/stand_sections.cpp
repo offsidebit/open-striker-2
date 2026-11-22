@@ -159,11 +159,11 @@ void draw_section_models(uint32_t table, uint32_t count, bool allowAlways) {
 // section 7 or 8 of layer 1 or 2 is in view, and the 20 models of the table at 0C1719EC.
 void draw_stand_sections(ContextPointer context, uint32_t object) {
     constexpr int32_t kHeadingOffset = 51200;
-    constexpr uint32_t kCameraMode = 176;           // camera record: u8
-    constexpr uint32_t kModeRows = 0x0C17198C;      // s16[16] per stadium mode
-    constexpr uint32_t kShowMessage64b3 = 0x0C0FAFEC;   // hud_show_msg_64b3()
-    constexpr uint32_t kMiddleSectionsInView = 0x0C0FB700;    // stadium_board_draw_timer_numbers()
-    constexpr uint32_t kSectionModels = 0x0C1719EC;     // 20 (model, section word) pairs
+    constexpr uint32_t kCameraMode = 176;  // camera record: u8
+    constexpr uint32_t kModeRows = 0x0C17198C;  // s16[16] per stadium mode
+    constexpr uint32_t kShowMessage64b3 = 0x0C0FAFEC;  // hud_show_msg_64b3()
+    constexpr uint32_t kMiddleSectionsInView = 0x0C0FB700;  // stadium_board_draw_timer_numbers()
+    constexpr uint32_t kSectionModels = 0x0C1719EC;  // 20 (model, section word) pairs
     constexpr int32_t kLayer1Extras[] = {25782, 25789, 25794, 25801};
     constexpr int32_t kLayer2Extras[] = {25828, 25835, 25840, 25847};
 
@@ -210,15 +210,15 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
 
 // stadium_draw_section_row: the stadium with one row of 35 sections (angles at 0C16E9C4, sphere lists from 0C17243C, models
 // from 0C1724C8, or 0C17250E in stadium mode 2), visited upwards. A re-tested section is first cleared. Then
-// stadium_board_draw_numbers_b when section 11 or 12 is in view, and the 20 models of the table at 0C1725B4.
+// stadium_board_draw_numbers_models_25635 when section 11 or 12 is in view, and the 20 models of the table at 0C1725B4.
 void draw_section_row(ContextPointer context, uint32_t object) {
     constexpr int32_t kHeadingOffset = 18432;
-    constexpr uint32_t kShowMessage6449 = 0x0C0FB810;   // hud_show_msg_6449()
-    constexpr uint32_t kMiddleSectionsInView = 0x0C0FBAE0;    // stadium_board_draw_numbers_b()
+    constexpr uint32_t kShowMessage6449 = 0x0C0FB810;  // hud_show_msg_6449()
+    constexpr uint32_t kMiddleSectionsInView = 0x0C0FBAE0;  // stadium_board_draw_numbers_models_25635()
     constexpr uint32_t kSections = 35;
     constexpr uint32_t kAngles = 0x0C16E9C4, kSpheres = 0x0C17243C;
     constexpr uint32_t kModels = 0x0C1724C8, kModelsMode2 = 0x0C17250E;
-    constexpr uint32_t kSectionModels = 0x0C1725B4;     // 20 (model, section word) pairs
+    constexpr uint32_t kSectionModels = 0x0C1725B4;  // 20 (model, section word) pairs
     constexpr uint32_t kStadiumModeAlternate = 2;
 
     // Saved r8..r13, pr and 24 bytes of locals.
@@ -253,10 +253,10 @@ void draw_section_row(ContextPointer context, uint32_t object) {
 // more models by section.
 void draw_kind_sections(ContextPointer context, uint32_t object) {
     constexpr int32_t kHeadingOffset = 51200;
-    constexpr uint32_t kShowObjectMessage = 0x0C0FBE14;   // hud_show_object_message(object)
-    constexpr uint32_t kScrollBoards = 0x0C0FBE5E;        // stadium_scroll_board_textures(object)
+    constexpr uint32_t kShowObjectMessage = 0x0C0FBE14;  // hud_show_object_message(object)
+    constexpr uint32_t kScrollBoards = 0x0C0FBE5E;  // stadium_scroll_board_textures(object)
     constexpr uint32_t kFirstKind = 4;
-    constexpr uint32_t kSectionCounts = 0x0C172654;       // s8 per kind
+    constexpr uint32_t kSectionCounts = 0x0C172654;  // s8 per kind
     constexpr uint32_t kSpheresByKind = 0x0C19A224, kAnglesByKind = 0x0C19A200;
     constexpr uint32_t kModelsByKind = 0x0C19A128, kModelsByKindMode2 = 0x0C19A14C;
     constexpr uint32_t kPairsByKind = 0x0C19A170, kPairsByKindMode2 = 0x0C19A194;

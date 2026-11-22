@@ -24,9 +24,7 @@ uint32_t preset_word(uint32_t presets, uint32_t index, uint32_t first, uint32_t 
     return presets + 2 * entry;
 }
 
-void replace_action_word(uint32_t action, uint32_t preset) {
-    store<uint16_t>(action, load<uint16_t>(preset));
-}
+void replace_action_word(uint32_t action, uint32_t preset) { store<uint16_t>(action, load<uint16_t>(preset)); }
 
 }  // namespace
 

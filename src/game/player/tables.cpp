@@ -22,13 +22,13 @@ float table_byte_as_float(uint32_t kind, uint32_t row, uint32_t column) {
     const int32_t columnValue = static_cast<int8_t>(column);
     if (kindValue < 0 || kindValue > 3) return 0.0f;
     if (rowValue < kRowsInFirstGroup) {
-        const uint32_t address = kFirstGroup[kindValue] + static_cast<uint32_t>(kRowWidth * rowValue) +
-                                 static_cast<uint32_t>(columnValue);
+        const uint32_t address =
+            kFirstGroup[kindValue] + static_cast<uint32_t>(kRowWidth * rowValue) + static_cast<uint32_t>(columnValue);
         return static_cast<float>(load<int8_t>(address));
     }
     const int32_t shifted = static_cast<int8_t>(row - kRowsInFirstGroup);
-    const uint32_t address = kSecondGroup[kindValue] + static_cast<uint32_t>(kRowWidth * shifted) +
-                             static_cast<uint32_t>(columnValue);
+    const uint32_t address =
+        kSecondGroup[kindValue] + static_cast<uint32_t>(kRowWidth * shifted) + static_cast<uint32_t>(columnValue);
     return static_cast<float>(load<int8_t>(address));
 }
 
@@ -97,14 +97,15 @@ void copy_pose_animation(uint32_t player, ContextPointer context) {
     const int32_t pose = load<int8_t>(player + kPlayerPose);
     const uint32_t pair = load<uint32_t>(context.address + kCtxPair);
     const uint32_t side = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)));
-    if (load<uint8_t>(pair + kPairSide) == side &&
-        static_cast<uint32_t>(pose) == load<uint8_t>(pair + kPairPose)) {
+    if (load<uint8_t>(pair + kPairSide) == side && static_cast<uint32_t>(pose) == load<uint8_t>(pair + kPairPose)) {
         return;
     }
     uint32_t set = load<int8_t>(player + kPlayerKind) == 2 ? 2 : 0;
     switch (pose) {
-        case 7: case 1: set = 4; break;
-        case 2: case 22: set = 6; break;
+        case 7:
+        case 1: set = 4; break;
+        case 2:
+        case 22: set = 6; break;
         case 0: set = 8; break;
         case 9: set = 10; break;
         case 15: set = 12; break;
@@ -139,9 +140,9 @@ void start_state_clip(uint32_t player, ContextPointer context) {
     constexpr uint32_t kTeamKind = 2;
     constexpr int32_t kTeamKindSpecial = 37;
     constexpr uint32_t kSpecialClip = 0x0C0FEFCA;  // sub_0c0fefca(team record, style, 0) -> clip index
-    constexpr uint32_t kModeRecordFlag = 4;        // s16 in the mode record: 1 clears the clip bits
+    constexpr uint32_t kModeRecordFlag = 4;  // s16 in the mode record: 1 clears the clip bits
     constexpr uint32_t kClipBitsOffset = 0, kClipByteOffset = 10, kClipAnimRow = 12;
-    constexpr uint32_t kSavedBytes = 20;           // two saved registers, return address, MACL and one local
+    constexpr uint32_t kSavedBytes = 20;  // two saved registers, return address, MACL and one local
     constexpr int16_t kUnset = -1;
     struct Copy {
         uint32_t slot;
@@ -175,9 +176,9 @@ void start_state_clip(uint32_t player, ContextPointer context) {
         store<uint8_t>(player + kPlayerClipBits, static_cast<uint8_t>(load<int8_t>(row + kClipBitsOffset) & 3));
     }
     store<uint8_t>(player + kPlayerClipByte, load<uint8_t>(row + kClipByteOffset));
-    const uint32_t animBase = load<uint32_t>(kAnimTables + 4 * static_cast<uint32_t>(pose)) +
-                              (static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(row + kClipAnimRow)))
-                               << kAnimRowShift);
+    const uint32_t animBase =
+        load<uint32_t>(kAnimTables + 4 * static_cast<uint32_t>(pose)) +
+        (static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(row + kClipAnimRow))) << kAnimRowShift);
     for (const Copy& copy : kAlways) {
         if (load<int16_t>(player + copy.slot) != kUnset) {
             store<uint16_t>(player + copy.slot, load<uint16_t>(animBase + copy.source));

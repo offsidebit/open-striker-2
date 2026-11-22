@@ -9,7 +9,7 @@ namespace vs2::game::match {
 namespace {
 
 constexpr uint32_t kReadSideValues = 0x0C0BE3C0;     // match_read_side_values(&first, &second): current value
-constexpr uint32_t kPlaySoundEffectB = 0x0C116052;   // snd_play_se_b(effect)
+constexpr uint32_t kPlaySoundEffectB = 0x0C116052;   // snd_play_se_command_3(effect)
 constexpr uint32_t kPlayerEligible = 0x0C0FDBD2;     // player_eligible_check(team)
 constexpr uint32_t kTeamIntroStep = 0x0C0FDC32;      // player_card_check(team)
 constexpr uint32_t kIntroHudStep = 0x0C0EB0C2;       // hud_clear_corner_box()
@@ -157,7 +157,7 @@ void attract_title_step(ContextPointer context) {
     constexpr uint32_t kSceneSaved = 0x0C25B764;       // u8
     constexpr uint32_t kSpriteLayerAlloc = 0x0C122798; // sprite_layer_alloc(layer, x, y, frame)
     constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-    constexpr uint32_t kSceneDone = 0x0C0E9070;        // util_thunk_122cc0()
+    constexpr uint32_t kSceneDone = 0x0C0E9070;        // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kNextScene = 0x0C0A85F0;        // asset_release_scene_handles()
     constexpr uint32_t kStateFrames = 0x18, kStateScene = 0x06;
     constexpr uint32_t kTitleSprite = 17856;

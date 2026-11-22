@@ -114,7 +114,7 @@ void gfx_set_pair(uint32_t first, uint32_t second) {
     store<uint32_t>(kPairB, second);
 }
 
-void gfx_set_ctx_b(uint32_t value) { store<uint32_t>(kContextWordB, value); }
+void gfx_set_multi_record_mode_word(uint32_t value) { store<uint32_t>(kContextWordB, value); }
 
 // Entry `entry` of the 176-byte table: sets its halfword at +2.
 void gfx_set_entry_flag(uint32_t entry, uint32_t value) {
@@ -166,7 +166,7 @@ VS2_GAME_FUNCTION(0x0C027B80, gfx_set_flag_ctrl, game::gfx::gfx_set_flag_ctrl)
 VS2_GAME_FUNCTION(0x0C027C30, gfx_pack_control_word, game::gfx::gfx_pack_control_word)
 VS2_GAME_FUNCTION(0x0C027E20, gfx_enable_flag_1, game::gfx::gfx_enable_flag_1)
 VS2_GAME_FUNCTION(0x0C027E40, gfx_set_pair, game::gfx::gfx_set_pair)
-VS2_GAME_FUNCTION(0x0C0281F0, gfx_set_ctx_b, game::gfx::gfx_set_ctx_b)
+VS2_GAME_FUNCTION(0x0C0281F0, gfx_set_multi_record_mode_word, game::gfx::gfx_set_multi_record_mode_word)
 VS2_GAME_FUNCTION(0x0C028360, gfx_set_entry_flag, game::gfx::gfx_set_entry_flag)
 VS2_GAME_FUNCTION(0x0C028380, gfx_set_color_luma, game::gfx::gfx_set_color_luma)
 VS2_GAME_FUNCTION(0x0C0283D0, gfx_store_vec4, game::gfx::gfx_store_vec4)

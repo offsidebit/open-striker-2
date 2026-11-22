@@ -35,8 +35,8 @@ void player_update_timer_state(uint32_t state, uint32_t player, ContextPointer c
     const MatchContext ctx(context);
     const GuestFrame frame(kFrameBytes);
     const uint32_t team = load<uint32_t>(player + kPlayerTeamRecord);
-    const uint32_t object = load<uint32_t>(ctx.object_array() + 4 * static_cast<uint32_t>(
-                                               static_cast<int32_t>(load<int16_t>(player + kPlayerId))));
+    const uint32_t object = load<uint32_t>(
+        ctx.object_array() + 4 * static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerId))));
     const uint32_t slot_index = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlotIndex)));
     store<uint32_t>(state + kStateFrames, load<uint32_t>(state + kStateFrames) + 1);
     uint32_t first = 0, second = 0;

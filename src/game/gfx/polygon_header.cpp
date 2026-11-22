@@ -47,7 +47,7 @@ public:
     uint32_t colour_clamp() const { return load<uint32_t>(at(100)); }
     uint32_t palette_bank() const { return load<uint32_t>(at(104)); }
     uint32_t texture() const { return load<uint32_t>(at(108)); }            // texture descriptor or 0
-    uint32_t options() const { return load<uint32_t>(at(160)); }               // bits 29..30, see parameter control bit 6
+    uint32_t options() const { return load<uint32_t>(at(160)); }  // bits 29..30, see parameter control bit 6
     uint32_t cache_bypass() const { return load<uint32_t>(at(180)); }
     uint32_t strip_length() const { return load<uint32_t>(at(184)); }
     uint32_t user_clip() const { return load<uint32_t>(at(188)); }
@@ -67,7 +67,7 @@ public:
 class TextureDescriptor : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint32_t format() const { return load<uint32_t>(at(8)); }       // pixel format in bits 27..29
+    uint32_t format() const { return load<uint32_t>(at(8)); }  // pixel format in bits 27..29
     uint32_t width() const { return load<uint32_t>(at(12)); }
     uint32_t height() const { return load<uint32_t>(at(16)); }
     uint32_t attributes() const { return load<uint32_t>(at(24)); }  // bit 0 mipmapped, 2 twiddled, 3 VQ, 4 stride
@@ -85,10 +85,10 @@ constexpr uint32_t kParameterKindChange = 1u << 20, kListTypeChange = 1u << 21, 
 constexpr uint32_t kUv16Change = 1u << 23, kSrcSelectChange = 1u << 24, kDstSelectChange = 1u << 25;
 constexpr uint32_t kCacheBypassChange = 1u << 26, kStripLengthChange = 1u << 27, kUserClipChange = 1u << 28;
 
-constexpr uint32_t kTypeMask = 0x1FFFFFFF;           // everything below the top three bits
-constexpr uint32_t kSrcAlphaMask = 0xE3FFFFFF;       // clears the destination alpha bits 26..28
+constexpr uint32_t kTypeMask = 0x1FFFFFFF;  // everything below the top three bits
+constexpr uint32_t kSrcAlphaMask = 0xE3FFFFFF;  // clears the destination alpha bits 26..28
 constexpr uint32_t kVolumeOptionBits = 0x60000000;
-constexpr int32_t kTexturedShading = 1;              // shading >> 1
+constexpr int32_t kTexturedShading = 1;  // shading >> 1
 constexpr uint32_t kPalette4Bit = 0x28000000, kPalette8Bit = 0x30000000;
 constexpr uint32_t kFormatBits = 0x38000000;
 
@@ -103,17 +103,17 @@ constexpr uint32_t kSlotSrcKeep = 0, kSlotUvChange = 4, kSlotTextureControl = 8,
 uint32_t pack_src_alpha(uint32_t mode, uint32_t tsp) {
     const uint32_t keep = tsp & kTypeMask;
     switch (mode) {
-    case 0: return ((keep | 0xA0000000) & kSrcAlphaMask) | 0x10000000;
-    case 1: return ((keep | 0x80000000) & kSrcAlphaMask) | 0x14000000;
-    case 2: return 0xC0000000 | keep;
-    case 3: return 0x40000000 | keep;
-    case 4: return 0xE0000000 | keep;
-    case 5: return 0x60000000 | keep;
-    case 6: return 0xA0000000 | keep;
-    case 8: return 0x80000000 | keep;
-    case 10: return 0x20000000 | keep;
-    case 11: return keep;
-    default: return tsp;
+        case 0: return ((keep | 0xA0000000) & kSrcAlphaMask) | 0x10000000;
+        case 1: return ((keep | 0x80000000) & kSrcAlphaMask) | 0x14000000;
+        case 2: return 0xC0000000 | keep;
+        case 3: return 0x40000000 | keep;
+        case 4: return 0xE0000000 | keep;
+        case 5: return 0x60000000 | keep;
+        case 6: return 0xA0000000 | keep;
+        case 8: return 0x80000000 | keep;
+        case 10: return 0x20000000 | keep;
+        case 11: return keep;
+        default: return tsp;
     }
 }
 
@@ -123,17 +123,17 @@ uint32_t pack_dst_alpha(uint32_t mode, uint32_t tsp) {
     const uint32_t keepSrc = tsp & kTypeMask;
     const uint32_t keep = tsp & kSrcAlphaMask;
     switch (mode) {
-    case 0: return ((keepSrc | 0xA0000000) & kSrcAlphaMask) | 0x10000000;
-    case 1: return ((keepSrc | 0x80000000) & kSrcAlphaMask) | 0x14000000;
-    case 2: return 0x18000000 | keep;
-    case 4: return 0x1C000000 | keep;
-    case 6: return 0x14000000 | keep;
-    case 7: return 0x0C000000 | keep;
-    case 8: return 0x10000000 | keep;
-    case 9: return 0x08000000 | keep;
-    case 10: return 0x04000000 | keep;
-    case 11: return keep;
-    default: return tsp;
+        case 0: return ((keepSrc | 0xA0000000) & kSrcAlphaMask) | 0x10000000;
+        case 1: return ((keepSrc | 0x80000000) & kSrcAlphaMask) | 0x14000000;
+        case 2: return 0x18000000 | keep;
+        case 4: return 0x1C000000 | keep;
+        case 6: return 0x14000000 | keep;
+        case 7: return 0x0C000000 | keep;
+        case 8: return 0x10000000 | keep;
+        case 9: return 0x08000000 | keep;
+        case 10: return 0x04000000 | keep;
+        case 11: return keep;
+        default: return tsp;
     }
 }
 
@@ -198,7 +198,7 @@ int32_t pack_polygon_header(uint32_t address) {
     if (changes & kSuperSampleChange) tsp = set_bit_if(tsp, 0x00001000, context.super_sample());
     if (changes & kMipmapAdjustChange) {
         uint32_t adjust = context.mipmap_d_adjust() & 0xF;
-        if (adjust == 0) adjust = 4;    // 0 stands for the default adjustment, 1.0
+        if (adjust == 0) adjust = 4;  // 0 stands for the default adjustment, 1.0
         tsp = (tsp & 0xFFFFF0FF) | (adjust << 8);
     }
     if (changes & kTextureShadingChange) tsp = (tsp & 0xFFFFFF3F) | ((context.texture_shading() & 3) << 6);
@@ -214,9 +214,9 @@ int32_t pack_polygon_header(uint32_t address) {
         const TextureDescriptor texture(context.texture());
         const uint32_t attributes = texture.attributes();
         uint32_t word = textureControl & 0x7FFFFFFF;
-        word |= (attributes & 1) << 31;                 // mipmapped
+        word |= (attributes & 1) << 31;  // mipmapped
         word &= 0xBFFFFFFF;
-        word |= (attributes & 8) << 27;                 // VQ compressed
+        word |= (attributes & 8) << 27;  // VQ compressed
         word &= 0xC7FFFFFF;
         word |= texture.format() & kFormatBits;
         const uint32_t format = word & kFormatBits;
@@ -225,8 +225,8 @@ int32_t pack_polygon_header(uint32_t address) {
         } else {
             const uint32_t layout = TextureDescriptor(context.texture()).attributes();
             word &= 0xFBFFFFFF;
-            word |= (~(layout & 4) & 4) << 24;          // scan order: set for non-twiddled textures
-            word = (word & 0xFDFFFFFF) | ((layout & 16) << 21);   // stride select
+            word |= (~(layout & 4) & 4) << 24;  // scan order: set for non-twiddled textures
+            word = (word & 0xFDFFFFFF) | ((layout & 16) << 21);  // stride select
         }
         word = (word & 0xFFE00000) | (TextureDescriptor(context.texture()).vram_address() >> 3);
         textureControl = word;
@@ -239,7 +239,7 @@ int32_t pack_polygon_header(uint32_t address) {
         if (kind == 2) parameterControl = 0xA0000000 | (parameterControl & kTypeMask);
     }
     if (changes & kListTypeChange) parameterControl = (parameterControl & 0xF8FFFFFF) | (context.list_type() << 24);
-    parameterControl |= 0x00800000;    // group enable
+    parameterControl |= 0x00800000;  // group enable
     const uint32_t stripLength =
         (changes & kStripLengthChange) ? context.strip_length() : load<uint32_t>(kDefaultStripLength);
     uint32_t header = (stripLength << 18) | (parameterControl & 0xFFF3FFFF);

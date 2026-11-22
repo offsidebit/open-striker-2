@@ -96,9 +96,9 @@ void player_request_partner_actions(uint32_t team_index, uint32_t player, uint32
     const uint32_t mate = load<uint32_t>(context.address + kContextPlayers + 4 * static_cast<uint32_t>(partner));
     const uint32_t mate_record = load<uint32_t>(mate + kPlayerRecord);
     const uint32_t angle_routine = load<uint32_t>(context.address + kContextAngleRoutine);
-    const int32_t angle = static_cast<int16_t>(call_game<int32_t>(
-        angle_routine, load<float>(player + kPlayerX) - load<float>(mate + kPlayerX),
-        load<float>(player + kPlayerZ) - load<float>(mate + kPlayerZ)));
+    const int32_t angle = static_cast<int16_t>(
+        call_game<int32_t>(angle_routine, load<float>(player + kPlayerX) - load<float>(mate + kPlayerX),
+                           load<float>(player + kPlayerZ) - load<float>(mate + kPlayerZ)));
     store<uint16_t>(frame[4], static_cast<uint16_t>(angle));
     call_game<void>(kRequestWithBit, request, kRequestPartner, kPartnerParameter, kPartnerFlags);
     call_game<void>(kRequestWithBit, mate_record, kRequestPartnerRecord, kPartnerParameter, kPartnerFlags);
@@ -124,7 +124,7 @@ void player_request_partner_actions(uint32_t team_index, uint32_t player, uint32
         const uint32_t leader = load<uint32_t>(team + kTeamPlayers + 4 * leader_slot);
         if (leader != owner_word()) {
             const uint32_t first = load<uint32_t>(context.address + kContextPlayers +
-                                                   4 * load<uint32_t>(team_record(team_offset) + kTeamPlayers));
+                                                  4 * load<uint32_t>(team_record(team_offset) + kTeamPlayers));
             call_game<void>(kRequestWithBit, load<uint32_t>(first + kPlayerRecord), kRequestFirstMate, 0u, 0u);
         }
     }

@@ -85,9 +85,9 @@ int32_t ta_reinitialise(uint32_t state) {
     uint32_t requests = 2;
     if (state == 1) {
         PushedWords fifth{display_word(kSetupWords + 16)};
-        const uint32_t error = call_game<uint32_t>(kSetupLists, display_word(kSetupWords),
-                                                   display_word(kSetupWords + 4), display_word(kSetupWords + 8),
-                                                   display_word(kSetupWords + 12));
+        const uint32_t error =
+            call_game<uint32_t>(kSetupLists, display_word(kSetupWords), display_word(kSetupWords + 4),
+                                display_word(kSetupWords + 8), display_word(kSetupWords + 12));
         if (error != 0) return static_cast<int32_t>(error);
     }
     if (load<uint32_t>(frame[0]) == 2) {
@@ -99,9 +99,9 @@ int32_t ta_reinitialise(uint32_t state) {
     for (uint32_t index = 0; index < requests; ++index) {
         const uint32_t request = kDisplayBlock + kFrameRequests + kFrameRequestBytes * index;
         PushedWords clear{load<uint32_t>(request + 12)};
-        const uint32_t error = call_game<uint32_t>(kAllocFrameBuffer, load<uint32_t>(request),
-                                                   load<uint32_t>(request + 4), load<uint32_t>(request + 8),
-                                                   display_word(kCustomHeight));
+        const uint32_t error =
+            call_game<uint32_t>(kAllocFrameBuffer, load<uint32_t>(request), load<uint32_t>(request + 4),
+                                load<uint32_t>(request + 8), display_word(kCustomHeight));
         if (error != 0) return static_cast<int32_t>(error);
     }
     const int32_t result = call_game<int32_t>(kBindTargets, display_word(kFirstTarget), display_word(kSecondTarget),

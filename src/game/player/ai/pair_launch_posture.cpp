@@ -21,7 +21,7 @@ constexpr uint32_t kRingBeginAtPoint = 0x0C070C16;    // match_ring_begin_at_poi
 constexpr uint32_t kMarkPassCandidates = 0x0C0A48AE;  // ai_mark_pass_candidates(player, pair, flag)
 constexpr uint32_t kRingLaunch = 0x0C070FA8;          // match_ring_launch(world, slot, heading, code, speed, a, b)
 constexpr uint32_t kOutsideWindow = 0x0C072030;       // match_position_outside_window(world, team slot)
-constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;     // ai_reset_sub_records(record)
+constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;     // ai_record_reset_entries(record)
 constexpr uint32_t kClearPlayerFlags = 0x0C06F712;    // ai_clear_player_flags()
 
 // AI record.
@@ -111,8 +111,8 @@ void pair_launch_posture_15_16(uint32_t record, uint32_t player, int32_t pair, C
         heading = load<uint32_t>(player + kPlayerFacing) & 0xFFFF;
         speed = load<float>(load<uint32_t>(record + kRecordDescriptor) + kDescriptorSpeed);
     } else {
-        const uint32_t index = call_game<uint32_t>(kPlayerIndexFromId,
-                                                   static_cast<uint32_t>(load<int16_t>(player + kPlayerId))) & 0xFF;
+        const uint32_t index =
+            call_game<uint32_t>(kPlayerIndexFromId, static_cast<uint32_t>(load<int16_t>(player + kPlayerId))) & 0xFF;
         const uint32_t window = kTimeWindows + 8 * index;
         const float time = load<float>(player + kPlayerAnimTime);
         bool fromMovement = true;
@@ -185,8 +185,7 @@ void pair_launch_posture_15_16(uint32_t record, uint32_t player, int32_t pair, C
     call_game<void>(kRingBeginAtPoint, world(), load<float>(frame[kMidX]), height, load<float>(frame[kMidZ]));
     store<uint8_t>(world() + kWorldRingStarted, 1);
     call_game<void>(kMarkPassCandidates, player, pair, 0u);
-    call_game<void>(kRingLaunch, world(), slot(), heading, code,
-                    speed, 0.0f, 0.0f);
+    call_game<void>(kRingLaunch, world(), slot(), heading, code, speed, 0.0f, 0.0f);
     store<uint8_t>(record + kRecordLaunched, 1);
 
     if (load<uint32_t>(load<uint32_t>(ctx + kCtxBallState) + kBallStateWord) == 1) {

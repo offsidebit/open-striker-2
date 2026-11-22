@@ -11,7 +11,7 @@ namespace {
 
 constexpr uint32_t kTestFlags18 = 0x0C0E4C66;     // player_test_flags_0x18(owner) -> nonzero when set
 constexpr uint32_t kOwnerCheck = 0x0C067F9C;      // ai_type_range_flag(owner) -> nonzero
-constexpr uint32_t kClearLatchWord = 0x0C0EF106;  // misc_word_0c2cb0e0_clear()
+constexpr uint32_t kClearLatchWord = 0x0C0EF106;  // player_action_latch_word_clear()
 constexpr uint32_t kDefaultAction = 0x0C0EE1E4;   // player_default_action(player) -> action byte
 constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(owner) -> s8
 constexpr uint32_t kField78Active = 0x0C0E52C2;    // player_get_field78_active(owner) -> s8
@@ -68,8 +68,9 @@ uint32_t choose_action_row(uint32_t record, uint32_t owner, uint32_t source, uin
 
     const int32_t anim = static_cast<int32_t>(load<uint32_t>(record + kAnimId));
     const uint32_t descriptor =
-        anim == kNoAnim ? source
-                        : load<uint32_t>(load<uint32_t>(context.address + kCtxAnimTable) + 4 * static_cast<uint32_t>(anim));
+        anim == kNoAnim
+            ? source
+            : load<uint32_t>(load<uint32_t>(context.address + kCtxAnimTable) + 4 * static_cast<uint32_t>(anim));
     const uint32_t table = load<uint32_t>(load<uint32_t>(source + kSourceTable));
     const uint8_t previous = load<uint8_t>(record + kAction);
     const uint8_t eventType = static_cast<uint8_t>(type);
@@ -85,9 +86,10 @@ uint32_t choose_action_row(uint32_t record, uint32_t owner, uint32_t source, uin
         enum class Choice { kLatch9, kLatch77, kFallback, kDefault } choice;
         const bool ownerAllows =
             call_game<uint32_t>(kTestFlags18, owner) != 0 || call_game<uint32_t>(kOwnerCheck, owner) != 0;
-        const bool animRule = ownerAllows && load<int8_t>(record + kBusy) == 0 &&
-                              static_cast<int32_t>(load<uint32_t>(record + kAnimId)) != kNoAnim &&
-                              (load<uint8_t>(descriptor + kDescClass) == 10 || load<uint8_t>(descriptor + kDescClass) == 8);
+        const bool animRule =
+            ownerAllows && load<int8_t>(record + kBusy) == 0 &&
+            static_cast<int32_t>(load<uint32_t>(record + kAnimId)) != kNoAnim &&
+            (load<uint8_t>(descriptor + kDescClass) == 10 || load<uint8_t>(descriptor + kDescClass) == 8);
         if (animRule) {
             if (latch_9_free(record)) {
                 choice = Choice::kLatch9;
@@ -107,32 +109,32 @@ uint32_t choose_action_row(uint32_t record, uint32_t owner, uint32_t source, uin
         }
 
         switch (choice) {
-        case Choice::kLatch9:
-            take_latch(record, kLatchAction9, kActionLatched9);
-            break;
-        case Choice::kLatch77:
-            take_latch(record, kLatchAction77, kActionLatched77);
-            break;
-        case Choice::kFallback:
-            call_game<void>(kClearLatchWord);
-            store<uint8_t>(record + kAction, kActionFallback);
-            break;
-        case Choice::kDefault:
-            store<uint8_t>(record + kAction, static_cast<uint8_t>(call_game<uint32_t>(kDefaultAction, owner)));
-            break;
+            case Choice::kLatch9: take_latch(record, kLatchAction9, kActionLatched9); break;
+            case Choice::kLatch77: take_latch(record, kLatchAction77, kActionLatched77); break;
+            case Choice::kFallback:
+                call_game<void>(kClearLatchWord);
+                store<uint8_t>(record + kAction, kActionFallback);
+                break;
+            case Choice::kDefault:
+                store<uint8_t>(record + kAction, static_cast<uint8_t>(call_game<uint32_t>(kDefaultAction, owner)));
+                break;
         }
     }
 
     uint32_t row;
     switch (load<uint8_t>(record + kAction)) {
-    case 5: case 7: case 8: row = 1; break;
-    case 9: row = 2; break;
-    case 77: row = 3; break;
-    case 33: row = 4; break;
-    case 32: row = 5; break;
-    case 89: case 22: case 21: row = 6; break;
-    case 20: row = 7; break;
-    default: row = 0; break;
+        case 5:
+        case 7:
+        case 8: row = 1; break;
+        case 9: row = 2; break;
+        case 77: row = 3; break;
+        case 33: row = 4; break;
+        case 32: row = 5; break;
+        case 89:
+        case 22:
+        case 21: row = 6; break;
+        case 20: row = 7; break;
+        default: row = 0; break;
     }
     return table + row * kRowBytes;
 }
@@ -186,59 +188,58 @@ int32_t player_default_action(uint32_t player, ContextPointer context) {
     };
 
     switch (load<uint8_t>(owner + kOwnerMoveState)) {
-    case 7: {
-        if (load<int8_t>(player + kPlayerTeamPosition) == 0 && 0.5f > target_distance()) return kActionEventB;
-        if (load<int8_t>(player + kPlayerTeamPosition) != 0 && 1.0f > target_distance()) return kActionEventB;
-        if (load<int8_t>(ctx.world() + kWorldFlag) != 1) return kActionPlain;
-        if (!tracked_closing()) return kActionPlain;
-        if (static_cast<int8_t>(call_game<int32_t>(kField78Inactive, owner)) != kField78Marked &&
-            static_cast<int8_t>(call_game<int32_t>(kField78Active, owner)) != kField78Marked) {
+        case 7: {
+            if (load<int8_t>(player + kPlayerTeamPosition) == 0 && 0.5f > target_distance()) return kActionEventB;
+            if (load<int8_t>(player + kPlayerTeamPosition) != 0 && 1.0f > target_distance()) return kActionEventB;
+            if (load<int8_t>(ctx.world() + kWorldFlag) != 1) return kActionPlain;
+            if (!tracked_closing()) return kActionPlain;
+            if (static_cast<int8_t>(call_game<int32_t>(kField78Inactive, owner)) != kField78Marked &&
+                static_cast<int8_t>(call_game<int32_t>(kField78Active, owner)) != kField78Marked) {
+                return kActionPlain;
+            }
+            if (1.0f + 1.0f > target_distance()) return kActionEventB;
+            if (!(5.0f > target_distance())) return kActionPlain;
+            const uint32_t action = load<uint32_t>(owner + kOwnerAction);
+            const int32_t code = static_cast<int32_t>(load<uint32_t>(action) & 0xFFFF);
+            const uint8_t kind = load<uint8_t>(action + 17);
+            const int32_t pairValue = load<int32_t>(owner + kOwnerPairValue);
+            if (code == 0 || (code >= 382 && code <= 386)) return pairValue >= 64 ? kActionPlain : kActionEventB;
+            if (kind == 1 || kind == 26) return pairValue >= 54 ? kActionPlain : kActionEventB;
             return kActionPlain;
         }
-        if (1.0f + 1.0f > target_distance()) return kActionEventB;
-        if (!(5.0f > target_distance())) return kActionPlain;
-        const uint32_t action = load<uint32_t>(owner + kOwnerAction);
-        const int32_t code = static_cast<int32_t>(load<uint32_t>(action) & 0xFFFF);
-        const uint8_t kind = load<uint8_t>(action + 17);
-        const int32_t pairValue = load<int32_t>(owner + kOwnerPairValue);
-        if (code == 0 || (code >= 382 && code <= 386)) return pairValue >= 64 ? kActionPlain : kActionEventB;
-        if (kind == 1 || kind == 26) return pairValue >= 54 ? kActionPlain : kActionEventB;
-        return kActionPlain;
-    }
-    case 6: {
-        if (1.0f > target_distance()) return kActionEventB;
-        const uint32_t ref = reference();
-        if (angle_gap(load<int16_t>(owner + kOwnerTargetHeading), load<int16_t>(ref + 6)) >= kQuarterTurn) {
-            return kActionPlain;
+        case 6: {
+            if (1.0f > target_distance()) return kActionEventB;
+            const uint32_t ref = reference();
+            if (angle_gap(load<int16_t>(owner + kOwnerTargetHeading), load<int16_t>(ref + 6)) >= kQuarterTurn) {
+                return kActionPlain;
+            }
+            const float distance = target_distance();
+            const uint16_t offTracked =
+                angle_gap(load<int16_t>(owner + kOwnerTargetHeading), load<int16_t>(owner + kOwnerTrackedHeading));
+            const float sideways = math::fsca_sin_cos(offTracked).sin * distance;
+            if (!(sideways > 1.0f)) return kActionEventB;
+            if (sideways > 1.0f + 1.0f) return kActionPlain;
+            if (load<uint32_t>(ctx.state() + kStateFlagWord) != 1) return kActionPlain;
+            if (load<uint8_t>(ctx.state() + kStateFlagByte) != 1) return kActionPlain;
+            return load<float>(reference() + 20) > kReferenceHigh ? kActionEventB : kActionPlain;
         }
-        const float distance = target_distance();
-        const uint16_t offTracked =
-            angle_gap(load<int16_t>(owner + kOwnerTargetHeading), load<int16_t>(owner + kOwnerTrackedHeading));
-        const float sideways = math::fsca_sin_cos(offTracked).sin * distance;
-        if (!(sideways > 1.0f)) return kActionEventB;
-        if (sideways > 1.0f + 1.0f) return kActionPlain;
-        if (load<uint32_t>(ctx.state() + kStateFlagWord) != 1) return kActionPlain;
-        if (load<uint8_t>(ctx.state() + kStateFlagByte) != 1) return kActionPlain;
-        return load<float>(reference() + 20) > kReferenceHigh ? kActionEventB : kActionPlain;
-    }
-    case 5: {
-        if (!tracked_closing()) return kActionPlain;
-        if (!(angle_gap(load<int16_t>(reference() + 6), load<int16_t>(owner + kOwnerTrackedHeading)) > kWideGap)) {
-            return kActionPlain;
+        case 5: {
+            if (!tracked_closing()) return kActionPlain;
+            if (!(angle_gap(load<int16_t>(reference() + 6), load<int16_t>(owner + kOwnerTrackedHeading)) > kWideGap)) {
+                return kActionPlain;
+            }
+            if (call_game<int32_t>(kTrackPoint, ctx.world(), kTrackAhead, frame[kLocalTrackPoint]) == 0) {
+                return kActionPlain;
+            }
+            const uint32_t ref = reference();
+            const float dx = load<float>(ref + 8) - load<float>(frame[kLocalTrackPoint]);
+            const float dz = load<float>(ref + 16) - load<float>(frame[kLocalTrackPoint + 4]);
+            const float dzSquared = dz * dz;
+            const float squared = dx * dx + dzSquared;
+            const float distance = kCoincidentSquared > squared ? 0.0f : std::sqrt(squared);
+            return distance + 3.0f > load<float>(owner + kOwnerTrackedDistance) + 1.0f ? kActionEventB : kActionPlain;
         }
-        if (call_game<int32_t>(kTrackPoint, ctx.world(), kTrackAhead, frame[kLocalTrackPoint]) == 0) {
-            return kActionPlain;
-        }
-        const uint32_t ref = reference();
-        const float dx = load<float>(ref + 8) - load<float>(frame[kLocalTrackPoint]);
-        const float dz = load<float>(ref + 16) - load<float>(frame[kLocalTrackPoint + 4]);
-        const float dzSquared = dz * dz;
-        const float squared = dx * dx + dzSquared;
-        const float distance = kCoincidentSquared > squared ? 0.0f : std::sqrt(squared);
-        return distance + 3.0f > load<float>(owner + kOwnerTrackedDistance) + 1.0f ? kActionEventB : kActionPlain;
-    }
-    default:
-        return kActionPlain;
+        default: return kActionPlain;
     }
 }
 

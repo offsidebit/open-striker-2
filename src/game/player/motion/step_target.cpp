@@ -64,11 +64,10 @@ int32_t player_set_step_target(uint32_t record, uint32_t ai, float x, float z, C
     const uint32_t team = ctx.team(load<int8_t>(ai + kAiSide));
     const uint32_t other = ctx.team(load<uint8_t>(record + kRecordOtherTeam));
     const uint32_t player = load<uint32_t>(ai + Player::kTeamPointer);
-    const auto mode = [context] {
-        return load<int16_t>(load<uint32_t>(context.address + kCtxModeRecord) + kModeKind);
-    };
+    const auto mode = [context] { return load<int16_t>(load<uint32_t>(context.address + kCtxModeRecord) + kModeKind); };
     const auto side_is = [ai, record](uint32_t teamOffset) {
-        return static_cast<int32_t>(load<int8_t>(ai + kAiSide)) == static_cast<int32_t>(load<uint8_t>(record + teamOffset));
+        return static_cast<int32_t>(load<int8_t>(ai + kAiSide)) ==
+               static_cast<int32_t>(load<uint8_t>(record + teamOffset));
     };
     // The band byte of `teamRecord` for a position beyond (or not) a band.
     const auto band = [](uint32_t teamRecord, bool beyond) {

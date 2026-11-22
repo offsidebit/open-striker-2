@@ -15,8 +15,9 @@ constexpr uint32_t kReferencePoint = 0x0C0BCA84;  // ai_track_intercept_point(re
 constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(state) -> s8 code (9: none)
 constexpr uint32_t kField78Active = 0x0C0E52C2;    // player_get_field78_active(state) -> s8 code (9: none)
 constexpr uint32_t kApproachChoice = 0x0C0E21C0;  // ball_approach_choice(player, heading, out word, out x, a, b; out z)
-constexpr uint32_t kPredictPoint = 0x0C0E2330;    // ai_choose_drop_point(player, table, heading, out word, a, b; out x, out z)
-constexpr uint32_t kWeightAdjust = 0x0C0E5058;     // ai_action_weight_adjust(player, distance) -> weight
+constexpr uint32_t kPredictPoint =
+    0x0C0E2330;  // ai_choose_drop_point(player, table, heading, out word, a, b; out x, out z)
+constexpr uint32_t kWeightAdjust = 0x0C0E5058;  // ai_action_weight_adjust(player, distance) -> weight
 
 // Point tables handed to the prediction helper.
 constexpr uint32_t kTableDefault = 0x0C1637C4;
@@ -26,7 +27,7 @@ constexpr uint32_t kTableMarkedNear = 0x0C163760;
 constexpr uint32_t kTableMarkedFar = 0x0C163774;
 constexpr uint32_t kTableOtherSlot = 0x0C163788;
 constexpr uint32_t kTableApproach = 0x0C16379C;
-constexpr uint32_t kTableByLevel = 0x0C1637EC;   // indexed by a level byte, 20-byte rows
+constexpr uint32_t kTableByLevel = 0x0C1637EC;  // indexed by a level byte, 20-byte rows
 constexpr uint32_t kTableRow = 20;
 
 constexpr uint32_t kNoChoice = 9, kOwnPoint = 8, kWorldPoint = 2;
@@ -34,48 +35,48 @@ constexpr int32_t kNoLevel = 9;
 constexpr uint32_t kNoPlayer = 0xFFFFFFFEu;
 
 // Fields of the player.
-constexpr uint32_t kPlayerSlot = 12;           // s8
-constexpr uint32_t kPlayerTeam = 14;           // s8: index into MatchContext::team
-constexpr uint32_t kPlayerOtherTeam = 15;      // s8
+constexpr uint32_t kPlayerSlot = 12;  // s8
+constexpr uint32_t kPlayerTeam = 14;  // s8: index into MatchContext::team
+constexpr uint32_t kPlayerOtherTeam = 15;  // s8
 constexpr uint32_t kPlayerTablePosition = 17;  // s8: row in the world's per-player table
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
-constexpr uint32_t kPlayerState = 3328;        // pointer: the AI state record
+constexpr uint32_t kPlayerState = 3328;  // pointer: the AI state record
 
 // Fields of the AI state record.
-constexpr uint32_t kStateActive = 17;          // s8
-constexpr uint32_t kStateLevel = 169;          // s8
-constexpr uint32_t kStateRequest = 180;        // word of request bits
-constexpr uint32_t kStateMarking = 217;        // s8: 1 while marking
-constexpr uint32_t kStateMarked = 220;         // word: the marked player's index, -2 for none
-constexpr uint32_t kStateFixed = 236;          // u8: 1 keeps the fixed point below
-constexpr uint32_t kStatePoint = 524;          // x, z floats
-constexpr uint32_t kStateObject = 628;         // pointer to an object whose +18 is a kind byte
-constexpr uint32_t kStateKind766 = 766;        // u8
-constexpr uint32_t kStateWeight = 852;         // word
-constexpr uint32_t kStateFixedPoint = 892;     // x, z floats
-constexpr uint32_t kStateReference = 964;      // inline reference record
+constexpr uint32_t kStateActive = 17;  // s8
+constexpr uint32_t kStateLevel = 169;  // s8
+constexpr uint32_t kStateRequest = 180;  // word of request bits
+constexpr uint32_t kStateMarking = 217;  // s8: 1 while marking
+constexpr uint32_t kStateMarked = 220;  // word: the marked player's index, -2 for none
+constexpr uint32_t kStateFixed = 236;  // u8: 1 keeps the fixed point below
+constexpr uint32_t kStatePoint = 524;  // x, z floats
+constexpr uint32_t kStateObject = 628;  // pointer to an object whose +18 is a kind byte
+constexpr uint32_t kStateKind766 = 766;  // u8
+constexpr uint32_t kStateWeight = 852;  // word
+constexpr uint32_t kStateFixedPoint = 892;  // x, z floats
+constexpr uint32_t kStateReference = 964;  // inline reference record
 
 // Fields of the reference record.
-constexpr uint32_t kRefWeight = 2;    // u16
+constexpr uint32_t kRefWeight = 2;  // u16
 constexpr uint32_t kRefX = 4, kRefZ = 8;
 constexpr uint32_t kRefHeading = 12;  // s16
 constexpr uint32_t kRefA = 16, kRefB = 24;
 
 // Fields of other records.
-constexpr uint32_t kMatchStateMarked = 60;     // word: a player index, -2 for none
-constexpr uint32_t kMatchStatePlayer = 80;     // word: a player index
-constexpr uint32_t kMatchStateTeam = 88;       // word: a team index
-constexpr uint32_t kWorldFlag12 = 12;          // word
-constexpr uint32_t kWorldPointTable = 15140;   // inline table of 112-byte rows: x +32, z +40, weight +44
+constexpr uint32_t kMatchStateMarked = 60;  // word: a player index, -2 for none
+constexpr uint32_t kMatchStatePlayer = 80;  // word: a player index
+constexpr uint32_t kMatchStateTeam = 88;  // word: a team index
+constexpr uint32_t kWorldFlag12 = 12;  // word
+constexpr uint32_t kWorldPointTable = 15140;  // inline table of 112-byte rows: x +32, z +40, weight +44
 constexpr uint32_t kWorldPointRow = 112;
 constexpr uint32_t kWorldHeadingRecord = 14488;  // pointer: record whose s16 at +6 is a heading
-constexpr uint32_t kWorldFlag14636 = 14636;    // word
-constexpr uint32_t kWorldObject = 15496;       // pointer: object whose +17 is a kind byte
-constexpr uint32_t kBallMode = 125;            // u8 of the ball record
-constexpr uint32_t kBallHolder = 126;          // s8 of the ball record: a player index, -2 for none
-constexpr uint32_t kTeamSlot = 888;            // word of a team record
-constexpr uint32_t kTeamMarked = 776;          // word of a team record: a player index
-constexpr uint32_t kTeamHeading = 768;         // s16 of a team record
+constexpr uint32_t kWorldFlag14636 = 14636;  // word
+constexpr uint32_t kWorldObject = 15496;  // pointer: object whose +17 is a kind byte
+constexpr uint32_t kBallMode = 125;  // u8 of the ball record
+constexpr uint32_t kBallHolder = 126;  // s8 of the ball record: a player index, -2 for none
+constexpr uint32_t kTeamSlot = 888;  // word of a team record
+constexpr uint32_t kTeamMarked = 776;  // word of a team record: a player index
+constexpr uint32_t kTeamHeading = 768;  // s16 of a team record
 
 constexpr uint8_t kBallModeHeld = 4;
 constexpr uint8_t kKind39 = 39;
@@ -217,8 +218,7 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
                 } else {
                     table = free_table(match, player);
                 }
-            } else if (load<int8_t>(state + kStateActive) == 0 ||
-                       (load<uint32_t>(state + kStateRequest) & 0x60) == 0) {
+            } else if (load<int8_t>(state + kStateActive) == 0 || (load<uint32_t>(state + kStateRequest) & 0x60) == 0) {
                 generic = true;
             } else {
                 mode = approach();

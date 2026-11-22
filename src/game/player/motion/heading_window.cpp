@@ -151,8 +151,7 @@ void team_set_heading_window(uint32_t record, ContextPointer context) {
         const float dz = -load<float>(record + kRecordZ) + zero;
         const float dx = -load<float>(record + kRecordX) + zero;
         const int32_t centre = angle_to(dx, dz);
-        store<int16_t>(record + kRecordLower,
-                       static_cast<int16_t>(centre - load<int16_t>(record + kRecordHeading)));
+        store<int16_t>(record + kRecordLower, static_cast<int16_t>(centre - load<int16_t>(record + kRecordHeading)));
         store<int16_t>(record + kRecordUpper, static_cast<int16_t>(load<int16_t>(record + kRecordAim) -
                                                                    load<int16_t>(record + kRecordHeading)));
     } else {

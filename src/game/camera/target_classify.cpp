@@ -201,8 +201,8 @@ void classify_target(uint32_t subject, ContextPointer context) {
         store<uint8_t>(subject + kSubjectClass, kClassInside);
     }
     if (load<uint8_t>(subject + kSubjectModeByte) == 1) {
-        store<uint8_t>(subject + kSubjectClass, load<float>(subject + kSubjectValue) > 0.0f ? kClassInside
-                                                                                              : kClassOutside);
+        store<uint8_t>(subject + kSubjectClass,
+                       load<float>(subject + kSubjectValue) > 0.0f ? kClassInside : kClassOutside);
     }
 
     const FollowChoice choice = follow_choice(subject, base);

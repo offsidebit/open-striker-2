@@ -17,7 +17,7 @@ constexpr uint32_t kAdvanceKeys = 0x0C0EF0CE;       // player_anim_advance_keys(
 constexpr uint32_t kSetAnimTime = 0x0C0DAE38;       // player_set_value_4a4_clear_flag_100(player, time)
 constexpr uint32_t kLookupPoseIndices = 0x0C0DFFE8;  // player_lookup_pose_indices(player)
 constexpr uint32_t kRequestCloseToActive = 0x0C0B9A3C;  // player_request_close_to_active(player)
-constexpr uint32_t kPlaySound = 0x0C116052;         // snd_play_se_b(effect)
+constexpr uint32_t kPlaySound = 0x0C116052;         // snd_play_se_command_3(effect)
 constexpr uint32_t kPairDistanceCheck = 0x0C0B8CA6;  // player_pair_distance_check(player, partner) -> non-zero
 constexpr uint32_t kModeAllowedBits = 0x0C113202;   // player_mode_allowed_bits(mode) -> bits
 constexpr uint32_t kApplyAction = 0x0C061078;       // ai_pipeline_apply_action(record, player, key, table;
@@ -135,8 +135,7 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
         }
     }
     call_game(kAnswerHandover, player);
-    const uint32_t firstKey =
-        actionCode == 29 ? kPresetKeys : load<uint32_t>(load<uint32_t>(animRecord + kAnimKeys));
+    const uint32_t firstKey = actionCode == 29 ? kPresetKeys : load<uint32_t>(load<uint32_t>(animRecord + kAnimKeys));
     store<uint32_t>(frame[kLocalKey], firstKey);
     call_game(kAdvanceKeys, player, frame[kLocalKey], 0);
     if (load<uint32_t>(ai + kAiAnimFlags) == 0) return;
@@ -193,169 +192,169 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
     bool done = false;
     uint32_t chosenTable = 0;
     switch (load<uint32_t>(ai + kAiState)) {
-    case 6:
-        if (load<uint8_t>(animRecord + kAnimKind) != 1) break;
-        [[fallthrough]];
-    case 0:
-        if (load<int8_t>(ai + kAiReady) == 0) break;
-        done = true;
-        store<uint32_t>(ai + kAiStepValue, 1);
-        break;
-    case 1: {
-        bool setReached = false;
-        if (ownAnim == kAnimReachA && load<float>(player + kPlayerAnimTime) > 90.0f) setReached = true;
-        if (!setReached && ownAnim == kAnimReachB && load<float>(player + kPlayerAnimTime) > 29.0f) setReached = true;
-        if (setReached) store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagReached);
-        if (load<uint8_t>(kSoundLatch) == 1 && load<int16_t>(player + kPlayerAnim) == kAnimSoundA &&
-            load<float>(player + kPlayerAnimTime) > 86.0f) {
-            store<uint8_t>(kSoundLatch, 2);
-            call_game(kPlaySound, kEffectWhistle);
-        }
-        if (!reached()) break;
-        done = true;
-        if ((load<int16_t>(player + kPlayerAnim) == kAnimSoundB && isFocus()) ||
-            load<int16_t>(player + kPlayerAnim) == kAnimSoundC) {
-            call_game(kPlaySound, kEffectWhistle);
-        }
-        break;
-    }
-    case 2:
-        if (currentActionCode() == 8) {
-            if (load<int32_t>(ai + kAiTimer) == 0 || partnerAnim == kPartnerAnimA || partnerAnim == kPartnerAnimB) {
-                done = true;
-            } else if (load<int32_t>(ai + kAiTimer) == 1) {
-                store<int32_t>(ai + kAiTimer, load<int32_t>(ai + kAiTimer) + 1);
-            }
-        }
-        if (timerExpired()) done = true;
-        break;
-    case 4:
-        store<uint32_t>(kPendingMask, load<uint32_t>(kPendingMask) & ~requestBit());
-        if (load<int32_t>(clock() + kClockFrames) >= 120 && load<uint32_t>(kPendingMask) != 0) break;
-        done = true;
-        store<uint32_t>(player + kPlayerHeading, 0);
-        break;
-    case 5:
-        done = true;
-        break;
-    case 7:
-        if (load<int32_t>(ai + kAiPartner) == kNone) break;
-        store<uint32_t>(ai + kAiAnimFlags, load<uint32_t>(ai + kAiAnimFlags) & ~kAnimFlagPartnerReady);
-        if (call_game<int32_t>(kPairDistanceCheck, player, partner) != 0) done = true;
-        break;
-    case 8:
-        if (currentActionCode() == 2 && 3.0f > load<float>(ai + kAiProgress)) {
+        case 6:
+            if (load<uint8_t>(animRecord + kAnimKind) != 1) break;
+            [[fallthrough]];
+        case 0:
+            if (load<int8_t>(ai + kAiReady) == 0) break;
             done = true;
+            store<uint32_t>(ai + kAiStepValue, 1);
             break;
-        }
-        if (load<float>(ai + kAiProgress) > 0.75f) break;
-        store<uint32_t>(ai + kAiState, 9);
-        [[fallthrough]];
-    case 9:
-        if (reached()) done = true;
-        break;
-    case 10:
-        if ((load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagPlaced) == 0) {
-            call_game(kStepAnim, player);
-            break;
-        }
-        placePlayer();
-        if (call_game<int32_t>(kModeAllowedBits, 1) != 0 && load<uint32_t>(clock() + kClockWord84) == 0) {
-            chosenTable = kTablePlaced;
-        } else {
-            const uint32_t options = load<uint32_t>(context.address + kCtxOptionsTable) + kOptionsEntries;
-            const auto level = [&](uint32_t field) {
-                return load<uint8_t>(options + kOptionsEntryBytes * load<int8_t>(ai + field) + kOptionsEntryLevel);
-            };
-            const uint32_t first = level(kAiOptionsFirst);
-            const uint32_t second = level(kAiOptionsSecond);
-            chosenTable = static_cast<int32_t>(first - second) > 0 ? kTableAhead : kTableBehind;
-        }
-        applyAction(chosenTable);
-        // The original tests the clock phase against 14 "or" 10 here, which always passes.
-        setAnimTime();
-        store<uint32_t>(ai + kAiState, 11);
-        break;
-    case 12:
-        if (!timerExpired()) break;
-        store<uint32_t>(ai + kAiAnimFlags, 0);
-        {
-            const int16_t phase = load<int16_t>(clock() + kClockPhase);
-            if (phase == 16) break;
-            if (load<int16_t>(clock() + kClockSubPhase) == 9 && phase == 17) break;
-            store<uint32_t>(clock() + kClockFrames, 1);
-        }
-        break;
-    case 13:
-        // The focus AI is 0 when there is no focus player; the original reads through it all the same.
-        if (load<int32_t>(focusAi + kAiPartner) == load<int8_t>(player + kPlayerNumber) &&
-            load<int32_t>(focusAi + kAiTimer) >= 70) {
-            break;
-        }
-        if (load<int32_t>(focusAi + kAiSecondPartner) != load<int8_t>(player + kPlayerNumber)) {
-            done = true;
-            break;
-        }
-        if (load<int32_t>(focusAi + kAiTimer) >= 60) break;
-        done = true;
-        break;
-    case 14:
-        if (actionCode == 8) {
-            if (partnerAnim == kPartnerAnimC || partnerAnim == kPartnerAnimD) done = true;
-            break;
-        }
-        if (actionCode != 10 || partnerAnim != kPartnerAnimTurn) break;
-        if (60.0f > load<float>(partner + kPlayerAnimTime)) break;
-        done = true;
-        {
-            const float dz = load<float>(partner + kPlayerZ) - load<float>(player + kPlayerZ);
-            const float dx = load<float>(partner + kPlayerX) - load<float>(player + kPlayerX);
-            const int32_t angle = context_angle(context.address, dx, dz);
-            store<uint32_t>(player + kPlayerHeading, static_cast<uint16_t>(angle));
-        }
-        break;
-    case 15:
-        if (!(56.0f > load<float>(player + kPlayerAnimTime)) || ownAnim != kAnimLongWait) done = true;
-        break;
-    case 16:
-        if (load<int16_t>(clock() + kClockTick) == 1) {
-            if ((load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagPlaced) == 0) {
-                call_game(kStepAnim, player);
-                // The original compares the masked flag with 1, which never holds.
-                const uint32_t placed = load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagPlaced;
-                if (placed == 1) done = true;
-                break;
+        case 1: {
+            bool setReached = false;
+            if (ownAnim == kAnimReachA && load<float>(player + kPlayerAnimTime) > 90.0f) setReached = true;
+            if (!setReached && ownAnim == kAnimReachB && load<float>(player + kPlayerAnimTime) > 29.0f)
+                setReached = true;
+            if (setReached)
+                store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagReached);
+            if (load<uint8_t>(kSoundLatch) == 1 && load<int16_t>(player + kPlayerAnim) == kAnimSoundA &&
+                load<float>(player + kPlayerAnimTime) > 86.0f) {
+                store<uint8_t>(kSoundLatch, 2);
+                call_game(kPlaySound, kEffectWhistle);
             }
-            placePlayer();
-            chosenTable = kTablePlaced;
-        } else {
-            if (load<int16_t>(clock() + kClockTick) == 0) {
-                if (load<int16_t>(clock() + kClockPhase) == 16 && load<int32_t>(clock() + kClockFrames) < 540) {
+            if (!reached()) break;
+            done = true;
+            if ((load<int16_t>(player + kPlayerAnim) == kAnimSoundB && isFocus()) ||
+                load<int16_t>(player + kPlayerAnim) == kAnimSoundC) {
+                call_game(kPlaySound, kEffectWhistle);
+            }
+            break;
+        }
+        case 2:
+            if (currentActionCode() == 8) {
+                if (load<int32_t>(ai + kAiTimer) == 0 || partnerAnim == kPartnerAnimA || partnerAnim == kPartnerAnimB) {
                     done = true;
+                } else if (load<int32_t>(ai + kAiTimer) == 1) {
+                    store<int32_t>(ai + kAiTimer, load<int32_t>(ai + kAiTimer) + 1);
                 }
+            }
+            if (timerExpired()) done = true;
+            break;
+        case 4:
+            store<uint32_t>(kPendingMask, load<uint32_t>(kPendingMask) & ~requestBit());
+            if (load<int32_t>(clock() + kClockFrames) >= 120 && load<uint32_t>(kPendingMask) != 0) break;
+            done = true;
+            store<uint32_t>(player + kPlayerHeading, 0);
+            break;
+        case 5: done = true; break;
+        case 7:
+            if (load<int32_t>(ai + kAiPartner) == kNone) break;
+            store<uint32_t>(ai + kAiAnimFlags, load<uint32_t>(ai + kAiAnimFlags) & ~kAnimFlagPartnerReady);
+            if (call_game<int32_t>(kPairDistanceCheck, player, partner) != 0) done = true;
+            break;
+        case 8:
+            if (currentActionCode() == 2 && 3.0f > load<float>(ai + kAiProgress)) {
+                done = true;
                 break;
             }
+            if (load<float>(ai + kAiProgress) > 0.75f) break;
+            store<uint32_t>(ai + kAiState, 9);
+            [[fallthrough]];
+        case 9:
+            if (reached()) done = true;
+            break;
+        case 10:
             if ((load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagPlaced) == 0) {
                 call_game(kStepAnim, player);
                 break;
             }
             placePlayer();
-            chosenTable = kTableAhead;
+            if (call_game<int32_t>(kModeAllowedBits, 1) != 0 && load<uint32_t>(clock() + kClockWord84) == 0) {
+                chosenTable = kTablePlaced;
+            } else {
+                const uint32_t options = load<uint32_t>(context.address + kCtxOptionsTable) + kOptionsEntries;
+                const auto level = [&](uint32_t field) {
+                    return load<uint8_t>(options + kOptionsEntryBytes * load<int8_t>(ai + field) + kOptionsEntryLevel);
+                };
+                const uint32_t first = level(kAiOptionsFirst);
+                const uint32_t second = level(kAiOptionsSecond);
+                chosenTable = static_cast<int32_t>(first - second) > 0 ? kTableAhead : kTableBehind;
+            }
+            applyAction(chosenTable);
+            // The original tests the clock phase against 14 "or" 10 here, which always passes.
+            setAnimTime();
+            store<uint32_t>(ai + kAiState, 11);
+            break;
+        case 12:
+            if (!timerExpired()) break;
+            store<uint32_t>(ai + kAiAnimFlags, 0);
+            {
+                const int16_t phase = load<int16_t>(clock() + kClockPhase);
+                if (phase == 16) break;
+                if (load<int16_t>(clock() + kClockSubPhase) == 9 && phase == 17) break;
+                store<uint32_t>(clock() + kClockFrames, 1);
+            }
+            break;
+        case 13:
+            // The focus AI is 0 when there is no focus player; the original reads through it all the same.
+            if (load<int32_t>(focusAi + kAiPartner) == load<int8_t>(player + kPlayerNumber) &&
+                load<int32_t>(focusAi + kAiTimer) >= 70) {
+                break;
+            }
+            if (load<int32_t>(focusAi + kAiSecondPartner) != load<int8_t>(player + kPlayerNumber)) {
+                done = true;
+                break;
+            }
+            if (load<int32_t>(focusAi + kAiTimer) >= 60) break;
+            done = true;
+            break;
+        case 14:
+            if (actionCode == 8) {
+                if (partnerAnim == kPartnerAnimC || partnerAnim == kPartnerAnimD) done = true;
+                break;
+            }
+            if (actionCode != 10 || partnerAnim != kPartnerAnimTurn) break;
+            if (60.0f > load<float>(partner + kPlayerAnimTime)) break;
+            done = true;
+            {
+                const float dz = load<float>(partner + kPlayerZ) - load<float>(player + kPlayerZ);
+                const float dx = load<float>(partner + kPlayerX) - load<float>(player + kPlayerX);
+                const int32_t angle = context_angle(context.address, dx, dz);
+                store<uint32_t>(player + kPlayerHeading, static_cast<uint16_t>(angle));
+            }
+            break;
+        case 15:
+            if (!(56.0f > load<float>(player + kPlayerAnimTime)) || ownAnim != kAnimLongWait) done = true;
+            break;
+        case 16:
+            if (load<int16_t>(clock() + kClockTick) == 1) {
+                if ((load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagPlaced) == 0) {
+                    call_game(kStepAnim, player);
+                    // The original compares the masked flag with 1, which never holds.
+                    const uint32_t placed = load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagPlaced;
+                    if (placed == 1) done = true;
+                    break;
+                }
+                placePlayer();
+                chosenTable = kTablePlaced;
+            } else {
+                if (load<int16_t>(clock() + kClockTick) == 0) {
+                    if (load<int16_t>(clock() + kClockPhase) == 16 && load<int32_t>(clock() + kClockFrames) < 540) {
+                        done = true;
+                    }
+                    break;
+                }
+                if ((load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagPlaced) == 0) {
+                    call_game(kStepAnim, player);
+                    break;
+                }
+                placePlayer();
+                chosenTable = kTableAhead;
+            }
+            applyAction(chosenTable);
+            setAnimTime();
+            store<uint32_t>(ai + kAiState, 11);
+            break;
+        case 17:
+            if (load<int16_t>(clock() + kClockPhase) == 16 && load<int32_t>(clock() + kClockFrames) < 480) done = true;
+            break;
+        case 18: {
+            const uint32_t kind = load<uint8_t>(animRecord + kAnimKind);
+            if (kind == 1 || kind == 71 || kind == 72) done = true;
+            break;
         }
-        applyAction(chosenTable);
-        setAnimTime();
-        store<uint32_t>(ai + kAiState, 11);
-        break;
-    case 17:
-        if (load<int16_t>(clock() + kClockPhase) == 16 && load<int32_t>(clock() + kClockFrames) < 480) done = true;
-        break;
-    case 18: {
-        const uint32_t kind = load<uint8_t>(animRecord + kAnimKind);
-        if (kind == 1 || kind == 71 || kind == 72) done = true;
-        break;
-    }
-    default:  // 3, 11 and anything from 19 on
-        break;
+        default:  // 3, 11 and anything from 19 on
+            break;
     }
 
     if ((load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagReport) != 0) {

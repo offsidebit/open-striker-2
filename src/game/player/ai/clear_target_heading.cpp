@@ -61,9 +61,8 @@ uint32_t find_clear_target_heading(uint32_t record, uint32_t out, ContextPointer
     const float mateX = load<float>(mate + kPlayerX), mateZ = load<float>(mate + kPlayerZ);
     if (kMinOtherDistance > call_game<float>(kNearestInHalf, otherSide, frame[0], mateX, mateZ)) return 0;
     if (call_game<int32_t>(kNearestInLane, static_cast<int32_t>(load<int8_t>(player + kPlayerOtherSide)), kLaneFlag,
-                           load<float>(player + kPlayerX), load<float>(player + kPlayerZ),
-                           load<float>(mate + kPlayerX), load<float>(mate + kPlayerZ), kLaneFrom,
-                           kLaneTo) != kNoPlayer) {
+                           load<float>(player + kPlayerX), load<float>(player + kPlayerZ), load<float>(mate + kPlayerX),
+                           load<float>(mate + kPlayerZ), kLaneFrom, kLaneTo) != kNoPlayer) {
         return 0;
     }
     const uint32_t direction = heading(context, load<float>(mate + kPlayerX) - load<float>(player + kPlayerX),

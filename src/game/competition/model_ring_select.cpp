@@ -17,7 +17,7 @@ constexpr uint32_t kSetFov = 0x0C11476A;               // camera_set_fov(angle)
 constexpr uint32_t kMarkerFirstPair = 0x0C08C760;      // hud_marker_first_pair()
 constexpr uint32_t kCameraLookAt = 0x0C076E9C;         // gfx_camera_look_at_obj_save(camera)
 constexpr uint32_t kButtonFree = 0x0C1157E0;           // input_button_4_free(side)
-constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_a(sound)
+constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_command_2(sound)
 constexpr uint32_t kDrawModelRing = 0x0C084B8C;        // hud_draw_model_ring(ring)
 constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 

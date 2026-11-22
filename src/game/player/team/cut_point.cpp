@@ -79,16 +79,15 @@ void team_cut_point(uint32_t out, uint32_t side, ContextPointer context) {
     const float limitZ = load<float>(world + kWorldLimitZ);
     const int32_t flag = load<int8_t>(team + (limitZ > 0.0f ? kSideFlagPositive : kSideFlagNegative));
     const float aimX = load<float>(team + kAimX);
-    const float lane = load<float>(team + kLaneWidths + 4 * static_cast<uint32_t>(flag)) *
-                       float_from_bits(0x40323D70);  // 2.7849998
-    const int32_t meets = call_game<int32_t>(kSegmentIntersection, frame[kLocalX], frame[kLocalZ], x, 34.0f, x,
-                                             -34.0f, load<float>(world + kWorldLimitX), limitZ, aimX, lane);
+    const float lane =
+        load<float>(team + kLaneWidths + 4 * static_cast<uint32_t>(flag)) * float_from_bits(0x40323D70);  // 2.7849998
+    const int32_t meets = call_game<int32_t>(kSegmentIntersection, frame[kLocalX], frame[kLocalZ], x, 34.0f, x, -34.0f,
+                                             load<float>(world + kWorldLimitX), limitZ, aimX, lane);
     if (meets == 0) return;
 
-    const uint32_t nearest =
-        call_game<uint32_t>(kFindNearest, static_cast<uint32_t>(load<uint8_t>(frame[kLocalSide])),
-                            load<uint32_t>(team + kActiveSlot), 1, load<float>(frame[kLocalX]),
-                            load<float>(frame[kLocalZ]));
+    const uint32_t nearest = call_game<uint32_t>(kFindNearest, static_cast<uint32_t>(load<uint8_t>(frame[kLocalSide])),
+                                                 load<uint32_t>(team + kActiveSlot), 1, load<float>(frame[kLocalX]),
+                                                 load<float>(frame[kLocalZ]));
     store<uint32_t>(out, nearest);
     store<float>(out + 4, load<float>(frame[kLocalX]));
     store<float>(out + 8, load<float>(frame[kLocalZ]));

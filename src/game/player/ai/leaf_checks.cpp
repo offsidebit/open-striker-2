@@ -49,11 +49,21 @@ int32_t record_in_play(uint32_t record, ContextPointer context) {
     const float limit = load<float>(load<uint32_t>(player + kPlayerProfile) + 956);
     if (load<float>(player + 1184) > limit) return 1;
     switch (load<uint8_t>(entry + 17)) {
-        case 17: case 4: case 5: case 11: case 12: case 25: case 38: case 39:
-        case 43: case 44: case 48: case 49: case 57: case 59:
-            return 0;
-        default:
-            return 1;
+        case 17:
+        case 4:
+        case 5:
+        case 11:
+        case 12:
+        case 25:
+        case 38:
+        case 39:
+        case 43:
+        case 44:
+        case 48:
+        case 49:
+        case 57:
+        case 59: return 0;
+        default: return 1;
     }
 }
 
@@ -87,9 +97,7 @@ static void clear_pending_request(uint32_t record, ContextPointer context) {
     }
 }
 
-void clear_pending(uint32_t record, ContextPointer context) {
-    clear_pending_request(record, context);
-}
+void clear_pending(uint32_t record, ContextPointer context) { clear_pending_request(record, context); }
 
 // Clears the pending request unless it already holds `value`.
 void clear_pending_unless(uint32_t record, uint32_t value, ContextPointer context) {
@@ -114,8 +122,8 @@ void set_pending(uint32_t record, uint32_t value, int32_t count, ContextPointer 
 // code is the low byte of the word at +100 of the entry the record's half-word +68 selects.
 int32_t entry_code_blocked(uint32_t record, ContextPointer context) {
     const int32_t id = load<int16_t>(record + 68);
-    const uint32_t entry = load<uint32_t>(load<uint32_t>(context.address + kContextEntryTable) +
-                                          static_cast<uint32_t>(id) * 4);
+    const uint32_t entry =
+        load<uint32_t>(load<uint32_t>(context.address + kContextEntryTable) + static_cast<uint32_t>(id) * 4);
     const uint32_t code = load<uint32_t>(entry + 100) & 0xFF;
     const uint32_t bit = (load<uint32_t>(record + 24) >> 1) & 1;
     if (bit == 0) return code == 16 ? 0 : 1;
@@ -126,8 +134,8 @@ int32_t entry_code_blocked(uint32_t record, ContextPointer context) {
 // float at +8.
 float ball_offset_abs(uint32_t player, ContextPointer context) {
     constexpr uint32_t kReferenceFloat = 836;
-    const uint32_t selected = load<uint32_t>(context.address + kContextRecordArray +
-                                             static_cast<uint32_t>(load<int8_t>(player + 14)) * 4);
+    const uint32_t selected =
+        load<uint32_t>(context.address + kContextRecordArray + static_cast<uint32_t>(load<int8_t>(player + 14)) * 4);
     const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBall);
     float difference = load<float>(selected + kReferenceFloat);
     difference = difference - load<float>(ball + 8);
@@ -151,24 +159,20 @@ int32_t entry_type_eligible(uint32_t /*unused*/, uint32_t entry) {
         return false;
     };
     switch (type) {
-        case 4: case 5: case 12: case 25: case 69: case 10:
-            return 1;
-        case 11:
-            return in_list({110, 111}) ? 0 : 1;
-        case 8:
-            return in_list({48, 345, 346, 347, 348}) ? 0 : 1;
-        case 7:
-            return in_list({59, 60}) ? 1 : 0;
-        case 61:
-            return in_list({275, 282, 283, 284, 286, 882, 883, 884, 268, 269, 270}) ? 1 : 0;
-        case 62:
-            return id == 287 ? 1 : 0;
-        case 59:
-            return in_list({95, 96, 97, 98, 99, 100}) ? 1 : 0;
-        case 57:
-            return in_list({84, 85, 86}) ? 1 : 0;
-        default:
-            return 0;
+        case 4:
+        case 5:
+        case 12:
+        case 25:
+        case 69:
+        case 10: return 1;
+        case 11: return in_list({110, 111}) ? 0 : 1;
+        case 8: return in_list({48, 345, 346, 347, 348}) ? 0 : 1;
+        case 7: return in_list({59, 60}) ? 1 : 0;
+        case 61: return in_list({275, 282, 283, 284, 286, 882, 883, 884, 268, 269, 270}) ? 1 : 0;
+        case 62: return id == 287 ? 1 : 0;
+        case 59: return in_list({95, 96, 97, 98, 99, 100}) ? 1 : 0;
+        case 57: return in_list({84, 85, 86}) ? 1 : 0;
+        default: return 0;
     }
 }
 

@@ -123,7 +123,7 @@ int32_t tex_compute_format_descriptor(uint32_t descriptor, uint32_t width, uint3
     const auto palette_pixel_size = [] {
         const uint32_t config = load<uint32_t>(kGraphicsConfigPointer);
         return load<int32_t>(config + kConfigPixelMode) == static_cast<int32_t>(kPixelModeWide) ? kPixelSizeWide
-                                                                                               : kPixelSizeNarrow;
+                                                                                                : kPixelSizeNarrow;
     };
     const auto power_of_two_side = [](uint32_t side) {
         for (uint32_t size = 8; size <= 1024; size <<= 1)
@@ -143,8 +143,10 @@ int32_t tex_compute_format_descriptor(uint32_t descriptor, uint32_t width, uint3
         format.set_pixel_format(kPixelFormatPalette8);
     } else {
         format.set_pixel_size(kPixelSizeNarrow);
-        if (pixel < kPixelFormatCount) format.set_pixel_format(pixel << kPixelFormatShift);
-        else result = kUnsupported;
+        if (pixel < kPixelFormatCount)
+            format.set_pixel_format(pixel << kPixelFormatShift);
+        else
+            result = kUnsupported;
     }
     format.set_width(width);
     format.set_height(height);

@@ -34,7 +34,6 @@ void pack_option_flags() {
     mirror(kOption1, 0x02);
 }
 
-
 namespace {
 
 constexpr uint32_t kOptionHandle = 0x0C18A5B0;       // u32, set by option_set_handle

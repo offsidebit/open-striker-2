@@ -153,12 +153,12 @@ void gfx_set_clip_planes(float first, float second) {
     patch_b.set_second(b);
 }
 
-void gfx_set_mode_a(uint32_t mode) {
+void gfx_set_draw_source_mode_bits(uint32_t mode) {
     if (mode != kModeAAlternate) mode = 1;
     store<uint32_t>(kModeWordA, op_shad(mode, kModeAShift));
 }
 
-void gfx_set_mode_b(int32_t mode) {
+void gfx_set_draw_emit_sign(int32_t mode) {
     if (mode != kModeBAlternate) mode = 1;
     store<int32_t>(kModeWordB, mode);
 }
@@ -179,8 +179,8 @@ void gfx_tex_free_index(int32_t index) {
     store<uint32_t>(wordAddress, load<uint32_t>(wordAddress) & ~mask);
 }
 
-void gfx_set_line_state_a(float value) { store<float>(kLineStateA, value); }
-void gfx_set_line_state_b(float value) { store<float>(kLineStateB, value); }
+void gfx_set_line_segment_length(float value) { store<float>(kLineStateA, value); }
+void gfx_set_line_width(float value) { store<float>(kLineStateB, value); }
 
 // Intersects the segment `from`-`to` (points of x, y, depth) with the near plane and writes the clipped point.
 void gfx_clip_intersect_near(uint32_t from, uint32_t to, uint32_t out) {
@@ -276,12 +276,12 @@ VS2_GAME_FUNCTION(0x0C02B500, gfx_build_lut, game::gfx::gfx_build_lut)
 VS2_GAME_FUNCTION(0x0C02B690, gfx_set_active_ctx, game::gfx::gfx_set_active_ctx)
 VS2_GAME_FUNCTION(0x0C02B6F0, gfx_set_viewport_rect, game::gfx::gfx_set_viewport_rect)
 VS2_GAME_FUNCTION(0x0C02B800, gfx_set_clip_planes, game::gfx::gfx_set_clip_planes)
-VS2_GAME_FUNCTION(0x0C02BD80, gfx_set_mode_a, game::gfx::gfx_set_mode_a)
-VS2_GAME_FUNCTION(0x0C02BDB0, gfx_set_mode_b, game::gfx::gfx_set_mode_b)
+VS2_GAME_FUNCTION(0x0C02BD80, gfx_set_draw_source_mode_bits, game::gfx::gfx_set_draw_source_mode_bits)
+VS2_GAME_FUNCTION(0x0C02BDB0, gfx_set_draw_emit_sign, game::gfx::gfx_set_draw_emit_sign)
 VS2_GAME_FUNCTION(0x0C02C7F6, gfx_set_scale_inv, game::gfx::gfx_set_scale_inv)
 VS2_GAME_FUNCTION(0x0C02D32C, gfx_tex_free_index, game::gfx::gfx_tex_free_index)
-VS2_GAME_FUNCTION(0x0C02D3E0, gfx_set_line_state_a, game::gfx::gfx_set_line_state_a)
-VS2_GAME_FUNCTION(0x0C02D3F0, gfx_set_line_state_b, game::gfx::gfx_set_line_state_b)
+VS2_GAME_FUNCTION(0x0C02D3E0, gfx_set_line_segment_length, game::gfx::gfx_set_line_segment_length)
+VS2_GAME_FUNCTION(0x0C02D3F0, gfx_set_line_width, game::gfx::gfx_set_line_width)
 VS2_GAME_FUNCTION(0x0C02D770, gfx_clip_intersect_near, game::gfx::gfx_clip_intersect_near)
 VS2_GAME_FUNCTION(0x0C02D7B0, gfx_line_outcode, game::gfx::gfx_line_outcode)
 VS2_GAME_FUNCTION(0x0C02D870, gfx_clip_point_to_x_slope, game::gfx::gfx_clip_point_to_x_slope)

@@ -73,7 +73,8 @@ void player_request_pair_restart(uint32_t first_index, uint32_t second_index, Co
     constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144, kPlayerTeam = 3328, kPlayerSide = 12;
     constexpr uint32_t kTeamPointX = 512, kTeamPointZ = 516, kTeamAngle = 520, kTeamFlags = 480, kTeamSide = 500;
     constexpr uint32_t kRequest = 0x0C0B5A5A;
-    constexpr uint32_t kTableEdgeA = 0x0C139DE0, kTableEdgeB = 0x0C139D10, kTableInA = 0x0C1396E0, kTableInB = 0x0C139D50;
+    constexpr uint32_t kTableEdgeA = 0x0C139DE0, kTableEdgeB = 0x0C139D10, kTableInA = 0x0C1396E0,
+                       kTableInB = 0x0C139D50;
     constexpr uint32_t kParamEdge = 0, kParamIn = 14, kParamCount = 6;
     constexpr uint32_t kFlagsFirst = 290, kFlagsSecond = 354, kAngleTurn = 16384;
     constexpr uint32_t kFrameBytes = 40;  // six saved registers and 16 bytes of locals
@@ -126,7 +127,8 @@ void player_request_pair_restart(uint32_t first_index, uint32_t second_index, Co
     store<float>(smaller_team + kTeamPointZ, z);
     store<uint32_t>(smaller_team + kTeamAngle, kAngleTurn + angle);
     store<uint32_t>(smaller_team + kTeamFlags, load<uint32_t>(smaller_team + kTeamFlags) | kFlagsSecond);
-    store<uint32_t>(smaller_team + kTeamSide, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(larger + kPlayerSide))));
+    store<uint32_t>(smaller_team + kTeamSide,
+                    static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(larger + kPlayerSide))));
 }
 
 // Requests the canned ball action for a code 24..28 (0 for any other code, with no effect): the code's action table is

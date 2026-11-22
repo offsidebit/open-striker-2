@@ -65,14 +65,11 @@ int32_t phase_code(ContextPointer context) {
     constexpr int32_t kModulus = 6;
     const int32_t phase = load<int16_t>(MatchContext(context).match_state() + kPhaseOffset);
     switch (phase) {
-    case 7: case 8:
-        return load<int8_t>(kStats + kByteA);
-    case 12:
-        return load<int8_t>(kStats + kByteB);
-    case 4:
-        return 0;
-    default:
-        break;
+        case 7:
+        case 8: return load<int8_t>(kStats + kByteA);
+        case 12: return load<int8_t>(kStats + kByteB);
+        case 4: return 0;
+        default: break;
     }
     // The game's integer remainder helper: quotient and product through floats.
     const uint32_t quotient = op_ftrc(static_cast<float>(phase) / static_cast<float>(kModulus));
@@ -367,11 +364,11 @@ VS2_GAME_FUNCTION(0x0C0C74AE, match_mode_jump_session_end, game::match::mode_jum
 VS2_GAME_FUNCTION(0x0C0BE382, match_mode_jump_intro, game::match::mode_jump_intro)
 VS2_GAME_FUNCTION(0x0C0BEE46, match_mode_jump_kickoff, game::match::mode_jump_kickoff)
 VS2_GAME_FUNCTION(0x0C0C0DBC, match_mode_jump_goal, game::match::mode_jump_goal)
-VS2_GAME_FUNCTION(0x0C0BFAA4, match_mode_jump_sequence_a, game::match::mode_jump_sequence_a)
-VS2_GAME_FUNCTION(0x0C0BFC0E, match_mode_jump_sequence_b, game::match::mode_jump_sequence_b)
-VS2_GAME_FUNCTION(0x0C0BFDCE, match_mode_jump_sequence_c, game::match::mode_jump_sequence_c)
-VS2_GAME_FUNCTION(0x0C0C000A, match_mode_jump_sequence_e, game::match::mode_jump_sequence_e)
-VS2_GAME_FUNCTION(0x0C0C06D4, match_mode_jump_sequence_d, game::match::mode_jump_sequence_d)
+VS2_GAME_FUNCTION(0x0C0BFAA4, match_mode_jump_phase3, game::match::mode_jump_sequence_a)
+VS2_GAME_FUNCTION(0x0C0BFC0E, match_mode_jump_phase4, game::match::mode_jump_sequence_b)
+VS2_GAME_FUNCTION(0x0C0BFDCE, match_mode_jump_phase5, game::match::mode_jump_sequence_c)
+VS2_GAME_FUNCTION(0x0C0C000A, match_mode_jump_phase6_pair_decision, game::match::mode_jump_sequence_e)
+VS2_GAME_FUNCTION(0x0C0C06D4, match_mode_jump_phase7, game::match::mode_jump_sequence_d)
 VS2_GAME_FUNCTION(0x0C0BF41C, match_call_action_code_1, game::match::call_action_code_1)
 VS2_GAME_FUNCTION(0x0C107748, hud_reset_slot_4, game::match::reset_hud_slot_4)
 VS2_GAME_FUNCTION(0x0C10874E, hud_reset_slot_4_alias, game::match::reset_hud_slot_4)

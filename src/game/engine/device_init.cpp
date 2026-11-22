@@ -76,12 +76,12 @@ public:
 void store_language_byte(uint32_t language) {
     const SavedConfig config(kSaveBase);
     switch (language) {
-    case 0: config.set_language_byte(0); break;
-    case 1: config.set_language_byte(1); break;
-    case 2: config.set_language_byte(3); break;
-    case 3: config.set_language_byte(2); break;
-    case 4: config.set_language_byte(4); break;
-    default: break;
+        case 0: config.set_language_byte(0); break;
+        case 1: config.set_language_byte(1); break;
+        case 2: config.set_language_byte(3); break;
+        case 3: config.set_language_byte(2); break;
+        case 4: config.set_language_byte(4); break;
+        default: break;
     }
 }
 
@@ -89,8 +89,7 @@ void store_language_byte(uint32_t language) {
 void apply_masks(uint32_t port, bool default_layout) {
     GuestFrame argument(4);
     store<uint32_t>(argument[0], default_layout ? kMaskStackLayoutA : kMaskStackLayoutB);
-    call_game<void>(kApplyMasks, port, kMaskArg1, kMaskArg2,
-                    default_layout ? kMaskArgLayoutA : kMaskArgLayoutB);
+    call_game<void>(kApplyMasks, port, kMaskArg1, kMaskArg2, default_layout ? kMaskArgLayoutA : kMaskArgLayoutB);
 }
 
 }  // namespace

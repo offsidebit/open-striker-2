@@ -45,8 +45,8 @@ bool test_member(ContextPointer context, uint32_t asker, int32_t index, const Co
     const uint32_t magnitude = static_cast<uint16_t>(difference >= 0 ? difference : -difference);
     if (static_cast<int32_t>(magnitude) >= static_cast<int32_t>(kQuarterTurn)) return false;
 
-    const float offset = math::fsca_sin_cos(static_cast<uint32_t>(difference) & 0xFFFF).sin *
-                         load<float>(linked + kDistance);
+    const float offset =
+        math::fsca_sin_cos(static_cast<uint32_t>(difference) & 0xFFFF).sin * load<float>(linked + kDistance);
     if (offset > cone.max_offset) return false;
     return true;
 }
@@ -115,8 +115,8 @@ int32_t team_nearest_member_excluding(ContextPointer context, uint32_t team, int
     const auto player = [&](int32_t index) {
         return load<uint32_t>(context.address + kPlayerTable + 4 * static_cast<uint32_t>(index));
     };
-    const int32_t start = static_cast<int32_t>(static_cast<uint32_t>(startOffset) +
-                                               load<uint32_t>(record + kStartMember));
+    const int32_t start =
+        static_cast<int32_t>(static_cast<uint32_t>(startOffset) + load<uint32_t>(record + kStartMember));
     const int32_t last = load<int32_t>(record + kLastMember);
     float best = kFarAway;
     int32_t nearest = kNone;

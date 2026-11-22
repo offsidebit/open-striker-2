@@ -66,8 +66,7 @@ int32_t entry_code_fits_zone(uint32_t player, uint32_t other, ContextPointer con
         case 63:
             if (!(across() > kLimit42)) return 0;
             return kNarrow10 > along() ? 1 : 0;
-        case 123:
-            return across() > kLimit39 ? 1 : 0;
+        case 123: return across() > kLimit39 ? 1 : 0;
         case 64:
         case 127:
             if (!(across() > kLimit39)) return 0;
@@ -89,8 +88,7 @@ int32_t entry_code_fits_zone(uint32_t player, uint32_t other, ContextPointer con
             if (load<uint8_t>(world + kWorldOverride) != 0) return 1;
             if (!(kNarrow9 > along())) return 1;
             return across() > kLimit43 ? 0 : 1;
-        default:
-            return 1;
+        default: return 1;
     }
 }
 

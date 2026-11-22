@@ -13,7 +13,9 @@ constexpr uint32_t kPositionX = 0x470, kPositionZ = 0x478;  // floats of the obj
 
 int32_t sign_of(int32_t value) { return value >= 0 ? 1 : -1; }
 
-uint16_t abs_low16(int32_t value) { return static_cast<uint16_t>(value >= 0 ? value : 0u - static_cast<uint32_t>(value)); }
+uint16_t abs_low16(int32_t value) {
+    return static_cast<uint16_t>(value >= 0 ? value : 0u - static_cast<uint32_t>(value));
+}
 
 }  // namespace
 
@@ -92,8 +94,8 @@ void player_update_facing_latch(uint32_t player, ContextPointer context) {
         if (static_cast<uint8_t>(load<int8_t>(link + kLinkFlag)) == 1) return latch_facing();
     }
     const int32_t a = static_cast<int16_t>(load<uint32_t>(player + kTarget) - static_cast<uint32_t>(facing));
-    const int32_t b = static_cast<int16_t>(static_cast<uint32_t>(load<int16_t>(player + kSecond)) -
-                                           static_cast<uint32_t>(facing));
+    const int32_t b =
+        static_cast<int16_t>(static_cast<uint32_t>(load<int16_t>(player + kSecond)) - static_cast<uint32_t>(facing));
     if (load<uint32_t>(ctx.state() + kStateSwitch) == 1) return latch_facing();
     if (static_cast<uint8_t>(load<int8_t>(load<uint32_t>(context.address + kObjectPointer) + kObjectFlag)) == 1) {
         return latch_facing();

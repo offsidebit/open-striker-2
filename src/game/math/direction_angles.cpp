@@ -10,8 +10,7 @@ namespace vs2::game::math {
 // difference second - first (but see dz below), stores the pitch angle(d.y, |d.xz|) and the heading angle(d.x, d.z) -
 // both from the context's angle routine (context word 0), sign-extended from 16 bits - and 0 in the third output.
 // The horizontal length is fipr's dot product of (d.x, 0, d.z, 0) with itself.
-void direction_angles(ContextPointer context, uint32_t pair, uint32_t outPitch, uint32_t outHeading,
-                      uint32_t outZero) {
+void direction_angles(ContextPointer context, uint32_t pair, uint32_t outPitch, uint32_t outHeading, uint32_t outZero) {
     constexpr uint32_t kSecond = 24;
     const float dx = load_float(pair + kSecond) - load_float(pair);
     // The original takes the second point's x (+24), not its z (+32), for the z difference - a quirk of the game's

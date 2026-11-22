@@ -115,8 +115,8 @@ int32_t load_group_entry(uint32_t group, uint32_t entry) {
         const auto bind = [&]() {
             const uint32_t extra = load<uint32_t>(record + kEntryExtra) != 0 ? record + kEntryExtraData : 0u;
             const uint32_t index = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kEntryIndex)));
-            return static_cast<int32_t>(call_game<uint32_t>(
-                kBindIndex, index, load<uint32_t>(record + kEntryOffset), load<uint32_t>(kBindBase), extra));
+            return static_cast<int32_t>(call_game<uint32_t>(kBindIndex, index, load<uint32_t>(record + kEntryOffset),
+                                                            load<uint32_t>(kBindBase), extra));
         };
         result = bind();
         if (result < 0) {
@@ -139,8 +139,8 @@ int32_t load_language_pack() {
     int32_t loaded;
     {
         GuestFrame frame(4);
-        loaded = static_cast<int32_t>(call_game<uint32_t>(kAssetLoad, load<uint32_t>(kLangPackFile + kLangPackFileOffset),
-                                                          load<uint32_t>(kLoadBufferWord)));
+        loaded = static_cast<int32_t>(call_game<uint32_t>(
+            kAssetLoad, load<uint32_t>(kLangPackFile + kLangPackFileOffset), load<uint32_t>(kLoadBufferWord)));
         if (loaded < 0) return loaded;
     }
     uint32_t entry;

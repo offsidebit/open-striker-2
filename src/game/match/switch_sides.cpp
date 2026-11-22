@@ -137,8 +137,8 @@ void match_switch_sides(ContextPointer context) {
                 const int32_t again = 1 - load<int8_t>(sides() + kSidesCurrent);
                 const uint32_t team =
                     load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(again));
-                const uint32_t player = load<uint32_t>(context.address + kContextPlayers +
-                                                       4 * load<uint32_t>(team + kTeamLeaderIndex));
+                const uint32_t player =
+                    load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(team + kTeamLeaderIndex));
                 call_game<void>(kFollowUp, player);
             }
         }

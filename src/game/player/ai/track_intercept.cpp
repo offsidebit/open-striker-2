@@ -155,8 +155,8 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
     const auto reach_test = [&](int32_t candidate, float& distSquared, float& reachSquaredValue) {
         call_game<void>(kTrackPosFunction, track, static_cast<uint32_t>(candidate), frame[kLocalPointX],
                         frame[kLocalPointZ]);
-        distSquared = distance_squared(playerX, playerZ, load<float>(frame[kLocalPointX]),
-                                       load<float>(frame[kLocalPointZ]));
+        distSquared =
+            distance_squared(playerX, playerZ, load<float>(frame[kLocalPointX]), load<float>(frame[kLocalPointZ]));
         reachSquaredValue = reach_squared(speed, candidate - lead + 1);
     };
     float distSquared = 0.0f, reachSquaredValue = 0.0f;

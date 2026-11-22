@@ -47,8 +47,8 @@ void shot_choose_aim(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeam));
     store<uint32_t>(frame[kLocalAi], load<uint32_t>(player + kPlayerAi));
     const uint32_t otherTeam = ctx.team(load<int8_t>(player + kPlayerOtherTeam));
-    const uint32_t keeper = load<uint32_t>(context.address + kContextPlayers +
-                                           4 * load<uint32_t>(otherTeam + kTeamFirstListed));
+    const uint32_t keeper =
+        load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(otherTeam + kTeamFirstListed));
     auto angle_to = [&](float dx, float dz) {
         const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
         return static_cast<uint32_t>(static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz)));
@@ -140,23 +140,23 @@ int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPoint
     constexpr uint32_t kFrameBytes = 32;  // r9..r13, fr15, pr and the limit
     constexpr uint32_t kLocalLimit = 0;
     constexpr uint32_t kKindMasks = 0x0C16E848;  // byte per kind: allowed cells
-    constexpr uint32_t kAimCodes = 0x0C16E810;   // 8 bytes per kind: aim code per cell
+    constexpr uint32_t kAimCodes = 0x0C16E810;  // 8 bytes per kind: aim code per cell
     constexpr uint32_t kKindNoLookup = 6;
-    const float kNearPost = float_from_bits(0x3E69A2C6);       // 0.22816
-    const float kFarPost = float_from_bits(0x3E469727);        // 0.193936
-    const float kInsidePost = float_from_bits(0x3DE9A2C6);     // 0.11408
-    const float kAreaEdge = float_from_bits(0x421047AE);       // 36.07
-    const float kWideX = float_from_bits(0x41F88F5C);          // 31.07
-    const float kMiddleX = float_from_bits(0x417BFFFF);        // 15.749999
-    const float kWideZ = float_from_bits(0x41119999);          // 9.1
-    const float kPostLine = float_from_bits(0x4054562D);       // 3.31776
+    const float kNearPost = float_from_bits(0x3E69A2C6);  // 0.22816
+    const float kFarPost = float_from_bits(0x3E469727);  // 0.193936
+    const float kInsidePost = float_from_bits(0x3DE9A2C6);  // 0.11408
+    const float kAreaEdge = float_from_bits(0x421047AE);  // 36.07
+    const float kWideX = float_from_bits(0x41F88F5C);  // 31.07
+    const float kMiddleX = float_from_bits(0x417BFFFF);  // 15.749999
+    const float kWideZ = float_from_bits(0x41119999);  // 9.1
+    const float kPostLine = float_from_bits(0x4054562D);  // 3.31776
     const float kPostLineInner = float_from_bits(0x40478960);  // 3.11776
-    const float kBoxX = float_from_bits(0x422447AE);           // 41.07
-    const float kGoalX = float_from_bits(0x423E3D70);          // 47.56
+    const float kBoxX = float_from_bits(0x422447AE);  // 41.07
+    const float kGoalX = float_from_bits(0x423E3D70);  // 47.56
     const float kHalfGoalWidth = float_from_bits(0x406A3D70);  // 3.66
-    const float kFixedA = float_from_bits(0x3E999999);         // 0.3
-    const float kFixedB = float_from_bits(0x3ECCCCCC);         // 0.4
-    const float kFixedC = float_from_bits(0x3EE66666);         // 0.45
+    const float kFixedA = float_from_bits(0x3E999999);  // 0.3
+    const float kFixedB = float_from_bits(0x3ECCCCCC);  // 0.4
+    const float kFixedC = float_from_bits(0x3EE66666);  // 0.45
 
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(load<int8_t>(player + kAimPlayerTeam));
@@ -166,8 +166,8 @@ int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPoint
                                         frame[kLocalLimit]);
     if ((cell & 0xFF) == 0) return 0;
     if (kindIndex != kKindNoLookup) {
-        const uint32_t relative = load<uint32_t>(frame[kLocalLimit]) -
-                                  static_cast<uint32_t>(load<int16_t>(team + kAimTeamHeading));
+        const uint32_t relative =
+            load<uint32_t>(frame[kLocalLimit]) - static_cast<uint32_t>(load<int16_t>(team + kAimTeamHeading));
         cell = call_game<uint32_t>(kCellLookupValue, static_cast<int32_t>(static_cast<int16_t>(relative)));
     }
     const uint32_t entry = (cell - 1) & 0xFF;  // cells 1..8 are entries 0..7
@@ -178,27 +178,31 @@ int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPoint
     const auto abs_z = [player] { return std::fabs(load<float>(player + kAimPlayerZ)); };
     float offset;
     switch (kindIndex) {
-    case 5:
-        offset = kNearPost;
-        break;
-    case 0: {
-        const float x = abs_x();
-        if (x > kAreaEdge) offset = kFarPost;
-        else if (x > kWideX) offset = kNearPost;
-        else if (!(abs_x() > kMiddleX)) offset = kNearPost;
-        else if (kWideZ > abs_z()) offset = -kInsidePost;
-        else offset = -kNearPost;
-        break;
-    }
-    case 1:
-    case 2:
-        if (!(kWideZ > abs_z())) offset = -kInsidePost;
-        else if (abs_x() > kAreaEdge) offset = kInsidePost;
-        else offset = 0.0f;
-        break;
-    default:
-        offset = 0.0f;
-        break;
+        case 5: offset = kNearPost; break;
+        case 0: {
+            const float x = abs_x();
+            if (x > kAreaEdge)
+                offset = kFarPost;
+            else if (x > kWideX)
+                offset = kNearPost;
+            else if (!(abs_x() > kMiddleX))
+                offset = kNearPost;
+            else if (kWideZ > abs_z())
+                offset = -kInsidePost;
+            else
+                offset = -kNearPost;
+            break;
+        }
+        case 1:
+        case 2:
+            if (!(kWideZ > abs_z()))
+                offset = -kInsidePost;
+            else if (abs_x() > kAreaEdge)
+                offset = kInsidePost;
+            else
+                offset = 0.0f;
+            break;
+        default: offset = 0.0f; break;
     }
 
     const float secondPost = load<float>(team + kAimTeamSecondPost);
@@ -216,45 +220,47 @@ int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPoint
     };
 
     switch (load<uint8_t>(kAimCodes + 8 * kindIndex + entry)) {
-    case 1:
-        store<float>(out, side_byte() != 0 ? secondAim : abs_x() > kBoxX ? firstAim : secondAim);
-        break;
-    case 2:
-        store<float>(out, side_byte() != 1 ? firstAim : !(abs_x() > kBoxX) ? firstAim : secondAim);
-        break;
-    case 5:
-        store<float>(out, firstAim);
-        break;
-    case 6:
-        store<float>(out, secondAim);
-        break;
-    case 7: {
-        float aim;
-        if (side_byte() != 0) aim = secondAim;
-        else if (abs_x() > kGoalX) aim = firstAim;
-        else if (!(abs_z() > kHalfGoalWidth)) aim = secondAim;
-        else if (!(abs_x() > kBoxX)) aim = secondAim;
-        else aim = firstAim;
-        store<float>(out, aim);
-        break;
-    }
-    case 8: {
-        float aim;
-        if (side_byte() != 1) aim = firstAim;
-        else if (abs_x() > kGoalX) aim = secondAim;
-        else if (!(abs_z() > kHalfGoalWidth)) aim = firstAim;
-        else if (!(abs_x() > kBoxX)) aim = firstAim;
-        else aim = secondAim;
-        store<float>(out, aim);
-        break;
-    }
-    case 9: store<float>(out, kFixedA); break;
-    case 10: store<float>(out, kFixedB); break;
-    case 11: store<float>(out, kFixedC); break;
-    case 13: store<float>(out, post_side(kAimTeamSecondPost)); break;
-    case 12: store<float>(out, post_side(kAimTeamFirstPost)); break;
-    case 14: store<float>(out, 0.0f); break;
-    default: break;
+        case 1: store<float>(out, side_byte() != 0 ? secondAim : abs_x() > kBoxX ? firstAim : secondAim); break;
+        case 2: store<float>(out, side_byte() != 1 ? firstAim : !(abs_x() > kBoxX) ? firstAim : secondAim); break;
+        case 5: store<float>(out, firstAim); break;
+        case 6: store<float>(out, secondAim); break;
+        case 7: {
+            float aim;
+            if (side_byte() != 0)
+                aim = secondAim;
+            else if (abs_x() > kGoalX)
+                aim = firstAim;
+            else if (!(abs_z() > kHalfGoalWidth))
+                aim = secondAim;
+            else if (!(abs_x() > kBoxX))
+                aim = secondAim;
+            else
+                aim = firstAim;
+            store<float>(out, aim);
+            break;
+        }
+        case 8: {
+            float aim;
+            if (side_byte() != 1)
+                aim = firstAim;
+            else if (abs_x() > kGoalX)
+                aim = secondAim;
+            else if (!(abs_z() > kHalfGoalWidth))
+                aim = firstAim;
+            else if (!(abs_x() > kBoxX))
+                aim = firstAim;
+            else
+                aim = secondAim;
+            store<float>(out, aim);
+            break;
+        }
+        case 9: store<float>(out, kFixedA); break;
+        case 10: store<float>(out, kFixedB); break;
+        case 11: store<float>(out, kFixedC); break;
+        case 13: store<float>(out, post_side(kAimTeamSecondPost)); break;
+        case 12: store<float>(out, post_side(kAimTeamFirstPost)); break;
+        case 14: store<float>(out, 0.0f); break;
+        default: break;
     }
     return 1;
 }
@@ -270,28 +276,28 @@ int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPoint
 void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 52;  // r9..r13, fr14, fr15, pr and 20 bytes of locals
     constexpr uint32_t kLocalAim = 0;
-    constexpr uint32_t kAiTarget = 632;   // word: a record whose word +136 is an angle
+    constexpr uint32_t kAiTarget = 632;  // word: a record whose word +136 is an angle
     constexpr uint32_t kTargetAngle = 136;
-    constexpr uint32_t kAiMirror = 849;   // s8
+    constexpr uint32_t kAiMirror = 849;  // s8
     constexpr uint32_t kAiHeading = 680, kAiFacing = 640, kAiReference = 244;  // s16
     constexpr uint32_t kWorldFlag = 14680;  // s8
     constexpr uint32_t kKindInside = 0, kKindLeft = 1, kKindRight = 2, kKindTurnLeft = 3, kKindTurnRight = 4;
     constexpr uint32_t kKindFlagged = 5;
     constexpr uint32_t kTurnNarrow = 5461, kTurnWide = 7281;
-    const float kDrift = float_from_bits(0x3E4CCCCC);         // 0.2
+    const float kDrift = float_from_bits(0x3E4CCCCC);  // 0.2
     const float kStraightReach = 68.0f;
     const float kNearDepth = 12.0f;
-    const float kDepthStart = float_from_bits(0x41A88F5C);    // 21.07
+    const float kDepthStart = float_from_bits(0x41A88F5C);  // 21.07
     const float kDepthStartNeg = float_from_bits(0xC1A88F5C);  // -21.07
     const float kDepthRise = 22.0f;
-    const float kDepthRange = float_from_bits(0x41FB70A4);    // 31.43
-    const float kPostOffset = float_from_bits(0x40723D70);    // 3.785
-    const float kCloseZ = float_from_bits(0x401C28F5);        // 2.44
-    const float kPostZ = float_from_bits(0x4054562D);         // 3.31776
-    const float kScaleClose = float_from_bits(0x3F733333);    // 0.95
-    const float kScaleFar = float_from_bits(0x3F866666);      // 1.05
-    const float kScaleAway = float_from_bits(0x3F8CCCCC);     // 1.1
-    const float kClampZ = float_from_bits(0x404122F9);        // 3.01776
+    const float kDepthRange = float_from_bits(0x41FB70A4);  // 31.43
+    const float kPostOffset = float_from_bits(0x40723D70);  // 3.785
+    const float kCloseZ = float_from_bits(0x401C28F5);  // 2.44
+    const float kPostZ = float_from_bits(0x4054562D);  // 3.31776
+    const float kScaleClose = float_from_bits(0x3F733333);  // 0.95
+    const float kScaleFar = float_from_bits(0x3F866666);  // 1.05
+    const float kScaleAway = float_from_bits(0x3F8CCCCC);  // 1.1
+    const float kClampZ = float_from_bits(0x404122F9);  // 3.01776
     const float kClampZNeg = float_from_bits(0xC04122F9);
 
     const MatchContext ctx(context);
@@ -307,8 +313,7 @@ void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
     const auto set_aim = [record](float value) { store<float>(record + kAimRecord, value); };
     // Takes off the drift for the facing relative to the halfword at `reference`.
     const auto take_drift = [&](uint32_t reference) {
-        const int32_t relative =
-            static_cast<int16_t>(load<int16_t>(ai + kAiFacing) - load<int16_t>(reference));
+        const int32_t relative = static_cast<int16_t>(load<int16_t>(ai + kAiFacing) - load<int16_t>(reference));
         const float scaled = load<float>(team + kAimTeamDirection) * kDrift;
         const float sine = math::fsca_sin_cos(static_cast<uint16_t>(relative)).sin;
         set_aim(aim() + -(sine * scaled));
@@ -337,7 +342,8 @@ void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
     if (slope == 0.0f) {
         const int32_t relative =
             static_cast<int16_t>(angle - static_cast<uint32_t>(load<int16_t>(team + kAimTeamHeading)));
-        const float post = relative >= 0 ? load<float>(team + kAimTeamFirstPost) : load<float>(team + kAimTeamSecondPost);
+        const float post =
+            relative >= 0 ? load<float>(team + kAimTeamFirstPost) : load<float>(team + kAimTeamSecondPost);
         set_aim(post * kStraightReach);
     } else {
         const float run = load<float>(record + kAimRecordTarget) - load<float>(player + kAimPlayerX);
@@ -352,8 +358,7 @@ void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
     }
     set_aim(aim() * (kPostOffset / (depth + kPostOffset)));
 
-    const int32_t turn =
-        static_cast<int16_t>(load<int16_t>(ai + kAiFacing) - load<int16_t>(team + kAimTeamHeading));
+    const int32_t turn = static_cast<int16_t>(load<int16_t>(ai + kAiFacing) - load<int16_t>(team + kAimTeamHeading));
     const uint32_t turnSize = static_cast<uint16_t>(turn < 0 ? -turn : turn);
     if (kPostOffset > std::fabs(aim())) {
         const uint32_t kind = !(turnSize >= kTurnNarrow) ? kKindInside : turn >= 0 ? kKindLeft : kKindRight;
@@ -363,10 +368,14 @@ void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
         float factor;
         const bool towardsCentre = (turn < 0 && load<float>(player + kAimPlayerZ) > 0.0f) ||
                                    (turn > 0 && 0.0f > load<float>(player + kAimPlayerZ));
-        if (!towardsCentre) factor = kScaleAway;
-        else if (kCloseZ > std::fabs(load<float>(player + kAimPlayerZ))) factor = kScaleClose;
-        else if (kPostZ > std::fabs(load<float>(player + kAimPlayerZ))) factor = 1.0f;
-        else factor = kScaleFar;
+        if (!towardsCentre)
+            factor = kScaleAway;
+        else if (kCloseZ > std::fabs(load<float>(player + kAimPlayerZ)))
+            factor = kScaleClose;
+        else if (kPostZ > std::fabs(load<float>(player + kAimPlayerZ)))
+            factor = 1.0f;
+        else
+            factor = kScaleFar;
         if (turnSize > kTurnWide && post_aim(turn >= 0 ? kKindTurnLeft : kKindTurnRight)) {
             factor = load<float>(frame[kLocalAim]);
         }

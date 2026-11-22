@@ -219,19 +219,19 @@ void emit_line_quad(uint32_t destination, uint32_t p, uint32_t q, uint32_t value
 
 }  // namespace
 
-void ta_emit_line_seg_a(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
+void ta_emit_line_seg_whole(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
     emit_line_quad(destination, p, q, valueAddress, a, b, true, true);
 }
 
-void ta_emit_line_seg_b(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
+void ta_emit_line_seg_last_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
     emit_line_quad(destination, p, q, valueAddress, a, b, true, false);
 }
 
-void ta_emit_line_seg_c(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
+void ta_emit_line_seg_middle_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
     emit_line_quad(destination, p, q, valueAddress, a, b, false, false);
 }
 
-void ta_emit_line_seg_d(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
+void ta_emit_line_seg_first_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
     emit_line_quad(destination, p, q, valueAddress, a, b, false, true);
 }
 
@@ -301,7 +301,7 @@ void sprite_layer_set_offset(int32_t index, float x, float y) {
 // Layer index in 8 bits and a signed 16-bit position pair.
 void gfx_set_slot_position(uint32_t index, int32_t x, int32_t y) {
     sprite_layer_set_offset(index & 0xFF, static_cast<float>(static_cast<int16_t>(x)),
-                              static_cast<float>(static_cast<int16_t>(y)));
+                            static_cast<float>(static_cast<int16_t>(y)));
 }
 
 // Clips the segment (a, b) against the near plane at the shared near distance (z at +8 of each point), moving the
@@ -347,7 +347,7 @@ void effect_draw_model(uint32_t effect) {
 // bit 7 the palette. Each bit is cleared as it is handled.
 void gfx_apply_dirty_render_state() {
     GuestFrame frame(8);  // saved r13 and pr
-        constexpr uint32_t kDirtyFog = 0x01, kDirtyDefaults = 0x02, kDirtyPalette = 0x80;
+    constexpr uint32_t kDirtyFog = 0x01, kDirtyDefaults = 0x02, kDirtyPalette = 0x80;
     constexpr uint32_t kFloatPack = 0x0C028160, kApplyFogDensity = 0x0C028140, kSetFogTable = 0x0C028150;
     constexpr uint32_t kApplyFogColor = 0x0C028100, kApplyDefaults = 0x0C025C90, kPalFlush = 0x0C025880;
     constexpr uint32_t kOpaqueAlpha = 0xFF000000;
@@ -429,10 +429,10 @@ VS2_GAME_FUNCTION(0x0C122638, sprite_layer_get_scale, game::gfx::sprite_layer_ge
 VS2_GAME_FUNCTION(0x0C114DA6, gfx_set_color_u8x3, game::gfx::gfx_set_color_u8x3)
 VS2_GAME_FUNCTION(0x0C023004, ta_check_idle, game::gfx::ta_check_idle)
 VS2_GAME_FUNCTION(0x0C02DAF0, ta_write_strip_vertex, game::gfx::ta_write_strip_vertex)
-VS2_GAME_FUNCTION(0x0C02DB70, ta_emit_line_seg_a, game::gfx::ta_emit_line_seg_a)
-VS2_GAME_FUNCTION(0x0C02DC00, ta_emit_line_seg_b, game::gfx::ta_emit_line_seg_b)
-VS2_GAME_FUNCTION(0x0C02DC80, ta_emit_line_seg_c, game::gfx::ta_emit_line_seg_c)
-VS2_GAME_FUNCTION(0x0C02DD00, ta_emit_line_seg_d, game::gfx::ta_emit_line_seg_d)
+VS2_GAME_FUNCTION(0x0C02DB70, ta_emit_line_seg_whole, game::gfx::ta_emit_line_seg_whole)
+VS2_GAME_FUNCTION(0x0C02DC00, ta_emit_line_seg_last_piece, game::gfx::ta_emit_line_seg_last_piece)
+VS2_GAME_FUNCTION(0x0C02DC80, ta_emit_line_seg_middle_piece, game::gfx::ta_emit_line_seg_middle_piece)
+VS2_GAME_FUNCTION(0x0C02DD00, ta_emit_line_seg_first_piece, game::gfx::ta_emit_line_seg_first_piece)
 VS2_GAME_FUNCTION(0x0C0CB164, effect_fade_slot, game::gfx::effect_fade_slot)
 VS2_GAME_FUNCTION(0x0C122C3C, sprite_layer_clear_flag0_all, game::gfx::sprite_layer_clear_flag0_all)
 VS2_GAME_FUNCTION(0x0C122CC0, sprite_layer_clear_flags_all, game::gfx::sprite_layer_clear_flags_all)

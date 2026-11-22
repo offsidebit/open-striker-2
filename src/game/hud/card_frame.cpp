@@ -21,7 +21,7 @@ namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kSpriteAlloc = 0x0C122798;     // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
-constexpr uint32_t kScreenOriginY = 0x0C12251A;   // engine_word_0c362308_get()
+constexpr uint32_t kScreenOriginY = 0x0C12251A;   // gd_status_second_word_get()
 constexpr uint32_t kLayout = 0x0C1A2A98;
 constexpr uint32_t kColumnEntry = kLayout + 12156;   // entry 2026 (frame 18410): a column's width
 constexpr uint32_t kRowEntry = kLayout + 12192;      // entry 2032 (frame 18416): the top row's height

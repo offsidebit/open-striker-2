@@ -12,24 +12,24 @@ namespace {
 constexpr uint32_t kResetSlotRecord = 0x0C0AD772;     // ai_reset_slot_record(record)
 constexpr uint32_t kSetupMain = 0x0C0AEA2C;           // ball_action_setup_main(record, player) -> word for +136
 constexpr uint32_t kActionHeading = 0x0C0B0D3A;       // ball_action_heading(record, player)
-constexpr uint32_t kStartMotionRow = 0x0C0B145A;      // player_start_motion_row(record, player) -> 1 after a follow-up
-constexpr uint32_t kPassScan = 0x0C0B436E;            // ball_pass_scan(record, player)
-constexpr uint32_t kClampHeading = 0x0C0B22A2;        // ball_clamp_heading_to_window(record, player)
-constexpr uint32_t kSelectFallback = 0x0C0B22E2;      // ball_entry_select_player_fallback(record, player)
-constexpr uint32_t kTargetUpdate = 0x0C0B4EC0;        // ball_entry_target_update(record, player)
-constexpr uint32_t kDistanceSwap = 0x0C0B1578;        // ball_entry_distance_action_swap(record)
-constexpr uint32_t kBoostSpeed = 0x0C0B16A6;          // ball_boost_entry_speed(record, player)
-constexpr uint32_t kAdvanceMotion = 0x0C0B1110;       // player_advance_motion(record, player)
-constexpr uint32_t kEvaluateMotion = 0x0C0B12B2;      // player_evaluate_motion(record, forced)
-constexpr uint32_t kAimEntryPoint = 0x0C0B19A4;       // ball_aim_entry_point(record) -> 1 for a curved code-6 aim
-constexpr uint32_t kLimitTargetPoint = 0x0C0C8F74;    // player_limit_target_point(ai, entry, &z, mode)
-constexpr uint32_t kValidBallTarget = 0x0C0B1F12;     // player_is_valid_ball_target(record, player) -> 0/1
-constexpr uint32_t kTakeBallShortCut = 0x0C0B1FB0;    // ball_action_set_launch_vector(record, player)
-constexpr uint32_t kCountLaneSettled = 0x0C0B1C30;    // player_count_lane_settled(record, player)
-constexpr uint32_t kClassifyPoint = 0x0C100564;       // player_classify_point(team, x, z) -> flag
-constexpr uint32_t kResetAfterTake = 0x0C0B1CCC;      // player_reset_ball_after_take(record, player)
-constexpr uint32_t kModeAllowedBits = 0x0C113202;     // player_mode_allowed_bits(bit) -> non-zero when allowed
-constexpr uint32_t kEntrySideCode = 0x0C0AD9C8;       // ball_entry_side_code(mode, target s8, actor s8) -> code
+constexpr uint32_t kStartMotionRow = 0x0C0B145A;  // player_start_motion_row(record, player) -> 1 after a follow-up
+constexpr uint32_t kPassScan = 0x0C0B436E;  // ball_pass_scan(record, player)
+constexpr uint32_t kClampHeading = 0x0C0B22A2;  // ball_clamp_heading_to_window(record, player)
+constexpr uint32_t kSelectFallback = 0x0C0B22E2;  // ball_entry_select_player_fallback(record, player)
+constexpr uint32_t kTargetUpdate = 0x0C0B4EC0;  // ball_entry_target_update(record, player)
+constexpr uint32_t kDistanceSwap = 0x0C0B1578;  // ball_entry_distance_action_swap(record)
+constexpr uint32_t kBoostSpeed = 0x0C0B16A6;  // ball_boost_entry_speed(record, player)
+constexpr uint32_t kAdvanceMotion = 0x0C0B1110;  // player_advance_motion(record, player)
+constexpr uint32_t kEvaluateMotion = 0x0C0B12B2;  // player_evaluate_motion(record, forced)
+constexpr uint32_t kAimEntryPoint = 0x0C0B19A4;  // ball_aim_entry_point(record) -> 1 for a curved code-6 aim
+constexpr uint32_t kLimitTargetPoint = 0x0C0C8F74;  // player_limit_target_point(ai, entry, &z, mode)
+constexpr uint32_t kValidBallTarget = 0x0C0B1F12;  // player_is_valid_ball_target(record, player) -> 0/1
+constexpr uint32_t kTakeBallShortCut = 0x0C0B1FB0;  // ball_action_set_launch_vector(record, player)
+constexpr uint32_t kCountLaneSettled = 0x0C0B1C30;  // player_count_lane_settled(record, player)
+constexpr uint32_t kClassifyPoint = 0x0C100564;  // player_classify_point(team, x, z) -> flag
+constexpr uint32_t kResetAfterTake = 0x0C0B1CCC;  // player_reset_ball_after_take(record, player)
+constexpr uint32_t kModeAllowedBits = 0x0C113202;  // player_mode_allowed_bits(bit) -> non-zero when allowed
+constexpr uint32_t kEntrySideCode = 0x0C0AD9C8;  // ball_entry_side_code(mode, target s8, actor s8) -> code
 
 // Mode 1 saves r8..r13, pr and MACL; the other modes also keep one local word (the team record, later the clock).
 constexpr uint32_t kFrameSingle = 6 * 4 + 4 + 4;
@@ -42,45 +42,45 @@ constexpr uint32_t kCtxFocus = 24;
 constexpr uint32_t kCtxClock = 52;
 constexpr uint32_t kCtxTeams = 76;
 constexpr uint32_t kCtxPlayers = 196;
-constexpr uint32_t kWorldBall = 14488;     // word: the ball record
-constexpr uint32_t kBallRise = 24;         // float: the short cut needs it not positive
-constexpr uint32_t kFocusKind = 10;        // u8
+constexpr uint32_t kWorldBall = 14488;  // word: the ball record
+constexpr uint32_t kBallRise = 24;  // float: the short cut needs it not positive
+constexpr uint32_t kFocusKind = 10;  // u8
 constexpr uint8_t kFocusKindNear = 5;
-constexpr uint32_t kClockPhase = 4;        // s16
-constexpr uint32_t kClockMode = 8;         // s16
+constexpr uint32_t kClockPhase = 4;  // s16
+constexpr uint32_t kClockMode = 8;  // s16
 constexpr int16_t kPhaseSideCode = 3;
 constexpr int16_t kModeAlwaysA = 1, kModeAlwaysB = 12;
 constexpr uint32_t kModeBitSideCode = 2;
-constexpr uint32_t kStateSideCode = 112;   // word in the match state: receives the side code
+constexpr uint32_t kStateSideCode = 112;  // word in the match state: receives the side code
 
 // The ball action record.
 constexpr uint32_t kRecordEntries = 0, kEntrySize = 44;
 constexpr uint32_t kRecordEntryIndex = 132;  // u8
-constexpr uint32_t kRecordSetup = 136;       // word: ball_action_setup_main's result
-constexpr uint32_t kRecordHeading = 148;     // s16
-constexpr uint32_t kRecordMode = 173;        // u8: the mode passed in
-constexpr uint32_t kRecordForceMode = 236;   // u8: 2 forces the motion evaluation
-constexpr uint32_t kRecordLateStart = 252;   // word: 1 when the AI record's +40 is 6 or more
-constexpr uint32_t kRecordFacing = 308;      // word: set to 1 when the entry faces the AI heading
-constexpr uint32_t kRecordAimed = 316;       // word: non-zero skips ball_aim_entry_point
+constexpr uint32_t kRecordSetup = 136;  // word: ball_action_setup_main's result
+constexpr uint32_t kRecordHeading = 148;  // s16
+constexpr uint32_t kRecordMode = 173;  // u8: the mode passed in
+constexpr uint32_t kRecordForceMode = 236;  // u8: 2 forces the motion evaluation
+constexpr uint32_t kRecordLateStart = 252;  // word: 1 when the AI record's +40 is 6 or more
+constexpr uint32_t kRecordFacing = 308;  // word: set to 1 when the entry faces the AI heading
+constexpr uint32_t kRecordAimed = 316;  // word: non-zero skips ball_aim_entry_point
 
 // An entry of the record.
-constexpr uint32_t kEntryX = 28, kEntryZ = 32;    // floats: the player's position (general modes)
-constexpr uint32_t kEntryPointClass = 36;         // u8: player_classify_point of that position
-constexpr uint32_t kEntryKind = 37;               // u8
-constexpr uint32_t kEntryActor = 38;              // s8: the player's index (+12)
-constexpr uint32_t kEntryTarget = 39;             // s8: the target player's index, -2 for none
-constexpr uint32_t kEntryLimitedZ = 4;            // float handed to player_limit_target_point
+constexpr uint32_t kEntryX = 28, kEntryZ = 32;  // floats: the player's position (general modes)
+constexpr uint32_t kEntryPointClass = 36;  // u8: player_classify_point of that position
+constexpr uint32_t kEntryKind = 37;  // u8
+constexpr uint32_t kEntryActor = 38;  // s8: the player's index (+12)
+constexpr uint32_t kEntryTarget = 39;  // s8: the target player's index, -2 for none
+constexpr uint32_t kEntryLimitedZ = 4;  // float handed to player_limit_target_point
 constexpr int8_t kNoTarget = -2;
 constexpr uint8_t kKindPlain = 0, kKindNear = 5, kKindNoLimit = 12;
 
 // The player record and its AI record.
-constexpr uint32_t kPlayerIndex = 12;   // s8
-constexpr uint32_t kPlayerSide = 14;    // s8
+constexpr uint32_t kPlayerIndex = 12;  // s8
+constexpr uint32_t kPlayerSide = 14;  // s8
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 constexpr uint32_t kPlayerAi = 3328;
-constexpr uint32_t kAiStage = 40;       // word
-constexpr uint32_t kAiHeading = 660;    // s16
+constexpr uint32_t kAiStage = 40;  // word
+constexpr uint32_t kAiHeading = 660;  // s16
 constexpr int32_t kLateStage = 6;
 constexpr uint32_t kFacingWindow = 12287;
 
@@ -196,7 +196,7 @@ void start_action_generic(uint32_t record, uint32_t player, uint32_t mode, Conte
     store<uint32_t>(entry + kEntryX, load<uint32_t>(player + kPlayerX));
     store<uint32_t>(entry + kEntryZ, load<uint32_t>(player + kPlayerZ));
     store<uint8_t>(entry + kEntryPointClass, call_game<uint8_t>(kClassifyPoint, team, load<float>(player + kPlayerX),
-                                                                 load<float>(player + kPlayerZ)));
+                                                                load<float>(player + kPlayerZ)));
     call_game<void>(kResetAfterTake, record, player);
 
     const uint32_t clock = load<uint32_t>(context.address + kCtxClock);

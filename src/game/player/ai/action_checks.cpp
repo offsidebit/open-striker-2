@@ -10,26 +10,26 @@ namespace {
 
 constexpr uint32_t kOwnerOffset = 0xD00;             // word of a player: the record it points to (3328)
 constexpr uint32_t kPlayerMode = 0x01;               // byte of a player: mode, 0..2 are the low modes
-constexpr uint32_t kPlayerHeadingA = 12;             // word: heading the player came from (low 16 bits are angle units)
-constexpr uint32_t kPlayerHeadingB = 16;             // word: heading the player is moving towards
-constexpr uint32_t kPlayerPhase = 0x00;              // byte: set to 5 when the check passes
-constexpr uint32_t kPlayerSavedHeading = 20;         // word: receives the owner's heading when the check passes
-constexpr uint32_t kOtherSpeed = 1144;               // float of the other record: tested against kSlowSpeed
-constexpr uint32_t kOwnerHeading = 244;              // halfword of the owner record: its heading
-constexpr uint32_t kOwnerFlags = 180;                // word of the owner record: flag bits
-constexpr uint32_t kOwnerSpeed = 252;                // float of the owner record
-constexpr uint32_t kOwnerCategoryKey = 628;          // offset of the sub-record handed to the classifier
-constexpr uint32_t kContextWorld = 4;                // in the context: address of the world record
-constexpr uint32_t kWorldMatchFlag = 14680;          // byte of the world record
-constexpr uint32_t kFlagMask = 0xC;                  // owner flag bits that make a fast owner count
-constexpr float kFastSpeed = 0x1.419998p+4f;         // game value 20.0999985
-constexpr float kSlowSpeed = 0x1.233332p+3f;         // game value 9.09999943
-constexpr float kAnglesPerDegree = 0x1.6C16C0p+7f;   // 65536 / 360 as the game rounds it (182.044434)
-constexpr int32_t kWideLimit = 12287;                // heading difference limit, in angle units (about 67 degrees)
-constexpr int32_t kToleranceSlow = 40;               // degrees
-constexpr int32_t kToleranceFast = 60;               // degrees
+constexpr uint32_t kPlayerHeadingA = 12;  // word: heading the player came from (low 16 bits are angle units)
+constexpr uint32_t kPlayerHeadingB = 16;  // word: heading the player is moving towards
+constexpr uint32_t kPlayerPhase = 0x00;  // byte: set to 5 when the check passes
+constexpr uint32_t kPlayerSavedHeading = 20;  // word: receives the owner's heading when the check passes
+constexpr uint32_t kOtherSpeed = 1144;  // float of the other record: tested against kSlowSpeed
+constexpr uint32_t kOwnerHeading = 244;  // halfword of the owner record: its heading
+constexpr uint32_t kOwnerFlags = 180;  // word of the owner record: flag bits
+constexpr uint32_t kOwnerSpeed = 252;  // float of the owner record
+constexpr uint32_t kOwnerCategoryKey = 628;  // offset of the sub-record handed to the classifier
+constexpr uint32_t kContextWorld = 4;  // in the context: address of the world record
+constexpr uint32_t kWorldMatchFlag = 14680;  // byte of the world record
+constexpr uint32_t kFlagMask = 0xC;  // owner flag bits that make a fast owner count
+constexpr float kFastSpeed = 0x1.419998p+4f;  // game value 20.0999985
+constexpr float kSlowSpeed = 0x1.233332p+3f;  // game value 9.09999943
+constexpr float kAnglesPerDegree = 0x1.6C16C0p+7f;  // 65536 / 360 as the game rounds it (182.044434)
+constexpr int32_t kWideLimit = 12287;  // heading difference limit, in angle units (about 67 degrees)
+constexpr int32_t kToleranceSlow = 40;  // degrees
+constexpr int32_t kToleranceFast = 60;  // degrees
 constexpr uint32_t kPassedPhase = 5;
-constexpr uint32_t kClassifyFunction = 0x0C05D1B2;   // (sub-record, other): category code in the low byte
+constexpr uint32_t kClassifyFunction = 0x0C05D1B2;  // (sub-record, other): category code in the low byte
 
 // |value| with the sign handled the way the original does it (negate when negative), as 16-bit angle units.
 uint32_t angle_magnitude(int32_t difference) {
@@ -37,36 +37,36 @@ uint32_t angle_magnitude(int32_t difference) {
     return static_cast<uint32_t>(magnitude) & 0xFFFF;
 }
 
-constexpr uint32_t kOwnerHoldFlag = 0x20;            // owner flag bit: the count below advances
+constexpr uint32_t kOwnerHoldFlag = 0x20;  // owner flag bit: the count below advances
 constexpr uint32_t kMaxCount = 4;
-constexpr uint32_t kOtherSlot = 15;                  // signed byte of the other player: its slot index
-constexpr uint32_t kContextSlotRecords = 76;         // in the context: words indexed by slot
-constexpr uint32_t kSlotRecordIndex = 776;           // word of a slot record: index into the second table
-constexpr uint32_t kContextIndexRecords = 196;       // in the context: words indexed by that index
-constexpr uint32_t kPairFlag = 208;                  // byte of the pair sub-record
-constexpr uint32_t kEntityTypeOffset = 17;           // byte of an entity record: type code
-constexpr uint32_t kPlayerFacing = 16;               // word of a player: facing angle (low 16 bits)
-constexpr uint32_t kPlayerTarget = 24;               // word of a player: receives the nudged facing angle
-constexpr uint32_t kAngleFunction = 0x0C0E4EEC;      // player_get_angle16_biased(record)
-constexpr int32_t kAngleLimit = 30947;               // facing differences at or above this are left alone
-constexpr uint32_t kAngleNudge = 8191;               // step towards the other facing, in angle units
-constexpr uint32_t kTypeA = 16, kTypeB = 15;         // entity type codes that count
+constexpr uint32_t kOtherSlot = 15;  // signed byte of the other player: its slot index
+constexpr uint32_t kContextSlotRecords = 76;  // in the context: words indexed by slot
+constexpr uint32_t kSlotRecordIndex = 776;  // word of a slot record: index into the second table
+constexpr uint32_t kContextIndexRecords = 196;  // in the context: words indexed by that index
+constexpr uint32_t kPairFlag = 208;  // byte of the pair sub-record
+constexpr uint32_t kEntityTypeOffset = 17;  // byte of an entity record: type code
+constexpr uint32_t kPlayerFacing = 16;  // word of a player: facing angle (low 16 bits)
+constexpr uint32_t kPlayerTarget = 24;  // word of a player: receives the nudged facing angle
+constexpr uint32_t kAngleFunction = 0x0C0E4EEC;  // player_get_angle16_biased(record)
+constexpr int32_t kAngleLimit = 30947;  // facing differences at or above this are left alone
+constexpr uint32_t kAngleNudge = 8191;  // step towards the other facing, in angle units
+constexpr uint32_t kTypeA = 16, kTypeB = 15;  // entity type codes that count
 
-constexpr uint32_t kPlayerStage = 3;                 // byte of a player: stage, the step only runs at 0
-constexpr uint32_t kPlayerTargetHeading = 8;         // word of a player: heading target (low 16 bits are angle units)
-constexpr uint32_t kOtherSlot14 = 14;                // signed byte of the other player: side slot
-constexpr uint32_t kContextSlotRecords2 = 76;        // in the context: words indexed by that slot
-constexpr uint32_t kSlotKindForward = 60;            // byte of a slot record: kind used while moving forward
-constexpr uint32_t kSlotKindBackward = 61;           // byte of a slot record: kind used otherwise
-constexpr uint32_t kOtherSpeedX = 1136;              // float of the other player
-constexpr uint32_t kOtherSpeedZ = 1144;              // float of the other player
-constexpr uint32_t kHeadingTable = 0x0C12C1F0;       // words: candidate headings, see below
+constexpr uint32_t kPlayerStage = 3;  // byte of a player: stage, the step only runs at 0
+constexpr uint32_t kPlayerTargetHeading = 8;  // word of a player: heading target (low 16 bits are angle units)
+constexpr uint32_t kOtherSlot14 = 14;  // signed byte of the other player: side slot
+constexpr uint32_t kContextSlotRecords2 = 76;  // in the context: words indexed by that slot
+constexpr uint32_t kSlotKindForward = 60;  // byte of a slot record: kind used while moving forward
+constexpr uint32_t kSlotKindBackward = 61;  // byte of a slot record: kind used otherwise
+constexpr uint32_t kOtherSpeedX = 1136;  // float of the other player
+constexpr uint32_t kOtherSpeedZ = 1144;  // float of the other player
+constexpr uint32_t kHeadingTable = 0x0C12C1F0;  // words: candidate headings, see below
 constexpr uint32_t kHeadingA = 4, kHeadingB = 12, kHeadingC = 20, kHeadingD = 28;
-constexpr float kLateralSpeed = 0x1.7Cp+5f;          // game value 47.5
-constexpr float kForwardSpeed = 0x1.D0p+4f;          // game value 29.0
-constexpr int32_t kHeadingTolerance = 16383;         // a quarter turn - 1, in angle units
+constexpr float kLateralSpeed = 0x1.7Cp+5f;  // game value 47.5
+constexpr float kForwardSpeed = 0x1.D0p+4f;  // game value 29.0
+constexpr int32_t kHeadingTolerance = 16383;  // a quarter turn - 1, in angle units
 constexpr int32_t kKindTwo = 2;
-constexpr uint32_t kRefreshFunction = 0x0C0E7654;    // (record, value)
+constexpr uint32_t kRefreshFunction = 0x0C0E7654;  // (record, value)
 
 }  // namespace
 
@@ -94,17 +94,16 @@ int32_t action_check_heading(uint32_t player, uint32_t other, ContextPointer con
         testHeading = true;
     }
     if (testHeading) {
-        const int32_t turn = static_cast<int16_t>(load<uint32_t>(player + kPlayerHeadingB) -
-                                                  load<uint32_t>(player + kPlayerHeadingA));
+        const int32_t turn =
+            static_cast<int16_t>(load<uint32_t>(player + kPlayerHeadingB) - load<uint32_t>(player + kPlayerHeadingA));
         if (static_cast<int32_t>(angle_magnitude(turn)) > kWideLimit) return 0;
 
-        const int32_t degrees = std::fabs(load<float>(other + kOtherSpeed)) < kSlowSpeed ? kToleranceFast
-                                                                                          : kToleranceSlow;
-        const int32_t tolerance =
-            static_cast<int32_t>(op_ftrc(static_cast<float>(degrees) * kAnglesPerDegree));
+        const int32_t degrees =
+            std::fabs(load<float>(other + kOtherSpeed)) < kSlowSpeed ? kToleranceFast : kToleranceSlow;
+        const int32_t tolerance = static_cast<int32_t>(op_ftrc(static_cast<float>(degrees) * kAnglesPerDegree));
         const int32_t ownerHeading = load<int16_t>(owner + kOwnerHeading);
-        const int32_t offset = static_cast<int16_t>(load<uint32_t>(player + kPlayerHeadingB) -
-                                                    static_cast<uint32_t>(ownerHeading));
+        const int32_t offset =
+            static_cast<int16_t>(load<uint32_t>(player + kPlayerHeadingB) - static_cast<uint32_t>(ownerHeading));
         if (static_cast<int32_t>(angle_magnitude(offset)) > tolerance) return 0;
     }
     store<uint8_t>(player + kPlayerPhase, static_cast<uint8_t>(kPassedPhase));
@@ -145,8 +144,7 @@ int32_t action_check_hold(uint32_t player, uint32_t other, ContextPointer contex
     uint32_t holds = 0;
     if (typeA == kTypeA || typeA == kTypeB) {
         holds = 1;
-    } else if (clamped == kMaxCount && load<uint8_t>(pair + kPairFlag) == 1 &&
-               (typeB == kTypeA || typeB == kTypeB)) {
+    } else if (clamped == kMaxCount && load<uint8_t>(pair + kPairFlag) == 1 && (typeB == kTypeA || typeB == kTypeB)) {
         holds = 1;
     }
     if (holds != 1) return static_cast<int32_t>(holds);
@@ -182,7 +180,7 @@ int32_t action_pick_heading(uint32_t player, uint32_t other, ContextPointer cont
     uint32_t target = 0;
     if (std::fabs(load<float>(other + kOtherSpeedX)) > kLateralSpeed) {
         const int8_t kind = load<float>(other + kOtherSpeedX) > 0.0f ? load<int8_t>(record + kSlotKindForward)
-                                                                      : load<int8_t>(record + kSlotKindBackward);
+                                                                     : load<int8_t>(record + kSlotKindBackward);
         if (kind == kKindTwo) {
             const uint32_t base = load<uint32_t>(kHeadingTable + (sideIsZero() ? kHeadingD : kHeadingB));
             if (closeTo(base)) {

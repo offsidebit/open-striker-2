@@ -21,12 +21,12 @@ void scale_by_heading(uint32_t record) {
         uint32_t from, to;
         bool along;  // scaled by the factor of |cos| rather than the one of 1 - |cos|
     };
-    constexpr Scale kScales[] = {{88, 196, true}, {76, 184, true}, {72, 180, true},
+    constexpr Scale kScales[] = {{88, 196, true}, {76, 184, true},  {72, 180, true},
                                  {68, 176, true}, {80, 188, false}, {84, 192, false}};
 
     const int32_t heading = load<int32_t>(record + kHeading);
-    const uint32_t angle = (heading >= 0 ? static_cast<uint32_t>(heading) : -static_cast<uint32_t>(heading)) &
-                           0xFFFF & kAngleMask;
+    const uint32_t angle =
+        (heading >= 0 ? static_cast<uint32_t>(heading) : -static_cast<uint32_t>(heading)) & 0xFFFF & kAngleMask;
     const float cosine = std::fabs(math::fsca_sin_cos(angle).cos);
     const float complement = kOne - cosine;
     const float along = kWeight * cosine + kOne;

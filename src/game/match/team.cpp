@@ -87,7 +87,7 @@ void init_competition_record(uint32_t recordAddress) {
 // unused) and once more for the second.
 void stat_record_time(ContextPointer context, uint32_t team) {
     constexpr uint32_t kPhaseCode = 0x0C113164;       // match_phase_stat_code() -> u8 index
-    constexpr uint32_t kModeSetting = 0x0C1131AE;     // match_mode_setting_c() -> u8 index
+    constexpr uint32_t kModeSetting = 0x0C1131AE;     // match_mode_setting_column2() -> u8 index
     constexpr uint32_t kPhaseFrames = 0x0C17B620;     // u32 per phase code
     constexpr uint32_t kModeFrames = 0x0C17B66C;      // u32 per mode setting
     constexpr uint32_t kRecordKind = 9;               // match record: u8 / s8
@@ -103,8 +103,8 @@ void stat_record_time(ContextPointer context, uint32_t team) {
     const uint32_t phaseFrames = load<uint32_t>(kPhaseFrames + 4 * (call_game<uint32_t>(kPhaseCode) & 0xFF));
     const auto seconds_with_mode = [&]() {
         const uint32_t setting = call_game<uint32_t>(kModeSetting) & 0xFF;
-        const uint32_t frames = load<uint32_t>(kModeFrames + 4 * setting) + phaseFrames -
-                                load<uint32_t>(state() + kStateUsedFrames);
+        const uint32_t frames =
+            load<uint32_t>(kModeFrames + 4 * setting) + phaseFrames - load<uint32_t>(state() + kStateUsedFrames);
         return game_udiv(frames, kFramesPerSecond);
     };
     uint32_t seconds;
@@ -141,7 +141,7 @@ void stat_record_time(ContextPointer context, uint32_t team) {
 // the first sum.
 void stat_record_goal_time(ContextPointer context, uint32_t side) {
     constexpr uint32_t kPhaseCode = 0x0C113164;       // match_phase_stat_code() -> u8 index
-    constexpr uint32_t kModeSetting = 0x0C1131AE;     // match_mode_setting_c() -> u8 index
+    constexpr uint32_t kModeSetting = 0x0C1131AE;     // match_mode_setting_column2() -> u8 index
     constexpr uint32_t kAllowedBits = 0x0C113202;     // player_mode_allowed_bits(bits)
     constexpr uint32_t kPhaseFrames = 0x0C17B620;     // u32 per phase code
     constexpr uint32_t kModeFrames = 0x0C17B66C;      // u32 per mode setting
@@ -160,8 +160,12 @@ void stat_record_goal_time(ContextPointer context, uint32_t side) {
     const auto kind = [&]() { return load<uint8_t>(record() + kRecordKind); };
     const auto extraTime = [&]() { return load<uint32_t>(state() + kStateExtra) == 1; };
     const auto optionAllowed = [&]() { return call_game<uint32_t>(kAllowedBits, kOptionBit) != 0; };
-    const auto modeFrames = [&]() { return load<uint32_t>(kModeFrames + 4 * (call_game<uint32_t>(kModeSetting) & 0xFF)); };
-    const auto phaseFrames = [&]() { return load<uint32_t>(kPhaseFrames + 4 * (call_game<uint32_t>(kPhaseCode) & 0xFF)); };
+    const auto modeFrames = [&]() {
+        return load<uint32_t>(kModeFrames + 4 * (call_game<uint32_t>(kModeSetting) & 0xFF));
+    };
+    const auto phaseFrames = [&]() {
+        return load<uint32_t>(kPhaseFrames + 4 * (call_game<uint32_t>(kPhaseCode) & 0xFF));
+    };
     const auto add = [](uint32_t address, uint32_t seconds) {
         store<uint16_t>(address, static_cast<uint16_t>(load<uint16_t>(address) + seconds));
     };
@@ -175,26 +179,26 @@ void stat_record_goal_time(ContextPointer context, uint32_t side) {
         store<uint32_t>(frame[0], frames);
         const uint32_t seconds = game_udiv(frames, kFramesPerSecond);
         switch (kind()) {
-        case 0:
-            store<uint16_t>(kGoalTime, static_cast<uint16_t>(
-                                           game_udiv(frames - load<uint32_t>(state() + kStateElapsed), kFramesPerSecond)));
-            if (extraTime()) add(kGoalTime, seconds);
-            break;
-        case 1:
-            store<uint16_t>(kGoalTime, static_cast<uint16_t>(seconds));
-            if (optionAllowed() && extraTime()) add(kGoalTime, seconds);
-            break;
-        case 2:
-            store<uint16_t>(kGoalTime, static_cast<uint16_t>(game_udiv(
-                                           modeFrames() + frames - load<uint32_t>(state() + kStateUsedFrames),
-                                           kFramesPerSecond)));
-            if (optionAllowed()) add(kGoalTime, seconds);
-            if (load<uint32_t>(kExtraTimeFlag) == 1 && extraTime()) {
-                add(kGoalTime, static_cast<uint32_t>(game_div(static_cast<int32_t>(modeFrames()), kFramesPerSecond)));
-            }
-            break;
-        default:
-            break;
+            case 0:
+                store<uint16_t>(kGoalTime, static_cast<uint16_t>(game_udiv(
+                                               frames - load<uint32_t>(state() + kStateElapsed), kFramesPerSecond)));
+                if (extraTime()) add(kGoalTime, seconds);
+                break;
+            case 1:
+                store<uint16_t>(kGoalTime, static_cast<uint16_t>(seconds));
+                if (optionAllowed() && extraTime()) add(kGoalTime, seconds);
+                break;
+            case 2:
+                store<uint16_t>(kGoalTime, static_cast<uint16_t>(game_udiv(
+                                               modeFrames() + frames - load<uint32_t>(state() + kStateUsedFrames),
+                                               kFramesPerSecond)));
+                if (optionAllowed()) add(kGoalTime, seconds);
+                if (load<uint32_t>(kExtraTimeFlag) == 1 && extraTime()) {
+                    add(kGoalTime,
+                        static_cast<uint32_t>(game_div(static_cast<int32_t>(modeFrames()), kFramesPerSecond)));
+                }
+                break;
+            default: break;
         }
     }
 
@@ -203,42 +207,41 @@ void stat_record_goal_time(ContextPointer context, uint32_t side) {
         const uint32_t seconds = game_udiv(frames, kFramesPerSecond);
         const auto slot = [&]() { return entry + kEntryGoalTimes + 2 * load<uint8_t>(entry + kEntryGoals); };
         switch (kind()) {
-        case 0:
-            store<uint16_t>(slot(), static_cast<uint16_t>(
-                                        game_udiv(frames - load<uint32_t>(state() + kStateElapsed), kFramesPerSecond)));
-            if (extraTime()) add(slot(), seconds);
-            break;
-        case 1:
-            store<uint16_t>(slot(), static_cast<uint16_t>(seconds));
-            if (optionAllowed() && extraTime()) add(slot(), seconds);
-            break;
-        case 2: {
-            uint32_t listed;
-            {
-                // The slot's address stays pushed while the time is worked out.
-                const PushedWords pushed{slot()};
-                const auto withMode = [&]() {
-                    return game_udiv(modeFrames() + frames - load<uint32_t>(state() + kStateUsedFrames),
-                                     kFramesPerSecond);
-                };
-                call_game(kModeSetting);
-                // Over the cap the first result is replaced; otherwise the time is computed again.
-                listed = withMode() > kMaxSeconds ? kMaxSeconds : withMode();
-            }
-            store<uint16_t>(slot(), static_cast<uint16_t>(listed));
-            if (optionAllowed()) add(slot(), seconds);
-            if (load<uint32_t>(kExtraTimeFlag) == 1 && extraTime()) {
-                int32_t modeSeconds;
+            case 0:
+                store<uint16_t>(slot(), static_cast<uint16_t>(game_udiv(
+                                            frames - load<uint32_t>(state() + kStateElapsed), kFramesPerSecond)));
+                if (extraTime()) add(slot(), seconds);
+                break;
+            case 1:
+                store<uint16_t>(slot(), static_cast<uint16_t>(seconds));
+                if (optionAllowed() && extraTime()) add(slot(), seconds);
+                break;
+            case 2: {
+                uint32_t listed;
                 {
+                    // The slot's address stays pushed while the time is worked out.
                     const PushedWords pushed{slot()};
-                    modeSeconds = game_div(static_cast<int32_t>(modeFrames()), kFramesPerSecond);
+                    const auto withMode = [&]() {
+                        return game_udiv(modeFrames() + frames - load<uint32_t>(state() + kStateUsedFrames),
+                                         kFramesPerSecond);
+                    };
+                    call_game(kModeSetting);
+                    // Over the cap the first result is replaced; otherwise the time is computed again.
+                    listed = withMode() > kMaxSeconds ? kMaxSeconds : withMode();
                 }
-                add(slot(), static_cast<uint32_t>(modeSeconds));
+                store<uint16_t>(slot(), static_cast<uint16_t>(listed));
+                if (optionAllowed()) add(slot(), seconds);
+                if (load<uint32_t>(kExtraTimeFlag) == 1 && extraTime()) {
+                    int32_t modeSeconds;
+                    {
+                        const PushedWords pushed{slot()};
+                        modeSeconds = game_div(static_cast<int32_t>(modeFrames()), kFramesPerSecond);
+                    }
+                    add(slot(), static_cast<uint32_t>(modeSeconds));
+                }
+                break;
             }
-            break;
-        }
-        default:
-            break;
+            default: break;
         }
     }
 
@@ -288,7 +291,8 @@ void play_bracket_round(ContextPointer context, uint32_t recordAddress) {
         }
         const int8_t loser = load<int8_t>(result) == 0 ? load<int8_t>(pair + 1) : load<int8_t>(pair);
         store<uint32_t>(record.counters() + 4 * static_cast<uint32_t>(static_cast<int32_t>(loser)), 0);
-        const uint32_t place = recordAddress + next.pairs + 2 * static_cast<uint32_t>(i / 2) + static_cast<uint32_t>(i % 2);
+        const uint32_t place =
+            recordAddress + next.pairs + 2 * static_cast<uint32_t>(i / 2) + static_cast<uint32_t>(i % 2);
         store<int8_t>(place, load<int8_t>(pair + static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(result)))));
     }
 }

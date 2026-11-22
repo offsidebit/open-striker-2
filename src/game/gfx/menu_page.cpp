@@ -62,8 +62,8 @@ void hud_draw_menu_page(ContextPointer context, uint32_t cells, int32_t index, i
         } else {
             alpha = fade * kPlainAlpha;
         }
-        const uint32_t sprite = static_cast<uint32_t>(
-            static_cast<int32_t>(load<int16_t>(kSpriteTable + kCellBytes * static_cast<uint32_t>(load<int8_t>(cell + 1)))));
+        const uint32_t sprite = static_cast<uint32_t>(static_cast<int32_t>(
+            load<int16_t>(kSpriteTable + kCellBytes * static_cast<uint32_t>(load<int8_t>(cell + 1)))));
         call_game(kDrawSpriteAlpha, sprite, x, y, kUnitScale, kUnitScale, kDepth, alpha);
     }
 }

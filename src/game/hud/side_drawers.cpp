@@ -22,15 +22,15 @@ namespace {
 
 // Game functions called from here.
 constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;      // sprite_layer_alloc(layer, x, y, frame)
-constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;         // hud_draw_number_row(a, value, b, layer, [stack] x, y, frame)
-constexpr uint32_t kHideMeterText = 0x0C09B44C;         // hud_hide_meter_text(slot)
-constexpr uint32_t kDrawMeterBar = 0x0C09B3B4;          // hud_draw_marker_pair(side, a, column, b, [stack] column)
-constexpr uint32_t kDrawStatusCells = 0x0C09C424;       // (panel, side, mode)
-constexpr uint32_t kDrawCellsPlain = 0x0C09BD68;        // (panel, side, kind)
-constexpr uint32_t kDrawCellsPaired = 0x0C09B8F2;       // (panel, side, kind, first, [stack] second)
+constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;  // hud_draw_number_row(a, value, b, layer, [stack] x, y, frame)
+constexpr uint32_t kHideMeterText = 0x0C09B44C;  // hud_hide_meter_text(slot)
+constexpr uint32_t kDrawMeterBar = 0x0C09B3B4;  // hud_draw_marker_pair(side, a, column, b, [stack] column)
+constexpr uint32_t kDrawStatusCells = 0x0C09C424;  // (panel, side, mode)
+constexpr uint32_t kDrawCellsPlain = 0x0C09BD68;  // (panel, side, kind)
+constexpr uint32_t kDrawCellsPaired = 0x0C09B8F2;  // (panel, side, kind, first, [stack] second)
 
 // Word added to the y coordinate of every HUD row (read through its getter
-// engine_word_0c362308_get in the original, a plain load).
+// gd_status_second_word_get in the original, a plain load).
 constexpr uint32_t kScreenOriginY = 0x0C362308;
 
 // Per-state pairs of player indices (three bytes per state code) and the rank
@@ -39,51 +39,49 @@ constexpr uint32_t kStatePairs = 0x0C17ADBE;
 constexpr uint32_t kIndexRank = 0x0C17AD74;
 
 // Match controller fields.
-constexpr uint32_t kTeams = 0x4C;                // team record pointers, one per side
-constexpr uint32_t kSideLists = 0x5C;            // per side: pointer to a word indexing kMaskTable
-constexpr uint32_t kMatchState = 0x34;           // match state record
-constexpr uint32_t kHighlightMask = 0x44;        // word ANDed with the side's mask table entry
+constexpr uint32_t kTeams = 0x4C;  // team record pointers, one per side
+constexpr uint32_t kSideLists = 0x5C;  // per side: pointer to a word indexing kMaskTable
+constexpr uint32_t kMatchState = 0x34;  // match state record
+constexpr uint32_t kHighlightMask = 0x44;  // word ANDed with the side's mask table entry
 
 // Match state record fields.
-constexpr uint32_t kStateSubstate = 0x10;        // s16
-constexpr uint32_t kStateWord8 = 0x08;           // s16, tested in sub-state 17
-constexpr uint32_t kStateTimer = 0x20;           // word: frame counter of the state
+constexpr uint32_t kStateSubstate = 0x10;  // s16
+constexpr uint32_t kStateWord8 = 0x08;  // s16, tested in sub-state 17
+constexpr uint32_t kStateTimer = 0x20;  // word: frame counter of the state
 
 // Slot record fields (match::SlotRecord).
-constexpr uint32_t kSlotState = 0x08;            // s8 state code
-constexpr uint32_t kSlotWord20 = 0x14;           // word: 1 forces the plain cells
-constexpr uint32_t kSlotByte24 = 0x18;           // u8: 1 lets the highlight through
+constexpr uint32_t kSlotState = 0x08;  // s8 state code
+constexpr uint32_t kSlotWord20 = 0x14;  // word: 1 forces the plain cells
+constexpr uint32_t kSlotByte24 = 0x18;  // u8: 1 lets the highlight through
 
 // Team record fields.
-constexpr uint32_t kTeamFlip = 285;              // s8: 0/1, which of the pair goes first
-constexpr uint32_t kTeamIndexA = 286;            // s8
-constexpr uint32_t kTeamIndexB = 287;            // s8
-constexpr uint32_t kTeamMode = 168;              // word: 1 selects the paired update
-constexpr uint32_t kTeamWord188 = 188;           // word
-constexpr uint32_t kTeamCell181 = 181;           // s8: index of the selected bar cell
+constexpr uint32_t kTeamFlip = 285;  // s8: 0/1, which of the pair goes first
+constexpr uint32_t kTeamIndexA = 286;  // s8
+constexpr uint32_t kTeamIndexB = 287;  // s8
+constexpr uint32_t kTeamMode = 168;  // word: 1 selects the paired update
+constexpr uint32_t kTeamWord188 = 188;  // word
+constexpr uint32_t kTeamCell181 = 181;  // s8: index of the selected bar cell
 
 // Panel record fields.
-constexpr uint32_t kPanelTimer = 0x00;           // word: countdown in frames
-constexpr uint32_t kPanelValue = 0x04;           // word: panel kind / player count
-constexpr uint32_t kPanelSideFlag = 0x10;        // word per side
-constexpr uint32_t kPanelSideWord40 = 0x28;      // word per side
-constexpr uint32_t kPanelSideWord48 = 0x30;      // word per side
-constexpr uint32_t kPanelSideCells = 0x38;       // two words per side
-constexpr uint32_t kPanelSprites = 0x48;         // three 0x20-byte sprite records per side
+constexpr uint32_t kPanelTimer = 0x00;  // word: countdown in frames
+constexpr uint32_t kPanelValue = 0x04;  // word: panel kind / player count
+constexpr uint32_t kPanelSideFlag = 0x10;  // word per side
+constexpr uint32_t kPanelSideWord40 = 0x28;  // word per side
+constexpr uint32_t kPanelSideWord48 = 0x30;  // word per side
+constexpr uint32_t kPanelSideCells = 0x38;  // two words per side
+constexpr uint32_t kPanelSprites = 0x48;  // three 0x20-byte sprite records per side
 constexpr uint32_t kSideSpritesStride = 96;
 constexpr uint32_t kSpriteRecordBytes = 32;
-constexpr uint32_t kSpriteWord24 = 24;           // word: 0 or 20 tested
+constexpr uint32_t kSpriteWord24 = 24;  // word: 0 or 20 tested
 
 // Side masks: one 44-byte entry per value of the side list word.
 constexpr uint32_t kMaskTable = 0x0C192EDC;
 constexpr uint32_t kMaskEntryBytes = 44;
 
-constexpr int32_t kStateForcePlain = 37;         // slot state code that always takes the plain cells
-constexpr uint32_t kSideRowWidth = 48;           // x distance between the two sides' rows
+constexpr int32_t kStateForcePlain = 37;  // slot state code that always takes the plain cells
+constexpr uint32_t kSideRowWidth = 48;  // x distance between the two sides' rows
 
-uint32_t slot_address(ContextPointer context, uint32_t side) {
-    return match::MatchRecord(context).slot_at(side);
-}
+uint32_t slot_address(ContextPointer context, uint32_t side) { return match::MatchRecord(context).slot_at(side); }
 
 uint32_t match_state(ContextPointer context) { return match::MatchContext(context).match_state(); }
 
@@ -109,13 +107,13 @@ bool use_plain_cells(ContextPointer context, uint32_t side, uint32_t state) {
 void draw_side_status(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t kindArgument) {
     constexpr uint32_t kTimerLayerFrame = 19405, kNumberFrame = 19378;
     constexpr uint32_t kRowX = 4, kRowY = 53, kNumberY = 54, kNumberXExtra = 5;
-    constexpr uint32_t kNumberXOffset = 0x0C1A716A;    // u8 layout byte
+    constexpr uint32_t kNumberXOffset = 0x0C1A716A;  // u8 layout byte
     constexpr int32_t kFramesPerSecond = 60, kBlinkPeriod = 40, kBlinkHalf = 20, kStateTimerHighlight = 190;
     constexpr int16_t kSubstateHighlight = 2;
     constexpr int32_t kPanelValueHighlight = 52;
 
-    const SavedMacl savedMacl;     // pushed on entry, popped on exit
-    GuestFrame frame(52);          // six saved registers, pr, MACL and 20 bytes of locals
+    const SavedMacl savedMacl;  // pushed on entry, popped on exit
+    GuestFrame frame(52);  // six saved registers, pr, MACL and 20 bytes of locals
     const uint32_t side = sideArgument & 0xFF;
     const uint32_t kind = kindArgument & 0xFF;
 
@@ -191,7 +189,7 @@ void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgumen
     constexpr int32_t kTeamModePaired = 1;
     constexpr int32_t kSpriteWordBlank = 0, kSpriteWordFull = 20;
     constexpr uint32_t kCellOn = 1, kCellFull = 3, kCellHalf = 2;
-    constexpr uint32_t kFrameBytes = 52;    // six saved registers, pr and 24 bytes of locals
+    constexpr uint32_t kFrameBytes = 52;  // six saved registers, pr and 24 bytes of locals
 
     const uint32_t side = sideArgument & 0xFF;
     const uint32_t team = load<uint32_t>(context.address + kTeams + 4 * side);
@@ -306,25 +304,25 @@ void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgumen
 // flags are cleared.
 void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t layerArgument,
                             uint32_t firstArgument) {
-    constexpr uint32_t kGetSlotState = 0x0C0AC750;      // match_get_slot_state(side)
-    constexpr uint32_t kSetLayerWords = 0x0C122E6A;     // sprite_layer_set_words(layer, a, b, c, [stack] d)
-    constexpr uint32_t kClearLayerFlags = 0x0C0E8BD0;   // hud_clear_layer_flags()
-    constexpr uint32_t kFrameBytes = 84;                // six saved registers, pr and 56 bytes of locals
+    constexpr uint32_t kGetSlotState = 0x0C0AC750;  // match_get_slot_state(side)
+    constexpr uint32_t kSetLayerWords = 0x0C122E6A;  // sprite_layer_set_words(layer, a, b, c, [stack] d)
+    constexpr uint32_t kClearLayerFlags = 0x0C0E8BD0;  // hud_clear_layer_flags()
+    constexpr uint32_t kFrameBytes = 84;  // six saved registers, pr and 56 bytes of locals
 
     // Frame tables.
-    constexpr uint32_t kPlayerRows = 0x0C134758;        // u8 per player index: row of the player frame tables
-    constexpr uint32_t kPlayerRowBytes = 6;             // s16 frames: +0 normal, +2 alternate
+    constexpr uint32_t kPlayerRows = 0x0C134758;  // u8 per player index: row of the player frame tables
+    constexpr uint32_t kPlayerRowBytes = 6;  // s16 frames: +0 normal, +2 alternate
     constexpr uint32_t kAlternateFrame = 2;
     constexpr uint32_t kPlayerFramesA = 0x0C134822, kPlayerFramesB = 0x0C1347CE;
-    constexpr uint32_t kMarkerFramesA = 0x0C192E8C, kMarkerFramesB = 0x0C192EA0;   // s16 per slot state
-    constexpr uint32_t kBlankMarker = 2 * 9;            // the state 9 entry
-    constexpr uint32_t kLayout = 0x0C1A2A98;            // 6 bytes per frame: +4 width
+    constexpr uint32_t kMarkerFramesA = 0x0C192E8C, kMarkerFramesB = 0x0C192EA0;  // s16 per slot state
+    constexpr uint32_t kBlankMarker = 2 * 9;  // the state 9 entry
+    constexpr uint32_t kLayout = 0x0C1A2A98;  // 6 bytes per frame: +4 width
     constexpr uint32_t kLayoutEntryBytes = 6, kLayoutWidth = 4;
     constexpr uint32_t kFrameIndexMask = 0xBFFF;
 
     // Layout.
-    constexpr uint32_t kSideCellX = 0x0C192E78;         // word per side
-    constexpr uint32_t kColumnOffsets = 0x0C192E80;     // three words: x of the columns from the side's x
+    constexpr uint32_t kSideCellX = 0x0C192E78;  // word per side
+    constexpr uint32_t kColumnOffsets = 0x0C192E80;  // three words: x of the columns from the side's x
     constexpr uint32_t kCellsY = 54;
     constexpr uint32_t kLayerWordsY = 13;
     constexpr uint32_t kLayerWordsLayerA = 2, kLayerWordsLayerB = 3, kLayerWordsC = 19;
@@ -374,8 +372,8 @@ void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sid
 
     const bool firstBlinksOff = !flipMatches && blinkOff;
     const int16_t firstPlayer = load<int16_t>(firstPlayers + firstRow + (firstBlinksOff ? kAlternateFrame : 0));
-    const int16_t firstMarker = load<int16_t>(
-        firstMarkers + (firstBlinksOff ? kBlankMarker : static_cast<uint32_t>(2 * state)));
+    const int16_t firstMarker =
+        load<int16_t>(firstMarkers + (firstBlinksOff ? kBlankMarker : static_cast<uint32_t>(2 * state)));
     const int16_t secondPlayer = load<int16_t>(secondPlayers + secondRow + (flipMatches ? kAlternateFrame : 0));
     const int16_t secondMarker = load<int16_t>(secondMarkers + kBlankMarker);
 
@@ -423,20 +421,20 @@ void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sid
 // reset - value and both offsets zeroed, its slots redrawn - and the layers
 // put back in place.
 void slide_panel_slots(ContextPointer context, uint32_t panel) {
-    constexpr uint32_t kOffset = 28;          // float: vertical offset of the slot sprites
-    constexpr uint32_t kOffset24 = 24;        // float, reset with it
+    constexpr uint32_t kOffset = 28;  // float: vertical offset of the slot sprites
+    constexpr uint32_t kOffset24 = 24;  // float, reset with it
     constexpr int32_t kSlideFirst = 10, kSlideLast = 42, kSlideUpAbove = 26;
     constexpr float kSlideStep = 2.0f;
     constexpr uint32_t kLayerA = 2, kLayerB = 3;
-    constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;     // gfx_set_slot_position(layer, x, y)
-    constexpr uint32_t kDrawBarLayout = 0x0C09C0AA;       // hud_draw_bar_layout(context, panel)
-    constexpr uint32_t kRedrawSlots = 0x0C09B0C4;         // hud_panel_redraw_slots(panel)
-    constexpr uint32_t kNoop = 0x0C116BE4;                // util_noop_0c116be4 (empty stub)
-    constexpr uint32_t kClearLayerFlags = 0x0C122C3C;     // sprite_layer_clear_flag0_all(layer)
-    constexpr uint32_t kScreenOriginYGetter = 0x0C12251A; // engine_word_0c362308_get()
+    constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;  // gfx_set_slot_position(layer, x, y)
+    constexpr uint32_t kDrawBarLayout = 0x0C09C0AA;  // hud_draw_bar_layout(context, panel)
+    constexpr uint32_t kRedrawSlots = 0x0C09B0C4;  // hud_panel_redraw_slots(panel)
+    constexpr uint32_t kNoop = 0x0C116BE4;  // hud_panel_slots_hook_noop (empty stub)
+    constexpr uint32_t kClearLayerFlags = 0x0C122C3C;  // sprite_layer_clear_flag0_all(layer)
+    constexpr uint32_t kScreenOriginYGetter = 0x0C12251A;  // gd_status_second_word_get()
     constexpr int16_t kSubstate11 = 11, kSubstate2 = 2;
 
-    GuestFrame frame(16);    // saved r12, r13, fr15 and pr
+    GuestFrame frame(16);  // saved r12, r13, fr15 and pr
     const int32_t value = load<int32_t>(panel + kPanelValue);
     if (!(value > kSlideLast) && value >= kSlideFirst) {
         // Tests the original makes whose outcomes all continue at the same

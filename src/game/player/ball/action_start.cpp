@@ -9,7 +9,8 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSetActionState = 0x0C0AD808;   // ball_start_action_generic(record, player, mode): the generic action start
+constexpr uint32_t kSetActionState =
+    0x0C0AD808;   // ball_start_action_generic(record, player, mode): the generic action start
 constexpr uint32_t kAngleAbsDiff = 0x0C0F0FF4;     // player_angle_abs_diff(focus)
 constexpr uint32_t kTryPass = 0x0C0F1054;          // team_update_aim_point(focus)
 constexpr uint32_t kBeginRecord = 0x0C0B06EC;      // ai_begin_record_for_source(record, player)
@@ -79,8 +80,8 @@ void start_ball_action(uint32_t record, uint32_t player, uint32_t mode, ContextP
         const SavedMacl saved_macl;
         // Three saved registers, the return address, MACL and the word holding the team record.
         GuestFrame frame(24);
-        const uint32_t entry = record + kRecordEntries +
-                               multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
+        const uint32_t entry =
+            record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
         if (load<int16_t>(player + kPlayerState) != kStateGeneric) {
             const int32_t team_index = load<int8_t>(player + kPlayerTeamIndex);
             store<uint32_t>(frame[0],
@@ -127,11 +128,11 @@ void start_ball_action(uint32_t record, uint32_t player, uint32_t mode, ContextP
 
 namespace {
 
-constexpr uint32_t kRangeCheck = 0x0C0F1404;       // player_action_range_check(focus)
-constexpr uint32_t kPolarPoint = 0x0C0B0CE4;       // player_polar_point_around_world_ref(record, heading, t)
-constexpr uint32_t kCurveTableB = 0x0C135AE4;      // the curve coefficients of this variant
-constexpr uint32_t kContextObjects = 56;           // word: object record per object id
-constexpr uint32_t kObjectKind = 17;               // u8: kind 43 keeps the turned heading in mode 2
+constexpr uint32_t kRangeCheck = 0x0C0F1404;  // player_action_range_check(focus)
+constexpr uint32_t kPolarPoint = 0x0C0B0CE4;  // player_polar_point_around_world_ref(record, heading, t)
+constexpr uint32_t kCurveTableB = 0x0C135AE4;  // the curve coefficients of this variant
+constexpr uint32_t kContextObjects = 56;  // word: object record per object id
+constexpr uint32_t kObjectKind = 17;  // u8: kind 43 keeps the turned heading in mode 2
 
 }  // namespace
 
@@ -146,7 +147,7 @@ void start_ball_action_turned(uint32_t record, uint32_t player, uint32_t mode, C
     constexpr float kParameter = 15.0f;
     constexpr uint8_t kModeBind = 2;
     constexpr uint8_t kKindKeepsTurn = 43;
-    constexpr uint32_t kTurnForward = 910, kTurnBackward = 64626;   // +-910 units as 16-bit angles
+    constexpr uint32_t kTurnForward = 910, kTurnBackward = 64626;  // +-910 units as 16-bit angles
 
     store<uint8_t>(record + kRecordMode, static_cast<uint8_t>(mode));
     store<uint8_t>(record + kRecordEntryIndex, kEntryActive);
@@ -155,13 +156,13 @@ void start_ball_action_turned(uint32_t record, uint32_t player, uint32_t mode, C
         const SavedMacl saved_macl;
         // Three saved registers, the return address, MACL and two local words: the team and the object record.
         GuestFrame frame(28);
-        const uint32_t entry = record + kRecordEntries +
-                               multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
+        const uint32_t entry =
+            record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
         if (load<int16_t>(player + kPlayerState) != kStateGeneric) {
             const int32_t team_index = load<int8_t>(player + kPlayerTeamIndex);
             store<uint32_t>(frame[0],
                             load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index)));
-            const int32_t object_id = load<int16_t>(player + kPlayerState);   // the s16 at +68 is an object id
+            const int32_t object_id = load<int16_t>(player + kPlayerState);  // the s16 at +68 is an object id
             store<uint32_t>(frame[4], load<uint32_t>(load<uint32_t>(context.address + kContextObjects) +
                                                      4 * static_cast<uint32_t>(object_id)));
             store<uint32_t>(record + kRecordCurves, kCurveTableB);
@@ -209,38 +210,38 @@ void start_ball_action_turned(uint32_t record, uint32_t player, uint32_t mode, C
 
 namespace {
 
-constexpr uint32_t kShotAngle = 0x0C0AE7F8;        // ai_place_heading_target(record, player)
-constexpr uint32_t kContextAngle = 0;              // word: the angle function, (dx, dz) -> binary angle
-constexpr uint32_t kContextWorld = 4;              // word: world record, the ball record at +14488
-constexpr uint32_t kContextGoals = 84;             // one record per side; word +116 a heading
+constexpr uint32_t kShotAngle = 0x0C0AE7F8;  // ai_place_heading_target(record, player)
+constexpr uint32_t kContextAngle = 0;  // word: the angle function, (dx, dz) -> binary angle
+constexpr uint32_t kContextWorld = 4;  // word: world record, the ball record at +14488
+constexpr uint32_t kContextGoals = 84;  // one record per side; word +116 a heading
 constexpr uint32_t kWorldBall = 14488;
 constexpr uint32_t kBallX = 8, kBallZ = 16;
 constexpr uint32_t kGoalHeading = 116;
-constexpr uint32_t kFocusFrozen = 10;              // s8 of the focus record: non-zero keeps the stored heading
-constexpr uint32_t kObjectTurn = 136;              // word of the object record: a turn, mirrored by player flag 2
+constexpr uint32_t kFocusFrozen = 10;  // s8 of the focus record: non-zero keeps the stored heading
+constexpr uint32_t kObjectTurn = 136;  // word of the object record: a turn, mirrored by player flag 2
 
-constexpr uint32_t kPlayerNumber = 13;             // s8
-constexpr uint32_t kPlayerFlags = 24;              // word: bit 1 mirrors the object's turn
+constexpr uint32_t kPlayerNumber = 13;  // s8
+constexpr uint32_t kPlayerFlags = 24;  // word: bit 1 mirrors the object's turn
 constexpr uint32_t kPlayerAi = 3328;
-constexpr uint32_t kAiHeading = 52;                // AI record: word
-constexpr uint32_t kAiAimBase = 684;               // AI record: s16
-constexpr uint32_t kAiSwing = 692;                 // AI record: word, signed
-constexpr uint32_t kAiStateHeading = 660;          // AI record: word
-constexpr uint32_t kRecordRestHeading = 224;       // u16 of the action record
+constexpr uint32_t kAiHeading = 52;  // AI record: word
+constexpr uint32_t kAiAimBase = 684;  // AI record: s16
+constexpr uint32_t kAiSwing = 692;  // AI record: word, signed
+constexpr uint32_t kAiStateHeading = 660;  // AI record: word
+constexpr uint32_t kRecordRestHeading = 224;  // u16 of the action record
 
-constexpr uint32_t kEntryPointA = 12, kEntryPointB = 20;   // per-side entry floats (x, z)
+constexpr uint32_t kEntryPointA = 12, kEntryPointB = 20;  // per-side entry floats (x, z)
 constexpr uint8_t kKindAimPoint = 6;
 constexpr uint8_t kObjectKindGoalA = 82, kObjectKindGoalB = 83, kObjectKindShot = 39;
 constexpr int16_t kObjectState418 = 418;
-constexpr uint32_t kOctantMask = 0xFFFFE000;       // headings snap to eighths of a turn
+constexpr uint32_t kOctantMask = 0xFFFFE000;  // headings snap to eighths of a turn
 constexpr uint32_t kHalfOctant = 4096;
 constexpr uint32_t kSwingThreshold = 4095;
 constexpr uint32_t kSwingPositive = 53249, kSwingNegative = 12287;
 
 // Rounds a heading word to the nearest eighth of a turn (half away from zero, as the original's sign trick does).
 uint32_t snap_to_octant(uint32_t heading) {
-    const int32_t half = static_cast<int32_t>(heading) >= 0 ? static_cast<int32_t>(kHalfOctant)
-                                                            : -static_cast<int32_t>(kHalfOctant);
+    const int32_t half =
+        static_cast<int32_t>(heading) >= 0 ? static_cast<int32_t>(kHalfOctant) : -static_cast<int32_t>(kHalfOctant);
     return (static_cast<uint32_t>(half) + heading) & kOctantMask;
 }
 
@@ -262,9 +263,8 @@ void ball_action_heading(uint32_t record, uint32_t player, ContextPointer contex
     const uint32_t entry =
         record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
-    const int32_t objectId = load<int16_t>(player + kPlayerState);   // the s16 at +68 is an object id
-    const uint32_t object =
-        load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * static_cast<uint32_t>(objectId));
+    const int32_t objectId = load<int16_t>(player + kPlayerState);  // the s16 at +68 is an object id
+    const uint32_t object = load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * static_cast<uint32_t>(objectId));
     const uint8_t objectKind = load<uint8_t>(object + kObjectKind);
 
     // The heading from the ball to the float pair at `point` of this side's entry.

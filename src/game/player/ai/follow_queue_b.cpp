@@ -48,8 +48,8 @@ uint32_t follow_queue_b_try(uint32_t step, ContextPointer context) {
     const GuestFrame frame(kFrameBytes);
     const uint32_t player = load<uint32_t>(step + kStepPlayer);
     const uint32_t second = load<uint32_t>(step + kStepSecond);
-    const int32_t lead = call_game<int32_t>(kQueueBLead, load<uint32_t>(context.address + kContextRing), 0u,
-                                            frame[kLocalLeadOut]);
+    const int32_t lead =
+        call_game<int32_t>(kQueueBLead, load<uint32_t>(context.address + kContextRing), 0u, frame[kLocalLeadOut]);
     if (lead < 0) return 0;
 
     const uint32_t ring = load<uint32_t>(context.address + kContextRing);
@@ -60,15 +60,15 @@ uint32_t follow_queue_b_try(uint32_t step, ContextPointer context) {
     uint32_t startFrame = sequenceNow + kLeadFrames;
     if (call_game<uint32_t>(kTypeRangeFlag, player) == 0) {
         const uint32_t motion = load<uint32_t>(second + kSecondMotion);
-        startFrame += call_game<uint32_t>(kRatioRoundUp, load<float>(motion + kMotionEnd) -
-                                                             load<float>(player + kPlayerTime),
-                                          load<float>(player + kPlayerRate));
+        startFrame +=
+            call_game<uint32_t>(kRatioRoundUp, load<float>(motion + kMotionEnd) - load<float>(player + kPlayerTime),
+                                load<float>(player + kPlayerRate));
     }
 
     for (;;) {
         ++sequence;
-        const uint32_t entry = load<uint32_t>(context.address + kContextRing) + kRingEntries +
-                               kEntryBytes * (sequence & kSlotMask);
+        const uint32_t entry =
+            load<uint32_t>(context.address + kContextRing) + kRingEntries + kEntryBytes * (sequence & kSlotMask);
         const float height = load<float>(entry + kEntryHeight);
         if (height > kHighest) continue;
         if (kLowest > height) return 0;

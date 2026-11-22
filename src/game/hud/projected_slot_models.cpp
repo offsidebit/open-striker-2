@@ -24,7 +24,7 @@ namespace {
 constexpr uint32_t kSetDrawScale = 0x0C02B420;    // gfx_set_ctx_1(value)
 constexpr uint32_t kDrawModelFast = 0x0C1146EE;   // model_draw_index_fast(id)
 constexpr uint32_t kSlotState = 0x0C0AC750;       // match_get_slot_state(slot)
-constexpr uint32_t kScreenWord = 0x0C12251A;      // engine_word_0c362308_get()
+constexpr uint32_t kScreenWord = 0x0C12251A;      // gd_status_second_word_get()
 constexpr uint32_t kProjectPoint = 0x0C10CE0C;    // camera_project_point(view, &x, &y, x, y, z, w, focal) -> depth
 constexpr uint32_t kPlayerGetPos = 0x0C07A406;    // player_get_pos_out(object, &x, &y, &z)
 
@@ -179,8 +179,8 @@ void place_at_cells(Placement& p, uint32_t ctx, uint32_t slot) {
     p.yaw = spin_yaw(ctx);
 }
 
-float project(uint32_t view, const GuestFrame& frame, uint32_t x, uint32_t y, uint32_t player, float height,
-              float w, float focal) {
+float project(uint32_t view, const GuestFrame& frame, uint32_t x, uint32_t y, uint32_t player, float height, float w,
+              float focal) {
     return call_game<float>(kProjectPoint, view, frame[x], frame[y], load<float>(player + kPlayerX), height,
                             load<float>(player + kPlayerZ), w, focal);
 }

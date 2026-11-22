@@ -38,7 +38,8 @@ void show_board(uint32_t /*unused*/, uint32_t board, uint32_t choice, ContextPoi
             const int32_t random = call_game<int32_t>(kRandomNext);
             const int32_t count = load<int8_t>(entry + kEntryCount);
             const int32_t pick = game_mod(random, count);
-            value = static_cast<uint32_t>(load<int8_t>(load<uint32_t>(entry + kEntryChoices) + static_cast<uint32_t>(pick)));
+            value = static_cast<uint32_t>(
+                load<int8_t>(load<uint32_t>(entry + kEntryChoices) + static_cast<uint32_t>(pick)));
         } else {
             value = static_cast<uint32_t>(
                 load<int8_t>(load<uint32_t>(entry + kEntryChoices) + static_cast<uint32_t>(choice_index - 1)));

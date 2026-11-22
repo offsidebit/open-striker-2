@@ -80,10 +80,12 @@ uint32_t save_update_record(uint32_t port) {
     // The default layout takes bytes 6 and 7 of the assignment, the other layout bytes 4 and 5.
     const uint32_t first = load<uint32_t>(state) == kDefaultState ? 6 : 4;
     store<uint32_t>(frame[0], entry);
-    const uint32_t first_slot = entry + (static_cast<uint32_t>(static_cast<int32_t>(PortSaveBytes(block).assignment(first))) << 1);
+    const uint32_t first_slot =
+        entry + (static_cast<uint32_t>(static_cast<int32_t>(PortSaveBytes(block).assignment(first))) << 1);
     store<uint16_t>(first_slot, load<uint16_t>(first_slot) | load<uint16_t>(kBitTable + 8));
     const uint32_t second_slot =
-        load<uint32_t>(frame[0]) + (static_cast<uint32_t>(static_cast<int32_t>(PortSaveBytes(block).assignment(first + 1))) << 1);
+        load<uint32_t>(frame[0]) +
+        (static_cast<uint32_t>(static_cast<int32_t>(PortSaveBytes(block).assignment(first + 1))) << 1);
     store<uint16_t>(second_slot, load<uint16_t>(second_slot) | load<uint16_t>(kBitTable + 10));
 
     GuestFrame argument(4);  // the fifth argument of the handler

@@ -6,7 +6,7 @@
 // the following profile. Some refine the choice:
 //  * by how far the record's heading is from the AI facing, and the player's distance from the goal line;
 //  * by the first-target check and the pass state code (whose byte table at 0C138844 names a profile directly);
-//  * by the action class of ball_classify_action_b and the AI style byte (+176);
+//  * by the action class of ball_classify_action_coarse and the AI style byte (+176);
 //  * by the height values of the world's second reference record (+20 below 15, +24 below 10);
 //  * by the goal-line target point, which is then stored as the side's target point.
 // What the profiles hold is not established here; the names describe the selection.
@@ -24,7 +24,7 @@ constexpr uint32_t kHeadingWithinWindow = 0x0C0AE794;  // ai_heading_within_wind
 constexpr uint32_t kPassStateCode = 0x0C0B072E;        // ai_pass_state_code(record, player) -> code
 constexpr uint32_t kBallOffsetAbs = 0x0C0B1068;        // ai_ball_offset_abs(player) -> float
 constexpr uint32_t kSlotCodeIsTwo = 0x0C0B10BE;        // ai_slot_code_is_two(side, x, z) -> 0/1
-constexpr uint32_t kClassifyActionB = 0x0C0B1EDE;      // ball_classify_action_b(side, code) -> 0/1/2
+constexpr uint32_t kClassifyActionB = 0x0C0B1EDE;      // ball_classify_action_coarse(side, code) -> 0/1/2
 constexpr uint32_t kGoalLineTarget = 0x0C0B3E90;       // ball_goal_line_target(record, player, &x, &z) -> 0/1
 constexpr uint32_t kAngleInsideArc = 0x0C102404;       // player_angle_inside_arc(team, angle, value, arc) -> 0/1
 
@@ -60,7 +60,7 @@ constexpr uint32_t kPlayerAi = 3328;
 
 // The player's AI record.
 constexpr uint32_t kAiAlert = 17;             // s8: zero picks the profile by the heading spread
-constexpr uint32_t kAiActionCode = 52;        // word: handed to ball_classify_action_b
+constexpr uint32_t kAiActionCode = 52;        // word: handed to ball_classify_action_coarse
 constexpr uint32_t kAiRole = 65;              // s8
 constexpr uint32_t kAiStyle = 176;            // s8
 constexpr uint32_t kAiFlags = 180;            // word
@@ -92,7 +92,6 @@ constexpr float kBallWideZ = 0x1.3e6664p+4f;     // 19.9 (0x419F3332)
 constexpr float kPlayerWideZ = 0x1.419998p+4f;   // 20.1 (0x41A0CCCC)
 constexpr float kWideArc = 22.5f;
 constexpr float kLowHeight = 15.0f, kLowRise = 10.0f;
-
 
 // Profile numbers (the profile is kProfileTable + 96 * number; the late variant of a profile is the next one).
 constexpr uint32_t kProfileClassPlain = 0, kProfileClassStrong = 2, kProfileWeakClass = 6;
@@ -165,8 +164,8 @@ uint32_t profile_by_heading_spread(const Setup& s) {
 }
 
 uint8_t classify_action(const Setup& s) {
-    return static_cast<uint8_t>(call_game<uint32_t>(kClassifyActionB, static_cast<uint32_t>(s.side()),
-                                                    load<uint32_t>(s.ai + kAiActionCode)));
+    return static_cast<uint8_t>(
+        call_game<uint32_t>(kClassifyActionB, static_cast<uint32_t>(s.side()), load<uint32_t>(s.ai + kAiActionCode)));
 }
 
 // Class 2 with a style of 2 or more, or class 1 with style 3 (the style as read on entry, unsigned).
@@ -366,66 +365,153 @@ uint32_t action_setup_main(uint32_t record, uint32_t player, ContextPointer cont
     store<uint32_t>(record + kRecordHeading, static_cast<uint16_t>(offset + load<uint32_t>(ai + kAiBaseHeading)));
 
     switch (animationId) {
-    case 95: case 96: case 97: case 98: case 99: case 100:
-        return fixed_late(s, kProfileGroup95, kKindDefault);
-    case 89: case 90: case 91: case 92: case 93: case 94: case 118: case 119: case 122: case 123:
-        return setup_turning(s);
-    case 120: case 124: case 151: case 152:
-        return setup_spread_or_near(s);
-    case 121: case 125: case 148: case 150:
-        return setup_near(s);
-    case 457: case 458: case 459:
-        return setup_goal_line(s, frame);
-    case 429: case 430: case 431: {
-        const uint32_t chosen = fixed(s, kProfileGroup429, kKindLoose);
-        s.set_actor();
-        return chosen;
-    }
-    case 128: case 129: case 130: case 131: case 132: case 133: case 134: case 135: case 140: case 141:
-        return setup_first_target(s);
-    case 442: return fixed(s, kProfileGroup442, kKindDefault);
-    case 418: return fixed(s, kProfileGroup418, kKindDefault);
-    // Fixed profiles in two runs of five.
-    case 181: case 220: return fixed(s, kProfileFixedFirst + 0, kKindFixed);
-    case 182: case 223: case 224: return fixed(s, kProfileFixedFirst + 1, kKindFixed);
-    case 183: case 227: case 228: return fixed(s, kProfileFixedFirst + 2, kKindFixed);
-    case 184: case 231: case 232: return fixed(s, kProfileFixedFirst + 3, kKindFixed);
-    case 185: case 234: return fixed(s, kProfileFixedFirst + 4, kKindFixed);
-    case 192: case 236: return fixed(s, kProfileFixedSecond + 0, kKindFixed);
-    case 193: case 239: case 240: return fixed(s, kProfileFixedSecond + 1, kKindFixed);
-    case 194: case 243: case 244: return fixed(s, kProfileFixedSecond + 2, kKindFixed);
-    case 195: case 247: case 248: return fixed(s, kProfileFixedSecond + 3, kKindFixed);
-    case 196: case 250: case 907: return fixed(s, kProfileFixedSecond + 4, kKindFixed);
-    // Profiles refined by the height, every second one in two runs of five.
-    case 187: case 219: return profile_by_height(s, profile(kProfileHeightFirst + 0));
-    case 188: case 221: case 222: return profile_by_height(s, profile(kProfileHeightFirst + 2));
-    case 189: case 225: case 226: return profile_by_height(s, profile(kProfileHeightFirst + 4));
-    case 190: case 229: case 230: return profile_by_height(s, profile(kProfileHeightFirst + 6));
-    case 191: case 233: case 908: return profile_by_height(s, profile(kProfileHeightFirst + 8));
-    case 197: case 198: case 235: case 237: case 238: return profile_by_height(s, profile(kProfileHeightSecond + 0));
-    case 199: case 241: case 242: return profile_by_height(s, profile(kProfileHeightSecond + 2));
-    case 200: case 245: case 246: return profile_by_height(s, profile(kProfileHeightSecond + 4));
-    case 201: case 249: return profile_by_height(s, profile(kProfileHeightSecond + 6));
-    case 214: case 215: case 216: case 217: case 218:
-        if (animationId == 218) return fixed(s, kProfileGroup218, kKindHeight);
-        return profile_by_height(s, profile(animationId == 217 ? kProfileHeightFirst + 4 : kProfileGroup214));
-    case 87: case 88: return fixed(s, kProfileGroup87, kKindFixed);
-    case 102: case 103: case 106:
-        return fixed(s, strong_class(s) ? kProfileClassStrong : kProfileWeakClass, kKindPlain);
-    case 71: case 72: case 73: case 75: case 76: case 109: case 110: case 316:
-        return fixed_late(s, kProfileStanding, kKindPlain);
-    case 104: case 105: case 107:
-        store<uint32_t>(record + kRecordFlag232, 1);
-        return fixed_late(s, strong_class(s) ? kProfileClassStrongB : kProfileClassPlainB, kKindPlain);
-    case 79: case 80: case 81: case 82: case 83: return fixed(s, kProfileStep, kKindPlain);
-    case 455: case 456: return fixed_late(s, kProfileGroup455, kKindPlain);
-    case 863: return fixed(s, kProfileGroup863, kKindPlain);
-    case 862: return fixed(s, kProfileGroup862, kKindDefault);
-    case 84: case 85: case 86: return setup_wide(s);
-    case 144: case 145: case 146: case 147: return fixed_late(s, kProfileGroup144, kKindPlain);
-    case 111: return fixed_late(s, kProfileGroup111, kKindPlain);
-    case 688: case 689: return fixed(s, kProfileGroup688, kKindDefault);
-    default: return setup_default(s);
+        case 95:
+        case 96:
+        case 97:
+        case 98:
+        case 99:
+        case 100: return fixed_late(s, kProfileGroup95, kKindDefault);
+        case 89:
+        case 90:
+        case 91:
+        case 92:
+        case 93:
+        case 94:
+        case 118:
+        case 119:
+        case 122:
+        case 123: return setup_turning(s);
+        case 120:
+        case 124:
+        case 151:
+        case 152: return setup_spread_or_near(s);
+        case 121:
+        case 125:
+        case 148:
+        case 150: return setup_near(s);
+        case 457:
+        case 458:
+        case 459: return setup_goal_line(s, frame);
+        case 429:
+        case 430:
+        case 431: {
+            const uint32_t chosen = fixed(s, kProfileGroup429, kKindLoose);
+            s.set_actor();
+            return chosen;
+        }
+        case 128:
+        case 129:
+        case 130:
+        case 131:
+        case 132:
+        case 133:
+        case 134:
+        case 135:
+        case 140:
+        case 141: return setup_first_target(s);
+        case 442: return fixed(s, kProfileGroup442, kKindDefault);
+        case 418: return fixed(s, kProfileGroup418, kKindDefault);
+        // Fixed profiles in two runs of five.
+        case 181:
+        case 220: return fixed(s, kProfileFixedFirst + 0, kKindFixed);
+        case 182:
+        case 223:
+        case 224: return fixed(s, kProfileFixedFirst + 1, kKindFixed);
+        case 183:
+        case 227:
+        case 228: return fixed(s, kProfileFixedFirst + 2, kKindFixed);
+        case 184:
+        case 231:
+        case 232: return fixed(s, kProfileFixedFirst + 3, kKindFixed);
+        case 185:
+        case 234: return fixed(s, kProfileFixedFirst + 4, kKindFixed);
+        case 192:
+        case 236: return fixed(s, kProfileFixedSecond + 0, kKindFixed);
+        case 193:
+        case 239:
+        case 240: return fixed(s, kProfileFixedSecond + 1, kKindFixed);
+        case 194:
+        case 243:
+        case 244: return fixed(s, kProfileFixedSecond + 2, kKindFixed);
+        case 195:
+        case 247:
+        case 248: return fixed(s, kProfileFixedSecond + 3, kKindFixed);
+        case 196:
+        case 250:
+        case 907: return fixed(s, kProfileFixedSecond + 4, kKindFixed);
+        // Profiles refined by the height, every second one in two runs of five.
+        case 187:
+        case 219: return profile_by_height(s, profile(kProfileHeightFirst + 0));
+        case 188:
+        case 221:
+        case 222: return profile_by_height(s, profile(kProfileHeightFirst + 2));
+        case 189:
+        case 225:
+        case 226: return profile_by_height(s, profile(kProfileHeightFirst + 4));
+        case 190:
+        case 229:
+        case 230: return profile_by_height(s, profile(kProfileHeightFirst + 6));
+        case 191:
+        case 233:
+        case 908: return profile_by_height(s, profile(kProfileHeightFirst + 8));
+        case 197:
+        case 198:
+        case 235:
+        case 237:
+        case 238: return profile_by_height(s, profile(kProfileHeightSecond + 0));
+        case 199:
+        case 241:
+        case 242: return profile_by_height(s, profile(kProfileHeightSecond + 2));
+        case 200:
+        case 245:
+        case 246: return profile_by_height(s, profile(kProfileHeightSecond + 4));
+        case 201:
+        case 249: return profile_by_height(s, profile(kProfileHeightSecond + 6));
+        case 214:
+        case 215:
+        case 216:
+        case 217:
+        case 218:
+            if (animationId == 218) return fixed(s, kProfileGroup218, kKindHeight);
+            return profile_by_height(s, profile(animationId == 217 ? kProfileHeightFirst + 4 : kProfileGroup214));
+        case 87:
+        case 88: return fixed(s, kProfileGroup87, kKindFixed);
+        case 102:
+        case 103:
+        case 106: return fixed(s, strong_class(s) ? kProfileClassStrong : kProfileWeakClass, kKindPlain);
+        case 71:
+        case 72:
+        case 73:
+        case 75:
+        case 76:
+        case 109:
+        case 110:
+        case 316: return fixed_late(s, kProfileStanding, kKindPlain);
+        case 104:
+        case 105:
+        case 107:
+            store<uint32_t>(record + kRecordFlag232, 1);
+            return fixed_late(s, strong_class(s) ? kProfileClassStrongB : kProfileClassPlainB, kKindPlain);
+        case 79:
+        case 80:
+        case 81:
+        case 82:
+        case 83: return fixed(s, kProfileStep, kKindPlain);
+        case 455:
+        case 456: return fixed_late(s, kProfileGroup455, kKindPlain);
+        case 863: return fixed(s, kProfileGroup863, kKindPlain);
+        case 862: return fixed(s, kProfileGroup862, kKindDefault);
+        case 84:
+        case 85:
+        case 86: return setup_wide(s);
+        case 144:
+        case 145:
+        case 146:
+        case 147: return fixed_late(s, kProfileGroup144, kKindPlain);
+        case 111: return fixed_late(s, kProfileGroup111, kKindPlain);
+        case 688:
+        case 689: return fixed(s, kProfileGroup688, kKindDefault);
+        default: return setup_default(s);
     }
 }
 

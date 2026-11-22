@@ -168,9 +168,12 @@ int32_t vmu_write_dir_entry(uint32_t handle_address, uint32_t restart_progress) 
         store<int8_t>(entry + kEntryCopyProtect, handle.copy_protect());
         write_buffer_value(entry, kEntryFirstBlock, handle.first_block());
         write_buffer_value(entry, kEntrySize, handle.size());
-        write_buffer_value(entry, kEntryHeaderOffset, static_cast<uint32_t>(static_cast<int32_t>(handle.header_offset())));
-        for (uint32_t i = 0; i < kNameBytes; ++i) store<int8_t>(entry + kEntryName + i, load<int8_t>(handle.name() + i));
-        for (uint32_t i = 0; i < kDateBytes; ++i) store<int8_t>(entry + kEntryDate + i, load<int8_t>(handle.date() + i));
+        write_buffer_value(entry, kEntryHeaderOffset,
+                           static_cast<uint32_t>(static_cast<int32_t>(handle.header_offset())));
+        for (uint32_t i = 0; i < kNameBytes; ++i)
+            store<int8_t>(entry + kEntryName + i, load<int8_t>(handle.name() + i));
+        for (uint32_t i = 0; i < kDateBytes; ++i)
+            store<int8_t>(entry + kEntryDate + i, load<int8_t>(handle.date() + i));
         call_game<void>(kMarkDirty, drive, handle.entry());
         status = call_game<int32_t>(kWriteDirBlocks, drive);
         if (status < 0) return;

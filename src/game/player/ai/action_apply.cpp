@@ -160,8 +160,8 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
     store<uint32_t>(slot + kSlotDirection + 12, 0);
     float weight;
     if (load<uint8_t>(object + kObjectClass) == 20) {
-        const uint32_t controller = load<uint32_t>(
-            ctx + kContextControllers + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)));
+        const uint32_t controller = load<uint32_t>(ctx + kContextControllers +
+                                                   4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)));
         weight = load<int32_t>(controller + kControllerActive) != 0
                      ? load<float>(object + kObjectWeight) * load<float>(controller + kControllerScale)
                      : load<float>(object + kObjectWeight);
@@ -173,8 +173,8 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
     // The tests, for a wanted kind of at least 1.
     const auto test = [&](uint32_t address, uint32_t testOffset) {
         PushedWords pushed{slot + kSlotBlock, candidate};
-        const int32_t state = call_game<int32_t>(address, player, record, static_cast<uint32_t>(testArgument),
-                                                 testOffset);
+        const int32_t state =
+            call_game<int32_t>(address, player, record, static_cast<uint32_t>(testArgument), testOffset);
         store<uint8_t>(slot + kSlotState, static_cast<uint8_t>(state));
     };
     const auto target_move = [&]() {

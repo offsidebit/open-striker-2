@@ -43,13 +43,15 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
     const auto set_action = [&](uint8_t action) { store<uint8_t>(player + kPlayerAction, action); };
     const auto pick_default = [&] { call_game<void>(kPickState, player, match); };
     const auto attached_else = [&](uint8_t action) {
-        if (load<uint8_t>(player + kPlayerAttach) == kAttached) set_action(action);
-        else pick_default();
+        if (load<uint8_t>(player + kPlayerAttach) == kAttached)
+            set_action(action);
+        else
+            pick_default();
     };
 
     const uint8_t incoming = load<uint8_t>(player + kPlayerAction);
-    const bool kept = incoming == 20 || incoming == 21 || incoming == 22 || incoming == 117 || incoming == 118 ||
-                      incoming == 119;
+    const bool kept =
+        incoming == 20 || incoming == 21 || incoming == 22 || incoming == 117 || incoming == 118 || incoming == 119;
     if (!kept) {
         const uint32_t mode = load<uint8_t>(frame[12]);
         if (mode == 1 || mode == 8) {
@@ -57,83 +59,88 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
                 const uint32_t id = load<uint32_t>(player + kPlayerObject);
                 const uint32_t object = load<uint32_t>(ctx.object_array() + 4 * id);
                 switch (load<uint8_t>(object + kObjectType)) {
-                case 10:
-                    if (id == 42 || id == 351 || id == 362 || id == 363 || id == 399) {
-                        attached_else(7);
-                    } else if (id == 43) {
-                        attached_else(10);
-                    } else {
-                        call_game<void>(kPickState, player, match);
-                    }
-                    break;
-                case 7:
-                    attached_else(7);
-                    break;
-                case 8:
-                case 9:
-                    pick_default();
-                    break;
-                case 15:
-                    break;
-                case 22:
-                case 23:
-                    if (load<int8_t>(team + kTeamGate) == 0) pick_default();
-                    else if (load<int8_t>(team + kTeamHold) == 0) pick_default();
-                    break;
-                default:
-                    if (load<int8_t>(player + kPlayerFlagA) == 1 || load<int8_t>(player + kPlayerFlagB) == 1) set_action(8);
-                    else pick_default();
-                    break;
+                    case 10:
+                        if (id == 42 || id == 351 || id == 362 || id == 363 || id == 399) {
+                            attached_else(7);
+                        } else if (id == 43) {
+                            attached_else(10);
+                        } else {
+                            call_game<void>(kPickState, player, match);
+                        }
+                        break;
+                    case 7: attached_else(7); break;
+                    case 8:
+                    case 9: pick_default(); break;
+                    case 15: break;
+                    case 22:
+                    case 23:
+                        if (load<int8_t>(team + kTeamGate) == 0)
+                            pick_default();
+                        else if (load<int8_t>(team + kTeamHold) == 0)
+                            pick_default();
+                        break;
+                    default:
+                        if (load<int8_t>(player + kPlayerFlagA) == 1 || load<int8_t>(player + kPlayerFlagB) == 1)
+                            set_action(8);
+                        else
+                            pick_default();
+                        break;
                 }
             }
         } else if (load<int8_t>(player + kPlayerFlagA) != 1 && load<int8_t>(player + kPlayerFlagB) != 1) {
             pick_default();
         } else {
             const int32_t id = load<int32_t>(player + kPlayerObject);
-            if (id == -1) set_action(8);
-            else if (id == 43) attached_else(10);
-            else attached_else(7);
+            if (id == -1)
+                set_action(8);
+            else if (id == 43)
+                attached_else(10);
+            else
+                attached_else(7);
         }
     }
 
     // The class of the chosen action.
     uint32_t key_class;
     switch (load<uint8_t>(player + kPlayerAction)) {
-    case 5:
-    case 8: {
-        const uint32_t world = ctx.world();
-        constexpr uint32_t kSlow = 6, kNormal = 3;
-        key_class = kNormal;
-        if (load<int32_t>(world + kWorldReach) > 20 || load<uint8_t>(team + kTeamMode) == 4) {
-            key_class = kSlow;
-        } else if (load<int8_t>(match + kMatchSlot) == load<int32_t>(ctx.state() + kStateSlot)) {
-            store<uint32_t>(frame[8], world);
-            const uint32_t record = load<uint32_t>(world + kWorldRecord);
-            if (load<float>(record + kRecordA) > kSpeedLimit) key_class = kSlow;
-            else if (!(load<float>(record + kRecordB) > kSpeedLimit)) key_class = kNormal;
-            else key_class = kSlow;
+        case 5:
+        case 8: {
+            const uint32_t world = ctx.world();
+            constexpr uint32_t kSlow = 6, kNormal = 3;
+            key_class = kNormal;
+            if (load<int32_t>(world + kWorldReach) > 20 || load<uint8_t>(team + kTeamMode) == 4) {
+                key_class = kSlow;
+            } else if (load<int8_t>(match + kMatchSlot) == load<int32_t>(ctx.state() + kStateSlot)) {
+                store<uint32_t>(frame[8], world);
+                const uint32_t record = load<uint32_t>(world + kWorldRecord);
+                if (load<float>(record + kRecordA) > kSpeedLimit)
+                    key_class = kSlow;
+                else if (!(load<float>(record + kRecordB) > kSpeedLimit))
+                    key_class = kNormal;
+                else
+                    key_class = kSlow;
+            }
+            break;
         }
-        break;
-    }
-    case 7: key_class = 4; break;
-    case 10: key_class = 5; break;
-    case 26:
-    case 29:
-        key_class = 1;
-        set_action(3);
-        break;
-    case 28:
-    case 31:
-        key_class = 2;
-        set_action(2);
-        break;
-    case 117: key_class = 8; break;
-    case 118: key_class = 9; break;
-    case 119: key_class = 10; break;
-    case 22:
-    case 21: key_class = 11; break;
-    case 20: key_class = 12; break;
-    default: key_class = 0; break;
+        case 7: key_class = 4; break;
+        case 10: key_class = 5; break;
+        case 26:
+        case 29:
+            key_class = 1;
+            set_action(3);
+            break;
+        case 28:
+        case 31:
+            key_class = 2;
+            set_action(2);
+            break;
+        case 117: key_class = 8; break;
+        case 118: key_class = 9; break;
+        case 119: key_class = 10; break;
+        case 22:
+        case 21: key_class = 11; break;
+        case 20: key_class = 12; break;
+        default: key_class = 0; break;
     }
     store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize * (key_class * count));
     call_game<void>(kAdvanceKeys, match, frame[0], count);
@@ -147,7 +154,7 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
 // or 15 from bit 1 of the record's word +24 and the sign of the distance of a stored position (+44 plus the player
 // record's +84, mirrored by the bit) from the world record's halfword +6; the other actions build the class from
 // the context state's byte +88 and mode word +84 (modes 1 and 2 add one key without stepping and mode 0 steps).
-uint32_t player_select_action_key_b(uint32_t player, uint32_t record, uint32_t owner, ContextPointer context) {
+uint32_t player_select_action_key_entry3(uint32_t player, uint32_t record, uint32_t owner, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 24;  // four saved registers and eight bytes of locals
     constexpr uint32_t kOwnerAnims = 4, kEntryOffset = 12, kKeySize = 60;
     constexpr uint32_t kPlayerAction = 199, kPlayerRecord = 0, kRecordWord = 24, kRecordPosition = 44;
@@ -169,48 +176,69 @@ uint32_t player_select_action_key_b(uint32_t player, uint32_t record, uint32_t o
 
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
     switch (load<uint8_t>(player + kPlayerAction)) {
-    case 110: advance_by(9); step(); break;
-    case 109: advance_by(10); step(); break;
-    case 111: advance_by(11); step(); break;
-    case 112: advance_by(12); step(); break;
-    case 113: advance_by(13); step(); break;
-    case 116: advance_by(16); step(); break;
-    case 114:
-    case 115: {
-        const uint32_t bit = static_cast<uint8_t>(bit_one());
-        store<uint32_t>(frame[4], bit);
-        uint32_t flag = bit == 1 ? 1 : 0;
-        int32_t offset = static_cast<int32_t>(load<uint32_t>(load<uint32_t>(player + kPlayerRecord) + kPlayerRecordOffset));
-        if (load<uint32_t>(frame[4]) == 1) offset = -offset;
-        const uint32_t record_word = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldRecord);
-        const int32_t sum = static_cast<int32_t>(load<uint32_t>(record + kRecordPosition)) + offset;
-        const int32_t difference = static_cast<int16_t>(load<int16_t>(record_word + kRecordHalf) - sum);
-        if (difference < 0) flag = load<uint32_t>(frame[4]) == 1 ? 0 : 1;
-        advance_by(14 + static_cast<uint8_t>(flag));
-        step();
-        break;
-    }
-    default: {
-        const uint32_t level = load<uint8_t>(state + kStateLevel);
-        const uint32_t mode = load<uint32_t>(state + kStateMode);
-        if (level > 3) {
-            uint32_t extra = 0;
-            if (mode == 2) extra = bit_one() != 0 ? 1 : 2;
-            else if (mode == 1) extra = bit_one() != 0 ? 2 : 1;
-            advance_by(2 * extra + load<uint32_t>(kClassTable + 4 * level));
+        case 110:
+            advance_by(9);
+            step();
+            break;
+        case 109:
+            advance_by(10);
+            step();
+            break;
+        case 111:
+            advance_by(11);
+            step();
+            break;
+        case 112:
+            advance_by(12);
+            step();
+            break;
+        case 113:
+            advance_by(13);
+            step();
+            break;
+        case 116:
+            advance_by(16);
+            step();
+            break;
+        case 114:
+        case 115: {
+            const uint32_t bit = static_cast<uint8_t>(bit_one());
+            store<uint32_t>(frame[4], bit);
+            uint32_t flag = bit == 1 ? 1 : 0;
+            int32_t offset =
+                static_cast<int32_t>(load<uint32_t>(load<uint32_t>(player + kPlayerRecord) + kPlayerRecordOffset));
+            if (load<uint32_t>(frame[4]) == 1) offset = -offset;
+            const uint32_t record_word = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldRecord);
+            const int32_t sum = static_cast<int32_t>(load<uint32_t>(record + kRecordPosition)) + offset;
+            const int32_t difference = static_cast<int16_t>(load<int16_t>(record_word + kRecordHalf) - sum);
+            if (difference < 0) flag = load<uint32_t>(frame[4]) == 1 ? 0 : 1;
+            advance_by(14 + static_cast<uint8_t>(flag));
             step();
             break;
         }
-        advance_by(load<uint32_t>(kClassTable + 4 * level));
-        if (mode == 0) {
-            step();
-        } else if (mode == 1) {
-            if (bit_one() == 0) store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize);
-        } else if (mode == 2) {
-            if (bit_one() == 1) store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize);
+        default: {
+            const uint32_t level = load<uint8_t>(state + kStateLevel);
+            const uint32_t mode = load<uint32_t>(state + kStateMode);
+            if (level > 3) {
+                uint32_t extra = 0;
+                if (mode == 2)
+                    extra = bit_one() != 0 ? 1 : 2;
+                else if (mode == 1)
+                    extra = bit_one() != 0 ? 2 : 1;
+                advance_by(2 * extra + load<uint32_t>(kClassTable + 4 * level));
+                step();
+                break;
+            }
+            advance_by(load<uint32_t>(kClassTable + 4 * level));
+            if (mode == 0) {
+                step();
+            } else if (mode == 1) {
+                if (bit_one() == 0) store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize);
+            } else if (mode == 2) {
+                if (bit_one() == 1) store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize);
+            }
+            break;
         }
-        break;
-    }
     }
     return load<uint32_t>(frame[0]);
 }
@@ -221,7 +249,7 @@ uint32_t player_select_action_key_b(uint32_t player, uint32_t record, uint32_t o
 // 0, 2 or 3 depending on the slot state, a track point at most 47.06 units away and a world flag (+14700); action 38
 // gives 4 or 5 from the world record's float +8 (47.5 units) and the sides in the world and match state; the actions
 // 107, 108, 120, 121 and 122 give 8, 9, 6, 7 and 10.
-uint32_t player_select_action_key_c(uint32_t player, uint32_t record, uint32_t owner, ContextPointer context) {
+uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t record, uint32_t owner, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 40;  // five saved registers and 20 bytes of locals
     constexpr uint32_t kOwnerAnims = 4, kEntryOffset = 8, kKeySize = 60, kSelector = 2;
     constexpr uint32_t kPlayerAction = 199, kPlayerRecord = 0, kRecordType = 17;
@@ -249,8 +277,9 @@ uint32_t player_select_action_key_c(uint32_t player, uint32_t record, uint32_t o
 
     uint32_t key_class = 0;
     if (action == 37) {
-        const uint32_t slot = load<uint32_t>(context.address + kCtxSlots + 4 * static_cast<uint32_t>(
-                                                 static_cast<int32_t>(load<int8_t>(record + kRecordSlot))));
+        const uint32_t slot =
+            load<uint32_t>(context.address + kCtxSlots +
+                           4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kRecordSlot))));
         bool stand = load<int8_t>(slot + kSlotMode) == 3 && load<int8_t>(record + kRecordMode) != 0;
         if (stand && load<int8_t>(world + kWorldNear) != 1 &&
             load<int32_t>(world + kWorldSide) == load<int8_t>(record + kRecordSide)) {
@@ -272,10 +301,14 @@ uint32_t player_select_action_key_c(uint32_t player, uint32_t record, uint32_t o
         const float reach = load<float>(reach_record + kRecordReach);
         const float distance = 0.0f > reach ? -reach : reach;
         const int32_t side = load<int8_t>(record + kRecordSide);
-        if (kReachLimit > distance) key_class = 4;
-        else if (load<int32_t>(world + kWorldSide) != side) key_class = 5;
-        else if (load<int32_t>(state + kStateSide) != side) key_class = 4;
-        else key_class = load<int32_t>(state + kStateCount) > kCountLimit ? 4 : 5;
+        if (kReachLimit > distance)
+            key_class = 4;
+        else if (load<int32_t>(world + kWorldSide) != side)
+            key_class = 5;
+        else if (load<int32_t>(state + kStateSide) != side)
+            key_class = 4;
+        else
+            key_class = load<int32_t>(state + kStateCount) > kCountLimit ? 4 : 5;
     } else if (action == 107) {
         key_class = 8;
     } else if (action == 108) {
@@ -369,13 +402,19 @@ uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32
     if (mode == 1 && load<int8_t>(player + kPlayerGate) == 0 && load<int32_t>(player + kPlayerObject) != kNoObject &&
         (objectType == 7 || objectType == 10 || objectType == 9)) {
         if (in_group(id)) {
-            if (attach == kAttached) set_action(7);
-            else if (attach == 3 || attach == 5) set_action(5);
-            else plain_action();
+            if (attach == kAttached)
+                set_action(7);
+            else if (attach == 3 || attach == 5)
+                set_action(5);
+            else
+                plain_action();
         } else if (load<int32_t>(player + kPlayerObject) == 43) {
-            if (attach == kAttached) set_action(10);
-            else if (attach == 3 || attach == 5) set_action(5);
-            else plain_action();
+            if (attach == kAttached)
+                set_action(10);
+            else if (attach == 3 || attach == 5)
+                set_action(5);
+            else
+                plain_action();
         } else if (load<uint8_t>(object + kObjectType) != 7 || load<uint8_t>(team + kTeamMode) != 1) {
             set_action(5);
         } else {
@@ -393,13 +432,19 @@ uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32
     } else if (load<int8_t>(player + kPlayerFlagA) == 0 && load<int8_t>(player + kPlayerFlagB) == 0) {
         plain_action();
     } else if (load<int32_t>(player + kPlayerObject) == 43) {
-        if (attach == kAttached) set_action(10);
-        else if (attach == 3) set_action(5);
-        else plain_action();
+        if (attach == kAttached)
+            set_action(10);
+        else if (attach == 3)
+            set_action(5);
+        else
+            plain_action();
     } else if (in_group(id)) {
-        if (attach == kAttached) set_action(7);
-        else if (attach == 3) set_action(5);
-        else plain_action();
+        if (attach == kAttached)
+            set_action(7);
+        else if (attach == 3)
+            set_action(5);
+        else
+            plain_action();
     } else {
         const uint8_t stance = load<uint8_t>(player + kPlayerStance);
         if ((stance == 1 && load<int8_t>(team + kTeamStance) == 2) ||
@@ -414,13 +459,13 @@ uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32
 
     uint32_t key_class;
     switch (load<uint8_t>(player + kPlayerAction)) {
-    case 25: key_class = 5; break;
-    case 8: key_class = 2; break;
-    case 7: key_class = 3; break;
-    case 10: key_class = 4; break;
-    case 9:
-    case 5: key_class = 1; break;
-    default: key_class = 0; break;
+        case 25: key_class = 5; break;
+        case 8: key_class = 2; break;
+        case 7: key_class = 3; break;
+        case 10: key_class = 4; break;
+        case 9:
+        case 5: key_class = 1; break;
+        default: key_class = 0; break;
     }
     store<uint32_t>(frame[kLocalCursor], load<uint32_t>(frame[kLocalCursor]) + kKeySize * (key_class * count));
     call_game<void>(kAdvanceKeys, match, frame[kLocalCursor], count);
@@ -430,7 +475,7 @@ uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C0EED88, player_select_action_key, game::player::player_select_action_key)
-VS2_GAME_FUNCTION(0x0C0ED948, player_select_action_key_b, game::player::player_select_action_key_b)
-VS2_GAME_FUNCTION(0x0C0EE7A0, player_select_action_key_c, game::player::player_select_action_key_c)
+VS2_GAME_FUNCTION(0x0C0ED948, player_select_action_key_entry3, game::player::player_select_action_key_entry3)
+VS2_GAME_FUNCTION(0x0C0EE7A0, player_select_action_key_entry2_action_37_38, game::player::player_select_action_key_entry2_action_37_38)
 VS2_GAME_FUNCTION(0x0C0EE95A, player_anim_seek_track, game::player::player_anim_seek_track)
 VS2_GAME_FUNCTION(0x0C0EDC8C, player_select_target_action_key, game::player::player_select_target_action_key)

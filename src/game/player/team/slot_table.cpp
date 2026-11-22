@@ -28,13 +28,15 @@ bool holds_long_timer(uint32_t record) {
 // kind (0..): kinds 1 and 4 give phase 4, kind 2 (and kind 3 when allowed) phase 2, kind 3 on its own phase 3 with a
 // match-dependent timer (20 or 1); other kinds clear the record's phase to -1.
 void player_refresh_slot_table(uint32_t record, int32_t slot, ContextPointer context) {
-    constexpr uint32_t kFlag = 104, kOwner = 4, kTimer = 36, kDuration = 40, kPhase = 32, kPhaseCopy = 28, kCounter = 48;
+    constexpr uint32_t kFlag = 104, kOwner = 4, kTimer = 36, kDuration = 40, kPhase = 32, kPhaseCopy = 28,
+                       kCounter = 48;
     constexpr uint32_t kRowKind = 0, kRowDuration = 16;
     constexpr uint32_t kCtxPointer = 16, kPointerOwner = 16, kWorldMode = 14680, kClockMode = 16;
     constexpr uint32_t kLongTimer = 50, kShortTimer = 30, kMatchTimer = 20;
     const MatchContext ctx(context);
     if (static_cast<int8_t>(slot) >= kSlotCount) return;
-    const uint32_t row = kSlotTable + kSlotRowSize * static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(slot)));
+    const uint32_t row =
+        kSlotTable + kSlotRowSize * static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(slot)));
     const uint8_t kind = load<uint8_t>(row + kRowKind);
     const uint32_t holder = context_word(context, kCtxPointer);
     const uint32_t holderWord = load<uint32_t>(holder);

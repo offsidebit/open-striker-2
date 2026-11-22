@@ -24,11 +24,11 @@ constexpr float kPositionYRange = 4.0f;
 
 // Object pointer table (one pointer per object, 168-byte objects).
 constexpr uint32_t kObjectPoolA = 0x0C134E68;          // objects used when the id list names the slot
-constexpr uint32_t kIdList = 0x0C135060;               // halfwords, ascending ids of the objects taken from the first pool
-constexpr uint32_t kObjectPoolBHolder = 0x0C2CB0E4;    // word: address of the second object pool
+constexpr uint32_t kIdList = 0x0C135060;  // halfwords, ascending ids of the objects taken from the first pool
+constexpr uint32_t kObjectPoolBHolder = 0x0C2CB0E4;  // word: address of the second object pool
 constexpr uint32_t kObjectSize = 168;
 constexpr uint32_t kObjectCount = 929;
-constexpr uint32_t kObjectTableOffset = 56;            // word in the context object: address of the pointer table
+constexpr uint32_t kObjectTableOffset = 56;  // word in the context object: address of the pointer table
 
 }  // namespace
 

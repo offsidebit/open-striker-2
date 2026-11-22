@@ -62,7 +62,7 @@ constexpr float kMinimumSpeed = 0x1.79c71ap+3f;    // game value 11.805554 (0x41
 // of the player's target; lift and side depend on the pose flag and the falloff.
 void ball_action_set_launch_vector(uint32_t action, uint32_t player, ContextPointer context) {
     SavedCalleeSavedFloats saved_floats;  // the original keeps fr12..fr15 as locals and restores them on return
-    GuestFrame frame(40);                 // 3 registers, 4 floats, pr and 8 bytes of locals
+    GuestFrame frame(40);  // 3 registers, 4 floats, pr and 8 bytes of locals
     const uint32_t record = load<uint32_t>(player + kPlayerRecord);
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
     store<uint32_t>(frame[0], world);
@@ -81,13 +81,16 @@ void ball_action_set_launch_vector(uint32_t action, uint32_t player, ContextPoin
     const float angle_ratio = std::fabs(static_cast<float>(angle_word)) / kQuarterTurn;
     const float angle_factor = -angle_ratio + 1.0f;
     const uint32_t pose = load<uint32_t>(record + kRecordPose);
-    const float pose_ratio = std::fabs(static_cast<float>(static_cast<int32_t>(load<uint32_t>(pose + kPoseWord)))) /
-                             kHalfTurn;
+    const float pose_ratio =
+        std::fabs(static_cast<float>(static_cast<int32_t>(load<uint32_t>(pose + kPoseWord)))) / kHalfTurn;
 
     float band;
-    if (kNearLimit > base_speed) band = kScaleNear;
-    else if (kMidLimit > base_speed) band = kScaleMid;
-    else band = kScaleFar;
+    if (kNearLimit > base_speed)
+        band = kScaleNear;
+    else if (kMidLimit > base_speed)
+        band = kScaleMid;
+    else
+        band = kScaleFar;
     float scaled_pose = pose_ratio * band;
     float falloff;
     if (kFalloffLimit > base_speed) {
@@ -101,8 +104,8 @@ void ball_action_set_launch_vector(uint32_t action, uint32_t player, ContextPoin
     const float falloff_half = falloff * kFalloffWeight;
     scaled_pose = scaled_pose + kBiasOffset;
     const float lateral = (kLateralWeight * angle_factor + falloff_half) + kLateralOffset;
-    const float launch_x = scaled_pose * velocity_x;      // the original multiplies by the component read at +24
-    const float launch_z = lateral * velocity_z;          // and by the one read at +20
+    const float launch_x = scaled_pose * velocity_x;  // the original multiplies by the component read at +24
+    const float launch_z = lateral * velocity_z;  // and by the one read at +20
 
     const int16_t heading = load<int16_t>(record + kRecordHeading);
     const int16_t target = load<int16_t>(record + kRecordTarget);

@@ -47,19 +47,19 @@ void draw_kind_sprite_21103(int32_t kind, float y, float value) {
     const GuestFrame frame(kFrameBytes);
     RightAlignedRow row(y);
     switch (kind) {
-    case 0: row.draw(21104, value); break;
-    case 1: row.draw(21103, value); break;
-    case 2:
-        row.draw(21037, kOpaque);
-        row.gap();
-        row.draw(21104, value);
-        break;
-    case 3:
-        row.draw(21103, value);
-        row.gap();
-        row.draw(21038, kOpaque);
-        break;
-    default: row.draw(entrySprite, value); break;
+        case 0: row.draw(21104, value); break;
+        case 1: row.draw(21103, value); break;
+        case 2:
+            row.draw(21037, kOpaque);
+            row.gap();
+            row.draw(21104, value);
+            break;
+        case 3:
+            row.draw(21103, value);
+            row.gap();
+            row.draw(21038, kOpaque);
+            break;
+        default: row.draw(entrySprite, value); break;
     }
 }
 
@@ -71,17 +71,17 @@ void draw_kind_sprite_21826(int32_t kind, float y, float value) {
     const GuestFrame frame(kFrameBytes);
     RightAlignedRow row(y);
     switch (kind) {
-    case 2:
-        row.draw(20021, kOpaque);
-        row.gap();
-        row.draw(20093, value);
-        break;
-    case 3:
-        row.draw(20092, value);
-        row.gap();
-        row.draw(20022, kOpaque);
-        break;
-    default: row.draw(entrySprite, value); break;
+        case 2:
+            row.draw(20021, kOpaque);
+            row.gap();
+            row.draw(20093, value);
+            break;
+        case 3:
+            row.draw(20092, value);
+            row.gap();
+            row.draw(20022, kOpaque);
+            break;
+        default: row.draw(entrySprite, value); break;
     }
 }
 

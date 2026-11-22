@@ -19,14 +19,14 @@ namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kMatchToken = 0x0C108134;          // text_match_token(sequence, cursor, input)
-constexpr uint32_t kEntryLocked = 0x0C1082DC;         // hud_entry_needs_display(entry, side): nonzero skips sequence 3
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;     // snd_play_se_a(effect)
-constexpr uint32_t kPlaySoundEffectB = 0x0C116052;    // snd_play_se_b(effect)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;    // sprite_layer_alloc(layer, x, y, frame)
+constexpr uint32_t kEntryLocked = 0x0C1082DC;  // hud_entry_needs_display(entry, side): nonzero skips sequence 3
+constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_command_2(effect)
+constexpr uint32_t kPlaySoundEffectB = 0x0C116052;  // snd_play_se_command_3(effect)
+constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame)
 constexpr int32_t kSequenceComplete = 2;
 
-constexpr uint32_t kInput = 0x1E;                     // s8 per side
-constexpr uint32_t kSideSlotActive = 0x18;            // byte of the side's slot record: 1 while entering
+constexpr uint32_t kInput = 0x1E;  // s8 per side
+constexpr uint32_t kSideSlotActive = 0x18;  // byte of the side's slot record: 1 while entering
 
 // Whether `side` is entering and pressed confirm this frame.
 bool side_entering(ContextPointer context, uint32_t side) {
@@ -98,7 +98,7 @@ void code_entry_sequence3(ContextPointer context, uint32_t entry, uint32_t side)
 // right of it (by the label's layout width). Returns the second sprite.
 uint32_t place_entry_label(uint32_t indexArgument) {
     constexpr uint32_t kLabels = 0x0C17B1FA, kLabelSize = 6;
-    constexpr uint32_t kLayoutWidths = 0x0C1A2A9C;    // layout table +4: width - 1, 6 bytes per frame
+    constexpr uint32_t kLayoutWidths = 0x0C1A2A9C;  // layout table +4: width - 1, 6 bytes per frame
     constexpr uint32_t kFrameIndexMask = 0xBFFF;
     constexpr int32_t kMarkerFrame = 21199;
     const uint32_t label = kLabels + kLabelSize * (indexArgument & 0xFF);
@@ -124,9 +124,9 @@ uint32_t place_entry_label(uint32_t indexArgument) {
 // sprite_layer_free_at_position.
 void draw_entry_character(ContextPointer context, uint32_t entry, uint32_t mode, uint32_t character,
                           uint32_t selected) {
-    constexpr uint32_t kGridCell = 0x0C108566;       // text_char_grid_cell(character, &column, &row)
-    constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
-    constexpr uint32_t kGlyphFrames = 0x0C17AFD8;    // s16 sprite frame per character
+    constexpr uint32_t kGridCell = 0x0C108566;  // text_char_grid_cell(character, &column, &row)
+    constexpr uint32_t kFreeSpritesAt = 0x0C12287C;  // sprite_layer_free_at_position(layer, x, y, frame)
+    constexpr uint32_t kGlyphFrames = 0x0C17AFD8;  // s16 sprite frame per character
     constexpr uint32_t kCursorFrame = 21195, kSelectedCursorFrame = 21196;
     constexpr uint32_t kShiftedCharacter = 38;
     constexpr uint32_t kBlinkMask = 0x1F;
@@ -150,8 +150,8 @@ void draw_entry_character(ContextPointer context, uint32_t entry, uint32_t mode,
     if (mode == 1) {
         const uint32_t timer = HudMatchState(match::MatchContext(context).match_state()).frames();
         // The timer modulo 32, with the sign of the timer (as C's %).
-        const int32_t blink = static_cast<int32_t>(
-            static_cast<int32_t>(timer) >= 0 ? (timer & kBlinkMask) : 0u - ((0u - timer) & kBlinkMask));
+        const int32_t blink = static_cast<int32_t>(static_cast<int32_t>(timer) >= 0 ? (timer & kBlinkMask)
+                                                                                    : 0u - ((0u - timer) & kBlinkMask));
         if (load<int8_t>(entry + kInput) == load<int8_t>(entry + kInput + 1)) {
             if (!isSelected && !(blink < kBlinkHalf)) return;
             if (isSelected && blink < kBlinkHalf) return;

@@ -86,7 +86,7 @@ constexpr float kWideX = 26.25f;
 void set_piece_update_actions(uint32_t scan, ContextPointer context) {
     {
         SavedCalleeSavedFloats saved_floats;  // the original keeps fr12..fr15 as locals and restores them on return
-        GuestFrame frame(48);                 // 6 registers, 4 floats, pr and one local word
+        GuestFrame frame(48);  // 6 registers, 4 floats, pr and one local word
         const auto team_record = [&]() {
             const uint32_t index = load<uint8_t>(scan + kScanTeam);
             return load<uint32_t>(context.address + kContextTeams + 4 * index);
@@ -133,8 +133,8 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
         const float to_target_x = scan_x() - load<float>(team + kTeamTargetX);
         const float squared = to_target_z * to_target_z + to_target_x * to_target_x;
         store<float>(scan + kScanDistance, fr13 > squared ? 0.0f : std::sqrt(squared));
-        const int32_t heading = angle_to(load<float>(team + kTeamTargetX) - scan_x(),
-                                         load<float>(team + kTeamTargetZ) - scan_z());
+        const int32_t heading =
+            angle_to(load<float>(team + kTeamTargetX) - scan_x(), load<float>(team + kTeamTargetZ) - scan_z());
         store<uint16_t>(scan + kScanHeadingAlt, static_cast<uint16_t>(heading));
         store<uint16_t>(scan + kScanHeading, static_cast<uint16_t>(heading));
 
@@ -142,7 +142,7 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
         const auto fallback_aim = [&]() {
             switch (static_cast<int32_t>(op_ftrc(rand_float() * 5.0f))) {
                 case 0: fr13 = kDeepLane; break;
-                case 1: fr13 = 0x1.24ccccp+2f; break;       // game value 4.575 (0x40926666)
+                case 1: fr13 = 0x1.24ccccp+2f; break;  // game value 4.575 (0x40926666)
                 case 2: fr13 = fr14; break;
                 case 3: fr13 = fr15; break;
                 case 4: fr13 = -0x1.24ccccp+2f; break;
@@ -171,8 +171,7 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
                 store<uint8_t>(scan + kScanStyle, 4);
             }
             if (std::fabs(scan_x()) > kWideX) fr13 = fr13 * 0.25f;
-            store<uint16_t>(scan + kScanHeading,
-                            static_cast<uint16_t>(angle_to(fr15 - scan_x(), fr13 - scan_z())));
+            store<uint16_t>(scan + kScanHeading, static_cast<uint16_t>(angle_to(fr15 - scan_x(), fr13 - scan_z())));
         };
 
         // Everything below ends in the shared tail (the slot tables and the preparation calls).
@@ -224,14 +223,15 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
                     0.5f > rand_float()) {
                     switch (static_cast<int32_t>(op_ftrc(rand_float() * 6.0f))) {
                         case 0: fr15 = kDeepLane; break;
-                        case 1: fr15 = 0x1.191684p+2f; break;     // game value 4.3919992 (0x408C8B42)
-                        case 2: fr15 = 0x1.47ef9cp+1f; break;     // game value 2.5619998 (0x4023F7CE)
+                        case 1: fr15 = 0x1.191684p+2f; break;  // game value 4.3919992 (0x408C8B42)
+                        case 2: fr15 = 0x1.47ef9cp+1f; break;  // game value 2.5619998 (0x4023F7CE)
                         case 3: fr15 = -0x1.47ef9cp+1f; break;
                         case 4: fr15 = -0x1.191684p+2f; break;
                         default: fr15 = fr12; break;
                     }
-                    store<uint16_t>(scan + kScanHeading, static_cast<uint16_t>(angle_to(
-                                        load<float>(team + kTeamTargetX) - scan_x(), fr15 - scan_z())));
+                    store<uint16_t>(
+                        scan + kScanHeading,
+                        static_cast<uint16_t>(angle_to(load<float>(team + kTeamTargetX) - scan_x(), fr15 - scan_z())));
                     store<uint8_t>(scan + kScanStyle, 1);
                     return;
                 }
@@ -247,12 +247,12 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
                 fallback_aim();
                 return;
             }
-            fr12 = 0x1.3851eap+1f;   // game value 2.4399998 (0x401C28F5)
-            fr14 = 0x1.a8ac5ap+1f;   // game value 3.3177598 (0x4054562D)
+            fr12 = 0x1.3851eap+1f;  // game value 2.4399998 (0x401C28F5)
+            fr14 = 0x1.a8ac5ap+1f;  // game value 3.3177598 (0x4054562D)
             switch (static_cast<int32_t>(op_ftrc(rand_float() * 9.0f))) {
-                case 0: fr15 = load<float>(team + kTeamLaneA) * 0x1.3e8142p+2f; break;   // 4.9766393 (0x409F40A1)
+                case 0: fr15 = load<float>(team + kTeamLaneA) * 0x1.3e8142p+2f; break;  // 4.9766393 (0x409F40A1)
                 case 1: fr15 = load<float>(team + kTeamLaneA) * fr14; break;
-                case 2: fr15 = load<float>(team + kTeamLaneA) * 0x1.d47adep+1f; break;   // 3.6599996 (0x406A3D6F)
+                case 2: fr15 = load<float>(team + kTeamLaneA) * 0x1.d47adep+1f; break;  // 3.6599996 (0x406A3D6F)
                 case 3: fr15 = load<float>(team + kTeamLaneA) * fr12; break;
                 case 4: fr15 = 0.0f; break;
                 case 5: fr15 = load<float>(team + kTeamLaneB) * fr12; break;
@@ -261,7 +261,7 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
                 default: fr15 = load<float>(team + kTeamLaneB) * 0x1.3e8142p+2f; break;
             }
             store<uint16_t>(scan + kScanHeading, static_cast<uint16_t>(angle_to(
-                                load<float>(team + kTeamTargetX) - scan_x(), fr15 - scan_z())));
+                                                     load<float>(team + kTeamTargetX) - scan_x(), fr15 - scan_z())));
             const float run_z = scan_z() - fr15;
             const float run_x = scan_x() - load<float>(team + kTeamTargetX);
             const float run_squared = run_z * run_z + run_x * run_x;
@@ -284,7 +284,9 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
             store<uint32_t>(scan + kScanRandomFlag, 0x1.999998p-2f > rand_float() ? 0 : 1);
             float offset;
             switch (static_cast<int32_t>(op_ftrc(rand_float() * 9.0f))) {
-                case 0: case 1: case 2: offset = load<float>(team + kTeamLaneA) * fr14; break;
+                case 0:
+                case 1:
+                case 2: offset = load<float>(team + kTeamLaneA) * fr14; break;
                 case 3: offset = load<float>(team + kTeamLaneA) * fr12; break;
                 case 4: offset = 0.0f; break;
                 case 5: offset = load<float>(team + kTeamLaneB) * fr12; break;

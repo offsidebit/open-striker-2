@@ -22,8 +22,8 @@ void pose_cell_store(uint32_t player_slot, uint32_t out) {
     const uint32_t player = load<uint32_t>(player_slot);
     store<uint32_t>(frame[8], player);   // the original keeps the record pointer in its frame
     store<uint32_t>(frame[4], out);      // and the destination, which it reloads after the call
-    uint32_t cell = call_game<uint32_t>(kClassifyPoseFlags, static_cast<uint32_t>(load<int8_t>(player + kPlayerTeam)),
-                                        frame[0]);
+    uint32_t cell =
+        call_game<uint32_t>(kClassifyPoseFlags, static_cast<uint32_t>(load<int8_t>(player + kPlayerTeam)), frame[0]);
     const uint8_t kind = static_cast<uint8_t>(cell);
     if (kind == kCellSkippedB || kind == kCellSkippedA) cell = 0;
     store<uint8_t>(load<uint32_t>(frame[4]), static_cast<uint8_t>(cell));

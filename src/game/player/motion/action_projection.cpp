@@ -212,23 +212,23 @@ int32_t project_action_points(uint32_t ai, uint32_t target, uint32_t level, uint
     const ActingPlayer acting(ai, player, levelIndex);
     ActingTiming timing;
     switch (load<uint32_t>(action + kActionKind)) {
-    case kKindActing4:
-        timing = time_banded(acting, animation(context, kAnimation4), kKind4Distances, 0, 17.0f, 33.0f);
-        break;
-    case kKindActing5:
-        timing = time_banded(acting, animation(context, kAnimation5), kKind5Distances, 4, 15.0f, 29.0f);
-        break;
-    case kKindActing10: timing = time_kind10(acting, animation(context, kAnimation5)); break;
-    case kKindActing11: timing = time_kind11(acting, animation(context, kAnimation4)); break;
-    default: return 0;
+        case kKindActing4:
+            timing = time_banded(acting, animation(context, kAnimation4), kKind4Distances, 0, 17.0f, 33.0f);
+            break;
+        case kKindActing5:
+            timing = time_banded(acting, animation(context, kAnimation5), kKind5Distances, 4, 15.0f, 29.0f);
+            break;
+        case kKindActing10: timing = time_kind10(acting, animation(context, kAnimation5)); break;
+        case kKindActing11: timing = time_kind11(acting, animation(context, kAnimation4)); break;
+        default: return 0;
     }
 
     float targetDistance;
     const uint8_t targetType = load<uint8_t>(targetAction + kActionType);
     if (targetType == kTypeTarget6) {
         if (load<uint32_t>(targetAction + kActionKind) != kKindTarget6) return 0;
-        if (!target_distance(target, animation(context, kAnimation6), kKind6Distances, kTarget6LastFrame,
-                             timing.moment, targetDistance))
+        if (!target_distance(target, animation(context, kAnimation6), kKind6Distances, kTarget6LastFrame, timing.moment,
+                             targetDistance))
             return 0;
     } else if (targetType == kTypeTarget42) {
         if (load<uint32_t>(targetAction + kActionKind) != kKindTarget42) return 0;

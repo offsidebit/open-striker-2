@@ -8,7 +8,8 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kTurnToward = 0x0C067C74;     // ai_turn_toward(ai, player)
-constexpr uint32_t kScanRing = 0x0C064B00;       // ai_step_heading_to_track(player): angle step found by scanning the track ring
+constexpr uint32_t kScanRing =
+    0x0C064B00;       // ai_step_heading_to_track(player): angle step found by scanning the track ring
 constexpr uint32_t kRatioRoundUp = 0x0C109E6A;   // ratio_round_up(a, b): a / b in whole units, rounded up
 
 // Fields of the AI record (first parameter).
@@ -65,8 +66,9 @@ enum StateCode : uint8_t {
 
 // Advances the player's heading by the stored rate and the AI heading by the last delta.
 void advance(uint32_t ai, uint32_t player) {
-    const uint32_t heading = (load<uint32_t>(player + kPlayerHeading) + static_cast<uint32_t>(
-                                  static_cast<int32_t>(load<int16_t>(ai + kAiRate)))) & 0xFFFF;
+    const uint32_t heading = (load<uint32_t>(player + kPlayerHeading) +
+                              static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(ai + kAiRate)))) &
+                             0xFFFF;
     store<uint32_t>(player + kPlayerHeading, heading);
     store<uint32_t>(ai + kAiHeading, (load<uint32_t>(ai + kAiHeading) + load<uint32_t>(ai + kAiDelta)) & 0xFFFF);
 }
@@ -122,8 +124,8 @@ void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
     float clock = load<float>(player + kPlayerClock);
     const uint32_t team = load<uint32_t>(player + Player::kTeamPointer);
 
-    const bool circling_code = (code & 0xFFFF) == kCodeA || (code & 0xFFFF) == kCodeB ||
-                               (code & 0xFFFF) == kCodeC || (code & 0xFFFF) == kCodeD || (code & 0xFFFF) == kCodeE;
+    const bool circling_code = (code & 0xFFFF) == kCodeA || (code & 0xFFFF) == kCodeB || (code & 0xFFFF) == kCodeC ||
+                               (code & 0xFFFF) == kCodeD || (code & 0xFFFF) == kCodeE;
     if (load<uint8_t>(ai + kAiState) == kStateCircle && circling_code && clock > kRingMin && kRingMax > clock) {
         // Circling: rate from how many whole units remain on the action; the heading follows the ring scan.
         const int32_t units = call_game<int32_t>(kRatioRoundUp, clock + kRingBase, load<float>(player + kPlayerLength));
@@ -142,8 +144,8 @@ void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
         store<int32_t>(ai + kAiStepTotal,
                        static_cast<int16_t>(load<uint32_t>(player + kPlayerHeading) - load<uint32_t>(ai + kAiAnchor)));
         const int32_t total = load<int32_t>(ai + kAiStepTotal);
-        const uint32_t magnitude = total >= 0 ? (static_cast<uint32_t>(total) & 0xFFFF)
-                                              : (-(static_cast<uint32_t>(-total) & 0xFFFF));
+        const uint32_t magnitude =
+            total >= 0 ? (static_cast<uint32_t>(total) & 0xFFFF) : (-(static_cast<uint32_t>(-total) & 0xFFFF));
         const float scaled = static_cast<float>(static_cast<int32_t>(magnitude)) / ratio;
         store<uint32_t>(ai + kAiRate, op_ftrc(scaled));
         return;
@@ -152,121 +154,121 @@ void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
     if (load<uint8_t>(ai + kAiHolding) != 0) return;
 
     switch (load<uint8_t>(ai + kAiState)) {
-    case kStateTurnA:
-    case kStateTurnB: {
-        if (load<uint32_t>(load<uint32_t>(ai + kAiTarget)) == kIdLow) return;
-        if (load<uint8_t>(team + kTeamHoldFlag) == 1) {
-            advance(ai, player);
-            return;
-        }
-        bool aimed = false;
-        if (load<uint8_t>(ai + kAiFlag208) == 1) {
-            const uint32_t link = load<uint32_t>(ai + kAiLink);
-            const uint8_t type = load<uint8_t>(link + kLinkType);
-            if (type != 2 && type != 13) {
-                if (load<uint8_t>(load<uint32_t>(ai + kAiLink) + kLinkFlag) == 1) {
-                    aimed = true;
+        case kStateTurnA:
+        case kStateTurnB: {
+            if (load<uint32_t>(load<uint32_t>(ai + kAiTarget)) == kIdLow) return;
+            if (load<uint8_t>(team + kTeamHoldFlag) == 1) {
+                advance(ai, player);
+                return;
+            }
+            bool aimed = false;
+            if (load<uint8_t>(ai + kAiFlag208) == 1) {
+                const uint32_t link = load<uint32_t>(ai + kAiLink);
+                const uint8_t type = load<uint8_t>(link + kLinkType);
+                if (type != 2 && type != 13) {
+                    if (load<uint8_t>(load<uint32_t>(ai + kAiLink) + kLinkFlag) == 1) {
+                        aimed = true;
+                    } else {
+                        aimed = !(load<int32_t>(load<uint32_t>(context.address + kContextControl) + kControlValue) <
+                                  kControlMinimum);
+                    }
                 } else {
-                    aimed = !(load<int32_t>(load<uint32_t>(context.address + kContextControl) + kControlValue) <
-                              kControlMinimum);
+                    aimed = false;
                 }
             } else {
-                aimed = false;
+                aimed = true;
             }
-        } else {
-            aimed = true;
-        }
-        if (aimed && load<int8_t>(team + kTeamSwitch) != 0) {
-            advance(ai, player);
-            return;
-        }
-        // Turn toward the team's limit, at most kTeamStep per step.
-        const int32_t difference = static_cast<int16_t>(
-            static_cast<uint32_t>(load<int16_t>(team + kTeamLimit)) - load<uint32_t>(player + kPlayerHeading));
-        const uint32_t distance = difference >= 0 ? static_cast<uint32_t>(difference) & 0xFFFF
-                                                   : (-static_cast<uint32_t>(difference)) & 0xFFFF;
-        uint32_t target;
-        if (static_cast<int32_t>(distance) >= static_cast<int32_t>(kTeamStep)) {
-            target = (load<uint32_t>(player + kPlayerHeading) + (difference >= 0 ? kTeamStep : kTeamStepWrap)) & 0xFFFF;
-        } else {
-            target = static_cast<uint32_t>(load<int16_t>(team + kTeamLimit)) & 0xFFFF;
-        }
-        const uint32_t heading = load<uint32_t>(player + kPlayerHeading);
-        store<int32_t>(ai + kAiDelta, static_cast<int16_t>(target - heading));
-        store<uint32_t>(player + kPlayerHeading, target & 0xFFFF);
-        store<uint32_t>(ai + kAiHeading, target);
-        return;
-    }
-    case kStateWindow:
-        if (load<uint32_t>(team + kTeamSlotFlag) != 0) {
-            window_advance(ai, player);
-            return;
-        }
-        [[fallthrough]];
-    case kStateRunA:
-    case kStateRunB: {
-        const uint32_t slots = kSlotTable + load<uint32_t>(context.address + kContextSlots);
-        const int32_t slot = load<int8_t>(player + kPlayerSlot);
-        if (load<int32_t>(slots + 4 * static_cast<uint32_t>(slot)) != 1) {
-            reset_step(ai);
-            return;
-        }
-        const uint32_t before = load<uint32_t>(player + kPlayerHeading) & 0xFFFF;
-        store<uint32_t>(frame[0], before);
-        store<uint32_t>(ai + kAiGoal, load<uint32_t>(team + kTeamLink));
-        call_game<void>(kTurnToward, ai, player);
-        store<uint32_t>(ai + kAiHeading, load<uint32_t>(player + kPlayerHeading) & 0xFFFF);
-        store<uint32_t>(player + kPlayerHeading,
-                        (load<uint32_t>(player + kPlayerHeading) +
-                         static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(ai + kAiRate)))) & 0xFFFF);
-        const uint32_t now = load<uint32_t>(ai + kAiHeading);
-        store<uint32_t>(ai + kAiHeading, (now - load<uint32_t>(frame[0]) + now) & 0xFFFF);
-        return;
-    }
-    case kStateTrackA:
-    case kStateTrackB:
-        if (load<int8_t>(ai + kAiFlag125) != 1) {
-            window_advance(ai, player);
-            return;
-        }
-        reset_step(ai);
-        return;
-    case kStateRatio: {
-        const uint32_t id = load<uint32_t>(load<uint32_t>(ai + kAiTarget));
-        if (id == kIdRatio1 || id == kIdRatio2 || id == kIdRatio3) {
-            const int32_t rate = load<int32_t>(ai + kAiRate);
-            const uint32_t absolute = rate >= 0 ? static_cast<uint32_t>(rate) : -static_cast<uint32_t>(rate);
-            const uint32_t magnitude = absolute & 0xFFFF;
-            if (static_cast<float>(static_cast<int32_t>(magnitude)) > kRateTrigger) {
-                const int32_t sign = load<int32_t>(ai + kAiRate) >= 0 ? 1 : -1;
-                const float units = static_cast<float>(static_cast<int32_t>(multiply_32(kRateUnit, sign)));
-                store<uint32_t>(ai + kAiRate, op_ftrc(units / kRateDivisor));
+            if (aimed && load<int8_t>(team + kTeamSwitch) != 0) {
+                advance(ai, player);
+                return;
             }
+            // Turn toward the team's limit, at most kTeamStep per step.
+            const int32_t difference = static_cast<int16_t>(static_cast<uint32_t>(load<int16_t>(team + kTeamLimit)) -
+                                                            load<uint32_t>(player + kPlayerHeading));
+            const uint32_t distance = difference >= 0 ? static_cast<uint32_t>(difference) & 0xFFFF
+                                                      : (-static_cast<uint32_t>(difference)) & 0xFFFF;
+            uint32_t target;
+            if (static_cast<int32_t>(distance) >= static_cast<int32_t>(kTeamStep)) {
+                target =
+                    (load<uint32_t>(player + kPlayerHeading) + (difference >= 0 ? kTeamStep : kTeamStepWrap)) & 0xFFFF;
+            } else {
+                target = static_cast<uint32_t>(load<int16_t>(team + kTeamLimit)) & 0xFFFF;
+            }
+            const uint32_t heading = load<uint32_t>(player + kPlayerHeading);
+            store<int32_t>(ai + kAiDelta, static_cast<int16_t>(target - heading));
+            store<uint32_t>(player + kPlayerHeading, target & 0xFFFF);
+            store<uint32_t>(ai + kAiHeading, target);
+            return;
         }
-        window_advance(ai, player);
-        return;
-    }
-    case kStateFollowA:
-    case kStateFollowB:
-    case kStateFollowC: {
-        if (load<uint8_t>(ai + kAiFlag137) != 0) {
-            const uint32_t target = load<uint32_t>(ai + kAiTarget);
-            if (clock > load<float>(target + 124)) return;  // fr15 still holds the clock
+        case kStateWindow:
+            if (load<uint32_t>(team + kTeamSlotFlag) != 0) {
+                window_advance(ai, player);
+                return;
+            }
+            [[fallthrough]];
+        case kStateRunA:
+        case kStateRunB: {
+            const uint32_t slots = kSlotTable + load<uint32_t>(context.address + kContextSlots);
+            const int32_t slot = load<int8_t>(player + kPlayerSlot);
+            if (load<int32_t>(slots + 4 * static_cast<uint32_t>(slot)) != 1) {
+                reset_step(ai);
+                return;
+            }
             const uint32_t before = load<uint32_t>(player + kPlayerHeading) & 0xFFFF;
             store<uint32_t>(frame[0], before);
-            const uint32_t side = load<uint32_t>(context.address + kContextSides +
-                                                 4 * static_cast<uint32_t>(static_cast<int32_t>(
-                                                         load<int8_t>(player + kPlayerSide))));
-            store<uint32_t>(ai + kAiGoal, load<uint32_t>(side + 116));
-            turn_and_record(ai, player, load<uint32_t>(frame[0]));
+            store<uint32_t>(ai + kAiGoal, load<uint32_t>(team + kTeamLink));
+            call_game<void>(kTurnToward, ai, player);
+            store<uint32_t>(ai + kAiHeading, load<uint32_t>(player + kPlayerHeading) & 0xFFFF);
+            store<uint32_t>(player + kPlayerHeading,
+                            (load<uint32_t>(player + kPlayerHeading) +
+                             static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(ai + kAiRate)))) &
+                                0xFFFF);
+            const uint32_t now = load<uint32_t>(ai + kAiHeading);
+            store<uint32_t>(ai + kAiHeading, (now - load<uint32_t>(frame[0]) + now) & 0xFFFF);
             return;
         }
-        window_advance(ai, player);
-        return;
-    }
-    default:
-        window_advance(ai, player);
-        return;
+        case kStateTrackA:
+        case kStateTrackB:
+            if (load<int8_t>(ai + kAiFlag125) != 1) {
+                window_advance(ai, player);
+                return;
+            }
+            reset_step(ai);
+            return;
+        case kStateRatio: {
+            const uint32_t id = load<uint32_t>(load<uint32_t>(ai + kAiTarget));
+            if (id == kIdRatio1 || id == kIdRatio2 || id == kIdRatio3) {
+                const int32_t rate = load<int32_t>(ai + kAiRate);
+                const uint32_t absolute = rate >= 0 ? static_cast<uint32_t>(rate) : -static_cast<uint32_t>(rate);
+                const uint32_t magnitude = absolute & 0xFFFF;
+                if (static_cast<float>(static_cast<int32_t>(magnitude)) > kRateTrigger) {
+                    const int32_t sign = load<int32_t>(ai + kAiRate) >= 0 ? 1 : -1;
+                    const float units = static_cast<float>(static_cast<int32_t>(multiply_32(kRateUnit, sign)));
+                    store<uint32_t>(ai + kAiRate, op_ftrc(units / kRateDivisor));
+                }
+            }
+            window_advance(ai, player);
+            return;
+        }
+        case kStateFollowA:
+        case kStateFollowB:
+        case kStateFollowC: {
+            if (load<uint8_t>(ai + kAiFlag137) != 0) {
+                const uint32_t target = load<uint32_t>(ai + kAiTarget);
+                if (clock > load<float>(target + 124)) return;  // fr15 still holds the clock
+                const uint32_t before = load<uint32_t>(player + kPlayerHeading) & 0xFFFF;
+                store<uint32_t>(frame[0], before);
+                const uint32_t side =
+                    load<uint32_t>(context.address + kContextSides +
+                                   4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSide))));
+                store<uint32_t>(ai + kAiGoal, load<uint32_t>(side + 116));
+                turn_and_record(ai, player, load<uint32_t>(frame[0]));
+                return;
+            }
+            window_advance(ai, player);
+            return;
+        }
+        default: window_advance(ai, player); return;
     }
 }
 

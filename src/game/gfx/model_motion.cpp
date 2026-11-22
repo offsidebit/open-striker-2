@@ -190,8 +190,8 @@ void model_add_envelope(uint32_t model) {
     constexpr uint32_t kChannelCount = 7, kFirstChannelBit = 0x80000000;
 
     const Model record(model);
-    const uint32_t time = static_cast<uint32_t>(record.time_frame()) << 8 |
-                          static_cast<uint32_t>(record.time_subframe()) >> 8;
+    const uint32_t time =
+        static_cast<uint32_t>(record.time_frame()) << 8 | static_cast<uint32_t>(record.time_subframe()) >> 8;
     const uint32_t end = static_cast<uint32_t>(static_cast<int32_t>(record.envelope_end())) << 8;
     if (!(end >= time)) return;
     const uint32_t start = static_cast<uint32_t>(static_cast<int32_t>(record.envelope_start())) << 8;

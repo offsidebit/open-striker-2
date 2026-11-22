@@ -100,20 +100,20 @@ struct PairedModel {
     bool rotated;
 };
 constexpr PairedModel kPairedModels[] = {
-    {8, 0, 25878, 25879, false},  {9, -1, 25881, 25882, false}, {10, -1, 25884, 25885, false},
+    {8, 0, 25878, 25879, false},  {9, -1, 25881, 25882, false},  {10, -1, 25884, 25885, false},
     {11, 3, 25887, 25888, false}, {13, -1, 25893, 25894, false}, {14, -1, 25896, 25897, false},
-    {12, 4, 25878, 25879, true},  {15, 7, 25887, 25888, true},  {1, -1, 25862, 25863, false},
-    {2, -1, 25865, 25866, false}, {5, -1, 25862, 25863, true},  {6, -1, 25865, 25866, true},
+    {12, 4, 25878, 25879, true},  {15, 7, 25887, 25888, true},   {1, -1, 25862, 25863, false},
+    {2, -1, 25865, 25866, false}, {5, -1, 25862, 25863, true},   {6, -1, 25865, 25866, true},
 };
 
 }  // namespace
 
-// stadium_draw_visible_sections_a(object): sections 7 down to 0, layer 0 then layer 1. While the match sub-state is
+// stadium_draw_visible_sections_25862(object): sections 7 down to 0, layer 0 then layer 1. While the match sub-state is
 // 2 only the sections whose parity matches bit 0 of the state's +44 word are re-tested; the others keep their
 // previous words. Layer-0 sections 4..7 and layer-1 sections 4 and 7 are drawn rotated by half a turn. After the
 // paired models, the scoreboard is updated when word 9 or 10 is in view, and four more models are drawn by section.
 void draw_visible_sections_a(uint32_t object, ContextPointer context) {
-    math::require_single_moves("stadium_draw_visible_sections_a entered with FPSCR.SZ=1");
+    math::require_single_moves("stadium_draw_visible_sections_25862 entered with FPSCR.SZ=1");
     GuestFrame frame(kFrameBytes);
     const uint16_t heading = view_heading(context);
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kCtxStadium) + kStadiumMode);
@@ -177,4 +177,4 @@ void draw_visible_sections_a(uint32_t object, ContextPointer context) {
 
 }  // namespace vs2::game::stadium
 
-VS2_GAME_FUNCTION(0x0C0F9F68, stadium_draw_visible_sections_a, game::stadium::draw_visible_sections_a)
+VS2_GAME_FUNCTION(0x0C0F9F68, stadium_draw_visible_sections_25862, game::stadium::draw_visible_sections_a)

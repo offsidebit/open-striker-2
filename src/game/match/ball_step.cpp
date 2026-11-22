@@ -29,7 +29,7 @@ public:
     float value_72() const { return load<float>(at(0x48)); }
     float planar_a() const { return load<float>(at(0x50)); }    // with planar_b: a planar vector (its length
     float planar_b() const { return load<float>(at(0x54)); }    // and heading go into the snapshot)
-    int32_t snapshot_sequence() const { return load<int32_t>(at(0x3990)); }    // ring counter of the snapshot; -2: none
+    int32_t snapshot_sequence() const { return load<int32_t>(at(0x3990)); }  // ring counter of the snapshot; -2: none
     uint32_t word_38a8() const { return load<uint32_t>(at(0x38A8)); }
     uint32_t motion_mode() const { return load<uint32_t>(at(0x3B18)); }  // non-zero: sub_0c07452c runs
     uint32_t word_3c88() const { return load<uint32_t>(at(0x3C88)); }
@@ -43,12 +43,12 @@ struct Snapshot {
 };
 constexpr uint32_t kSnapshot = 0x0C2C02D8;
 
-constexpr uint32_t kSwapStateBlock = 0x0C072CE4;     // obj_swap_state_block(object, direction)
-constexpr uint32_t kCollideBounds = 0x0C0750AC;      // ball_collide_goal_frame(context, object, x, z): non-zero on change
-constexpr uint32_t kClampStep = 0x0C07436C;          // ball_check_out_of_play(object)
-constexpr uint32_t kStepMotion = 0x0C073996;         // ball_step_goal_nets(context, object, four bounds)
-constexpr uint32_t kCornerFlagBounce = 0x0C074C94;   // stadium_corner_flag_bounce(context, object, pole x, z)
-constexpr uint32_t kModeMotion = 0x0C07452C;         // obj_update_motion(context, object)
+constexpr uint32_t kSwapStateBlock = 0x0C072CE4;  // obj_swap_state_block(object, direction)
+constexpr uint32_t kCollideBounds = 0x0C0750AC;  // ball_collide_goal_frame(context, object, x, z): non-zero on change
+constexpr uint32_t kClampStep = 0x0C07436C;  // ball_check_out_of_play(object)
+constexpr uint32_t kStepMotion = 0x0C073996;  // ball_step_goal_nets(context, object, four bounds)
+constexpr uint32_t kCornerFlagBounce = 0x0C074C94;  // stadium_corner_flag_bounce(context, object, pole x, z)
+constexpr uint32_t kModeMotion = 0x0C07452C;  // obj_update_motion(context, object)
 
 // Per stadium mode (byte pointed at by the context's +0x20): the drawer of the
 // mode's model zone.
@@ -61,12 +61,12 @@ constexpr uint32_t kDrawMode10 = 0x0C075ED0;
 // negations. Several are one unit in the last place below the decimal value.
 constexpr float kBoundX1 = 52.375f;
 constexpr float kBoundX2 = 1.5f;
-constexpr float kBoundX3 = 0x1.3851EAp+1f;    // 2.44 (0x401C28F5)
-constexpr float kBoundX4 = 0x1.A3C28Ep+5f;    // 52.47 (0x4251E147)
-constexpr float kBoundZ1 = 0x1.E47AE0p+1f;    // 3.785 (0x40723D70)
-constexpr float kBoundZ2 = 0x1.D47AE0p+1f;    // 3.66 (0x406A3D70)
-constexpr float kBoundZ3 = 0x1.0FC28Ep+5f;    // 33.97 (0x4207E147)
-constexpr float kMinSquaredLength = 0x1.AD7F28p-24f;    // ~1e-7 (0x33D6BF94)
+constexpr float kBoundX3 = 0x1.3851EAp+1f;  // 2.44 (0x401C28F5)
+constexpr float kBoundX4 = 0x1.A3C28Ep+5f;  // 52.47 (0x4251E147)
+constexpr float kBoundZ1 = 0x1.E47AE0p+1f;  // 3.785 (0x40723D70)
+constexpr float kBoundZ2 = 0x1.D47AE0p+1f;  // 3.66 (0x406A3D70)
+constexpr float kBoundZ3 = 0x1.0FC28Ep+5f;  // 33.97 (0x4207E147)
+constexpr float kMinSquaredLength = 0x1.AD7F28p-24f;  // ~1e-7 (0x33D6BF94)
 
 constexpr uint32_t kX = 0, kY = 1, kZ = 2;
 
@@ -102,8 +102,8 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
         constexpr uint32_t snapshot = kSnapshot;
         store<uint32_t>(snapshot + Snapshot::kWord38a8, object.word_38a8());
         store<uint32_t>(snapshot + Snapshot::kWord76, object.word_76());
-        const uint32_t heading = call_game<uint32_t>(load<uint32_t>(context.address), context, object.planar_b(),
-                                                     object.planar_a());
+        const uint32_t heading =
+            call_game<uint32_t>(load<uint32_t>(context.address), context, object.planar_b(), object.planar_a());
         store<int32_t>(snapshot + Snapshot::kHeading, static_cast<int16_t>(heading));
         // The original's fmac: b * b added to the rounded a * a.
         const float squaredA = object.planar_a() * object.planar_a();
@@ -124,14 +124,14 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
 
     uint32_t drawer = 0;
     switch (load<uint8_t>(load<uint32_t>(context.address + kModePointer))) {
-    case 1: drawer = kDrawZoneB; break;
-    case 3: drawer = kDrawZoneA; break;
-    case 2: drawer = kDrawExtraQuads; break;
-    case 4: drawer = kDrawMode4; break;
-    case 5: drawer = kDrawMode5; break;
-    case 8: drawer = kDrawZoneC; break;
-    case 10: drawer = kDrawMode10; break;
-    default: break;
+        case 1: drawer = kDrawZoneB; break;
+        case 3: drawer = kDrawZoneA; break;
+        case 2: drawer = kDrawExtraQuads; break;
+        case 4: drawer = kDrawMode4; break;
+        case 5: drawer = kDrawMode5; break;
+        case 8: drawer = kDrawZoneC; break;
+        case 10: drawer = kDrawMode10; break;
+        default: break;
     }
     if (drawer != 0) call_game(drawer, context, objectAddress);
 
@@ -149,18 +149,18 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
 // +0x398C is then cleared and sound effect 249 played.
 void replay_snapshot(ContextPointer context, uint32_t objectAddress) {
     constexpr uint32_t kRingCounter = 0x04;
-    constexpr uint32_t kPushPosition = 0x0C070C16;    // match_ring_begin_at_point(object, x, y, z)
-    constexpr uint32_t kInsertEvent = 0x0C070FA8;     // match_ring_launch(context, object, three words, three floats)
-    constexpr uint32_t kCommitNote = 0x0C0D77DE;      // replay_commit_note(context)
-    constexpr uint32_t kPlaySoundEffect = 0x0C11603E; // snd_play_se_a(effect)
-    constexpr uint32_t kOneShot = 0x398C;             // s8
+    constexpr uint32_t kPushPosition = 0x0C070C16;  // match_ring_begin_at_point(object, x, y, z)
+    constexpr uint32_t kInsertEvent = 0x0C070FA8;  // match_ring_launch(context, object, three words, three floats)
+    constexpr uint32_t kCommitNote = 0x0C0D77DE;  // replay_commit_note(context)
+    constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_command_2(effect)
+    constexpr uint32_t kOneShot = 0x398C;  // s8
     constexpr uint32_t kRestoredWord = 0x3C88;
     constexpr uint32_t kEffect = 249;
     const MovingObject object(objectAddress);
 
     if (object.snapshot_sequence() != load<int32_t>(objectAddress + kRingCounter)) return;
     {
-        GuestFrame frame(12);   // two saved registers and pr
+        GuestFrame frame(12);  // two saved registers and pr
         const auto snapshot_float = [](uint32_t offset) { return load<float>(kSnapshot + offset); };
         const auto snapshot_word = [](uint32_t offset) { return load<uint32_t>(kSnapshot + offset); };
         call_game(kPushPosition, objectAddress, snapshot_float(Snapshot::kPosition),

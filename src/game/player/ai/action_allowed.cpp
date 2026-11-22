@@ -84,7 +84,7 @@ Step linked_checks(uint32_t player, uint32_t other, uint32_t profile, uint32_t p
         }
         if (load<uint32_t>(load<uint32_t>(player + kPlayerEntry) + kEntryWord136) == 0) return Step::CheckEntry;
         return load<uint8_t>(player + kPlayerByte81) == load<int8_t>(profile + kProfileByte65) ? Step::CheckEntry
-                                                                                                : Step::Veto;
+                                                                                               : Step::Veto;
     }
     if (mode == 0) {
         if (entry_kind(player) == 1) return Step::CheckEntry;
@@ -94,7 +94,7 @@ Step linked_checks(uint32_t player, uint32_t other, uint32_t profile, uint32_t p
         if (load<int32_t>(match + kMatchSideB) == side) return Step::CheckEntry;
         if (load<int8_t>(profile + kProfileByte556) != 0) return Step::CheckEntry;
         return load<uint8_t>(player + kPlayerByte80) == load<int8_t>(profile + kProfileByte64) ? Step::CheckEntry
-                                                                                                : Step::Veto;
+                                                                                               : Step::Veto;
     }
     return Step::CheckEntry;  // mode 7 and every other mode
 }

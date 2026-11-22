@@ -43,7 +43,8 @@ constexpr uint32_t kContextTeams = 76;    // inline team pointers
 constexpr uint32_t kContextPlayers = 196; // inline player pointers
 
 constexpr uint32_t kNearestInCone = 0x0C0E4D5C;  // team_nearest_in_cone(asker, side, heading, near, far, band)
-constexpr uint32_t kNearestInLane = 0x0C0E1936;  // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
+constexpr uint32_t kNearestInLane =
+    0x0C0E1936;  // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
 
 constexpr float kHalfLength = 52.5f;
 constexpr float kMinWideZ = 0x1.419998p+4f;    // game value 20.0999985

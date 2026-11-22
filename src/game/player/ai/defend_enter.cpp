@@ -94,9 +94,7 @@ uint32_t team_of(uint32_t context, uint32_t actor, uint32_t indexOffset) {
     return load<uint32_t>(context + kContextTeams + 4 * signed_index(load<int8_t>(actor + indexOffset)));
 }
 
-uint32_t player_at(uint32_t context, uint32_t index) {
-    return load<uint32_t>(context + kContextPlayers + 4 * index);
-}
+uint32_t player_at(uint32_t context, uint32_t index) { return load<uint32_t>(context + kContextPlayers + 4 * index); }
 
 uint32_t team_flag(uint32_t actor) {
     return load<uint32_t>(kTeamFlags + 4 * signed_index(load<int8_t>(actor + kPlayerTeamIndex)));
@@ -266,8 +264,7 @@ void ai_defend_step(uint32_t record, ContextPointer context) {
     }
 
     const int32_t kind = call_game<int32_t>(kDefendTargetPoint, record, frame[kDefendPoint]);
-    const uint32_t slotAi =
-        step.slot != kNoSlot ? Player(player_at(ctx, static_cast<uint32_t>(step.slot))).team() : 0;
+    const uint32_t slotAi = step.slot != kNoSlot ? Player(player_at(ctx, static_cast<uint32_t>(step.slot))).team() : 0;
     if (kind != kKindHold && load<uint8_t>(record + kRecordHold) == 0) {
         const float x = load<float>(team_of(ctx, actor, kPlayerTeamIndex) + kTeamDepthScale) * kSteerScale;
         call_game<void>(kSteerToPoint, record, kSteerMode, load<uint32_t>(partner + kPartnerHeading), x,

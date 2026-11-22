@@ -48,7 +48,6 @@ uint32_t angle_difference(int32_t a, int32_t b) {
     return static_cast<uint16_t>(difference >= 0 ? difference : -difference);
 }
 
-
 }  // namespace
 
 int32_t kind4_best_option_index(uint32_t player, ContextPointer context) {
@@ -100,22 +99,21 @@ int32_t kind4_best_option_index(uint32_t player, ContextPointer context) {
     const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kContextObjects) + 4 * objectSlot);
     const uint8_t code = load<uint8_t>(object + kObjectCode);
     switch (code) {
-    case 5:
-    case 12:
-    case 25:
-    case 27:
-    case 28: {
-        // A role that must stay with its own slot: the other's own number when it is not the named player.
-        const int32_t number = load<int8_t>(other + kPlayerNumber);
-        if (number != static_cast<int32_t>(named)) return number;
-        return flip == 0 ? 4 : 5;
-    }
-    case 59:
-    case 61:
-        return flip == 0 ? 4 : 5;
-    default:
-        if (kFastSpeed > load<float>(motion + kMotionSpeed)) return flip == 0 ? 0 : 1;
-        return flip == 0 ? 6 : 7;
+        case 5:
+        case 12:
+        case 25:
+        case 27:
+        case 28: {
+            // A role that must stay with its own slot: the other's own number when it is not the named player.
+            const int32_t number = load<int8_t>(other + kPlayerNumber);
+            if (number != static_cast<int32_t>(named)) return number;
+            return flip == 0 ? 4 : 5;
+        }
+        case 59:
+        case 61: return flip == 0 ? 4 : 5;
+        default:
+            if (kFastSpeed > load<float>(motion + kMotionSpeed)) return flip == 0 ? 0 : 1;
+            return flip == 0 ? 6 : 7;
     }
 }
 

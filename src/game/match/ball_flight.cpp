@@ -23,55 +23,55 @@ constexpr uint32_t kReadAngleSigned = 0x0C10996E;   // math_read_angle_signed(a,
 constexpr uint32_t kRingSequence = 0x04, kRingEnd = 0x08;   // s32
 constexpr uint32_t kRingLandedAfter = 0x0C;   // s32: samples from the sequence to the landing
 constexpr uint32_t kRingLanded = 0x10;        // word: 1 once landed
-constexpr uint32_t kRingState = 0x14;         // word: bit 1 rolling (read here; the bits are set in the context's ring)
-constexpr uint32_t kRingBounced = 0x1C;       // byte
+constexpr uint32_t kRingState = 0x14;  // word: bit 1 rolling (read here; the bits are set in the context's ring)
+constexpr uint32_t kRingBounced = 0x1C;  // byte
 constexpr uint32_t kX = 0x20, kY = 0x24, kZ = 0x28;
 constexpr uint32_t kNextX = 0x2C, kNextY = 0x30, kNextZ = 0x34;
-constexpr uint32_t kHeadingCopy = 0x3C;       // u16 in a word, turned with the heading
+constexpr uint32_t kHeadingCopy = 0x3C;  // u16 in a word, turned with the heading
 constexpr uint32_t kSideSpin = 0x44, kTopSpin = 0x48;
-constexpr uint32_t kHeading = 0x4C;           // u16 in a word: direction of the horizontal speed
-constexpr uint32_t kSpeed = 0x50;             // float: horizontal speed
+constexpr uint32_t kHeading = 0x4C;  // u16 in a word: direction of the horizontal speed
+constexpr uint32_t kSpeed = 0x50;  // float: horizontal speed
 constexpr uint32_t kVerticalVelocity = 0x54;
 
-constexpr uint32_t kContextRing = 4;          // the event ring whose state word receives the bits
+constexpr uint32_t kContextRing = 4;  // the event ring whose state word receives the bits
 constexpr uint32_t kStoppedRolling = 1, kLanded = 2, kNoTopSpin = 4, kNoSideSpin = 8;
 
-constexpr float kMinSquared = 0x1.ad7f28p-24f;       // the game's 1e-7 (0x33D6BF94)
+constexpr float kMinSquared = 0x1.ad7f28p-24f;  // the game's 1e-7 (0x33D6BF94)
 constexpr float kStepsPerSecond = 60.0f;
-constexpr float kStep = 0x1.11111p-6f;               // 1/60 (0x3C888888)
-constexpr float kLowHeight = 0x1.333332p-1f;         // the game's 0.6 (0x3F199999)
+constexpr float kStep = 0x1.11111p-6f;  // 1/60 (0x3C888888)
+constexpr float kLowHeight = 0x1.333332p-1f;  // the game's 0.6 (0x3F199999)
 constexpr float kLowVerticalSpeed = 3.0f;
-constexpr float kLowDrag = 0x1.233f22p-7f;           // 0.008888 (0x3C119F91)
-constexpr float kLowGravity = -0x1.347aep+4f;        // -19.28 (0xC19A3D70)
-constexpr float kDrag = 0x1.5d7ef4p-8f;              // 0.005333 (0x3BAEBF7A)
+constexpr float kLowDrag = 0x1.233f22p-7f;  // 0.008888 (0x3C119F91)
+constexpr float kLowGravity = -0x1.347aep+4f;  // -19.28 (0xC19A3D70)
+constexpr float kDrag = 0x1.5d7ef4p-8f;  // 0.005333 (0x3BAEBF7A)
 constexpr float kGravity = -15.0f;
-constexpr float kGroundLevel = 0x1.e7c06cp-4f;       // 0.11908 (0x3DF3E036): below it the object is on the ground
-constexpr float kRestHeight = 0x1.d3458cp-4f;        // 0.11408 (0x3DE9A2C6)
-constexpr float kSpinTurn = 0x1.4e04a8p-12f;         // 0.000318545 (0x39A70254)
-constexpr float kRadius = 0x1.6efe88p-1f;            // 0.716786 (0x3F377F44): spin times it is a surface speed
-constexpr float kSideSpinTurn = 0x1.999998p-4f;      // the game's 0.1 (0x3DCCCCCC)
+constexpr float kGroundLevel = 0x1.e7c06cp-4f;  // 0.11908 (0x3DF3E036): below it the object is on the ground
+constexpr float kRestHeight = 0x1.d3458cp-4f;  // 0.11408 (0x3DE9A2C6)
+constexpr float kSpinTurn = 0x1.4e04a8p-12f;  // 0.000318545 (0x39A70254)
+constexpr float kRadius = 0x1.6efe88p-1f;  // 0.716786 (0x3F377F44): spin times it is a surface speed
+constexpr float kSideSpinTurn = 0x1.999998p-4f;  // the game's 0.1 (0x3DCCCCCC)
 constexpr int32_t kHalfTurn = 0x8000;
 
-constexpr float kRollFriction = 0x1.70a3d6p-2f;      // 0.36 (0x3EB851EB)
-constexpr float kRollBrake = 0x1.999998p-6f;         // the game's 0.025 (0x3CCCCCCC)
-constexpr float kRollStop = 0x1.999998p-5f;          // the game's 0.05 (0x3D4CCCCC)
+constexpr float kRollFriction = 0x1.70a3d6p-2f;  // 0.36 (0x3EB851EB)
+constexpr float kRollBrake = 0x1.999998p-6f;  // the game's 0.025 (0x3CCCCCCC)
+constexpr float kRollStop = 0x1.999998p-5f;  // the game's 0.05 (0x3D4CCCCC)
 constexpr float kRollSideSpinKeep = 0x1.da1cacp-1f;  // 0.926 (0x3F6D0E56)
-constexpr float kRollPull = 0x1.c28f5cp-4f;          // 0.11 (0x3DE147AE)
-constexpr float kRollSpeedCap = 0x1.580e9ep+2f;      // 5.375892 (0x40AC074F)
-constexpr float kRollSpinCatch = 0x1.51eb84p-2f;     // 0.33 (0x3EA8F5C2)
+constexpr float kRollPull = 0x1.c28f5cp-4f;  // 0.11 (0x3DE147AE)
+constexpr float kRollSpeedCap = 0x1.580e9ep+2f;  // 5.375892 (0x40AC074F)
+constexpr float kRollSpinCatch = 0x1.51eb84p-2f;  // 0.33 (0x3EA8F5C2)
 constexpr float kMaxRollSpin = 7.5f;
 
-constexpr float kAngleUnit = 16384.0f;               // a quarter turn
+constexpr float kAngleUnit = 16384.0f;  // a quarter turn
 constexpr float kBounceBase = -0.5f;
-constexpr float kBounceSteep = 0x1.3851eap-2f;       // 0.305 (0x3E9C28F5)
-constexpr float kBounceKeepBase = 0x1.666666p-2f;    // 0.35 (0x3EB33333)
-constexpr float kBounceKeepFlat = 0x1.428f5cp-1f;    // 0.63 (0x3F2147AE)
-constexpr float kBounceStop = 0x1.999998p-2f;        // the game's 0.4 (0x3ECCCCCC)
-constexpr float kBounceSideSpinKeep = 0x1.ff7cecp-1f;   // 0.999 (0x3F7FBE76)
-constexpr float kBouncePull = 0x1.999998p-3f;        // the game's 0.2 (0x3E4CCCCC)
-constexpr float kBounceSpeedCap = 0x1.580e9ep+1f;    // 2.687946 (0x402C074F)
-constexpr float kBounceSpinCatch = 0x1.333332p-1f;   // the game's 0.6 (0x3F199999)
-constexpr float kMinSpin = 0x1.0624dcp-10f;          // the game's 0.001 (0x3A83126E)
+constexpr float kBounceSteep = 0x1.3851eap-2f;  // 0.305 (0x3E9C28F5)
+constexpr float kBounceKeepBase = 0x1.666666p-2f;  // 0.35 (0x3EB33333)
+constexpr float kBounceKeepFlat = 0x1.428f5cp-1f;  // 0.63 (0x3F2147AE)
+constexpr float kBounceStop = 0x1.999998p-2f;  // the game's 0.4 (0x3ECCCCCC)
+constexpr float kBounceSideSpinKeep = 0x1.ff7cecp-1f;  // 0.999 (0x3F7FBE76)
+constexpr float kBouncePull = 0x1.999998p-3f;  // the game's 0.2 (0x3E4CCCCC)
+constexpr float kBounceSpeedCap = 0x1.580e9ep+1f;  // 2.687946 (0x402C074F)
+constexpr float kBounceSpinCatch = 0x1.333332p-1f;  // the game's 0.6 (0x3F199999)
+constexpr float kMinSpin = 0x1.0624dcp-10f;  // the game's 0.001 (0x3A83126E)
 
 float load_field(uint32_t ring, uint32_t field) { return load<float>(ring + field); }
 void store_field(uint32_t ring, uint32_t field, float value) { store<float>(ring + field, value); }
@@ -108,7 +108,7 @@ void spin_side(uint32_t ring, float keep) {
 }
 
 struct Planar {
-    float along, across;   // sin and cos parts of the heading, times the speed
+    float along, across;  // sin and cos parts of the heading, times the speed
 };
 
 Planar planar_velocity(uint32_t ring) {
@@ -242,7 +242,7 @@ void bounce(uint32_t ring, ContextPointer context) {
 }  // namespace
 
 void ring_update_object_velocity(uint32_t ring, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 80;   // r10..r13, fr12..fr15, pr and 44 bytes of locals
+    constexpr uint32_t kFrameBytes = 80;  // r10..r13, fr12..fr15, pr and 44 bytes of locals
     const GuestFrame frame(kFrameBytes);
 
     // Drag (stronger low and slow) and gravity; no gravity on the ground.

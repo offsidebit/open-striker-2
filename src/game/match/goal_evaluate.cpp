@@ -247,9 +247,12 @@ void goal_evaluate_score(ContextPointer context) {
             const float divisor = testA ? 32.0f : 10.0f, limit = testA ? 50.0f : 150.0f;
             const int32_t entry = truncate(offset * offset * (testA ? 20.0f : 15.0f));
             float range;
-            if (0.0f > distance * distance / divisor) range = 0.0f;
-            else if (distance * distance / divisor > limit) range = limit;
-            else range = distance * distance / divisor;
+            if (0.0f > distance * distance / divisor)
+                range = 0.0f;
+            else if (distance * distance / divisor > limit)
+                range = limit;
+            else
+                range = distance * distance / divisor;
             set_points(truncate(range) + entry);
             countsMomentum = false;
         } else {
@@ -327,8 +330,10 @@ void goal_evaluate_score(ContextPointer context) {
             } else if (type == kType10) {
                 int32_t bonus = 0;
                 if (scorer != kNone && ((shotClass & 2) || test(kClass4AfterKind6, shot) == 1)) bonus = extra;
-                if (assist == kNone) base -= 10;
-                else base += 5 * clamp_by_calls([&] { return passes() - 1; }, 2);
+                if (assist == kNone)
+                    base -= 10;
+                else
+                    base += 5 * clamp_by_calls([&] { return passes() - 1; }, 2);
                 set_points(build_up(base) + bonus);
             } else if (type == kType5 || type == kType6) {
                 if ((scorerZone & 0x0C) && load<uint8_t>(scorerToucher + kObjectState17) != 25) base -= 20;
@@ -392,16 +397,21 @@ void goal_evaluate_score(ContextPointer context) {
             int32_t gain;
             if (load<uint8_t>(toucher + kObjectState) == 7) {
                 energy += 20;
-                if (index == shot) gain = energy;
-                else if (team_of(next) == scoring_side()) gain = energy / 4;
-                else gain = energy / 2;
+                if (index == shot)
+                    gain = energy;
+                else if (team_of(next) == scoring_side())
+                    gain = energy / 4;
+                else
+                    gain = energy / 2;
             } else {
                 const uint8_t state = load<uint8_t>(toucher + kObjectState);
                 if (state == 14 || state == 16) {
                     gain = energy;
                 } else {
-                    if (energy < 0) energy = 0;
-                    else if (energy > 20) energy = 20;
+                    if (energy < 0)
+                        energy = 0;
+                    else if (energy > 20)
+                        energy = 20;
                     gain = game_div(static_cast<int32_t>(multiply_32(energy, energy)), 10);
                 }
                 if (team_of(next) == scoring_side()) gain = energy / 2;
@@ -410,21 +420,40 @@ void goal_evaluate_score(ContextPointer context) {
         }
         const int32_t quarter = momentum / 4, half = momentum / 2, twice = momentum * 2;
         switch (shotKind) {
-        case 164: kindBonus = momentum / 8; break;
-        case 871: kindBonus = quarter; break;
-        case 166: case 285: case 265: case 266: case 267: case 281: case 904: case 905: kindBonus = half; break;
-        case 872: case 264: case 900: kindBonus = momentum; break;
-        case 282: case 283: case 284: case 882: case 883: case 884: case 276: case 277:
-            kindBonus = lowFinish ? half : quarter;
-            break;
-        case 901: case 902: case 903: kindBonus = lowFinish ? momentum : half; break;
-        case 286: kindBonus = lowFinish ? half + momentum : half; break;
-        case 279: case 280: kindBonus = scorer == kNone ? half + momentum : twice + half; break;
-        case 287:
-            if (shotZone & 0x0C) kindBonus = scorer == kNone ? momentum : half + momentum;
-            else kindBonus = twice;
-            break;
-        default: break;
+            case 164: kindBonus = momentum / 8; break;
+            case 871: kindBonus = quarter; break;
+            case 166:
+            case 285:
+            case 265:
+            case 266:
+            case 267:
+            case 281:
+            case 904:
+            case 905: kindBonus = half; break;
+            case 872:
+            case 264:
+            case 900: kindBonus = momentum; break;
+            case 282:
+            case 283:
+            case 284:
+            case 882:
+            case 883:
+            case 884:
+            case 276:
+            case 277: kindBonus = lowFinish ? half : quarter; break;
+            case 901:
+            case 902:
+            case 903: kindBonus = lowFinish ? momentum : half; break;
+            case 286: kindBonus = lowFinish ? half + momentum : half; break;
+            case 279:
+            case 280: kindBonus = scorer == kNone ? half + momentum : twice + half; break;
+            case 287:
+                if (shotZone & 0x0C)
+                    kindBonus = scorer == kNone ? momentum : half + momentum;
+                else
+                    kindBonus = twice;
+                break;
+            default: break;
         }
     }
     const int32_t momentumBonus = momentum < 0 ? 0 : (momentum > 300 ? 300 : momentum);
@@ -442,9 +471,12 @@ void goal_evaluate_score(ContextPointer context) {
     store<uint32_t>(kShownType, load<uint32_t>(kGoalType));
     {
         int32_t points;
-        if (load<int32_t>(kGoalPoints) < 0) points = 0;
-        else if (load<int32_t>(kGoalPoints) > 999) points = 999;
-        else points = load<int32_t>(kGoalPoints);
+        if (load<int32_t>(kGoalPoints) < 0)
+            points = 0;
+        else if (load<int32_t>(kGoalPoints) > 999)
+            points = 999;
+        else
+            points = load<int32_t>(kGoalPoints);
         set_points(points);
     }
     store<float>(kShotDistanceOut, call_game<float>(kShotDistance, goal, shot));

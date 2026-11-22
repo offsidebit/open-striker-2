@@ -15,50 +15,50 @@ namespace {
 constexpr uint32_t kMathAngleOffsetPoint = 0x0C109F36;  // math_point_in_front_band(point, base, angle, fr4, fr5, fr6)
 
 // AI record.
-constexpr uint32_t kAiDescriptor = 0x00;     // word: descriptor record (type byte +17, id word +0)
-constexpr uint32_t kAiHeading = 52;          // word: heading, compared with the team's heading as 16-bit angles
-constexpr uint32_t kAiMateId = 140;          // u16: id of the mate entity
-constexpr uint32_t kAiActionCode = 199;      // byte: the chosen action code
-constexpr uint32_t kDescriptorId = 0x00;     // word of the descriptor record
-constexpr uint32_t kDescriptorType = 17;     // byte of the descriptor record (and of the world's +15496 record)
+constexpr uint32_t kAiDescriptor = 0x00;  // word: descriptor record (type byte +17, id word +0)
+constexpr uint32_t kAiHeading = 52;  // word: heading, compared with the team's heading as 16-bit angles
+constexpr uint32_t kAiMateId = 140;  // u16: id of the mate entity
+constexpr uint32_t kAiActionCode = 199;  // byte: the chosen action code
+constexpr uint32_t kDescriptorId = 0x00;  // word of the descriptor record
+constexpr uint32_t kDescriptorType = 17;  // byte of the descriptor record (and of the world's +15496 record)
 
 // Player record.
-constexpr uint32_t kPlayerSlot = 12;         // s8: slot index
-constexpr uint32_t kPlayerGroup = 15;        // s8: group index into the context's +76 table
-constexpr uint32_t kPlayerFacing = 44;       // word: facing angle (low 16 bits)
-constexpr uint32_t kPlayerX = 1136;          // float: position x
-constexpr uint32_t kPlayerZ = 1144;          // float: position z
+constexpr uint32_t kPlayerSlot = 12;  // s8: slot index
+constexpr uint32_t kPlayerGroup = 15;  // s8: group index into the context's +76 table
+constexpr uint32_t kPlayerFacing = 44;  // word: facing angle (low 16 bits)
+constexpr uint32_t kPlayerX = 1136;  // float: position x
+constexpr uint32_t kPlayerZ = 1144;  // float: position z
 constexpr uint32_t kPlayerFloat1184 = 1184;  // float: compared with 7 (meaning not established)
 
 // Team record (the player's +0xD00).
-constexpr uint32_t kTeamHeading = 132;       // word: a heading; read as 16 bits for the window test
+constexpr uint32_t kTeamHeading = 132;  // word: a heading; read as 16 bits for the window test
 constexpr uint32_t kTeamLinkedPlayer = 220;  // word: index into the context's player table, -2 = none
 constexpr int32_t kNoPlayer = -2;
 
 // Match context and the records it points to.
-constexpr uint32_t kCtxWorld = 4;            // word: world record
-constexpr uint32_t kCtxMatch = 8;            // word: match record
-constexpr uint32_t kCtxGroups = 76;          // inline array of group records (by the player's group byte)
+constexpr uint32_t kCtxWorld = 4;  // word: world record
+constexpr uint32_t kCtxMatch = 8;  // word: match record
+constexpr uint32_t kCtxGroups = 76;  // inline array of group records (by the player's group byte)
 constexpr uint32_t kGroupPlayerIndex = 776;  // word of a group record: index into the context's player table
 constexpr uint32_t kWorldSelectedSlot = 14504;  // word: the selected slot
-constexpr uint32_t kWorldWord14636 = 14636;     // word: non-zero blocks action 127
-constexpr uint32_t kWorldFlag14680 = 14680;     // s8: a world flag (1 blocks 63/109, non-zero lets 65/124/127 pass)
-constexpr uint32_t kWorldRecord15496 = 15496;   // word: a record whose type byte +17 action 76 needs to be 39
-constexpr uint32_t kMatchSlot = 204;            // word of the match record: a slot index
+constexpr uint32_t kWorldWord14636 = 14636;  // word: non-zero blocks action 127
+constexpr uint32_t kWorldFlag14680 = 14680;  // s8: a world flag (1 blocks 63/109, non-zero lets 65/124/127 pass)
+constexpr uint32_t kWorldRecord15496 = 15496;  // word: a record whose type byte +17 action 76 needs to be 39
+constexpr uint32_t kMatchSlot = 204;  // word of the match record: a slot index
 
 // Action codes the gate knows.
-constexpr uint8_t kActionSlotA = 63, kActionSlotB = 109;       // pass unless the player is in the selected slot
-constexpr uint8_t kActionField = 64;                           // the open-field variant of the 64/66/67 group
+constexpr uint8_t kActionSlotA = 63, kActionSlotB = 109;  // pass unless the player is in the selected slot
+constexpr uint8_t kActionField = 64;  // the open-field variant of the 64/66/67 group
 constexpr uint8_t kActionFieldB = 66, kActionFieldC = 67;
 constexpr uint8_t kActionCentreA = 68, kActionCentreB = 69;
 constexpr uint8_t kActionIdGate = 65;
-constexpr uint8_t kActionFreeA = 74, kActionFreeB = 75;        // always pass
+constexpr uint8_t kActionFreeA = 74, kActionFreeB = 75;  // always pass
 constexpr uint8_t kActionAngled = 76;
 constexpr uint8_t kActionRun = 123;
 constexpr uint8_t kActionDirected = 124;
 constexpr uint8_t kActionWorldFlag = 127;
 
-constexpr uint8_t kDescriptorTypeId = 1;     // descriptor type whose mate id is checked instead of the descriptor id
+constexpr uint8_t kDescriptorTypeId = 1;  // descriptor type whose mate id is checked instead of the descriptor id
 constexpr uint8_t kRecordType39 = 39;
 constexpr int8_t kFlagSet = 1;
 constexpr uint32_t kSpecialIdA = 385, kSpecialIdB = 386, kSpecialIdC = 390, kSpecialIdD = 391;
@@ -68,19 +68,19 @@ constexpr float kScanPositionLimit = 2.5f;
 constexpr float kScanPlayerLimit = 1.5f;
 constexpr float kFieldHalfLength = 37.5f;
 constexpr float kFieldHalfWidth = 0x1.419998p+4f;  // game value 20.0999985
-constexpr float kCentralBandZ = 0x1.d47aep+2f;     // game value 7.31999969
-constexpr float kMinDistanceSquared = 4.0f;        // the target must be more than 2 m away
+constexpr float kCentralBandZ = 0x1.d47aep+2f;  // game value 7.31999969
+constexpr float kMinDistanceSquared = 4.0f;  // the target must be more than 2 m away
 constexpr float kFloat1184Limit = 7.0f;
-constexpr float kOffsetScale = 0x1.333332p-2f;     // game value 0.299999982
+constexpr float kOffsetScale = 0x1.333332p-2f;  // game value 0.299999982
 constexpr float kOffsetLimit = 1.5f;
-constexpr int32_t kHeadingWindow = 10922;          // 1/6 turn
+constexpr int32_t kHeadingWindow = 10922;  // 1/6 turn
 constexpr int32_t kQuarterTurn = 16383;
 
 // Frame of the original: r11..r13, fr14, fr15 and pr (24 bytes) plus 20 bytes of locals.
 constexpr uint32_t kFrameBytes = 44;
-constexpr uint32_t kLocalTargetPoint = 4;    // x, z of the point handed to the offset routine
-constexpr uint32_t kLocalOwnPoint = 12;      // x, z of the player
-constexpr uint32_t kLocalStaleWord = 16;     // never written on the direction path (see below)
+constexpr uint32_t kLocalTargetPoint = 4;  // x, z of the point handed to the offset routine
+constexpr uint32_t kLocalOwnPoint = 12;  // x, z of the player
+constexpr uint32_t kLocalStaleWord = 16;  // never written on the direction path (see below)
 
 bool is_special_id(uint32_t id) {
     return id == kSpecialIdA || id == kSpecialIdB || id == kSpecialIdC || id == kSpecialIdD;
@@ -137,9 +137,8 @@ int32_t action_code_position_gate(uint32_t ai, uint32_t player, uint32_t fallbac
         case kActionDirected: {
             // Target: the team's linked player, or the caller's fallback.
             const int32_t linked = load<int32_t>(team + kTeamLinkedPlayer);
-            const uint32_t target = linked == kNoPlayer
-                                        ? fallbackTarget
-                                        : load<uint32_t>(context.address + kCtxPlayers + 4 * linked);
+            const uint32_t target =
+                linked == kNoPlayer ? fallbackTarget : load<uint32_t>(context.address + kCtxPlayers + 4 * linked);
             const float dx = load<float>(target + kPlayerX) - load<float>(player + kPlayerX);
             const float dz = load<float>(target + kPlayerZ) - load<float>(player + kPlayerZ);
             // The original builds a 3-vector (dx, dz, -1) and runs an inlined direction helper on it that takes the
@@ -204,8 +203,7 @@ int32_t action_code_position_gate(uint32_t ai, uint32_t player, uint32_t fallbac
             return result == 1 ? 0 : 1;
         }
 
-        case kActionRun:
-            return load<uint32_t>(world() + kWorldSelectedSlot) == player_slot() ? 0 : 1;
+        case kActionRun: return load<uint32_t>(world() + kWorldSelectedSlot) == player_slot() ? 0 : 1;
 
         case kActionWorldFlag:
             if (load<uint32_t>(world() + kWorldWord14636) != 0) return 0;
@@ -213,8 +211,7 @@ int32_t action_code_position_gate(uint32_t ai, uint32_t player, uint32_t fallbac
 
         case kActionFreeA:
         case kActionFreeB:
-        default:
-            return 1;
+        default: return 1;
     }
 }
 

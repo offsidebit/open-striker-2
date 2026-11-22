@@ -110,12 +110,8 @@ bool in_motion_set_a(int32_t m) {
     return in(m, 510, 516) || in(m, 265, 267) || in(m, 539, 544) || m == 281 || m == 519 || m == 148 || m == 149;
 }
 bool in_motion_set_b(int32_t m) { return m == 477 || m == 479 || m == 480 || in(m, 483, 491); }
-bool in_motion_set_c(int32_t m) {
-    return m == 506 || m == 481 || m == 482 || m == 879 || m == 880 || in(m, 492, 506);
-}
-bool in_motion_set_d(int32_t m) {
-    return m == 506 || m == 481 || m == 482 || m == 879 || m == 880 || in(m, 497, 506);
-}
+bool in_motion_set_c(int32_t m) { return m == 506 || m == 481 || m == 482 || m == 879 || m == 880 || in(m, 492, 506); }
+bool in_motion_set_d(int32_t m) { return m == 506 || m == 481 || m == 482 || m == 879 || m == 880 || in(m, 497, 506); }
 bool in_motion_set_e(int32_t m) {
     return in(m, 181, 264) || in(m, 271, 274) || in(m, 288, 315) || in(m, 891, 895) || m == 885 || m == 896 ||
            m == 900 || m == 904 || m == 905 || m == 907 || m == 908;
@@ -140,29 +136,29 @@ int32_t step_effect(uint32_t port, uint8_t& frequency) {
     const uint32_t frames = frame_slot(port);
     int32_t power = 0;
     switch (kind) {
-    case kBurst: {
-        // Ignores the length: two strong frames, a weak one, then nothing until the effect is replaced.
-        const int32_t frame = load<int32_t>(frames);
-        power = (frame == 0 || frame == 1) ? 7 : frame == 2 ? 2 : 0;
-        frequency = kFrequencyOn;
-        break;
-    }
-    case kPower7:
-    case kPower5:
-    case kPower2:
-    case kPower3:
-    case kPower6: {
-        constexpr int32_t kPower[] = {0, 5, 7, 0, 2, 3, 6};
-        if (load<int32_t>(frames) < load<int32_t>(length_slot(port))) {
-            power = kPower[kind];
+        case kBurst: {
+            // Ignores the length: two strong frames, a weak one, then nothing until the effect is replaced.
+            const int32_t frame = load<int32_t>(frames);
+            power = (frame == 0 || frame == 1) ? 7 : frame == 2 ? 2 : 0;
             frequency = kFrequencyOn;
+            break;
         }
-        break;
-    }
-    default:
-        frequency = kFrequencyOn;
-        store<int32_t>(frames, 0);
-        return 0;
+        case kPower7:
+        case kPower5:
+        case kPower2:
+        case kPower3:
+        case kPower6: {
+            constexpr int32_t kPower[] = {0, 5, 7, 0, 2, 3, 6};
+            if (load<int32_t>(frames) < load<int32_t>(length_slot(port))) {
+                power = kPower[kind];
+                frequency = kFrequencyOn;
+            }
+            break;
+        }
+        default:
+            frequency = kFrequencyOn;
+            store<int32_t>(frames, 0);
+            return 0;
     }
     store<int32_t>(frames, load<int32_t>(frames) + 1);
     return power;

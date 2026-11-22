@@ -174,7 +174,12 @@ namespace {
 // The light phases the clock selects (the record's state byte), named after the real-time mode's hours.
 // hud_display_state_step loads the settings of a steady phase (0, 1, 2) and of a transition (4, 5, 6).
 enum LightPhase : uint8_t {
-    kDay = 0, kNight = 1, kDusk = 2, kDayToDusk = 4, kDuskToNight = 5, kNightToDay = 6,
+    kDay = 0,
+    kNight = 1,
+    kDusk = 2,
+    kDayToDusk = 4,
+    kDuskToNight = 5,
+    kNightToDay = 6,
 };
 
 // A clock time in packed BCD (0xHHMMSS) and the phase that begins there.
@@ -210,16 +215,16 @@ void display_apply_clock(uint32_t recordAddress, uint32_t clockWord) {
     constexpr int32_t kLongWrap = 0x100000, kLongWrapBack = 0x60000;
     constexpr uint32_t kMinuteUnits = 0xF, kHalfHourMinutes = 30, kTenMinutes = 10;
     constexpr PhaseStart kShortCycle[] = {
-        {0x005000, kDayToDusk}, {0x010000, kDusk}, {0x011000, kDuskToNight}, {0x012000, kNight},
-        {0x015000, kNightToDay},
+        {0x005000, kDayToDusk}, {0x010000, kDusk},       {0x011000, kDuskToNight},
+        {0x012000, kNight},     {0x015000, kNightToDay},
     };
     constexpr PhaseStart kLongCycle[] = {
-        {0x015000, kDayToDusk}, {0x020000, kDusk}, {0x022000, kDuskToNight}, {0x023000, kNight},
-        {0x025000, kNightToDay},
+        {0x015000, kDayToDusk}, {0x020000, kDusk},       {0x022000, kDuskToNight},
+        {0x023000, kNight},     {0x025000, kNightToDay},
     };
     constexpr PhaseStart kTimeOfDay[] = {
-        {0x053000, kNightToDay}, {0x060000, kDay}, {0x163000, kDayToDusk}, {0x170000, kDusk},
-        {0x183000, kDuskToNight}, {0x190000, kNight},
+        {0x053000, kNightToDay}, {0x060000, kDay},         {0x163000, kDayToDusk},
+        {0x170000, kDusk},       {0x183000, kDuskToNight}, {0x190000, kNight},
     };
     const DisplayRecord record(recordAddress);
     // Ten-minute transitions advance with the minute's units digit.
@@ -230,32 +235,31 @@ void display_apply_clock(uint32_t recordAddress, uint32_t clockWord) {
 
     int32_t time = static_cast<int32_t>(clockWord & kTimeMask);
     switch (load<uint8_t>(kClockMode)) {
-    case 0:
-        time &= kShortHours;
-        record.set_transition(units_progress(time));
-        record.set_state(phase_at(time, kDay, kShortCycle));
-        break;
-    case 1:
-        if (time >= kLongWrap) time -= kLongWrapBack;
-        time &= kLongHours;
-        record.set_transition(units_progress(time));
-        record.set_state(phase_at(time, kDay, kLongCycle));
-        break;
-    case 2: {
-        int32_t minutes;
-        {
-            // Saved r12, r13 and pr.
-            GuestFrame frame(12);
-            minutes = call_game<int32_t>(kBcdToInt, (static_cast<uint32_t>(time) >> 8) & 0xFF);
+        case 0:
+            time &= kShortHours;
+            record.set_transition(units_progress(time));
+            record.set_state(phase_at(time, kDay, kShortCycle));
+            break;
+        case 1:
+            if (time >= kLongWrap) time -= kLongWrapBack;
+            time &= kLongHours;
+            record.set_transition(units_progress(time));
+            record.set_state(phase_at(time, kDay, kLongCycle));
+            break;
+        case 2: {
+            int32_t minutes;
+            {
+                // Saved r12, r13 and pr.
+                GuestFrame frame(12);
+                minutes = call_game<int32_t>(kBcdToInt, (static_cast<uint32_t>(time) >> 8) & 0xFF);
+            }
+            const uint32_t pastHalfHour = (static_cast<uint32_t>(minutes) - kHalfHourMinutes) & 0xFFFF;
+            record.set_transition(
+                static_cast<uint32_t>(game_div(static_cast<int32_t>(pastHalfHour << 8), kHalfHourMinutes)) & 0xFF);
+            record.set_state(phase_at(time, kNight, kTimeOfDay));
+            break;
         }
-        const uint32_t pastHalfHour = (static_cast<uint32_t>(minutes) - kHalfHourMinutes) & 0xFFFF;
-        record.set_transition(
-            static_cast<uint32_t>(game_div(static_cast<int32_t>(pastHalfHour << 8), kHalfHourMinutes)) & 0xFF);
-        record.set_state(phase_at(time, kNight, kTimeOfDay));
-        break;
-    }
-    default:
-        break;
+        default: break;
     }
 }
 

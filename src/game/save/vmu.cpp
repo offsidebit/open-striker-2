@@ -18,10 +18,10 @@ public:
 };
 
 constexpr uint32_t kActiveIndexWord = 0x0C1B2528;  // retries of a failed card operation (10 at start-up, -1: no limit)
-constexpr uint32_t kSlotTable = 0x0C1B2550;        // 128-byte slot records
+constexpr uint32_t kSlotTable = 0x0C1B2550;  // 128-byte slot records
 constexpr uint32_t kSlotShift = 7;
 constexpr uint32_t kSlotFlagOffset = 4;
-constexpr uint32_t kSlotWordBOffset = 8;
+constexpr uint32_t kSlotOperationOffset = 8;
 
 constexpr uint32_t kModeFlagMask = 1;
 constexpr uint32_t kHandlersWhenSet[2] = {0x0C052628, 0x0C05263A};
@@ -42,12 +42,12 @@ uint32_t slot_record(uint32_t index) { return kSlotTable + (index << kSlotShift)
 
 // Per-drive VMU records (328 bytes each). Each holds a table of 32-byte entries, stored in 512-byte blocks
 // of 16 entries with one dirty byte per block.
-constexpr uint32_t kDriveHeaderOffset = 28;      // word: address of the drive header
-constexpr uint32_t kDriveEntriesOffset = 40;     // word: address of the entry table
+constexpr uint32_t kDriveHeaderOffset = 28;  // word: address of the drive header
+constexpr uint32_t kDriveEntriesOffset = 40;  // word: address of the entry table
 constexpr uint32_t kDriveBlockDirtyOffset = 72;  // bytes: one dirty flag per block of entries
-constexpr uint32_t kHeaderEntryCountOffset = 48; // header word: number of entries
-constexpr uint32_t kEntryShift = 5;              // 32-byte entries
-constexpr int32_t kEntriesPerBlockShift = 4;     // 16 entries per block
+constexpr uint32_t kHeaderEntryCountOffset = 48;  // header word: number of entries
+constexpr uint32_t kEntryShift = 5;  // 32-byte entries
+constexpr int32_t kEntriesPerBlockShift = 4;  // 16 entries per block
 
 // The record offset is a 16-bit product (muls.w) sign-extended, as in the original.
 uint32_t drive_record(uint32_t drive) {
@@ -65,7 +65,7 @@ uint32_t set_active_index(uint32_t index) {
 
 uint32_t slot_flag(uint32_t index) { return load<uint32_t>(slot_record(index) + kSlotFlagOffset); }
 
-void set_slot_word_b(uint32_t index, uint32_t value) { store<uint32_t>(slot_record(index) + kSlotWordBOffset, value); }
+void set_slot_operation(uint32_t index, uint32_t value) { store<uint32_t>(slot_record(index) + kSlotOperationOffset, value); }
 
 // Stores six parameters into words +20 .. +40 of slot `index` (the last three are stack arguments), then sets the
 // slot's flag word to 1.
@@ -86,7 +86,7 @@ int32_t init_slot(uint32_t index, uint32_t name, uint32_t third, uint32_t fourth
     constexpr uint32_t kWordB = 12;
     constexpr int32_t kAlreadySet = -1;
     const uint32_t header = stack_argument(0), last = stack_argument(1);
-    GuestFrame frame(20);   // two saved registers, pr and the copies of `third` and `fourth`
+    GuestFrame frame(20);  // two saved registers, pr and the copies of `third` and `fourth`
     if (call_game<uint32_t>(kGetSlotFlag, index) != 0) return kAlreadySet;
     call_game(kSetSlotWordB, index, kWordB);
     {
@@ -211,7 +211,7 @@ uint32_t card_slots_init() {
 
 VS2_GAME_FUNCTION(0x0C0324E0, vmu_set_retry_budget, game::save::set_active_index)
 VS2_GAME_FUNCTION(0x0C032C38, vmu_get_slot_flag, game::save::slot_flag)
-VS2_GAME_FUNCTION(0x0C032C48, vmu_set_slot_word_b, game::save::set_slot_word_b)
+VS2_GAME_FUNCTION(0x0C032C48, vmu_set_slot_operation, game::save::set_slot_operation)
 VS2_GAME_FUNCTION(0x0C032C58, vmu_set_slot_params, game::save::set_slot_params)
 VS2_GAME_FUNCTION(0x0C023180, vmu_init_slot, game::save::init_slot)
 VS2_GAME_FUNCTION(0x0C032D98, vmu_set_mode_handlers, game::save::set_mode_handlers)
@@ -221,7 +221,7 @@ VS2_GAME_FUNCTION(0x0C03F218, vmsfs_memcmp, game::save::block_compare)
 VS2_GAME_FUNCTION(0x0C035E98, vmu_find_free_entry, game::save::find_free_entry)
 VS2_GAME_FUNCTION(0x0C036324, vmu_slot_addr, game::save::entry_address)
 VS2_GAME_FUNCTION(0x0C03633E, vmu_slot_mark_dirty, game::save::mark_entry_dirty)
-VS2_GAME_FUNCTION(0x0C035EC8, vmu_drive_request_b, game::save::drive_request_b)
+VS2_GAME_FUNCTION(0x0C035EC8, vmu_drive_request_block_read, game::save::drive_request_b)
 VS2_GAME_FUNCTION(0x0C032D38, vmu_copy_slot_header, game::save::copy_slot_header)
 VS2_GAME_FUNCTION(0x0C03639A, vmu_clear_slot_table, game::save::clear_slot_table)
 VS2_GAME_FUNCTION(0x0C121F58, vmu_card_slots_init, game::save::card_slots_init)

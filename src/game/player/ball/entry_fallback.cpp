@@ -31,7 +31,7 @@ constexpr uint32_t kTeamMarkSign = 0x0C0B0A4C;        // player_team_mark_sign(p
 constexpr uint32_t kPolarAroundWorldRef = 0x0C0B0CE4; // player_polar_point_around_world_ref(record, angle, radius)
 constexpr uint32_t kClassifyAction = 0x0C0B1D92;      // ball_classify_action(side, heading) -> class
 constexpr uint32_t kActionCodeFromAngle = 0x0C0B1DF8; // player_action_code_from_angle(side, heading) -> code
-constexpr uint32_t kClassifyActionB = 0x0C0B1EDE;     // ball_classify_action_b(side, code) -> 0/1/2
+constexpr uint32_t kClassifyActionB = 0x0C0B1EDE;     // ball_classify_action_coarse(side, code) -> 0/1/2
 constexpr uint32_t kEntryHeadingAllowed = 0x0C0B3C74; // ball_entry_heading_allowed(record, player) -> 0/1
 constexpr uint32_t kWideMateOption = 0x0C0B4124;      // player_wide_mate_option(record, player) -> 0/1
 constexpr uint32_t kProbeAdvance = 0x0C0DA91A;        // player_probe_advance(player, end frame)
@@ -201,7 +201,7 @@ float reach_across_goal(uint32_t record, uint32_t player, uint32_t team, uint32_
     }
     const float z = lateral / tangent + load<float>(player + kPlayerZ);
     const float lineX = (kAreaHalfWidth > z && z > -kAreaHalfWidth) ? post(team, postIndex) * kAreaLineX
-                                                                     : post(team, postIndex) * kGoalLineX;
+                                                                    : post(team, postIndex) * kGoalLineX;
     return (-lineX + load<float>(player + kPlayerX)) / negatedSine;
 }
 
@@ -253,9 +253,9 @@ void target_marked_mate(uint32_t record, uint32_t player, ContextPointer context
         // target is where the line from the player to it crosses the mate's x.
         const uint32_t mateTeam = team_of(context, mate);
         store<float>(record + kRecordAimX, load<float>(mateTeam + kTeamSignB) * kGoalLineX);
-        const uint32_t mark = static_cast<uint32_t>(
-            load<float>(mate + kPlayerZ) > 0.0f ? load<int8_t>(mateTeam + kTeamMarkRight)
-                                                : load<int8_t>(mateTeam + kTeamMarkLeft));
+        const uint32_t mark =
+            static_cast<uint32_t>(load<float>(mate + kPlayerZ) > 0.0f ? load<int8_t>(mateTeam + kTeamMarkRight)
+                                                                      : load<int8_t>(mateTeam + kTeamMarkLeft));
         store<float>(record + kRecordAimZ, post(mateTeam, mark) * kPostUnit);
         store<float>(entry + kEntryX, load<float>(mate + kPlayerX));
 
@@ -294,10 +294,9 @@ void target_along_arc(uint32_t record, uint32_t player) {
     const uint32_t heading = (op_ftrc(turn) + load<uint32_t>(record + kRecordHeading)) & 0xFFFF;
     call_game(kPolarOffset16, heading, frame[kLocalX], frame[kLocalZ], load<float>(player + kPlayerX),
               load<float>(player + kPlayerZ), radius);
-    const uint32_t nearest =
-        call_game<uint32_t>(kFindNearestExcl1, static_cast<uint32_t>(side_of(player)),
-                            signed_index(load<int8_t>(player + kPlayerNumber)), kSearchMode,
-                            load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+    const uint32_t nearest = call_game<uint32_t>(kFindNearestExcl1, static_cast<uint32_t>(side_of(player)),
+                                                 signed_index(load<int8_t>(player + kPlayerNumber)), kSearchMode,
+                                                 load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
     store<uint8_t>(entry + kEntryTarget, nearest);
 }
 
@@ -316,12 +315,10 @@ void target_hold(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t chosen = load<uint32_t>(record + kRecordProfile);
     if (chosen == profile(kProfileHoldA) || chosen == profile(kProfileHoldB)) {
         call_game(kPolarOffset16, load<uint32_t>(record + kRecordHeading), frame[kLocalX], frame[kLocalZ],
-                  load<float>(player + kPlayerX), load<float>(player + kPlayerZ),
-                  load<float>(record + kRecordRadius));
-        const uint32_t nearest =
-            call_game<uint32_t>(kFindNearestExcl1, static_cast<uint32_t>(side_of(player)),
-                                signed_index(load<int8_t>(player + kPlayerNumber)), kSearchMode,
-                                load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+                  load<float>(player + kPlayerX), load<float>(player + kPlayerZ), load<float>(record + kRecordRadius));
+        const uint32_t nearest = call_game<uint32_t>(kFindNearestExcl1, static_cast<uint32_t>(side_of(player)),
+                                                     signed_index(load<int8_t>(player + kPlayerNumber)), kSearchMode,
+                                                     load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
         if (load<int8_t>(ai + kAiStyle) == kStyleShort)
             store<float>(record + kRecordReachHigh, 30.0f);
         else if (load<int8_t>(ai + kAiStyle) == kStyleLong)
@@ -393,8 +390,10 @@ void target_goal(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t team = team_of(context, player);
     // The touch line the heading points to: z = -34 for headings in the half turn around a quarter turn, else 34.
     const int32_t heading = static_cast<int32_t>(load<uint32_t>(record + kRecordHeading));
-    const float sideZ = (heading >= static_cast<int32_t>(kQuarterTurn) && !(heading > static_cast<int32_t>(
-                            kThreeQuarterTurn))) ? -kSideZ : kSideZ;
+    const float sideZ =
+        (heading >= static_cast<int32_t>(kQuarterTurn) && !(heading > static_cast<int32_t>(kThreeQuarterTurn)))
+            ? -kSideZ
+            : kSideZ;
     call_game(kPolarOffset16, load<uint32_t>(record + kRecordHeading), frame[kLocalX], frame[kLocalZ],
               load<float>(player + kPlayerX), load<float>(player + kPlayerZ), kProbeRadius);
     const float goalX = load<float>(team + kTeamSignA) * kGoalLineX;
@@ -583,8 +582,8 @@ bool widen_reach(uint32_t record, uint32_t player, uint32_t team, uint32_t ai, u
         saved == profile(kProfileWeak) || saved == profile(kProfileWeakLate)) {
         if (action_class_b(player, ai) <= 1 && within_wide_band(player)) {
             const uint32_t current = load<uint32_t>(record + kRecordProfile);
-            const float extra = (current == profile(kProfileWeak) || current == profile(kProfileWeakLate)) ? 13.0f
-                                                                                                          : 15.0f;
+            const float extra =
+                (current == profile(kProfileWeak) || current == profile(kProfileWeakLate)) ? 13.0f : 15.0f;
             store<float>(entry + kEntryReach, load<float>(entry + kEntryReach) + extra);
             store<uint32_t>(record + kRecordProfile, profile(kProfileReachIn));
         }
@@ -739,14 +738,14 @@ Fallback choose_fallback(uint32_t record, uint32_t player, ContextPointer contex
 void entry_select_player_fallback(uint32_t record, uint32_t player, ContextPointer context) {
     // Each way runs after the choice's frame is gone, as the original jumps to it.
     switch (choose_fallback(record, player, context)) {
-    case Fallback::MarkedMate: target_marked_mate(record, player, context); break;
-    case Fallback::AlongArc: target_along_arc(record, player); break;
-    case Fallback::Hold: target_hold(record, player, context); break;
-    case Fallback::Narrow: target_narrow(record, player); break;
-    case Fallback::Goal: target_goal(record, player, context); break;
-    case Fallback::Focus: target_focus(record, player, context); break;
-    case Fallback::Reach: target_reach(record, player, context); break;
-    case Fallback::None: break;
+        case Fallback::MarkedMate: target_marked_mate(record, player, context); break;
+        case Fallback::AlongArc: target_along_arc(record, player); break;
+        case Fallback::Hold: target_hold(record, player, context); break;
+        case Fallback::Narrow: target_narrow(record, player); break;
+        case Fallback::Goal: target_goal(record, player, context); break;
+        case Fallback::Focus: target_focus(record, player, context); break;
+        case Fallback::Reach: target_reach(record, player, context); break;
+        case Fallback::None: break;
     }
 }
 

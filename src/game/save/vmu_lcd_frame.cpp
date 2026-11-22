@@ -24,8 +24,10 @@ uint32_t lcd_show_frame(uint32_t image, uint32_t portArgument) {
     store<uint32_t>(frame[4], port);
     const uint32_t code = call_game<uint32_t>(kSlotCombinedByte, port);
     uint32_t mode = g_cpu.r[6];   // the callee's leftover, used for codes other than 0..3
-    if (code == 0 || code == 2 || code == 3) mode = 0;
-    else if (code == 1) mode = kModeFlipped;
+    if (code == 0 || code == 2 || code == 3)
+        mode = 0;
+    else if (code == 1)
+        mode = kModeFlipped;
     return call_game<uint32_t>(kLcdBlit, load<uint32_t>(frame[4]), load<uint32_t>(frame[0]), mode);
 }
 

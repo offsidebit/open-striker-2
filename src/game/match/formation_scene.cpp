@@ -112,8 +112,10 @@ void place_players_formation(ContextPointer context) {
             if (place < 7) {
                 place_at(kSpacing * static_cast<float>(index) + -2.1f, 25.0f);
                 uint32_t animation = 0;
-                if (load<int8_t>(body + kPlayerByte13) == 0) animation = 2;
-                else if (kHalf > random()) animation = 1;
+                if (load<int8_t>(body + kPlayerByte13) == 0)
+                    animation = 2;
+                else if (kHalf > random())
+                    animation = 1;
                 copy_target();
                 const uint32_t flags = set_flags(kHalf > random());
                 call_game(kSetAnimation, body, load<uint32_t>(kFirstRowAnimations + 4 * animation), flags, kOne, kOne);

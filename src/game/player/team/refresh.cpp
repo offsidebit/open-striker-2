@@ -40,9 +40,8 @@ void team_refresh_changes(uint32_t team, ContextPointer context) {
     const MatchContext ctx(context);
     if (load<uint32_t>(team + kForceFull) != 1) {
         const uint32_t world = ctx.world();
-        const bool modeChanged =
-            load<int8_t>(world + kWorldPreviousMode) != load<int8_t>(world + kWorldMode) &&
-            load<int8_t>(ctx.world() + kWorldMode) == 2;
+        const bool modeChanged = load<int8_t>(world + kWorldPreviousMode) != load<int8_t>(world + kWorldMode) &&
+                                 load<int8_t>(ctx.world() + kWorldMode) == 2;
         if (!modeChanged) {
             uint32_t mask = load<uint32_t>(team + kFlag4) == 1 ? 4u : 0u;
             if (load<int8_t>(team + kByteA) != load<int8_t>(team + kByteB)) mask |= 32;

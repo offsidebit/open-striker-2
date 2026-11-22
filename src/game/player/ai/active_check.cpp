@@ -47,8 +47,8 @@ int32_t active_state_test(uint32_t slot, uint32_t player, ContextPointer context
     constexpr uint32_t kTableActive = 0x0C17AE70;
     GuestFrame frame(20);   // r10-r13 and pr
     const uint32_t profile = load<uint32_t>(player + kPlayerProfile);
-    const uint32_t record = load<uint32_t>(context.address + kContextRecordArray +
-                                           static_cast<uint32_t>(load<int8_t>(player + 14)) * 4);
+    const uint32_t record =
+        load<uint32_t>(context.address + kContextRecordArray + static_cast<uint32_t>(load<int8_t>(player + 14)) * 4);
     if (load<int8_t>(slot + 40) == 1) return 1;
     if (load<int8_t>(slot + 43) == 1) return 1;
 
@@ -67,8 +67,8 @@ int32_t active_state_test(uint32_t slot, uint32_t player, ContextPointer context
     do {   // leaving the loop early continues at the final checks
         if (load<int8_t>(player + 13) == 0) {
             const uint32_t world = load<uint32_t>(context.address + kContextWorld);
-            const int32_t code = load<float>(world + kWorldBallOutSign) > 0.0f ? load<int8_t>(record + 60)
-                                                                             : load<int8_t>(record + 61);
+            const int32_t code =
+                load<float>(world + kWorldBallOutSign) > 0.0f ? load<int8_t>(record + 60) : load<int8_t>(record + 61);
             if (code == 3) break;
             const uint32_t current = load<uint32_t>(context.address + kContextCurrent);
             if (load<int16_t>(current + 16) != 2) break;
@@ -78,8 +78,8 @@ int32_t active_state_test(uint32_t slot, uint32_t player, ContextPointer context
             return 0;
         }
         if (load<int8_t>(slot + 42) == 1) break;
-        if (static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + 12))) ==
-            load<uint32_t>(record + 776)) break;
+        if (static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + 12))) == load<uint32_t>(record + 776))
+            break;
         if (load<int8_t>(player + 3775) == 1) break;
         if (load<int8_t>(profile + 964) != load<int8_t>(profile + 965)) break;
         const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBall);
@@ -163,10 +163,8 @@ int32_t eligibility_test(uint32_t slot, uint32_t player, uint32_t flag_in, Conte
         case 6:
             if (call_game<uint32_t>(kRangeFlagFunction, player) == 1 && ball_fast()) return 0;
             break;
-        case 3:
-            break;
-        default:
-            return 0;
+        case 3: break;
+        default: return 0;
     }
 
     const uint32_t kind = load<uint8_t>(slot + kSlotKind);
@@ -216,7 +214,10 @@ uint32_t take_matching_entry(uint32_t slot, uint32_t player) {
 
     bool search = false;
     switch (load<uint8_t>(slot + kSlotKind)) {
-        case 9: case 11: case 13: case 15:
+        case 9:
+        case 11:
+        case 13:
+        case 15:
             if (load<int8_t>(slot + kSlotIdByte) != load<int8_t>(load<uint32_t>(slot + 4) + 17)) {
                 search = true;
             } else {
@@ -236,8 +237,7 @@ uint32_t take_matching_entry(uint32_t slot, uint32_t player) {
             if (type == 30) search = true;
             break;
         }
-        default:
-            return 0;
+        default: return 0;
     }
     if (!search) return 0;
 
@@ -246,8 +246,7 @@ uint32_t take_matching_entry(uint32_t slot, uint32_t player) {
         const uint32_t header = load<uint32_t>(load<uint32_t>(slot) + 12);
         if (index >= load<int32_t>(header + 28)) break;
         const int32_t upper_raw = load<int16_t>(entry + 2);
-        const float upper = upper_raw == -1 ? load<float>(load<uint32_t>(slot) + 96)
-                                            : static_cast<float>(upper_raw);
+        const float upper = upper_raw == -1 ? load<float>(load<uint32_t>(slot) + 96) : static_cast<float>(upper_raw);
         const float lower = static_cast<float>(load<int8_t>(entry));
         const float value = load<float>(player + kPlayerValue);
         if (lower > value) continue;

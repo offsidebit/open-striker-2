@@ -15,57 +15,57 @@ namespace {
 
 constexpr uint32_t kListGate = 0x0C0ADF18;       // ai_action_list_gate(ball, player, out) -> 1
 constexpr uint32_t kPrepareAction = 0x0C062004;  // ai_pipeline_prepare_action(slot, player, out, mode)
-constexpr uint32_t kDispatchKind = 0x0C0ED614;   // anim_key_dispatch(slot, player, entry, 0) + kind pointer -> record
+constexpr uint32_t kDispatchKind = 0x0C0ED614;  // anim_key_dispatch(slot, player, entry, 0) + kind pointer -> record
 constexpr uint32_t kResolveAction = 0x0C0616AE;  // ai_pipeline_resolve_action_word(slot, player, action, record)
-constexpr uint32_t kApplyAction = 0x0C061078;    // ai_pipeline_apply_action(slot, player, record, action) + 4 words
-constexpr uint32_t kActionVetoed = 0x0C0629B4;   // ai_action_vetoed(slot, player, prepared, mode) -> 1 allows
+constexpr uint32_t kApplyAction = 0x0C061078;  // ai_pipeline_apply_action(slot, player, record, action) + 4 words
+constexpr uint32_t kActionVetoed = 0x0C0629B4;  // ai_action_vetoed(slot, player, prepared, mode) -> 1 allows
 constexpr uint32_t kHeadingOnGoal = 0x0C062F7A;  // ai_heading_on_goal(slot, player) -> 1
 constexpr uint32_t kHeadingWindow = 0x0C062E94;  // ai_heading_window_check(slot, player) -> 1
-constexpr uint32_t kBetweenPosts = 0x0C0630A0;   // ai_heading_between_posts(slot, player, heading) -> 1
-constexpr uint32_t kZoneValueRel = 0x0C0E6E88;   // player_zone_value_rel(player, heading) -> zone value
+constexpr uint32_t kBetweenPosts = 0x0C0630A0;  // ai_heading_between_posts(slot, player, heading) -> 1
+constexpr uint32_t kZoneValueRel = 0x0C0E6E88;  // player_zone_value_rel(player, heading) -> zone value
 constexpr uint32_t kTypeRangeFlag = 0x0C067F9C;  // ai_type_range_flag(player) -> 1
-constexpr uint32_t kResetOnEntry = 0x0C070378;   // ai_reset_on_state_entry(slot, player, flag)
+constexpr uint32_t kResetOnEntry = 0x0C070378;  // ai_reset_on_state_entry(slot, player, flag)
 
 // Match context (r14).
 constexpr uint32_t kContextWorld = 4, kContextMatch = 8, kContextKick = 16, kContextBall = 20;
 constexpr uint32_t kContextObjects = 56, kContextTeams = 76, kContextControllers = 84;
-constexpr uint32_t kWorldBall = 14488;       // word: ball record (float +20 its speed)
+constexpr uint32_t kWorldBall = 14488;  // word: ball record (float +20 its speed)
 constexpr uint32_t kWorldFlag14680 = 14680;  // signed byte
-constexpr uint32_t kWorldCurrent = 15496;    // word: record whose byte +17 is a kind
-constexpr uint32_t kMatchPlayer = 60;        // word: player number
+constexpr uint32_t kWorldCurrent = 15496;  // word: record whose byte +17 is a kind
+constexpr uint32_t kMatchPlayer = 60;  // word: player number
 constexpr uint32_t kKickState = 0, kKickSide = 16, kKickRemaining = 68;
-constexpr uint32_t kBallWord272 = 272;       // word of the ball record, cleared when the attempt ends
+constexpr uint32_t kBallWord272 = 272;  // word of the ball record, cleared when the attempt ends
 constexpr uint32_t kTeamPartner = 776;
-constexpr uint32_t kControllerArmed = 156;   // byte of the controller record
+constexpr uint32_t kControllerArmed = 156;  // byte of the controller record
 
 // AI slot record.
-constexpr uint32_t kSlotEntry = 0;           // word: entry (byte +17 a kind)
-constexpr uint32_t kSlotLinked = 4;          // word: linked descriptor (word +0 id, bytes +16, +17, +19)
-constexpr uint32_t kSlotReady = 49;          // signed byte
-constexpr uint32_t kSlotHeading = 52;        // word
-constexpr uint32_t kSlotRequest = 68;        // word: -1 for none
-constexpr uint32_t kSlotZone = 80, kSlotFlag = 82;     // signed bytes compared with a prepared pair
+constexpr uint32_t kSlotEntry = 0;  // word: entry (byte +17 a kind)
+constexpr uint32_t kSlotLinked = 4;  // word: linked descriptor (word +0 id, bytes +16, +17, +19)
+constexpr uint32_t kSlotReady = 49;  // signed byte
+constexpr uint32_t kSlotHeading = 52;  // word
+constexpr uint32_t kSlotRequest = 68;  // word: -1 for none
+constexpr uint32_t kSlotZone = 80, kSlotFlag = 82;  // signed bytes compared with a prepared pair
 constexpr uint32_t kSlotEnteredKind = 85;
-constexpr uint32_t kSlotDelay = 117;         // byte
+constexpr uint32_t kSlotDelay = 117;  // byte
 constexpr uint32_t kSlotByte118 = 118;
 constexpr uint32_t kSlotLastCode = 137, kSlotCode = 138;
-constexpr uint32_t kSlotRequestedKind = 197; // byte: kind of the next state, cleared once taken
+constexpr uint32_t kSlotRequestedKind = 197;  // byte: kind of the next state, cleared once taken
 constexpr uint32_t kSlotByte200 = 200;
 constexpr uint32_t kSlotLinkedFlag = 208;
-constexpr uint32_t kSlotLinkedIndex = 210;   // u16: object index of the linked action
+constexpr uint32_t kSlotLinkedIndex = 210;  // u16: object index of the linked action
 
 // Player record and its AI record.
 constexpr uint32_t kPlayerNumber = 12, kPlayerControlled = 13, kPlayerTeamSlot = 14;
-constexpr uint32_t kPlayerFlags = 24;        // word: bit 8 restricts the repeated action, bit 1 mirrors
+constexpr uint32_t kPlayerFlags = 24;  // word: bit 8 restricts the repeated action, bit 1 mirrors
 constexpr uint32_t kPlayerHeading = 44;
 constexpr uint32_t kPlayerObjectIndex = 68;  // signed half-word
-constexpr uint32_t kPlayerActionTime = 1180; // float
+constexpr uint32_t kPlayerActionTime = 1180;  // float
 constexpr uint32_t kPlayerAi = 0xD00;
 constexpr uint32_t kAiByte21 = 21, kAiKind = 24, kAiZone = 64, kAiCount = 72, kAiPairCheck = 100;
 
 // Object records.
 constexpr uint32_t kObjectId = 0, kObjectKind = 17, kObjectByte19 = 19, kObjectByte24 = 24;
-constexpr uint32_t kRecordTime = 4;          // u16 of the dispatched record
+constexpr uint32_t kRecordTime = 4;  // u16 of the dispatched record
 
 constexpr float kFastBall = 0x1.BC71C4p+1f;  // game value 3.47222185
 constexpr uint8_t kModeList = 7, kModeReady = 8, kModeKind = 1, kModeKick = 11, kModeNone = 0;
@@ -88,11 +88,11 @@ bool kick_codes(uint32_t slot) {
 // and the apply step returned 4.
 void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
-    GuestFrame frame(68);   // r8-r13, pr and 40 bytes of locals
-    const uint32_t kindByte = frame[4];       // kind handed to the dispatch
-    const uint32_t second = frame[28];        // a second prepared pair
-    const uint32_t prepared = frame[32];      // the prepared pair: zone value and flag
-    const uint32_t action = frame[36];        // the action word
+    GuestFrame frame(68);  // r8-r13, pr and 40 bytes of locals
+    const uint32_t kindByte = frame[4];  // kind handed to the dispatch
+    const uint32_t second = frame[28];  // a second prepared pair
+    const uint32_t prepared = frame[32];  // the prepared pair: zone value and flag
+    const uint32_t action = frame[36];  // the action word
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     uint8_t applied = 2;
     uint32_t object = 0;
@@ -116,7 +116,7 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
     };
     const auto reset = [&]() { call_game(kResetOnEntry, slot, player, 0u); };
 
-    do {   // leaving the loop runs the closing steps
+    do {  // leaving the loop runs the closing steps
         const uint8_t requested = load<uint8_t>(slot + kSlotRequestedKind);
         if (requested == 0) {
             if (load<uint8_t>(slot + kSlotEnteredKind) == 4) break;
@@ -131,10 +131,14 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
         if (partner && call_game<int32_t>(kListGate, load<uint32_t>(ctx + kContextBall), player, prepared) == 1) {
             mode = kModeList;
         } else {
-            if (load<int8_t>(slot + kSlotReady) == 1) mode = kModeReady;
-            else if (load<int8_t>(slot + kSlotRequestedKind) != 0) mode = kModeKind;
-            else if (kick_for(player, ctx) && kick_codes(slot)) mode = kModeKick;
-            else mode = kModeNone;
+            if (load<int8_t>(slot + kSlotReady) == 1)
+                mode = kModeReady;
+            else if (load<int8_t>(slot + kSlotRequestedKind) != 0)
+                mode = kModeKind;
+            else if (kick_for(player, ctx) && kick_codes(slot))
+                mode = kModeKick;
+            else
+                mode = kModeNone;
             call_game(kPrepareAction, slot, player, prepared, static_cast<uint32_t>(mode));
         }
 

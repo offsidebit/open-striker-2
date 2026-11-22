@@ -15,31 +15,31 @@ constexpr uint32_t kVisibilityGate = 0x0C0E12BC;    // player_vis_check_gate(pla
 constexpr uint32_t kTypeIsSpecial = 0x0C0E132A;     // player_type_is_special(record)
 constexpr uint32_t kGetMatrixBlock = 0x0C11442C;    // gfx_get_matrix_block() -> the camera's view matrix
 constexpr uint32_t kGetFocal = 0x0C1147B6;          // camera_get_focal()
-constexpr uint32_t kProjectPoint = 0x0C10CE0C;      // camera_project_point(view, &x, &y, x, y, z, depthOffset, focal)
+constexpr uint32_t kProjectPoint = 0x0C10CE0C;  // camera_project_point(view, &x, &y, x, y, z, depthOffset, focal)
 
 // Game globals the decisions read.
-constexpr uint32_t kSkipGateFlag = 0x0C285C29;       // s8: non-zero skips the visibility gate; also a level rule
-constexpr uint32_t kHalfLevelFlag = 0x0C285C2B;      // s8: non-zero -> one side only, levels by role
-constexpr uint32_t kCrowdRuleFlag = 0x0C285C2C;      // s8: non-zero -> near-count thresholds without the clock window
-constexpr uint32_t kFarDistance = 0x0C285C50;        // float
-constexpr uint32_t kMidDistance = 0x0C285C48;        // float
-constexpr uint32_t kNearDistance = 0x0C285C4C;       // float
-constexpr uint32_t kReplayMode = 0x0C29E168;         // s8: 5 has its own rules
-constexpr uint32_t kReplayKind = 0x0C285C34;         // word
-constexpr uint32_t kClockWord = 0x0C29E19E;          // u16
-constexpr uint32_t kFormationRows = 0x0C12E7FC;      // 3-byte rows by formation slot; byte 0 is a team list index
+constexpr uint32_t kSkipGateFlag = 0x0C285C29;  // s8: non-zero skips the visibility gate; also a level rule
+constexpr uint32_t kHalfLevelFlag = 0x0C285C2B;  // s8: non-zero -> one side only, levels by role
+constexpr uint32_t kCrowdRuleFlag = 0x0C285C2C;  // s8: non-zero -> near-count thresholds without the clock window
+constexpr uint32_t kFarDistance = 0x0C285C50;  // float
+constexpr uint32_t kMidDistance = 0x0C285C48;  // float
+constexpr uint32_t kNearDistance = 0x0C285C4C;  // float
+constexpr uint32_t kReplayMode = 0x0C29E168;  // s8: 5 has its own rules
+constexpr uint32_t kReplayKind = 0x0C285C34;  // word
+constexpr uint32_t kClockWord = 0x0C29E19E;  // u16
+constexpr uint32_t kFormationRows = 0x0C12E7FC;  // 3-byte rows by formation slot; byte 0 is a team list index
 // Rows of 44 bytes by camera index: three u16 counts of nearer players at +0x0C140EB2/B4/B6 (row of index - 1).
 constexpr uint32_t kNearCountRows = 0x0C140EB2;
 constexpr uint32_t kNearCountRowSize = 44;
 
 // Words of the match context (r14) used here besides context.h's.
-constexpr uint32_t kCtxWorld = 0x04;     // world record; its word +14488 is the ball record
-constexpr uint32_t kCtxCamera = 0x1C;    // camera record: position x/y/z at +0/+4/+8, mode u8 +176, index s16 +210
+constexpr uint32_t kCtxWorld = 0x04;  // world record; its word +14488 is the ball record
+constexpr uint32_t kCtxCamera = 0x1C;  // camera record: position x/y/z at +0/+4/+8, mode u8 +176, index s16 +210
 constexpr uint32_t kWorldBall = 14488;
 constexpr uint32_t kCameraMode = 176, kCameraIndex = 210;
-constexpr uint32_t kClockPhase = 16;     // s16 in the context's +0x34 record: the match phase
-constexpr uint32_t kClockMode = 4;       // s16 in the same record
-constexpr uint32_t kClockTicks = 32;     // s32 in the same record
+constexpr uint32_t kClockPhase = 16;  // s16 in the context's +0x34 record: the match phase
+constexpr uint32_t kClockMode = 4;  // s16 in the same record
+constexpr uint32_t kClockTicks = 32;  // s32 in the same record
 
 // Draw masks stored at +32.
 constexpr uint32_t kMaskNone = 0;
@@ -56,21 +56,21 @@ constexpr uint8_t kLevelHidden = 4;
 class VisiblePlayer : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    int8_t number() const { return load<int8_t>(at(12)); }           // index in the context's player table
-    int8_t role() const { return load<int8_t>(at(13)); }             // role code (0, 3, 4, 6+, 10 are special)
-    int8_t side() const { return load<int8_t>(at(14)); }             // team index (context +76)
+    int8_t number() const { return load<int8_t>(at(12)); }  // index in the context's player table
+    int8_t role() const { return load<int8_t>(at(13)); }  // role code (0, 3, 4, 6+, 10 are special)
+    int8_t side() const { return load<int8_t>(at(14)); }  // team index (context +76)
     int8_t formationSlot() const { return load<int8_t>(at(16)); }
     void setLevel(uint8_t level) const { store<uint8_t>(at(19), level); }
     int8_t level() const { return load<int8_t>(at(19)); }
     uint32_t flags() const { return load<uint32_t>(at(24)); }
     void setFlags(uint32_t value) const { store<uint32_t>(at(24), value); }
     void setMask(uint32_t mask) const { store<uint32_t>(at(32), mask); }
-    int8_t flags83() const { return load<int8_t>(at(83)); }          // bit 4: always basic detail
+    int8_t flags83() const { return load<int8_t>(at(83)); }  // bit 4: always basic detail
     float x() const { return load<float>(at(1136)); }
     float z() const { return load<float>(at(1144)); }
-    uint32_t squad() const { return load<uint32_t>(at(0xD00)); }     // the player's team-side record
+    uint32_t squad() const { return load<uint32_t>(at(0xD00)); }  // the player's team-side record
     void setCameraDistance(float d) const { store<float>(at(3768), d); }
-    int8_t hidden() const { return load<int8_t>(at(3772)); }         // sticky "hide" requests
+    int8_t hidden() const { return load<int8_t>(at(3772)); }  // sticky "hide" requests
     void setHidden(uint8_t value) const { store<uint8_t>(at(3772), value); }
     int8_t hiddenReplay() const { return load<int8_t>(at(3773)); }
     void setHiddenReplay(uint8_t value) const { store<uint8_t>(at(3773), value); }
@@ -105,17 +105,17 @@ int32_t count_nearer_to_camera(ContextPointer context, uint32_t player) {
 }
 
 void update_visibility(ContextPointer context, uint32_t player) {
-    constexpr float kEyeHeight = 0x1.CCCCCCp-1f;          // 0.9 (0x3F666666)
+    constexpr float kEyeHeight = 0x1.CCCCCCp-1f;  // 0.9 (0x3F666666)
     constexpr float kDepthOffset = -2.0f;
     constexpr float kMinDistance = 2.0f;
     constexpr float kScreenHalfHeight = 240.0f;
-    constexpr uint32_t kScreenHalfWidth = 0x0C0E0C90;     // float 320, patched by the widescreen mode
+    constexpr uint32_t kScreenHalfWidth = 0x0C0E0C90;  // float 320, patched by the widescreen mode
     constexpr float kCloseHalfWidth = 170.0f, kCloseHalfHeight = 140.0f;
     constexpr float kMinSquaredLength = 0x1.AD7F28p-24f;  // 1e-7 (0x33D6BF94)
-    constexpr float kLaneScaleA = 0x1.208F5Cp+5f;         // 36.07 (0x421047AE)
+    constexpr float kLaneScaleA = 0x1.208F5Cp+5f;  // 36.07 (0x421047AE)
     constexpr float kLaneScaleB = 14.0f;
 
-    const SavedMacl savedMacl;    // the original saves and restores MACL around its multiplies
+    const SavedMacl savedMacl;  // the original saves and restores MACL around its multiplies
     const VisiblePlayer p(player);
     const int32_t side = p.side();
     const uint32_t team = context_record(context, kCtxTeams + 4 * side);
@@ -133,7 +133,7 @@ void update_visibility(ContextPointer context, uint32_t player) {
                                                p.z() - load<float>(camera + 8), 0.0f));
     p.setCameraDistance(distance);
 
-    GuestFrame frame(64);    // saved registers, pr, macl and 24 bytes of locals
+    GuestFrame frame(64);  // saved registers, pr, macl and 24 bytes of locals
     const int32_t inMatchMode = call_game<int32_t>(kSlotInMatchMode, player);
     int32_t gate = 0;
     if (load<int16_t>(clock + kClockPhase) != 9 && load<int8_t>(kSkipGateFlag) == 0)

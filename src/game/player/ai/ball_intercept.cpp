@@ -237,9 +237,9 @@ void intercept_step(uint32_t record, ContextPointer context) {
     }
 
     const uint32_t action = load<uint32_t>(ai + kAiAction);
-    const bool ended = (load<uint8_t>(action + kActionType) == kActionTypeEnding &&
-                        load<int8_t>(record + kRecordActionHeld) == 0) ||
-                       load<int16_t>(player + kPlayerAnimation) == kAnimationEnd;
+    const bool ended =
+        (load<uint8_t>(action + kActionType) == kActionTypeEnding && load<int8_t>(record + kRecordActionHeld) == 0) ||
+        load<int16_t>(player + kPlayerAnimation) == kAnimationEnd;
     if (ended)
         reset_and_reenter(record, player, action, context);
     else

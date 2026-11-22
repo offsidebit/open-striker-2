@@ -81,19 +81,22 @@ void adjust_aim_offset(uint32_t first, uint32_t player, ContextPointer context) 
     const uint32_t ctx = context.address;
     const uint32_t owner = load<uint32_t>(player + kOwnerOffset);
     switch (load<int8_t>(owner + kOwnerMode)) {
-        case 6: case 7: case 8: {
+        case 6:
+        case 7:
+        case 8: {
             const uint32_t aim = load<uint32_t>(ctx + kContextAimRecord);
             const int32_t lowered = load<int16_t>(aim + kAimOffset) - static_cast<int32_t>(kAimNudge);
             store<uint16_t>(aim + kAimOffset, static_cast<uint16_t>(lowered));
             break;
         }
-        case 4: case 3: case 2: {
+        case 4:
+        case 3:
+        case 2: {
             const uint32_t aim = load<uint32_t>(ctx + kContextAimRecord);
             store<uint16_t>(aim + kAimOffset, static_cast<uint16_t>(load<int16_t>(aim + kAimOffset) + kAimNudge));
             break;
         }
-        default:
-            break;
+        default: break;
     }
     call_game<void>(kClampAimFunction, first);
 

@@ -13,7 +13,8 @@ constexpr uint32_t kRecordTypeTag = 0x70AE;   // stored at +4
 // Resets an effect record: runs the two (empty) hooks around setting its type tag, then 0C0CBF40 on it, and
 // clears the state bytes at +9 and +8. Returns 0.
 int32_t effect_record_reset(uint32_t record) {
-    constexpr uint32_t kBeforeHook = 0x0C116BA4, kAfterHook = 0x0C116BA8;   // util_noop_0c116ba4 / _0c116ba8
+    constexpr uint32_t kBeforeHook = 0x0C116BA4,
+                       kAfterHook = 0x0C116BA8;   // effect_record_reset_before_hook_noop / _0c116ba8
     constexpr uint32_t kResetBody = 0x0C0CBF40;
     constexpr uint32_t kFrameBytes = 8;   // saved r13 and pr
     GuestFrame frame(kFrameBytes);

@@ -9,7 +9,8 @@ namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kCheckThreshold = 0x0C09CB84;   // player_target_action_code_ge_71(input) -> non-zero when over the threshold
+constexpr uint32_t kCheckThreshold =
+    0x0C09CB84;   // player_target_action_code_ge_71(input) -> non-zero when over the threshold
 constexpr uint32_t kCancelInvalidPass = 0x0C0E718C;  // player_ai_cancel_invalid_pass(ai)
 constexpr uint32_t kUpdatePassTarget = 0x0C0E7248;   // ai_update_pass_state(ai)
 constexpr uint32_t kSyncStateFlag = 0x0C068F28;      // player_sync_state_flag(block, value)
@@ -91,8 +92,9 @@ void player_ai_update_pass_wait(uint32_t ai, ContextPointer context) {
     constexpr uint32_t kAiStateCopy = 0x339;
     constexpr uint8_t kStateWaiting = 8;
     constexpr uint32_t kFrameBytes = 16;       // r12, r13, pr and 4 bytes of locals
-    const uint32_t input = load<uint32_t>(context.address + kContextInputs +
-                                          4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(ai + kAiTeamByte))));
+    const uint32_t input =
+        load<uint32_t>(context.address + kContextInputs +
+                       4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(ai + kAiTeamByte))));
     const auto set_waiting = [&]() {
         store<uint8_t>(ai + kAiState, kStateWaiting);
         store<uint8_t>(ai + kAiStateCopy, kStateWaiting);
@@ -117,7 +119,8 @@ void player_ai_update_pass_wait(uint32_t ai, ContextPointer context) {
 // Runs the action of the event-list B entry `entry` (its word +8 is a player number) for `player`.
 int32_t player_run_event_slot(uint32_t player, uint32_t entry) {
     constexpr uint32_t kEntryWord = 0x08;
-    const uint32_t number = load<uint32_t>(kEventListB + kEventListEntries + kEventEntrySize * (entry & 0xFF) + kEntryWord);
+    const uint32_t number =
+        load<uint32_t>(kEventListB + kEventListEntries + kEventEntrySize * (entry & 0xFF) + kEntryWord);
     return call_game<int32_t>(kRunEventAction, player, number);  // a tail jump in the original
 }
 
@@ -149,7 +152,7 @@ int32_t player_run_event_action(uint32_t player, uint32_t number, ContextPointer
 // The list-A counterpart of player_run_event_action without the target offer and state switch: for the player
 // number in the word +8 of list-A entry `entry`, runs the timer gate and moves the AI (mode 4) to the steering target
 // of that number with the side parameter of mode 2. Returns 7.
-int32_t player_act_timed_submit_d(uint32_t player, uint32_t entry) {
+int32_t player_act_timed_submit_list_a_steering(uint32_t player, uint32_t entry) {
     constexpr uint32_t kEntryWord = 0x08;
     constexpr int32_t kGateLimit = 90, kGateWindow = 30;
     constexpr uint32_t kSideMode = 2;
@@ -223,6 +226,6 @@ VS2_GAME_FUNCTION(0x0C0E718C, player_ai_cancel_invalid_pass, game::player::playe
 VS2_GAME_FUNCTION(0x0C0E7532, player_ai_update_pass_wait, game::player::player_ai_update_pass_wait)
 VS2_GAME_FUNCTION(0x0C0DB248, player_run_event_slot, game::player::player_run_event_slot)
 VS2_GAME_FUNCTION(0x0C0DBDC4, player_run_event_action, game::player::player_run_event_action)
-VS2_GAME_FUNCTION(0x0C0DF114, player_act_timed_submit_d, game::player::player_act_timed_submit_d)
+VS2_GAME_FUNCTION(0x0C0DF114, player_act_timed_submit_list_a_steering, game::player::player_act_timed_submit_list_a_steering)
 VS2_GAME_FUNCTION(0x0C0BD282, player_can_act, game::player::player_can_act)
 VS2_GAME_FUNCTION(0x0C0DB174, player_move_slot, game::player::player_move_slot)

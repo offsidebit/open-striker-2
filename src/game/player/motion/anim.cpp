@@ -21,7 +21,7 @@ uint32_t player_anim_key_for_action(uint32_t player, ContextPointer context) {
         uint8_t code;
         uint16_t offset;
     };
-    static constexpr Action kActions[] = {{49, 0},   {50, 60},  {51, 120}, {82, 180}, {83, 240}, {84, 300},
+    static constexpr Action kActions[] = {{49, 0},   {50, 60},  {51, 120}, {82, 180},  {83, 240}, {84, 300},
                                           {85, 360}, {92, 420}, {96, 480}, {101, 540}, {125, 600}};
     const uint32_t action = load<uint8_t>(player + kActionCode);
     const uint32_t owner = load<uint32_t>(context_word(context, kObjectArray) + kObjectOwner);
@@ -44,7 +44,8 @@ uint32_t player_anim_pick_random(uint32_t /*unused*/, uint32_t player, uint32_t 
     const GuestFrame frame(kFrameBytes);
     uint32_t key = load<uint32_t>(load<uint32_t>(owner + 4));
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
-    if (static_cast<int32_t>(load<uint32_t>(context_word(context, kCtxClock) + kClockCounter)) >= kEarlyLimit) return key;
+    if (static_cast<int32_t>(load<uint32_t>(context_word(context, kCtxClock) + kClockCounter)) >= kEarlyLimit)
+        return key;
     if (load<uint32_t>(context_word(context, kCtxControlRecord) + kPauseFlag) != 0) return key;
     if (!(static_cast<int32_t>(load<uint32_t>(ai + kAiCounter)) > kCounterMin)) return key;
     const float roll = call_game<float>(refs::kRandomAbs);
@@ -75,7 +76,7 @@ uint32_t player_anim_ptr_actions_62_127(uint32_t player, uint32_t /*unused*/, ui
 // Seeks the animation of the owner's entry 4: its key advanced by the key count scaled by the action class of the
 // player (actions 23, 91, 24, 80 -> 0 keys, 20 -> 2, 126 -> 3, others 1), then stepped on for the second player
 // argument by player_anim_advance_keys. Returns the resulting key.
-uint32_t player_anim_seek_a(uint32_t player, uint32_t stepped, uint32_t owner) {
+uint32_t player_anim_seek_entry4_by_class(uint32_t player, uint32_t stepped, uint32_t owner) {
     constexpr uint32_t kFrameBytes = 24;  // pr, macl and 16 bytes of locals
     constexpr uint32_t kOwnerAnims = 4, kEntryOffset = 16;
     constexpr uint32_t kTypePriority = 0x0C0688BC, kAdvanceKeys = 0x0C0EF0CE;
@@ -131,7 +132,8 @@ uint32_t player_action_set_87_pick_anim(uint32_t player, uint32_t record, uint32
     const GuestFrame frame(kFrameBytes);
     const uint32_t table = context_word(context, kCtxControlRecord);
     uint32_t key = load<uint32_t>(load<uint32_t>(owner + kOwnerAnims));
-    store<uint8_t>(frame[0], load<uint8_t>(table + kControllerTable + static_cast<uint32_t>(load<int8_t>(record + kRecordController))));
+    store<uint8_t>(frame[0], load<uint8_t>(table + kControllerTable +
+                                           static_cast<uint32_t>(load<int8_t>(record + kRecordController))));
     store<uint8_t>(player + kActionCode, kActionHeld);
     const float roll = call_game<float>(refs::kRandomAbs);
     float scaled = roll * load<float>(context_word(context, kCtxControlRecord) + kRandomScale);
@@ -176,10 +178,10 @@ uint32_t player_action_set_87_88(uint32_t player, uint32_t record, uint32_t owne
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C0EE6B2, player_anim_key_for_action, game::player::player_anim_key_for_action)
-VS2_GAME_FUNCTION(0x0C0EDB7C, player_anim_pick_random_a, game::player::player_anim_pick_random)
-VS2_GAME_FUNCTION(0x0C0EDC38, player_anim_pick_random_c, game::player::player_anim_pick_random)
+VS2_GAME_FUNCTION(0x0C0EDB7C, player_anim_pick_random_early_phase, game::player::player_anim_pick_random)
+VS2_GAME_FUNCTION(0x0C0EDC38, player_anim_pick_random_early_phase_second_entry, game::player::player_anim_pick_random)
 VS2_GAME_FUNCTION(0x0C0EEA2C, player_anim_ptr_actions_62_127, game::player::player_anim_ptr_actions_62_127)
-VS2_GAME_FUNCTION(0x0C0EE58A, player_anim_seek_a, game::player::player_anim_seek_a)
+VS2_GAME_FUNCTION(0x0C0EE58A, player_anim_seek_entry4_by_class, game::player::player_anim_seek_entry4_by_class)
 VS2_GAME_FUNCTION(0x0C0ED83E, player_anim_key_1, game::player::player_anim_key_1)
 VS2_GAME_FUNCTION(0x0C0EDB22, player_action_set_87_pick_anim, game::player::player_action_set_87_pick_anim)
 VS2_GAME_FUNCTION(0x0C0EDAD0, player_action_set_87_88, game::player::player_action_set_87_88)

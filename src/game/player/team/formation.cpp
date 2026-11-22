@@ -228,8 +228,7 @@ void team_setup_formation(uint32_t team, ContextPointer context) {
         store<uint8_t>(team + kDefaultB, load<uint8_t>(defaults_entry() + 1));
         store<uint8_t>(team + kDefaultC, load<uint8_t>(defaults_entry() + 2));
         store<uint8_t>(team + kDefaultD, load<uint8_t>(defaults_entry() + 3));
-        const int32_t rest =
-            kOutfieldCount - load<int8_t>(team + kDefaultD) - load<int8_t>(team + kDefaultA);
+        const int32_t rest = kOutfieldCount - load<int8_t>(team + kDefaultD) - load<int8_t>(team + kDefaultA);
         store<uint8_t>(team + kDefaultRest, static_cast<uint8_t>(rest));
         call_game<void>(kResetSlotFields, team);
         call_game<void>(kAssignSlotCodes, team);
@@ -237,8 +236,8 @@ void team_setup_formation(uint32_t team, ContextPointer context) {
         call_game<void>(kCopyFormationBytes, team);
         call_game<void>(kFillFormationCells, team);
         call_game<void>(kSetFormationRows, team);
-        const uint32_t named = load<uint32_t>(context.address + kContextPlayers +
-                                              4 * load<uint32_t>(team + kTeamNamedPlayer));
+        const uint32_t named =
+            load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(team + kTeamNamedPlayer));
         call_game<void>(kCollectNeighbourZones, team, named);
         call_game<void>(kApplyKitColors, team);
         call_game<void>(kBuildRoleTables, team);

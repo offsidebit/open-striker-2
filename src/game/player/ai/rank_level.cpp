@@ -59,13 +59,12 @@ int32_t adjusted_rank(uint32_t player, ContextPointer context) {
     const int32_t delay = load<int32_t>(kPhaseDelays + 4 * phase);
     const int32_t halfDelay = (delay + (0 > delay ? 1 : 0)) >> 1;  // halved, rounding towards zero
     const int32_t cappedLead = lead >= 0 ? (lead > kMaxLead ? kMaxLead : lead) : 0;
-    const int32_t threshold = static_cast<int32_t>(
-        static_cast<uint32_t>(halfDelay) + static_cast<uint32_t>(kTimePerShare * (clampedShare - kShareFloor)) +
-        static_cast<uint32_t>(kTimePerGoal * cappedLead));
+    const int32_t threshold = static_cast<int32_t>(static_cast<uint32_t>(halfDelay) +
+                                                   static_cast<uint32_t>(kTimePerShare * (clampedShare - kShareFloor)) +
+                                                   static_cast<uint32_t>(kTimePerGoal * cappedLead));
 
     const int32_t elapsed = load<int32_t>(load<uint32_t>(ctx + kContextClock) + kClockElapsed);
-    if (!(elapsed >= threshold) &&
-        load<int8_t>(load<uint32_t>(ctx + kContextTeams + 4 * own) + kTeamMode) != 3) {
+    if (!(elapsed >= threshold) && load<int8_t>(load<uint32_t>(ctx + kContextTeams + 4 * own) + kTeamMode) != 3) {
         bool drop;
         if (lead >= 2) {
             drop = true;

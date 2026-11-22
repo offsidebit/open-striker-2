@@ -124,7 +124,7 @@ void pvr_start_render() {
     constexpr int32_t kListsDone = 3, kRendering = 4;
     constexpr uint32_t kRenderBusy = 0x0C23A864;
     constexpr uint32_t kDummyPending = 0x0C23A81C, kDummyParityMask = 3;
-    constexpr uint32_t kBuildRegionArray = 0x0C058F60;   // ta_build_region_array(width, height, 0, 1, [parity, order])
+    constexpr uint32_t kBuildRegionArray = 0x0C058F60;  // ta_build_region_array(width, height, 0, 1, [parity, order])
     constexpr uint32_t kDummyArgA = 0x0C23AAB8, kDummyArgB = 0x0C23AABC, kDummyFlagSource = 0x0C23A6C4;
     constexpr uint32_t kResetFlags = 0x0C23A660, kResetCore = 0x10, kSoftResetCore = 2;
     constexpr uint32_t kBackgroundDepthShadow = kBackgroundTag - 4, kDepthMask = 0xFFFFFFF0;
@@ -134,7 +134,7 @@ void pvr_start_render() {
     constexpr uint32_t kSpgSelect = 0xFFFFFFED, kSpgShadow = 0x0C23A95C;
     constexpr uint32_t kSpgFixedSlot0 = 0x00020000, kSpgOtherSlot = 0x00060000;
     constexpr uint32_t kRenderStart = 0x0C23ABA4, kRenderSlot = 0x0C23A9BC, kRenderStarted = 0x0C23ABB8;
-    constexpr uint32_t kFrameBytes = 36;   // seven saved registers, pr and the parity bit local
+    constexpr uint32_t kFrameBytes = 36;  // seven saved registers, pr and the parity bit local
     GuestFrame frame(kFrameBytes);
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         if (load<int32_t>(slot_state_address(slot)) != kListsDone) continue;
@@ -202,10 +202,10 @@ int32_t ta_start_slot_lists() {
     constexpr uint32_t kSoftResetTa = 1, kListInitStart = 0x80000000;
     constexpr uint32_t kListsSent = 0x0C23A9C4, kListWordA = 0x0C23A9C8, kListWordB = 0x0C23AB68;
     constexpr uint32_t kListLengths = 0x0C23AA2C, kListSources = 0x0C23A9DC, kListTableBytes = 16;
-    constexpr uint32_t kListHeaderBytes = 32;     // skipped at the start of each queued block
+    constexpr uint32_t kListHeaderBytes = 32;  // skipped at the start of each queued block
     constexpr uint32_t kSharedHeaderEnabled = 0x0C23AA90, kSharedHeader = 0x0C23AA94, kSharedHeaderLength = 0x0C23AA98;
     constexpr uint32_t kListTypeKeep = 0xF0FFFFFF, kListTypeModifierA = 0x01000000, kListTypeModifierB = 0x03000000;
-    constexpr uint32_t kFrameBytes = 40;          // seven saved registers, pr, the send status and the parity
+    constexpr uint32_t kFrameBytes = 40;  // seven saved registers, pr, the send status and the parity
     GuestFrame frame(kFrameBytes);
     const uint32_t status = frame[0], parity_local = frame[4];
     const auto send = [status](uint32_t source, uint32_t length) {
@@ -230,7 +230,7 @@ int32_t ta_start_slot_lists() {
         store<uint32_t>(kTaIspLimit, buffers.isp_limit());
         store<uint32_t>(kTaNextBlockInit, buffers.next_block_init());
         store<uint32_t>(kTaListInit, kListInitStart);
-        load<uint32_t>(kTaListInit);   // read back, as the original does
+        load<uint32_t>(kTaListInit);  // read back, as the original does
         store<uint32_t>(kListsSent, 0);
         store<uint32_t>(kListWordA, 0);
         store<uint32_t>(kListWordB, 0);
@@ -294,13 +294,13 @@ uint32_t ta_object_buffer_bytes(uint32_t tiles) {
 // code, the list direction bit at 16 - or at 20 with a fifth list size at 16 in mode 6 of 0C23A65C) and the
 // list initialisation.
 void pvr_set_tile_regs(uint32_t width, uint32_t height, uint32_t parity) {
-    constexpr uint32_t kWriteRegister = 0x0C058AC4;   // pvr_write_reg(offset, value)
+    constexpr uint32_t kWriteRegister = 0x0C058AC4;  // pvr_write_reg(offset, value)
     constexpr uint32_t kOlBase = 0x124, kOlLimit = 0x12C, kIspBase = 0x128, kIspLimit = 0x130;
     constexpr uint32_t kGlobalTileClip = 0x13C, kAllocControl = 0x140, kListInit = 0x144;
     constexpr uint32_t kListInitStart = 0x80000000;
     constexpr uint32_t kBlockSizeCodes = 0x0C23AB0C, kDirection = 0x0C23AB08, kAllocMode = 0x0C23A65C;
     constexpr int32_t kModeWithFifthList = 6;
-    constexpr uint32_t kFrameBytes = 24;              // two saved registers, pr and the three arguments
+    constexpr uint32_t kFrameBytes = 24;  // two saved registers, pr and the three arguments
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], width);
     store<uint32_t>(frame[4], height);
@@ -310,8 +310,7 @@ void pvr_set_tile_regs(uint32_t width, uint32_t height, uint32_t parity) {
     call_game(kWriteRegister, kOlLimit, buffers.list_limit());
     call_game(kWriteRegister, kIspBase, buffers.isp_base());
     call_game(kWriteRegister, kIspLimit, buffers.isp_limit());
-    call_game(kWriteRegister, kGlobalTileClip,
-              ((load<uint32_t>(frame[4]) - 1) << 16) + load<uint32_t>(frame[0]) - 1);
+    call_game(kWriteRegister, kGlobalTileClip, ((load<uint32_t>(frame[4]) - 1) << 16) + load<uint32_t>(frame[0]) - 1);
     const auto code = [](uint32_t list) { return load<uint32_t>(kBlockSizeCodes + 4 * list) & 3; };
     uint32_t control = code(0) | code(1) << 4 | code(2) << 8 | code(3) << 12;
     if (load<int32_t>(kAllocMode) == kModeWithFifthList) {
@@ -335,7 +334,7 @@ void ta_store_object_buffer_size(uint32_t codes) {
     constexpr uint32_t kBufferFlags = 0x0C23A660, kMultipleBuffers = 0x20, kQuadBuffers = 0x0C23AAC0;
     constexpr uint32_t kBufferSize = 0x0C20F380;
     constexpr uint32_t kTileOverhead = 24;
-    constexpr uint32_t kFrameBytes = 28;   // three code locals and the copied size table
+    constexpr uint32_t kFrameBytes = 28;  // three code locals and the copied size table
     GuestFrame frame(kFrameBytes);
     const uint32_t sizes = frame[12];
     for (uint32_t i = 0; i < kSizeCodeCount; ++i) store<uint32_t>(sizes + 4 * i, load<uint32_t>(kBlockSizes + 4 * i));

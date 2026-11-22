@@ -20,7 +20,7 @@ namespace vs2::game::match {
 namespace {
 
 constexpr uint32_t kTickSeconds = 0x0C0E9DAE;        // hud_tick_banner_seconds(frames)
-constexpr uint32_t kPlayEffect = 0x0C11603E;         // snd_play_se_a(effect)
+constexpr uint32_t kPlayEffect = 0x0C11603E;         // snd_play_se_command_2(effect)
 constexpr uint32_t kStripHook = 0x0C0EC074;          // sub_0c0ec074(): called in mode 9 with the +0x14 flag set
 constexpr uint32_t kResetGaugeLayers = 0x0C0EC024;   // hud_reset_gauge_layers()
 constexpr uint32_t kFinishSideGame = 0x0C0ABE58;     // match_finish_side_game(slot)
@@ -158,14 +158,9 @@ Leave step_screen(ContextPointer context) {
 // match_countdown_screen_step: one frame of the countdown screen.
 void countdown_screen_step(ContextPointer context) {
     switch (step_screen(context)) {
-    case Leave::Return:
-        return;
-    case Leave::PlayTitleMusic:
-        tail_call_game(kPlayTrack, kTitleTrack);
-        return;
-    case Leave::TimeUpPhase:
-        tail_call_game(kSetPhase, kTimeUpPhase);
-        return;
+        case Leave::Return: return;
+        case Leave::PlayTitleMusic: tail_call_game(kPlayTrack, kTitleTrack); return;
+        case Leave::TimeUpPhase: tail_call_game(kSetPhase, kTimeUpPhase); return;
     }
 }
 

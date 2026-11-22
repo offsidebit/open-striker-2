@@ -72,8 +72,8 @@ int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, uint32_t out
     }
 
     const int8_t side = load<int8_t>(team + (fromZ > 0.0f ? kSideFlagPositive : kSideFlagNegative));
-    const float halfWidth = load<float>(team + kLaneWidths + 4 * static_cast<uint32_t>(static_cast<int32_t>(side))) *
-                            kHalfWindow;
+    const float halfWidth =
+        load<float>(team + kLaneWidths + 4 * static_cast<uint32_t>(static_cast<int32_t>(side))) * kHalfWindow;
     store<float>(frame[kLocalWindowZ], halfWidth);
     store<float>(frame[kLocalWindowZ + 4], -halfWidth);
     const float goalX = load<float>(team + kGoalLine) * kGoalLineScale;

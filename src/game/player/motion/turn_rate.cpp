@@ -23,19 +23,14 @@ int32_t apply_turn_rate(uint32_t player, ContextPointer context) {
     {
         GuestFrame frame(8);  // saved register and return address
         switch (load<uint8_t>(player + kStateOffset)) {
-            case 2:
-                rate = call_game<int32_t>(kTurnRateState2, player);
-                break;
-            case 3:
-                rate = call_game<int32_t>(kTurnRateState3, player);
-                break;
+            case 2: rate = call_game<int32_t>(kTurnRateState2, player); break;
+            case 3: rate = call_game<int32_t>(kTurnRateState3, player); break;
             case 1: {
                 const uint32_t record = load<uint32_t>(context.address + kContextRecord);
                 rate = load<uint8_t>(record + kContextRecordSide) == 1 ? kFixedTurnRate : -kFixedTurnRate;
                 break;
             }
-            default:
-                break;
+            default: break;
         }
     }
     return tail_call_game<int32_t>(kTurnStepFunction, player, rate);

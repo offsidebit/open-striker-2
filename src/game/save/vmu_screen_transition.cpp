@@ -72,8 +72,14 @@ constexpr uint32_t kRecordBytes = 196;
 
 // The calling screens, named after what their requests do here.
 enum Screen : uint8_t {
-    kScreenSave = 5, kScreenStart = 6, kScreenLeave = 7, kScreenLoad = 8, kScreenProbe = 9, kScreenPick = 10,
-    kScreenReplay = 11, kScreenReplayEnd = 12,
+    kScreenSave = 5,
+    kScreenStart = 6,
+    kScreenLeave = 7,
+    kScreenLoad = 8,
+    kScreenProbe = 9,
+    kScreenPick = 10,
+    kScreenReplay = 11,
+    kScreenReplayEnd = 12,
 };
 
 // Phases and probe sub-modes this function stores (vmu_screen.cpp names those it knows by their message).
@@ -132,25 +138,25 @@ int32_t start_save(const GuestFrame& frame, uint8_t phase, SaveSections sections
     call_game(kReadClockFields, frame[kStampSlot]);
     call_game(kPackSettings);
     switch (sections) {
-    case SaveSections::kNone:
-        set(kReplaySection, 0);
-        set(kRecordSection, 0);
-        break;
-    case SaveSections::kReplay:
-        copy_words_unrolled(kReplaySection, kReplaySource, kReplayBytes);
-        set(kReplaySection, 1);
-        set(kRecordSection, 0);
-        break;
-    case SaveSections::kRecord:
-        set(kReplaySection, 0);
-        copy_bytes(kRecordSection, kRecordSource, kRecordBytes);
-        set(kRecordSection, 1);
-        break;
+        case SaveSections::kNone:
+            set(kReplaySection, 0);
+            set(kRecordSection, 0);
+            break;
+        case SaveSections::kReplay:
+            copy_words_unrolled(kReplaySection, kReplaySource, kReplayBytes);
+            set(kReplaySection, 1);
+            set(kRecordSection, 0);
+            break;
+        case SaveSections::kRecord:
+            set(kReplaySection, 0);
+            copy_bytes(kRecordSection, kRecordSource, kRecordBytes);
+            set(kRecordSection, 1);
+            break;
     }
     call_game(kChecksumCompute);
     const PushedWords pushed{kIconOffset, frame[kStampSlot], kFileName, kFileComment};
-    return call_game<int32_t>(kBuildFileHeader, static_cast<uint32_t>(load<uint8_t>(kScanIndex)), kSaveBlock,
-                              kFileKind, kSaveBlockBytes);
+    return call_game<int32_t>(kBuildFileHeader, static_cast<uint32_t>(load<uint8_t>(kScanIndex)), kSaveBlock, kFileKind,
+                              kSaveBlockBytes);
 }
 
 // A save started (nonzero `result`) moves the probe on to its "done" message.
@@ -185,31 +191,27 @@ int32_t save_request(const GuestFrame& frame, uint8_t choice) {
 
 int32_t start_request(uint8_t choice) {
     switch (choice) {
-    case 9:
-        set(kPhase, kPhaseAfterSave);
-        set(kQuestionChoice, 0);
-        set(kProbeMode, kModeIdle);
-        return kResultNone;
-    case 10:
-    case 11:
-        call_game(kClearLayerFlags);
-        return kResultClosed;
-    case 12:
-        set(kPhase, kPhaseProbe);
-        set(kProbeMode, kModeCount);
-        return kResultNone;
-    case 13:
-    case 14:
-        set(kPhase, kPhaseProbe);
-        set(kProbeMode, kModeCount);
-        return kResultLeave;
-    case 15:
-        set(kPhase, kPhaseSelect);
-        set(kScanIndex, copy_of(kSlotStatus));
-        return kResultNone;
-    default:
-        set(kProbeMode, kModeCount);
-        return kResultContinue;
+        case 9:
+            set(kPhase, kPhaseAfterSave);
+            set(kQuestionChoice, 0);
+            set(kProbeMode, kModeIdle);
+            return kResultNone;
+        case 10:
+        case 11: call_game(kClearLayerFlags); return kResultClosed;
+        case 12:
+            set(kPhase, kPhaseProbe);
+            set(kProbeMode, kModeCount);
+            return kResultNone;
+        case 13:
+        case 14:
+            set(kPhase, kPhaseProbe);
+            set(kProbeMode, kModeCount);
+            return kResultLeave;
+        case 15:
+            set(kPhase, kPhaseSelect);
+            set(kScanIndex, copy_of(kSlotStatus));
+            return kResultNone;
+        default: set(kProbeMode, kModeCount); return kResultContinue;
     }
 }
 
@@ -230,35 +232,34 @@ int32_t close_screens() {
 
 int32_t load_request(const GuestFrame& frame, uint8_t choice) {
     switch (choice) {
-    case 3: {
-        set(kPhase, kPhaseProbe);
-        set(kProbeMode, kModeReading);
-        set(kFoundSlot, copy_of(kCursorSlot));
-        set(kActiveSlot, copy_of(kFoundSlot));
-        const uint32_t slot = load<uint8_t>(kFoundSlot);
-        if (call_game<uint32_t>(kReadFile, slot, kFileName) != 0) set(kProbeMode, kModeDone);
-        return kResultNone;
-    }
-    case 4: {
-        const int32_t result = start_save(frame, kPhaseProbe, SaveSections::kNone);
-        finish_save_start(result, kPhaseProbe);
-        return result;
-    }
-    case 5:
-        set(kPhase, kPhaseProbe);
-        set(kProbeMode, kModeDone);
-        return kResultNone;
-    case 6:
-        set(kPhase, kPhaseMessage3);
-        set(kProbeMode, kModeIdle);
-        return kResultNone;
-    case 8:
-        return close_screens();
-    default:
-        set(kQuestionChoice, 0);
-        set(kPhase, kPhaseProbe);
-        set(kProbeMode, kModeIdle);
-        return kResultNone;
+        case 3: {
+            set(kPhase, kPhaseProbe);
+            set(kProbeMode, kModeReading);
+            set(kFoundSlot, copy_of(kCursorSlot));
+            set(kActiveSlot, copy_of(kFoundSlot));
+            const uint32_t slot = load<uint8_t>(kFoundSlot);
+            if (call_game<uint32_t>(kReadFile, slot, kFileName) != 0) set(kProbeMode, kModeDone);
+            return kResultNone;
+        }
+        case 4: {
+            const int32_t result = start_save(frame, kPhaseProbe, SaveSections::kNone);
+            finish_save_start(result, kPhaseProbe);
+            return result;
+        }
+        case 5:
+            set(kPhase, kPhaseProbe);
+            set(kProbeMode, kModeDone);
+            return kResultNone;
+        case 6:
+            set(kPhase, kPhaseMessage3);
+            set(kProbeMode, kModeIdle);
+            return kResultNone;
+        case 8: return close_screens();
+        default:
+            set(kQuestionChoice, 0);
+            set(kPhase, kPhaseProbe);
+            set(kProbeMode, kModeIdle);
+            return kResultNone;
     }
 }
 
@@ -309,15 +310,15 @@ int32_t replay_end_request(const GuestFrame& frame, uint8_t choice) {
 
 int32_t carry_out_request(const GuestFrame& frame, uint8_t screen, uint8_t choice) {
     switch (screen) {
-    case kScreenSave: return save_request(frame, choice);
-    case kScreenStart: return start_request(choice);
-    case kScreenLeave: return leave_request(choice);
-    case kScreenLoad: return load_request(frame, choice);
-    case kScreenProbe: return probe_request(choice);
-    case kScreenPick: return pick_request(frame, choice);
-    case kScreenReplay: return replay_request(frame, choice);
-    case kScreenReplayEnd: return replay_end_request(frame, choice);
-    default: return kResultNone;
+        case kScreenSave: return save_request(frame, choice);
+        case kScreenStart: return start_request(choice);
+        case kScreenLeave: return leave_request(choice);
+        case kScreenLoad: return load_request(frame, choice);
+        case kScreenProbe: return probe_request(choice);
+        case kScreenPick: return pick_request(frame, choice);
+        case kScreenReplay: return replay_request(frame, choice);
+        case kScreenReplayEnd: return replay_end_request(frame, choice);
+        default: return kResultNone;
     }
 }
 

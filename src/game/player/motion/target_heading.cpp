@@ -141,9 +141,14 @@ void player_action_step(uint32_t record, int32_t limit, ContextPointer context) 
     if (load<uint8_t>(record + kRecordState) == kStateTimed) {
         const uint32_t player = active_player();
         switch (load<uint8_t>(record + kRecordAction)) {
-            case 24: case 25: case 7: case 30: case 31: case 23: case 26: case 28:
-                target = load<uint32_t>(player + kPlayerHeading);
-                break;
+            case 24:
+            case 25:
+            case 7:
+            case 30:
+            case 31:
+            case 23:
+            case 26:
+            case 28: target = load<uint32_t>(player + kPlayerHeading); break;
             case 1: {
                 const int32_t team = load<int8_t>(player + kPlayerTeam);
                 const uint32_t entry = load<uint32_t>(context.address + kCtxOptions) + kOptionsTeams +
@@ -160,9 +165,7 @@ void player_action_step(uint32_t record, int32_t limit, ContextPointer context) 
                 target = team_zero(player) ? 16384 : 49152;
                 start = load<uint32_t>(record + kRecordStart);
                 break;
-            default:
-                start = load<uint16_t>(load<uint32_t>(context.address + kContextAim) + kAimHeading);
-                break;
+            default: start = load<uint16_t>(load<uint32_t>(context.address + kContextAim) + kAimHeading); break;
         }
     }
 
@@ -170,11 +173,11 @@ void player_action_step(uint32_t record, int32_t limit, ContextPointer context) 
         const uint32_t player = active_player();
         const int32_t sweep = static_cast<int32_t>(team_zero(player) ? kSweepTeam0 : kSweepTeam1);
         const int32_t step = game_div(sweep, limit);
-        const bool forward = load<uint8_t>(record + kRecordSubState) == kSubStateReversed ? team_zero(player)
-                                                                                           : !team_zero(player);
+        const bool forward =
+            load<uint8_t>(record + kRecordSubState) == kSubStateReversed ? team_zero(player) : !team_zero(player);
         const uint32_t heading = load<uint32_t>(record + kRecordHeading);
-        store<uint32_t>(record + kRecordHeading, forward ? heading + static_cast<uint32_t>(step)
-                                                         : heading - static_cast<uint32_t>(step));
+        store<uint32_t>(record + kRecordHeading,
+                        forward ? heading + static_cast<uint32_t>(step) : heading - static_cast<uint32_t>(step));
         return;
     }
     const uint8_t subState = load<uint8_t>(record + kRecordSubState);

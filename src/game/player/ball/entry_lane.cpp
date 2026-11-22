@@ -1,5 +1,5 @@
 // A per-frame check of a ball AI record's current entry against the lane from the ball to the entry's point. The
-// entry's ball action class (ball_classify_action_b of the player's side and its AI record's +52 word) selects one
+// entry's ball action class (ball_classify_action_coarse of the player's side and its AI record's +52 word) selects one
 // of two cases:
 //  - any class but 2: with the ball within 24 of the entry's point and the point within 34 of the centre line, a low
 //    entry speed is raised by 40% (once, while +252 is clear); otherwise a team member in the lane picks one of two
@@ -14,9 +14,10 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kClassifyAction = 0x0C0B1EDE;  // ball_classify_action_b(side, word) -> class 0, 1 or 2
+constexpr uint32_t kClassifyAction = 0x0C0B1EDE;  // ball_classify_action_coarse(side, word) -> class 0, 1 or 2
 constexpr uint32_t kBallDistance = 0x0C0B13A8;    // ball_dist_to_point(record) -> float
-constexpr uint32_t kNearestInLane = 0x0C0E1936;   // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
+constexpr uint32_t kNearestInLane =
+    0x0C0E1936;   // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
 constexpr uint32_t kBallHeading = 0x0C0B140C;     // ball_entry_heading(record): heading from the ball to the target
 constexpr uint32_t kPolarPoint = 0x0C0B0CE4;      // player_polar_point_around_world_ref(record, heading, radius)
 
@@ -118,8 +119,8 @@ void check_entry_lane(uint32_t record, uint32_t player, ContextPointer context) 
     uint32_t heading = call_game<uint32_t>(kBallHeading, record);
     const float distance = call_game<float>(kBallDistance, record);
     const int32_t memberAiHeading = load<int16_t>(load<uint32_t>(frame[kLocalSample]) + kAiHeading);
-    const int32_t facing = static_cast<int16_t>(load<uint32_t>(memberPlayer + kPlayerHeading) -
-                                                static_cast<uint32_t>(memberAiHeading));
+    const int32_t facing =
+        static_cast<int16_t>(load<uint32_t>(memberPlayer + kPlayerHeading) - static_cast<uint32_t>(memberAiHeading));
     heading += (facing < 0 ? 1u : 0u) * kTurnedAway;
     call_game<void>(kPolarPoint, record, heading, distance);
     store<uint8_t>(record + kLane, 1);

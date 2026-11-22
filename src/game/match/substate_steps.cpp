@@ -17,7 +17,7 @@ constexpr uint32_t kStepHandlersB = 0x0C135180;    // table of handlers, indexed
 constexpr uint32_t kStepHandlersC = 0x0C1351A8;
 constexpr uint32_t kRememberedSubstate = 0x0C25B764;  // u8: the sub-state before the pressed-button one
 constexpr uint32_t kFrameCounter = 0x0C29E19E;     // u16
-constexpr uint32_t kNoop = 0x0C0A83FA;             // util_noop_0c0a83fa()
+constexpr uint32_t kNoop = 0x0C0A83FA;             // match_step_dispatch_hook_noop()
 constexpr uint32_t kCheckSideButtons = 0x0C0A8462;  // match_check_side_buttons(): 1 when a side pressed confirm
 constexpr uint32_t kContinue = 0x0C0A83FE;         // the code both steps tail-call
 
@@ -69,10 +69,10 @@ void substate_step_c(ContextPointer context) { run_button_step(context, kStepHan
 void countdown_tick(ContextPointer context) {
     constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;    // gfx_set_slot_position(slot, x, y)
     constexpr uint32_t kLoadSound = 0x0C1246BC;          // snd_channel_load_sound(sound, channel, volume)
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;   // util_thunk_122cc0()
+    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;   // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;    // asset_slot_update(entry)
     constexpr uint32_t kUpdateDisplay = 0x0C0932AC;      // hud_display_read_clock(record)
-    constexpr uint32_t kNoopWithByte = 0x0C116C40;       // util_noop_0c116c40(value)
+    constexpr uint32_t kNoopWithByte = 0x0C116C40;       // match_countdown_tick_hook_noop(value)
     constexpr uint32_t kScreenFadeReset = 0x0C08F618;   // screen_fade_reset()
     constexpr uint32_t kAssetByIndex = 0x0C193040;       // u16 per index: the asset entry
     constexpr uint32_t kAssetIndex = 0x0C2DB4B4;         // u8
@@ -156,7 +156,7 @@ void demo_match_step(ContextPointer context) {
     constexpr uint32_t kDispatchState = 0x0C0975EC;      // match_dispatch_state()
     constexpr uint32_t kPlayTrack = 0x0C116066;          // snd_play_track_global(track)
     constexpr uint32_t kMatchSetup = 0x0C097610;         // match_undo_setup()
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;   // util_thunk_122cc0()
+    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;   // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;    // asset_slot_update(entry)
     constexpr uint32_t kReleaseGroup = 0x0C0EC45C;       // asset_group_release_all(group)
     constexpr uint32_t kResetBanners = 0x0C09A9AA;       // hud_reset_banners()
@@ -253,8 +253,8 @@ void end_to_scene(ContextPointer context) {
 
 }  // namespace vs2::game::match
 
-VS2_GAME_FUNCTION(0x0C0A5E9E, match_substate_step_b, game::match::substate_step_b)
-VS2_GAME_FUNCTION(0x0C0A6592, match_substate_step_c, game::match::substate_step_c)
+VS2_GAME_FUNCTION(0x0C0A5E9E, match_substate_step_no_frame_limit, game::match::substate_step_b)
+VS2_GAME_FUNCTION(0x0C0A6592, match_substate_step_until_frame_1885, game::match::substate_step_c)
 VS2_GAME_FUNCTION(0x0C0A6670, match_countdown_tick, game::match::countdown_tick)
 VS2_GAME_FUNCTION(0x0C0C7582, match_end_to_scene, game::match::end_to_scene)
 VS2_GAME_FUNCTION(0x0C0A66F4, match_demo_match_start, game::match::demo_match_start)

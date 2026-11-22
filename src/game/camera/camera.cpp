@@ -56,21 +56,14 @@ void pick_parameter(uint32_t recordAddress) {
     const StateRecord record(recordAddress);
     float value;
     switch (record.state()) {
-    case 24: case 25: case 7: case 26:
-        value = kParamGroupA;
-        break;
-    case 23:
-        value = kParamState23;
-        break;
-    case 4:
-        value = kParamState4;
-        break;
-    case 29:
-        value = kParamState29;
-        break;
-    default:
-        value = kParamDefault;
-        break;
+        case 24:
+        case 25:
+        case 7:
+        case 26: value = kParamGroupA; break;
+        case 23: value = kParamState23; break;
+        case 4: value = kParamState4; break;
+        case 29: value = kParamState29; break;
+        default: value = kParamDefault; break;
     }
     store<float>(record.parameter_address(), value);
 
@@ -91,10 +84,12 @@ int32_t state_limit(uint32_t recordAddress) {
     if (record.state() == 4) return kLimitState4;
     if (record.substate() == 0) return kLimitIdle;
     switch (record.state()) {
-    case 24: case 25: case 7: case 26: case 28:
-        return kLimitGroup;
-    default:
-        return kLimitDefault;
+        case 24:
+        case 25:
+        case 7:
+        case 26:
+        case 28: return kLimitGroup;
+        default: return kLimitDefault;
     }
 }
 

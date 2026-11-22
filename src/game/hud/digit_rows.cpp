@@ -53,8 +53,8 @@ uint32_t row_entry(int32_t row) { return kRowEntries + static_cast<uint32_t>(row
 
 // hud_place_glyph: places part `part` of glyph `code` at (x, y) on layer 1.
 void place_glyph(uint32_t x, uint32_t y, uint32_t code, uint32_t part) {
-    const uint32_t frame = kGlyphFrames + static_cast<uint32_t>(static_cast<int8_t>(code)) * kGlyphEntryBytes +
-                           (part & 0xFF) * 2;
+    const uint32_t frame =
+        kGlyphFrames + static_cast<uint32_t>(static_cast<int8_t>(code)) * kGlyphEntryBytes + (part & 0xFF) * 2;
     tail_call_game(kFreeSpritesAt, kGlyphLayer, x & 0xFF, y & 0xFF,
                    static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame))));
 }

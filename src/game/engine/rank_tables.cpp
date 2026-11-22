@@ -49,7 +49,6 @@ void compare_orderings(uint32_t result) {
     store<float>(result + kClearedFloat, 0.0f);
 }
 
-
 namespace {
 
 constexpr uint32_t kStatsBlock = 0x0C2DB4B4;

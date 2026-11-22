@@ -67,8 +67,7 @@ void draw_list_header(uint32_t row) {
         call_game(kDrawSpriteAlpha, kBackdrop, column.backdropX, y, column.backdropWidth, kBackdropHeight,
                   backdropDepth, kBackdropAlpha);
         const float labelDepth = scaled_depth(kLabelDepth);
-        call_game(kDrawSpriteAlpha, column.label, column.labelX, y, kLabelScale, kLabelScale, labelDepth,
-                  kLabelAlpha);
+        call_game(kDrawSpriteAlpha, column.label, column.labelX, y, kLabelScale, kLabelScale, labelDepth, kLabelAlpha);
     }
 }
 

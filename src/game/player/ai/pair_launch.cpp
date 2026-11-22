@@ -27,7 +27,7 @@ constexpr uint32_t kQueueHeadValue2 = 0x0C07124C;   // match_queue_a_head_value2
 constexpr uint32_t kQueueHeadValue1 = 0x0C07122A;   // match_queue_a_head_value1(ring) -> float
 constexpr uint32_t kLaunchAim = 0x0C0A3AC4;         // ai_pair_launch_aim(side record, &heading, &pitch, &speed)
 constexpr uint32_t kReadAngleSigned = 0x0C10996E;   // math_read_angle_signed(x, y) -> angle folded to +-90 degrees
-constexpr uint32_t kPlaySound = 0x0C11603E;         // snd_play_se_a(id)
+constexpr uint32_t kPlaySound = 0x0C11603E;         // snd_play_se_command_2(id)
 constexpr uint32_t kActionChain = 0x0C06FAF4;       // ai_check_action_chain(record, player, chain, level)
 constexpr uint32_t kPairMetric = 0x0C07BD40;        // player_pair_metric(player, pair, &out)
 constexpr uint32_t kPairMidpoint = 0x0C07BD98;      // ai_pair_midpoint(player, pair, &x, &z)
@@ -36,7 +36,7 @@ constexpr uint32_t kMarkPassCandidates = 0x0C0A48AE;  // ai_mark_pass_candidates
 constexpr uint32_t kRingLaunch = 0x0C070FA8;        // match_ring_launch(ring, index, heading, pitch, speed, a, b)
 constexpr uint32_t kClearPendingUnless = 0x0C096EA0;  // ai_clear_pending_unless(state, index)
 constexpr uint32_t kOutsideWindow = 0x0C072030;     // match_position_outside_window(ring, side)
-constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;   // ai_reset_sub_records(record)
+constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;   // ai_record_reset_entries(record)
 constexpr uint32_t kClearPlayerFlags = 0x0C06F712;  // ai_clear_player_flags()
 
 // Context words.
@@ -157,8 +157,8 @@ bool launch_allowed(uint32_t record, uint32_t player, int32_t pair, uint32_t ctx
             const uint32_t own = load<uint32_t>(player + kPlayerState);
             const uint32_t theirs = load<uint32_t>(other + kPlayerState);
             if (!(load<float>(theirs + kStateHeight) > load<float>(own + kStateHeight))) {
-                const int32_t gap = static_cast<int16_t>(load<int16_t>(theirs + kStateFacing) -
-                                                         load<int16_t>(own + kStateFacing));
+                const int32_t gap =
+                    static_cast<int16_t>(load<int16_t>(theirs + kStateFacing) - load<int16_t>(own + kStateFacing));
                 if (!((static_cast<uint32_t>(gap < 0 ? -gap : gap) & 0xFFFF) > kQuarterTurnLess1)) return false;
             }
         }
@@ -207,8 +207,8 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
         // The vertical speed is turned upward for a head-height ball close to the player's heading (pairs 0, 1)
         // and always for pairs 2..4.
         bool flip = false;
-        if ((pair == 0 || pair == 1) && angle_gap(heading, load<uint32_t>(player + kPlayerHeading)) <
-                                            static_cast<uint32_t>(kQuarterTurnLess1)) {
+        if ((pair == 0 || pair == 1) &&
+            angle_gap(heading, load<uint32_t>(player + kPlayerHeading)) < static_cast<uint32_t>(kQuarterTurnLess1)) {
             for (const uint32_t word : {kPart1Z, kPart1Y, kPart1X, kPart0Z, kPart0Y, kPart0X})
                 store<float>(frame[word], 0.0f);
             {
@@ -389,8 +389,8 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     }
 
     // A fast incoming ball met by a pair of kind below 9 in a running motion starts the player's action chain.
-    if (!(0.0f > load<float>(load<uint32_t>(ring_of(ctx) + kRingCurrent) + kSampleClimb)) &&
-        flightSpeed > kChainFast && pair < 9 && load<uint8_t>(record + kRecordPosture) != 63) {
+    if (!(0.0f > load<float>(load<uint32_t>(ring_of(ctx) + kRingCurrent) + kSampleClimb)) && flightSpeed > kChainFast &&
+        pair < 9 && load<uint8_t>(record + kRecordPosture) != 63) {
         const uint32_t kind = load<uint8_t>(load<uint32_t>(record + kRecordPlayers) + kMotionKind);
         if (kind == 4 || load<uint8_t>(load<uint32_t>(record + kRecordPlayers) + kMotionKind) == 3) {
             uint32_t level = pair == 2 ? 100 : 98;

@@ -92,26 +92,30 @@ int32_t player_search_target_slot(uint32_t team, ContextPointer context) {
 
     uint32_t chosen;
     switch (load<int8_t>(team + kLaneMode)) {
-    case 0:
-        if (call_game<int32_t>(kFreeLane, active, 1) == 1) return kNone;
-        chosen = side;
-        break;
-    case 1:
-        if (cell == 1 || cell == 6) chosen = side;
-        else if (cell == 5) chosen = side != 0 ? otherSide : side;
-        else if (cell == 7) chosen = side != 1 ? otherSide : side;
-        else chosen = probe == kProbeHit ? otherSide : side;
-        break;
-    default:
-        if (cell == 5 || cell == 3) {
-            if (side == 0) return kNone;
-        } else if (cell == 7 || cell == 4) {
-            if (side == 1) return kNone;
-        } else {
-            return kNone;
-        }
-        chosen = otherSide;
-        break;
+        case 0:
+            if (call_game<int32_t>(kFreeLane, active, 1) == 1) return kNone;
+            chosen = side;
+            break;
+        case 1:
+            if (cell == 1 || cell == 6)
+                chosen = side;
+            else if (cell == 5)
+                chosen = side != 0 ? otherSide : side;
+            else if (cell == 7)
+                chosen = side != 1 ? otherSide : side;
+            else
+                chosen = probe == kProbeHit ? otherSide : side;
+            break;
+        default:
+            if (cell == 5 || cell == 3) {
+                if (side == 0) return kNone;
+            } else if (cell == 7 || cell == 4) {
+                if (side == 1) return kNone;
+            } else {
+                return kNone;
+            }
+            chosen = otherSide;
+            break;
     }
 
     int32_t first, second;

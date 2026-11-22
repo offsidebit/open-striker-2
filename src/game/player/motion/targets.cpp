@@ -25,7 +25,8 @@ void player_accumulate_stats(uint32_t record, ContextPointer context) {
     const uint32_t team = ctx.team(load<int8_t>(record + kTeamIndex));
     const uint32_t world = ctx.world();
     if (load<uint32_t>(world + kWorldBallOwner) == kNone &&
-        load<uint32_t>(world + kWorldLastTouch) == static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kLastTouchIndex)))) {
+        load<uint32_t>(world + kWorldLastTouch) ==
+            static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kLastTouchIndex)))) {
         const float distance = load<float>(load<uint32_t>(ctx.world() + kWorldBall) + kBallDistance);
         const int32_t band = call_game<int32_t>(kDistanceBand, team, distance);
         store<uint32_t>(record + kTouches, load<uint32_t>(record + kTouches) + 1);

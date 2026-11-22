@@ -59,8 +59,8 @@ void turn_toward(uint32_t ai, uint32_t player) {
     if ((load<uint32_t>(player + kPlayerHeading) & 0xFFFF) == load<uint16_t>(ai + kAiWanted)) return;
 
     // Same direction as the gap: first triple, else the second; copied into locals as the original does.
-    const int32_t direction = static_cast<int32_t>(static_cast<uint32_t>(load<int8_t>(ai + kAiDirection)) *
-                                                   static_cast<uint32_t>(gapSign));
+    const int32_t direction =
+        static_cast<int32_t>(static_cast<uint32_t>(load<int8_t>(ai + kAiDirection)) * static_cast<uint32_t>(gapSign));
     const uint32_t triple = frame[direction > 0 ? kTripleSame : kTripleOpposite];
     store<uint32_t>(frame[4], load<uint32_t>(triple));
     store<uint32_t>(frame[4] + kTripleStep, load<uint32_t>(triple + kTripleStep));

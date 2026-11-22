@@ -40,8 +40,7 @@ void draw_cell_icon(ContextPointer context, uint32_t column, uint32_t row, uint3
     const float y = cell_units(row);
     const float x = cell_units(column);
     const int16_t sprite = load<int16_t>(kFrameTable + 2 * kFramesPerKind * kind_row(kind) + 2 * frame);
-    tail_call_game(kDrawSpriteAlpha, static_cast<int32_t>(sprite), x, y, kFullScale, kFullScale, kIconDepth,
-                   kOpaque);
+    tail_call_game(kDrawSpriteAlpha, static_cast<int32_t>(sprite), x, y, kFullScale, kFullScale, kIconDepth, kOpaque);
 }
 
 // hud_draw_icon_strip (0C08C294): draws the three sprites of `kind` side by side from cell (column, row),
@@ -121,8 +120,7 @@ void draw_framed_box(uint32_t content, uint32_t style, float x, float y, float w
     call_game(kDrawSpriteAlpha, pieces.right, right, y, kFullScale, kFullScale, kBarDepth, kOpaque);
     call_game(kDrawSpriteAlpha, pieces.middle, middleLeft, y, middleCells, kFullScale, kBarDepth, kOpaque);
     if (contentSprite == 0) return;
-    call_game(kDrawSpriteAlpha, static_cast<int32_t>(contentSprite), x, y, width, kContentHeight, kContentDepth,
-              alpha);
+    call_game(kDrawSpriteAlpha, static_cast<int32_t>(contentSprite), x, y, width, kContentHeight, kContentDepth, alpha);
 }
 
 // Digits of the tables' numbers: sprite ids 18877..18886 for 0..9, indexed as the original does (a negative digit
@@ -144,10 +142,10 @@ void draw_cell_number(uint32_t column, uint32_t row, int32_t value) {
     const int32_t units = game_mod(value, kBase);
     if (value >= kBase) {
         const int32_t tens = game_mod(game_div(value, kBase), kBase);
-        call_game(kDrawSpriteAlpha, digit_sprite(tens), cell_units(column - 1), y, kFullScale, kFullScale,
-                  kIconDepth, kOpaque);
-        call_game(kDrawSpriteAlpha, digit_sprite(units), cell_units(column + 1), y, kFullScale, kFullScale,
-                  kIconDepth, kOpaque);
+        call_game(kDrawSpriteAlpha, digit_sprite(tens), cell_units(column - 1), y, kFullScale, kFullScale, kIconDepth,
+                  kOpaque);
+        call_game(kDrawSpriteAlpha, digit_sprite(units), cell_units(column + 1), y, kFullScale, kFullScale, kIconDepth,
+                  kOpaque);
         return;
     }
     call_game(kDrawSpriteAlpha, digit_sprite(units), cell_units(column), y, kFullScale, kFullScale, kIconDepth,
@@ -172,9 +170,7 @@ void draw_signed_number(int32_t value, float x, float y) {
         sign = kMinusSprite;
     }
     // The magnitude as a 32-bit negation (the most negative value stays itself and is not capped).
-    const auto magnitude = [&] {
-        return value >= 0 ? value : static_cast<int32_t>(0u - static_cast<uint32_t>(value));
-    };
+    const auto magnitude = [&] { return value >= 0 ? value : static_cast<int32_t>(0u - static_cast<uint32_t>(value)); };
     if (magnitude() > kLargest) value = kLargest;
     const float signY = y + kSignDrop;
     if (magnitude() >= kBase) {

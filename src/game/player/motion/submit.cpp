@@ -29,12 +29,12 @@ constexpr uint32_t kEaseHeading = 0x0C0E3584;               // player_ease_headi
 constexpr uint32_t kMarkDefaultOnCycle = 0x0C0E3894;
 constexpr uint32_t kMarkPeriod = 90, kMarkWindow = 30;
 
-constexpr uint32_t kActionRecordPointer = 0xD00;   // player word: the record the action routines work on
-constexpr uint32_t kPlayerValue = 0x2C;             // word handed on as the "value" argument of the target setter
-constexpr uint32_t kPlayerTeamByteOffset = 0x0E;    // team index byte used by the submit routines
-constexpr uint32_t kMarkedPlayer = 0x108;          // word in the action record: a player number, -2 for none
-constexpr int32_t kMarkDefault = 25;               // the default marked player
-constexpr int32_t kSubmitted = 7;                   // result of every submit routine
+constexpr uint32_t kActionRecordPointer = 0xD00;  // player word: the record the action routines work on
+constexpr uint32_t kPlayerValue = 0x2C;  // word handed on as the "value" argument of the target setter
+constexpr uint32_t kPlayerTeamByteOffset = 0x0E;  // team index byte used by the submit routines
+constexpr uint32_t kMarkedPlayer = 0x108;  // word in the action record: a player number, -2 for none
+constexpr int32_t kMarkDefault = 25;  // the default marked player
+constexpr int32_t kSubmitted = 7;  // result of every submit routine
 
 // Per-slot entries of the first event list (kEventListA): floats at +0x0C and +0x10 are a point.
 constexpr uint32_t kSlotTable = 0x0C2C0350;
@@ -251,7 +251,7 @@ int32_t player_act_table_submit(uint32_t player, uint32_t slot) {
 }
 
 // The same, and the record's marked player is set to 25 afterwards.
-int32_t player_act_submit_b(uint32_t player, uint32_t slot) {
+int32_t player_act_submit_slot_point_then_mark(uint32_t player, uint32_t slot) {
     GuestFrame frame(20);  // saved r13, fr14, fr15 and pr, one local
     const uint32_t record = action_record(player);
     const uint32_t entry = kSlotTable + (slot & 0xFF) * kSlotSize;
@@ -265,7 +265,7 @@ int32_t player_act_submit_b(uint32_t player, uint32_t slot) {
 
 // Computes a target (0C0C87A4, mode 2) for the point at +0x58 of the table the context holds at +0x14, with the action
 // chosen by the AI for index 3, and sets the record's marked player to 25.
-int32_t player_act_submit_c(uint32_t player, ContextPointer context) {
+int32_t player_act_submit_ctx14_point58_then_mark(uint32_t player, ContextPointer context) {
     GuestFrame frame(20);  // saved r13, fr14, fr15 and pr, one local
     constexpr uint32_t kTable = 0x14, kTableOffset = 0x58;
     const uint32_t table = load<uint32_t>(context.address + kTable) + kTableOffset;
@@ -279,7 +279,7 @@ int32_t player_act_submit_c(uint32_t player, ContextPointer context) {
 }
 
 // The same for the point at +0x10 of the table at +0x18 of the context.
-int32_t player_act_submit_d(uint32_t player, ContextPointer context) {
+int32_t player_act_submit_ctx18_point10_then_mark(uint32_t player, ContextPointer context) {
     GuestFrame frame(20);  // saved r13, fr14, fr15 and pr, one local
     constexpr uint32_t kTable = 0x18;
     constexpr uint32_t kTableX = 0x10, kTableZ = 0x14;
@@ -298,15 +298,15 @@ int32_t player_act_submit_d(uint32_t player, ContextPointer context) {
 // record's byte +0xB9 is 1, or the match state's word +0x98 is 1 and its byte +0x9C is 6; else the next motion step
 // (player_step_motion) supplies it. That point is walked to with player_move_to_refined, mode 1.
 void player_act_submit_record_point(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kEventState = 10;                         // byte of the event record (context word +0x18)
-    constexpr uint32_t kDirectX = 0x1D0, kDirectZ = 0x1D4;      // record floats
-    constexpr uint32_t kHeldFlag = 0xB9;                         // record byte; 1 = use the held point
-    constexpr uint32_t kHeldX = 0x1C8, kHeldZ = 0x1CC;          // record floats
-    constexpr uint32_t kStatePhase = 0x98, kStateKind = 0x9C;    // match state word and byte
+    constexpr uint32_t kEventState = 10;  // byte of the event record (context word +0x18)
+    constexpr uint32_t kDirectX = 0x1D0, kDirectZ = 0x1D4;  // record floats
+    constexpr uint32_t kHeldFlag = 0xB9;  // record byte; 1 = use the held point
+    constexpr uint32_t kHeldX = 0x1C8, kHeldZ = 0x1CC;  // record floats
+    constexpr uint32_t kStatePhase = 0x98, kStateKind = 0x9C;  // match state word and byte
     constexpr uint32_t kPhaseHeld = 1;
     constexpr uint8_t kKindHeld = 6;
     constexpr uint32_t kModeOne = 1;
-    constexpr uint32_t kSavedBytes = 12, kLocalBytes = 8;       // two registers, the return address; the point
+    constexpr uint32_t kSavedBytes = 12, kLocalBytes = 8;  // two registers, the return address; the point
     constexpr uint32_t kLocalX = 0, kLocalZ = 4;
     const GuestFrame frame(kSavedBytes + kLocalBytes);
     const MatchContext ctx(context);
@@ -321,9 +321,9 @@ void player_act_submit_record_point(uint32_t player, ContextPointer context) {
         return;
     }
 
-    const bool held = load<int8_t>(record + kHeldFlag) == 1 ||
-                      (load<uint32_t>(ctx.state() + kStatePhase) == kPhaseHeld &&
-                       load<uint8_t>(ctx.state() + kStateKind) == kKindHeld);
+    const bool held =
+        load<int8_t>(record + kHeldFlag) == 1 || (load<uint32_t>(ctx.state() + kStatePhase) == kPhaseHeld &&
+                                                  load<uint8_t>(ctx.state() + kStateKind) == kKindHeld);
     if (held) {
         store<float>(frame[kLocalZ], load<float>(record + kHeldZ));
         store<float>(frame[kLocalX], load<float>(record + kHeldX));
@@ -387,8 +387,8 @@ int32_t player_act_slot_submit_checked(uint32_t player, uint32_t slot) {
 // (player_ease_heading_to_point, 1) returns; the record's action state then takes the match state's word +0x50.
 int32_t player_act_submit_partner_point(uint32_t player, uint32_t slot, ContextPointer context) {
     constexpr uint32_t kListBEntries = 0x0C2C0430;  // first entry of the second event list
-    constexpr uint32_t kEntryPartner = 8;           // word: a player index
-    constexpr uint32_t kStateActionState = 0x50;    // match state word copied to the record
+    constexpr uint32_t kEntryPartner = 8;  // word: a player index
+    constexpr uint32_t kStateActionState = 0x50;  // match state word copied to the record
     constexpr uint32_t kBoundsKind = 1;
     constexpr uint32_t kSavedBytes = 12, kLocalBytes = 8;  // two registers, the return address; the point
     constexpr uint32_t kLocalX = 0, kLocalZ = 4;
@@ -413,7 +413,7 @@ int32_t player_act_submit_partner_point(uint32_t player, uint32_t slot, ContextP
 int32_t player_act_walk_if_mate_near(uint32_t player, float x, float z, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 24;  // two registers, fr12, fr14, fr15 and the return address
     constexpr uint32_t kAiNearest = 220;  // word: index of the nearest team-mate; -2 = none
-    constexpr uint32_t kAiRating = 148;   // float
+    constexpr uint32_t kAiRating = 148;  // float
     constexpr uint32_t kAiReachOther = 248, kAiReach = 252;  // floats
     constexpr uint32_t kStatePhase = 4;
     constexpr uint32_t kPhaseNoWalk = 8;
@@ -437,8 +437,7 @@ int32_t player_act_walk_if_mate_near(uint32_t player, float x, float z, ContextP
 
     const float ownToPoint =
         planar_distance(load<float>(player + kPositionX) - x, load<float>(player + kPositionZ) - z);
-    const float mateToPoint =
-        planar_distance(load<float>(mate + kPositionX) - x, load<float>(mate + kPositionZ) - z);
+    const float mateToPoint = planar_distance(load<float>(mate + kPositionX) - x, load<float>(mate + kPositionZ) - z);
     if (mateToPoint > ownToPoint) {
         const uint32_t action = call_game<uint32_t>(kSelectAction, player, 1u);
         call_game<void>(kMoveTo, ai, 4u, action, 1u, x, z);
@@ -475,7 +474,7 @@ int32_t player_act_apply_preset_and_hold(uint32_t player, ContextPointer context
     constexpr uint32_t kSavedBytes = 12, kLocalBytes = 4;  // two registers, the return address; the action word
     constexpr uint32_t kLocalAction = 0;
     constexpr uint32_t kPlayerObjectId = 0x44;  // s16: index into the context's object array
-    constexpr uint32_t kObjectType = 17;        // u8
+    constexpr uint32_t kObjectType = 17;  // u8
     constexpr uint8_t kExcludedType = 16;
     constexpr int16_t kExcludedId = 590;
     constexpr uint32_t kCtxMatchRecord = 0x34, kMatchTimer = 0x24;  // word of the match record
@@ -485,7 +484,8 @@ int32_t player_act_apply_preset_and_hold(uint32_t player, ContextPointer context
     constexpr uint32_t kRecordApplyTarget = 0x274;  // record + 0x274 is the first argument of the apply step
     constexpr uint32_t kPresetActionWord = 0x0C138994;
     constexpr uint32_t kPresetRecord = 0x0C12BE14;
-    constexpr uint32_t kApplyAction = 0x0C061078;  // ai_pipeline_apply_action(target, player, preset, action) + four pushed words
+    constexpr uint32_t kApplyAction =
+        0x0C061078;  // ai_pipeline_apply_action(target, player, preset, action) + four pushed words
     constexpr uint32_t kHoldMode = 1;
     constexpr uint32_t kPositionX = 0x470, kPositionZ = 0x478;
     const MatchContext ctx(context);
@@ -493,9 +493,7 @@ int32_t player_act_apply_preset_and_hold(uint32_t player, ContextPointer context
     const uint32_t record = action_record(player);
     const int16_t id = load<int16_t>(player + kPlayerObjectId);
     const uint32_t object = load<uint32_t>(ctx.object_array() + 4 * static_cast<uint32_t>(static_cast<int32_t>(id)));
-    auto match_timer = [&] {
-        return load<int32_t>(load<uint32_t>(context.address + kCtxMatchRecord) + kMatchTimer);
-    };
+    auto match_timer = [&] { return load<int32_t>(load<uint32_t>(context.address + kCtxMatchRecord) + kMatchTimer); };
     if (load<uint8_t>(object + kObjectType) != kExcludedType && id != kExcludedId && match_timer() > kTimerAbove &&
         !(match_timer() >= kTimerBelow)) {
         store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kHoldFlags);
@@ -566,10 +564,10 @@ int32_t player_act_approach_partner(uint32_t player, uint32_t slot, ContextPoint
     constexpr uint32_t kSavedBytes = 28, kLocalBytes = 16;  // six registers, the return address; two points
     constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalOwnX = 8, kLocalOwnZ = 12;
     constexpr uint32_t kListBPartners = 0x0C2C0438;  // word +8 of the second event list's first entry
-    constexpr uint32_t kRecordKind = 17;             // s8
-    constexpr uint32_t kRecordTag = 4;               // word
-    constexpr uint32_t kRecordBusy = 120;            // s8
-    constexpr uint32_t kTeamTracked = 872;           // word: a record tag, -2 for none
+    constexpr uint32_t kRecordKind = 17;  // s8
+    constexpr uint32_t kRecordTag = 4;  // word
+    constexpr uint32_t kRecordBusy = 120;  // s8
+    constexpr uint32_t kTeamTracked = 872;  // word: a record tag, -2 for none
     constexpr int32_t kNoTag = -2;
     constexpr uint32_t kRecordReachA = 164, kRecordReachB = 148;  // floats
     constexpr uint32_t kBoundsKind = 1;
@@ -627,7 +625,7 @@ VS2_GAME_FUNCTION(0x0C0DB21C, player_check_action_5, game::player::player_check_
 VS2_GAME_FUNCTION(0x0C0DBBBA, player_check_slot, game::player::player_check_slot)
 VS2_GAME_FUNCTION(0x0C0DC632, player_action_submit_zero, game::player::player_action_submit_zero)
 VS2_GAME_FUNCTION(0x0C0DC6FE, player_action_submit_target, game::player::player_action_submit_target)
-VS2_GAME_FUNCTION(0x0C0DF646, player_act_submit_target_b, game::player::player_action_submit_target)
+VS2_GAME_FUNCTION(0x0C0DF646, player_action_submit_target_for_replay, game::player::player_action_submit_target)
 VS2_GAME_FUNCTION(0x0C0DC39A, player_action_submit_ground, game::player::player_action_submit_ground)
 VS2_GAME_FUNCTION(0x0C0DC5E8, player_action_submit_pos, game::player::player_action_submit_pos)
 VS2_GAME_FUNCTION(0x0C0DC426, player_action_submit_flags, game::player::player_action_submit_flags)
@@ -636,9 +634,9 @@ VS2_GAME_FUNCTION(0x0C0DF9D0, player_act_submit_scaled, game::player::player_act
 VS2_GAME_FUNCTION(0x0C0DFA54, player_act_submit_vel, game::player::player_act_submit_vel)
 VS2_GAME_FUNCTION(0x0C0DEC92, player_act_timer_check, game::player::player_check_slot)
 VS2_GAME_FUNCTION(0x0C0DEAFC, player_act_table_submit, game::player::player_act_table_submit)
-VS2_GAME_FUNCTION(0x0C0DF374, player_act_submit_b, game::player::player_act_submit_b)
-VS2_GAME_FUNCTION(0x0C0DF3C8, player_act_submit_c, game::player::player_act_submit_c)
-VS2_GAME_FUNCTION(0x0C0DF410, player_act_submit_d, game::player::player_act_submit_d)
+VS2_GAME_FUNCTION(0x0C0DF374, player_act_submit_slot_point_then_mark, game::player::player_act_submit_slot_point_then_mark)
+VS2_GAME_FUNCTION(0x0C0DF3C8, player_act_submit_ctx14_point58_then_mark, game::player::player_act_submit_ctx14_point58_then_mark)
+VS2_GAME_FUNCTION(0x0C0DF410, player_act_submit_ctx18_point10_then_mark, game::player::player_act_submit_ctx18_point10_then_mark)
 VS2_GAME_FUNCTION(0x0C0C86E4, player_move_to, game::player::player_move_to)
 VS2_GAME_FUNCTION(0x0C0C873C, player_move_to_refined, game::player::player_move_to_refined)
 VS2_GAME_FUNCTION(0x0C0DE87A, player_act_submit_record_point, game::player::player_act_submit_record_point)

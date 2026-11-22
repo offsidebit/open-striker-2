@@ -68,8 +68,8 @@ int32_t team_find_nearest_excl1(ContextPointer context, uint32_t team, uint32_t 
 }
 
 // team_find_nearest_excl2: the same, also skipping players `first` and `second`.
-int32_t team_find_nearest_excl2(ContextPointer context, uint32_t team, uint32_t first, uint32_t second,
-                                uint32_t offset, float x, float z) {
+int32_t team_find_nearest_excl2(ContextPointer context, uint32_t team, uint32_t first, uint32_t second, uint32_t offset,
+                                float x, float z) {
     return nearest_member(context, team, offset, x, z, [first, second](int32_t i) {
         return first == static_cast<uint32_t>(i) || second == static_cast<uint32_t>(i);
     });
@@ -166,8 +166,8 @@ void add_score_part(ContextPointer context, uint32_t team) {
     const int32_t sum = load<int16_t>(kAccumulator);
     const int32_t scaled = static_cast<int32_t>(load<int8_t>(record + kSignedByte)) * kScale;
     const int32_t amount = static_cast<int32_t>(op_ftrc(load<float>(record + kFloat)));
-    const int32_t product = static_cast<int32_t>(static_cast<int16_t>(amount)) *
-                            static_cast<int32_t>(static_cast<int16_t>(scaled));
+    const int32_t product =
+        static_cast<int32_t>(static_cast<int16_t>(amount)) * static_cast<int32_t>(static_cast<int16_t>(scaled));
     store<uint16_t>(kAccumulator, static_cast<uint16_t>(sum + product));
 }
 
@@ -195,24 +195,31 @@ void add_score_situation(ContextPointer context, uint32_t team) {
     int32_t weight;
     uint32_t factor = kFactorOther;
     if (!((difference >= 0 ? difference : -difference) > 1)) {
-        if (clock() > kEarly) weight = 1500;
-        else if (clock() > kLate) weight = 3000;
-        else if (clock() != 0) weight = 4500;
-        else weight = 15000;
+        if (clock() > kEarly)
+            weight = 1500;
+        else if (clock() > kLate)
+            weight = 3000;
+        else if (clock() != 0)
+            weight = 4500;
+        else
+            weight = 15000;
     } else {
         // Signed scores compared unsigned, as the original does.
         const uint32_t own = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(score(side))));
         const uint32_t theirs = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(score(opponent))));
         if (own > theirs) factor = kFactorLeading;
-        if (clock() > kEarly) weight = 3000;
-        else if (clock() > kLate) weight = 2000;
-        else weight = 1000;
+        if (clock() > kEarly)
+            weight = 3000;
+        else if (clock() > kLate)
+            weight = 2000;
+        else
+            weight = 1000;
     }
     const uint32_t record = MatchContext(context).team(side);
     const int32_t sum = load<int16_t>(kAccumulator);
     const int32_t amount = static_cast<int32_t>(op_ftrc(load<float>(record + kFactors + 4 * factor)));
-    const int32_t product = static_cast<int32_t>(static_cast<int16_t>(weight)) *
-                            static_cast<int32_t>(static_cast<int16_t>(amount));
+    const int32_t product =
+        static_cast<int32_t>(static_cast<int16_t>(weight)) * static_cast<int32_t>(static_cast<int16_t>(amount));
     store<uint16_t>(kAccumulator, static_cast<uint16_t>(sum + product));
 }
 
@@ -263,8 +270,8 @@ void team_sync_slot_refs(ContextPointer context, uint32_t record) {
         store<uint32_t>(rec + kMirror, load<uint32_t>(rec + kSlots));
         const bool positive = load<float>(record + 0x20) > 0.0f;
         const int8_t selector = load<int8_t>(rec + (positive ? kSelectorPositive : kSelectorOther));
-        const uint32_t row = (selector == 0 ? kRowsA : kRowsB) +
-                             kRowSize * static_cast<uint32_t>(load<int8_t>(rec + kRowSelector));
+        const uint32_t row =
+            (selector == 0 ? kRowsA : kRowsB) + kRowSize * static_cast<uint32_t>(load<int8_t>(rec + kRowSelector));
         const auto slot_word = [&](uint32_t column) {
             const uint32_t selected = load<uint8_t>(row + column);
             const uint32_t index = static_cast<uint32_t>(load<int8_t>(rec + kSlotIndices + selected));
@@ -386,9 +393,12 @@ void ball_zone_update(ContextPointer context, uint32_t record) {
     store<uint32_t>(record + kTag, tag);
 
     float clamped;
-    if (-kLimit > lateral) clamped = -kLimit;
-    else if (lateral > kLimit) clamped = kLimit;
-    else clamped = lateral;
+    if (-kLimit > lateral)
+        clamped = -kLimit;
+    else if (lateral > kLimit)
+        clamped = kLimit;
+    else
+        clamped = lateral;
     store<float>(record + kClamped, clamped);
     store<float>(record + kTruncated, static_cast<float>(static_cast<int32_t>(op_ftrc(clamped))));
     store<uint32_t>(record + kCopyTarget, load<uint32_t>(record + kCopySource));
@@ -487,7 +497,6 @@ uint32_t heading_target_angle(ContextPointer context, uint32_t player, uint32_t 
     return (quotient + base) & 0xFFFF;
 }
 
-
 // match_reset_player_side_blocks: after sub_0c08eadc re-initialises the AI slot table, resets
 // 0C2E6764 to -2, the byte +204 of the controller's +28 record and 0C2E6760,
 // and the block +472..+523 of every player's +0xD00 record: two words to -1,
@@ -526,7 +535,6 @@ void reset_player_side_blocks(ContextPointer context) {
     }
 }
 
-
 // match_player_rating: a rating of `player` from -3 to 8. A tier from the speed
 // float at +0xFC of its team-side record (-2 up to 5, 0 up to 10, 1 up to 15,
 // 2 up to 20, else 3) loses 5 near a side line (|z| under 5.66 and |x| past
@@ -550,10 +558,14 @@ int32_t player_rating(ContextPointer context, uint32_t player) {
     const uint32_t side_record = load<uint32_t>(player + kPlayerExtra);
     const float speed = load<float>(side_record + kSpeed);
     int32_t rating = 3;
-    if (!(speed > kTierLimits[0])) rating = kTierBelowFirst;
-    else if (!(speed > kTierLimits[1])) rating = 0;
-    else if (!(speed > kTierLimits[2])) rating = 1;
-    else if (!(speed > kTierLimits[3])) rating = 2;
+    if (!(speed > kTierLimits[0]))
+        rating = kTierBelowFirst;
+    else if (!(speed > kTierLimits[1]))
+        rating = 0;
+    else if (!(speed > kTierLimits[2]))
+        rating = 1;
+    else if (!(speed > kTierLimits[3]))
+        rating = 2;
 
     if (kLineZ > std::fabs(load<float>(player + kPlayerZ)) && std::fabs(load<float>(player + kPlayerX)) > kLineX) {
         rating += kNearLine;

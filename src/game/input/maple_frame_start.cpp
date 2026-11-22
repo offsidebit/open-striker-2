@@ -14,7 +14,8 @@ constexpr uint32_t kBusyMessage = 0x0C12A818;      // message handed to the fata
 constexpr uint32_t kReportError = 0x0C03D820;      // takes a message pointer on the stack
 constexpr uint32_t kDispatchRequests = 0x0C03D3B0; // maple_dispatch_port_requests()
 constexpr uint32_t kPhysicalAddress = 0x0C03ECC6;  // maple_mask_addr_28(address)
-constexpr uint32_t kTimeoutSetting = 0x0C12A580;   // word: the bus time-out setting, scaled by 1000 / 20 for the register
+constexpr uint32_t kTimeoutSetting =
+    0x0C12A580;   // word: the bus time-out setting, scaled by 1000 / 20 for the register
 
 // Driver context words.
 constexpr uint32_t kTimeoutRequested = 4012;       // the time-out setting to use (0: the hardware default)
@@ -23,21 +24,21 @@ constexpr uint32_t kSystemTimeout = 4288;          // time-out field of the syst
 constexpr uint32_t kSystemBits = 4304;             // the rest of the system register
 constexpr uint32_t kBuffers = 4264;                // two command buffers, used alternately
 constexpr uint32_t kCurrentBuffer = 4272;
-constexpr uint32_t kWritePosition = 4044;         // word: start of the last command (the next write position while 4056 is 0)
-constexpr uint32_t kBufferIndex = 4280;            // word: 0 or 1
-constexpr uint32_t kReplyBank = 4276;              // word: 0 or 1, the reply bank being filled
+constexpr uint32_t kWritePosition = 4044;  // word: start of the last command (the next write position while 4056 is 0)
+constexpr uint32_t kBufferIndex = 4280;  // word: 0 or 1
+constexpr uint32_t kReplyBank = 4276;  // word: 0 or 1, the reply bank being filled
 constexpr uint32_t kLastCommandWords = 4056, kQueuedBytes = 4060;
 constexpr uint32_t kPortRecordBytes = 44;
 constexpr int32_t kPortCount = 24;
 
-constexpr uint32_t kDefaultTimeout = 0xC3500000;   // 50000, in the system register's time-out field
+constexpr uint32_t kDefaultTimeout = 0xC3500000;  // 50000, in the system register's time-out field
 constexpr int32_t kTimeoutScale = 1000, kTimeoutDivisor = 20;
 
 // Maple DMA registers.
-constexpr uint32_t kDmaCommandTable = 4;           // MDSTAR
-constexpr uint32_t kDmaEnable = 20;                // MDEN
-constexpr uint32_t kDmaStart = 24;                 // MDST: bit 0 set while a transfer runs
-constexpr uint32_t kDmaSystem = 128;               // MSYS
+constexpr uint32_t kDmaCommandTable = 4;  // MDSTAR
+constexpr uint32_t kDmaEnable = 20;  // MDEN
+constexpr uint32_t kDmaStart = 24;  // MDST: bit 0 set while a transfer runs
+constexpr uint32_t kDmaSystem = 128;  // MSYS
 
 // Per-port command state: the command of the frame just sent moves to the "previous" fields.
 class PortRecord : public GuestRecord {

@@ -20,7 +20,7 @@ constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;       // hud_draw_unit_sprite(a
 constexpr uint32_t kDrawSideRows = 0x0C0E97EE;         // hud_draw_side_rows_styled(x, y, step, style)
 constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;     // hud_draw_sprite_scaled(asset, x, y, z, alpha)
 constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_a(sound)
+constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_command_2(sound)
 
 constexpr uint32_t kTitleX = 0x0C12DD54;               // s16 per mode: x of the mode title
 constexpr uint32_t kTitleSprite = 0x0C12DDAE;          // s16 per mode: sprite of the mode title
@@ -124,14 +124,15 @@ int32_t match_intro_screen_step(uint32_t screen, ContextPointer context) {
     }
     if (load<int8_t>(screen + kScreenFrame) > kWaitFrame) {
         const float alpha = static_cast<float>(load<int8_t>(screen + kScreenFrame) - kWaitFrame) / kFadeFrames;
-        call_game<void>(kDrawSpriteAlpha, kFadeSprite, kFadeOrigin, kFadeOrigin, kFadeWidth, kFadeHeight,
-                        kFadeDepth, alpha);
+        call_game<void>(kDrawSpriteAlpha, kFadeSprite, kFadeOrigin, kFadeOrigin, kFadeWidth, kFadeHeight, kFadeDepth,
+                        alpha);
     }
 
     const int8_t counter = load<int8_t>(screen + kScreenFrame);
     if (counter == kWaitFrame) {
-        const uint32_t shift = 16 * static_cast<uint32_t>(static_cast<int32_t>(
-                                        load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide)));
+        const uint32_t shift =
+            16 *
+            static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide)));
         if ((load<uint32_t>(ctx + kContextPressed) & logical_shift(kConfirmButton, shift)) == 0) return 0;
         if ((load<uint32_t>(ctx + kContextHeld) & logical_shift(kBlockingButtons, shift)) != 0) return 0;
         call_game<void>(kPlaySound, kSoundConfirmA);

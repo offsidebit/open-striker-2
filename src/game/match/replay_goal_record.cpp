@@ -287,8 +287,8 @@ private:
             call_game(kCopyWords, last, buffer_, kBlockWords);
         }
         if (frame_difference(kFrameLimit, kWritePosition) < word(kRingStart)) {
-            store<uint32_t>(kFrameLimit, load<uint32_t>(kFrameLimit) - load<uint32_t>(kWritePosition) +
-                                             load<uint32_t>(kRingEnd));
+            store<uint32_t>(kFrameLimit,
+                            load<uint32_t>(kFrameLimit) - load<uint32_t>(kWritePosition) + load<uint32_t>(kRingEnd));
         } else {
             store<uint32_t>(kFrameLimit, load<uint32_t>(kFrameLimit) - load<uint32_t>(kWritePosition));
         }
@@ -395,7 +395,7 @@ private:
                 const GoalEvent event = next_event();
                 event.set_frame(frame_);
                 event.set_player(load<int8_t>(kContactSlot) != kNoSlot ? load<int8_t>(kContactSlot)
-                                                                        : load<int8_t>(kFrameOwner));
+                                                                       : load<int8_t>(kFrameOwner));
                 event.set_team(lastOnBall >= kPlayersPerTeam);   // the last on-ball player's team, as the original
                 event.set_action_of(sign_extend(event.player()));
                 event.set_touch_type(kTouchContact);
@@ -491,39 +491,33 @@ private:
         passes_ = 0;
         event_ = record_.event_address(record_.event_count() - 2);   // the last touch before the goal
         switch (load<uint32_t>(kGoalType)) {
-        case 1:
-            set_shot(shot_for_roll(roll_, {{30, 31}, {60, 0}}, 6));
-            start_before_event(kLeadLong);
-            break;
-        case 2:
-            store<uint16_t>(kHalfword6530, 1);
-            [[fallthrough]];
-        case 5:
-        case 6:
-            set_shot(probed_cell_shot());
-            start_before_event(kLeadShort);
-            break;
-        case 3:
-            if (load<int32_t>(kScorerEvent) == kNoScorer) {
-                set_shot(shot_for_roll(roll_, {{60, 30}, {80, 29}}, 6));
-            } else {
-                set_shot(shot_for_roll(roll_, {{60, 0}, {80, 29}}, 6));
-            }
-            start_before_event(kLeadLong);
-            break;
-        case 8:
-            set_shot(shot_for_roll(roll_, {{50, 0}}, 11));
-            break;
-        case 9:
-            set_shot(shot_for_roll(roll_, {{30, 0}, {70, 15}}, 6));
-            start_before_event(kLeadLong);
-            break;
-        case 14:
-            set_shot(6);
-            break;
-        default:   // the other types, and any value outside 1..14
-            set_shot(shot_for_roll(roll_, {{50, 0}}, 2));
-            break;
+            case 1:
+                set_shot(shot_for_roll(roll_, {{30, 31}, {60, 0}}, 6));
+                start_before_event(kLeadLong);
+                break;
+            case 2: store<uint16_t>(kHalfword6530, 1); [[fallthrough]];
+            case 5:
+            case 6:
+                set_shot(probed_cell_shot());
+                start_before_event(kLeadShort);
+                break;
+            case 3:
+                if (load<int32_t>(kScorerEvent) == kNoScorer) {
+                    set_shot(shot_for_roll(roll_, {{60, 30}, {80, 29}}, 6));
+                } else {
+                    set_shot(shot_for_roll(roll_, {{60, 0}, {80, 29}}, 6));
+                }
+                start_before_event(kLeadLong);
+                break;
+            case 8: set_shot(shot_for_roll(roll_, {{50, 0}}, 11)); break;
+            case 9:
+                set_shot(shot_for_roll(roll_, {{30, 0}, {70, 15}}, 6));
+                start_before_event(kLeadLong);
+                break;
+            case 14: set_shot(6); break;
+            default:   // the other types, and any value outside 1..14
+                set_shot(shot_for_roll(roll_, {{50, 0}}, 2));
+                break;
         }
     }
 
@@ -542,7 +536,7 @@ private:
         if (cell == 4) {
             const float split = load<float>(team + kTeamScale) * (kCellSplit - load<float>(kShotBall + 4));
             const int8_t code = load<float>(kShotBall) > split ? load<int8_t>(team + kTeamCodeBeyond)
-                                                                : load<int8_t>(team + kTeamCodeWithin);
+                                                               : load<int8_t>(team + kTeamCodeWithin);
             codeTwo = code == 2;
         }
         if (roll_ < 50) return codeTwo ? 32 : 0;

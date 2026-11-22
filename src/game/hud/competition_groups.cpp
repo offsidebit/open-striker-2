@@ -134,8 +134,8 @@ void competition_setup_entry_order(uint32_t competition, ContextPointer context)
         // The own entry takes one of the two qualifying places of its group: it plays the leader, and the winner of
         // the leader against the runner-up keeps the other place.
         if (get(kFrameOwnGroup) == group) {
-            const bool force = ownCode == kNoEntry ||
-                               (get(kFrameStandings, 0) != ownCode && get(kFrameStandings, 1) != ownCode);
+            const bool force =
+                ownCode == kNoEntry || (get(kFrameStandings, 0) != ownCode && get(kFrameStandings, 1) != ownCode);
             if (force) {
                 const int32_t winnerIndex = contest(get(kFrameStandings, 0), get(kFrameStandings, 1));
                 const int32_t leader = get(kFrameStandings, 0);

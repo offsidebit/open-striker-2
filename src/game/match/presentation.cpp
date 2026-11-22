@@ -15,7 +15,7 @@ uint32_t mode_record(ContextPointer context) { return load<uint32_t>(context.add
 uint32_t display_record(ContextPointer context) { return load<uint32_t>(context.address + 0x24); }
 
 constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;   // gfx_set_slot_position(slot, x, y)
-constexpr uint32_t kFadeStub = 0x0C116C44;          // util_noop_0c116c44(a, b, c): an empty stub
+constexpr uint32_t kFadeStub = 0x0C116C44;          // scene_fade_hook_noop(a, b, c): an empty stub
 constexpr uint32_t kStoreModeValue = 0x0C0F9554;    // engine_state_store_mode_value(record)
 constexpr uint32_t kClearDisplay = 0x0C092FD0;      // util_clear_state_word(display record)
 constexpr uint32_t kUpdateSlots = 0x0C0AC22C;       // match_update_slot_roles(first slot is current)

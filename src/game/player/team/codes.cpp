@@ -111,52 +111,51 @@ void team_update_codes(uint32_t team, ContextPointer context) {
     const bool targetSlotZero = load<uint32_t>(team + kTargetSlot) == 0;
 
     switch (load<int8_t>(team + kPhase)) {
-    case 1:
-        if (ahead && !marked) {
-            store<uint32_t>(team + kCodeB, targetSlotZero ? 9 : 10);
-        } else if (kindSet) {
-            if (kNear > std::fabs(offset)) {
-                store<uint32_t>(team + kCodeB, sideFlag ? 39 : 40);
-            } else {
-                store<uint32_t>(team + kCodeB, sideFlag ? 10 : 9);
+        case 1:
+            if (ahead && !marked) {
+                store<uint32_t>(team + kCodeB, targetSlotZero ? 9 : 10);
+            } else if (kindSet) {
+                if (kNear > std::fabs(offset)) {
+                    store<uint32_t>(team + kCodeB, sideFlag ? 39 : 40);
+                } else {
+                    store<uint32_t>(team + kCodeB, sideFlag ? 10 : 9);
+                }
+            } else if (std::fabs(offset) > kNear) {
+                store<uint32_t>(team + kCodeB, sideFlag ? 40 : 39);
             }
-        } else if (std::fabs(offset) > kNear) {
-            store<uint32_t>(team + kCodeB, sideFlag ? 40 : 39);
-        }
-        break;
-    case 2:
-        if (ahead) {
+            break;
+        case 2:
+            if (ahead) {
+                if (targetSlotZero) {
+                    if (!marked) store<uint32_t>(team + kCodeA, 17);
+                    store<uint32_t>(team + kCodeC, 40);
+                } else {
+                    if (!marked) store<uint32_t>(team + kCodeC, 18);
+                    store<uint32_t>(team + kCodeA, 39);
+                }
+            } else if (kindSet) {
+                store<uint32_t>(team + (sideFlag ? kCodeA : kCodeC), sideFlag ? 39 : 40);
+            } else if (std::fabs(offset) > kNear) {
+                store<uint32_t>(team + (sideFlag ? kCodeC : kCodeA), sideFlag ? 40 : 39);
+            }
+            break;
+        case 3:
+            if (!ahead) break;
             if (targetSlotZero) {
-                if (!marked) store<uint32_t>(team + kCodeA, 17);
-                store<uint32_t>(team + kCodeC, 40);
+                if (!marked) {
+                    store<uint32_t>(team + kCodeA, 17);
+                } else {
+                    store<uint32_t>(team + kCodeA, 11);
+                    store<uint32_t>(team + kCodeB, 18);
+                }
+            } else if (!marked) {
+                store<uint32_t>(team + kCodeC, 18);
             } else {
-                if (!marked) store<uint32_t>(team + kCodeC, 18);
-                store<uint32_t>(team + kCodeA, 39);
+                store<uint32_t>(team + kCodeC, 11);
+                store<uint32_t>(team + kCodeB, 17);
             }
-        } else if (kindSet) {
-            store<uint32_t>(team + (sideFlag ? kCodeA : kCodeC), sideFlag ? 39 : 40);
-        } else if (std::fabs(offset) > kNear) {
-            store<uint32_t>(team + (sideFlag ? kCodeC : kCodeA), sideFlag ? 40 : 39);
-        }
-        break;
-    case 3:
-        if (!ahead) break;
-        if (targetSlotZero) {
-            if (!marked) {
-                store<uint32_t>(team + kCodeA, 17);
-            } else {
-                store<uint32_t>(team + kCodeA, 11);
-                store<uint32_t>(team + kCodeB, 18);
-            }
-        } else if (!marked) {
-            store<uint32_t>(team + kCodeC, 18);
-        } else {
-            store<uint32_t>(team + kCodeC, 11);
-            store<uint32_t>(team + kCodeB, 17);
-        }
-        break;
-    default:
-        break;
+            break;
+        default: break;
     }
 }
 
@@ -306,29 +305,28 @@ void team_choose_marked_pair(uint32_t team, ContextPointer context) {
 
     int8_t choice;  // 0: the first player, 1: the second
     switch (load<int8_t>(team + kKind)) {
-    case 0: {
-        const uint32_t active = player_at(context, load<uint32_t>(team + kActiveSlot));
-        if (call_game<int32_t>(kOwnerCheck, active, 1) == 1) return give_up();
-        const float firstSkill = load<float>(owner_at(first) + kOwnerSkill);
-        const float secondSkill = load<float>(owner_at(second) + kOwnerSkill);
-        choice = secondSkill > firstSkill ? 0 : 1;
-        break;
-    }
-    case 1: {
-        const float reference = load<float>(team + kSideReference);
-        const float offset = load<float>(ctx.world() + kWorldOffset);
-        const int8_t flag = load<int8_t>(team + (offset > reference ? kSideFlagPositive : kSideFlagNegative));
-        choice = flag == 1 ? 0 : 1;
-        break;
-    }
-    case 2: {
-        const float firstSpeed = load<float>(owner_at(first) + kOwnerSpeed);
-        const float secondSpeed = load<float>(owner_at(second) + kOwnerSpeed);
-        choice = firstSpeed > secondSpeed ? 0 : 1;
-        break;
-    }
-    default:
-        return give_up();
+        case 0: {
+            const uint32_t active = player_at(context, load<uint32_t>(team + kActiveSlot));
+            if (call_game<int32_t>(kOwnerCheck, active, 1) == 1) return give_up();
+            const float firstSkill = load<float>(owner_at(first) + kOwnerSkill);
+            const float secondSkill = load<float>(owner_at(second) + kOwnerSkill);
+            choice = secondSkill > firstSkill ? 0 : 1;
+            break;
+        }
+        case 1: {
+            const float reference = load<float>(team + kSideReference);
+            const float offset = load<float>(ctx.world() + kWorldOffset);
+            const int8_t flag = load<int8_t>(team + (offset > reference ? kSideFlagPositive : kSideFlagNegative));
+            choice = flag == 1 ? 0 : 1;
+            break;
+        }
+        case 2: {
+            const float firstSpeed = load<float>(owner_at(first) + kOwnerSpeed);
+            const float secondSpeed = load<float>(owner_at(second) + kOwnerSpeed);
+            choice = firstSpeed > secondSpeed ? 0 : 1;
+            break;
+        }
+        default: return give_up();
     }
 
     const uint32_t chosen = player_at(context, static_cast<uint32_t>(choice == 0 ? first : second));
@@ -349,9 +347,9 @@ void team_choose_marked_pair(uint32_t team, ContextPointer context) {
     const uint32_t cost = static_cast<uint32_t>(level) * (spread * (static_cast<uint32_t>(level) * spread));
     uint32_t threshold;
     switch (load<int8_t>(team + kRotation)) {
-    case 0: threshold = cost * 4 + 12; break;
-    case 1: threshold = cost * 8 + 24; break;
-    default: threshold = cost * 16 + 48; break;
+        case 0: threshold = cost * 4 + 12; break;
+        case 1: threshold = cost * 8 + 24; break;
+        default: threshold = cost * 16 + 48; break;
     }
     if (!(static_cast<int32_t>(load<uint32_t>(ctx.state() + kStateBudget)) >= static_cast<int32_t>(threshold))) {
         return give_up();

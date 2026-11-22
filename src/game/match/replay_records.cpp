@@ -290,9 +290,7 @@ float limit_float(float value, float high) {
 
 // The compiler's float-to-unsigned conversion: values above 2^31 are brought
 // into the signed range first.
-uint32_t float_to_unsigned(float value) {
-    return op_ftrc(value > 0x1p31f ? value + -0x1p32f : value);
-}
+uint32_t float_to_unsigned(float value) { return op_ftrc(value > 0x1p31f ? value + -0x1p32f : value); }
 
 // The compiler's unsigned-to-float conversion: converted as signed, then 2^32
 // added when the top bit is set.
@@ -308,17 +306,11 @@ float signed_field(uint32_t address, uint32_t packed, float scale) {
 
 // A signed slot byte plus the slot bias. Kind 1 keeps it in a byte first, so
 // it reaches the field as an unsigned 8-bit value; kind 3 passes the sum on.
-uint32_t biased_slot_byte(uint32_t address) {
-    return static_cast<uint8_t>(load<int8_t>(address) + kSlotBias);
-}
-uint32_t biased_slot(uint32_t address) {
-    return static_cast<uint32_t>(load<int8_t>(address) + kSlotBias);
-}
+uint32_t biased_slot_byte(uint32_t address) { return static_cast<uint8_t>(load<int8_t>(address) + kSlotBias); }
+uint32_t biased_slot(uint32_t address) { return static_cast<uint32_t>(load<int8_t>(address) + kSlotBias); }
 
 // A difference to the even frame's field, clamped to the 9-bit range.
-int32_t delta(uint32_t value, uint32_t keyValue) {
-    return limit(static_cast<int32_t>(value - keyValue), -255, 255);
-}
+int32_t delta(uint32_t value, uint32_t keyValue) { return limit(static_cast<int32_t>(value - keyValue), -255, 255); }
 
 }  // namespace
 
@@ -529,7 +521,8 @@ void replay_write_kind3_record(ContextPointer context, int32_t frame) {
     const uint32_t word = record + kSourceWord;
     bitfield_store_u32(word, kSourceSubFrame, subFrame);
     const auto setKind = [&](uint8_t kind) {
-        store<uint8_t>(record + kSourceByte2, static_cast<uint8_t>((load<int8_t>(record + kSourceByte2) & 0xE7) | kind));
+        store<uint8_t>(record + kSourceByte2,
+                       static_cast<uint8_t>((load<int8_t>(record + kSourceByte2) & 0xE7) | kind));
     };
     if (load<uint32_t>(sourceA() + kSourceAGate) != 0) {
         setKind(0x08);    // source 1
@@ -563,8 +556,9 @@ void replay_read_kind3_record(ContextPointer context, int32_t frame, int32_t fra
     store<uint32_t>(stack[16], next);
     const uint32_t subFrame = static_cast<uint32_t>(frame) & 7;
     store<uint32_t>(stack[20], subFrame);
-    const float t = (static_cast<float>(static_cast<int32_t>(subFrame)) +
-                     static_cast<float>(fraction) / kFractionScale) / kFramesPerRecord;
+    const float t =
+        (static_cast<float>(static_cast<int32_t>(subFrame)) + static_cast<float>(fraction) / kFractionScale) /
+        kFramesPerRecord;
     store<float>(stack[0], t);
 
     for (uint32_t i = 0; i < kPlayerCount; ++i) {

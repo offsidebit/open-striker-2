@@ -104,8 +104,8 @@ int32_t entry_heading_allowed(uint32_t record, uint32_t player, ContextPointer c
     if (heading_gap(heading, load<uint32_t>(ai + kAiHeading)) >= kAiLimit) return 0;
     if (!(kBallMaxZ > std::fabs(load<float>(ball_sample(context) + kSampleZ)))) return 1;
     const float farX = load<float>(team + kTeamDirection) * kBallFarX;
-    const uint32_t halfCode = load<float>(ball_sample(context) + kSampleX) > farX ? kTeamHalfCodeAhead
-                                                                                   : kTeamHalfCodeBehind;
+    const uint32_t halfCode =
+        load<float>(ball_sample(context) + kSampleX) > farX ? kTeamHalfCodeAhead : kTeamHalfCodeBehind;
     if (load<int8_t>(team + halfCode) != kHalfCodeRequired) return 1;
     const uint32_t aiHeading = load<uint32_t>(ai + kAiHeading);
     const uint32_t magnitude = (static_cast<int32_t>(aiHeading) >= 0 ? aiHeading : 0u - aiHeading) & 0xFFFF;

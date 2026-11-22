@@ -15,14 +15,14 @@ constexpr uint32_t kCheckDriveReady = 0x0C022ABC;   // thunk to vmu_slot_check_r
 constexpr uint32_t kReadBlocks = 0x0C0325B8;        // vmu_entry_read_blocks(drive, block, buffer) -> status
 constexpr uint32_t kReadTableValue = 0x0C03627C;    // vmu_call_mode_handler(drive, block) -> next block
 constexpr uint32_t kCountFreeBlocks = 0x0C033B16;   // vmu_count_free_blocks(drive, mode) -> count or error
-constexpr uint32_t kExistingFileBlocks = 0x0C0353B8; // vmu_slot_next_entry(drive, name) -> blocks of a same-named file
-constexpr uint32_t kCreateFile = 0x0C033F7A;        // vmu_create_file(drive, name, date source, handle_out)
-constexpr uint32_t kReadNextBlock = 0x0C03466A;     // vmu_read_next_chain_block(handle, destination) -> status
-constexpr uint32_t kWriteNextBlock = 0x0C0343C6;    // vmu_write_next_chain_block(handle, source) -> status
-constexpr uint32_t kCloseFile = 0x0C034184;         // vmu_write_dir_entry(handle, restart progress) -> status
-constexpr uint32_t kWriteFileVerified = 0x0C0368F0; // vmu_write_file_verified(drive, name, data, blocks; date, flags)
+constexpr uint32_t kExistingFileBlocks = 0x0C0353B8;  // vmu_slot_next_entry(drive, name) -> blocks of a same-named file
+constexpr uint32_t kCreateFile = 0x0C033F7A;  // vmu_create_file(drive, name, date source, handle_out)
+constexpr uint32_t kReadNextBlock = 0x0C03466A;  // vmu_read_next_chain_block(handle, destination) -> status
+constexpr uint32_t kWriteNextBlock = 0x0C0343C6;  // vmu_write_next_chain_block(handle, source) -> status
+constexpr uint32_t kCloseFile = 0x0C034184;  // vmu_write_dir_entry(handle, restart progress) -> status
+constexpr uint32_t kWriteFileVerified = 0x0C0368F0;  // vmu_write_file_verified(drive, name, data, blocks; date, flags)
 
-constexpr uint32_t kVerifiedWrite = 0x80000000;     // flags: write through vmu_write_file_verified
+constexpr uint32_t kVerifiedWrite = 0x80000000;  // flags: write through vmu_write_file_verified
 
 constexpr int32_t kErrorNoDrive = -255;
 constexpr int32_t kErrorDriveNotReady = -253;
@@ -76,10 +76,10 @@ int32_t vmu_read_next_chain_block(uint32_t handle_address, uint32_t destination)
 // -252 when no free block remains. Note the retry counts any nonzero result as a failure, the first write only a
 // negative one, as in the original.
 int32_t vmu_write_next_chain_block(uint32_t handle_address, uint32_t source) {
-    constexpr uint32_t kAllocateBlock = 0x0C03618C;   // vmu_allocate_block(drive) -> block or < 0
-    constexpr uint32_t kWriteBlock = 0x0C03268C;      // vmu_entry_write_blocks(drive, block, source) -> status
-    constexpr uint32_t kWriteTableValue = 0x0C036248; // vmu_write_table_value(drive, index, value)
-    constexpr uint32_t kFindLastValue = 0x0C036138;   // vmu_find_last_table_value(drive, value) -> index or -1
+    constexpr uint32_t kAllocateBlock = 0x0C03618C;  // vmu_allocate_block(drive) -> block or < 0
+    constexpr uint32_t kWriteBlock = 0x0C03268C;  // vmu_entry_write_blocks(drive, block, source) -> status
+    constexpr uint32_t kWriteTableValue = 0x0C036248;  // vmu_write_table_value(drive, index, value)
+    constexpr uint32_t kFindLastValue = 0x0C036138;  // vmu_find_last_table_value(drive, value) -> index or -1
     GuestFrame frame(32);  // seven saved registers and the return address
     const FileHandle handle(handle_address);
     if (call_game<int32_t>(kPortIsReady, handle.drive()) == 0) {
@@ -162,7 +162,7 @@ int32_t vmu_write_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t bl
 // restarts at 1 of `blocks` steps, the blocks are read along the file's chain and the directory entry is written
 // back - also after a failed read. Returns 0 or the error.
 int32_t vmu_read_file(uint32_t drive, uint32_t name, uint32_t destination, uint32_t blocks) {
-    constexpr uint32_t kOpenFile = 0x0C033CFC;   // vmu_slot_open_entry(drive, name, handle_out) -> status
+    constexpr uint32_t kOpenFile = 0x0C033CFC;  // vmu_slot_open_entry(drive, name, handle_out) -> status
     GuestFrame frame(36);  // five saved registers, the return address, the handle word and the spilled arguments
     const uint32_t handleWord = frame[0];
     if (blocks == 0) {

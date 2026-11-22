@@ -25,8 +25,8 @@ rewritten = set()
 for dirpath, _, files in os.walk(os.path.join(root, "src", "game")):
     for f in files:
         if f.endswith(".cpp"):
-            for m in re.finditer(r"^VS2_GAME_FUNCTION\(0x([0-9A-Fa-f]{8}),", open(os.path.join(dirpath, f)).read(), re.M):
-                rewritten.add(m.group(1).lower())
+            for m in re.finditer(r"^VS2_GAME_FUNCTION(?:_BEHIND_PORT)?\(0x([0-9A-Fa-f]{8}),", open(os.path.join(dirpath, f)).read(), re.M):
+                rewritten.add(f"{int(m.group(1), 16) & 0x1FFFFFFF:08x}")   # bindings may name a mirror (P2)
 
 rows = {}
 order = []

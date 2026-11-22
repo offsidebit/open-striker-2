@@ -33,7 +33,7 @@ constexpr uint32_t kStartEventSide = 0x0C07317A;        // match_start_event_sid
 constexpr uint32_t kResetTables = 0x0C0955CC;           // engine_reset_particles_and_foot_tracks()
 constexpr uint32_t kClearSlotTable = 0x0C0AD7DA;        // util_clear_slot_table_jump(record)
 constexpr uint32_t kInitActionState = 0x0C0F5714;       // player_init_action_state(record)
-constexpr uint32_t kPlayEffect = 0x0C116052;            // snd_play_se_b(effect)
+constexpr uint32_t kPlayEffect = 0x0C116052;            // snd_play_se_command_3(effect)
 constexpr uint32_t kInitMotionState = 0x0C077F18;       // player_init_motion_state(record)
 constexpr uint32_t kEnterState3Or4 = 0x0C077FDA;        // player_enter_state_3_or_4(record)
 constexpr uint32_t kEnterState5 = 0x0C07808C;           // player_enter_state_5(record)
@@ -116,14 +116,14 @@ void setup_restart(ContextPointer context) {
             for (uint32_t entry = teamRecord + kTeamPlayers; entry < teamRecord + kTeamPlayersEnd; entry += 4) {
                 const uint32_t ai = player_ai(context, load<uint32_t>(entry));
                 switch (substate()) {
-                case 1: call_game(kEventSetupMode1, ai); break;
-                case 3: call_game(kEventSetupMode3, ai); break;
-                case 4: call_game(kEventSetupMode4, ai); break;
-                case 5: call_game(kEventSetupMode5, ai); break;
-                case 7: call_game(kEventSetupMode7, ai); break;
-                case 8:
-                case 9: call_game(kEventSetupMode8Or9, ai); break;
-                default: break;
+                    case 1: call_game(kEventSetupMode1, ai); break;
+                    case 3: call_game(kEventSetupMode3, ai); break;
+                    case 4: call_game(kEventSetupMode4, ai); break;
+                    case 5: call_game(kEventSetupMode5, ai); break;
+                    case 7: call_game(kEventSetupMode7, ai); break;
+                    case 8:
+                    case 9: call_game(kEventSetupMode8Or9, ai); break;
+                    default: break;
                 }
             }
             call_game(kUpdateBallOwner, teamRecord);
@@ -148,14 +148,32 @@ void setup_restart(ContextPointer context) {
         call_game(kInitActionState, record(kContextRecord10));
 
         switch (substate()) {
-        case 1: call_game(kInitMotionState, record(kContextRecord1C)); break;
-        case 3: call_game(kPlayEffect, 101); call_game(kEnterState3Or4, record(kContextRecord1C)); break;
-        case 4: call_game(kPlayEffect, 99); call_game(kEnterState5, record(kContextRecord1C)); break;
-        case 5: call_game(kPlayEffect, 97); call_game(kEnterState6, record(kContextRecord1C)); break;
-        case 7: call_game(kPlayEffect, 98); call_game(kEnterState7, record(kContextRecord1C)); break;
-        case 8: call_game(kPlayEffect, 100); call_game(kEnterState8Or9, record(kContextRecord1C)); break;
-        case 9: call_game(kPlayEffect, 1); call_game(kEnterState8Or9, record(kContextRecord1C)); break;
-        default: break;
+            case 1: call_game(kInitMotionState, record(kContextRecord1C)); break;
+            case 3:
+                call_game(kPlayEffect, 101);
+                call_game(kEnterState3Or4, record(kContextRecord1C));
+                break;
+            case 4:
+                call_game(kPlayEffect, 99);
+                call_game(kEnterState5, record(kContextRecord1C));
+                break;
+            case 5:
+                call_game(kPlayEffect, 97);
+                call_game(kEnterState6, record(kContextRecord1C));
+                break;
+            case 7:
+                call_game(kPlayEffect, 98);
+                call_game(kEnterState7, record(kContextRecord1C));
+                break;
+            case 8:
+                call_game(kPlayEffect, 100);
+                call_game(kEnterState8Or9, record(kContextRecord1C));
+                break;
+            case 9:
+                call_game(kPlayEffect, 1);
+                call_game(kEnterState8Or9, record(kContextRecord1C));
+                break;
+            default: break;
         }
 
         if (load<int16_t>(match.match_state() + kStateMode) != kModeReacting) return;

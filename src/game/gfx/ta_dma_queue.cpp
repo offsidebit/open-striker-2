@@ -37,13 +37,6 @@ QueueEntry queue_entry(uint32_t bank, uint32_t index) {
     return QueueEntry(bank * kBankBytes + kQueueEntries + index * kEntryBytes);
 }
 
-// SR.IMASK (bits 4-7): read, and replaced in a fresh read of SR, as the original's stc/and/or/ldc sequences do.
-constexpr uint32_t kImaskShift = 4, kImaskBits = 0xF0;
-uint32_t interrupt_mask() { return (get_sr(&g_cpu) >> kImaskShift) & 15; }
-void set_interrupt_mask(uint32_t level) {
-    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kImaskBits) | (level & 15) << kImaskShift);
-}
-
 }  // namespace
 
 // Queues a transfer of `length` bytes from `source` to `destination` (TA FIFO or texture memory) in bank `options`

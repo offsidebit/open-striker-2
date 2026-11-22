@@ -46,9 +46,7 @@ void player_step_motion(uint32_t player, uint32_t outX, uint32_t outZ, ContextPo
     store<uint8_t>(counter, load<uint8_t>(team + kTeamStepCounter));
 
     const int8_t rule = static_cast<int8_t>(call_game<int32_t>(kAxisValue, player, outX, outZ));
-    const auto move = [&]() {
-        call_game<float>(kMoveAxis, player, static_cast<int32_t>(load<int8_t>(counter)), x, z);
-    };
+    const auto move = [&]() { call_game<float>(kMoveAxis, player, static_cast<int32_t>(load<int8_t>(counter)), x, z); };
     if (rule == kRuleZone) {
         call_game<void>(kZoneCounter, player, counter);
         move();
@@ -96,8 +94,10 @@ void player_step_counter_at_boundary(uint32_t player, uint32_t counter, ContextP
     const bool alternate = flagged == 0 ? slot != 0 : slot == 0;
     if (load<int8_t>(team + kTeamRoles + (alternate ? kRoleOffset : 0)) != role) return;
     int32_t next = load<int8_t>(counter) + 1;
-    if (next < 0) next = 0;
-    else if (next > kCounterMax) next = kCounterMax;
+    if (next < 0)
+        next = 0;
+    else if (next > kCounterMax)
+        next = kCounterMax;
     store<uint8_t>(counter, static_cast<uint8_t>(next));
 }
 
@@ -212,8 +212,8 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
     const int32_t chaser = load<int32_t>(team + kTeamChaser);
     const int32_t number = load<int8_t>(player + kPlayerNumber);
     if (load<int32_t>(team + kTeamCoverA) == number || load<int32_t>(team + kTeamCoverB) == number) {
-        const float lineLimit = load<float>(team + (mode(team, ball_beyond()) == kModeLine ? kTeamLineFar
-                                                                                         : kTeamLineNear));
+        const float lineLimit =
+            load<float>(team + (mode(team, ball_beyond()) == kModeLine ? kTeamLineFar : kTeamLineNear));
         store<float>(frame[20], lineLimit);
         if (chaser == kNoPlayer) {
             // Nobody chases: the line starts at this player's own target point.

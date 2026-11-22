@@ -11,10 +11,10 @@ namespace vs2::game::gfx {
 namespace {
 
 using math::load_float;
+using math::store_float;
 using vector_unit::require_single_moves;
 using vector_unit::transform;
 using vector_unit::Vec4;
-using math::store_float;
 
 float* current() { return g_cpu.xf.f; }    // XMTRX: the back FPU bank
 

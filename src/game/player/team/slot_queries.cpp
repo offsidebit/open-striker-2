@@ -92,8 +92,8 @@ void set_slot_state_word(uint32_t record, int32_t value, ContextPointer /*contex
 // `value` exceeds and whose selected byte (+60 when it is exceeded, +61 otherwise) is 3; 3 when none match.
 int32_t threshold_tier(uint32_t holder, float value, ContextPointer context) {
     const uint32_t first = load<uint32_t>(holder);
-    const uint32_t record = load<uint32_t>(context.address + kContextSlotPair + 4 * static_cast<uint32_t>(
-        static_cast<int32_t>(load<int8_t>(first + 14))));
+    const uint32_t record = load<uint32_t>(context.address + kContextSlotPair +
+                                           4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(first + 14))));
     const uint32_t scales[3] = {0x42057AE1, 0x41D20000, 0x41520000};
     for (int32_t tier = 0; tier < 3; ++tier) {
         const float limit = load<float>(record + 76) * game_float(scales[tier]);
@@ -138,8 +138,8 @@ void load_owner_status(uint32_t out, ContextPointer context) {
     const uint32_t owner = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldOwner);
     const int32_t owner_index = static_cast<int8_t>(owner);
     if (owner_index == -2) return;
-    const uint32_t player = load<uint32_t>(context.address + kContextPlayerArray +
-                                           static_cast<uint32_t>(owner_index) * 4);
+    const uint32_t player =
+        load<uint32_t>(context.address + kContextPlayerArray + static_cast<uint32_t>(owner_index) * 4);
     bool clear = false;
     if (static_cast<uint32_t>(load<int8_t>(player + 14)) != load<uint8_t>(out)) {
         clear = true;

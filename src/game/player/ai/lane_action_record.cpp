@@ -146,9 +146,9 @@ int32_t fill_lane_action_record(uint32_t ai, uint32_t player, uint32_t mode, uin
     if (call_game<int32_t>(kFindLaneMate, ai, player, signedMode, laneSet) == 0) return 0;
     store<uint32_t>(ai + kAiAngleWord, load<uint32_t>(ai + kAiChosenAngle) & 0xFFFF);
     const PushedWords pushed{anySlot};   // pushed for the call; ai_table_row_value does not read it
-    const int32_t value = call_game<int32_t>(kTableRowValue, ai, static_cast<uint32_t>(static_cast<int32_t>(row)),
-                                             static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(zone))),
-                                             signedMode);
+    const int32_t value =
+        call_game<int32_t>(kTableRowValue, ai, static_cast<uint32_t>(static_cast<int32_t>(row)),
+                           static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(zone))), signedMode);
     store<uint8_t>(ai + kAiRowValue, static_cast<uint8_t>(value));
     return 1;
 }

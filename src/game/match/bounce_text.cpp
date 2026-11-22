@@ -207,23 +207,19 @@ void vmu_text_effect_frame() {
 
         if (screen == kBlockScreen) {
             switch (load<uint8_t>(kScreenMode)) {
-            case 0:
-                call_game(kBounceStep);
-                call_game(kMirrorRows, kTextBuffer);
-                break;
-            case 1:
-                call_game(kBounceStep);
-                break;
-            case 2:
-                call_game(kGrowStep);
-                call_game(kMirrorRows, kTextBuffer);
-                break;
-            default:
-                call_game(kGrowStep);
-                break;
+                case 0:
+                    call_game(kBounceStep);
+                    call_game(kMirrorRows, kTextBuffer);
+                    break;
+                case 1: call_game(kBounceStep); break;
+                case 2:
+                    call_game(kGrowStep);
+                    call_game(kMirrorRows, kTextBuffer);
+                    break;
+                default: call_game(kGrowStep); break;
             }
-        } else if (screen == 0 || screen == 13 || screen == 14 || (screen != 6 && screen != 9 && screen != 3 &&
-                                                                     screen != 4)) {
+        } else if (screen == 0 || screen == 13 || screen == 14 ||
+                   (screen != 6 && screen != 9 && screen != 3 && screen != 4)) {
             // The row screens: the counter runs for a few frames, then the last row stays.
             const int32_t counter = frames();
             uint32_t row;

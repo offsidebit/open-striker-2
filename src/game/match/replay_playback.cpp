@@ -193,53 +193,63 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
     const auto record8Word112 = [&] { return load<uint32_t>(load<uint32_t>(context.address + 8) + kRecord8Word112); };
 
     switch (window) {
-    case 5: store<int32_t>(kReadPosition, 112); store<int32_t>(kFrameLimit, length()); break;
-    case 6: store<int32_t>(kReadPosition, 64); store<int32_t>(kFrameLimit, length()); break;
-    case 0: store<int32_t>(kReadPosition, kEarliest); store<int32_t>(kFrameLimit, length()); break;
-    case 2:
-        store<int32_t>(kReadPosition, field(kRecordStartB));
-        store<int32_t>(kFrameLimit, field(kRecordEndB));
-        break;
-    case 3: store<int32_t>(kReadPosition, field(kRecordStartB)); store<int32_t>(kFrameLimit, length()); break;
-    case 1:
-        if (load<int32_t>(kGoalPoints) == load<int16_t>(kBestGoalPoints) && record8Word112() == 2 &&
-            load<int8_t>(kRestartFlag) == 0) {
-            const int32_t lastButOne = (load<int8_t>(record + kRecordBits) & 0x1F) - 2;
-            const uint32_t event = record + kRecordEvents + kEventSize * static_cast<uint32_t>(lastButOne);
-            const uint32_t marker = load<uint32_t>(context.address + 0x1C) + kContext28Byte206;
-            switch (load<uint8_t>(kRecordsLeft)) {
-            case 0: {
-                store<uint8_t>(marker, 2);
-                const int32_t start = load<int16_t>(event) - 20;
-                store<int32_t>(kReadPosition, start);
-                if (start > length() - 60) store<int32_t>(kReadPosition, length() - 60);
-                store<int32_t>(kFrameLimit, length());
-                break;
+        case 5:
+            store<int32_t>(kReadPosition, 112);
+            store<int32_t>(kFrameLimit, length());
+            break;
+        case 6:
+            store<int32_t>(kReadPosition, 64);
+            store<int32_t>(kFrameLimit, length());
+            break;
+        case 0:
+            store<int32_t>(kReadPosition, kEarliest);
+            store<int32_t>(kFrameLimit, length());
+            break;
+        case 2:
+            store<int32_t>(kReadPosition, field(kRecordStartB));
+            store<int32_t>(kFrameLimit, field(kRecordEndB));
+            break;
+        case 3:
+            store<int32_t>(kReadPosition, field(kRecordStartB));
+            store<int32_t>(kFrameLimit, length());
+            break;
+        case 1:
+            if (load<int32_t>(kGoalPoints) == load<int16_t>(kBestGoalPoints) && record8Word112() == 2 &&
+                load<int8_t>(kRestartFlag) == 0) {
+                const int32_t lastButOne = (load<int8_t>(record + kRecordBits) & 0x1F) - 2;
+                const uint32_t event = record + kRecordEvents + kEventSize * static_cast<uint32_t>(lastButOne);
+                const uint32_t marker = load<uint32_t>(context.address + 0x1C) + kContext28Byte206;
+                switch (load<uint8_t>(kRecordsLeft)) {
+                    case 0: {
+                        store<uint8_t>(marker, 2);
+                        const int32_t start = load<int16_t>(event) - 20;
+                        store<int32_t>(kReadPosition, start);
+                        if (start > length() - 60) store<int32_t>(kReadPosition, length() - 60);
+                        store<int32_t>(kFrameLimit, length());
+                        break;
+                    }
+                    case 1:
+                        store<uint8_t>(marker, 1);
+                        store<int32_t>(kReadPosition, length() - 180);
+                        store<int32_t>(kFrameLimit, length() - 30);
+                        break;
+                    case 2:
+                        store<int32_t>(kReadPosition, kEarliest);
+                        store<int32_t>(kFrameLimit, length() - 30);
+                        break;
+                    default: break;
+                }
+                if (!(load<int32_t>(kReadPosition) >= kEarliest)) store<int32_t>(kReadPosition, kEarliest);
+            } else {
+                store<int32_t>(kReadPosition, field(kRecordStart));
+                store<int32_t>(kFrameLimit, field(kRecordEnd));
+                if (record8Word112() == 3 || load<int8_t>(kRestartFlag) != 0) {
+                    store<int32_t>(kReadPosition, kEarliest);
+                    store<int32_t>(kFrameLimit, length());
+                }
             }
-            case 1:
-                store<uint8_t>(marker, 1);
-                store<int32_t>(kReadPosition, length() - 180);
-                store<int32_t>(kFrameLimit, length() - 30);
-                break;
-            case 2:
-                store<int32_t>(kReadPosition, kEarliest);
-                store<int32_t>(kFrameLimit, length() - 30);
-                break;
-            default:
-                break;
-            }
-            if (!(load<int32_t>(kReadPosition) >= kEarliest)) store<int32_t>(kReadPosition, kEarliest);
-        } else {
-            store<int32_t>(kReadPosition, field(kRecordStart));
-            store<int32_t>(kFrameLimit, field(kRecordEnd));
-            if (record8Word112() == 3 || load<int8_t>(kRestartFlag) != 0) {
-                store<int32_t>(kReadPosition, kEarliest);
-                store<int32_t>(kFrameLimit, length());
-            }
-        }
-        break;
-    default:
-        break;
+            break;
+        default: break;
     }
 
     // From record-relative frames to capture frames.

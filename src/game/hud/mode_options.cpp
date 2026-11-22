@@ -25,7 +25,7 @@ int32_t option_prompt_shown(ContextPointer context) {
     constexpr int16_t kPromptPhase = 20;
     constexpr uint32_t kWord25B77C = 0x0C25B77C;
     constexpr uint32_t kOption = 1;
-    GuestFrame frame(4);    // saved pr
+    GuestFrame frame(4);  // saved pr
     const auto state = [&] { return load<uint32_t>(context.address + kMatchState); };
     if (load<int16_t>(state() + kStatePhase) != kPromptPhase) return 0;
     if (load<uint32_t>(state() + kStateWord84) != 0) return 0;
@@ -38,15 +38,15 @@ int32_t option_prompt_shown(ContextPointer context) {
 // lower. Its opacity follows the match state's frame count over a 60-frame period (|frames % 60 - 30| / 50 + 0.4);
 // the draw is a tail call.
 void draw_option_marker(ContextPointer context) {
-    constexpr uint32_t kPromptShown = 0x0C0EBB76;      // hud_option_prompt_shown()
+    constexpr uint32_t kPromptShown = 0x0C0EBB76;  // hud_option_prompt_shown()
     constexpr int32_t kRow = 38, kRowWithOption2 = 41, kOption4Rows = 6;
     constexpr uint32_t kOption2 = 2, kOption4 = 4;
     constexpr uint32_t kPromptSprite = 18443, kPlainSprite = 18444;
     constexpr int32_t kRowHeight = 8;
     constexpr float kX = 216.0f;
-    constexpr float kDepth = 0x1.00e6aep-9f;            // 0.00196 as the game stores it (0x3B007357)
+    constexpr float kDepth = 0x1.00e6aep-9f;  // 0.00196 as the game stores it (0x3B007357)
     constexpr int32_t kPulsePeriod = 60, kPulseMiddle = 30;
-    constexpr float kPulseRange = 50.0f, kPulseFloor = 0x1.999998p-2f;    // 0.4
+    constexpr float kPulseRange = 50.0f, kPulseFloor = 0x1.999998p-2f;  // 0.4
     uint32_t sprite;
     float y, opacity;
     {
@@ -79,10 +79,10 @@ void draw_option_marker(ContextPointer context) {
 // values of 0C2E65B4 (two 3-byte rows, capped at 99) at x 30 and 45: their first bytes on row 35 when option 2 is
 // allowed, and for option 4 their second and third bytes on the next two rows.
 void draw_options_panel(ContextPointer context) {
-    constexpr uint32_t kFreeInRect = 0x0C122D4E;        // sprite_layer_free_in_rect(layer, x0, y0, x1, [stack] y1)
-    constexpr uint32_t kSpriteAlloc = 0x0C122798;       // sprite_layer_alloc(layer, x, y, frame) -> placed sprite
-    constexpr uint32_t kPromptShown = 0x0C0EBB76;       // hud_option_prompt_shown()
-    constexpr uint32_t kDrawValue = 0x0C0EBEE4;         // hud_draw_short_value(x, y, value, b): three digits
+    constexpr uint32_t kFreeInRect = 0x0C122D4E;  // sprite_layer_free_in_rect(layer, x0, y0, x1, [stack] y1)
+    constexpr uint32_t kSpriteAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame) -> placed sprite
+    constexpr uint32_t kPromptShown = 0x0C0EBB76;  // hud_option_prompt_shown()
+    constexpr uint32_t kDrawValue = 0x0C0EBEE4;  // hud_draw_short_value(x, y, value, b): three digits
     constexpr uint32_t kOption2 = 2, kOption4 = 4;
     constexpr uint32_t kClearLeft = 0, kClearTop = 40, kClearRight = 80, kClearBottom = 60;
     constexpr uint32_t kLayer = 5, kTitleRow = 13;
@@ -90,7 +90,7 @@ void draw_options_panel(ContextPointer context) {
     constexpr uint32_t kOption2Sprite = 18596, kOption4Sprites[] = {18601, 18602, 18598};
     constexpr uint32_t kHeadSprites[] = {18573, 18574, 18575};
     constexpr uint32_t kHeadX = 27;
-    constexpr uint32_t kHeadEntryA = 0x0C1A5DE6, kHeadEntryB = 0x0C1A5DEC;   // layout entries 2189/2190: +4 width
+    constexpr uint32_t kHeadEntryA = 0x0C1A5DE6, kHeadEntryB = 0x0C1A5DEC;  // layout entries 2189/2190: +4 width
     constexpr float kOption4Shift = 2.0f, kHeadStretch = 21.0f;
     constexpr uint32_t kPlacedX = 4;
     constexpr uint32_t kValues = 0x0C2E65B4, kValueRowBytes = 3, kValueRows = 2;

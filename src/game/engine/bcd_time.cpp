@@ -55,9 +55,8 @@ uint32_t bcd_time_scale(uint32_t time, int32_t factor) {
         hours = wrapping_add(hours, game_div(minutes, kMinutesPerHour));
         minutes = game_mod(minutes, kMinutesPerHour);
         hours = game_mod(hours, kHoursPerDay);
-        value = static_cast<uint32_t>(wrapping_add(wrapping_add(wrapping_mul(hours, kHourWeight),
-                                                                wrapping_mul(minutes, kMinuteWeight)),
-                                                   seconds));
+        value = static_cast<uint32_t>(wrapping_add(
+            wrapping_add(wrapping_mul(hours, kHourWeight), wrapping_mul(minutes, kMinuteWeight)), seconds));
     }
     return tail_call_game<uint32_t>(kIntToBcd, value);
 }

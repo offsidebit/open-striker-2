@@ -191,8 +191,8 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
     const float covered = load<float>(player + kPlayerDistance);
     const float start = load<float>(entry() + kEntryStart);
     const float from = covered > start ? covered : start;
-    const float frames = static_cast<float>(
-        call_game<int32_t>(kRatioRoundUp, load<float>(entry() + kEntryLength) - from, stepLength));
+    const float frames =
+        static_cast<float>(call_game<int32_t>(kRatioRoundUp, load<float>(entry() + kEntryLength) - from, stepLength));
     if (!(frames > 0.0f)) {
         clear();
         return;
@@ -211,183 +211,218 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
 
     const uint32_t code = load<uint8_t>(slot + kSlotCode);
     switch (code) {
-    case 4: case 5: case 11: case 12: case 25: case 57: case 59: {
-        // Towards the ball's heading, half of the gap.
-        if (load<int32_t>(entry() + kEntryKind) == 2) {
-            clear();
-            return;
-        }
-        const uint32_t base = (animation == 99 || animation == 97 || animation == 100 || animation == 98)
-                                  ? angle16(heading())
-                                  : entry_heading();
-        const int32_t gap = static_cast<int16_t>(
-            static_cast<uint32_t>(load<int16_t>(context_word(kContextBall) + kBallHeading)) - base);
-        set_turn(static_cast<uint32_t>((gap + (gap < 0 ? 1 : 0)) >> 1));
-        turn_and_step();
-        return;
-    }
-    case 17:
-    case 23:
-        follow_ai_heading();
-        return;
-    case 27: case 28: case 50: case 54: {
-        // Towards the kick record's point, within limits chosen by the code and the kick's kind.
-        const uint32_t kick = context_word(kContextKick);
-        const uint32_t side = flag_bit(1);
-        const uint32_t kickKind = load<uint8_t>(kick + kKickKind);
-        const uint32_t base = entry_heading();
-        const uint32_t direction = direction_to(load<float>(kick + kKickX), load<float>(kick + kKickZ));
-        uint32_t low = kHalfTurnLimit, high = kTurnLimitNarrow;
-        const uint32_t team =
-            context_word(kContextTeams + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)));
-        if (load<int32_t>(team + kTeamWord120) == 1 && load<uint8_t>(slot + kSlotCode) == 54) {
-            set_turn(0);
-        } else {
-            set_turn(signed16(direction - base));
-        }
-        if (load<uint8_t>(slot + kSlotCode) == 50) {
-            high = kTurnLimitWide;
-        } else if (load<uint8_t>(slot + kSlotCode) == 54) {
-            high = kHalfTurnLimit;
-        } else if (kickKind == 1 || kickKind == 2 || kickKind == 3) {
-            high = kTurnLimitMedium;
-        }
-        if (animation == 159 && load<float>(context_word(kContextKick) + kKickValue) == 0.0f) {
-            low = kTurnLimitMedium;
-            high = kTurnLimitNarrow;
-        }
-        {
-            PushedWords pushed{side};
-            set_turn(call_game<uint32_t>(kClampTurn, player, turn(), low, high));
-        }
-        turn_and_step();
-        return;
-    }
-    case 61: case 62: {
-        // Towards the kick record's point, within the animation's own turn limits.
-        if (load<int32_t>(entry() + kEntryKind) == 2) {
-            clear();
-            return;
-        }
-        const uint32_t side = flag_bit(1);
-        uint32_t base = entry_heading();
-        const uint32_t kick = context_word(kContextKick);
-        const uint32_t direction = direction_to(load<float>(kick + kKickX), load<float>(kick + kKickZ));
-        {
-            PushedWords pushed{0u, side};
-            call_game(kTurnLimits, player, entry(), frame[32], frame[36]);
-        }
-        if (call_game<int32_t>(kAngleCheck, player, base, frame[28], 0u) == 0) base = load<uint32_t>(frame[28]);
-        set_turn(signed16(direction - base));
-        {
-            PushedWords pushed{side};
-            set_turn(call_game<uint32_t>(kClampTurn, player, turn(), load<uint32_t>(frame[32]),
-                                         load<uint32_t>(frame[36])));
-        }
-        turn_and_step();
-        return;
-    }
-    case 24:
-        if (load<int32_t>(ai + kAiPoint) == 0) {
-            if (load<int8_t>(slot + kSlotFixedTurn) == 1) {
-                follow_ai_heading();
-            } else if (blocked()) {
+        case 4:
+        case 5:
+        case 11:
+        case 12:
+        case 25:
+        case 57:
+        case 59: {
+            // Towards the ball's heading, half of the gap.
+            if (load<int32_t>(entry() + kEntryKind) == 2) {
                 clear();
-            } else {
-                set_turn(load<uint32_t>(slot + kSlotTurnSource));
-                spread_turn(frames);
-                set_step(offset, frames);
+                return;
             }
-        } else {
-            // Towards the AI record's point; the step is left as it is.
-            const uint32_t direction = direction_to(load<float>(ai + kAiPointX), load<float>(ai + kAiPointZ));
-            set_turn(signed16(direction - (heading() + offset)));
-            spread_turn(frames);
-        }
-        return;
-    case 65: {
-        const int32_t id = load<int32_t>(entry() + kEntryId);
-        if (id == 550) {
-            const float covered550 = load<float>(player + kPlayerDistance);
-            g_cpu.fr.f[4] = covered550;   // left in the first float argument register, as the original does
-            if (load<float>(entry() + kEntryStart) > covered550) return;
-            if (!(load<float>(entry() + kEntryLength) > covered550)) return;
-            set_turn(signed16(static_cast<uint32_t>(load<int16_t>(ai + kAiHeading204)) - heading()));
-            spread_turn(frames);
-        } else if (id == 614 || id == 617 || id == 615 || id == 618 || id == 616) {
-            const uint32_t direction = direction_to(load<float>(ai + kAiTargetX), load<float>(ai + kAiTargetZ));
-            set_turn(signed16(direction - heading()));
-            spread_turn(frames);
-        }
-        return;
-    }
-    case 14: {
-        const int32_t id = load<int32_t>(entry() + kEntryId);
-        if (id == 570 || id == 572 || id == 602 || id == 620) {
-            const float x = load<float>(ai + kAiTargetX), z = load<float>(ai + kAiTargetZ);
-            const uint32_t base = angle16(heading() + offset);
-            set_turn(signed16(direction_to(x, z) - base));
-            spread_turn(frames);
-        } else {
-            follow_ai_heading();
-        }
-        return;
-    }
-    case 80:
-        if (load<int8_t>(slot + kSlotByte137) != 0) {
-            clear();
-            return;
-        }
-        [[fallthrough]];
-    case 71: case 72: case 73: case 74: case 81: {
-        // Over the frames left to the entry's end.
-        const float endFrames = static_cast<float>(call_game<int32_t>(
-            kRatioRoundUp, load<float>(entry() + kEntryEnd) - load<float>(player + kPlayerDistance), stepLength));
-        g_cpu.fr.f[4] = endFrames;   // left in the first float argument register, as the original does
-        if (endFrames == 0.0f) {
-            clear();
-            return;
-        }
-        set_turn(signed16(static_cast<uint32_t>(load<int16_t>(ai + kAiHeading204)) - (heading() + offset)));
-        spread_turn(endFrames);
-        set_step(offset + ai_heading_gap(), endFrames);
-        return;
-    }
-    case 77: case 79: {
-        // A quarter turn off the controlled player's heading, when his controller allows it.
-        const uint32_t controller =
-            context_word(kContextControllers + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)));
-        const uint32_t current = entry();
-        bool aim = false;
-        if (load<int32_t>(controller + kControllerBusy) == 0 && std::fabs(load<float>(current + kEntryLean)) > 1.0f &&
-            static_cast<int32_t>(load<uint8_t>(controller + kControllerFlag18)) > 0) {
-            const int32_t entryOffset = load<int32_t>(current + kEntryOffset);
-            const uint32_t size = entryOffset >= 0 ? static_cast<uint32_t>(entryOffset)
-                                                   : 0u - static_cast<uint32_t>(entryOffset);
-            aim = static_cast<int32_t>(size & 0xFFFF) < static_cast<int32_t>(kQuarterTurn);
-        }
-        if (aim) {
-            const uint32_t controlled = load<uint32_t>(controller + kControllerRecord);
-            const uint32_t headingB = load<uint32_t>(controlled + kControlledHeadingB);
+            const uint32_t base = (animation == 99 || animation == 97 || animation == 100 || animation == 98)
+                                      ? angle16(heading())
+                                      : entry_heading();
             const int32_t gap = static_cast<int16_t>(
-                static_cast<uint32_t>(load<int16_t>(controlled + kControlledHeadingA)) - headingB);
-            const uint32_t quarter = gap >= 0 ? kQuarterTurn : kThreeQuarterTurn;
-            set_turn(signed16(angle16(headingB + quarter) - heading()));
-        } else {
-            set_turn(0);
+                static_cast<uint32_t>(load<int16_t>(context_word(kContextBall) + kBallHeading)) - base);
+            set_turn(static_cast<uint32_t>((gap + (gap < 0 ? 1 : 0)) >> 1));
+            turn_and_step();
+            return;
         }
-        spread_turn(frames);
-        store<uint32_t>(slot + kSlotStep, 0);
-        return;
-    }
-    case 15: case 16:
-    case 1: case 26: case 29: case 30: case 35: case 36: case 37: case 38: case 39: case 40: case 41: case 42:
-    case 43: case 44: case 45: case 46: case 47: case 48: case 49: case 51: case 52: case 53: case 63: case 64:
-    case 82: case 83:
-        clear();
-        return;
-    default:
-        break;
+        case 17:
+        case 23: follow_ai_heading(); return;
+        case 27:
+        case 28:
+        case 50:
+        case 54: {
+            // Towards the kick record's point, within limits chosen by the code and the kick's kind.
+            const uint32_t kick = context_word(kContextKick);
+            const uint32_t side = flag_bit(1);
+            const uint32_t kickKind = load<uint8_t>(kick + kKickKind);
+            const uint32_t base = entry_heading();
+            const uint32_t direction = direction_to(load<float>(kick + kKickX), load<float>(kick + kKickZ));
+            uint32_t low = kHalfTurnLimit, high = kTurnLimitNarrow;
+            const uint32_t team =
+                context_word(kContextTeams + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)));
+            if (load<int32_t>(team + kTeamWord120) == 1 && load<uint8_t>(slot + kSlotCode) == 54) {
+                set_turn(0);
+            } else {
+                set_turn(signed16(direction - base));
+            }
+            if (load<uint8_t>(slot + kSlotCode) == 50) {
+                high = kTurnLimitWide;
+            } else if (load<uint8_t>(slot + kSlotCode) == 54) {
+                high = kHalfTurnLimit;
+            } else if (kickKind == 1 || kickKind == 2 || kickKind == 3) {
+                high = kTurnLimitMedium;
+            }
+            if (animation == 159 && load<float>(context_word(kContextKick) + kKickValue) == 0.0f) {
+                low = kTurnLimitMedium;
+                high = kTurnLimitNarrow;
+            }
+            {
+                PushedWords pushed{side};
+                set_turn(call_game<uint32_t>(kClampTurn, player, turn(), low, high));
+            }
+            turn_and_step();
+            return;
+        }
+        case 61:
+        case 62: {
+            // Towards the kick record's point, within the animation's own turn limits.
+            if (load<int32_t>(entry() + kEntryKind) == 2) {
+                clear();
+                return;
+            }
+            const uint32_t side = flag_bit(1);
+            uint32_t base = entry_heading();
+            const uint32_t kick = context_word(kContextKick);
+            const uint32_t direction = direction_to(load<float>(kick + kKickX), load<float>(kick + kKickZ));
+            {
+                PushedWords pushed{0u, side};
+                call_game(kTurnLimits, player, entry(), frame[32], frame[36]);
+            }
+            if (call_game<int32_t>(kAngleCheck, player, base, frame[28], 0u) == 0) base = load<uint32_t>(frame[28]);
+            set_turn(signed16(direction - base));
+            {
+                PushedWords pushed{side};
+                set_turn(call_game<uint32_t>(kClampTurn, player, turn(), load<uint32_t>(frame[32]),
+                                             load<uint32_t>(frame[36])));
+            }
+            turn_and_step();
+            return;
+        }
+        case 24:
+            if (load<int32_t>(ai + kAiPoint) == 0) {
+                if (load<int8_t>(slot + kSlotFixedTurn) == 1) {
+                    follow_ai_heading();
+                } else if (blocked()) {
+                    clear();
+                } else {
+                    set_turn(load<uint32_t>(slot + kSlotTurnSource));
+                    spread_turn(frames);
+                    set_step(offset, frames);
+                }
+            } else {
+                // Towards the AI record's point; the step is left as it is.
+                const uint32_t direction = direction_to(load<float>(ai + kAiPointX), load<float>(ai + kAiPointZ));
+                set_turn(signed16(direction - (heading() + offset)));
+                spread_turn(frames);
+            }
+            return;
+        case 65: {
+            const int32_t id = load<int32_t>(entry() + kEntryId);
+            if (id == 550) {
+                const float covered550 = load<float>(player + kPlayerDistance);
+                g_cpu.fr.f[4] = covered550;   // left in the first float argument register, as the original does
+                if (load<float>(entry() + kEntryStart) > covered550) return;
+                if (!(load<float>(entry() + kEntryLength) > covered550)) return;
+                set_turn(signed16(static_cast<uint32_t>(load<int16_t>(ai + kAiHeading204)) - heading()));
+                spread_turn(frames);
+            } else if (id == 614 || id == 617 || id == 615 || id == 618 || id == 616) {
+                const uint32_t direction = direction_to(load<float>(ai + kAiTargetX), load<float>(ai + kAiTargetZ));
+                set_turn(signed16(direction - heading()));
+                spread_turn(frames);
+            }
+            return;
+        }
+        case 14: {
+            const int32_t id = load<int32_t>(entry() + kEntryId);
+            if (id == 570 || id == 572 || id == 602 || id == 620) {
+                const float x = load<float>(ai + kAiTargetX), z = load<float>(ai + kAiTargetZ);
+                const uint32_t base = angle16(heading() + offset);
+                set_turn(signed16(direction_to(x, z) - base));
+                spread_turn(frames);
+            } else {
+                follow_ai_heading();
+            }
+            return;
+        }
+        case 80:
+            if (load<int8_t>(slot + kSlotByte137) != 0) {
+                clear();
+                return;
+            }
+            [[fallthrough]];
+        case 71:
+        case 72:
+        case 73:
+        case 74:
+        case 81: {
+            // Over the frames left to the entry's end.
+            const float endFrames = static_cast<float>(call_game<int32_t>(
+                kRatioRoundUp, load<float>(entry() + kEntryEnd) - load<float>(player + kPlayerDistance), stepLength));
+            g_cpu.fr.f[4] = endFrames;   // left in the first float argument register, as the original does
+            if (endFrames == 0.0f) {
+                clear();
+                return;
+            }
+            set_turn(signed16(static_cast<uint32_t>(load<int16_t>(ai + kAiHeading204)) - (heading() + offset)));
+            spread_turn(endFrames);
+            set_step(offset + ai_heading_gap(), endFrames);
+            return;
+        }
+        case 77:
+        case 79: {
+            // A quarter turn off the controlled player's heading, when his controller allows it.
+            const uint32_t controller =
+                context_word(kContextControllers + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)));
+            const uint32_t current = entry();
+            bool aim = false;
+            if (load<int32_t>(controller + kControllerBusy) == 0 &&
+                std::fabs(load<float>(current + kEntryLean)) > 1.0f &&
+                static_cast<int32_t>(load<uint8_t>(controller + kControllerFlag18)) > 0) {
+                const int32_t entryOffset = load<int32_t>(current + kEntryOffset);
+                const uint32_t size =
+                    entryOffset >= 0 ? static_cast<uint32_t>(entryOffset) : 0u - static_cast<uint32_t>(entryOffset);
+                aim = static_cast<int32_t>(size & 0xFFFF) < static_cast<int32_t>(kQuarterTurn);
+            }
+            if (aim) {
+                const uint32_t controlled = load<uint32_t>(controller + kControllerRecord);
+                const uint32_t headingB = load<uint32_t>(controlled + kControlledHeadingB);
+                const int32_t gap = static_cast<int16_t>(
+                    static_cast<uint32_t>(load<int16_t>(controlled + kControlledHeadingA)) - headingB);
+                const uint32_t quarter = gap >= 0 ? kQuarterTurn : kThreeQuarterTurn;
+                set_turn(signed16(angle16(headingB + quarter) - heading()));
+            } else {
+                set_turn(0);
+            }
+            spread_turn(frames);
+            store<uint32_t>(slot + kSlotStep, 0);
+            return;
+        }
+        case 15:
+        case 16:
+        case 1:
+        case 26:
+        case 29:
+        case 30:
+        case 35:
+        case 36:
+        case 37:
+        case 38:
+        case 39:
+        case 40:
+        case 41:
+        case 42:
+        case 43:
+        case 44:
+        case 45:
+        case 46:
+        case 47:
+        case 48:
+        case 49:
+        case 51:
+        case 52:
+        case 53:
+        case 63:
+        case 64:
+        case 82:
+        case 83: clear(); return;
+        default: break;
     }
 
     // The remaining codes.

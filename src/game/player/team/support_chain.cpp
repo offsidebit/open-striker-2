@@ -96,8 +96,10 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
         call_game<void>(kStepMotion, secondAi, stepX, stepZ);
         const float secondDistance = planar_distance(load<float>(team + kTeamPointX) - load<float>(stepX),
                                                      load<float>(team + kTeamPointZ) - load<float>(stepZ));
-        if (secondDistance > firstDistance) ++firstClass;
-        else ++secondClass;
+        if (secondDistance > firstDistance)
+            ++firstClass;
+        else
+            ++secondClass;
     }
     uint8_t order[2];
     if (firstClass > secondClass) {
@@ -116,8 +118,8 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
     }
     if (head == kNone) return;
 
-    const uint32_t row = load<uint32_t>(team + kTeamRows + 4 * static_cast<uint32_t>(
-                                                              load<int8_t>(ctx.player(head) + kPlayerPosition)));
+    const uint32_t row =
+        load<uint32_t>(team + kTeamRows + 4 * static_cast<uint32_t>(load<int8_t>(ctx.player(head) + kPlayerPosition)));
     const uint32_t rowEnd = row + kRowLength;
     g_cpu.fr.f[13] = 2.0f;
     if (row >= rowEnd) return;

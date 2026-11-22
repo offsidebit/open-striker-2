@@ -12,7 +12,7 @@
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_a(effect)
+constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_command_2(effect)
 constexpr uint32_t kCheckPosition = 0x0C093D24;    // match_check_pos_cond()
 
 uint32_t match_state(ContextPointer context) { return MatchContext(context).match_state(); }
@@ -28,13 +28,13 @@ constexpr int16_t kMainMode = 3;
 // builds packets (2, 10) at 10. When the counter runs out the asset group 27
 // is released, slot index 2 chosen and the counter restarted at 45.
 void timed_scene_step(ContextPointer context) {
-    constexpr uint32_t kNoopFlag = 0x0C116BB0;         // util_noop_0c116bb0(&flag)
+    constexpr uint32_t kNoopFlag = 0x0C116BB0;         // match_scene_step_hook_noop(&flag)
     constexpr uint32_t kCacheSlotStates = 0x0C0AC798;  // match_cache_slot_states()
     constexpr uint32_t kCameraReset = 0x0C08E836;      // camera_reset_defaults()
     constexpr uint32_t kDrawMeter = 0x0C108FE2;        // hud_draw_tournament_bracket(record, frames)
     constexpr uint32_t kMeterValue = 0x0C2E4B74;
     constexpr uint32_t kScreenFadeStart = 0x0C08F6A6;   // screen_fade_start(flags, frames)
-    constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // util_thunk_122cc0()
+    constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kReleaseGroup = 0x0C0EC45C;     // asset_group_release_all(group)
     constexpr uint32_t kSetSlotIndex = 0x0C09A972;     // match_select_slot(index)
     constexpr uint32_t kCounter = 0x1C;
@@ -121,18 +121,10 @@ void pick_event_delay(uint32_t record) {
     const int32_t id = load<int32_t>(entry() + kEntryId);
     int32_t delay;
     switch (id) {
-    case kIdLong:
-        delay = 200;
-        break;
-    case kIdTyped:
-        delay = load<uint8_t>(entry()) == kTypeThree ? 90 : 72;
-        break;
-    case kIdShort:
-        delay = 100;
-        break;
-    default:
-        delay = 0;
-        break;
+        case kIdLong: delay = 200; break;
+        case kIdTyped: delay = load<uint8_t>(entry()) == kTypeThree ? 90 : 72; break;
+        case kIdShort: delay = 100; break;
+        default: delay = 0; break;
     }
     store<int32_t>(record + kDelay, delay);
     if (id != 0) tail_call_game(kPlaySoundEffect, id);
@@ -219,10 +211,10 @@ void enter_title_scene(ContextPointer context) {
     constexpr uint32_t kSetPhase = 0x0C0A4A48;         // match_set_phase(phase)
     constexpr uint32_t kScreenFadeReset = 0x0C08F618;   // screen_fade_reset()
     constexpr uint32_t kMatchSetup = 0x0C097610;       // match_undo_setup()
-    constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // util_thunk_122cc0()
+    constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kSlotPosition = 0x0C0EC1DC;     // gfx_set_slot_position(slot, x, y)
-    constexpr uint32_t kNoop116c44 = 0x0C116C44;       // util_noop_0c116c44(a, b, c)
-    constexpr uint32_t kNoop116be4 = 0x0C116BE4;       // util_noop_0c116be4(a, b, c, d, e (on the stack))
+    constexpr uint32_t kNoop116c44 = 0x0C116C44;       // scene_fade_hook_noop(a, b, c)
+    constexpr uint32_t kNoop116be4 = 0x0C116BE4;       // hud_panel_slots_hook_noop(a, b, c, d, e (on the stack))
     constexpr uint32_t kReleaseSlot = 0x0C0EC2D2;      // asset_release_slot(slot)
     constexpr uint32_t kSavedScene = 0x0C25B764;
     constexpr uint32_t kGroupTable = 0x0C193040, kGroupSelector = 0x0C2DB4B4;    // u16 per value; u8 value

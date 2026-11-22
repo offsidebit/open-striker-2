@@ -27,7 +27,8 @@ constexpr uint32_t kDrawRect = 0x0C2E4A8C;
 constexpr uint32_t kSpriteLayerTable = 0x0C362324;
 
 SpriteLayerEntry sprite_entry(int32_t index) {
-    return SpriteLayerEntry(load<uint32_t>(kSpriteLayerTable) + SpriteLayerEntry::kBytes * static_cast<uint32_t>(index));
+    return SpriteLayerEntry(load<uint32_t>(kSpriteLayerTable) +
+                            SpriteLayerEntry::kBytes * static_cast<uint32_t>(index));
 }
 
 float clamp01(float value) {

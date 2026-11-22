@@ -116,8 +116,7 @@ void team_choose_action_code(uint32_t side, ContextPointer context) {
             if (kGoalMouthZ > std::fabs(load<float>(ball + kPlayerZ)) &&
                 std::fabs(load<float>(ball + kPlayerX)) > kGoalLineX) {
                 code = kCodeNear;
-            } else if ((load<uint8_t>(focus + kPlayerFlags83) & 0x80) == 0 &&
-                       (levelLead >= 0 || elapsed() >= 1800)) {
+            } else if ((load<uint8_t>(focus + kPlayerFlags83) & 0x80) == 0 && (levelLead >= 0 || elapsed() >= 1800)) {
                 code = kCodeNear;
             } else {
                 code = kCodeFar;
@@ -196,7 +195,6 @@ void team_choose_action_code(uint32_t side, ContextPointer context) {
     }
     store<uint8_t>(load<uint32_t>(context.address + kCtxActionRecord) + kActionCode, static_cast<uint8_t>(code));
 }
-
 
 // The other side's counterpart in the match-mode-3 routines: once per frame (the latch 0C2E676C) it hands the side
 // to one of three deciders - sub_0c0b99a0 when the ball's last player (world +14752) is another than the focus

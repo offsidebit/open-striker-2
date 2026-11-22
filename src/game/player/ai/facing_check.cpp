@@ -8,20 +8,20 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kPairGetField = refs::kPairGetField;   // obj_pair_get_field(table, key, mask): non-zero on a match
+constexpr uint32_t kPairGetField = refs::kPairGetField;  // obj_pair_get_field(table, key, mask): non-zero on a match
 
-constexpr uint32_t kContextTable = 40;       // word: pair table
-constexpr uint32_t kContextKinds = 56;       // word: table of kind records, indexed by the other's action code (s16 +68)
+constexpr uint32_t kContextTable = 40;  // word: pair table
+constexpr uint32_t kContextKinds = 56;  // word: table of kind records, indexed by the other's action code (s16 +68)
 
-constexpr uint32_t kPlayerFlags = 24;        // word; bit 1 reverses the other's turn direction
-constexpr uint32_t kPlayerId = 12;           // s8
+constexpr uint32_t kPlayerFlags = 24;  // word; bit 1 reverses the other's turn direction
+constexpr uint32_t kPlayerId = 12;  // s8
 constexpr uint32_t kPlayerHeadingGoal = 40;  // word: wanted heading (low 16 bits)
-constexpr uint32_t kPlayerHeading = 44;      // word: current heading (low 16 bits)
-constexpr uint32_t kPlayerCode = 68;         // s16
+constexpr uint32_t kPlayerHeading = 44;  // word: current heading (low 16 bits)
+constexpr uint32_t kPlayerCode = 68;  // s16
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
-constexpr uint32_t kKindTurn = 136;          // word: heading offset of the other's action
-constexpr uint32_t kTeamMask = 119;          // s8: team flag byte
-constexpr uint32_t kTeamLevel = 833;         // byte: written facing level
+constexpr uint32_t kKindTurn = 136;  // word: heading offset of the other's action
+constexpr uint32_t kTeamMask = 119;  // s8: team flag byte
+constexpr uint32_t kTeamLevel = 833;  // byte: written facing level
 
 }  // namespace
 
@@ -42,7 +42,7 @@ int32_t check_facing(uint32_t first, uint32_t second, ContextPointer context) {
     const uint32_t team_second = load<uint32_t>(second + Player::kTeamPointer);
     const uint32_t code = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(second + kPlayerCode)));
     const uint32_t kind = load<uint32_t>(load<uint32_t>(context.address + kContextKinds) + 4 * code);
-    uint8_t level = 0;                    // facing level written to the first team
+    uint8_t level = 0;  // facing level written to the first team
     uint32_t second_level = g_cpu.r[11];  // facing level written to the second team; the caller's r11 until set
     int32_t result = 0;
 

@@ -163,7 +163,7 @@ int32_t compute_level(int32_t level, int32_t side) {
     }
     const float weighted = scaledTotal * weight;
     const int32_t scoreD = static_cast<int32_t>(kPivot > weighted ? op_ftrc((weighted + kBelowPivot) / kBelowScale)
-                                                                   : op_ftrc(weighted / kPivot));
+                                                                  : op_ftrc(weighted / kPivot));
 
     // The second score is read back as the low byte of its stack word.
     const int32_t sum = static_cast<int8_t>(scoreB) + scoreA + scoreC + scoreD;

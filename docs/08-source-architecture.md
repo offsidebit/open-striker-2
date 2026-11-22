@@ -30,12 +30,20 @@ src/game/       game functions rewritten by hand (tier 2), by subsystem;
   competition/  the competition around the matches: team selection, the
                 group stage and bracket, the draws, the intro and rating
                 screens
-  match/ hud/ camera/ stadium/ engine/ gfx/ math/ input/ save/ sound/
+  engine/       start-up and the frame loop (main_loop.cpp), boot shims,
+                interrupts, caches, tasks, files and assets, shared utilities
+  libc/         the C library and the compiler's runtime: memory functions,
+                setjmp, BSS clearing, the register-level helper bindings
+  sdk/          Sega's Katana SDK as linked into the game: Kamui (graphics
+                library memory, initialisation, rendering), GD file system,
+                peripherals, flash and backup memory
+  match/ hud/ camera/ stadium/ gfx/ math/ input/ save/ sound/
                 one directory per game subsystem
 src/devtools/   headless runner on the interpreter (boot trace for build.sh); fpscr_audit.cpp (VS2_FPSCR_AUDIT builds)
 tools/recomp/   recompilers (recomp.py, armrecomp.py), instruction semantics
                 (sem.py) and their data: names.txt, subsystems.txt,
-                idle_loops.txt, vs2_flow.txt
+                idle_loops.txt, notes.txt (why the remaining functions stay
+                generated), vs2_flow.txt
 gen/            generated from the user's disc, never committed
 ```
 
@@ -59,7 +67,10 @@ instruction as a comment on every line. It is organised for reading:
   as 844 bogus functions;
 * **names** for functions from `tools/recomp/names.txt` (2687 real names;
   1 is still `sub_` with a tentative description; `docs/06`);
-* a header comment per function with its name, address and description;
+* a header comment per function with its name, address and description, and
+  for the functions that stay generated a note saying why and what they do
+  (`tools/recomp/notes.txt`: exception vectors, position-independent boot code,
+  hand-written assembly with private register protocols, idle loops);
 * the **value of every literal-pool constant** next to the instruction that
   loads it (`mova @(0x0c02704c),r0  ; = @ 6.28318501f (0x40C90FDA)`), with the
   name of the global or function when the constant is an address
@@ -87,7 +98,15 @@ original as `math_sin_u16_orig`, and routes every call of 0C0276B0 - direct,
 indirect, or a branch into the function from another one - to the rewrite.
 `call_native<>` (`src/game/abi.h`) reads the arguments from the SH-4
 registers by C++ type (integers and pointers r4..r7, floats fr4..fr11) and
-stores the result in r0 or fr0. Guest pointers are 32-bit SH-4 addresses;
+stores the result in r0 or fr0. Two other signatures cover what the C
+convention cannot: a rewrite taking the whole register file
+(`void fn(Sh4Ctx& cpu)`) is for originals with a private register protocol -
+the compiler's runtime helpers, boot shims, `setjmp` - and the checker then
+compares every register, not only the result; one returning `NeverReturns`
+(the main loop) is never compared with its original, which would never give
+control back, and is covered by the oracle. A binding may name the mirror the
+code runs from (`0xAC004268` for a boot shim in the uncached P2 area): that is
+where its entry safe point resumes. Guest pointers are 32-bit SH-4 addresses;
 memory is accessed through `R8..R32` / `W8..W32` and typed helpers
 (`load_vec3`, ...).
 
@@ -98,7 +117,8 @@ Shared building blocks, one copy each:
   match context (`ContextPointer`, r14, and `context_angle`, its direction
   routine at word +0) and the multiplications that leave
   their product in MACL (`multiply_s16`, `multiply_u16`, `multiply_32`,
-  `SavedMacl`);
+  `SavedMacl`), the interrupt mask (`interrupt_mask`, `set_interrupt_mask`),
+  `trap` (trapa) and the loop safe point (`loop_back_edge`);
 * `src/game/guest.h` - typed loads and stores, `GuestRecord` views,
   `signed_index` for byte table indices;
 * `src/game/gfx/vector_unit.h` - the SH-4 matrix bank (XMTRX) and the
@@ -108,7 +128,8 @@ Shared building blocks, one copy each:
 * `src/game/libc/runtime.h` - the compiler's runtime helpers whose register
   conventions `call_game` cannot express, computed natively bit for bit:
   `game_div` / `game_mod` (through single floats, like math_div_int and
-  math_mod_int), `logical_shift` (shld), the bitfield extracts and store.
+  math_mod_int), `logical_shift` (shld), the bitfield extracts and store;
+  `libc/runtime_calls.cpp` binds the helpers themselves at register level.
 
 All hand-written code (`src/`) builds warning-free with `-Wall -Wextra`; the
 generated files opt out with `-w`, and `tools/rewrite_syntax.sh` treats
@@ -199,19 +220,31 @@ Rules that keep a rewrite exact:
 | subsystem | functions | run in play | named | rewritten |
 |---|---:|---:|---:|---:|
 | camera | 55 | 23 | 26 | 26 |
-| engine | 821 | 267 | 315 | 251 |
-| gfx | 918 | 382 | 405 | 353 |
-| hud | 313 | 205 | 210 | 206 |
-| input | 169 | 66 | 79 | 68 |
-| match | 849 | 447 | 446 | 447 |
-| math | 109 | 54 | 58 | 49 |
-| player | 1388 | 880 | 872 | 874 |
-| save | 287 | 116 | 117 | 111 |
-| sdk | 152 | 29 | 58 | 1 |
-| sound | 84 | 56 | 57 | 49 |
+| engine | 774 | 236 | 280 | 232 |
+| gfx | 915 | 382 | 406 | 365 |
+| hud | 319 | 210 | 215 | 211 |
+| input | 175 | 68 | 81 | 71 |
+| match | 871 | 465 | 468 | 465 |
+| math | 109 | 54 | 58 | 58 |
+| player | 1394 | 881 | 884 | 881 |
+| save | 297 | 121 | 127 | 119 |
+| sdk | 152 | 29 | 58 | 29 |
+| sound | 84 | 56 | 57 | 56 |
 | stadium | 55 | 30 | 30 | 30 |
-| startup | 4 | 3 | 3 | 0 |
-| total | 5204 | 2558 | 2676 | 2465 |
+| startup | 4 | 3 | 3 | 3 |
+| total | 5204 | 2558 | 2693 | 2546 |
+
+("rewritten" counts every bound function, live or not; "named" counts the
+generated functions with a real name.) Of the 2558 functions that run in play,
+2526 are rewritten and the other 32 stay generated, each with the reason in
+`tools/recomp/notes.txt`: position-independent boot code that runs from the
+P2 mirror, the exception dispatcher and the task context switch, the start-up
+chain that reaches `c_setjmp` (which saves its caller's return address), the
+stages of the hand-written model drawer and modifier-volume emitter (private
+register protocols, FPU pair moves), idle loops the timing model needs, and a
+few routines that jump into code shared with their neighbours with a frame
+still open. Every function that runs in play has a real name; the unnamed
+`sub_` functions left are never reached in play.
 
 Rewritten so far:
 
@@ -247,6 +280,18 @@ argument register, constants one ulp off, a field offset off by four, a
 branch judged dead, callees reading registers the original left set, tail
 calls seeing the wrong return address); five functions that could not be
 made exact were returned to the generated code with the reason recorded.
+
+Later rounds (5 to 23) took the rest of the live set: the remaining player,
+AI, match, HUD and save code, then the harder cases - non-leaf functions with
+stack arguments, the Katana SDK wrappers the game calls (`sdk/`), the
+compiler's private runtime helpers bound at register level
+(`libc/runtime_calls.cpp`), the start-up code that runs from the P2 mirror
+(`engine/boot_helpers.cpp`, `libc/startup.cpp`), `setjmp`, and the frame loop
+itself (`engine/main_loop.cpp`, bound as `NeverReturns`). The last pass split
+the grab-bag files into topical ones, replaced the remaining placeholder
+names, and applied `clang-format` over `src/game`. The final full check: five
+scripted sessions (seeds 77, 51, 303, 13, 17), about 762,000 compared calls,
+zero mismatches, and an identical sync oracle.
 
 ## Plan and finish line
 

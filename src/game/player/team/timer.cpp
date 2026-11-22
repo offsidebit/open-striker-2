@@ -58,21 +58,16 @@ void roll_over(uint32_t team, ContextPointer context) {
     if (rotation == 3) store<int8_t>(team + kRotation, 0);
     store<int8_t>(team + kModeSaved, load<int8_t>(team + kMode));
     switch (load<int8_t>(team + kRotation)) {
-    case 0:
-        store<int8_t>(team + kMode, fixed_mode(context, team) ? 0 : load<int8_t>(team + kModeChoiceA));
-        break;
-    case 1:
-        store<int8_t>(team + kMode, fixed_mode(context, team) ? 1 : load<int8_t>(team + kModeChoiceB));
-        break;
-    case 2:
-        if (fixed_mode(context, team)) {
-            store<int8_t>(team + kMode, 2);
-        } else {
-            store<int8_t>(team + kMode, static_cast<int8_t>(load<int8_t>(team + kModeChoiceA) ^ 1));
-        }
-        break;
-    default:
-        break;
+        case 0: store<int8_t>(team + kMode, fixed_mode(context, team) ? 0 : load<int8_t>(team + kModeChoiceA)); break;
+        case 1: store<int8_t>(team + kMode, fixed_mode(context, team) ? 1 : load<int8_t>(team + kModeChoiceB)); break;
+        case 2:
+            if (fixed_mode(context, team)) {
+                store<int8_t>(team + kMode, 2);
+            } else {
+                store<int8_t>(team + kMode, static_cast<int8_t>(load<int8_t>(team + kModeChoiceA) ^ 1));
+            }
+            break;
+        default: break;
     }
     store<uint32_t>(team + kFrameCounter, 0);
     store<uint32_t>(team + kPeriodCounter, 0);

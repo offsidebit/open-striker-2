@@ -1,0 +1,188 @@
+# Notes printed above functions that stay generated (tools/recomp/recomp.py copies them into gen/recomp).
+#
+# Most live game functions are rewritten in src/game. The ones below are not, and each note says why and what the
+# code does, so that a reader of gen/recomp does not have to reverse-engineer them again. Format: "@<address>" starts
+# a note; the lines up to the next "@" are its text.
+
+@0c004058
+Stays generated: the exception/interrupt vector's dispatcher. It jumps (not calls) to the handler, and the
+handlers end with rte; the recompiled control flow follows that hand-over, a native function could not.
+What it does: takes the event code the vector code saved at 8C00FA18, divides it by 8 (one table slot per
+0x20 of code, 4-byte entries) and jumps through the handler table at 8C00F5C0. The word it leaves below the
+stack pointer is the handler address (debug aid of the original).
+
+@0c0044d4
+Stays generated: position-independent boot code (P2 mirror). It tail-jumps to a routine whose address it
+computes from its own location (mova + 1034), i.e. into the boot ROM's copied code.
+What it does: a heartbeat for the board's LED bar. Every 4096 calls (counter AC00F720) it moves the lit bit of
+AC00F710 one step left or right; at either end it reverses the direction (AC00F724) and reloads the bit
+(1 or 128). Then it hands the byte (r4) to the LED writer.
+
+@0c004530
+Stays generated: position-independent boot code; both probes are calls to boot-ROM routines located relative
+to this code (mova + 2288 and + 5164, P2 mirror).
+What it does: clears the two "device present" flags AC00F708 and AC00F70C. Unless the board id
+(AC00F71C & 7) is 7, it runs the first probe and sets AC00F708 when it returns 0; then it runs the second probe
+(argument r4 = 0, r5 = 115200) and sets AC00F70C when that returns 0.
+
+@0c00479a
+Stays generated: position-independent boot code, calling boot-ROM routines relative to its own location
+(mova + 2166 / + 4268).
+What it does: with r4 = 0 and device AC00F708 present, runs the first device's routine; with r4 = 1 and device
+AC00F70C present, the second's. Returns that routine's r0, or 0 when nothing ran.
+
+@0c00493a
+Stays generated: a context switch. It saves every register, including SR, VBR, GBR and the banked registers,
+into the context block at AC00F560, then reloads the next context from 8C00E000 + 0x200 * [AC00F528], banked
+registers (ldc r0_bank..r7_bank) and both FPU banks (frchg) included, and resumes it. None of that is
+expressible as a function call.
+What it does: records game_entry at 8C00E078 as the entry point of the game's context, then switches to it.
+
+@0c004998
+Stays generated: position-independent boot code; it calls the fill/copy helpers through addresses computed
+from its own location and patches words at offsets of its own code (mova arithmetic).
+What it does: clears 448 words of the vector area at 8C00F400 and 4096 words at boot_entry (mem_fill_words_boot),
+copies 8 words of its own code to 8C00FA20 (mem_copy_words_boot) and stores the addresses of the shim pieces
+into the handler table.
+
+@0c004b18
+Stays generated: position-independent boot code (addresses derived from its own location with mova).
+What it does: clears the context area at 8C00E000 and builds the 0x200-byte context slots the context switch
+(boot_shim_switch_to_entry) loads from.
+
+@0c03ccb0
+Stays generated: when both pointers are word-aligned it tail-jumps to quick_strcpy1 with its two saved
+registers still on the stack, and quick_strcpy1 pops them: the two routines share one frame, so the first
+cannot be bound on its own.
+What it does: strcpy (destination r0, source r1, returns the destination in r0). Unaligned strings are copied
+here byte by byte, four bytes per round, until the terminating zero.
+
+@0c043720
+Stays generated: it records the new task's context with c_setjmp, which saves the return address of that call
+(back into this function) for the later longjmp. Called from native code, that return address would be the
+native call marker, and resuming the task would return nowhere.
+What it does: allocates one of the two cooperative task managers at 0C1C03A0 (3452 bytes each, word 0 = in
+use). For a free one it stores the entry (r4) at +520, clears +516/+524, zeroes the task area (+528, 2920
+bytes) and the stack header (+260, 256 bytes), records a setjmp context at +260 (c_setjmp), marks it in use
+and counts it in 0C1C1EA0. Returns the manager, or 0 when both are taken.
+
+@0c054a80
+Stays generated: an idle loop (tools/recomp/idle_loops.txt); in the synchronous timing model time passes
+there, so the loop must stay a safe point of the recompiled code.
+What it does: calls ta_dma_key_idle(key) until it reports 1, i.e. waits for the TA/texture DMA that uses the
+key to finish.
+
+@0c037720
+Stays generated for now: bound natively (as the drawer of 0C037722 with a fade of 1) it changed the audio of the
+oracle run, on a path the checker cannot replay (one that reads hardware). See
+work/rewrite/round21/withdrawn.txt and the analysis in work/rewrite/round20/analysis_model_drawer.txt.
+What it does: the model drawer at full opacity: sets fr4 = 1.0 and runs into model_draw_routine_faded
+(0C037722, rewritten in src/game/gfx/model_drawer.cpp). Its stages 0C037B00..0C038500 below are only reached
+from this generated copy.
+
+@0c037b00
+Stays generated: a stage of the hand-written model drawer with a private register protocol (r4 block cursor,
+r5 store-queue word count, r6 store-queue address, r12 near-limit bits, fr8..fr15 highlight, light and ambient).
+Only the generated 0C037720 calls it; the rewritten drawer has its own version.
+What it does: transforms, lights and sends one strip block of a model mesh to the TA through the store queues.
+
+@0c037e60
+Stays generated: model drawer stage with a private register protocol (see 0C037B00).
+What it does: sends a strip block that crosses the near plane, clipping each triangle against it.
+
+@0c0380e0
+Stays generated: model drawer helper with a private register protocol (r4 vertex cursor, r8 colour source, r12
+near limit).
+What it does: transforms and lights one vertex, leaving it in registers for the emit/store helpers.
+
+@0c038180
+Stays generated: model drawer helper (private register protocol).
+What it does: sends the vertex 0C0380E0 left in the registers to the store queue.
+
+@0c0381c0
+Stays generated: model drawer helper (private register protocol).
+What it does: keeps the vertex 0C0380E0 left in the registers, undivided, in vertex ring slot r11 & 3
+(0C1BEDC0, four 32-byte slots).
+
+@0c0381e0
+Stays generated: model drawer helper (private register protocol).
+What it does: flat shading: copies ring slot r11's intensity pair into the other slots of the triangle.
+
+@0c038220
+Stays generated: model drawer helper (private register protocol).
+What it does: sends vertex ring slot r0 & 3, divided by its w, to the store queue.
+
+@0c038260
+Stays generated: model drawer helper (private register protocol).
+What it does: sends the point where the edge from ring slot r0 to slot r11 meets the near plane (z = r7).
+
+@0c038300
+Stays generated: model drawer stage with a private register protocol (see 0C037B00).
+What it does: sends a block of independent triangles that crosses the near plane, clipped.
+
+@0c038460
+Stays generated: model drawer helper (private register protocol).
+What it does: shifts one bit per vertex of the triangle at r4 into r9: set when the vertex is behind the near
+plane.
+
+@0c038500
+Stays generated: model drawer stage with a private register protocol (see 0C037B00).
+What it does: as 0C037B00, for a block of independent triangles.
+
+@0c03c280
+Stays generated: helper of the hand-written modifier-volume emitter, with a private register protocol (r14
+vertex record, r3 count, r4 next record, fr12..fr15 output, XMTRX current matrix) and FPU pair moves.
+What it does: transforms the vertex at r14 into fr12..fr15 {depth, x, y, 1/w}, counts it down (dt r3), locates
+the next record (inline or through an offset) and prefetches it; T = vertex in front of the near plane.
+
+@0c03c2ec
+Stays generated: modifier-volume emitter helper (private register protocol, FPU pair moves).
+What it does: divides the newest vertex (fv3) into corner B, sends the 64-byte triangle (second block first)
+and advances r6 / r5 by 64.
+
+@0c03c320
+Stays generated: modifier-volume emitter helper (FPSCR.SZ = 1 pair moves).
+What it does: rotates the vertex registers: fv3 = fv1, fv1 = fv2 and the first half of fv2 = old fv1 (the
+caller's delay slot completes the swap).
+
+@0c051854
+Stays generated: it jumps, with its frame still open, either into an epilogue shared with neighbouring code
+(0C051A78) or into the whole-cache flush (0C0518BA); neither is a call. It also invalidates lines with ocbi.
+What it does: invalidates the operand cache over an address range (32-byte lines), or the whole cache when the
+range is large.
+
+@0c03276c
+Stays generated: it starts the memory-card port tasks through task_init_global_manager -> task_manager_create
+-> c_setjmp, and c_setjmp records the callee-saved registers and the return address of this very call in the
+task's context. A native caller would leave its own values there (the native return marker in pr).
+What it does: clears the VMU entry table fields, zeroes the work area and starts the per-port tasks.
+
+@0c10e144
+Stays generated: it jumps with its 76-byte frame open into the row-loop test of another routine (0C10F58E),
+whose 2400-instruction row body pops that frame itself: the two are one function split by the compiler's
+layout, not two calls.
+What it does: draws the rows of the options menu (called from menu_options_step).
+
+@0c11d830
+Stays generated: an idle loop (tools/recomp/idle_loops.txt): the maple service rewrites the scan index while it
+waits, and in the synchronous timing model time passes at that back-edge.
+What it does: counts the memory-card slots that pass the guarded check and records the worst outcome.
+
+@0c025f80
+Stays generated: it writes GBR (ldc in the delay slot of its call to dma_reset_ch2), and its body is shared with
+the code just before its entry (0C025D62), which falls into it.
+What it does: initialises the display mode from its argument: resets DMA channel 2, reads the system bus
+revision (SB_SBREV) and sets the mode flags.
+
+@0c10d560
+Stays generated: the start-up chain it runs reaches task_manager_create and c_setjmp (vmu_card_slots_init ->
+0C022788 -> vmu_port_tasks_start -> task_init_global_manager), which record return addresses inside this
+chain for the later longjmp; it also reports fatal errors with its own return address (sts pr) and passes the
+caller's r12/r13 on to gfx_viewport_setup.
+What it does: the game's main initialisation: asset table, sound driver, GD file system, memory cards and the
+graphics set-up, each step checked, with interrupts masked around the hardware part.
+
+@0c04a0b0
+Generated, with a native override: the port binds pvr_wait_callback as an idle point (src/game/gfx/tile_accelerator.cpp
+explains it): the render-done wait calls it on every poll, and the synchronous timing model lets time pass there.
+What it does: nothing (rts); the Kamui library polls it while it waits for the render-done interrupt.

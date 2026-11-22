@@ -95,8 +95,10 @@ void team_queue_target_events(uint32_t side, ContextPointer context) {
     } else {
         lead = ballKind() != kKindProbe && !worldFlagSet();
     }
-    if (lead) call_game(kQueue2Push, activeNumber(), kStateLead);
-    else call_game(kEnqueueEvent9, activeNumber());
+    if (lead)
+        call_game(kQueue2Push, activeNumber(), kStateLead);
+    else
+        call_game(kEnqueueEvent9, activeNumber());
 
     if (load<int32_t>(ctx.state() + kStateMarked) != activeNumber() && (ballKind() == kKindProbe || worldFlagSet())) {
         const uint32_t world = ctx.world();
@@ -143,15 +145,19 @@ void team_queue_target_events(uint32_t side, ContextPointer context) {
             return static_cast<int16_t>(angleTo(dx, dz) - towardsActive);
         };
         int32_t magnitude;
-        if (turn() >= 0) magnitude = turn();
-        else magnitude = -turn();
+        if (turn() >= 0)
+            magnitude = turn();
+        else
+            magnitude = -turn();
         store<uint32_t>(load<uint32_t>(saved[0]), static_cast<uint16_t>(magnitude));
     }
 
     const auto turnOf = [&](uint32_t i) { return load<int32_t>(frame[kLocalTurns + 4 * i]); };
     uint32_t best;
-    if (turnOf(0) >= turnOf(1)) best = turnOf(0) >= turnOf(2) ? 0 : 2;
-    else best = turnOf(1) >= turnOf(2) ? 1 : 2;
+    if (turnOf(0) >= turnOf(1))
+        best = turnOf(0) >= turnOf(2) ? 0 : 2;
+    else
+        best = turnOf(1) >= turnOf(2) ? 1 : 2;
     call_game(kPushValues, number, kCodeGoalSide, pointX[best], pointZ[best]);
 }
 

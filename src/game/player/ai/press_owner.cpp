@@ -9,8 +9,10 @@ namespace {
 
 constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;  // player_check_match_owner() (reads only the context)
 constexpr uint32_t kKindFlagTest = 0x0C10A056;     // player_kind_flag_test(kind, mask)
-constexpr uint32_t kFreeLane = 0x0C0E33BE;         // ai_point_is_free_lane(player, zone mask): 1 when the player has a free lane
-constexpr uint32_t kNearestInLane = 0x0C0E1936;    // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
+constexpr uint32_t kFreeLane =
+    0x0C0E33BE;         // ai_point_is_free_lane(player, zone mask): 1 when the player has a free lane
+constexpr uint32_t kNearestInLane =
+    0x0C0E1936;    // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
 
 // Fields of the match context.
 constexpr uint32_t kContextState = 8;       // word: match state record; its word at +80 is the ball owner's index
@@ -40,7 +42,7 @@ uint32_t ai_press_owner_target(uint32_t record, ContextPointer context) {
     constexpr uint32_t kKindMask = 12, kZoneMask = 12;
     constexpr int32_t kHasFreeLane = 1;
     constexpr uint32_t kLaneMode = 1;
-    constexpr float kLaneMargin = 2.0f;   // built as 1 + 1
+    constexpr float kLaneMargin = 2.0f;  // built as 1 + 1
     constexpr float kLaneFactor = 1.5f;
     constexpr int32_t kNobody = -2;
 
@@ -48,7 +50,8 @@ uint32_t ai_press_owner_target(uint32_t record, ContextPointer context) {
     GuestFrame frame(16);
     const uint32_t actor = load<uint32_t>(record + kSeekActor);
     const int32_t team_index = load<int8_t>(actor + kPlayerTeamIndex);
-    const uint32_t team_record = load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index));
+    const uint32_t team_record =
+        load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index));
     if (load<int8_t>(team_record + kTeamFlag) == kTeamDisabled) return 0;
     const uint32_t state = load<uint32_t>(context.address + kContextState);
     const int32_t actor_index = load<int8_t>(actor + kPlayerIndex);
@@ -60,7 +63,7 @@ uint32_t ai_press_owner_target(uint32_t record, ContextPointer context) {
     const uint32_t owner = load<uint32_t>(context.address + kContextPlayers + 4 * owner_index);
     const float dx = load<float>(actor + kPlayerX) - load<float>(owner + kPlayerX);
     const float dz = load<float>(actor + kPlayerZ) - load<float>(owner + kPlayerZ);
-    const float distance_squared = dx * dx + dz * dz;   // fmac: dx * dx added to dz * dz
+    const float distance_squared = dx * dx + dz * dz;  // fmac: dx * dx added to dz * dz
     if (distance_squared > kMaxDistanceSquared) return 0;
 
     const uint32_t team = Player(owner).team();
@@ -72,8 +75,8 @@ uint32_t ai_press_owner_target(uint32_t record, ContextPointer context) {
     const int32_t team_arg = load<int8_t>(actor + kPlayerTeamIndex);
     const int32_t blocker =
         call_game<int32_t>(kNearestInLane, static_cast<uint32_t>(team_arg), kLaneMode, load<float>(owner + kPlayerX),
-                           load<float>(owner + kPlayerZ), load<float>(actor + kPlayerX),
-                           load<float>(actor + kPlayerZ), kLaneMargin, kLaneFactor);
+                           load<float>(owner + kPlayerZ), load<float>(actor + kPlayerX), load<float>(actor + kPlayerZ),
+                           kLaneMargin, kLaneFactor);
     return blocker == kNobody ? owner : 0;
 }
 

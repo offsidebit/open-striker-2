@@ -84,13 +84,15 @@ int32_t pick_rest_heading(uint32_t step, uint32_t player, ContextPointer context
     if (magnitude(teamGap) >= kGapSmall && !(magnitude(teamGap) >= kGapWide)) {
         const uint32_t nearestPlayer = player_number(load<uint32_t>(load<uint32_t>(frame[kNearest]) + kNearestKey));
         const float dz = std::fabs(load<float>(nearestPlayer + kPlayerZ) - load<float>(player + kPlayerZ));
-        if (kCloseZ > dz) side = toward(teamGap > 0);
-        else if ((load<uint32_t>(mateTeam + kTeamFlags) & 0x10) != 0) side = toward(facingGap > 0);
-        else side = toward(!(facingGap > 0));
+        if (kCloseZ > dz)
+            side = toward(teamGap > 0);
+        else if ((load<uint32_t>(mateTeam + kTeamFlags) & 0x10) != 0)
+            side = toward(facingGap > 0);
+        else
+            side = toward(!(facingGap > 0));
     } else {
         const uint8_t tactic = load<uint8_t>(mateTeam + kTeamTactic);
-        const bool compareMates =
-            tactic == 1 || (tactic == 0 && (load<uint32_t>(mateTeam + kTeamFlags) & 0x2) != 0);
+        const bool compareMates = tactic == 1 || (tactic == 0 && (load<uint32_t>(mateTeam + kTeamFlags) & 0x2) != 0);
         if (!compareMates) {
             side = toward(!(facingGap > 0));
         } else {
@@ -146,8 +148,10 @@ int32_t pick_rest_heading(uint32_t step, uint32_t player, ContextPointer context
             } else {
                 againstFacing = false;
             }
-            if (againstFacing) side = toward(!(facingGap > 0));
-            else side = toward(load<int16_t>(frame[kGaps + 2 * leading]) > 0);
+            if (againstFacing)
+                side = toward(!(facingGap > 0));
+            else
+                side = toward(load<int16_t>(frame[kGaps + 2 * leading]) > 0);
         }
     }
 

@@ -105,23 +105,20 @@ void draw_side_row(ContextPointer context, uint32_t x, uint32_t y, uint32_t side
     const uint32_t codeOffset = 2 * static_cast<uint32_t>(static_cast<int32_t>(code));
     uint32_t sprite;
     switch (style & 0xFF) {
-    case 0:
-        call_game(kSpriteAlloc, kMarkLayer, x + kStatusX, lowY, frame_at(kStatusPlain + codeOffset));
-        return;
-    case 1:
-        sprite = call_game<uint32_t>(kSpriteAlloc, kMarkLayer, x + kStatusX, y + kStatusRow,
-                                     frame_at(kStatusRaised + codeOffset));
-        break;
-    case 2: {
-        const int32_t step = game_mod(game_div(load<int32_t>(controller.match_state() + kStateClock), kClockStep),
-                                      kStatusFrames);
-        const uint32_t statusFrame = static_cast<uint32_t>(frame_at(kStatusRaised + codeOffset)) +
-                                     static_cast<uint32_t>(step) + 1;
-        sprite = call_game<uint32_t>(kSpriteAlloc, kMarkLayer, x + kStatusX, y + kStatusRow, statusFrame);
-        break;
-    }
-    default:
-        return;
+        case 0: call_game(kSpriteAlloc, kMarkLayer, x + kStatusX, lowY, frame_at(kStatusPlain + codeOffset)); return;
+        case 1:
+            sprite = call_game<uint32_t>(kSpriteAlloc, kMarkLayer, x + kStatusX, y + kStatusRow,
+                                         frame_at(kStatusRaised + codeOffset));
+            break;
+        case 2: {
+            const int32_t step =
+                game_mod(game_div(load<int32_t>(controller.match_state() + kStateClock), kClockStep), kStatusFrames);
+            const uint32_t statusFrame =
+                static_cast<uint32_t>(frame_at(kStatusRaised + codeOffset)) + static_cast<uint32_t>(step) + 1;
+            sprite = call_game<uint32_t>(kSpriteAlloc, kMarkLayer, x + kStatusX, y + kStatusRow, statusFrame);
+            break;
+        }
+        default: return;
     }
     if (sprite != 0) store<float>(sprite + kSpriteY, load<float>(sprite + kSpriteY) + kRaise);
 }

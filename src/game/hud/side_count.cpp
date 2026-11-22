@@ -11,23 +11,23 @@ namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;   // sprite_layer_alloc(layer, x, y, frame) -> sprite
-constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;      // hud_draw_number_row(a, value, digits, layer, [stack] x, y, frame)
-constexpr uint32_t kScreenOrigin = 0x0C122514;       // engine_word_0c362304_get(): y origin of the HUD rows
+constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;  // hud_draw_number_row(a, value, digits, layer, [stack] x, y, frame)
+constexpr uint32_t kScreenOrigin = 0x0C122514;  // gd_status_first_word_get(): y origin of the HUD rows
 
 // Sprite layout entries (6 bytes each: +4 width - 1, +5 height - 1).
 constexpr uint32_t kLayout = 0x0C1A2A98;
 constexpr uint32_t kLayoutEntry = 6;
 constexpr uint32_t kLayoutWidth = 4, kLayoutHeight = 5;
-constexpr uint32_t kLabelLayout = kLayout + kLayoutEntry * 3066;    // the label
-constexpr uint32_t kRowLayout = kLayout + kLayoutEntry * 2979;      // the number row
-constexpr uint32_t kDigitLayout = kLayout + kLayoutEntry * 2969;    // one digit
+constexpr uint32_t kLabelLayout = kLayout + kLayoutEntry * 3066;  // the label
+constexpr uint32_t kRowLayout = kLayout + kLayoutEntry * 2979;  // the number row
+constexpr uint32_t kDigitLayout = kLayout + kLayoutEntry * 2969;  // one digit
 
 constexpr uint32_t kLabelFrame = 19363;
 constexpr uint32_t kDigitFrame = 19353;
 constexpr uint32_t kSingularFrame = 19364, kPluralFrame = 19365;
 
-constexpr uint32_t kSlotCount = 6;                   // slot record: u8 the count shown
-constexpr uint32_t kRecordCurrentSide = 10;          // match record: s8 current side
+constexpr uint32_t kSlotCount = 6;  // slot record: u8 the count shown
+constexpr uint32_t kRecordCurrentSide = 10;  // match record: s8 current side
 constexpr int32_t kHudWidth = 80;
 constexpr uint32_t kRowGap = 5;
 constexpr uint32_t kMaxShown = 99;
@@ -45,7 +45,7 @@ uint32_t draw_side_count(ContextPointer context) {
     const int32_t side = load<int8_t>(record + kRecordCurrentSide);
     const uint8_t count = load<uint8_t>(match::MatchRecord(record).slot_at(static_cast<uint32_t>(side)) + kSlotCount);
 
-    GuestFrame frame(36);    // six saved registers, pr and two locals
+    GuestFrame frame(36);  // six saved registers, pr and two locals
     store<uint16_t>(frame[0], count);
     if (load<uint16_t>(frame[0]) == 0) return 0;
 
@@ -63,7 +63,7 @@ uint32_t draw_side_count(ContextPointer context) {
     const bool singular = shown == 1;
     if (!singular) store<uint16_t>(frame[0], shown > kMaxShown ? kMaxShown : shown);
     {
-        GuestFrame arguments(12);    // frame, y, x: the number row's stack arguments
+        GuestFrame arguments(12);  // frame, y, x: the number row's stack arguments
         store<uint32_t>(arguments[8], kDigitFrame);
         const uint32_t origin = call_game<uint32_t>(kScreenOrigin);
         store<uint32_t>(arguments[4], load<int8_t>(kRowLayout + kLayoutHeight) + origin + kRowGap);

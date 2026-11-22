@@ -55,16 +55,16 @@ void clear_result_layers() {
 // load answers 3 (no room), channels 10 and 9 are released and the load is tried once more. The engine word is restored
 // by a tail call.
 void load_result_sound(uint32_t sound) {
-    constexpr uint32_t kEngineWordGet = 0x0C1230DA;     // engine_word_0c1aa854_get()
-    constexpr uint32_t kEngineWordSet = 0x0C1230E0;     // engine_word_0c1aa854_set(value)
-    constexpr uint32_t kLoadSound = 0x0C1246BC;         // snd_channel_load_sound(id, channel, bank)
-    constexpr uint32_t kReleaseChannel = 0x0C124834;    // snd_channel_release(channel)
+    constexpr uint32_t kEngineWordGet = 0x0C1230DA;  // asset_wait_mode_get()
+    constexpr uint32_t kEngineWordSet = 0x0C1230E0;  // asset_wait_mode_set(value)
+    constexpr uint32_t kLoadSound = 0x0C1246BC;  // snd_channel_load_sound(id, channel, bank)
+    constexpr uint32_t kReleaseChannel = 0x0C124834;  // snd_channel_release(channel)
     constexpr int32_t kHeldWord = -2;
     constexpr uint32_t kChannel = 11, kBank = 4, kFirstFreed = 10, kSecondFreed = 9;
     constexpr int32_t kNoRoom = 3;
     uint32_t saved;
     {
-        GuestFrame frame(12);   // saved pr and two locals
+        GuestFrame frame(12);  // saved pr and two locals
         saved = call_game<uint32_t>(kEngineWordGet);
         call_game(kEngineWordSet, kHeldWord);
         if (call_game<int32_t>(kLoadSound, sound, kChannel, kBank) == kNoRoom) {
@@ -84,12 +84,12 @@ void load_result_sound(uint32_t sound) {
 // effect 109 and a fade reset. The timer then counts down; when it reaches zero the motion record's byte +206 is
 // set to 255 and the step counted on.
 void result_jingle_step(ContextPointer context) {
-    constexpr uint32_t kActiveSideReady = 0x0C0AD388;   // match_active_side_ready() -> u8
-    constexpr uint32_t kLoadJingle = 0x0C0C6CC4;        // snd_load_result_jingle(sound)
-    constexpr uint32_t kPlayTrack = 0x0C115FE4;         // snd_play_track(track)
-    constexpr uint32_t kRowRating = 0x0C0CD338;         // hud_team_row_rating(row, side)
-    constexpr uint32_t kSoundCue8 = 0x0C115F4A;         // snd_cue_cmd_8()
-    constexpr uint32_t kPlaySoundB = 0x0C116052;        // snd_play_se_b(effect)
+    constexpr uint32_t kActiveSideReady = 0x0C0AD388;  // match_active_side_ready() -> u8
+    constexpr uint32_t kLoadJingle = 0x0C0C6CC4;  // snd_load_result_jingle(sound)
+    constexpr uint32_t kPlayTrack = 0x0C115FE4;  // snd_play_track(track)
+    constexpr uint32_t kRowRating = 0x0C0CD338;  // hud_team_row_rating(row, side)
+    constexpr uint32_t kSoundCue8 = 0x0C115F4A;  // snd_cue_cmd_8()
+    constexpr uint32_t kPlaySoundB = 0x0C116052;  // snd_play_se_command_3(effect)
     constexpr int32_t kJingleFrame = 65;
     constexpr int32_t kLastRow = 4, kLeadMargin = 4;
     constexpr uint8_t kByte33Set = 1;
@@ -126,12 +126,12 @@ void result_jingle_step(ContextPointer context) {
                     jingle = lead ? kLead : kNoLead;
                 } else {
                     switch (load<uint8_t>(match_record(context) + kRecordRound)) {
-                    case 0:
-                    case 1: jingle = lead ? kLead : kNoLead; break;
-                    case 2: jingle = lead ? kRound2Lead : kNoLead; break;
-                    case 3: jingle = kRound3; break;
-                    case 4: jingle = kRound4; break;
-                    default: jingle = kLater; break;
+                        case 0:
+                        case 1: jingle = lead ? kLead : kNoLead; break;
+                        case 2: jingle = lead ? kRound2Lead : kNoLead; break;
+                        case 3: jingle = kRound3; break;
+                        case 4: jingle = kRound4; break;
+                        default: jingle = kLater; break;
                     }
                 }
             }
@@ -157,28 +157,28 @@ void result_jingle_step(ContextPointer context) {
 // corners (1), starts the state clip of the 22 players, runs replay_prepare_goal_replays and sub_0c0d2ab8 on the motion
 // record, sets the step timer to 65 and goes straight on to the next step.
 void result_table_step(ContextPointer context) {
-    constexpr uint32_t kOnceRoutine = 0x0C0BD6D4;       // match_switch_sides()
-    constexpr uint32_t kApplyClock = 0x0C09311C;        // hud_display_apply_clock(display, value)
-    constexpr uint32_t kDisplayStep = 0x0C093C18;       // hud_display_state_step(display)
-    constexpr uint32_t kSetStateBytes = 0x0C0C85FA;     // match_set_state_bytes(a, b, c, d)
-    constexpr uint32_t kResetPowerGauge = 0x0C08E41C;   // hud_reset_power_gauge()
-    constexpr uint32_t kPlaceScaledPanels = 0x0C0EA02E; // hud_place_scaled_panels()
-    constexpr uint32_t kSpriteAlloc = 0x0C122798;       // sprite_layer_alloc(layer, x, y, frame)
-    constexpr uint32_t kTeamStatsPanel = 0x0C0EB610;    // hud_draw_team_stats_panel(row, a, b, c, [x], [y])
-    constexpr uint32_t kDrawCorners = 0x0C0CC788;       // hud_table_draw_corners(kind)
-    constexpr uint32_t kStartStateClip = 0x0C0E0234;    // player_start_state_clip(player)
-    constexpr uint32_t kReplayPrepare = 0x0C0D05DA;     // replay_prepare_goal_replays()
-    constexpr uint32_t kMotionRoutine = 0x0C0D2AB8;     // player_init_goal_replay_slot(record)
-    constexpr uint32_t kOnceRequest = 0x0C25B780;       // u32
+    constexpr uint32_t kOnceRoutine = 0x0C0BD6D4;  // match_switch_sides()
+    constexpr uint32_t kApplyClock = 0x0C09311C;  // hud_display_apply_clock(display, value)
+    constexpr uint32_t kDisplayStep = 0x0C093C18;  // hud_display_state_step(display)
+    constexpr uint32_t kSetStateBytes = 0x0C0C85FA;  // match_set_state_bytes(a, b, c, d)
+    constexpr uint32_t kResetPowerGauge = 0x0C08E41C;  // hud_reset_power_gauge()
+    constexpr uint32_t kPlaceScaledPanels = 0x0C0EA02E;  // hud_place_scaled_panels()
+    constexpr uint32_t kSpriteAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame)
+    constexpr uint32_t kTeamStatsPanel = 0x0C0EB610;  // hud_draw_team_stats_panel(row, a, b, c, [x], [y])
+    constexpr uint32_t kDrawCorners = 0x0C0CC788;  // hud_table_draw_corners(kind)
+    constexpr uint32_t kStartStateClip = 0x0C0E0234;  // player_start_state_clip(player)
+    constexpr uint32_t kReplayPrepare = 0x0C0D05DA;  // replay_prepare_goal_replays()
+    constexpr uint32_t kMotionRoutine = 0x0C0D2AB8;  // player_init_goal_replay_slot(record)
+    constexpr uint32_t kOnceRequest = 0x0C25B780;  // u32
     constexpr int32_t kAskOnce = 1;
     constexpr uint32_t kDisplayValue = 168, kDisplayCode = 172, kDisplayShown = 173;
     constexpr uint8_t kResultCode = 2;
     constexpr uint32_t kBadgeLayer = 0, kBadgeX = 26, kBadgeY = 47, kBadgeFrame = 19389;
     constexpr int16_t kModeWithoutTable = 6;
-    constexpr uint32_t kStatsRow = 0x0C2E674C, kStatsFirst = 0x0C2E674D, kStatsSecond = 0x0C2E674E;   // u8 each
+    constexpr uint32_t kStatsRow = 0x0C2E674C, kStatsFirst = 0x0C2E674D, kStatsSecond = 0x0C2E674E;  // u8 each
     constexpr uint32_t kStatsX = 62, kStatsY = 10;
     constexpr uint32_t kCornersKind = 1;
-    constexpr uint32_t kPlayersEnd = 88;                // 22 player pointers
+    constexpr uint32_t kPlayersEnd = 88;  // 22 player pointers
     constexpr int32_t kTimer = 65;
     uint32_t next;
     {
@@ -227,18 +227,18 @@ void result_table_step(ContextPointer context) {
 //   command 12 with 30 (a tail call);
 // * when the match record's round (+11) is 4 or beyond: the timer at 16 and phase 13 (a tail call);
 // * otherwise the match's asset groups are released (10 and the one listed for 0C2DCEB8), the banners reset,
-//   slot 1 selected, the state's word +0x1C set to 20 and player_init_state_b run on the motion record (a tail
+//   slot 1 selected, the state's word +0x1C set to 20 and player_init_state_from_slot_record run on the motion record (a tail
 //   call).
 void result_replay_step(ContextPointer context) {
-    constexpr uint32_t kReplayStep = 0x0C0D06E4;        // replay_goals_step() -> non-zero when the replays are over
-    constexpr uint32_t kSideCanScore = 0x0C0D1DA0;      // match_side_can_score()
-    constexpr uint32_t kSoundCue12 = 0x0C115F88;        // snd_cue_cmd_12(value)
-    constexpr uint32_t kReleaseAssetGroup = 0x0C0EC45C; // asset_group_release_all(group)
-    constexpr uint32_t kResetBanners = 0x0C09A9AA;      // hud_reset_banners()
-    constexpr uint32_t kSelectSlot = 0x0C09A972;        // match_select_slot(slot)
-    constexpr uint32_t kInitStateB = 0x0C077CA4;        // player_init_state_b(record)
-    constexpr uint32_t kGroupIndex = 0x0C2DCEB8;        // u32
-    constexpr uint32_t kGroupTable = 0x0C165254;        // u32 asset group per index
+    constexpr uint32_t kReplayStep = 0x0C0D06E4;  // replay_goals_step() -> non-zero when the replays are over
+    constexpr uint32_t kSideCanScore = 0x0C0D1DA0;  // match_side_can_score()
+    constexpr uint32_t kSoundCue12 = 0x0C115F88;  // snd_cue_cmd_12(value)
+    constexpr uint32_t kReleaseAssetGroup = 0x0C0EC45C;  // asset_group_release_all(group)
+    constexpr uint32_t kResetBanners = 0x0C09A9AA;  // hud_reset_banners()
+    constexpr uint32_t kSelectSlot = 0x0C09A972;  // match_select_slot(slot)
+    constexpr uint32_t kInitStateB = 0x0C077CA4;  // player_init_state_from_slot_record(record)
+    constexpr uint32_t kGroupIndex = 0x0C2DCEB8;  // u32
+    constexpr uint32_t kGroupTable = 0x0C165254;  // u32 asset group per index
     constexpr uint32_t kMatchAssetGroup = 10;
     constexpr uint32_t kModePhase = 21, kFadeKind = 2, kFadeFrames = 30, kCueValue = 30;
     constexpr int32_t kModeTimer = 32;
@@ -279,12 +279,12 @@ void result_replay_step(ContextPointer context) {
         }
     }
     switch (exit) {
-    case Exit::kSoundCue: tail_call_game(kSoundCue12, kCueValue); return;
-    case Exit::kPhaseChange: tail_call_game(kSetPhase, kRoundPhase); return;
-    case Exit::kInitState:
-        tail_call_game(kInitStateB, load<uint32_t>(context.address + kContextMotionRecord));
-        return;
-    case Exit::kNone: return;
+        case Exit::kSoundCue: tail_call_game(kSoundCue12, kCueValue); return;
+        case Exit::kPhaseChange: tail_call_game(kSetPhase, kRoundPhase); return;
+        case Exit::kInitState:
+            tail_call_game(kInitStateB, load<uint32_t>(context.address + kContextMotionRecord));
+            return;
+        case Exit::kNone: return;
     }
 }
 

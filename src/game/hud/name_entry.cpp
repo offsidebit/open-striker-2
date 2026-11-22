@@ -14,9 +14,9 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kGridCell = 0x0C108566;          // text_char_grid_cell(character, &row, &column)
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;   // snd_play_se_a(effect)
-constexpr uint32_t kCharacterGrid = 0x0C17AEF0;     // u32 character code per cell, 8 cells per row
+constexpr uint32_t kGridCell = 0x0C108566;  // text_char_grid_cell(character, &row, &column)
+constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_command_2(effect)
+constexpr uint32_t kCharacterGrid = 0x0C17AEF0;  // u32 character code per cell, 8 cells per row
 constexpr uint32_t kGridColumns = 8;
 
 // Pad masks: one 44-byte entry per value of a side's list word (match controller +0x5C + 4 * side), ANDed with the
@@ -29,67 +29,67 @@ constexpr uint32_t kSideLists = 0x5C;
 constexpr uint32_t kPadWord = 0x44;
 
 // Name table fields.
-constexpr uint32_t kTableCharacters = 30;           // s8 per side: the current character
-constexpr uint32_t kTableEnableA = 0;               // u32: 1 enables code 37 in the gap column
-constexpr uint32_t kTableEnableB = 8;               // u32
-constexpr uint32_t kTableEnableC = 16;              // u32
+constexpr uint32_t kTableCharacters = 30;  // s8 per side: the current character
+constexpr uint32_t kTableEnableA = 0;  // u32: 1 enables code 37 in the gap column
+constexpr uint32_t kTableEnableB = 8;  // u32
+constexpr uint32_t kTableEnableC = 16;  // u32
 
 constexpr uint32_t kDrawEntryCharacter = 0x0C10802C;  // hud_draw_entry_character(table, mode, character, side)
-constexpr uint32_t kGridCursorStep = 0x0C1083B8;     // hud_name_grid_cursor_step(table, side, sound)
-constexpr uint32_t kCodeSequence0 = 0x0C1081B4;      // hud_code_entry_sequence0(table, side)
-constexpr uint32_t kCodeSequence1 = 0x0C10825E;      // hud_code_entry_sequence1(table, side)
-constexpr uint32_t kCodeSequence3 = 0x0C108330;      // hud_code_entry_sequence3(table, side)
-constexpr uint32_t kUpdateEntry = 0x0C107B46;        // hud_name_entry_update(table, side)
-constexpr uint32_t kDrawNameTag = 0x0C1074F2;        // hud_draw_name_tag(code, side)
-constexpr uint32_t kPlaceEntryLabel = 0x0C1073C8;    // hud_place_entry_label(side)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;   // sprite_layer_alloc(layer, x, y, frame)
+constexpr uint32_t kGridCursorStep = 0x0C1083B8;  // hud_name_grid_cursor_step(table, side, sound)
+constexpr uint32_t kCodeSequence0 = 0x0C1081B4;  // hud_code_entry_sequence0(table, side)
+constexpr uint32_t kCodeSequence1 = 0x0C10825E;  // hud_code_entry_sequence1(table, side)
+constexpr uint32_t kCodeSequence3 = 0x0C108330;  // hud_code_entry_sequence3(table, side)
+constexpr uint32_t kUpdateEntry = 0x0C107B46;  // hud_name_entry_update(table, side)
+constexpr uint32_t kDrawNameTag = 0x0C1074F2;  // hud_draw_name_tag(code, side)
+constexpr uint32_t kPlaceEntryLabel = 0x0C1073C8;  // hud_place_entry_label(side)
+constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame)
 
 // The side's slot record (match record +0x24 + 0x24 * side).
-constexpr uint32_t kSlotState = 8;                   // s8, -2 while the side enters its name
-constexpr uint32_t kSlotActive = 24;                 // s8, non-zero for a side taking part
+constexpr uint32_t kSlotState = 8;  // s8, -2 while the side enters its name
+constexpr uint32_t kSlotActive = 24;  // s8, non-zero for a side taking part
 constexpr int8_t kStateEntering = -2;
 
 // A button sequence per side: the counter's low two bits pick the next button (word index into the
 // side's pad mask entry: words +32, +40, +28, +36) that advances it.
-constexpr uint32_t kSequenceCounters = 0x0C2E6504;   // u8 per side
-constexpr uint32_t kSequenceDirections = 0x0C17B1F6; // u8 word index per step
-constexpr uint32_t kConfirmBit = 4;                  // pad word bit of side 0's confirm (side 1: 16 bits higher)
-constexpr uint32_t kStateWord8 = 8;                  // match state: s16, 0 runs the two-player checks
-constexpr uint32_t kStateWord28 = 28;                // match state: u32 cleared once both sides confirmed
-constexpr uint32_t kMatchByte34 = 34;                // match record: u8 shown for the character 38
-constexpr uint32_t kTitleLayout = 0x0C1A9B8A;        // sprite layout entry of the title (+4 width - 1)
-constexpr uint32_t kSetSlotValue = 0x0C0AC1FC;       // match_set_slot_value(slot, value)
-constexpr uint32_t kSlotPairUpdate = 0x0C0AC22C;     // match_update_slot_roles(slot)
-constexpr uint32_t kMarkerBySlot = 0x0C1076EE;       // hud_draw_marker_by_slot(character, slot)
-constexpr uint32_t kEntryFinish = 0x0C107A9A;        // 0C107A9A(table, side)
-constexpr uint32_t kSpriteSetFields = 0x0C122D4E;    // sprite_layer_free_in_rect(layer, a, b, c, [stack] d)
-constexpr uint32_t kRandomFloat = 0x0C10AA1C;        // rand_float_abs() -> [0, 1)
-constexpr uint32_t kHideSideMarkers = 0x0C10742A;    // hud_hide_side_markers(side)
-constexpr uint32_t kSlotIsHold = 0x0C0AD632;         // match_slot_is_hold(slot)
-constexpr uint32_t kCodeFlags = 0x0C1079C0;          // hud_name_entry_code_flags(table, on, bits, side, [stack] other)
-constexpr uint32_t kQueuePatternF6E6 = 0x0C0767A0;   // snd_queue_push_pattern_f6_e6(queue, count)
-constexpr uint32_t kQueuePattern7351 = 0x0C0766C0;   // snd_queue_push_pattern_7351(queue, count)
-constexpr uint32_t kQueuePattern226 = 0x0C07674A;    // snd_queue_push_pattern_22_6(queue, count)
-constexpr uint32_t kSideFlags = 0x0C2C023C;          // s32 per side (match_state_checks.cpp)
-constexpr uint32_t kWord2855CC = 0x0C2855CC;         // u32 set when a slot's flag word has bit 6
-constexpr uint32_t kPadWord3C = 0x3C;                // match controller: a second pad word
-constexpr uint32_t kMaskWord4 = 4;                   // pad mask entry: word ANDed with the second pad word
-constexpr uint32_t kSlotHold = 32;                   // slot record: u32, 1 while held
-constexpr uint32_t kSlotFlags = 28;                  // slot record: u32 flag word
-constexpr uint32_t kHideSideMarkersB = 0x0C107486;   // hud_hide_side_markers_b(side)
-constexpr uint32_t kNameEntryTable = 0x0C2E48E0;     // u32 the name table of the screen
-constexpr uint32_t kStatePairs = 0x0C17ADBE;         // three s8 per state code: +0 first, +1 second index
-constexpr uint32_t kPortraitOf = 0x0C134758;         // s8 portrait row per index
-constexpr uint32_t kPortraits = 0x0C17B028;          // 10-byte rows of s16 sprite frames
+constexpr uint32_t kSequenceCounters = 0x0C2E6504;  // u8 per side
+constexpr uint32_t kSequenceDirections = 0x0C17B1F6;  // u8 word index per step
+constexpr uint32_t kConfirmBit = 4;  // pad word bit of side 0's confirm (side 1: 16 bits higher)
+constexpr uint32_t kStateWord8 = 8;  // match state: s16, 0 runs the two-player checks
+constexpr uint32_t kStateWord28 = 28;  // match state: u32 cleared once both sides confirmed
+constexpr uint32_t kMatchByte34 = 34;  // match record: u8 shown for the character 38
+constexpr uint32_t kTitleLayout = 0x0C1A9B8A;  // sprite layout entry of the title (+4 width - 1)
+constexpr uint32_t kSetSlotValue = 0x0C0AC1FC;  // match_set_slot_value(slot, value)
+constexpr uint32_t kSlotPairUpdate = 0x0C0AC22C;  // match_update_slot_roles(slot)
+constexpr uint32_t kMarkerBySlot = 0x0C1076EE;  // hud_draw_marker_by_slot(character, slot)
+constexpr uint32_t kEntryFinish = 0x0C107A9A;  // 0C107A9A(table, side)
+constexpr uint32_t kSpriteSetFields = 0x0C122D4E;  // sprite_layer_free_in_rect(layer, a, b, c, [stack] d)
+constexpr uint32_t kRandomFloat = 0x0C10AA1C;  // rand_float_abs() -> [0, 1)
+constexpr uint32_t kHideSideMarkers = 0x0C10742A;  // hud_hide_side_markers(side)
+constexpr uint32_t kSlotIsHold = 0x0C0AD632;  // match_slot_is_hold(slot)
+constexpr uint32_t kCodeFlags = 0x0C1079C0;  // hud_name_entry_code_flags(table, on, bits, side, [stack] other)
+constexpr uint32_t kQueuePatternF6E6 = 0x0C0767A0;  // snd_queue_push_pattern_f6_e6(queue, count)
+constexpr uint32_t kQueuePattern7351 = 0x0C0766C0;  // snd_queue_push_pattern_7351(queue, count)
+constexpr uint32_t kQueuePattern226 = 0x0C07674A;  // snd_queue_push_pattern_22_6(queue, count)
+constexpr uint32_t kSideFlags = 0x0C2C023C;  // s32 per side (match_state_checks.cpp)
+constexpr uint32_t kWord2855CC = 0x0C2855CC;  // u32 set when a slot's flag word has bit 6
+constexpr uint32_t kPadWord3C = 0x3C;  // match controller: a second pad word
+constexpr uint32_t kMaskWord4 = 4;  // pad mask entry: word ANDed with the second pad word
+constexpr uint32_t kSlotHold = 32;  // slot record: u32, 1 while held
+constexpr uint32_t kSlotFlags = 28;  // slot record: u32 flag word
+constexpr uint32_t kHideSideMarkersB = 0x0C107486;  // hud_hide_second_side_markers(side)
+constexpr uint32_t kNameEntryTable = 0x0C2E48E0;  // u32 the name table of the screen
+constexpr uint32_t kStatePairs = 0x0C17ADBE;  // three s8 per state code: +0 first, +1 second index
+constexpr uint32_t kPortraitOf = 0x0C134758;  // s8 portrait row per index
+constexpr uint32_t kPortraits = 0x0C17B028;  // 10-byte rows of s16 sprite frames
 constexpr uint32_t kPortraitWidthLayout = 0x0C1A9BC0;  // sprite layout entry (+4 width - 1)
-constexpr uint32_t kSlotWord20 = 20;                 // slot record: u32, 1 forces the default portraits
-constexpr uint32_t kSetNameChar = 0x0C107966;        // hud_set_name_char(table, side)
-constexpr uint32_t kSlotFlagCheck = 0x0C0AD3D6;      // match_slot_flag_check() -> u8
-constexpr uint32_t kSlotFlagBit6 = 0x0C0AD5F6;       // match_current_slot_flag_bit6() -> 0 / 1
-constexpr uint32_t kSlotFlagBit8 = 0x0C0AD5D8;       // match_current_slot_flag_bit8() -> 0 / 1
-constexpr uint32_t kGridFrames = 0x0C17AF88;         // s16 sprite frame per grid index (32)
-constexpr uint32_t kBannerWords = 0x0C2E6750;        // two u32 words; either set shows banner A
-constexpr uint32_t kBannerALayout = 0x0C1A302C;      // sprite layout entries (+4 width - 1)
+constexpr uint32_t kSlotWord20 = 20;  // slot record: u32, 1 forces the default portraits
+constexpr uint32_t kSetNameChar = 0x0C107966;  // hud_set_name_char(table, side)
+constexpr uint32_t kSlotFlagCheck = 0x0C0AD3D6;  // match_slot_flag_check() -> u8
+constexpr uint32_t kSlotFlagBit6 = 0x0C0AD5F6;  // match_current_slot_flag_bit6() -> 0 / 1
+constexpr uint32_t kSlotFlagBit8 = 0x0C0AD5D8;  // match_current_slot_flag_bit8() -> 0 / 1
+constexpr uint32_t kGridFrames = 0x0C17AF88;  // s16 sprite frame per grid index (32)
+constexpr uint32_t kBannerWords = 0x0C2E6750;  // two u32 words; either set shows banner A
+constexpr uint32_t kBannerALayout = 0x0C1A302C;  // sprite layout entries (+4 width - 1)
 constexpr uint32_t kBannerBLayout = 0x0C1A9B84;
 constexpr uint32_t kGridCells = 32;
 constexpr int32_t kCodeA = 37, kCodeB = 38;
@@ -110,7 +110,7 @@ uint32_t draw_name_tag(uint32_t code, uint32_t sideArgument, ContextPointer cont
     constexpr uint32_t kSpriteScaleX = 16, kSpriteScaleY = 20;
     constexpr uint32_t kDefaultIndex = 13;
     constexpr uint32_t kTagFrame = 21200;
-    GuestFrame frame(56);    // three saved registers, pr and 40 bytes of locals
+    GuestFrame frame(56);  // three saved registers, pr and 40 bytes of locals
     const uint32_t side = sideArgument & 0xFF;
     const bool second = side != 0;
     const uint32_t frameA = frame[4], frameB = frame[8], frameC = frame[12], frameD = frame[16], frameE = frame[20];
@@ -173,7 +173,7 @@ uint32_t draw_name_tag(uint32_t code, uint32_t sideArgument, ContextPointer cont
 void name_entry_setup(uint32_t table, ContextPointer context) {
     constexpr int32_t kBannerRight = 79;
     constexpr int16_t kStateWord8Quiet = 5;
-    GuestFrame frame(44);    // six saved registers, pr and 16 bytes of locals
+    GuestFrame frame(44);  // six saved registers, pr and 16 bytes of locals
     const uint32_t row = frame[0], column = frame[4], cellX = frame[8], cellY = frame[12];
     const auto slot = [&](uint32_t side) { return load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side; };
     for (uint32_t side = 0; side < 2; ++side) {
@@ -274,8 +274,8 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
     constexpr uint32_t kFlagBit3 = 0x8, kFlagBit6 = 0x40;
     const auto slot = [&] { return load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side; };
     {
-        SavedMacl macl;          // pushed on entry, popped before the tail jump
-        GuestFrame frame(32);    // six saved registers, pr and macl
+        SavedMacl macl;  // pushed on entry, popped before the tail jump
+        GuestFrame frame(32);  // six saved registers, pr and macl
         const uint32_t otherSide = 1 - side;
         const int32_t current = load<int8_t>(table + kTableCharacters + side);
         const uint32_t shown = current == kCodeB ? load<uint8_t>(load<uint32_t>(context.address + 0x0C) + kMatchByte34)
@@ -337,9 +337,9 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
 // is saved across the function, as in the original.
 void name_entry_frame(uint32_t table, ContextPointer context) {
     constexpr int32_t kHudWidth = 80;
-    SavedMacl macl;          // pushed on entry, popped on exit
-    GuestFrame frame(44);    // six saved registers, pr, macl and three local words
-    const uint32_t confirmed = frame[4];   // u32 per side
+    SavedMacl macl;  // pushed on entry, popped on exit
+    GuestFrame frame(44);  // six saved registers, pr, macl and three local words
+    const uint32_t confirmed = frame[4];  // u32 per side
     const auto slot = [&](uint32_t side) { return load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side; };
     const auto character = [&](uint32_t side) { return table + kTableCharacters + side; };
     const auto move_cursor = [&](uint32_t side, uint32_t sound) {
@@ -424,7 +424,7 @@ void name_entry_frame(uint32_t table, ContextPointer context) {
 void name_entry_auto_side(uint32_t table, ContextPointer context) {
     constexpr float kRandomRange = 32.0f;
     constexpr int32_t kLastValue = 32;
-    GuestFrame frame(32);    // six saved registers, fr15 and pr
+    GuestFrame frame(32);  // six saved registers, fr15 and pr
     const auto slot = [&](uint32_t side) { return load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side; };
     for (uint32_t side = 0; side < 2; ++side) {
         if (load<int8_t>(slot(side) + kSlotState) != kStateEntering) continue;
@@ -460,8 +460,8 @@ void name_entry_auto_side(uint32_t table, ContextPointer context) {
 // +16 set), or else skips it. The row and column live in stack bytes (written by text_char_grid_cell), next to the
 // limits the original keeps there; MACL is saved across the function, as in the original.
 int32_t grid_cursor_step(uint32_t table, uint32_t side, uint32_t sound, ContextPointer context) {
-    SavedMacl macl;          // pushed on entry, popped on exit
-    GuestFrame frame(64);    // six saved registers, pr, macl and 32 bytes of locals
+    SavedMacl macl;  // pushed on entry, popped on exit
+    GuestFrame frame(64);  // six saved registers, pr, macl and 32 bytes of locals
     const uint32_t column = frame[0], row = frame[4];
     const uint32_t wrapColumnLow = frame[8], wrapRowLow = frame[16], wrapRowHigh = frame[20];
     const uint32_t wrapColumnHigh = frame[24], wrapColumnGap = frame[28];

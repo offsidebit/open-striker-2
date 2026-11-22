@@ -12,7 +12,7 @@ trap 'rm -f "$decl"' EXIT
     echo '#pragma once'
     echo '#include "rc_runtime.h"'
     echo 'namespace vs2 {'
-    grep -ho '^VS2_GAME_FUNCTION(0x[0-9A-Fa-f]*, *[A-Za-z_0-9]*' "$@" | sed -E 's/.*, *([A-Za-z_0-9]+)$/void \1_orig(Sh4Ctx*); void \1(Sh4Ctx*);/'
+    { grep -ho '^VS2_GAME_FUNCTION(0x[0-9A-Fa-f]*, *[A-Za-z_0-9]*' "$@" || true; } | sed -E 's/.*, *([A-Za-z_0-9]+)$/void \1_orig(Sh4Ctx*); void \1(Sh4Ctx*);/'
     echo '}'
 } > "$decl"
 # A binding must be at file scope: the macro opens namespace vs2 itself, and

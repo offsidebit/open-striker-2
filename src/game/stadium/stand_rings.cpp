@@ -30,7 +30,7 @@ constexpr uint32_t kMatrixBlock = 0x0C11442C;      // gfx_get_matrix_block()
 constexpr uint32_t kFocal = 0x0C1147B6;            // camera_get_focal() -> float
 constexpr uint32_t kSectionVisible = 0x0C0F9336;   // stadium_section_visible(spheres, matrices, tan, focal)
 constexpr uint32_t kDrawSavedModel = 0x0C11462A;   // model_draw_index_saved_mtx(id)
-constexpr uint32_t kDrawBoardNumbers = 0x0C0FAF06; // stadium_board_draw_numbers_a()
+constexpr uint32_t kDrawBoardNumbers = 0x0C0FAF06; // stadium_board_draw_numbers_models_25540()
 
 constexpr uint32_t kSectionFlags = 0x0C2E4508;     // u32 per section: 1 in view
 constexpr uint32_t kSections = 54;
@@ -96,20 +96,19 @@ struct RingModels {
     int16_t modelsMode2[2];  // stadium mode 2; 0 = none
 };
 constexpr RingModels kRingModels[] = {
-    {24, {25617, 25620}, {25617, 25618}}, {25, {25621, 25624}, {25621, 25622}},
-    {26, {25625, 25628}, {25625, 25626}}, {27, {25629, 25632}, {25629, 25630}},
-    {5, {25613, 0}, {25614, 0}},          {35, {25609, 0}, {25610, 0}},
+    {24, {25617, 25620}, {25617, 25618}}, {25, {25621, 25624}, {25621, 25622}}, {26, {25625, 25628}, {25625, 25626}},
+    {27, {25629, 25632}, {25629, 25630}}, {5, {25613, 0}, {25614, 0}},          {35, {25609, 0}, {25610, 0}},
     {11, {25615, 0}, {25616, 0}},         {41, {25611, 0}, {25612, 0}},
 };
 
 }  // namespace
 
-// stadium_draw_visible_sections_b(object): the 54 sections in order. While the match sub-state is 2 only the
+// stadium_draw_visible_sections_25610(object): the 54 sections in order. While the match sub-state is 2 only the
 // sections whose parity matches bit 0 of the state's +44 word are re-tested; the others keep their previous words.
 // Then the ring models by section word, the board numbers when word 36 or 48 is in view, and 20 more models by
 // section word.
 void draw_visible_sections_b(uint32_t object, ContextPointer context) {
-    math::require_single_moves("stadium_draw_visible_sections_b entered with FPSCR.SZ=1");
+    math::require_single_moves("stadium_draw_visible_sections_25610 entered with FPSCR.SZ=1");
     GuestFrame frame(kFrameBytes);
     const uint16_t heading = view_heading(context);
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kCtxStadium) + kStadiumMode);
@@ -159,4 +158,4 @@ void draw_visible_sections_b(uint32_t object, ContextPointer context) {
 
 }  // namespace vs2::game::stadium
 
-VS2_GAME_FUNCTION(0x0C0FAB4C, stadium_draw_visible_sections_b, game::stadium::draw_visible_sections_b)
+VS2_GAME_FUNCTION(0x0C0FAB4C, stadium_draw_visible_sections_25610, game::stadium::draw_visible_sections_b)

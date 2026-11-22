@@ -71,8 +71,7 @@ int32_t candidate_rating(uint32_t player, uint32_t other, ContextPointer context
     }
     if (call_game<int32_t>(kTrackPoint, load<uint32_t>(ctx + kContextWorld), entry + 6, frame[8]) == 0) {
         store<float>(frame[8], load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallX));
-        store<float>(frame[12],
-                     load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallZ));
+        store<float>(frame[12], load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallZ));
     }
     store<float>(frame[16], load<float>(frame[8]) - load<float>(frame[0]));
     store<float>(frame[20], load<float>(frame[12]) - load<float>(frame[4]));

@@ -11,25 +11,25 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kSetLineStateA = 0x0C02D3E0;      // gfx_set_line_state_a(value)
-constexpr uint32_t kSetLineStateB = 0x0C02D3F0;      // gfx_set_line_state_b(value)
+constexpr uint32_t kSetLineStateA = 0x0C02D3E0;      // gfx_set_line_segment_length(value)
+constexpr uint32_t kSetLineStateB = 0x0C02D3F0;      // gfx_set_line_width(value)
 constexpr uint32_t kRandomFloat = 0x0C10AA1C;        // rand_float_abs(): 0..1
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;    // hud_draw_sprite_alpha(asset, x, y, scale x, scale y, z, alpha)
+constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, scale x, scale y, z, alpha)
 
 constexpr uint32_t kSprite = 17866;
 constexpr int32_t kSteps = 20;
-constexpr uint32_t kFrameBytes = 44 + 36;            // saved registers and the locals
+constexpr uint32_t kFrameBytes = 44 + 36;  // saved registers and the locals
 
 constexpr float kLineStateA = 1.0f, kLineStateB = 640.0f;
 constexpr float kXRange = 320.0f, kXOrigin = -160.0f;
 constexpr float kYRange = 240.0f, kYOrigin = -120.0f;
-constexpr float kDepth = 0x1.00e6aep-9f;             // 0.00196 (the game's value)
-constexpr float kAlphaPerStep = 0x1.eb851ep-7f;      // 0.015
-constexpr float kFinalAlpha = 0x1.333332p-2f;        // 0.3 (the game's value)
+constexpr float kDepth = 0x1.00e6aep-9f;  // 0.00196 (the game's value)
+constexpr float kAlphaPerStep = 0x1.eb851ep-7f;  // 0.015
+constexpr float kFinalAlpha = 0x1.333332p-2f;  // 0.3 (the game's value)
 constexpr float kNarrow = 0.75f;
 
 // The factors of one step: the offsets of the four copies and their scales.
-constexpr int32_t kRowX = 8, kRowY = 6;              // offsets per step
+constexpr int32_t kRowX = 8, kRowY = 6;  // offsets per step
 constexpr float kFirstXShift = 32.0f, kFirstYShift = 24.0f;
 constexpr float kSecondXShift = 40.0f;
 constexpr float kThirdXShift = 600.0f;

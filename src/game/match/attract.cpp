@@ -46,11 +46,11 @@ constexpr uint32_t kResultsPointer = 0x0C2DCF20;  // u32: source of the index ta
 constexpr uint32_t kResultsSource = 0x0C2DCF24;
 
 constexpr uint32_t kScreenFadeStart = 0x0C08F6A6;   // screen_fade_start(flags, frames)
-constexpr uint32_t kThunk122cc0 = 0x0C0E9070;     // util_thunk_122cc0()
+constexpr uint32_t kThunk122cc0 = 0x0C0E9070;     // sprite_layer_clear_flags_all_thunk()
 constexpr uint32_t kFlushDirty = 0x0C114502;      // gfx_flush_dirty_state()
-constexpr uint32_t kGetEngineWord = 0x0C1230DA;   // engine_word_0c1aa854_get()
-constexpr uint32_t kSetEngineWord = 0x0C1230E0;   // engine_word_0c1aa854_set(value)
-constexpr uint32_t kNoop116c44 = 0x0C116C44;      // util_noop_0c116c44(a, b, c)
+constexpr uint32_t kGetEngineWord = 0x0C1230DA;   // asset_wait_mode_get()
+constexpr uint32_t kSetEngineWord = 0x0C1230E0;   // asset_wait_mode_set(value)
+constexpr uint32_t kNoop116c44 = 0x0C116C44;      // scene_fade_hook_noop(a, b, c)
 constexpr uint32_t kSaveRecover = 0x0C076A24;     // save_recover_block()
 constexpr uint32_t kFrameUpdate = 0x0C096F1C;     // match_setup()
 constexpr uint32_t kDispatchState = 0x0C0975EC;   // match_dispatch_state()
@@ -115,7 +115,7 @@ void attract_step(ContextPointer context) {
     constexpr int16_t kInterruptScene = 7, kScene1 = 1, kScene2 = 2, kScene6 = 6;
     constexpr uint8_t kDemoSaved = 5;
     constexpr int32_t kDemoHoldFrames = 1800, kInterruptFrames = 34;
-    constexpr uint32_t kNoop0a83fa = 0x0C0A83FA;       // util_noop_0c0a83fa()
+    constexpr uint32_t kNoop0a83fa = 0x0C0A83FA;       // match_step_dispatch_hook_noop()
     constexpr uint32_t kCheckButtons = 0x0C0A8462;     // match_check_side_buttons(): 1 if a side pressed
     constexpr uint32_t kHandlePressed = 0x0C0A83FE;    // sub_0c0a83fe(): runs 0C0CD2C0 for each pressed side
     {
@@ -268,18 +268,13 @@ void scene_1_step(ContextPointer context) {
         const int32_t second = scene_state(context).frames();
         if (second < 30 && second >= 15) call_game(kFlushDirty);
         switch (scene_state(context).frames()) {
-        case 60:
-            call_game(kScreenFadeStart, 272, 30);
-            break;
-        case 30:
-            call_game(kThunk122cc0);
-            call_game(kScreenFadeStart, 17, 15);
-            break;
-        case 15:
-            call_game(kScreenFadeStart, 18, 15);
-            break;
-        default:
-            break;
+            case 60: call_game(kScreenFadeStart, 272, 30); break;
+            case 30:
+                call_game(kThunk122cc0);
+                call_game(kScreenFadeStart, 17, 15);
+                break;
+            case 15: call_game(kScreenFadeStart, 18, 15); break;
+            default: break;
         }
         const uint32_t frames = scene_state(context).address() + SceneState::kFrames;
         const int32_t left = load<int32_t>(frames);
@@ -308,7 +303,7 @@ void scene_1_step(ContextPointer context) {
 // gets 130 frames and the attract counter 0C25B758 is incremented.
 void scene_0_opening(ContextPointer context) {
     constexpr uint32_t kResetVars = 0x0C11904C;        // match_reset_vars(clear)
-    constexpr uint32_t kNoopFlag = 0x0C116BB0;         // util_noop_0c116bb0(&flag)
+    constexpr uint32_t kNoopFlag = 0x0C116BB0;         // match_scene_step_hook_noop(&flag)
     constexpr uint32_t kSoundReset = 0x0C115F9A;       // snd_cmd_reset_main()
     constexpr uint32_t kMessagePair = 0x0C09A99C;      // hud_show_player_banner_pair()
     constexpr uint32_t kCheckPosition = 0x0C093D24;    // match_check_pos_cond()
@@ -326,46 +321,45 @@ void scene_0_opening(ContextPointer context) {
     call_game(kResetVars, 0);
     call_game(kNoopFlag, flag);
     switch (scene_state(context).frames()) {
-    case 120: {
-        const uint32_t engineWord = call_game<uint32_t>(kGetEngineWord);
-        call_game(kSetEngineWord, kEngineWordQuiet);
-        call_game(kAssignChannel, 507, 10, 32);
-        call_game(kThunk122cc0);
-        reset_slot_positions();
-        call_game(kAssetUpdate, 0);
-        call_game(kScreenFadeStart, 16, 1);
-        call_game(kSetEngineWord, engineWord);
-        break;
-    }
-    case 119:
-        call_game(kPickPair, frame[8], frame[12]);
-        call_game(kSetSlotValue, 0, static_cast<int32_t>(load<int8_t>(frame[8])));
-        call_game(kSetSlotValue, 1, static_cast<int32_t>(load<int8_t>(frame[12])));
-        call_game(kSlotPair, 0);
-        call_game(kSlotPair, 1);
-        break;
-    case 118: {
-        const uint32_t engineWord = call_game<uint32_t>(kGetEngineWord);
-        call_game(kSetEngineWord, kEngineWordQuiet);
-        call_game(kSoundReset);
-        call_game(kFrameUpdate);
-        call_game(kMessagePair);
-        call_game(kCheckPosition);
-        call_game(kSetEngineWord, engineWord);
-        break;
-    }
-    case 60: {
-        const auto width = [](uint32_t size) { return static_cast<int32_t>(load<uint8_t>(size + 4)); };
-        const auto height = [](uint32_t size) { return static_cast<int32_t>(load<uint8_t>(size + 5)); };
-        call_game(kSpriteAlloc, kLayer, half(kAreaWidth - width(kSizeB)) + kOffsetB,
-                  half(kAreaHeight - height(kSizeA)) - height(kSizeB), kSpriteB);
-        call_game(kSpriteAlloc, kLayer, half(kAreaWidth - width(kSizeA)), half(kAreaHeight - height(kSizeA)),
-                  kSpriteA);
-        call_game(kScreenFadeStart, 273, 45);
-        break;
-    }
-    default:
-        break;
+        case 120: {
+            const uint32_t engineWord = call_game<uint32_t>(kGetEngineWord);
+            call_game(kSetEngineWord, kEngineWordQuiet);
+            call_game(kAssignChannel, 507, 10, 32);
+            call_game(kThunk122cc0);
+            reset_slot_positions();
+            call_game(kAssetUpdate, 0);
+            call_game(kScreenFadeStart, 16, 1);
+            call_game(kSetEngineWord, engineWord);
+            break;
+        }
+        case 119:
+            call_game(kPickPair, frame[8], frame[12]);
+            call_game(kSetSlotValue, 0, static_cast<int32_t>(load<int8_t>(frame[8])));
+            call_game(kSetSlotValue, 1, static_cast<int32_t>(load<int8_t>(frame[12])));
+            call_game(kSlotPair, 0);
+            call_game(kSlotPair, 1);
+            break;
+        case 118: {
+            const uint32_t engineWord = call_game<uint32_t>(kGetEngineWord);
+            call_game(kSetEngineWord, kEngineWordQuiet);
+            call_game(kSoundReset);
+            call_game(kFrameUpdate);
+            call_game(kMessagePair);
+            call_game(kCheckPosition);
+            call_game(kSetEngineWord, engineWord);
+            break;
+        }
+        case 60: {
+            const auto width = [](uint32_t size) { return static_cast<int32_t>(load<uint8_t>(size + 4)); };
+            const auto height = [](uint32_t size) { return static_cast<int32_t>(load<uint8_t>(size + 5)); };
+            call_game(kSpriteAlloc, kLayer, half(kAreaWidth - width(kSizeB)) + kOffsetB,
+                      half(kAreaHeight - height(kSizeA)) - height(kSizeB), kSpriteB);
+            call_game(kSpriteAlloc, kLayer, half(kAreaWidth - width(kSizeA)), half(kAreaHeight - height(kSizeA)),
+                      kSpriteA);
+            call_game(kScreenFadeStart, 273, 45);
+            break;
+        }
+        default: break;
     }
     if (load<uint32_t>(flag) == 1) return;
     const uint32_t frames = scene_state(context).address() + SceneState::kFrames;
@@ -391,7 +385,7 @@ void scene_6_title(ContextPointer context) {
     constexpr int32_t kFadeFrames = 30;
     constexpr uint32_t kHidePanel = 0x0C0A5E44;        // hud_place_panel_four_cells()
     constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(sprite, x, y, w, h, z, alpha)
-    constexpr uint32_t kPlaySoundEffectB = 0x0C116052; // snd_play_se_b(effect)
+    constexpr uint32_t kPlaySoundEffectB = 0x0C116052; // snd_play_se_command_3(effect)
     constexpr uint32_t kPlayTrack = 0x0C115FE4;        // snd_play_track(track)
     constexpr uint32_t kSetFov = 0x0C11476A;           // camera_set_fov(mode)
     constexpr uint32_t kHudReset = 0x0C09A9AA;         // hud_reset_banners()
@@ -408,27 +402,24 @@ void scene_6_title(ContextPointer context) {
         if (scene_state(context).frames() >= kFlushFrom) call_game(kFlushDirty);
         if (scene_state(context).frames() >= kEventBase) {
             switch (scene_state(context).frames() - kEventBase) {
-            case 16: {
-                const uint32_t engineWord = call_game<uint32_t>(kGetEngineWord);
-                call_game(kSetEngineWord, kEngineWordQuiet);
-                call_game(kScreenFadeReset);
-                reset_slot_positions();
-                call_game(kAssetUpdate, kGroup);
-                call_game(kSetEngineWord, engineWord);
-                break;
-            }
-            case 8:
-                if (load<uint8_t>(kSavedScene) == kDemoScene) {
-                    call_game(kScreenFadeStart, 1, 60);
-                } else {
-                    call_game(kScreenFadeStart, 3, 30);
+                case 16: {
+                    const uint32_t engineWord = call_game<uint32_t>(kGetEngineWord);
+                    call_game(kSetEngineWord, kEngineWordQuiet);
+                    call_game(kScreenFadeReset);
+                    reset_slot_positions();
+                    call_game(kAssetUpdate, kGroup);
+                    call_game(kSetEngineWord, engineWord);
+                    break;
                 }
-                break;
-            case 3:
-                call_game(kHidePanel);
-                break;
-            default:
-                break;
+                case 8:
+                    if (load<uint8_t>(kSavedScene) == kDemoScene) {
+                        call_game(kScreenFadeStart, 1, 60);
+                    } else {
+                        call_game(kScreenFadeStart, 3, 30);
+                    }
+                    break;
+                case 3: call_game(kHidePanel); break;
+                default: break;
             }
         } else {
             call_game(kScoreRow);
@@ -476,8 +467,8 @@ void scene_6_title(ContextPointer context) {
 // the scene. The flag is a local that only the empty stub 0C116BB0 gets to
 // see, so it stays 0; it is read back from the frame all the same.
 void scene_8_lineup(ContextPointer context) {
-    constexpr uint32_t kNoopFlag = 0x0C116BB0;         // util_noop_0c116bb0(&flag)
-    constexpr uint32_t kNoopSlots = 0x0C116BE4;        // util_noop_0c116be4(a, b, c, d, e (on the stack))
+    constexpr uint32_t kNoopFlag = 0x0C116BB0;         // match_scene_step_hook_noop(&flag)
+    constexpr uint32_t kNoopSlots = 0x0C116BE4;        // hud_panel_slots_hook_noop(a, b, c, d, e (on the stack))
     constexpr uint32_t kLayerHandler = 0x0C122ED0;     // sprite_layer_set_handler(layer, handler)
     constexpr uint32_t kLayer = 5, kGroupFirst = 23, kGroupAgain = 14;
     GuestFrame frame(16);    // pr and 12 bytes of locals: the flag at +0, the pair at +4 and +8
@@ -485,33 +476,32 @@ void scene_8_lineup(ContextPointer context) {
     store<uint32_t>(flag, 0);
     call_game(kNoopFlag, flag);
     switch (scene_state(context).frames()) {
-    case 16: {
-        {
-            GuestFrame stackArgument(4);
-            store<uint32_t>(stackArgument[0], 1);
-            call_game(kNoopSlots, 0, 8, 31, 20);
+        case 16: {
+            {
+                GuestFrame stackArgument(4);
+                store<uint32_t>(stackArgument[0], 1);
+                call_game(kNoopSlots, 0, 8, 31, 20);
+            }
+            call_game(kSlotPosition, 2, 0, 0);
+            call_game(kSlotPosition, 3, 0, 0);
+            break;
         }
-        call_game(kSlotPosition, 2, 0, 0);
-        call_game(kSlotPosition, 3, 0, 0);
-        break;
-    }
-    case 15:
-        call_game(kPickPair, frame[4], frame[8]);
-        call_game(kSetSlotValue, 0, static_cast<int32_t>(load<int8_t>(frame[4])));
-        call_game(kSetSlotValue, 1, static_cast<int32_t>(load<int8_t>(frame[8])));
-        if (load<uint32_t>(kResultsBuilt) == 0) {
-            call_game(kLayerHandler, kLayer, 2);
-            call_game(kAssetUpdate, kGroupFirst);
-            call_game(kLayerHandler, kLayer, 0);
-        } else {
-            call_game(kAssetUpdate, kGroupAgain);
-        }
-        break;
-    case 14:
-        if (load<uint32_t>(flag) == 0) call_game(kSlotPair, 0);
-        break;
-    default:
-        break;
+        case 15:
+            call_game(kPickPair, frame[4], frame[8]);
+            call_game(kSetSlotValue, 0, static_cast<int32_t>(load<int8_t>(frame[4])));
+            call_game(kSetSlotValue, 1, static_cast<int32_t>(load<int8_t>(frame[8])));
+            if (load<uint32_t>(kResultsBuilt) == 0) {
+                call_game(kLayerHandler, kLayer, 2);
+                call_game(kAssetUpdate, kGroupFirst);
+                call_game(kLayerHandler, kLayer, 0);
+            } else {
+                call_game(kAssetUpdate, kGroupAgain);
+            }
+            break;
+        case 14:
+            if (load<uint32_t>(flag) == 0) call_game(kSlotPair, 0);
+            break;
+        default: break;
     }
     if (load<uint32_t>(flag) == 1) return;
     const uint32_t frames = scene_state(context).address() + SceneState::kFrames;
@@ -549,24 +539,21 @@ void scene_10_results(ContextPointer context) {
 
     if (load<uint32_t>(kResultsBuilt) != 0) {
         switch (scene_state(context).frames()) {
-        case kEventReset:
-            call_game(kScreenFadeReset);
-            call_game(kScreenFadeStart, 18, 128);
-            break;
-        case kEventFlagged:
-            if (load<uint8_t>(load<uint32_t>(context.address + 36) + 2) == kFlaggedCode) {
-                store<uint32_t>(kEventWord, kEventValue);
-            }
-            break;
-        case kEventSet:
-            store<uint32_t>(kEventWord, kEventValue);
-            break;
-        case kEventClear:
-            store<uint32_t>(kEventWord, 0);
-            call_game(kScreenFadeStart, 20, 64);
-            break;
-        default:
-            break;
+            case kEventReset:
+                call_game(kScreenFadeReset);
+                call_game(kScreenFadeStart, 18, 128);
+                break;
+            case kEventFlagged:
+                if (load<uint8_t>(load<uint32_t>(context.address + 36) + 2) == kFlaggedCode) {
+                    store<uint32_t>(kEventWord, kEventValue);
+                }
+                break;
+            case kEventSet: store<uint32_t>(kEventWord, kEventValue); break;
+            case kEventClear:
+                store<uint32_t>(kEventWord, 0);
+                call_game(kScreenFadeStart, 20, 64);
+                break;
+            default: break;
         }
     }
     if (load<uint16_t>(kDemoFrame) > 0) call_game(kScoreRow);

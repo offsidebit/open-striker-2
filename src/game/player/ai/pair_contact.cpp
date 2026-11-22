@@ -34,7 +34,6 @@ constexpr uint32_t kObjectReachPoints = 48;           // 12-byte points (x, y, z
 constexpr uint32_t kReachPointSize = 12;
 constexpr uint32_t kReachPointY = 4;
 
-
 constexpr uint32_t kCandidateHeight = 24;             // float of the candidate record: height offset of the contact
 
 constexpr uint8_t kKindLowFirst = 77, kKindLowLast = 79;
@@ -51,7 +50,6 @@ constexpr float kLowKindHeight = 0x1.6CCCCCp+1f;      // 2.8499999 (0x40366666)
 constexpr float kWindow = 0x1.333332p-2f;             // 0.29999998 (0x3E999999)
 constexpr float kWideWindow = 0x1.333332p-1f;         // 0.59999996 (0x3F199999)
 constexpr float kNarrowWindow = 0x1.333332p-3f;       // 0.14999999 (0x3E199999)
-
 
 constexpr uint32_t kTimeLeft = 0x0C0682A0;            // ai_time_left_for_entry(player, entry, now) -> frames
 constexpr uint32_t kPairPositions = 0x0C068FF4;       // player_pair_positions(first, second, &firstOut, &secondOut)
@@ -97,49 +95,49 @@ constexpr uint32_t kPlanSteps = 8;                    // word
 constexpr uint32_t kPlanOwnShare = 0x14;              // float
 constexpr uint32_t kPlanOptionShare = 0x24;           // float
 
-constexpr uint32_t kTrackSample = 0x0C071D50;         // match_track_sample_at(world, steps, &x, &y, [&z]) -> 0 without
-constexpr uint32_t kTypeRangeFlag = 0x0C067F9C;       // ai_type_range_flag(player) -> 1 when in range for its kind
-constexpr uint32_t kSideRelation = 0x0C067A48;        // ai_side_relation_check(stateRecord, player) -> 1/0
-constexpr uint32_t kMessageInRange = 0x0C067B0E;      // ai_message_in_range(stateRecord, player, point, option) -> 1/0
-constexpr uint32_t kCopyToCandidate = 0x0C065820;     // vec3_copy_to_0x1c(candidate, point)
-constexpr uint32_t kPlanPairContact = 0x0C0662C6;     // ai_plan_pair_contact below
+constexpr uint32_t kTrackSample = 0x0C071D50;  // match_track_sample_at(world, steps, &x, &y, [&z]) -> 0 without
+constexpr uint32_t kTypeRangeFlag = 0x0C067F9C;  // ai_type_range_flag(player) -> 1 when in range for its kind
+constexpr uint32_t kSideRelation = 0x0C067A48;  // ai_side_relation_check(stateRecord, player) -> 1/0
+constexpr uint32_t kMessageInRange = 0x0C067B0E;  // ai_message_in_range(stateRecord, player, point, option) -> 1/0
+constexpr uint32_t kCopyToCandidate = 0x0C065820;  // vec3_copy_to_0x1c(candidate, point)
+constexpr uint32_t kPlanPairContact = 0x0C0662C6;  // ai_plan_pair_contact below
 
-constexpr uint32_t kContextState = 8;                 // word: match state record
-constexpr uint32_t kContextTeams = 76;                // team record per team slot
-constexpr uint32_t kContextPlayers = 196;             // player record per index
-constexpr uint32_t kStateHolder = 224;                // word: an index into the player array, -2 for none
-constexpr uint32_t kStateClock = 228;                 // word: match clock compared with the candidate's time
-constexpr uint32_t kWorldLastTouch = 14496;           // word: copied into the AI state record
-constexpr uint32_t kTeamDirection = 76;               // float: the team's playing direction along x
+constexpr uint32_t kContextState = 8;  // word: match state record
+constexpr uint32_t kContextTeams = 76;  // team record per team slot
+constexpr uint32_t kContextPlayers = 196;  // player record per index
+constexpr uint32_t kStateHolder = 224;  // word: an index into the player array, -2 for none
+constexpr uint32_t kStateClock = 228;  // word: match clock compared with the candidate's time
+constexpr uint32_t kWorldLastTouch = 14496;  // word: copied into the AI state record
+constexpr uint32_t kTeamDirection = 76;  // float: the team's playing direction along x
 
-constexpr uint32_t kPlayerTeamSlot = 14;              // s8: index into the context's team records
-constexpr uint32_t kAiExclusive = 122;                // s8 of the AI record
-constexpr uint32_t kAiStateRecord = 628;              // the AI state record inside the AI record:
-constexpr uint32_t kRecordEntry = 0;                  //   word: its entry (u8 mode at +16, id word at +0)
-constexpr uint32_t kRecordLastTouch = 108;            //   word: last touch seen
-constexpr uint32_t kRecordActive = 113;               //   s8: 1 while active
-constexpr uint32_t kEntryMode = 16;                   // u8 of the state record's entry
+constexpr uint32_t kPlayerTeamSlot = 14;  // s8: index into the context's team records
+constexpr uint32_t kAiExclusive = 122;  // s8 of the AI record
+constexpr uint32_t kAiStateRecord = 628;  // the AI state record inside the AI record:
+constexpr uint32_t kRecordEntry = 0;  //   word: its entry (u8 mode at +16, id word at +0)
+constexpr uint32_t kRecordLastTouch = 108;  //   word: last touch seen
+constexpr uint32_t kRecordActive = 113;  //   s8: 1 while active
+constexpr uint32_t kEntryMode = 16;  // u8 of the state record's entry
 
-constexpr uint32_t kCandidateUsable = 4;              // u8: cleared when the option cannot be used
-constexpr uint32_t kCandidateOffsetX = 40, kCandidateOffsetZ = 44;   // floats: track point minus turned reach point
-constexpr uint32_t kCandidateLead = 48;               // word: candidate time minus match clock
+constexpr uint32_t kCandidateUsable = 4;  // u8: cleared when the option cannot be used
+constexpr uint32_t kCandidateOffsetX = 40, kCandidateOffsetZ = 44;  // floats: track point minus turned reach point
+constexpr uint32_t kCandidateLead = 48;  // word: candidate time minus match clock
 
 constexpr uint8_t kEntryModeExclusive = 2;
-constexpr uint8_t kObjectClassExclusive = 5;          // with entry mode 2 and the AI's +122 set: option excluded
+constexpr uint8_t kObjectClassExclusive = 5;  // with entry mode 2 and the AI's +122 set: option excluded
 constexpr uint8_t kObjectClassHolder = 4;
 constexpr int32_t kNoHolder = -2;
-constexpr int32_t kRolePairA = 16, kRolePairB = 12;   // the pair numbers ai_entry_type_eligible accepts
+constexpr int32_t kRolePairA = 16, kRolePairB = 12;  // the pair numbers ai_entry_type_eligible accepts
 constexpr int32_t kLeadLimit = 2;
 constexpr int32_t kHolderIds[] = {275, 897, 898, 899, 276, 277, 278};
-constexpr float kAheadLimit = 47.375f;                // 0x423D8000
+constexpr float kAheadLimit = 47.375f;  // 0x423D8000
 
 // Locals of the original frame, which the callees see.
-constexpr uint32_t kLocalOwnIndex = 0;                 // s16 object index, later the flags word
+constexpr uint32_t kLocalOwnIndex = 0;  // s16 object index, later the flags word
 constexpr uint32_t kLocalFlags = 0;
-constexpr uint32_t kLocalOwnReach = 4;                 // float, from player_pair_positions
+constexpr uint32_t kLocalOwnReach = 4;  // float, from player_pair_positions
 constexpr uint32_t kLocalEntry = 8;
 constexpr uint32_t kLocalTotalCover = 12;
-constexpr uint32_t kLocalOptionReach = 16;             // float, from player_pair_positions
+constexpr uint32_t kLocalOptionReach = 16;  // float, from player_pair_positions
 constexpr uint32_t kLocalStepLength = 20;
 constexpr uint32_t kLocalDistance = 24;
 constexpr uint32_t kLocalFrames = 28;
@@ -147,15 +145,15 @@ constexpr uint32_t kLocalPairNumber = 32;
 constexpr uint32_t kLocalOptionCover = 36;
 constexpr uint32_t kLocalOwnCover = 40;
 constexpr uint32_t kLocalTimeLeft = 44;
-constexpr uint32_t kLocalVector = 48;                  // three floats
-constexpr uint32_t kLocalPoint = 52;                   // three floats (overlapping the vector)
-constexpr uint32_t kLocalPlan = 64;                    // the plan record
+constexpr uint32_t kLocalVector = 48;  // three floats
+constexpr uint32_t kLocalPoint = 52;  // three floats (overlapping the vector)
+constexpr uint32_t kLocalPlan = 64;  // the plan record
 
 constexpr int32_t kObjectIndexLimit = 928;
 constexpr uint8_t kObjectModeFixed = 2;
 constexpr uint32_t kFlagMirror = 2;
-constexpr float kDefaultFrameRate = 0x1.999998p-4f;   // 0.099999994 (0x3DCCCCCC)
-constexpr float kTinyLength = 0x1.AD7F28p-24f;        // 1e-7 (0x33D6BF94): squared lengths below count as zero
+constexpr float kDefaultFrameRate = 0x1.999998p-4f;  // 0.099999994 (0x3DCCCCCC)
+constexpr float kTinyLength = 0x1.AD7F28p-24f;  // 1e-7 (0x33D6BF94): squared lengths below count as zero
 
 float reach_height(uint32_t object, uint32_t index) {
     return load<float>(object + kObjectReachPoints + kReachPointSize * index + kReachPointY);
@@ -195,8 +193,8 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
     const float frameRate = load<float>(player + kPlayerFrameRate);
     const float step = frameRate == 0.0f ? kDefaultFrameRate : frameRate;
 
-    const float timeLeft = call_game<float>(kTimeLeft, player, load<uint32_t>(savedEntry),
-                                            load<float>(player + kPlayerFrame));
+    const float timeLeft =
+        call_game<float>(kTimeLeft, player, load<uint32_t>(savedEntry), load<float>(player + kPlayerFrame));
     const int32_t optionSteps = call_game<int32_t>(
         kRatioRoundUp, load<float>(object + kObjectContactFrame) - load<float>(option + kOptionStart),
         load<float>(option + kOptionRate));
@@ -209,9 +207,9 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
     }
     {
         PushedWords pushed{track + kPointZ};
-        const int32_t sampled = call_game<int32_t>(kTrackSample, load<uint32_t>(ctx + kContextWorld),
-                                                   static_cast<int32_t>(op_ftrc(steps)), track + kPointX,
-                                                   track + kPointY);
+        const int32_t sampled =
+            call_game<int32_t>(kTrackSample, load<uint32_t>(ctx + kContextWorld), static_cast<int32_t>(op_ftrc(steps)),
+                               track + kPointX, track + kPointY);
         if (sampled == 0) {
             store<uint8_t>(candidate + kCandidateUsable, 0);
             return 9;
@@ -259,8 +257,7 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
                 store<int32_t>(candidate + kCandidateLead, lead);
                 if (lead > kLeadLimit || (load<int8_t>(object + kObjectFlags) & 1) != 1) result = 0;
             } else {
-                const uint32_t holderPlayer =
-                    load<uint32_t>(ctx + kContextPlayers + 4 * static_cast<uint32_t>(holder));
+                const uint32_t holderPlayer = load<uint32_t>(ctx + kContextPlayers + 4 * static_cast<uint32_t>(holder));
                 const uint32_t holderRecord = load<uint32_t>(holderPlayer + kPlayerAi) + kAiStateRecord;
                 if (load<int8_t>(holderRecord + kRecordActive) == 1) {
                     const int32_t id = load<int32_t>(load<uint32_t>(holderRecord + kRecordEntry));
@@ -366,8 +363,8 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
     {
         PushedWords pushed{candidate};
         const uint32_t pairNumberSaved = load<uint32_t>(frame[kLocalPairNumber]);
-        const int32_t heightOk = call_game<int32_t>(kContactHeightOk, player, optionObject, ownObject,
-                                                    pairNumberSaved, load<float>(target + kPointY));
+        const int32_t heightOk = call_game<int32_t>(kContactHeightOk, player, optionObject, ownObject, pairNumberSaved,
+                                                    load<float>(target + kPointY));
         if (heightOk == 0) return 5;
     }
 
@@ -459,9 +456,9 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
         const float steps = static_cast<float>(call_game<int32_t>(kRatioRoundUp, contactTime, step));
         const float scaled = load<float>(frame[kLocalTotalCover]) * steps;
         totalSteps = op_ftrc(steps);
-        store<float>(plan + kPlanOwnShare, scaled == 0.0f ? 0.0f
-                                                          : (load<float>(frame[kLocalOwnCover]) *
-                                                             load<float>(frame[kLocalDistance])) / scaled);
+        store<float>(
+            plan + kPlanOwnShare,
+            scaled == 0.0f ? 0.0f : (load<float>(frame[kLocalOwnCover]) * load<float>(frame[kLocalDistance])) / scaled);
     } else {
         store<float>(plan + kPlanOwnShare, 0.0f);
     }
@@ -472,9 +469,10 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
         const float steps = static_cast<float>(wholeSteps);
         const float scaled = load<float>(frame[kLocalTotalCover]) * steps;
         const uint32_t whole = op_ftrc(steps);
-        store<float>(plan + kPlanOptionShare, scaled == 0.0f ? 0.0f
-                                                             : (load<float>(frame[kLocalOptionCover]) *
-                                                                load<float>(frame[kLocalDistance])) / scaled);
+        store<float>(plan + kPlanOptionShare,
+                     scaled == 0.0f
+                         ? 0.0f
+                         : (load<float>(frame[kLocalOptionCover]) * load<float>(frame[kLocalDistance])) / scaled);
         store<uint32_t>(plan + kPlanSteps, load<uint32_t>(plan + kPlanSteps) + whole);
     }
     return call_game<int32_t>(kPairContactTest, player, plan, candidate);
@@ -505,7 +503,7 @@ int32_t ai_contact_height_ok(uint32_t player, uint32_t object, uint32_t other, u
         const uint32_t reachIndex = static_cast<uint32_t>(load<int8_t>(player + kPlayerReachIndex));
         float offset = height - reach_height(object, reachIndex);
         const uint8_t kind = load<uint8_t>(object + kObjectKind);
-        bool withinPlainWindow = true;   // the closing test: |offset| within 0.3
+        bool withinPlainWindow = true;  // the closing test: |offset| within 0.3
         if (kind == kKindRising) {
             const int32_t id = load<int32_t>(object + kObjectId);
             if (id >= kRisingFirstId && id <= kRisingLastId) {

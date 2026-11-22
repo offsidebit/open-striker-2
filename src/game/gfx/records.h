@@ -142,8 +142,8 @@ public:
     void set_flags(uint32_t v) const { store<uint32_t>(at(0), v); }
     void set_palette_format(uint32_t v) const { store<uint32_t>(at(4), v); }
     int32_t palette_format() const { return load<int32_t>(at(4)); }              // as the PVR's PAL_RAM_CTRL
-    uint32_t default_table() const { return load<uint32_t>(at(8)); }             // argument of the default-state apply
-    uint32_t packed_colour() const { return load<uint32_t>(at(24)); }            // 0x00RRGGBB; also the fog colour
+    uint32_t default_table() const { return load<uint32_t>(at(8)); }  // argument of the default-state apply
+    uint32_t packed_colour() const { return load<uint32_t>(at(24)); }  // 0x00RRGGBB; also the fog colour
     void set_packed_colour(uint32_t v) const { store<uint32_t>(at(24), v); }
     float red() const { return load<float>(at(28)); }
     float green() const { return load<float>(at(32)); }
@@ -164,7 +164,7 @@ public:
     float mask_colour_third() const { return load<float>(at(104)); }
     float mask_colour_second() const { return load<float>(at(108)); }
     float blend_second() const { return load<float>(at(112)); }
-    uint32_t model_matrix() const { return at(128); }   // 4x4 matrix (0C361FBC) models are drawn relative to
+    uint32_t model_matrix() const { return at(128); }  // 4x4 matrix (0C361FBC) models are drawn relative to
     void set_offset_x(float v) const { store<float>(at(84), v); }
     void set_offset_y(float v) const { store<float>(at(88), v); }
     void set_offset_z(float v) const { store<float>(at(92), v); }
@@ -190,17 +190,19 @@ public:
 class SpriteLayerRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint16_t flags() const { return load<uint16_t>(at(0)); }                  // bit 0 enabled, bit 1 positioned, bit 2 set by the layer code
+    uint16_t flags() const {
+        return load<uint16_t>(at(0));
+    }  // bit 0 enabled, bit 1 positioned, bit 2 set by the layer code
     void set_flags(uint16_t v) const { store<uint16_t>(at(0), v); }
-    uint16_t value() const { return load<uint16_t>(at(2)); }                  // small number selecting the layer's scale
+    uint16_t value() const { return load<uint16_t>(at(2)); }  // small number selecting the layer's scale
     void set_value(uint16_t v) const { store<uint16_t>(at(2), v); }
     void set_handler(uint32_t v) const { store<uint32_t>(at(20), v); }
     void set_position_x(float v) const { store<float>(at(24), v); }
     void set_position_y(float v) const { store<float>(at(28), v); }
-    void set_channel_first(int32_t v) const { store<int32_t>(at(32), v); }    // three 0..31 channel values
+    void set_channel_first(int32_t v) const { store<int32_t>(at(32), v); }  // three 0..31 channel values
     void set_channel_second(int32_t v) const { store<int32_t>(at(36), v); }
     void set_channel_third(int32_t v) const { store<int32_t>(at(40), v); }
-    void set_scaled_first(float v) const { store<float>(at(44), v); }         // the channels divided by 31
+    void set_scaled_first(float v) const { store<float>(at(44), v); }  // the channels divided by 31
     void set_scaled_second(float v) const { store<float>(at(48), v); }
     void set_scaled_third(float v) const { store<float>(at(52), v); }
 };
@@ -219,9 +221,9 @@ class SpriteLayerEntry : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
     static constexpr uint32_t kBytes = 12;
-    uint32_t layer() const { return load<uint32_t>(at(0)); }          // address of the SpriteLayerRecord
-    uint32_t sprites() const { return load<uint32_t>(at(4)); }        // address of the first SpriteRecord92 (0: none)
-    uint32_t count() const { return load<uint32_t>(at(8)); }          // number of sprite records
+    uint32_t layer() const { return load<uint32_t>(at(0)); }  // address of the SpriteLayerRecord
+    uint32_t sprites() const { return load<uint32_t>(at(4)); }  // address of the first SpriteRecord92 (0: none)
+    uint32_t count() const { return load<uint32_t>(at(8)); }  // number of sprite records
     int32_t signed_count() const { return load<int32_t>(at(8)); }
 };
 
@@ -250,7 +252,9 @@ class StripVertex : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
     static constexpr uint32_t kBytes = 32;
-    void set_parameter_word(uint32_t v) const { store<uint32_t>(at(0), v); }   // 0xE0000000, or 0xF0000000 on the last vertex
+    void set_parameter_word(uint32_t v) const {
+        store<uint32_t>(at(0), v);
+    }  // 0xE0000000, or 0xF0000000 on the last vertex
     void set_x_bits(uint32_t v) const { store<uint32_t>(at(4), v); }
     void set_y_bits(uint32_t v) const { store<uint32_t>(at(8), v); }
     void set_z_bits(uint32_t v) const { store<uint32_t>(at(12), v); }
@@ -282,7 +286,7 @@ public:
 class EffectOwner : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint32_t slots() const { return load<uint32_t>(at(12)); }   // address of the EffectSlot table
+    uint32_t slots() const { return load<uint32_t>(at(12)); }  // address of the EffectSlot table
 };
 
 // An effect record: the model number it draws.
@@ -298,11 +302,13 @@ public:
     using GuestRecord::GuestRecord;
     static constexpr uint32_t kAddress = 0x0C1AC6B4, kBytes = 176;
     int16_t dirty_word() const { return load<int16_t>(at(0)); }
-    void set_flag_0x00(uint16_t v) const { store<uint16_t>(at(0), v); }      // halfword; its entry bit is mirrored in the mask word
+    void set_flag_0x00(uint16_t v) const {
+        store<uint16_t>(at(0), v);
+    }  // halfword; its entry bit is mirrored in the mask word
     void set_flag_0x02(uint16_t v) const { store<uint16_t>(at(2), v); }
-    uint32_t vector_word(uint32_t i) const { return load<uint32_t>(at(20 + 4 * i)); }       // four words from +20
+    uint32_t vector_word(uint32_t i) const { return load<uint32_t>(at(20 + 4 * i)); }  // four words from +20
     void set_vector_word(uint32_t i, uint32_t v) const { store<uint32_t>(at(20 + 4 * i), v); }
-    uint32_t values_address() const { return at(64); }   // a float triple, set by gfx_store_entry
+    uint32_t values_address() const { return at(64); }  // a float triple, set by gfx_store_entry
 };
 
 // --- Graphics state blocks (gfx_state.cpp) ---------------------------------------------------------------
@@ -313,14 +319,14 @@ public:
     using GuestRecord::GuestRecord;
     static constexpr uint32_t kAddress = 0x0C1AC028;
     void set_size(int32_t v) const { store<int32_t>(at(0), v); }
-    uint32_t change_flags() const { return load<uint32_t>(at(4)); }             // bit 4: latency changed
+    uint32_t change_flags() const { return load<uint32_t>(at(4)); }  // bit 4: latency changed
     void set_change_flags(uint32_t v) const { store<uint32_t>(at(4), v); }
-    void set_sub_block(uint32_t v) const { store<uint32_t>(at(8), v); }     // address of the pointer pair at +96
+    void set_sub_block(uint32_t v) const { store<uint32_t>(at(8), v); }  // address of the pointer pair at +96
     void set_word_0x0c(int32_t v) const { store<int32_t>(at(12), v); }
     void set_width(int32_t v) const { store<int32_t>(at(16), v); }
     void set_word_0x14(uint32_t v) const { store<uint32_t>(at(20), v); }
     void set_word_0x18(uint32_t v) const { store<uint32_t>(at(24), v); }
-    void set_pointer(uint32_t v) const { store<uint32_t>(at(28), v); }      // also set by gfx_set_ctx_ptr
+    void set_pointer(uint32_t v) const { store<uint32_t>(at(28), v); }  // also set by gfx_set_ctx_ptr
     void set_buffer(uint32_t v) const { store<uint32_t>(at(32), v); }
     void set_uncached_address(uint32_t v) const { store<uint32_t>(at(36), v); }
     void set_buffer_size(uint32_t v) const { store<uint32_t>(at(40), v); }
@@ -329,8 +335,10 @@ public:
     void set_float_0x34(float v) const { store<float>(at(52), v); }
     void set_float_0x38(float v) const { store<float>(at(56), v); }
     void set_float_0x3c(float v) const { store<float>(at(60), v); }
-    void set_latency(uint32_t v) const { store<uint32_t>(at(92), v); }    // pending latency model
-    uint32_t configuration_pending() const { return load<uint32_t>(at(112)); }   // 1: settings are stored for the later Kamui init
+    void set_latency(uint32_t v) const { store<uint32_t>(at(92), v); }  // pending latency model
+    uint32_t configuration_pending() const {
+        return load<uint32_t>(at(112));
+    }  // 1: settings are stored for the later Kamui init
     uint32_t sub_block_address() const { return at(96); }
     void set_sub_pointer_first(uint32_t v) const { store<uint32_t>(at(96), v); }
     void set_sub_pointer_second(uint32_t v) const { store<uint32_t>(at(100), v); }
@@ -349,7 +357,7 @@ public:
     void set_word_0x08(uint32_t v) const { store<uint32_t>(at(8), v); }
     void set_word_0x04(uint32_t v) const { store<uint32_t>(at(4), v); }
     void set_word_0x10(int32_t v) const { store<int32_t>(at(16), v); }
-    void set_packed_control(uint32_t v) const { store<uint32_t>(at(12), v); }   // packed by gfx_pack_control_word
+    void set_packed_control(uint32_t v) const { store<uint32_t>(at(12), v); }  // packed by gfx_pack_control_word
     void set_control_argument(uint32_t v) const { store<uint32_t>(at(20), v); }
 };
 
@@ -397,16 +405,16 @@ public:
     uint32_t word_0x2c() const { return load<uint32_t>(at(44)); }
     void set_first_index(uint32_t v) const { store<uint32_t>(at(0), v); }
     void set_second_index(uint32_t v) const { store<uint32_t>(at(4), v); }
-    void set_first_entry(uint32_t v) const { store<uint32_t>(at(8), v); }     // cached entry pointer
-    void set_second_entry(uint32_t v) const { store<uint32_t>(at(12), v); }   // cached entry pointer
+    void set_first_entry(uint32_t v) const { store<uint32_t>(at(8), v); }  // cached entry pointer
+    void set_second_entry(uint32_t v) const { store<uint32_t>(at(12), v); }  // cached entry pointer
     void set_word_0x28(uint32_t v) const { store<uint32_t>(at(40), v); }
     void set_word_0x2c(uint32_t v) const { store<uint32_t>(at(44), v); }
-    uint32_t block_0x10() const { return at(16); }      // 22 bytes, cleared by the reset
-    uint32_t block_0x30() const { return at(48); }      // 136 bytes
-    uint32_t block_0x140() const { return at(320); }    // 88 bytes
-    uint32_t block_0x1f0() const { return at(496); }    // 88 bytes
-    uint32_t block_0x2f8() const { return at(760); }    // 280 bytes
-    uint32_t block_0x410() const { return at(1040); }   // 88 bytes
+    uint32_t block_0x10() const { return at(16); }  // 22 bytes, cleared by the reset
+    uint32_t block_0x30() const { return at(48); }  // 136 bytes
+    uint32_t block_0x140() const { return at(320); }  // 88 bytes
+    uint32_t block_0x1f0() const { return at(496); }  // 88 bytes
+    uint32_t block_0x2f8() const { return at(760); }  // 280 bytes
+    uint32_t block_0x410() const { return at(1040); }  // 88 bytes
 };
 
 // --- Font banks (text_glyphs.cpp) --------------------------------------------------------------------------
@@ -426,9 +434,9 @@ public:
 class ModelEntry : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    int32_t first_word() const { return load<int32_t>(at(0)); }       // negative: skipped by the submit path
-    uint32_t flags() const { return load<uint32_t>(at(4)); }          // bit 0 whole draw, bit 1 camera basis valid
-    uint32_t attributes() const { return load<uint32_t>(at(24)); }    // 0: nothing to draw
+    int32_t first_word() const { return load<int32_t>(at(0)); }  // negative: skipped by the submit path
+    uint32_t flags() const { return load<uint32_t>(at(4)); }  // bit 0 whole draw, bit 1 camera basis valid
+    uint32_t attributes() const { return load<uint32_t>(at(24)); }  // 0: nothing to draw
 };
 
 // The 12-byte parameter block handed to the vertex emitter.
@@ -457,11 +465,11 @@ public:
     using GuestRecord::GuestRecord;
     void set_control_word(uint32_t v) const { store<uint32_t>(at(0), v); }
     void set_word_0x04(uint32_t v) const { store<uint32_t>(at(4), v); }
-    uint32_t size_word() const { return load<uint32_t>(at(8)); }          // size codes in bits 0-2 and 3-5
+    uint32_t size_word() const { return load<uint32_t>(at(8)); }  // size codes in bits 0-2 and 3-5
     void set_size_word(uint32_t v) const { store<uint32_t>(at(8), v); }
-    uint32_t format_word() const { return load<uint32_t>(at(12)); }       // pixel format in bits 27-29
+    uint32_t format_word() const { return load<uint32_t>(at(12)); }  // pixel format in bits 27-29
     void set_format_word(uint32_t v) const { store<uint32_t>(at(12), v); }
-    void set_alpha_flag(uint16_t v) const { store<uint16_t>(at(20), v); } // 1 for the formats with alpha
+    void set_alpha_flag(uint16_t v) const { store<uint16_t>(at(20), v); }  // 1 for the formats with alpha
     void set_scale_u(float v) const { store<float>(at(24), v); }
     void set_scale_v(float v) const { store<float>(at(28), v); }
 };
@@ -470,11 +478,11 @@ public:
 class TextureEntry : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    void set_link_0x00(uint16_t v) const { store<uint16_t>(at(0), v); }   // 0xFFFF: free
+    void set_link_0x00(uint16_t v) const { store<uint16_t>(at(0), v); }  // 0xFFFF: free
     void set_byte_0x02(uint8_t v) const { store<uint8_t>(at(2), v); }
     void set_byte_0x03(uint8_t v) const { store<uint8_t>(at(3), v); }
     void set_half_0x04(uint16_t v) const { store<uint16_t>(at(4), v); }
-    void set_link_0x06(uint16_t v) const { store<uint16_t>(at(6), v); }   // 0xFFFF: free
+    void set_link_0x06(uint16_t v) const { store<uint16_t>(at(6), v); }  // 0xFFFF: free
 };
 
 // A block of consecutive 32-bit words addressed by word index.
@@ -505,10 +513,10 @@ public:
 class Model : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint32_t flags() const { return load<uint32_t>(at(24)); }                // bit 1: mirrored
-    int16_t mesh_frame() const { return load<int16_t>(at(68)); }             // index into the mesh bank
-    uint16_t animation_length() const { return load<uint16_t>(at(70)); }     // frames
-    void set_mesh_header_word(int16_t v) const { store<int16_t>(at(70), v); } // first halfword of the mesh header
+    uint32_t flags() const { return load<uint32_t>(at(24)); }  // bit 1: mirrored
+    int16_t mesh_frame() const { return load<int16_t>(at(68)); }  // index into the mesh bank
+    uint16_t animation_length() const { return load<uint16_t>(at(70)); }  // frames
+    void set_mesh_header_word(int16_t v) const { store<int16_t>(at(70), v); }  // first halfword of the mesh header
     uint16_t time_frame() const { return load<uint16_t>(at(72)); }
     uint16_t time_subframe() const { return load<uint16_t>(at(74)); }
     uint32_t channel_mask() const { return load<uint32_t>(at(84)); }
@@ -516,9 +524,11 @@ public:
     int16_t envelope_peak() const { return load<int16_t>(at(90)); }
     int16_t envelope_end() const { return load<int16_t>(at(92)); }
     float envelope_amount() const { return load<float>(at(96)); }
-    uint32_t mesh_descriptor() const { return load<uint32_t>(at(100)); }     // also the animation header pointer
+    uint32_t mesh_descriptor() const { return load<uint32_t>(at(100)); }  // also the animation header pointer
     uint32_t animation() const { return load<uint32_t>(at(100)); }
-    uint32_t envelope_channel(uint32_t index) const { return at(132 + 12 * index); }   // 12-byte channels; first float used
+    uint32_t envelope_channel(uint32_t index) const {
+        return at(132 + 12 * index);
+    }  // 12-byte channels; first float used
     uint32_t pose() const { return at(212); }
 };
 
@@ -549,10 +559,10 @@ public:
     using GuestRecord::GuestRecord;
     static constexpr uint32_t kBase = 0x0C23AACC, kBytes = 32;
     uint32_t region_base() const { return load<uint32_t>(at(0)); }
-    uint32_t list_base() const { return load<uint32_t>(at(8)); }          // object list start
+    uint32_t list_base() const { return load<uint32_t>(at(8)); }  // object list start
     uint32_t list_limit() const { return load<uint32_t>(at(12)); }
     uint32_t next_block_init() const { return load<uint32_t>(at(16)); }
-    uint32_t isp_base() const { return load<uint32_t>(at(20)); }          // ISP/parameter start
+    uint32_t isp_base() const { return load<uint32_t>(at(20)); }  // ISP/parameter start
     uint32_t isp_limit() const { return load<uint32_t>(at(24)); }
 };
 

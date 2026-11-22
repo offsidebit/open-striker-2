@@ -68,81 +68,77 @@ float ai_action_weight(uint32_t record, uint32_t action, float previous, Context
     };
 
     switch (load<uint8_t>(action + kActionKind)) {
-    case 2:
-        return scaled(rate(1));
-    case 10:
-    case 6:
-        return scaled(rate(4));
-    case 13:
-        return scaled(rate(0));
-    case 3: {
-        const uint32_t c = code();
-        return scaled(rate(c == 17 || c == 18 || c == 25 || c == 26 ? 1 : 2));
-    }
-    case 7: {
-        // While the match state's word +184 is at most 240, a team whose code matches the side record and whose
-        // flag is set gets a fixed scale.
-        if (load<int32_t>(ctx.state() + kStateCounter) <= kCounterLimit) {
-            const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeamSlot));
-            const uint32_t sideRecord = load<uint32_t>(context.address + kContextSideRecord);
-            const int32_t sideCode = load<uint8_t>(sideRecord + kSideRecordCode);
-            if (sideCode == load<int8_t>(team + kTeamCode) && load<uint32_t>(team + kTeamFlag) != 0) {
-                return scaled(kTeamFlagScale);
+        case 2: return scaled(rate(1));
+        case 10:
+        case 6: return scaled(rate(4));
+        case 13: return scaled(rate(0));
+        case 3: {
+            const uint32_t c = code();
+            return scaled(rate(c == 17 || c == 18 || c == 25 || c == 26 ? 1 : 2));
+        }
+        case 7: {
+            // While the match state's word +184 is at most 240, a team whose code matches the side record and whose
+            // flag is set gets a fixed scale.
+            if (load<int32_t>(ctx.state() + kStateCounter) <= kCounterLimit) {
+                const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeamSlot));
+                const uint32_t sideRecord = load<uint32_t>(context.address + kContextSideRecord);
+                const int32_t sideCode = load<uint8_t>(sideRecord + kSideRecordCode);
+                if (sideCode == load<int8_t>(team + kTeamCode) && load<uint32_t>(team + kTeamFlag) != 0) {
+                    return scaled(kTeamFlagScale);
+                }
             }
+            const uint32_t c = code();
+            return scaled(rate(c == 59 || c == 60 ? 4 : 5));
         }
-        const uint32_t c = code();
-        return scaled(rate(c == 59 || c == 60 ? 4 : 5));
-    }
-    case 8: {
-        const uint32_t current = load<uint32_t>(ctx.object_array() + 4 * load<uint16_t>(record + kStateActionIndex));
-        const uint8_t currentKind = load<uint8_t>(current + kActionKind);
-        if (call_game<int32_t>(kInRange, player) != 1) return base();
-        if (currentKind == 34 || currentKind == 70 || load<uint32_t>(current + kActionCode) == 66) {
-            return scaled(kRangeScale);
+        case 8: {
+            const uint32_t current =
+                load<uint32_t>(ctx.object_array() + 4 * load<uint16_t>(record + kStateActionIndex));
+            const uint8_t currentKind = load<uint8_t>(current + kActionKind);
+            if (call_game<int32_t>(kInRange, player) != 1) return base();
+            if (currentKind == 34 || currentKind == 70 || load<uint32_t>(current + kActionCode) == 66) {
+                return scaled(kRangeScale);
+            }
+            return base();
         }
-        return base();
-    }
-    case 15:
-        if (code() == 508) return scaled(1.0f + 1.0f);
-        if (code() == 509) return scaled(kCode509Scale);
-        return base();
-    case 14:
-        return code_between(364, 368) ? scaled(kKind14Scale) : base();
-    case 23:
-        return code_between(369, 377) ? scaled(kKind23Scale) : base();
-    case 61:
-        if (code() == 286) return kCode286Weight;
-        if (code_between(897, 899)) {
-            return load<int8_t>(ctx.world() + kWorldFlag) != 0 ? base() : kRangeScale;
+        case 15:
+            if (code() == 508) return scaled(1.0f + 1.0f);
+            if (code() == 509) return scaled(kCode509Scale);
+            return base();
+        case 14: return code_between(364, 368) ? scaled(kKind14Scale) : base();
+        case 23: return code_between(369, 377) ? scaled(kKind23Scale) : base();
+        case 61:
+            if (code() == 286) return kCode286Weight;
+            if (code_between(897, 899)) {
+                return load<int8_t>(ctx.world() + kWorldFlag) != 0 ? base() : kRangeScale;
+            }
+            return base();
+        case 4: {
+            // Only while the record's current action or the player's own is of kind 9 or 17; the weight is then fixed,
+            // a step lower when the world's focus is this player doing this very action.
+            const uint32_t objects = ctx.object_array();
+            const uint8_t currentKind = action_kind(objects, load<uint16_t>(record + kStateActionIndex));
+            const int32_t playerAction = load<int16_t>(player + kPlayerActionIndex);
+            const uint8_t playerKind = action_kind(objects, static_cast<uint32_t>(playerAction));
+            if (!(currentKind == 9 || currentKind == 17 || playerKind == 9 || playerKind == 17)) return base();
+            const auto focused = [&] {
+                const uint32_t world = ctx.world();
+                return load<uint32_t>(world + kWorldFocusSlot) ==
+                           static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlot))) &&
+                       load<uint32_t>(load<uint32_t>(world + kWorldFocusRecord)) == code();
+            };
+            const uint32_t c = code();
+            if (c == 71 || c == 79 || c == 72 || c == 80) return focused() ? kOnePointTwo : kOnePointFour;
+            if (c == 73 || c == 81) return focused() ? kOnePointOne : kOnePointThree;
+            if (c == 75 || c == 82 || c == 76 || c == 83) return focused() ? 1.0f : kOnePointTwo;
+            return base();
         }
-        return base();
-    case 4: {
-        // Only while the record's current action or the player's own is of kind 9 or 17; the weight is then fixed,
-        // a step lower when the world's focus is this player doing this very action.
-        const uint32_t objects = ctx.object_array();
-        const uint8_t currentKind = action_kind(objects, load<uint16_t>(record + kStateActionIndex));
-        const int32_t playerAction = load<int16_t>(player + kPlayerActionIndex);
-        const uint8_t playerKind = action_kind(objects, static_cast<uint32_t>(playerAction));
-        if (!(currentKind == 9 || currentKind == 17 || playerKind == 9 || playerKind == 17)) return base();
-        const auto focused = [&] {
-            const uint32_t world = ctx.world();
-            return load<uint32_t>(world + kWorldFocusSlot) ==
-                       static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlot))) &&
-                   load<uint32_t>(load<uint32_t>(world + kWorldFocusRecord)) == code();
-        };
-        const uint32_t c = code();
-        if (c == 71 || c == 79 || c == 72 || c == 80) return focused() ? kOnePointTwo : kOnePointFour;
-        if (c == 73 || c == 81) return focused() ? kOnePointOne : kOnePointThree;
-        if (c == 75 || c == 82 || c == 76 || c == 83) return focused() ? 1.0f : kOnePointTwo;
-        return base();
-    }
-    case 24:
-        if (load<int16_t>(load<uint32_t>(context.address + kContextPhaseRecord) + kPhaseRecordPhase) == kPhaseHalved) {
-            return scaled(0.5f);
-        }
-        return previous;
-    default:
-        return base();
+        case 24:
+            if (load<int16_t>(load<uint32_t>(context.address + kContextPhaseRecord) + kPhaseRecordPhase) ==
+                kPhaseHalved) {
+                return scaled(0.5f);
+            }
+            return previous;
+        default: return base();
     }
 }
 

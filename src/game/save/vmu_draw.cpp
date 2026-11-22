@@ -44,9 +44,9 @@ float layer_depth(float factor) { return call_game<float>(kGetLayerScale, 0) * f
 void draw_block_meter(uint32_t blocks, uint32_t column, uint32_t row, int16_t needed) {
     constexpr int32_t kTotalBlocks = 200;
     constexpr float kTotalBlocksF = 200.0f, kBarCells = 12.5f;
-    constexpr float kFrameDepth = 0.7f;   // 0x3F333333, the nearest float to 0.7
+    constexpr float kFrameDepth = 0.7f;  // 0x3F333333, the nearest float to 0.7
     constexpr float kInnerDepth = 0.5f;
-    constexpr float kPulseStep = 0x1.999998p-4f;   // 0x3DCCCCCC, one ulp below 0.1f
+    constexpr float kPulseStep = 0x1.999998p-4f;  // 0x3DCCCCCC, one ulp below 0.1f
     constexpr uint32_t kPulsePeriod = 11;
     constexpr int16_t kNoRequirement = -99;
     constexpr int32_t kSpriteFrame = 20612, kSpriteBar = 17865, kSpriteLabel = 20610, kSpriteTail = 20613;
@@ -54,13 +54,12 @@ void draw_block_meter(uint32_t blocks, uint32_t column, uint32_t row, int16_t ne
     // The frame is 48 bytes of saved registers, pr and MACL plus 32 bytes of locals.
     constexpr uint32_t kFrameBytes = 80;
 
-    const SavedMacl saved_macl;   // pushed on entry, popped on exit
+    const SavedMacl saved_macl;  // pushed on entry, popped on exit
     const GuestFrame frame(kFrameBytes);
 
     const uint32_t count = blocks & 0xFF;
-    const int8_t countSigned = static_cast<int8_t>(blocks);   // the byte local reloaded sign-extended
-    const float barWidth =
-        static_cast<float>(kTotalBlocks - static_cast<int32_t>(count)) / kTotalBlocksF * kBarCells;
+    const int8_t countSigned = static_cast<int8_t>(blocks);  // the byte local reloaded sign-extended
+    const float barWidth = static_cast<float>(kTotalBlocks - static_cast<int32_t>(count)) / kTotalBlocksF * kBarCells;
 
     // Frame of the meter.
     const float frameDepth = layer_depth(kFrameDepth);
@@ -123,17 +122,17 @@ void draw_block_meter(uint32_t blocks, uint32_t column, uint32_t row, int16_t ne
 
 namespace {
 
-constexpr uint32_t kSetPair = 0x0C027E40;           // gfx_set_pair(first, second)
-constexpr uint32_t kPortGet = 0x0C1233B4;           // pad_port_get(port) -> port state record
+constexpr uint32_t kSetPair = 0x0C027E40;  // gfx_set_pair(first, second)
+constexpr uint32_t kPortGet = 0x0C1233B4;  // pad_port_get(port) -> port state record
 constexpr uint32_t kBuildPresentMask = 0x0C11C48E;  // vmu_build_present_mask(byte *mask)
-constexpr uint32_t kDrawBlockMeter = 0x0C11AB6C;    // vmu_draw_block_meter(blocks, column, row, needed)
-constexpr uint32_t kPlaySe = 0x0C11603E;            // snd_play_se_a(sound)
+constexpr uint32_t kDrawBlockMeter = 0x0C11AB6C;  // vmu_draw_block_meter(blocks, column, row, needed)
+constexpr uint32_t kPlaySe = 0x0C11603E;  // snd_play_se_command_2(sound)
 
-constexpr uint32_t kSelectedSlot = 0x0C349F20;   // signed byte: slot under the cursor (port * 2 + unit), >= 8 none
-constexpr uint32_t kScreenPhase = 0x0C349F24;    // byte: 9 hides the cursor and ignores input
-constexpr uint32_t kSlotBlocks = 0x0C349F0E;     // signed byte per slot: block count shown by its meter
-constexpr uint32_t kPortLabels = 0x0C17FBFA;     // halfword sprite ids of the port letters, one per port
-constexpr uint32_t kUnitLabels = 0x0C17FC02;     // halfword sprite ids of the unit numbers, one per unit of a port
+constexpr uint32_t kSelectedSlot = 0x0C349F20;  // signed byte: slot under the cursor (port * 2 + unit), >= 8 none
+constexpr uint32_t kScreenPhase = 0x0C349F24;  // byte: 9 hides the cursor and ignores input
+constexpr uint32_t kSlotBlocks = 0x0C349F0E;  // signed byte per slot: block count shown by its meter
+constexpr uint32_t kPortLabels = 0x0C17FBFA;  // halfword sprite ids of the port letters, one per port
+constexpr uint32_t kUnitLabels = 0x0C17FC02;  // halfword sprite ids of the unit numbers, one per unit of a port
 
 // Signed byte variables of the screen; each access is a byte load or store, as in the original.
 int32_t selected_slot() { return load<int8_t>(kSelectedSlot); }
@@ -153,20 +152,20 @@ uint32_t slot_bit(int32_t count) { return count >= 0 ? (1u << (count & 31)) & 0x
 // controlling side(s) (context word +68: side A in bits 4..7, side B in bits 20..23) move the cursor between the
 // present slots, playing sound 292 when it moves.
 void draw_slot_select(uint32_t mode, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 104;   // 48 bytes of saved registers, pr and MACL plus 56 bytes of locals
-    constexpr uint32_t kMaskLocal = 0;      // byte: present-slot mask, written by vmu_build_present_mask
+    constexpr uint32_t kFrameBytes = 104;  // 48 bytes of saved registers, pr and MACL plus 56 bytes of locals
+    constexpr uint32_t kMaskLocal = 0;  // byte: present-slot mask, written by vmu_build_present_mask
     constexpr int32_t kPairArgument = 16;
     constexpr int32_t kModeLoad = 4, kModeGoal = 3;
-    constexpr uint8_t kBothSides = 2;   // the side byte for the non-goal modes (+1 gives both bits)
-    constexpr uint32_t kGoalRecord = 0x0C29E1A0, kGoalSideField = 10, kGoalSideBits = 0x0402;   // 2 bits at bit 4
+    constexpr uint8_t kBothSides = 2;  // the side byte for the non-goal modes (+1 gives both bits)
+    constexpr uint32_t kGoalRecord = 0x0C29E1A0, kGoalSideField = 10, kGoalSideBits = 0x0402;  // 2 bits at bit 4
     constexpr uint32_t kCtxTeam = 52, kTeamSide = 84, kCtxButtons = 68;
-    constexpr uint32_t kMarkedSlotsLoad = 0x0C349F26, kMarkedSlotsOther = 0x0C349E30;   // byte: slot bit mask
+    constexpr uint32_t kMarkedSlotsLoad = 0x0C349F26, kMarkedSlotsOther = 0x0C349E30;  // byte: slot bit mask
 
-    constexpr float kTitleDepth = 0x1.999998p-1f;   // 0x3F4CCCCC, one ulp below 0.8f; also the box depth
-    constexpr float kLabelDepth = 0.7f;              // 0x3F333333
+    constexpr float kTitleDepth = 0x1.999998p-1f;  // 0x3F4CCCCC, one ulp below 0.8f; also the box depth
+    constexpr float kLabelDepth = 0.7f;  // 0x3F333333
     constexpr float kCell = 8.0f;
 
-    const SavedMacl saved_macl;   // pushed on entry, popped on exit
+    const SavedMacl saved_macl;  // pushed on entry, popped on exit
     const GuestFrame frame(kFrameBytes);
     const uint32_t mask = frame[kMaskLocal];
     store<uint8_t>(mask, 0);
@@ -196,22 +195,22 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
     // edge, a middle 13 cells wide, right edge), each with a translucent fill.
     struct BoxPiece {
         int32_t sprite;
-        uint8_t column;   // 0 left edge, 1 middle, 2 right edge
+        uint8_t column;  // 0 left edge, 1 middle, 2 right edge
         float y, scaleX, scaleY;
     };
     static constexpr BoxPiece kBoxPieces[] = {
-        {20557, 0, 80.0f, 1.0f, 1.0f},   {20562, 1, 80.0f, 13.0f, 1.0f},  {20559, 2, 80.0f, 1.0f, 1.0f},
-        {20560, 0, 88.0f, 1.0f, 12.0f},  {20561, 2, 88.0f, 1.0f, 12.0f},  {20556, 0, 176.0f, 1.0f, 1.0f},
-        {20555, 1, 176.0f, 13.0f, 1.0f}, {20558, 2, 176.0f, 1.0f, 1.0f},  {20557, 0, 192.0f, 1.0f, 1.0f},
-        {20562, 1, 192.0f, 13.0f, 1.0f}, {20559, 2, 192.0f, 1.0f, 1.0f},  {20560, 0, 200.0f, 1.0f, 26.0f},
-        {20561, 2, 200.0f, 1.0f, 26.0f}, {20556, 0, 408.0f, 1.0f, 1.0f},  {20555, 1, 408.0f, 13.0f, 1.0f},
+        {20557, 0, 80.0f, 1.0f, 1.0f},   {20562, 1, 80.0f, 13.0f, 1.0f}, {20559, 2, 80.0f, 1.0f, 1.0f},
+        {20560, 0, 88.0f, 1.0f, 12.0f},  {20561, 2, 88.0f, 1.0f, 12.0f}, {20556, 0, 176.0f, 1.0f, 1.0f},
+        {20555, 1, 176.0f, 13.0f, 1.0f}, {20558, 2, 176.0f, 1.0f, 1.0f}, {20557, 0, 192.0f, 1.0f, 1.0f},
+        {20562, 1, 192.0f, 13.0f, 1.0f}, {20559, 2, 192.0f, 1.0f, 1.0f}, {20560, 0, 200.0f, 1.0f, 26.0f},
+        {20561, 2, 200.0f, 1.0f, 26.0f}, {20556, 0, 408.0f, 1.0f, 1.0f}, {20555, 1, 408.0f, 13.0f, 1.0f},
         {20558, 2, 408.0f, 1.0f, 1.0f},
     };
     constexpr int32_t kPorts = 4, kPortColumns = 17;
     constexpr int32_t kBoxColumns[3] = {7, 8, 21};
     constexpr int32_t kSpriteFill = 17859;
-    constexpr float kFillAlpha = 0x1.333332p-1f;   // 0x3F199999, one ulp below 0.6f
-    constexpr float kUpperFillDepth = 0.9f, kLowerFillDepth = 0x1.b33332p-1f;   // 0x3F666666, 0x3F599999
+    constexpr float kFillAlpha = 0x1.333332p-1f;  // 0x3F199999, one ulp below 0.6f
+    constexpr float kUpperFillDepth = 0.9f, kLowerFillDepth = 0x1.b33332p-1f;  // 0x3F666666, 0x3F599999
     constexpr uint32_t kDeviceWord = 0x000F06FE, kDeviceBusy = 0x2, kNoDevice = 2047;
     for (int32_t port = 0; port < kPorts; ++port) {
         const int32_t base = port * kPortColumns;
@@ -239,7 +238,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
         // Device status icon: the expected device and not busy, or no device at all.
         uint32_t state;
         {
-            const PushedWords spilled{frame[40 + 4 * static_cast<uint32_t>(port)]};   // the original's local slot
+            const PushedWords spilled{frame[40 + 4 * static_cast<uint32_t>(port)]};  // the original's local slot
             state = call_game<uint32_t>(kPortGet, port);
         }
         const float iconX = static_cast<float>(base + 8) * kCell;
@@ -361,7 +360,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
             const uint32_t buttons = ((sideBits & 1) << sideABit) | ((sideBits & 2) << (sideBBit - 1));
             return (load<uint32_t>(context.address + kCtxButtons) & buttons) != 0;
         };
-        if (pressed(7, 23)) {   // next port
+        if (pressed(7, 23)) {  // next port
             const int8_t before = static_cast<int8_t>(selected_slot());
             if (selected_slot() < kSlots) {
                 step_ports([&] {
@@ -371,7 +370,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
             }
             sound_if_moved(before);
         }
-        if (pressed(6, 22)) {   // previous port
+        if (pressed(6, 22)) {  // previous port
             const int8_t before = static_cast<int8_t>(selected_slot());
             if (selected_slot() < kSlots) {
                 step_ports([&] {
@@ -385,7 +384,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
             }
             sound_if_moved(before);
         }
-        if (pressed(5, 21)) {   // second unit of the port
+        if (pressed(5, 21)) {  // second unit of the port
             const int8_t before = static_cast<int8_t>(selected_slot());
             if (selected_slot() < kSlots) {
                 const int32_t slot = selected_slot();
@@ -395,7 +394,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
             }
             sound_if_moved(before);
         }
-        if (pressed(4, 20)) {   // first unit of the port
+        if (pressed(4, 20)) {  // first unit of the port
             const int8_t before = static_cast<int8_t>(selected_slot());
             if (selected_slot() < kSlots) {
                 const int32_t slot = selected_slot();
@@ -436,17 +435,17 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
 
 namespace {
 
-constexpr uint32_t kPanelFinish = 0x0C11B152;   // sub_0c11b152(3): called after the panels of messages 1 and 20
+constexpr uint32_t kPanelFinish = 0x0C11B152;  // sub_0c11b152(3): called after the panels of messages 1 and 20
 
-constexpr uint32_t kPanelMessage = 0x0C349E32;   // byte: message last shown by the panel
-constexpr uint32_t kPanelState = 0x0C349F19;     // signed byte: 0 idle, 1..3 answered, 5 closing
-constexpr uint32_t kPanelTimer = 0x0C349F1A;     // signed byte: fade timer (alpha = timer / 10 while not idle)
-constexpr uint32_t kPanelSide = 0x0C349F2A;      // signed byte: which of the two layout records to use
-constexpr uint32_t kPanelValue = 0x0C349F3C;     // word: two-digit value shown by message 20
-constexpr uint32_t kLayouts = 0x0C17FC9A;        // 44-byte layout records: (column, row) byte pairs
+constexpr uint32_t kPanelMessage = 0x0C349E32;  // byte: message last shown by the panel
+constexpr uint32_t kPanelState = 0x0C349F19;  // signed byte: 0 idle, 1..3 answered, 5 closing
+constexpr uint32_t kPanelTimer = 0x0C349F1A;  // signed byte: fade timer (alpha = timer / 10 while not idle)
+constexpr uint32_t kPanelSide = 0x0C349F2A;  // signed byte: which of the two layout records to use
+constexpr uint32_t kPanelValue = 0x0C349F3C;  // word: two-digit value shown by message 20
+constexpr uint32_t kLayouts = 0x0C17FC9A;  // 44-byte layout records: (column, row) byte pairs
 constexpr uint32_t kLayoutBytes = 44;
-constexpr uint32_t kPanelDigits = 0x0C17FC7E;    // halfword sprite ids of the digits 0..9
-constexpr uint32_t kPortLetters = 0x0C17FC92;    // halfword sprite ids of the port letters A..D
+constexpr uint32_t kPanelDigits = 0x0C17FC7E;  // halfword sprite ids of the digits 0..9
+constexpr uint32_t kPortLetters = 0x0C17FC92;  // halfword sprite ids of the port letters A..D
 
 }  // namespace
 
@@ -462,7 +461,7 @@ int32_t draw_message_panel(uint32_t message, uint32_t slot) {
     constexpr int32_t kResultBusy = 4;
     constexpr float kTimerSteps = 10.0f;
 
-    const SavedMacl saved_macl;   // pushed on entry, popped on exit
+    const SavedMacl saved_macl;  // pushed on entry, popped on exit
     const GuestFrame frame(kFrameBytes);
 
     const int8_t side = load<int8_t>(kPanelSide);
@@ -492,12 +491,12 @@ int32_t draw_message_panel(uint32_t message, uint32_t slot) {
         int32_t sprite;
         float x, y, scaleX, scaleY, depthFactor, alpha;
     };
-    constexpr float kShade = 0x1.333332p-1f;   // 0x3F199999, one ulp below 0.6f
-    constexpr float kBorderDepth = 0.44f;      // 0x3EE147AE
+    constexpr float kShade = 0x1.333332p-1f;  // 0x3F199999, one ulp below 0.6f
+    constexpr float kBorderDepth = 0.44f;  // 0x3EE147AE
     static constexpr PanelPiece kPanel[] = {
-        {17858, 62.0f, 160.0f, 64.5f, 21.0f, 0.45f, kShade},          // 0x3EE66666
-        {17857, 62.0f, 160.0f, 64.5f, 21.0f, 0x1.d70a3cp-2f, 1.0f},   // 0x3EEB851E, one ulp below 0.46f
-        {17857, 84.0f, 176.0f, 64.0f, 22.0f, 0.47f, kShade},          // 0x3EF0A3D7
+        {17858, 62.0f, 160.0f, 64.5f, 21.0f, 0.45f, kShade},  // 0x3EE66666
+        {17857, 62.0f, 160.0f, 64.5f, 21.0f, 0x1.d70a3cp-2f, 1.0f},  // 0x3EEB851E, one ulp below 0.46f
+        {17857, 84.0f, 176.0f, 64.0f, 22.0f, 0.47f, kShade},  // 0x3EF0A3D7
         {20615, 56.0f, 152.0f, 1.0f, 1.0f, kBorderDepth, 1.0f},
         {20619, 64.0f, 152.0f, 63.0f, 1.0f, kBorderDepth, 1.0f},
         {20617, 568.0f, 152.0f, 1.0f, 1.0f, kBorderDepth, 1.0f},
@@ -515,12 +514,11 @@ int32_t draw_message_panel(uint32_t message, uint32_t slot) {
     const float alpha = load<int8_t>(kPanelState) == 0
                             ? kOpaque
                             : static_cast<float>(static_cast<int32_t>(load<uint8_t>(kPanelTimer))) / kTimerSteps;
-    constexpr float kTextDepth = 0x1.999998p-2f;   // 0x3ECCCCCC, one ulp below 0.4f
+    constexpr float kTextDepth = 0x1.999998p-2f;  // 0x3ECCCCCC, one ulp below 0.4f
     constexpr float kTitleX = 80.0f;
-    constexpr float kLift = -1.0f;   // values sit one pixel above their grid row
+    constexpr float kLift = -1.0f;  // values sit one pixel above their grid row
     constexpr int32_t kValueColumn = 10;
-    const uint32_t layout =
-        kLayouts + multiply_u16(kLayoutBytes, static_cast<uint32_t>(static_cast<uint8_t>(side)));
+    const uint32_t layout = kLayouts + multiply_u16(kLayoutBytes, static_cast<uint32_t>(static_cast<uint8_t>(side)));
     const uint32_t portLetter = kPortLetters + 2 * static_cast<uint32_t>(port);
     const uint32_t unitSprite = kPanelDigits + 2 * static_cast<uint32_t>(unitDigit);
 
@@ -549,74 +547,74 @@ int32_t draw_message_panel(uint32_t message, uint32_t slot) {
     constexpr int32_t kFinishArgument = 3;
 
     switch (message & 0xFF) {
-    case 1:
-        draw_title(17913, 168.0f);
-        draw_value(12, 21, kPanelDigits + 2 * 1);
-        draw_value(14, 21, kPanelDigits + 2 * 2);
-        call_game(kPanelFinish, kFinishArgument);
-        break;
-    case 2:
-        draw_title(17914, 208.0f);
-        draw_value(16, 26, kPanelDigits + 2 * 1);
-        draw_value(18, 26, kPanelDigits + 2 * 2);
-        break;
-    case 3: draw_title(17917, 208.0f); break;
-    case 4:
-        draw_title(17916, 176.0f);
-        draw_slot_name(24, 22);
-        draw_title(17918, 232.0f);
-        draw_slot_name(28, 29);
-        break;
-    case 5:
-        draw_title(17915, 176.0f);
-        draw_slot_name(20, 22);
-        draw_title(17918, 232.0f);
-        draw_slot_name(28, 29);
-        break;
-    case 6:
-        draw_title(17916, 192.0f);
-        draw_slot_name(24, 24);
-        break;
-    case 7:
-        draw_title(17915, 192.0f);
-        draw_slot_name(20, 24);
-        break;
-    case 8: draw_title(17911, 200.0f); break;
-    case 9: draw_title(17925, 192.0f); break;
-    case 10: draw_title(17924, 192.0f); break;
-    case 11: draw_title(17926, 192.0f); break;
-    case 12:
-        draw_title(17921, 192.0f);
-        draw_slot_name(40, 24);
-        break;
-    case 13:
-        draw_title(17920, 192.0f);
-        draw_slot_name(36, 24);
-        break;
-    case 14: draw_title(17922, 208.0f); break;
-    case 15: draw_title(17908, 208.0f); break;
-    case 16: draw_title(17903, 208.0f); break;
-    case 17: draw_title(17927, 208.0f); break;
-    case 18: draw_title(17904, 192.0f); break;
-    case 19: draw_title(17923, 192.0f); break;
-    case 20: {
-        // Tens and ones of the panel value; the original divides after each depth lookup.
-        constexpr uint32_t kTen = 10;
-        constexpr int32_t kValueRow = 23;
-        draw_title(17905, 184.0f);
-        const float tensDepth = layer_depth(kTextDepth);
-        const uint32_t tens = game_udiv(load<uint32_t>(kPanelValue), kTen);
-        call_game(kDrawSpriteAlpha, static_cast<int32_t>(load<int16_t>(kPanelDigits + 2 * tens)), value_x(0),
-                  value_y(0, kValueRow), kUnitScale, kUnitScale, tensDepth, alpha);
-        const float onesDepth = layer_depth(kTextDepth);
-        const uint32_t ones = game_umod(load<uint32_t>(kPanelValue), kTen);
-        call_game(kDrawSpriteAlpha, static_cast<int32_t>(load<int16_t>(kPanelDigits + 2 * ones)), value_x(2),
-                  value_y(2, kValueRow), kUnitScale, kUnitScale, onesDepth, alpha);
-        call_game(kPanelFinish, kFinishArgument);
-        break;
-    }
-    case 21: draw_title(17912, 208.0f); break;
-    default: break;   // 0 and anything above 21: frame only
+        case 1:
+            draw_title(17913, 168.0f);
+            draw_value(12, 21, kPanelDigits + 2 * 1);
+            draw_value(14, 21, kPanelDigits + 2 * 2);
+            call_game(kPanelFinish, kFinishArgument);
+            break;
+        case 2:
+            draw_title(17914, 208.0f);
+            draw_value(16, 26, kPanelDigits + 2 * 1);
+            draw_value(18, 26, kPanelDigits + 2 * 2);
+            break;
+        case 3: draw_title(17917, 208.0f); break;
+        case 4:
+            draw_title(17916, 176.0f);
+            draw_slot_name(24, 22);
+            draw_title(17918, 232.0f);
+            draw_slot_name(28, 29);
+            break;
+        case 5:
+            draw_title(17915, 176.0f);
+            draw_slot_name(20, 22);
+            draw_title(17918, 232.0f);
+            draw_slot_name(28, 29);
+            break;
+        case 6:
+            draw_title(17916, 192.0f);
+            draw_slot_name(24, 24);
+            break;
+        case 7:
+            draw_title(17915, 192.0f);
+            draw_slot_name(20, 24);
+            break;
+        case 8: draw_title(17911, 200.0f); break;
+        case 9: draw_title(17925, 192.0f); break;
+        case 10: draw_title(17924, 192.0f); break;
+        case 11: draw_title(17926, 192.0f); break;
+        case 12:
+            draw_title(17921, 192.0f);
+            draw_slot_name(40, 24);
+            break;
+        case 13:
+            draw_title(17920, 192.0f);
+            draw_slot_name(36, 24);
+            break;
+        case 14: draw_title(17922, 208.0f); break;
+        case 15: draw_title(17908, 208.0f); break;
+        case 16: draw_title(17903, 208.0f); break;
+        case 17: draw_title(17927, 208.0f); break;
+        case 18: draw_title(17904, 192.0f); break;
+        case 19: draw_title(17923, 192.0f); break;
+        case 20: {
+            // Tens and ones of the panel value; the original divides after each depth lookup.
+            constexpr uint32_t kTen = 10;
+            constexpr int32_t kValueRow = 23;
+            draw_title(17905, 184.0f);
+            const float tensDepth = layer_depth(kTextDepth);
+            const uint32_t tens = game_udiv(load<uint32_t>(kPanelValue), kTen);
+            call_game(kDrawSpriteAlpha, static_cast<int32_t>(load<int16_t>(kPanelDigits + 2 * tens)), value_x(0),
+                      value_y(0, kValueRow), kUnitScale, kUnitScale, tensDepth, alpha);
+            const float onesDepth = layer_depth(kTextDepth);
+            const uint32_t ones = game_umod(load<uint32_t>(kPanelValue), kTen);
+            call_game(kDrawSpriteAlpha, static_cast<int32_t>(load<int16_t>(kPanelDigits + 2 * ones)), value_x(2),
+                      value_y(2, kValueRow), kUnitScale, kUnitScale, onesDepth, alpha);
+            call_game(kPanelFinish, kFinishArgument);
+            break;
+        }
+        case 21: draw_title(17912, 208.0f); break;
+        default: break;  // 0 and anything above 21: frame only
     }
     return result;
 }

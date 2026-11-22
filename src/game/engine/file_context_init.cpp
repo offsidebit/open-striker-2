@@ -28,7 +28,6 @@ constexpr uint32_t kRequests = 4224, kRequestBytes = 84, kRequestState = 76;
 
 constexpr int32_t kErrorUnaligned = -14;
 constexpr uint32_t kAlignmentMask = 31;
-constexpr uint32_t kImaskShift = 4, kImaskBits = 0xF0;
 
 uint32_t server() { return load<uint32_t>(kServerPointer); }
 
@@ -56,15 +55,14 @@ int32_t file_ctx_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue,
         // r4 and the caller's r5..r7.
         call_game(load<uint32_t>(handlers), current);
 
-        store<uint32_t>(frame[8], (get_sr(&g_cpu) >> kImaskShift) & 15);
-        set_sr(&g_cpu, (get_sr(&g_cpu) & ~kImaskBits) | kImaskBits);
+        store<uint32_t>(frame[8], (get_sr(&g_cpu) >> kInterruptMaskShift) & 15);
+        set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | kInterruptMaskBits);
         store<uint32_t>(kServerPointer, load<uint32_t>(frame[0]));
         store<uint16_t>(load<uint32_t>(frame[0]) + kInstalled, 0);
         store<uint32_t>(server() + kWord32, 0);
         store<uint32_t>(server() + kMaxOpenFiles, load<uint32_t>(frame[4]));
         const uint32_t nodeWord = server() + kNode;
-        store<uint32_t>(nodeWord,
-                        call_game<uint32_t>(kNodeInit, load<uint32_t>(frame[12]), load<uint32_t>(frame[16])));
+        store<uint32_t>(nodeWord, call_game<uint32_t>(kNodeInit, load<uint32_t>(frame[12]), load<uint32_t>(frame[16])));
         store<uint32_t>(server() + kHandlers, handlers);
         store<uint32_t>(server() + kCurrentRequest, 0);
         store<uint16_t>(server() + kHalf58, 0);
@@ -81,7 +79,7 @@ int32_t file_ctx_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue,
         store<uint32_t>(server() + kSharedRequest, server() + kRequests);
         store<uint32_t>(server() + kSecondRequest, server() + kRequests + kRequestBytes);
         call_game(kRequestInit, load<uint32_t>(server() + kSharedRequest), 0, 0, 0);
-        set_sr(&g_cpu, (get_sr(&g_cpu) & ~kImaskBits) | (load<uint32_t>(frame[8]) & 15) << kImaskShift);
+        set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | (load<uint32_t>(frame[8]) & 15) << kInterruptMaskShift);
     }
     return tail_call_game<int32_t>(kMount);
 }

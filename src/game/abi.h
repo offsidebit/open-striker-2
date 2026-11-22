@@ -43,7 +43,9 @@ namespace abi {
 template <typename T>
 constexpr bool kFloatArg = std::is_floating_point_v<T>;
 template <typename T>
-constexpr int kArgClass = std::is_same_v<T, ContextPointer> ? 2 : kFloatArg<T> ? 1 : 0;
+constexpr int kArgClass = std::is_same_v<T, ContextPointer> ? 2
+                          : kFloatArg<T>                    ? 1
+                                                            : 0;
 
 // Register index of argument I: arguments of the same class before it.
 template <size_t I, typename... A>
@@ -69,7 +71,9 @@ T argument(const Sh4Ctx* c) {
 }
 
 template <typename R, typename... A>
-constexpr size_t arity(R (*)(A...)) { return sizeof...(A); }
+constexpr size_t arity(R (*)(A...)) {
+    return sizeof...(A);
+}
 
 template <typename R, typename... A, size_t... I>
 void invoke(R (*fn)(A...), Sh4Ctx* c, std::index_sequence<I...>) {
@@ -117,9 +121,12 @@ R call_game(uint32_t address, A... args) {
     rc_call(c, address, kNativeCaller);
     c->pr = returnAddress;
     c->r[14] = context;   // r14 is callee-saved; a ContextPointer argument only lends it
-    if constexpr (std::is_void_v<R>) return;
-    else if constexpr (abi::kFloatArg<R>) return c->fr.f[0];
-    else return static_cast<R>(c->r[0]);
+    if constexpr (std::is_void_v<R>)
+        return;
+    else if constexpr (abi::kFloatArg<R>)
+        return c->fr.f[0];
+    else
+        return static_cast<R>(c->r[0]);
 }
 
 // The safe point the recompiled code keeps on every loop back-edge (RC_CHECK_L): pending interrupt requests and due
@@ -130,6 +137,22 @@ inline void loop_back_edge(uint32_t resumeAddress) {
     Sh4Ctx* c = &g_cpu;
     if (c->pendingIrq | (c->cycles >= g_rcNextEvent) | RC_SPIN_TICK()) rc_events(c, resumeAddress);
 }
+
+// SR.IMASK (bits 4-7), the level an interrupt request must exceed to be taken. Both go through the whole status
+// register as the originals' stc/and/or/ldc sequences do; every write re-evaluates pending requests (set_sr), so a
+// rewrite that masks and unmasks opens and closes the interrupt window at the same points as its original.
+constexpr uint32_t kInterruptMaskShift = 4, kInterruptMaskBits = 0xF0;
+inline uint32_t interrupt_mask() { return (get_sr(&g_cpu) >> kInterruptMaskShift) & 15; }
+// Returns the new SR (several originals leave it in r0).
+inline uint32_t set_interrupt_mask(uint32_t level) {
+    const uint32_t sr = (get_sr(&g_cpu) & ~kInterruptMaskBits) | (level & 15) << kInterruptMaskShift;
+    set_sr(&g_cpu, sr);
+    return sr;
+}
+
+// trapa #immediate at `address` (the instruction's own address, which the exception records): the game uses
+// trapa to report fatal start-up failures to the debug monitor.
+inline void trap(uint32_t immediate, uint32_t address) { rc_trapa(&g_cpu, immediate, address); }
 
 // The match context's direction routine (the word at context + 0, math_atan2_fixed): the binary angle of the
 // vector (a, b), in 1/65536 turn. Callers cut it to 16 bits as the originals do (`exts.w` / `extu.w`).
@@ -153,9 +176,12 @@ R tail_call_game(uint32_t address, A... args) {
     abi::set_arguments<A...>(c, std::index_sequence_for<A...>{}, args...);
     rc_call(c, address, c->pr);
     c->r[14] = context;
-    if constexpr (std::is_void_v<R>) return;
-    else if constexpr (abi::kFloatArg<R>) return c->fr.f[0];
-    else return static_cast<R>(c->r[0]);
+    if constexpr (std::is_void_v<R>)
+        return;
+    else if constexpr (abi::kFloatArg<R>)
+        return c->fr.f[0];
+    else
+        return static_cast<R>(c->r[0]);
 }
 
 // Space on the game's stack, released when it goes out of scope. Used for
@@ -267,34 +293,58 @@ private:
 // (`void fn(Sh4Ctx& cpu)`) and name the registers they use locally.
 template <auto Fn>
 void call_native(Sh4Ctx* c) {
-    if constexpr (std::is_invocable_v<decltype(Fn), Sh4Ctx&>) Fn(*c);
-    else abi::invoke(Fn, c, std::make_index_sequence<abi::arity(Fn)>{});
+    if constexpr (std::is_invocable_v<decltype(Fn), Sh4Ctx&>)
+        Fn(*c);
+    else
+        abi::invoke(Fn, c, std::make_index_sequence<abi::arity(Fn)>{});
     c->pc = c->pr;
 }
 
 // Where a function returns its result. `AllRegisters` is for the register-level
 // rewrites above: with no convention to rely on, every register is a result.
-enum class ResultRegister { None, R0, FR0, AllRegisters };
+// `Never` is for a function that does not return at all (the game's main loop).
+enum class ResultRegister { None, R0, FR0, AllRegisters, Never };
 
 constexpr ResultRegister result_register(void (*)(Sh4Ctx&)) { return ResultRegister::AllRegisters; }
 
+// The return type of a register-level rewrite that never returns (`NeverReturns main_loop(Sh4Ctx&)`). Such a rewrite
+// cannot be checked against its original, which would never give control back; the oracle run covers it.
+struct NeverReturns {
+    NeverReturns() = delete;
+};
+
+constexpr ResultRegister result_register(NeverReturns (*)(Sh4Ctx&)) { return ResultRegister::Never; }
+
 template <typename R, typename... A>
 constexpr ResultRegister result_register(R (*)(A...)) {
-    if constexpr (std::is_void_v<R>) return ResultRegister::None;
-    else if constexpr (abi::kFloatArg<R>) return ResultRegister::FR0;
-    else return ResultRegister::R0;
+    if constexpr (std::is_void_v<R>)
+        return ResultRegister::None;
+    else if constexpr (abi::kFloatArg<R>)
+        return ResultRegister::FR0;
+    else
+        return ResultRegister::R0;
 }
 
 // Runs a rewrite in place of its original (and, when checking, compares them).
-void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, const char* name,
-                 ResultRegister result);
+void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, const char* name, ResultRegister result);
 
 }  // namespace vs2::game
 
-#define VS2_GAME_FUNCTION(address, symbol, native)                                            \
-    namespace vs2 {                                                                           \
-    void symbol(Sh4Ctx* c) {                                                                  \
-        ::vs2::game::run_rewrite(c, address, symbol##_orig, ::vs2::game::call_native<native>, \
-                                 #symbol, ::vs2::game::result_register(native));              \
-    }                                                                                         \
+#define VS2_GAME_FUNCTION(address, symbol, native)                                                     \
+    namespace vs2 {                                                                                    \
+    void symbol(Sh4Ctx* c) {                                                                           \
+        ::vs2::game::run_rewrite(c, address, symbol##_orig, ::vs2::game::call_native<native>, #symbol, \
+                                 ::vs2::game::result_register(native));                                \
+    }                                                                                                  \
+    }
+
+// A rewrite of a function the port already wraps (src/port/widescreen.cpp adjusts the arguments of a few graphics
+// library calls and then runs the original). This defines <symbol>_rewritten, which the port's wrapper calls in place
+// of <symbol>_orig: the rewrite then runs - and is checked against the original - behind the port's adjustment.
+#define VS2_GAME_FUNCTION_BEHIND_PORT(address, symbol, native)                                         \
+    namespace vs2 {                                                                                    \
+    void symbol##_rewritten(Sh4Ctx* c) {                                                               \
+        ::vs2::game::run_rewrite(c, address, symbol##_orig, ::vs2::game::call_native<native>, #symbol, \
+                                 ::vs2::game::result_register(native));                                \
+    }                                                                                                  \
     }

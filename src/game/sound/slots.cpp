@@ -23,7 +23,7 @@ constexpr uint32_t kSlotsLocked = 0x0C1B1758;  // nonzero: slots may not be chan
 constexpr uint32_t kDefaultPosition = 0x0C1B1744;  // word used as the start position when no earlier slot is assigned
 
 // Slot values are mirrored into two register banks of the sound CPU.
-constexpr uint32_t kMirrorLow = 0xA0800060;   // slots 0..7, one word each
+constexpr uint32_t kMirrorLow = 0xA0800060;  // slots 0..7, one word each
 constexpr uint32_t kMirrorHigh = 0xA0800500;  // slots 8..11
 constexpr int kLowMirrorSlots = 8;
 
@@ -33,7 +33,7 @@ constexpr int kTagLength = 4;
 constexpr uint32_t kHeaderSizeOffset = 8;
 
 // Command ring (written by the game, read by the sound CPU).
-constexpr uint32_t kRingLock = 0x0C1B1738;      // word: -1 while a producer is inside
+constexpr uint32_t kRingLock = 0x0C1B1738;  // word: -1 while a producer is inside
 constexpr uint32_t kRingWritePointer = 0x0C1B173C;  // word: next free ring address
 constexpr uint32_t kRingEnd = 0xA0800500;
 constexpr uint32_t kRingStart = 0xA0800400;

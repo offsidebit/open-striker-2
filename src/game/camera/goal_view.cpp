@@ -105,67 +105,68 @@ float update_pitch(uint32_t targetAddress) {
     const float depth = target.z() + kTouchLine;
     float goal = (depth * depth) * kDistanceCurve;
     switch (target.state()) {
-    case 2:
-        if (call_game<uint8_t>(kOutsideZone, target.x(), target.z()) != 0) {
-            // Outside the zone: offset 2.5 or 4, minus the cosine of the
-            // heading scaled to a binary angle (|heading / 52.5| * 32768).
-            constexpr float kThreshold = -0x1.119998p+4f;    // -17.1 (0xC188CCCC)
-            constexpr float kHeadingScale = 0x1.38138p-6f;   // 1 / 52.5 (0x3C9C09C0)
-            constexpr float kHalfTurn = 32768.0f;
-            const float offset = !(target.z() > kThreshold) ? 2.5f : 4.0f;
-            const float turn = std::fabs(target.heading() * kHeadingScale) * kHalfTurn;
-            const math::SineCosine angle = math::fsca_sin_cos(op_ftrc(turn) & 0xFFFF);
-            goal = goal - angle.cos * 1.0f;
-            goal = goal + offset;
-            store<float>(targetAddress + Target::kPitchGoal, goal);
-        } else if (target.timer() > 60) {
-            constexpr float kNear = -0x1.13333p+3f;      // -8.6 (0xC1099998)
-            constexpr float kFar = 0x1.119998p+4f;       // 17.1 (0x4188CCCC)
-            constexpr float kRampScale = 0x1.333332p-1f; // 0.6 (0x3F199999)
-            constexpr float kRampBase = 3.6f;            // 0x40666666
-            constexpr float kMiddle = 1.8f;              // 0x3FE66666
-            float offset;
-            if (!(target.z() > kNear)) {
-                offset = (target.z() + -kNear) * kRampScale / kNear + kRampBase;
-            } else {
-                offset = !(target.z() > kFar) ? kMiddle : kRampBase;
+        case 2:
+            if (call_game<uint8_t>(kOutsideZone, target.x(), target.z()) != 0) {
+                // Outside the zone: offset 2.5 or 4, minus the cosine of the
+                // heading scaled to a binary angle (|heading / 52.5| * 32768).
+                constexpr float kThreshold = -0x1.119998p+4f;    // -17.1 (0xC188CCCC)
+                constexpr float kHeadingScale = 0x1.38138p-6f;   // 1 / 52.5 (0x3C9C09C0)
+                constexpr float kHalfTurn = 32768.0f;
+                const float offset = !(target.z() > kThreshold) ? 2.5f : 4.0f;
+                const float turn = std::fabs(target.heading() * kHeadingScale) * kHalfTurn;
+                const math::SineCosine angle = math::fsca_sin_cos(op_ftrc(turn) & 0xFFFF);
+                goal = goal - angle.cos * 1.0f;
+                goal = goal + offset;
+                store<float>(targetAddress + Target::kPitchGoal, goal);
+            } else if (target.timer() > 60) {
+                constexpr float kNear = -0x1.13333p+3f;      // -8.6 (0xC1099998)
+                constexpr float kFar = 0x1.119998p+4f;       // 17.1 (0x4188CCCC)
+                constexpr float kRampScale = 0x1.333332p-1f; // 0.6 (0x3F199999)
+                constexpr float kRampBase = 3.6f;            // 0x40666666
+                constexpr float kMiddle = 1.8f;              // 0x3FE66666
+                float offset;
+                if (!(target.z() > kNear)) {
+                    offset = (target.z() + -kNear) * kRampScale / kNear + kRampBase;
+                } else {
+                    offset = !(target.z() > kFar) ? kMiddle : kRampBase;
+                }
+                goal += offset;
+                store<float>(targetAddress + Target::kPitchGoal, goal);
+                step = kStep2Steady;
             }
-            goal += offset;
+            break;
+        case 3:
+            if (call_game<uint8_t>(kOutsideZone, target.x(), target.z()) != 0) {
+                constexpr float kThreshold = -0x1.419998p+4f;    // -20.1 (0xC1A0CCCC)
+                goal += !(target.z() > kThreshold) ? 4.0f : 6.5f;
+            } else {
+                goal += 5.0f;
+            }
             store<float>(targetAddress + Target::kPitchGoal, goal);
-            step = kStep2Steady;
-        }
-        break;
-    case 3:
-        if (call_game<uint8_t>(kOutsideZone, target.x(), target.z()) != 0) {
-            constexpr float kThreshold = -0x1.419998p+4f;    // -20.1 (0xC1A0CCCC)
-            goal += !(target.z() > kThreshold) ? 4.0f : 6.5f;
-        } else {
-            goal += 5.0f;
-        }
-        store<float>(targetAddress + Target::kPitchGoal, goal);
-        step = target.flag_93() == 1 ? kStep3Flagged : kStep3;
-        break;
-    case 4: case 5: case 6: case 7:
-        store<float>(targetAddress + Target::kPitchGoal, 8.0f);
-        store<float>(targetAddress + Target::kPitch, 8.0f);
-        break;
-    case 8:
-        store<float>(targetAddress + Target::kPitchGoal, 12.0f);
-        store<float>(targetAddress + Target::kPitch, 12.0f);
-        break;
-    case 12:
-        store<float>(targetAddress + Target::kPitchGoal, -3.0f);
-        break;
-    case 9:
-        store<float>(targetAddress + Target::kPitchGoal, kPitchBias);
-        step = kStepParam;
-        break;
-    case 10: case 16:
-        call_game(kPickStateParam, targetAddress);
-        step = kStepParam;
-        break;
-    default:
-        break;
+            step = target.flag_93() == 1 ? kStep3Flagged : kStep3;
+            break;
+        case 4:
+        case 5:
+        case 6:
+        case 7:
+            store<float>(targetAddress + Target::kPitchGoal, 8.0f);
+            store<float>(targetAddress + Target::kPitch, 8.0f);
+            break;
+        case 8:
+            store<float>(targetAddress + Target::kPitchGoal, 12.0f);
+            store<float>(targetAddress + Target::kPitch, 12.0f);
+            break;
+        case 12: store<float>(targetAddress + Target::kPitchGoal, -3.0f); break;
+        case 9:
+            store<float>(targetAddress + Target::kPitchGoal, kPitchBias);
+            step = kStepParam;
+            break;
+        case 10:
+        case 16:
+            call_game(kPickStateParam, targetAddress);
+            step = kStepParam;
+            break;
+        default: break;
     }
 
     const float pitch = call_game<float>(kClampOffset, load<float>(targetAddress + Target::kPitch),

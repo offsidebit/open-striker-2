@@ -66,8 +66,7 @@ void dma_reset_ch2() {
     store<uint32_t>(kDmaChcr2, kDmaChcr2Reset);
     store<uint32_t>(kDmaOr, kDmaOrEnable);
     while (load<uint32_t>(kDmaOr) != kDmaOrEnable) {
-        for (volatile uint32_t delay = 0; delay < kDmaOrRetryDelay; delay = delay + 1) {
-        }
+        for (volatile uint32_t delay = 0; delay < kDmaOrRetryDelay; delay = delay + 1) {}
         store<uint32_t>(kDmaOr, kDmaOrEnable);
     }
 }

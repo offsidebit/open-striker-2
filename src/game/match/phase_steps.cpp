@@ -422,7 +422,7 @@ void set_mode(ContextPointer context, uint32_t mode) {
     constexpr uint32_t kCheckPosition = 0x0C093D24;    // match_check_pos_cond()
     constexpr uint32_t kResetLayerOffsets = 0x0C0E8BA4;    // hud_reset_layer_offsets()
     constexpr uint32_t kClearLayerFlags = 0x0C0E8BD0;  // hud_clear_layer_flags()
-    constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // util_thunk_122cc0()
+    constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // sprite_layer_clear_flags_all_thunk()
     {
         GuestFrame frame(8);    // r13 and pr
         store<int16_t>(match_state(context) + kMode, static_cast<int16_t>(mode >= kModeCount ? 0 : mode));

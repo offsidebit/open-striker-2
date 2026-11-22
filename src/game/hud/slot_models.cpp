@@ -81,9 +81,8 @@ uint32_t marked_player(ContextPointer context, uint32_t team, int8_t formation) 
     index = load<uint32_t>(team + kTeamPlayers);
     const uint32_t fallbackRow = kFallbackPositions + static_cast<uint32_t>(multiply_s16(11, formation));
     for (const int8_t candidate : candidates) {
-        const int32_t position = formation == kFormationSpecial
-                                     ? candidate
-                                     : load<uint8_t>(fallbackRow + static_cast<int32_t>(candidate));
+        const int32_t position =
+            formation == kFormationSpecial ? candidate : load<uint8_t>(fallbackRow + static_cast<int32_t>(candidate));
         const uint32_t player = load<uint32_t>(team + kTeamPlayers + 4 * position);
         if (state_flag_is(player_record(context, player), 0)) return player;
     }
@@ -140,8 +139,7 @@ void draw_slot_models_scaled(ContextPointer context) {
             call_game(kDrawModel, kModelVariant);
             continue;
         }
-        if (mode == kModeSpecial &&
-            load<int32_t>(kTeamFlags + 4 * load<int8_t>(player + kPlayerTeamFlagIndex)) == 1)
+        if (mode == kModeSpecial && load<int32_t>(kTeamFlags + 4 * load<int8_t>(player + kPlayerTeamFlagIndex)) == 1)
             call_game(kDrawModel, kModelSpecial);
 
         const uint32_t sideNow = load<uint32_t>(context.address + kCtxOptions) + kOptionSides + kOptionSideSize * slot;

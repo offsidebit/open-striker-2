@@ -31,8 +31,6 @@ constexpr uint16_t kIdle = 1, kReading = 2;
 constexpr int32_t kErrorClosed = -10, kErrorUnaligned = -14;
 constexpr uint32_t kAlignmentMask = 31;
 
-constexpr uint32_t kImaskShift = 4, kImaskBits = 0xF0;
-
 uint32_t handler(uint32_t request, uint32_t entry) {
     return load<uint32_t>(load<uint32_t>(load<uint32_t>(request) + kServerHandlers) + entry);
 }
@@ -67,12 +65,12 @@ int32_t read_start_aligned(uint32_t request, uint32_t sectors, uint32_t buffer) 
         return 0;
     }
 
-    const uint32_t savedLevel = (get_sr(&g_cpu) >> kImaskShift) & 15;
+    const uint32_t savedLevel = (get_sr(&g_cpu) >> kInterruptMaskShift) & 15;
     store<uint32_t>(frame[0], savedLevel);
-    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kImaskBits) | kImaskBits);
+    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | kInterruptMaskBits);
     const int32_t mode = load<int16_t>(request + kReadMode);
-    const uint32_t queued = call_game<uint32_t>(handler(request, kHandlerRead), start, count, buffer,
-                                                static_cast<uint32_t>(mode));
+    const uint32_t queued =
+        call_game<uint32_t>(handler(request, kHandlerRead), start, count, buffer, static_cast<uint32_t>(mode));
     if (queued != 0) {
         store<uint32_t>(request + kReadResult, queued);
         store<uint32_t>(request + kQueuedSectors, count);
@@ -86,7 +84,7 @@ int32_t read_start_aligned(uint32_t request, uint32_t sectors, uint32_t buffer) 
     } else {
         store<uint16_t>(request + kStatus, kIdle);
     }
-    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kImaskBits) | (load<uint32_t>(frame[0]) & 15) << kImaskShift);
+    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | (load<uint32_t>(frame[0]) & 15) << kInterruptMaskShift);
     return queued == 0 ? 0 : static_cast<int32_t>(count);
 }
 

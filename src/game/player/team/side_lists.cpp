@@ -47,8 +47,8 @@ void ai_build_side_lists(uint32_t record, ContextPointer context) {
             const uint32_t order = kSlotOrders + static_cast<uint32_t>(row * static_cast<int16_t>(kRowSize));
             const uint32_t entry = load<uint8_t>(order + position);
             const uint32_t player = load<uint32_t>(load<uint32_t>(frame[kSlotRecordSlot]) + 4 + 4 * entry);
-            const uint32_t team = load<uint32_t>(load<uint32_t>(context.address + kCtxPlayers + 4 * player) +
-                                                 kPlayerTeamRecord);
+            const uint32_t team =
+                load<uint32_t>(load<uint32_t>(context.address + kCtxPlayers + 4 * player) + kPlayerTeamRecord);
             if (load<int8_t>(team + kTeamExcluded) == 0) {
                 store<uint8_t>(record + kRecordLists + load<uint32_t>(frame[kListBaseSlot]) + kept, player);
                 ++kept;

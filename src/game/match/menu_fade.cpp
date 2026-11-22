@@ -168,8 +168,9 @@ void menu_draw_main(ContextPointer context) {
             const bool out = fading_out();
             frameNumber = load<int16_t>(kSelectedFrames + 2 * static_cast<uint32_t>(entry));
             if (!out) {
-                const int32_t phase = game_mod(load<int32_t>(MatchContext(context).match_state() + kPulseClock),
-                                               kPulsePeriod) - kPulseMiddle;
+                const int32_t phase =
+                    game_mod(load<int32_t>(MatchContext(context).match_state() + kPulseClock), kPulsePeriod) -
+                    kPulseMiddle;
                 alpha = (std::fabs(static_cast<float>(phase)) / kPulseRange + kEntryBase) * kPulseScale;
             } else {
                 alpha = kSelectedFadingOut;

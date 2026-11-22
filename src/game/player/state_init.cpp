@@ -19,10 +19,10 @@ constexpr uint32_t kSetSlot = 0x0C09CB96;     // player_set_action_slot(record, 
 // player_clear_state_record @0C09C840: clears the record (bytes 8..23, 32..35, 44..47, 60..62, 68, 80, 81, 88, 100..102 and
 // 154..157; halfwords 120 and 152; words and floats elsewhere) and sets the scale at +124 to 1.0.
 void clear_player_state(uint32_t record) {
-    constexpr uint32_t kWords[] = {104, 96, 92, 84, 76, 72, 64, 56, 52, 48,
+    constexpr uint32_t kWords[] = {104, 96, 92, 84, 76,  72,  64,  56,  52,  48,
                                    40,  36, 28, 24, 116, 112, 108, 148, 144, 140};
-    constexpr uint32_t kBytes[] = {102, 101, 100, 88, 81, 80, 68, 62, 61, 60, 47, 46, 45,  44,  35,  34,  33,  32, 23,
-                                   22,  21,  20,  19, 18, 17, 16, 15, 14, 13, 12, 11, 10,  9,   8,   155, 154, 157, 156};
+    constexpr uint32_t kBytes[] = {102, 101, 100, 88, 81, 80, 68, 62, 61, 60, 47, 46, 45, 44, 35, 34,  33,  32,  23,
+                                   22,  21,  20,  19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9,  8,  155, 154, 157, 156};
     constexpr uint32_t kHalfwords[] = {120, 152};
     constexpr uint32_t kFloats[] = {192, 188, 184, 180, 176, 172, 136, 132, 128, 168, 164, 160};
     for (const uint32_t offset : kWords) store<uint32_t>(record + offset, 0);

@@ -51,9 +51,9 @@ void store_pairing_result(uint32_t record, uint32_t score, uint32_t otherScore) 
 // pairings already played count: the record's position (8 * matchday + group) must be beyond the pairing's own
 // (8 * its matchday + `group`). 0 when no such pairing exists.
 int32_t pairing_outcome(uint32_t record, uint32_t group, uint32_t first, uint32_t second) {
-    constexpr uint32_t kPairTable = 0x0C192BD8;   // signed bytes: the team numbers of the six pairings
+    constexpr uint32_t kPairTable = 0x0C192BD8;  // signed bytes: the team numbers of the six pairings
     constexpr int32_t kPairingCount = 6;
-    constexpr int32_t kPosition = 8;              // matchday weight against the group number
+    constexpr int32_t kPosition = 8;  // matchday weight against the group number
 
     const int32_t firstTeam = static_cast<int8_t>(first);
     const int32_t secondTeam = static_cast<int8_t>(second);

@@ -36,9 +36,9 @@ constexpr uint32_t kTeamPair = 140;          // two words handed to team_stat_se
 constexpr uint32_t kReportResult = 0x0C0C67FC;        // pk_shootout_report_result(), reads r7 and r14
 constexpr uint32_t kSpriteAlloc = 0x0C122798;         // sprite_layer_alloc(layer, x, y, frame)
 constexpr uint32_t kSpriteFreeAt = 0x0C12287C;        // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kPlaySoundB = 0x0C116052;          // snd_play_se_b(effect)
-constexpr uint32_t kNoopWithStackArgument = 0x0C116BE4;   // util_noop_0c116be4(a, b, c, d, [e])
-constexpr uint32_t kNoop = 0x0C116C30;                // util_noop_0c116c30(a, b, c)
+constexpr uint32_t kPlaySoundB = 0x0C116052;          // snd_play_se_command_3(effect)
+constexpr uint32_t kNoopWithStackArgument = 0x0C116BE4;   // hud_panel_slots_hook_noop(a, b, c, d, [e])
+constexpr uint32_t kNoop = 0x0C116C30;                // pk_shootout_result_hook_noop(a, b, c)
 constexpr uint32_t kTeamStatsPanel = 0x0C0EB610;      // hud_draw_team_stats_panel(row, a, b, c, [x], [y])
 constexpr uint32_t kOptionsPanel = 0x0C0EBBB4;        // hud_draw_options_panel()
 constexpr uint32_t kShowResultBanner = 0x0C0E9B94;    // hud_show_result_banner()
@@ -97,8 +97,7 @@ bool controlled(uint32_t record, uint32_t side) { return load<int8_t>(slot(recor
 
 void draw_team_stats(uint32_t x, uint32_t y, uint32_t last) {
     PushedWords position{y, x};
-    call_game(kTeamStatsPanel, load<uint8_t>(kStatsRow), load<uint8_t>(kStatsFirst), load<uint8_t>(kStatsSecond),
-              last);
+    call_game(kTeamStatsPanel, load<uint8_t>(kStatsRow), load<uint8_t>(kStatsFirst), load<uint8_t>(kStatsSecond), last);
 }
 
 // The label (frame 19377) centred in an 80 x 60 grid (unit not established) on layer 0: placed or removed.
@@ -260,8 +259,10 @@ void shootout_result_step(ContextPointer context) {
         if (ticks <= 0) {
             call_game(kSetStateBytes, 2, 0, 0, 0);
             call_game(kResetMatchVars, 0);
-            if (shootout_winner(context) == 0) settle_level(context);
-            else settle_win(context);
+            if (shootout_winner(context) == 0)
+                settle_level(context);
+            else
+                settle_win(context);
             call_game(kNoop, 22, 2, kNextWindowEntry);
             keep_deciding_scorer(context);
         }

@@ -124,8 +124,8 @@ void advance_log(const NetBall& ball) {
 }  // namespace
 
 // ball_step_goal_nets: see the file comment.
-void step_goal_nets(ContextPointer context, uint32_t objectAddress, float goalLineX, float topDepth,
-                    float groundDepth, float postZ) {
+void step_goal_nets(ContextPointer context, uint32_t objectAddress, float goalLineX, float topDepth, float groundDepth,
+                    float postZ) {
     const NetBall ball(objectAddress);
     // r8-r13, fr12-fr15, pr and 80 bytes of locals.
     GuestFrame frame(124);
@@ -182,8 +182,7 @@ void step_goal_nets(ContextPointer context, uint32_t objectAddress, float goalLi
         const float t = kMinStep > dy ? 0.0f : (kGoalHeight - ball.previous(kY)) / dy;
         const float crossX = keep_within_step(t * dx + ball.previous(kX), ball.current(kX), ball.previous(kX));
         const float crossZ = keep_within_step(t * dz + ball.previous(kZ), ball.current(kZ), ball.previous(kZ));
-        if (!(kRoofFrontX > std::fabs(crossX)) && !(std::fabs(crossX) > kRoofBackX) &&
-            !(std::fabs(crossZ) > kPostZ)) {
+        if (!(kRoofFrontX > std::fabs(crossX)) && !(std::fabs(crossX) > kRoofBackX) && !(std::fabs(crossZ) > kPostZ)) {
             touched = kRoof;
             store<uint8_t>(entry + LogEntry::kSide, roofCrossing == kUpward ? kInside : kOutside);
             const float push = static_cast<float>(roofCrossing) * kPushSize;
@@ -200,8 +199,8 @@ void step_goal_nets(ContextPointer context, uint32_t objectAddress, float goalLi
     int8_t sideCrossing = 0;
     const int32_t kindBeforeSide = ball.contact_kind();
     if (kindBeforeSide != kSideNetSame && kindBeforeSide != kSideNetCrossed) {
-        sideCrossing = crossing(ball.current(kZ), ball.previous(kZ), postZ, free(),
-                                heldInside() && !(0.0f > postZ), heldInside() && 0.0f > postZ);
+        sideCrossing = crossing(ball.current(kZ), ball.previous(kZ), postZ, free(), heldInside() && !(0.0f > postZ),
+                                heldInside() && 0.0f > postZ);
         if (outward(sideCrossing, ball.previous(kZ)) && unmarked()) sideCrossing = 0;
     }
     if (sideCrossing != 0) {
@@ -217,8 +216,7 @@ void step_goal_nets(ContextPointer context, uint32_t objectAddress, float goalLi
             const float limit = kNetFootClearance - rise * ((crossX - goalLineX) - groundDepth);
             if (!(crossY > limit)) {
                 touched = 0.0f > ball.current(kX) * ball.current(kZ) ? kSideNetCrossed : kSideNetSame;
-                store<uint8_t>(entry + LogEntry::kSide,
-                               outward(sideCrossing, ball.previous(kZ)) ? kInside : kOutside);
+                store<uint8_t>(entry + LogEntry::kSide, outward(sideCrossing, ball.previous(kZ)) ? kInside : kOutside);
                 const float push = static_cast<float>(sideCrossing) * kPushSize;
                 store<float>(ball.push_address(kY), 0.0f);
                 store<float>(entry + LogEntry::kPush + 4 * kY, 0.0f);

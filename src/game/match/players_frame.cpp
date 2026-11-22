@@ -14,8 +14,8 @@ namespace {
 
 constexpr uint32_t kCameraFraming = 0x0C0E0660;      // camera_update_framing()
 constexpr uint32_t kUpdateVisibility = 0x0C0E0AC8;   // player_update_visibility(player)
-constexpr uint32_t kRefreshNow = 0x0C0DDACC;         // model_draw_players_b(player): the immediate refresh
-constexpr uint32_t kRefreshDeferred = 0x0C0DD6AC;    // model_draw_players_a(player): the refresh of the ordered pass
+constexpr uint32_t kRefreshNow = 0x0C0DDACC;         // model_draw_players_deferred_refresh(player): the immediate refresh
+constexpr uint32_t kRefreshDeferred = 0x0C0DD6AC;    // model_draw_players_full_set(player): the refresh of the ordered pass
 constexpr uint32_t kSlotRoleByte = 0x0C0952CC;       // player_slot_role_byte(side) -> s8 role
 constexpr uint32_t kRoleExtra = 0x0C0DC934;          // 0C0DC934(player, value, scale)
 constexpr uint32_t kRoleSprite = 0x0C0DC740;         // player_draw_role_marker(player, kind, index, a, b, c, d)
@@ -59,11 +59,11 @@ constexpr uint32_t kOrderWords = kOrderRows * kPlayerCount;
 // afterwards, row by row. The original keeps four floats in fr12..fr15 (restored on exit; no callee reads them), passed
 // here as constants. MACL is saved across the function, as in the original.
 void update_players_frame(ContextPointer context) {
-    constexpr float kScaleNormal = 0x1.47ae14p+0f;     // 1.28
-    constexpr float kScaleLarge = 0x1.7ae146p+0f;      // 1.48 (bits 0x3FBD70A3)
-    constexpr float kRole7A = -0x1.18d25ep-4f;         // -0.06856
-    constexpr float kRole7C = 0x1.1e2046p-3f;          // 0.13971
-    constexpr float kRole7D = 0x1.999998p-2f;          // 0.4 (bits 0x3ECCCCCC)
+    constexpr float kScaleNormal = 0x1.47ae14p+0f;  // 1.28
+    constexpr float kScaleLarge = 0x1.7ae146p+0f;  // 1.48 (bits 0x3FBD70A3)
+    constexpr float kRole7A = -0x1.18d25ep-4f;  // -0.06856
+    constexpr float kRole7C = 0x1.1e2046p-3f;  // 0.13971
+    constexpr float kRole7D = 0x1.999998p-2f;  // 0.4 (bits 0x3ECCCCCC)
     constexpr uint32_t kRole7Kind = 3163;
     constexpr int16_t kModeOne = 1, kStage9 = 9;
     constexpr uint8_t kRecordBigScale = 2;
@@ -73,8 +73,8 @@ void update_players_frame(ContextPointer context) {
         if (load<int16_t>(match.match_state() + 4) == kModeOne) store<uint32_t>(kVisibilityFlag, 0);
     };
 
-    SavedMacl macl;           // pushed on entry, popped on exit
-    GuestFrame frame(416);    // six saved registers, four floats, pr, macl and 368 bytes of locals
+    SavedMacl macl;  // pushed on entry, popped on exit
+    GuestFrame frame(416);  // six saved registers, four floats, pr, macl and 368 bytes of locals
     const uint32_t counter = frame[0], cursor = frame[4], order = frame[8], roles = frame[360];
     store<uint32_t>(kWord2855C8, 0);
     store<uint32_t>(kVisibilityFlag, 0);
@@ -88,9 +88,9 @@ void update_players_frame(ContextPointer context) {
         const int8_t kind = load<int8_t>(player + kPlayerKind);
         const uint32_t row = kind == 4 ? 3u : static_cast<uint32_t>(kind);
         if (load<uint32_t>(player + kPlayerActive) != 0) {
-            const bool deferred = (load<int8_t>(player + kPlayerFlags83) & 4) != 0 ||
-                                  (load<int8_t>(player + kPlayerPendingA) == 0 &&
-                                   load<int8_t>(player + kPlayerPendingB) == 0);
+            const bool deferred =
+                (load<int8_t>(player + kPlayerFlags83) & 4) != 0 ||
+                (load<int8_t>(player + kPlayerPendingA) == 0 && load<int8_t>(player + kPlayerPendingB) == 0);
             if (deferred) {
                 const uint32_t slot = multiply_32(kPlayerCount, row) + load<uint32_t>(counter);
                 store<uint32_t>(order + 4 * slot, 1);
@@ -166,8 +166,8 @@ void update_players_frame(ContextPointer context) {
                 const uint32_t index = static_cast<uint32_t>(load<int8_t>(entry + 1)) + sideBase;
                 const uint32_t member = load<uint32_t>(firstPlayer + 4 * index);
                 if (load<uint32_t>(member + kPlayerActive) != 0) {
-                    call_game(kRoleSprite, member, load<uint32_t>(entry + 4), spriteIndex, load<float>(entry + 8),
-                              0.0f, load<float>(entry + 12), 0.0f);
+                    call_game(kRoleSprite, member, load<uint32_t>(entry + 4), spriteIndex, load<float>(entry + 8), 0.0f,
+                              load<float>(entry + 12), 0.0f);
                     ++spriteIndex;
                 }
                 left = load<int32_t>(counter);

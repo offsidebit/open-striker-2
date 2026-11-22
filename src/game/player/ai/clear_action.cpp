@@ -40,12 +40,11 @@ constexpr uint32_t kApply = 0x0C07DD00;         // ai_fill_lane_action_record(st
 // +1.8925 or -1.8925 depending on which side of 0 and of +-24.965 the match record's x lies. The first two
 // arguments are not read.
 int32_t target_ahead_of_ball(uint32_t /*step*/, uint32_t /*player*/, uint32_t target, ContextPointer context) {
-    constexpr float kOffsetZ = 0x1.e47ae0p+0f;   // game value 1.89249992 (0x3FF23D70)
-    constexpr float kFarX = 0x1.8f70a2p+4f;      // game value 24.9649982 (0x41C7B851)
+    constexpr float kOffsetZ = 0x1.e47ae0p+0f;  // game value 1.89249992 (0x3FF23D70)
+    constexpr float kFarX = 0x1.8f70a2p+4f;  // game value 24.9649982 (0x41C7B851)
     const uint32_t record = load<uint32_t>(target);
     auto ball_x = [&] {
-        return load<float>(load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldMatch) +
-                           kMatchBallX);
+        return load<float>(load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldMatch) + kMatchBallX);
     };
     const float z = load<float>(record + kPlayerZ);
     if (ball_x() > 0.0f) {
@@ -64,15 +63,15 @@ int32_t clear_action(uint32_t step, uint32_t player, ContextPointer context) {
     constexpr uint32_t kHeadingFirstNeg = 63715, kHeadingFirstPos = 34588;
     constexpr uint32_t kHeadingOtherNeg = 1820, kHeadingOtherPos = 30947;
     constexpr float kTen = 10.0f;
-    constexpr float kBaseMode0 = 0x1.38df3ap+5f;   // game value 39.1089973 (0x421C6F9D)
-    constexpr float kBaseMode1 = 0x1.21ea7ep+5f;   // game value 36.2394981 (0x4210F53F)
-    constexpr float kBaseOther = 0x1.0af5c2p+5f;   // game value 33.3699989 (0x42057AE1)
+    constexpr float kBaseMode0 = 0x1.38df3ap+5f;  // game value 39.1089973 (0x421C6F9D)
+    constexpr float kBaseMode1 = 0x1.21ea7ep+5f;  // game value 36.2394981 (0x4210F53F)
+    constexpr float kBaseOther = 0x1.0af5c2p+5f;  // game value 33.3699989 (0x42057AE1)
     constexpr float kEndZ = 34.0f;
-    constexpr float kMaxDepth = 0x1.bcccd0p+3f;    // game value 13.9000015 (0x415E6668)
+    constexpr float kMaxDepth = 0x1.bcccd0p+3f;  // game value 13.9000015 (0x415E6668)
     constexpr float kDepthDivisor = 3.0f;
-    constexpr float kFarBias = 0x1.419998p+4f;     // game value 20.0999985 (0x41A0CCCC)
-    constexpr float kNearBias = -0x1.233332p+3f;   // game value -9.09999943 (0xC1119999)
-    constexpr float kCentreX = -0x1.0af5c2p+5f;    // game value -33.3699989 (0xC2057AE1)
+    constexpr float kFarBias = 0x1.419998p+4f;  // game value 20.0999985 (0x41A0CCCC)
+    constexpr float kNearBias = -0x1.233332p+3f;  // game value -9.09999943 (0xC1119999)
+    constexpr float kCentreX = -0x1.0af5c2p+5f;  // game value -33.3699989 (0xC2057AE1)
     constexpr float kOffsetDivisor = 0x1.32147cp+4f;  // game value 19.1300011 (0x41990A3E)
 
     const uint32_t ctx = context.address;

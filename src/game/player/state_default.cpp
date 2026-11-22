@@ -14,77 +14,77 @@ constexpr uint32_t kCheckKickIdTable = 0x0C0F76DA;   // player_check_kick_id_tab
 constexpr uint32_t kClearStateFlags = 0x0C0F5824;    // player_clear_state_flags(kickRecord)
 constexpr uint32_t kSyncStateFlag = 0x0C068F28;      // player_sync_state_flag(record, player)
 constexpr uint32_t kReleaseModeFlag = 0x0C0702D4;    // ai_release_mode_flag(player, reload)
-constexpr uint32_t kBallSetAction = 0x0C0AD808;      // ball_start_action_generic(ball, player, 1): ball action, mode 1
-constexpr uint32_t kBallStartTurned = 0x0C0B039C;    // ball_start_action_turned(ball, player, 1)
-constexpr uint32_t kBallSetActionB = 0x0C0B0094;     // ball_start_action_with_turn(ball, player, 1)
-constexpr uint32_t kRestartRing = 0x0C067618;        // match_restart_ring_weighted(record, player, weight)
-constexpr uint32_t kCloseStep = 0x0C067778;          // match_ring_restart_at_side_point(record, player, code)
-constexpr uint32_t kPlaySoundB = 0x0C116052;         // snd_play_se_b(id)
-constexpr uint32_t kPlaySoundA = 0x0C11603E;         // snd_play_se_a(id)
-constexpr uint32_t kSetPair494 = 0x0C0DAE46;         // player_set_pair_0x494(player, a, b)
+constexpr uint32_t kBallSetAction = 0x0C0AD808;  // ball_start_action_generic(ball, player, 1): ball action, mode 1
+constexpr uint32_t kBallStartTurned = 0x0C0B039C;  // ball_start_action_turned(ball, player, 1)
+constexpr uint32_t kBallSetActionB = 0x0C0B0094;  // ball_start_action_with_turn(ball, player, 1)
+constexpr uint32_t kRestartRing = 0x0C067618;  // match_restart_ring_weighted(record, player, weight)
+constexpr uint32_t kCloseStep = 0x0C067778;  // match_ring_restart_at_side_point(record, player, code)
+constexpr uint32_t kPlaySoundB = 0x0C116052;  // snd_play_se_command_3(id)
+constexpr uint32_t kPlaySoundA = 0x0C11603E;  // snd_play_se_command_2(id)
+constexpr uint32_t kSetPair494 = 0x0C0DAE46;  // player_set_pair_0x494(player, a, b)
 
-constexpr uint32_t kCameraState = 0x0C2E208C;        // word: record whose +12/+16 words take a mode and a duration
+constexpr uint32_t kCameraState = 0x0C2E208C;  // word: record whose +12/+16 words take a mode and a duration
 constexpr uint32_t kCameraMode = 12, kCameraDuration = 16;
 
 // Words of the match context.
-constexpr uint32_t kContextState = 8;                // match state record
-constexpr uint32_t kContextOptions = 12;             // options record: 36-byte team entries from +36
-constexpr uint32_t kContextKick = 16;                // kick record
-constexpr uint32_t kContextBall = 20;                // ball record
-constexpr uint32_t kContextControl = 24;             // match control record
-constexpr uint32_t kContextPhase = 28;               // record whose byte +204 is a phase code
-constexpr uint32_t kContextObjects = 56;             // table of object records per object index
-constexpr uint32_t kContextControllers = 84;         // controller record per team slot
+constexpr uint32_t kContextState = 8;  // match state record
+constexpr uint32_t kContextOptions = 12;  // options record: 36-byte team entries from +36
+constexpr uint32_t kContextKick = 16;  // kick record
+constexpr uint32_t kContextBall = 20;  // ball record
+constexpr uint32_t kContextControl = 24;  // match control record
+constexpr uint32_t kContextPhase = 28;  // record whose byte +204 is a phase code
+constexpr uint32_t kContextObjects = 56;  // table of object records per object index
+constexpr uint32_t kContextControllers = 84;  // controller record per team slot
 
-constexpr uint32_t kStateSide = 204;                 // word of the match state: a side
-constexpr uint32_t kBallMode = 288;                  // u8 of the ball record
-constexpr uint32_t kControlFlag76 = 76;              // word of the control record, set to 1
-constexpr uint32_t kPhaseCode = 204;                 // u8 of the phase record
-constexpr uint32_t kOptionsTeams = 36, kOptionsTeamSize = 36, kOptionsTeamCode = 8;   // s8 code of a team entry
-constexpr uint32_t kControllerByte81 = 81;           // byte of a controller record, cleared
-constexpr uint32_t kControllerRing = 36;             // word of a controller record: non-zero lets the ring restart
+constexpr uint32_t kStateSide = 204;  // word of the match state: a side
+constexpr uint32_t kBallMode = 288;  // u8 of the ball record
+constexpr uint32_t kControlFlag76 = 76;  // word of the control record, set to 1
+constexpr uint32_t kPhaseCode = 204;  // u8 of the phase record
+constexpr uint32_t kOptionsTeams = 36, kOptionsTeamSize = 36, kOptionsTeamCode = 8;  // s8 code of a team entry
+constexpr uint32_t kControllerByte81 = 81;  // byte of a controller record, cleared
+constexpr uint32_t kControllerRing = 36;  // word of a controller record: non-zero lets the ring restart
 
 // The kick record.
-constexpr uint32_t kKickState = 0;                   // word: 1 while waiting
-constexpr uint32_t kKickPending = 4;                 // word: 0 hands the kick over to the side's player
-constexpr uint32_t kKickSide = 16;                   // word: side the kick belongs to
-constexpr uint32_t kKickSavedSide = 24;              // word: copy of +16
-constexpr uint32_t kKickDistance = 68;               // float
+constexpr uint32_t kKickState = 0;  // word: 1 while waiting
+constexpr uint32_t kKickPending = 4;  // word: 0 hands the kick over to the side's player
+constexpr uint32_t kKickSide = 16;  // word: side the kick belongs to
+constexpr uint32_t kKickSavedSide = 24;  // word: copy of +16
+constexpr uint32_t kKickDistance = 68;  // float
 
 // The AI state record.
-constexpr uint32_t kRecordEntry = 0;                 // word: entry (id word +0, sound id word +20)
-constexpr uint32_t kRecordLinked = 8;                // word: record whose byte +3 bit 7 releases the mode flag
-constexpr uint32_t kRecordHeading = 32;              // word: the player's heading (low 16 bits)
-constexpr uint32_t kRecordAiWord52 = 36;             // word: copy of the AI record's +52
+constexpr uint32_t kRecordEntry = 0;  // word: entry (id word +0, sound id word +20)
+constexpr uint32_t kRecordLinked = 8;  // word: record whose byte +3 bit 7 releases the mode flag
+constexpr uint32_t kRecordHeading = 32;  // word: the player's heading (low 16 bits)
+constexpr uint32_t kRecordAiWord52 = 36;  // word: copy of the AI record's +52
 constexpr uint32_t kRecordByte41 = 41, kRecordByte45 = 45, kRecordByte87 = 87;
-constexpr uint32_t kRecordTimer = 60;                // word, copied to +120
-constexpr uint32_t kRecordSlot = 68;                 // word: -1 for none
-constexpr uint32_t kRecordByte83 = 83, kRecordByte88 = 88;   // copied to +119 and +124
+constexpr uint32_t kRecordTimer = 60;  // word, copied to +120
+constexpr uint32_t kRecordSlot = 68;  // word: -1 for none
+constexpr uint32_t kRecordByte83 = 83, kRecordByte88 = 88;  // copied to +119 and +124
 constexpr uint32_t kRecordByte115 = 115, kRecordByte116 = 116;
-constexpr uint32_t kRecordArmed = 117;               // byte, set to 1
+constexpr uint32_t kRecordArmed = 117;  // byte, set to 1
 constexpr uint32_t kRecordByte119 = 119, kRecordTimerCopy = 120, kRecordByte124 = 124;
-constexpr uint32_t kRecordKind = 138;                // u8: the action the record was in
-constexpr uint32_t kRecordObjectIndex = 140;         // u16
+constexpr uint32_t kRecordKind = 138;  // u8: the action the record was in
+constexpr uint32_t kRecordObjectIndex = 140;  // u16
 constexpr uint32_t kRecordFloat152 = 152, kRecordFloat156 = 156;
-constexpr uint32_t kRecordSlot192 = 192;             // word: -1 for none
+constexpr uint32_t kRecordSlot192 = 192;  // word: -1 for none
 constexpr uint32_t kRecordByte197 = 197;
-constexpr uint32_t kRecordFromAi = 201;              // s8: copy of the AI record's +64
-constexpr uint32_t kRecordFromAiSet = 202;           // byte: 1 when +201 is non-zero
+constexpr uint32_t kRecordFromAi = 201;  // s8: copy of the AI record's +64
+constexpr uint32_t kRecordFromAiSet = 202;  // byte: 1 when +201 is non-zero
 constexpr uint32_t kRecordByte203 = 203;
 
 // The player and his AI record.
-constexpr uint32_t kPlayerSide = 12;                 // s8
-constexpr uint32_t kPlayerTeamSlot = 14;             // s8
-constexpr uint32_t kPlayerFlags = 24;                // word: bit 12 synchronises the state flag, bit 1 picks a code
-constexpr uint32_t kPlayerHeading = 44;              // word
-constexpr uint32_t kPlayerObjectIndex = 68;          // s16
-constexpr uint32_t kPlayerAi = 3328;                 // word: AI record
-constexpr uint32_t kAiMode = 28;                     // word: 3 keeps the kick record's flags
+constexpr uint32_t kPlayerSide = 12;  // s8
+constexpr uint32_t kPlayerTeamSlot = 14;  // s8
+constexpr uint32_t kPlayerFlags = 24;  // word: bit 12 synchronises the state flag, bit 1 picks a code
+constexpr uint32_t kPlayerHeading = 44;  // word
+constexpr uint32_t kPlayerObjectIndex = 68;  // s16
+constexpr uint32_t kPlayerAi = 3328;  // word: AI record
+constexpr uint32_t kAiMode = 28;  // word: 3 keeps the kick record's flags
 constexpr uint32_t kAiWord52 = 52;
-constexpr uint32_t kAiByte64 = 64;                   // s8
+constexpr uint32_t kAiByte64 = 64;  // s8
 constexpr uint32_t kAiByte100 = 100, kAiByte103 = 103, kAiByte118 = 118;
 
-constexpr uint32_t kObjectKind = 17;                 // u8 of an object record
+constexpr uint32_t kObjectKind = 17;  // u8 of an object record
 
 constexpr uint32_t kFlagSyncBit = 12;
 constexpr uint32_t kFlagCodeBit = 1;
@@ -172,15 +172,9 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
         return load<uint32_t>(ctx + kContextControllers + 4 * static_cast<uint32_t>(slot));
     };
     switch (load<uint8_t>(record + kRecordKind)) {
-        case 35:
-            keep_ring_unless(kIdKeepsRing35);
-            break;
-        case 40:
-            keep_ring_unless(kIdKeepsRing40);
-            break;
-        case 45:
-            keep_ring_unless(kIdKeepsRing45);
-            break;
+        case 35: keep_ring_unless(kIdKeepsRing35); break;
+        case 40: keep_ring_unless(kIdKeepsRing40); break;
+        case 45: keep_ring_unless(kIdKeepsRing45); break;
         case 14:
             if (load<int32_t>(load<uint32_t>(ctx + kContextState) + kStateSide) == load<int8_t>(player + kPlayerSide) &&
                 load<uint8_t>(load<uint32_t>(ctx + kContextBall) + kBallMode) == kBallModeFollow) {
@@ -196,18 +190,18 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
                 }
             }
             break;
-        case 4: case 5: case 11: case 12: case 57: case 59: case 58: case 60: case 25:
-            call_game<void>(kBallSetAction, load<uint32_t>(ctx + kContextBall), player, 1u);
-            break;
-        case 43:
-            call_game<void>(kBallStartTurned, load<uint32_t>(ctx + kContextBall), player, 1u);
-            break;
-        case 38:
-            call_game<void>(kBallSetActionB, load<uint32_t>(ctx + kContextBall), player, 1u);
-            break;
-        case 78:
-            store<uint8_t>(controller() + kControllerByte81, 0);
-            break;
+        case 4:
+        case 5:
+        case 11:
+        case 12:
+        case 57:
+        case 59:
+        case 58:
+        case 60:
+        case 25: call_game<void>(kBallSetAction, load<uint32_t>(ctx + kContextBall), player, 1u); break;
+        case 43: call_game<void>(kBallStartTurned, load<uint32_t>(ctx + kContextBall), player, 1u); break;
+        case 38: call_game<void>(kBallSetActionB, load<uint32_t>(ctx + kContextBall), player, 1u); break;
+        case 78: store<uint8_t>(controller() + kControllerByte81, 0); break;
         case 80:
             if (load<uint32_t>(controller() + kControllerRing) != 0) {
                 call_game<void>(kRestartRing, record, player, 1.0f);
@@ -233,11 +227,11 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
             }
             break;
         }
-        case 16: case 56: case 55: case 34:
-            call_game<void>(kPlaySoundA, load<uint32_t>(load<uint32_t>(record + kRecordEntry) + 20));
-            break;
-        default:
-            break;
+        case 16:
+        case 56:
+        case 55:
+        case 34: call_game<void>(kPlaySoundA, load<uint32_t>(load<uint32_t>(record + kRecordEntry) + 20)); break;
+        default: break;
     }
 
     if ((load<int8_t>(load<uint32_t>(record + kRecordLinked) + 3) & kLinkedReleaseBit) != 0 &&

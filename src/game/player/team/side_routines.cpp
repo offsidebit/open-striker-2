@@ -42,9 +42,10 @@ uint32_t choose_routine(ContextPointer context, uint32_t latch, uint32_t fallbac
     store<uint32_t>(latch, 1);
     const uint32_t clock = load<uint32_t>(context.address + kCtxClock);
     if (load<uint32_t>(clock + kClockBusy) == 0) {
-        const bool holdClear = load<uint32_t>(kHoldPending) == 0 ||
-                               static_cast<int32_t>(load<uint32_t>(load<uint32_t>(context.address + kCtxState) +
-                                                                   kStateHolder)) == kNoHolder;
+        const bool holdClear =
+            load<uint32_t>(kHoldPending) == 0 ||
+            static_cast<int32_t>(load<uint32_t>(load<uint32_t>(context.address + kCtxState) + kStateHolder)) ==
+                kNoHolder;
         if (holdClear) {
             const bool allowed =
                 (load<int16_t>(clock + kClockMode) != 0 && call_game<int32_t>(kModeAllowedBits, kModeBit) != 0) ||
@@ -64,13 +65,13 @@ void dispatch(ContextPointer context, uint32_t side, uint32_t latch, uint32_t fa
 
 }  // namespace
 
-// team_dispatch_side_routine_a @0C0B8B76 (side): the dispatcher with latch 0C2E6768 and fall-back 0C0B8484.
+// team_dispatch_side_routine_latch_6768 @0C0B8B76 (side): the dispatcher with latch 0C2E6768 and fall-back 0C0B8484.
 void dispatch_side_routine_a(uint32_t side, ContextPointer context) { dispatch(context, side, kLatchA, kFallbackA); }
 
-// team_dispatch_side_routine_b @0C0B8C1A (side): the dispatcher with latch 0C2E676C and fall-back 0C0B8A00.
+// team_dispatch_side_routine_latch_676c @0C0B8C1A (side): the dispatcher with latch 0C2E676C and fall-back 0C0B8A00.
 void dispatch_side_routine_b(uint32_t side, ContextPointer context) { dispatch(context, side, kLatchB, kFallbackB); }
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0B8B76, team_dispatch_side_routine_a, game::player::dispatch_side_routine_a)
-VS2_GAME_FUNCTION(0x0C0B8C1A, team_dispatch_side_routine_b, game::player::dispatch_side_routine_b)
+VS2_GAME_FUNCTION(0x0C0B8B76, team_dispatch_side_routine_latch_6768, game::player::dispatch_side_routine_a)
+VS2_GAME_FUNCTION(0x0C0B8C1A, team_dispatch_side_routine_latch_676c, game::player::dispatch_side_routine_b)

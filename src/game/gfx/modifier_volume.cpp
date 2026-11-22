@@ -332,8 +332,8 @@ void ModifierVolumeEmitter::emit_model() {
 // The mesh whose sphere is at the cursor. Returns whether another mesh follows.
 bool ModifierVolumeEmitter::emit_mesh() {
     const uint32_t mesh = cursor_ - 16;
-    const Vec4 centre = vector_unit::transform(
-        {load<float>(mesh + 16), load<float>(mesh + 20), load<float>(mesh + 24), 1.0f});
+    const Vec4 centre =
+        vector_unit::transform({load<float>(mesh + 16), load<float>(mesh + 20), load<float>(mesh + 24), 1.0f});
     const float radius = load<float>(mesh + 28) * frame_.scale_magnitude();
 
     // The sphere against the near limit. The limit still carries the flag bit when the previous mesh set it and was
@@ -677,87 +677,87 @@ void ModifierVolumeEmitter::clipped_strip(uint32_t flags) {
     for (;;) {
         const bool front = take_newest();
         switch (sides) {
-        case Sides::FrontFront:
-            if (front) {
-                emit_newest_as_b();
-                if (remaining_ == 0) return;
-                put_output(number_);
-                swap_pair();
-                break;
-            }
-            emit_near_newest_as_b();
-            put_output(number_);
-            emit_near_pair_as_b();
-            if (pending)
-                hold_cap_point();
-            else if (caps_enabled())
-                emit_cap_triangle(number_);
-            if (remaining_ == 0) return;
-            put_output(number_);
-            if (!pending && caps_enabled()) put_divided(corner_for(number_), newer_);
-            swap_pair();
-            sides = Sides::FrontBehind;
-            break;
-        case Sides::FrontBehind:
-            if (front) {
-                emit_newest_as_b();
+            case Sides::FrontFront:
+                if (front) {
+                    emit_newest_as_b();
+                    if (remaining_ == 0) return;
+                    put_output(number_);
+                    swap_pair();
+                    break;
+                }
+                emit_near_newest_as_b();
                 put_output(number_);
                 emit_near_pair_as_b();
+                if (pending)
+                    hold_cap_point();
+                else if (caps_enabled())
+                    emit_cap_triangle(number_);
+                if (remaining_ == 0) return;
+                put_output(number_);
+                if (!pending && caps_enabled()) put_divided(corner_for(number_), newer_);
+                swap_pair();
+                sides = Sides::FrontBehind;
+                break;
+            case Sides::FrontBehind:
+                if (front) {
+                    emit_newest_as_b();
+                    put_output(number_);
+                    emit_near_pair_as_b();
+                    if (caps_enabled()) emit_cap_triangle(number_ + 1);
+                    if (remaining_ == 0) return;
+                    put_output(number_ + 1);
+                    if (caps_enabled()) put_divided(corner_for(number_ + 1), older_);
+                    swap_pair();
+                    sides = Sides::BehindFront;
+                    break;
+                }
+                emit_near_newest_as_b();
                 if (caps_enabled()) emit_cap_triangle(number_ + 1);
                 if (remaining_ == 0) return;
-                put_output(number_ + 1);
-                if (caps_enabled()) put_divided(corner_for(number_ + 1), older_);
+                swap_pair();
+                sides = Sides::BehindBehind;
+                pending = false;
+                break;
+            case Sides::BehindFront:
+                if (front) {
+                    emit_near_newest_as_b();
+                    if (caps_enabled()) emit_cap_triangle(number_);
+                    put_output(number_);
+                    if (caps_enabled()) put_divided(corner_for(number_), newer_);
+                    emit_older_as_b();
+                    if (remaining_ == 0) return;
+                    put_output(number_);
+                    swap_pair();
+                    sides = Sides::FrontFront;
+                    pending = false;
+                    break;
+                }
+                older_ = out_;
+                emit_near_pair_as_b();
+                if (caps_enabled()) emit_cap_triangle(number_);
+                if (remaining_ == 0) return;
+                put_output(number_);
+                if (caps_enabled()) put_divided(corner_for(number_), newer_);
+                swap_pair();
+                sides = Sides::FrontBehind;
+                break;
+            case Sides::BehindBehind:
+                if (!front) {
+                    older_ = newer_;
+                    newer_ = out_;
+                    if (remaining_ == 0) return;
+                    break;
+                }
+                near_newest_to_corner();
+                near_pair_to_corner();
+                if (pending) hold_cap_point();
+                emit_older_as_b();
+                if (!pending && caps_enabled()) emit_cap_as_b();
+                if (remaining_ == 0) return;
+                put_output(number_);
                 swap_pair();
                 sides = Sides::BehindFront;
                 break;
-            }
-            emit_near_newest_as_b();
-            if (caps_enabled()) emit_cap_triangle(number_ + 1);
-            if (remaining_ == 0) return;
-            swap_pair();
-            sides = Sides::BehindBehind;
-            pending = false;
-            break;
-        case Sides::BehindFront:
-            if (front) {
-                emit_near_newest_as_b();
-                if (caps_enabled()) emit_cap_triangle(number_);
-                put_output(number_);
-                if (caps_enabled()) put_divided(corner_for(number_), newer_);
-                emit_older_as_b();
-                if (remaining_ == 0) return;
-                put_output(number_);
-                swap_pair();
-                sides = Sides::FrontFront;
-                pending = false;
-                break;
-            }
-            older_ = out_;
-            emit_near_pair_as_b();
-            if (caps_enabled()) emit_cap_triangle(number_);
-            if (remaining_ == 0) return;
-            put_output(number_);
-            if (caps_enabled()) put_divided(corner_for(number_), newer_);
-            swap_pair();
-            sides = Sides::FrontBehind;
-            break;
-        case Sides::BehindBehind:
-            if (!front) {
-                older_ = newer_;
-                newer_ = out_;
-                if (remaining_ == 0) return;
-                break;
-            }
-            near_newest_to_corner();
-            near_pair_to_corner();
-            if (pending) hold_cap_point();
-            emit_older_as_b();
-            if (!pending && caps_enabled()) emit_cap_as_b();
-            if (remaining_ == 0) return;
-            put_output(number_);
-            swap_pair();
-            sides = Sides::BehindFront;
-            break;
         }
     }
 }
@@ -776,50 +776,50 @@ void ModifierVolumeEmitter::clipped_triangles(uint32_t flags) {
 bool ModifierVolumeEmitter::finish_clipped_triangle(Sides sides, bool pending) {
     const bool front = take_newest();
     switch (sides) {
-    case Sides::FrontFront:
-        if (front) {
-            emit_newest_as_b();
-            break;
-        }
-        emit_near_newest_as_b();
-        put_output(number_);
-        emit_near_pair_as_b();
-        if (pending)
-            hold_cap_point();
-        else if (caps_enabled())
-            emit_cap_triangle(number_);
-        break;
-    case Sides::FrontBehind:
-        if (front) {
-            emit_newest_as_b();
+        case Sides::FrontFront:
+            if (front) {
+                emit_newest_as_b();
+                break;
+            }
+            emit_near_newest_as_b();
             put_output(number_);
             emit_near_pair_as_b();
-        } else {
-            emit_near_newest_as_b();
-        }
-        if (caps_enabled()) emit_cap_triangle(number_ + 1);
-        break;
-    case Sides::BehindFront:
-        if (front) {
-            emit_near_newest_as_b();
-            if (caps_enabled()) emit_cap_triangle(number_);
-            put_output(number_);
-            if (caps_enabled()) put_divided(corner_for(number_), newer_);
-            emit_older_as_b();
+            if (pending)
+                hold_cap_point();
+            else if (caps_enabled())
+                emit_cap_triangle(number_);
             break;
-        }
-        older_ = out_;
-        emit_near_pair_as_b();
-        if (caps_enabled()) emit_cap_triangle(number_);
-        break;
-    case Sides::BehindBehind:
-        if (!front) break;
-        near_newest_to_corner();
-        near_pair_to_corner();
-        if (pending) hold_cap_point();
-        emit_older_as_b();
-        if (!pending && caps_enabled()) emit_cap_as_b();
-        break;
+        case Sides::FrontBehind:
+            if (front) {
+                emit_newest_as_b();
+                put_output(number_);
+                emit_near_pair_as_b();
+            } else {
+                emit_near_newest_as_b();
+            }
+            if (caps_enabled()) emit_cap_triangle(number_ + 1);
+            break;
+        case Sides::BehindFront:
+            if (front) {
+                emit_near_newest_as_b();
+                if (caps_enabled()) emit_cap_triangle(number_);
+                put_output(number_);
+                if (caps_enabled()) put_divided(corner_for(number_), newer_);
+                emit_older_as_b();
+                break;
+            }
+            older_ = out_;
+            emit_near_pair_as_b();
+            if (caps_enabled()) emit_cap_triangle(number_);
+            break;
+        case Sides::BehindBehind:
+            if (!front) break;
+            near_newest_to_corner();
+            near_pair_to_corner();
+            if (pending) hold_cap_point();
+            emit_older_as_b();
+            if (!pending && caps_enabled()) emit_cap_as_b();
+            break;
     }
     ++number_;
     return remaining_ == 0;

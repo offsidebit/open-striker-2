@@ -10,12 +10,12 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kApplyAction = 0x0C061078;  // ai_pipeline_apply_action(player, other, record, action) + four pushed words
+constexpr uint32_t kApplyAction =
+    0x0C061078;  // ai_pipeline_apply_action(player, other, record, action) + four pushed words
 constexpr uint32_t kTestFlags = 0x0C0E4C66;    // player_test_flags_0x18(record): 1 when bit 10 is set without 11
 
 constexpr uint32_t kPresetRecord = 0x0C12BE14;
 constexpr uint32_t kPresetWord = 0x0C12BAEA;
-
 
 // Fields of `other`.
 constexpr uint32_t kOtherFlags = 83;         // byte: bit 7 must be set

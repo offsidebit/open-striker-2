@@ -48,13 +48,13 @@ constexpr uint32_t kPassRadiusA = 12, kPassRadiusB = 16;
 constexpr uint32_t kCopyContextPoint = 0x0C068958;  // ai_copy_context_point(out, key, player)
 constexpr uint32_t kStepsUntilEntry = 0x0C0686AE;   // ai_steps_until_entry(record, player) -> steps
 constexpr uint32_t kTrackPoint = 0x0C071E08;        // match_track_point(world, index, out) -> 0 when none
-constexpr uint32_t kTactics = 0x0C0E2988;           // ai_project_action_points(profile, target, 1, out, pushed point)
+constexpr uint32_t kTactics = 0x0C0E2988;  // ai_project_action_points(profile, target, 1, out, pushed point)
 
 constexpr float kTinySquare = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
-constexpr float kNegativeZero = -0.0f;          // (0x80000000) added to both deltas, as the original does
+constexpr float kNegativeZero = -0.0f;  // (0x80000000) added to both deltas, as the original does
 constexpr float kFarProfileReach = 2.0f;
 constexpr uint32_t kHalfTurn = 32768;
-constexpr int32_t kTurnBudget = 36863;          // limit of the summed aim and ball turns
+constexpr int32_t kTurnBudget = 36863;  // limit of the summed aim and ball turns
 constexpr int32_t kQuarterTurn = 16383;
 
 // |value| cut to 16 bits, as the original's cmp/pz, neg, extu.w.
@@ -72,8 +72,7 @@ int32_t turn_from(int32_t angle, uint32_t reference) {
 
 // ai_kind4_target_search(record, player, pass, out turn): 1 when the pass finds the aim point reachable. The turn
 // toward the aim point (relative to the record's heading) is stored first, whatever the outcome of the later checks.
-int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uint32_t outTurn,
-                            ContextPointer context) {
+int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uint32_t outTurn, ContextPointer context) {
     const uint32_t ctx = context.address;
     const uint32_t passIndex = pass & 0xFF;
     const uint32_t passEntry = kPassTable + kPassEntrySize * passIndex;
@@ -91,7 +90,7 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
     const uint32_t minCount = load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSideA) == kNone ? 8 : 4;
     if (!(load<uint32_t>(team + kTeamCount) >= minCount)) return 0;
 
-    uint32_t trackOffset;   // track entries past the arrival step
+    uint32_t trackOffset;  // track entries past the arrival step
     if (load<int8_t>(passEntry + kPassMode) == 0) {
         if (load<uint8_t>(record + kRecordAction) != 1) return 0;
         if (load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchActive) == kNone) return 0;
@@ -104,7 +103,7 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
     call_game(kCopyContextPoint, frame[kOwn], profile + kProfileKey, player);
     int32_t steps;
     {
-        PushedWords saved{frame[kAim]};   // the original keeps the out pointer on the stack across this call
+        PushedWords saved{frame[kAim]};  // the original keeps the out pointer on the stack across this call
         steps = call_game<int32_t>(kStepsUntilEntry, record, player);
     }
     const uint32_t world = load<uint32_t>(ctx + kContextWorld);
@@ -172,7 +171,7 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
 
     int32_t tactic;
     {
-        PushedWords pushed{frame[kOwn]};   // fifth argument: the player's context point
+        PushedWords pushed{frame[kOwn]};  // fifth argument: the player's context point
         tactic = call_game<int32_t>(kTactics, profile, target, 1u, frame[kAim]);
     }
     if (tactic == 1) {
@@ -181,8 +180,8 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
         const float distanceSquare =
             gfx::vector_unit::planar_length_squared(load<float>(frame[kAim]) - load<float>(frame[kOwn]),
                                                     load<float>(frame[kAim + 4]) - load<float>(frame[kOwn + 4]));
-        const int32_t facingGap = static_cast<int16_t>(load<uint32_t>(target + kPlayerFacing) -
-                                                       load<uint32_t>(player + kPlayerFacing));
+        const int32_t facingGap =
+            static_cast<int16_t>(load<uint32_t>(target + kPlayerFacing) - load<uint32_t>(player + kPlayerFacing));
         const float dz = load<float>(frame[kOwn + 4]) - load<float>(frame[kAim + 4]);
         const float dx = load<float>(frame[kOwn]) - load<float>(frame[kAim]);
         const int32_t turn = turn_from(context_angle(ctx, dx, dz), load<uint32_t>(player + kPlayerFacing));

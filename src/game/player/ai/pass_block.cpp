@@ -51,7 +51,7 @@ constexpr uint32_t kUpdateFlags = 0x0C0650A4;      // ai_start_gate(player, part
 constexpr uint32_t kClearStateBlock = 0x0C0657DC;  // player_clear_state_block(block)
 constexpr uint32_t kMotionIndex = 0x0C065028;      // ai_pick_action_code_store_index(player, partner, target)
 constexpr uint32_t kEnterState = 0x0C07030E;       // player_enter_state(record, player, value, code)
-constexpr uint32_t kPlaySound = 0x0C116052;        // snd_play_se_b(id)
+constexpr uint32_t kPlaySound = 0x0C116052;        // snd_play_se_command_3(id)
 constexpr uint32_t kSetModeFlag = 0x0C0702D4;      // ai_release_mode_flag(player, flag)
 
 }  // namespace

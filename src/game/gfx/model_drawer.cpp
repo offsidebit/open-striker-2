@@ -226,8 +226,13 @@ struct VertexData {
     uint32_t u, v;          // bit copies
 
     explicit VertexData(uint32_t data)
-        : x(load<float>(data)), y(load<float>(data + 4)), z(load<float>(data + 8)), n0(load<float>(data + 12)),
-          n1(load<float>(data + 16)), n2(load<float>(data + 20)), u(load<uint32_t>(data + 24)),
+        : x(load<float>(data)),
+          y(load<float>(data + 4)),
+          z(load<float>(data + 8)),
+          n0(load<float>(data + 12)),
+          n1(load<float>(data + 16)),
+          n2(load<float>(data + 20)),
+          u(load<uint32_t>(data + 24)),
           v(load<uint32_t>(data + 28)) {}
 };
 
@@ -273,8 +278,8 @@ private:
     void make_translucent(MeshHeader& header) const;
     FaceColours face_colours(uint32_t mesh, float fade) const;
     void put_face_colours(uint32_t address, const FaceColours& colours) const;
-    bool hand_over_to_sub_drawer(uint32_t address, const HeaderFloats& floats, uint32_t r0, uint32_t r1,
-                                 uint32_t r2, uint32_t fpul, MeshHeader& header);
+    bool hand_over_to_sub_drawer(uint32_t address, const HeaderFloats& floats, uint32_t r0, uint32_t r1, uint32_t r2,
+                                 uint32_t fpul, MeshHeader& header);
 
     // Block level.
     void send_block_header(uint32_t flags);
@@ -407,8 +412,8 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
     if (1.0f > fade) make_translucent(header);
 
     const uint32_t listOffset = ((header.pcw >> kListTypeShift) & kListTypeMask) << 2;
-    const Vec4 centre = vector_unit::transform(
-        {load<float>(mesh + 16), load<float>(mesh + 20), load<float>(mesh + 24), 1.0f});
+    const Vec4 centre =
+        vector_unit::transform({load<float>(mesh + 16), load<float>(mesh + 20), load<float>(mesh + 24), 1.0f});
     const float radius = load<float>(mesh + 28) * frame_.scale_magnitude();
     const bool sameList = listOffset == listOffset_;
     listOffset_ = listOffset;
@@ -462,9 +467,9 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
         // Face colours, sent with the first block header.
         const FaceColours c = face_colours(mesh, fade);
         put_face_colours(queue_ + kBlockBytes, c);
-        floats = {{c.colour[0], c.colour[1], c.colour[2], c.colour[3], c.offset[0], c.offset[1], c.offset[2],
-                   c.offset[3]},
-                  load<float>(kOffsetColourFactors + 8)};
+        floats = {
+            {c.colour[0], c.colour[1], c.colour[2], c.colour[3], c.offset[0], c.offset[1], c.offset[2], c.offset[3]},
+            load<float>(kOffsetColourFactors + 8)};
         afterColours = mesh + 76;
     }
 
@@ -477,14 +482,13 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
         ambient = ambient * frame_.ambient_scale();
     } else if (textureId == -2) {
         light_.w = ambient;
-        return hand_over_to_sub_drawer(kSubDrawerMinus2, floats, kSubDrawerMinus2, 8, afterColours, limitBits,
-                                       header);
+        return hand_over_to_sub_drawer(kSubDrawerMinus2, floats, kSubDrawerMinus2, 8, afterColours, limitBits, header);
     } else if (textureId == -3) {
         constexpr uint32_t kAmbientScaleOffset = 36;
         floats.low[1] = frame_.ambient_scale();
         light_.w = ambient * frame_.ambient_scale();
-        return hand_over_to_sub_drawer(kSubDrawerMinus3, floats, kAmbientScaleOffset, kSubDrawerMinus3,
-                                       afterColours, limitBits, header);
+        return hand_over_to_sub_drawer(kSubDrawerMinus3, floats, kAmbientScaleOffset, kSubDrawerMinus3, afterColours,
+                                       limitBits, header);
     } else {
         ambient = 1.0f;
     }
@@ -831,183 +835,183 @@ void ModelDrawer::clip_strip() {
     const auto push = [&history](bool behind) { history = (history << 1) | (behind ? 1u : 0u); };
     for (;;) {
         switch (step) {
-        case Step::Start:
-            newest = 0;
-            history = 0;
-            vertex = light_vertex();
-            push(vertex.behind);
-            if (vertex.behind) {
-                remaining -= 2;     // the first two vertices are counted here
-                newest = 1;
+            case Step::Start:
+                newest = 0;
+                history = 0;
                 vertex = light_vertex();
                 push(vertex.behind);
                 if (vertex.behind) {
-                    step = Step::Behind;
+                    remaining -= 2;     // the first two vertices are counted here
+                    newest = 1;
+                    vertex = light_vertex();
+                    push(vertex.behind);
+                    if (vertex.behind) {
+                        step = Step::Behind;
+                        break;
+                    }
+                    // The first vertex behind, the second in front.
+                    store_ring(1, vertex);
+                    step_back();
+                    step_back();
+                    store_ring(0, light_vertex());
+                    newest = 1;
+                    emit_near_point(0, 1, false);
+                    emit_ring_vertex(1, false);
+                    step_forward();
+                    step = Step::Next;
                     break;
                 }
-                // The first vertex behind, the second in front.
-                store_ring(1, vertex);
-                step_back();
-                step_back();
-                store_ring(0, light_vertex());
                 newest = 1;
-                emit_near_point(0, 1, false);
-                emit_ring_vertex(1, false);
-                step_forward();
-                step = Step::Next;
-                break;
-            }
-            newest = 1;
-            emit_lit_vertex(vertex, remaining);
-            vertex = light_vertex();
-            push(vertex.behind);
-            if (vertex.behind) {
-                // The first vertex in front (sent), the second behind.
-                --remaining;
-                store_ring(1, vertex);
-                step_back();
-                step_back();
-                store_ring(0, light_vertex());
-                newest = 1;
-                emit_near_point(0, 1, false);
-                step_forward();
-                step = Step::Next;
-                break;
-            }
-            newest = 2;
-            emit_lit_vertex(vertex, remaining);
-            step = Step::InFront;
-            break;
-
-        case Step::InFront:
-            vertex = light_vertex();
-            push(vertex.behind);
-            if (vertex.behind) {
-                step = Step::SideChanged;
-                break;
-            }
-            ++newest;
-            step = emit_lit_vertex(vertex, remaining) ? Step::StripEnd : Step::InFront;
-            break;
-
-        case Step::Behind: {
-            VertexRecord current = locate_vertex(cursor_);
-            cursor_ = current.next;
-            for (;;) {
-                const Vec4 t = vector_unit::transform(
-                    {load<float>(current.data), load<float>(current.data + 4), load<float>(current.data + 8), 1.0f});
-                const VertexRecord following = locate_vertex(cursor_);
-                const bool behind = behind_near_plane(t.w);
-                ++newest;
-                push(behind);
-                if (!behind) {
+                emit_lit_vertex(vertex, remaining);
+                vertex = light_vertex();
+                push(vertex.behind);
+                if (vertex.behind) {
+                    // The first vertex in front (sent), the second behind.
+                    --remaining;
+                    store_ring(1, vertex);
                     step_back();
-                    vertex = light_vertex();
+                    step_back();
+                    store_ring(0, light_vertex());
+                    newest = 1;
+                    emit_near_point(0, 1, false);
+                    step_forward();
+                    step = Step::Next;
+                    break;
+                }
+                newest = 2;
+                emit_lit_vertex(vertex, remaining);
+                step = Step::InFront;
+                break;
+
+            case Step::InFront:
+                vertex = light_vertex();
+                push(vertex.behind);
+                if (vertex.behind) {
                     step = Step::SideChanged;
                     break;
                 }
-                if (--remaining == 0) {
-                    step = Step::StripEnd;
+                ++newest;
+                step = emit_lit_vertex(vertex, remaining) ? Step::StripEnd : Step::InFront;
+                break;
+
+            case Step::Behind: {
+                VertexRecord current = locate_vertex(cursor_);
+                cursor_ = current.next;
+                for (;;) {
+                    const Vec4 t = vector_unit::transform({load<float>(current.data), load<float>(current.data + 4),
+                                                           load<float>(current.data + 8), 1.0f});
+                    const VertexRecord following = locate_vertex(cursor_);
+                    const bool behind = behind_near_plane(t.w);
+                    ++newest;
+                    push(behind);
+                    if (!behind) {
+                        step_back();
+                        vertex = light_vertex();
+                        step = Step::SideChanged;
+                        break;
+                    }
+                    if (--remaining == 0) {
+                        step = Step::StripEnd;
+                        break;
+                    }
+                    current = following;
+                    cursor_ = following.next;
+                }
+                break;
+            }
+
+            case Step::SideChanged:
+                // `vertex` is vertex `newest`; the two before it are lit again from the model.
+                store_ring(newest, vertex);
+                step_back();
+                step_back();
+                step_back();
+                newest -= 2;
+                store_ring(newest, light_vertex());
+                newest += 1;
+                store_ring(newest, light_vertex());
+                step_forward();
+                newest += 1;
+                if (clipWord_ & kClipFlag) copy_colour_back(newest);
+                step = Step::Continue;
+                break;
+
+            case Step::Next:
+                ++newest;
+                vertex = light_vertex();
+                push(vertex.behind);
+                store_ring(newest, vertex);
+                if (clipWord_ & kClipFlag) copy_colour_back(newest);
+                step = Step::Continue;
+                break;
+
+            case Step::Continue: {
+                const uint32_t k = newest;
+                bool stripEnds = false;
+                switch (history & 7) {
+                    case 0b010:     // in front, behind, in front
+                        emit_ring_vertex(k, false);
+                        emit_near_point(k - 1, k, false);
+                        stripEnds = --remaining == 0;
+                        emit_ring_vertex(k, stripEnds);
+                        step = stripEnds ? Step::StripEnd : Step::Next;
+                        break;
+                    case 0b011:     // in front, behind, behind: close the strip and skip
+                        emit_near_point(k - 2, k, true);
+                        step = (--remaining == 0) ? Step::StripEnd : Step::Behind;
+                        break;
+                    case 0b100:     // behind, in front, in front: back to sending vertices as they come
+                        emit_near_point(k - 2, k, false);
+                        emit_ring_vertex(k - 1, false);
+                        stripEnds = --remaining == 0;
+                        emit_ring_vertex(k, stripEnds);
+                        if (stripEnds) {
+                            step = Step::StripEnd;
+                        } else {
+                            ++newest;
+                            step = Step::InFront;
+                        }
+                        break;
+                    case 0b101:     // behind, in front, behind
+                        stripEnds = --remaining == 0;
+                        emit_near_point(k - 1, k, stripEnds);
+                        step = stripEnds ? Step::StripEnd : Step::Next;
+                        break;
+                    case 0b110:     // behind, behind, in front: the winding decides on one extra point
+                        if (k & 1) {
+                            emit_near_point(k - 1, k, false);
+                            emit_near_point(k - 2, k, false);
+                            emit_near_point(k - 1, k, false);
+                        } else {
+                            emit_near_point(k - 2, k, false);
+                            emit_near_point(k - 1, k, false);
+                        }
+                        stripEnds = --remaining == 0;
+                        emit_ring_vertex(k, stripEnds);
+                        step = stripEnds ? Step::StripEnd : Step::Next;
+                        break;
+                    default:        // in front, in front, behind (the table sends 000 and 111 here too)
+                        emit_near_point(k - 2, k, false);
+                        emit_ring_vertex(k - 1, false);
+                        stripEnds = --remaining == 0;
+                        emit_near_point(k - 1, k, stripEnds);
+                        step = stripEnds ? Step::StripEnd : Step::Next;
+                        break;
+                }
+                break;
+            }
+
+            case Step::StripEnd: {
+                const uint32_t following = load<uint32_t>(cursor_);
+                if (static_cast<int32_t>(following) > 0 && (following & kBlockContinues)) {
+                    remaining = load<uint32_t>(cursor_ + 4);
+                    cursor_ += 8;
+                    step = Step::Start;
                     break;
                 }
-                current = following;
-                cursor_ = following.next;
+                clipWord_ |= kClipFlag;
+                return;
             }
-            break;
-        }
-
-        case Step::SideChanged:
-            // `vertex` is vertex `newest`; the two before it are lit again from the model.
-            store_ring(newest, vertex);
-            step_back();
-            step_back();
-            step_back();
-            newest -= 2;
-            store_ring(newest, light_vertex());
-            newest += 1;
-            store_ring(newest, light_vertex());
-            step_forward();
-            newest += 1;
-            if (clipWord_ & kClipFlag) copy_colour_back(newest);
-            step = Step::Continue;
-            break;
-
-        case Step::Next:
-            ++newest;
-            vertex = light_vertex();
-            push(vertex.behind);
-            store_ring(newest, vertex);
-            if (clipWord_ & kClipFlag) copy_colour_back(newest);
-            step = Step::Continue;
-            break;
-
-        case Step::Continue: {
-            const uint32_t k = newest;
-            bool stripEnds = false;
-            switch (history & 7) {
-            case 0b010:     // in front, behind, in front
-                emit_ring_vertex(k, false);
-                emit_near_point(k - 1, k, false);
-                stripEnds = --remaining == 0;
-                emit_ring_vertex(k, stripEnds);
-                step = stripEnds ? Step::StripEnd : Step::Next;
-                break;
-            case 0b011:     // in front, behind, behind: close the strip and skip
-                emit_near_point(k - 2, k, true);
-                step = (--remaining == 0) ? Step::StripEnd : Step::Behind;
-                break;
-            case 0b100:     // behind, in front, in front: back to sending vertices as they come
-                emit_near_point(k - 2, k, false);
-                emit_ring_vertex(k - 1, false);
-                stripEnds = --remaining == 0;
-                emit_ring_vertex(k, stripEnds);
-                if (stripEnds) {
-                    step = Step::StripEnd;
-                } else {
-                    ++newest;
-                    step = Step::InFront;
-                }
-                break;
-            case 0b101:     // behind, in front, behind
-                stripEnds = --remaining == 0;
-                emit_near_point(k - 1, k, stripEnds);
-                step = stripEnds ? Step::StripEnd : Step::Next;
-                break;
-            case 0b110:     // behind, behind, in front: the winding decides on one extra point
-                if (k & 1) {
-                    emit_near_point(k - 1, k, false);
-                    emit_near_point(k - 2, k, false);
-                    emit_near_point(k - 1, k, false);
-                } else {
-                    emit_near_point(k - 2, k, false);
-                    emit_near_point(k - 1, k, false);
-                }
-                stripEnds = --remaining == 0;
-                emit_ring_vertex(k, stripEnds);
-                step = stripEnds ? Step::StripEnd : Step::Next;
-                break;
-            default:        // in front, in front, behind (the table sends 000 and 111 here too)
-                emit_near_point(k - 2, k, false);
-                emit_ring_vertex(k - 1, false);
-                stripEnds = --remaining == 0;
-                emit_near_point(k - 1, k, stripEnds);
-                step = stripEnds ? Step::StripEnd : Step::Next;
-                break;
-            }
-            break;
-        }
-
-        case Step::StripEnd: {
-            const uint32_t following = load<uint32_t>(cursor_);
-            if (static_cast<int32_t>(following) > 0 && (following & kBlockContinues)) {
-                remaining = load<uint32_t>(cursor_ + 4);
-                cursor_ += 8;
-                step = Step::Start;
-                break;
-            }
-            clipWord_ |= kClipFlag;
-            return;
-        }
         }
     }
 }
@@ -1028,39 +1032,39 @@ void ModelDrawer::clip_triangles() {
             for (uint32_t slot = 0; slot < kTriangleVertices; ++slot) store_ring(slot, light_vertex());
             if (clipWord_ & kClipFlag) copy_colour_back(2);
             switch (behind) {
-            case 0b001:
-                emit_ring_vertex(0, false);
-                emit_ring_vertex(1, false);
-                emit_near_point(0, 2, false);
-                emit_near_point(1, 2, true);
-                break;
-            case 0b010:
-                emit_ring_vertex(0, false);
-                emit_near_point(0, 1, false);
-                emit_ring_vertex(2, false);
-                emit_near_point(1, 2, true);
-                break;
-            case 0b011:
-                emit_ring_vertex(0, false);
-                emit_near_point(0, 1, false);
-                emit_near_point(0, 2, true);
-                break;
-            case 0b100:
-                emit_near_point(0, 1, false);
-                emit_ring_vertex(1, false);
-                emit_near_point(0, 2, false);
-                emit_ring_vertex(2, true);
-                break;
-            case 0b101:
-                emit_near_point(0, 1, false);
-                emit_ring_vertex(1, false);
-                emit_near_point(1, 2, true);
-                break;
-            default:        // 0b110
-                emit_near_point(0, 2, false);
-                emit_near_point(1, 2, false);
-                emit_ring_vertex(2, true);
-                break;
+                case 0b001:
+                    emit_ring_vertex(0, false);
+                    emit_ring_vertex(1, false);
+                    emit_near_point(0, 2, false);
+                    emit_near_point(1, 2, true);
+                    break;
+                case 0b010:
+                    emit_ring_vertex(0, false);
+                    emit_near_point(0, 1, false);
+                    emit_ring_vertex(2, false);
+                    emit_near_point(1, 2, true);
+                    break;
+                case 0b011:
+                    emit_ring_vertex(0, false);
+                    emit_near_point(0, 1, false);
+                    emit_near_point(0, 2, true);
+                    break;
+                case 0b100:
+                    emit_near_point(0, 1, false);
+                    emit_ring_vertex(1, false);
+                    emit_near_point(0, 2, false);
+                    emit_ring_vertex(2, true);
+                    break;
+                case 0b101:
+                    emit_near_point(0, 1, false);
+                    emit_ring_vertex(1, false);
+                    emit_near_point(1, 2, true);
+                    break;
+                default:        // 0b110
+                    emit_near_point(0, 2, false);
+                    emit_near_point(1, 2, false);
+                    emit_ring_vertex(2, true);
+                    break;
             }
         }
     } while (--triangles != 0);

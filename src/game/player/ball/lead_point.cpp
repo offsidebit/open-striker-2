@@ -20,38 +20,38 @@ constexpr uint32_t kClassifyPoint = 0x0C100564;    // player_classify_point(team
 constexpr uint32_t kStepToward = 0x0C05AB7C;       // s16_step_toward_masked(angle, target, step) -> angle
 constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, out a, out b, a, b, radius)
 constexpr uint32_t kSegmentHit = 0x0C109D98;       // math_segment_intersection(out x, out z, 8 floats) -> 1 on a hit
-constexpr uint32_t kPolarExtended = 0x0C0E4F38;    // player_polar_point_extended(player, angle, out x, out z, x, z, r)
+constexpr uint32_t kPolarExtended = 0x0C0E4F38;  // player_polar_point_extended(player, angle, out x, out z, x, z, r)
 
 // Fields of a player.
-constexpr uint32_t kPlayerSlot = 12;       // s8
-constexpr uint32_t kPlayerTeam = 14;       // s8: index into MatchContext::team
+constexpr uint32_t kPlayerSlot = 12;  // s8
+constexpr uint32_t kPlayerTeam = 14;  // s8: index into MatchContext::team
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
-constexpr uint32_t kPlayerState = 3328;    // pointer: the AI state record
+constexpr uint32_t kPlayerState = 3328;  // pointer: the AI state record
 
 // Fields of the AI state record.
-constexpr uint32_t kStateHeading = 52;       // word: current heading
-constexpr uint32_t kStateAimHeading = 132;   // word: heading it aims along
-constexpr uint32_t kStateKind = 176;         // s8
-constexpr uint32_t kStateRequest = 180;      // word of request bits
-constexpr uint32_t kStateProgressA = 248;    // float, compared with the other record's kStateProgressB
-constexpr uint32_t kStateProgressB = 252;    // float
-constexpr uint32_t kStatePoint = 524;        // x, z floats
+constexpr uint32_t kStateHeading = 52;  // word: current heading
+constexpr uint32_t kStateAimHeading = 132;  // word: heading it aims along
+constexpr uint32_t kStateKind = 176;  // s8
+constexpr uint32_t kStateRequest = 180;  // word of request bits
+constexpr uint32_t kStateProgressA = 248;  // float, compared with the other record's kStateProgressB
+constexpr uint32_t kStateProgressB = 252;  // float
+constexpr uint32_t kStatePoint = 524;  // x, z floats
 constexpr uint32_t kStateTargetPoint = 576;  // x, z floats, written by the target-point pick
 
 // Fields of a team record.
-constexpr uint32_t kTeamZoneZ = 64;          // floats indexed by a zone byte (scaled by 3.285)
-constexpr uint32_t kTeamScale = 76;          // float: the team's length scale
-constexpr uint32_t kTeamLaneHeading = 92;    // word
-constexpr uint32_t kTeamSideCodeLeft = 60;   // s8 codes; 3 and 2 are special
+constexpr uint32_t kTeamZoneZ = 64;  // floats indexed by a zone byte (scaled by 3.285)
+constexpr uint32_t kTeamScale = 76;  // float: the team's length scale
+constexpr uint32_t kTeamLaneHeading = 92;  // word
+constexpr uint32_t kTeamSideCodeLeft = 60;  // s8 codes; 3 and 2 are special
 constexpr uint32_t kTeamSideCodeRight = 61;
 constexpr uint32_t kTeamZoneUpper = 58, kTeamZoneLower = 59;  // s8 zone bytes
-constexpr uint32_t kTeamFlag192 = 192;       // s8
-constexpr uint32_t kTeamLineX = 876;         // float: x of the defended line
+constexpr uint32_t kTeamFlag192 = 192;  // s8
+constexpr uint32_t kTeamLineX = 876;  // float: x of the defended line
 
 // Fields of other records.
-constexpr uint32_t kMatchStateCode = 0;      // word
-constexpr uint32_t kMatchStatePlayer = 80;   // word: a player index
-constexpr uint32_t kMatchStateOther = 204;   // word: a player index
+constexpr uint32_t kMatchStateCode = 0;  // word
+constexpr uint32_t kMatchStatePlayer = 80;  // word: a player index
+constexpr uint32_t kMatchStateOther = 204;  // word: a player index
 constexpr uint32_t kMatchStateFlag216 = 216;  // word
 constexpr uint32_t kWorldFlag14680 = 14680;  // s8 of the world record
 
@@ -63,11 +63,11 @@ constexpr uint32_t kMatchStateCode2 = 2;
 
 constexpr float kBonus = 2.0f;
 constexpr float kBonusTweak = 0.5f;
-constexpr float kGoalMouthDepth = 0x1.3647aep+6f;   // 77.57 (0x429B23D7)
-constexpr float kAreaDepthNear = 0x1.807ae0p+5f;    // 48.06 (0x42403D70)
+constexpr float kGoalMouthDepth = 0x1.3647aep+6f;  // 77.57 (0x429B23D7)
+constexpr float kAreaDepthNear = 0x1.807ae0p+5f;  // 48.06 (0x42403D70)
 constexpr float kAreaDepthFar = 41.5f;
 constexpr float kLaneDepth = 51.875f;
-constexpr float kZoneWidth = 0x1.a47ae0p+1f;        // 3.285 (0x40523D70)
+constexpr float kZoneWidth = 0x1.a47ae0p+1f;  // 3.285 (0x40523D70)
 constexpr float kHalfWidth = 34.0f;
 constexpr float kMinSquaredDistance = 0x1.ad7f28p-24f;  // 1e-7 (0x33D6BF94)
 
@@ -152,11 +152,11 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
         const int32_t turn = static_cast<int16_t>(load<uint32_t>(passerState + kStateHeading) -
                                                   load<uint32_t>(passerState + kStateAimHeading));
         const uint32_t magnitude = static_cast<uint16_t>(turn >= 0 ? turn : -turn);
-        const float tweak = load<uint32_t>(match.state() + kMatchStateFlag216) == 1 &&
-                                    load<float>(passerState + kStateProgressA) >
-                                        load<float>(receiverState + kStateProgressB)
-                                ? -kBonusTweak
-                                : kBonusTweak;
+        const float tweak =
+            load<uint32_t>(match.state() + kMatchStateFlag216) == 1 &&
+                    load<float>(passerState + kStateProgressA) > load<float>(receiverState + kStateProgressB)
+                ? -kBonusTweak
+                : kBonusTweak;
         if (static_cast<int32_t>(magnitude) > static_cast<int32_t>(kQuarterTurnLow)) {
             if (static_cast<int32_t>(magnitude) >= static_cast<int32_t>(kQuarterTurnHigh)) bonus = bonus + tweak;
         } else {
@@ -188,8 +188,8 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
             dx = load<float>(team + kTeamScale) * (near ? kAreaDepthNear : kAreaDepthFar) - aimX;
         } else {
             // Elsewhere: along the team's lane, at the zone of the receiver's side of the pitch.
-            const int8_t zone = load<int8_t>(team + (load<float>(receiver + kPlayerZ) > 0.0f ? kTeamZoneUpper
-                                                                                               : kTeamZoneLower));
+            const int8_t zone =
+                load<int8_t>(team + (load<float>(receiver + kPlayerZ) > 0.0f ? kTeamZoneUpper : kTeamZoneLower));
             const float laneX = load<float>(team + kTeamZoneZ + 12) * kLaneDepth;
             const float laneZ = load<float>(team + kTeamZoneZ + 4 * static_cast<uint32_t>(zone)) * kZoneWidth;
             store<float>(frame[28], laneX);
@@ -226,10 +226,10 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
         const float lineX = load<float>(team + kTeamLineX);
         store<float>(frame[kLocalLineX], lineX);
         call_game<void>(kPolarOffset, heading, frame[kLocalLeadX], frame[kLocalLeadZ], aimX, aimZ, reach);
-        const int32_t hit = call_game<int32_t>(kSegmentHit, frame[kLocalHitX], frame[kLocalHitZ], lineX, kHalfWidth,
-                                               lineX, -kHalfWidth, load<float>(receiver + kPlayerX),
-                                               load<float>(receiver + kPlayerZ), load<float>(frame[kLocalLeadX]),
-                                               load<float>(frame[kLocalLeadZ]));
+        const int32_t hit =
+            call_game<int32_t>(kSegmentHit, frame[kLocalHitX], frame[kLocalHitZ], lineX, kHalfWidth, lineX, -kHalfWidth,
+                               load<float>(receiver + kPlayerX), load<float>(receiver + kPlayerZ),
+                               load<float>(frame[kLocalLeadX]), load<float>(frame[kLocalLeadZ]));
         if (hit == 1) {
             const float toLine = distance(load<float>(receiver + kPlayerX) - load<float>(frame[kLocalHitX]),
                                           load<float>(receiver + kPlayerZ) - load<float>(frame[kLocalHitZ]));

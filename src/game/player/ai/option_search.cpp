@@ -19,52 +19,52 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kClassify = 0x0C05D1B2;          // ai_classify_by_type(slot, player): category in the low byte
-constexpr uint32_t kFastBallCode = 0x0C05B7C2;      // ai_try_set_code7_ball_fast(slot, player, category) -> 0 stops
+constexpr uint32_t kFastBallCode = 0x0C05B7C2;      // ai_try_fast_ball_stage7(slot, player, category) -> 0 stops
 constexpr uint32_t kActionVariant = 0x0C05CEFA;     // ai_action_variant(slot, player) -> entry for this attempt
 constexpr uint32_t kListGate = 0x0C0ADF18;          // ai_action_list_gate(ball, player, out) -> 1
 constexpr uint32_t kPrepareAction = 0x0C062004;     // ai_pipeline_prepare_action(slot, player, out, mode)
 constexpr uint32_t kActionVetoed = 0x0C0629B4;      // ai_action_vetoed(slot, player, prepared, mode) -> 0 vetoes
 constexpr uint32_t kSelectBlocks = 0x0C05B8DA;      // ai_select_action_blocks(slot, player, entry, out) + 3 words
-constexpr uint32_t kFirstOption = 0x0C05BB08;       // ai_option_code_by_distance_or_edge(slot, player, kind, category)
-constexpr uint32_t kCandidateGate = 0x0C05BCD8;     // ai_candidate_gate_by_kind(slot, player, prepared, entry) + row
-constexpr uint32_t kDispatchKind = 0x0C0ED614;      // anim_key_dispatch(slot, player, entry, 0) + kind pointer
-constexpr uint32_t kTimeLeft = 0x0C0682A0;          // ai_time_left_for_entry(player, record, entry word, time)
-constexpr uint32_t kResolveAction = 0x0C0616AE;     // ai_pipeline_resolve_action_word(slot, player, action, record)
-constexpr uint32_t kRatioRoundUp = 0x0C109E6A;      // ratio_round_up(value, step): frames, rounded up
-constexpr uint32_t kPassTarget = 0x0C05CAF4;        // ai_option_gate (tentatively the pass-target update) + 2 words
-constexpr uint32_t kTrackSample = 0x0C071D50;       // match_track_sample_at(world, time, x out, y out) + z out
-constexpr uint32_t kEntryTypeEligible = 0x0C06899A; // ai_entry_type_eligible(player, object) -> 1
-constexpr uint32_t kClearStateFlags = 0x0C0F5824;   // player_clear_state_flags(kick record)
-constexpr uint32_t kApplyAction = 0x0C061078;       // ai_pipeline_apply_action(slot, player, record, action) + 4 words
-constexpr uint32_t kPickSelectorTable = 0x0C05D23A; // ai_pick_selector_table(player, category, selector out, list out)
-constexpr uint32_t kResetActionSlot = 0x0C0F5790;   // player_reset_action_slot_state(kick record, player)
+constexpr uint32_t kFirstOption = 0x0C05BB08;  // ai_option_code_by_distance_or_edge(slot, player, kind, category)
+constexpr uint32_t kCandidateGate = 0x0C05BCD8;  // ai_candidate_gate_by_kind(slot, player, prepared, entry) + row
+constexpr uint32_t kDispatchKind = 0x0C0ED614;  // anim_key_dispatch(slot, player, entry, 0) + kind pointer
+constexpr uint32_t kTimeLeft = 0x0C0682A0;  // ai_time_left_for_entry(player, record, entry word, time)
+constexpr uint32_t kResolveAction = 0x0C0616AE;  // ai_pipeline_resolve_action_word(slot, player, action, record)
+constexpr uint32_t kRatioRoundUp = 0x0C109E6A;  // ratio_round_up(value, step): frames, rounded up
+constexpr uint32_t kPassTarget = 0x0C05CAF4;  // ai_option_gate (tentatively the pass-target update) + 2 words
+constexpr uint32_t kTrackSample = 0x0C071D50;  // match_track_sample_at(world, time, x out, y out) + z out
+constexpr uint32_t kEntryTypeEligible = 0x0C06899A;  // ai_entry_type_eligible(player, object) -> 1
+constexpr uint32_t kClearStateFlags = 0x0C0F5824;  // player_clear_state_flags(kick record)
+constexpr uint32_t kApplyAction = 0x0C061078;  // ai_pipeline_apply_action(slot, player, record, action) + 4 words
+constexpr uint32_t kPickSelectorTable = 0x0C05D23A;  // ai_pick_selector_table(player, category, selector out, list out)
+constexpr uint32_t kResetActionSlot = 0x0C0F5790;  // player_reset_action_slot_state(kick record, player)
 
 // Match context (r14).
 constexpr uint32_t kContextWorld = 4, kContextMatch = 8, kContextKick = 16, kContextBall = 20;
 constexpr uint32_t kContextObjects = 56, kContextTeams = 76, kContextControllers = 84;
-constexpr uint32_t kWorldTrackHead = 4;         // word: newest slot of the match track ring
-constexpr uint32_t kWorldTrack = 152;           // 512 track samples of 28 bytes (float height at +24)
+constexpr uint32_t kWorldTrackHead = 4;  // word: newest slot of the match track ring
+constexpr uint32_t kWorldTrack = 152;  // 512 track samples of 28 bytes (float height at +24)
 constexpr uint32_t kTrackSampleSize = 28, kTrackSampleHeight = 24, kTrackMask = 511;
-constexpr uint32_t kWorldBall = 14488;          // word: ball record (float +20 its speed)
-constexpr uint32_t kWorldFlag14680 = 14680;     // signed byte
+constexpr uint32_t kWorldBall = 14488;  // word: ball record (float +20 its speed)
+constexpr uint32_t kWorldFlag14680 = 14680;  // signed byte
 constexpr uint32_t kBallSpeed = 20;
-constexpr uint32_t kMatchPlayer204 = 204;       // word: player number
+constexpr uint32_t kMatchPlayer204 = 204;  // word: player number
 constexpr uint32_t kKickSide = 16, kKickWord112 = 112, kKickRemaining = 68;
-constexpr uint32_t kBallWord272 = 272;          // word of the ball record, cleared when the attempt ends
-constexpr uint32_t kTeamPartner = 776;          // word: number of the team's partner player
-constexpr uint32_t kControllerArmed = 156;      // byte of the controller record
+constexpr uint32_t kBallWord272 = 272;  // word of the ball record, cleared when the attempt ends
+constexpr uint32_t kTeamPartner = 776;  // word: number of the team's partner player
+constexpr uint32_t kControllerArmed = 156;  // byte of the controller record
 
 // AI slot record.
-constexpr uint32_t kSlotEntry = 0;              // word: entry (byte +16 a flag, +17 a kind, +19 a kind)
+constexpr uint32_t kSlotEntry = 0;  // word: entry (byte +16 a flag, +17 a kind, +19 a kind)
 constexpr uint32_t kSlotSituation = 84;
-constexpr uint32_t kSlotObjectIndex = 140;      // u16
+constexpr uint32_t kSlotObjectIndex = 140;  // u16
 constexpr uint32_t kSlotRequestedKind = 197;
 constexpr uint32_t kSlotActionCode = 199;
 constexpr uint32_t kSlotLinkedFlag = 208;
 
 // Player record and its AI record.
 constexpr uint32_t kPlayerNumber = 12, kPlayerControlled = 13, kPlayerTeamSlot = 14, kPlayerRow = 17;
-constexpr uint32_t kPlayerObjectIndex = 68;     // signed half-word
+constexpr uint32_t kPlayerObjectIndex = 68;  // signed half-word
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 constexpr uint32_t kPlayerActionTime = 1184, kPlayerTimeStep = 1192;
 constexpr uint32_t kPlayerAi = 0xD00;
@@ -73,7 +73,7 @@ constexpr uint32_t kAiByte214 = 214, kAiByte556 = 556, kAiRow = 624;
 
 // Action object records.
 constexpr uint32_t kObjectId = 0, kObjectKind = 17, kObjectRowSelect = 25;
-constexpr uint32_t kObjectRows = 48;            // 12-byte rows, float height at +4
+constexpr uint32_t kObjectRows = 48;  // 12-byte rows, float height at +4
 constexpr uint32_t kObjectRowSize = 12, kObjectRowHeight = 4;
 // The object's lead (+116), less the action word's mode or a bias (+92), over its step (+88) gives the frames from
 // the action's start to its contact with the ball.
@@ -81,22 +81,22 @@ constexpr uint32_t kObjectStep = 88, kObjectLeadBias = 92, kObjectToleranceIndex
 constexpr uint32_t kEntryKindByte19 = 19;
 
 // Option entries of the selector tables.
-constexpr uint32_t kOptionSize = 12, kOptionCode = 10;   // float reach at +0
+constexpr uint32_t kOptionSize = 12, kOptionCode = 10;  // float reach at +0
 constexpr uint32_t kRowSize = 4;
 
-constexpr uint32_t kOptionCounts = 0x0C12B784;          // byte per selector: number of options
-constexpr uint32_t kHeightTolerances = 0x0C192958;      // float per tolerance index of the object
+constexpr uint32_t kOptionCounts = 0x0C12B784;  // byte per selector: number of options
+constexpr uint32_t kHeightTolerances = 0x0C192958;  // float per tolerance index of the object
 
-constexpr float kFastBall = 0x1.BC71C4p+1f;             // game value 3.47222185
+constexpr float kFastBall = 0x1.BC71C4p+1f;  // game value 3.47222185
 constexpr float kFarAway = 1000000.0f;
 constexpr float kNoLead = -1.0f;
-constexpr float kLowTolerance = 0x1.EB851Ap-4f;         // game value 0.119999982 (objects 336, 337)
-constexpr float kHeaderTolerance = 0x1.FFFFFEp+0f;      // game value 1.99999988 (objects 278, 280)
-constexpr float kDefaultTolerance = 0x1.999998p-2f;     // game value 0.399999976
-constexpr float kEligibleExtra = 0x1.333332p-2f;        // game value 0.299999982
+constexpr float kLowTolerance = 0x1.EB851Ap-4f;  // game value 0.119999982 (objects 336, 337)
+constexpr float kHeaderTolerance = 0x1.FFFFFEp+0f;  // game value 1.99999988 (objects 278, 280)
+constexpr float kDefaultTolerance = 0x1.999998p-2f;  // game value 0.399999976
+constexpr float kEligibleExtra = 0x1.333332p-2f;  // game value 0.299999982
 constexpr float kHeaderExtraReach = 3.0f;
 
-constexpr uint8_t kNoOption = 0xFE;                     // -2 from ai_option_code_by_distance_or_edge
+constexpr uint8_t kNoOption = 0xFE;  // -2 from ai_option_code_by_distance_or_edge
 constexpr uint8_t kStageRetry = 7, kStageNone = 0;
 constexpr uint8_t kSelectorSharedLead = 5;
 constexpr uint8_t kApplied = 1, kAppliedKeepTrying = 4;
@@ -118,16 +118,16 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     const uint32_t ctx = context.address;
     SavedCalleeSavedFloats savedFloats;
     SavedMacl savedMacl;
-    GuestFrame frame(184);   // r8-r13, fr12-fr15, pr, macl and 136 bytes of locals
-    const uint32_t kindByte = frame[4];      // stage handed to the animation key dispatch
+    GuestFrame frame(184);  // r8-r13, fr12-fr15, pr, macl and 136 bytes of locals
+    const uint32_t kindByte = frame[4];  // stage handed to the animation key dispatch
     const uint32_t selectorByte = frame[8];  // option table selector
-    const uint32_t optionCursor = frame[12]; // word: current 12-byte option entry
-    const uint32_t passY = frame[28], passX = frame[60], passZ = frame[64];   // track point of a later option
+    const uint32_t optionCursor = frame[12];  // word: current 12-byte option entry
+    const uint32_t passY = frame[28], passX = frame[60], passZ = frame[64];  // track point of a later option
     const uint32_t firstX = frame[76], firstY = frame[80], firstZ = frame[84];
     const uint32_t bestAction = frame[116];  // action word of the best option
-    const uint32_t action = frame[120];      // action word being resolved
-    const uint32_t blocks = frame[124];      // option list and row list chosen by ai_select_action_blocks
-    const uint32_t prepared = frame[132];    // the prepared pair (two signed bytes)
+    const uint32_t action = frame[120];  // action word being resolved
+    const uint32_t blocks = frame[124];  // option list and row list chosen by ai_select_action_blocks
+    const uint32_t prepared = frame[132];  // the prepared pair (two signed bytes)
     const auto set_float_argument = [](float value) { g_cpu.fr.f[4] = value; };
 
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
@@ -159,9 +159,12 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         mode = 7;
     } else {
         const uint8_t stageByte = static_cast<uint8_t>(stage);
-        if (stageByte == 3) mode = 5;
-        else if (stageByte == 7 && load<int32_t>(ai + kAiWord28) == 3) mode = 11;
-        else mode = 1;
+        if (stageByte == 3)
+            mode = 5;
+        else if (stageByte == 7 && load<int32_t>(ai + kAiWord28) == 3)
+            mode = 11;
+        else
+            mode = 1;
         call_game(kPrepareAction, slot, player, prepared, widen(mode));
     }
     if (load<uint8_t>(slot + kSlotLinkedFlag) == 1 &&
@@ -185,7 +188,8 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         return load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallSpeed);
     };
     const auto prepare_if_requested = [&]() {
-        if (load<uint8_t>(slot + kSlotRequestedKind) == 3) call_game(kPrepareAction, slot, player, prepared, widen(mode));
+        if (load<uint8_t>(slot + kSlotRequestedKind) == 3)
+            call_game(kPrepareAction, slot, player, prepared, widen(mode));
     };
     // The stage is the dispatch kind and the slot's requested kind while an option is tried, except that a retry
     // (stage 7) of category 2 dispatches kind 0.
@@ -208,11 +212,9 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     };
     const auto row_of = [&](uint32_t object) {
         return (load<uint8_t>(object + kObjectRowSelect) & 1) == 1 ? load<uint8_t>(ai + kAiRow)
-                                                                    : load<uint8_t>(player + kPlayerRow);
+                                                                   : load<uint8_t>(player + kPlayerRow);
     };
-    const auto frames = [&](float value, float step) {
-        return call_game<uint32_t>(kRatioRoundUp, value, step);
-    };
+    const auto frames = [&](float value, float step) { return call_game<uint32_t>(kRatioRoundUp, value, step); };
     const auto sample_track = [&](uint32_t time, uint32_t x, uint32_t y, uint32_t z) {
         PushedWords zOut{z};
         call_game(kTrackSample, load<uint32_t>(ctx + kContextWorld), time, x, y);
@@ -250,8 +252,8 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         // The option ai_option_code_by_distance_or_edge prefers is tried first: it only needs to reach the ball's
         // track point within its row's tolerance and its own reach.
         store<uint8_t>(kindByte, static_cast<uint8_t>(stage));
-        const int8_t firstOption = static_cast<int8_t>(call_game<uint32_t>(
-            kFirstOption, slot, player, widen(load<int8_t>(kindByte)), widen(categoryByte)));
+        const int8_t firstOption = static_cast<int8_t>(
+            call_game<uint32_t>(kFirstOption, slot, player, widen(load<int8_t>(kindByte)), widen(categoryByte)));
         const auto try_first_option = [&]() {
             if (static_cast<uint8_t>(firstOption) == kNoOption) return;
             const uint32_t entry = load<uint32_t>(optionCursor) + kOptionSize * widen(firstOption);
@@ -292,8 +294,9 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
             if (passes == 0) return;
             sample_track(passTime, firstX, firstY, firstZ);
             const uint32_t id = load<uint32_t>(object + kObjectId);
-            const float tolerance = is_low_object(id) ? kLowTolerance
-                                    : is_header_object(id) ? kHeaderTolerance : kDefaultTolerance;
+            const float tolerance = is_low_object(id)      ? kLowTolerance
+                                    : is_header_object(id) ? kHeaderTolerance
+                                                           : kDefaultTolerance;
             set_float_argument(tolerance);
             if (std::fabs(row_height(object, row_of(object)) - load<float>(firstY)) > tolerance) return;
             const float dx = load<float>(firstX) - load<float>(player + kPlayerX);
@@ -450,7 +453,8 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         if (bestRecord != 0) {
             store<int8_t>(slot + kSlotActionCode, static_cast<int8_t>(bestCode));
             prepare_if_requested();
-            PushedWords applyArguments{1u, widen(mode), widen(load<int8_t>(prepared + 1)), widen(load<int8_t>(prepared))};
+            PushedWords applyArguments{1u, widen(mode), widen(load<int8_t>(prepared + 1)),
+                                       widen(load<int8_t>(prepared))};
             applied = static_cast<uint8_t>(call_game<uint32_t>(kApplyAction, slot, player, bestRecord, bestAction));
             if (applied == kApplied) break;
         }
@@ -499,13 +503,13 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     store<int8_t>(slot + kSlotRequestedKind, savedRequest);
     store<int8_t>(ai + kAiStage, savedStage);
     switch (load<uint8_t>(ai + kAiStage)) {
-    case 1: store<uint8_t>(slot + kSlotActionCode, 34); break;
-    case 2: store<uint8_t>(slot + kSlotActionCode, 35); break;
-    case 3:
-        store<uint8_t>(slot + kSlotActionCode, 40);
-        store<uint32_t>(load<uint32_t>(ctx + kContextKick) + kKickWord112, 1);
-        break;
-    default: store<uint8_t>(slot + kSlotActionCode, 0); break;
+        case 1: store<uint8_t>(slot + kSlotActionCode, 34); break;
+        case 2: store<uint8_t>(slot + kSlotActionCode, 35); break;
+        case 3:
+            store<uint8_t>(slot + kSlotActionCode, 40);
+            store<uint32_t>(load<uint32_t>(ctx + kContextKick) + kKickWord112, 1);
+            break;
+        default: store<uint8_t>(slot + kSlotActionCode, 0); break;
     }
 
     // In stage 3 with the kick's remaining time at zero, an entry of kind 1 whose linked object (slot word +140) is

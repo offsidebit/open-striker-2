@@ -56,7 +56,7 @@ void put_number(uint32_t entry, uint32_t x, uint32_t y, uint32_t value, uint32_t
 void text_put_digit(uint32_t x, uint32_t y, uint32_t digit) {
     tail_call_game(kSpriteAlloc, kTextLayer, byte(x), byte(y), kDigitSprites + static_cast<int32_t>(byte(digit)));
 }
-void text_put_digit_b(uint32_t x, uint32_t y, uint32_t digit) {
+void text_clear_digit(uint32_t x, uint32_t y, uint32_t digit) {
     tail_call_game(kFreeSpritesAt, kTextLayer, byte(x), byte(y), kDigitSprites + static_cast<int32_t>(byte(digit)));
 }
 
@@ -64,13 +64,13 @@ void text_put_digit_b(uint32_t x, uint32_t y, uint32_t digit) {
 void text_put_char(uint32_t x, uint32_t y, uint32_t text) {
     tail_call_game(kSpriteAlloc, kTextLayer, byte(x), byte(y), glyph(text, false));
 }
-void text_put_char_b(uint32_t x, uint32_t y, uint32_t text) {
+void text_clear_char(uint32_t x, uint32_t y, uint32_t text) {
     tail_call_game(kFreeSpritesAt, kTextLayer, byte(x), byte(y), glyph(text, true));
 }
 
 // Label `index` at (x, y): its sprites from the tables 0C1930D8 (layer 5) and 0C193114 (layer 3), and the frame
 // sprite 20360 on layer 0.
-void text_put_label_b(uint32_t x, uint32_t y, uint32_t index) {
+void text_clear_label(uint32_t x, uint32_t y, uint32_t index) {
     constexpr uint32_t kLabelSprites = 0x0C1930D8, kLabelShadows = 0x0C193114;
     constexpr uint32_t kShadowLayer = 3, kFrameLayer = 0;
     constexpr int32_t kLabelFrame = 20360;
@@ -87,7 +87,7 @@ void text_put_label_b(uint32_t x, uint32_t y, uint32_t index) {
 void text_put_number(uint32_t x, uint32_t y, uint32_t value, uint32_t style) {
     put_number(kSpriteAlloc, x, y, value, style);
 }
-void text_put_number_b(uint32_t x, uint32_t y, uint32_t value, uint32_t style) {
+void text_clear_number(uint32_t x, uint32_t y, uint32_t value, uint32_t style) {
     put_number(kFreeSpritesAt, x, y, value, style);
 }
 
@@ -117,10 +117,10 @@ void hud_draw_number_alpha(int32_t x, int32_t y, int32_t value, uint32_t alterna
 }  // namespace vs2::game::gfx
 
 VS2_GAME_FUNCTION(0x0C0CCCE6, text_put_digit, game::gfx::text_put_digit)
-VS2_GAME_FUNCTION(0x0C0CCD0C, text_put_digit_b, game::gfx::text_put_digit_b)
+VS2_GAME_FUNCTION(0x0C0CCD0C, text_clear_digit, game::gfx::text_clear_digit)
 VS2_GAME_FUNCTION(0x0C0CCA9E, text_put_char, game::gfx::text_put_char)
-VS2_GAME_FUNCTION(0x0C0CCB08, text_put_char_b, game::gfx::text_put_char_b)
-VS2_GAME_FUNCTION(0x0C0CCA56, text_put_label_b, game::gfx::text_put_label_b)
+VS2_GAME_FUNCTION(0x0C0CCB08, text_clear_char, game::gfx::text_clear_char)
+VS2_GAME_FUNCTION(0x0C0CCA56, text_clear_label, game::gfx::text_clear_label)
 VS2_GAME_FUNCTION(0x0C0CCEC8, text_put_number, game::gfx::text_put_number)
-VS2_GAME_FUNCTION(0x0C0CCF8E, text_put_number_b, game::gfx::text_put_number_b)
+VS2_GAME_FUNCTION(0x0C0CCF8E, text_clear_number, game::gfx::text_clear_number)
 VS2_GAME_FUNCTION(0x0C081B8A, hud_draw_number_alpha, game::gfx::hud_draw_number_alpha)

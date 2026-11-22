@@ -23,19 +23,19 @@ constexpr uint32_t kContextPlayers = 196;
 constexpr uint32_t kFirstCandidate = 1, kEndCandidate = 11;
 
 constexpr uint32_t kRecordPlayer = 0;
-constexpr uint32_t kRecordHeadingNegative = 108;     // word: heading to the negative-ratio point
-constexpr uint32_t kRecordHeadingPositive = 112;     // word: heading to the positive-ratio point
-constexpr uint32_t kPlayerSide = 14;                 // s8
-constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144; // floats
-constexpr uint32_t kTeamDirection = 48;              // s8
+constexpr uint32_t kRecordHeadingNegative = 108;  // word: heading to the negative-ratio point
+constexpr uint32_t kRecordHeadingPositive = 112;  // word: heading to the positive-ratio point
+constexpr uint32_t kPlayerSide = 14;  // s8
+constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;  // floats
+constexpr uint32_t kTeamDirection = 48;  // s8
 
 constexpr float kFar = 1000.0f;
 constexpr float kLevelRatio = 0.25f;
 constexpr float kTouchline = 34.0f;
-constexpr float kZeroReplacement = 0x1.47ae14p-7f;   // 0.01: stands in for dz = 0
+constexpr float kZeroReplacement = 0x1.47ae14p-7f;  // 0.01: stands in for dz = 0
 constexpr float kHalf = 2.0f;
 
-constexpr uint32_t kFrameBytes = 44 + 16;            // saved registers plus the two points
+constexpr uint32_t kFrameBytes = 44 + 16;  // saved registers plus the two points
 constexpr uint32_t kNegativeX = 0, kNegativeZ = 4;
 constexpr uint32_t kPositiveX = 8, kPositiveZ = 12;
 
@@ -47,7 +47,6 @@ void pull_towards_touchline(float playerX, float playerZ, uint32_t pointX, uint3
     const float shifted = z > 0.0f ? z + kTouchline : z + -kTouchline;
     store<float>(pointZ, shifted / kHalf);
 }
-
 
 }  // namespace
 
@@ -71,8 +70,8 @@ void player_scan_nearest_two_sides(uint32_t record, float reach, ContextPointer 
             if (reachSquared > planar_length_squared(dx, dz)) continue;
         }
 
-        const uint32_t team = load<uint32_t>(
-            context.address + kContextTeams + 4 * signed_index(load<int8_t>(player + kPlayerSide)));
+        const uint32_t team =
+            load<uint32_t>(context.address + kContextTeams + 4 * signed_index(load<int8_t>(player + kPlayerSide)));
         float dx;
         float dz;
         if (load<int8_t>(team + kTeamDirection) == 0) {
@@ -109,9 +108,9 @@ void player_scan_nearest_two_sides(uint32_t record, float reach, ContextPointer 
     store<uint32_t>(record + kRecordHeadingPositive, positive);
     {
         PushedWords pushed{record + kRecordHeadingNegative};
-        const uint32_t negative = static_cast<uint16_t>(call_game<int32_t>(
-            load<uint32_t>(context.address), load<float>(frame[kNegativeX]) - playerX,
-            load<float>(frame[kNegativeZ]) - playerZ));
+        const uint32_t negative = static_cast<uint16_t>(call_game<int32_t>(load<uint32_t>(context.address),
+                                                                           load<float>(frame[kNegativeX]) - playerX,
+                                                                           load<float>(frame[kNegativeZ]) - playerZ));
         store<uint32_t>(record + kRecordHeadingNegative, negative);
     }
 }

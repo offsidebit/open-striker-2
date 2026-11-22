@@ -54,24 +54,23 @@ constexpr uint32_t kShotOnTarget = 6;                // goal type that turns zon
 constexpr float kRunFactor = 2.5f;
 constexpr float kOneAndHalf = 1.5f;
 
-int32_t class_points(uint8_t eventClass, int32_t points, int32_t step2, int32_t step4, int32_t step8,
-                     int32_t step16) {
+int32_t class_points(uint8_t eventClass, int32_t points, int32_t step2, int32_t step4, int32_t step8, int32_t step16) {
     switch (eventClass) {
-    case 2: return points + step2;
-    case 4: return points + step4;
-    case 8: return points + step8;
-    case 16: return points + step16;
-    default: return (points / 4) * 3;
+        case 2: return points + step2;
+        case 4: return points + step4;
+        case 8: return points + step8;
+        case 16: return points + step16;
+        default: return (points / 4) * 3;
     }
 }
 
 // The bonus doubled, raised by a half or by a quarter for the event classes 2, 4 and 8.
 int32_t class_raise(uint8_t eventClass, int32_t bonus) {
     switch (eventClass) {
-    case 2: return bonus + bonus;
-    case 4: return bonus + bonus / 2;
-    case 8: return bonus + bonus / 4;
-    default: return bonus;
+        case 2: return bonus + bonus;
+        case 4: return bonus + bonus / 2;
+        case 8: return bonus + bonus / 4;
+        default: return bonus;
     }
 }
 
@@ -133,8 +132,10 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
             points = class_points(classify(assist, shot), points, 10, 8, 6, 4);
         }
         if (is_one(kFeedsScorers, scorer)) points = class_points(scorerClass, points, 10, 8, 6, 4);
-        if (is_one(kClass4AfterKind6, shot)) points += 20;
-        else points = class_points(shotClass, points, 20, 15, 10, 5);
+        if (is_one(kClass4AfterKind6, shot))
+            points += 20;
+        else
+            points = class_points(shotClass, points, 20, 15, 10, 5);
     }
 
     // Runs of the attack and of the two scorers, as series sums.
@@ -148,8 +149,8 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
     };
     if (assist != kNone) assistRuns = run_series(assist);
     const int32_t scorerRuns = run_series(scorer) + assistRuns;
-    const int32_t passes = call_game<int32_t>(
-        kSumSeries, clamp_by_calls([goal] { return call_game<int32_t>(kCountPasses, goal); }, 5), 5);
+    const int32_t passes =
+        call_game<int32_t>(kSumSeries, clamp_by_calls([goal] { return call_game<int32_t>(kCountPasses, goal); }, 5), 5);
 
     // Zones the ball crossed from the assistant's touch to the scorer's.
     if (assist != kNone && is_one(kFeedsScorers, assist)) {
@@ -159,23 +160,29 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
         const int32_t to = ball_zone();
         if (to & 16) {
             switch (from) {
-            case 8: assistZoneBonus = 5; break;
-            case 2: assistZoneBonus = 10; break;
-            case 16: assistZoneBonus = 15; break;
-            case 1: assistZoneBonus = stays_low(assist) == 1 ? 20 : 30; break;
-            default: break;
+                case 8: assistZoneBonus = 5; break;
+                case 2: assistZoneBonus = 10; break;
+                case 16: assistZoneBonus = 15; break;
+                case 1: assistZoneBonus = stays_low(assist) == 1 ? 20 : 30; break;
+                default: break;
             }
         } else if ((from & 2) && (to & 12)) {
-            if (from == 2) assistZoneBonus = 10;
-            else if (from == 1) assistZoneBonus = stays_low(assist) == 1 ? 20 : 10;
+            if (from == 2)
+                assistZoneBonus = 10;
+            else if (from == 1)
+                assistZoneBonus = stays_low(assist) == 1 ? 20 : 10;
         } else {
             const uint32_t type = load<uint32_t>(kGoalType);
             if ((from & 16) && (to & 3)) {
-                if (type == kShotOnTarget) points = twenty_percent_off(points);
-                else assistZoneBonus = 15;
+                if (type == kShotOnTarget)
+                    points = twenty_percent_off(points);
+                else
+                    assistZoneBonus = 15;
             } else if ((from & 12) && (to & 2)) {
-                if (type == kShotOnTarget) points = twenty_percent_off(points);
-                else assistZoneBonus = 10;
+                if (type == kShotOnTarget)
+                    points = twenty_percent_off(points);
+                else
+                    assistZoneBonus = 10;
             }
         }
         assistZoneBonus = class_raise(scorerClass, assistZoneBonus);
@@ -189,13 +196,13 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
         const int32_t to = ball_zone();
         if ((to & 12) && (stays_low(scorer) == 1 || (from & 12) == 0)) {
             switch (from) {
-            case 8: scorerZoneBonus = 5; break;
-            case 4: scorerZoneBonus = 10; break;
-            case 1: scorerZoneBonus = 15; break;
-            case 2:
-                if (assistZoneBonus == 0) scorerZoneBonus = stays_low(scorer) == 1 ? 15 : 30;
-                break;
-            default: break;
+                case 8: scorerZoneBonus = 5; break;
+                case 4: scorerZoneBonus = 10; break;
+                case 1: scorerZoneBonus = 15; break;
+                case 2:
+                    if (assistZoneBonus == 0) scorerZoneBonus = stays_low(scorer) == 1 ? 15 : 30;
+                    break;
+                default: break;
             }
             if (shotClass & 0x0E) {
                 if (stays_low(scorer) == 1) scorerZoneBonus += scorerZoneBonus / 2;
@@ -226,21 +233,21 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
         if (load<uint8_t>(player + kObjectActive) == 1 &&
             (load<uint32_t>(player + kObjectAction) == 16 || load<uint32_t>(player + kObjectAction) == 12)) {
             switch (touchClass) {
-            case 2: weight = 3.0f, share = 1.0f; break;
-            case 4: weight = 2.5f, share = 0x1.999998p-1f; break;    // 0.8 (0x3F4CCCCC)
-            case 8: weight = 2.0f, share = 0x1.333332p-1f; break;    // 0.6 (0x3F199999)
-            case 16: weight = kOneAndHalf, share = 0x1.999998p-2f; break;    // 0.4 (0x3ECCCCCC)
-            default: break;
+                case 2: weight = 3.0f, share = 1.0f; break;
+                case 4: weight = 2.5f, share = 0x1.999998p-1f; break;    // 0.8 (0x3F4CCCCC)
+                case 8: weight = 2.0f, share = 0x1.333332p-1f; break;    // 0.6 (0x3F199999)
+                case 16: weight = kOneAndHalf, share = 0x1.999998p-2f; break;    // 0.4 (0x3ECCCCCC)
+                default: break;
             }
         } else if (touchClass & 2) {
             if (stays_low(index) == 1) {
                 weight = 3.0f, share = kOneAndHalf;
                 if (index == scorer && assist != kNone) {
                     switch (shotClass) {
-                    case 2: assistShotBonus = 30; break;
-                    case 4: assistShotBonus = 25; break;
-                    case 8: assistShotBonus = 20; break;
-                    default: break;
+                        case 2: assistShotBonus = 30; break;
+                        case 4: assistShotBonus = 25; break;
+                        case 8: assistShotBonus = 20; break;
+                        default: break;
                     }
                 }
             } else {
@@ -263,28 +270,28 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
     const uint32_t shooter = object(load<int16_t>(shotEvent + kEventObject));
     if (load<uint8_t>(shooter + kObjectState) == 7 && (shotClass & 0x0E)) {
         switch (shotClass) {
-        case 2: distanceBonus = static_cast<int32_t>(op_ftrc(distance * 2.0f)); break;
-        case 4: distanceBonus = static_cast<int32_t>(op_ftrc(distance * kOneAndHalf)); break;
-        case 8: distanceBonus = static_cast<int32_t>(op_ftrc(distance * 1.0f)); break;
-        default: break;
+            case 2: distanceBonus = static_cast<int32_t>(op_ftrc(distance * 2.0f)); break;
+            case 4: distanceBonus = static_cast<int32_t>(op_ftrc(distance * kOneAndHalf)); break;
+            case 8: distanceBonus = static_cast<int32_t>(op_ftrc(distance * 1.0f)); break;
+            default: break;
         }
         if (call_game<int32_t>(kScorerEventLate, goal) == 0) {
             points += 10;
             if (stays_low(scorer) == 1) {
                 switch (scorerClass) {
-                case 2: finish = finish + 5.0f; break;
-                case 4: finish = finish + 4.0f; break;
-                case 8: finish = finish + 3.0f; break;
-                case 16: finish = finish + 2.0f; break;
-                default: break;
+                    case 2: finish = finish + 5.0f; break;
+                    case 4: finish = finish + 4.0f; break;
+                    case 8: finish = finish + 3.0f; break;
+                    case 16: finish = finish + 2.0f; break;
+                    default: break;
                 }
             } else {
                 switch (scorerClass) {
-                case 2: finish = finish + 3.0f; break;
-                case 4: finish = finish + 2.5f; break;
-                case 8: finish = finish + 2.0f; break;
-                case 16: finish = finish + kOneAndHalf; break;
-                default: break;
+                    case 2: finish = finish + 3.0f; break;
+                    case 4: finish = finish + 2.5f; break;
+                    case 8: finish = finish + 2.0f; break;
+                    case 16: finish = finish + kOneAndHalf; break;
+                    default: break;
                 }
             }
             // A low finish towards the attacking heading: the direction from the scorer's touch to the next event
@@ -296,13 +303,15 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
                 read_ball(load<int16_t>(scorerEvent + kEventFrame));
                 const float dz = nextZ - load<float>(kBallZ);
                 const float dx = nextX - load<float>(kBallX);
-                const auto heading = static_cast<uint16_t>(
-                    static_cast<int16_t>(context_angle(context.address, dx, dz)));
+                const auto heading =
+                    static_cast<uint16_t>(static_cast<int16_t>(context_angle(context.address, dx, dz)));
                 const auto difference = static_cast<int16_t>(load<int16_t>(side + kSideHeading) - heading);
                 const int32_t magnitude = difference < 0 ? -difference : difference;
                 if (static_cast<uint16_t>(magnitude) < kHeadingWindow) {
-                    if (shotClass == 2) headingBonus = 30;
-                    else if (shotClass == 4) headingBonus = 15;
+                    if (shotClass == 2)
+                        headingBonus = 30;
+                    else if (shotClass == 4)
+                        headingBonus = 15;
                 }
             }
         }

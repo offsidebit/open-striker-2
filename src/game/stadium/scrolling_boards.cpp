@@ -26,9 +26,7 @@ public:
     bool reversed() const { return load<int8_t>(at(1)) != 0; }      // the quad's far edge comes first
     int32_t model() const { return load<int16_t>(at(2)); }           // index into the model table
     // s8 per quad, non-zero: shifted by another half texture.
-    bool shifted(int32_t quad) const {
-        return load<int8_t>(load<uint32_t>(at(4)) + static_cast<uint32_t>(quad)) != 0;
-    }
+    bool shifted(int32_t quad) const { return load<int8_t>(load<uint32_t>(at(4)) + static_cast<uint32_t>(quad)) != 0; }
     // s16 per quad: words from the previous quad's last vertex to this quad's first.
     int32_t skip_words(int32_t quad) const {
         return load<int16_t>(load<uint32_t>(at(8)) + 2 * static_cast<uint32_t>(quad));

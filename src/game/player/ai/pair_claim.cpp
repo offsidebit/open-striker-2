@@ -67,8 +67,7 @@ int32_t claim_decision(uint32_t first, uint32_t second, ContextPointer context) 
     const float x = load<float>(second + kPlayerX);
     const float z = load<float>(second + kPlayerZ);
     const uint32_t classes = call_game<uint32_t>(kClassifyPoint, side_second, x, z);
-    const int32_t probe =
-        static_cast<int32_t>(call_game<uint32_t>(kProbeCell, side_second, kProbeMode, x, z));
+    const int32_t probe = static_cast<int32_t>(call_game<uint32_t>(kProbeCell, side_second, kProbeMode, x, z));
     const bool blocked = (classes & kClassMask) != 0;
     const uint32_t state_index = load<uint8_t>(team_second + kTeamState);
     const int32_t kind = load<int8_t>(kRoleKindTable + 4 * state_index) & 7;

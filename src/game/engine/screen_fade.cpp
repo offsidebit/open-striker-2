@@ -69,8 +69,8 @@ uint32_t layer_height(int32_t layer) {
 }
 
 bool layer_follows_fade(ContextPointer object, int32_t layer, uint32_t flags_address) {
-    const bool low_layer_kept = layer_height(layer) <= kLowLayerHeight &&
-                                (load<uint32_t>(flags_address) & kSkipLowLayers) == 0;
+    const bool low_layer_kept =
+        layer_height(layer) <= kLowLayerHeight && (load<uint32_t>(flags_address) & kSkipLowLayers) == 0;
     if (!low_layer_kept) {
         // The height is fetched again for this test, as in the original.
         if (layer_height(layer) <= kLowLayerHeight || (load<uint32_t>(flags_address) & kSkipHighLayers)) {

@@ -198,8 +198,8 @@ void slot4_step(uint32_t record, ContextPointer context) {
     // Either team's target player reaching the point first ends the follow.
     auto race_lost = [&] {
         return call_game<uint32_t>(kTargetWinsRace, record, team_target(load<int8_t>(player + kPlayerSide)), 1u) != 0 ||
-               call_game<uint32_t>(kTargetWinsRace, record, team_target(load<int8_t>(player + kPlayerOtherSide)),
-                                   1u) != 0;
+               call_game<uint32_t>(kTargetWinsRace, record, team_target(load<int8_t>(player + kPlayerOtherSide)), 1u) !=
+                   0;
     };
 
     // Returns true when the record has been given a new slot and the step is over.
@@ -264,8 +264,8 @@ void slot4_step(uint32_t record, ContextPointer context) {
                 store<uint8_t>(record + kRecordFollowing, 0);
             }
             if (following()) {
-                call_game<void>(kSetTargetPos, ai, 4u, load<uint32_t>(ai + kAiTargetWord),
-                                load<float>(ai + kAiPointX), load<float>(ai + kAiPointZ));
+                call_game<void>(kSetTargetPos, ai, 4u, load<uint32_t>(ai + kAiTargetWord), load<float>(ai + kAiPointX),
+                                load<float>(ai + kAiPointZ));
                 store<uint8_t>(record + kRecordMode, 0);
                 call_game<void>(kSetActionSlot, record, kSlot7);
                 return true;
@@ -451,8 +451,8 @@ void slot1_step(uint32_t record, ContextPointer context) {
             load<uint32_t>(context_word(context, kCtxPairRecord) + kPairShooter) == kNone) {
             bool count = true;
             if (load<int8_t>(context_word(context, kBallAction) + kBallActionPlayer) != -2) {
-                const int32_t frames = call_game<int32_t>(kQueueALead, world(), 0u, frame[kLocalLeadX],
-                                                          frame[kLocalLeadZ]);
+                const int32_t frames =
+                    call_game<int32_t>(kQueueALead, world(), 0u, frame[kLocalLeadX], frame[kLocalLeadZ]);
                 count = frames > 0 && std::fabs(load<float>(frame[kLocalLeadX])) > kWideLead;
             }
             if (count) {
@@ -487,8 +487,8 @@ void slot1_step(uint32_t record, ContextPointer context) {
             store<uint8_t>(record + kRecordFollowing, 1);
             store<uint8_t>(record + kRecordMode, 2);
             store<uint8_t>(record + kRecordFlag16, 0);
-            const int16_t offset = static_cast<int16_t>(load<int16_t>(ai + kAiHeadingToTarget) -
-                                                        load<int16_t>(team() + kTeamHeading));
+            const int16_t offset =
+                static_cast<int16_t>(load<int16_t>(ai + kAiHeadingToTarget) - load<int16_t>(team() + kTeamHeading));
             const uint32_t offsetSize = static_cast<uint32_t>(offset >= 0 ? offset : -offset) & 0xFFFF;
             if (offsetSize < kHalfTurn && kSlowSpeed > load<float>(ai + kAiSpeed) &&
                 kCalmValue > load<float>(world() + kWorldValue220) &&
@@ -555,8 +555,8 @@ void slot3_step(uint32_t record, ContextPointer context) {
         } else {
             int32_t lead = 0;
             while (lead < kLeadCount && !following()) {
-                const int32_t frames = call_game<int32_t>(kQueueALead, world(), lead, frame[kLocalLeadX],
-                                                          frame[kLocalLeadZ]);
+                const int32_t frames =
+                    call_game<int32_t>(kQueueALead, world(), lead, frame[kLocalLeadX], frame[kLocalLeadZ]);
                 if (frames < 0) break;
                 const int32_t heading = context_angle(context, lead_x() - load<float>(player + kPlayerX),
                                                       lead_z() - load<float>(player + kPlayerZ));

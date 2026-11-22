@@ -19,8 +19,8 @@ constexpr uint32_t kSubRecordUnsetA = 38;                           // bytes set
 constexpr uint32_t kSubRecordUnsetB = 39;
 
 constexpr uint32_t kZeroedFloats[] = {156, 152, 140, 208, 204, 200, 196, 192, 188, 184, 180, 176, 260, 296, 300, 212};
-constexpr uint32_t kZeroedWords[] = {148, 144, 160, 164, 220, 256, 276, 284, 320,
-                                     168, 244, 240, 232, 228, 216, 224, 272, 316, 312};
+constexpr uint32_t kZeroedWords[] = {148, 144, 160, 164, 220, 256, 276, 284, 320, 168,
+                                     244, 240, 232, 228, 216, 224, 272, 316, 312};
 constexpr uint32_t kZeroedBytes[] = {172, 173, 289, 282, 288, 304, 174, 281, 236};
 constexpr uint32_t kWordNoneA = 264;      // word set to -1
 constexpr uint32_t kWordNoneB = 292;      // word set to -2

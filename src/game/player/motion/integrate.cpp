@@ -24,7 +24,6 @@ constexpr uint32_t kRowScale = 8;         // float in a row: the step scale
 constexpr uint32_t kProfileLimit = 64;    // float
 constexpr uint32_t kProfileMaxCount = 60; // word
 
-
 // The profile's polynomial-like evaluation at the row's step scale s (read again before each result, since the row
 // can overlap the record's own fields):
 //   +208 = (B48 * s + B52) * s + B56     +140 = (B0 * s + B4) * s + B8
@@ -113,7 +112,7 @@ int32_t start_motion_row(uint32_t record, uint32_t player, ContextPointer contex
     constexpr uint32_t kStateKind = 10;
     constexpr uint8_t kStateKindSpecial = 5;
     constexpr uint32_t kDistanceFunction = 0x0C0B13A8;  // ball_dist_to_point(record)
-    constexpr uint32_t kUpdateFunction = 0x0C0B34CC;    // ball_motion_row_followup_update(record, player)
+    constexpr uint32_t kUpdateFunction = 0x0C0B34CC;  // ball_motion_row_followup_update(record, player)
     constexpr int8_t kConsumed = -2;
 
     SavedMacl saved_macl;
@@ -145,8 +144,8 @@ int32_t start_motion_row(uint32_t record, uint32_t player, ContextPointer contex
         for (const uint32_t offset : kExcludedProfiles) excluded = excluded || profile == kProfileTable + offset;
         if (!excluded) {
             const uint32_t state = load<uint32_t>(context.address + kContextState);
-            excluded = load<uint8_t>(state + kStateKind) == kStateKindSpecial &&
-                       load<uint32_t>(record + kRecordPending) == 0;
+            excluded =
+                load<uint8_t>(state + kStateKind) == kStateKindSpecial && load<uint32_t>(record + kRecordPending) == 0;
         }
         if (excluded) result = 0;
     }
@@ -154,7 +153,6 @@ int32_t start_motion_row(uint32_t record, uint32_t player, ContextPointer contex
     if (run_update) call_game<void>(kUpdateFunction, record, player);
     return result;
 }
-
 
 // player_motion_row_verdict @0C0B0F30: verdict on the motion record's current row for player `other`: 1 (go), -1 (hold) or, for
 // the special profiles, the team-mark sign. `record` is the motion record of the functions above; the row is the
@@ -166,20 +164,20 @@ int32_t start_motion_row(uint32_t record, uint32_t player, ContextPointer contex
 //     return the team-mark sign, everything else follows the entry code.
 int32_t row_verdict(uint32_t record, uint32_t other, ContextPointer context) {
     constexpr uint32_t kContextSides = 76;
-    constexpr uint32_t kRecordHeading = 148;    // s16
-    constexpr uint32_t kRecordMode = 236;       // byte
-    constexpr uint32_t kRecordSwap = 240;       // word
-    constexpr uint32_t kRowFlag = 37;           // s8
+    constexpr uint32_t kRecordHeading = 148;  // s16
+    constexpr uint32_t kRecordMode = 236;  // byte
+    constexpr uint32_t kRecordSwap = 240;  // word
+    constexpr uint32_t kRowFlag = 37;  // s8
     constexpr uint32_t kSideAngleA = 84, kSideAngleB = 88;
     constexpr uint32_t kSideLaneA = 58, kSideLaneB = 59;
     constexpr uint32_t kPlayerSlot = 14;
     constexpr uint32_t kPlayerZ = 1144;
-    constexpr uint32_t kTeamPlain = 17;         // s8
+    constexpr uint32_t kTeamPlain = 17;  // s8
     constexpr uint32_t kProfileTable = 0x0C135AE4;
     constexpr uint32_t kPlainProfiles[] = {0x0C136084, 0x0C1360E4};
-    constexpr uint32_t kMarkProfiles[] = {10656, 10752, 10848};   // offsets in kProfileTable
-    constexpr uint32_t kEntryCodeBlocked = 0x0C0B1088;   // ai_entry_code_blocked(player): 0 when not blocked
-    constexpr uint32_t kTeamMarkSign = 0x0C0B0A4C;       // player_team_mark_sign(player)
+    constexpr uint32_t kMarkProfiles[] = {10656, 10752, 10848};  // offsets in kProfileTable
+    constexpr uint32_t kEntryCodeBlocked = 0x0C0B1088;  // ai_entry_code_blocked(player): 0 when not blocked
+    constexpr uint32_t kTeamMarkSign = 0x0C0B0A4C;  // player_team_mark_sign(player)
     constexpr int32_t kWideSpan = 16383, kNarrowSpan = 4095;
     constexpr uint8_t kModeBlockCheck = 2;
 
@@ -221,7 +219,6 @@ int32_t row_verdict(uint32_t record, uint32_t other, ContextPointer context) {
     return blocked() ? 1 : -1;
 }
 
-
 // player_advance_motion @0C0B1110: one motion step: for the ramp profile the row's scale is first clamped into
 // [B68, 1.1 * B72]; then the profile is evaluated like evaluate_motion does. For player actions of kind 12 or 16 the
 // signed byte at +174 is refreshed from row_verdict before the signed result is stored. Finally, when the mode
@@ -229,18 +226,18 @@ int32_t row_verdict(uint32_t record, uint32_t other, ContextPointer context) {
 // is moved back by the profile's third polynomial.
 void advance_motion(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kRampProfile = 0x0C137524;
-    constexpr uint32_t kRowVerdict = 0x0C0B0F30;   // player_motion_row_verdict(record, player)
-    constexpr uint32_t kContextKinds = 56;      // word: address of the object table (one word per object)
-    constexpr uint32_t kPlayerCode = 68;           // s16
-    constexpr uint32_t kKindCode = 100;            // word
-    constexpr uint32_t kRecordHeading = 148;       // word
-    constexpr uint32_t kRecordMode = 236;          // byte
+    constexpr uint32_t kRowVerdict = 0x0C0B0F30;  // player_motion_row_verdict(record, player)
+    constexpr uint32_t kContextKinds = 56;  // word: address of the object table (one word per object)
+    constexpr uint32_t kPlayerCode = 68;  // s16
+    constexpr uint32_t kKindCode = 100;  // word
+    constexpr uint32_t kRecordHeading = 148;  // word
+    constexpr uint32_t kRecordMode = 236;  // byte
     constexpr uint32_t kRecordFlagA = 281, kRecordFlagB = 282;
     constexpr uint32_t kRowKind = 37;
     constexpr uint32_t kProfileMin = 68, kProfileMax = 72;
     constexpr uint8_t kKindPose = 6;
     constexpr uint32_t kCodeA = 12, kCodeB = 16;
-    constexpr float kOverscale = 0x1.199998p+0f;   // game value 1.1 (0x3F8CCCCC)
+    constexpr float kOverscale = 0x1.199998p+0f;  // game value 1.1 (0x3F8CCCCC)
 
     SavedMacl saved_macl;
     GuestFrame frame(16);  // r13, r12, return address and MACL
@@ -277,7 +274,6 @@ void advance_motion(uint32_t record, uint32_t player, ContextPointer context) {
     }
 }
 
-
 // player_count_lane_settled @0C0B1C30: counts consecutive checks in which the side's lane byte (+60 while the player is on the
 // positive x half, else +61) equals 3 both now and for the position shifted 4 side units along x: byte +289 of the
 // motion record counts them and the third one reports the player's slot (+14) to the score text routine (a tail
@@ -289,7 +285,7 @@ void count_settled(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerX = 1136;
     constexpr uint32_t kSideLaneNear = 60, kSideLaneFar = 61;
     constexpr uint32_t kSideReach = 76;
-    constexpr uint32_t kGoalCrowdReaction = 0x0C094618;   // match_goal_crowd_reaction(code)
+    constexpr uint32_t kGoalCrowdReaction = 0x0C094618;  // match_goal_crowd_reaction(code)
     constexpr float kReachScale = 4.0f;
     constexpr int8_t kLaneSettled = 3;
     constexpr uint8_t kSettledCount = 3;
@@ -315,7 +311,6 @@ void count_settled(uint32_t record, uint32_t player, ContextPointer context) {
     tail_call_game<void>(kGoalCrowdReaction, slot_code);
 }
 
-
 // player_start_second_motion_row @0C0B0570: starts the motion record's second row (index 2) with `mode` (stored at +173): the row gets
 // kind 3, scale 7.0 and, for mode 2, the side's mark byte (+796) and a begin-record call; the heading word (+148)
 // is the side's angle (+112) plus a quarter-turn-ish offset of +-88 degrees (the sign from player flag bit 1) and is
@@ -329,7 +324,7 @@ void start_second_row(uint32_t record, uint32_t player, uint32_t mode, ContextPo
     constexpr uint32_t kSideMark = 796, kSideAngle = 112;
     constexpr uint32_t kPlayerSlot = 14, kPlayerFlags = 24;
     constexpr uint32_t kRampProfile = 0x0C137824;
-    constexpr uint32_t kBeginRecord = 0x0C0B06EC;      // ai_begin_record_for_source(record, player)
+    constexpr uint32_t kBeginRecord = 0x0C0B06EC;  // ai_begin_record_for_source(record, player)
     constexpr uint32_t kStorePrediction = 0x0C0B0C74;  // ball_store_predicted_pos(record, heading, scale, 0, 0)
     constexpr uint32_t kProfileMaxCount = 60, kProfileMaxLimit = 64;
     constexpr uint8_t kSecondRow = 2, kRowKindStart = 3, kModeBegin = 2;

@@ -48,8 +48,7 @@ void init_motion_block(uint32_t address) {
     }
     block.set(180, -1);
     for (const uint32_t offset : {8u, 16u, 12u, 20u}) block.set(offset, kUnset);
-    const int32_t scaled =
-        static_cast<int32_t>(static_cast<uint32_t>(block.get(MotionBlock::kCopyA)) * kScale + kBias);
+    const int32_t scaled = static_cast<int32_t>(static_cast<uint32_t>(block.get(MotionBlock::kCopyA)) * kScale + kBias);
     block.set(MotionBlock::kScaledA, scaled);
     block.set(24, scaled);
     block.set(92, kUnset);
@@ -94,24 +93,24 @@ void reset_motion_block(uint32_t address) {
 
 namespace {
 
-constexpr uint32_t kContextTeam = 24;     // word: team record passed to the action routines
-constexpr uint32_t kContextMatch = 52;    // word: match record; its s16 at +16 is the match phase
-constexpr uint32_t kContextSlots = 76;    // one word per slot record (two)
+constexpr uint32_t kContextTeam = 24;  // word: team record passed to the action routines
+constexpr uint32_t kContextMatch = 52;  // word: match record; its s16 at +16 is the match phase
+constexpr uint32_t kContextSlots = 76;  // one word per slot record (two)
 constexpr uint32_t kContextPlayers = 196;  // one word per player (22)
 constexpr uint32_t kSlotRecordsBytes = 8;
 constexpr uint32_t kPlayersBytes = 88;
-constexpr uint32_t kSlotPending = 808;   // word in a slot record
-constexpr uint32_t kPlayerSub = 3328;    // word in a player: sub-record
-constexpr uint32_t kSubFlag = 185;       // byte in the sub-record: 0 in phase 5, else 1
+constexpr uint32_t kSlotPending = 808;  // word in a slot record
+constexpr uint32_t kPlayerSub = 3328;  // word in a player: sub-record
+constexpr uint32_t kSubFlag = 185;  // byte in the sub-record: 0 in phase 5, else 1
 
-constexpr uint32_t kSelectSlotA = 0x0C0EF26A;  // player_select_slot_a(team, slot)
-constexpr uint32_t kSelectSlotB = 0x0C0EF2A0;  // player_select_slot_b(team, slot)
+constexpr uint32_t kSelectSlotA = 0x0C0EF26A;  // player_select_slot_team_0(team, slot)
+constexpr uint32_t kSelectSlotB = 0x0C0EF2A0;  // player_select_slot_team_1(team, slot)
 constexpr uint32_t kClearSlotArrays = 0x0C0F295C;  // team_clear_slot_arrays(team)
 constexpr uint32_t kBeginAction = 0x0C0EF2C2;  // player_reset_and_pair_all(team)
-constexpr uint32_t kActionUpdate = 0x0C0EF78C;   // player_set_piece_setup_b(team)
+constexpr uint32_t kActionUpdate = 0x0C0EF78C;  // player_set_piece_setup_second_kind(team)
 constexpr uint32_t kActionResolve = 0x0C0EFBF4;  // player_set_piece_setup(team)
 constexpr uint32_t kActionDispatch = 0x0C0F00C8;  // set_piece_setup_corner(team)
-constexpr uint32_t kAllActions = 0x0C0F2A88;     // set_piece_update_actions(team)
+constexpr uint32_t kAllActions = 0x0C0F2A88;  // set_piece_update_actions(team)
 constexpr uint32_t kSetPieceAction = 0x0C0F441E;  // 0c0f441e(team)
 
 uint32_t team_record(ContextPointer context) { return load<uint32_t>(context.address + kContextTeam); }
@@ -145,37 +144,35 @@ void start_block_action(uint32_t address, ContextPointer context) {
 
     int8_t kind;
     switch (match_phase(context)) {
-    case 0:
-    case 1:
-    case 23:
-        block.set(184, 0);
-        call_game<void>(kBeginAction, team_record(context));
-        kind = 1;
-        break;
-    case 3:
-        call_game<void>(kActionUpdate, team_record(context));
-        kind = 2;
-        break;
-    case 4:
-        call_game<void>(kActionResolve, team_record(context));
-        kind = 5;
-        break;
-    case 5:
-        call_game<void>(kActionDispatch, team_record(context));
-        kind = 4;
-        break;
-    case 7:
-        call_game<void>(kAllActions, team_record(context));
-        kind = 3;
-        break;
-    case 8:
-    case 9:
-        call_game<void>(kSetPieceAction, team_record(context));
-        kind = 7;
-        break;
-    default:
-        kind = 0;
-        break;
+        case 0:
+        case 1:
+        case 23:
+            block.set(184, 0);
+            call_game<void>(kBeginAction, team_record(context));
+            kind = 1;
+            break;
+        case 3:
+            call_game<void>(kActionUpdate, team_record(context));
+            kind = 2;
+            break;
+        case 4:
+            call_game<void>(kActionResolve, team_record(context));
+            kind = 5;
+            break;
+        case 5:
+            call_game<void>(kActionDispatch, team_record(context));
+            kind = 4;
+            break;
+        case 7:
+            call_game<void>(kAllActions, team_record(context));
+            kind = 3;
+            break;
+        case 8:
+        case 9:
+            call_game<void>(kSetPieceAction, team_record(context));
+            kind = 7;
+            break;
+        default: kind = 0; break;
     }
     block.set_byte(156, kind);
     block.set(164, 600);

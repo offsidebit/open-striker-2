@@ -33,9 +33,9 @@ constexpr uint32_t kPoseStepG = 0x0C0BC160;            // pose step (player)
 constexpr uint32_t kFollowHeading = 0x0C0BC1E4;        // player_follow_heading(player)
 constexpr uint32_t kFacingFlag = 0x0C06C6EC;           // (player) -> non-zero sets the record's byte +205
 constexpr uint32_t kFaceSelected = 0x0C06D42A;         // ai_face_selected(player)
-constexpr uint32_t kPlaySoundA = 0x0C11603E;           // snd_play_se_a(id)
-constexpr uint32_t kPlaySoundB = 0x0C116052;           // snd_play_se_b(id)
-constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;      // ai_reset_sub_records(ball)
+constexpr uint32_t kPlaySoundA = 0x0C11603E;           // snd_play_se_command_2(id)
+constexpr uint32_t kPlaySoundB = 0x0C116052;           // snd_play_se_command_3(id)
+constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;      // ai_record_reset_entries(ball)
 constexpr uint32_t kSecondMotionRow = 0x0C0B0570;      // player_start_second_motion_row(ball, player, row)
 constexpr uint32_t kAdjustAimOffset = 0x0C06746C;      // ai_adjust_aim_offset(record, player)
 constexpr uint32_t kBallActionType2 = 0x0C0AFEDA;      // ball_start_action_type2(ball, player, mode)
@@ -192,9 +192,7 @@ struct Step {
     int32_t side() const { return load<int8_t>(player + kPlayerSide); }
     int32_t team_slot() const { return load<int8_t>(player + kPlayerTeamSlot); }
     uint32_t team() const { return context_word(kContextTeams + 4 * static_cast<uint32_t>(team_slot())); }
-    uint32_t controller() const {
-        return context_word(kContextControllers + 4 * static_cast<uint32_t>(team_slot()));
-    }
+    uint32_t controller() const { return context_word(kContextControllers + 4 * static_cast<uint32_t>(team_slot())); }
     float distance() const { return load<float>(player + kPlayerDistance); }
     float extra() const { return load<float>(player + kPlayerExtra); }
     float entry_length() const { return load<float>(entry() + kEntryLength); }
@@ -234,8 +232,10 @@ struct Step {
     // Codes 2 and 8 of the AI record's byte +65 set the facing byte to 2 and 1.
     void copy_facing() const {
         const int8_t value = load<int8_t>(ai + kAiByte65);
-        if (value == 2) store<uint8_t>(record + kRecordFacing, 2);
-        else if (value == 8) store<uint8_t>(record + kRecordFacing, 1);
+        if (value == 2)
+            store<uint8_t>(record + kRecordFacing, 2);
+        else if (value == 8)
+            store<uint8_t>(record + kRecordFacing, 1);
     }
 
     // A cue is given once per arming of the control record: it is disarmed, the cue stored and handed on.
@@ -267,8 +267,10 @@ struct Step {
     void step_pad_level(uint32_t controllerRecord) const {
         const uint32_t options = context_word(kContextOptions);
         const uint32_t teamEntry = options + kOptionsTeams + kOptionsTeamSize * static_cast<uint32_t>(team_slot());
-        if (load<int8_t>(teamEntry + kOptionsHasPad) != 0) call_game(kStepPadLevel, controllerRecord);
-        else call_game(kStepPadLevelCpu, controllerRecord);
+        if (load<int8_t>(teamEntry + kOptionsHasPad) != 0)
+            call_game(kStepPadLevel, controllerRecord);
+        else
+            call_game(kStepPadLevelCpu, controllerRecord);
     }
 };
 
@@ -308,8 +310,10 @@ void step_code23(const Step& s, int32_t object) {
 
 void step_code65(const Step& s, int32_t object) {
     if (load<int32_t>(s.ai + kAiWord480) == 0) return;
-    if (object == 550) s.player_call(kPoseStepD);
-    else if (object == 616) s.player_call(kFollowHeading);
+    if (object == 550)
+        s.player_call(kPoseStepD);
+    else if (object == 616)
+        s.player_call(kFollowHeading);
 }
 
 void step_code6(const Step& s, int32_t object) {
@@ -563,8 +567,10 @@ void step_code77(const Step& s) {
     if (load<int32_t>(controller + kControllerRing) != 0) {
         const float covered = s.distance() - load<float>(s.entry() + kEntryStart);
         float weight;
-        if (covered > 0.0f) weight = load<float>(s.entry() + kEntryRate) / covered;
-        else weight = 0.0f;
+        if (covered > 0.0f)
+            weight = load<float>(s.entry() + kEntryRate) / covered;
+        else
+            weight = 0.0f;
         call_game(kRingWeighted, s.record, s.player, weight);
         restart_cue(s, 60);
         s.player_call(kSetTeamSpeeds);
@@ -590,8 +596,10 @@ void step_code77(const Step& s) {
 void step_code75(const Step& s, int32_t object) {
     const uint32_t controller = s.controller();
     if (load<int32_t>(controller + kControllerRing) != 0) {
-        if (object == 691) call_game(kRingWeighted, s.record, s.player, 1.0f);
-        else call_game(kRingAtSidePoint, s.record, s.player, load<uint32_t>(s.record + kRecordSidePoint));
+        if (object == 691)
+            call_game(kRingWeighted, s.record, s.player, 1.0f);
+        else
+            call_game(kRingAtSidePoint, s.record, s.player, load<uint32_t>(s.record + kRecordSidePoint));
         restart_cue(s, 60);
         s.player_call(kSetTeamSpeeds);
         return;
@@ -724,46 +732,66 @@ void state_code_step(uint32_t record, uint32_t player, ContextPointer context) {
 
     const uint32_t code = load<uint8_t>(record + kRecordCode);
     switch (code - kFirstCode < kCodeCount ? code : 0) {
-    case 2:
-        if (object == 579) s.player_call(kApplyPoseXform);
-        break;
-    case 4: step_code4(s); break;
-    case 6: step_code6(s, object); break;
-    case 7:
-        mark_facing(s);
-        s.release_unless_named();
-        break;
-    case 8: case 9: s.release_unless_named(); break;
-    case 10: step_code10(s, object); break;
-    case 11: case 48: step_code11(s); break;
-    case 14: step_code14(s, object); break;
-    case 15: step_code15(s); break;
-    case 17: step_code17(s, object); break;
-    case 23: step_code23(s, object); break;
-    case 27: case 28: case 61: case 62: step_kick_handover(s); break;
-    case 29: step_code29(s); break;
-    case 30: step_code30(s); break;
-    case 31: step_code31(s); break;
-    case 34: step_code34(s); break;
-    case 35: case 36: case 37: aim_and_start(s, kBallActionWithTurn); break;
-    case 38: start_short_then_cue(s, kBallActionWithTurn, 4); break;
-    case 39: s.cue_when_past(4, 90); break;
-    case 40: case 41: case 42: aim_and_start(s, kBallActionTurned); break;
-    case 43: start_short_then_cue(s, kBallActionTurned, 5); break;
-    case 44: s.cue_when_past(5, 30); break;
-    case 45: case 46: case 47: case 51: case 52: case 53: call_game(kUpdateAimHeading, record, player); break;
-    case 49: s.cue_when_past(3, 0); break;
-    case 50: case 54: step_code50(s); break;
-    case 55: case 70: step_code55(s); break;
-    case 57: case 59: step_code57(s); break;
-    case 64: step_code64(s, object); break;
-    case 65: step_code65(s, object); break;
-    case 72: step_code72(s); break;
-    case 75: case 80: case 81: step_code75(s, object); break;
-    case 77: case 78: step_code77(s); break;
-    case 82: step_code82(s, object); break;
-    case 83: step_code83(s); break;
-    default: step_default(s); break;
+        case 2:
+            if (object == 579) s.player_call(kApplyPoseXform);
+            break;
+        case 4: step_code4(s); break;
+        case 6: step_code6(s, object); break;
+        case 7:
+            mark_facing(s);
+            s.release_unless_named();
+            break;
+        case 8:
+        case 9: s.release_unless_named(); break;
+        case 10: step_code10(s, object); break;
+        case 11:
+        case 48: step_code11(s); break;
+        case 14: step_code14(s, object); break;
+        case 15: step_code15(s); break;
+        case 17: step_code17(s, object); break;
+        case 23: step_code23(s, object); break;
+        case 27:
+        case 28:
+        case 61:
+        case 62: step_kick_handover(s); break;
+        case 29: step_code29(s); break;
+        case 30: step_code30(s); break;
+        case 31: step_code31(s); break;
+        case 34: step_code34(s); break;
+        case 35:
+        case 36:
+        case 37: aim_and_start(s, kBallActionWithTurn); break;
+        case 38: start_short_then_cue(s, kBallActionWithTurn, 4); break;
+        case 39: s.cue_when_past(4, 90); break;
+        case 40:
+        case 41:
+        case 42: aim_and_start(s, kBallActionTurned); break;
+        case 43: start_short_then_cue(s, kBallActionTurned, 5); break;
+        case 44: s.cue_when_past(5, 30); break;
+        case 45:
+        case 46:
+        case 47:
+        case 51:
+        case 52:
+        case 53: call_game(kUpdateAimHeading, record, player); break;
+        case 49: s.cue_when_past(3, 0); break;
+        case 50:
+        case 54: step_code50(s); break;
+        case 55:
+        case 70: step_code55(s); break;
+        case 57:
+        case 59: step_code57(s); break;
+        case 64: step_code64(s, object); break;
+        case 65: step_code65(s, object); break;
+        case 72: step_code72(s); break;
+        case 75:
+        case 80:
+        case 81: step_code75(s, object); break;
+        case 77:
+        case 78: step_code77(s); break;
+        case 82: step_code82(s, object); break;
+        case 83: step_code83(s); break;
+        default: step_default(s); break;
     }
     finish_step(s);
 }

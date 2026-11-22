@@ -41,7 +41,6 @@ void clear_pending_roles(ContextPointer context, uint32_t team) {
     store<uint8_t>(team + kPendingFlag, 0);
 }
 
-
 // team_update_player_float_pairs: for every player of both teams, fills the float pair at
 // +0x470/+0x478 of the player record. A player whose team-side record has the
 // byte +15 equal to 1 gets the pair computed by sub_0c0e50e2 (half the sum of

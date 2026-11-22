@@ -8,8 +8,8 @@
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kPlaySoundA = 0x0C11603E;         // snd_play_se_a(id)
-constexpr uint32_t kPlaySoundB = 0x0C116052;         // snd_play_se_b(id)
+constexpr uint32_t kPlaySoundA = 0x0C11603E;         // snd_play_se_command_2(id)
+constexpr uint32_t kPlaySoundB = 0x0C116052;         // snd_play_se_command_3(id)
 constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;     // hud_draw_unit_sprite(sprite, x, y, depth)
 constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;    // hud_draw_sprite_alpha(sprite, six floats; depth, alpha last)
 constexpr uint32_t kDrawMenuPage = 0x0C08A0F6;       // hud_draw_menu_page(screen, page, fade)
@@ -66,8 +66,8 @@ bool confirm_pressed(uint32_t side) {
 void opening_phase_tick(uint32_t screen, ContextPointer context) {
     // Six saved registers, fr14, fr15 and pr.
     const GuestFrame frame(36);
-    uint32_t side = static_cast<uint32_t>(static_cast<int32_t>(
-        load<int8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsSide)));
+    uint32_t side = static_cast<uint32_t>(
+        static_cast<int32_t>(load<int8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsSide)));
     if (timer(screen) == 0) call_game<void>(kPlaySoundB, kOpenSound);
     call_game<void>(kDrawUnitSprite, kTitleSprite, kTitleX, kTitleY, kTitleDepth);
     if (load<int8_t>(load<uint32_t>(kModeRecordPointer) + kModeByte) > kSingleModeLimit) side = kBothSides;

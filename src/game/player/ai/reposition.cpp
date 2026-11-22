@@ -46,7 +46,8 @@ constexpr int32_t kSpecialId = 506;
 
 constexpr uint32_t kMotionFlags = 0x0C12BF13;  // byte +3 of the 4-byte motion table entries
 constexpr uint8_t kMotionNoReposition = 0x40;
-constexpr uint32_t kNeighbourActive = 0x0C067F06;  // ai_group_has_ready_player(ai, player) -> 1 when a neighbour is active
+constexpr uint32_t kNeighbourActive =
+    0x0C067F06;  // ai_group_has_ready_player(ai, player) -> 1 when a neighbour is active
 
 bool side_matches(int32_t value, int32_t side) { return value == kNone || value == side; }
 
@@ -60,9 +61,8 @@ int32_t should_reposition(uint32_t ai, uint32_t player, ContextPointer context) 
     GuestFrame frame(24);  // three saved registers, the return address and two local words
     const auto world = [ctx] { return load<uint32_t>(ctx + kContextWorld); };
 
-    if (load<uint8_t>(ai + kAiLinked) == 1 &&
-        load<uint8_t>(load<uint32_t>(ai + kAiEntry) + 24) == 1 && load<int8_t>(ai + kAiActive) == 0 &&
-        load<int8_t>(ai + kAiPaired) == 1) {
+    if (load<uint8_t>(ai + kAiLinked) == 1 && load<uint8_t>(load<uint32_t>(ai + kAiEntry) + 24) == 1 &&
+        load<int8_t>(ai + kAiActive) == 0 && load<int8_t>(ai + kAiPaired) == 1) {
         return 0;
     }
     if (load<uint8_t>(ai + kAiMotion) == 6) return 0;
@@ -84,9 +84,9 @@ int32_t should_reposition(uint32_t ai, uint32_t player, ContextPointer context) 
     if (load<int8_t>(player + kPlayerBusy) != 0) {
         for (uint32_t offset = 0; offset < kPlayerTableBytes; offset += 4) {
             const uint32_t member = load<uint32_t>(ctx + kContextPlayers + offset);
-            const bool marked = load<int8_t>(load<uint32_t>(member + kPlayerProfile) + kProfileMarked) == 1 ||
-                                (load<int16_t>(member + kPlayerId) == kSpecialId &&
-                                 kNearWindow > load<float>(member + kPlayerWindow));
+            const bool marked =
+                load<int8_t>(load<uint32_t>(member + kPlayerProfile) + kProfileMarked) == 1 ||
+                (load<int16_t>(member + kPlayerId) == kSpecialId && kNearWindow > load<float>(member + kPlayerWindow));
             if (!marked) continue;
             if (member != player) return 0;
             break;
@@ -100,9 +100,8 @@ int32_t should_reposition(uint32_t ai, uint32_t player, ContextPointer context) 
     bool checkMotion = true;
     if (side_matches(sideA, load<int8_t>(player + kPlayerSide))) {
         const int32_t controllerSide = load<int32_t>(load<uint32_t>(ctx + kContextController) + kControllerSide);
-        if (controllerSide == kNone ||
-            load<int32_t>(load<uint32_t>(ctx + kContextController) + kControllerSide) ==
-                load<int8_t>(player + kPlayerSide)) {
+        if (controllerSide == kNone || load<int32_t>(load<uint32_t>(ctx + kContextController) + kControllerSide) ==
+                                           load<int8_t>(player + kPlayerSide)) {
             if (call_game<int32_t>(kNeighbourActive, ai, player) != 1) checkMotion = false;
         }
     }

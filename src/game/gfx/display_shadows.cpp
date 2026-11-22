@@ -56,9 +56,9 @@ void display_params_to_shadows() {
                                              (word(kKValue) & 0xFF) << 8 | (word(kAlphaThreshold) & 0xFF) << 16);
     const uint32_t chromaThreshold = stack_argument<uint8_t>(kChromaThreshold / 4);
     store<uint32_t>(kReadControlShadow, (word(kReadEnable) & 1) | (word(kLineDouble) & 1) << 1 |
-                                            (word(kDepth) & 3) << 2 | (word(kConcat) & 7) << 4 |
-                                            chromaThreshold << 8 | (word(kStripSize) & 31) << 16 |
-                                            (word(kStripBuffer) & 1) << 22 | (word(kClockDivider) & 1) << 23);
+                                            (word(kDepth) & 3) << 2 | (word(kConcat) & 7) << 4 | chromaThreshold << 8 |
+                                            (word(kStripSize) & 31) << 16 | (word(kStripBuffer) & 1) << 22 |
+                                            (word(kClockDivider) & 1) << 23);
 }
 
 }  // namespace vs2::game::gfx

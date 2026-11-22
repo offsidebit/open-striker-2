@@ -148,9 +148,12 @@ void phase_tick(uint32_t state, ContextPointer context) {
                 store<uint32_t>(state + kStateWord64, 1);
                 store<int16_t>(state + kStateHalf120, 0);
                 break;
-            case 10: case 19: case 14: case 20: case 6: case 23:
-                other_phase();
-                break;
+            case 10:
+            case 19:
+            case 14:
+            case 20:
+            case 6:
+            case 23: other_phase(); break;
             case 12: {
                 if (load<uint8_t>(state + kStateSlot) == kSlotOther) break;
                 const float depth = load<float>(team_of_subject() + kTeamDirection) * kTargetDepth;
@@ -161,8 +164,7 @@ void phase_tick(uint32_t state, ContextPointer context) {
                 store<uint8_t>(state + kStateFlag, 1);
                 break;
             }
-            default:
-                break;
+            default: break;
         }
 
         // The team countdown: started (at 20, with team_stat_inc_02) once per record during match event 10 when the

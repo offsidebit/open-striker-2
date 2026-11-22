@@ -26,15 +26,14 @@ constexpr uint32_t kFrameSmall = 16;     // r13, pr and 8 bytes of locals
 constexpr uint32_t kFrameLarge = 20;     // r13, pr and 12 bytes of locals
 
 // The entry the next push fills. The game recomputes it from the count before every field it writes.
-uint32_t next_entry(uint32_t list) {
-    return list + kEventListEntries + kEventEntrySize * load<uint8_t>(list);
-}
+uint32_t next_entry(uint32_t list) { return list + kEventListEntries + kEventEntrySize * load<uint8_t>(list); }
 
 // Counts the pushed entry and stores the code in the player's AI record.
 void finish_push(uint32_t list, uint32_t player, uint8_t code, ContextPointer context) {
     store<uint8_t>(list, static_cast<uint8_t>(load<int8_t>(list) + 1));
     const MatchContext ctx(context);
-    store<uint8_t>(load<uint32_t>(ctx.player(static_cast<int32_t>(player)) + Player::kTeamPointer) + kAiEventCode, code);
+    store<uint8_t>(load<uint32_t>(ctx.player(static_cast<int32_t>(player)) + Player::kTeamPointer) + kAiEventCode,
+                   code);
 }
 
 }  // namespace
@@ -76,7 +75,8 @@ void player_event_queue2_push(uint32_t player, uint32_t code, ContextPointer con
 }
 
 // Pushes (code, player) on list A with the two entry floats given.
-void player_event_queue2_push_values(uint32_t player, uint32_t code, float valueA, float valueB, ContextPointer context) {
+void player_event_queue2_push_values(uint32_t player, uint32_t code, float valueA, float valueB,
+                                     ContextPointer context) {
     constexpr uint32_t kFrameBytes = 24;  // r13, pr and 16 bytes of locals
     const GuestFrame frame(kFrameBytes);
     call_game<void>(kClampListA, static_cast<uint32_t>(load<uint8_t>(kEventListA)));

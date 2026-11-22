@@ -28,16 +28,16 @@ constexpr uint32_t kCheckGoldenGoal = 0x0C0C7CC0;    // match_check_golden_goal(
 constexpr uint32_t kCheckSituation = 0x0C0C7E40;     // match_check_play_situation(): 0 ends the checks
 constexpr uint32_t kActionCode1 = 0x0C0BF41C;        // match_call_action_code_1()
 constexpr uint32_t kModeAllowedBits = 0x0C113202;    // player_mode_allowed_bits(bits)
-constexpr uint32_t kModeSettingC = 0x0C1131AE;       // match_mode_setting_c(): byte
+constexpr uint32_t kModeSettingC = 0x0C1131AE;       // match_mode_setting_column2(): byte
 constexpr uint32_t kCheckOutOfPlay = 0x0C07321C;     // match_check_ball_out_of_play(ring)
 constexpr uint32_t kIncTeamCounter = 0x0C0ABD48;     // match_inc_team_counter(side)
 constexpr uint32_t kDrawTeamScores = 0x0C0AD314;     // hud_draw_team_scores()
-constexpr uint32_t kPlayEffectB = 0x0C116052;        // snd_play_se_b(effect)
+constexpr uint32_t kPlayEffectB = 0x0C116052;        // snd_play_se_command_3(effect)
 constexpr uint32_t kBankRequestCued = 0x0C115EF2;    // snd_bank_request_cued(sound)
 constexpr uint32_t kSwapTeamLeader = 0x0C0AD224;     // match_swap_team_leader()
 constexpr uint32_t kRecordGoalTime = 0x0C0E85A4;     // team_stat_record_goal_time(side)
 constexpr uint32_t kAddScoreSituation = 0x0C0944D0;  // match_add_score_situation(side)
-constexpr uint32_t kPlayEffect = 0x0C11603E;         // snd_play_se_a(effect)
+constexpr uint32_t kPlayEffect = 0x0C11603E;         // snd_play_se_command_2(effect)
 constexpr uint32_t kStartStateClip = 0x0C0E0234;     // player_start_state_clip(player)
 constexpr uint32_t kLateLeadCheck = 0x0C0BEE80;      // match_late_lead_check()
 constexpr uint32_t kDisplayStateStep = 0x0C093C18;   // hud_display_state_step(display)
@@ -364,18 +364,10 @@ void play_phase_frame_step(ContextPointer context) {
                 };
                 bool timed = true;
                 switch (load<int32_t>(ring() + kRingOutKind)) {
-                case 1:
-                    store<int32_t>(kMatchEvent, kEventOut);
-                    break;
-                case 3:
-                    store<int32_t>(kMatchEvent, latched_late() ? kEventOutLatched : kEventOutKind3);
-                    break;
-                case 2:
-                    store<int32_t>(kMatchEvent, latched_late() ? kEventOutLatched : kEventOutKind2);
-                    break;
-                default:
-                    timed = false;
-                    break;
+                    case 1: store<int32_t>(kMatchEvent, kEventOut); break;
+                    case 3: store<int32_t>(kMatchEvent, latched_late() ? kEventOutLatched : kEventOutKind3); break;
+                    case 2: store<int32_t>(kMatchEvent, latched_late() ? kEventOutLatched : kEventOutKind2); break;
+                    default: timed = false; break;
                 }
                 if (timed) store<uint32_t>(kEventTimer, kOutEventTime);
                 call_game(kStartStateClip, load<uint32_t>(load<uint32_t>(context.address + kSideClipA)));

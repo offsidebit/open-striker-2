@@ -29,9 +29,9 @@ constexpr uint32_t kUnpackSettings = 0x0C112CA6;     // save_unpack_settings_rec
 constexpr uint32_t kPackOptionFlags = 0x0C119102;    // option_pack_flags()
 constexpr uint32_t kButtonA = 0x0C1157E0;            // input_button_4_free(port selector) -> nonzero when pressed
 constexpr uint32_t kButtonB = 0x0C115842;            // input_button_2_free(port selector)
-constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_a(effect)
+constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_command_2(effect)
 constexpr uint32_t kUpdatePresentBits = 0x0C11D912;  // vmu_update_present_bits()
-constexpr uint32_t kUpdateFlags = 0x0C11D996;        // vmu_update_flags_b()
+constexpr uint32_t kUpdateFlags = 0x0C11D996;        // vmu_mark_config_file_slots()
 constexpr uint32_t kSlotSelectUpdate = 0x0C11C4F2;   // vmu_slot_select_update(mode)
 constexpr uint32_t kGetSlotStatus = 0x0C11D764;      // vmu_get_slot_status(name, slot, &status, 0, blocks)
 constexpr uint32_t kGetSlotRecord = 0x0C121F86;      // vmu_get_slot_record(slot) -> record
@@ -57,12 +57,23 @@ constexpr uint32_t kSaveBlock = 0x0C2DBD9C;     // the save data block
 
 // Phases and probe sub-modes, named after the message they show where their meaning is not known.
 enum Phase : uint8_t {
-    kProbe = 0, kSelect = 2, kPhaseMessage4 = 6, kPhaseMessage5 = 7, kPhaseMessage3 = 9, kQuestion = 10,
+    kProbe = 0,
+    kSelect = 2,
+    kPhaseMessage4 = 6,
+    kPhaseMessage5 = 7,
+    kPhaseMessage3 = 9,
+    kQuestion = 10,
     kPhaseMessage21 = 11,
 };
 enum ProbeMode : uint8_t {
-    kModeCount = 0, kModeIdle = 6, kModeMessage10 = 4, kModeMessage9 = 2, kModeMessage2 = 7, kModeMessage13 = 9,
-    kModeMessage12 = 8, kModeClosing = 12,
+    kModeCount = 0,
+    kModeIdle = 6,
+    kModeMessage10 = 4,
+    kModeMessage9 = 2,
+    kModeMessage2 = 7,
+    kModeMessage13 = 9,
+    kModeMessage12 = 8,
+    kModeClosing = 12,
 };
 
 constexpr int32_t kResultTimedOut = 3;
@@ -115,67 +126,60 @@ void probe_notice(uint32_t message, uint32_t slot) {
 void probe_phase() {
     call_game<int32_t>(kSaveFlowStep, 9u);
     switch (byte(kProbeMode)) {
-    case kModeCount:
-    case kModeIdle:
-        set(kProbeMode, kModeIdle);
-        set(kPresentCount,
-            static_cast<uint8_t>(call_game<int32_t>(kCountPresent, kFileName, kRequiredBlocks, kSlotStatus)));
-        if (signed_byte(kChoice) == 0) set(kPhase, kPhaseMessage3);
-        return;
-    case kModeMessage10: {
-        const int32_t answer = draw_panel(10, slot_argument(kMessageSlot));
-        if (answer == 1) {
-            set(kMessageSlot, byte(kScanIndex));
-            set(kPhase, kPhaseMessage5);
-            set(kProbeMode, kModeCount);
-        } else if (answer == 2) {
-            set(kProbeMode, kModeMessage13);
-        } else if (answer == 0) {
-            if (call_game<int32_t>(kSlotReady, static_cast<uint32_t>(byte(kScanIndex))) == 0) {
-                answer_panel(2);
-            } else if (call_game<int32_t>(kFileIsOpen, static_cast<uint32_t>(byte(kScanIndex))) != 0) {
-                answer_panel(1);
-            }
-        }
-        return;
-    }
-    case kModeMessage9: {
-        const int32_t answer = draw_panel(9, slot_argument(kMessageSlot));
-        if (answer == 1) {
-            set(kMessageSlot, byte(kFoundSlot));
-            call_game(kUnpackSettings);
-            call_game(kPackOptionFlags);
-            set(kPhase, kPhaseMessage4);
-            set(kProbeMode, kModeCount);
-        } else if (answer == 2) {
-            set(kProbeMode, kModeMessage12);
-        } else if (answer == 0) {
-            const uint32_t slot = byte(kFoundSlot);
-            if (call_game<int32_t>(kSlotReady, slot) == 0) {
-                answer_panel(2);
-            } else if (call_game<int32_t>(kFileOpen, static_cast<uint32_t>(byte(kFoundSlot)), kSaveBlock, kFileName) !=
-                       0) {
-                if (call_game<int32_t>(kChecksumVerify) != 0 && signed_byte(kBuildStatus) == 0) {
+        case kModeCount:
+        case kModeIdle:
+            set(kProbeMode, kModeIdle);
+            set(kPresentCount,
+                static_cast<uint8_t>(call_game<int32_t>(kCountPresent, kFileName, kRequiredBlocks, kSlotStatus)));
+            if (signed_byte(kChoice) == 0) set(kPhase, kPhaseMessage3);
+            return;
+        case kModeMessage10: {
+            const int32_t answer = draw_panel(10, slot_argument(kMessageSlot));
+            if (answer == 1) {
+                set(kMessageSlot, byte(kScanIndex));
+                set(kPhase, kPhaseMessage5);
+                set(kProbeMode, kModeCount);
+            } else if (answer == 2) {
+                set(kProbeMode, kModeMessage13);
+            } else if (answer == 0) {
+                if (call_game<int32_t>(kSlotReady, static_cast<uint32_t>(byte(kScanIndex))) == 0) {
+                    answer_panel(2);
+                } else if (call_game<int32_t>(kFileIsOpen, static_cast<uint32_t>(byte(kScanIndex))) != 0) {
                     answer_panel(1);
-                } else {
-                    set(kPhase, kPhaseMessage21);
                 }
             }
+            return;
         }
-        call_game<int32_t>(kSaveFlowStep, 9u);
-        return;
-    }
-    case kModeMessage2:
-        probe_notice(2, slot_argument(kMessageSlot));
-        return;
-    case kModeMessage13:
-        probe_notice(13, slot_argument(kScanIndex));
-        return;
-    case kModeMessage12:
-        probe_notice(12, slot_argument(kFoundSlot));
-        return;
-    default:
-        return;
+        case kModeMessage9: {
+            const int32_t answer = draw_panel(9, slot_argument(kMessageSlot));
+            if (answer == 1) {
+                set(kMessageSlot, byte(kFoundSlot));
+                call_game(kUnpackSettings);
+                call_game(kPackOptionFlags);
+                set(kPhase, kPhaseMessage4);
+                set(kProbeMode, kModeCount);
+            } else if (answer == 2) {
+                set(kProbeMode, kModeMessage12);
+            } else if (answer == 0) {
+                const uint32_t slot = byte(kFoundSlot);
+                if (call_game<int32_t>(kSlotReady, slot) == 0) {
+                    answer_panel(2);
+                } else if (call_game<int32_t>(kFileOpen, static_cast<uint32_t>(byte(kFoundSlot)), kSaveBlock,
+                                              kFileName) != 0) {
+                    if (call_game<int32_t>(kChecksumVerify) != 0 && signed_byte(kBuildStatus) == 0) {
+                        answer_panel(1);
+                    } else {
+                        set(kPhase, kPhaseMessage21);
+                    }
+                }
+            }
+            call_game<int32_t>(kSaveFlowStep, 9u);
+            return;
+        }
+        case kModeMessage2: probe_notice(2, slot_argument(kMessageSlot)); return;
+        case kModeMessage13: probe_notice(13, slot_argument(kScanIndex)); return;
+        case kModeMessage12: probe_notice(12, slot_argument(kFoundSlot)); return;
+        default: return;
     }
 }
 
@@ -191,8 +195,10 @@ void select_phase() {
                 call_game<int32_t>(kGetSlotStatus, kFileName, slot_argument(kCursorSlot), kSlotStatus, 0u);
             }
             if (signed_byte(kCursorSlot) < static_cast<int8_t>(kSlotCount)) {
-                if (byte(kSlotStatus) == 0) set(kChoice, 3);
-                else set(kPhase, kQuestion);
+                if (byte(kSlotStatus) == 0)
+                    set(kChoice, 3);
+                else
+                    set(kPhase, kQuestion);
             } else if (byte(kSlotStatus) == 0) {
                 set(kPhase, kPhaseMessage3);
                 set(kProbeMode, kModeIdle);
@@ -281,25 +287,14 @@ int32_t vmu_screen_step(ContextPointer ctx) {
         call_game(kDrawTileGrid, kTileGridDepth);
     }
     switch (byte(kPhase)) {
-    case kProbe:
-        probe_phase();
-        return 0;
-    case kSelect:
-        select_phase();
-        return 0;
-    case kQuestion:
-        question_phase(ctx);
-        return 0;
-    case kPhaseMessage3:
-        return message3_phase(0);
-    case kPhaseMessage4:
-        return closing_phase(kModeClosing, 4, true, ctx);
-    case kPhaseMessage5:
-        return closing_phase(kModeClosing, 5, true, ctx);
-    case kPhaseMessage21:
-        return closing_phase(kModeMessage2, 21, false, ctx);
-    default:
-        return 0;
+        case kProbe: probe_phase(); return 0;
+        case kSelect: select_phase(); return 0;
+        case kQuestion: question_phase(ctx); return 0;
+        case kPhaseMessage3: return message3_phase(0);
+        case kPhaseMessage4: return closing_phase(kModeClosing, 4, true, ctx);
+        case kPhaseMessage5: return closing_phase(kModeClosing, 5, true, ctx);
+        case kPhaseMessage21: return closing_phase(kModeMessage2, 21, false, ctx);
+        default: return 0;
     }
 }
 

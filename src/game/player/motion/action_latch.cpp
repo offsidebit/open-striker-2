@@ -131,16 +131,15 @@ void check_action_table(uint32_t state, uint32_t player, uint32_t table, float t
 // Phases 1..3 latch once the phase is younger than the medium time; phase 4 uses the long time.
 void check_phase_time(uint32_t state, float phaseTime) {
     switch (load<uint8_t>(state + kStatePhase)) {
-    case 4:
-        if (kLongTime > phaseTime) set_latch(state);
-        break;
-    case 3:
-    case 2:
-    case 1:
-        if (kMediumTime > phaseTime) set_latch(state);
-        break;
-    default:
-        break;
+        case 4:
+            if (kLongTime > phaseTime) set_latch(state);
+            break;
+        case 3:
+        case 2:
+        case 1:
+            if (kMediumTime > phaseTime) set_latch(state);
+            break;
+        default: break;
     }
 }
 
@@ -171,35 +170,31 @@ void decide_latch(uint32_t state, uint32_t player, uint32_t object, float phaseT
     const uint8_t kind = load<uint8_t>(object + kObjectKind);
     if (kind == kKindA || kind == kKindC || kind == kKindB) {
         switch (load<uint8_t>(state + kStatePhase)) {
-        case 4:
-            if (kShortTime > phaseTime) set_latch(state);
-            if (kMediumTime > phaseTime) store<uint8_t>(state + kStatePhase, 3);
-            break;
-        case 3:
-        case 2:
-            if (kShortTime > phaseTime) set_latch(state);
-            break;
-        case 1:
-            if (kMediumTime > phaseTime) set_latch(state);
-            break;
-        default:
-            break;
+            case 4:
+                if (kShortTime > phaseTime) set_latch(state);
+                if (kMediumTime > phaseTime) store<uint8_t>(state + kStatePhase, 3);
+                break;
+            case 3:
+            case 2:
+                if (kShortTime > phaseTime) set_latch(state);
+                break;
+            case 1:
+                if (kMediumTime > phaseTime) set_latch(state);
+                break;
+            default: break;
         }
         return;
     }
 
     if (kind != kKindKeyed) {
         switch (load<uint8_t>(state + kStatePhase)) {
-        case 4:
-            check_other_phase4(state, player, phaseTime);
-            break;
-        case 3:
-        case 2:
-        case 1:
-            if (kMediumTime > phaseTime) set_latch(state);
-            break;
-        default:
-            break;
+            case 4: check_other_phase4(state, player, phaseTime); break;
+            case 3:
+            case 2:
+            case 1:
+                if (kMediumTime > phaseTime) set_latch(state);
+                break;
+            default: break;
         }
         return;
     }
@@ -207,8 +202,7 @@ void decide_latch(uint32_t state, uint32_t player, uint32_t object, float phaseT
     const uint8_t phase = load<uint8_t>(state + kStatePhase);
     if (phase == 4) {
         if (!(kLongTime > phaseTime)) return;
-        if (key_ends_now(state, player) || position_moved(state) ||
-            load<float>(state + kStateFloat548) > kLongTime ||
+        if (key_ends_now(state, player) || position_moved(state) || load<float>(state + kStateFloat548) > kLongTime ||
             (other_object_counts(state) && load<int8_t>(state + kStateFlag740) == 1) ||
             load<int8_t>(state + kStateRequest) == 1) {
             set_latch(state);
@@ -222,21 +216,11 @@ void decide_latch(uint32_t state, uint32_t player, uint32_t object, float phaseT
         return;
     }
     switch (load<int16_t>(player + kPlayerActionIndex)) {
-    case kActionTableA:
-        check_action_table(state, player, kTimeTableA, kTableTolerance);
-        break;
-    case kActionTableB:
-        check_action_table(state, player, kTimeTableB, kTableToleranceB);
-        break;
-    case kActionTableC:
-        check_action_table(state, player, kTimeTableC, kTableTolerance);
-        break;
-    case kActionTableD:
-        check_action_table(state, player, kTimeTableD, kTableTolerance);
-        break;
-    default:
-        check_phase_time(state, phaseTime);
-        break;
+        case kActionTableA: check_action_table(state, player, kTimeTableA, kTableTolerance); break;
+        case kActionTableB: check_action_table(state, player, kTimeTableB, kTableToleranceB); break;
+        case kActionTableC: check_action_table(state, player, kTimeTableC, kTableTolerance); break;
+        case kActionTableD: check_action_table(state, player, kTimeTableD, kTableTolerance); break;
+        default: check_phase_time(state, phaseTime); break;
     }
 }
 
@@ -266,8 +250,8 @@ void update_action_latch(uint32_t state, ContextPointer context) {
     if (load<uint32_t>(state + kStateIndex) == load<uint32_t>(match.state() + kMatchStateIndex) &&
         load<int32_t>(load<uint32_t>(player + kPlayerOwner) + kOwnerWord488) == kOwnerWordValue &&
         std::fabs(load<float>(load<uint32_t>(match.world() + kWorldRecord) + kWorldRecordFloat)) > kFarOut) {
-        const bool latch = kMediumTime > load<float>(state + kStateFloat148) &&
-                           std::fabs(load<float>(player + kPlayerX)) > kFarOut;
+        const bool latch =
+            kMediumTime > load<float>(state + kStateFloat148) && std::fabs(load<float>(player + kPlayerX)) > kFarOut;
         store<uint8_t>(state + kStateLatch, latch ? 1 : 0);
     }
     if (load<int8_t>(state + kStateRequest) == 1) store<uint8_t>(state + kStateRequest, 0);

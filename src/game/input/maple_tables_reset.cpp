@@ -12,7 +12,6 @@ constexpr uint32_t kResetArgument = 0x0C3623D8;  // word: the caller's argument,
 constexpr uint32_t kBufferA = 0x0C285CCB;        // both buffers rounded down to 32 bytes
 constexpr uint32_t kBufferB = 0x0C291CEA;
 constexpr uint32_t kBufferAlignment = ~31u;
-constexpr uint32_t kImaskBits = 0xF0;
 constexpr uint32_t kImaskFourteen = 0xE0;        // interrupt level 14
 
 }  // namespace
@@ -21,11 +20,11 @@ constexpr uint32_t kImaskFourteen = 0xE0;        // interrupt level 14
 // the interrupt level to 0 (it does not restore the previous level).
 void tables_reset_masked(uint32_t argument) {
     GuestFrame frame(20);   // pr and 16 bytes of locals
-    const uint32_t masked = (get_sr(&g_cpu) & ~kImaskBits) | kImaskFourteen;
+    const uint32_t masked = (get_sr(&g_cpu) & ~kInterruptMaskBits) | kImaskFourteen;
     store<uint32_t>(kResetArgument, argument);
     set_sr(&g_cpu, masked);
     call_game(kResetTables, 0, kBufferA & kBufferAlignment, kBufferB & kBufferAlignment);
-    set_sr(&g_cpu, get_sr(&g_cpu) & ~kImaskBits);
+    set_sr(&g_cpu, get_sr(&g_cpu) & ~kInterruptMaskBits);
 }
 
 }  // namespace vs2::game::input

@@ -13,22 +13,21 @@ namespace vs2::game::player {
 using gfx::vector_unit::planar_length_squared;
 namespace {
 
-constexpr uint32_t kContextTeams = 76;        // one team record pointer per side
-constexpr uint32_t kContextPlayers = 196;     // one player object pointer per player index
+constexpr uint32_t kContextTeams = 76;  // one team record pointer per side
+constexpr uint32_t kContextPlayers = 196;  // one player object pointer per player index
 
-constexpr uint32_t kTeamFirstPlayer = 4;      // word: index of the team's first player
-constexpr uint32_t kTeamLastPlayer = 44;      // word: index of the team's last player (inclusive)
-constexpr uint32_t kTeamNeighbours = 240;     // words: the resulting list of player numbers
+constexpr uint32_t kTeamFirstPlayer = 4;  // word: index of the team's first player
+constexpr uint32_t kTeamLastPlayer = 44;  // word: index of the team's last player (inclusive)
+constexpr uint32_t kTeamNeighbours = 240;  // words: the resulting list of player numbers
 
-constexpr uint32_t kPlayerNumber = 12;        // s8
-constexpr uint32_t kPlayerMotion = 3328;      // word: motion record
-constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;   // floats
-constexpr uint32_t kMotionExcluded = 15;      // s8: 1 = left out of the search
+constexpr uint32_t kPlayerNumber = 12;  // s8
+constexpr uint32_t kPlayerMotion = 3328;  // word: motion record
+constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;  // floats
+constexpr uint32_t kMotionExcluded = 15;  // s8: 1 = left out of the search
 
-constexpr float kFarAway = 1000000.0f;        // distance every list slot starts with
+constexpr float kFarAway = 1000000.0f;  // distance every list slot starts with
 // The original's local lists hold 12 entries; the insertion shifts into the slot after the last one.
 constexpr size_t kListSlots = 128 + 1;
-
 
 }  // namespace
 

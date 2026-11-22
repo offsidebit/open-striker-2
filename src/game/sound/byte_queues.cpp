@@ -51,8 +51,10 @@ void push_pattern(uint32_t select, int32_t count, std::initializer_list<uint32_t
     store<uint32_t>(frame[0], select);
     for (int32_t i = 0; i < count; ++i) {
         const uint32_t which = load<uint32_t>(frame[0]);
-        if (which != kSelectB) for (uint32_t value : a) push_one(kSelectA, value);
-        if (which != kSelectA) for (uint32_t value : b) push_one(kSelectB, value);
+        if (which != kSelectB)
+            for (uint32_t value : a) push_one(kSelectA, value);
+        if (which != kSelectA)
+            for (uint32_t value : b) push_one(kSelectB, value);
     }
 }
 

@@ -17,36 +17,36 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kDispatchKind = 0x0C0ED614;       // anim_key_dispatch(player, other, word, mode) + kind pointer
-constexpr uint32_t kResolveAction = 0x0C0616AE;      // ai_pipeline_resolve_action_word(player, other, action, record)
-constexpr uint32_t kApplyAction = 0x0C061078;        // ai_pipeline_apply_action(player, other, record, action)
-constexpr uint32_t kZoneCellPairOffset = 0x0C06263C; // ai_zone_cell_pair_offset(other, out two bytes, flag)
+constexpr uint32_t kResolveAction = 0x0C0616AE;  // ai_pipeline_resolve_action_word(player, other, action, record)
+constexpr uint32_t kApplyAction = 0x0C061078;  // ai_pipeline_apply_action(player, other, record, action)
+constexpr uint32_t kZoneCellPairOffset = 0x0C06263C;  // ai_zone_cell_pair_offset(other, out two bytes, flag)
 
 // Fields of `other`.
-constexpr uint32_t kOtherTeamSlot = 14;              // s8: index into the context's controller table
-constexpr uint32_t kOtherFlags = 24;                 // word: bit 8 enables the repeat test
-constexpr uint32_t kOtherActionIndex = 68;           // s16: object index of the action in progress
+constexpr uint32_t kOtherTeamSlot = 14;  // s8: index into the context's controller table
+constexpr uint32_t kOtherFlags = 24;  // word: bit 8 enables the repeat test
+constexpr uint32_t kOtherActionIndex = 68;  // s16: object index of the action in progress
 
 // Fields of the controller record.
-constexpr uint32_t kControllerKindType = 19;         // byte: 1 picks dispatch kind 5, anything else 6
-constexpr uint32_t kControllerTimed = 46;            // s8: zero applies the action without timing it
-constexpr uint32_t kControllerWaitFrames = 47;       // byte: frames left, noted when the scale is capped
-constexpr uint32_t kControllerScale = 124;           // float: weight scale of the next applied action
-constexpr uint32_t kControllerTick = 144;            // word: the tick the controller aims at
+constexpr uint32_t kControllerKindType = 19;  // byte: 1 picks dispatch kind 5, anything else 6
+constexpr uint32_t kControllerTimed = 46;  // s8: zero applies the action without timing it
+constexpr uint32_t kControllerWaitFrames = 47;  // byte: frames left, noted when the scale is capped
+constexpr uint32_t kControllerScale = 124;  // float: weight scale of the next applied action
+constexpr uint32_t kControllerTick = 144;  // word: the tick the controller aims at
 
 // Match context and object records.
-constexpr uint32_t kContextWorld = 4;                // word: world record; its word +4 is the current tick
-constexpr uint32_t kContextObjects = 56;             // table of object records by object index
-constexpr uint32_t kContextControllers = 84;         // controller record per team slot
+constexpr uint32_t kContextWorld = 4;  // word: world record; its word +4 is the current tick
+constexpr uint32_t kContextObjects = 56;  // table of object records by object index
+constexpr uint32_t kContextControllers = 84;  // controller record per team slot
 constexpr uint32_t kWorldTick = 4;
-constexpr uint32_t kObjectContactFrame = 116;        // float: frame of contact
+constexpr uint32_t kObjectContactFrame = 116;  // float: frame of contact
 
-constexpr uint8_t kKindPair = 8;                     // initial kind byte
-constexpr uint32_t kResolveTag = 8;                  // first pushed word of every resolve step
+constexpr uint8_t kKindPair = 8;  // initial kind byte
+constexpr uint32_t kResolveTag = 8;  // first pushed word of every resolve step
 constexpr uint32_t kModePlain = 0;
 constexpr uint32_t kKindTypeA = 1, kKindA = 5, kKindB = 6;
 constexpr uint32_t kRepeatFlagShift = 8;
-constexpr float kScaleSteps = 100.0f;                // the scale is rounded up to hundredths
-constexpr float kMaxScale = 0x1.e66666p+0f;          // game value 1.89999998 (0x3FF33333)
+constexpr float kScaleSteps = 100.0f;  // the scale is rounded up to hundredths
+constexpr float kMaxScale = 0x1.e66666p+0f;  // game value 1.89999998 (0x3FF33333)
 
 // Locals of the original's frame (r8..r13, fr15, pr and 16 bytes): the kind byte the dispatch reads (and may
 // clear), a fixed choice pair, the choice pair the zone cell helper writes and the action word.
@@ -79,9 +79,8 @@ int32_t attempt_timed_contact_action(uint32_t player, uint32_t other, ContextPoi
     const uint32_t controller =
         load<uint32_t>(ctx + kContextControllers + 4 * static_cast<uint32_t>(load<int8_t>(other + kOtherTeamSlot)));
     const uint32_t world = load<uint32_t>(ctx + kContextWorld);
-    float frames =
-        static_cast<float>(static_cast<int32_t>(load<uint32_t>(controller + kControllerTick) -
-                                                load<uint32_t>(world + kWorldTick) + 1u));
+    float frames = static_cast<float>(
+        static_cast<int32_t>(load<uint32_t>(controller + kControllerTick) - load<uint32_t>(world + kWorldTick) + 1u));
     const uint32_t kind = load<uint8_t>(controller + kControllerKindType) == kKindTypeA ? kKindA : kKindB;
 
     const auto dispatch = [&](uint32_t mode) {

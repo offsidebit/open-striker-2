@@ -39,19 +39,19 @@ public:
 class CurveRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint32_t start_time() const { return load<uint32_t>(at(8)); }    // start tick
-    uint32_t end_time() const { return load<uint32_t>(at(12)); }     // end tick
-    float from_value() const { return load<float>(at(16)); }         // value at the start time
-    float to_value() const { return load<float>(at(20)); }           // value at the end time
-    void set_scale_a(float v) const { store<float>(at(24), v); }     // set to 1 on every evaluation
-    void set_scale_b(float v) const { store<float>(at(32), v); }     // set to 1 on every evaluation
+    uint32_t start_time() const { return load<uint32_t>(at(8)); }  // start tick
+    uint32_t end_time() const { return load<uint32_t>(at(12)); }  // end tick
+    float from_value() const { return load<float>(at(16)); }  // value at the start time
+    float to_value() const { return load<float>(at(20)); }  // value at the end time
+    void set_scale_a(float v) const { store<float>(at(24), v); }  // set to 1 on every evaluation
+    void set_scale_b(float v) const { store<float>(at(32), v); }  // set to 1 on every evaluation
 };
 
 // Small state record.
 class StateRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint32_t value() const { return load<uint8_t>(at(0)); }          // current value
+    uint32_t value() const { return load<uint8_t>(at(0)); }  // current value
     void set_value(uint8_t v) const { store<uint8_t>(at(0), v); }
     // Non-zero keeps an unchanged value; also indexes kValueForIndex.
     int32_t keep_flag_signed() const { return load<int8_t>(at(1)); }
@@ -64,7 +64,7 @@ public:
     void set_byte_11(uint8_t v) const { store<uint8_t>(at(11), v); }
     void set_byte_12(uint8_t v) const { store<uint8_t>(at(12), v); }
     void set_timer(uint32_t v) const { store<uint32_t>(at(20), v); }  // cleared whenever the value is (re)stored
-    void set_delay(int32_t v) const { store<int32_t>(at(24), v); }    // reset to kStateDelayTicks
+    void set_delay(int32_t v) const { store<int32_t>(at(24), v); }  // reset to kStateDelayTicks
 };
 
 // The current object: +12 owner record, +52 mode record.
@@ -177,8 +177,8 @@ void state_reset(uint32_t state_address) {
 void state_store_value(ContextPointer object, uint32_t state_address, uint32_t value) {
     const StateRecord state(state_address);
     const bool unchanged = value == state.value();
-    const bool keep = unchanged && (StateOwner(StateObject(object.address).owner()).frozen() != 0 ||
-                                    state.keep_flag_signed() != 0);
+    const bool keep =
+        unchanged && (StateOwner(StateObject(object.address).owner()).frozen() != 0 || state.keep_flag_signed() != 0);
     if (!keep) state.set_value(static_cast<uint8_t>(value));
     state.set_delay(kStateDelayTicks);
     state.set_timer(0);
@@ -205,8 +205,8 @@ int32_t lookup_checked_byte(int32_t index) {
 
 }  // namespace vs2::game::engine
 
-VS2_GAME_FUNCTION(0x0C0F0AAC, util_set_fixed_pair_a, game::engine::set_pair_40_degrees)
-VS2_GAME_FUNCTION(0x0C0F0ABA, util_set_fixed_pair_b, game::engine::set_pair_15_degrees)
+VS2_GAME_FUNCTION(0x0C0F0AAC, util_set_fixed_pair_40_degrees, game::engine::set_pair_40_degrees)
+VS2_GAME_FUNCTION(0x0C0F0ABA, util_set_fixed_pair_15_degrees, game::engine::set_pair_15_degrees)
 VS2_GAME_FUNCTION(0x0C0F9230, curve_smoothstep_eval, game::engine::curve_smoothstep)
 VS2_GAME_FUNCTION(0x0C0F92A4, util_copy_words_shift16, game::engine::widen_to_table)
 VS2_GAME_FUNCTION(0x0C0F92C0, util_copy_words_shr16, game::engine::narrow_from_table)

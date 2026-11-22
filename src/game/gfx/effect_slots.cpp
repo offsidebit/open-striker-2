@@ -81,11 +81,11 @@ bool choose_layout(ContextPointer context, int32_t index) {
         return true;
     };
     switch (state()) {
-    case 0: return choose({34, 0x0C132454}, {45, 0x0C132184});
-    case 1: return choose({48, 0x0C1328D4}, {38, 0x0C132674});
-    case 2: return choose({44, 0x0C132EE4}, {45, 0x0C132C14});
-    case 3: return choose({24, 0x0C1331A4}, {38, 0x0C133324});
-    default: break;
+        case 0: return choose({34, 0x0C132454}, {45, 0x0C132184});
+        case 1: return choose({48, 0x0C1328D4}, {38, 0x0C132674});
+        case 2: return choose({44, 0x0C132EE4}, {45, 0x0C132C14});
+        case 3: return choose({24, 0x0C1331A4}, {38, 0x0C133324});
+        default: break;
     }
     if (state() == kStateKeepLayout) return true;
 
@@ -190,19 +190,17 @@ void effect_setup_slot_from_table(uint32_t record, int32_t index, ContextPointer
     const LayoutEntry position = entry();
     const float x = position.x(), y = position.y(), mirroredZ = -position.z();
 
-    const auto atan2 = [&](float a, float b) {
-        return context_angle(context.address, a, b);
-    };
+    const auto atan2 = [&](float a, float b) { return context_angle(context.address, a, b); };
     const int16_t bearing = static_cast<int16_t>(atan2(x, mirroredZ));
 
     const AnimatedEffect slot(record);
     uint32_t sequence = 0x0C133584;
     uint16_t frameCount = 128;
     switch (entry().kind()) {
-    case 1: sequence = 0x0C133684, frameCount = 128; break;
-    case 2: sequence = 0x0C133784, frameCount = 32; break;
-    case 3: sequence = 0x0C1337C4, frameCount = 256; break;
-    default: break;
+        case 1: sequence = 0x0C133684, frameCount = 128; break;
+        case 2: sequence = 0x0C133784, frameCount = 32; break;
+        case 3: sequence = 0x0C1337C4, frameCount = 256; break;
+        default: break;
     }
     slot.set_sequence(sequence);
     slot.set_frame_count(frameCount);

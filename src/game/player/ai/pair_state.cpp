@@ -77,12 +77,14 @@ Outcome decide(uint32_t player, uint32_t other, uint32_t ctx) {
                     restart = true;
                 } else {
                     const uint32_t entry = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldEntry);
-                    if (load<uint8_t>(entry + kRecordKind) != 4) restart = true;
-                    else checkMatch = true;
+                    if (load<uint8_t>(entry + kRecordKind) != 4)
+                        restart = true;
+                    else
+                        checkMatch = true;
                 }
             }
-            if (checkMatch && load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide) ==
-                                  load<int8_t>(other + kOtherSide)) {
+            if (checkMatch &&
+                load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide) == load<int8_t>(other + kOtherSide)) {
                 restart = true;
             }
         }
@@ -157,14 +159,9 @@ Outcome decide(uint32_t player, uint32_t other, uint32_t ctx) {
 // when the conditions above hold; the call is the original's tail jump.
 void refresh_pair_state(uint32_t player, uint32_t other, ContextPointer context) {
     switch (decide(player, other, context.address)) {
-    case Outcome::None:
-        return;
-    case Outcome::Start:
-        tail_call_game<void>(kStartPairState, player, other, 0);
-        return;
-    case Outcome::Restart:
-        tail_call_game<void>(kStartPairState, player, other, 1);
-        return;
+        case Outcome::None: return;
+        case Outcome::Start: tail_call_game<void>(kStartPairState, player, other, 0); return;
+        case Outcome::Restart: tail_call_game<void>(kStartPairState, player, other, 1); return;
     }
 }
 

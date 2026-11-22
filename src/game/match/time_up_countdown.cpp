@@ -39,14 +39,14 @@ constexpr uint32_t kSlotGoals = 14;          // s8 (a counter capped at 99)
 constexpr uint32_t kSlotControlled = 24;     // s8, non-zero while a player controls the side
 
 // Game functions.
-constexpr uint32_t kModeSettingA = 0x0C1130EE;        // match_mode_setting_a() -> u8
+constexpr uint32_t kModeSettingA = 0x0C1130EE;        // match_mode_setting_column3() -> u8
 constexpr uint32_t kClearLayerFlag0 = 0x0C122C3C;     // sprite_layer_clear_flag0_all(layer)
 constexpr uint32_t kTeamStatsPanel = 0x0C0EB610;      // hud_draw_team_stats_panel(row, a, b, c, [x], [y])
 constexpr uint32_t kOptionsPanel = 0x0C0EBBB4;        // hud_draw_options_panel()
 constexpr uint32_t kLevelTickHook = 0x0C0EB0FC;       // sub_0c0eb0fc()
 constexpr uint32_t kStripHook = 0x0C0EC074;           // sub_0c0ec074()
-constexpr uint32_t kPlaySoundA = 0x0C11603E;          // snd_play_se_a(effect)
-constexpr uint32_t kPlaySoundB = 0x0C116052;          // snd_play_se_b(effect)
+constexpr uint32_t kPlaySoundA = 0x0C11603E;          // snd_play_se_command_2(effect)
+constexpr uint32_t kPlaySoundB = 0x0C116052;          // snd_play_se_command_3(effect)
 constexpr uint32_t kShowResultBanner = 0x0C0E9B94;    // hud_show_result_banner()
 constexpr uint32_t kClearCentredBox = 0x0C0EAFF4;     // hud_clear_centred_box()
 constexpr uint32_t kScreenFadeReset = 0x0C08F618;     // screen_fade_reset()
@@ -302,8 +302,8 @@ void settle_win(ContextPointer context, uint8_t firstGoals, uint8_t secondGoals)
         return enter_win_phase(context);
     }
     const uint32_t record = match_record(context);
-    const bool controlledWin = (controlled(record, 0) && firstGoals > secondGoals) ||
-                               (controlled(record, 1) && firstGoals < secondGoals);
+    const bool controlledWin =
+        (controlled(record, 0) && firstGoals > secondGoals) || (controlled(record, 1) && firstGoals < secondGoals);
     if (!controlledWin) return move_on_undecided(context);
     call_game(kStoreBracketEntry, load<uint32_t>(kCompetitionPointer));
     call_game(kCloseSideGame, 0);
@@ -321,25 +321,27 @@ void settle_result(ContextPointer context) {
     // The swap is undone only if the side selection is still 1 after the store (it is read again).
     if (load<int32_t>(match_state(context) + kStateSwapSides) == 1) std::swap(first, second);
     switch (match_mode(context)) {
-    case 3:
-        call_game(kStoreSessionResult, load<uint32_t>(kSessionRecordPointer), as_argument(first), as_argument(second));
-        break;
-    case 1:
-        call_game(kStoreGroupResult, load<uint32_t>(kGroupRecordPointer), as_argument(first), as_argument(second));
-        break;
-    case 2:
-    case 12:
-        call_game(kStoreKnockoutResult, load<uint32_t>(kKnockoutRecordPointer), as_argument(first),
-                  as_argument(second));
-        break;
-    default:
-        break;
+        case 3:
+            call_game(kStoreSessionResult, load<uint32_t>(kSessionRecordPointer), as_argument(first),
+                      as_argument(second));
+            break;
+        case 1:
+            call_game(kStoreGroupResult, load<uint32_t>(kGroupRecordPointer), as_argument(first), as_argument(second));
+            break;
+        case 2:
+        case 12:
+            call_game(kStoreKnockoutResult, load<uint32_t>(kKnockoutRecordPointer), as_argument(first),
+                      as_argument(second));
+            break;
+        default: break;
     }
     if (load<int32_t>(match_state(context) + kStateSwapSides) == 1) std::swap(first, second);
     call_game(kSetStateBytes, 2, 0, 0, 0);
     const uint8_t firstGoals = static_cast<uint8_t>(first), secondGoals = static_cast<uint8_t>(second);
-    if (firstGoals == secondGoals) settle_level(context, firstGoals);
-    else settle_win(context, firstGoals, secondGoals);
+    if (firstGoals == secondGoals)
+        settle_level(context, firstGoals);
+    else
+        settle_win(context, firstGoals, secondGoals);
 }
 
 // Once phase 15 or 13 is entered, the last scorer (if any) becomes the deciding one.

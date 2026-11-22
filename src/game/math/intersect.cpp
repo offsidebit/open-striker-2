@@ -1,4 +1,4 @@
-// Intersection of two line segments in the plane (used by the pitch and collision hit tests).
+// Intersection of two line segments in the plane (used by the pitch and collision hit tests), and the boolean form of that test.
 #include "abi.h"
 #include "guest.h"
 
@@ -64,10 +64,10 @@ int32_t segment_intersection(uint32_t outX, uint32_t outY, float x1, float y1, f
 // sign. Every comparison is the original's (false for NaN).
 int32_t point_in_triangle(float px, float py, float ax, float ay, float bx, float by, float cx, float cy) {
     // The original builds these differences in a stack frame (with a z of -1 it never reads).
-    const float pbX = px - bx, pbY = py - by;   // P - B
-    const float apX = ax - px, apY = ay - py;   // A - P
-    const float paX = px - ax, paY = py - ay;   // P - A
-    const float cpX = cx - px, cpY = cy - py;   // C - P
+    const float pbX = px - bx, pbY = py - by;  // P - B
+    const float apX = ax - px, apY = ay - py;  // A - P
+    const float paX = px - ax, paY = py - ay;  // P - A
+    const float cpX = cx - px, cpY = cy - py;  // C - P
 
     const float ab = pbX * apY - pbY * apX;
     const float ac = paX * cpY - paY * cpX;
@@ -85,7 +85,19 @@ int32_t point_in_triangle(float px, float py, float ax, float ay, float bx, floa
     return 1;
 }
 
+// Calls the segment intersection routine (the eight floats are the segment coordinates it takes) with a scratch
+// pair of outputs; returns 1 when the routine's result is non-zero, else 0.
+int32_t math_segment_hit_bool(float f4, float f5, float f6, float f7, float f8, float f9, float f10, float f11) {
+    constexpr uint32_t kSegmentIntersection = 0x0C109D98;
+    constexpr uint32_t kScratchBytes = 8, kSecondOutput = 4;
+    GuestFrame frame(4 + kScratchBytes);  // pr and the two output words
+    const int32_t hit =
+        call_game<int32_t>(kSegmentIntersection, frame[0], frame[kSecondOutput], f4, f5, f6, f7, f8, f9, f10, f11);
+    return hit != 0 ? 1 : 0;
+}
+
 }  // namespace vs2::game::math
 
 VS2_GAME_FUNCTION(0x0C109D98, math_segment_intersection, game::math::segment_intersection)
 VS2_GAME_FUNCTION(0x0C109AF4, math_point_in_triangle, game::math::point_in_triangle)
+VS2_GAME_FUNCTION(0x0C109D76, math_segment_hit_bool, game::math::math_segment_hit_bool)

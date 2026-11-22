@@ -18,53 +18,55 @@ constexpr uint32_t kRatioRoundUp = 0x0C109E6A;    // ratio_round_up(a, b): a / b
 constexpr uint32_t kTrackPoint = 0x0C071E08;      // match_track_point(world, entry, out x/z)
 constexpr uint32_t kRotate2 = 0x0C109EB0;         // vec_rotate2_angle(out, in, angle)
 constexpr uint32_t kAdd2 = 0x0C109E9C;            // vec_add2(out, a, b)
-constexpr uint32_t kDispatchKind = 0x0C0ED614;    // anim_key_dispatch(record, player, descriptor, mode) + kind pointer
-constexpr uint32_t kResolveAction = 0x0C0616AE;   // ai_pipeline_resolve_action_word(record, player, action, value) + three pushed words
+constexpr uint32_t kDispatchKind = 0x0C0ED614;  // anim_key_dispatch(record, player, descriptor, mode) + kind pointer
+constexpr uint32_t kResolveAction =
+    0x0C0616AE;  // ai_pipeline_resolve_action_word(record, player, action, value) + three pushed words
 constexpr uint32_t kResetOnStateEntry = 0x0C070378;  // ai_reset_on_state_entry(record, player, mode)
-constexpr uint32_t kApplyAction = 0x0C061078;     // ai_pipeline_apply_action(record, player, value, action) + four pushed words
+constexpr uint32_t kApplyAction =
+    0x0C061078;  // ai_pipeline_apply_action(record, player, value, action) + four pushed words
 
-constexpr uint32_t kTrackSteps = 0x0C1A092C;      // words: per step id, a record whose u16 +0 is the step length
+constexpr uint32_t kTrackSteps = 0x0C1A092C;  // words: per step id, a record whose u16 +0 is the step length
 
 // Match context (r14).
-constexpr uint32_t kContextAngle = 0;          // word: the angle function, (dx, dz) -> binary angle
-constexpr uint32_t kContextWorld = 4;          // word: world record
-constexpr uint32_t kWorldReference = 14488;    // word: record whose float +20 gates the turn
+constexpr uint32_t kContextAngle = 0;  // word: the angle function, (dx, dz) -> binary angle
+constexpr uint32_t kContextWorld = 4;  // word: world record
+constexpr uint32_t kWorldReference = 14488;  // word: record whose float +20 gates the turn
 constexpr uint32_t kReferenceValue = 20;
 
 // AI record.
-constexpr uint32_t kRecordDescriptor = 0;      // word: current descriptor
-constexpr uint32_t kRecordLinked = 4;          // word: linked descriptor
-constexpr uint32_t kRecordStepCount = 80;      // byte: the turn step counter, 1..8
-constexpr uint32_t kRecordByte82 = 82;         // byte: kept across the action pipeline
-constexpr uint32_t kRecordKindByte = 197;      // byte: the kind handed to the animation dispatch
-constexpr uint32_t kRecordLinkedFlag = 208;    // byte: must be 1
-constexpr uint32_t kRecordStepId = 210;        // u16: index into kTrackSteps
-constexpr uint32_t kRecordStepTime = 212;      // float: time spent in the step
-constexpr uint32_t kRecordStepRate = 216;      // float: divisor handed to ratio_round_up
+constexpr uint32_t kRecordDescriptor = 0;  // word: current descriptor
+constexpr uint32_t kRecordLinked = 4;  // word: linked descriptor
+constexpr uint32_t kRecordStepCount = 80;  // byte: the turn step counter, 1..8
+constexpr uint32_t kRecordByte82 = 82;  // byte: kept across the action pipeline
+constexpr uint32_t kRecordKindByte = 197;  // byte: the kind handed to the animation dispatch
+constexpr uint32_t kRecordLinkedFlag = 208;  // byte: must be 1
+constexpr uint32_t kRecordStepId = 210;  // u16: index into kTrackSteps
+constexpr uint32_t kRecordStepTime = 212;  // float: time spent in the step
+constexpr uint32_t kRecordStepRate = 216;  // float: divisor handed to ratio_round_up
 constexpr uint32_t kRecordMirrorLinked = 221;  // byte: non-zero mirrors the linked descriptor's turn
 
 // Descriptors.
-constexpr uint32_t kDescriptorKind = 17;       // byte: 3 for this turn
-constexpr uint32_t kDescriptorFlags = 25;      // byte: 0x20 - the action is reset instead of applied
+constexpr uint32_t kDescriptorKind = 17;  // byte: 3 for this turn
+constexpr uint32_t kDescriptorFlags = 25;  // byte: 0x20 - the action is reset instead of applied
 constexpr uint32_t kDescriptorAnchorX = 40, kDescriptorAnchorZ = 44;  // floats
-constexpr uint32_t kDescriptorTurn = 84;       // word: heading offset
+constexpr uint32_t kDescriptorTurn = 84;  // word: heading offset
 
 // Player record.
-constexpr uint32_t kPlayerFlags = 24;          // word: bit 1 mirrors the current descriptor's turn
-constexpr uint32_t kPlayerHeading = 44;        // word
-constexpr uint32_t kPlayerAction = 68;         // s16: action in progress
+constexpr uint32_t kPlayerFlags = 24;  // word: bit 1 mirrors the current descriptor's turn
+constexpr uint32_t kPlayerHeading = 44;  // word
+constexpr uint32_t kPlayerAction = 68;  // s16: action in progress
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
-constexpr uint32_t kPlayerTeam = 0xD00;        // word: team record
+constexpr uint32_t kPlayerTeam = 0xD00;  // word: team record
 
 // Team record.
-constexpr uint32_t kTeamHeading = 96;          // word
+constexpr uint32_t kTeamHeading = 96;  // word
 constexpr uint32_t kTeamPointX = 524, kTeamPointZ = 528;  // floats
-constexpr uint32_t kTeamDistance = 544;        // float
-constexpr uint32_t kTeamState = 964;           // byte: AI state code
+constexpr uint32_t kTeamDistance = 544;  // float
+constexpr uint32_t kTeamState = 964;  // byte: AI state code
 
 constexpr float kReferenceLimit = 0x1.BC71C4p+1f;  // game value 3.47222185
 constexpr float kTeamDistanceLimit = 5.0f;
-constexpr float kNegativeZero = -0.0f;             // the original adds it to both coordinates
+constexpr float kNegativeZero = -0.0f;  // the original adds it to both coordinates
 constexpr uint32_t kMaxGap = 4095;
 constexpr int32_t kTurnStep = 8191;
 constexpr uint8_t kStepFirst = 1, kStepLast = 8;
@@ -77,16 +79,16 @@ uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<
 // ai_step_turn_to_point
 int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer context) {
     // Locals of the original's frame.
-    constexpr uint32_t kKind = 0;            // byte: kind for the animation dispatch; later the saved heading
-    constexpr uint32_t kWanted = 4;          // word: heading the bearing is compared with
-    constexpr uint32_t kTurned = 8;          // two floats: the anchor turned by the player's heading
-    constexpr uint32_t kPosition = 24;       // two floats: the player's position
-    constexpr uint32_t kAnchorPoint = 32;    // two floats: position plus turned anchor
-    constexpr uint32_t kAnchor = 40;         // three floats: the descriptor's anchor and -1
-    constexpr uint32_t kOffset = 56;         // three floats: the point minus the anchor point, and -1
+    constexpr uint32_t kKind = 0;  // byte: kind for the animation dispatch; later the saved heading
+    constexpr uint32_t kWanted = 4;  // word: heading the bearing is compared with
+    constexpr uint32_t kTurned = 8;  // two floats: the anchor turned by the player's heading
+    constexpr uint32_t kPosition = 24;  // two floats: the player's position
+    constexpr uint32_t kAnchorPoint = 32;  // two floats: position plus turned anchor
+    constexpr uint32_t kAnchor = 40;  // three floats: the descriptor's anchor and -1
+    constexpr uint32_t kOffset = 56;  // three floats: the point minus the anchor point, and -1
     constexpr uint32_t kStepCount = 72, kByte82 = 73;  // bytes: working copies of the record's +80 / +82
-    constexpr uint32_t kAction = 76;         // the resolved action word
-    constexpr uint32_t kPoint = 80;          // two floats: the point turned toward
+    constexpr uint32_t kAction = 76;  // the resolved action word
+    constexpr uint32_t kPoint = 80;  // two floats: the point turned toward
     const uint32_t ctx = context.address;
     GuestFrame frame(116);  // five saved registers, a saved float, return address and 88 bytes of locals
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);

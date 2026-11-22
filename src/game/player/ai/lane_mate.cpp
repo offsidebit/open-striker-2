@@ -75,8 +75,7 @@ int32_t find_lane_mate(uint32_t ai, uint32_t player, uint32_t /*unused*/, uint32
         const float bandNear = load<float>(lane + kLaneNear);
         const float bandFar = load<float>(lane + kLaneFar);
         const float toleranceNear = load<float>(lane + kLaneToleranceNear);
-        const float toleranceSlope =
-            (load<float>(lane + kLaneToleranceFar) - toleranceNear) / (bandFar - bandNear);
+        const float toleranceSlope = (load<float>(lane + kLaneToleranceFar) - toleranceNear) / (bandFar - bandNear);
         const uint32_t angle = load<int8_t>(player + kPlayerTeamSlot) == 0 ? load<uint32_t>(lane + kLaneAngleSideA)
                                                                            : load<uint32_t>(lane + kLaneAngleSideB);
         const math::SineCosine direction = math::fsca_sin_cos(angle);

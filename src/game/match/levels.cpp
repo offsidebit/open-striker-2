@@ -189,7 +189,7 @@ void goal_crowd_reaction(ContextPointer context, uint32_t side) {
     constexpr uint32_t kCheerLevel = 0x0C2E20A0;    // word: also the delayed effect's index
     constexpr uint32_t kEffectDelay = 0x0C2E20A4;   // u16: frames until the delayed effect
     constexpr uint32_t kCheerEffects = 0x0C134558;  // four effect ids by level
-    constexpr uint32_t kPlayEffect = 0x0C11603E;    // snd_play_se_a(effect)
+    constexpr uint32_t kPlayEffect = 0x0C11603E;    // snd_play_se_command_2(effect)
     constexpr uint32_t kTeamFactor = 72;            // float
     constexpr uint32_t kTeamCount = 912;            // s32
     constexpr uint32_t kStateMode = 0x04, kStateSubstate = 0x10;
@@ -296,7 +296,7 @@ void state_step(ContextPointer context, uint32_t record) {
     constexpr uint32_t kSendLevel = 0x0C095178;           // snd_send_level(record, level)
     constexpr uint32_t kModeTransition = 0x0C094EC4;      // match_mode_transition(record)
     constexpr uint32_t kDelayedEffects = 0x0C094EE2;      // snd_delayed_effect_tick()
-    constexpr uint32_t kPlayEffect = 0x0C11603E;          // snd_play_se_a(effect)
+    constexpr uint32_t kPlayEffect = 0x0C11603E;          // snd_play_se_command_2(effect)
     constexpr uint32_t kOwnerByte = 0x0C094F76;           // ai_match_owner_byte(): byte or -2
     constexpr uint32_t kStepLevels = 0x0C094F98;          // match_step_level_toward_distance(record)
     constexpr uint32_t kEventMessage = 0x0C0948D8;        // match_send_event_message(record)
@@ -363,161 +363,156 @@ void state_step(ContextPointer context, uint32_t record) {
         if (step >= kStepCount) return;
 
         switch (step) {
-        case 1:
-            call_game(kClassSounds, static_cast<uint32_t>(static_cast<int32_t>(
-                                        load<int8_t>(load<uint32_t>(context.address + kStadiumRecord)))));
-            store<uint32_t>(record + kCounter, 0);
-            store<uint32_t>(record + kTimer, 4);
-            set_step(2);
-            break;
-        case 2: {
-            const uint32_t timer = load<uint32_t>(record + kTimer) - 1;
-            store<uint32_t>(record + kTimer, timer);
-            if (timer == 0) set_step(3);
-            break;
-        }
-        case 3: {
-            store<uint32_t>(record + kCallDelay, 0);
-            store<uint32_t>(record + kEffectDelay, 0);
-            call_game(kRaiseCounter, sequence_record(), kRaisedCounter);
-            store<int16_t>(kBalance, static_cast<int16_t>(load<int16_t>(kMatchClock) + kClockToBalance));
-            store<int32_t>(kPendingCall, kNone);
-            const uint32_t code = call_game<uint32_t>(kPhaseStatCode) & 0xFF;
-            const int32_t length = load<int32_t>(kMatchLengths + 4 * code);
-            store<float>(kAmountDelta, kAmountPerMatch / (static_cast<float>(length) * kLengthShare));
-            const float amount = call_game<int32_t>(kSidesStatePair) == 1 ? kPairedAmount : 0.0f;
-            store<float>(kAmount, amount);
-            call_game(kSendLevel, sequence_record(), kKickOffLevel);
-            set_step(4);
-            break;
-        }
-        case 4: {
-            if (load<int16_t>(match_state() + kStateSubstate) != 1) call_game(kModeTransition, sequence_record());
-            call_game(kDelayedEffects);
-            if (load<int32_t>(record + kEffectDelay) > 0) {
-                store<int32_t>(record + kEffectDelay, load<int32_t>(record + kEffectDelay) - 1);
-            } else if (load<uint32_t>(record + kQueuedEffect) != 0) {
-                call_game(kPlayEffect, load<uint32_t>(kQueuedEffects + 4 * load<uint32_t>(record + kQueuedEffect)));
-                store<uint32_t>(record + kQueuedEffect, 0);
-            }
-
-            const int32_t pending = load<int32_t>(kPendingCall);
-            if (pending != kNone) {
-                play(kCallEffect);
-                store<int32_t>(record + kCallDelay, pending == 1 ? kLongCallDelay : kShortCallDelay);
-                store<int32_t>(kPendingCall, kNone);
-            }
-            if (load<int32_t>(record + kCallDelay) > 0) {
-                store<int32_t>(record + kCallDelay, load<int32_t>(record + kCallDelay) - 1);
-            } else {
-                // A call when the ball side's team has its mark set and the owner byte is unset ...
-                const uint32_t side = load<uint32_t>(load<uint32_t>(context.address + kBallRecord) + kBallSide);
-                const uint32_t team = MatchContext(context).team(side);
-                if (load<int32_t>(team + kTeamMark) == kNone || call_game<int32_t>(kOwnerByte) != kNone) {
-                    play(kCallEffect);
-                    store<int32_t>(record + kCallDelay, kOwnerCallDelay);
-                } else if (load<uint32_t>(load<uint32_t>(context.address + kBallRecord) + kBallLastSide) == side &&
-                           load<int8_t>(team + kTeamCode) == 3) {
-                    // ... otherwise one when the ball's last side is that side and its team code is 3.
-                    play(kSignalEffect);
-                    store<int32_t>(record + kCallDelay, kSideCallDelay);
-                }
-            }
-            if (signal_word(kSignalWord8) == 1) play(kSignalEffect);
-            ramp_crowd_amount();
-            call_game(kStepLevels, sequence_record());
-            finalRoutine = kPlayStepEnd;
-            finalArgument = load<uint32_t>(kEventRecord);
-            break;
-        }
-        case 5:
-            play(kCallEffect);
-            call_game(kEventMessage, load<uint32_t>(kEventRecord));
-            set_step(6);
-            break;
-        case 6:
-            finalRoutine = kStepLevels;
-            finalArgument = current;
-            break;
-        case 8:
-            set_step(9);
-            break;
-        case 9:
-            call_game(kSideSounds, current);
-            if (signal_word(kSignalWord) == 1) {
-                play(kSignalEffect);
-                store<uint32_t>(record + kTimer, 36);
-                set_step(10);
-            }
-            break;
-        case 10: {
-            const uint32_t timer = load<uint32_t>(record + kTimer) - 1;
-            store<uint32_t>(record + kTimer, timer);
-            if (timer == 0) {
-                store<uint32_t>(record + kTimer, 12);
-                set_step(12);
+            case 1:
+                call_game(kClassSounds, static_cast<uint32_t>(static_cast<int32_t>(
+                                            load<int8_t>(load<uint32_t>(context.address + kStadiumRecord)))));
+                store<uint32_t>(record + kCounter, 0);
+                store<uint32_t>(record + kTimer, 4);
+                set_step(2);
+                break;
+            case 2: {
+                const uint32_t timer = load<uint32_t>(record + kTimer) - 1;
+                store<uint32_t>(record + kTimer, timer);
+                if (timer == 0) set_step(3);
                 break;
             }
-            call_game(kModeTransition, sequence_record());
-            call_game(kSideSounds, sequence_record());
-            if (!owner_kept() &&
-                load<int32_t>(load<uint32_t>(context.address + kOwnerRecord) + kOwnerKnown) == 1) {
-                play(kOwnerChangedEffect);
-            }
-            break;
-        }
-        case 11:
-            play(kCallEffect);
-            store<uint32_t>(record + kTimer, 60);
-            set_step(13);
-            break;
-        case 12: {
-            const uint32_t timer = load<uint32_t>(record + kTimer) - 1;
-            store<uint32_t>(record + kTimer, timer);
-            if (timer == 0) {
+            case 3: {
+                store<uint32_t>(record + kCallDelay, 0);
+                store<uint32_t>(record + kEffectDelay, 0);
+                call_game(kRaiseCounter, sequence_record(), kRaisedCounter);
+                store<int16_t>(kBalance, static_cast<int16_t>(load<int16_t>(kMatchClock) + kClockToBalance));
+                store<int32_t>(kPendingCall, kNone);
+                const uint32_t code = call_game<uint32_t>(kPhaseStatCode) & 0xFF;
+                const int32_t length = load<int32_t>(kMatchLengths + 4 * code);
+                store<float>(kAmountDelta, kAmountPerMatch / (static_cast<float>(length) * kLengthShare));
+                const float amount = call_game<int32_t>(kSidesStatePair) == 1 ? kPairedAmount : 0.0f;
+                store<float>(kAmount, amount);
+                call_game(kSendLevel, sequence_record(), kKickOffLevel);
                 set_step(4);
                 break;
             }
-            call_game(kModeTransition, sequence_record());
-            finalRoutine = kSideSounds;
-            finalArgument = sequence_record();
-            break;
-        }
-        case 13:
-            if (load<uint32_t>(record + kTimer) == 0) {
+            case 4: {
+                if (load<int16_t>(match_state() + kStateSubstate) != 1) call_game(kModeTransition, sequence_record());
+                call_game(kDelayedEffects);
+                if (load<int32_t>(record + kEffectDelay) > 0) {
+                    store<int32_t>(record + kEffectDelay, load<int32_t>(record + kEffectDelay) - 1);
+                } else if (load<uint32_t>(record + kQueuedEffect) != 0) {
+                    call_game(kPlayEffect, load<uint32_t>(kQueuedEffects + 4 * load<uint32_t>(record + kQueuedEffect)));
+                    store<uint32_t>(record + kQueuedEffect, 0);
+                }
+
+                const int32_t pending = load<int32_t>(kPendingCall);
+                if (pending != kNone) {
+                    play(kCallEffect);
+                    store<int32_t>(record + kCallDelay, pending == 1 ? kLongCallDelay : kShortCallDelay);
+                    store<int32_t>(kPendingCall, kNone);
+                }
+                if (load<int32_t>(record + kCallDelay) > 0) {
+                    store<int32_t>(record + kCallDelay, load<int32_t>(record + kCallDelay) - 1);
+                } else {
+                    // A call when the ball side's team has its mark set and the owner byte is unset ...
+                    const uint32_t side = load<uint32_t>(load<uint32_t>(context.address + kBallRecord) + kBallSide);
+                    const uint32_t team = MatchContext(context).team(side);
+                    if (load<int32_t>(team + kTeamMark) == kNone || call_game<int32_t>(kOwnerByte) != kNone) {
+                        play(kCallEffect);
+                        store<int32_t>(record + kCallDelay, kOwnerCallDelay);
+                    } else if (load<uint32_t>(load<uint32_t>(context.address + kBallRecord) + kBallLastSide) == side &&
+                               load<int8_t>(team + kTeamCode) == 3) {
+                        // ... otherwise one when the ball's last side is that side and its team code is 3.
+                        play(kSignalEffect);
+                        store<int32_t>(record + kCallDelay, kSideCallDelay);
+                    }
+                }
+                if (signal_word(kSignalWord8) == 1) play(kSignalEffect);
+                ramp_crowd_amount();
+                call_game(kStepLevels, sequence_record());
+                finalRoutine = kPlayStepEnd;
+                finalArgument = load<uint32_t>(kEventRecord);
+                break;
+            }
+            case 5:
+                play(kCallEffect);
+                call_game(kEventMessage, load<uint32_t>(kEventRecord));
+                set_step(6);
+                break;
+            case 6:
                 finalRoutine = kStepLevels;
                 finalArgument = current;
                 break;
+            case 8: set_step(9); break;
+            case 9:
+                call_game(kSideSounds, current);
+                if (signal_word(kSignalWord) == 1) {
+                    play(kSignalEffect);
+                    store<uint32_t>(record + kTimer, 36);
+                    set_step(10);
+                }
+                break;
+            case 10: {
+                const uint32_t timer = load<uint32_t>(record + kTimer) - 1;
+                store<uint32_t>(record + kTimer, timer);
+                if (timer == 0) {
+                    store<uint32_t>(record + kTimer, 12);
+                    set_step(12);
+                    break;
+                }
+                call_game(kModeTransition, sequence_record());
+                call_game(kSideSounds, sequence_record());
+                if (!owner_kept() && load<int32_t>(load<uint32_t>(context.address + kOwnerRecord) + kOwnerKnown) == 1) {
+                    play(kOwnerChangedEffect);
+                }
+                break;
             }
-            store<uint32_t>(record + kTimer, load<uint32_t>(record + kTimer) - 1);
-            finalRoutine = kSideSounds;
-            finalArgument = sequence_record();
-            break;
-        case 15:
-            set_step(16);
-            break;
-        case 16:
-            call_game(kSideSounds, current);
-            if (signal_word(kSignalWord) == 1) {
-                play(kSignalEffect);
-                set_step(17);
+            case 11:
+                play(kCallEffect);
+                store<uint32_t>(record + kTimer, 60);
+                set_step(13);
+                break;
+            case 12: {
+                const uint32_t timer = load<uint32_t>(record + kTimer) - 1;
+                store<uint32_t>(record + kTimer, timer);
+                if (timer == 0) {
+                    set_step(4);
+                    break;
+                }
+                call_game(kModeTransition, sequence_record());
+                finalRoutine = kSideSounds;
+                finalArgument = sequence_record();
+                break;
             }
-            break;
-        case 17:
-        case 20:
-            finalRoutine = kSideSounds;
-            finalArgument = current;
-            break;
-        case 18:
-            play(kCallEffect);
-            set_step(20);
-            break;
-        case 19:
-            play(owner_kept() ? kOwnerKeptEffect : kOwnerChangedEffect);
-            set_step(20);
-            break;
-        default:   // 0, 7 and 14
-            break;
+            case 13:
+                if (load<uint32_t>(record + kTimer) == 0) {
+                    finalRoutine = kStepLevels;
+                    finalArgument = current;
+                    break;
+                }
+                store<uint32_t>(record + kTimer, load<uint32_t>(record + kTimer) - 1);
+                finalRoutine = kSideSounds;
+                finalArgument = sequence_record();
+                break;
+            case 15: set_step(16); break;
+            case 16:
+                call_game(kSideSounds, current);
+                if (signal_word(kSignalWord) == 1) {
+                    play(kSignalEffect);
+                    set_step(17);
+                }
+                break;
+            case 17:
+            case 20:
+                finalRoutine = kSideSounds;
+                finalArgument = current;
+                break;
+            case 18:
+                play(kCallEffect);
+                set_step(20);
+                break;
+            case 19:
+                play(owner_kept() ? kOwnerKeptEffect : kOwnerChangedEffect);
+                set_step(20);
+                break;
+            default:   // 0, 7 and 14
+                break;
         }
     }
     if (finalRoutine != 0) tail_call_game(finalRoutine, finalArgument);
@@ -591,32 +586,32 @@ void step_level_by_state(uint32_t record, ContextPointer context) {
         GuestFrame frame(16);   // saved r11..r13 and pr
         int32_t period, target;
         switch (load<int32_t>(record)) {
-        case 9:
-        case 16:
-            period = 1;
-            target = kRaisedTarget;
-            break;
-        case 10:
-        case 17:
-            period = 4;
-            target = 0;
-            break;
-        case 11:
-        case 12:
-        case 20:
-            period = 1;
-            target = 0;
-            break;
-        default: {
-            period = 2;
-            const auto distance_level = [&] {
-                const float distance = call_game<float>(kPairDistance, context, load<uint32_t>(kPairOwner));
-                return static_cast<int32_t>(op_ftrc(distance + kDistanceOffset));
-            };
-            target = 0;
-            if (distance_level() >= 0) target = kMaxLevel >= distance_level() ? distance_level() : kMaxLevel;
-            break;
-        }
+            case 9:
+            case 16:
+                period = 1;
+                target = kRaisedTarget;
+                break;
+            case 10:
+            case 17:
+                period = 4;
+                target = 0;
+                break;
+            case 11:
+            case 12:
+            case 20:
+                period = 1;
+                target = 0;
+                break;
+            default: {
+                period = 2;
+                const auto distance_level = [&] {
+                    const float distance = call_game<float>(kPairDistance, context, load<uint32_t>(kPairOwner));
+                    return static_cast<int32_t>(op_ftrc(distance + kDistanceOffset));
+                };
+                target = 0;
+                if (distance_level() >= 0) target = kMaxLevel >= distance_level() ? distance_level() : kMaxLevel;
+                break;
+            }
         }
         const int32_t frames = load<int32_t>(MatchContext(context).match_state() + kStateFrames);
         if (game_mod(frames, period) != 0) return;

@@ -94,29 +94,28 @@ void pick_active_slot(ContextPointer context) {
     set_active(kNone);
 
     switch (static_cast<uint8_t>(record().mode())) {
-    case 0: {
-        if (qualifies(record().current_slot())) {
-            set_active(record().current_slot());
+        case 0: {
+            if (qualifies(record().current_slot())) {
+                set_active(record().current_slot());
+                return;
+            }
+            if (load<uint8_t>(record().address() + kRecordByte11) != 4) return;
+            const int8_t wanted = load<int8_t>(record().address() + kWantedState);
+            if (record().slot(static_cast<uint32_t>(other)).state() != wanted) return;
+            if (!qualifies(other)) return;
+            set_active(other);
             return;
         }
-        if (load<uint8_t>(record().address() + kRecordByte11) != 4) return;
-        const int8_t wanted = load<int8_t>(record().address() + kWantedState);
-        if (record().slot(static_cast<uint32_t>(other)).state() != wanted) return;
-        if (!qualifies(other)) return;
-        set_active(other);
-        return;
-    }
-    case 1:
-        if (!qualifies(0) || !qualifies(1)) return;
-        set_active(load<int8_t>(load<uint32_t>(kCodeEntry) + kEntryCode) == kCodeKeepsFirst ? 0 : 1);
-        return;
-    case 2:
-        if (load<int16_t>(match.match_state() + kStatePhase) != 1) return;
-        if (!qualifies(0)) return;
-        set_active(0);
-        return;
-    default:
-        return;
+        case 1:
+            if (!qualifies(0) || !qualifies(1)) return;
+            set_active(load<int8_t>(load<uint32_t>(kCodeEntry) + kEntryCode) == kCodeKeepsFirst ? 0 : 1);
+            return;
+        case 2:
+            if (load<int16_t>(match.match_state() + kStatePhase) != 1) return;
+            if (!qualifies(0)) return;
+            set_active(0);
+            return;
+        default: return;
     }
 }
 

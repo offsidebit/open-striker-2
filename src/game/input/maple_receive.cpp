@@ -9,7 +9,6 @@
 namespace vs2::game::input {
 namespace {
 
-
 // Port status record (filled from the received frame).
 constexpr uint32_t kStatusCurrent = 0;    // byte: current state
 constexpr uint32_t kStatusPrevious = 1;   // byte: state of the previous frame

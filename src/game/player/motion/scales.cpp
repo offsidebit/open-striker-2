@@ -55,9 +55,12 @@ void player_compute_motion_scales(uint32_t keys, uint32_t player) {
 
     // Scales that follow the plain pattern: 127 and 41 pick a fixed factor, anything else the value itself.
     const auto plain = [&](int32_t value, uint32_t out) {
-        if (value == kScaleFixed) store<float>(team + out, speed * load<float>(team + kTeamUnit));
-        else if (value == kScaleWide) store<float>(team + out, speed * kWide);
-        else store<float>(team + out, speed * static_cast<float>(value));
+        if (value == kScaleFixed)
+            store<float>(team + out, speed * load<float>(team + kTeamUnit));
+        else if (value == kScaleWide)
+            store<float>(team + out, speed * kWide);
+        else
+            store<float>(team + out, speed * static_cast<float>(value));
     };
     // Scales that can go either way: -126 takes the second team float, 0 zeroes, anything else is signed.
     const auto signed_scale = [&](int32_t value, uint32_t out) {

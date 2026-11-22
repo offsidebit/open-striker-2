@@ -25,24 +25,33 @@ int32_t code_to_index(uint8_t code) {
 // The whole 32-bit value is compared.
 int32_t related_action_code(int32_t code) {
     switch (code) {
-    case 71: case 72: case 73:
-        return code + 8;
-    case 75: case 76: case 101: case 102:
-        return code + 7;
-    case 89: case 90: case 91:
-        return code + 3;
-    case 103: case 118: case 119: case 120: case 121: case 128: case 129: case 130: case 131:
-        return code + 4;
-    case 140: case 316: case 429:
-        return code + 1;
-    case 457:
-        return code + 2;
-    case 96:
-        return code - 1;
-    case 99: case 100:
-        return code - 2;
-    default:
-        return 0;
+        case 71:
+        case 72:
+        case 73: return code + 8;
+        case 75:
+        case 76:
+        case 101:
+        case 102: return code + 7;
+        case 89:
+        case 90:
+        case 91: return code + 3;
+        case 103:
+        case 118:
+        case 119:
+        case 120:
+        case 121:
+        case 128:
+        case 129:
+        case 130:
+        case 131: return code + 4;
+        case 140:
+        case 316:
+        case 429: return code + 1;
+        case 457: return code + 2;
+        case 96: return code - 1;
+        case 99:
+        case 100: return code - 2;
+        default: return 0;
     }
 }
 

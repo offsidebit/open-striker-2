@@ -19,19 +19,19 @@ public:
     int32_t day() const { return load<int8_t>(at(3)); }
 };
 
-constexpr uint32_t kRtcFlags = 0x0C1AB6B4;       // bit 0: read the clock hardware directly, bit 1: use consensus read
-constexpr uint32_t kRtcLastSeconds = 0x0C1AB6B0; // word: last clock value in seconds
-constexpr uint32_t kRtcReadRaw = 0x0C023BB4;     // writes one raw clock value to the address in the first argument
+constexpr uint32_t kRtcFlags = 0x0C1AB6B4;  // bit 0: read the clock hardware directly, bit 1: use consensus read
+constexpr uint32_t kRtcLastSeconds = 0x0C1AB6B0;  // word: last clock value in seconds
+constexpr uint32_t kRtcReadRaw = 0x0C023BB4;  // writes one raw clock value to the address in the first argument
 constexpr uint32_t kRtcReadStable = 0x0C023AD0;
 constexpr uint32_t kRtcReadConsensus = 0x0C023B48;
 constexpr uint32_t kSecondsToDate = 0x0C023990;  // (seconds, output date record)
-constexpr uint32_t kWeekdayFormula = 0x0C023C08; // (year, month, day): 0..6
-constexpr uint32_t kMoonAgeDays = 0x0C023C44;    // (date record): the moon's age in days, stored at +8
+constexpr uint32_t kWeekdayFormula = 0x0C023C08;  // (year, month, day): 0..6
+constexpr uint32_t kMoonAgeDays = 0x0C023C44;  // (date record): the moon's age in days, stored at +8
 constexpr uint32_t kDateOffsetWeekday = 7;
 constexpr uint32_t kDateOffsetMoonAge = 8;
 
-constexpr uint32_t kDecodeOutputYear = 0;        // halfword
-constexpr uint32_t kWeekdayTable = 0x0C12A648;   // 8 bytes, indexed by the low 3 bits of the last input byte
+constexpr uint32_t kDecodeOutputYear = 0;  // halfword
+constexpr uint32_t kWeekdayTable = 0x0C12A648;  // 8 bytes, indexed by the low 3 bits of the last input byte
 constexpr uint32_t kDaysPerMonthTerm = 13;
 constexpr int kReadAttempts = 2;
 
@@ -41,11 +41,11 @@ constexpr uint32_t kRtcCounterLow = 0xA0710004;
 
 // Date records as seconds: the clock counts from 1950-01-01 00:00:00.
 constexpr uint32_t kDateToSeconds = 0x0C0238FC;  // (date record, output word)
-constexpr uint32_t kDaysBeforeMonth = 0x0C129AF8; // 12 words: 0, 31, 59, ... days of a common year before each month
+constexpr uint32_t kDaysBeforeMonth = 0x0C129AF8;  // 12 words: 0, 31, 59, ... days of a common year before each month
 constexpr uint32_t kDaysBeforeMonthBytes = 48;
 constexpr uint32_t kEpochYear = 1950;
 constexpr uint32_t kDaysPerYear = 365;
-constexpr uint32_t kFirstLeapYearOffset = 2;     // 1952 is the first leap year after the epoch
+constexpr uint32_t kFirstLeapYearOffset = 2;  // 1952 is the first leap year after the epoch
 constexpr int32_t kFebruary = 2;
 constexpr uint32_t kMinutesPerHour = 60, kSecondsPerMinute = 60;
 
@@ -55,8 +55,8 @@ class ClockDate : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
     uint32_t year() const { return load<uint16_t>(at(0)); }
-    uint32_t month() const { return load<uint8_t>(at(2)); }    // 1..12
-    uint32_t day() const { return load<uint8_t>(at(3)); }      // 1..31
+    uint32_t month() const { return load<uint8_t>(at(2)); }  // 1..12
+    uint32_t day() const { return load<uint8_t>(at(3)); }  // 1..31
     uint32_t hour() const { return load<uint8_t>(at(4)); }
     uint32_t minute() const { return load<uint8_t>(at(5)); }
     uint32_t second() const { return load<uint8_t>(at(6)); }
@@ -65,12 +65,12 @@ public:
 
 // Moon phase: a new moon at 1999-04-15 05:34:09 and the mean synodic month, both in seconds.
 constexpr uint32_t kReferenceNewMoon = 0x5CB417D1;
-constexpr uint32_t kSynodicMonth = 0x0026EE7F;   // 2 551 423 s, 29.53 days
+constexpr uint32_t kSynodicMonth = 0x0026EE7F;  // 2,551,423 s, 29.53 days
 constexpr uint32_t kSecondsPerDay = 86400;
 
 // BCD date records, as the memory card stores them.
 constexpr uint32_t kCenturyDivisor = 100;
-constexpr uint32_t kBcdWeekdayTable = 0x0C12A640; // 8 signed bytes: the card's weekday code for each clock weekday
+constexpr uint32_t kBcdWeekdayTable = 0x0C12A640;  // 8 signed bytes: the card's weekday code for each clock weekday
 constexpr uint32_t kWeekdayMask = 7;
 
 }  // namespace
@@ -116,7 +116,7 @@ uint32_t rtc_weekday_formula(uint32_t year, uint32_t month, uint32_t day) {
         month += 12;
         year -= 1;
     }
-    const int32_t month_term = static_cast<int32_t>(multiply_u16(month & 0xFF, kDaysPerMonthTerm) + 8);   // mulu.w: MACL
+    const int32_t month_term = static_cast<int32_t>(multiply_u16(month & 0xFF, kDaysPerMonthTerm) + 8);  // mulu.w: MACL
     const int32_t quotient = game_div(month_term, 5);
     const uint32_t y = year & 0xFFFF;
     const int32_t sum = static_cast<int32_t>((y >> 2) + static_cast<uint32_t>(quotient) + y + (day & 0xFF)) - 15;
@@ -197,10 +197,10 @@ void rtc_date_to_seconds(uint32_t date_address, uint32_t seconds_out) {
 int32_t rtc_init() {
     constexpr uint32_t kTickHandle = 0x0C1AB6B8;
     constexpr uint32_t kRtcTick = 0x0C0237DC;
-    constexpr uint32_t kEnableIrqSource = 0x0C0222D0;   // irq_enable_source(event, function, priority, argument)
+    constexpr uint32_t kEnableIrqSource = 0x0C0222D0;  // irq_enable_source(event, function, priority, argument)
     constexpr int16_t kTickEvent = 0x900;
     constexpr uint32_t kTickPriority = 92;
-    GuestFrame frame(4);   // return address
+    GuestFrame frame(4);  // return address
     store<uint32_t>(kRtcLastSeconds, call_game<uint32_t>(kRtcReadConsensus));
     store<uint32_t>(kRtcFlags, 0);
     call_game(kRtcTick);
@@ -214,10 +214,10 @@ int32_t rtc_init() {
 // in a leap year compares the day with the table plus one from March on, and a leap-year day after February is
 // then taken back by one - the original's own way of placing February 29th.
 void rtc_seconds_to_date(uint32_t seconds, uint32_t date_address) {
-    constexpr uint32_t kDaysBeforeMonthTable = 0x0C129B28;   // the same 12 words as kDaysBeforeMonth, copied
+    constexpr uint32_t kDaysBeforeMonthTable = 0x0C129B28;  // the same 12 words as kDaysBeforeMonth, copied
     constexpr uint32_t kSecondsPerMinuteU = 60, kMinutesPerHourU = 60, kHoursPerDay = 24, kMonths = 12;
     constexpr uint32_t kYear = 0, kMonth = 2, kDay = 3, kHour = 4, kMinute = 5, kSecond = 6;
-    GuestFrame frame(4 + 4 + kDaysBeforeMonthBytes);   // r14, return address and the table copy
+    GuestFrame frame(4 + 4 + kDaysBeforeMonthBytes);  // r14, return address and the table copy
     const uint32_t daysBefore = frame[0];
     copy_struct_words(daysBefore, kDaysBeforeMonthTable, kDaysBeforeMonthBytes);
     const auto days_before = [daysBefore](uint32_t month) { return load<uint32_t>(daysBefore + 4 * month); };

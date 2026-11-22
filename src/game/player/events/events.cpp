@@ -74,9 +74,9 @@ uint32_t player_select_target_obj(uint32_t player, uint32_t /*unused*/, uint32_t
         uint8_t code;
         uint16_t offset;
     };
-    static constexpr Action kActions[] = {{18, 0},    {19, 60},   {17, 120},  {16, 180},  {14, 240},  {15, 300},
-                                          {13, 360},  {12, 420},  {11, 480},  {48, 540},  {81, 600},  {93, 660},
-                                          {94, 720},  {95, 780},  {89, 840},  {97, 900},  {98, 960},  {99, 1020},
+    static constexpr Action kActions[] = {{18, 0},     {19, 60},    {17, 120},   {16, 180},  {14, 240}, {15, 300},
+                                          {13, 360},   {12, 420},   {11, 480},   {48, 540},  {81, 600}, {93, 660},
+                                          {94, 720},   {95, 780},   {89, 840},   {97, 900},  {98, 960}, {99, 1020},
                                           {100, 1080}, {102, 1140}, {103, 1200}, {104, 1260}};
     const MatchContext ctx(context);
     uint32_t owner;
@@ -131,7 +131,8 @@ void player_set_action_target(uint32_t record, uint32_t a, uint32_t b, uint32_t 
             ++index;
         } while (index < count);
     }
-    store<uint32_t>(frame[0], load<uint32_t>(kTargetTables + 4 * static_cast<uint32_t>(load<int8_t>(record + kSlotByte))));
+    store<uint32_t>(frame[0],
+                    load<uint32_t>(kTargetTables + 4 * static_cast<uint32_t>(load<int8_t>(record + kSlotByte))));
     if (count > 0) {
         int32_t index = 0;
         do {
@@ -140,7 +141,8 @@ void player_set_action_target(uint32_t record, uint32_t a, uint32_t b, uint32_t 
             const uint32_t target = load<uint32_t>(temp + 4 * index);
             store<uint8_t>(ai + kAiSlot, static_cast<uint8_t>(target));
             const int32_t number = load<int8_t>(target + load<uint32_t>(frame[0]));
-            store<uint8_t>(record + kNumbers + static_cast<uint32_t>(number), static_cast<uint8_t>(load<int8_t>(player + kPlayerNumber)));
+            store<uint8_t>(record + kNumbers + static_cast<uint32_t>(number),
+                           static_cast<uint8_t>(load<int8_t>(player + kPlayerNumber)));
             store<uint8_t>(record + kTableBase + target, static_cast<uint8_t>(load<int8_t>(player + kPlayerKit)));
             call_game<void>(kUpdateAction, ai, static_cast<uint32_t>(kActionFlags));
             ++index;
@@ -172,7 +174,8 @@ void player_apply_action_slots(uint32_t record, ContextPointer context) {
             const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
             store<uint8_t>(ai + kAiSlot, static_cast<uint8_t>(target));
             const int32_t number = load<int8_t>(table + target);
-            store<uint8_t>(record + kNumbers + static_cast<uint32_t>(number), static_cast<uint8_t>(load<int8_t>(player + kPlayerNumber)));
+            store<uint8_t>(record + kNumbers + static_cast<uint32_t>(number),
+                           static_cast<uint8_t>(load<int8_t>(player + kPlayerNumber)));
             store<uint8_t>(record + kTableBase + target, static_cast<uint8_t>(load<int8_t>(player + kPlayerKit)));
             call_game<void>(kUpdateAction, ai, static_cast<uint32_t>(kActionFlags));
             ++index;
@@ -191,9 +194,11 @@ void player_card_check(uint32_t record, ContextPointer context) {
     const GuestFrame frame(kFrameBytes);
     if (load<uint32_t>(record + kBusy) == 1) return;
     if (load<uint32_t>(record + kActive) != 1) return;
-    const uint32_t entry = context_word(context, kCtxOptions) + kEntries + kEntrySize * static_cast<uint32_t>(load<int8_t>(record));
+    const uint32_t entry =
+        context_word(context, kCtxOptions) + kEntries + kEntrySize * static_cast<uint32_t>(load<int8_t>(record));
     if (load<int8_t>(entry + kEntryKind) == 37) return;
-    const uint32_t entryAgain = context_word(context, kCtxOptions) + kEntries + kEntrySize * static_cast<uint32_t>(load<int8_t>(record));
+    const uint32_t entryAgain =
+        context_word(context, kCtxOptions) + kEntries + kEntrySize * static_cast<uint32_t>(load<int8_t>(record));
     if (load<uint32_t>(entryAgain + kEntryFlag) != 0) return;
     const uint32_t score = call_game<uint32_t>(kPassScore, static_cast<uint32_t>(load<int8_t>(record)));
     store<uint8_t>(record + kScore, static_cast<uint8_t>(score));
@@ -203,7 +208,7 @@ void player_card_check(uint32_t record, ContextPointer context) {
 // full reset (sub_0c0fda5c) and clears the latch byte +285; otherwise the 32 bytes at +296 are cleared and the latch is
 // set to `mode`, or to the other side when the entry allows it and a random roll is at least 0.75. The latch is then
 // copied to +286..+288, and +292 and +289 are cleared.
-void player_handle_event_b(uint32_t record, uint32_t mode, ContextPointer context) {
+void player_handle_team_event_latch(uint32_t record, uint32_t mode, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 16;  // r13, r12, r11 and pr
     constexpr uint32_t kFullReset = 0x0C0FDA5C;
     constexpr uint32_t kLatch = 285, kClearStart = 296, kClearBytes = 32;
@@ -219,7 +224,8 @@ void player_handle_event_b(uint32_t record, uint32_t mode, ContextPointer contex
         store<uint8_t>(record + kLatch, 0);
     } else {
         for (uint32_t offset = 0; offset < kClearBytes; ++offset) store<uint8_t>(record + kClearStart + offset, 0);
-        const uint32_t entryAgain = context_word(context, kCtxOptions) + kEntries + kEntrySize * static_cast<uint32_t>(load<int8_t>(record));
+        const uint32_t entryAgain =
+            context_word(context, kCtxOptions) + kEntries + kEntrySize * static_cast<uint32_t>(load<int8_t>(record));
         bool keep = load<int8_t>(entryAgain + kEntryRandom) != 0;
         if (!keep) {
             const float roll = call_game<float>(refs::kRandomAbs);
@@ -246,4 +252,4 @@ VS2_GAME_FUNCTION(0x0C0EE470, player_select_target_obj, game::player::player_sel
 VS2_GAME_FUNCTION(0x0C10224E, player_set_action_target, game::player::player_set_action_target)
 VS2_GAME_FUNCTION(0x0C10235A, player_apply_action_slots, game::player::player_apply_action_slots)
 VS2_GAME_FUNCTION(0x0C0FDC32, player_card_check, game::player::player_card_check)
-VS2_GAME_FUNCTION(0x0C0FD994, player_handle_event_b, game::player::player_handle_event_b)
+VS2_GAME_FUNCTION(0x0C0FD994, player_handle_team_event_latch, game::player::player_handle_team_event_latch)

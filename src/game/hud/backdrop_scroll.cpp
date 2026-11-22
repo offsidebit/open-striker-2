@@ -53,8 +53,8 @@ void backdrop_follow_camera(ContextPointer context) {
         const int32_t pitch = static_cast<int16_t>(call_game<int32_t>(pitchRoutine, dy, distance));
 
         // Reversed heading plus half a turn, times the scale, as a 16.16 value rounded toward zero.
-        const uint32_t reversed = static_cast<uint32_t>(static_cast<int32_t>(
-            static_cast<int16_t>(0u - load<uint32_t>(frame[kLocalHeading]))));
+        const uint32_t reversed = static_cast<uint32_t>(
+            static_cast<int32_t>(static_cast<int16_t>(0u - load<uint32_t>(frame[kLocalHeading]))));
         uint32_t scaled = ((reversed + kHalfTurn) * load<uint32_t>(kPanelScale)) << kScaleShift;
         if (static_cast<int32_t>(scaled) < 0) scaled += kRoundTowardZero;
         const int16_t wholeX = static_cast<int16_t>(scaled >> kFractionBits);

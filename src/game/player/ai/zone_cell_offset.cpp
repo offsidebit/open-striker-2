@@ -42,14 +42,13 @@ constexpr uint8_t kLowLimit = 3, kHighLimit = 7;
 constexpr uint32_t kFrameBytes = 16 + 12;      // saved registers and the two offset-point floats
 constexpr uint32_t kPointZ = 0, kPointX = 4;
 
-
 }  // namespace
 
 void zone_cell_pair_offset(uint32_t player, uint32_t out, uint32_t mode, ContextPointer context) {
     GuestFrame frame(kFrameBytes);
     mode &= 0xFF;
-    const uint32_t entry = load<uint32_t>(context.address + kContextEntries +
-                                          4 * signed_index(load<int8_t>(player + kPlayerSide)));
+    const uint32_t entry =
+        load<uint32_t>(context.address + kContextEntries + 4 * signed_index(load<int8_t>(player + kPlayerSide)));
     if (load<int8_t>(entry + kEntryDirect) != 0) {
         store<float>(frame[kPointX], load<float>(player + kPlayerX));
         store<float>(frame[kPointZ], load<float>(player + kPlayerZ));

@@ -74,8 +74,8 @@ constexpr uint32_t kSetSlotField36 = 0x0C0AD2F4;     // match_set_slot_field_36(
 constexpr uint32_t kStepTowardTarget = 0x0C07A2A8;   // player_step_toward_target_clamped(record)
 constexpr uint32_t kAnglesToDirection = 0x0C0906B8;  // math_sincos_angle(pitch, yaw, &side, &up; &forward)
 constexpr uint32_t kRandUnit = 0x0C10AA1C;           // rand_float_abs()
-constexpr uint32_t kPlaySoundA = 0x0C11603E;         // snd_play_se_a(sound)
-constexpr uint32_t kPlaySoundB = 0x0C116052;         // snd_play_se_b(sound)
+constexpr uint32_t kPlaySoundA = 0x0C11603E;         // snd_play_se_command_2(sound)
+constexpr uint32_t kPlaySoundB = 0x0C116052;         // snd_play_se_command_3(sound)
 constexpr uint32_t kHudSetDefaults = 0x0C0932C6;     // hud_record_set_default_fields(hud)
 constexpr uint32_t kHudClearFields = 0x0C093476;     // hud_clear_fields(hud)
 constexpr uint32_t kHudSparkleRows = 0x0C08F3F4;     // hud_draw_sprite_17866_rows()
@@ -83,11 +83,11 @@ constexpr uint32_t kHudSetGauge = 0x0C08E58C;        // hud_set_gauge_value(inde
 constexpr uint32_t kTransformSlots = 0x0C0D2E6C;     // camera_clock_keyframe_path(camera)
 constexpr uint32_t kSpriteAlloc = 0x0C122798;        // sprite_layer_alloc(layer, x, y, frame)
 constexpr uint32_t kSpriteFree = 0x0C12287C;         // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kScreenTop = 0x0C12251A;          // engine_word_0c362308_get(): a y offset for the sprites
+constexpr uint32_t kScreenTop = 0x0C12251A;          // gd_status_second_word_get(): a y offset for the sprites
 constexpr uint32_t kLookAtSave = 0x0C076E9C;         // gfx_camera_look_at_obj_save(object)
 constexpr uint32_t kLineSetup = 0x0C114400;          // sub_0c114400()
-constexpr uint32_t kLineStateA = 0x0C02D3E0;         // gfx_set_line_state_a(value)
-constexpr uint32_t kLineStateB = 0x0C02D3F0;         // gfx_set_line_state_b(value)
+constexpr uint32_t kLineStateA = 0x0C02D3E0;         // gfx_set_line_segment_length(value)
+constexpr uint32_t kLineStateB = 0x0C02D3F0;         // gfx_set_line_width(value)
 constexpr uint32_t kDrawLine = 0x0C02D360;           // gfx_draw_line(from, to, colour)
 
 // Match context.
@@ -171,9 +171,7 @@ public:
     uint32_t scoring_side() const { return bitfield_extract_s16(at(10), 0x0402); }
     uint32_t slot_field(uint32_t packed) const { return bitfield_extract_u32(at(16), packed); }
     // Event `index` (-1 addresses the word before the list, as the original's index arithmetic does).
-    GoalEvent event(int32_t index) const {
-        return GoalEvent(at(24) + 4 * static_cast<uint32_t>(2 * index + index));
-    }
+    GoalEvent event(int32_t index) const { return GoalEvent(at(24) + 4 * static_cast<uint32_t>(2 * index + index)); }
 };
 
 // The match ball object: re-read through the world block at every access, as the original does.
@@ -235,8 +233,10 @@ float place_camera_toward(uint32_t camera, float x, float y, float z, float dist
     const Vec4 offset{dx, dy, dz, 0.0f};
     const float pointDistance = std::sqrt(gfx::vector_unit::dot(offset, offset));
     cam.set_scratch(pointDistance);
-    if (distance > cam.scratch()) cam.set_scratch(1.0f);
-    else cam.set_scratch(distance / cam.scratch());
+    if (distance > cam.scratch())
+        cam.set_scratch(1.0f);
+    else
+        cam.set_scratch(distance / cam.scratch());
     cam.set_x(cam.look_x() - (cam.look_x() - x) * cam.scratch());
     cam.set_y(cam.look_y() - (cam.look_y() - y) * cam.scratch());
     cam.set_z(cam.look_z() - (cam.look_z() - z) * cam.scratch());
@@ -317,31 +317,30 @@ Flow place_behind_goal_high(Shot& s) {
     constexpr float kSink = -0x1.89374ap-7f;    // -0.012
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0:
-        cam.set_x(kGoalEndX);
-        read_last_event_ball(s);
-        if (0.0f > load<float>(kReplayBallX)) cam.set_x(-cam.x());
-        cam.set_saved_z(0.0f);
-        cam.set_z(0.0f);
-        cam.set_saved_y(10.0f);
-        cam.set_y(10.0f);
-        cam.set_saved_x(cam.x());
-        cam.set_list_cursor(0);
-        cam.advance_step();
-        return Flow::kPresent;
-    case 1:
-        if (cam.shot() == 7 || cam.shot() == 17 || cam.shot() == 36) {
+        case 0:
             cam.set_x(kGoalEndX);
-            if (0.0f > ball_x(s.context)) cam.set_x(-cam.x());
-        }
-        cam.set_y(limit_between(cam.y() + kSink, cam.y(), kLowestHeight));
-        return Flow::kPresent;
-    case 2:
-        follow_ball_across(s);
-        cam.set_y(limit_between(cam.y() + kSink, cam.y(), kLowestHeight));
-        return Flow::kPresent;
-    default:
-        return Flow::kPresent;
+            read_last_event_ball(s);
+            if (0.0f > load<float>(kReplayBallX)) cam.set_x(-cam.x());
+            cam.set_saved_z(0.0f);
+            cam.set_z(0.0f);
+            cam.set_saved_y(10.0f);
+            cam.set_y(10.0f);
+            cam.set_saved_x(cam.x());
+            cam.set_list_cursor(0);
+            cam.advance_step();
+            return Flow::kPresent;
+        case 1:
+            if (cam.shot() == 7 || cam.shot() == 17 || cam.shot() == 36) {
+                cam.set_x(kGoalEndX);
+                if (0.0f > ball_x(s.context)) cam.set_x(-cam.x());
+            }
+            cam.set_y(limit_between(cam.y() + kSink, cam.y(), kLowestHeight));
+            return Flow::kPresent;
+        case 2:
+            follow_ball_across(s);
+            cam.set_y(limit_between(cam.y() + kSink, cam.y(), kLowestHeight));
+            return Flow::kPresent;
+        default: return Flow::kPresent;
     }
 }
 
@@ -430,54 +429,57 @@ void aim_across(const Shot& s) {
 Flow place_behind_goal_shot(Shot& s) {
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0: {
-        cam.set_x(kGoalEndX);
-        read_last_event_ball(s);
-        if (0.0f > load<float>(kReplayBallX)) cam.set_x(-cam.x());
-        cam.set_saved_z(0.0f);
-        cam.set_z(0.0f);
-        const uint8_t shot = cam.shot();
-        if (shot == 45) cam.set_y(6.0f);
-        else if (shot == 0 || shot == 32) cam.set_y(6.0f);
-        else if (shot == 30) cam.set_y(4.0f);
-        else if (shot == 31) cam.set_y(3.0f);
-        cam.set_saved_x(cam.x());
-        cam.set_list_cursor(0);
-        cam.advance_step();
-        return Flow::kPresent;
-    }
-    case 1: {
-        choose_descent(s);
-        cam.set_y(limit_between(cam.y() - s.descent, cam.y(), kLowestHeight));
-        const int32_t cursor = load<uint8_t>(kEventCursor);
-        const int32_t scorer = load<int32_t>(kScorerEvent);
-        if (cursor <= load<int32_t>(kShotEvent) && (scorer == kNoEvent || cursor <= scorer)) {
-            // Before the shot only the shot's own event, with no scorer touch, and a step of 0 (re-read here,
-            // where it is 1) start the move across.
-            if (scorer != kNoEvent) return Flow::kPresent;
-            if (cursor != load<int32_t>(kShotEvent)) return Flow::kPresent;
-            if (cam.signed_step() != 0) return Flow::kPresent;
+        case 0: {
+            cam.set_x(kGoalEndX);
+            read_last_event_ball(s);
+            if (0.0f > load<float>(kReplayBallX)) cam.set_x(-cam.x());
+            cam.set_saved_z(0.0f);
+            cam.set_z(0.0f);
+            const uint8_t shot = cam.shot();
+            if (shot == 45)
+                cam.set_y(6.0f);
+            else if (shot == 0 || shot == 32)
+                cam.set_y(6.0f);
+            else if (shot == 30)
+                cam.set_y(4.0f);
+            else if (shot == 31)
+                cam.set_y(3.0f);
+            cam.set_saved_x(cam.x());
+            cam.set_list_cursor(0);
+            cam.advance_step();
+            return Flow::kPresent;
         }
-        aim_across(s);
-        return Flow::kPresent;
-    }
-    case 2: {
-        follow_ball_across(s);
-        const uint8_t shot = cam.shot();
-        if (shot == 31) {
-            s.descent = 0x1.6872bp-6f;   // 0.022
-        } else if (shot == 32) {
-            s.descent = 0x1.cac082p-6f - shot_distance_over(1.0f, 15.0f) * 0x1.a36e2ep-12f;
-        } else if (shot == 45 || shot == 0) {
-            s.descent = 0x1.cac082p-6f - shot_distance_over(1.0f, 30.0f) * 0x1.a36e2ep-12f;
-        } else if (shot == 30) {
-            s.descent = 0x1.0624dcp-5f - shot_distance_over(16.5f, 30.0f) * 0x1.a36e2ep-14f;
+        case 1: {
+            choose_descent(s);
+            cam.set_y(limit_between(cam.y() - s.descent, cam.y(), kLowestHeight));
+            const int32_t cursor = load<uint8_t>(kEventCursor);
+            const int32_t scorer = load<int32_t>(kScorerEvent);
+            if (cursor <= load<int32_t>(kShotEvent) && (scorer == kNoEvent || cursor <= scorer)) {
+                // Before the shot only the shot's own event, with no scorer touch, and a step of 0 (re-read here,
+                // where it is 1) start the move across.
+                if (scorer != kNoEvent) return Flow::kPresent;
+                if (cursor != load<int32_t>(kShotEvent)) return Flow::kPresent;
+                if (cam.signed_step() != 0) return Flow::kPresent;
+            }
+            aim_across(s);
+            return Flow::kPresent;
         }
-        cam.set_y(limit_between(cam.y() - s.descent / 2.0f, cam.y(), kLowestHeight));
-        return Flow::kPresent;
-    }
-    default:
-        return Flow::kPresent;
+        case 2: {
+            follow_ball_across(s);
+            const uint8_t shot = cam.shot();
+            if (shot == 31) {
+                s.descent = 0x1.6872bp-6f;   // 0.022
+            } else if (shot == 32) {
+                s.descent = 0x1.cac082p-6f - shot_distance_over(1.0f, 15.0f) * 0x1.a36e2ep-12f;
+            } else if (shot == 45 || shot == 0) {
+                s.descent = 0x1.cac082p-6f - shot_distance_over(1.0f, 30.0f) * 0x1.a36e2ep-12f;
+            } else if (shot == 30) {
+                s.descent = 0x1.0624dcp-5f - shot_distance_over(16.5f, 30.0f) * 0x1.a36e2ep-14f;
+            }
+            cam.set_y(limit_between(cam.y() - s.descent / 2.0f, cam.y(), kLowestHeight));
+            return Flow::kPresent;
+        }
+        default: return Flow::kPresent;
     }
 }
 
@@ -486,36 +488,35 @@ Flow place_behind_goal_shot(Shot& s) {
 Flow place_high_corner(Shot& s) {
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0:
-        cam.set_x(26.25f);
-        read_last_event_ball(s);
-        if (0.0f > load<float>(kReplayBallX)) cam.set_x(-cam.x());
-        cam.set_z(25.5f);
-        if (ball_z(s.context) > 0.0f) cam.set_z(-cam.z());
-        cam.set_saved_y(50.0f);
-        cam.set_y(50.0f);
-        cam.set_saved_x(cam.x());
-        cam.set_saved_z(cam.z());
-        cam.advance_step();
-        return Flow::kPresent;
-    case 1: {
-        constexpr float kCentreBand = 0x1.d47aep+1f, kDrift = 0x1.999998p-5f;   // 3.66, 0.05
-        if (cam.z() > kCentreBand) cam.set_z(cam.z() - kDrift);
-        if (-kCentreBand > cam.z()) cam.set_z(cam.z() + kDrift);
-        const int32_t framesLeft = s.goal.length() - load<int32_t>(kReplayFrame);
-        const int32_t played = s.goal.length() - s.goal.start();
-        cam.set_y(static_cast<float>(framesLeft) / static_cast<float>(played) * 50.0f);
-        if (cam.x() > 0.0f) {
-            if (!(50.5f > cam.x())) return Flow::kPresent;
-            cam.set_x(0x1.999998p-4f * s.frameStep + cam.x());
-        } else {
-            if (!(cam.x() > -50.5f)) return Flow::kPresent;
-            cam.set_x(cam.x() - s.frameStep * 0x1.999998p-4f);
+        case 0:
+            cam.set_x(26.25f);
+            read_last_event_ball(s);
+            if (0.0f > load<float>(kReplayBallX)) cam.set_x(-cam.x());
+            cam.set_z(25.5f);
+            if (ball_z(s.context) > 0.0f) cam.set_z(-cam.z());
+            cam.set_saved_y(50.0f);
+            cam.set_y(50.0f);
+            cam.set_saved_x(cam.x());
+            cam.set_saved_z(cam.z());
+            cam.advance_step();
+            return Flow::kPresent;
+        case 1: {
+            constexpr float kCentreBand = 0x1.d47aep+1f, kDrift = 0x1.999998p-5f;   // 3.66, 0.05
+            if (cam.z() > kCentreBand) cam.set_z(cam.z() - kDrift);
+            if (-kCentreBand > cam.z()) cam.set_z(cam.z() + kDrift);
+            const int32_t framesLeft = s.goal.length() - load<int32_t>(kReplayFrame);
+            const int32_t played = s.goal.length() - s.goal.start();
+            cam.set_y(static_cast<float>(framesLeft) / static_cast<float>(played) * 50.0f);
+            if (cam.x() > 0.0f) {
+                if (!(50.5f > cam.x())) return Flow::kPresent;
+                cam.set_x(0x1.999998p-4f * s.frameStep + cam.x());
+            } else {
+                if (!(cam.x() > -50.5f)) return Flow::kPresent;
+                cam.set_x(cam.x() - s.frameStep * 0x1.999998p-4f);
+            }
+            return Flow::kPresent;
         }
-        return Flow::kPresent;
-    }
-    default:
-        return Flow::kPresent;
+        default: return Flow::kPresent;
     }
 }
 
@@ -524,19 +525,20 @@ Flow place_high_corner(Shot& s) {
 Flow place_low_chase(Shot& s) {
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0:
-        cam.set_scratch(20.0f);
-        cam.advance_step();
-        return Flow::kPresent;
-    case 1:
-        if (ball_x(s.context) > 0.0f) cam.set_x(ball_x(s.context) - cam.scratch());
-        else cam.set_x(ball_x(s.context) + cam.scratch());
-        if (cam.scratch() > 3.0f) cam.set_scratch(cam.scratch() - s.frameStep * 0x1.999998p-6f);   // 0.025
-        cam.set_y(1.0f);
-        cam.set_z(ball_z(s.context) * 0x1.199998p+0f);   // 1.1
-        return Flow::kPresent;
-    default:
-        return Flow::kPresent;
+        case 0:
+            cam.set_scratch(20.0f);
+            cam.advance_step();
+            return Flow::kPresent;
+        case 1:
+            if (ball_x(s.context) > 0.0f)
+                cam.set_x(ball_x(s.context) - cam.scratch());
+            else
+                cam.set_x(ball_x(s.context) + cam.scratch());
+            if (cam.scratch() > 3.0f) cam.set_scratch(cam.scratch() - s.frameStep * 0x1.999998p-6f);   // 0.025
+            cam.set_y(1.0f);
+            cam.set_z(ball_z(s.context) * 0x1.199998p+0f);   // 1.1
+            return Flow::kPresent;
+        default: return Flow::kPresent;
     }
 }
 
@@ -545,40 +547,43 @@ Flow place_low_chase(Shot& s) {
 Flow place_corner_flag(Shot& s) {
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0:
-        cam.set_x(55.5f);
-        read_last_event_ball(s);
-        if (0.0f > load<float>(kReplayBallX)) cam.set_x(-cam.x());
-        cam.set_z(39.0f);
-        if (0.0f > ball_z(s.context)) cam.set_z(-cam.z());
-        cam.set_saved_y(kLowestHeight);
-        cam.set_y(kLowestHeight);
-        cam.set_saved_x(cam.x());
-        cam.set_saved_z(cam.z());
-        cam.set_counter(0);
-        cam.advance_step();
-        return Flow::kPresent;
-    case 1: {
-        constexpr float kAcross = 0x1.333332p-3f;   // 0.15 per frame
-        if (0x1.3851eap+1f > cam.y()) cam.set_y(0x1.47ae14p-8f * s.frameStep + cam.y());   // below 2.44: + 0.005
-        if (-2.0f > cam.z()) cam.set_z(kAcross * s.frameStep + cam.z());
-        if (cam.z() > 2.0f) cam.set_z(cam.z() - s.frameStep * kAcross);
-        if (cam.signed_counter() != 0 && s.goal.event_count() != load<uint8_t>(kEventCursor)) {
+        case 0:
+            cam.set_x(55.5f);
+            read_last_event_ball(s);
+            if (0.0f > load<float>(kReplayBallX)) cam.set_x(-cam.x());
+            cam.set_z(39.0f);
+            if (0.0f > ball_z(s.context)) cam.set_z(-cam.z());
+            cam.set_saved_y(kLowestHeight);
+            cam.set_y(kLowestHeight);
+            cam.set_saved_x(cam.x());
+            cam.set_saved_z(cam.z());
             cam.set_counter(0);
-            cam.set_z(load<float>(s.eventPlayer + kPlayerZ));
-            cam.set_z(0.0f > cam.z() ? cam.z() - 8.0f : cam.z() + 8.0f);
-            if (s.goal.scoring_side() == 1) cam.set_x(load<float>(s.eventPlayer + kPlayerX) + -6.0f);
-            else cam.set_x(load<float>(s.eventPlayer + kPlayerX) + 6.0f);
+            cam.advance_step();
+            return Flow::kPresent;
+        case 1: {
+            constexpr float kAcross = 0x1.333332p-3f;   // 0.15 per frame
+            if (0x1.3851eap+1f > cam.y()) cam.set_y(0x1.47ae14p-8f * s.frameStep + cam.y());   // below 2.44: + 0.005
+            if (-2.0f > cam.z()) cam.set_z(kAcross * s.frameStep + cam.z());
+            if (cam.z() > 2.0f) cam.set_z(cam.z() - s.frameStep * kAcross);
+            if (cam.signed_counter() != 0 && s.goal.event_count() != load<uint8_t>(kEventCursor)) {
+                cam.set_counter(0);
+                cam.set_z(load<float>(s.eventPlayer + kPlayerZ));
+                cam.set_z(0.0f > cam.z() ? cam.z() - 8.0f : cam.z() + 8.0f);
+                if (s.goal.scoring_side() == 1)
+                    cam.set_x(load<float>(s.eventPlayer + kPlayerX) + -6.0f);
+                else
+                    cam.set_x(load<float>(s.eventPlayer + kPlayerX) + 6.0f);
+            }
+            if (s.event.kind() != 0) return Flow::kPresent;
+            if (s.event.kind_low_bits() != 0) return Flow::kPresent;
+            if (s.goal.scoring_side() == 1)
+                cam.set_x(cam.x() - s.frameStep * 0x1.333332p-2f);   // 0.3
+            else
+                cam.set_x(0x1.333332p-2f * s.frameStep + cam.x());
+            cam.set_x(clamp_ordered(cam.x(), -kGoalEndX, kGoalEndX));
+            return Flow::kPresent;
         }
-        if (s.event.kind() != 0) return Flow::kPresent;
-        if (s.event.kind_low_bits() != 0) return Flow::kPresent;
-        if (s.goal.scoring_side() == 1) cam.set_x(cam.x() - s.frameStep * 0x1.333332p-2f);   // 0.3
-        else cam.set_x(0x1.333332p-2f * s.frameStep + cam.x());
-        cam.set_x(clamp_ordered(cam.x(), -kGoalEndX, kGoalEndX));
-        return Flow::kPresent;
-    }
-    default:
-        return Flow::kPresent;
+        default: return Flow::kPresent;
     }
 }
 
@@ -587,20 +592,19 @@ Flow place_corner_flag(Shot& s) {
 Flow place_high_behind_goal(Shot& s) {
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0:
-        cam.set_counter(400);
-        cam.advance_step();
-        [[fallthrough]];
-    case 1: {
-        cam.set_scratch(static_cast<uint16_t>(s.goal.scoring_side()) == 0 ? 64.5f : -64.5f);
-        const float distance = static_cast<float>(cam.counter()) * 0x1.999998p-4f;   // a tenth of the counter
-        place_camera_toward(cam.address(), cam.scratch(), 50.0f, 0.0f, distance);
-        if (cam.counter() <= 150) return Flow::kPresent;
-        cam.set_counter(cam.signed_counter() - 1);
-        return Flow::kPresent;
-    }
-    default:
-        return Flow::kPresent;
+        case 0:
+            cam.set_counter(400);
+            cam.advance_step();
+            [[fallthrough]];
+        case 1: {
+            cam.set_scratch(static_cast<uint16_t>(s.goal.scoring_side()) == 0 ? 64.5f : -64.5f);
+            const float distance = static_cast<float>(cam.counter()) * 0x1.999998p-4f;   // a tenth of the counter
+            place_camera_toward(cam.address(), cam.scratch(), 50.0f, 0.0f, distance);
+            if (cam.counter() <= 150) return Flow::kPresent;
+            cam.set_counter(cam.signed_counter() - 1);
+            return Flow::kPresent;
+        }
+        default: return Flow::kPresent;
     }
 }
 
@@ -618,25 +622,24 @@ uint16_t heading_past_ball(const Shot& s) {
 Flow place_behind_play(Shot& s) {
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0: {
-        cam.set_y(1.0f);
-        const uint16_t heading = heading_past_ball(s);
-        const float lookX = cam.look_x();
-        cam.set_x(lookX - fsca_cosine(heading) * 6.0f);
-        const float lookZ = cam.look_z();
-        cam.set_z(lookZ - fsca_sine(heading) * 6.0f);
-        cam.advance_step();
-        [[fallthrough]];
-    }
-    case 1: {
-        const int32_t cursor = load<uint8_t>(kEventCursor);
-        const GoalEvent previous = s.goal.event(load<int8_t>(kEventCursor) == 0 ? cursor : cursor - 1);
-        if (previous.frame() + 10 != load<int32_t>(kReplayFrame)) return Flow::kPresent;
-        cam.step_back();
-        return Flow::kPresent;
-    }
-    default:
-        return Flow::kPresent;
+        case 0: {
+            cam.set_y(1.0f);
+            const uint16_t heading = heading_past_ball(s);
+            const float lookX = cam.look_x();
+            cam.set_x(lookX - fsca_cosine(heading) * 6.0f);
+            const float lookZ = cam.look_z();
+            cam.set_z(lookZ - fsca_sine(heading) * 6.0f);
+            cam.advance_step();
+            [[fallthrough]];
+        }
+        case 1: {
+            const int32_t cursor = load<uint8_t>(kEventCursor);
+            const GoalEvent previous = s.goal.event(load<int8_t>(kEventCursor) == 0 ? cursor : cursor - 1);
+            if (previous.frame() + 10 != load<int32_t>(kReplayFrame)) return Flow::kPresent;
+            cam.step_back();
+            return Flow::kPresent;
+        }
+        default: return Flow::kPresent;
     }
 }
 
@@ -653,90 +656,93 @@ Flow place_swing_with_effects(Shot& s) {
     const ReplayCamera& cam = s.camera;
     cam.set_byte_92(1);
     switch (cam.step()) {
-    case 0:
-        cam.set_counter(0);
-        cam.set_scratch(5.0f);
-        cam.set_y(0.5f);
-        cam.advance_step();
-        [[fallthrough]];
-    case 1:
-        cam.set_x(20.0f * fsca_cosine(cam.counter()) + 0.0f);
-        cam.set_z(fsca_sine(cam.counter()) * 10.0f);
-        if (cam.counter() < kQuarterTurn) {
-            cam.set_counter(cam.signed_counter() + kSwingStep);
+        case 0:
+            cam.set_counter(0);
+            cam.set_scratch(5.0f);
+            cam.set_y(0.5f);
+            cam.advance_step();
+            [[fallthrough]];
+        case 1:
+            cam.set_x(20.0f * fsca_cosine(cam.counter()) + 0.0f);
+            cam.set_z(fsca_sine(cam.counter()) * 10.0f);
+            if (cam.counter() < kQuarterTurn) {
+                cam.set_counter(cam.signed_counter() + kSwingStep);
+                return Flow::kPresent;
+            }
+            cam.set_counter(kQuarterTurn);
+            if (load<int16_t>(match_state(s.context) + 16) != kFinalWhistle) {
+                call_game(kPlaySoundA, kSound);
+                call_game(kHudSetDefaults, hud_record(s.context));
+                call_game(kHudSparkleRows);
+            }
+            cam.advance_step();
+            cam.set_counter(0);
+            return Flow::kPresent;
+        case 2: {
+            cam.set_x(0.0f);
+            cam.set_y(0.5f);
+            cam.set_z(10.0f);
+            // Now and then (7 per cent of frames, in match state 2 and not at the final whistle) one of the sounds again.
+            const float chance = call_game<float>(kRandUnit);
+            if (0x1.1eb85p-4f > chance && load<int16_t>(match_state(s.context) + 20) == 2 &&
+                load<int16_t>(match_state(s.context) + 16) != kFinalWhistle) {
+                const int32_t pick = static_cast<int32_t>(op_ftrc(call_game<float>(kRandUnit) * 3.0f));
+                call_game(kPlaySoundA, pick == 0 ? kSound : pick == 1 ? kSoundB : kSoundC);
+                call_game(kHudSetDefaults, hud_record(s.context));
+                call_game(kHudSparkleRows);
+                cam.set_counter(0);
+            }
+            const int32_t held = cam.signed_counter() + 1;
+            cam.set_counter(held);
+            if (static_cast<uint16_t>(held) < 3) return Flow::kPresent;
+            call_game(kHudClearFields, hud_record(s.context));
             return Flow::kPresent;
         }
-        cam.set_counter(kQuarterTurn);
-        if (load<int16_t>(match_state(s.context) + 16) != kFinalWhistle) {
-            call_game(kPlaySoundA, kSound);
-            call_game(kHudSetDefaults, hud_record(s.context));
-            call_game(kHudSparkleRows);
-        }
-        cam.advance_step();
-        cam.set_counter(0);
-        return Flow::kPresent;
-    case 2: {
-        cam.set_x(0.0f);
-        cam.set_y(0.5f);
-        cam.set_z(10.0f);
-        // Now and then (7 per cent of frames, in match state 2 and not at the final whistle) one of the sounds again.
-        const float chance = call_game<float>(kRandUnit);
-        if (0x1.1eb85p-4f > chance && load<int16_t>(match_state(s.context) + 20) == 2 &&
-            load<int16_t>(match_state(s.context) + 16) != kFinalWhistle) {
-            const int32_t pick = static_cast<int32_t>(op_ftrc(call_game<float>(kRandUnit) * 3.0f));
-            call_game(kPlaySoundA, pick == 0 ? kSound : pick == 1 ? kSoundB : kSoundC);
-            call_game(kHudSetDefaults, hud_record(s.context));
-            call_game(kHudSparkleRows);
+        case 3:
+            if (kRiseY > cam.y())
+                cam.set_y(cam.y() + 0x1.999998p-4f);
+            else
+                cam.set_y(kRiseY);
+            if (kRiseZ > cam.z())
+                cam.set_z(cam.z() + 0x1.999998p-4f);
+            else
+                cam.set_z(kRiseZ);
+            return Flow::kPresent;
+        case 4:
+            cam.set_x(0.0f);
+            cam.set_y(kRiseY);
+            cam.set_z(kRiseZ);
+            return Flow::kPresent;
+        case 9:
+            call_game(kHudClearFields, hud_record(s.context));
+            cam.set_scratch(3.0f);
+            if (load<int32_t>(kHudPassCount) != 0) return Flow::kPresent;
+            cam.set_step(10);
             cam.set_counter(0);
+            return Flow::kPresent;
+        case 10:
+        case 11: {
+            cam.set_counter(0);
+            const uint16_t heading = heading_past_ball(s);
+            const float lookX = cam.look_x();
+            const float targetX = lookX - fsca_cosine(heading) * 6.0f;
+            const float lookZ = cam.look_z();
+            const float targetZ = lookZ - fsca_sine(heading) * 6.0f;
+            if (cam.step() == 11) {
+                const float x = cam.x();
+                cam.set_x(0x1.999998p-4f * (targetX - x) + x);
+                cam.set_z(0x1.999998p-4f * (targetZ - cam.z()) + cam.z());
+            } else {
+                cam.set_x(targetX);
+                cam.set_z(targetZ);
+                cam.advance_step();
+            }
+            cam.set_y(cam.scratch());
+            if (!(cam.scratch() > 0x1.999998p-3f)) return Flow::kPresent;   // sinks to 0.2
+            cam.set_scratch(cam.scratch() - 0x1.0624dcp-10f);              // by 0.001 a frame
+            return Flow::kPresent;
         }
-        const int32_t held = cam.signed_counter() + 1;
-        cam.set_counter(held);
-        if (static_cast<uint16_t>(held) < 3) return Flow::kPresent;
-        call_game(kHudClearFields, hud_record(s.context));
-        return Flow::kPresent;
-    }
-    case 3:
-        if (kRiseY > cam.y()) cam.set_y(cam.y() + 0x1.999998p-4f);
-        else cam.set_y(kRiseY);
-        if (kRiseZ > cam.z()) cam.set_z(cam.z() + 0x1.999998p-4f);
-        else cam.set_z(kRiseZ);
-        return Flow::kPresent;
-    case 4:
-        cam.set_x(0.0f);
-        cam.set_y(kRiseY);
-        cam.set_z(kRiseZ);
-        return Flow::kPresent;
-    case 9:
-        call_game(kHudClearFields, hud_record(s.context));
-        cam.set_scratch(3.0f);
-        if (load<int32_t>(kHudPassCount) != 0) return Flow::kPresent;
-        cam.set_step(10);
-        cam.set_counter(0);
-        return Flow::kPresent;
-    case 10:
-    case 11: {
-        cam.set_counter(0);
-        const uint16_t heading = heading_past_ball(s);
-        const float lookX = cam.look_x();
-        const float targetX = lookX - fsca_cosine(heading) * 6.0f;
-        const float lookZ = cam.look_z();
-        const float targetZ = lookZ - fsca_sine(heading) * 6.0f;
-        if (cam.step() == 11) {
-            const float x = cam.x();
-            cam.set_x(0x1.999998p-4f * (targetX - x) + x);
-            cam.set_z(0x1.999998p-4f * (targetZ - cam.z()) + cam.z());
-        } else {
-            cam.set_x(targetX);
-            cam.set_z(targetZ);
-            cam.advance_step();
-        }
-        cam.set_y(cam.scratch());
-        if (!(cam.scratch() > 0x1.999998p-3f)) return Flow::kPresent;   // sinks to 0.2
-        cam.set_scratch(cam.scratch() - 0x1.0624dcp-10f);              // by 0.001 a frame
-        return Flow::kPresent;
-    }
-    default:
-        return Flow::kPresent;
+        default: return Flow::kPresent;
     }
 }
 
@@ -752,24 +758,23 @@ Flow place_touchline_level(Shot& s) {
     constexpr int16_t kMatchState8 = 8;
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0: {
-        const float ballX = ball_x(s.context);
-        cam.set_saved_x(ballX);
-        cam.set_x(ballX);
-        cam.set_y(1.0f);
-        cam.set_z(ball_z(s.context) > 0.0f ? kStart : -kStart);
-        if (load<int16_t>(match_state(s.context) + 4) != kMatchState8) call_game(kPlaySoundB, 118);
-        cam.advance_step();
-        [[fallthrough]];
-    }
-    case 1:
-        cam.set_x(ball_x(s.context));
-        if (cam.z() > kNear) cam.set_z(cam.z() - kEase);
-        if (!(-kNear > cam.z())) return Flow::kPresent;
-        cam.set_z(cam.z() + kEase);
-        return Flow::kPresent;
-    default:
-        return Flow::kPresent;
+        case 0: {
+            const float ballX = ball_x(s.context);
+            cam.set_saved_x(ballX);
+            cam.set_x(ballX);
+            cam.set_y(1.0f);
+            cam.set_z(ball_z(s.context) > 0.0f ? kStart : -kStart);
+            if (load<int16_t>(match_state(s.context) + 4) != kMatchState8) call_game(kPlaySoundB, 118);
+            cam.advance_step();
+            [[fallthrough]];
+        }
+        case 1:
+            cam.set_x(ball_x(s.context));
+            if (cam.z() > kNear) cam.set_z(cam.z() - kEase);
+            if (!(-kNear > cam.z())) return Flow::kPresent;
+            cam.set_z(cam.z() + kEase);
+            return Flow::kPresent;
+        default: return Flow::kPresent;
     }
 }
 
@@ -800,20 +805,19 @@ Flow place_main_stand_with_sound(Shot& s) {
 Flow place_stand_descent(Shot& s) {
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0:
-        cam.set_saved_z(49.0f);
-        cam.set_saved_y(30.0f);
-        cam.advance_step();
-        [[fallthrough]];
-    case 1:
-        place_camera_toward(cam.address(), 0.0f, cam.saved_y(), cam.saved_z(), 20.0f);
-        cam.set_saved_z(cam.saved_z() - 0x1.dddddcp-5f);   // 0.0583
-        cam.set_saved_y(cam.saved_y() + 0x1.86186p-7f);    // 0.0119
-        if (!(0.5f > cam.y())) return Flow::kPresent;
-        cam.set_y(0.5f);
-        return Flow::kPresent;
-    default:
-        return Flow::kPresent;
+        case 0:
+            cam.set_saved_z(49.0f);
+            cam.set_saved_y(30.0f);
+            cam.advance_step();
+            [[fallthrough]];
+        case 1:
+            place_camera_toward(cam.address(), 0.0f, cam.saved_y(), cam.saved_z(), 20.0f);
+            cam.set_saved_z(cam.saved_z() - 0x1.dddddcp-5f);   // 0.0583
+            cam.set_saved_y(cam.saved_y() + 0x1.86186p-7f);    // 0.0119
+            if (!(0.5f > cam.y())) return Flow::kPresent;
+            cam.set_y(0.5f);
+            return Flow::kPresent;
+        default: return Flow::kPresent;
     }
 }
 
@@ -822,23 +826,22 @@ Flow place_stand_descent(Shot& s) {
 Flow place_corner_high(Shot& s) {
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0:
-        cam.set_counter(3400);
-        cam.set_list_cursor(0);
-        cam.advance_step();
-        [[fallthrough]];
-    case 1: {
-        float x = 52.5f;
-        if (static_cast<uint16_t>(s.goal.scoring_side()) == 0) x = -x;
-        place_camera_toward(cam.address(), x, 20.0f, 34.0f, static_cast<float>(cam.counter()) * 0x1.47ae14p-7f);
-        if (-17.0f > cam.z()) cam.set_z(-17.0f);
-        if (cam.z() > 17.0f) cam.set_z(17.0f);
-        if (cam.counter() <= 1000) return Flow::kPresent;
-        cam.set_counter(cam.signed_counter() - 3);
-        return Flow::kPresent;
-    }
-    default:
-        return Flow::kPresent;
+        case 0:
+            cam.set_counter(3400);
+            cam.set_list_cursor(0);
+            cam.advance_step();
+            [[fallthrough]];
+        case 1: {
+            float x = 52.5f;
+            if (static_cast<uint16_t>(s.goal.scoring_side()) == 0) x = -x;
+            place_camera_toward(cam.address(), x, 20.0f, 34.0f, static_cast<float>(cam.counter()) * 0x1.47ae14p-7f);
+            if (-17.0f > cam.z()) cam.set_z(-17.0f);
+            if (cam.z() > 17.0f) cam.set_z(17.0f);
+            if (cam.counter() <= 1000) return Flow::kPresent;
+            cam.set_counter(cam.signed_counter() - 3);
+            return Flow::kPresent;
+        }
+        default: return Flow::kPresent;
     }
 }
 
@@ -859,39 +862,41 @@ Flow place_ahead_of_ball(Shot& s) {
     if (blend < 0) blend += 3;
     read_replay_ball(blend >> 2);
     const float targetZ = load<float>(kReplayBallZ) + -3.0f;
-    const float targetX = s.goal.scoring_side() == 1 ? load<float>(kReplayBallX) + -3.0f
-                                                     : load<float>(kReplayBallX) + 3.0f;
+    const float targetX =
+        s.goal.scoring_side() == 1 ? load<float>(kReplayBallX) + -3.0f : load<float>(kReplayBallX) + 3.0f;
     const float targetY = 3.0f;
     using gfx::vector_unit::Vec4;
     const Vec4 offset{targetX - cam.look_x(), targetY - cam.look_y(), targetZ - cam.look_z(), 0.0f};
     cam.set_scratch(std::sqrt(gfx::vector_unit::dot(offset, offset)));
     switch (cam.step()) {
-    case 0:
-        if (10.0f > cam.scratch()) cam.advance_step();
-        cam.set_x(targetX);
-        cam.set_saved_x(targetX);
-        cam.set_y(targetY);
-        cam.set_saved_y(targetY);
-        cam.set_z(targetZ);
-        cam.set_saved_z(targetZ);
-        return Flow::kPresent;
-    case 1: {
-        if (cam.scratch() > 20.0f) {
-            cam.advance_step();
+        case 0:
+            if (10.0f > cam.scratch()) cam.advance_step();
+            cam.set_x(targetX);
+            cam.set_saved_x(targetX);
+            cam.set_y(targetY);
+            cam.set_saved_y(targetY);
+            cam.set_z(targetZ);
+            cam.set_saved_z(targetZ);
+            return Flow::kPresent;
+        case 1: {
+            if (cam.scratch() > 20.0f) {
+                cam.advance_step();
+                return Flow::kPresent;
+            }
+            if (cam.scratch() > 10.0f)
+                cam.set_scratch(10.0f / cam.scratch());
+            else if (5.0f > cam.scratch())
+                cam.set_scratch(5.0f / cam.scratch());
+            else
+                cam.set_scratch(1.0f);
+            // 0.9 of the position plus 0.1 of the point `scratch` of the way from the look-at point to the target.
+            constexpr float kKeep = 0x1.ccccccp-1f, kTake = 0x1.999998p-4f;
+            cam.set_x(kKeep * cam.x() + (cam.look_x() - (cam.look_x() - targetX) * cam.scratch()) * kTake);
+            cam.set_y(kKeep * cam.y() + (cam.look_y() - (cam.look_y() - targetY) * cam.scratch()) * kTake);
+            cam.set_z(kKeep * cam.z() + (cam.look_z() - (cam.look_z() - targetZ) * cam.scratch()) * kTake);
             return Flow::kPresent;
         }
-        if (cam.scratch() > 10.0f) cam.set_scratch(10.0f / cam.scratch());
-        else if (5.0f > cam.scratch()) cam.set_scratch(5.0f / cam.scratch());
-        else cam.set_scratch(1.0f);
-        // 0.9 of the position plus 0.1 of the point `scratch` of the way from the look-at point to the target.
-        constexpr float kKeep = 0x1.ccccccp-1f, kTake = 0x1.999998p-4f;
-        cam.set_x(kKeep * cam.x() + (cam.look_x() - (cam.look_x() - targetX) * cam.scratch()) * kTake);
-        cam.set_y(kKeep * cam.y() + (cam.look_y() - (cam.look_y() - targetY) * cam.scratch()) * kTake);
-        cam.set_z(kKeep * cam.z() + (cam.look_z() - (cam.look_z() - targetZ) * cam.scratch()) * kTake);
-        return Flow::kPresent;
-    }
-    default:
-        return Flow::kPresent;
+        default: return Flow::kPresent;
     }
 }
 
@@ -902,7 +907,7 @@ Flow place_by_anchor_player(Shot& s) {
     constexpr float kRadius = 0x1.028f5cp+1f;     // 2.02
     const ReplayCamera& cam = s.camera;
     const uint32_t team = static_cast<uint16_t>(s.goal.scoring_side()) == 0 ? load<uint32_t>(s.context + kTeams + 4)
-                                                                             : load<uint32_t>(s.context + kTeams);
+                                                                            : load<uint32_t>(s.context + kTeams);
     const uint32_t keeper = player_record(s.context, load<uint32_t>(team + kTeamAnchorPlayer));
     const float keeperX = load<float>(keeper + kPlayerX), keeperZ = load<float>(keeper + kPlayerZ);
     const float dx = cam.look_x() - keeperX, dz = cam.look_z() - keeperZ;
@@ -915,16 +920,20 @@ Flow place_by_anchor_player(Shot& s) {
     if (load<int32_t>(kReplayFrame) + 30 >= secondLast.frame()) return Flow::kPresent;
     cam.set_scratch(static_cast<float>(secondLast.frame() - load<int32_t>(kReplayFrame) - 30) * 0x1.999998p-4f);
     read_replay_ball(s.goal.start());
-    if (static_cast<uint16_t>(s.goal.scoring_side()) == 0) cam.set_z(cam.z() - cam.scratch());
-    else cam.set_z(cam.z() + cam.scratch());
+    if (static_cast<uint16_t>(s.goal.scoring_side()) == 0)
+        cam.set_z(cam.z() - cam.scratch());
+    else
+        cam.set_z(cam.z() + cam.scratch());
     // How far across the camera is from him: the original negates only his z in the negative case
     // (-keeper - camera rather than camera - keeper), an unparenthesised negation kept as it is.
     const float across = 0.0f > load<float>(keeper + kPlayerZ) - cam.z() ? -load<float>(keeper + kPlayerZ) - cam.z()
-                                                                          : load<float>(keeper + kPlayerZ) - cam.z();
+                                                                         : load<float>(keeper + kPlayerZ) - cam.z();
     if (0.0f > -across + kRadius) {
         read_replay_ball(secondLast.frame());
-        if (load<float>(kReplayBallX) > 0.0f) cam.set_x(cam.x() - cam.scratch());
-        else cam.set_x(cam.x() + cam.scratch());
+        if (load<float>(kReplayBallX) > 0.0f)
+            cam.set_x(cam.x() - cam.scratch());
+        else
+            cam.set_x(cam.x() + cam.scratch());
     }
     cam.set_scratch(cam.scratch() * 0x1.999998p-4f);
     cam.set_y(cam.y() + cam.scratch());
@@ -998,41 +1007,46 @@ Flow place_ball_drift(Shot& s) {
     constexpr float kAcrossLimit = 0x1.233332p+3f;   // 9.1
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0:
-        cam.set_y(ball_y(s.context));
-        cam.set_z(ball_z(s.context));
-        if (0.0f > ball_x(s.context)) cam.set_x(ball_x(s.context) + 0.5f);
-        else cam.set_x(ball_x(s.context) + -0.5f);
-        cam.set_counter(0);
-        if (26.25f > std::fabs(ball_x(s.context))) {
-            cam.set_step(ball_z(s.context) > 0.0f ? 3 : 5);
+        case 0:
+            cam.set_y(ball_y(s.context));
+            cam.set_z(ball_z(s.context));
+            if (0.0f > ball_x(s.context))
+                cam.set_x(ball_x(s.context) + 0.5f);
+            else
+                cam.set_x(ball_x(s.context) + -0.5f);
+            cam.set_counter(0);
+            if (26.25f > std::fabs(ball_x(s.context))) {
+                cam.set_step(ball_z(s.context) > 0.0f ? 3 : 5);
+                return Flow::kPresent;
+            }
+            cam.advance_step();
             return Flow::kPresent;
-        }
-        cam.advance_step();
-        return Flow::kPresent;
-    case 3:
-    case 4:
-        drift_from_goal(s, 0x1.999998p-4f);
-        if (!(cam.z() > -kAcrossLimit)) return Flow::kPresent;
-        cam.set_z(cam.z() - 0.25f);
-        return Flow::kPresent;
-    case 5:
-    case 6:
-        drift_from_goal(s, 0x1.999998p-4f);
-        if (!(kAcrossLimit > cam.z())) return Flow::kPresent;
-        cam.set_z(cam.z() + 0.25f);
-        return Flow::kPresent;
-    case 1:
-    case 2:
-        if (0.5f > cam.y()) cam.set_y(cam.y() + 0x1.47ae14p-6f);                 // 0.02
-        else if (cam.y() > 0x1.333332p-1f) cam.set_y(cam.y() - 0x1.47ae14p-6f);   // above 0.6
-        drift_from_goal(s, 0.5f);
-        if (cam.counter() == 30) cam.set_step(2);
-        else cam.set_counter(cam.signed_counter() + 1);
-        cam.set_z(0x1.999998p-5f * ball_z(s.context) + cam.z() * 0x1.e66666p-1f);   // 0.05 / 0.95
-        return Flow::kPresent;
-    default:
-        return Flow::kPresent;
+        case 3:
+        case 4:
+            drift_from_goal(s, 0x1.999998p-4f);
+            if (!(cam.z() > -kAcrossLimit)) return Flow::kPresent;
+            cam.set_z(cam.z() - 0.25f);
+            return Flow::kPresent;
+        case 5:
+        case 6:
+            drift_from_goal(s, 0x1.999998p-4f);
+            if (!(kAcrossLimit > cam.z())) return Flow::kPresent;
+            cam.set_z(cam.z() + 0.25f);
+            return Flow::kPresent;
+        case 1:
+        case 2:
+            if (0.5f > cam.y())
+                cam.set_y(cam.y() + 0x1.47ae14p-6f);                 // 0.02
+            else if (cam.y() > 0x1.333332p-1f)
+                cam.set_y(cam.y() - 0x1.47ae14p-6f);   // above 0.6
+            drift_from_goal(s, 0.5f);
+            if (cam.counter() == 30)
+                cam.set_step(2);
+            else
+                cam.set_counter(cam.signed_counter() + 1);
+            cam.set_z(0x1.999998p-5f * ball_z(s.context) + cam.z() * 0x1.e66666p-1f);   // 0.05 / 0.95
+            return Flow::kPresent;
+        default: return Flow::kPresent;
     }
 }
 
@@ -1053,57 +1067,58 @@ Flow place_ball_apex(Shot& s) {
     constexpr int32_t kFirstFrame = 16;
     const ReplayCamera& cam = s.camera;
     switch (cam.step()) {
-    case 0: {
-        cam.set_z(0.0f);
-        cam.set_x(0.0f);
-        cam.set_y(0.0f);
-        for (int32_t frame = kFirstFrame; frame < s.goal.length(); ++frame) {
-            read_replay_ball(frame);
-            if (!(load<float>(kReplayBallY) > cam.y())) continue;
-            cam.set_x(load<float>(kReplayBallX));
-            cam.set_y(load<float>(kReplayBallY));
-            cam.set_z(load<float>(kReplayBallZ));
+        case 0: {
+            cam.set_z(0.0f);
+            cam.set_x(0.0f);
+            cam.set_y(0.0f);
+            for (int32_t frame = kFirstFrame; frame < s.goal.length(); ++frame) {
+                read_replay_ball(frame);
+                if (!(load<float>(kReplayBallY) > cam.y())) continue;
+                cam.set_x(load<float>(kReplayBallX));
+                cam.set_y(load<float>(kReplayBallY));
+                cam.set_z(load<float>(kReplayBallZ));
+            }
+            // The direction comes back in three frame words (side, up, forward), the last through a stack argument.
+            const uint32_t hud = hud_record(s.context);
+            const int32_t yaw = load<int16_t>(hud + 6);
+            int32_t pitch = load<uint16_t>(hud + 8);
+            if (pitch < 0) pitch += 3;   // the original's rounding of a negative quotient; the halfword never is
+            pitch >>= 2;
+            const uint32_t side = s.frame[120], up = s.frame[116], forward = s.frame[112];
+            {
+                const PushedWords forwardArgument{forward};
+                call_game(kAnglesToDirection, pitch, yaw, side, up);
+            }
+            const float back = (cam.y() + -1.0f) / load<float>(up);
+            const float x = cam.x() - load<float>(side) * back;
+            cam.set_x(x);
+            cam.set_saved_x(x);
+            const float y = cam.y() - load<float>(up) * back;
+            cam.set_y(y);
+            cam.set_saved_y(y);
+            const float z = cam.z() - load<float>(forward) * back;
+            cam.set_z(z);
+            cam.set_saved_z(z);
+            cam.set_x(clamp_ordered(cam.x(), -kGoalEndX, kGoalEndX));
+            cam.advance_step();
+            return Flow::kPresent;
         }
-        // The direction comes back in three frame words (side, up, forward), the last through a stack argument.
-        const uint32_t hud = hud_record(s.context);
-        const int32_t yaw = load<int16_t>(hud + 6);
-        int32_t pitch = load<uint16_t>(hud + 8);
-        if (pitch < 0) pitch += 3;   // the original's rounding of a negative quotient; the halfword never is
-        pitch >>= 2;
-        const uint32_t side = s.frame[120], up = s.frame[116], forward = s.frame[112];
-        {
-            const PushedWords forwardArgument{forward};
-            call_game(kAnglesToDirection, pitch, yaw, side, up);
+        case 1: {
+            constexpr float kAcrossLimit = 0x1.233332p+3f, kAcross = 0x1.47ae14p-4f;   // 9.1, 0.08
+            if (cam.z() > kAcrossLimit)
+                cam.set_z(cam.z() - kAcross);
+            else if (-kAcrossLimit > cam.z())
+                cam.set_z(cam.z() + kAcross);
+            if (cam.x() > 0.0f) {
+                if (!(41.5f > cam.x())) return Flow::kPresent;
+                cam.set_x(cam.x() + 0x1.999998p-4f);
+            } else {
+                if (!(cam.x() > -41.5f)) return Flow::kPresent;
+                cam.set_x(cam.x() - 0x1.999998p-4f);
+            }
+            return Flow::kPresent;
         }
-        const float back = (cam.y() + -1.0f) / load<float>(up);
-        const float x = cam.x() - load<float>(side) * back;
-        cam.set_x(x);
-        cam.set_saved_x(x);
-        const float y = cam.y() - load<float>(up) * back;
-        cam.set_y(y);
-        cam.set_saved_y(y);
-        const float z = cam.z() - load<float>(forward) * back;
-        cam.set_z(z);
-        cam.set_saved_z(z);
-        cam.set_x(clamp_ordered(cam.x(), -kGoalEndX, kGoalEndX));
-        cam.advance_step();
-        return Flow::kPresent;
-    }
-    case 1: {
-        constexpr float kAcrossLimit = 0x1.233332p+3f, kAcross = 0x1.47ae14p-4f;   // 9.1, 0.08
-        if (cam.z() > kAcrossLimit) cam.set_z(cam.z() - kAcross);
-        else if (-kAcrossLimit > cam.z()) cam.set_z(cam.z() + kAcross);
-        if (cam.x() > 0.0f) {
-            if (!(41.5f > cam.x())) return Flow::kPresent;
-            cam.set_x(cam.x() + 0x1.999998p-4f);
-        } else {
-            if (!(cam.x() > -41.5f)) return Flow::kPresent;
-            cam.set_x(cam.x() - 0x1.999998p-4f);
-        }
-        return Flow::kPresent;
-    }
-    default:
-        return Flow::kPresent;
+        default: return Flow::kPresent;
     }
 }
 

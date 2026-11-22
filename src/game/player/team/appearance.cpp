@@ -81,7 +81,7 @@ void refresh_team_appearance(ContextPointer context) {
     constexpr float kTurnLow = 170.0f;
     constexpr float kTurnHigh = 180.0f;
     constexpr float kTurnScale = 0x1.999998p-4f;  // game value 0.099999994 (0x3DCCCCCC)
-    constexpr uint32_t kHighWeight = 8;           // triple set to 1 by the reset
+    constexpr uint32_t kHighWeight = 8;  // triple set to 1 by the reset
 
     const uint8_t teamIndex = load<uint8_t>(load<uint32_t>(context.address + kContextTeam) + kTeamIndex);
     if (teamIndex == kNoTeam) return;
@@ -117,8 +117,10 @@ void refresh_team_appearance(ContextPointer context) {
                 }
             }
         }
-        if (k == 0) player = team_player(context, first + kSwapPlayers[1]);
-        else if (k == 1) player = team_player(context, first + kSwapPlayers[2]);
+        if (k == 0)
+            player = team_player(context, first + kSwapPlayers[1]);
+        else if (k == 1)
+            player = team_player(context, first + kSwapPlayers[2]);
     }
 
     const uint32_t leader = team_player(context, first);

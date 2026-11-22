@@ -66,9 +66,9 @@ void draw_team(uint32_t matchRecord, uint32_t otherCell) {
     const int32_t otherCode = team_code(otherCell);
     const PushedWords pushed{target, static_cast<uint32_t>(otherCode)};
     const int32_t roll = call_game<int32_t>(kRandNext);
-    const int32_t drawn = game_mod(static_cast<int32_t>(static_cast<uint32_t>(otherCode) +
-                                                        static_cast<uint32_t>(game_mod(roll, kDrawSpan))),
-                                   kTeamCount);
+    const int32_t drawn = game_mod(
+        static_cast<int32_t>(static_cast<uint32_t>(otherCode) + static_cast<uint32_t>(game_mod(roll, kDrawSpan))),
+        kTeamCount);
     store<uint8_t>(target, static_cast<uint8_t>(drawn));
 }
 

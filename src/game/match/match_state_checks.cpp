@@ -16,7 +16,7 @@ namespace {
 
 // Offsets of the controller's pointers used here.
 constexpr uint32_t kWorldPointer = 4;       // object with the ball and the world state
-constexpr uint32_t kWorldMarker = 14752;    // word of the world object, -2 when unset, 0xFE in its low byte when idle
+constexpr uint32_t kWorldMarker = 14752;  // word of the world object, -2 when unset, 0xFE in its low byte when idle
 
 }  // namespace
 
@@ -146,7 +146,6 @@ void counter_reset_check(ContextPointer context) {
     store<uint32_t>(state + kCounter, 0);
 }
 
-
 // match_late_lead_check: a late-match check on the side not in possession (the other
 // of the match record's current slot). When scoring is not clear
 // (goal_is_clear_to_score is not 1), the record's mode byte is 0, the match
@@ -161,19 +160,19 @@ void counter_reset_check(ContextPointer context) {
 // 0C2C0248 (per side) and 0C2C0244 are set under further conditions. What
 // the event means in the game is not established.
 void late_lead_check(ContextPointer context) {
-    constexpr uint32_t kClearToScore = 0x0C0ACD7C;     // goal_is_clear_to_score() -> 1 when clear
-    constexpr uint32_t kPickEntry = 0x0C113164;        // match_phase_stat_code() -> u8 index
-    constexpr uint32_t kSideFlags = 0x0C2C023C;        // s32 per side
-    constexpr uint32_t kEntryTable = 0x0C17B620;       // s32 per index
+    constexpr uint32_t kClearToScore = 0x0C0ACD7C;  // goal_is_clear_to_score() -> 1 when clear
+    constexpr uint32_t kPickEntry = 0x0C113164;  // match_phase_stat_code() -> u8 index
+    constexpr uint32_t kSideFlags = 0x0C2C023C;  // s32 per side
+    constexpr uint32_t kEntryTable = 0x0C17B620;  // s32 per index
     constexpr uint32_t kEvent = 0x0C2E4720, kEventTimer = 0x0C2E4724, kPreviousEvent = 0x0C2E472C;
-    constexpr uint32_t kSideMarks = 0x0C2C0248;        // s32 per side
-    constexpr uint32_t kLateMark = 0x0C2C0244;         // s32
-    constexpr uint32_t kClock = 48;                    // s32 in the match state
-    constexpr uint32_t kTeamCount = 912;               // s32 in a team record
-    constexpr uint32_t kTeamLeadPlayer = 20;           // s32 player index in a team record
-    constexpr uint32_t kRecordSideWords = 16;          // s32 per side in the match record
-    constexpr uint32_t kPlayerSideRecord = 0xD00;      // u32 in a player record: its team-side record
-    constexpr uint32_t kSideFlagOffset = 15;           // s8 in a player's team-side record
+    constexpr uint32_t kSideMarks = 0x0C2C0248;  // s32 per side
+    constexpr uint32_t kLateMark = 0x0C2C0244;  // s32
+    constexpr uint32_t kClock = 48;  // s32 in the match state
+    constexpr uint32_t kTeamCount = 912;  // s32 in a team record
+    constexpr uint32_t kTeamLeadPlayer = 20;  // s32 player index in a team record
+    constexpr uint32_t kRecordSideWords = 16;  // s32 per side in the match record
+    constexpr uint32_t kPlayerSideRecord = 0xD00;  // u32 in a player record: its team-side record
+    constexpr uint32_t kSideFlagOffset = 15;  // s8 in a player's team-side record
     constexpr int8_t kSlotStateWanted = 37;
     constexpr int32_t kClockStart = 900, kClockLate = 1800;
     constexpr float kPercent = 100.0f;
@@ -181,8 +180,8 @@ void late_lead_check(ContextPointer context) {
     constexpr int32_t kShareWeight = 120, kLeadWeight = 600, kLeadCap = 3;
     constexpr int32_t kEventCode = 19, kEventFrames = 30, kSideWordStep = 5;
 
-    game::SavedMacl macl;    // pushed on entry, popped on exit
-    GuestFrame frame(36);    // r9..r13, pr, macl and two local words
+    game::SavedMacl macl;  // pushed on entry, popped on exit
+    GuestFrame frame(36);  // r9..r13, pr, macl and two local words
     const MatchContext match(context);
     const int8_t current = MatchRecord(context).current_slot();
     const int8_t other = static_cast<int8_t>(1 - current);
@@ -202,7 +201,7 @@ void late_lead_check(ContextPointer context) {
     const int32_t lead = static_cast<int32_t>(record.slot(static_cast<uint32_t>(current)).counter()) -
                          static_cast<int32_t>(record.slot(static_cast<uint32_t>(other)).counter());
     const uint8_t entry = static_cast<uint8_t>(call_game<uint32_t>(kPickEntry));
-    const int32_t half_entry = load<int32_t>(kEntryTable + 4 * entry) / 2;    // the original rounds toward zero
+    const int32_t half_entry = load<int32_t>(kEntryTable + 4 * entry) / 2;  // the original rounds toward zero
     const int32_t capped_lead = lead >= 0 ? (lead > kLeadCap ? kLeadCap : lead) : 0;
     const uint32_t threshold = static_cast<uint32_t>(half_entry) +
                                static_cast<uint32_t>(load<int32_t>(frame[4])) * kShareWeight +
@@ -224,7 +223,6 @@ void late_lead_check(ContextPointer context) {
     if (lead >= kLeadCap || !(load<int32_t>(match.match_state() + kClock) >= kClockLate)) store<int32_t>(kLateMark, 1);
 }
 
-
 // match_update_side_balances: per-frame update of the match record's two per-side words at
 // +16 (a balance) and +24 (a step 0..5), each side seen against the other.
 // For each side whose opponent's team word +120 is set: while the opponent's
@@ -239,21 +237,21 @@ void late_lead_check(ContextPointer context) {
 // compared as the original does, unsigned on sign-extended counters - and
 // the clock is under 1200) or by the scorer's goals.
 void update_side_balances(ContextPointer context) {
-    constexpr uint32_t kPickEntry = 0x0C113164;     // match_phase_stat_code() -> u8 index
-    constexpr uint32_t kEntryTable = 0x0C17B620;    // s32 per index
-    constexpr uint32_t kLimitRows = 0x0C1353E8;     // s32 limits per step, one row per index
+    constexpr uint32_t kPickEntry = 0x0C113164;  // match_phase_stat_code() -> u8 index
+    constexpr uint32_t kEntryTable = 0x0C17B620;  // s32 per index
+    constexpr uint32_t kLimitRows = 0x0C1353E8;  // s32 limits per step, one row per index
     constexpr uint32_t kLimitRowSize = 76;
-    constexpr uint32_t kWorldGoalSide = 14752;      // world record (controller +4)
-    constexpr uint32_t kTeamActive = 120;           // s32 in a team record
-    constexpr uint32_t kBalance = 16, kStep = 24;   // s32 per side in the match record
-    constexpr uint32_t kGoals = 14;                 // u8 in a slot record (its counter)
-    constexpr uint32_t kClock = 48;                 // s32 in the match state
+    constexpr uint32_t kWorldGoalSide = 14752;  // world record (controller +4)
+    constexpr uint32_t kTeamActive = 120;  // s32 in a team record
+    constexpr uint32_t kBalance = 16, kStep = 24;  // s32 per side in the match record
+    constexpr uint32_t kGoals = 14;  // u8 in a slot record (its counter)
+    constexpr uint32_t kClock = 48;  // s32 in the match state
     constexpr int32_t kLastStep = 5, kWindow = -600, kLeadBonus = 6, kLeadClock = 1200;
     constexpr int8_t kNoGoal = -2;
     constexpr uint32_t kSides = 2;
 
-    game::SavedMacl macl;    // pushed on entry, popped on exit
-    GuestFrame frame(36);    // r8..r13, pr, macl and one local word
+    game::SavedMacl macl;  // pushed on entry, popped on exit
+    GuestFrame frame(36);  // r8..r13, pr, macl and one local word
     const MatchContext match(context);
     const auto record = [&]() { return load<uint32_t>(context.address + 12); };
     const auto clock = [&]() { return load<int32_t>(match.match_state() + kClock); };
@@ -287,7 +285,7 @@ void update_side_balances(ContextPointer context) {
             const int32_t lead = static_cast<int32_t>(goals(side)) - static_cast<int32_t>(goals(other));
             const uint32_t weight = load<uint32_t>(record() + kStep + 4 * other) + 1;
             const int32_t weighted = static_cast<int32_t>(static_cast<uint32_t>(lead) * weight);
-            add_to(record() + kBalance + 4 * other, static_cast<uint32_t>(weighted / 2));    // rounds toward zero
+            add_to(record() + kBalance + 4 * other, static_cast<uint32_t>(weighted / 2));  // rounds toward zero
             if (!(load<int32_t>(record() + kStep + 4 * other) >= kLastStep)) add_to(record() + kStep + 4 * other, 1);
         }
 
@@ -322,11 +320,11 @@ void update_side_balances(ContextPointer context) {
 //   player_keep_current_target and then player_check_no_blocking_holder must hold.
 // Every other outcome falls back to: yes when the word 0C2E4728 is 10 and the event word is 3, 4, 5 or 6.
 int32_t check_play_situation(ContextPointer context) {
-    constexpr uint32_t kNoBlockingHolder = 0x0C0C8014;    // player_check_no_blocking_holder() -> 1
-    constexpr uint32_t kKeepTarget = 0x0C0C8084;          // player_keep_current_target() -> 1
-    constexpr uint32_t kEvent = 0x0C2E4720;               // u32
-    constexpr uint32_t kEventGate = 0x0C2E4728;           // u32
-    constexpr uint32_t kCountdown = 0x0C2E46BC;           // s16
+    constexpr uint32_t kNoBlockingHolder = 0x0C0C8014;  // player_check_no_blocking_holder() -> 1
+    constexpr uint32_t kKeepTarget = 0x0C0C8084;  // player_keep_current_target() -> 1
+    constexpr uint32_t kEvent = 0x0C2E4720;  // u32
+    constexpr uint32_t kEventGate = 0x0C2E4728;  // u32
+    constexpr uint32_t kCountdown = 0x0C2E46BC;  // s16
     constexpr uint32_t kRecord08 = 0x08, kRecord10 = 0x10, kRecord18 = 0x18;
     constexpr uint32_t kPlayerIndex = 0x50, kWord48 = 0x48, kWord98 = 0x98;
     constexpr uint32_t kRecord10Word0 = 0x00, kRecord10Word18 = 0x18, kRecord18Byte = 0x0A;
@@ -337,7 +335,7 @@ int32_t check_play_situation(ContextPointer context) {
     constexpr int32_t kEventBlocked = 10, kRecord10Blocked = 1, kNone = -2, kMatchModeChecked = 2;
     constexpr int32_t kWorldCountMinimum = 10, kWord48Limit = 300, kGateOpen = 10;
     constexpr float kLinkedFloatLimit = 3.0f, kLeadLimit = 26.25f;
-    constexpr float kSlowBall = 0x1.638e36p+1f;          // 2.7777774 (0x4031C71B)
+    constexpr float kSlowBall = 0x1.638e36p+1f;  // 2.7777774 (0x4031C71B)
     // Saved fr15, pr and 24 bytes of locals.
     GuestFrame frame(32);
     const MatchContext controller(context);

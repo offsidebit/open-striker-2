@@ -158,9 +158,9 @@ void draw_entrant_marks(uint32_t record, uint32_t context, int32_t item, int32_t
                 draw_unit(sprite_at(marks, kMarkCpuOffset), kCpuMarkX, y);
                 continue;
             }
-            const bool second = (game_state(context) == kGameState7 ||
-                                 load<int8_t>(load<uint32_t>(kModeRecordPointer) + 2) == 1) &&
-                                load<int8_t>(load<uint32_t>(context + kContextMatch) + kMatchSide) == 1;
+            const bool second =
+                (game_state(context) == kGameState7 || load<int8_t>(load<uint32_t>(kModeRecordPointer) + 2) == 1) &&
+                load<int8_t>(load<uint32_t>(context + kContextMatch) + kMatchSide) == 1;
             draw_unit(sprite_at(marks, entry + (second ? 2 : 0)), kMarkX, y);
             continue;
         }
@@ -225,8 +225,8 @@ void draw_group_arrows(uint32_t record, uint32_t context) {
 void update_flag(uint32_t record, int32_t shownTeam) {
     if (byte_at(record, kShownTeam) == shownTeam) return;
     if (byte_at(record, kShownTeam) != kNoTeam) {
-        const uint32_t previous = static_cast<uint32_t>(static_cast<int32_t>(
-            load<int8_t>(kTeamFlags + static_cast<uint32_t>(byte_at(record, kShownTeam)))));
+        const uint32_t previous = static_cast<uint32_t>(
+            static_cast<int32_t>(load<int8_t>(kTeamFlags + static_cast<uint32_t>(byte_at(record, kShownTeam)))));
         call_game<void>(kGroupReleaseEntry, kFlagGroup, previous);
     }
     store<int8_t>(record + kShownTeam, static_cast<int8_t>(shownTeam));
@@ -346,9 +346,8 @@ bool draw_grid(uint32_t record, uint32_t context) {
     if (!(byte_at(record, kChooser) >= byte_at(record, kFirstRandom))) return false;
     draw_unit(21663, 244.0f, 328.0f);
     draw_unit(21665, 340.0f, 328.0f);
-    const int32_t left = byte_at(record, kState) >= kConfirmYes
-                             ? 0
-                             : byte_at(record, kEntrants) - byte_at(record, kChooser);
+    const int32_t left =
+        byte_at(record, kState) >= kConfirmYes ? 0 : byte_at(record, kEntrants) - byte_at(record, kChooser);
     call_game<void>(kDrawRemaining, static_cast<uint32_t>(left), 316.0f, 328.0f);
     return true;
 }

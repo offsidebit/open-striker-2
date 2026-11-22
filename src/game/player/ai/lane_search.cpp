@@ -31,9 +31,7 @@ int32_t nearest_in_lane(ContextPointer context, int32_t side, int32_t firstOffse
     if (!(laneSquared > minSquared)) return kNone;
 
     GuestFrame frame(68);    // saved r9..r13, fr12..fr15, pr and 28 bytes of locals
-    const auto angle_of = [&](float y, float x) {
-        return static_cast<int16_t>(context_angle(context.address, y, x));
-    };
+    const auto angle_of = [&](float y, float x) { return static_cast<int16_t>(context_angle(context.address, y, x)); };
     int32_t found = kNone;
     const uint16_t laneHeading = static_cast<uint16_t>(angle_of(x1 - x0, z1 - z0));
     for (int32_t i = first + load<int32_t>(team + kTeamFirst); !(i > load<int32_t>(team + kTeamLast)); ++i) {

@@ -19,25 +19,25 @@ namespace vs2::game::match {
 // (byte +24), the queue gets bytes for that side. Finally the replay rate (0C29E120) is set to 256, the pair
 // select step runs and the step is counted on.
 void time_up_step(ContextPointer context) {
-    constexpr uint32_t kSetStateBytes = 0x0C0C85FA;     // match_set_state_bytes(a, b, c, d)
-    constexpr uint32_t kSoundCue8 = 0x0C115F4A;         // snd_cue_cmd_8()
-    constexpr uint32_t kPlaySoundA = 0x0C11603E;        // snd_play_se_a(effect)
-    constexpr uint32_t kDrawTeamHeader = 0x0C0EAF7C;    // hud_draw_team_header()
-    constexpr uint32_t kInitMatchStats = 0x0C0E8588;    // team_init_match_stats(row)
-    constexpr uint32_t kModeSettingA = 0x0C1130EE;      // match_mode_setting_a() -> u8
-    constexpr uint32_t kShowTimeUp = 0x0C0E9ABE;        // hud_show_time_up()
-    constexpr uint32_t kLevelRoutine = 0x0C0B9ED0;      // player_enter_state_12(record)
-    constexpr uint32_t kWinnerRoutine = 0x0C0B9DEA;     // sub_0c0b9dea(record)
-    constexpr uint32_t kDrawMatchInfo = 0x0C0E928C;     // hud_draw_match_info()
-    constexpr uint32_t kDrawSideCount = 0x0C0EADFA;     // hud_draw_side_count()
-    constexpr uint32_t kDrawTeamScores = 0x0C0AD314;    // hud_draw_team_scores()
-    constexpr uint32_t kAfterScores = 0x0C0C8550;       // sub_0c0c8550()
-    constexpr uint32_t kClearBallState = 0x0C0B59CC;    // match_clear_ball_state()
+    constexpr uint32_t kSetStateBytes = 0x0C0C85FA;  // match_set_state_bytes(a, b, c, d)
+    constexpr uint32_t kSoundCue8 = 0x0C115F4A;  // snd_cue_cmd_8()
+    constexpr uint32_t kPlaySoundA = 0x0C11603E;  // snd_play_se_command_2(effect)
+    constexpr uint32_t kDrawTeamHeader = 0x0C0EAF7C;  // hud_draw_team_header()
+    constexpr uint32_t kInitMatchStats = 0x0C0E8588;  // team_init_match_stats(row)
+    constexpr uint32_t kModeSettingA = 0x0C1130EE;  // match_mode_setting_column3() -> u8
+    constexpr uint32_t kShowTimeUp = 0x0C0E9ABE;  // hud_show_time_up()
+    constexpr uint32_t kLevelRoutine = 0x0C0B9ED0;  // player_enter_state_12(record)
+    constexpr uint32_t kWinnerRoutine = 0x0C0B9DEA;  // sub_0c0b9dea(record)
+    constexpr uint32_t kDrawMatchInfo = 0x0C0E928C;  // hud_draw_match_info()
+    constexpr uint32_t kDrawSideCount = 0x0C0EADFA;  // hud_draw_side_count()
+    constexpr uint32_t kDrawTeamScores = 0x0C0AD314;  // hud_draw_team_scores()
+    constexpr uint32_t kAfterScores = 0x0C0C8550;  // sub_0c0c8550()
+    constexpr uint32_t kClearBallState = 0x0C0B59CC;  // match_clear_ball_state()
     constexpr uint32_t kSoundQueuesReset = 0x0C0765CA;  // snd_queues_reset()
-    constexpr uint32_t kQueueBytes = 0x0C076600;        // snd_queue_push_bytes(value, count, flag)
-    constexpr uint32_t kPairSelectStep = 0x0C09628C;    // ai_pair_select_step(record)
-    constexpr uint32_t kReplayRate = 0x0C29E120;        // s32 in 1/256 frames
-    constexpr uint32_t kLevelTimerCopy = 0x0C2E4730;    // u32
+    constexpr uint32_t kQueueBytes = 0x0C076600;  // snd_queue_push_bytes(value, count, flag)
+    constexpr uint32_t kPairSelectStep = 0x0C09628C;  // ai_pair_select_step(record)
+    constexpr uint32_t kReplayRate = 0x0C29E120;  // s32 in 1/256 frames
+    constexpr uint32_t kLevelTimerCopy = 0x0C2E4730;  // u32
     constexpr uint32_t kStateMode = 0x08, kStateSubPhase = 0x12, kStateStep = 0x14, kStateTimer = 0x20;
     constexpr int16_t kQuietMode = 6, kCopyTimerSubPhase = 9;
     constexpr uint32_t kRecordMode = 9, kRecordRow = 11, kSlotInUse = 24;
@@ -57,8 +57,8 @@ void time_up_step(ContextPointer context) {
         }
     };
     const auto score = [&](uint32_t side) {
-        return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(MatchRecord(context).slot_at(side) +
-                                                                       SlotRecord::kCounter)));
+        return static_cast<uint32_t>(
+            static_cast<int32_t>(load<int8_t>(MatchRecord(context).slot_at(side) + SlotRecord::kCounter)));
     };
     {
         // Saved r13, pr and two locals.

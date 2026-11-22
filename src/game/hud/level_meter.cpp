@@ -39,8 +39,8 @@ uint32_t meter_row(ContextPointer context) {
 uint32_t meter_column() {
     constexpr uint32_t kFrameLayout = 0x0C1A5AD4, kStepLayout = 0x0C1A5AC8;    // layout entries, +4 width
     constexpr int32_t kRowWidth = 80;
-    const int32_t free = -static_cast<int32_t>(LayoutEntry(kFrameLayout).width()) - LayoutEntry(kStepLayout).width() +
-                         kRowWidth;
+    const int32_t free =
+        -static_cast<int32_t>(LayoutEntry(kFrameLayout).width()) - LayoutEntry(kStepLayout).width() + kRowWidth;
     return static_cast<uint32_t>(free / 2);
 }
 

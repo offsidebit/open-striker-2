@@ -12,7 +12,8 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kInCornerZone = 0x0C0A487A;   // player_in_corner_zone(x, z)
-constexpr uint32_t kFindNearest = 0x0C0A27E8;    // team_nearest_outfield_in_half(team, &number, x, z) -> distance of the nearest player
+constexpr uint32_t kFindNearest =
+    0x0C0A27E8;    // team_nearest_outfield_in_half(team, &number, x, z) -> distance of the nearest player
 constexpr uint32_t kSteerToPoint = 0x0C0A408E;   // ai_steer_to_point(record, mode, heading, x, z)
 
 // Fields of the match context and the records it points to.
@@ -50,20 +51,20 @@ constexpr uint32_t kAiAimHeading = 244;     // s16
 int32_t ai_cover_point(uint32_t record, ContextPointer context) {
     constexpr int32_t kNoPlayer = -2;
     constexpr uint32_t kQuarterTurn = 0x2000;
-    constexpr float kCornerBand = 0x1.819998p+4f;     // game value 24.0999985 (0x41C0CCCC)
-    constexpr float kCentreBand = 0x1.619998p+4f;     // game value 22.0999985 (0x41B0CCCC)
-    constexpr float kWideBand = 0x1.c19998p+4f;       // game value 28.0999985 (0x41E0CCCC)
-    constexpr float kFirstSide = 0x1.3851eap+1f;      // game value 2.43999982 (0x401C28F5)
-    constexpr float kSecondSide = 0x1.d47ae0p+0f;     // game value 1.82999992 (0x3FEA3D70)
-    constexpr float kFirstDepth = 0x1.907ae0p+5f;     // game value 50.0599976 (0x42483D70)
-    constexpr float kSecondDepth = 50.67f;            // 0x424AAE14
-    constexpr float kDepth0 = 0x1.999998p+5f;         // game value 51.1999969 (0x424CCCCC)
-    constexpr float kDepth1 = 0x1.9f3332p+5f;         // game value 51.8999977 (0x424F9999)
+    constexpr float kCornerBand = 0x1.819998p+4f;  // game value 24.0999985 (0x41C0CCCC)
+    constexpr float kCentreBand = 0x1.619998p+4f;  // game value 22.0999985 (0x41B0CCCC)
+    constexpr float kWideBand = 0x1.c19998p+4f;  // game value 28.0999985 (0x41E0CCCC)
+    constexpr float kFirstSide = 0x1.3851eap+1f;  // game value 2.43999982 (0x401C28F5)
+    constexpr float kSecondSide = 0x1.d47ae0p+0f;  // game value 1.82999992 (0x3FEA3D70)
+    constexpr float kFirstDepth = 0x1.907ae0p+5f;  // game value 50.0599976 (0x42483D70)
+    constexpr float kSecondDepth = 50.67f;  // 0x424AAE14
+    constexpr float kDepth0 = 0x1.999998p+5f;  // game value 51.1999969 (0x424CCCCC)
+    constexpr float kDepth1 = 0x1.9f3332p+5f;  // game value 51.8999977 (0x424F9999)
     constexpr float kDepth2 = 52.25f;
     constexpr float kDepth3 = 50.0f;
     constexpr float kSide0Near = 0.5f;
-    constexpr float kSide0Far = 0x1.947ae0p+1f;       // game value 3.15999985 (0x404A3D70)
-    constexpr float kSide2 = 4.16f;                   // 0x40851EB8
+    constexpr float kSide0Far = 0x1.947ae0p+1f;  // game value 3.15999985 (0x404A3D70)
+    constexpr float kSide2 = 4.16f;  // 0x40851EB8
     constexpr uint8_t kFocusSpecial = 4;
     constexpr uint32_t kSteerMode = 4;
 
@@ -109,35 +110,37 @@ int32_t ai_cover_point(uint32_t record, ContextPointer context) {
             const int32_t opponents = load<int8_t>(actor + kPlayerOpponents);
             return call_game<float>(kFindNearest, static_cast<uint32_t>(opponents), frame[0], direction * depth, z);
         };
-        if (kFirstSide > nearest(kFirstDepth, first_z)) choice = 1;
-        else if (kSecondSide > nearest(kSecondDepth, second_z)) choice = 3;
+        if (kFirstSide > nearest(kFirstDepth, first_z))
+            choice = 1;
+        else if (kSecondSide > nearest(kSecondDepth, second_z))
+            choice = 3;
         if (choice == 0 && kCentreBand > std::fabs(ball_z())) choice = 1;
     }
 
     float x, z;
     switch (choice) {
-    case 0: {
-        x = direction * kDepth0;
-        float scale;
-        if (load<uint8_t>(load<uint32_t>(context.address + kContextFocus) + kFocusMode) == kFocusSpecial)
-            scale = kSide0Near;
-        else
-            scale = kWideBand > std::fabs(ball_z()) ? kSide0Near : kSide0Far;
-        z = side * scale;
-        break;
-    }
-    case 1:
-        x = direction * kDepth1;
-        z = first_z;
-        break;
-    case 2:
-        x = direction * kDepth2;
-        z = side * kSide2;
-        break;
-    default:
-        x = direction * kDepth3;
-        z = second_z;
-        break;
+        case 0: {
+            x = direction * kDepth0;
+            float scale;
+            if (load<uint8_t>(load<uint32_t>(context.address + kContextFocus) + kFocusMode) == kFocusSpecial)
+                scale = kSide0Near;
+            else
+                scale = kWideBand > std::fabs(ball_z()) ? kSide0Near : kSide0Far;
+            z = side * scale;
+            break;
+        }
+        case 1:
+            x = direction * kDepth1;
+            z = first_z;
+            break;
+        case 2:
+            x = direction * kDepth2;
+            z = side * kSide2;
+            break;
+        default:
+            x = direction * kDepth3;
+            z = second_z;
+            break;
     }
     call_game<void>(kSteerToPoint, record, kSteerMode, load<uint32_t>(load<uint32_t>(frame[8]) + kPartnerHeading), x,
                     z);

@@ -44,13 +44,12 @@ float distance_squared(uint32_t player, uint32_t partner) {
     return planar_length_squared(dx, dz);
 }
 
-
 }  // namespace
 
 int32_t option_code_by_distance_or_edge(uint32_t /*unused*/, uint32_t player, uint32_t kind, uint32_t mode,
                                         ContextPointer context) {
-    const uint32_t team = load<uint32_t>(context.address + kContextTeams +
-                                         4 * signed_index(load<int8_t>(player + kPlayerSide)));
+    const uint32_t team =
+        load<uint32_t>(context.address + kContextTeams + 4 * signed_index(load<int8_t>(player + kPlayerSide)));
     if (load<uint32_t>(team + kTeamOwnerSlot) != signed_index(load<int8_t>(player + kPlayerNumber))) {
         return kNone;
     }
@@ -70,24 +69,21 @@ int32_t option_code_by_distance_or_edge(uint32_t /*unused*/, uint32_t player, ui
         return 7;
     }
 
-    const uint32_t partnerTeam = load<uint32_t>(context.address + kContextTeams +
-                                                4 * signed_index(load<int8_t>(player + kPlayerPartnerSide)));
+    const uint32_t partnerTeam =
+        load<uint32_t>(context.address + kContextTeams + 4 * signed_index(load<int8_t>(player + kPlayerPartnerSide)));
     const uint32_t partnerIndex = load<uint32_t>(partnerTeam + kTeamOwnerSlot);
     const uint32_t partner = load<uint32_t>(context.address + kContextPlayers + 4 * partnerIndex);
     switch (kind) {
-    case 1:
-        return distance_squared(player, partner) > kNearSquared ? kNone : 4;
-    case 2:
-        return distance_squared(player, partner) > kNearSquared ? kNone : 3;
-    case 3: {
-        if (distance_squared(player, partner) > kNearSquared) return kNone;
-        const uint32_t motion = load<uint32_t>(player + kPlayerMotion);
-        if (load<int8_t>(motion + kMotionAiFlag) == 0) return 8;
-        const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateObjectTable);
-        return load<uint8_t>(object + kObjectCode) == kObjectCodeKeeper ? 8 : 10;
-    }
-    default:
-        return kNone;
+        case 1: return distance_squared(player, partner) > kNearSquared ? kNone : 4;
+        case 2: return distance_squared(player, partner) > kNearSquared ? kNone : 3;
+        case 3: {
+            if (distance_squared(player, partner) > kNearSquared) return kNone;
+            const uint32_t motion = load<uint32_t>(player + kPlayerMotion);
+            if (load<int8_t>(motion + kMotionAiFlag) == 0) return 8;
+            const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateObjectTable);
+            return load<uint8_t>(object + kObjectCode) == kObjectCodeKeeper ? 8 : 10;
+        }
+        default: return kNone;
     }
 }
 

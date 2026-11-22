@@ -5,21 +5,21 @@
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;   // hud_draw_bordered_panel(centre, edge, border, x, y, w, h, a, z)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;     // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
+constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;  // hud_draw_bordered_panel(centre, edge, border, x, y, w, h, a, z)
+constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 
-constexpr uint32_t kPanelEdgeSprite = 17858;          // the centre sprite is the one before it
+constexpr uint32_t kPanelEdgeSprite = 17858;  // the centre sprite is the one before it
 constexpr uint32_t kPanelCentreSprite = 17857;
 constexpr uint32_t kMarkerSprite = 21721;
 constexpr float kStepWidth = 32.0f;
 constexpr float kPanelBorder = 4.0f;
 constexpr float kPanelOffsetX = 88.0f, kPanelY = 96.0f, kPanelWidth = 464.0f, kPanelHeight = 296.0f;
-constexpr float kPanelAlpha = 0x1.666666p-1f;         // 0.7 (0x3F333333)
-constexpr float kPanelDepth = 0x1.02ddfcp-9f;         // 0.001975 (0x3B016EFE)
+constexpr float kPanelAlpha = 0x1.666666p-1f;  // 0.7 (0x3F333333)
+constexpr float kPanelDepth = 0x1.02ddfcp-9f;  // 0.001975 (0x3B016EFE)
 constexpr float kMarkerOffsetX = 292.0f, kMarkerY = 261.0f;
-constexpr float kMarkerDepth = 0x1.023638p-9f;        // 0.00197 (0x3B011B1C)
+constexpr float kMarkerDepth = 0x1.023638p-9f;  // 0.00197 (0x3B011B1C)
 constexpr float kMarkerScale = 1.0f, kMarkerAlpha = 1.0f;
-constexpr uint32_t kFrameBytes = 12;                  // saved fr14, fr15 and the return address
+constexpr uint32_t kFrameBytes = 12;  // saved fr14, fr15 and the return address
 
 }  // namespace
 

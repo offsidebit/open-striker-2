@@ -91,8 +91,9 @@ int32_t player_act_walk_to_ai_point(uint32_t player, ContextPointer context) {
         // Kinds 6 and 7 count only while the world allows them; kinds up to 5 never do.
         bool aligned = kind >= 8 || (kind > 5 && !far_kinds_off());
         aligned = aligned && load<uint32_t>(ctx.state() + kStatePhase) == kPhasePlay;
-        aligned = aligned && turn_between(direction, s16_at(load<uint32_t>(ctx.world() + kWorldBallNow) +
-                                                            kSampleHeading)) < kQuarterTurn;
+        aligned =
+            aligned && turn_between(direction, s16_at(load<uint32_t>(ctx.world() + kWorldBallNow) + kSampleHeading)) <
+                           kQuarterTurn;
         aligned = aligned && turn_between(direction, s16_at(ai + kHeading)) < kQuarterTurn;
         mode = aligned ? 0 : 4;
     }

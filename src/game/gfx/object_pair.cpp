@@ -41,7 +41,7 @@ void object_pair_reset(ContextPointer object, uint32_t pair) {
         call_game(kPairInit, object, pair, 0u, 1u);
         call_game(kFillWords, ObjectPair(pair).block_0x10(), 0u, kFirstBlockBytes);
     }
-    tail_call_game(kFillWords, ObjectPair(pair).block_0x2f8(), 0u, kSecondBlockBytes);   // a tail call in the original
+    tail_call_game(kFillWords, ObjectPair(pair).block_0x2f8(), 0u, kSecondBlockBytes);  // a tail call in the original
 }
 
 }  // namespace vs2::game::gfx

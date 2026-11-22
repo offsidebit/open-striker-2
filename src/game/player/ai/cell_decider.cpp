@@ -102,7 +102,8 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
         const int32_t steps = call_game<int32_t>(kStepsUntilEntry, slot, player);
         frames = op_ftrc(static_cast<float>(steps) + kTrackLead);
     }
-    if (call_game<uint32_t>(kTrackPoint, load<uint32_t>(ctx + kContextWorld), frames, trackPoint) == 0) return give_up();
+    if (call_game<uint32_t>(kTrackPoint, load<uint32_t>(ctx + kContextWorld), frames, trackPoint) == 0)
+        return give_up();
     call_game(kCopyContextPoint, contextPoint, slot, player, 0u);
 
     // The ball point seen from the context point and from the team partner (by the player's byte +15).
@@ -118,15 +119,14 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     set_float_argument(1.0f);
 
     const uint32_t entryCell = load<uint32_t>(load<uint32_t>(slot + kSlotEntry) + kEntryCell);
-    const uint32_t cell = ((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) == 0
-                              ? entryCell
-                              : 0u - entryCell;
+    const uint32_t cell = ((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) == 0 ? entryCell : 0u - entryCell;
 
     const auto angle_of = [&](uint32_t direction) -> uint32_t {
         if (0.0f > load<float>(direction + kDirectionFlag)) {
             const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
             return call_game<uint32_t>(angleFunction, load<float>(direction + kDirectionX) + kMinusZero,
-                                       load<float>(direction + kDirectionZ) + kMinusZero) & 0xFFFF;
+                                       load<float>(direction + kDirectionZ) + kMinusZero) &
+                   0xFFFF;
         }
         return load<uint32_t>(direction + kDirectionAngle);
     };
@@ -168,7 +168,8 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
         neighbour += turn >= 0 ? 3 : -3;
     } else {
         // How far the ball point lies to the side of the player's heading, in units of the distance to it.
-        const int32_t offHeading = static_cast<int16_t>(angle_of(ballDirection) - load<uint32_t>(player + kPlayerHeading));
+        const int32_t offHeading =
+            static_cast<int16_t>(angle_of(ballDirection) - load<uint32_t>(player + kPlayerHeading));
         float distance = load<float>(ballDirection + kDirectionFlag);
         if (0.0f > distance) {
             const float x = load<float>(ballDirection + kDirectionX), z = load<float>(ballDirection + kDirectionZ);
@@ -177,11 +178,16 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
         }
         set_float_argument(distance);
         const float side = math::fsca_sin_cos(static_cast<uint32_t>(offHeading) & 0xFFFF).sin * distance;
-        if (side > 0.375f) neighbour += 2;
-        else if (side > 0.125f) neighbour += 1;
-        else if (side > -0.125f) neighbour += 0;
-        else if (side > -0.375f) neighbour -= 1;
-        else neighbour -= 2;
+        if (side > 0.375f)
+            neighbour += 2;
+        else if (side > 0.125f)
+            neighbour += 1;
+        else if (side > -0.125f)
+            neighbour += 0;
+        else if (side > -0.375f)
+            neighbour -= 1;
+        else
+            neighbour -= 2;
     }
     // The eight values wrap around.
     if (neighbour > 0) {

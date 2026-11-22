@@ -10,8 +10,7 @@ namespace vs2::game::math {
 // Closest point of the infinite line through A and B to the point P, written to (outX, outY):
 //     t = (d . P - d . A) / (d . d),  d = B - A,  out = A + t d
 // with the operations in the order of the original (a fused multiply-add is written `a * b + c`).
-void project_point_on_line(uint32_t outX, uint32_t outY, float px, float py, float ax, float ay, float bx,
-                           float by) {
+void project_point_on_line(uint32_t outX, uint32_t outY, float px, float py, float ax, float ay, float bx, float by) {
     const float dx = bx - ax;
     const float dy = by - ay;
     float numerator = dx * px;

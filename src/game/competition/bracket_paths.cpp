@@ -47,7 +47,7 @@ int32_t mirrored_x(uint32_t piece) {
 // round's list for the cell's parity - at `opacity`, lit or plain. Cells from 8 >> round on (1 from round 3) are in
 // the right half and drawn mirrored.
 void draw_bracket_path(int32_t round, int32_t cell, uint32_t lit, uint32_t layout, float opacity) {
-    const SavedCalleeSavedFloats savedFloats;   // the original saves and restores fr12..fr15
+    const SavedCalleeSavedFloats savedFloats;  // the original saves and restores fr12..fr15
     const GuestFrame frame(kFrameBytes);
     const uint32_t lists = layout + kRoundBytes * static_cast<uint32_t>(round);
     const uint32_t pieces = cell % 2 == 0 ? load<uint32_t>(lists) : load<uint32_t>(lists + 4);
@@ -74,8 +74,8 @@ void draw_bracket_path(int32_t round, int32_t cell, uint32_t lit, uint32_t layou
         const float width = static_cast<float>(piece_word(piece, kPieceWidth));
         const float y = static_cast<float>(wrapped(u(piece_word(piece, kPieceY)) + u(offset)));
         if (lit != 0) {
-            call_game(kDrawSpriteAlpha, kLitSprite, static_cast<float>(x), y, width / kLitDivisor,
-                      height / kLitDivisor, kLitDepth, opacity);
+            call_game(kDrawSpriteAlpha, kLitSprite, static_cast<float>(x), y, width / kLitDivisor, height / kLitDivisor,
+                      kLitDepth, opacity);
         } else {
             call_game(kDrawSpriteAlpha, kPlainSprite, static_cast<float>(x), y, width / kPlainDivisor,
                       height / kPlainDivisor, kPlainDepth, opacity);

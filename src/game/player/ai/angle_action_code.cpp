@@ -128,8 +128,7 @@ int32_t pick_action_code_by_angle(uint32_t player, uint32_t other, ContextPointe
         case 3:
             if (load<int16_t>(player + kPlayerId) == kSpecialId) return 83;
             return angle > kThirdTurn ? 51 : 50;
-        case 4:
-            return claimedSlot == kNoSlot ? side_class() : 49;
+        case 4: return claimedSlot == kNoSlot ? side_class() : 49;
         case 5: {
             if (!(angle >= kTwelfthTurn)) return 93;
             if (angle > kFiveTwelfthsTurn) return 81;
@@ -140,8 +139,7 @@ int32_t pick_action_code_by_angle(uint32_t player, uint32_t other, ContextPointe
             const float meanRadius = (load<float>(frame[0]) + load<float>(frame[4])) / 2.0f;
             return reach > meanRadius ? 95 : 94;
         }
-        default:
-            return kNoCode;
+        default: return kNoCode;
     }
 }
 

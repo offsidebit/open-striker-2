@@ -82,9 +82,9 @@ int32_t vmu_build_file_header(uint32_t port, uint32_t data, uint32_t kind, uint3
     description.set_data_size(load<uint32_t>(frame[8]));
 
     call_game<int32_t>(kMakeFileImage, kFileImage, description.address());
-    const uint32_t blocks = call_game<uint32_t>(kBlockCount, static_cast<uint32_t>(description.icon_count()),
-                                                static_cast<uint32_t>(description.eyecatch_type()),
-                                                description.data_size());
+    const uint32_t blocks =
+        call_game<uint32_t>(kBlockCount, static_cast<uint32_t>(description.icon_count()),
+                            static_cast<uint32_t>(description.eyecatch_type()), description.data_size());
     const PushedWords pushed{kSlotFlags, header};
     return call_game<int32_t>(kInitSlot, load<uint32_t>(frame[0]), name, kFileImage, blocks);
 }

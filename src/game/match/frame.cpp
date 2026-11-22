@@ -55,11 +55,11 @@ void update_stadium_objects(ContextPointer context) {
         const uint8_t mode = load<uint8_t>(load<uint32_t>(context.address + kModePointer));
         int32_t count;
         switch (mode) {
-        case 1: count = 72; break;
-        case 3: count = 48; break;
-        case 0: count = 42; break;
-        case 2: count = 60; break;
-        default: count = kGroupSize * load<int8_t>(kGroupCounts + mode - 4); break;
+            case 1: count = 72; break;
+            case 3: count = 48; break;
+            case 0: count = 42; break;
+            case 2: count = 60; break;
+            default: count = kGroupSize * load<int8_t>(kGroupCounts + mode - 4); break;
         }
         for (int32_t i = 0; i < count; ++i) {
             call_game(kObjectUpdate, context, load<uint32_t>(kObjects + 4 * static_cast<uint32_t>(i)));
@@ -70,18 +70,18 @@ void update_stadium_objects(ContextPointer context) {
 
 // match_state_dispatch @0C0A4C50: one match frame on the controller. The engine word is set to -1, the view
 // offsets come from the view settings (u16 at +6 and +8, u8 at +1; cam_set_view_offsets also reads the caller's
-// fr4, left alone here as in the original), the colour is reset to white and flushed, util_noop_0c07f8e8 runs
+// fr4, left alone here as in the original), the colour is reset to white and flushed, match_state_dispatch_hook_noop runs
 // outside phase 4 and then the handler of the phase (table 0C135124). While not paused the state's frame counter
 // (+0x2C) counts, clamped back to 0 when it overflows; the random seed and the voice cues are stepped, the colour is
 // set from the fade tracks 1..3 (0C2E1F84 +28/+36/+44) plus the view's +12/+16/+20, the scale pair from the view's
 // +72 and +80 plus fade track 0, and the dirty state is flushed again (a tail call). The original keeps 1.0 in fr15
 // across these calls (callee-saved, restored on exit); it is mirrored so the phase handlers see the same value.
 void state_dispatch(ContextPointer context) {
-    constexpr uint32_t kSetEngineWord = 0x0C1230E0;   // engine_word_0c1aa854_set(value)
+    constexpr uint32_t kSetEngineWord = 0x0C1230E0;   // asset_wait_mode_set(value)
     constexpr uint32_t kSetViewOffsets = 0x0C0DE00A;  // cam_set_view_offsets(x, y, flags) (+ fr4)
     constexpr uint32_t kSetColourRgb = 0x0C114A92;    // gfx_set_color_rgb01(r, g, b)
     constexpr uint32_t kFlushDirtyState = 0x0C114502; // gfx_flush_dirty_state()
-    constexpr uint32_t kNoop = 0x0C07F8E8;            // util_noop_0c07f8e8()
+    constexpr uint32_t kNoop = 0x0C07F8E8;            // match_state_dispatch_hook_noop()
     constexpr uint32_t kPhaseHandlers = 0x0C135124;   // code address per phase
     constexpr uint32_t kSeedStep = 0x0C10A91C;        // rand_reseed_object()
     constexpr uint32_t kVoiceCueTick = 0x0C115F24;    // voice_cue_tick()

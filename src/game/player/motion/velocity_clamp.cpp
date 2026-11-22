@@ -12,10 +12,10 @@ constexpr uint32_t kPrevious = 0;                   // x, y, z floats: position 
 constexpr uint32_t kTarget = 48;                    // x, y, z floats: requested position
 constexpr uint32_t kClamped = 72;                   // x, y, z floats: the clamped displacement (+0x48, +0x4C, +0x50)
 constexpr uint32_t kClampTable = 0x0C12C1D0;        // parameter table handed to the clamp
-constexpr uint32_t kClampFunction = 0x0C07A590;     // vec_clamp_length3(player, table, &x, &y, fr4 = limit, dx, dy, dz);
-                                                    // its fifth integer argument (&z) is passed on the stack
-constexpr float kTinyLimit = 0x1.0c6f7ap-20f;       // game value 9.99999997e-07 (states 10, 16, 5, 9)
-constexpr float kNormalLimit = 0x1.47ae14p-2f;      // game value 0.319999993
+constexpr uint32_t kClampFunction = 0x0C07A590;  // vec_clamp_length3(player, table, &x, &y, fr4 = limit, dx, dy, dz);
+// its fifth integer argument (&z) is passed on the stack
+constexpr float kTinyLimit = 0x1.0c6f7ap-20f;  // game value 9.99999997e-07 (states 10, 16, 5, 9)
+constexpr float kNormalLimit = 0x1.47ae14p-2f;  // game value 0.319999993
 
 }  // namespace
 

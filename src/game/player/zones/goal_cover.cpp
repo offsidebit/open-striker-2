@@ -14,7 +14,7 @@ namespace {
 constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, &a, &b, a0, b0, radius)
 constexpr uint32_t kNearestMember = 0x0C0E1AA0;    // team_find_nearest_member(side, flag, x, z) -> player index
 constexpr uint32_t kNearestExcept = 0x0C0E1B1A;    // team_find_nearest_excl1(side, except, flag, x, z) -> index
-constexpr uint32_t kSegmentCross = 0x0C109D98;     // math_segment_intersection(&x, &z, x0, z0, x1, z1, x2, z2, x3, z3)
+constexpr uint32_t kSegmentCross = 0x0C109D98;  // math_segment_intersection(&x, &z, x0, z0, x1, z1, x2, z2, x3, z3)
 
 // Saved r8..r13, fr12..fr15 and pr, plus 132 bytes of locals.
 constexpr uint32_t kFrameBytes = 6 * 4 + 4 * 4 + 4 + 132;
@@ -25,36 +25,36 @@ constexpr uint32_t kAheadX = 56, kAheadZ = 60;
 constexpr uint32_t kCandidates = 124;  // the slot the nearest-member result goes to (pushed across that call)
 
 // The match context (r14).
-constexpr uint32_t kCtxDirection = 0;   // word: the direction routine (dx, dz) -> 16-bit angle
+constexpr uint32_t kCtxDirection = 0;  // word: the direction routine (dx, dz) -> 16-bit angle
 constexpr uint32_t kCtxWorld = 4;
 constexpr uint32_t kCtxState = 8;
 constexpr uint32_t kCtxTeams = 76;
 constexpr uint32_t kCtxPlayers = 196;
 constexpr uint32_t kWorldBall = 14488;  // word: the ball record (x +8, z +16)
 constexpr uint32_t kBallX = 8, kBallZ = 16;
-constexpr uint32_t kStateHolder = 60;   // word: player index of the holder, -2 for none
+constexpr uint32_t kStateHolder = 60;  // word: player index of the holder, -2 for none
 constexpr int32_t kNoHolder = -2;
 
 // The record handed in: +0 the defending player, +4 its AI record.
 constexpr uint32_t kRecordPlayer = 0, kRecordAi = 4;
-constexpr uint32_t kPlayerSide = 14;    // s8
+constexpr uint32_t kPlayerSide = 14;  // s8
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
-constexpr uint32_t kPlayerAi = 3328;    // word: the AI record
-constexpr uint32_t kAiDistance = 148;   // float: compared against 20.1 and 8 and between players
+constexpr uint32_t kPlayerAi = 3328;  // word: the AI record
+constexpr uint32_t kAiDistance = 148;  // float: compared against 20.1 and 8 and between players
 constexpr uint32_t kAiReachA = 248, kAiReachB = 252;  // floats: the holder's +252 must beat a candidate's +248
 
 // The team record.
 constexpr uint32_t kTeamEndBZ = 64, kTeamEndAZ = 68;  // floats: the two ends' z, in units of kMouthWidth
-constexpr uint32_t kTeamSign = 76;      // float: the side's x sign (scales the mouth and cover lines)
-constexpr uint32_t kTeamFlags = 740;    // word
+constexpr uint32_t kTeamSign = 76;  // float: the side's x sign (scales the mouth and cover lines)
+constexpr uint32_t kTeamFlags = 740;  // word
 constexpr uint32_t kTeamHeading = 768;  // word: angle of the point ahead of the ball
 constexpr uint32_t kTeamFlagNoCover = 0x20;
 
 constexpr float kMouthWidth = 0x1.be1478p+1f;  // 3.485 (0x405F0A3C)
 constexpr float kMouthLine = 52.375f;
-constexpr float kCoverLine = 0x1.999998p+5f;   // 51.2 (0x424CCCCC)
+constexpr float kCoverLine = 0x1.999998p+5f;  // 51.2 (0x424CCCCC)
 constexpr float kRayLength = 52.5f;
-constexpr float kNearBall = 0x1.419998p+4f;    // 20.1 (0x41A0CCCC)
+constexpr float kNearBall = 0x1.419998p+4f;  // 20.1 (0x41A0CCCC)
 constexpr float kNearCandidate = 8.0f;
 constexpr float kAheadDistance = 4.0f;
 constexpr float kSideOffset = 0x1.333332p-2f;  // 0.3 (0x3E999999)
@@ -93,8 +93,8 @@ uint32_t player_ai(ContextPointer context, int32_t index) {
 
 // Casts a ray from the ball at `angle` and crosses it with the team's line (x = 51.2 * sign, as the degenerate
 // segment from z = 0 to z = -0 the original passes). On a hit the crossing's z goes to `out`.
-bool cross_cover_line(ContextPointer context, const GuestFrame& frame, uint32_t team, uint32_t angle,
-                      uint32_t pointX, uint32_t pointZ, uint32_t out) {
+bool cross_cover_line(ContextPointer context, const GuestFrame& frame, uint32_t team, uint32_t angle, uint32_t pointX,
+                      uint32_t pointZ, uint32_t out) {
     const float lineX = load<float>(team + kTeamSign) * kCoverLine;
     uint32_t from = ball(context);
     call_game<void>(kPolarOffset, angle, frame[pointX], frame[pointZ], load<float>(from + kBallX),

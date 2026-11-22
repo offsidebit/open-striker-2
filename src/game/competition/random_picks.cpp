@@ -34,9 +34,7 @@ int32_t draw_position() {
     return static_cast<int8_t>(value);
 }
 
-uint32_t signed_byte(uint32_t address) {
-    return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address)));
-}
+uint32_t signed_byte(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
 
 }  // namespace
 

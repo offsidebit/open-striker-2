@@ -7,7 +7,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;     // ball_set_action_request(player, request, parameter, flags)
-constexpr uint32_t kRequestWithBit = 0x0C0B5A7E;       // player_request_action_with_bit(player, request, param, flags)
+constexpr uint32_t kRequestWithBit = 0x0C0B5A7E;  // player_request_action_with_bit(player, request, param, flags)
 
 // Request records.
 constexpr uint32_t kRequestDefault = 0x0C139680;
@@ -16,24 +16,24 @@ constexpr uint32_t kRequestDelayed = 0x0C138D00;
 constexpr uint32_t kRequestNoZone = 0x0C139700;
 constexpr uint32_t kRequestOthers = 0x0C139A10;
 constexpr uint32_t kRequestRotation[5] = {0x0C139680, 0x0C139740, 0x0C1396A0, 0x0C1396C0, 0x0C1396E0};
-constexpr uint32_t kPendingMask = 0x0C2E6774;          // word: or of the players' request bits
+constexpr uint32_t kPendingMask = 0x0C2E6774;  // word: or of the players' request bits
 
 // Fields of the match context (r14).
-constexpr uint32_t kContextWorld = 4;                  // word: world block with a word at +14752
-constexpr uint32_t kContextSides = 12;                 // word: side block (36-byte records from +36, byte at +24)
-constexpr uint32_t kContextSituation = 24;             // word: record with a byte at +125 (the restart situation)
-constexpr uint32_t kContextPhase = 52;                 // word: phase record with an s16 at +16
-constexpr uint32_t kContextTeams = 76;                 // words: team records
-constexpr uint32_t kContextPlayers = 196;              // words: player records
+constexpr uint32_t kContextWorld = 4;  // word: world block with a word at +14752
+constexpr uint32_t kContextSides = 12;  // word: side block (36-byte records from +36, byte at +24)
+constexpr uint32_t kContextSituation = 24;  // word: record with a byte at +125 (the restart situation)
+constexpr uint32_t kContextPhase = 52;  // word: phase record with an s16 at +16
+constexpr uint32_t kContextTeams = 76;  // words: team records
+constexpr uint32_t kContextPlayers = 196;  // words: player records
 
 constexpr uint32_t kWorldRestartWord = 14752;
 constexpr uint32_t kSituationByte = 125;
 constexpr uint32_t kSideRecordSize = 36, kSideRecordsStart = 36, kSideActiveByte = 24;
-constexpr uint32_t kPlayerTimer = 496;                 // word of the first argument's record
-constexpr uint32_t kPlayerRequestBits = 508;           // u16 of the first argument's record
-constexpr uint32_t kPlayerRecord = 3328;               // word: player's record
-constexpr uint32_t kRecordBusy = 480;                  // word: non-zero players are skipped
-constexpr uint32_t kTeamPlayers = 4;                   // 11 words per team record
+constexpr uint32_t kPlayerTimer = 496;  // word of the first argument's record
+constexpr uint32_t kPlayerRequestBits = 508;  // u16 of the first argument's record
+constexpr uint32_t kPlayerRecord = 3328;  // word: player's record
+constexpr uint32_t kRecordBusy = 480;  // word: non-zero players are skipped
+constexpr uint32_t kTeamPlayers = 4;  // 11 words per team record
 constexpr uint32_t kTeamSize = 11;
 
 constexpr int32_t kNoRestart = -2;

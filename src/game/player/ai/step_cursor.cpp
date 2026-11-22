@@ -189,51 +189,49 @@ int32_t step_action_select(uint32_t selector, ContextPointer context) {
 
     int32_t value = 0;
     switch (load<uint8_t>(entity + kEntityType)) {
-    case 17:
-        if (!(frames() > kLongLimit)) value = side_mode();
-        break;
-    case 11:
-        if (!(frames() > kLongLimit)) {
-            value = side_mode();
-            if (static_cast<uint8_t>(value) == kModeScript) call_game<void>(kPickScript, owner_step());
-        }
-        break;
-    case 9:
-        if (!(frames() > kShortLimit)) value = side_mode();
-        break;
-    case 15:
-        if (!(frames() > kShortLimit)) value = kModeCue;
-        break;
-    case 13:
-        if (!(frames() > kShortLimit)) {
-            const uint32_t match = load<uint32_t>(ctx + kContextMatch);
-            value = load<int8_t>(match + kMatchSideMode);
-            if (static_cast<uint8_t>(value) == kModeCue && load<uint8_t>(match + kMatchCueReady) == 1) {
+        case 17:
+            if (!(frames() > kLongLimit)) value = side_mode();
+            break;
+        case 11:
+            if (!(frames() > kLongLimit)) {
+                value = side_mode();
+                if (static_cast<uint8_t>(value) == kModeScript) call_game<void>(kPickScript, owner_step());
+            }
+            break;
+        case 9:
+            if (!(frames() > kShortLimit)) value = side_mode();
+            break;
+        case 15:
+            if (!(frames() > kShortLimit)) value = kModeCue;
+            break;
+        case 13:
+            if (!(frames() > kShortLimit)) {
+                const uint32_t match = load<uint32_t>(ctx + kContextMatch);
+                value = load<int8_t>(match + kMatchSideMode);
+                if (static_cast<uint8_t>(value) == kModeCue && load<uint8_t>(match + kMatchCueReady) == 1) {
+                    store<uint32_t>(selector + kSelectorHeadingOut, kHeadingStraight);
+                    return refresh(1, value);
+                }
+                if (static_cast<uint8_t>(value) == kModeScript) {
+                    call_game<void>(kPickOtherScript, owner_step());
+                    return refresh(1, value);
+                }
+            }
+            break;
+        case 16:
+            if (!(load<float>(player + kPlayerReach) > load<float>(entity + kEntityReach))) value = kModeCue;
+            break;
+        case 14:
+            if (!(load<float>(player + kPlayerReach) > load<float>(entity + kEntityReach))) value = kModeCue;
+            if (static_cast<uint8_t>(value) == kModeCue && cue_ready()) {
                 store<uint32_t>(selector + kSelectorHeadingOut, kHeadingStraight);
                 return refresh(1, value);
             }
-            if (static_cast<uint8_t>(value) == kModeScript) {
-                call_game<void>(kPickOtherScript, owner_step());
-                return refresh(1, value);
-            }
-        }
-        break;
-    case 16:
-        if (!(load<float>(player + kPlayerReach) > load<float>(entity + kEntityReach))) value = kModeCue;
-        break;
-    case 14:
-        if (!(load<float>(player + kPlayerReach) > load<float>(entity + kEntityReach))) value = kModeCue;
-        if (static_cast<uint8_t>(value) == kModeCue && cue_ready()) {
-            store<uint32_t>(selector + kSelectorHeadingOut, kHeadingStraight);
-            return refresh(1, value);
-        }
-        break;
-    case 18:
-    case 12:
-    case 10:
-        break;
-    default:
-        return 0;
+            break;
+        case 18:
+        case 12:
+        case 10: break;
+        default: return 0;
     }
     return refresh(0, value);
 }
@@ -256,10 +254,10 @@ int32_t step_apply_entry(uint32_t step, uint32_t player) {
     const int32_t heading = call_game<int32_t>(kEntryValue, step);
     int32_t stage = 0;
     switch (load<uint8_t>(frame[kEntryCode])) {
-    case 1: stage = 1; break;
-    case 2: stage = 3; break;
-    case 3: stage = 5; break;
-    default: return 0;
+        case 1: stage = 1; break;
+        case 2: stage = 3; break;
+        case 3: stage = 5; break;
+        default: return 0;
     }
     call_game<void>(kRefreshSlotTable, selector, stage);
     // Half an eighth (minus half for negative values) is added, then only bits 13..15 are kept.

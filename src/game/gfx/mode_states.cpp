@@ -46,7 +46,7 @@ void set_timer(ContextPointer context, int32_t frames) { ModeState(ModeContext(c
 constexpr uint32_t kAfterHandler = 0x0C0767FA;     // common routine run after every sub-state handler
 constexpr uint32_t kHudRecordPointer = 0x0C2E4B74;
 constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;  // gfx_set_slot_position(slot, x, y)
-constexpr uint32_t kFade = 0x0C116C44;             // util_noop_0c116c44(a, b, c): an empty stub
+constexpr uint32_t kFade = 0x0C116C44;             // scene_fade_hook_noop(a, b, c): an empty stub
 constexpr uint32_t kFadeA = 0x3000, kFadeB = 0x300;
 constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;  // asset_slot_update(entry)
 constexpr uint32_t kInitSixSlots = 0x0C0EC0FC;     // util_init_six_slots()
@@ -72,10 +72,12 @@ void mode_substate_dispatch(ContextPointer context) {
 void mode_substate_announce(ContextPointer context) {
     constexpr uint32_t kTeamStats = 0x0C0E8BA4;                          // hud_reset_layer_offsets()
     constexpr uint32_t kGetEngineWord = 0x0C1230DA, kSetEngineWord = 0x0C1230E0;
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;                   // util_thunk_122cc0()
-    constexpr uint32_t kSlideOut = 0x0C0EC190, kSlideIn = 0x0C0EC144;    // sprite_layers_set_pos_negated(n) / sub_0c0ec144(n)
-    constexpr uint32_t kHudReset = 0x0C10874E, kHudUpdate = 0x0C108774;  // hud_reset_slot_4_alias() / sub_0c108774(record)
-    constexpr uint32_t kPlayVoice = 0x0C116052;                          // snd_play_se_b(id)
+    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;                   // sprite_layer_clear_flags_all_thunk()
+    constexpr uint32_t kSlideOut = 0x0C0EC190,
+                       kSlideIn = 0x0C0EC144;    // sprite_layers_set_pos_negated(n) / sub_0c0ec144(n)
+    constexpr uint32_t kHudReset = 0x0C10874E,
+                       kHudUpdate = 0x0C108774;  // hud_reset_slot_4_alias() / sub_0c108774(record)
+    constexpr uint32_t kPlayVoice = 0x0C116052;                          // snd_play_se_command_3(id)
     constexpr uint32_t kHighlight = 0x0C2855CC;
     constexpr int32_t kReloadAt = 10, kSlideThreshold = 8;
     constexpr int32_t kEngineWordWhileLoading = -2;
@@ -132,7 +134,7 @@ void mode_substate_announce(ContextPointer context) {
 // frames and advances.
 void mode_substate_digit_row(ContextPointer context) {
     constexpr uint32_t kCameraReset = 0x0C08E836;   // camera_reset_defaults()
-    constexpr uint32_t kQueryFlag = 0x0C116BB0;     // util_noop_0c116bb0(&flag): an empty stub
+    constexpr uint32_t kQueryFlag = 0x0C116BB0;     // match_scene_step_hook_noop(&flag): an empty stub
     constexpr uint32_t kDigitRow = 0x0C10931C;      // hud_draw_state_row(record, value)
     constexpr uint32_t kTeamFlags = 0x0C1086EE;     // hud_meter_select_step(record)
     constexpr uint32_t kDigitValue = 0x0C2CB0E8;
@@ -160,7 +162,7 @@ void mode_substate_digit_row(ContextPointer context) {
 void mode_substate_player_list(ContextPointer context) {
     constexpr uint32_t kListRecordPointer = 0x0C2E48E0;
     constexpr uint32_t kDrawList = 0x0C107CEC, kDrawBanner = 0x0C1085D4, kUpdateList = 0x0C107F22;
-    constexpr uint32_t kPlaySound = 0x0C11603E, kSoundCue = 0x0C115F88;   // snd_play_se_a(id), snd_cue_cmd_12(v)
+    constexpr uint32_t kPlaySound = 0x0C11603E, kSoundCue = 0x0C115F88;   // snd_play_se_command_2(id), snd_cue_cmd_12(v)
     constexpr uint32_t kInitMatchState = 0x0C0ABC8A, kTeamEventBegin = 0x0C0ABD80;
     constexpr uint32_t kClearSpriteFlag = 0x0C122C3C;                     // sprite_layer_clear_flag0_all(layer)
     constexpr uint32_t kAssetGroupScan = 0x0C0EC45C;
@@ -215,7 +217,8 @@ void mode_substate_player_list(ContextPointer context) {
 // hooks 0C116BCC and 0C116BC0 about it - the second also whether the state is 18 with the entry's word +32 set.
 // Returns `state` (the original leaves it in the result register).
 uint32_t mode_set_entry_state(ContextPointer context, uint32_t entry, uint32_t state) {
-    constexpr uint32_t kHookBefore = 0x0C116BCC, kHookAfter = 0x0C116BC0;   // util_noop_0c116bcc / _0c116bc0
+    constexpr uint32_t kHookBefore = 0x0C116BCC,
+                       kHookAfter = 0x0C116BC0;   // mode_entry_state_before_hook_noop / _0c116bc0
     constexpr uint32_t kEntries = 36, kEntryBytes = 36, kEntryState = 9, kEntryWord = 32;
     constexpr uint32_t kStateWatched = 18;
     const auto entry_address = [&] { return ModeContext(context).setup() + kEntries + (entry & 0xFF) * kEntryBytes; };
@@ -239,7 +242,7 @@ void mode_reset_to_phase_0(ContextPointer context) {
     constexpr uint32_t kSetPair = 0x0C027E40, kPairValue = 8;   // gfx_set_pair(a, b)
     constexpr uint32_t kHookA = 0x0C116BB4, kHookB = 0x0C116BBC;
     constexpr uint32_t kStatsFlag = 0x0C2DB4B5;
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;          // util_thunk_122cc0()
+    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;          // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kSetPhase = 0x0C0A4A48;                  // match_set_phase(phase), on the context
     // The original switches on a constant 1 here; its case 0 is kept for the record.
     constexpr int32_t kVariant = 1;

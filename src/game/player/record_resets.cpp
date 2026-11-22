@@ -91,9 +91,9 @@ void reset_pair_table(uint32_t record) {
 void reset_group_record(uint32_t record) {
     constexpr int32_t kItemCount = 39, kIndexCount = 40, kGroupCount = 6;
     constexpr uint32_t kCleared = 6222, kClearedSize = 16;
-    constexpr uint32_t kItemPairs = 6064;     // (112, -2) pair per item
+    constexpr uint32_t kItemPairs = 6064;  // (112, -2) pair per item
     constexpr uint32_t kIndexA = 6142, kIndexB = 6182;
-    constexpr uint32_t kItemFlags = 6238;     // byte per item: 1 when the item is not enabled
+    constexpr uint32_t kItemFlags = 6238;  // byte per item: 1 when the item is not enabled
     constexpr uint32_t kItemCells = 17, kItemCellsStride = 117, kCellSize = 3;
     constexpr uint32_t kItemBytes = 6278, kItemBytesSize = 10;
     constexpr uint32_t kGroupMode = 15, kEnabledCount = 16;
@@ -102,7 +102,7 @@ void reset_group_record(uint32_t record) {
     constexpr uint32_t kEnabledModeBits = 32, kEnabledModeBitsAlt = 64;
     constexpr uint8_t kModeExtended = 6, kModeNormal = 5;
     constexpr uint32_t kGroupEntries = 0x0C192B48;  // word per group: 8-byte entries {s8 item, ..., word mask at +4}
-    constexpr uint32_t kGroupSizes = 0x0C12D774;    // s8 per group: number of entries
+    constexpr uint32_t kGroupSizes = 0x0C12D774;  // s8 per group: number of entries
     constexpr uint32_t kGroupLists = 0x0C25ABDC, kGroupListSize = 11;
     constexpr uint32_t kEntrySize = 8, kEntryMask = 4;
     constexpr uint32_t kDisplayFlag = 0x0C345FA4;
@@ -174,18 +174,18 @@ void reset_group_record(uint32_t record) {
 // or shares a bit with the word at 0C2DB4B4 + 48, then runs two display helpers on the context's record at +36 and
 // clears the byte at 0C345FA4.
 void reset_option_record(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kCount = 30;           // signed byte: number of listed options
-    constexpr uint32_t kList = 31;            // bytes: listed option indices
-    constexpr uint32_t kOptions = 0x0C12DCA0; // 16-byte option rows
+    constexpr uint32_t kCount = 30;  // signed byte: number of listed options
+    constexpr uint32_t kList = 31;  // bytes: listed option indices
+    constexpr uint32_t kOptions = 0x0C12DCA0;  // 16-byte option rows
     constexpr uint32_t kOptionStride = 16;
-    constexpr uint32_t kOptionMask = 12;      // word of an option row
+    constexpr uint32_t kOptionMask = 12;  // word of an option row
     constexpr uint32_t kEnabledMask = 0x0C2DB4B4 + 48;
     constexpr int32_t kOptionCount = 10;
     constexpr uint32_t kContextDisplay = 36;  // in the context: display record
-    constexpr uint32_t kDisplayValue = 168;   // word of the display record
+    constexpr uint32_t kDisplayValue = 168;  // word of the display record
     constexpr uint32_t kDisplayFlag = 0x0C345FA4;
     constexpr uint32_t kFormatNumber = 0x0C09311C;  // hud_display_apply_clock(display, value)
-    constexpr uint32_t kDisplayStep = 0x0C093C18;   // hud_display_state_step(display)
+    constexpr uint32_t kDisplayStep = 0x0C093C18;  // hud_display_state_step(display)
 
     GuestFrame frame(24);  // three saved registers, the return address and two local words
     store<uint8_t>(record + 0, 0);

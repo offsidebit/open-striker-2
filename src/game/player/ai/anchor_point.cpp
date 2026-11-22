@@ -110,8 +110,8 @@ void place_at_turned_anchor(uint32_t /*unused*/, uint32_t objectIndex, uint32_t 
 
 // ai_place_at_kind_anchor: like sub_0c068cb8 with the object's anchor A moved by the kind offset (x, z) of `player`'s kind
 // before the mirroring and the turn.
-void place_at_kind_anchor(uint32_t player, uint32_t objectIndex, uint32_t flags, uint32_t heading, float dx,
-                          float dz, ContextPointer context) {
+void place_at_kind_anchor(uint32_t player, uint32_t objectIndex, uint32_t flags, uint32_t heading, float dx, float dz,
+                          ContextPointer context) {
     constexpr uint32_t kOffsetZ = 8;
     GuestFrame frame(16);  // a saved register, the sine, the cosine and the kind offset's address
     const uint32_t placed = load<uint32_t>(context.address + kContextPlaced);

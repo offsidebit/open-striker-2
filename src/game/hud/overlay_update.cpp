@@ -36,7 +36,7 @@ constexpr uint32_t kInitStateBlock = 0x0C0ABC8A;   // match_init_state_block()
 constexpr uint32_t kInitAfterRestart = 0x0C0ABD80; // match_begin_side_turn(value)
 constexpr uint32_t kSetPhase = 0x0C0A4A48;         // match_set_phase(phase)
 constexpr uint32_t kPrepareRestart = 0x0C0BD6D4;   // match_switch_sides()
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_a(effect)
+constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_command_2(effect)
 constexpr uint32_t kMatchSelector = 84;            // match state: s32
 
 }  // namespace

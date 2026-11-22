@@ -75,10 +75,10 @@ int32_t pass_state_code(uint32_t ai, uint32_t player, ContextPointer context) {
         call_game<uint32_t>(kActionCodeFromAngle, side(), load<uint32_t>(profile + kProfileAngleA)));
     const uint8_t codeB = static_cast<uint8_t>(
         call_game<uint32_t>(kActionCodeFromAngle, side(), load<uint32_t>(profile + kProfileAngleB)));
-    const uint8_t classA = static_cast<uint8_t>(
-        call_game<uint32_t>(kClassifyAction, side(), load<uint32_t>(profile + kProfileAngleA)));
-    const uint8_t classB = static_cast<uint8_t>(
-        call_game<uint32_t>(kClassifyAction, side(), load<uint32_t>(profile + kProfileAngleB)));
+    const uint8_t classA =
+        static_cast<uint8_t>(call_game<uint32_t>(kClassifyAction, side(), load<uint32_t>(profile + kProfileAngleA)));
+    const uint8_t classB =
+        static_cast<uint8_t>(call_game<uint32_t>(kClassifyAction, side(), load<uint32_t>(profile + kProfileAngleB)));
 
     const uint32_t ballObject = ball();
     const float ballZ = load<float>(ballObject + kBallZ);
@@ -88,9 +88,8 @@ int32_t pass_state_code(uint32_t ai, uint32_t player, ContextPointer context) {
 
     const bool aiOutsideArc = call_game<uint32_t>(kAngleInsideArc, team, load<uint32_t>(ai + kAiAngle),
                                                   load<float>(player + kPlayerPosition), kArcDegrees) == 0;
-    const bool profileOutsideArc =
-        call_game<uint32_t>(kAngleInsideArc, team, load<uint32_t>(profile + kProfileAngleB),
-                            load<float>(player + kPlayerPosition), kArcDegrees) == 0;
+    const bool profileOutsideArc = call_game<uint32_t>(kAngleInsideArc, team, load<uint32_t>(profile + kProfileAngleB),
+                                                       load<float>(player + kPlayerPosition), kArcDegrees) == 0;
     const int32_t teamCode = load<float>(player + kPlayerPosition) > 0.0f ? load<int8_t>(team + kTeamCodePositive)
                                                                           : load<int8_t>(team + kTeamCodeNegative);
     const int32_t farCode = blocked == teamCode ? 5 : 4;
@@ -115,8 +114,10 @@ int32_t pass_state_code(uint32_t ai, uint32_t player, ContextPointer context) {
             }
         } else if (pattern2) {
             if (kBallSideLimit > std::fabs(load<float>(ball() + kBallZ))) {
-                if (mode == 2) code = 2;
-                else if (mode == 3) code = 7;
+                if (mode == 2)
+                    code = 2;
+                else if (mode == 3)
+                    code = 7;
             }
         } else if (pattern3) {
             if (slotCode == 0 && aiOutsideArc && std::fabs(load<float>(player + kPlayerPosition)) > kPlayerFarLimit) {

@@ -64,7 +64,8 @@ int32_t player_find_contact_slot(uint32_t record, ContextPointer context) {
     const uint32_t first = ctx.player(static_cast<int32_t>(load<uint32_t>(record + kFirstIndex)));
     bool found = false;
     for (uint32_t entry = record + kListStart; entry < record + kListEnd; entry += 4) {
-        const uint32_t ai = load<uint32_t>(ctx.player(static_cast<int32_t>(load<uint32_t>(entry))) + Player::kTeamPointer);
+        const uint32_t ai =
+            load<uint32_t>(ctx.player(static_cast<int32_t>(load<uint32_t>(entry))) + Player::kTeamPointer);
         if (load<uint8_t>(ai + kStateByte) == kState) {
             found = true;
             break;
@@ -72,10 +73,9 @@ int32_t player_find_contact_slot(uint32_t record, ContextPointer context) {
     }
     if (!found) return load<int8_t>(first + kNumber);
     if (call_game<int32_t>(kCollisionRadii, first, frame[0], frame[4]) == 1) return load<int8_t>(first + kNumber);
-    const uint32_t second =
-        load<uint32_t>(record + kSecondIndex) == kNone
-            ? 0
-            : ctx.player(static_cast<int32_t>(load<uint32_t>(record + kSecondIndex)));
+    const uint32_t second = load<uint32_t>(record + kSecondIndex) == kNone
+                                ? 0
+                                : ctx.player(static_cast<int32_t>(load<uint32_t>(record + kSecondIndex)));
     if (second != 0 && call_game<int32_t>(kCollisionRadii, second, frame[0], frame[4]) != 0) {
         return load<int8_t>(second + kNumber);
     }
@@ -118,7 +118,8 @@ int32_t player_compare_slot_angle(uint32_t record, uint32_t slot, uint32_t index
     const uint32_t player = ctx.player(static_cast<int32_t>(slot));
     const uint32_t team = ctx.team(load<int8_t>(player + kTeamByte));
     if (load<uint32_t>(record + kSlots + 4 * index) != slot) return 0;
-    int32_t difference = static_cast<int16_t>(load<int16_t>(team + kTeamAngle) - load<uint32_t>(record + kAngles + 4 * index));
+    int32_t difference =
+        static_cast<int16_t>(load<int16_t>(team + kTeamAngle) - load<uint32_t>(record + kAngles + 4 * index));
     if (difference < 0) difference = -difference;
     const bool wide = static_cast<int32_t>(static_cast<uint16_t>(difference)) > kAngleLimit;
     const uint32_t reference = ctx.player(static_cast<int32_t>(load<uint32_t>(team + kTeamReference)));
@@ -129,7 +130,8 @@ int32_t player_compare_slot_angle(uint32_t record, uint32_t slot, uint32_t index
     if (call_game<int32_t>(kCheckMatchOwner) == 1) return 1;
     const uint32_t state = load<uint32_t>(ctx.state() + 4);
     if (state == 6 || state == 7 || state == 0) {
-        return load<uint32_t>(ctx.world() + kWorldLastTouch) == static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record)))
+        return load<uint32_t>(ctx.world() + kWorldLastTouch) ==
+                       static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record)))
                    ? 1
                    : 0;
     }

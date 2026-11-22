@@ -13,7 +13,7 @@ namespace {
 
 constexpr uint32_t kTeamMarkerA = 0x318;  // word in a team record: slot marker, reset to "none" when a slot is picked
 constexpr uint32_t kTeamMarkerB = 0x31C;  // word in a team record: second slot marker
-constexpr uint32_t kNone = 0xFFFFFFFE;    // "no slot / no player"
+constexpr uint32_t kNone = 0xFFFFFFFE;  // "no slot / no player"
 
 // Stores `slot` at +`slotOffset` of the record and the team record it names at `teamOffset`, then clears the team's
 // two slot markers.
@@ -29,14 +29,14 @@ void select_slot(uint32_t record, uint32_t slot, uint32_t slotOffset, uint32_t t
 }  // namespace
 
 // Records team `slot` as the record's first selection (+8 slot, +0 team record) and clears the team's markers.
-void player_select_slot_a(uint32_t record, uint32_t slot, ContextPointer context) {
+void player_select_slot_team_0(uint32_t record, uint32_t slot, ContextPointer context) {
     constexpr uint32_t kSlot = 0x08;
     constexpr uint32_t kTeam = 0x00;
     select_slot(record, slot, kSlot, kTeam, context);
 }
 
 // Same for the second selection (+9 slot, +4 team record).
-void player_select_slot_b(uint32_t record, uint32_t slot, ContextPointer context) {
+void player_select_slot_team_1(uint32_t record, uint32_t slot, ContextPointer context) {
     constexpr uint32_t kSlot = 0x09;
     constexpr uint32_t kTeam = 0x04;
     select_slot(record, slot, kSlot, kTeam, context);
@@ -49,7 +49,8 @@ int32_t player_check_slot_team(uint32_t record, uint32_t team, ContextPointer co
     const MatchContext ctx(context);
     if (load<int8_t>(record + kSlotByte) == -2) return 0;
     const uint32_t player = ctx.player(load<int8_t>(record + kSlotByte));
-    return static_cast<uint32_t>(team & 0xFF) == static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerTeam)))
+    return static_cast<uint32_t>(team & 0xFF) ==
+                   static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerTeam)))
                ? 1
                : 0;
 }
@@ -67,11 +68,11 @@ void player_clear_record(uint32_t record) {
 // Resets a record: clears the team's pending flags when they equal 3, then zeroes the selection and counters and
 // raises the "stable" flag when the match has a valid tick and a large enough x offset.
 void player_clear_state_flags(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kSelected = 0x10;        // word: player index, -2 when none
-    constexpr uint32_t kTeamFlagA = 0x18;       // byte in the team record
-    constexpr uint32_t kTeamFlagB = 0x339;      // byte in the team record
+    constexpr uint32_t kSelected = 0x10;  // word: player index, -2 when none
+    constexpr uint32_t kTeamFlagA = 0x18;  // byte in the team record
+    constexpr uint32_t kTeamFlagB = 0x339;  // byte in the team record
     constexpr uint32_t kFlagPending = 3;
-    constexpr uint32_t kWorldFlag = 0x3958;     // byte in the world record
+    constexpr uint32_t kWorldFlag = 0x3958;  // byte in the world record
     constexpr uint32_t kRaisedFlag = 0x0C29E16E;  // byte set to 1 when the check below passes
     const float kSmallOffset = float_from_bits(0x40891EB8);
     const MatchContext ctx(context);
@@ -108,12 +109,12 @@ void player_clear_state_flags(uint32_t record, ContextPointer context) {
 // 255 (otherwise 2); then loads the 16-bit entry for the code from a table and sets the six colour words of the
 // palette block (two variants, chosen by flags when the match mode is 1).
 void player_set_mode_from_code(uint32_t record, uint32_t code, ContextPointer context) {
-    constexpr uint32_t kMode = 10;                // byte
-    constexpr uint32_t kEntry = 8;                // u16
-    constexpr uint32_t kOptionSelector = 35;      // byte in the options record
+    constexpr uint32_t kMode = 10;  // byte
+    constexpr uint32_t kEntry = 8;  // u16
+    constexpr uint32_t kOptionSelector = 35;  // byte in the options record
     constexpr uint32_t kOptionFlagsA = 100, kOptionFlagsB = 64;  // words in the options record
-    constexpr uint32_t kModeByte = 2;             // byte in the mode record
-    constexpr uint32_t kModeTable = 0x0C16E85A;   // 26 bytes per mode, 2 per code
+    constexpr uint32_t kModeByte = 2;  // byte in the mode record
+    constexpr uint32_t kModeTable = 0x0C16E85A;  // 26 bytes per mode, 2 per code
     constexpr uint32_t kModeRowSize = 26;
     constexpr uint32_t kPaletteBlock = 0x0C199F78;
     constexpr uint32_t kPaletteA = 0x80B8C8B8, kPaletteB = 0x80D0E8D0;
@@ -145,8 +146,8 @@ void player_set_mode_from_code(uint32_t record, uint32_t code, ContextPointer co
 void player_pack_state_bytes(uint32_t outA, uint32_t outB, uint32_t outC, ContextPointer context) {
     constexpr uint32_t kFirst = 36;  // the two 36-byte player records inside the options record start here
     constexpr uint32_t kRowByte = 8, kColumnByte = 7;
-    constexpr uint32_t kStateTable = 0x0C16EC88;      // 2 bytes per row
-    constexpr uint32_t kHalfCounter = 0x0C2E45E4;     // u16
+    constexpr uint32_t kStateTable = 0x0C16EC88;  // 2 bytes per row
+    constexpr uint32_t kHalfCounter = 0x0C2E45E4;  // u16
     constexpr int32_t kSecondHalf = 16384;
     constexpr int32_t kNoRow = -2;
     const uint32_t options = context_word(context, kCtxOptions);
@@ -181,7 +182,7 @@ void player_read_state_bytes(uint32_t record, ContextPointer context) {
 // 1 when the angle differs from the reference word at +0x50 by at least a quarter turn, else 0.
 int32_t player_angle_within_limit(uint32_t record, uint32_t angle, int32_t matched) {
     constexpr uint32_t kAngleA = 0x64, kAngleB = 0x66;  // u16
-    constexpr uint32_t kReference = 0x50;               // word, low 16 bits used
+    constexpr uint32_t kReference = 0x50;  // word, low 16 bits used
     constexpr int32_t kQuarterTurn = 16383;
     const uint32_t value = angle & 0xFFFF;
     if (value == load<uint16_t>(record + kAngleB) || value == load<uint16_t>(record + kAngleA)) return matched;
@@ -192,8 +193,8 @@ int32_t player_angle_within_limit(uint32_t record, uint32_t angle, int32_t match
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0EF26A, player_select_slot_a, game::player::player_select_slot_a)
-VS2_GAME_FUNCTION(0x0C0EF2A0, player_select_slot_b, game::player::player_select_slot_b)
+VS2_GAME_FUNCTION(0x0C0EF26A, player_select_slot_team_0, game::player::player_select_slot_team_0)
+VS2_GAME_FUNCTION(0x0C0EF2A0, player_select_slot_team_1, game::player::player_select_slot_team_1)
 VS2_GAME_FUNCTION(0x0C0F5162, player_check_slot_team, game::player::player_check_slot_team)
 VS2_GAME_FUNCTION(0x0C0F91D4, player_clear_record, game::player::player_clear_record)
 VS2_GAME_FUNCTION(0x0C0F5824, player_clear_state_flags, game::player::player_clear_state_flags)

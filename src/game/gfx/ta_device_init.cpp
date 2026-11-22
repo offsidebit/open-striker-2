@@ -63,7 +63,7 @@ constexpr uint32_t kPackListOptions = 0x0C050C36;  // ta_pack_list_options(four 
 constexpr uint32_t kStoreObjectBufferSize = 0x0C050F64;   // ta_store_object_buffer_size(options)
 constexpr uint32_t kLayoutListBlocks = 0x0C051058; // ta_layout_list_blocks(four sizes, [fifth, 0, slots])
 constexpr uint32_t kCopyDummyGlobalData = 0x0C050DE0;    // kmiCopyDummyGlobalData(slots)
-constexpr uint32_t kGetHwOption = 0x0C057520;      // cfg_get_hw_option(table, key, 0)
+constexpr uint32_t kGetHwOption = 0x0C057520;      // kamui_config_lookup(table, key, 0)
 constexpr uint32_t kAllocTextureBanks = 0x0C054F40;    // tex_alloc_bank_pair(bytes, out first, out second)
 constexpr uint32_t kSetListOptions = 0x0C059686;   // ta_set_list_options([options])
 constexpr uint32_t kReinitialise = 0x0C051300;     // ta_reinitialise(state), reads r12
@@ -122,8 +122,7 @@ void split_vertex_buffer(uint32_t config, uint32_t frame, uint32_t bytes) {
         store<float>(shares + 4 * list, sum > kHundred ? (share * kHundred) / sum : share);
     }
     for (uint32_t list = 0; list < kListTypes; ++list) {
-        store<uint32_t>(sizes + 4 * list,
-                        share_of(bytes, load<float>(shares + 4 * list)) & ~(kListSizeAlignment - 1));
+        store<uint32_t>(sizes + 4 * list, share_of(bytes, load<float>(shares + 4 * list)) & ~(kListSizeAlignment - 1));
     }
     if ((load<uint32_t>(kPassFlags) & kOpaquePad) && load<uint32_t>(sizes) < kOpaqueMinimum) {
         store<uint32_t>(sizes, load<uint32_t>(sizes) + kOpaqueMinimum);
@@ -165,8 +164,8 @@ void set_up_buffered_lists(uint32_t config, uint32_t frame) {
     uint32_t bytes = load<uint32_t>(config + kConfigVertexBytes);
     if (load<uint32_t>(kListMemory) & (kVertexListAlignment - 1)) {
         bytes -= kVertexListAlignment - (load<uint32_t>(kListMemory) & (kVertexListAlignment - 1));
-        store<uint32_t>(kListMemory, (load<uint32_t>(kListMemory) + kVertexListAlignment - 1) &
-                                         ~(kVertexListAlignment - 1));
+        store<uint32_t>(kListMemory,
+                        (load<uint32_t>(kListMemory) + kVertexListAlignment - 1) & ~(kVertexListAlignment - 1));
     }
     if (load<uint32_t>(kSingleBuffer) == 0) bytes >>= 1;   // two frame slots share the buffer
     split_vertex_buffer(config, frame, bytes);
@@ -270,8 +269,10 @@ int32_t ta_init_device(uint32_t config) {
     store<uint32_t>(kWordAA8C, flag_bit(config, kFlagBit20) ^ 1);
     call_game(kSetGeometry, ContextPointer{config}, kGeometryFormat, load<uint32_t>(frame[kCustom]),
               load<uint32_t>(config + kConfigHeight));
-    if (load<uint32_t>(config + kConfigFlags) & kFlagDirect) set_up_direct_lists(config, frame[0]);
-    else set_up_buffered_lists(config, frame[0]);
+    if (load<uint32_t>(config + kConfigFlags) & kFlagDirect)
+        set_up_direct_lists(config, frame[0]);
+    else
+        set_up_buffered_lists(config, frame[0]);
 
     // Texture memory: what is left after the reserved area (rounded up to 8) and the display's extra words.
     const uint32_t display = kDisplayBlock;
@@ -279,16 +280,16 @@ int32_t ta_init_device(uint32_t config) {
     if (load<uint32_t>(display + kTextureReserve) & 7) {
         store<uint32_t>(display + kTextureReserve, (load<uint32_t>(display + kTextureReserve) + 7) & ~7u);
     }
-    store<uint32_t>(display + kTextureBytes, (load<uint32_t>(kTextureMemory) -
-                                              4 * load<uint32_t>(display + kTextureReserve) -
-                                              2 * load<uint32_t>(display + kTextureExtra)) >> 1);
+    store<uint32_t>(display + kTextureBytes,
+                    (load<uint32_t>(kTextureMemory) - 4 * load<uint32_t>(display + kTextureReserve) -
+                     2 * load<uint32_t>(display + kTextureExtra)) >>
+                        1);
     const bool largeTextures = call_game<uint32_t>(kGetHwOption, kHwOptionTable, kHwOptionKey, 0) == 1;
     const uint32_t limit = largeTextures ? kLargeTextureLimit : kSmallTextureLimit;
     if (load<uint32_t>(display + kTextureBytes) > limit) store<uint32_t>(display + kTextureBytes, limit);
     const uint32_t textureBytes = load<uint32_t>(display + kTextureBytes);
     if (textureBytes < load<uint32_t>(display + kTextureMinimum)) return kErrorTextureMemory;
-    const uint32_t error =
-        call_game<uint32_t>(kAllocTextureBanks, textureBytes, frame[kBankFirst], frame[kBankSecond]);
+    const uint32_t error = call_game<uint32_t>(kAllocTextureBanks, textureBytes, frame[kBankFirst], frame[kBankSecond]);
     if (error != 0) return static_cast<int32_t>(error);
     store<uint32_t>(kBufferBytes, load<uint32_t>(display + kTextureBytes));
     {

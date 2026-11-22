@@ -13,7 +13,8 @@ namespace {
 constexpr uint32_t kPlayerTable = 196;            // in the context: one pointer per player
 constexpr uint32_t kTypeTraitTable = 0x0C12BF13;  // one byte per 4 bytes; bit 0x10 is tested here
 constexpr uint32_t kRolePickFunction = 0x0C06511A;
-constexpr uint32_t kAngleCheckFunction = 0x0C0F85BC;  // player_heading_within_goal_posts(record, angle, out, 5): non-zero on success
+constexpr uint32_t kAngleCheckFunction =
+    0x0C0F85BC;  // player_heading_within_goal_posts(record, angle, out, 5): non-zero on success
 constexpr uint32_t kChaseTargetFunction = 0x0C06F7B6;
 
 uint32_t player_at(ContextPointer context, uint32_t index) {
@@ -103,11 +104,8 @@ void mark_target(uint32_t player, uint32_t other, ContextPointer context) {
     GuestFrame frame(12);  // saved pr and two locals; the index found below is at the first
     switch (load<uint8_t>(player + 138)) {
         case 2:
-        case 13:
-            call_game<void>(kChaseTargetFunction, other);
-            return;
-        default:
-            break;
+        case 13: call_game<void>(kChaseTargetFunction, other); return;
+        default: break;
     }
     if (limit_check_candidate(frame[0], context) == 0) return;
     const uint32_t chosen = player_at(context, load<uint32_t>(frame[0]));
@@ -144,7 +142,12 @@ int32_t angle_gate(uint32_t player, uint32_t other, uint32_t record, uint32_t fl
     if ((flag & 0xFF) != 0) value = 0u - value;
     const uint32_t angle = (value + static_cast<uint32_t>(load<int16_t>(Player(other).team() + 680))) & 0xFFFF;
     switch (Player(player).byte_0xc7()) {
-        case 68: case 69: case 66: case 67: case 64: case 73: break;
+        case 68:
+        case 69:
+        case 66:
+        case 67:
+        case 64:
+        case 73: break;
         default: return 1;
     }
     const uint32_t control = load<uint32_t>(context.address + 16);

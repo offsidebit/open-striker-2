@@ -66,14 +66,14 @@ constexpr float kNearCentre = 0x1.0af5c2p+5f;  // 33.37 (0x42057AE1)
 int32_t cell_code(int8_t cell, int8_t band, bool belowA, bool aboveB, bool alternate) {
     int32_t code;
     switch (cell) {
-    case 1: code = band != 0 ? 2 : 1; break;
-    case 0: code = belowA ? 0 : 1; break;
-    case 2: code = aboveB ? 3 : 2; break;
-    case 3: code = belowA ? 4 : 5; break;
-    case 4: code = aboveB ? 7 : 6; break;
-    case 5: code = belowA ? 8 : 9; break;
-    case 7: code = aboveB ? 11 : 10; break;
-    default: code = band != 0 ? 10 : 9; break;
+        case 1: code = band != 0 ? 2 : 1; break;
+        case 0: code = belowA ? 0 : 1; break;
+        case 2: code = aboveB ? 3 : 2; break;
+        case 3: code = belowA ? 4 : 5; break;
+        case 4: code = aboveB ? 7 : 6; break;
+        case 5: code = belowA ? 8 : 9; break;
+        case 7: code = aboveB ? 11 : 10; break;
+        default: code = band != 0 ? 10 : 9; break;
     }
     constexpr int32_t kAlternateCodes = 12;
     return alternate ? code + kAlternateCodes : code;
@@ -116,8 +116,8 @@ void team_update_action_targets(uint32_t team, ContextPointer context) {
     if (kind_flag(kStateKindB)) return;
 
     // Where the named player's axis target lies, and the map cell in that direction.
-    const uint32_t axisMode = static_cast<uint32_t>(static_cast<int32_t>(
-        load<int8_t>(match.team(load<int8_t>(named + kPlayerTeam)) + kTeamPlayerAxis)));
+    const uint32_t axisMode = static_cast<uint32_t>(
+        static_cast<int32_t>(load<int8_t>(match.team(load<int8_t>(named + kPlayerTeam)) + kTeamPlayerAxis)));
     call_game<void>(kMoveAxis, state, axisMode, frame[kLocalX], frame[kLocalZ]);
     const float dz = load<float>(state + kStateTargetZ) - load<float>(frame[kLocalZ]);
     const float dx = load<float>(state + kStateTargetX) - load<float>(frame[kLocalX]);

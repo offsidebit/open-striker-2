@@ -137,44 +137,43 @@ void goal_net_update_slots(uint32_t netAddress, float depth, float height, float
         idle = true;
     } else {
         switch (net.kind()) {
-        case 0:   // the back panel
-            if (entry == 1) {
-                if (0.0f > ball.halfStep[kX]) mayDrag = false;
-                touched = push_points(net, kind, ball, kX, true);
-            } else {
-                if (ball.halfStep[kX] > 0.0f) mayDrag = false;
-                if (!(kPostZ > lateral) || !(lateral > -kPostZ) || !in_play(kKindBit[0]))
+            case 0:   // the back panel
+                if (entry == 1) {
+                    if (0.0f > ball.halfStep[kX]) mayDrag = false;
+                    touched = push_points(net, kind, ball, kX, true);
+                } else {
+                    if (ball.halfStep[kX] > 0.0f) mayDrag = false;
+                    if (!(kPostZ > lateral) || !(lateral > -kPostZ) || !in_play(kKindBit[0]))
+                        idle = true;
+                    else
+                        touched = push_points(net, kind, ball, kX, false);
+                }
+                break;
+            case 1:   // the roof
+                if (!(kRoofLimit > height))
                     idle = true;
-                else
-                    touched = push_points(net, kind, ball, kX, false);
-            }
-            break;
-        case 1:   // the roof
-            if (!(kRoofLimit > height))
-                idle = true;
-            else if (entry == 1)
-                touched = push_points(net, kind, ball, kY, true);
-            else if (in_play(kKindBit[1]))
-                touched = push_points(net, kind, ball, kY, false);
-            break;
-        case 2:   // the side at positive lateral
-            if (!(lateral > 0.0f))
-                idle = true;
-            else if (entry == 1)
-                touched = push_points(net, kind, ball, kZ, true);
-            else if (in_play(kKindBit[2]))
-                touched = push_points(net, kind, ball, kZ, false);
-            break;
-        case 3:   // the side at negative lateral: the mouth is on the other side
-            if (!(0.0f > lateral))
-                idle = true;
-            else if (entry == 1)
-                touched = push_points(net, kind, ball, kZ, false);
-            else if (in_play(kKindBit[3]))
-                touched = push_points(net, kind, ball, kZ, true);
-            break;
-        default:
-            break;
+                else if (entry == 1)
+                    touched = push_points(net, kind, ball, kY, true);
+                else if (in_play(kKindBit[1]))
+                    touched = push_points(net, kind, ball, kY, false);
+                break;
+            case 2:   // the side at positive lateral
+                if (!(lateral > 0.0f))
+                    idle = true;
+                else if (entry == 1)
+                    touched = push_points(net, kind, ball, kZ, true);
+                else if (in_play(kKindBit[2]))
+                    touched = push_points(net, kind, ball, kZ, false);
+                break;
+            case 3:   // the side at negative lateral: the mouth is on the other side
+                if (!(0.0f > lateral))
+                    idle = true;
+                else if (entry == 1)
+                    touched = push_points(net, kind, ball, kZ, false);
+                else if (in_play(kKindBit[3]))
+                    touched = push_points(net, kind, ball, kZ, true);
+                break;
+            default: break;
         }
     }
     if (idle) {

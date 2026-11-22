@@ -14,20 +14,20 @@ namespace vs2::game::player {
 using gfx::vector_unit::planar_length_squared;
 namespace {
 
-constexpr uint32_t kPairMidpoint = 0x0C07BD98;       // ai_pair_midpoint(pair, row code, &x, &z) -> 0 when unavailable
+constexpr uint32_t kPairMidpoint = 0x0C07BD98;  // ai_pair_midpoint(pair, row code, &x, &z) -> 0 when unavailable
 
-constexpr uint32_t kRowCodes = 0x0C1928D8;           // word per row: the second slot / bit position of the row
-constexpr uint32_t kRowRadii = 0x0C1928C4;           // float per row: the radius around the ball for the row
+constexpr uint32_t kRowCodes = 0x0C1928D8;  // word per row: the second slot / bit position of the row
+constexpr uint32_t kRowRadii = 0x0C1928C4;  // float per row: the radius around the ball for the row
 constexpr uint32_t kRowCount = 5;
 
 constexpr uint32_t kContextState = 4;
 constexpr uint32_t kStateBall = 14488;
-constexpr uint32_t kBallX = 8, kBallZ = 16, kBallSpeed = 20;   // floats
+constexpr uint32_t kBallX = 8, kBallZ = 16, kBallSpeed = 20;  // floats
 constexpr float kFramesPerSecond = 60.0f;
 
-constexpr uint32_t kPairFlag = 13;                   // s8: set drops the rows 1 and 2
-constexpr uint32_t kPairSlot = 12;                   // s8: which mask word of the target to mark
-constexpr uint32_t kTargetMasks = 496;               // words
+constexpr uint32_t kPairFlag = 13;  // s8: set drops the rows 1 and 2
+constexpr uint32_t kPairSlot = 12;  // s8: which mask word of the target to mark
+constexpr uint32_t kTargetMasks = 496;  // words
 
 constexpr uint32_t kFrameBytes = 40 + 16;
 constexpr uint32_t kPointX = 0, kPointZ = 4;

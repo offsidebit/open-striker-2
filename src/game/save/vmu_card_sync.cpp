@@ -30,14 +30,14 @@ constexpr uint32_t kReadFile = 0x0C1220E0;           // engine_ta_guarded_pair(s
 constexpr uint32_t kSlotReady = 0x0C022A12;          // (slot) -> nonzero when the slot's device answers
 constexpr uint32_t kFileOpen = 0x0C122104;           // file_open_handle(slot, destination, name)
 constexpr uint32_t kFileIsOpen = 0x0C1222A4;         // file_is_open(slot)
-constexpr uint32_t kGetEngineWord = 0x0C1230DA;      // engine_word_0c1aa854_get()
-constexpr uint32_t kSetEngineWord = 0x0C1230E0;      // engine_word_0c1aa854_set(value)
+constexpr uint32_t kGetEngineWord = 0x0C1230DA;      // asset_wait_mode_get()
+constexpr uint32_t kSetEngineWord = 0x0C1230E0;      // asset_wait_mode_set(value)
 constexpr uint32_t kReadClockFields = 0x0C1222CA;    // rtc_read_fields(destination)
 constexpr uint32_t kBuildFileHeader = 0x0C1221C0;    // vmu_build_file_header(port, data, kind, bytes; 4 stack words)
 constexpr uint32_t kDrawPanel = 0x0C11B3D0;          // vmu_draw_panel(message, slot) -> answer / 4 busy / 0
 constexpr uint32_t kButtonA = 0x0C1157E0;            // input_button_4_free(port selector)
 constexpr uint32_t kButtonB = 0x0C115842;            // input_button_2_free(port selector)
-constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_a(effect)
+constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_command_2(effect)
 constexpr uint32_t kTransitionStep = 0x0C11DDEC;     // vmu_screen_transition_step(screen) -> result
 
 // Screen state (see vmu_screen.cpp).
@@ -120,23 +120,21 @@ void load_side_assets() {
 // The assets the caller had up are released.
 void release_caller_assets(ContextPointer context, uint8_t caller) {
     switch (caller) {
-    case kCallerMainMenu:
-        call_game(kClearLayerFlags);
-        call_game(kReleaseAssetGroup, kMainMenuGroup);
-        break;
-    case kCallerTitle:
-        break;
-    case kCallerReleasingGroup11:
-        call_game(kClearLayerFlags);
-        call_game(kReleaseAssetGroup, kGroup11);
-        break;
-    case kCallerMatchEnd:
-        call_game(kReleaseAssetGroup, kMatchEndGroup);
-        call_game(kReleaseAssetGroup, load<uint32_t>(kReleaseTable + (load<uint32_t>(kReleaseIndex) << 2)));
-        call_game(kResetBanners, context);
-        break;
-    default:
-        break;
+        case kCallerMainMenu:
+            call_game(kClearLayerFlags);
+            call_game(kReleaseAssetGroup, kMainMenuGroup);
+            break;
+        case kCallerTitle: break;
+        case kCallerReleasingGroup11:
+            call_game(kClearLayerFlags);
+            call_game(kReleaseAssetGroup, kGroup11);
+            break;
+        case kCallerMatchEnd:
+            call_game(kReleaseAssetGroup, kMatchEndGroup);
+            call_game(kReleaseAssetGroup, load<uint32_t>(kReleaseTable + (load<uint32_t>(kReleaseIndex) << 2)));
+            call_game(kResetBanners, context);
+            break;
+        default: break;
     }
 }
 
@@ -249,19 +247,12 @@ void writing_message(uint32_t slot) {
 
 int32_t probe_step(const GuestFrame& frame, ContextPointer context, uint8_t caller, uint32_t slot) {
     switch (load<uint8_t>(kProbeMode)) {
-    case kModeCount:
-    case kModeIdle:
-        look_for_file(context, caller);
-        return 0;
-    case kModeReading:
-        return read_file(frame);
-    case kModeWriting:
-        writing_message(slot);
-        return 0;
-    case kModeMessage13:
-        return notice(13, static_cast<uint32_t>(load<int8_t>(kFoundSlot)));
-    default:
-        return 0;
+        case kModeCount:
+        case kModeIdle: look_for_file(context, caller); return 0;
+        case kModeReading: return read_file(frame);
+        case kModeWriting: writing_message(slot); return 0;
+        case kModeMessage13: return notice(13, static_cast<uint32_t>(load<int8_t>(kFoundSlot)));
+        default: return 0;
     }
 }
 
@@ -296,19 +287,16 @@ int32_t vmu_card_sync_step(ContextPointer context, uint32_t callerArgument) {
         end = kEndedQuietly;
     } else {
         switch (load<uint8_t>(kPhase)) {
-        case kPhaseProbe:
-            end = probe_step(frame, context, caller, slot);
-            break;
-        case kPhaseMessage21:
-            set(kProbeMode, kModeMessage13);
-            end = notice(21, message_slot());
-            break;
-        case kPhaseMessage7:
-            set(kProbeMode, kModeAfterMessage7);
-            end = notice(7, message_slot());
-            break;
-        default:
-            break;
+            case kPhaseProbe: end = probe_step(frame, context, caller, slot); break;
+            case kPhaseMessage21:
+                set(kProbeMode, kModeMessage13);
+                end = notice(21, message_slot());
+                break;
+            case kPhaseMessage7:
+                set(kProbeMode, kModeAfterMessage7);
+                end = notice(7, message_slot());
+                break;
+            default: break;
         }
     }
     if (end == 0) return 0;

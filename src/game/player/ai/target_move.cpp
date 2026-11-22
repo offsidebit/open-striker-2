@@ -31,8 +31,8 @@ constexpr uint32_t kContextObjects = 56;
 
 constexpr uint32_t kRatioRoundUp = 0x0C109E6A;  // ratio_round_up(a, b): whole steps of b in a, rounded up
 constexpr uint32_t kRangeFlag = 0x0C067F9C;     // ai_type_range_flag(player) -> non-zero when in range
-constexpr uint32_t kEvaluate = 0x0C0662C6;      // ai_plan_pair_contact(player, a, b, entry, time) + &point, result pushed
-constexpr uint32_t kCopyVec3 = 0x0C065820;      // vec3_copy_to_0x1c(record, source)
+constexpr uint32_t kEvaluate = 0x0C0662C6;  // ai_plan_pair_contact(player, a, b, entry, time) + &point, result pushed
+constexpr uint32_t kCopyVec3 = 0x0C065820;  // vec3_copy_to_0x1c(record, source)
 
 constexpr int32_t kResultRestricted = 8;
 constexpr uint8_t kResultMet = 1;
@@ -59,8 +59,8 @@ int32_t evaluate_target_move(uint32_t player, uint32_t a, uint32_t /*unused*/, u
     const uint32_t object = load<uint32_t>(objects + 4 * load<uint16_t>(entry + kEntryObject));
     store<uint32_t>(frame[kLocalObject], object);
     const float start = load<float>(entry + kEntryStart);
-    const int32_t steps = call_game<int32_t>(kRatioRoundUp, load<float>(object + kObjectTime) - start,
-                                             load<float>(entry + kEntryStep));
+    const int32_t steps =
+        call_game<int32_t>(kRatioRoundUp, load<float>(object + kObjectTime) - start, load<float>(entry + kEntryStep));
     const float time = load<float>(entry + kEntryStep) * static_cast<float>(steps) + start;
 
     int32_t outcome;

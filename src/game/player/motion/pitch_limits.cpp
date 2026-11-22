@@ -75,9 +75,7 @@ int32_t limit_target_point(uint32_t record, uint32_t xAddress, uint32_t zAddress
     // How far the player itself may stand (scaled by the side's lane width before use).
     float bodyLimitX = kind == kKindWide ? 50.5f : 48.5f;
     float bodyLimitZ = kind == kKindWide ? 32.0f : 30.0f;
-    const auto is_active_player = [&] {
-        return load<int8_t>(body + kBodySlot) == load<int32_t>(own + kActiveSlot);
-    };
+    const auto is_active_player = [&] { return load<int8_t>(body + kBodySlot) == load<int32_t>(own + kActiveSlot); };
     // The end line, a little short of it for any but the active player, and the side line.
     float limitX = is_active_player() ? 52.5f : 52.1f;
     float limitZ = load<uint8_t>(record + kMoveState) == kMoveStateCloserSideLine ? 33.0f : 33.6f;
@@ -96,8 +94,7 @@ int32_t limit_target_point(uint32_t record, uint32_t xAddress, uint32_t zAddress
             return 0;
         }
         if (load<int32_t>(ctx.world() + kWorldCacheState) != kCacheInvalid && is_active_player()) {
-            call_game<int32_t>(kCachedPosition, ctx.world(), frame[kLocalX], frame[kLocalHeightOther],
-                               frame[kLocalZ]);
+            call_game<int32_t>(kCachedPosition, ctx.world(), frame[kLocalX], frame[kLocalHeightOther], frame[kLocalZ]);
             take_point();
             return 0;
         }

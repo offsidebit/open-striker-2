@@ -85,8 +85,8 @@ int32_t choose_slot_target(uint32_t out, uint32_t slotIndex, int32_t code, Conte
         if (load<int8_t>(ball + kBallHolder) == kNone) {
             const uint32_t position = ball + kBallPosition;
             const int32_t side = load<int8_t>(position + kBallSide);
-            holder = call_game<int32_t>(kFindNearest, slotIndex, side, 0, load<float>(position),
-                                        load<float>(position + 4));
+            holder =
+                call_game<int32_t>(kFindNearest, slotIndex, side, 0, load<float>(position), load<float>(position + 4));
         } else {
             holder = load<int8_t>(ball + kBallHolder);
         }
@@ -122,22 +122,22 @@ int32_t choose_slot_target(uint32_t out, uint32_t slotIndex, int32_t code, Conte
 // sub-record (+3328) has a flag byte at +675.
 namespace {
 
-constexpr uint32_t kGroupFirst = 8;    // word in a slot record: first player number
-constexpr uint32_t kGroupLast = 44;    // word: last player number (inclusive)
+constexpr uint32_t kGroupFirst = 8;  // word in a slot record: first player number
+constexpr uint32_t kGroupLast = 44;  // word: last player number (inclusive)
 constexpr uint32_t kPlayerSub = 3328;  // word in a player: its sub-record
-constexpr uint32_t kSubFlag = 675;     // byte in the sub-record
-constexpr uint32_t kSubState = 180;    // word in the sub-record: bits 0x0C force the flag
-constexpr uint32_t kSubSpeed = 148;    // float in the sub-record
-constexpr uint32_t kPlayerX = 1136;    // floats in a player record
+constexpr uint32_t kSubFlag = 675;  // byte in the sub-record
+constexpr uint32_t kSubState = 180;  // word in the sub-record: bits 0x0C force the flag
+constexpr uint32_t kSubSpeed = 148;  // float in the sub-record
+constexpr uint32_t kPlayerX = 1136;  // floats in a player record
 constexpr uint32_t kPlayerZ = 1144;
 constexpr uint32_t kPlayerHandle = 44;  // word in a player record
 
 constexpr uint32_t kContextMatch = 52;  // word: match record; its s16 at +16 is the match mode
-constexpr uint32_t kRequestOwnGroup = 28;    // word in the request: slot whose group is cleared
+constexpr uint32_t kRequestOwnGroup = 28;  // word in the request: slot whose group is cleared
 constexpr uint32_t kRequestOtherGroup = 36;  // word: slot whose group is evaluated
-constexpr uint32_t kRequestReference = 80;   // word: reference player number
+constexpr uint32_t kRequestReference = 80;  // word: reference player number
 
-constexpr uint32_t kInRange = 0x0C1099AA;     // math_point_in_view_band(handle, x, z, refX, refZ, 0, 10, 5)
+constexpr uint32_t kInRange = 0x0C1099AA;  // math_point_in_view_band(handle, x, z, refX, refZ, 0, 10, 5)
 constexpr uint32_t kField78Active = 0x0C0E52C2;  // player_get_field78_active(sub-record)
 
 uint32_t slot_record(ContextPointer context, uint32_t byteOffset) {
@@ -183,8 +183,7 @@ void update_group_flags(uint32_t request, ContextPointer context) {
             const uint32_t handle = load<uint32_t>(reference + kPlayerHandle);
             flagged = call_game<int32_t>(kInRange, handle, load<float>(player + kPlayerX),
                                          load<float>(player + kPlayerZ), load<float>(reference + kPlayerX),
-                                         load<float>(reference + kPlayerZ),
-                                         kRangeArg0, kRangeArg1, kRangeArg2) != 0;
+                                         load<float>(reference + kPlayerZ), kRangeArg0, kRangeArg1, kRangeArg2) != 0;
         }
         if (!flagged) {
             const uint8_t code = static_cast<uint8_t>(call_game<uint32_t>(kField78Active, sub));

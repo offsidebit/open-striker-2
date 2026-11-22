@@ -72,8 +72,8 @@ void push(uint32_t player, uint32_t heading, float amount) {
 // its own heading. Both slots are marked as pushed.
 void separate_players(uint32_t pairs, ContextPointer context) {
     constexpr float kContactDistance = 0x1.333332p-1f;  // game value 0.599999964 (0x3F199999)
-    constexpr float kMinShare = 0x1.999998p-3f;         // game value 0.199999988 (0x3E4CCCCC)
-    constexpr float kTinyWeight = 0x1.0624dcp-10f;      // game value 0.000999999931 (0x3A83126E)
+    constexpr float kMinShare = 0x1.999998p-3f;  // game value 0.199999988 (0x3E4CCCCC)
+    constexpr float kTinyWeight = 0x1.0624dcp-10f;  // game value 0.000999999931 (0x3A83126E)
     constexpr uint32_t kTurnAway = 2048;
     const uint32_t ctx = context.address;
 
@@ -135,7 +135,7 @@ void separate_players(uint32_t pairs, ContextPointer context) {
 // handled per call; the moved slots are marked as pushed.
 void push_apart_part_midpoints(uint32_t pairs, ContextPointer context) {
     constexpr uint32_t kPairPlayerA = 8, kPairPlayerB = 12;  // player records of slots a and b
-    constexpr uint32_t kPartMasks = 48;      // words per part of a: bit j set when it may touch part j of b
+    constexpr uint32_t kPartMasks = 48;  // words per part of a: bit j set when it may touch part j of b
     constexpr uint32_t kPartRadii = 0x0C192914;  // floats per body part
     constexpr int32_t kPartCount = 3;
     constexpr uint32_t kHalfTurn = 0x8000;

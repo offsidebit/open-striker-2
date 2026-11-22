@@ -39,9 +39,9 @@ constexpr uint32_t kFrameLimit = 0x0C29E134;      // frames at or beyond it are 
 
 constexpr uint32_t kSetWords = 0x0C071FFC;        // match_event_set_words(ring, w0, w1, w2)
 constexpr uint32_t kReadFrame = 0x0C0D09F8;       // replay_read_kind1_record(frame, 0)
-constexpr uint32_t kSetSlot = 0x0C0DAE1E;         // player_set_part_values(player, flags, a, b, value, e (on the stack))
-constexpr uint32_t kSetAnimation = 0x0C0DA4E0;    // player_anim_set(player, action, flags, value, rate)
-constexpr uint32_t kApplySlot = 0x0C0D122C;       // match_replay_apply_slot(time, player index)
+constexpr uint32_t kSetSlot = 0x0C0DAE1E;  // player_set_part_values(player, flags, a, b, value, e (on the stack))
+constexpr uint32_t kSetAnimation = 0x0C0DA4E0;  // player_anim_set(player, action, flags, value, rate)
+constexpr uint32_t kApplySlot = 0x0C0D122C;  // match_replay_apply_slot(time, player index)
 
 uint32_t per_player(uint32_t array, uint32_t index) { return array + 4 * index; }
 
@@ -64,17 +64,17 @@ void set_slot(uint32_t player, uint32_t flags, int32_t a, int32_t b, float value
 // match_replay_apply_slot: sets up player `index` for the recorded time `time`.
 void apply_slot(ContextPointer context, uint32_t time, uint32_t index) {
     constexpr uint32_t kResetFlags = 0x80000000u;
-    constexpr uint32_t kAction = 0x38;                 // context: table of action records
-    constexpr uint32_t kActive = 24, kKind = 100, kLength = 116, kLimit = 96;    // action record fields
-    constexpr uint32_t kContactPoints = 48, kPointSize = 12;                    // three floats per point
-    constexpr uint32_t kPointIndex = 17;               // s8 of the player record
+    constexpr uint32_t kAction = 0x38;  // context: table of action records
+    constexpr uint32_t kActive = 24, kKind = 100, kLength = 116, kLimit = 96;  // action record fields
+    constexpr uint32_t kContactPoints = 48, kPointSize = 12;  // three floats per point
+    constexpr uint32_t kPointIndex = 17;  // s8 of the player record
     constexpr uint32_t kKindA = 12, kKindB = 16;
     constexpr uint32_t kFlagsA = 0x04000000, kFlagsB = 0x02000000;
-    constexpr float kDefaultRate = 0x1.999998p-4f;     // 0.1 (0x3DCCCCCC)
+    constexpr float kDefaultRate = 0x1.999998p-4f;  // 0.1 (0x3DCCCCCC)
     constexpr float kContactTolerance = 0.5f;
     constexpr int32_t kMargin = 16;
     constexpr int32_t kLookAhead = 4;
-    GuestFrame frame(44);    // r8..r13, fr15, pr and 12 bytes of locals
+    GuestFrame frame(44);  // r8..r13, fr15, pr and 12 bytes of locals
 
     const uint32_t player = MatchContext(context).player(index);
     const uint32_t actionIndex = load<uint32_t>(per_player(kActionIndex, index));
@@ -129,7 +129,7 @@ void apply_players(ContextPointer context, int32_t mode, uint32_t time) {
     constexpr uint32_t kRing = 0x04;
     constexpr uint32_t kTimeField = 44;
     constexpr uint32_t kModeFlags = 80, kModeClear = 4;
-    GuestFrame frame(32);    // r8..r13, pr and the clear mask
+    GuestFrame frame(32);  // r8..r13, pr and the clear mask
     call_game(kSetWords, load<uint32_t>(context.address + kRing), load<uint32_t>(kEventWords),
               load<uint32_t>(kEventWords + 4), load<uint32_t>(kEventWords + 8));
     for (uint32_t index = 0; index < kPlayers; ++index) {
@@ -163,17 +163,17 @@ void apply_players(ContextPointer context, int32_t mode, uint32_t time) {
 // 23..27, / 15) and the value (bits 13..22, / 2). A player is present when the current record marks him at exactly
 // this sub-frame; an unmarked player whose next record is unmarked too gets his time interpolated toward it.
 void read_player_frame(ContextPointer context, int32_t frame, uint32_t fraction) {
-    constexpr uint32_t kRecordAddress = 0x0C0D1B8C;   // replay_record_address(kind, frame)
+    constexpr uint32_t kRecordAddress = 0x0C0D1B8C;  // replay_record_address(kind, frame)
     constexpr uint32_t kPlayerKind = 2;
     constexpr int32_t kRecordPeriod = 4;
-    constexpr uint32_t kAppliedRate = 0x0C29E11C;     // s32, in 1/256
-    constexpr uint32_t kWorldBallRecord = 0x389C;     // world (controller +4): record with a leading s16
+    constexpr uint32_t kAppliedRate = 0x0C29E11C;  // s32, in 1/256
+    constexpr uint32_t kWorldBallRecord = 0x389C;  // world (controller +4): record with a leading s16
     constexpr uint32_t kTimeBytes = 88, kEventBytes = 110;
-    constexpr uint32_t kMarkedByte = 3;               // of a player's word: bit 7 marks the player
-    constexpr uint32_t kSubFrameField = 0x0102;       // offset 1, width 2
-    constexpr uint32_t kActionField = 0x030A;         // offset 3, width 10
-    constexpr uint32_t kRateField = 0x1705;           // offset 23, width 5
-    constexpr uint32_t kValueField = 0x0D0A;          // offset 13, width 10
+    constexpr uint32_t kMarkedByte = 3;  // of a player's word: bit 7 marks the player
+    constexpr uint32_t kSubFrameField = 0x0102;  // offset 1, width 2
+    constexpr uint32_t kActionField = 0x030A;  // offset 3, width 10
+    constexpr uint32_t kRateField = 0x1705;  // offset 23, width 5
+    constexpr uint32_t kValueField = 0x0D0A;  // offset 13, width 10
     constexpr float kFractionScale = 256.0f, kRateScale = 256.0f, kPeriod = 4.0f;
     constexpr float kRateSteps = 15.0f, kValueSteps = 2.0f;
     constexpr uint32_t kFlagsPlain = 1, kFlagsBit3 = 3, kFlagsBit2 = 256, kFlagsBit1 = 4, kFlagsBit0 = 8;
@@ -192,7 +192,8 @@ void read_player_frame(ContextPointer context, int32_t frame, uint32_t fraction)
     const uint32_t subFrame = static_cast<uint32_t>(frame) & 3;
 
     const float position = (static_cast<float>(static_cast<int32_t>(subFrame)) +
-                            static_cast<float>(static_cast<int32_t>(fraction)) / kFractionScale) / kPeriod;
+                            static_cast<float>(static_cast<int32_t>(fraction)) / kFractionScale) /
+                           kPeriod;
     const float rate = static_cast<float>(load<int32_t>(kAppliedRate)) / kRateScale;
     const int32_t firstEvent = times_256(current + kEventBytes);
     const uint32_t scaledFirst = op_ftrc(static_cast<float>(firstEvent) * rate);

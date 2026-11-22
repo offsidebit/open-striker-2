@@ -18,7 +18,7 @@ namespace vu = vector_unit;
 
 constexpr uint32_t kSetDrawScale = 0x0C02B420;   // gfx_set_ctx_1(scale)
 constexpr uint32_t kDrawModel = 0x0C1145A6;      // model_draw_index_unit(model) with XMTRX
-constexpr uint32_t kPlaySound = 0x0C11603E;      // snd_play_se_a(id)
+constexpr uint32_t kPlaySound = 0x0C11603E;      // snd_play_se_command_2(id)
 
 constexpr uint32_t kFrameStep = 0x0C29E120;      // s32: time of this tick in 1/256 frames
 constexpr uint32_t kMotionHold = 0x0C2D8198 + 280;   // s16: non-zero holds every animation
@@ -105,17 +105,17 @@ void maybe_kick(uint32_t piece, float tick, float ballX, float ballY, float ball
     const float speed = (std::fabs(moveX) + std::fabs(moveZ)) * 0.5f;
     if (!(speed > tick * kMinKickSpeedPerTick)) return;
     if (!(kKickReach > ballY)) return;
-    const float distanceSquared = length_squared(ballX - load<float>(piece + kPieceX),
-                                                 ballY - load<float>(piece + kPieceY),
-                                                 ballZ - load<float>(piece + kPieceZ));
+    const float distanceSquared =
+        length_squared(ballX - load<float>(piece + kPieceX), ballY - load<float>(piece + kPieceY),
+                       ballZ - load<float>(piece + kPieceZ));
     if (!(kKickReach * kKickReach > distanceSquared)) return;
     store<float>(piece + kPieceVX, moveX);
     store<float>(piece + kPieceVY, speed);
     store<float>(piece + kPieceVZ, moveZ);
     store<uint8_t>(piece + kPieceState, kFlying);
     store<uint16_t>(piece + kPieceAngle, 0);
-    store<uint16_t>(piece + kPieceSpin, static_cast<uint16_t>(load<uint8_t>(piece + kPieceKind) * kKickSpinPerKind +
-                                                              kKickSpinBase));
+    store<uint16_t>(piece + kPieceSpin,
+                    static_cast<uint16_t>(load<uint8_t>(piece + kPieceKind) * kKickSpinPerKind + kKickSpinBase));
     call_game<void>(kPlaySound, kKickSound);
 }
 

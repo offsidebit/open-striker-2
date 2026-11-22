@@ -17,7 +17,7 @@ namespace {
 constexpr uint32_t kCursor = 0x0C2DB4A0;        // s8
 constexpr uint32_t kRepeatTimer = 0x0C345FA4;   // s8
 constexpr uint32_t kIdleFrames = 0x0C1A08EC;    // u32, counted up by the menu
-constexpr uint32_t kPlaySound = 0x0C11603E;     // snd_play_se_a(effect)
+constexpr uint32_t kPlaySound = 0x0C11603E;     // snd_play_se_command_2(effect)
 constexpr int32_t kMoveSound = 292;
 constexpr int8_t kRepeatFresh = 0, kRepeatReady = 15;
 

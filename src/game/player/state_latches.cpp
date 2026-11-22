@@ -34,8 +34,8 @@ void player_latch_prev_state(uint32_t player, ContextPointer context) {
     if (load<uint32_t>(player + kActive) == 0) return;
     const int8_t flag = load<int8_t>(team + kTeamFlagA);
     const int16_t type = load<int16_t>(load<uint32_t>(context.address + kContextObject) + kObjectType);
-    const bool forced = type == kObjectTypeA || type == kObjectTypeB || type == kObjectTypeC ||
-                        load<int8_t>(team + kTeamFlagB) != flag;
+    const bool forced =
+        type == kObjectTypeA || type == kObjectTypeB || type == kObjectTypeC || load<int8_t>(team + kTeamFlagB) != flag;
     if (!forced) {
         if (flag != 0) return;
         if (load<int8_t>(ctx.world() + kWorldFlag) == 0) return;

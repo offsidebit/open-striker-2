@@ -22,7 +22,7 @@ constexpr uint32_t kShuffleTeams = 0x0C07FAB4;         // match_shuffle_table_37
 constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
 constexpr uint32_t kButton2Free = 0x0C115842;          // input_button_2_free(side)
 constexpr uint32_t kButton4Free = 0x0C1157E0;          // input_button_4_free(side)
-constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_a(sound)
+constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_command_2(sound)
 constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 
 constexpr uint32_t kModeRecordPointer = 0x0C2DA628;    // word: mode record; s8 +2
@@ -46,7 +46,13 @@ constexpr uint32_t kShuffled = 6142;                   // s8 per position: a tea
 constexpr uint32_t kTaken = 6238;                      // byte per team: 1 when taken
 
 enum ScreenState : int8_t {
-    kEntering = 0, kOpening = 1, kClosing = 2, kChoosing = 3, kConfirmYes = 4, kConfirmNo = 5, kLeaving = 6,
+    kEntering = 0,
+    kOpening = 1,
+    kClosing = 2,
+    kChoosing = 3,
+    kConfirmYes = 4,
+    kConfirmNo = 5,
+    kLeaving = 6,
     kDone = 7,
 };
 
@@ -114,8 +120,7 @@ int16_t game_state(uint32_t context) { return load<int16_t>(load<uint32_t>(conte
 int32_t controlling_side(uint32_t record, uint32_t context) {
     const int32_t side = load<int8_t>(load<uint32_t>(context + kContextMatch) + kMatchSide);
     const int16_t state = game_state(context);
-    if (state == kGameState5 ||
-        (state == kGameState6 && load<int8_t>(load<uint32_t>(kModeRecordPointer) + 2) != 1)) {
+    if (state == kGameState5 || (state == kGameState6 && load<int8_t>(load<uint32_t>(kModeRecordPointer) + 2) != 1)) {
         return byte_at(record, kChooser);
     }
     if (byte_at(record, kFirstRandom) > 1) {
@@ -180,8 +185,7 @@ void confirm_step(uint32_t record, uint32_t context, int32_t side) {
     draw(yes ? 21606 : 21610, 264.0f, 240.0f, 1.0f, 1.0f, kLegendDepth, fadeIn);
 
     if (call_game<int32_t>(kButton2Free, static_cast<uint32_t>(side)) != 0 ||
-        (call_game<int32_t>(kButton4Free, static_cast<uint32_t>(side)) != 0 &&
-         byte_at(record, kState) == kConfirmNo)) {
+        (call_game<int32_t>(kButton4Free, static_cast<uint32_t>(side)) != 0 && byte_at(record, kState) == kConfirmNo)) {
         undo_last_choice(record, context);
         return;
     }
@@ -201,8 +205,8 @@ void fill_remaining_entrants(uint32_t record, uint32_t context) {
     call_game<void>(kShuffleTeams, record);
     if (game_state(context) == kGameState2) last = kState2Entrants;
     for (int32_t entrant = byte_at(record, kChooser); entrant < last; ++entrant) {
-        while (load<uint8_t>(taken_flag(record, load<int8_t>(record + kShuffled + static_cast<uint32_t>(position))))
-               != 0) {
+        while (load<uint8_t>(taken_flag(record, load<int8_t>(record + kShuffled + static_cast<uint32_t>(position)))) !=
+               0) {
             position = game_mod(position + 1, kTeamCount);
         }
         const uint32_t team = record + kShuffled + static_cast<uint32_t>(position);
@@ -232,69 +236,65 @@ int32_t team_select_screen_step(uint32_t record, ContextPointer context) {
     const int32_t side = controlling_side(record, ctx);
 
     switch (byte_at(record, kState)) {
-    case kEntering:
-        if (call_game<int32_t>(kEnterStep, record) != 0) store<int8_t>(record + kState, kOpening);
-        call_game<void>(kGridStep, record);
-        draw_legend(kShortLegend);
-        return 0;
-    case kOpening: {
-        call_game<void>(kEnterStep, record);
-        call_game<void>(kGridStep, record);
-        const int8_t frames = static_cast<int8_t>(byte_at(record, kTransition) + 1);
-        store<int8_t>(record + kTransition, frames);
-        if (!(frames > kOpenFrames)) return 0;
-        store<int8_t>(record + kState, kChoosing);
-        store<uint8_t>(record + kCleared4, 0);
-        store<uint8_t>(record + kCleared5, 0);
-        return 0;
-    }
-    case kClosing: {
-        call_game<void>(kEnterStep, record);
-        call_game<void>(kGridStep, record);
-        const int8_t frames = static_cast<int8_t>(byte_at(record, kTransition) - 1);
-        store<int8_t>(record + kTransition, frames);
-        if (frames >= 1) return 0;
-        store<int8_t>(record + kState, kEntering);
-        store<uint8_t>(record + kCleared4, 0);
-        store<uint8_t>(record + kCleared5, 0);
-        return 0;
-    }
-    case kChoosing: {
-        call_game<void>(kChooseStep, record);
-        const int16_t state = game_state(ctx);
-        bool longLegend = false;
-        if ((state == kGameState3 || state == kGameState2) &&
-            !(byte_at(record, kFirstRandom) > byte_at(record, kChooser)) &&
-            !(byte_at(record, kChooser) >= byte_at(record, kEntrants))) {
-            longLegend = true;
-        } else if (state == kGameState7 && byte_at(record, kChooser) == 1) {
-            longLegend = true;
-        }
-        if (longLegend) {
-            draw_legend(kChoosingLegend);
-        } else {
+        case kEntering:
+            if (call_game<int32_t>(kEnterStep, record) != 0) store<int8_t>(record + kState, kOpening);
+            call_game<void>(kGridStep, record);
             draw_legend(kShortLegend);
-        }
-        return 0;
-    }
-    case kConfirmYes:
-    case kConfirmNo:
-        confirm_step(record, ctx, side);
-        return 0;
-    case kLeaving:
-        draw_fade(record, kLeaveFadeDepth);
-        call_game<void>(kGridStep, record);
-        if (!(byte_at(record, kTransition) >= kLeaveFrames)) {
-            store<uint8_t>(record + kTransition, static_cast<uint8_t>(byte_at(record, kTransition) + 1));
+            return 0;
+        case kOpening: {
+            call_game<void>(kEnterStep, record);
+            call_game<void>(kGridStep, record);
+            const int8_t frames = static_cast<int8_t>(byte_at(record, kTransition) + 1);
+            store<int8_t>(record + kTransition, frames);
+            if (!(frames > kOpenFrames)) return 0;
+            store<int8_t>(record + kState, kChoosing);
+            store<uint8_t>(record + kCleared4, 0);
+            store<uint8_t>(record + kCleared5, 0);
             return 0;
         }
-        fill_remaining_entrants(record, ctx);
-        return 1;
-    default:
-        return 1;
+        case kClosing: {
+            call_game<void>(kEnterStep, record);
+            call_game<void>(kGridStep, record);
+            const int8_t frames = static_cast<int8_t>(byte_at(record, kTransition) - 1);
+            store<int8_t>(record + kTransition, frames);
+            if (frames >= 1) return 0;
+            store<int8_t>(record + kState, kEntering);
+            store<uint8_t>(record + kCleared4, 0);
+            store<uint8_t>(record + kCleared5, 0);
+            return 0;
+        }
+        case kChoosing: {
+            call_game<void>(kChooseStep, record);
+            const int16_t state = game_state(ctx);
+            bool longLegend = false;
+            if ((state == kGameState3 || state == kGameState2) &&
+                !(byte_at(record, kFirstRandom) > byte_at(record, kChooser)) &&
+                !(byte_at(record, kChooser) >= byte_at(record, kEntrants))) {
+                longLegend = true;
+            } else if (state == kGameState7 && byte_at(record, kChooser) == 1) {
+                longLegend = true;
+            }
+            if (longLegend) {
+                draw_legend(kChoosingLegend);
+            } else {
+                draw_legend(kShortLegend);
+            }
+            return 0;
+        }
+        case kConfirmYes:
+        case kConfirmNo: confirm_step(record, ctx, side); return 0;
+        case kLeaving:
+            draw_fade(record, kLeaveFadeDepth);
+            call_game<void>(kGridStep, record);
+            if (!(byte_at(record, kTransition) >= kLeaveFrames)) {
+                store<uint8_t>(record + kTransition, static_cast<uint8_t>(byte_at(record, kTransition) + 1));
+                return 0;
+            }
+            fill_remaining_entrants(record, ctx);
+            return 1;
+        default: return 1;
     }
 }
-
 
 namespace {
 
@@ -481,8 +481,8 @@ int32_t team_select_setup_step(uint32_t record, ContextPointer context) {
     const GuestFrame frame(kSetupFrameBytes);
     const uint32_t ctx = context.address;
     const int32_t side = load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide);
-    const float fade = static_cast<float>(kSetupFadeFrames - byte_at(record, kTransition)) /
-                       static_cast<float>(kSetupFadeFrames);
+    const float fade =
+        static_cast<float>(kSetupFadeFrames - byte_at(record, kTransition)) / static_cast<float>(kSetupFadeFrames);
     const uint32_t port0 = call_game<uint32_t>(kPadPortGet, 0u);
     const uint32_t port1 = call_game<uint32_t>(kPadPortGet, 1u);
     const bool bothPads = load<int32_t>(port0) != kNoPad && load<int32_t>(port1) != kNoPad;

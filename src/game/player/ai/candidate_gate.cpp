@@ -142,63 +142,63 @@ int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared
 
     const auto flag14680 = [&]() { return load<int8_t>(world() + kWorldFlag14680); };
     switch (load<uint8_t>(slot + kSlotRequestedKind)) {
-    case 1:
-        if (code == 34) return flag14680() == 1 ? 0 : 1;
-        return flag14680() == 1 ? 1 : 0;
-    case 2: {
-        if (code != 35 && flag14680() == 0) return 0;
-        const auto row_limit_and_side = [&]() {
-            if (!(kRowLimit15 > load<float>(ai + kAiLimit248))) return 0;
-            return load<uint32_t>(world() + kWorldSide14516) ==
-                           static_cast<uint32_t>(widen(load<int8_t>(player + kPlayerPartnerTeam)))
-                       ? 1
-                       : 0;
-        };
-        switch (code) {
-        case 57: return 1;   // whatever the AI record's bits 0x60
-        case 120:
-        case 121: return (load<uint32_t>(ai + kAiKind) & kAiFlag120) != 0 ? 1 : 0;
-        case 61:
-            if (load<uint8_t>(load<uint32_t>(world() + kWorldCurrent) + 17) == 39) return 0;
-            return row_limit_and_side();
-        case 122: return row_limit_and_side();
-        case 35: return flag14680() == 1 ? 0 : 1;
-        default: return flag14680() == 1 ? 1 : 0;
+        case 1:
+            if (code == 34) return flag14680() == 1 ? 0 : 1;
+            return flag14680() == 1 ? 1 : 0;
+        case 2: {
+            if (code != 35 && flag14680() == 0) return 0;
+            const auto row_limit_and_side = [&]() {
+                if (!(kRowLimit15 > load<float>(ai + kAiLimit248))) return 0;
+                return load<uint32_t>(world() + kWorldSide14516) ==
+                               static_cast<uint32_t>(widen(load<int8_t>(player + kPlayerPartnerTeam)))
+                           ? 1
+                           : 0;
+            };
+            switch (code) {
+                case 57: return 1;   // whatever the AI record's bits 0x60
+                case 120:
+                case 121: return (load<uint32_t>(ai + kAiKind) & kAiFlag120) != 0 ? 1 : 0;
+                case 61:
+                    if (load<uint8_t>(load<uint32_t>(world() + kWorldCurrent) + 17) == 39) return 0;
+                    return row_limit_and_side();
+                case 122: return row_limit_and_side();
+                case 35: return flag14680() == 1 ? 0 : 1;
+                default: return flag14680() == 1 ? 1 : 0;
+            }
         }
-    }
-    case 3:
-        if (load<float>(ai + kAiLimit252) > load<float>(row)) return 0;
-        if (call_game<uint32_t>(kPositionGate, slot, player, partner) == 0) return 0;
-        switch (load<uint32_t>(ai + kAiKind)) {
-        case 4: return static_cast<int32_t>(call_game<uint32_t>(kZoneActionCheck, slot, player));
-        case 8: return static_cast<int32_t>(call_game<uint32_t>(kEntryCodeFitsZone, slot, player));
-        default: return static_cast<int32_t>(call_game<uint32_t>(kCodeAllowed, slot, player));
+        case 3:
+            if (load<float>(ai + kAiLimit252) > load<float>(row)) return 0;
+            if (call_game<uint32_t>(kPositionGate, slot, player, partner) == 0) return 0;
+            switch (load<uint32_t>(ai + kAiKind)) {
+                case 4: return static_cast<int32_t>(call_game<uint32_t>(kZoneActionCheck, slot, player));
+                case 8: return static_cast<int32_t>(call_game<uint32_t>(kEntryCodeFitsZone, slot, player));
+                default: return static_cast<int32_t>(call_game<uint32_t>(kCodeAllowed, slot, player));
+            }
+        case 7: {
+            // A fast ball early on the track stops everything.
+            if (load<float>(load<uint32_t>(world() + kWorldBall) + kBallSpeed) > kFastBall &&
+                load<int32_t>(world() + kWorldTrackHead) < kEarlyTrack) {
+                return 0;
+            }
+            if (code == 15 || code == 14) {
+                // Not within 11 of the team partner.
+                const float dx = load<float>(partner + kPlayerX) - load<float>(player + kPlayerX);
+                const float dz = load<float>(partner + kPlayerZ) - load<float>(player + kPlayerZ);
+                const float dzSquared = dz * dz;
+                return kNearSquared > dx * dx + dzSquared ? 0 : 1;
+            }
+            if (code == 117 || code == 118 || code == 119) {
+                if (static_cast<uint8_t>(call_game<uint32_t>(kClassify, slot, player)) != 2) return 1;
+                if (!(kCentreBand > std::fabs(load<float>(player + kPlayerZ)))) return 1;
+                // The team's side byte for the half of the pitch the player is in.
+                const float line = load<float>(team + kTeamLine) * kLineScale;
+                const int8_t side = load<float>(player + kPlayerX) > line ? load<int8_t>(team + kTeamSideLow)
+                                                                          : load<int8_t>(team + kTeamSideHigh);
+                return side == 2 ? 0 : 1;
+            }
+            return 1;
         }
-    case 7: {
-        // A fast ball early on the track stops everything.
-        if (load<float>(load<uint32_t>(world() + kWorldBall) + kBallSpeed) > kFastBall &&
-            load<int32_t>(world() + kWorldTrackHead) < kEarlyTrack) {
-            return 0;
-        }
-        if (code == 15 || code == 14) {
-            // Not within 11 of the team partner.
-            const float dx = load<float>(partner + kPlayerX) - load<float>(player + kPlayerX);
-            const float dz = load<float>(partner + kPlayerZ) - load<float>(player + kPlayerZ);
-            const float dzSquared = dz * dz;
-            return kNearSquared > dx * dx + dzSquared ? 0 : 1;
-        }
-        if (code == 117 || code == 118 || code == 119) {
-            if (static_cast<uint8_t>(call_game<uint32_t>(kClassify, slot, player)) != 2) return 1;
-            if (!(kCentreBand > std::fabs(load<float>(player + kPlayerZ)))) return 1;
-            // The team's side byte for the half of the pitch the player is in.
-            const float line = load<float>(team + kTeamLine) * kLineScale;
-            const int8_t side = load<float>(player + kPlayerX) > line ? load<int8_t>(team + kTeamSideLow)
-                                                                      : load<int8_t>(team + kTeamSideHigh);
-            return side == 2 ? 0 : 1;
-        }
-        return 1;
-    }
-    default: return 1;
+        default: return 1;
     }
 }
 

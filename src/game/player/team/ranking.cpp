@@ -99,9 +99,9 @@ void hud_draw_unit_row(uint32_t rightSide, uint32_t count, ContextPointer contex
     constexpr int32_t kLeftStart = 4, kRightStart = 74;  // x start in eighths
     constexpr int32_t kStepLeft = 3, kStepRight = -3;
     constexpr uint32_t kSpriteId = 19256;
-    constexpr uint32_t kWordGet = 0x0C12251A;     // engine_word_0c362308_get() -> the word at 0x0C362308
+    constexpr uint32_t kWordGet = 0x0C12251A;     // gd_status_second_word_get() -> the word at 0x0C362308
     constexpr uint32_t kDrawSprite = 0x0C0ED110;  // hud_draw_unit_sprite(id, x, y, scale)
-    constexpr uint32_t kSavedBytes = 40;          // five saved registers, two floats, return address, MACL, one local
+    constexpr uint32_t kSavedBytes = 40;  // five saved registers, two floats, return address, MACL, one local
     const float kScale = float_from_bits(0x3B007357);
 
     const int32_t mode = load<int16_t>(load<uint32_t>(context.address + kCtxModeRecord) + kModeValue);

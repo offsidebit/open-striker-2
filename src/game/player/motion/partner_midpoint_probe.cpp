@@ -41,7 +41,7 @@ constexpr float kSideB = -0x1.78d4fcp-4f;      // game value -0.09199999 (0xBDBC
 // then advances the player's animation probe to that point. Nothing happens without a partner.
 void player_probe_to_partner_midpoint(uint32_t player, ContextPointer context) {
     SavedCalleeSavedFloats saved_floats;  // the original keeps fr12..fr15 as locals and restores them on return
-    GuestFrame frame(56);                 // 2 registers, 4 floats, pr and 28 bytes of locals
+    GuestFrame frame(56);  // 2 registers, 4 floats, pr and 28 bytes of locals
     const uint32_t record = load<uint32_t>(player + kPlayerRecord);
     store<uint32_t>(frame[8], static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerAction))));
     if (static_cast<int32_t>(load<uint32_t>(record + kRecordPartner)) == kNoPartner) return;
@@ -91,8 +91,8 @@ void player_probe_to_partner_midpoint(uint32_t player, ContextPointer context) {
     store<float>(frame[4], load<float>(frame[4]) * side);
     mid_z = mid_z + load<float>(frame[0]);
     mid_x = mid_x - load<float>(frame[4]);
-    call_game<void>(kProbeAdvanceToAnimLimit, record + kRecordProbe, player,
-                    static_cast<uint32_t>(heading), load<float>(player + kPlayerAnimLimit), mid_x, mid_z);
+    call_game<void>(kProbeAdvanceToAnimLimit, record + kRecordProbe, player, static_cast<uint32_t>(heading),
+                    load<float>(player + kPlayerAnimLimit), mid_x, mid_z);
 }
 
 }  // namespace vs2::game::player

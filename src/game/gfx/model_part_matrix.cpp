@@ -189,9 +189,7 @@ void model_place_points_look_at(uint32_t record, ContextPointer context) {
     constexpr int kPointCount = 5;
 
     GuestFrame frame(84);   // r8-r13, fr13, fr14, pr and 48 bytes of locals
-    const auto atan2 = [&](float a, float b) {
-        return static_cast<int16_t>(context_angle(context.address, a, b));
-    };
+    const auto atan2 = [&](float a, float b) { return static_cast<int16_t>(context_angle(context.address, a, b)); };
     const uint32_t position = record + kPosition;
 
     if ((load<uint32_t>(record + kFlags) & kLookAtTarget) != kLookAtTarget) {
@@ -208,9 +206,9 @@ void model_place_points_look_at(uint32_t record, ContextPointer context) {
             // The original computes the same sum a second time before the square root.
             const float distance = kNearlyZero > squared ? 0.0f : std::sqrt(squared);
             const int16_t elevation = atan2(distance, load<float>(record + kTargetHeight) * kHalf);
-            const int16_t pitch = static_cast<int16_t>(static_cast<uint32_t>(elevation) -
-                                                       static_cast<uint32_t>(load<int16_t>(record + kRestPitch)) +
-                                                       kQuarterTurn);
+            const int16_t pitch =
+                static_cast<int16_t>(static_cast<uint32_t>(elevation) -
+                                     static_cast<uint32_t>(load<int16_t>(record + kRestPitch)) + kQuarterTurn);
             const int32_t clamped = pitch < 0 ? 0 : (pitch > kMaxPitch ? kMaxPitch : pitch);
             store<int32_t>(record + kWantedPitch, -clamped);
         }
@@ -310,9 +308,9 @@ void model_draw_parts_by_flags(uint32_t record) {
     constexpr uint32_t kJointBShift = 3756, kJointBTranslation = 2928, kJointBAngles = 854, kJointBBasis = 2880;
     constexpr uint32_t kOptionalPosition = 3516, kOptionalMatrixCopy = 3008;
     constexpr uint32_t kLowerTranslation = 2480;
-    auto flags = [record] { return load<uint32_t>(record + kPartFlags); };   // re-read at every test, as the original
+    auto flags = [record] { return load<uint32_t>(record + kPartFlags); };  // re-read at every test, as the original
 
-    GuestFrame frame(32);   // r10-r13, fr15, pr and 8 bytes of locals (the aim distance at +0)
+    GuestFrame frame(32);  // r10-r13, fr15, pr and 8 bytes of locals (the aim distance at +0)
     call_game(kUpdateTransformCache, record);
     if ((load<uint32_t>(record + kDrawFlags) & kDrawn) != kDrawn) return;
     call_game(kMatrixPush, 0);
@@ -386,15 +384,15 @@ namespace {
 // segment, lower segment, end) plus one more for its tip, a row of segment offsets in the record (float triples
 // from +3492) and the same row in the skeleton's rest table at 0C135210, whose x components the solve uses as the
 // segment lengths, a target point (triples from +680) and joint angles (u16 triples from +764).
-constexpr uint32_t kAimAtPoint = 0x0C0A9E8A;        // mtx_aim_at_point(point, out distance)
+constexpr uint32_t kAimAtPoint = 0x0C0A9E8A;  // mtx_aim_at_point(point, out distance)
 constexpr uint32_t kLoadHeadingEuler = 0x0C0A9F88;  // gfx_mtx_load_heading_euler(record, angles)
 constexpr uint32_t kBoneMatrices = 1920, kBoneMatrixBytes = 64;
-constexpr uint32_t kBoneTranslation = 48;           // the translation column inside a bone matrix
-constexpr uint32_t kSegmentOffsets = 3492;          // float triples in the record
-constexpr uint32_t kRestOffsets = 0x0C135210;       // float triples, same rows
+constexpr uint32_t kBoneTranslation = 48;  // the translation column inside a bone matrix
+constexpr uint32_t kSegmentOffsets = 3492;  // float triples in the record
+constexpr uint32_t kRestOffsets = 0x0C135210;  // float triples, same rows
 constexpr uint32_t kTripleBytes = 12;
-constexpr uint32_t kPartFlags = 32;                 // record word: which parts are drawn
-constexpr uint32_t kLimbFrameBytes = 124;           // r8-r13, fr12-fr15, pr and 80 bytes of locals
+constexpr uint32_t kPartFlags = 32;  // record word: which parts are drawn
+constexpr uint32_t kLimbFrameBytes = 124;  // r8-r13, fr12-fr15, pr and 80 bytes of locals
 
 uint32_t bone_matrix(uint32_t record, uint32_t bone) { return record + kBoneMatrices + kBoneMatrixBytes * bone; }
 
@@ -410,9 +408,11 @@ struct Bend {
 // A cosine from the law of cosines clamped to [-1, 1], and the matching non-negative sine (0 once 1 - cos^2 drops
 // below 1e-7).
 Bend clamped_bend(float cosine) {
-    constexpr float kNoSine = 0x1.ad7f28p-24f;   // 1e-7 as the game stores it
-    if (cosine > 1.0f) cosine = 1.0f;
-    else if (-1.0f > cosine) cosine = -1.0f;
+    constexpr float kNoSine = 0x1.ad7f28p-24f;  // 1e-7 as the game stores it
+    if (cosine > 1.0f)
+        cosine = 1.0f;
+    else if (-1.0f > cosine)
+        cosine = -1.0f;
     const float squared = cosine * cosine;
     return {cosine, kNoSine > -squared + 1.0f ? 0.0f : std::sqrt(1.0f - squared)};
 }
@@ -457,15 +457,15 @@ void model_solve_leg(uint32_t record, int32_t kind) {
     vector_unit::require_single_moves("model_solve_leg entered with FPSCR.SZ=1");
     struct Leg {
         uint32_t upperBone, lowerBone, footBone, toeBone;
-        uint32_t segments;      // first of the leg's four segment triples
-        uint32_t target, angles;   // record offsets; the foot angles follow the hip angles
+        uint32_t segments;  // first of the leg's four segment triples
+        uint32_t target, angles;  // record offsets; the foot angles follow the hip angles
         uint32_t footParts, toeParts;
     };
     constexpr Leg kLegs[] = {{9, 10, 11, 20, 14, 740, 824, 0x6000, 0x2000},
                              {12, 13, 14, 21, 18, 752, 836, 0x0600, 0x0200}};
     constexpr int32_t kFirstLeg = 5, kSecondLeg = 6;
     constexpr uint32_t kFootAngles = 6;
-    constexpr float kToeTip = -0x1.70a3d6p-4f;   // -0.09 as the game stores it
+    constexpr float kToeTip = -0x1.70a3d6p-4f;  // -0.09 as the game stores it
     constexpr uint32_t kSearchStart = 6144, kSearchStep = 3072;
     constexpr int kSearchSteps = 4;
 
@@ -511,9 +511,12 @@ void model_solve_leg(uint32_t record, int32_t kind) {
             uint32_t pitch = kSearchStart, step = kSearchStep;
             for (int i = 0; i < kSearchSteps; ++i) {
                 const float height = tip_height(&pitch);
-                if (0.0f > height) pitch += step;
-                else if (height > 0.0f) pitch -= step;
-                else break;
+                if (0.0f > height)
+                    pitch += step;
+                else if (height > 0.0f)
+                    pitch -= step;
+                else
+                    break;
                 step >>= 1;
             }
             rotate_x(pitch);
@@ -532,8 +535,8 @@ void model_solve_arm(uint32_t record, int32_t kind) {
     vector_unit::require_single_moves("model_solve_arm entered with FPSCR.SZ=1");
     struct Arm {
         uint32_t upperBone, lowerBone, handBone, tipBone;
-        uint32_t segments;      // first of the arm's five segment triples (the rest table has four)
-        uint32_t target, angles;   // record offsets; three angle triples
+        uint32_t segments;  // first of the arm's five segment triples (the rest table has four)
+        uint32_t target, angles;  // record offsets; three angle triples
         uint32_t handParts, tipParts;
     };
     constexpr Arm kArms[] = {{2, 3, 4, 18, 3, 716, 782, 0x01800000, 0x00800000},
@@ -553,7 +556,7 @@ void model_solve_arm(uint32_t record, int32_t kind) {
 
     call_game(kMatrixPush, 0);
     vector_unit::translate(load<float>(segments), 0.0f, load<float>(segments + 8));
-    uint32_t shoulder[3];   // the translation, kept in the original's locals
+    uint32_t shoulder[3];  // the translation, kept in the original's locals
     for (int r = 0; r < 3; ++r) shoulder[r] = g_cpu.xf.u[12 + r];
     call_game(kMatrixPop, 1);
     vector_unit::translate(load<float>(rest), 0.0f, load<float>(rest + 8));

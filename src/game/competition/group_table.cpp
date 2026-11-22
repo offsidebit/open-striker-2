@@ -159,8 +159,8 @@ void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t
                 continue;
             }
             float dx = kOutcomeDx, dy = kOutcomeDy;
-            const int8_t outcome = static_cast<int8_t>(call_game<uint32_t>(
-                kPairingOutcome, record, u(group), u(team_at(position)), u(team_at(opponent))));
+            const int8_t outcome = static_cast<int8_t>(
+                call_game<uint32_t>(kPairingOutcome, record, u(group), u(team_at(position)), u(team_at(opponent))));
             uint32_t outcomeSprite;
             if (outcome >= 1 && outcome <= 3) {
                 outcomeSprite = kOutcomeSprites[outcome];

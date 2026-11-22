@@ -11,36 +11,37 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kRatioRoundUp = 0x0C109E6A;     // ratio_round_up(a, b): a / b in whole units, rounded up
-constexpr uint32_t kTrackLookup = 0x0C071D50;      // match_track_sample_at(world, steps, &x, &y, [&z]) -> 0 without track
-constexpr uint32_t kEvaluateTarget = 0x0C065C02;   // ai_intercept_point_judge(player, pair, point, candidate, time, rate)
+constexpr uint32_t kTrackLookup = 0x0C071D50;  // match_track_sample_at(world, steps, &x, &y, [&z]) -> 0 without track
+constexpr uint32_t kEvaluateTarget =
+    0x0C065C02;  // ai_intercept_point_judge(player, pair, point, candidate, time, rate)
 constexpr uint32_t kCopyToCandidate = 0x0C065820;  // vec3_copy_to_0x1c(candidate, source)
-constexpr uint32_t kRotateByAngle = 0x0C109EB0;    // vec_rotate2_angle(dst, src, angle)
+constexpr uint32_t kRotateByAngle = 0x0C109EB0;  // vec_rotate2_angle(dst, src, angle)
 
-constexpr uint32_t kPairTolerance = 0x0C192958;    // float per pair number
+constexpr uint32_t kPairTolerance = 0x0C192958;  // float per pair number
 
-constexpr uint32_t kContextWorld = 4;              // word: world record; s8 at +0 is its mode (2: no intercepts)
-constexpr uint32_t kContextObjects = 56;           // object record per object id
-constexpr uint32_t kWorldOwnerSide = 14504;        // word: side that owns the ball
-constexpr uint32_t kWorldLastTouch = 14496;        // word: copied into the AI record on success
+constexpr uint32_t kContextWorld = 4;  // word: world record; s8 at +0 is its mode (2: no intercepts)
+constexpr uint32_t kContextObjects = 56;  // object record per object id
+constexpr uint32_t kWorldOwnerSide = 14504;  // word: side that owns the ball
+constexpr uint32_t kWorldLastTouch = 14496;  // word: copied into the AI record on success
 
-constexpr uint32_t kPlayerSide = 12;               // s8
-constexpr uint32_t kPlayerFlag13 = 13;             // s8: zero lets kinds 77..79 use the plain height limit
-constexpr uint32_t kPlayerReachIndex = 17;         // s8: index of the object's reach point
-constexpr uint32_t kPlayerHeading = 44;            // word: binary angle
-constexpr uint32_t kPlayerObjectId = 68;           // s16
-constexpr uint32_t kPlayerWindow = 1184;           // float: time already used
-constexpr uint32_t kPlayerAi = 3328;               // word: AI record
-constexpr uint32_t kAiBusy = 741;                  // s8 of the AI record: non-zero skips the height filter
-constexpr uint32_t kAiLastTouch = 736;             // word of the AI record
+constexpr uint32_t kPlayerSide = 12;  // s8
+constexpr uint32_t kPlayerFlag13 = 13;  // s8: zero lets kinds 77..79 use the plain height limit
+constexpr uint32_t kPlayerReachIndex = 17;  // s8: index of the object's reach point
+constexpr uint32_t kPlayerHeading = 44;  // word: binary angle
+constexpr uint32_t kPlayerObjectId = 68;  // s16
+constexpr uint32_t kPlayerWindow = 1184;  // float: time already used
+constexpr uint32_t kPlayerAi = 3328;  // word: AI record
+constexpr uint32_t kAiBusy = 741;  // s8 of the AI record: non-zero skips the height filter
+constexpr uint32_t kAiLastTouch = 736;  // word of the AI record
 
-constexpr uint32_t kObjectKind = 17;               // u8
-constexpr uint32_t kObjectReachPoints = 48;        // 12-byte points (x, y, z)
+constexpr uint32_t kObjectKind = 17;  // u8
+constexpr uint32_t kObjectReachPoints = 48;  // 12-byte points (x, y, z)
 
-constexpr uint32_t kCandidateOffsetX = 40, kCandidateOffsetZ = 44;   // floats
+constexpr uint32_t kCandidateOffsetX = 40, kCandidateOffsetZ = 44;  // floats
 
 constexpr int8_t kWorldModeNoIntercept = 2;
 constexpr uint8_t kKindLowFirst = 77, kKindLowLast = 79;
-constexpr float kLowKindHeight = 0x1.6CCCCCp+1f;   // 2.8499999 (0x40366666)
+constexpr float kLowKindHeight = 0x1.6CCCCCp+1f;  // 2.8499999 (0x40366666)
 
 uint32_t object_record(uint32_t ctx, uint32_t player) {
     const int32_t id = load<int16_t>(player + kPlayerObjectId);
@@ -81,8 +82,8 @@ int32_t ai_intercept_test(uint32_t player, float time, uint32_t pair, uint32_t c
     const uint32_t object = object_record(ctx, player);
     store<float>(pointCopy, load<float>(trackX));
     store<float>(pointCopy + 4, load<float>(trackZ));
-    int32_t result = call_game<int32_t>(kEvaluateTarget, player, load<uint32_t>(savedPair), pointCopy, candidate,
-                                        time, rate);
+    int32_t result =
+        call_game<int32_t>(kEvaluateTarget, player, load<uint32_t>(savedPair), pointCopy, candidate, time, rate);
 
     if (result == 1 && load<int8_t>(ai + kAiBusy) == 0) {
         const float height = load<float>(trackY);
@@ -121,20 +122,21 @@ int32_t ai_intercept_test(uint32_t player, float time, uint32_t pair, uint32_t c
 
 namespace {
 
-constexpr uint32_t kAnchorPoint = 0x0C068B74;      // ai_place_at_player_anchor(player, which): anchor 0 or 1 into the scratch record
-constexpr uint32_t kSetPoint = 0x0C065812;         // vec3_set_at_0x1c(candidate, x, y, z)
+constexpr uint32_t kAnchorPoint =
+    0x0C068B74;  // ai_place_at_player_anchor(player, which): anchor 0 or 1 into the scratch record
+constexpr uint32_t kSetPoint = 0x0C065812;  // vec3_set_at_0x1c(candidate, x, y, z)
 
-constexpr uint32_t kContextScratch = 296;          // word: scratch record the anchors are written to (+1136, +1144)
+constexpr uint32_t kContextScratch = 296;  // word: scratch record the anchors are written to (+1136, +1144)
 constexpr uint32_t kScratchX = 1136, kScratchZ = 1144;
 
-constexpr uint32_t kAiPointX = 524, kAiPointZ = 528;   // floats of the AI record: the AI's own point
-constexpr uint32_t kAiMode = 208;                  // u8: mode 2 aims the candidate when the point is not usable
-constexpr uint32_t kAiPointTouch = 552;            // word copied into +736 before the test
+constexpr uint32_t kAiPointX = 524, kAiPointZ = 528;  // floats of the AI record: the AI's own point
+constexpr uint32_t kAiMode = 208;  // u8: mode 2 aims the candidate when the point is not usable
+constexpr uint32_t kAiPointTouch = 552;  // word copied into +736 before the test
 
-constexpr uint32_t kObjectReach = 28;              // float of the object record
-constexpr uint32_t kCandidateDirection = 8;        // two floats: the reach-scaled direction (sin, cos)
-constexpr uint32_t kCandidateReach = 16;           // float
-constexpr uint32_t kCandidateHeading = 20;         // word: the direction as a binary angle
+constexpr uint32_t kObjectReach = 28;  // float of the object record
+constexpr uint32_t kCandidateDirection = 8;  // two floats: the reach-scaled direction (sin, cos)
+constexpr uint32_t kCandidateReach = 16;  // float
+constexpr uint32_t kCandidateHeading = 20;  // word: the direction as a binary angle
 
 constexpr uint8_t kAiModeAim = 2;
 constexpr float kMinusZero = -0.0f;
@@ -188,7 +190,7 @@ int32_t ai_point_target_test(uint32_t player, uint32_t candidate, float time, fl
     store<float>(aimPoint + 4, load<float>(ai + kAiPointZ));
     store<float>(aimVector, load<float>(aimPoint) - load<float>(anchor0));
     store<float>(aimVector + 4, load<float>(aimPoint + 4) - load<float>(anchor0 + 4));
-    store<float>(aimVector + 8, -1.0f);   // overlays the gap vector's x
+    store<float>(aimVector + 8, -1.0f);  // overlays the gap vector's x
     const float reach = load<float>(object + kObjectReach);
 
     const auto direction = [&]() -> uint32_t {

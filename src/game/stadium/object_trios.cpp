@@ -78,7 +78,9 @@ void draw_section_kind2_middle(uint32_t section) { draw_group(section, kKind2Mid
 void draw_section_kind2_upper(uint32_t section) { draw_group(section, kKind2UpperModels, 0.0f, false, kPlainFrame); }
 void draw_trio_models(uint32_t section, uint32_t models) { draw_group(section, models, 0.0f, false, kPlainFrame); }
 void draw_section_kind3(uint32_t section) { draw_group(section, kKind3Models, kLiftHigh, true, kLiftedFrame); }
-void draw_section_kind0_upper(uint32_t section) { draw_group(section, kKind0UpperModels, kLiftLow, true, kLiftedFrame); }
+void draw_section_kind0_upper(uint32_t section) {
+    draw_group(section, kKind0UpperModels, kLiftLow, true, kLiftedFrame);
+}
 void draw_section_kind0(uint32_t section) { draw_group(section, kKind0Models, kLiftLow, true, kLiftedFrame); }
 
 }  // namespace vs2::game::stadium

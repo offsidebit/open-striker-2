@@ -35,10 +35,10 @@ public:
 
     // Per finished session of a side (record_session).
     uint32_t seed_copy() const { return at(0x44); }                  // u32: the random seed when last sealed
-    uint32_t commit_counter() const { return at(0x70); }             // u32: one taken per seal, a commit adds it back
-    uint32_t sessions() const { return at(0xC4); }                   // u32
+    uint32_t commit_counter() const { return at(0x70); }  // u32: one taken per seal, a commit adds it back
+    uint32_t sessions() const { return at(0xC4); }  // u32
     uint32_t sessions_of(int32_t selection) const { return at(0xC8) + 2 * static_cast<uint32_t>(selection); }  // u16
-    uint32_t best_count() const { return at(0x98); }                 // u16
+    uint32_t best_count() const { return at(0x98); }  // u16
     uint32_t count_bucket(uint32_t bucket) const { return at(0x9A) + 2 * bucket; }  // u16, 16 buckets
     // u16 at +6 of a table entry: the best count of that selection.
     static constexpr uint32_t kEntryBest = 6;
@@ -99,13 +99,13 @@ void add_totals(uint32_t amount1, uint32_t amount2) {
 // random seed copied in, the CRC recomputed, the image copied to its backup at 0C2D8338 and expanded into the
 // words at 0C2E68B4.
 void record_session(ContextPointer context, uint32_t side) {
-    constexpr uint32_t kSlotSelection = 0x08;          // s8
-    constexpr uint32_t kSlotCount = 0x06;              // u8
+    constexpr uint32_t kSlotSelection = 0x08;  // s8
+    constexpr uint32_t kSlotCount = 0x06;  // u8
     constexpr uint32_t kRandomSeed = 0x0C2CB0E8;
     constexpr uint32_t kImageBackup = 0x0C2D8338;
     constexpr uint32_t kExpandedImageBytes = 2 * PlayStats::kImageBytes;
-    constexpr uint32_t kImageCrc = 0x0C0768C0;         // util_crc16_block(image)
-    constexpr uint32_t kExpandImage = 0x0C0F92A4;      // util_copy_words_shift16(source, first word, bytes)
+    constexpr uint32_t kImageCrc = 0x0C0768C0;  // util_crc16_block(image)
+    constexpr uint32_t kExpandImage = 0x0C0F92A4;  // util_copy_words_shift16(source, first word, bytes)
     const PlayStats stats;
     const auto slot = [&context, side]() { return match::MatchRecord(context).slot_at(side & 0xFF); };
 
@@ -143,7 +143,7 @@ void record_session(ContextPointer context, uint32_t side) {
     // Saved r13 and pr.
     GuestFrame frame(8);
     store<uint16_t>(stats.image_crc(), static_cast<uint16_t>(call_game<uint32_t>(kImageCrc, stats.image())));
-    copy_words_unrolled(kImageBackup, stats.image(), PlayStats::kImageBytes);   // mem_copy_words_unrolled
+    copy_words_unrolled(kImageBackup, stats.image(), PlayStats::kImageBytes);  // mem_copy_words_unrolled
     call_game(kExpandImage, stats.image(), 0u, kExpandedImageBytes);
 }
 

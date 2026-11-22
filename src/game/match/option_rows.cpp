@@ -24,12 +24,13 @@
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kPlaySound = 0x0C11603E;         // snd_play_se_a(effect)
+constexpr uint32_t kPlaySound = 0x0C11603E;         // snd_play_se_command_2(effect)
 constexpr uint32_t kButton4Free = 0x0C1157E0;       // input_button_4_free(pad)
 constexpr uint32_t kPhaseStatCode = 0x0C113164;     // match_phase_stat_code()
-constexpr uint32_t kModeSettingC = 0x0C1131AE;      // match_mode_setting_c()
-constexpr uint32_t kModeSettingA = 0x0C1130EE;      // match_mode_setting_a()
-constexpr uint32_t kStoreModeSettingA = 0x0C113272; // player_record_phase_value(value): stores what match_mode_setting_a reads
+constexpr uint32_t kModeSettingC = 0x0C1131AE;      // match_mode_setting_column2()
+constexpr uint32_t kModeSettingA = 0x0C1130EE;      // match_mode_setting_column3()
+constexpr uint32_t kStoreModeSettingA =
+    0x0C113272; // player_record_phase_value(value): stores what match_mode_setting_column3 reads
 
 constexpr uint32_t kRowLocks = 0x0C1A0660;          // per row: pointer to 7 s8 fixed values by mode index, or 0
 constexpr int8_t kUnlocked = -1;
@@ -64,16 +65,12 @@ constexpr uint32_t kSecondPadPick = 0x00040000, kSecondPadBlocking = 0x07030000;
 int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
     GuestFrame frame(40);    // r8..r13, pr and three local words (pad, fixed value, result)
     const uint32_t controller = context.address;
-    const auto mode = [controller] {
-        return load<int16_t>(load<uint32_t>(controller + kMatchState) + kStateMode);
-    };
+    const auto mode = [controller] { return load<int16_t>(load<uint32_t>(controller + kMatchState) + kStateMode); };
     const auto pressed = [controller](uint32_t mask) {
         return (load<uint32_t>(controller + kPressedButtons) & mask) != 0;
     };
     const auto held = [controller](uint32_t mask) { return (load<uint32_t>(controller + kHeldButtons) & mask) != 0; };
-    const auto released = [controller](uint32_t mask) {
-        return (load<uint32_t>(controller + kButtons48) & mask) != 0;
-    };
+    const auto released = [controller](uint32_t mask) { return (load<uint32_t>(controller + kButtons48) & mask) != 0; };
     const auto play_change_sound = [] { call_game(kPlaySound, kChangeSound); };
     const auto mode_row = [&mode](uint32_t column) {
         return kModeRows + column + 4 * static_cast<uint32_t>(game_mod(mode(), 6));
@@ -110,148 +107,151 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
     int8_t fixedValue = locks != 0 ? load<int8_t>(locks + static_cast<uint32_t>(modeIndex)) : kUnlocked;
 
     switch (row) {
-    case 0: {
-        if (mode() == 5) {
-            if (pressed(kFirstPadPick) && !held(kFirstPadBlocking)) {
-                store<uint8_t>(kMode5Choice, 0);
+        case 0: {
+            if (mode() == 5) {
+                if (pressed(kFirstPadPick) && !held(kFirstPadBlocking)) {
+                    store<uint8_t>(kMode5Choice, 0);
+                    break;
+                }
+                if (!pressed(kSecondPadPick) || held(kSecondPadBlocking)) break;
+                store<uint8_t>(kMode5Choice, 1);
+                result = 1;
                 break;
             }
-            if (!pressed(kSecondPadPick) || held(kSecondPadBlocking)) break;
-            store<uint8_t>(kMode5Choice, 1);
-            result = 1;
+            if (call_game<uint32_t>(kButton4Free, pad) != 0) result = 1;
+            const int16_t currentMode = mode();
+            if (currentMode == 3) {
+                if (!pressed(either)) break;
+                toggle(kMode3Toggle, 1);
+                play_change_sound();
+            } else if (currentMode == 1) {
+                if (!pressed(either)) break;
+                toggle(kMode1Toggle, 1);
+                play_change_sound();
+            }
             break;
         }
-        if (call_game<uint32_t>(kButton4Free, pad) != 0) result = 1;
-        const int16_t currentMode = mode();
-        if (currentMode == 3) {
-            if (!pressed(either)) break;
-            toggle(kMode3Toggle, 1);
-            play_change_sound();
-        } else if (currentMode == 1) {
-            if (!pressed(either)) break;
-            toggle(kMode1Toggle, 1);
-            play_change_sound();
-        }
-        break;
-    }
 
-    case 1:
-    case 2: {
-        const uint32_t own = row == 1 ? kChoiceA : kChoiceB;
-        const uint32_t other = row == 1 ? kChoiceB : kChoiceA;
-        if (pressed(right) && load<int8_t>(own) == 0 && !(mode() == 6 && load<int8_t>(other) == 1)) {
-            store<uint8_t>(own, 1);
-            play_change_sound();
-        }
-        if (!pressed(left) || load<int8_t>(own) != 1) break;
-        store<uint8_t>(own, 0);
-        play_change_sound();
-        break;
-    }
-
-    case 3: {
-        constexpr int8_t kRepeatFrom = 4, kMaximum = 18;
-        if (fixedValue != kUnlocked) break;
-        uint32_t value = call_game<uint32_t>(kPhaseStatCode);
-        const int8_t initial = byte_of(value);
-        if (initial > kRepeatFrom) update_repeat_counter();
-        else store<uint32_t>(kRepeatCounter, 0);
-        if (stepping(right) && initial < kMaximum) {
-            ++value;
-            play_change_sound();
-        }
-        if (stepping(left) && byte_of(value) > 0) {
-            --value;
-            play_change_sound();
-        }
-        store<uint8_t>(mode_row(kRow3Column), static_cast<uint8_t>(value));
-        break;
-    }
-
-    case 4: {
-        // Mode 2, and mode 1 with the page cursor on row 4, edit column 2 of the row of mode modulo 7 here even when
-        // the table fixes the value; the stepping then keeps the value at 1 or more.
-        constexpr int8_t kRepeatFrom = 5, kMaximum = 34, kSkipped = 4;
-        bool editedHere = false;
-        uint32_t value = call_game<uint32_t>(kModeSettingC);
-        const int16_t currentMode = mode();
-        if (currentMode == 2 || (currentMode == 1 && load<int8_t>(kCursor) == 4)) {
-            fixedValue = kUnlocked;
-            editedHere = true;
-            const uint32_t row7 = kModeRows + kRow4Column + 4 * static_cast<uint32_t>(game_mod(mode(), 7));
-            value = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(row7)));
-        }
-        if (fixedValue != kUnlocked) break;
-        const int8_t initial = byte_of(value);
-        if (initial > kRepeatFrom) update_repeat_counter();
-        else store<uint32_t>(kRepeatCounter, 0);
-        if (editedHere) {
-            if (stepping(right) && initial < kMaximum) {
-                ++value;
-                if (is_byte(value, kSkipped)) ++value;
+        case 1:
+        case 2: {
+            const uint32_t own = row == 1 ? kChoiceA : kChoiceB;
+            const uint32_t other = row == 1 ? kChoiceB : kChoiceA;
+            if (pressed(right) && load<int8_t>(own) == 0 && !(mode() == 6 && load<int8_t>(other) == 1)) {
+                store<uint8_t>(own, 1);
                 play_change_sound();
             }
-            if (stepping(left) && byte_of(value) > 1) {
-                --value;
-                if (is_byte(value, kSkipped)) --value;
-                play_change_sound();
-            }
-            if (byte_of(value) < 1) value = 1;
-        } else {
+            if (!pressed(left) || load<int8_t>(own) != 1) break;
+            store<uint8_t>(own, 0);
+            play_change_sound();
+            break;
+        }
+
+        case 3: {
+            constexpr int8_t kRepeatFrom = 4, kMaximum = 18;
+            if (fixedValue != kUnlocked) break;
+            uint32_t value = call_game<uint32_t>(kPhaseStatCode);
+            const int8_t initial = byte_of(value);
+            if (initial > kRepeatFrom)
+                update_repeat_counter();
+            else
+                store<uint32_t>(kRepeatCounter, 0);
             if (stepping(right) && initial < kMaximum) {
-                const bool skipsFour = mode() == 3;
                 ++value;
-                if (skipsFour && is_byte(value, kSkipped)) ++value;
                 play_change_sound();
             }
             if (stepping(left) && byte_of(value) > 0) {
                 --value;
                 play_change_sound();
-                if (mode() == 3 && byte_of(value) >= 2 && mode() == 3 && is_byte(value, kSkipped)) --value;
             }
+            store<uint8_t>(mode_row(kRow3Column), static_cast<uint8_t>(value));
+            break;
         }
-        store<uint8_t>(mode_row(kRow4Column), static_cast<uint8_t>(value));
-        break;
-    }
 
-    case 5: {
-        constexpr int8_t kMaximum = 4;
-        if (fixedValue != kUnlocked) break;
-        uint32_t value = call_game<uint32_t>(kModeSettingA);
-        if (mode() == 3) {
-            if (pressed(either)) {
-                value = byte_of(value) == 0 ? 4 : 0;
-                play_change_sound();
+        case 4: {
+            // Mode 2, and mode 1 with the page cursor on row 4, edit column 2 of the row of mode modulo 7 here even when
+            // the table fixes the value; the stepping then keeps the value at 1 or more.
+            constexpr int8_t kRepeatFrom = 5, kMaximum = 34, kSkipped = 4;
+            bool editedHere = false;
+            uint32_t value = call_game<uint32_t>(kModeSettingC);
+            const int16_t currentMode = mode();
+            if (currentMode == 2 || (currentMode == 1 && load<int8_t>(kCursor) == 4)) {
+                fixedValue = kUnlocked;
+                editedHere = true;
+                const uint32_t row7 = kModeRows + kRow4Column + 4 * static_cast<uint32_t>(game_mod(mode(), 7));
+                value = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(row7)));
             }
-        } else {
-            if (pressed(right)) {
-                ++value;
-                play_change_sound();
+            if (fixedValue != kUnlocked) break;
+            const int8_t initial = byte_of(value);
+            if (initial > kRepeatFrom)
+                update_repeat_counter();
+            else
+                store<uint32_t>(kRepeatCounter, 0);
+            if (editedHere) {
+                if (stepping(right) && initial < kMaximum) {
+                    ++value;
+                    if (is_byte(value, kSkipped)) ++value;
+                    play_change_sound();
+                }
+                if (stepping(left) && byte_of(value) > 1) {
+                    --value;
+                    if (is_byte(value, kSkipped)) --value;
+                    play_change_sound();
+                }
+                if (byte_of(value) < 1) value = 1;
+            } else {
+                if (stepping(right) && initial < kMaximum) {
+                    const bool skipsFour = mode() == 3;
+                    ++value;
+                    if (skipsFour && is_byte(value, kSkipped)) ++value;
+                    play_change_sound();
+                }
+                if (stepping(left) && byte_of(value) > 0) {
+                    --value;
+                    play_change_sound();
+                    if (mode() == 3 && byte_of(value) >= 2 && mode() == 3 && is_byte(value, kSkipped)) --value;
+                }
             }
-            if (pressed(left)) {
-                --value;
-                play_change_sound();
-            }
-            const int8_t minimum = mode() == 6 ? 1 : 0;
-            if (byte_of(value) > kMaximum) value = static_cast<uint32_t>(minimum);
-            if (byte_of(value) < minimum) value = static_cast<uint32_t>(kMaximum);
+            store<uint8_t>(mode_row(kRow4Column), static_cast<uint8_t>(value));
+            break;
         }
-        call_game(kStoreModeSettingA, value);
-        break;
-    }
 
-    case 6:
-    case 7:
-    case 8: {
-        if (fixedValue != kUnlocked || !pressed(either)) break;
-        const uint8_t bit = static_cast<uint8_t>(1u << (row - 6));
-        toggle(mode_row(kFlagsColumn), bit);
-        play_change_sound();
-        break;
-    }
+        case 5: {
+            constexpr int8_t kMaximum = 4;
+            if (fixedValue != kUnlocked) break;
+            uint32_t value = call_game<uint32_t>(kModeSettingA);
+            if (mode() == 3) {
+                if (pressed(either)) {
+                    value = byte_of(value) == 0 ? 4 : 0;
+                    play_change_sound();
+                }
+            } else {
+                if (pressed(right)) {
+                    ++value;
+                    play_change_sound();
+                }
+                if (pressed(left)) {
+                    --value;
+                    play_change_sound();
+                }
+                const int8_t minimum = mode() == 6 ? 1 : 0;
+                if (byte_of(value) > kMaximum) value = static_cast<uint32_t>(minimum);
+                if (byte_of(value) < minimum) value = static_cast<uint32_t>(kMaximum);
+            }
+            call_game(kStoreModeSettingA, value);
+            break;
+        }
 
-    default:
-        break;
+        case 6:
+        case 7:
+        case 8: {
+            if (fixedValue != kUnlocked || !pressed(either)) break;
+            const uint8_t bit = static_cast<uint8_t>(1u << (row - 6));
+            toggle(mode_row(kFlagsColumn), bit);
+            play_change_sound();
+            break;
+        }
+
+        default: break;
     }
     return result;
 }

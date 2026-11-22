@@ -5,7 +5,7 @@
 //
 // Register protocol. The original builds every matrix in XMTRX with pair moves (`fschg`) from scratch values in the
 // front bank and keeps nothing it needs in front-bank registers across a call; the callees (model_draw_index_unit,
-// player_probe_pose, snd_play_se_a, math_mtx_postmultiply) take their arguments in r4/r5/fr4 and otherwise read only
+// player_probe_pose, snd_play_se_command_2, math_mtx_postmultiply) take their arguments in r4/r5/fr4 and otherwise read only
 // XMTRX - a bank-aware liveness pass shows the "fr0..fr15" model_draw_index_unit appears to read are XMTRX, seen
 // through gfx_mtx_push's bank swap. The original does not save fr12..fr15: math_mtx_postmultiply copies the caller's
 // fr12 to FPUL and restores fr12..fr15 into the bank it leaves in front, exactly as math::multiply_current_by does
@@ -23,7 +23,7 @@ namespace vs2::game::stadium {
 namespace {
 
 constexpr uint32_t kDrawModel = 0x0C1145A6;        // model_draw_index_unit(id)
-constexpr uint32_t kPlaySound = 0x0C11603E;        // snd_play_se_a(id)
+constexpr uint32_t kPlaySound = 0x0C11603E;        // snd_play_se_command_2(id)
 constexpr uint32_t kProbePose = 0x0C0DA884;        // player_probe_pose(player, mask, frame)
 
 // The object record.
@@ -43,34 +43,34 @@ constexpr uint32_t kAttachMode = 0x0C2E6760;       // u8: 1 or 2 draws the objec
 // Context and records reached from it.
 constexpr uint32_t kCtxWorld = 4, kCtxState = 8, kCtxClock = 52, kCtxPlayers = 196, kCtxProbeOutput = 296;
 constexpr uint32_t kWorldCounter = 4;              // s32: running match counter
-constexpr uint32_t kWorldStartTime = 14744;        // s32: counter value at which the object's second animation starts
-constexpr uint32_t kWorldHeading = 15484;          // s16 binary angle
-constexpr uint32_t kStateSelectedPlayer = 176;     // s32: index into the context's player table
-constexpr uint32_t kClockAngle = 48;               // u16, times 16 a binary angle
-constexpr uint32_t kClockPhase = 16;               // s16
+constexpr uint32_t kWorldStartTime = 14744;  // s32: counter value at which the object's second animation starts
+constexpr uint32_t kWorldHeading = 15484;  // s16 binary angle
+constexpr uint32_t kStateSelectedPlayer = 176;  // s32: index into the context's player table
+constexpr uint32_t kClockAngle = 48;  // u16, times 16 a binary angle
+constexpr uint32_t kClockPhase = 16;  // s16
 constexpr int16_t kPhaseFixedHeading = 10;
 
 // The swing used for the first 25 counts after the start time: one u32 binary angle about x per count.
 constexpr uint32_t kSwingAngles = 0x0C17AB24;
 constexpr int32_t kSwingCounts = 25;
-constexpr uint32_t kFixedHeading = 8192;           // an eighth of a turn
+constexpr uint32_t kFixedHeading = 8192;  // an eighth of a turn
 
 // The fixed spot and the offsets of the four draws there.
-constexpr uint32_t kSpot = 0x0C17AB8C;             // x, y, z
-constexpr float kFirstOffsetX = -0x1.A3C28Ep+6f;   // -104.94 (0xC2D1E147)
-constexpr float kOffsetZ = 0x1.0FC28Ep+6f;         // 67.94 (0x4287E147)
-constexpr float kSecondOffsetX = 0x1.A3C28Ep+6f;   // 104.94 (0x42D1E147)
+constexpr uint32_t kSpot = 0x0C17AB8C;  // x, y, z
+constexpr float kFirstOffsetX = -0x1.A3C28Ep+6f;  // -104.94 (0xC2D1E147)
+constexpr float kOffsetZ = 0x1.0FC28Ep+6f;  // 67.94 (0x4287E147)
+constexpr float kSecondOffsetX = 0x1.A3C28Ep+6f;  // 104.94 (0x42D1E147)
 
 // The attached draw: a pose matrix of the player (64 bytes each from +1920) and its lift.
-constexpr uint32_t kPlayerSide = 14;               // u8: selects the pose and the probe mask
-constexpr uint32_t kPlayerPoseFlags = 32;          // u32: a pose already computed
-constexpr uint32_t kPlayerAnimFrame = 1184;        // float
+constexpr uint32_t kPlayerSide = 14;  // u8: selects the pose and the probe mask
+constexpr uint32_t kPlayerPoseFlags = 32;  // u32: a pose already computed
+constexpr uint32_t kPlayerAnimFrame = 1184;  // float
 constexpr uint32_t kPlayerPoseMatrices = 1920;
-constexpr uint32_t kPoseFlagTable = 0x0C1939F8;    // u32 per pose
+constexpr uint32_t kPoseFlagTable = 0x0C1939F8;  // u32 per pose
 constexpr uint32_t kPoseFirstSide = 19, kPoseSecondSide = 18;
 constexpr uint32_t kMaskFirstSide = 0x00040000, kMaskSecondSide = 0x00800000;
-constexpr float kLiftPerFrame = 0x1.A36E2Ep-12f;   // 0.0004 (0x39D1B717)
-constexpr float kLiftBase = -0x1.BC6A7Ep-1f;       // -0.868 (0xBF5E353F)
+constexpr float kLiftPerFrame = 0x1.A36E2Ep-12f;  // 0.0004 (0x39D1B717)
+constexpr float kLiftBase = -0x1.BC6A7Ep-1f;  // -0.868 (0xBF5E353F)
 
 // prologue: r10..r13 and pr, then 80 bytes of locals (a matrix at +16)
 constexpr uint32_t kFrameBytes = 4 * 4 + 4 + 80;
@@ -186,7 +186,7 @@ void draw_object_models(uint32_t object, ContextPointer context) {
     }
     draw(model);
     const float* m = math::current_matrix();
-    x = m[12], y = m[13], z = m[14];    // re-read after the draw, as the original stores them back
+    x = m[12], y = m[13], z = m[14];  // re-read after the draw, as the original stores them back
     z = z + kOffsetZ;
     set_translation(x, y, z);
     draw(model);

@@ -26,8 +26,7 @@ void set_view_angles(ContextPointer context, uint32_t heading, uint32_t elevatio
         const uint32_t entry = kPresets + (preset - 1) * kPresetSize;
         for (uint32_t row = 0; row < kRows; ++row)
             for (uint32_t offset = 0; offset < kRowSize; offset += 4)
-                store<uint32_t>(kPresetRows + row * kRowSize + offset,
-                                load<uint32_t>(entry + row * kRowSize + offset));
+                store<uint32_t>(kPresetRows + row * kRowSize + offset, load<uint32_t>(entry + row * kRowSize + offset));
         heading = 0;
         elevation = kPresetElevation;
         store<uint8_t>(kPresetFlag, 1);

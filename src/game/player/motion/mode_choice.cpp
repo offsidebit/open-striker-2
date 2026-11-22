@@ -1,4 +1,4 @@
-// The mode byte of a player's AI record (+0xE4): player_refresh_slot_a stores what player_choose_mode_e4 returns,
+// The mode byte of a player's AI record (+0xE4): player_refresh_slot_ai_mode stores what player_choose_mode_e4 returns,
 // 1 or 2, or the byte's current value when nothing calls for a change. The opponent it is weighed against is the
 // active player of the other team.
 #include <cmath>
@@ -14,8 +14,8 @@ constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactiv
 constexpr uint32_t kField78Active = 0x0C0E52C2;    // player_get_field78_active(owner) -> s8
 constexpr uint32_t kTraitSet = 0x0C0BD338;         // player_object_trait_set(player) -> 1 when set
 constexpr uint32_t kCanAct = 0x0C0BD282;           // player_can_act(player) -> 1 when it may act
-constexpr uint32_t kPairCheckB = 0x0C0E3D12;       // player_pair_check_b(player, opponent) -> 1
-constexpr uint32_t kPairCheckA = 0x0C0E3968;       // player_pair_check_a(player, opponent) -> 1
+constexpr uint32_t kPairCheckB = 0x0C0E3D12;       // player_pair_check_lerp_and_intersection(player, opponent) -> 1
+constexpr uint32_t kPairCheckA = 0x0C0E3968;       // player_pair_check_polar_and_intersection(player, opponent) -> 1
 constexpr uint32_t kLerpFraction = 0x0C10A02A;     // math_lerp_frac16(fraction, from, to) -> float
 
 // Fields of the player.

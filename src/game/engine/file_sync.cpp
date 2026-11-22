@@ -45,7 +45,8 @@ int32_t read_synchronously(uint32_t request, uint32_t buffer, uint32_t size) {
     int32_t status = 0;
     int32_t attempts = 0;
     while (attempts < kMaxAttempts) {
-        status = static_cast<int32_t>(call_game<uint32_t>(aligned ? kReadAligned : kReadUnaligned, request, buffer, size));
+        status =
+            static_cast<int32_t>(call_game<uint32_t>(aligned ? kReadAligned : kReadUnaligned, request, buffer, size));
         if (status != 0) break;
         if (buffer == 0) break;
         if (static_cast<int32_t>(load<uint32_t>(request + kRequestPosition)) >=

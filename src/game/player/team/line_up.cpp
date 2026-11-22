@@ -118,37 +118,35 @@ void scene_line_up_players(ContextPointer context) {
 
         uint32_t anim;
         switch (kindClass) {
-        case 0:
-            if (load<int8_t>(player + kPlayerKind) == 0 && load<int8_t>(player + kPlayerGroup) == 8) anim = kAnimGroup8;
-            else anim = pick(kAnimClass0, roll);
-            break;
-        case 1:
-            anim = pick(kAnimClass1, roll);
-            break;
-        case 2: {
-            // The part value for the pair (this player, the next-ranked one; the last slot pairs with itself).
-            const uint32_t rowAgain = frame[kRankedIds] + multiply_32(kRowBytes, static_cast<uint32_t>(team));
-            const uint32_t partner = slot == 10 ? ranked_player(context, rowAgain, static_cast<uint32_t>(slot))
-                                                : ranked_player(context, rowAgain, static_cast<uint32_t>(slot) + 1);
-            {
-                const PushedWords pushed{kPartStackValue};
-                const uint32_t mask = team == 0 ? kPartMaskTeam0 : kPartMaskTeam1;
-                const uint32_t partRow = static_cast<uint32_t>(load<int8_t>(player + kPlayerPartRow));
-                const uint32_t partColumn = static_cast<uint32_t>(load<int8_t>(partner + kPlayerPartRow));
-                const uint32_t cell = kPartTable + kPartRowSize * partRow + 4 * partColumn;
-                call_game<void>(kSetPartValues, player, mask, int32_t{0}, int32_t{0}, load<float>(cell));
+            case 0:
+                if (load<int8_t>(player + kPlayerKind) == 0 && load<int8_t>(player + kPlayerGroup) == 8)
+                    anim = kAnimGroup8;
+                else
+                    anim = pick(kAnimClass0, roll);
+                break;
+            case 1: anim = pick(kAnimClass1, roll); break;
+            case 2: {
+                // The part value for the pair (this player, the next-ranked one; the last slot pairs with itself).
+                const uint32_t rowAgain = frame[kRankedIds] + multiply_32(kRowBytes, static_cast<uint32_t>(team));
+                const uint32_t partner = slot == 10 ? ranked_player(context, rowAgain, static_cast<uint32_t>(slot))
+                                                    : ranked_player(context, rowAgain, static_cast<uint32_t>(slot) + 1);
+                {
+                    const PushedWords pushed{kPartStackValue};
+                    const uint32_t mask = team == 0 ? kPartMaskTeam0 : kPartMaskTeam1;
+                    const uint32_t partRow = static_cast<uint32_t>(load<int8_t>(player + kPlayerPartRow));
+                    const uint32_t partColumn = static_cast<uint32_t>(load<int8_t>(partner + kPlayerPartRow));
+                    const uint32_t cell = kPartTable + kPartRowSize * partRow + 4 * partColumn;
+                    call_game<void>(kSetPartValues, player, mask, int32_t{0}, int32_t{0}, load<float>(cell));
+                }
+                if ((team == 1 && slot == 10) || (team == 0 && slot == 0)) {
+                    store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagMirror);
+                }
+                const uint32_t endAnim = (slot == 0 || slot == 10) ? kAnimEnd : kAnimInner;
+                call_game<void>(kSetAnimation, player, endAnim, load<uint32_t>(player + kPlayerFlags) | kFlagHold, 1.0f,
+                                kHoldFrame);
+                continue;
             }
-            if ((team == 1 && slot == 10) || (team == 0 && slot == 0)) {
-                store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagMirror);
-            }
-            const uint32_t endAnim = (slot == 0 || slot == 10) ? kAnimEnd : kAnimInner;
-            call_game<void>(kSetAnimation, player, endAnim, load<uint32_t>(player + kPlayerFlags) | kFlagHold, 1.0f,
-                            kHoldFrame);
-            continue;
-        }
-        default:
-            anim = pick(kAnimClass3, roll);
-            break;
+            default: anim = pick(kAnimClass3, roll); break;
         }
         call_game<void>(kSetAnimation, player, anim, load<uint32_t>(player + kPlayerFlags), 1.0f, 1.0f);
     }

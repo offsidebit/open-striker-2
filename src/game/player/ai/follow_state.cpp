@@ -12,26 +12,26 @@ namespace {
 
 constexpr uint32_t kInSideRectangle = 0x0C0A206C;   // player_in_side_rectangle(x, z): non-zero when inside
 
-constexpr uint32_t kContextBoundary = 16;   // word: record whose floats +68 and +72 veto the angle test when positive
+constexpr uint32_t kContextBoundary = 16;  // word: record whose floats +68 and +72 veto the angle test when positive
 
 // Fields of the follow record.
-constexpr uint32_t kFollowActor = 0;        // word: the actor's player record
-constexpr uint32_t kFollowTarget = 4;       // word: the followed player's record
-constexpr uint32_t kFollowKind = 8;         // byte; 6 keeps the recorded side flag
-constexpr uint32_t kFollowFlag = 12;        // byte
-constexpr uint32_t kFollowMode = 14;        // byte: 0 off, 1 follow, 2 close follow
-constexpr uint32_t kFollowClear = 16;       // byte
+constexpr uint32_t kFollowActor = 0;  // word: the actor's player record
+constexpr uint32_t kFollowTarget = 4;  // word: the followed player's record
+constexpr uint32_t kFollowKind = 8;  // byte; 6 keeps the recorded side flag
+constexpr uint32_t kFollowFlag = 12;  // byte
+constexpr uint32_t kFollowMode = 14;  // byte: 0 off, 1 follow, 2 close follow
+constexpr uint32_t kFollowClear = 16;  // byte
 
 // Fields of a player record.
 constexpr uint32_t kPlayerX = 1136;
 constexpr uint32_t kPlayerZ = 1144;
-constexpr uint32_t kTargetX = 524;          // float: where the followed player is heading
-constexpr uint32_t kTargetZ = 528;          // float
-constexpr uint32_t kTargetAngle = 540;      // word: angle from the followed player's goal toward the actor
-constexpr uint32_t kTargetDistance = 544;   // float: distance from the followed player's goal to the actor
-constexpr uint32_t kTargetTurnA = 132;      // s16
-constexpr uint32_t kTargetTurnB = 204;      // s16
-constexpr uint32_t kTargetSpeed = 148;      // float
+constexpr uint32_t kTargetX = 524;  // float: where the followed player is heading
+constexpr uint32_t kTargetZ = 528;  // float
+constexpr uint32_t kTargetAngle = 540;  // word: angle from the followed player's goal toward the actor
+constexpr uint32_t kTargetDistance = 544;  // float: distance from the followed player's goal to the actor
+constexpr uint32_t kTargetTurnA = 132;  // s16
+constexpr uint32_t kTargetTurnB = 204;  // s16
+constexpr uint32_t kTargetSpeed = 148;  // float
 
 // |difference| of two 16-bit angles as the game computes it (sign-extended, negated, truncated to 16 bits).
 uint32_t angle_gap(int32_t from, int32_t to) {
@@ -47,11 +47,11 @@ uint32_t angle_gap(int32_t from, int32_t to) {
 // byte +16).
 int32_t update_follow(uint32_t follow, ContextPointer context) {
     constexpr float kCoincident = 0x1.ad7f28p-24f;  // game value 9.99999994e-08: squared distances below it count as 0
-    constexpr float kRangeScale = 0x1.8a6b4ep+1f;   // 3.0814 (0x404535A7): reach of the follow zone
-    constexpr float kNearDistance = 0x1.8a6b4ep+2f; // 6.1628 (0x40C535A7)
-    constexpr float kEdge = 0x1.a40000p+5f;         // 52.5
-    constexpr float kCloseSpeed = 0x1.c00000p+3f;   // 14
-    constexpr float kOpenSpeed = 0x1.a00000p+3f;    // 13 (0x41500000)
+    constexpr float kRangeScale = 0x1.8a6b4ep+1f;  // 3.0814 (0x404535A7): reach of the follow zone
+    constexpr float kNearDistance = 0x1.8a6b4ep+2f;  // 6.1628 (0x40C535A7)
+    constexpr float kEdge = 0x1.a40000p+5f;  // 52.5
+    constexpr float kCloseSpeed = 0x1.c00000p+3f;  // 14
+    constexpr float kOpenSpeed = 0x1.a00000p+3f;  // 13 (0x41500000)
     constexpr int32_t kWideTurn = 24575;
     constexpr int32_t kNarrowTurn = 8191;
     constexpr uint8_t kKindKeep = 6;
@@ -97,8 +97,8 @@ int32_t update_follow(uint32_t follow, ContextPointer context) {
         if (std::fabs(load<float>(actor + kPlayerX) + offset) > kEdge) away = false;
     }
 
-    if (away || (call_game<uint32_t>(kInSideRectangle, load<float>(actor + kPlayerX),
-                                     load<float>(actor + kPlayerZ)) & 0xFF) == 0) {
+    if (away || (call_game<uint32_t>(kInSideRectangle, load<float>(actor + kPlayerX), load<float>(actor + kPlayerZ)) &
+                 0xFF) == 0) {
         store<int8_t>(follow + kFollowMode, 0);
     } else if (turning) {
         store<int8_t>(follow + kFollowMode, 1);
@@ -116,7 +116,6 @@ int32_t update_follow(uint32_t follow, ContextPointer context) {
     return 16;
 }
 
-
 // ai_finish_follow @0C0A1D0E: ends a follow: the followed player `target` is sent to a point 0.7 units behind the
 // goal (+160, +168 of the record) along the direction the actor faces, the actor's mode is cleared and the target's
 // distance (+544) and its state word (+264 = 25) are set. The direction is the angle from the actor to the goal
@@ -127,14 +126,14 @@ int32_t finish_follow(uint32_t follow, ContextPointer context) {
     constexpr uint32_t kContextSides = 76;
     constexpr uint32_t kSideStoredAngle = 88;
     constexpr uint32_t kPlayerSlot = 14;
-    constexpr uint32_t kTargetPosition = 0x0C0C869C;   // player_set_target_pos(player, mode, code, x, z)
+    constexpr uint32_t kTargetPosition = 0x0C0C869C;  // player_set_target_pos(player, mode, code, x, z)
     constexpr uint32_t kTargetDistance = 544, kTargetState = 264;
     constexpr uint32_t kMode = 4;
     constexpr uint32_t kStateFinished = 25;
     constexpr float kOne = 1.0f;
-    constexpr float kNearSquared = 0x1.f5c28ep-2f;     // 0.49 (0x3EFAE147)
-    constexpr float kBehind = -0x1.666666p-1f;         // -0.7 (0xBF333333)
-    constexpr float kCoincident = 0x1.ad7f28p-24f;     // game value 9.99999994e-08
+    constexpr float kNearSquared = 0x1.f5c28ep-2f;  // 0.49 (0x3EFAE147)
+    constexpr float kBehind = -0x1.666666p-1f;  // -0.7 (0xBF333333)
+    constexpr float kCoincident = 0x1.ad7f28p-24f;  // game value 9.99999994e-08
 
     GuestFrame frame(36);  // three saved registers, three saved floats, the return address and two local words
     const uint32_t actor = load<uint32_t>(follow + 0);

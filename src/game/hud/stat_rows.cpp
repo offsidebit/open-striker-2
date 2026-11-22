@@ -23,14 +23,14 @@ constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_positi
 // Text helpers of gfx/text_sprites.cpp, one per entry point.
 constexpr uint32_t kPutDigit = 0x0C0CCCE6, kPutDigitB = 0x0C0CCD0C;      // text_put_digit(x, y, digit)
 constexpr uint32_t kPutNumber = 0x0C0CCEC8, kPutNumberB = 0x0C0CCF8E;    // text_put_number(x, y, value, style)
-constexpr uint32_t kPutCharB = 0x0C0CCB08;                                // text_put_char_b(x, y, text)
+constexpr uint32_t kPutCharB = 0x0C0CCB08;                                // text_clear_char(x, y, text)
 
 // Sprite layers of a cell: its frame (2), the frame's shadow (3) and the
 // content (1).
 constexpr uint32_t kFrameLayer = 2, kShadowLayer = 3, kContentLayer = 1;
 
 // Word added to the y coordinate of every HUD row (read through its getter
-// engine_word_0c362308_get in the original, a plain load).
+// gd_status_second_word_get in the original, a plain load).
 constexpr uint32_t kScreenOriginY = 0x0C362308;
 // Sprite layout table: 6 bytes per frame, +4 width - 1, +5 height - 1.
 constexpr uint32_t kLayout = 0x0C1A2A98;
@@ -129,13 +129,13 @@ void draw_bar_cell(uint32_t x, uint32_t y, uint32_t team) {
 
 }  // namespace
 
-// hud_table_draw_digits / hud_table_draw_digits_b: the digits column.
+// hud_table_draw_digits / hud_table_clear_digits_column: the digits column.
 void draw_digit_column(uint32_t x, uint32_t y, uint32_t team) { draw_digit_cell(kSpriteAlloc, kPutDigit, x, y, team); }
 void draw_digit_column_b(uint32_t x, uint32_t y, uint32_t team) {
     draw_digit_cell(kFreeSpritesAt, kPutDigitB, x, y, team);
 }
 
-// hud_table_draw_numbers / hud_table_draw_numbers_b: the two-number column.
+// hud_table_draw_numbers / hud_table_clear_numbers_column: the two-number column.
 void draw_number_column(uint32_t x, uint32_t y, uint32_t team) {
     draw_number_cell(kSpriteAlloc, kPutNumber, x, y, team);
 }
@@ -143,19 +143,19 @@ void draw_number_column_b(uint32_t x, uint32_t y, uint32_t team) {
     draw_number_cell(kFreeSpritesAt, kPutNumberB, x, y, team);
 }
 
-// hud_table_draw_icon / hud_table_draw_icon_b: the icon column.
+// hud_table_draw_icon / hud_table_clear_icon_column: the icon column.
 void draw_icon_column(uint32_t x, uint32_t y, uint32_t team) { draw_icon_cell(kSpriteAlloc, x, y, team); }
 void draw_icon_column_b(uint32_t x, uint32_t y, uint32_t team) { draw_icon_cell(kFreeSpritesAt, x, y, team); }
 
-// hud_table_draw_bar / hud_table_draw_bar_b: the bar column (identical copies).
+// hud_table_draw_bar / hud_table_clear_bar_column: the bar column (identical copies).
 void draw_bar_column(uint32_t x, uint32_t y, uint32_t team) { draw_bar_cell(x, y, team); }
 void draw_bar_column_b(uint32_t x, uint32_t y, uint32_t team) { draw_bar_cell(x, y, team); }
 
-// hud_table_draw_label_b: the label column (second entry point): the label of +7
+// hud_table_clear_label_column: the label column (second entry point): the label of +7
 // (frames 0C1931A4) one column right of x, then the team's name, a
 // character at a time from two columns past the label (layout width of
 // frame 4038), each advanced by the width of frame 3941. The characters go
-// through a two-byte string on the stack, as text_put_char_b takes a text
+// through a two-byte string on the stack, as text_clear_char takes a text
 // address.
 void draw_label_column_b(uint32_t x, uint32_t y, uint32_t team) {
     constexpr uint32_t kLabelFrames = 0x0C1931A4;
@@ -247,14 +247,14 @@ void draw_table_corners(ContextPointer context, uint32_t modeArgument) {
 }  // namespace vs2::game::hud
 
 VS2_GAME_FUNCTION(0x0C0CCD54, hud_table_draw_digits, game::hud::draw_digit_column)
-VS2_GAME_FUNCTION(0x0C0CCE00, hud_table_draw_digits_b, game::hud::draw_digit_column_b)
+VS2_GAME_FUNCTION(0x0C0CCE00, hud_table_clear_digits_column, game::hud::draw_digit_column_b)
 VS2_GAME_FUNCTION(0x0C0CD06C, hud_table_draw_numbers, game::hud::draw_number_column)
-VS2_GAME_FUNCTION(0x0C0CD0CA, hud_table_draw_numbers_b, game::hud::draw_number_column_b)
+VS2_GAME_FUNCTION(0x0C0CD0CA, hud_table_clear_numbers_column, game::hud::draw_number_column_b)
 VS2_GAME_FUNCTION(0x0C0CD128, hud_table_draw_icon, game::hud::draw_icon_column)
-VS2_GAME_FUNCTION(0x0C0CD178, hud_table_draw_icon_b, game::hud::draw_icon_column_b)
+VS2_GAME_FUNCTION(0x0C0CD178, hud_table_clear_icon_column, game::hud::draw_icon_column_b)
 VS2_GAME_FUNCTION(0x0C0CD1E4, hud_table_draw_bar, game::hud::draw_bar_column)
-VS2_GAME_FUNCTION(0x0C0CD21A, hud_table_draw_bar_b, game::hud::draw_bar_column_b)
-VS2_GAME_FUNCTION(0x0C0CCC38, hud_table_draw_label_b, game::hud::draw_label_column_b)
+VS2_GAME_FUNCTION(0x0C0CD21A, hud_table_clear_bar_column, game::hud::draw_bar_column_b)
+VS2_GAME_FUNCTION(0x0C0CCC38, hud_table_clear_label_column, game::hud::draw_label_column_b)
 VS2_GAME_FUNCTION(0x0C0CC98C, hud_table_draw_row, game::hud::draw_team_row)
 VS2_GAME_FUNCTION(0x0C0CC90E, hud_table_draw_heading, game::hud::draw_table_heading)
 VS2_GAME_FUNCTION(0x0C0CC788, hud_table_draw_corners, game::hud::draw_table_corners)

@@ -27,7 +27,9 @@ int32_t player_mode_gate_check(uint32_t record, ContextPointer context) {
     const GuestFrame frame(kFrameBytes);
     const uint32_t team = ctx.team(load<int8_t>(record + kRecordSide));
     const uint32_t phase = load<uint32_t>(ctx.state());
-    auto clock_mode = [&]() { return static_cast<int32_t>(load<int16_t>(context_word(context, kCtxClock) + kClockMode)); };
+    auto clock_mode = [&]() {
+        return static_cast<int32_t>(load<int16_t>(context_word(context, kCtxClock) + kClockMode));
+    };
     const uint32_t owner = load<uint32_t>(record + kRecordOwner);
     if (phase == 1) return 1;
     if (phase == 3) return 1;

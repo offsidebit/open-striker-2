@@ -111,6 +111,37 @@ void copy_bytes_slow(Sh4Ctx& cpu) {
     second_operand(cpu) = destination + (count & ~3u);
 }
 
+// --- word copies: r0 bytes (a multiple of 4) from r2 to r1 ---
+
+// rt_struct_copy_a, the entry for an even number of words: the first word it loads (the highest) goes to r0, so r0
+// ends with the word from offset 4. An empty copy only loads the word below the source into r0.
+void copy_struct_even_words(Sh4Ctx& cpu) {
+    const uint32_t bytes = result(cpu), destination = second_operand(cpu), source = address_operand(cpu);
+    result(cpu) = bytes == 0 ? load<uint32_t>(source - 4) : copy_struct_words(destination, source, bytes);
+}
+
+// rt_struct_copy_b, the entry for an odd number of words: the highest word goes to r3, so r0 ends with the word from
+// offset 4 - or, for a single word, with the byte count minus 4 (0).
+void copy_struct_odd_words(Sh4Ctx& cpu) {
+    const uint32_t bytes = result(cpu), destination = second_operand(cpu), source = address_operand(cpu);
+    const uint32_t secondWord = copy_struct_words(destination, source, bytes);
+    result(cpu) = bytes == 4 ? 0 : secondWord;
+}
+
+// mem_copy_words_unrolled: up to 64 bytes it runs the unrolled ladder (T set by its size test, r1 kept); above, a
+// loop that stores two words per round and advances r1 by 8 each round (it saves and restores r2).
+void copy_words(Sh4Ctx& cpu) {
+    constexpr uint32_t kLadderBytes = 64;
+    const uint32_t bytes = result(cpu), destination = second_operand(cpu), source = address_operand(cpu);
+    result(cpu) = copy_words_unrolled(destination, source, bytes);
+    cpu.t = bytes <= kLadderBytes;
+    if (bytes > kLadderBytes) {
+        const uint32_t words = bytes / 4;
+        second_operand(cpu) = destination + 8 * (words / 2);
+        cpu.t = 0;   // the loop ends on a failed "more to copy?" test
+    }
+}
+
 }  // namespace
 }  // namespace vs2::game::libc
 
@@ -125,3 +156,6 @@ VS2_GAME_FUNCTION(0x0C02FA74, rt_unsigned_mod, game::libc::unsigned_remainder)
 VS2_GAME_FUNCTION(0x0C122420, math_div_int, game::libc::float_divide)
 VS2_GAME_FUNCTION(0x0C122400, math_mod_int, game::libc::float_remainder)
 VS2_GAME_FUNCTION(0x0C02FC90, slow_mvn, game::libc::copy_bytes_slow)
+VS2_GAME_FUNCTION(0x0C02FB2C, rt_struct_copy_a, game::libc::copy_struct_even_words)
+VS2_GAME_FUNCTION(0x0C02FB38, rt_struct_copy_b, game::libc::copy_struct_odd_words)
+VS2_GAME_FUNCTION(0x0C02FBD0, mem_copy_words_unrolled, game::libc::copy_words)

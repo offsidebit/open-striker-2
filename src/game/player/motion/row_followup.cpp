@@ -94,15 +94,16 @@ uint8_t code_blocked(uint32_t player) { return static_cast<uint8_t>(call_game<ui
 // Object kind 49: a fixed 4095 turn, left for AI kinds 2..4 and right for 6..8.
 void turn_spin(uint32_t record, uint32_t ai) {
     const uint8_t kind = load<uint8_t>(ai + kAiKind);
-    if (kind == 2 || kind == 3 || kind == 4) turn(record, 4095);
-    else if (kind == 8 || kind == 7 || kind == 6) turn(record, 61441);
+    if (kind == 2 || kind == 3 || kind == 4)
+        turn(record, 4095);
+    else if (kind == 8 || kind == 7 || kind == 6)
+        turn(record, 61441);
 }
 
 // Entry kind 13: turns from the action codes of the AI record's two directions.
 void turn_coded(uint32_t record, uint32_t player, uint32_t ai) {
-    const uint8_t laneClass =
-        static_cast<uint8_t>(call_game<uint32_t>(kClassifyAction, int32_t{load<int8_t>(player + kPlayerSide)},
-                                                 load<uint32_t>(record + kRecordHeading)));
+    const uint8_t laneClass = static_cast<uint8_t>(call_game<uint32_t>(
+        kClassifyAction, int32_t{load<int8_t>(player + kPlayerSide)}, load<uint32_t>(record + kRecordHeading)));
     const uint8_t codeA = static_cast<uint8_t>(call_game<uint32_t>(
         kCodeFromAngle, int32_t{load<int8_t>(player + kPlayerSide)}, load<uint32_t>(ai + kAiDirectionA)));
     const uint8_t codeB = static_cast<uint8_t>(call_game<uint32_t>(
@@ -110,19 +111,26 @@ void turn_coded(uint32_t record, uint32_t player, uint32_t ai) {
 
     if (load<uint32_t>(record + kRecordProfileRow) == kRowCodedA ||
         load<uint32_t>(record + kRecordProfileRow) == kRowCodedB) {
-        if (codeA == 2 && codeB == 1 && code_blocked(player) == 0) turn(record, 2047);
-        else if (codeA == 6 && codeB == 7 && code_blocked(player) == 1) turn(record, 63489);
+        if (codeA == 2 && codeB == 1 && code_blocked(player) == 0)
+            turn(record, 2047);
+        else if (codeA == 6 && codeB == 7 && code_blocked(player) == 1)
+            turn(record, 63489);
         return;
     }
     if (codeA == 0) {
-        if (codeB == 1) turn(record, 1046);
-        else if (codeB == 7) turn(record, 64490);
+        if (codeB == 1)
+            turn(record, 1046);
+        else if (codeB == 7)
+            turn(record, 64490);
         return;
     }
     float degrees;
-    if (laneClass == 0) degrees = kWideTurn;
-    else if (load<uint32_t>(record + kRecordProfileRow) == kRowShallow) degrees = kShallowTurn;
-    else degrees = 0.0f;
+    if (laneClass == 0)
+        degrees = kWideTurn;
+    else if (load<uint32_t>(record + kRecordProfileRow) == kRowShallow)
+        degrees = kShallowTurn;
+    else
+        degrees = 0.0f;
     const uint8_t blocked = code_blocked(player);
     const uint32_t amount = op_ftrc(degrees * kDegree);
     if (blocked == 1) {
@@ -142,9 +150,12 @@ void choose_selector(uint32_t record, uint32_t ai, uint32_t entry, uint32_t prof
     if (kind == nearKind) {
         selector = load<int8_t>(entry + kEntryKind) == 0 ? 2 : 6;
     } else if (kind == farKind) {
-        if (load<int8_t>(entry + kEntryKind) == 0) selector = kSelectorTurning;
-        else if (profileRow == kRowLaneA || profileRow == kRowLaneB) selector = 7;
-        else selector = 5;
+        if (load<int8_t>(entry + kEntryKind) == 0)
+            selector = kSelectorTurning;
+        else if (profileRow == kRowLaneA || profileRow == kRowLaneB)
+            selector = 7;
+        else
+            selector = 5;
     } else if (load<uint32_t>(record + kRecordProfileRow) == kRowSingle) {
         selector = 1;
     } else {
@@ -218,8 +229,8 @@ void turn_by_profile(ContextPointer context, const GuestFrame& frame, uint32_t r
                 call_game<void>(kPolarOffset, load<uint32_t>(record + kRecordHeading), frame[kProbeX], frame[kProbeZ],
                                 load<float>(ball + kBallX), load<float>(ball + kBallZ),
                                 load<float>(record + kRecordRadius));
-                const uint32_t flag = call_game<uint32_t>(kClassifyPoint, team, load<float>(frame[kProbeX]),
-                                                          load<float>(frame[kProbeZ]));
+                const uint32_t flag =
+                    call_game<uint32_t>(kClassifyPoint, team, load<float>(frame[kProbeX]), load<float>(frame[kProbeZ]));
                 if ((flag & kClassFlagInside) == 0) store<uint32_t>(record + kRecordFlagA, 0);
             }
         }
@@ -264,8 +275,10 @@ void row_followup_update(uint32_t record, uint32_t player, ContextPointer contex
     } else if (objectKind != kObjectKindsFixed[0] && objectKind != kObjectKindsFixed[1] &&
                objectKind != kObjectKindsFixed[2] &&
                load<uint8_t>(load<uint32_t>(context.address + kCtxFocus) + kFocusKind) != kFocusKindNear) {
-        if (load<uint8_t>(entry + kEntryKind) == kEntryKindCoded) turn_coded(record, player, ai);
-        else turn_by_profile(context, frame, record, player, ai, entry, team, sideByte);
+        if (load<uint8_t>(entry + kEntryKind) == kEntryKindCoded)
+            turn_coded(record, player, ai);
+        else
+            turn_by_profile(context, frame, record, player, ai, entry, team, sideByte);
     }
 
     call_game<void>(kScaleByHeading, record);

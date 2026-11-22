@@ -33,7 +33,7 @@ constexpr uint32_t kRingWriteIndex = 0x0C364548;  // word: next record to write
 constexpr uint32_t kRingIndexMask = 511;
 constexpr uint32_t kRecordSize = 16;
 constexpr uint32_t kShownRecords = 32;
-constexpr uint32_t kSoundCount = 0x0C3624F0;      // word: commands below it are sound ids
+constexpr uint32_t kSoundCount = 0x0C3624F0;  // word: commands below it are sound ids
 constexpr uint32_t kSoundNamesPointer = 0x0C3624E8;  // word: address of a name pointer per sound id
 
 // Log record fields.
@@ -41,16 +41,16 @@ constexpr uint32_t kCommand = 0, kArgument = 4, kParamA = 8, kParamB = 10, kPara
 constexpr uint32_t kArgumentMask = 0x00FFFFFF;
 constexpr uint32_t kArgumentKindBits = 0xA9;
 constexpr uint32_t kKindA8 = 0xA8, kKindA9 = 0xA9;
-constexpr int32_t kLogLoad = 0x7F000000;          // from here up: pack load / release records (argument 1 or 2)
+constexpr int32_t kLogLoad = 0x7F000000;  // from here up: pack load / release records (argument 1 or 2)
 constexpr int32_t kFirstDriverCommand = 0x70000000;
 constexpr uint32_t kDriverCommandBits = 0x7F;
 constexpr uint32_t kLoaded = 1, kReleased = 2;
 
 // Colours.
-constexpr uint32_t kGrey = 0xFFBFBFBF;    // not a sound id
+constexpr uint32_t kGrey = 0xFFBFBFBF;  // not a sound id
 constexpr uint32_t kYellow = 0xFFBFBF00;  // sound with an 0xA8 argument
-constexpr uint32_t kGreen = 0xFF00BF00;   // sound with an 0xA9 argument
-constexpr uint32_t kRed = 0xFFBF0000;     // any other sound, and records with an error (parameter B)
+constexpr uint32_t kGreen = 0xFF00BF00;  // sound with an 0xA9 argument
+constexpr uint32_t kRed = 0xFFBF0000;  // any other sound, and records with an error (parameter B)
 constexpr uint32_t kDefaultColour = 0xFFFFFFFF;
 
 void set_colour(uint32_t colour) { call_game(kDebugTextColour, colour); }
@@ -73,8 +73,10 @@ void print_note(uint32_t record) {
     }
     if (load<int32_t>(record + kCommand) >= kLogLoad) {
         const uint32_t argument = load<uint32_t>(record + kArgument);
-        if (argument == kLoaded) print(kPackLoad);
-        else if (argument == kReleased) print(kPackFree);
+        if (argument == kLoaded)
+            print(kPackLoad);
+        else if (argument == kReleased)
+            print(kPackFree);
         return;
     }
     if (load<int32_t>(record + kCommand) < kFirstDriverCommand) return;
@@ -88,7 +90,7 @@ void print_note(uint32_t record) {
 // snd_log_ring_dump @0C1243F4
 void log_ring_dump() {
     if (load<uint32_t>(kDebugSwitch) == 0) return;
-    GuestFrame frame(32);   // seven registers and pr
+    GuestFrame frame(32);  // seven registers and pr
     call_game(kSetTextScale, kTextScale, kTextScale);
     call_game(kDebugTextPosition, kColumn, kHeaderRow);
     print(kHeader);
@@ -104,10 +106,13 @@ void log_ring_dump() {
         }
         if (load<int16_t>(record + kParamB) != 0) set_colour(kRed);
         {
-            PushedWords pushed{load<uint16_t>(record + kParamB), load<uint16_t>(record + kFrame),
-                               load<uint16_t>(record + kParamC), load<uint16_t>(record + kParamA),
+            PushedWords pushed{load<uint16_t>(record + kParamB),
+                               load<uint16_t>(record + kFrame),
+                               load<uint16_t>(record + kParamC),
+                               load<uint16_t>(record + kParamA),
                                load<uint32_t>(record + kArgument) & kArgumentMask,
-                               static_cast<uint16_t>(load<uint32_t>(record + kCommand)), kRowFormat};
+                               static_cast<uint16_t>(load<uint32_t>(record + kCommand)),
+                               kRowFormat};
             call_game(kDebugPrint);
         }
         print_note(record);

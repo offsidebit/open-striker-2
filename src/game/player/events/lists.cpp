@@ -39,7 +39,7 @@ int32_t first_byte_in_list(uint32_t list, uint32_t playerIndex) {
 }  // namespace
 
 // Position of the player in list A, which only applies to players whose team flag is 0; otherwise -1.
-int32_t player_list_has_a(uint32_t playerIndex, ContextPointer context) {
+int32_t player_list_a_index_of_player(uint32_t playerIndex, ContextPointer context) {
     const MatchContext ctx(context);
     if (load<int8_t>(team_of_listed_player(ctx, playerIndex) + kTeamListFlag) != 0) return -1;
     if (load<uint8_t>(kEventListA) == 0) return -1;
@@ -47,7 +47,7 @@ int32_t player_list_has_a(uint32_t playerIndex, ContextPointer context) {
 }
 
 // The same for list B and teams whose flag is 1.
-int32_t player_list_has_b(uint32_t playerIndex, ContextPointer context) {
+int32_t player_list_b_index_of_player(uint32_t playerIndex, ContextPointer context) {
     const MatchContext ctx(context);
     if (load<int8_t>(team_of_listed_player(ctx, playerIndex) + kTeamListFlag) != 1) return -1;
     if (load<uint8_t>(kEventListB) == 0) return -1;
@@ -55,7 +55,7 @@ int32_t player_list_has_b(uint32_t playerIndex, ContextPointer context) {
 }
 
 // First byte of the entry of list A that belongs to the player (0 when absent or the team flag is not 0).
-int32_t player_list_scan_a(uint32_t playerIndex, ContextPointer context) {
+int32_t player_list_a_first_byte(uint32_t playerIndex, ContextPointer context) {
     const MatchContext ctx(context);
     if (load<int8_t>(team_of_listed_player(ctx, playerIndex) + kTeamListFlag) != 0) return 0;
     if (load<uint8_t>(kEventListA) == 0) return 0;
@@ -63,7 +63,7 @@ int32_t player_list_scan_a(uint32_t playerIndex, ContextPointer context) {
 }
 
 // The same for list B and a team flag of 1.
-int32_t player_list_scan_b(uint32_t playerIndex, ContextPointer context) {
+int32_t player_list_b_first_byte(uint32_t playerIndex, ContextPointer context) {
     const MatchContext ctx(context);
     if (load<int8_t>(team_of_listed_player(ctx, playerIndex) + kTeamListFlag) != 1) return 0;
     if (load<uint8_t>(kEventListB) == 0) return 0;
@@ -176,10 +176,10 @@ int32_t player_vis_check_gate(uint32_t match) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0E511E, player_list_has_a, game::player::player_list_has_a)
-VS2_GAME_FUNCTION(0x0C0E5198, player_list_has_b, game::player::player_list_has_b)
-VS2_GAME_FUNCTION(0x0C0E51EA, player_list_scan_a, game::player::player_list_scan_a)
-VS2_GAME_FUNCTION(0x0C0E523E, player_list_scan_b, game::player::player_list_scan_b)
+VS2_GAME_FUNCTION(0x0C0E511E, player_list_a_index_of_player, game::player::player_list_a_index_of_player)
+VS2_GAME_FUNCTION(0x0C0E5198, player_list_b_index_of_player, game::player::player_list_b_index_of_player)
+VS2_GAME_FUNCTION(0x0C0E51EA, player_list_a_first_byte, game::player::player_list_a_first_byte)
+VS2_GAME_FUNCTION(0x0C0E523E, player_list_b_first_byte, game::player::player_list_b_first_byte)
 VS2_GAME_FUNCTION(0x0C10296A, player_event_queue_clamp, game::player::player_event_queue_clamp)
 VS2_GAME_FUNCTION(0x0C104CC0, player_event_queue2_clamp, game::player::player_event_queue2_clamp)
 VS2_GAME_FUNCTION(0x0C10A056, player_kind_flag_test, game::player::player_kind_flag_test)

@@ -212,7 +212,8 @@ int32_t goal_classify_event(ContextPointer context, uint32_t record, int32_t ind
         if (load<uint8_t>(entry + kKindByte) != 3) return 1;
         for (int32_t current = event_frame(event); current < event_frame(next); current += 2) {
             call_game(kLoadFrameOwner, current, 0);
-            if (load<int8_t>(kFrameOwnerFlag) == 1 && load<int8_t>(kFrameOwnerSide) == load<int8_t>(event + kEventSide)) {
+            if (load<int8_t>(kFrameOwnerFlag) == 1 &&
+                load<int8_t>(kFrameOwnerSide) == load<int8_t>(event + kEventSide)) {
                 return 2;
             }
         }
@@ -323,8 +324,7 @@ int32_t goal_event_scores(ContextPointer context, uint32_t record, int32_t index
     // A kind-7 event followed by one of kind 7, 6 or 4 by the scoring team
     // qualifies at once; otherwise the next event is checked.
     const bool nextByScorers = team_of(nextPlayer) == scoring_team(record);
-    const bool immediate =
-        nextByScorers && (kind != 7 || nextKind == 7 || nextKind == 6 || nextKind == 4);
+    const bool immediate = nextByScorers && (kind != 7 || nextKind == 7 || nextKind == 6 || nextKind == 4);
     if (!immediate && !(nextPlayer == defending_first_player(record) && nextKind == 20)) {
         const int32_t nextClass = call_game<int32_t>(kClassifyEvent, record, index + 1, last_event_bound(record));
         if ((nextClass & 2) == 0 || nextKind != 3) return 0;

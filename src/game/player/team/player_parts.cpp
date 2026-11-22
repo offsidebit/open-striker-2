@@ -132,8 +132,7 @@ void setup_player_parts(uint32_t player, ContextPointer context) {
 
     // Slots 0..15 of the four parts from the animation row the clip row selects.
     const uint32_t animRows = load<uint32_t>((alternate ? kAnimTablesAlt : kAnimTables) + poseOffset);
-    const uint32_t anims =
-        animRows + (static_cast<uint32_t>(load<int8_t>(clipRow + kClipAnimRow)) << kAnimRowShift);
+    const uint32_t anims = animRows + (static_cast<uint32_t>(load<int8_t>(clipRow + kClipAnimRow)) << kAnimRowShift);
     for (uint32_t offset = 0; offset < 32; offset += 2) {
         for (uint32_t part = 0; part < kPartCount; ++part) {
             store<int16_t>(part_slot(player, part, offset), load<int16_t>(anims + part * kAnimPartStride + offset));
@@ -160,8 +159,8 @@ void setup_player_parts(uint32_t player, ContextPointer context) {
     store<int16_t>(part_slot(player, 3, kSlotId), idC == kUnset ? idB : idC);
 
     // Pose 37 on a side whose role word is 1 maps styles 0, 4 and 10 to 11, 13 and 12.
-    if (pose == kPoseSpecial && load<uint32_t>(kSideRoleWords + 4 * static_cast<uint32_t>(
-                                                   load<int8_t>(player + kPlayerSide))) == 1) {
+    if (pose == kPoseSpecial &&
+        load<uint32_t>(kSideRoleWords + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerSide))) == 1) {
         switch (load<int8_t>(player + kPlayerStyle)) {
             case 0: style = 11; break;
             case 4: style = 13; break;
@@ -208,8 +207,8 @@ void setup_player_parts(uint32_t player, ContextPointer context) {
     const uint32_t rows = load<uint32_t>(kAppearanceMode) == 1 ? kPairRowsStyle : kPairRows;
     const uint32_t row = load<uint32_t>(rows + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerStyle)));
     // (part slot offset, row offset) pairs, in the original's order.
-    constexpr uint32_t kPairCopies[][2] = {{2, 0},   {16, 2},  {4, 4},   {10, 6},  {18, 8},  {24, 10},
-                                           {6, 12},  {12, 14}, {20, 16}, {26, 18}, {30, 20}};
+    constexpr uint32_t kPairCopies[][2] = {{2, 0},  {16, 2},  {4, 4},   {10, 6},  {18, 8}, {24, 10},
+                                           {6, 12}, {12, 14}, {20, 16}, {26, 18}, {30, 20}};
     for (uint32_t part = 0; part < kPartCount; ++part) {
         for (const auto& copy : kPairCopies) {
             store<int16_t>(part_slot(player, part, copy[0]), load<int16_t>(row + copy[1]));

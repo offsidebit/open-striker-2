@@ -16,8 +16,8 @@ constexpr uint32_t kReceiverLeadPoint = 0x0C0CA3CE;  // player_receiver_lead_poi
 constexpr uint32_t kProjectOnLine = 0x0C109E36;      // math_project_point_on_line(&x, &z, p, a, b)
 constexpr uint32_t kQueueRunEvent = 0x0C102AB6;      // player_event_queue_push_rev(player, code, x, z)
 constexpr uint32_t kSegmentIntersection = 0x0C109D98;  // math_segment_intersection(&x, &z, 8 floats) -> 1 / 0
-constexpr uint32_t kPairCheckA = 0x0C0E3968;         // player_pair_check_a(player, other) -> byte
-constexpr uint32_t kPairCheckB = 0x0C0E3D12;         // player_pair_check_b(player, other) -> byte
+constexpr uint32_t kPairCheckA = 0x0C0E3968;         // player_pair_check_polar_and_intersection(player, other) -> byte
+constexpr uint32_t kPairCheckB = 0x0C0E3D12;         // player_pair_check_lerp_and_intersection(player, other) -> byte
 constexpr uint32_t kQueueStateEvent = 0x0C1040BA;    // player_queue_state_event(player, mode)
 
 }  // namespace
@@ -91,9 +91,9 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
     int8_t windowFree;
     {
         const PushedWords secondEnd{window_z(1), window_x(1)};
-        windowFree = static_cast<int8_t>(call_game<int32_t>(
-            kTargetWindow, unused, static_cast<int32_t>(static_cast<int8_t>(teamIndex)), window_x(0), window_z(0),
-            ownerTargetX, ownerTargetZ));
+        windowFree = static_cast<int8_t>(call_game<int32_t>(kTargetWindow, unused,
+                                                            static_cast<int32_t>(static_cast<int8_t>(teamIndex)),
+                                                            window_x(0), window_z(0), ownerTargetX, ownerTargetZ));
     }
 
     int32_t excluded[4] = {kNone, kNone, kNone, kNone};
@@ -108,9 +108,8 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
     const auto nearest_to_end = [&](uint32_t end) {
         const uint32_t slot = frame[kRunners + 4 * end];
         const PushedWords pushed{slot, 1, static_cast<uint32_t>(excluded[3])};
-        const int32_t number =
-            call_game<int32_t>(kNearestExcluding, side, excluded[0], excluded[1], excluded[2],
-                               load<float>(window_x(end)), load<float>(window_z(end)));
+        const int32_t number = call_game<int32_t>(kNearestExcluding, side, excluded[0], excluded[1], excluded[2],
+                                                  load<float>(window_x(end)), load<float>(window_z(end)));
         store<uint32_t>(slot, ctx.player(number));
     };
     const auto runner = [&](uint32_t end) { return load<uint32_t>(frame[kRunners + 4 * end]); };
@@ -155,8 +154,8 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
             if (windowBlocked && load<uint32_t>(ctx.state() + kStateCode) == kStateRestart) {
                 const uint32_t who = runner(end);
                 call_game<void>(kProjectOnLine, window_x(end), window_z(end), load<float>(who + kPlayerX),
-                                load<float>(who + kPlayerZ), ownerTargetX, ownerTargetZ,
-                                load<float>(window_x(end)), load<float>(window_z(end)));
+                                load<float>(who + kPlayerZ), ownerTargetX, ownerTargetZ, load<float>(window_x(end)),
+                                load<float>(window_z(end)));
             }
             queue_run(end, load<float>(window_x(end)), load<float>(window_z(end)));
             queued = 1;
@@ -193,10 +192,10 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
         bool cut = false;
         if (mode(runnerX > kickPointX) == kModeLine && mode(runnerX > kLineZoneX) == kModeLine) {
             const float endX = load<float>(window_x(nearEnd));
-            const int32_t crosses = call_game<int32_t>(
-                kSegmentIntersection, frame[kCutX], frame[kCutZ], kickPointX, load<float>(kick + kKickPointZ),
-                load<float>(world + kWorldKickX), load<float>(world + kWorldKickZ), endX, kCutHalfWidth, endX,
-                -kCutHalfWidth);
+            const int32_t crosses =
+                call_game<int32_t>(kSegmentIntersection, frame[kCutX], frame[kCutZ], kickPointX,
+                                   load<float>(kick + kKickPointZ), load<float>(world + kWorldKickX),
+                                   load<float>(world + kWorldKickZ), endX, kCutHalfWidth, endX, -kCutHalfWidth);
             if (crosses == 1) {
                 queue_run(nearEnd, load<float>(frame[kCutX]), load<float>(frame[kCutZ]));
                 cut = true;

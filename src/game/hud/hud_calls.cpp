@@ -68,7 +68,7 @@ void reset_banners(ContextPointer context) {
     tail_call_game(kReleaseSlots, context, 1u);
 }
 
-// hud_release_slot_a: when the entry at +0x90 of the HUD asset block is set,
+// hud_release_banner_slot_0x90: when the entry at +0x90 of the HUD asset block is set,
 // clears its slot range (count taken from +0x114), frees it and forgets it.
 void release_slot_a() {
     constexpr uint32_t kEntry = 144, kCount = 276, kClearRange = 0x0C116684;
@@ -79,7 +79,7 @@ void release_slot_a() {
     store<uint32_t>(kHudAssets + kEntry, 0);
 }
 
-// hud_release_slots_c: frees the entries at +0xB0 and +0xB4 of the block
+// hud_free_asset_entries_0xb0_0xb4: frees the entries at +0xB0 and +0xB4 of the block
 // when they are set (the handles stay).
 void release_slots_c() {
     constexpr uint32_t kEntryA = 176, kEntryB = 180;
@@ -107,7 +107,7 @@ int32_t entry_needs_display(ContextPointer context, uint32_t entry, uint32_t sid
     return 0;
 }
 
-// hud_release_slots_b: releases the banner slots +0x94 and +0x98 of the
+// hud_release_banner_slots_0x94_0x98: releases the banner slots +0x94 and +0x98 of the
 // asset block (counts at +0x10C and +0x110).
 void release_slots_b() {
     GuestFrame frame(8);    // saved r13 and pr
@@ -115,7 +115,7 @@ void release_slots_b() {
     release_banner_slot(kHudAssets + 152, kHudAssets + 272);
 }
 
-// hud_release_slots_d: releases the banner slots +0x9C and +0xA0 (counts at
+// hud_release_banner_slots_0x9c_0xa0: releases the banner slots +0x9C and +0xA0 (counts at
 // +0x100 and +0x104).
 void release_slots_d() {
     GuestFrame frame(8);    // saved r13 and pr
@@ -137,7 +137,7 @@ void banner_release_all() {
     tail_call_game(kReleaseSlotsD);
 }
 
-// hud_banner_load_a: loads banner `index` into slot +0x90: releases it, takes
+// hud_banner_load_slot_0x90: loads banner `index` into slot +0x90: releases it, takes
 // its entry handle from 0C1A27C4 and its count from the table 0C17F8A8, loads
 // the banner's two assets (ids from 0C17F7A4, two per banner), sets up the
 // entry and inserts its range into the slot table (a tail call).
@@ -161,7 +161,7 @@ void banner_load_a(uint32_t index) {
     tail_call_game(kInsertRange, load<uint32_t>(kEntry), load<uint32_t>(count));
 }
 
-// hud_banner_load_b: loads banner `banner` into slots +0x94 and +0x98: each
+// hud_banner_load_slots_0x94_0x98: loads banner `banner` into slots +0x94 and +0x98: each
 // gets its entry handle (0C1A27AC, 0C1A27A8), its count (tables 0C17FB68,
 // 0C17FB9C), the banner's asset (0C17FB00, 0C17FB34) and a data asset of the
 // table 0C17FA60 (`dataA`, `dataB`), then its range is inserted (the second
@@ -295,16 +295,16 @@ void load_assets() {
 }
 
 // hud_load_banner_set: loads the banners described by the byte record `set`: banner
-// +0 (hud_banner_load_a), then the same banner with the two codes +5 and +6
-// (hud_banner_load_b, then the pair loader with the codes alone), and last
+// +0 (hud_banner_load_slot_0x90), then the same banner with the two codes +5 and +6
+// (hud_banner_load_slots_0x94_0x98, then the pair loader with the codes alone), and last
 // banner +0 with the codes +2..+4 through 0C116354 (a tail call). While the
 // match state's +8 is set or its mode is 8, the code of the side named by the
 // match record's +35 (0: the first, 1: the second) becomes 38, or 39 while the
 // word 0C2855CC is set.
 void load_banner_set(uint32_t set, ContextPointer context) {
     constexpr uint32_t kLoadBannerCodes = 0x0C116354;   // sub_0c116354(banner, a, b, c)
-    constexpr uint32_t kLoadBannerA = 0x0C1161E4;       // hud_banner_load_a(banner)
-    constexpr uint32_t kLoadBannerB = 0x0C11624A;       // hud_banner_load_b(banner, first, second)
+    constexpr uint32_t kLoadBannerA = 0x0C1161E4;       // hud_banner_load_slot_0x90(banner)
+    constexpr uint32_t kLoadBannerB = 0x0C11624A;       // hud_banner_load_slots_0x94_0x98(banner, first, second)
     constexpr uint32_t kLoadBannerPair = 0x0C116620;    // hud_banner_load_pair(first, second)
     constexpr uint32_t kBanner = 0, kCodes = 2, kFirstCode = 5, kSecondCode = 6;   // bytes of `set`
     constexpr uint32_t kStateWord8 = 0x08, kStateMode = 0x04;                     // s16 in the match state
@@ -347,7 +347,7 @@ void show_player_banner_pair(ContextPointer context) {
 // into tens and units, to the empty stub 0C116C28 (at 6 and 52, two digits);
 // the second call is a tail call.
 void draw_team_scores(ContextPointer context) {
-    constexpr uint32_t kScoreStub = 0x0C116C28;    // util_noop_0c116c28(x, digits, tens, units)
+    constexpr uint32_t kScoreStub = 0x0C116C28;    // hud_team_score_digits_hook_noop(x, digits, tens, units)
     constexpr int32_t kBase = 10;
     constexpr uint32_t kDigits = 2, kFirstX = 6, kSecondX = 52;
     const auto score = [&](uint32_t offset) {
@@ -408,14 +408,14 @@ void release_fixed_entry() {
 VS2_GAME_FUNCTION(0x0C0EADE2, hud_place_default_sprite, game::hud::place_default_sprite)
 VS2_GAME_FUNCTION(0x0C09C738, hud_place_record_sprite, game::hud::place_record_sprite)
 VS2_GAME_FUNCTION(0x0C09A9AA, hud_reset_banners, game::hud::reset_banners)
-VS2_GAME_FUNCTION(0x0C1160D4, hud_release_slot_a, game::hud::release_slot_a)
-VS2_GAME_FUNCTION(0x0C11614C, hud_release_slots_c, game::hud::release_slots_c)
+VS2_GAME_FUNCTION(0x0C1160D4, hud_release_banner_slot_0x90, game::hud::release_slot_a)
+VS2_GAME_FUNCTION(0x0C11614C, hud_free_asset_entries_0xb0_0xb4, game::hud::release_slots_c)
 VS2_GAME_FUNCTION(0x0C1082DC, hud_entry_needs_display, game::hud::entry_needs_display)
-VS2_GAME_FUNCTION(0x0C116100, hud_release_slots_b, game::hud::release_slots_b)
-VS2_GAME_FUNCTION(0x0C116178, hud_release_slots_d, game::hud::release_slots_d)
+VS2_GAME_FUNCTION(0x0C116100, hud_release_banner_slots_0x94_0x98, game::hud::release_slots_b)
+VS2_GAME_FUNCTION(0x0C116178, hud_release_banner_slots_0x9c_0xa0, game::hud::release_slots_d)
 VS2_GAME_FUNCTION(0x0C11696C, hud_banner_release_all, game::hud::banner_release_all)
-VS2_GAME_FUNCTION(0x0C1161E4, hud_banner_load_a, game::hud::banner_load_a)
-VS2_GAME_FUNCTION(0x0C11624A, hud_banner_load_b, game::hud::banner_load_b)
+VS2_GAME_FUNCTION(0x0C1161E4, hud_banner_load_slot_0x90, game::hud::banner_load_a)
+VS2_GAME_FUNCTION(0x0C11624A, hud_banner_load_slots_0x94_0x98, game::hud::banner_load_b)
 VS2_GAME_FUNCTION(0x0C116620, hud_banner_load_pair, game::hud::banner_load_pair)
 VS2_GAME_FUNCTION(0x0C09A99C, hud_show_player_banner_pair, game::hud::show_player_banner_pair)
 VS2_GAME_FUNCTION(0x0C1168E8, hud_load_banner_set, game::hud::load_banner_set)

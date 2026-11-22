@@ -113,8 +113,7 @@ int32_t action_allowed(uint32_t player, uint32_t owner, uint32_t candidate, uint
             }
             return player117 > 1 ? 0 : 1;
         }
-        default:
-            return 1;
+        default: return 1;
     }
 }
 

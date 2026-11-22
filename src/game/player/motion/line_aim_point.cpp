@@ -63,9 +63,9 @@ void compute_aim_point(uint32_t record, uint32_t xOut, uint32_t zOut, ContextPoi
     const int32_t lineMode = load<int8_t>(activeAi + kAiLineMode);
     const float laneDepth =
         load<float>(team + kTeamLaneDepths + 4 * load<uint32_t>(team + kTeamLane)) * kLaneDepthScale;
-    store<float>(frame[kLocalZ],
-                 call_game<float>(kStepAxis, record, static_cast<int32_t>(load<int8_t>(team + kTeamLevel))) +
-                     laneDepth);
+    store<float>(
+        frame[kLocalZ],
+        call_game<float>(kStepAxis, record, static_cast<int32_t>(load<int8_t>(team + kTeamLevel))) + laneDepth);
 
     float line;
     if (lineMode == 3) {
@@ -104,8 +104,8 @@ void compute_aim_point(uint32_t record, uint32_t xOut, uint32_t zOut, ContextPoi
                 const float crossZ = load<float>(frame[kLocalCrossZ]);
                 const float fromBody =
                     planar_distance(load<float>(body + kPlayerX) - crossX, load<float>(body + kPlayerZ) - crossZ);
-                const float fromActive = planar_distance(load<float>(active + kPlayerX) - crossX,
-                                                         load<float>(active + kPlayerZ) - crossZ);
+                const float fromActive =
+                    planar_distance(load<float>(active + kPlayerX) - crossX, load<float>(active + kPlayerZ) - crossZ);
                 if (kNear > fromBody && kNear > fromActive && std::fabs(load<float>(frame[kLocalCrossZ])) > kFarOut) {
                     store<float>(frame[kLocalZ], load<float>(frame[kLocalCrossZ]) - laneDepth);
                 }

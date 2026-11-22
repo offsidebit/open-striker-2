@@ -47,9 +47,9 @@ constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 int32_t ai_continue_check(uint32_t record, ContextPointer context) {
     constexpr uint32_t kPartnerFlagNear = 0x20;
     constexpr uint8_t kModeWide = 1;
-    constexpr float kWideRadiusSquared = 0x1.5de012p+5f;    // game value 43.7344093 (0x422EF009)
+    constexpr float kWideRadiusSquared = 0x1.5de012p+5f;  // game value 43.7344093 (0x422EF009)
     constexpr float kNarrowRadiusSquared = 0x1.2af83cp+5f;  // game value 37.3712082 (0x42157C1E)
-    constexpr float kBallLimit = 0x1.1c71c6p+0f;            // game value 1.11111104 (0x3F8E38E3)
+    constexpr float kBallLimit = 0x1.1c71c6p+0f;  // game value 1.11111104 (0x3F8E38E3)
     constexpr int32_t kNoPlayer = -2;
 
     // Three saved registers, the return address and the word that holds the partner record.
@@ -59,8 +59,8 @@ int32_t ai_continue_check(uint32_t record, ContextPointer context) {
     const int32_t team_index = load<int8_t>(actor + kPlayerTeamIndex);
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index));
     const int32_t number = load<int8_t>(actor + kPlayerNumber);
-    const int32_t preferred = call_game<int32_t>(kPickPreferred, static_cast<uint32_t>(number),
-                                                 load<uint32_t>(team + kTeamCurrent));
+    const int32_t preferred =
+        call_game<int32_t>(kPickPreferred, static_cast<uint32_t>(number), load<uint32_t>(team + kTeamCurrent));
     if (preferred != load<int8_t>(actor + kPlayerNumber)) return 1;
 
     bool near_test = (load<uint32_t>(load<uint32_t>(frame[0]) + kPartnerFlags) & kPartnerFlagNear) != 0;
@@ -72,7 +72,7 @@ int32_t ai_continue_check(uint32_t record, ContextPointer context) {
     if (near_test) {
         const float dx = load<float>(record + kRecordPointX) - load<float>(actor + kPlayerX);
         const float dz = load<float>(record + kRecordPointZ) - load<float>(actor + kPlayerZ);
-        const float distance_squared = dx * dx + dz * dz;   // fmac: dx * dx added to dz * dz
+        const float distance_squared = dx * dx + dz * dz;  // fmac: dx * dx added to dz * dz
         if (load<uint8_t>(record + kRecordMode) == kModeWide) {
             if (kWideRadiusSquared > distance_squared) return 0;
         } else {

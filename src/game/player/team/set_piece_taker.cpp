@@ -48,11 +48,11 @@ constexpr int32_t kNoPlayer = -2;
 // middle line (|z| < 9.1) and, by the team's mode byte, deep in its half (beyond 36.07 times +76), or when the setup
 // team is this team, the taker is simply the team's first slot.
 void choose_set_piece_taker(uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 44;   // r8..r13, pr and 16 bytes of locals
-    constexpr uint32_t kNearestExcept = 0x0C0E1B1A;   // team_find_nearest_excl1(team, skipped, flag, x, z)
-    constexpr uint32_t kSideTeam = 8;                 // u8
+    constexpr uint32_t kFrameBytes = 44;  // r8..r13, pr and 16 bytes of locals
+    constexpr uint32_t kNearestExcept = 0x0C0E1B1A;  // team_find_nearest_excl1(team, skipped, flag, x, z)
+    constexpr uint32_t kSideTeam = 8;  // u8
     constexpr uint32_t kSidePointX = 36, kSidePointZ = 40;
-    constexpr uint32_t kSideSecond = 340;             // s8: player number
+    constexpr uint32_t kSideSecond = 340;  // s8: player number
 
     const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
@@ -61,9 +61,7 @@ void choose_set_piece_taker(uint32_t side, ContextPointer context) {
     const float z = load<float>(side + kSidePointZ);
     const uint32_t team = match.team(static_cast<int32_t>(teamIndex));
 
-    const auto mode = [&](float limit) {
-        return load<int8_t>(team + (x > limit ? kTeamModeAhead : kTeamModeBehind));
-    };
+    const auto mode = [&](float limit) { return load<int8_t>(team + (x > limit ? kTeamModeAhead : kTeamModeBehind)); };
     const auto side_byte = [&](uint32_t scale, float factor) {
         const bool beyond = z > load<float>(team + scale) * factor;
         return load<int8_t>(team + (beyond ? kTeamSidePositive : kTeamSideNegative));
@@ -71,20 +69,32 @@ void choose_set_piece_taker(uint32_t side, ContextPointer context) {
 
     uint32_t zone;
     if (mode(load<float>(team + kTeamLengthA) * kDeepA) == 2) {
-        if (side_byte(kTeamWidthA, kFar) == 0) zone = 0;
-        else if (side_byte(kTeamWidthB, kFar) == 1) zone = 4;
-        else if (side_byte(kTeamWidthA, kNear) == 0) zone = 1;
-        else if (side_byte(kTeamWidthB, kNear) == 1) zone = 3;
-        else zone = 2;
+        if (side_byte(kTeamWidthA, kFar) == 0)
+            zone = 0;
+        else if (side_byte(kTeamWidthB, kFar) == 1)
+            zone = 4;
+        else if (side_byte(kTeamWidthA, kNear) == 0)
+            zone = 1;
+        else if (side_byte(kTeamWidthB, kNear) == 1)
+            zone = 3;
+        else
+            zone = 2;
     } else if (mode(load<float>(team + kTeamLengthB) * kDeepB) == 2) {
-        if (side_byte(kTeamWidthA, kFar) == 0) zone = 8;
-        else if (side_byte(kTeamWidthB, kFar) == 1) zone = 5;
-        else if (mode(load<float>(team + kTeamLengthA) * kMidA) == 2) zone = 6;
-        else zone = 7;
+        if (side_byte(kTeamWidthA, kFar) == 0)
+            zone = 8;
+        else if (side_byte(kTeamWidthB, kFar) == 1)
+            zone = 5;
+        else if (mode(load<float>(team + kTeamLengthA) * kMidA) == 2)
+            zone = 6;
+        else
+            zone = 7;
     } else {
-        if (side_byte(kTeamWidthA, kFar) == 0) zone = 9;
-        else if (side_byte(kTeamWidthB, kFar) == 1) zone = 11;
-        else zone = 10;
+        if (side_byte(kTeamWidthA, kFar) == 0)
+            zone = 9;
+        else if (side_byte(kTeamWidthB, kFar) == 1)
+            zone = 11;
+        else
+            zone = 10;
     }
 
     const uint32_t setup = load<uint32_t>(context.address + kContextSetup);
@@ -116,12 +126,12 @@ void choose_set_piece_taker(uint32_t side, ContextPointer context) {
             uint32_t fallback[3];
             bool hasFallback = true;
             switch (zone) {
-            case 0: fallback[0] = 8, fallback[1] = 9, fallback[2] = 1; break;
-            case 4: fallback[0] = 5, fallback[1] = 11, fallback[2] = 3; break;
-            case 1: fallback[0] = 2, fallback[1] = 3, fallback[2] = 8; break;
-            case 3: fallback[0] = 2, fallback[1] = 1, fallback[2] = 5; break;
-            case 2: fallback[0] = 3, fallback[1] = 1, fallback[2] = 6; break;
-            default: hasFallback = false; break;
+                case 0: fallback[0] = 8, fallback[1] = 9, fallback[2] = 1; break;
+                case 4: fallback[0] = 5, fallback[1] = 11, fallback[2] = 3; break;
+                case 1: fallback[0] = 2, fallback[1] = 3, fallback[2] = 8; break;
+                case 3: fallback[0] = 2, fallback[1] = 1, fallback[2] = 5; break;
+                case 2: fallback[0] = 3, fallback[1] = 1, fallback[2] = 6; break;
+                default: hasFallback = false; break;
             }
             bool found = false;
             if (hasFallback) {
@@ -154,8 +164,8 @@ void choose_set_piece_taker(uint32_t side, ContextPointer context) {
         }
         store<uint32_t>(team + kTeamFirstNamed, taker);
     }
-    const int32_t second = call_game<int32_t>(kNearestExcept, teamIndex, load<uint32_t>(team + kTeamFirstNamed), 1u,
-                                              x, z);
+    const int32_t second =
+        call_game<int32_t>(kNearestExcept, teamIndex, load<uint32_t>(team + kTeamFirstNamed), 1u, x, z);
     store<int8_t>(side + kSideSecond, static_cast<int8_t>(second));
 }
 

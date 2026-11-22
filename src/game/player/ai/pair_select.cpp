@@ -120,9 +120,7 @@ uint32_t select_side(uint32_t pairs, ContextPointer context) {
     const uint32_t ctx = context.address;
 
     auto player = [&](uint32_t number) { return load<uint32_t>(ctx + kCtxPlayers + 4 * number); };
-    auto side_of = [&](uint32_t number) {
-        return static_cast<uint32_t>(load<int8_t>(player(number) + kPlayerSide));
-    };
+    auto side_of = [&](uint32_t number) { return static_cast<uint32_t>(load<int8_t>(player(number) + kPlayerSide)); };
     auto side_or_none = [&](uint32_t number) { return number == kNone ? kNoSide : side_of(number); };
     auto team = [&](uint32_t side) { return load<uint32_t>(ctx + kCtxTeams + 4 * side); };
     auto world = [&] { return context_word(context, kCtxWorld); };
@@ -198,9 +196,9 @@ uint32_t select_side(uint32_t pairs, ContextPointer context) {
     const uint32_t pickedSide = side_or_none(picked);
     const uint32_t pickedCode =
         picked == kNone ? kNoSide : load<uint8_t>(load<uint32_t>(player(picked) + kPlayerAi) + kAiCode);
-    const uint32_t preferred = picked == kNone ? load<uint32_t>(pairs + kPairPreferred)
-                                               : call_game<uint32_t>(kPickPreferred, picked,
-                                                                     load<uint32_t>(pairs + kPairPreferred));
+    const uint32_t preferred =
+        picked == kNone ? load<uint32_t>(pairs + kPairPreferred)
+                        : call_game<uint32_t>(kPickPreferred, picked, load<uint32_t>(pairs + kPairPreferred));
     const uint32_t preferredSide = side_of(preferred);  // no kNone test here in the original
     const uint32_t current = context_word(context, kCtxCurrent);
     const uint32_t currentB = load<uint32_t>(current + 24);
@@ -278,10 +276,9 @@ uint32_t select_side(uint32_t pairs, ContextPointer context) {
                        (load<uint8_t>(load<uint32_t>(currentAAi + kAiLinkB) + kLinkKind) == 3 ||
                         load<uint8_t>(load<uint32_t>(currentAAi + kAiLinkA) + kLinkKind) == 3)) {
                 set_pair(8, currentASide, currentA);
-            } else if (picked != kNone &&
-                       static_cast<uint32_t>(load<int8_t>(multiply_32(kSideEntrySize, pickedSide) +
-                                                          context_word(context, kCtxSideEntries) + kEntryPlayer)) ==
-                           picked) {
+            } else if (picked != kNone && static_cast<uint32_t>(load<int8_t>(multiply_32(kSideEntrySize, pickedSide) +
+                                                                             context_word(context, kCtxSideEntries) +
+                                                                             kEntryPlayer)) == picked) {
                 const uint32_t entry = context_word(context, kCtxSideEntries) + multiply_32(kSideEntrySize, pickedSide);
                 set_pair(5, pickedSide, static_cast<uint32_t>(load<int8_t>(entry + kEntryPlayer)));
             } else if (currentB == owner &&

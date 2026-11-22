@@ -13,38 +13,38 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kActiveSlotIndex = 0x0C09DF30;   // ai_active_slot_index(side) -> slot, -2 for none
-constexpr uint32_t kRangePoint = 0x0C0A2ED6;        // ai_guard_arc_point(actor, &x, &z)
-constexpr uint32_t kSteerToPoint = 0x0C0A408E;      // ai_steer_to_point(actor, mode, heading, x, z)
-constexpr uint32_t kSteerStep = 0x0C0A0EE4;         // ai_update_follow(actor) -> its result is passed on
+constexpr uint32_t kActiveSlotIndex = 0x0C09DF30;  // ai_active_slot_index(side) -> slot, -2 for none
+constexpr uint32_t kRangePoint = 0x0C0A2ED6;  // ai_guard_arc_point(actor, &x, &z)
+constexpr uint32_t kSteerToPoint = 0x0C0A408E;  // ai_steer_to_point(actor, mode, heading, x, z)
+constexpr uint32_t kSteerStep = 0x0C0A0EE4;  // ai_update_follow(actor) -> its result is passed on
 
-constexpr uint32_t kSideModes = 0x0C25B750;         // one word per side; 2 selects the near weights
+constexpr uint32_t kSideModes = 0x0C25B750;  // one word per side; 2 selects the near weights
 
-constexpr uint32_t kContextPlayers = 196;           // player record per player index
+constexpr uint32_t kContextPlayers = 196;  // player record per player index
 
 constexpr uint32_t kActorPlayer = 0, kActorRecord = 4;
-constexpr uint32_t kActorMode = 8;                  // u8: 2 may select the near weights
-constexpr uint32_t kActorLatch = 14;                // s8
-constexpr uint32_t kActorStarted = 76;              // word: non-zero once the step has run
-constexpr uint32_t kActorPointX = 128, kActorPointZ = 136;   // floats: the offset point
-constexpr uint32_t kRecordFlag675 = 675;            // byte of the actor's +4 record, set when the latch is clear
+constexpr uint32_t kActorMode = 8;  // u8: 2 may select the near weights
+constexpr uint32_t kActorLatch = 14;  // s8
+constexpr uint32_t kActorStarted = 76;  // word: non-zero once the step has run
+constexpr uint32_t kActorPointX = 128, kActorPointZ = 136;  // floats: the offset point
+constexpr uint32_t kRecordFlag675 = 675;  // byte of the actor's +4 record, set when the latch is clear
 
-constexpr uint32_t kSourcePlayerIndex = 4;          // caller's record: word, the player to stand by
-constexpr uint32_t kSourceDirection = 52;           // caller's record: word, a binary angle
+constexpr uint32_t kSourcePlayerIndex = 4;  // caller's record: word, the player to stand by
+constexpr uint32_t kSourceDirection = 52;  // caller's record: word, a binary angle
 
-constexpr uint32_t kPlayerSide = 14;                // s8
+constexpr uint32_t kPlayerSide = 14;  // s8
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 
-constexpr float kOffsetWithSlot = 0x1.60DC96p+2f;   // 5.5134635 (0x40B06E4B)
-constexpr float kOffsetNoSlot = 0x1.9020C2p+2f;     // 6.25199938 (0x40C81061)
+constexpr float kOffsetWithSlot = 0x1.60DC96p+2f;  // 5.5134635 (0x40B06E4B)
+constexpr float kOffsetNoSlot = 0x1.9020C2p+2f;  // 6.25199938 (0x40C81061)
 constexpr float kLimitX = 50.0f;
-constexpr float kNearOwnWeight = 0.45f, kNearOffsetWeight = 0x1.199998p-1f;   // 0x3EE66666, 0.549999952 (0x3F0CCCCC)
-constexpr float kFarOwnWeight = 0.65f, kFarOffsetWeight = 0.35f;              // 0x3F266666, 0x3EB33333
+constexpr float kNearOwnWeight = 0.45f, kNearOffsetWeight = 0x1.199998p-1f;  // 0x3EE66666, 0.549999952 (0x3F0CCCCC)
+constexpr float kFarOwnWeight = 0.65f, kFarOffsetWeight = 0.35f;  // 0x3F266666, 0x3EB33333
 constexpr float kInnerBand = 41.5f;
 constexpr float kHalf = 0.5f;
 constexpr int32_t kNoSlot = -2;
 constexpr uint32_t kSteerMode = 4;
-constexpr int32_t kResultLatchClear = 675;          // the original leaves this offset in r0 when the latch is clear
+constexpr int32_t kResultLatchClear = 675;  // the original leaves this offset in r0 when the latch is clear
 
 }  // namespace
 
@@ -68,8 +68,7 @@ int32_t ai_cover_offset_step(uint32_t actor, uint32_t source, ContextPointer con
     const uint32_t otherIndex = load<uint32_t>(load<uint32_t>(sourceSlot) + kSourcePlayerIndex);
     const uint32_t other = load<uint32_t>(ctx + kContextPlayers + 4 * otherIndex);
     const int32_t side = load<int8_t>(player + kPlayerSide);
-    const float distance =
-        call_game<int32_t>(kActiveSlotIndex, side) == kNoSlot ? kOffsetNoSlot : kOffsetWithSlot;
+    const float distance = call_game<int32_t>(kActiveSlotIndex, side) == kNoSlot ? kOffsetNoSlot : kOffsetWithSlot;
     const math::SineCosine unit = math::fsca_sin_cos(load<uint32_t>(load<uint32_t>(sourceSlot) + kSourceDirection));
     store<float>(offsetX, unit.sin);
     store<float>(offsetZ, unit.cos);

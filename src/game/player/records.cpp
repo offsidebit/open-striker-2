@@ -1,4 +1,4 @@
-// Initialisers and small mutators of the records that sit next to the players: AI slots, turn state, step cursors.
+// Initialisers and small mutators of the records that sit next to the players: AI slots, turn state, step cursors, and the store of a word pair.
 // What exactly each record stands for is not known; fields are named by offset.
 #include "abi.h"
 #include "guest.h"
@@ -123,6 +123,12 @@ void reset_slot(uint32_t slot) {
     store<float>(slot + 32, kStart32);
 }
 
+// Stores the two words at `out`.
+void player_store_pair(uint32_t out, uint32_t first, uint32_t second) {
+    store<uint32_t>(out, first);
+    store<uint32_t>(out + 4, second);
+}
+
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C078BA8, player_set_flags_pair, game::player::set_flags_pair)
@@ -131,7 +137,8 @@ VS2_GAME_FUNCTION(0x0C07A406, player_get_pos_out, game::player::get_pos_out)
 VS2_GAME_FUNCTION(0x0C07C5D0, player_init_step_record, game::player::init_record)
 VS2_GAME_FUNCTION(0x0C07EFB0, player_init_step_handle, game::player::init_handle)
 VS2_GAME_FUNCTION(0x0C07F36C, ai_advance_step_cursor, game::player::advance_step_cursor)
-VS2_GAME_FUNCTION(0x0C085D4C, player_init_slot_record_c, game::player::init_slot_c)
+VS2_GAME_FUNCTION(0x0C085D4C, player_init_slot_record_small, game::player::init_slot_c)
 VS2_GAME_FUNCTION(0x0C08AE42, player_advance_wrapping_counter, game::player::advance_wrapping_counter)
 VS2_GAME_FUNCTION(0x0C08F002, ai_clear_slot, game::player::clear_ai_slot)
 VS2_GAME_FUNCTION(0x0C091C5C, player_reset_slot, game::player::reset_slot)
+VS2_GAME_FUNCTION(0x0C10413A, player_store_pair, game::player::player_store_pair)

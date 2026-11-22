@@ -146,8 +146,8 @@ bool reset_linked_turn(uint32_t slot, uint32_t player) {
     if (load<int32_t>(linked + kDescriptorBusy) != 0) return false;
     if (mode != kModeRight && mode != kModeLeft) return false;
 
-    const int16_t offset = static_cast<int16_t>(load<uint32_t>(profile + kProfileReference) -
-                                                load<uint32_t>(slot + kSlotReference));
+    const int16_t offset =
+        static_cast<int16_t>(load<uint32_t>(profile + kProfileReference) - load<uint32_t>(slot + kSlotReference));
     const int32_t direction = offset >= 0 ? 1 : -1;
     const uint8_t flipped = load<uint8_t>(slot + kSlotDirectionFlag);
     const bool right = (mode == kModeRight && flipped == 0) || (mode == kModeLeft && flipped == 1);

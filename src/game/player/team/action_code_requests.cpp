@@ -154,8 +154,7 @@ int32_t try_request_action_29(uint32_t code, ContextPointer context) {
     if (code != kCode) return 0;
     const uint32_t sideIndex = static_cast<uint8_t>(side);
     const uint32_t options = load<uint32_t>(context.address + kCtxOptions);
-    const bool team37 =
-        load<int8_t>(options + kOptionSides + kOptionSideSize * sideIndex + kOptionSideTeam) == kTeam37;
+    const bool team37 = load<int8_t>(options + kOptionSides + kOptionSideSize * sideIndex + kOptionSideTeam) == kTeam37;
     const uint32_t fifthTable = team37 ? kFifthTableForTeam37 : kFifthTable;
 
     call_game(kCollectNeighbours, kNeighbourCount, static_cast<uint32_t>(side), kCollectMode,
@@ -274,8 +273,8 @@ void request_code_9_actions(uint32_t side, uint32_t /*player*/, uint32_t ai, Con
                 call_game(kRequestWithBit, ai, kNamedTable, 0u, 0u);
                 mark_request_pending(ai);
                 table = 0;
-            } else if (static_cast<int32_t>(load<uint32_t>(load<uint32_t>(context.address + kCtxClock) +
-                                                           kClockFrames)) < kLateFrames) {
+            } else if (static_cast<int32_t>(
+                           load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + kClockFrames)) < kLateFrames) {
                 table = kEarlyTable;
             }
         }

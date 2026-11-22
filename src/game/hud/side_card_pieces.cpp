@@ -11,7 +11,7 @@ namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kSpriteAlloc = 0x0C122798;     // sprite_layer_alloc(layer, x, y, sprite)
-constexpr uint32_t kScreenOriginY = 0x0C12251A;   // engine_word_0c362308_get()
+constexpr uint32_t kScreenOriginY = 0x0C12251A;   // gd_status_second_word_get()
 constexpr uint32_t kLayout = 0x0C1A2A98;          // 6 bytes per sprite frame: +4 width, +5 height
 constexpr uint32_t kLayoutBytes = 6, kLayoutWidth = 4, kLayoutHeight = 5;
 constexpr uint32_t kFrameMask = 0xBFFF;           // bit 14 of a sprite id is not part of its frame number
@@ -40,9 +40,7 @@ void draw_card_pieces(uint32_t full, uint32_t x, uint32_t y, uint32_t sideArgume
     const uint32_t row = (static_cast<uint32_t>(static_cast<int8_t>(y)) + originY) & 0xFF;
     const uint32_t column = x & 0xFF;
 
-    const auto put = [](uint32_t sprite, uint32_t px, uint32_t py) {
-        call_game(kSpriteAlloc, kLayer, px, py, sprite);
-    };
+    const auto put = [](uint32_t sprite, uint32_t px, uint32_t py) { call_game(kSpriteAlloc, kLayer, px, py, sprite); };
     put(kBar, barOffset + column, row);
     put(static_cast<uint32_t>(title), column + width(kPiece18428) + 1, row + height(kBar) + 1);
     put(kPiece18425, column + width(kPiece18428) + 2, row + height(kBar) + height(kPiece18428) + height(kPiece18427));

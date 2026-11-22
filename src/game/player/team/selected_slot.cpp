@@ -23,12 +23,12 @@ constexpr uint32_t kNone = 0xFFFFFFFE;
 
 // Role counter (+44, best in +40) of a controller record: it counts up while the controller's role mask bits hold
 // for the record's current mode (+32: 4, 2 or 3), and resets to 0 otherwise.
-void player_update_role_mask_c(uint32_t record, ContextPointer context) {
+void player_update_role_mask_counter(uint32_t record, ContextPointer context) {
     constexpr uint32_t kController = 12, kMode = 32, kBest = 40, kCount = 44, kFlag = 104;
     constexpr uint32_t kRowMaskA = 16, kRowMaskB = 8, kRowMaskC = 12;
     const uint32_t mask = context_word(context, kCtxRoleMask);
-    const uint32_t controller =
-        load<uint32_t>(context.address + kCtxControllers + 4 * static_cast<uint32_t>(load<int8_t>(record + kController)));
+    const uint32_t controller = load<uint32_t>(context.address + kCtxControllers +
+                                               4 * static_cast<uint32_t>(load<int8_t>(record + kController)));
     const uint32_t row = kRoleTable + kRoleRowSize * load<uint32_t>(controller);
     const uint32_t mode = load<uint32_t>(record + kMode);
     bool counting;
@@ -86,6 +86,6 @@ void player_set_active_slot(uint32_t record, int32_t slot, ContextPointer contex
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0E70FE, player_update_role_mask_c, game::player::player_update_role_mask_c)
+VS2_GAME_FUNCTION(0x0C0E70FE, player_update_role_mask_counter, game::player::player_update_role_mask_counter)
 VS2_GAME_FUNCTION(0x0C105C8E, player_enqueue_event9, game::player::player_enqueue_event9)
 VS2_GAME_FUNCTION(0x0C0FF79A, player_set_active_slot, game::player::player_set_active_slot)

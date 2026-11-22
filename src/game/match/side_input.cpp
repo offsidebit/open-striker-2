@@ -11,7 +11,7 @@
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;    // snd_play_se_a(effect)
+constexpr uint32_t kPlaySoundEffect = 0x0C11603E;    // snd_play_se_command_2(effect)
 constexpr uint32_t kSidePressed = 0x0C25B768;        // u32 per side: 1 when its buttons were pressed
 constexpr uint32_t kSideCount = 2;
 constexpr uint32_t kPressSoundA = 282, kPressSoundB = 283;
@@ -95,40 +95,39 @@ void check_kickoff_press(ContextPointer context) {
         side = MatchRecord(context).current_slot();
 
         switch (state_field(context, kStateStep)) {
-        case 0:
-            if (state_field(context, kStateCount) >= 2) {
-                call_game(kSetNameChar, load<uint32_t>(kNameEntry), other);
-                store<uint32_t>(match_state(context) + kStateTimer, 1200);
-                store<int16_t>(match_state(context) + kStateCount, 2);
-            }
-            then = Then::ConfirmOther;
-            break;
-        case 1:
-            call_game(kResetStepHud);
-            store<int16_t>(match_state(context) + kStateCount, 4);
-            store<uint32_t>(match_state(context) + kStateTimer, 65);
-            call_game(kConfirmSide, other);
-            then = Then::PushSoundRuns;
-            break;
-        case 2: {
-            const int16_t phase = state_field(context, kStatePhase);
-            if (phase == 14 || phase == 15 || phase == 16 || phase == 17 || phase == 13 || phase == 19) return;
-            if (phase == 10 || phase == 11) {
-                const MatchRecord record(context);
-                if (load<uint8_t>(record.address() + 0x09) == 2 &&    // u8 +0x09: a second mode byte
-                    load<int32_t>(load<uint32_t>(context.address + 4) + kWorldGoalSide) != record.current_slot()) {
-                    return;
+            case 0:
+                if (state_field(context, kStateCount) >= 2) {
+                    call_game(kSetNameChar, load<uint32_t>(kNameEntry), other);
+                    store<uint32_t>(match_state(context) + kStateTimer, 1200);
+                    store<int16_t>(match_state(context) + kStateCount, 2);
                 }
+                then = Then::ConfirmOther;
+                break;
+            case 1:
+                call_game(kResetStepHud);
+                store<int16_t>(match_state(context) + kStateCount, 4);
+                store<uint32_t>(match_state(context) + kStateTimer, 65);
+                call_game(kConfirmSide, other);
+                then = Then::PushSoundRuns;
+                break;
+            case 2: {
+                const int16_t phase = state_field(context, kStatePhase);
+                if (phase == 14 || phase == 15 || phase == 16 || phase == 17 || phase == 13 || phase == 19) return;
+                if (phase == 10 || phase == 11) {
+                    const MatchRecord record(context);
+                    if (load<uint8_t>(record.address() + 0x09) == 2 &&    // u8 +0x09: a second mode byte
+                        load<int32_t>(load<uint32_t>(context.address + 4) + kWorldGoalSide) != record.current_slot()) {
+                        return;
+                    }
+                }
+                call_game(kResetStepHud);
+                call_game(kSetPhase, kPhaseRestart);
+                call_game(kConfirmSide, other);
+                store<uint32_t>(kNetsActive, 0);
+                then = Then::PushSoundRuns;
+                break;
             }
-            call_game(kResetStepHud);
-            call_game(kSetPhase, kPhaseRestart);
-            call_game(kConfirmSide, other);
-            store<uint32_t>(kNetsActive, 0);
-            then = Then::PushSoundRuns;
-            break;
-        }
-        default:
-            return;
+            default: return;
         }
         if (then == Then::PushSoundRuns) {
             const uint32_t sideBit = static_cast<uint32_t>(side) << 4;

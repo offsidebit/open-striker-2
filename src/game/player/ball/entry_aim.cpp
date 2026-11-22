@@ -104,7 +104,7 @@ int32_t aim_entry_point(uint32_t record, ContextPointer context) {
     } else if (action == kActionClampedTurn) {
         constexpr float kLinear = 0x1.8E2614p+3f;  // game value 12.4421482
         constexpr float kSquare = 0x1.FBC4C2p-4f;  // game value 0.12396694
-        constexpr float kBase = 0x1.D9EAD6p+3f;    // game value 14.8099165
+        constexpr float kBase = 0x1.D9EAD6p+3f;  // game value 14.8099165
         constexpr float kHalf = 0.5f;
         const float v = clamped_radius(entry, context);
         const float poly = v * kLinear - (v * v) * kSquare + kBase;

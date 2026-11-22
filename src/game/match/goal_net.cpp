@@ -26,8 +26,8 @@ constexpr uint32_t kNetsActive = 0x0C29E120;         // u32: nonzero while the n
 constexpr uint32_t kGoalNetTick = 0x0C0CBACE;        // goal_net_tick(net, six floats)
 constexpr uint32_t kNetDeform = 0x0C0CB1BE;          // (net, six floats) - the net animation
 constexpr uint32_t kNetMarkVertices = 0x0C0CBDB4;    // (net, vertex positions, vertex count)
-constexpr uint32_t kNetNoopA = 0x0C116C5C;           // util_noop_0c116c5c(net + 20)
-constexpr uint32_t kNetNoopB = 0x0C116B9C;           // util_noop_0c116b9c()
+constexpr uint32_t kNetNoopA = 0x0C116C5C;           // goal_net_update_hook_b_noop(net + 20)
+constexpr uint32_t kNetNoopB = 0x0C116B9C;           // goal_net_update_hook_a_noop()
 constexpr uint32_t kGoalNetCheckEntry = 0x0C0CC56E;  // goal_net_check_entry()
 
 constexpr float kGoalLineX = 0x1.A4E9A2p+5f;         // 52.614 (0x425274D1)
@@ -151,7 +151,6 @@ void goal_net_update(ContextPointer context) {
     call_game(kNetNoopB);
 }
 
-
 // match_build_net_edges: rebuilds the edge table of a net from its chain of 32 points
 // (xyz floats from net +12). The chain is first shifted by one point, each
 // new point being its predecessor minus `offset` (the head becomes -offset),
@@ -163,24 +162,24 @@ void goal_net_update(ContextPointer context) {
 // negated head instead of chain points. `extra` is handed through unchanged.
 void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float offset_y, float offset_z,
                      float extra) {
-    constexpr uint32_t kProjectEdge = 0x0C0CC000;     // gfx_triangle_normal_offsets(4 outputs, 8 floats; 4 stack words)
-    constexpr uint32_t kComputeEdges = 0x0C0CC0E4;    // goal_net_compute_normals(table)
-    constexpr uint32_t kFillTable = 0x0C0CBEB4;       // engine_load_vertex_sets(table)
-    constexpr uint32_t kChain = 12;                   // 32 points of three floats in the net
+    constexpr uint32_t kProjectEdge = 0x0C0CC000;  // gfx_triangle_normal_offsets(4 outputs, 8 floats; 4 stack words)
+    constexpr uint32_t kComputeEdges = 0x0C0CC0E4;  // goal_net_compute_normals(table)
+    constexpr uint32_t kFillTable = 0x0C0CBEB4;  // engine_load_vertex_sets(table)
+    constexpr uint32_t kChain = 12;  // 32 points of three floats in the net
     constexpr uint32_t kPointSize = 12;
     constexpr uint32_t kChainBytes = 31 * kPointSize;
-    constexpr uint32_t kCamera = 28;                  // controller: camera record, position at +0
+    constexpr uint32_t kCamera = 28;  // controller: camera record, position at +0
     constexpr uint32_t kSteps = 33, kLeadSteps = 3;
     constexpr uint32_t kRowSize = 24, kSecondTable = 33 * kRowSize;
 
     // Locals of the original frame (above its 44 bytes of saved registers).
-    constexpr uint32_t kFirstPoint = 0, kSecondPoint = 12;    // three floats each, sub_0c0cc000's outputs
-    constexpr uint32_t kView = 24;                            // three floats
-    constexpr uint32_t kLagOffset = 36;                       // u32: byte offset of the lagging point
-    constexpr uint32_t kLagZ = 40;                            // float
-    constexpr uint32_t kSavedWorld = 44;                      // u32
-    constexpr uint32_t kTable = 48;                           // 2 x 33 rows of 24 bytes
-    GuestFrame frame(1676);    // r8..r13, fr12..fr15, pr and 1632 bytes of locals
+    constexpr uint32_t kFirstPoint = 0, kSecondPoint = 12;  // three floats each, sub_0c0cc000's outputs
+    constexpr uint32_t kView = 24;  // three floats
+    constexpr uint32_t kLagOffset = 36;  // u32: byte offset of the lagging point
+    constexpr uint32_t kLagZ = 40;  // float
+    constexpr uint32_t kSavedWorld = 44;  // u32
+    constexpr uint32_t kTable = 48;  // 2 x 33 rows of 24 bytes
+    GuestFrame frame(1676);  // r8..r13, fr12..fr15, pr and 1632 bytes of locals
 
     if (load<uint32_t>(kNetsActive) == 0) return;
 
@@ -262,31 +261,31 @@ void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float
 // net and, the first time, a sound is played: in sub-state 15 the one picked by a 5-bit field of the record's +16
 // word (which field depends on the side), otherwise the one picked by the goal records left (0C29EC69).
 void goal_net_check_entry(ContextPointer context) {
-    constexpr uint32_t kCurrentEffect = 0x0C2E1F50;     // u32: the effect record
-    constexpr uint32_t kEffectInNet = 8, kEffectSoundPlayed = 9;    // effect record: u8 flags
-    constexpr uint32_t kCaptureMode = 0x0C29E168;       // s8: 5 while a replay plays
+    constexpr uint32_t kCurrentEffect = 0x0C2E1F50;  // u32: the effect record
+    constexpr uint32_t kEffectInNet = 8, kEffectSoundPlayed = 9;  // effect record: u8 flags
+    constexpr uint32_t kCaptureMode = 0x0C29E168;  // s8: 5 while a replay plays
     constexpr int8_t kPlayback = 5;
     constexpr uint32_t kGoalRecords = 0x0C29E1A0, kGoalRecordSize = 120;
-    constexpr uint32_t kGoalIndex = 0x0C29E15A;         // u8
-    constexpr uint32_t kRecordCount = 10;               // goal record: s8, low 5 bits; bitfields at the halfword
+    constexpr uint32_t kGoalIndex = 0x0C29E15A;  // u8
+    constexpr uint32_t kRecordCount = 10;  // goal record: s8, low 5 bits; bitfields at the halfword
     constexpr uint32_t kRecordEvents = 24, kEventSize = 12, kEventPlayer = 2;
-    constexpr uint32_t kRecordTeamField = 0x0402;       // bitfield of the halfword at +10: offset 4, width 2
-    constexpr uint32_t kRecordFlags = 16;               // goal record: u32 bitfields
-    constexpr uint32_t kOwnField = 0x0005, kOtherField = 0x1005;    // offset 0 / 16, width 5
+    constexpr uint32_t kRecordTeamField = 0x0402;  // bitfield of the halfword at +10: offset 4, width 2
+    constexpr uint32_t kRecordFlags = 16;  // goal record: u32 bitfields
+    constexpr uint32_t kOwnField = 0x0005, kOtherField = 0x1005;  // offset 0 / 16, width 5
     constexpr int32_t kPlayersPerTeam = 11, kLeadFrames = 16;
-    constexpr uint32_t kReplayPosition = 0x0C29E128;    // s32
-    constexpr uint32_t kGoalPoints = 0x0C2E4878;        // u32: points of the replayed goal
+    constexpr uint32_t kReplayPosition = 0x0C29E128;  // s32
+    constexpr uint32_t kGoalPoints = 0x0C2E4878;  // u32: points of the replayed goal
     constexpr uint32_t kGoalOfTheDayBest = 0x0C2E486C;  // s16
-    constexpr uint32_t kScoringSide = 0x0C25B785;       // s8
-    constexpr uint32_t kRecordsLeft = 0x0C29EC69;       // u8
-    constexpr uint32_t kGoalSounds = 0x0C140B08;        // u32 sound per index
+    constexpr uint32_t kScoringSide = 0x0C25B785;  // s8
+    constexpr uint32_t kRecordsLeft = 0x0C29EC69;  // u8
+    constexpr uint32_t kGoalSounds = 0x0C140B08;  // u32 sound per index
     constexpr uint32_t kSlotGoalFlag = 0x10;
     constexpr uint32_t kStateWord10 = 10, kStateSub = 16, kStateWord20 = 20, kStateSideFlip = 84;
     constexpr int16_t kWord10Replay = 2, kSubWaiting = 13, kWord20Ready = 5, kSubFinal = 15;
-    constexpr float kEdgeParameter = 0x1.8D2E4Ep-4f;    // 0.09696799 (0x3DC69727), handed to the edge builder
-    constexpr uint32_t kClearSlots = 0x0C0CC0AC;        // util_clear_slots(effect)
-    constexpr uint32_t kBuildNetEdges = 0x0C0CC36C;     // match_build_net_edges(effect, x, y, z, extra)
-    constexpr uint32_t kPlaySound = 0x0C116052;         // snd_play_se_b(sound)
+    constexpr float kEdgeParameter = 0x1.8D2E4Ep-4f;  // 0.09696799 (0x3DC69727), handed to the edge builder
+    constexpr uint32_t kClearSlots = 0x0C0CC0AC;  // util_clear_slots(effect)
+    constexpr uint32_t kBuildNetEdges = 0x0C0CC36C;  // match_build_net_edges(effect, x, y, z, extra)
+    constexpr uint32_t kPlaySound = 0x0C116052;  // snd_play_se_command_3(sound)
     const auto state = [&context]() { return load<uint32_t>(context.address + 0x34); };
     const auto effect = []() { return load<uint32_t>(kCurrentEffect); };
     const auto event_at = [](uint32_t record, int32_t index) {
@@ -340,8 +339,8 @@ void goal_net_check_entry(ContextPointer context) {
     }
     store<uint8_t>(effect() + kEffectInNet, 1);
     if (load<int8_t>(effect() + kEffectSoundPlayed) != 0) return;
-    const bool ownSide = bitfield_extract_s16(record + kRecordCount, kRecordTeamField) ==
-                         load<uint32_t>(state() + kStateSideFlip);
+    const bool ownSide =
+        bitfield_extract_s16(record + kRecordCount, kRecordTeamField) == load<uint32_t>(state() + kStateSideFlip);
     const uint32_t field = bitfield_extract_u32(record + kRecordFlags, ownSide ? kOwnField : kOtherField) - 1;
     const uint32_t sound = load<int16_t>(state() + kStateSub) == kSubFinal
                                ? static_cast<uint32_t>(game_mod(static_cast<int32_t>(field), 3))

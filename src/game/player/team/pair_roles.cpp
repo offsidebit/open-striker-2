@@ -13,8 +13,8 @@ namespace {
 
 // Game routines called through the game's calling convention.
 constexpr uint32_t kPartnerIndex = 0x0C10415C;   // player_choose_partner(player) -> player index
-constexpr uint32_t kEvaluateA = 0x0C0E3968;      // player_pair_check_a(player, holder) -> byte
-constexpr uint32_t kEvaluateB = 0x0C0E3D12;      // player_pair_check_b(player, holder) -> byte
+constexpr uint32_t kEvaluateA = 0x0C0E3968;      // player_pair_check_polar_and_intersection(player, holder) -> byte
+constexpr uint32_t kEvaluateB = 0x0C0E3D12;      // player_pair_check_lerp_and_intersection(player, holder) -> byte
 constexpr uint32_t kPickPreferred = 0x0C0E40D4;  // player_pick_preferred(side, holder side) -> side
 constexpr uint32_t kTurnDeltaAbs = 0x0C0E38D8;   // player_turn_delta_abs(player) -> 1 when turned
 constexpr uint32_t kPickPairBest = 0x0C0E41D4;   // player_pick_pair_best(side, side) -> side
@@ -65,13 +65,15 @@ void team_assign_pair_roles(uint32_t output, uint32_t side, ContextPointer conte
     };
     const GuestFrame frame(kFrameBytes);
     const auto member = [&frame](uint32_t k) { return load<uint32_t>(frame[kLocalPair + 4 * k]); };
-    const auto member_side = [&member](uint32_t k) { return static_cast<int32_t>(load<int8_t>(member(k) + kPlayerSide)); };
+    const auto member_side = [&member](uint32_t k) {
+        return static_cast<int32_t>(load<int8_t>(member(k) + kPlayerSide));
+    };
     const auto eligible = [&frame](uint32_t k) { return load<uint32_t>(frame[kLocalEligible + 4 * k]); };
 
     store<uint32_t>(frame[kLocalOutput], output);
     store<uint8_t>(frame[kLocalSide], static_cast<uint8_t>(side));
-    store<uint32_t>(frame[kLocalWorldFlag], static_cast<uint32_t>(static_cast<int32_t>(
-                                                load<int8_t>(ctx.world() + kWorldFlag))));
+    store<uint32_t>(frame[kLocalWorldFlag],
+                    static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(ctx.world() + kWorldFlag))));
     const uint32_t holder = player_at(load<uint32_t>(ctx.state() + kStateHolder));
     const float holderReach = load<float>(load<uint32_t>(holder + kPlayerAi) + kHolderReach);
     const uint32_t team = ctx.team(load<uint8_t>(frame[kLocalSide]));
@@ -111,8 +113,10 @@ void team_assign_pair_roles(uint32_t output, uint32_t side, ContextPointer conte
                 canTake = true;
             }
         }
-        if (canTake) store<uint32_t>(load<uint32_t>(frame[kLocalCursor]), 1);
-        else store<uint32_t>(frame[kLocalEligible + 4 * k], 0);
+        if (canTake)
+            store<uint32_t>(load<uint32_t>(frame[kLocalCursor]), 1);
+        else
+            store<uint32_t>(frame[kLocalEligible + 4 * k], 0);
         store<uint32_t>(frame[kLocalCursor], load<uint32_t>(frame[kLocalCursor]) + 4);
     }
 
@@ -155,7 +159,6 @@ void team_assign_pair_roles(uint32_t output, uint32_t side, ContextPointer conte
                     static_cast<int32_t>(load<int8_t>(frame[kLocalSide])));
     call_game<void>(kStorePair, load<uint32_t>(frame[kLocalOutput]), member_side(best), member_side(other));
 }
-
 
 // The variant of team_assign_pair_roles for the attacking phase. The world flag is worked out first: in match states 6
 // and 7 the ball's kind (+125) 10 clears it and 4 sets it, otherwise (and in other states) it is the world flag byte
@@ -264,8 +267,10 @@ void team_assign_pair_roles_lane(uint32_t output, uint32_t side, ContextPointer 
                 canTake = true;
             }
         }
-        if (canTake) store<uint32_t>(load<uint32_t>(frame[kLocalCursorSet]), 1);
-        else store<uint32_t>(load<uint32_t>(frame[kLocalScratch]), 0);
+        if (canTake)
+            store<uint32_t>(load<uint32_t>(frame[kLocalCursorSet]), 1);
+        else
+            store<uint32_t>(load<uint32_t>(frame[kLocalScratch]), 0);
         store<uint32_t>(frame[kLocalScratch], load<uint32_t>(frame[kLocalScratch]) + 4);
         store<uint32_t>(frame[kLocalCursorSet], load<uint32_t>(frame[kLocalCursorSet]) + 4);
     }

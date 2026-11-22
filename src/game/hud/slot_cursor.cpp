@@ -55,8 +55,8 @@ void slot_cursor_sync(uint32_t cursor, ContextPointer context) {
             }
             // The value beside the cursor: column 1 when it is on column 0, else column 0.
             const uint32_t cellPair = grid + 2 * load<uint32_t>(cursor + kCursorRow);
-            const int32_t value = load<uint32_t>(cursor + kCursorColumn) == 0 ? load<int8_t>(cellPair + 1)
-                                                                                : load<int8_t>(cellPair);
+            const int32_t value =
+                load<uint32_t>(cursor + kCursorColumn) == 0 ? load<int8_t>(cellPair + 1) : load<int8_t>(cellPair);
             call_game(kSetSlotValue, otherSide, value);
         }
     }

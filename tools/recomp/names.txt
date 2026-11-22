@@ -120,10 +120,10 @@
 0c11476a camera_set_fov camera field of view (1/65536 turns); focal = 320 / tan(fov/2)
 0c1147fc camera_update_projection rebuild the camera projection when it is marked dirty
 0c037722 model_draw_routine_faded (model, parameter block, fade in fr4) draws a model's meshes as TA polygons through the store queues: sphere culling against the near limit and screen edges, list/QACR selection, polygon headers, strips and triangles, near-plane clipping; fade < 1 makes meshes translucent
-0c038864 draw_model_b model drawer with per-mesh screen-space culling
-0c02a5c4 gfx_set_perspective_y graphics library: perspective, angle is vertical, aspect divides x
-0c02aac4 gfx_set_perspective_y2 graphics library: perspective, angle is vertical, aspect divides x (variant)
-0c02acc2 gfx_set_perspective_c graphics library: perspective, angle is horizontal (variant)
+0c038864 model_draw_culled_meshes model drawer with per-mesh screen-space culling
+0c02a5c4 gfx_set_perspective_vertical graphics library: perspective whose angle is vertical (aspect divides x), with frustum planes and cull bounds
+0c02aac4 gfx_set_perspective_vertical_no_frustum graphics library: gfx_set_perspective_vertical without the frustum planes
+0c02acc2 gfx_set_perspective_no_frustum graphics library: gfx_set_perspective (horizontal angle) without the frustum planes: projection matrix and cull bounds only
 0c02af00 gfx_screen_matrix graphics library: viewport -> screen transform matrix
 0c02d6c0 gfx_begin_lines graphics library: start software-projected lines; screen scale/centre and clip bounds from the viewport size
 0c02c858 gfx_draw_sprite graphics library: draw a scaled/rotated 2D sprite (size from viewport width)
@@ -197,7 +197,7 @@
 0c020d1e gdfs_server_poll GD file system server poll: run the device poll handler (+0x40), then the request step 0c020166 when a request is current
 0c0214de file_req_setup set buffer/size/sector fields of request and mark ready; 0 if busy
 0c02152c engine_file_node_init clears a three-word list node and stores a value in its middle word
-0c021538 thunk_to_sub_0c021dda_r5_0 jump stub to 0x0c021dda with the second argument forced to 0
+0c021538 gd_dev_call_20_arg2_zero_thunk jump stub to the disc device call at +0x20 (0c021dda) with the second argument forced to 0
 0c021588 file_get_buf if request ready, store its buffer pointer into *param_2; returns 1
 0c02167a file_read_sync synchronous read: aligned or unaligned start, retry up to 20000 times, then wait for completion
 0c0217e0 file_read_start_aligned start 32-byte aligned read via device vtable +0x0c; returns bytes queued or error
@@ -269,8 +269,8 @@
 0c0258d0 tex_set_alloc_context store the texture allocation context pointer (DAT_0c18a60c)
 0c025930 dma_reset_ch2 reset DMA channel 2 (SAR2/CHCR2/DMAOR) and wait for DMAOR ready
 0c025980 gfx_flush_frame set DAT_0c1baf1c, run 0c04c120 then 0c04bbe0 to finish frame
-0c025b20 gfx_state_default_a fill a render state record with the first default and apply it (0c04ea00, 0c04f1c0)
-0c025bf0 gfx_state_default_b fill a render state record with the second default and apply it (0c04ea00, 0c04af66)
+0c025b20 gfx_state_default_to_polygon_header fills a render state record with the first default (word +12 = 1, +44 = 8, +48 = 6, +96 = 3) and applies it as the current polygon header (0C04EA00, then 0C04F1C0, which copies the record's header words to 0C20F2A8)
+0c025bf0 gfx_state_default_to_packed_colours fills a render state record with the second default (word +12 = 0, +44 = 10, +48 = 11, +72 = 1, +96 = 1) and applies it (0C04EA00, then 0C04AF66, which packs its float colour channels x255 into ARGB words)
 0c025c90 gfx_apply_default_state call 0c026c10 with the integer arguments passed through and far clip 100000.0f in fr4
 0c025f80 gfx_init_mode init display mode from param_1 (DMA reset, SBREV, mode flags)
 0c026020 gfx_set_clear_color set clear colour param_1 with opaque alpha via 0c04af56
@@ -282,8 +282,8 @@
 0c026320 gfx_set_ctx_ptr store the context pointer in DAT_0c1ac044
 0c026330 gfx_set_latency_default set latency model 0x20 (kmChangeLatencyModel 1,0x20 or fast path)
 0c0263f0 gfx_set_latency_mode set latency value from mode 0/2/4 (0x20/0x22/0x24)
-0c0264c0 gfx_set_pvr_reg_a store param_1|0xa0000000 into DAT_0c1ac04c or call 0c04b440
-0c026520 gfx_viewport_calc compute viewport width from offsets and mode (DAT_0c1ac084/090)
+0c0264c0 gfx_set_pvr_uncached_address store param_1|0xa0000000 into DAT_0c1ac04c or call 0c04b440
+0c026520 gfx_init_device_buffers splits the Kamui vertex buffer between the five display lists (sizes in r4..r7 and the configuration block +108; doubled in buffer mode 3, one list left out for latency models 32/34/36, caller r13 otherwise), stores the size at +40 and each list share in percent at +44..+60 of 0C1AC028, runs ta_init_device (trapa #0x41 on failure), puts a TA header word at the TA write pointer and loads the built-in texture once; returns the device status
 0c0266a0 gfx_viewport_setup dispatch viewport calc (0c026520 or 0c025ca0) by mode flag
 0c026730 timer_start_ch0 configure TMU channel 0 (TCOR0/TCNT0/TCR0) and start it
 0c0267d0 engine_reset_timer_record per-frame tail call that refills the record at 0x0C1AC130 from tables
@@ -291,7 +291,7 @@
 0c026a30 timer_sample store TCNT0 sample into DAT_0c1ac200
 0c026b80 gfx_set_fn_pair register callback 0C026AE0 (argument 0) or 0C026B70 (otherwise) through 0C04A03E
 0c026ba0 gfx_use_second_modifier kmUseAnotherModifier(1)
-0c026bf0 gfx_set_callback_b forward both arguments to 0C04B5C8
+0c026bf0 gfx_configure_render_hook forwards both arguments to the render-hook set-up (0C04B5C8: stores the hook and its mode word at 0C23A884/0C23A880; mode 0 sets bit 4 of 0C23A660, otherwise it checks the system bus revision)
 0c026f40 math_asin_u16 asin of float in [-1,1] returned as 16-bit angle (via atan core)
 0c026fc0 math_atan_u16 atan approximation of float returned as 16-bit angle
 0c027130 math_cos_u16 cosine of a 16-bit binary angle: folded to [0, half turn], then sin(quarter turn - angle)
@@ -307,11 +307,11 @@
 0c027c80 gfx_init_regs set default register words DAT_0c1ac470/474/478 and clear flags
 0c027e20 gfx_enable_flag_1 set bit 0 of DAT_0c1ac414
 0c027e40 gfx_set_pair store two words in DAT_0c1ac420/424
-0c028100 gfx_set_param_a hand a packed colour word to the register-0xB0 writer 0c04ad6e (passed on the stack)
+0c028100 gfx_set_reg_0xb0_packed_colour hand a packed colour word to the register-0xB0 writer 0c04ad6e (passed on the stack)
 0c028140 gfx_flush_ae38 forward a word to the register-0xB8 writer 0c04ae38
 0c028160 gfx_float_pack pack float to 16-bit mantissa/exponent word and call 0c04ae38
 0c0281c0 gfx_init_slots init 0xb0-stride slot table via 0c02fbd0 and clear DAT_0c18a78c
-0c0281f0 gfx_set_ctx_b store param in DAT_0c18a790
+0c0281f0 gfx_set_multi_record_mode_word store param in DAT_0c18a790: signed mode word, > 0 selects the multi-record transform mode
 0c028200 gfx_store_entry store 3 words into slot param_4 (stride 0xb0) and update via 0c02a310
 0c028360 gfx_set_entry_flag store a halfword at +2 of entry param_1 of the 176-byte table at 0C1AC6B4
 0c028380 gfx_set_color_luma copy RGB (+ unused first float) to 0C1AD1B4 and replace word 0 with the luminance 0.3r+0.59g+0.11b
@@ -348,22 +348,22 @@
 0c02b420 gfx_set_ctx_1 store float param in DAT_0c20e1a8
 0c02b450 gfx_mtx_load_rotated_neg load XMTRX from 16 words at r4, each 4-word column (s0,s1,s2,s3) becoming (s3,s0,s1,-s3); s2 is unused
 0c02b500 gfx_build_lut build the 32x128 float lookup table at 0C1AD690 and copy the active ctx float to 0C1BED24
-0c02b5c0 gfx_draw_setup_a rebuild camera basis if the entry lacks flag 2, push matrix, load basis registers, continue into draw body 0c02bc30
-0c02b620 gfx_draw_setup_b same as gfx_draw_setup_a with a float fraction, continues into 0c02bca0
+0c02b5c0 gfx_draw_setup_int integer-fraction entry: rebuild camera basis if the entry lacks flag 2, push matrix, load basis registers, continue into draw body 0c02bc30
+0c02b620 gfx_draw_setup_fraction same as gfx_draw_setup_a with a float fraction, continues into 0c02bca0
 0c02b690 gfx_set_active_ctx store param_1 into DAT_0c18a8c8 and DAT_0c1bed24
 0c02b6f0 gfx_set_viewport_rect store viewport size and offsets (floats) into DAT_0c18a8d0..8f8
 0c02b790 gfx_store_vec3_and_copy store fr4,fr5,fr6 as 3 floats at 0C18A900 and copy those 12 bytes to 0C18A910 (purpose unknown) (moderate: mechanics read from the code, purpose not verified)
 0c02b800 gfx_set_clip_planes store near/far planes and choose clip function pointers
 0c02bb10 camera_basis_update rebuild camera basis via 0c028790 and 0c02a100
-0c02bd10 gfx_draw_pass_b push matrix and load the camera basis matrix 0C1AD5D0 into the registers
+0c02bd10 gfx_model_push_and_load_basis push matrix and load the camera basis matrix 0C1AD5D0 into the registers
 0c02bd50 gfx_init_modes init GPU modes via 0c04f71c, 0c02bd80 and 0c02bdb0
-0c02bd80 gfx_set_mode_a store (param==2 ? 2 : 1) << 29 in DAT_0c1b16d0
-0c02bdb0 gfx_set_mode_b store (param==-1 ? -1 : 1) in DAT_0c1b16d4
+0c02bd80 gfx_set_draw_source_mode_bits store (param==2 ? 2 : 1) << 29 in DAT_0c1b16d0, the source word of the draw parameter block built by gfx_draw_submit
+0c02bdb0 gfx_set_draw_emit_sign store (param==-1 ? -1 : 1) in DAT_0c1b16d4, the last argument passed to the vertex emitter by gfx_draw_submit
 0c02bdf0 gfx_draw_submit submit draw state with QACR and 0c03b860
 0c02bee0 gfx_init_bitmap init bitmap slot table for param_1 x param_2 entries (stride 4)
 0c02bfcc tex_slot_acquire_ref takes one use of a texture reference: allocates its slot and texture index when missing (2 and 0C1B16D8 = 3 when no index is left), loads an unused slot, sets up the descriptor and, with a palette table, its palette bank (cached or newly copied); returns 0
 0c02c308 gfx_tex_bind_all loop over texture list and OR bind results
-0c02c3a8 tex_reload_slot_attributes (index, word, mode): adds the base 0C1BED3C to the index, returns -1 when its entry in the table at 0C1ABFDC is empty; else refills the slot record (0C1B16EC + 40 * slot from the short table 0C1B16DC) with tex_get_slot_attr from the entry's second word, keeping bits 0x07E00000 of its word +12; mode 1 takes the index from an uninitialised frame word
+0c02c3a8 tex_reload_slot_attributes (table unused, index, mode): reference = index (mode 1: +12 of an entry pointer read from an uninitialised stack word) + the bank base 0C1BED3C; returns -1 when its {uses, slot} entry at *0C1ABFDC has no uses, else refills the 32-byte descriptor (*0C1B16EC + 32 * the s16 texture index from *0C1B16DC) with tex_get_slot_attr from the entry slot, keeping its palette-bank bits 21..26, and returns 0
 0c02c474 gfx_tex_query_all OR together the attribute masks of every slot of a 16-byte-slot table
 0c02c550 gfx_tex_release_slot release texture slot (decrement count, 0c0252b0, flush via 0c04d908)
 0c02c756 gfx_tex_release_all loop texture list and release each slot
@@ -374,16 +374,16 @@
 0c02d28e tex_alloc_bitmap_bit set the first clear bit of the texture bitmap (0C1B16E8, 0C1B16E4 bits) and return its index, -1 when full
 0c02d32c gfx_tex_free_index clear texture index bit in DAT_0c1b16e8
 0c02d3a0 gfx_draw_line_list_default call gfx_draw_line_list with flag 0
-0c02d3e0 gfx_set_line_state_a store float param in DAT_0c18a930
-0c02d3f0 gfx_set_line_state_b store float param in DAT_0c18a934
+0c02d3e0 gfx_set_line_segment_length store float param in DAT_0c18a930: screen length of one line piece (read by the line emitter)
+0c02d3f0 gfx_set_line_width store float param in DAT_0c18a934: width of the line (read by the line emitter)
 0c02d770 gfx_clip_intersect_near intersect a segment with the near plane z=DAT_0c20e19c, write the clipped point
 0c02d870 gfx_clip_point_to_x_slope (start, end, out, k): the point of the segment start-end where x = k * z (z kept when the segment has constant z, y kept from out when x is constant too); used by gfx_clip_line for the vertical bounds
 0c02d900 gfx_clip_point_to_y_slope (start, end, out, k): the point of the segment start-end where y = k * z (same special cases as the x version); used by gfx_clip_line for the horizontal bounds
 0c02daf0 ta_write_strip_vertex write one 32-byte TA vertex, end-of-strip flag 0xF0000000 on word 3
-0c02db70 ta_emit_line_seg_a emit a line segment as TA vertices (variant A, via ta_write_strip_vertex)
-0c02dc00 ta_emit_line_seg_b emit a line segment as TA vertices (variant B)
-0c02dc80 ta_emit_line_seg_c emit a line segment as TA vertices (variant C)
-0c02dd00 ta_emit_line_seg_d emit a line segment as TA vertices (variant D)
+0c02db70 ta_emit_line_seg_whole emit a line piece as four TA strip vertices with both end corners shifted along the other axis (used for a whole, single-piece line; ta_emit_line_quad p-extended and q-extended)
+0c02dc00 ta_emit_line_seg_last_piece emit a line piece as four TA strip vertices, start end p extended and end q plain (last piece of a multi-piece line)
+0c02dc80 ta_emit_line_seg_middle_piece emit a line piece as four TA strip vertices with neither end extended (middle piece of a multi-piece line)
+0c02dd00 ta_emit_line_seg_first_piece emit a line piece as four TA strip vertices, start end p plain and end q extended (first piece of a multi-piece line)
 0c02e060 snd_aica_range_command write biased start/end address and a param to AICA regs 0xA0800090/94/98, wait for ack, queue command 0x2000A0; 0 ok, -256 timeout (moderate: mechanics read from the code, purpose not verified)
 0c02e0b4 snd_poll_busy return 1 while the AICA command word at 0xA0800098 is nonzero
 0c02e0c6 snd_check_slot_header validate a slot header: index range, 4-byte DTPK tag, slot free, size within limit, slots unlocked; returns 0 or -1..-5
@@ -436,8 +436,8 @@
 0c031260 maple_block_read_and_poll maple_block_read_locked, then maple_service_poll when the context's poll-pending word (+4328) is set; returns the command's result
 0c03128c maple_block_write_and_poll maple_block_write_locked, then maple_service_poll when the context's poll-pending word is set; returns the command's result
 0c0312c0 maple_get_last_error_and_poll maple_get_last_error_locked, then maple_service_poll when the context's poll-pending word is set; returns the command's result
-0c031454 pad_read_port_info_a decodes a controller's three info bytes into five halfword fields
-0c031522 pad_read_port_info_b read 3-byte controller info from kdDevGetFD (subtype 4)
+0c031454 pad_read_port_info_five_fields decodes a controller's three info bytes into five halfword fields
+0c031522 pad_read_port_info_from_kddevgetfd read 3-byte controller info from kdDevGetFD (subtype 4)
 0c0316f2 pad_op_dispatch dispatch controller operation 0-5 to its handler
 0c031786 util_store_word_idx store a word into table entry idx (idx < 32)
 0c031d1c tmr_read_counter0 read the TCNT0 timer counter
@@ -448,15 +448,15 @@
 0c03210a maple_map_status_code maps the status byte of a Maple reply record to a result code (0, 0xFF0000FC function missing, 0xFF000000)
 0c032270 pad_get_slot_entry return the 0x34-byte controller slot entry for index n
 0c032454 sys_info_digit_index sub_0c036e74(0), then the BIOS system-info call: maps the info record's byte +12 ('0'..'3') to 0..3 (anything else 0)
-0c03248e sys_check_status_b combine port D bits 8-9 with the BIOS status into 0..2
+0c03248e sys_combined_drive_status combine port D bits 8-9 with the BIOS status into 0..2
 0c0324e0 vmu_set_retry_budget sets the retry budget of memory-card operations (10 at start-up, -1 for no limit) in the word at 0C1B2528
 0c0324e8 vmu_entry_get_media_info retry wrapper: run the media-info worker (sub_0c03ed2c) on slot n, bump retry counter, call slot hook
 0c0325b8 vmu_entry_read_blocks retry wrapper: run the block-read worker (sub_0c03ef06) on slot n with two args, call slot hook
 0c03268c vmu_entry_write_blocks retry wrapper: run the block-write worker (sub_0c03f03a) on slot n with two args, call slot hook
-0c03276c vmu_reset_entry_fields clear the VMU entry table fields and memset the work area
+0c03276c vmu_port_tasks_start clears the eight per-port words at 0C1B2530, fills the eight 1 KB task stacks at 0C1B2550.. with '0'..'7', creates the global task manager and spawns the port task (0C0328B0 + 4*n) for each bit n set in the mask argument; returns 0, or -1 when the task manager cannot be created
 0c032b7e vmu_invoke_slot_hook call the callback stored in a VMU slot if one is set
 0c032c38 vmu_get_slot_flag return the flag word of VMU slot n
-0c032c48 vmu_set_slot_word_b store a word into VMU slot n field B
+0c032c48 vmu_set_slot_operation store the operation code (r5) in word +8 of VMU slot n, which the VMU code then carries out
 0c032c58 vmu_set_slot_params store six params into VMU slot n and set its valid flag
 0c032cac vmu_set_slot_name copy and convert a name string into the VMU slot name buffer
 0c032d38 vmu_copy_slot_header copy 8 header bytes into VMU slot n via libsh4nlfzn memcpy
@@ -481,7 +481,7 @@
 0c035d5c vmu_parse_entry parse a 32-byte directory entry into a 44-byte record
 0c035de4 vmu_find_entry_by_name find the directory entry with the given name and parse it
 0c035e98 vmu_find_free_entry index of the first unused (first byte 0) 32-byte entry in a VMU drive record's entry table, -1 if none
-0c035ec8 vmu_drive_request_b requests operation B for a drive with the drive header word +8 and the record word +32 (tail jump)
+0c035ec8 vmu_drive_request_block_read requests a block read for a drive (vmu_entry_read_blocks) with the drive header word +8 and the record word +32 (tail jump)
 0c035f0c vmu_read_drive_blocks read the drive's blocks one by one into its buffer
 0c035f66 vmu_write_fat_blocks write the FAT blocks (count from root +16, location +12) and mark their table entries
 0c036082 vmu_write_fat_with_retry write the FAT, on failure (-192) relocate it via sub_0c035fe6 and retry (moderate: mechanics read from the code, purpose not verified)
@@ -521,7 +521,7 @@
 0c038460 model_triangle_behind_bits model drawer helper: shifts one bit per vertex of the triangle at r4 into r9 (first vertex highest), set when it is behind the near plane; r4 unchanged
 0c038500 model_emit_triangle_block model drawer stage (private register protocol): as model_emit_strip_block for a block of independent triangles (count = triangles)
 0c03b200 tex_load_part_textures walk a chain of 80-byte part records, load each one's texture slot (refcounted) and attributes/palette (moderate: mechanics read from the code, purpose not verified)
-0c03b4d0 asset_parse_wrap_a run the asset block parser 0x0c03b200 repeatedly until its cursor out-parameter is zero; OR of the results
+0c03b4d0 asset_parse_wrap_until_cursor_zero run the asset block parser 0x0c03b200 repeatedly until its cursor out-parameter is zero; OR of the results
 0c03b630 gfx_apply_part_attributes applies texture attributes to a chain of 80-byte model parts with no table and no flags
 0c03b7a0 gfx_release_part_textures releases the texture slots and indices of a model's parts
 0c03b860 model_emit_modifier_volume (model, parameter block, cap point r6 = 0 closed volumes / -1 open, volume count r7 = 1 or -1) emits a model's meshes as modifier-volume triangles into the opaque modifier volume list (list table +4) through the store queues: sphere culling, a global parameter per opened volume, strips/triangles cut into 64-byte triangles, near-plane clipping with a cap fan, volume close with the last-polygon parameter; reads the caller's r11 when no volume is opened
@@ -637,7 +637,7 @@
 0c0516aa ta_list_flush_via_sq copy pending data of TA list r5 through the store queue in 32/64-byte chunks, advancing the list pointer (moderate: mechanics read from the code, purpose not verified)
 0c051814 cpu_write_ccr write the cache control register CCR with cache enable bits
 0c051854 cpu_cache_invalidate_range invalidate the cache over an address range (CacheBlockInvalidate)
-0c051f08 cpu_set_interrupt_mask set the SR interrupt mask from the status bits
+0c051f08 cpu_invalidate_operand_cache invalidates the whole operand cache (clears every line of the OC address array, both halves in RAM mode) with interrupts masked, running from the P2 mirror
 0c052038 sys_noop_hook empty hook
 0c0520fc sys_icache_invalidate mask IRQs, set CCR.ICI (bit 11) at 0xFF00001C, restore SR; if arg==0x80000000 also call sub_0c05216c (moderate: mechanics read from the code, purpose not verified)
 0c052618 util_copy_words_aligned copy n bytes as 32-bit words
@@ -670,7 +670,7 @@
 0c0567ec tex_bank_compact compacts a texture bank: moves each movable allocated block down onto the free block before it (tex_move_through_buffer), merges free blocks and updates the descriptors pointing into moved blocks; returns 0 or 3
 0c0570de tex_encode_addr convert a texture VRAM address from the 64-bit area to the interleaved 32-bit-area offset
 0c057182 pvr_setup_core_registers register setup of kmiInitializeHardware: reads the PVR id and revision, branches on the mode word (0..9), writes the core registers from constants and the shadows at 0C23A65C.., and copies a table into PVR memory with sq_copy_words (moderate: mechanics read from the code, purpose not verified)
-0c057520 cfg_get_hw_option read a hardware option by name (falls back to param value)
+0c057520 kamui_config_lookup Kamui configuration lookup (section, key, default): section HARDWARE key EnableTexture16MB gives 0, other HARDWARE keys the strcmp leftover r4 (missing return), any other section the default
 0c057584 kamui_prepare_state zeroes the 0x4F4-byte Kamui state block, stores default pointers/sizes (496, 512), runs engine_vector_table_init, reads two hardware options with cfg_get_hw_option and calls ta_init_default_state; first step of gfx_init_kamui_mode
 0c0578ec pvr_write_reg_thunk thunk to pvr_write_reg
 0c057a20 kamui_init_state register the PVR interrupt handler 0C058710 with Kamui and clear the interrupt bookkeeping words
@@ -694,14 +694,14 @@
 0c059686 ta_set_list_options (stack argument: packed list options): stores the word at 0C23A6C4, unpacks the list direction (bit 16 -> 0C23AB08) and the five block-size codes (two bits at 17/19/21/23/25 -> 0C23AB0C..), lays out the per-parity TA buffers (0C23AAC8.., ta_object_buffer_bytes) and rebuilds both parities' region arrays (ta_build_region_array)
 0c059980 pvr_display_params_to_shadows takes a display parameter block passed by value on the stack and packs its fields into the PVR register shadows: clip X/Y (0C23A910/0C23A914, 11-bit fields), 0C23A918, 0C23A91C (10-bit fields), 0C23A924/0C23A928 and the SPG shadows 0C23A958/0C23A95C
 0c059b20 pvr_build_display_params fills the 116-byte display parameter block from width, lines, pixel format (16/16/16/16/24/32 bits), scan mode and two stack arguments, records the frame size, the field offsets 0C23A874/78 and the tile counts 0C23AAB8/BC, and passes the block by value to pvr_display_params_to_shadows; returns 0
-0c05a120 ta_config_scene packs the scene configuration block passed by value on the stack (63 words) into the tile accelerator register words at 0C23A93C..0C23A968 and writes them to the PVR registers (offsets 0xC8..0xF0, 0x44, 0x5C); waits for the TA status first in some modes
+0c05a120 pvr_set_video_timing packs the 63-word video timing description passed by value into the SPG/VO register images 0C23A93C..0C23A968 (SPG_CONTROL, SPG_HBLANK_INT, SPG_VBLANK_INT, SPG_HBLANK, SPG_LOAD, SPG_VBLANK, SPG_WIDTH, VO_CONTROL, VO_STARTX/Y with the screen offsets 0C23A6AC/B0), optionally waits for the SPG_STATUS scanline to wrap to 0, then writes them to the PVR (video output blanked; FB_R_CTRL clock divider from 0C23A678 bit 0, FB_R_SIZE 0)
 0c05aa20 ta_setup_default_scene builds the 63-word default scene configuration block on the stack (allocation mode 6 of 0C23A65C picks word 28 = 22, else 31) and passes it by value to ta_config_scene (0C05A120); sets 0C23A97C/0C23A974/0C23A978
 0c05ab60 util_return_one return 1
 0c05ab7c s16_step_toward_masked same as 0c05abaa with the result masked to 16 bits
 0c05abaa s16_step_toward step a 16-bit-wrapped value toward a target by at most n (full 32-bit result)
 0c05abe0 math_atan2_fixed atan2 of (fr4,fr5) via the arctan table at 0C18B100; angle in 1/65536 turn (0x4000 = quarter turn)
 0c05ac48 ai_select_and_run_action per-player AI action selection (record, player), called from ai_player_attempt_dispatcher: classifies the situation byte +84, picks the selector table and action blocks (ai_pick_selector_table, ai_select_action_blocks, variants and vetoes) and runs the action pipeline 0C062004 (x5), 0C0616AE (x2), 0C061078
-0c05b7c2 ai_try_set_code7_ball_fast gate chain on the player's profile float +148 (< 10), match state +60 == -2, a flag argument, world +24 and a ball-heading test, refused when ai_other_player_lower_profile holds; sets the AI code byte +24 to 7 and returns 1 when the ball record's float +20 is at least 3.4722, else 0
+0c05b7c2 ai_try_fast_ball_stage7 fast-ball gate of the AI step (slot, player, action class): a player rated below 10 (+148 of his AI record) while play runs (match +60 == -2), with the class byte and world +24 set, not out-rated (ai_other_player_lower_profile) and not in the flagged selected slot, switches his AI stage (+24) to 7 and returns 1 when the ball moves at 12.5 km/h (3.4722) or more; stages other than 0/7 with a non-negative +28 return 1 unchanged; else 0
 0c05b8da ai_select_action_blocks pick the parameter block(s) for an AI action by mode and kind; returns a case number
 0c05ba00 ai_other_player_lower_profile 1 when another player has a lower AI rating (+148): plain scan over modes 17/4/5 when world +14680 is 0, else (unless the team status bits 0xC and own AI state > 2) one with AI state >= 2 other than 9, target distance +544 below 1 and ai_type_range_flag 1
 0c05bb08 ai_option_code_by_distance_or_edge returns an option code from the argument kind (1..3): squared distance to the partner slot against 25^2 gives 4, 3, 8 or 10 (kind 3 also tests AI byte +217 and the object code 39); other kinds test |x| > 37.5 and |z| < 20.1 for 7 else 5; -2 when the match state does not allow
@@ -949,11 +949,11 @@
 0c074c94 stadium_corner_flag_bounce collide the moving object with a corner flag pole (radius 0.144, height 1.394): put it back on the pole and reflect its planar velocity
 0c0750ac ball_collide_goal_frame (ball, goal-line x, post z): collides the ball's last step with the post and then the crossbar (radius 0.3016), puts it on the surface (0.3317), reflects its velocity (normal x-0.6, rest x0.8), sets spin (+68 post / +72 bar), notes the touch; 1 when touched
 0c075c68 ball_rebound_zone_scan beyond the side line (|z +52| > 38.813) tests |x +44| against five 7-wide zones from 52.2 down in steps of 9 and calls ball_rebound_box(object, 1; 100, 1.315, 38.813) for the first one it is in
-0c075cda ball_rebound_board_zone_b bounce the ball off the advertising boards of zone table B (0C192800)
-0c075da4 ball_rebound_board_zone_c bounce the ball off the advertising boards of zone table C (0C12C1A0), then the strip behind the goal
+0c075cda ball_rebound_board_zone_table_b bounce the ball off the advertising boards of zone table B (0C192800)
+0c075da4 ball_rebound_board_zone_table_c_with_goal_strip bounce the ball off the advertising boards of zone table C (0C12C1A0), then the strip behind the goal
 0c075f54 ball_zone_mode2_rebound stadium mode 2 walls beyond |x| 52.5 or |z| 34: end wall (61.9, depth 7), near-end wall (58.9, depth 35, open for |z| < 14), side wall sections (|x| 6.7..31.7 and 38.15..56.9, depth 42) by tail jump to ball_rebound_box; the slanted segment beside the goal (pivot +-61.79,+-7, yaw +-4205, tilt +-3568) rebounds the step itself
-0c076558 util_noop_0c076558 empty function (return only)
-0c0765c6 util_noop_0c0765c6 empty function (return only), called very often
+0c076558 game_main_loop_early_hook_noop empty hook called once from game_main_loop through a literal pool
+0c0765c6 game_main_loop_late_hook_noop empty hook called from game_main_loop, very often
 0c0765ca snd_queues_reset empties both byte queues then pushes the standard patterns and 14 to both
 0c076600 snd_queue_push_bytes appends count bytes of a value to byte queue A, B or both
 0c0766c0 snd_queue_push_pattern_7351 pushes pattern 7, 3 to byte queue A and 5, 1 to queue B
@@ -977,8 +977,8 @@
 0c07702c ai_advance_state_counters copies byte +0xB0 to +0xB1 and advances the frame counters (+0x88, +0x8C) of a player
 0c077154 player_dispatch_state switch on state +0xb0 and call the per-state handler (0c077d8c, 0c077f7a, ...)
 0c077230 player_step_frame per-frame player update: transition, copy position, dispatch state, call 0c076e9c
-0c07725a player_init_state_a reset motion and turn state, then load one of two start-parameter sets chosen by the context's mode halfword
-0c077ca4 player_init_state_b reset motion and turn state, clear flag bytes, derive parameters from the context's current slot record
+0c07725a player_init_state_two_param_sets reset motion and turn state, then load one of two start-parameter sets chosen by the context's mode halfword
+0c077ca4 player_init_state_from_slot_record reset motion and turn state, clear flag bytes, derive parameters from the context's current slot record
 0c077f18 player_init_motion_state resets motion fields (when flagged) and turn state, stores the default motion vectors and parameters
 0c077fda player_enter_state_3_or_4 state 3 or 4 entry: clears flags, then sets state 3 or 4 (with the heading word stored in state 4)
 0c07808c player_enter_state_5 state 5 entry: clears flags, stores the heading word at +0x60 and sets the state
@@ -1031,8 +1031,8 @@
 0c07c608 ai_player_tick AI tick of a controlled player: step refresh and check, rank level into the AI state, then the action steps (tail 0c07ef28)
 0c07c678 ai_adjusted_rank_level team rank level 0..4 lowered by elapsed time, possession share and goal lead
 0c07c804 ai_select_action selects the AI action of a step for a player in the game's priority order
-0c07ca74 ai_action_window_a action variant testing the owner against position windows scaled from the player's byte +1; returns 1 when started
-0c07cbb4 ai_action_window_b second window action variant: three window tests, status byte 0 or 1, else does not apply
+0c07ca74 ai_action_window_position_windows action variant testing the owner against position windows scaled from the player's byte +1; returns 1 when started
+0c07cbb4 ai_action_window_three_tests second window action variant: three window tests, status byte 0 or 1, else does not apply
 0c07cd40 ai_action_after_cross runs the cross evaluation and commits phase 2 when it succeeds; returns 1 then
 0c07cda4 ai_check_action_start 1 (and state byte 5, +20 team value) when an action record is accepted for the acting player, else 0
 0c07cff8 ai_action_check_heading 1 and records the owner heading when mode, owner speed, category and heading closeness allow
@@ -1075,8 +1075,8 @@
 0c07f65c ai_script_entry_value value of the current script entry (half-time count subtracted for the first entry of relative scripts)
 0c07f6a8 ai_choose_turn_headings writes the primary and secondary candidate headings of a turn to out
 0c07f7ea ai_target_ahead_of_ball 1 when the target lies on the far side of the ball in z (threshold +-1.8925 by ball x side)
-0c07f8e4 util_noop_0c07f8e4 empty function (return only)
-0c07f8e8 util_noop_0c07f8e8 empty function (return only), called very often
+0c07f8e4 match_init_hook_noop empty hook called from match_init
+0c07f8e8 match_state_dispatch_hook_noop empty hook called from match_state_dispatch, very often
 0c07f8ec ai_reset_group_record reset a record of 39 items in six groups and rebuild the groups' enabled item lists
 0c07fab4 match_shuffle_table_37 seeds the RNG from the match state and shuffles the 37 signed bytes at record +6142 (every position swaps with a random one)
 0c07fb38 team_select_setup_step set-up page in front of the team selection (group record r4): fades with +13, cursor input (shared repeat counter 0C345FA4) for the entrant count +1 (3..enabled teams in game state 3, else 4/8/16) and the player count +2 (needs both pads), row +5 toggled by up/down in states 2/3, pulsing arrows, numbers and labels; returns 1 on button 4, button 2 sets state 7
@@ -1091,7 +1091,7 @@
 0c085a70 player_clear_listed_flags clears byte +14 of each of the 22 records whose addresses are listed from +108 in the current object; returns 0
 0c085a8c match_slot_transition_apply for a side pair (match_side_pair) reads slot states (match_get_slot_state), checks match_slot_state_allows and stores the new state bytes +7/+10 from the 0C1359B2 table, then match_settle_slot_transitions and mode_set_entry_state
 0c085cd8 side_controller_class capability class word of the port summary of a side (0, 1, or 2 = port 0 then port 1); tail-calls the panel 0C114058 when it is -2 (unsupported)
-0c085d4c player_init_slot_record_c zeroes a small slot record: bytes +0, +1, +8, word +0xC and bytes +2..+6
+0c085d4c player_init_slot_record_small zeroes a small slot record: bytes +0, +1, +8, word +0xC and bytes +2..+6
 0c086864 ai_reset_mark_record clears a mark record: header bytes, 34 no-entry pairs and the 16 x 10 byte grid
 0c089428 ai_reset_pair_table clears a pair table: header, 32 no-entry pair entries with 8- and 10-byte blocks, 16 pairs, 8 rows and the 40 x 13 table
 0c089506 group_draw seeds the random generator from the match state, copies 32 team cells into the group record and shuffles them
@@ -1112,7 +1112,7 @@
 0c08c792 hud_marker_second_pair HUD marker from the floats at +0x74 and +0x84 of the context entry
 0c08c7d2 hud_marker_third_pair HUD marker from the floats at +0x78 and +0x88 of the context entry
 0c08c874 hud_draw_main top-level HUD draw per frame, calls hud_draw_power_gauge and hud_draw_marker_*
-0c08ce3a util_noop_0c08ce3a empty function (return only)
+0c08ce3a hud_main_draw_hook_noop empty hook called from the main HUD draw between the ring models and the players frame update
 0c08cf2a hud_draw_slot_models_scaled loops over the slot records at context +76, skips the slot whose index equals byte +35 of the context entry, and draws model 28882/28883/28886 (model_draw_index_unit after gfx_set_ctx_1) with the slot's matrix scaled by 1.1; called from match_players_frame_update
 0c08d21e match_players_frame_update per-frame player pass: refresh visibility of the 22 players ordered by kind, then the side role extras, the display extra and the team appearance
 0c08d5e4 hud_draw_projected_slot_models per slot (match_get_slot_state) gets the player position (player_get_pos_out), projects it with camera_project_point and draws screen-scaled models around it (240/320 centre constants, math_mod_int blink phases) via gfx_set_ctx_1; called by hud_draw_main (moderate: mechanics read from the code, purpose not verified)
@@ -1351,12 +1351,12 @@
 0c0a5b8e match_scene_6_title attract scene 6: the title sequence (1800 frames counting down)
 0c0a5e44 hud_place_panel_four_cells fills panel layer 4 with the panel cells then tail-calls the panel frame drawing
 0c0a5e50 hud_draw_score_row draw sprite 18760 centred on the banner row while bit 0x20 of the match state's +0x2C word is set
-0c0a5e9e match_substate_step_b button-step sub-state handler B (table kStepHandlersB, no frame limit)
+0c0a5e9e match_substate_step_no_frame_limit button-step sub-state handler B (table kStepHandlersB, no frame limit)
 0c0a5f90 match_scene_8_lineup attract scene 8: team line-up (slot placement, random team pair, asset load, countdown)
 0c0a6094 match_scene_9_start attract scene 9: recovers the save block, builds the results tables once, gives the scene 1500 frames
 0c0a60de match_scene_10_results attract scene 10: results timeline over 1500 frames with scheduled events and score banner
 0c0a6276 scene_match_step_dispatch game phase 3 (the match scene, runs match_dispatch_state; about 89k calls): jump through the handler table at 0C135190 by the phase step (+6)
-0c0a6592 match_substate_step_c button-step sub-state handler C (table kStepHandlersC, only while frame counter 0C29E19E <= 1885)
+0c0a6592 match_substate_step_until_frame_1885 button-step sub-state handler C (table kStepHandlersC, only while frame counter 0C29E19E <= 1885)
 0c0a6670 match_countdown_tick decrement state timer at +0x18; on expiry reset the state handler
 0c0a66f4 match_demo_match_start sub-state 1 of handler table 0C1351A8: recover the save block, clear 0C25B770, sound 455, reset frame counter 0C29E19E, advance the sub-state, one match frame, run the next handler, clear goal points
 0c0a67a4 match_demo_match_step sub-state 2 of handler table 0C1351A8: score row, match_dispatch_state, track 3 on frame 1; on 0C25B770 or 0C2DCEBC release assets, reset banners and slot records and set phase 2 with a 16-frame timer
@@ -1371,7 +1371,7 @@
 0c0a7f66 menu_jump_options_screen entry 8 of the menu scene sub-state table 0C1351C8: tail call to the options screen frame 0C11050E (menu_options_step)
 0c0a7f72 menu_jump_sound_options_screen entry 10 of the menu scene sub-state table 0C1351C8: tail call to the sound options screen frame 0C111A92 (stereo/mono, volumes)
 0c0a8336 scene_soft_reset_step_dispatch game phase 11 (soft reset: fade, then raise the reset request 0C1A0914): jump through the handler table at 0C135208 by the phase step (+6)
-0c0a83fa util_noop_0c0a83fa empty function (return)
+0c0a83fa match_step_dispatch_hook_noop empty hook called from the match scene and substate step dispatchers
 0c0a8430 match_begin_pressed_team_events starts the team event (begin_side_turn) for each side whose pressed flag (0C25B768 + 4*side) is 1
 0c0a8462 match_check_side_buttons clear each side's pressed flag (0C25B768) and set it, with sounds 282/283, when the side's pad confirm mask is pressed; 1 if any
 0c0a8500 match_enter_attract_scene enters attract scene 6 for 1800 frames in phase 1: resets the event block, places slots 2 and 3, releases asset groups, resets the HUD
@@ -1442,7 +1442,7 @@
 0c0ad6b0 util_clear_slot_table zero the slot table entries
 0c0ad772 ai_reset_slot_record resets a slot record: bytes +38/+39 of its three 44-byte sub-records to -2, then a list of fields to 0 or -1
 0c0ad7da util_clear_slot_table_jump 4-byte thunk that jumps to util_clear_slot_table
-0c0ad7de ai_reset_sub_records sets bytes +38/+39 of the three 44-byte sub-records to -2 and clears the words +160, +164, byte +288, word +320
+0c0ad7de ai_record_reset_entries sets bytes +38/+39 of the three 44-byte entries of an AI record to -2 and clears the words +160, +164, byte +288, word +320
 0c0ad808 ball_start_action_generic (record, player, mode): the generic ball action start: resets the slot record (ai_reset_slot_record), runs ball_action_setup_main, ball_action_heading, player_start_motion_row, ball_pass_scan, ball_clamp_heading_to_window / ball_entry_select_player_fallback while the entry's player byte +39 is -2, ball_entry_target_update, ball_entry_distance_action_swap and ball_boost_entry_speed
 0c0ad9c8 ball_entry_side_code returns a small side code: 3 when the world word +112 is 3; otherwise from the heading to the ball compared with windows 40958/57346 (arg 0) or from the byte +14 of the lower/higher-x of the two list players +116/+117; default 2; uses ball_heading helper 0c0b140c up to 7 times (moderate: mechanics read from the code, purpose not verified)
 0c0adf18 ai_action_list_gate builds the action candidate list (sub_0c0ae0ea) when modes, slot-2 area and facing arc allow; returns 1 if built
@@ -1478,7 +1478,7 @@
 0c0b1ccc player_reset_ball_after_take resets the ball bookkeeping after a player took it, voids the team pending slot and may realign the ball heading
 0c0b1d92 ball_classify_action action class 2/4/3/1/0 of the code from sub_0c0b1df8 (same arguments)
 0c0b1df8 player_action_code_from_angle eight-way action code of a direction angle for a team entry (sector rotated by 2, or 6 when the mirror byte is 0)
-0c0b1ede ball_classify_action_b coarser action class 1/2/0 of the code from sub_0c0b1df8
+0c0b1ede ball_classify_action_coarse coarser action class 1/2/0 of the code from sub_0c0b1df8
 0c0b1f12 player_is_valid_ball_target 1 when the player id is not excluded (907, 908, 191, 233), the ball entry kind is 8 and the angles are within 4095
 0c0b22a2 ball_clamp_heading_to_window (record, player): picks a window from the record's flags - 24575 when word +228 is set, else 16383 when +232 is set - and, with one, tail-jumps into the clamp at 0C0B21A2 that limits the angle word at record +148 around the player's reference heading (+660 of its +3328 record, snapped to 8192 steps); nothing when neither flag is set
 0c0b22e2 ball_entry_select_player_fallback fallback target choice of a ball action entry: one of seven ways by entry kind and profile (marked mate, nearest mate off the heading, hold, profile 105 reach, goal crossing, focus target along the heading, plain reach), most ending with player_polar_point_around_world_ref
@@ -1510,8 +1510,8 @@
 0c0b8206 player_pair_line_up lines up two players (player numbers): when either has flag 0x2000 (+24) only requests 0C139CF0/0C139D10 for their AI records; otherwise the one further along x leads: partner AI +500 = lead number, requests 0C139D10 (lead) / 0C139D30 (partner), lead faces (+-10 by side byte +14, -34), partner placed at -0.59 and -0.04 along the facing sine/cosine, both headings +44 set
 0c0b8372 player_answer_handover mode-16 handover answer: sends ball action request 5 to both owners before frame 540
 0c0b88f0 player_request_random_action rolls a random case and requests a ball action with its table address
-0c0b8b76 team_dispatch_side_routine_a (side): once per frame (latch 0C2E6768) tail-calls 0C0B8728 when the clock record +84 is clear, no hold is pending and the clock mode allows it, else 0C0B87F4 when both sides' option +14 bytes match, else 0C0B8484
-0c0b8c1a team_dispatch_side_routine_b (side): twin of team_dispatch_side_routine_a with latch 0C2E676C and fall-back 0C0B8A00
+0c0b8b76 team_dispatch_side_routine_latch_6768 (side): once per frame (latch 0C2E6768) tail-calls 0C0B8728 when the clock record +84 is clear, no hold is pending and the clock mode allows it, else 0C0B87F4 when both sides' option +14 bytes match, else 0C0B8484
+0c0b8c1a team_dispatch_side_routine_latch_676c (side): twin of team_dispatch_side_routine_latch_6768 with latch 0C2E676C and fall-back 0C0B8A00; reached from player_dispatch_by_mode
 0c0b8ca6 player_pair_distance_check rejects a player pair by floor distance against a limit chosen by the match kind byte
 0c0b96dc player_set_pending_action stores a pending action (code, point, argument) in the active player owner record and ORs its flags into the global word
 0c0b9752 ball_request_neighbours_action calls player_collect_team_neighbours for the neighbour list, then sets the action record with ball_set_action_request (offsets 3328 and 196)
@@ -1562,20 +1562,20 @@
 0c0bf3c8 match_phase_start first step of the phase: formats the number record, clears the state word, advances the step and runs its handler
 0c0bf41c match_call_action_code_1 tail call to 0x0C113202 with 1
 0c0bf422 match_play_phase_frame_step in-play per-frame step: ball out of play, golden goal and play situation checks (match_check_*), per-team counters (match_inc_team_counter, 0C2E65B4), referee timers 0C1930A0/A4, score situation, hud_clear_player_card, match_ring_launch, phase changes (match_set_phase_0c0bd8fa) and sounds (moderate: mechanics read from the code, purpose not verified)
-0c0bfaa4 match_mode_jump_sequence_a match phase 3 dispatcher: runs the step of handler window 0C13A0B8 (match sequence A), the golden-goal check and 0C0767FA
+0c0bfaa4 match_mode_jump_phase3 match phase 3 dispatcher: runs the step of handler window 0C13A0B8 (match sequence A), the golden-goal check and 0C0767FA
 0c0bfac0 match_sequence_a_start first step of match sequence A
 0c0bfb50 match_sequence_a_wait sequence A wait: on an event of type 18 sets the phase, focus flags (1, 50) and player card; timer end loads action slot 1
-0c0bfc0e match_mode_jump_sequence_b match phase 4 dispatcher: runs the step of handler window 0C13A0C0 (match sequence B), the golden-goal check and 0C0767FA
+0c0bfc0e match_mode_jump_phase4 match phase 4 dispatcher: runs the step of handler window 0C13A0C0 (match sequence B), the golden-goal check and 0C0767FA
 0c0bfc58 match_sequence_b_start first step of match sequence B
 0c0bfccc match_sequence_b_wait sequence B wait: on an event of type 12 sets the phase, focus flags (1, 80 or 40) and player card; timer end loads action slot 4
-0c0bfdce match_mode_jump_sequence_c match phase 5 dispatcher: runs the step of handler window 0C13A0C8 (match sequence C), the golden-goal check and 0C0767FA
+0c0bfdce match_mode_jump_phase5 match phase 5 dispatcher: runs the step of handler window 0C13A0C8 (match sequence C), the golden-goal check and 0C0767FA
 0c0bfdea match_sequence_c_start first step of match sequence C (counts statistic 3)
 0c0bfeb8 match_sequence_c_wait sequence C wait: on an event of type 10 sets the phase, focus record flags and player card; timer end loads a random action slot
-0c0c000a match_mode_jump_sequence_e match phase 6 dispatcher: runs the step of handler window 0C13A0D0 (match sequence E, pair decision), the golden-goal check and 0C0767FA
+0c0c000a match_mode_jump_phase6_pair_decision match phase 6 dispatcher: runs the step of handler window 0C13A0D0 (match sequence E, pair decision), the golden-goal check and 0C0767FA
 0c0c0026 match_sequence_e_start first step of match sequence E: bumps the side and player counters, adds the side score part and takes the step timer
 0c0c00d4 match_decision_draw_sprites (kind, frames since the decision, flag) from match_pair_decision_step: draws the decision's sprites (ids 17865, 17868, 19451..19454) at fixed screen positions with timings taken from the frame count (math_mod_int) (moderate: mechanics read from the code, purpose not verified)
 0c0c0432 match_pair_decision_step step 1 of window 0C13A0D0: counts down a decision (kind 1/2 at pair record +136) and books it per team and player when it ends
-0c0c06d4 match_mode_jump_sequence_d match phase 7 dispatcher: runs the step of handler window 0C13A0D8 (match sequence D), the golden-goal check and 0C0767FA
+0c0c06d4 match_mode_jump_phase7 match phase 7 dispatcher: runs the step of handler window 0C13A0D8 (match sequence D), the golden-goal check and 0C0767FA
 0c0c071c match_sequence_d_start first step of match sequence D (counts statistic 4, skips the mode refresh)
 0c0c07a8 match_sequence_d_wait wait step of the sequence at 0C13A0D8: waits for the active player's +1184 float to pass 14/10/18 by event, then phase 2 and focus code 7
 0c0c0a56 match_mode_jump_pre_kickoff match phase 10 dispatcher: runs the step of handler window 0C13A0E8 (clock and score display, sound queue, then phase 1 kick-off)
@@ -1645,23 +1645,23 @@
 0c0cc90e hud_table_draw_heading draw the table screen heading and its six column titles with either sprite entry point
 0c0cc98c hud_table_draw_row draw one row of the table screen through the six column drawers of 0C140CC4 or 0C140CDC
 0c0cc9ee hud_draw_indexed_label (x, y, index): three sprites at (x, y) - layer 5 with the id from the table 0C1930D8 (its x nudged by the s16 table 0C193100), layer 3 with the id from 0C193114, and sprite 20360 on layer 0
-0c0cca56 text_put_label_b place a label's sprites (layers 5, 3 and the frame on 0) through sub_0c12287c
+0c0cca56 text_clear_label clear a label's sprites (layers 5, 3 and the frame on 0) at a position through sprite_layer_free_at_position (sub_0c12287c)
 0c0cca9e text_put_char place a character sprite (letter table, '.' and '!') through sprite_layer_alloc
-0c0ccb08 text_put_char_b place a character sprite (plain font, '.' and '!') through sub_0c12287c
+0c0ccb08 text_clear_char clear a character sprite (plain font, . and !) at a position through sprite_layer_free_at_position (sub_0c12287c); counterpart of text_put_char
 0c0ccb44 hud_table_draw_label label column of the team table (first sprite entry point, table 0C140CC4): cell frame 20362/shadow 20388, the label of team row +7 (frames 0C1931A4) one column right with its sprite placed at pixel row 8*y+2, then the team name a character at a time through text_put_char
-0c0ccc38 hud_table_draw_label_b table screen column: label of the row's +7 byte and the row's three name characters (sub_0c12287c)
+0c0ccc38 hud_table_clear_label_column label column of the team table, second drawer table 0C140CDC: clears the sprites of the row +7 label and its three name characters (sprite_layer_free_at_position); counterpart of hud_table_draw_label
 0c0ccce6 text_put_digit place a digit sprite (sprite_layer_alloc)
-0c0ccd0c text_put_digit_b place a digit sprite (sub_0c12287c)
+0c0ccd0c text_clear_digit clear a digit sprite at a position through sprite_layer_free_at_position (sub_0c12287c); counterpart of text_put_digit
 0c0ccd54 hud_table_draw_digits table screen column: cell frame and the row's +5 byte as one or two digits (sprite_layer_alloc)
-0c0cce00 hud_table_draw_digits_b copy of hud_table_draw_digits using sub_0c12287c and text_put_digit_b
+0c0cce00 hud_table_clear_digits_column digit column of the team table, second drawer table 0C140CDC: clears the digit sprites of the row (sprite_layer_free_at_position via text_clear_digit); counterpart of hud_table_draw_digits
 0c0ccec8 text_put_number place a one- or two-digit number through sprite_layer_alloc
-0c0ccf8e text_put_number_b place a one- or two-digit number through sub_0c12287c
+0c0ccf8e text_clear_number clear a one- or two-digit number at a position through sprite_layer_free_at_position (sub_0c12287c); counterpart of text_put_number
 0c0cd06c hud_table_draw_numbers table screen column: cell frame, the row's +4 byte and +4 minus +5 as numbers (sprite_layer_alloc)
-0c0cd0ca hud_table_draw_numbers_b copy of hud_table_draw_numbers using sub_0c12287c and text_put_number_b
+0c0cd0ca hud_table_clear_numbers_column number column of the team table, second drawer table 0C140CDC: clears the number sprites of the row (text_clear_number); counterpart of hud_table_draw_numbers
 0c0cd128 hud_table_draw_icon table screen column: cell frame and the icon of the row's +6 byte (sprite_layer_alloc)
-0c0cd178 hud_table_draw_icon_b copy of hud_table_draw_icon using sub_0c12287c
+0c0cd178 hud_table_clear_icon_column icon column of the team table, second drawer table 0C140CDC: clears the cell and icon sprites through sprite_layer_free_at_position; counterpart of hud_table_draw_icon
 0c0cd1e4 hud_table_draw_bar table screen column: the bar frame of the row's +8 byte when 0..9 (sprite_layer_alloc)
-0c0cd21a hud_table_draw_bar_b identical copy of hud_table_draw_bar (also sprite_layer_alloc)
+0c0cd21a hud_table_clear_bar_column bar column of the team table, second drawer table 0C140CDC: places through sprite_layer_free_at_position, so it clears the sprite at the cell (same body as hud_table_draw_bar)
 0c0cd2c0 player_reset_slot_request resets the per-slot request word to 0 and clears two request table bytes
 0c0cd32c engine_clear_slot_word clears the per-slot word of the slot table
 0c0cd338 hud_team_row_rating rating of a side in one row (level 0..4) of the team statistics table 0C2E65BC: sum of five clamped terms from its own and the other side's entry bytes
@@ -1756,8 +1756,8 @@
 0c0dcdc4 model_draw_ground_shadow (player, layer, orientation): matrix = Translate(player x +1136, 0.04 - 0.005*layer, z +1144) * orientation (half-turned when its [6] > 0), stretched along X by 1.15/|sin(16384 - [0C2E4946])| (max 4); gfx_set_ctx_1(stretch / sin(16384 - [0C2E4944])); draws model 28858 (purpose moderate: a ground shadow by the evidence)
 0c0dcf24 model_draw_indexed_set6 for 6 entries (u16 tables 0C17BD20 / 0C17BD34): xform matrix at base+0x780 via sub_0c0293c0 and model_draw_index(id)
 0c0dcfa0 model_draw_indexed_set10 same as model_draw_indexed_set6 but 10 entries
-0c0dd6ac model_draw_players_a (player, r14 context): when the player flag 0x2000 is set draws the 16 part models of its model set (+20, 38 s16 models per set at +3332) on the bone matrices (+1920), optionally scaled per part (+1244/+1248/+1512), then parts 16-18 on the bones of 0C17B838 translated by the 0C17B840/0C17B9F0 offsets, then the marker routines sub_0c0dd01c / sub_0c0dd5a8 by the flags 0C285C2C/0C285C2B/0C2E48F8
-0c0ddacc model_draw_players_b (player, r14 context): the deferred player refresh used while the hide requests +3772/+3773 are set: 16 body parts of the first model row (+3332) except parts 11 and 14, parts 16-18 translated by the 0C17B840/0C17B9F0 offsets of set +17, four pose-table models on bones 11/14/20/21 (0C1932D8/0C1934A0 or the alternates), then the markers sub_0c0dd01c / sub_0c0dd5a8
+0c0dd6ac model_draw_players_full_set (player, r14 context): when the player flag 0x2000 is set draws the 16 part models of its model set (+20, 38 s16 models per set at +3332) on the bone matrices (+1920), optionally scaled per part (+1244/+1248/+1512), then parts 16-18 on the bones of 0C17B838 translated by the 0C17B840/0C17B9F0 offsets, then the marker routines sub_0c0dd01c / sub_0c0dd5a8 by the flags 0C285C2C/0C285C2B/0C2E48F8
+0c0ddacc model_draw_players_deferred_refresh (player, r14 context): the deferred player refresh used while the hide requests +3772/+3773 are set: 16 body parts of the first model row (+3332) except parts 11 and 14, parts 16-18 translated by the 0C17B840/0C17B9F0 offsets of set +17, four pose-table models on bones 11/14/20/21 (0C1932D8/0C1934A0 or the alternates), then the markers sub_0c0dd01c / sub_0c0dd5a8
 0c0de00a cam_set_view_offsets store 16-bit view offsets when param_4 is 0, else fill 4x12 float table
 0c0de188 player_resolve_target_position resolves the player's target index and stores the target position at +0x4D0..+0x4D8
 0c0de3b0 player_replay_action_target replay playback: for the side's named player slot, finds the recorded active action now or soon and, when it ends without a ball owner, stores that frame's ball position at owner+268 and returns target index 29 (else -2)
@@ -1771,13 +1771,13 @@
 0c0decd0 player_act_slot_submit_after_delay marked player 25; before state word +0xB8 reaches 240 walks to own position, else to the slot point of event list A; returns 7
 0c0ded7c ai_state6_or_chase_ball restarts the AI timer (+264 = 25); returns s8 +964 if player_try_switch_state(ai, 6) succeeds, else walks to the hold point (+892) or the ball position (refined in timer phase 7 within a quarter turn) and returns 6; its direction uses the caller's fr15 (an uninitialised variable)
 0c0deeb0 player_act_walk_to_ai_point_against walk to the AI-picked point measured against the other team's +776 player, with the index-0 selected action; mode by kind, phase and headings; returns the state
-0c0df114 player_act_timed_submit_d for the player number of list-A entry r5: timer gate, then moves the AI (mode 4) to its steering target with the side parameter of mode 2; returns 7
+0c0df114 player_act_timed_submit_list_a_steering for the player number of list-A entry r5: timer gate, then moves the AI (mode 4) to its steering target with the side parameter of mode 2; returns 7
 0c0df174 player_act_walk_if_mate_near walks to the point instead when the AI-marked nearest team-mate is within 3 units and better rated; returns 1 when it walked
-0c0df374 player_act_submit_b the same, then set the pending marker
-0c0df3c8 player_act_submit_c compute a target (mode 2) for the point at +0x58 of the context table +0x14
-0c0df410 player_act_submit_d compute a target (mode 2) for the point at +0x10 of the context table +0x18
+0c0df374 player_act_submit_slot_point_then_mark the same, then set the pending marker
+0c0df3c8 player_act_submit_ctx14_point58_then_mark compute a target (mode 2) for the point at +0x58 of the context table +0x14
+0c0df410 player_act_submit_ctx18_point10_then_mark compute a target (mode 2) for the point at +0x10 of the context table +0x18
 0c0df55c ai_random_side_step with a 1-in-60 chance (rand_float_abs * 60 < 1) moves the player's AI to x + (2 - 4 * rand) at the current z via player_move_to(ai, 2, ai_turn_heading(player, 0), 1); returns 7
-0c0df646 player_act_submit_target_b second copy of player_action_submit_target
+0c0df646 player_action_submit_target_for_replay second copy of player_action_submit_target (team stored point +0x2e8/+0x2ec, mode 1), called by player_replay_action_target and player_act_submit_record_point
 0c0df67a player_act_shadow_opponent action step: target a point beside the state's opponent (+176) by controller byte mod 3, or the own spot during some animations / clock phase 9; returns 7
 0c0df8a4 player_request_target_position submits a target-position request (mode 4 when both velocity components are within 9.15, else 1)
 0c0df9d0 player_act_submit_scaled submit the team scale times two record floats with mode 1
@@ -1815,8 +1815,8 @@
 0c0e3828 player_ai_mark_player_on_cycle AI marked-player word (+0x108): the given number while it holds the ball or in the staggered tick-cycle window, else 25
 0c0e3894 player_ai_mark_default_on_cycle writes 25 into the AI marked-player word (+0x108) in the window of a staggered tick cycle
 0c0e38d8 player_turn_delta_abs absolute heading difference (+0x254 vs +0x7c)
-0c0e3968 player_pair_check_a checks a player against an opponent (player, opponent) and returns 1 when the pair passes; uses math_polar_offset16, math_segment_intersection and player_role_check_0x11
-0c0e3d12 player_pair_check_b second pair check (player, opponent) returning 1 when it passes; uses math_lerp_frac16, math_polar_offset16 and math_segment_intersection
+0c0e3968 player_pair_check_polar_and_intersection checks a player against an opponent (player, opponent) and returns 1 when the pair passes; uses math_polar_offset16, math_segment_intersection and player_role_check_0x11
+0c0e3d12 player_pair_check_lerp_and_intersection second pair check (player, opponent) returning 1 when it passes; uses math_lerp_frac16, math_polar_offset16 and math_segment_intersection
 0c0e40d4 player_pick_preferred of two player numbers returns the preferred one (current holder, role check, hold count/distance, target word/distance)
 0c0e41d4 player_pick_pair_best which of two player indices to prefer: same/named player, role check, rank and distance for own-point records, else frames and distance to the picked target point with a map-cell bonus
 0c0e447e player_ai_pick_target_point picks the AI point (x, z, word, mode) of the frame once (+0x23D latch) and stores the distance and heading to it
@@ -1836,10 +1836,10 @@
 0c0e4f38 player_polar_point_extended point at radius along an angle from a base; pushed out to half the player distance / |cos| (max 105) when the turn between team point and player directions is under a quarter
 0c0e5058 ai_action_weight_adjust score adjustment for a record: 15 by default; when the table entry selected by the s16 at +68 exceeds 1.3 the result is 25 + 16 * trunc(entry / 2.084); otherwise, when the type byte +17 is 23 and ai_zone_limit_reached returns 0, it adds trunc(float argument / ai_action_weight result)
 0c0e50c4 player_is_turning_fast true when abs(+0x7c) > 0x3ffe
-0c0e511e player_list_has_a index of a player in event list A (0c2c034c, stride 0x14) when its team flag is 0, else -1
-0c0e5198 player_list_has_b index of a player in event list B (0c2c042c, stride 0x14) when its team flag is 1, else -1
-0c0e51ea player_list_scan_a first byte of the event list A entry of a player (team flag 0), else 0
-0c0e523e player_list_scan_b first byte of the event list B entry of a player (team flag 1), else 0
+0c0e511e player_list_a_index_of_player index of a player in event list A (0c2c034c, stride 0x14) when its team flag is 0, else -1
+0c0e5198 player_list_b_index_of_player index of a player in event list B (0c2c042c, stride 0x14) when its team flag is 1, else -1
+0c0e51ea player_list_a_first_byte first byte of the event list A entry of a player (team flag 0), else 0
+0c0e523e player_list_b_first_byte first byte of the event list B entry of a player (team flag 1), else 0
 0c0e52a4 player_get_field78_inactive return +0x78 when flag at +0xc0 is 0
 0c0e52c2 player_get_field78_active return +0x78 when flag at +0xc0 is 1
 0c0e52e4 player_bind_slot_record binds a team-side state record to a player by index and resets it
@@ -1859,8 +1859,8 @@
 0c0e6524 player_sample_field_zones store angles and distances to the team's stored points 3 and 2 at +0xf0, +0xf8, +0xf4, +0xfc
 0c0e65c4 player_update_facing_latch latch +0x84 into +0x70, stepping at most 0x1555 towards the +0x34 or +0xf4 heading under conditions
 0c0e66dc player_ai_tick per-frame AI tick of one AI record: latch, gate, mode routines, request updates, action state, role pose
-0c0e6856 player_refresh_slot_a call 0c0686f4 and, when it returns 1, 0c0bd030 storing the result byte in the record at +0xd00
-0c0e688e player_refresh_slot_b runs the frame update on the sub-record at +628 then tail-calls the refresh for the sub-record at +964
+0c0e6856 player_refresh_slot_ai_mode call 0c0686f4 and, when it returns 1, 0c0bd030 storing the result byte in the record at +0xd00
+0c0e688e player_refresh_slot_frame_update_pair runs the frame update on the sub-record at +628 then tail-calls the refresh for the sub-record at +964
 0c0e68e0 player_ai_update_role_pose runs sub_0c0e6b64 then sub_0c0e6d94 with the same sign-extended mode byte
 0c0e68fe player_update_pose_limit pose bookkeeping: sets flag +101 and the limit word +52 from the team pose row, may clear the context word at +284
 0c0e6a66 player_reset_move_state reset +0x3c, +0x38, +0x4c, +0x50 when 0x310 is 0
@@ -1869,7 +1869,7 @@
 0c0e6e88 player_zone_value_rel map_cell_lookup_value relative to +0x2c
 0c0e6e9e player_zone_pair_rel map_cell_lookup_pair relative to +0x2c
 0c0e6eb4 player_step_pose_state state step of a pose record (states 2, 3, 4) with its countdown (20, 30 or 50 frames)
-0c0e70fe player_update_role_mask_c role counter +44 (best +40) of a controller record counted by role mask bits and mode +32
+0c0e70fe player_update_role_mask_counter role counter +44 (best +40) of a controller record counted by role mask bits and mode +32
 0c0e718c player_ai_cancel_invalid_pass cancels the AI pass request (+0x1c/+0x20 = -1, +0x24/+0x30 = 0) when its count, the world state or the object type no longer allow it
 0c0e7248 ai_update_pass_state sets the AI state byte (+24, copy +825) to 0..4 from the requested pass kind (+28): clock-limit, busy and object-gate checks, two rule sets by team byte +192, kind 4 compares both players' distances to their intercept points (ai_track_intercept_point); a zero pass target (+36) clears it
 0c0e7532 player_ai_update_pass_wait per-frame pass wait: state 8 when the team input is over threshold, else checks and retargets the pass and syncs a state change
@@ -1896,7 +1896,7 @@
 0c0e8bf2 hud_draw_number_row draws a decimal number as digit sprites right to left (frame + digit), optionally zero-padded to a digit count, with a minus sprite (frame + 10) for negatives
 0c0e8da6 hud_draw_unit_row draws up to 3 unit sprites in a row on the HUD, left or right side, except in modes 14, 27 and 9
 0c0e8e74 hud_draw_team_panels draw three team panels via 0c122d4e
-0c0e9070 util_thunk_122cc0 thunk to 0c122cc0
+0c0e9070 sprite_layer_clear_flags_all_thunk jump stub to sprite_layer_clear_flags_all
 0c0e928c hud_draw_match_info match information panel: team panels, banner frame, title bar, both sides status sprites, score line, level-meter tag and each side count (0C2C0248) as icons or a number
 0c0e9556 hud_draw_side_row a side's row on the side panel: frame strip by slot state (or a fixed frame for the match record's +35 side), marks, the state label and a status sprite in one of three styles
 0c0e97ca hud_draw_side_rows the side rows of both sides (hud_draw_side_row, style 0): side 0 at the first y, side 1 at the second
@@ -1953,24 +1953,24 @@
 0c0ed614 anim_key_dispatch animation-key handler dispatch: the kind byte at the stack argument selects one of seven handler tables (0C199E5C..0C199F1C) and an owner selector byte (+160..+166, kind 0 used when that selector is 0); calls the selected player_anim_* / player_select_action_* handler with the other arguments
 0c0ed754 snd_object_update call 0x0c0ed614 with a small local record (byte 0 = 0, byte 4 = object byte +199) and write the record's byte 4 back to the object
 0c0ed786 player_anim_find_key current keyframe: first key of [[record+4]] advanced with player_anim_advance_keys over the count from sub_0c0688bc (mode 0)
-0c0ed7b2 player_anim_find_key_b second copy of player_anim_find_key
+0c0ed7b2 player_anim_find_key_for_contact second copy of player_anim_find_key, called from ball_contact_anim_for_point
 0c0ed83e player_anim_key_1 current key of the record second animation (entry 1, mode 1)
 0c0ed86a player_anim_key_2 current key of the record third animation (entry 2, mode 2) via sub_0c0688bc and player_anim_advance_keys
 0c0ed920 player_anim_ptr_action_7e animation keys of object 1 (table entry +0x10), two key records on for action 126
-0c0ed948 player_select_action_key_b returns the animation key of owner entry 3 advanced by the class of the current action
+0c0ed948 player_select_action_key_entry3 returns the animation key of owner entry 3 advanced by the class of the current action
 0c0edad0 player_action_set_87_88 sets action 88 for controller kinds 4/5/6 else 87 and returns the owner animation key (+60 for those actions)
 0c0edb22 player_action_set_87_pick_anim sets action 87 and picks a random key of the owner animation
-0c0edb7c player_anim_pick_random_a animation key moved one or two steps on by a random roll in the early match phase
-0c0edbe4 player_anim_pick_random_b first key of the first animation, or one of the next two at random when the AI counter +0x4c is above 60 and the gates allow
-0c0edc38 player_anim_pick_random_c copy of player_anim_pick_random_a (same body)
+0c0edb7c player_anim_pick_random_early_phase animation key moved one or two steps on by a random roll in the early match phase
+0c0edbe4 player_anim_pick_random_first_or_next_two first key of the first animation, or one of the next two at random when the AI counter +0x4c is above 60 and the gates allow
+0c0edc38 player_anim_pick_random_early_phase_second_entry same body as player_anim_pick_random_early_phase at a second address (reached through its own action table entry)
 0c0edc8c player_select_target_action_key chooses the action byte (+0xC7) from the interaction object (+0x44), mode, attach byte +117 and flags, then returns the owner's first animation key advanced by class x priority keys and stepped by player_anim_advance_keys
 0c0edfde player_choose_action_row chooses the action byte +0xC7 of a record for an event type and returns the 60-byte action table row (types 2,3 select 32,33; latched actions 9 and 77)
 0c0ee1e4 player_default_action the fallback action byte of a player: 33 or 2, decided by its AI record's move state (7, 6, 5) from target and tracked-point distances, headings and a track point
 0c0ee470 player_select_target_obj animation key for the player action code, 60 bytes per step from the shared animation table
-0c0ee58a player_anim_seek_a owner entry 4 key advanced by the key count scaled by the action class, then stepped on with player_anim_advance_keys
+0c0ee58a player_anim_seek_entry4_by_class owner entry 4 key advanced by the key count scaled by the action class, then stepped on with player_anim_advance_keys
 0c0ee6b2 player_anim_key_for_action animation key of the first team animation plus 60 bytes per action step (49, 50, 51, 82..85, 92, 96, 101, 125)
-0c0ee72a player_anim_seek_b current key of the record second animation (entry 1, mode 1), offset by one or two animations for AI actions 105/106
-0c0ee7a0 player_select_action_key_c chooses action 37 or 38 and returns the animation key of owner entry 2 advanced by the class of the action
+0c0ee72a player_anim_seek_entry1_mode1 current key of the record second animation (entry 1, mode 1), offset by one or two animations for AI actions 105/106
+0c0ee7a0 player_select_action_key_entry2_action_37_38 chooses action 37 or 38 and returns the animation key of owner entry 2 advanced by the class of the action
 0c0ee95a player_anim_seek_track advances the owner's track start key by (count/4) x stride(0C16DC1C) x 60 bytes, then player_anim_advance_keys; returns the key
 0c0ee9a8 player_anim_ptr_actions_52_55 return the animation pointer for action bytes 0x34..0x37 (+0x3C steps)
 0c0ee9dc player_anim_ptr_actions_57_61 return the animation pointer for action bytes 0x39..0x3D (+0x3C steps)
@@ -1981,27 +1981,27 @@
 0c0eed88 player_select_action_key chooses the player action byte (+0xC7) from its situation and returns the animation key advanced for that action class
 0c0ef030 player_anim_pick_state pick the player action byte (+0xc7) from the descriptor type (+0x12) and the match mode byte (+0xe4)
 0c0ef0ce player_anim_advance_keys step 0x3c-byte keyframe records while their time (ushort +4) is below the float at +0x4a0
-0c0ef106 misc_word_0c2cb0e0_clear store 0 at 0x0c2cb0e0
+0c0ef106 player_action_latch_word_clear store 0 at 0x0c2cb0e0, called when a player action choice falls back
 0c0ef118 slot_reset_state_flagged set state bytes (0,1,0) then slot_reset_state
 0c0ef126 slot_reset_state clear a slot record's state bytes and header fields, then slot_reset_ids
 0c0ef1d6 slot_reset_ids set id bytes +0xb..+0xf and friends to 0xfe and clear the arrays at +0x94/+0xc0/+0xec/+0x118
-0c0ef26a player_select_slot_a records team slot +8 (team record in +0) and resets the team slot markers +0x318/+0x31c
-0c0ef2a0 player_select_slot_b records team slot +9 (team record in +4) and resets the team slot markers +0x318/+0x31c
+0c0ef26a player_select_slot_team_0 records team slot +8 (team record in +0) and resets the team slot markers +0x318/+0x31c
+0c0ef2a0 player_select_slot_team_1 records team slot +9 (team record in +4) and resets the team slot markers +0x318/+0x31c
 0c0ef2c2 player_reset_and_pair_all sets the action flag, clears +76/position, marks both teams and runs the pairing routine for the player against each of the 22 listed players
 0c0ef36a player_set_action_start_points points of a player when a team action starts (action player, player): main point AI +464/+468 from the role (AI +17/+19) and the team formation row (+284) - the action team's named players +792/+796 fixed (0.3 * depth +76; 0.25 * +64 or 2.5 * +68), role tables 0C16DC5C/0C16DD7A (action team, entries 3/4/8/9 also set team +800/+804) or 0C16DCF8/0C16DD8E (others, minus player_clamp_offset), else player_table_byte_as_float, limited by the mode byte, pushed out to 9.55 * depth near the centre; second point +456/+460 by math_polar_offset16 along team +88 with a role radius
-0c0ef78c player_set_piece_setup_b second set-piece kind setup: state 2, kind 4 on a 40% roll else 1, spot on the touchline at the ball's x, angle toward the team target; places all players
+0c0ef78c player_set_piece_setup_second_kind second set-piece kind setup: state 2, kind 4 on a 40% roll else 1, spot on the touchline at the ball's x, angle toward the team target; places all players
 0c0ef95c player_place_for_action places one player for the action: other-side idle players are stepped, own-side slots are placed around the action centre at the action angle
 0c0efaca focus_choose_heading focus record (ctx+0x18): of eleven headings across its arc (+62/+64/+66) keeps at +60 the one whose point 9 units out passes closest to a listed player, then angle_abs_diff and aim point
 0c0efbf4 player_set_piece_setup first set-piece setup: kind 1 or 4 by team flag/30% roll, spot at the corner of a fixed rectangle, direction toward the team target, points for all players
 0c0efdf0 player_set_piece_points computes the target points of one player for the first set-piece kind
 0c0eff76 player_update_step_scales refreshes the four step scale floats of the team record from the slot speed and team scale tables
 0c0f00c8 set_piece_setup_corner (event): set-up of the set piece at the corner spot (+-51.8155, +-33.6578 on the ball's side): rolls choice bytes +70/+71/+72, aims at a point of the team's line, orders seven slots by table 0C16DFAA/0C16E005, sets every player's set-piece points and refreshes the teams
-0c0f0418 player_set_piece_points_b target points of one player for the second set-piece kind (second named player stands 8 units along a clamped angle)
+0c0f0418 player_set_piece_points_second_kind target points of one player for the second set-piece kind (second named player stands 8 units along a clamped angle)
 0c0f05a8 player_compute_motion_scales fills the four motion scale floats of the team record from table bytes and the object speed
 0c0f0760 player_calc_speed_scale limits group speed: minimum scaled AI speed +464 over a list, applied as a clamp to a second list
 0c0f07f0 team_set_heading_window sets a team-level record's heading window (+0x40/+0x42 relative to +0x3E) from directions to a radius-9 circle around x = 50.5 times the team direction or from the team's base angles, the centre direction in team mode 1 for kinds 3/4, ordered lower <= upper
-0c0f0aac util_set_fixed_pair_a store fixed-point pair 0xe38f / 0x1c71 into +0x42 and +0x40
-0c0f0aba util_set_fixed_pair_b store fixed-point pair 0xf556 / 0x0aaa into +0x42 and +0x40
+0c0f0aac util_set_fixed_pair_40_degrees store fixed-point pair 0xe38f / 0x1c71 (40 degrees) into +0x42 and +0x40
+0c0f0aba util_set_fixed_pair_15_degrees store fixed-point pair 0xf556 / 0x0aaa (15 degrees) into +0x42 and +0x40
 0c0f0ac8 player_set_ramp_dist sets the ramp angles +64/+66 to +/-7281 and adds a distance-dependent correction
 0c0f0b5e team_fit_heading_window widens a +-7281 window by the directions to the team players (+-910) and raises the record lower limit (+0x42) or lowers its upper one (+0x40) to it
 0c0f0c58 team_clear_slot_flags clear per-slot flags in the team tables (loop over 0x183 index bytes)
@@ -2043,9 +2043,9 @@
 0c0f5a9c shot_choose_aim sets the action record's lateral shot aim (+36): inside the post angularly farther from the keeper (random when close) plus a position-dependent spread
 0c0f5cba shot_adjust_aim adjusts a shot's lateral aim (+36): heading line meets the target x (or 68 x a post side), depth scaling, post aims by the facing turn or 0.95..1.1 scaling, the flagged z clamp, then the facing drift
 0c0f602e shot_post_aim lateral aim of a post-relative shot kind (post side x 3.318 plus a position offset, or fixed values) for the player's allowed pose cell, written to out; 0 when the cell is not allowed
-0c0f6358 player_kick_speed_a kick speed (+52) from the first rule set by object kind (27/28/50/54 quadratic curve, 61/62 by state, else base speed +128), at most 34.72
-0c0f67c8 player_kick_angle_b kick angle word +44 from the second rule set by the owner's skill +252, power and object kind/state
-0c0f6ef2 player_kick_term_c kick record float term +56 from the third rule set (curve row of the scaled power, then a third of the power/distance difference)
+0c0f6358 player_kick_speed_by_object_kind kick speed (+52) from the first rule set by object kind (27/28/50/54 quadratic curve, 61/62 by state, else base speed +128), at most 34.72
+0c0f67c8 player_kick_angle_by_skill_and_power kick angle word +44 from the second rule set by the owner's skill +252, power and object kind/state
+0c0f6ef2 player_kick_curve_term_by_power kick record float term +56 from the third rule set (curve row of the scaled power, then a third of the power/distance difference)
 0c0f72e8 player_kick_record_update stores the distance to the kick target (+64), updates speed for kinds 61/62/159, runs the three kick sub-updates and the spin term
 0c0f742c player_set_speed_by_distance sets the speed float +72 of a record from the distance to a point (50 up to 10, ramps, 90 beyond)
 0c0f755c player_update_timer_state per-frame update of a player's timer record: charge float, run flag and frame counter
@@ -2076,16 +2076,16 @@
 0c0f99da stadium_draw_object_models draws one stadium object's models (model_draw_index_unit) placed from the pose probe (player_probe_pose, matrix at +1920+1184) at x = -104.94 / 67.94 / 104.94 and plays sound 272 on a 48-count (math_mod_int, byte 0C2E45E2); called by stadium_frame_dispatch
 0c0f9eac stadium_draw_section_marker_lines sets the line states from the current matrix block (gfx_set_line_state_a/b with 64.0 and 0.01), draws the line list 0C199F78 (gfx_draw_line_list_mod) and model 28862; also reached from the stand/section drawers
 0c0f9f14 hud_show_msg_6514 show message 0x6514 when the flag 0x20 is set and 0x2855cc is clear
-0c0f9f68 stadium_draw_visible_sections_a per-frame: for each stadium section (model ids 25862..25897) tests visibility with camera_get_focal and stadium_section_visible, draws the models (model_draw_index_unit / saved_mtx) via stadium_draw_section_if_visible and stadium_draw_section_marker_lines, shows hud_show_msg_6514 and hud_marker_first/second_pair; called by stadium_frame_update
+0c0f9f68 stadium_draw_visible_sections_25862 per-frame: for each stadium section (model ids 25862..25897) tests visibility with camera_get_focal and stadium_section_visible, draws the models (model_draw_index_unit / saved_mtx) via stadium_draw_section_if_visible and stadium_draw_section_marker_lines, shows hud_show_msg_6514 and hud_marker_first/second_pair; called by stadium_frame_update
 0c0fa518 stadium_draw_section_kind0 stadium kind 0: draws one section's three objects (records of 0C2E42A8 from index (section*3)&0xFF, stride 44) lifted 0.2 and rotated by the +10 heading, model ids from table 0C16EF84 (model_draw_index_unit); called by stadium_frame_dispatch
 0c0fa5c2 stadium_draw_section_kind0_upper stadium kind 0, upper sections: the same three lifted (0.2) objects with model ids from table 0C16F3A4; called by stadium_frame_dispatch
 0c0fa66e hud_show_number_2d show a number of up to two digits (clamped to 99) via the text layer
 0c0fa70e hud_show_timer show the match timer text from the option table (0c093090) (330 bytes)
 0c0fa87a hud_update_scoreboard update the scoreboard (562 bytes): message 0x6503 and team score fields
 0c0fab10 hud_show_msg_63e5 show message 0x63e5 when the flag 0x20 is set and 0x2855cc is clear
-0c0fab4c stadium_draw_visible_sections_b like stadium_draw_visible_sections_a for the models 25610..25632: visibility with stadium_section_visible, draws the sections, board numbers (stadium_board_draw_numbers_a) and hud_marker_first/second_pair; called by stadium_frame_update
+0c0fab4c stadium_draw_visible_sections_25610 like stadium_draw_visible_sections_a for the models 25610..25632: visibility with stadium_section_visible, draws the sections, board numbers (stadium_board_draw_numbers_a) and hud_marker_first/second_pair; called by stadium_frame_update
 0c0fae80 stadium_draw_section_kind1 stadium kind 1: draws one section's three objects (records of 0C2E42A8, stride 44) at their positions rotated by the +10 heading, model ids from table 0C17075C; called by stadium_frame_dispatch
-0c0faf06 stadium_board_draw_numbers_a draws the stadium board numbers: model_draw_index_unit / saved_mtx for models 25540, 26621, 26633 plus hud_show_number_2d values (math_div_int, math_mod_int) from table 0C16EB74; called by stadium_draw_visible_sections_b
+0c0faf06 stadium_board_draw_numbers_models_25540 draws the stadium board numbers: model_draw_index_unit / saved_mtx for models 25540, 26621, 26633 plus hud_show_number_2d values (math_div_int, math_mod_int) from table 0C16EB74; called by stadium_draw_visible_sections_b
 0c0fafec hud_show_msg_64b3 show message 0x64b3 when the flag 0x20 is set and 0x2855cc is clear
 0c0fb028 stadium_draw_stand_sections stadium with three-layer 16-section stands: test each section against the camera heading and its bounding spheres (flags 0C2E4508), draw the models in view and the section-dependent extras
 0c0fb554 stadium_draw_section_kind2 stadium kind 2: draws one section's three objects at their positions and headings, model ids from table 0C1718CC; called by stadium_frame_dispatch
@@ -2095,7 +2095,7 @@
 0c0fb810 hud_show_msg_6449 show message 0x6449 when the flag 0x20 is set and 0x2855cc is clear
 0c0fb88c stadium_draw_section_row stadium with one row of 35 sections: test each against the camera heading and its bounding spheres (flags 0C2E4508) and draw the models in view, then the section-dependent extras
 0c0fba04 stadium_draw_section_kind3 stadium kind 3: draws one section's three objects lifted 0.4 and rotated by the +10 heading, model ids from table 0C172554; called by stadium_frame_dispatch
-0c0fbae0 stadium_board_draw_numbers_b draws models 25635/25636 and 26648/26654 with hud_show_number_2d depending on the mode (tables 0C16EC74, 0C16EBEC); called by stadium_draw_section_row
+0c0fbae0 stadium_board_draw_numbers_models_25635 draws models 25635/25636 and 26648/26654 with hud_show_number_2d depending on the mode (tables 0C16EC74, 0C16EBEC); called by stadium_draw_section_row
 0c0fbbae stadium_draw_kind_sections stadium laid out by the object's kind (4..12): per-kind section tests and models, model lists, board scroll and the kind's own routine (table 0C17AB00)
 0c0fbe14 hud_show_object_message draw the model of a stadium object chosen by its kind byte (s16 table 0C17AA6C from kind 4), preceded by overlay model 28847 unless the overlay condition holds or the kind is 12
 0c0fbe5e stadium_scroll_board_textures scrolls the texture coordinate of a stadium object's board quads by half a texture every 900 frames (180-frame ramp) and draws each group's model unless the object is kind 5
@@ -2110,7 +2110,7 @@
 0c0fd752 team_reset_counters marks the team active unless its slot byte +24 is 1, clears counters +912..+957, resets players' state and continues with team_reset_markers
 0c0fd7ce team_reset_markers sets team marker blocks (+192/+193, unset markers -2, float pair +696/+700), clears players' flags and continues with sub_0c0fdd30
 0c0fd91c team_update_ball_owner mark whether a player's team is not the +8 record's and make the team's ball owner or nearest member the active slot
-0c0fd994 player_handle_event_b handles a team event kind: reset or clear +296..+327 and set latch +285 with a random side flip
+0c0fd994 player_handle_team_event_latch handles a team event kind: reset or clear +296..+327 and set latch +285 with a random side flip
 0c0fdbd2 player_eligible_check toggles record +0x11d when unlocked and its controller entry is enabled, not kind 37, idle, and its capability mask meets context +0x44
 0c0fdc32 player_card_check starts ball_compute_pass_score for an idle record and stores the score at +285
 0c0fdc98 team_choose_formation unless +0x124 is 1: picks the formation (+0x11C) from the choice (+0x11D) by the option kind, copies the choice and tail-calls team_setup_formation
@@ -2171,7 +2171,7 @@
 0c102502 player_angle_within_limit matched value when the angle equals +0x60/+0x62, else 1 when the 16-bit distance to +0x50 is at least 16383
 0c10256c player_list_insert_unique insert a player index into the 0x378..0x390 slot list, reusing an empty (-2) entry
 0c1025b4 player_find_contact_slot finds the team-mate in contact with the record player (state 5 slots, collision radii)
-0c1028d8 match_reset_team_selection_a clears the first event queue, rolls player flags, resets the team's picks and selection words to -2
+0c1028d8 match_reset_team_selection_first_queue clears the first event queue, rolls player flags, resets the team's picks and selection words to -2
 0c102962 player_event_queue_clear reset the player event queue count (DAT_0c2c042c) to zero
 0c10296a player_event_queue_clamp clamp the player event queue count to its maximum of 10
 0c10297a player_event_queue_push append a 0x14-byte event (player index and state byte) to the player event queue and set the player's state byte (+0x78)
@@ -2187,7 +2187,7 @@
 0c10415c player_choose_partner the team member nearest to the player own partner point, skipping the player and (unless allowed by the point class and distances) the role players 1, 3 and 2
 0c104508 team_build_support_chain support chain of a player pair: leader by role class (tie: nearer step to the team point), then up to three links from the head formation row codes (direct slot, or the cheaper/dearer of a pair-block row by turn-weighted or z distance)
 0c104aee player_distance_to_target distance from the player's position (+0x470/+0x478) to a reference point from 0xc97b6, return sqrt if above threshold
-0c104c20 match_reset_team_selection_b clears the second event queue, rolls player flags, resets the team picks and selection words 0, 3..5, 12..13 to -2
+0c104c20 match_reset_team_selection_second_queue clears the second event queue, rolls player flags, resets the team picks and selection words 0, 3..5, 12..13 to -2
 0c104cb8 player_event_queue2_clear reset the second player event queue count (DAT_0c2c034c) to zero
 0c104cc0 player_event_queue2_clamp clamp the second player event queue count to 10
 0c104cd0 player_event_queue2_push append an event (player index, state byte) to the second player event queue and set the player's state byte
@@ -2208,7 +2208,7 @@
 0c1071f4 ai_pair_zone_check 0 when a pair is excluded (axis values, phase 2 flags, marked/target roles), 1 otherwise
 0c1073c8 hud_place_entry_label place an entry label sprite and sprite 21199 beside it on layer 0
 0c10742a hud_hide_side_markers clear the two marker rectangles of a side on sprite layer 0
-0c107486 hud_hide_side_markers_b clear the second pair of side marker rectangles on sprite layer 0
+0c107486 hud_hide_second_side_markers clear the second pair of side marker rectangles on sprite layer 0
 0c1074f2 hud_draw_name_tag name entry: draws a side's name tag sprites (portrait frames chosen through the state pair table, stretched first sprite, extra frames while entering)
 0c1076ee hud_draw_marker_by_slot hides the markers of a slot's side and allocates the marker sprite at the slot's row (25 for slot 0, else 46)
 0c107748 hud_reset_slot_4 resets HUD slot 4 (tail call to the slot reset)
@@ -2302,16 +2302,16 @@
 0c10df1c hud_draw_sprite_row draw up to five listed sprites left to right, 12 units apart (8 after the third)
 0c10dfa8 hud_draw_kind_sprite_21103 right-aligned label from x 576 (kind, y, value): kind 0 sprite 21104, 1 sprite 21103, 2 sprites 21037 (opaque) + 21104, 3 sprites 21103 + 21038 (opaque), other kinds the sprite id its caller left in r13; each placed left of the previous by its layout width * 8 (+8 between two) with hud_draw_sprite_scaled at scale 0.00199
 0c10e06e hud_draw_kind_sprite_21826 right-aligned label from x 576 (kind, y, value): kind 2 sprites 20021 (opaque) + 20093, kind 3 sprites 20092 + 20022 (opaque), other kinds the sprite id its caller left in r13; same placement as hud_draw_kind_sprite_21103
-0c10e144 hud_status_frame_enter 26-instruction stub: opens a 76-byte frame, stores r4, byte +30 = 6 when the +8 word of the r14+52 record is 6 else that word mod 7, float +60 = 80.0, then jumps into 0C10F58E (the body of the routine); calls no match helper
+0c10e144 hud_options_rows_draw options-menu rows: opens the 76-byte frame of the row loop (argument at +72, page = halfword +8 of the r14+52 menu record, 6 kept and others mod 7, at byte +30, 80.0 at +60) and jumps into the loop test 0C10F58E, which runs the row body 0C10E17E while the row index is below the page's count in 0C1A027C
 0c10fa20 menu_option_row_change changes one row (r5 = row index, jump chain 0..) of an option page: value limit from table 0C1A0660 by mode (6 or mode mod 7), pad button check input_button_4_free, writes the settings bytes (0C2DB4A0.. 0C2DB4CB), mode helpers match_mode_setting_a/c and match_phase_stat_code, plays sound 293 on a change
 0c110218 menu_options_step options menu frame: left/right change the cursor row setting in the saved block 0C2DB4B4 (+19 mod 4, +21 bit 5, +18 mod 3, +0 mod 5 swapping asset group 46 entry); button 4 on row 4 returns 1
 0c110e3c save_init_slot_entry writes the default eight-byte button assignment of a port then tail-calls the port block copy
 0c1117f2 save_update_record rebuilds a port's mask entry from its saved assignment and reports it to the mask handler
 0c112874 save_pack_settings_record packs the settings record bytes at 0C2DB4B4 (+19, +22, +23, +26, ... masks 3/63) into 2/6-bit fields of the save data block at 0C2DBD9C with bfslu/bfswu; callers include game_init_devices and the VMU save flow
 0c112ca6 save_unpack_settings_record reads the bit fields of the save data block 0C2DBD9C with math_bitfield_extract_u32, reduces each with math_mod_int to its range and stores it into the settings record 0C2DB4B4, then refreshes the controller port masks twice with save_update_record
-0c1130ee match_mode_setting_a statistics-block setting for the current match mode (fixed per mode, else column 3 of the mode row)
+0c1130ee match_mode_setting_column3 statistics-block setting for the current match mode (fixed per mode, else column 3 of the mode row)
 0c113164 match_phase_stat_code byte of the statistics block chosen by the match phase (phases 7, 8, 12, 4 or phase mod 6)
-0c1131ae match_mode_setting_c statistics-block setting for the current match mode (fixed per mode, else column 2 of the mode row)
+0c1131ae match_mode_setting_column2 statistics-block setting for the current match mode (fixed per mode, else column 2 of the mode row)
 0c113202 player_mode_allowed_bits option bits allowed by the match mode (match record s16 +8), from the mask bytes of the settings record 0C2DB4B4
 0c1133cc hud_draw_setting_panel_frame draws the setting panel frame every frame: fading backdrop, bordered panel, cursor, arrows, footer, rows
 0c11368c hud_setting_panel_input pad handling of the three-level setting with an on/off switch at 0C2D8198+0x118; 0 while both held buttons are down
@@ -2367,15 +2367,15 @@
 0c115f88 snd_cue_cmd_12 clear cue timer, sound_command 0x7000000c with the argument
 0c115f9a snd_cmd_reset_main reset sound state, send global 0x10A4 and command 0x70000000
 0c115fe4 snd_play_track reset the cues, then for a track below 517 load its sound bank and send the switch sequence (commands 0x70000004/-64, 0x70000001, table entry 0C1A17B0, 0x70000004/0)
-0c11603e snd_play_se_a play sound effect via command 0x70000002 with DAT_0C2DB4E2
-0c116052 snd_play_se_b play sound effect via command 0x70000003 with DAT_0C2DB4E3
+0c11603e snd_play_se_command_2 play sound effect via command 0x70000002 with DAT_0C2DB4E2
+0c116052 snd_play_se_command_3 play sound effect via command 0x70000003 with DAT_0C2DB4E3
 0c116066 snd_play_track_global snd_cue_reset_7, then for a track below 517 sends its table entry (0C1A17B0, index id - 2) through snd_send_global, snd_send_global_10a4(0, 15) and sound_command(0x70000001, byte 0C2DB4E1)
-0c1160d4 hud_release_slot_a release HUD banner slot 0C2D8228 (pool clear and asset free)
-0c116100 hud_release_slots_b release HUD banner slots 0C2D822C and 0C2D8230
-0c11614c hud_release_slots_c free HUD asset slots 0C2D8248 and 0C2D824C
-0c116178 hud_release_slots_d release HUD banner slots 0C2D8234 and 0C2D8238
-0c1161e4 hud_banner_load_a load HUD banner for index param from tables 0C17F7A4 and 0C17F8A8
-0c11624a hud_banner_load_b load HUD banner into slot 0C2D822C from tables 0C17FB00/FA60
+0c1160d4 hud_release_banner_slot_0x90 release HUD banner slot 0C2D8228 (pool clear and asset free)
+0c116100 hud_release_banner_slots_0x94_0x98 release HUD banner slots 0C2D822C and 0C2D8230
+0c11614c hud_free_asset_entries_0xb0_0xb4 free HUD asset slots 0C2D8248 and 0C2D824C
+0c116178 hud_release_banner_slots_0x9c_0xa0 release HUD banner slots 0C2D8234 and 0C2D8238
+0c1161e4 hud_banner_load_slot_0x90 load HUD banner for index param into slot +0x90 of the asset block 0C2D8198 (releases it first) from tables 0C17F7A4 and 0C17F8A8
+0c11624a hud_banner_load_slots_0x94_0x98 load HUD banner into slots +0x94 and +0x98 of the asset block 0C2D8198 (0C2D822C is slot +0x94) from tables 0C17FB00/FA60
 0c116620 hud_banner_load_pair load two HUD banner slots (0C2D8248/824C) from table 0C17F9C0
 0c116684 slot_table_clear_range clear slot table entries for a block of count entries
 0c1166b8 hud_load_assets loads and binds the HUD's asset blocks (assets 447..452, 592..595, 338) against the data word +208 of 0C2D8198 and fills their slot-table ranges
@@ -2383,24 +2383,24 @@
 0c1168e8 hud_load_banner_set load the banners of a byte record (+0 banner, +2..+6 codes; side code 38/39 by the match record +35 while state +8 is set or mode 8) through banner_load_a/b/pair and 0C116354
 0c11696c hud_banner_release_all release all HUD banner slots
 0c116aa2 slot_table_release release slot table block at DAT_0C1A18E8 and free its entries
-0c116b84 util_noop_0c116b84 empty stub
-0c116b94 util_noop_0c116b94 empty stub
-0c116b9c util_noop_0c116b9c empty stub, called on goal-net update path
-0c116ba4 util_noop_0c116ba4 empty stub
-0c116ba8 util_noop_0c116ba8 empty stub
-0c116bb0 util_noop_0c116bb0 empty stub
-0c116bb4 util_noop_0c116bb4 empty stub
-0c116bb8 util_noop_0c116bb8 empty stub
-0c116bbc util_noop_0c116bbc empty stub
-0c116bc0 util_noop_0c116bc0 empty stub
-0c116bcc util_noop_0c116bcc empty stub
-0c116bd4 util_noop_0c116bd4 empty stub
-0c116be4 util_noop_0c116be4 empty stub
-0c116bf0 util_noop_0c116bf0 empty stub
-0c116c28 util_noop_0c116c28 empty stub
-0c116c40 util_noop_0c116c40 empty stub
-0c116c44 util_noop_0c116c44 empty stub
-0c116c5c util_noop_0c116c5c empty stub, called from many per-frame paths
+0c116b84 match_event_track_hook_noop empty stub called from match_begin_event_track
+0c116b94 match_scene_setup_players_hook_a_noop empty stub called from match_scene_setup_teams_players (first of two)
+0c116b9c goal_net_update_hook_a_noop empty stub called on the goal_net_update path
+0c116ba4 effect_record_reset_before_hook_noop empty stub called at the start of effect_record_reset
+0c116ba8 effect_record_reset_after_hook_noop empty stub called at the end of effect_record_reset
+0c116bb0 match_scene_step_hook_noop empty stub called with a flag address from the mode substate and match scene step functions
+0c116bb4 mode_reset_to_phase_0_hook_a_noop empty stub called from mode_reset_to_phase_0 (first of two)
+0c116bb8 match_setup_hook_noop empty stub called from match_setup
+0c116bbc mode_reset_to_phase_0_hook_b_noop empty stub called from mode_reset_to_phase_0 (second of two)
+0c116bc0 match_slot_role_hook_noop empty stub called from slot transitions, slot role updates and mode_set_entry_state
+0c116bcc mode_entry_state_before_hook_noop empty stub called from mode_set_entry_state before the state is applied
+0c116bd4 match_scene_setup_players_hook_b_noop empty stub called from match_scene_setup_teams_players (second of two)
+0c116be4 hud_panel_slots_hook_noop empty stub called from the HUD panel meter, slide and reset functions with five arguments
+0c116bf0 hud_panel_slot_hook_noop empty stub called from hud_panel_start per slot
+0c116c28 hud_team_score_digits_hook_noop empty stub called from hud_draw_team_scores with the digit arguments
+0c116c40 match_countdown_tick_hook_noop empty stub called from match_countdown_tick
+0c116c44 scene_fade_hook_noop empty stub called with three arguments from the scene and mode substate steps
+0c116c5c goal_net_update_hook_b_noop empty stub called on the goal_net_update path with the net field address
 0c116c64 effect_reset_color reset color/fade state block at DAT_0C35DECC to 0xFF/0
 0c116c8e vibration_find_unit finds the vibration unit of controller port 0/1: the first of its two maple sub-units (table 0C17FBD0) that vibration_unit_present accepts is recorded at 0C35DECC + port; 1 when found
 0c116cfe vibration_frame_step per-frame controller vibration: for each port, the side its vibration unit follows (effect_assign_slot), the followed player motion and joint-pair contacts (or the phase 9 countdown) choose one of six effects whose power and frequency go to the unit through 0C02418A
@@ -2414,7 +2414,7 @@
 0c11d764 vmu_get_slot_status compute a slot status code into *out (5 absent, 4 error, 3/2 insufficient free blocks, 0 ok) and store slot id at out+1
 0c11d830 vmu_count_present counts the slots that pass the guarded check and records the worst outcome
 0c11d912 vmu_update_present_bits refreshes the per-slot status bytes and present mask for the eight slots
-0c11d996 vmu_update_flags_b updates the per-slot flag bits from the guarded file check
+0c11d996 vmu_mark_config_file_slots for each of the eight card slots: sets its bit in 0C349E30 when the card answers and the guarded check of VS2_DATA_CNF (0C17FD78) returns 0, clears it otherwise; re-tests a slot while its record is not filled yet
 0c11dd38 save_checksum_compute compute 16-bit checksum of 0x88C-word block at DAT_0C2DBD9C into DAT_0C2DCEB4
 0c11dd78 save_checksum_verify verify checksum of save block at DAT_0C2DBD9C
 0c11dd9e save_check_valid verify save checksum and DAT_0C349F2C flag
@@ -2437,8 +2437,8 @@
 0c12249c gd_map_error_code map the drive status (combined_drive_status) to drive error code 0, 9 or 26 and store it at 0C1AA84C
 0c1224de gd_get_error_code returns last GD-ROM error code (DAT_0C1AA84C)
 0c1224e4 gd_error_to_status translate the last GD error code (0x0c1aa84c) to the status pair at 0x0c362304: codes 9/26 give (0,-4), others (0,0)
-0c122514 engine_word_0c362304_get return the word at 0x0c362304
-0c12251a engine_word_0c362308_get return the word at 0x0c362308
+0c122514 gd_status_first_word_get return the first word of the GD status pair at 0x0c362304
+0c12251a gd_status_second_word_get return the second word of the GD status pair at 0x0c362308
 0c122530 sprite_layer_init init sprite layer table: base (param 2) and count (param 1) at 0C362324/0C362310
 0c12253a sprite_layer_get_field0 return word +0 of the 12-byte sprite layer entry for index
 0c12254c sprite_layer_get_field4 return entry field +4 for index
@@ -2462,9 +2462,9 @@
 0c122ed0 sprite_layer_set_handler store a handler word at +20 of the layer record when non-zero and pass it to 0c026130
 0c122f0a sprite_layer_clear_flag4 clear flag bit 4 for entry
 0c122f5c engine_asset_area_start_for start of a block placed below the end of the load area, aligned down to 2048
-0c1230da engine_word_0c1aa854_get return the word at 0x0c1aa854
-0c1230e0 engine_word_0c1aa854_set store the argument at 0x0c1aa854
-0c1230e6 engine_word_0c1aa850_set store the argument at 0x0c1aa850
+0c1230da asset_wait_mode_get return the asset_load wait mode word at 0x0c1aa854
+0c1230e0 asset_wait_mode_set store the asset_load wait mode word at 0x0c1aa854 (-2 for plain waits)
+0c1230e6 asset_loading_anim_sprite_set store the default loading animation sprite word at 0x0c1aa850
 0c1230ec asset_wait_with_loading_anim waits for an asset read: until file_get_status is no longer 2, draws a 16-frame loading animation sprite (sprite = mode, or the word at 0C1AA850) over its full copy each frame; plain gdFsWaitCompleteReq for mode -2
 0c1232c0 maple_tables_reset_masked with interrupts masked (SR.IMASK = 14): stores its argument at 0C3623D8 and calls maple_reset_tables(0, 0C285CC0, 0C291CE0) (the two buffers 32-byte aligned), then sets IMASK to 0
 0c1232f2 maple_refresh_port_summaries rebuilds the four port summary records from the controller slot capability words
@@ -2505,22 +2505,22 @@
 0c125202 snd_set_ring_base set sound ring base DAT_0C3624E0
 0c1259a0 gfx_flush_and_finish call gfx_flush_frame, then tail-call the frame finisher 0x0c03213e
 # --- jump stubs (18) ---
-0c020786 thunk_to_sub_0c021d74 jump stub to sub_0c021d74 (0c021d74)
-0c0229fa thunk_to_sub_0c032bf0 jump stub to sub_0c032bf0 (0c032bf0)
-0c022a00 thunk_to_sub_0c032c08 jump stub to sub_0c032c08 (0c032c08)
-0c022a12 thunk_to_sub_0c033222 jump stub to sub_0c033222 (0c033222)
-0c022abc thunk_to_sub_0c03551a jump stub to sub_0c03551a (0c03551a)
+0c020786 gd_fs_init_thunk jump stub to the file system start that selects the default device object and calls its +12 method
+0c0229fa vmu_slot_hook_set_all_thunk jump stub to the loop that stores a callback in field +116 of all 8 slot records
+0c022a00 vmu_slot_second_hook_set_all_thunk jump stub to vmu_slot_second_hook_set_all
+0c022a12 vmu_slot_responds_thunk jump stub to the check that a slot's port can start and its record byte +8 is set
+0c022abc vmu_slot_check_ready_thunk jump stub to vmu_slot_check_ready
 0c024120 vibration_unit_present_stub jump stub to vibration_unit_present (0C036F2C)
-0c02bd70 thunk_to_sub_0c04f71c jump stub to sub_0c04f71c (0c04f71c)
-0c0303e4 thunk_to_sub_0c0303f0 jump stub to sub_0c0303f0 (0c0303f0)
-0c03111e thunk_to_sub_0c03d8d0 jump stub to sub_0c03d8d0 (0c03d8d0)
-0c0313ce thunk_to_sub_0c03d8f4 jump stub to sub_0c03d8f4 (0c03d8f4)
-0c0313d4 thunk_to_sub_0c03d904 jump stub to sub_0c03d904 (0c03d904)
-0c0328aa thunk_to_sub_0c03f312 jump stub to sub_0c03f312 (0c03f312)
-0c092fcc thunk_to_sub_0c093c18 jump stub to sub_0c093c18 (0c093c18)
-0c09ca0c thunk_to_sub_0c09cb68 jump stub to sub_0c09cb68 (0c09cb68)
-0c09cae0 thunk_to_sub_0c09cb68_0c09cae0 jump stub to sub_0c09cb68 (0c09cb68)
-0c0db1c0 thunk_to_sub_0c0dbbba jump stub to sub_0c0dbbba (0c0dbbba)
+0c02bd70 pvr_set_reg_0x74_sign_thunk jump stub to pvr_set_reg_0x74_sign
+0c0303e4 str_equal_checked_first compare two NUL-terminated strings, testing the first string's byte before each comparison; return 1 if equal (entry jumps into the loop at 0c0303f0)
+0c03111e maple_device_entry_word32_equals_thunk jump stub to the check that word +32 of the device entry equals an argument
+0c0313ce maple_device_entry_byte12_get_thunk jump stub to the getter of byte +12 of a Maple device entry
+0c0313d4 maple_device_entry_check_thunk jump stub to a device entry lookup that always returns 1
+0c0328aa task_global_manager_tick_thunk jump stub to task_manager_tick on the global task manager
+0c092fcc hud_display_state_step_thunk jump stub to hud_display_state_step
+0c09ca0c player_init_state_record_thunk jump stub to player_init_state_record
+0c09cae0 player_init_state_record_thunk_b second jump stub to player_init_state_record
+0c0db1c0 player_check_slot_thunk jump stub to player_check_slot
 0c0dbbb6 player_act_walk_to_ai_point_thunk jump stub to player_act_walk_to_ai_point (0c0dbc1e)
 0c0e137a team_reset_player_tables for the 22 player records of the current object (r14 +196): set two 22-entry float tables (+1248 triples, +1512) to 1.0, run text_format_expand(0/1), set +1244 = 99
 
@@ -2543,7 +2543,7 @@
 0c0845e0 match_release_assets clears every sprite layer's flags, releases asset group 10 and the group listed for 0C2DCEB8, then resets the banners
 0c084602 competition_store_player_bytes copies the outfield players' byte +14 into the ten-byte team rows of the session, group or knockout record of the match mode
 0c084a00 competition_start_match re-initialises both slot records, clears match record +11 and the listed flags, then continues in sub_0c0855fa
-0c084a3c competition_start_match_b identical twin of competition_start_match
+0c084a3c competition_start_match_twin identical twin of competition_start_match (second entry address, reached through a function pointer in the scene handler)
 0c08c0e2 hud_draw_framed_box a frame of width cells at a unit position (pieces 18845/18846/18844 or 18842/18843/18841) with an optional content sprite
 0c08c302 hud_draw_cell_number a number capped at 99 as one or two digit sprites (0C192BC4) centred on a grid cell
 0c08c3c4 hud_draw_signed_number a number with its sign sprite (18964/18954), magnitude capped at 99, at a unit position
@@ -2599,7 +2599,7 @@
 0c11697e hud_load_fixed_entry loads the HUD asset slot +128 (assets 405/406) and inserts its 26611 slot-table entries
 0c1169e0 hud_release_fixed_entry releases the HUD asset slot +128 and its slot-table entries
 0c11a9b8 hud_draw_list_header the memory-card list's header row: five backdrops and five labels
-0c116c30 util_noop_0c116c30 empty function: returns at once
+0c116c30 pk_shootout_result_hook_noop empty stub called from pk_shootout_result_step
 0c11ae5a vmu_screen_draw_prompt memory card screen: button prompt sprites (two selectors), pulsing alpha, bottom sprite row
 0c11cf4e vmu_screen_draw_list memory card screen: card list with cursor input, scroll arrows, row calls and bottom sprite row
 0c120350 vmu_screen_frame memory card screen entry: first frame sets up sprites/assets, later frames run the screen update 0c11eeec
@@ -2693,3 +2693,7 @@
 0c087e2c competition_start_round_match starts a knockout-round match from the round's two pairs (competition_read_slot_pairs) and copies both teams' 10-byte player rows from the record's +80 table, sides swapped by byte +5
 0c086dbc bracket_screen_draw draws the knockout bracket screen at the shown position: round title, plain lines, lit winners' paths (dimmed but the champion's once decided), and per cell a team label with name, pulsing frame for the shown match, backing bar and marker
 0c11eeec vmu_file_screen_step memory card screen that saves or loads one part of VS2_DATA_CNF (operation <=2 settings, 3..7 replay, >=8 record): one frame, phase byte 0C349F24
+0c11da0e vmu_mark_usable_slots (mode, blocks needed) for the card screens (3 save, 4 load): for each of the eight slots copies the record status byte (+58) to 0C349F0E and sets the slot's bit in 0C349F26 when save_entry_scan finds game files on it, or in mode 3 when its free blocks (+58 halfword) cover the need; clears it for absent cards; re-tests a slot while its record is not filled yet
+0c032bf0 vmu_slot_hook_set_all store the callback (r4) in field +116 of all 8 slot records (0C1B2550, 128 bytes each)
+0c032c08 vmu_slot_second_hook_set_all store the callback (r4) in field +120 of all 8 slot records (0C1B2550, 128 bytes each)
+0c0303f0 str_equal_checked_first_loop_entry str_equal_checked_first entered at its loop test (a separate entry the recompiler found)

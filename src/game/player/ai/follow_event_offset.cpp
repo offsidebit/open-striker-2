@@ -36,9 +36,7 @@ constexpr uint32_t kShiftedX = 8, kShiftedZ = 12;     // the player's point shif
 constexpr uint32_t kFinalX = 16, kFinalZ = 20;        // the event point of the chosen index
 
 // Squared distance of two points, summed as the original's dot product (the first point minus the second).
-float distance_squared(float ax, float az, float bx, float bz) {
-    return planar_length_squared(ax - bx, az - bz);
-}
+float distance_squared(float ax, float az, float bx, float bz) { return planar_length_squared(ax - bx, az - bz); }
 
 }  // namespace
 
@@ -64,8 +62,8 @@ int32_t follow_event_offset_try(uint32_t step, ContextPointer context) {
         while (current > kMatchSquared && !(current > previous) && index < end) {
             const int32_t looked = index++;
             previous = current;
-            call_game<void>(kEventPoint, load<uint32_t>(context.address + kContextTrack),
-                            static_cast<uint32_t>(looked), frame[kEventX], frame[kEventZ]);
+            call_game<void>(kEventPoint, load<uint32_t>(context.address + kContextTrack), static_cast<uint32_t>(looked),
+                            frame[kEventX], frame[kEventZ]);
             current = distance_squared(load<float>(frame[kShiftedX]), load<float>(frame[kShiftedZ]),
                                        load<float>(frame[kEventX]), load<float>(frame[kEventZ]));
         }

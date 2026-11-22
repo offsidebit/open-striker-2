@@ -38,7 +38,7 @@ constexpr uint32_t kDrawSpriteAt = 0x0C09C6FC;           // hud_alloc_blend_spri
 constexpr uint32_t kCellBlinkTest = 0x0C09C1F0;          // hud_cell_blink_on(): 1 or 0
 
 // Word added to the y coordinate of every HUD row (read through its getter
-// engine_word_0c362308_get in the original, a plain load).
+// gd_status_second_word_get in the original, a plain load).
 constexpr uint32_t kScreenOriginY = 0x0C362308;
 
 // Match state fields (MatchContext::match_state()).
@@ -108,8 +108,8 @@ void hide_slot_rect(uint32_t /*unused*/, uint32_t slotArgument, uint32_t layerAr
 
     const uint32_t x0 = slot * kRowWidth + kRowX;
     const uint32_t y0 = load<uint32_t>(kScreenOriginY) + kRowY;
-    const uint32_t x1 = x0 + load<uint8_t>(kLayoutEntry + kEntryWidth) + load<uint8_t>(kExtraWidthA) +
-                        load<uint8_t>(kExtraWidthB);
+    const uint32_t x1 =
+        x0 + load<uint8_t>(kLayoutEntry + kEntryWidth) + load<uint8_t>(kExtraWidthA) + load<uint8_t>(kExtraWidthB);
     const uint32_t y1 = 2 * load<uint8_t>(kLayoutEntry + kEntryHalfHeight) + y0 + kRowExtraHeight;
 
     // Five saved registers and two locals; each call pushes y1 as its fifth
@@ -189,11 +189,16 @@ void draw_player_info(ContextPointer context, uint32_t panel) {
 
         if (load<int8_t>(kHudSwitch) != 0) {
             switch (substate(context)) {
-            case 14: case 16: case 17: case 1: case 11: case 0: case 19: case 6: case 10:
-                break;
-            default:
-                call_game(kDrawSlotGauge, context);
-                break;
+                case 14:
+                case 16:
+                case 17:
+                case 1:
+                case 11:
+                case 0:
+                case 19:
+                case 6:
+                case 10: break;
+                default: call_game(kDrawSlotGauge, context); break;
             }
             const int16_t sub = substate(context);
             const bool skip = sub == 9 || sub == 16 || sub == 17 || sub == 14 || sub == 19;
@@ -235,23 +240,27 @@ void draw_side_panels(ContextPointer context, uint32_t panel) {
     for (int32_t side = 0; side < kSides; ++side) {
         uint32_t drawer;
         switch (substate(context)) {
-        case 17: case 9: case 15: case 13: case 12: case 18: case 16: case 19: case 27: case 14:
-            continue;
-        case 1:
-            drawer = (load<int32_t>(team(context, 0) + kTeamFlag292) == 1 ||
-                      load<int32_t>(team(context, 1) + kTeamFlag292) == 1)
-                         ? kDrawPlayerSlot
-                         : kDrawPlayerStatus;
-            break;
-        case 0:
-            drawer = kDrawPlayerStatus;
-            break;
-        case 2:
-            drawer = load<int32_t>(panel + kPanelValue) > kPanelValueLimit ? kDrawMarkerFlags : kDrawPlayerSlot;
-            break;
-        default:
-            drawer = kDrawPlayerSlot;
-            break;
+            case 17:
+            case 9:
+            case 15:
+            case 13:
+            case 12:
+            case 18:
+            case 16:
+            case 19:
+            case 27:
+            case 14: continue;
+            case 1:
+                drawer = (load<int32_t>(team(context, 0) + kTeamFlag292) == 1 ||
+                          load<int32_t>(team(context, 1) + kTeamFlag292) == 1)
+                             ? kDrawPlayerSlot
+                             : kDrawPlayerStatus;
+                break;
+            case 0: drawer = kDrawPlayerStatus; break;
+            case 2:
+                drawer = load<int32_t>(panel + kPanelValue) > kPanelValueLimit ? kDrawMarkerFlags : kDrawPlayerSlot;
+                break;
+            default: drawer = kDrawPlayerSlot; break;
         }
         call_game(drawer, context, panel, static_cast<uint32_t>(side), kind);
     }

@@ -36,8 +36,9 @@ int32_t player_classify_contact(uint32_t player, ContextPointer context) {
     const float kSpeedBoundary = float_from_bits(0x40723D70);  // 3.785
     const GuestFrame frame(kFrameBytes);
     const uint32_t team = load<uint32_t>(player + kPlayerTeamRecord);
-    const uint32_t slot = load<uint32_t>(context.address + kCtxSlotRecords + 4 * static_cast<uint32_t>(
-                                             static_cast<int32_t>(load<int8_t>(player + kPlayerSlotIndex))));
+    const uint32_t slot =
+        load<uint32_t>(context.address + kCtxSlotRecords +
+                       4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlotIndex))));
     const uint32_t record = load<uint32_t>(team + kTeamRecord);
     const int32_t turn = static_cast<int16_t>(load<int16_t>(team + kTeamTurnB) - load<int16_t>(team + kTeamTurnA));
     const uint32_t turn_size = static_cast<uint16_t>(turn >= 0 ? turn : -turn);
@@ -49,13 +50,10 @@ int32_t player_classify_contact(uint32_t player, ContextPointer context) {
     if (in_range(kRangeA) == 2) {
         if (static_cast<int32_t>(turn_size) >= kTurnLimit) return 1;
         switch (load<uint8_t>(record + kRecordType)) {
-        case 1:
-        case 2:
-            return 1;
-        case 7:
-            return call_game<int32_t>(kIsKick, player) != 0 ? 2 : 1;
-        default:
-            return 2;
+            case 1:
+            case 2: return 1;
+            case 7: return call_game<int32_t>(kIsKick, player) != 0 ? 2 : 1;
+            default: return 2;
         }
     }
     if (!(kSidewaysLimit > std::fabs(load<float>(player + kPlayerPositionZ)))) return 0;

@@ -54,8 +54,8 @@ uint32_t ai_of(const MatchContext& ctx, uint32_t number) {
 void team_assign_row_positions(uint32_t record, ContextPointer context) {
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(load<uint8_t>(record + kRecordTeam));
-    const int8_t side = load<float>(record + kRecordSide) > 0.0f ? load<int8_t>(team + kTeamSideA)
-                                                                 : load<int8_t>(team + kTeamSideB);
+    const int8_t side =
+        load<float>(record + kRecordSide) > 0.0f ? load<int8_t>(team + kTeamSideA) : load<int8_t>(team + kTeamSideB);
     const bool secondTable = side != 0;
     const uint32_t row = row_of(team, secondTable);
     const uint32_t placeMap = team + kTeamPlaceMap;
@@ -64,8 +64,8 @@ void team_assign_row_positions(uint32_t record, ContextPointer context) {
     const uint32_t options = load<uint32_t>(context.address + kCtxOptions) + kOptionsSides;
     const int32_t sideKind =
         load<int8_t>(options + kSideEntrySize * static_cast<uint32_t>(load<uint8_t>(record + kRecordTeam)) + kSideKind);
-    const uint8_t chosen = load<uint8_t>(kChosenTable + 2 * static_cast<uint32_t>(sideKind) +
-                                         static_cast<uint32_t>(secondTable ? 1 : 0));
+    const uint8_t chosen =
+        load<uint8_t>(kChosenTable + 2 * static_cast<uint32_t>(sideKind) + static_cast<uint32_t>(secondTable ? 1 : 0));
 
     for (uint32_t i = 0; i < kRowLength; ++i) {
         const int8_t listIndex = load<int8_t>(placeMap + load<uint8_t>(row + i));
@@ -142,11 +142,16 @@ void team_choose_zone_players(uint32_t record, ContextPointer context) {
 
     const uint32_t reference = load<uint32_t>(record + kRecordReference);
     int32_t zone;
-    if (band_code(reference, load<float>(reference + kTeamDirectionNear) * kBand) == kZoneMarker) zone = 0;
-    else if (band_code(reference, load<float>(reference + kTeamDirection) * kHalfBand) == kZoneMarker) zone = 1;
-    else if (band_code(reference, load<float>(reference + kTeamDirection) * kBand) == kZoneMarker) zone = 2;
-    else if (band_code(reference, load<float>(reference + kTeamDirection) * kFarBand) == kZoneMarker) zone = 3;
-    else zone = 4;
+    if (band_code(reference, load<float>(reference + kTeamDirectionNear) * kBand) == kZoneMarker)
+        zone = 0;
+    else if (band_code(reference, load<float>(reference + kTeamDirection) * kHalfBand) == kZoneMarker)
+        zone = 1;
+    else if (band_code(reference, load<float>(reference + kTeamDirection) * kBand) == kZoneMarker)
+        zone = 2;
+    else if (band_code(reference, load<float>(reference + kTeamDirection) * kFarBand) == kZoneMarker)
+        zone = 3;
+    else
+        zone = 4;
 
     for (int32_t index = 0; index < kTeamCount; ++index) {
         const uint32_t team = ctx.team(index);
@@ -197,7 +202,8 @@ void team_choose_zone_players(uint32_t record, ContextPointer context) {
             store<uint8_t>(record + kRecordFirst, static_cast<uint8_t>(listed_player(team, third)));
             store<uint8_t>(record + kRecordSecond, static_cast<uint8_t>(listed_player(team, second)));
         }
-        const int16_t gap = static_cast<int16_t>(load<int16_t>(record + kRecordGapA) - load<int16_t>(record + kRecordGapB));
+        const int16_t gap =
+            static_cast<int16_t>(load<int16_t>(record + kRecordGapA) - load<int16_t>(record + kRecordGapB));
         store<uint32_t>(team + kTeamSecondChosen,
                         gap < 0 ? load<uint8_t>(record + kRecordSecond) : load<uint8_t>(record + kRecordFirst));
     }

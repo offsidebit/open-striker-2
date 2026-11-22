@@ -27,8 +27,8 @@ constexpr uint32_t kFocal = 0x0C1147B6;            // camera_get_focal() -> floa
 constexpr uint32_t kMatrixBlock = 0x0C11442C;      // gfx_get_matrix_block() -> view matrix
 constexpr uint32_t kDrawModel = 0x0C1145A6;        // model_draw_index_unit(id)
 constexpr uint32_t kDrawEffect = 0x0C0CBB1A;       // effect_draw_model(effect)
-constexpr uint32_t kLineStateA = 0x0C02D3E0;       // gfx_set_line_state_a(float)
-constexpr uint32_t kLineStateB = 0x0C02D3F0;       // gfx_set_line_state_b(float)
+constexpr uint32_t kLineStateA = 0x0C02D3E0;       // gfx_set_line_segment_length(float)
+constexpr uint32_t kLineStateB = 0x0C02D3F0;       // gfx_set_line_width(float)
 constexpr uint32_t kDrawLineList = 0x0C02D3A0;     // gfx_draw_line_list_default(list)
 
 constexpr uint32_t kViewPullBack = 0x0C16EA94;     // x, y, z: the translation the visibility point is seen through

@@ -12,7 +12,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kDrawModel = 0x0C1145A6;    // model_draw_index_unit(id)
-constexpr uint32_t kPlaySound = 0x0C11603E;    // snd_play_se_a(id)
+constexpr uint32_t kPlaySound = 0x0C11603E;    // snd_play_se_command_2(id)
 constexpr uint32_t kTurnRate = 0x0C29E120;     // s32: frame rate scale; step = rate / 256
 constexpr uint32_t kReplayMode = 0x0C29E168;   // s8: 5 silences the launch sound
 constexpr uint32_t kSlotModel = 29045;
@@ -148,8 +148,7 @@ bool step_and_place(ContextPointer context, uint32_t slot) {
             case kHolderWait:
                 if (load<int16_t>(player + kPlayerAnimation) == 576) advance_state();
                 break;
-            default:
-                break;
+            default: break;
         }
     }
 
@@ -174,8 +173,8 @@ bool step_and_place(ContextPointer context, uint32_t slot) {
     } else {
         float* m = math::current_matrix();
         for (int i = 0; i < 16; ++i) m[i] = i % 5 == 0 ? 1.0f : 0.0f;
-        math::store_column(m, 3, math::transform(m, {position(slot, 0), position(slot, 1) + kDrawLift,
-                                                     position(slot, 2), 1.0f}));
+        math::store_column(
+            m, 3, math::transform(m, {position(slot, 0), position(slot, 1) + kDrawLift, position(slot, 2), 1.0f}));
         if (load<int16_t>(slot + kSpin) != 0) {
             math::rotate_current_x(load<uint16_t>(slot + kSpin));
             math::rotate_current_z(load<uint16_t>(slot + kSpin));

@@ -44,36 +44,36 @@ constexpr uint32_t kObjectKind = 17;           // u8
 
 // Team record and side record.
 constexpr uint32_t kTeamStatus = 740;          // word
-constexpr uint32_t kTeamStatusBits = 0xC;      // either bit stops players in a high AI state; meaning not established
-constexpr uint32_t kSideEnabled = 23;          // s8: non-zero puts code-8 players in range
+constexpr uint32_t kTeamStatusBits = 0xC;  // either bit stops players in a high AI state; meaning not established
+constexpr uint32_t kSideEnabled = 23;  // s8: non-zero puts code-8 players in range
 
 // Object kinds.
 constexpr uint8_t kKindRangeAlways = 1, kKindRangeAlsoA = 26, kKindRangeAlsoB = 71;
-constexpr uint8_t kKindSpeedLimit = 9;         // in range when ai_speed_limit_shortfall says the limit was reached
-constexpr uint8_t kKindIdList = 17;            // ids 332..334 only, under conditions
-constexpr uint8_t kKindZoneLimit = 23;         // in range when ai_zone_limit_reached says so
-constexpr uint8_t kKindTwoObjects = 24;        // decided by the kind of the AI record's second object
+constexpr uint8_t kKindSpeedLimit = 9;  // in range when ai_speed_limit_shortfall says the limit was reached
+constexpr uint8_t kKindIdList = 17;  // ids 332..334 only, under conditions
+constexpr uint8_t kKindZoneLimit = 23;  // in range when ai_zone_limit_reached says so
+constexpr uint8_t kKindTwoObjects = 24;  // decided by the kind of the AI record's second object
 
 // Object indices with their own rule.
-constexpr uint16_t kIdBallHolder = 180;        // in range for the ball holder far enough along the action
+constexpr uint16_t kIdBallHolder = 180;  // in range for the ball holder far enough along the action
 constexpr uint16_t kIdListFirst = 332, kIdListSecond = 333, kIdListThird = 334;
 constexpr uint16_t kIdAlwaysA = 414, kIdAlwaysB = 419, kIdAlwaysC = 432, kIdAlwaysD = 443, kIdAlwaysE = 460;
 
-constexpr uint8_t kAiCodeRangeA = 1, kAiCodeRangeB = 2;   // kind 17: these codes put the player in range
+constexpr uint8_t kAiCodeRangeA = 1, kAiCodeRangeB = 2;  // kind 17: these codes put the player in range
 constexpr uint32_t kAiWord28InRange = 3;
-constexpr uint8_t kAiCodeSideRule = 8;         // other kinds: only this code, and then the side record decides
+constexpr uint8_t kAiCodeSideRule = 8;  // other kinds: only this code, and then the side record decides
 constexpr uint8_t kAiStateExcluded = 9, kAiStateMin = 2, kAiStateStatusMax = 2;
 constexpr uint8_t kAiModeA = 17, kAiModeB = 4, kAiModeC = 5;
-constexpr int8_t kEventEntryInRange = 7;       // first byte of the player's event list A entry
+constexpr int8_t kEventEntryInRange = 7;  // first byte of the player's event list A entry
 
-constexpr float kBallHolderDistance = 36.0f;   // 0x42100000
-constexpr float kIdListMinDistance = 10.0f;    // 0x41200000
-constexpr float kTargetNear = 1.0f;            // 0x3F800000 (fldi1)
+constexpr float kBallHolderDistance = 36.0f;  // 0x42100000
+constexpr float kIdListMinDistance = 10.0f;  // 0x41200000
+constexpr float kTargetNear = 1.0f;  // 0x3F800000 (fldi1)
 
-constexpr uint32_t kZoneLimitReached = 0x0C06811C;     // ai_zone_limit_reached(player, &out) -> 1 when reached
+constexpr uint32_t kZoneLimitReached = 0x0C06811C;  // ai_zone_limit_reached(player, &out) -> 1 when reached
 constexpr uint32_t kSpeedLimitShortfall = 0x0C06821A;  // ai_speed_limit_shortfall(player, &out) -> 1 when reached
-constexpr uint32_t kPlayerListScanA = 0x0C0E51EA;      // player_list_scan_a(number) -> first byte of its entry
-constexpr uint32_t kTypeRangeFlag = 0x0C067F9C;        // ai_type_range_flag below
+constexpr uint32_t kPlayerListScanA = 0x0C0E51EA;  // player_list_a_first_byte(number) -> first byte of its entry
+constexpr uint32_t kTypeRangeFlag = 0x0C067F9C;  // ai_type_range_flag below
 
 // ai_type_range_flag's frame: r13, r12, pr and 12 bytes of locals; the two limit tests write their (unused) second
 // result to locals +4 and +0, and the second object's address is kept at +8.

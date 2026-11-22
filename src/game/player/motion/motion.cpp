@@ -67,7 +67,8 @@ int32_t player_anim_check(uint32_t flag, uint32_t record, ContextPointer context
     constexpr uint8_t kTypeFirst = 9, kTypeLast = 18;
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(load<int8_t>(record + kRecordTeamByte));
-    if (load<uint32_t>(team + kTeamIndexWord) != static_cast<uint32_t>(load<int8_t>(record + kRecordIndexByte))) return 0;
+    if (load<uint32_t>(team + kTeamIndexWord) != static_cast<uint32_t>(load<int8_t>(record + kRecordIndexByte)))
+        return 0;
     const uint32_t object = load<uint32_t>(ctx.object_array() + 4 * load<int16_t>(record + kPlayerSlotNumber));
     const uint8_t type = load<uint8_t>(object + kObjectType);
     if (type < kTypeFirst || type > kTypeLast) return 0;
@@ -281,7 +282,6 @@ void advance_animation(uint32_t player) {
     store<uint32_t>(player + kFlags, flags);
 }
 
-
 // Per-axis step of a player: the team's scale (+0x34) times the player's value for the axis (+0x144 + 4 * axis), less
 // the
 // clamped offset (player_clamp_offset of the team scale times the speed table entry), plus the team's float at +0x2B4.
@@ -308,7 +308,8 @@ float player_step_axis(uint32_t player, uint32_t axis, ContextPointer context) {
     scaled *= load<float>(player + table + offset);
     float clamped = call_game<float>(kClampOffset, player, scaled, base);
     if (load<int8_t>(load<uint32_t>(context.address + kContextFlagRecord) + kContextFlag) == 0 &&
-        load<uint32_t>(ctx.state() + kStateController) != static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamIndex)) &&
+        load<uint32_t>(ctx.state() + kStateController) !=
+            static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamIndex)) &&
         call_game<int32_t>(0x0C10A056, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kKindByte))),
                            kKindMask) != 0) {
         const float signal = load<float>(ctx.world() + kWorldSignal);
@@ -343,7 +344,6 @@ float player_move_axis(uint32_t player, uint32_t axis, uint32_t valueOut, uint32
     store<float>(stepOut, step);
     return step;
 }
-
 
 }  // namespace vs2::game::player
 

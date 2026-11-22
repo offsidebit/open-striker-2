@@ -5,7 +5,7 @@
 // Register state: the original keeps its sizes in the callee-saved fr12..fr15 (saved and restored); its callees -
 // gfx_mtx_push/pop, model_draw_index_fast / _lerp_fast (XMTRX and their arguments only, the apparent float inputs
 // being XMTRX read after a bank swap), gfx_set_ctx_1 (fr4), gfx_flush_dirty_state (gbr, left as the caller set it),
-// match_get_slot_state and engine_word_0c362308_get - read none of them. XMTRX is built here exactly as the
+// match_get_slot_state and gd_status_second_word_get - read none of them. XMTRX is built here exactly as the
 // original builds it.
 #include "abi.h"
 #include "guest.h"
@@ -22,7 +22,7 @@ constexpr uint32_t kDrawModelFast = 0x0C1146EE;      // model_draw_index_fast(id
 constexpr uint32_t kDrawModelLerpFast = 0x0C1146F0;  // model_draw_index_lerp_fast(id, fraction)
 constexpr uint32_t kFlushDirtyState = 0x0C114502;    // gfx_flush_dirty_state()
 constexpr uint32_t kSlotState = 0x0C0AC750;          // match_get_slot_state(slot)
-constexpr uint32_t kScreenWord = 0x0C12251A;         // engine_word_0c362308_get()
+constexpr uint32_t kScreenWord = 0x0C12251A;         // gd_status_second_word_get()
 
 // Context words.
 constexpr uint32_t kCtxRing = 0x04, kCtxOptions = 0x0C, kCtxTeams = 0x4C, kCtxPlayers = 0xC4, kCtxClock = 0x34;
@@ -78,7 +78,7 @@ void draw_player_marker(ContextPointer context, uint32_t player) {
         size = load<int8_t>(player + kPlayerAltMarker) == 0 ? 0x1.7d70a2p+1f : 0x1.ae1478p+0f;   // 2.98 / 1.68
         const int32_t flags = load<int32_t>(load<uint32_t>(ctx + kCtxClock) + kClockFlags);
         depth = ((flags >> 3) & 1) == load<int8_t>(player + kPlayerSlot) ? 0x1.999998p-1f    // 0.8
-                                                                           : 0x1.333332p+0f;  // 1.2
+                                                                         : 0x1.333332p+0f;  // 1.2
     }
 
     call_game(kMtxPush, 0u);

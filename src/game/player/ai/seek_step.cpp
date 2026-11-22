@@ -9,27 +9,27 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kSetTargetPos = 0x0C0C869C;     // player_set_target_pos(player, force, heading, x, z)
-constexpr uint32_t kMoveTowardTarget = 0x0C0A0C7C; // ai_guard_step(seek record, mode): generic move-toward-target step
+constexpr uint32_t kMoveTowardTarget = 0x0C0A0C7C;  // ai_guard_step(seek record, mode): generic move-toward-target step
 
 // Fields of the match context.
-constexpr uint32_t kContextFocus = 24;      // word: record with a side byte (+8) and a position (+28, +32)
-constexpr uint32_t kContextPhase = 52;      // word: record whose s16 at +16 is the match phase
-constexpr uint32_t kContextTeams = 76;      // words: team records indexed by a player's s8 at +14
+constexpr uint32_t kContextFocus = 24;  // word: record with a side byte (+8) and a position (+28, +32)
+constexpr uint32_t kContextPhase = 52;  // word: record whose s16 at +16 is the match phase
+constexpr uint32_t kContextTeams = 76;  // words: team records indexed by a player's s8 at +14
 
-constexpr uint32_t kPhaseCode = 16;         // s16 in the phase record
-constexpr uint32_t kFocusSide = 8;          // u8
+constexpr uint32_t kPhaseCode = 16;  // s16 in the phase record
+constexpr uint32_t kFocusSide = 8;  // u8
 constexpr uint32_t kFocusX = 28, kFocusZ = 32;
-constexpr uint32_t kTeamDirection = 76;     // float: times 51.2 gives the x of the team's line (meaning assumed)
+constexpr uint32_t kTeamDirection = 76;  // float: times 51.2 gives the x of the team's line (meaning assumed)
 
 // Fields of the seek record.
-constexpr uint32_t kSeekActor = 0;          // word: player record whose side and position are used
-constexpr uint32_t kSeekMover = 4;          // word: player record that gets the target point
-constexpr uint32_t kSeekFlag = 14;          // byte, cleared in phase 9
+constexpr uint32_t kSeekActor = 0;  // word: player record whose side and position are used
+constexpr uint32_t kSeekMover = 4;  // word: player record that gets the target point
+constexpr uint32_t kSeekFlag = 14;  // byte, cleared in phase 9
 
 // Fields of a player record.
-constexpr uint32_t kPlayerTeamIndex = 14;   // s8: index into the context's team records
-constexpr uint32_t kPlayerSide = 15;        // s8: compared with the focus record's side byte
-constexpr uint32_t kPlayerHeading = 44;     // word
+constexpr uint32_t kPlayerTeamIndex = 14;  // s8: index into the context's team records
+constexpr uint32_t kPlayerSide = 15;  // s8: compared with the focus record's side byte
+constexpr uint32_t kPlayerHeading = 44;  // word
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 
 }  // namespace
@@ -42,8 +42,8 @@ constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 void seek_position_step(uint32_t seek, ContextPointer context) {
     constexpr int16_t kPhaseSidePoint = 5, kPhaseOnActor = 9;
     constexpr uint32_t kForceSidePoint = 4, kForceOnActor = 1, kMoveMode = 1;
-    constexpr float kLineDistance = 0x1.999998p+5f;   // game value 51.1999969 (0x424CCCCC)
-    constexpr float kNegativeZero = -0.0f;           // the original adds it to the focus z
+    constexpr float kLineDistance = 0x1.999998p+5f;  // game value 51.1999969 (0x424CCCCC)
+    constexpr float kNegativeZero = -0.0f;  // the original adds it to the focus z
 
     const uint32_t actor = load<uint32_t>(seek + kSeekActor);
     const uint32_t mover = load<uint32_t>(seek + kSeekMover);
@@ -87,8 +87,8 @@ void seek_position_step(uint32_t seek, ContextPointer context) {
 // it, the state becomes 7 and the seek step runs at once. In match phase 2 its byte +9 is cleared. Either way the
 // mover's AI state code (read before the step runs) becomes 7. Returns 964, the value the original leaves in r0.
 int32_t enter_seek(uint32_t seek, ContextPointer context) {
-    constexpr uint32_t kSeekState = 11;        // byte
-    constexpr uint32_t kSeekByte9 = 9;         // byte, cleared in phase 2
+    constexpr uint32_t kSeekState = 11;  // byte
+    constexpr uint32_t kSeekByte9 = 9;  // byte, cleared in phase 2
     constexpr uint32_t kMoverStateCode = 964;  // byte of the mover: its AI state code
     constexpr uint8_t kStateSeek = 7;
     constexpr int16_t kPhaseClear = 2;

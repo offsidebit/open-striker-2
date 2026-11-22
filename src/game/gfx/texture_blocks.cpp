@@ -28,9 +28,7 @@ public:
     void set_free_bytes(int32_t v) const { store<int32_t>(at(16), v); }
 };
 
-Bank bank_at(uint32_t index) {
-    return Bank(kBanks + static_cast<uint32_t>(static_cast<int16_t>(index)) * kBankBytes);
-}
+Bank bank_at(uint32_t index) { return Bank(kBanks + static_cast<uint32_t>(static_cast<int16_t>(index)) * kBankBytes); }
 
 class Block : public GuestRecord {
 public:
@@ -48,10 +46,10 @@ public:
 };
 
 constexpr uint16_t kBlockUsedRecord = 0x01;   // the pool record is in use
-constexpr uint16_t kBlockPaired = 0x02;       // the texture also has a block at the mirrored address of the other bank
+constexpr uint16_t kBlockPaired = 0x02;  // the texture also has a block at the mirrored address of the other bank
 constexpr uint16_t kBlockAllocated = 0x04;
 constexpr uint16_t kBlockBank0 = 0x20, kBlockBank1 = 0x40;
-constexpr uint32_t kOwnerBlockAddress = 28;   // texture descriptor field receiving the block's address
+constexpr uint32_t kOwnerBlockAddress = 28;  // texture descriptor field receiving the block's address
 
 // The first free block of `bank` that ends where `block` starts or starts where it ends, or 0.
 uint32_t adjacent_free_block(Bank bank, Block block) {
@@ -83,7 +81,7 @@ void mark_allocated(Block block, uint32_t bank_index) {
 void tex_slot_clear(int32_t index) {
     constexpr uint32_t kSlotTable = 0x0C1BE578, kSlotBytes = 60, kSlotHandle = 40;
     constexpr uint32_t kTemplateSlot = 0x0C1ABFE4, kRegisterA = 48, kRegisterB = 52;
-    constexpr uint32_t kComputeRegisters = 0x0C025470;   // tex_slot_compute_regs(slot)
+    constexpr uint32_t kComputeRegisters = 0x0C025470;  // tex_slot_compute_regs(slot)
     const uint32_t slot = static_cast<uint32_t>(index) * kSlotBytes + load<uint32_t>(kSlotTable);
     if (load<uint32_t>(slot + kSlotHandle) == 0) {
         tail_call_game(kComputeRegisters, slot);
@@ -98,10 +96,10 @@ void tex_slot_clear(int32_t index) {
 // block record takes its first `size` bytes). Returns 0, or 3 when no block is large enough or no block record is
 // left.
 int32_t tex_bank_alloc_block(uint32_t bank_index, int32_t size, uint32_t owner) {
-    constexpr uint32_t kClaimRecord = 0x0C056560;   // tex_claim_free_slot() -> block record or 0
+    constexpr uint32_t kClaimRecord = 0x0C056560;  // tex_claim_free_slot() -> block record or 0
     constexpr int32_t kAlignment = 32;
     constexpr int32_t kNoMemory = 3;
-    constexpr uint32_t kFrameBytes = 36;            // seven saved registers, pr and one local
+    constexpr uint32_t kFrameBytes = 36;  // seven saved registers, pr and one local
     GuestFrame frame(kFrameBytes);
     // The remainder as C computes it (negative for a negative size).
     const int32_t remainder = size >= 0 ? (size & (kAlignment - 1)) : -((-size) & (kAlignment - 1));
@@ -148,11 +146,11 @@ int32_t tex_bank_alloc_block(uint32_t bank_index, int32_t size, uint32_t owner) 
 // bank flag). Returns 0, or 3 when no block is large enough, no block record is left or `kind` is neither - in
 // that last case only after the block has been taken (as in the original).
 int32_t tex_bank_alloc_kind_block(uint32_t bank_index, int32_t size, uint32_t owner, uint32_t kind) {
-    constexpr uint32_t kClaimRecord = 0x0C056560;   // tex_claim_free_slot() -> block record or 0
+    constexpr uint32_t kClaimRecord = 0x0C056560;  // tex_claim_free_slot() -> block record or 0
     constexpr int32_t kAlignment = 32;
     constexpr int32_t kNoMemory = 3;
-    constexpr int16_t kKindAt28 = 8, kKindAtStart = 0x2000;   // also the block flags they set
-    constexpr uint32_t kFrameBytes = 36;            // seven saved registers, pr and one local
+    constexpr int16_t kKindAt28 = 8, kKindAtStart = 0x2000;  // also the block flags they set
+    constexpr uint32_t kFrameBytes = 36;  // seven saved registers, pr and one local
     GuestFrame frame(kFrameBytes);
     const int32_t remainder = size >= 0 ? (size & (kAlignment - 1)) : -((-size) & (kAlignment - 1));
     if (remainder != 0) size += kAlignment - remainder;
@@ -213,8 +211,8 @@ int32_t tex_bank_alloc_kind_block(uint32_t bank_index, int32_t size, uint32_t ow
 // to the free byte count, then merges it with every adjacent free block (the merged-away record is released).
 // Returns 0.
 int32_t tex_bank_free_block(uint32_t bank_index, uint32_t block_address) {
-    constexpr uint32_t kReleaseRecord = 0x0C05658C;   // tex_release_slot(record)
-    constexpr uint32_t kFrameBytes = 32;              // six saved registers, pr and one local
+    constexpr uint32_t kReleaseRecord = 0x0C05658C;  // tex_release_slot(record)
+    constexpr uint32_t kFrameBytes = 32;  // six saved registers, pr and one local
     GuestFrame frame(kFrameBytes);
     Block block(block_address);
     block.set_flags(block.flags() & static_cast<uint16_t>(~kBlockAllocated));
@@ -226,7 +224,7 @@ int32_t tex_bank_free_block(uint32_t bank_index, uint32_t block_address) {
     while (neighbour != 0) {
         const Block merged(neighbour);
         if (merged.start() == block.start() + static_cast<uint32_t>(block.size())) {
-            merged.set_start(block.start());   // the freed block lies just before its neighbour
+            merged.set_start(block.start());  // the freed block lies just before its neighbour
             merged.set_size(merged.size() + block.size());
         } else {
             merged.set_size(merged.size() + block.size());
@@ -245,11 +243,11 @@ int32_t tex_bank_free_block(uint32_t bank_index, uint32_t block_address) {
 // of the other bank - unless the twin is still allocated, in which case only the allocated mark is cleared.
 // Returns 7 when no block is at `address`, else the result of the last free (0).
 int32_t tex_free_block(uint32_t address) {
-    constexpr uint32_t kBankDistance = 0x0C18AE10;   // distance between the mirrored addresses of the two banks
+    constexpr uint32_t kBankDistance = 0x0C18AE10;  // distance between the mirrored addresses of the two banks
     constexpr int32_t kNotFound = 7;
-    constexpr uint32_t kFrameBytes = 20;             // two saved registers, pr and two bank-index locals
+    constexpr uint32_t kFrameBytes = 20;  // two saved registers, pr and two bank-index locals
     GuestFrame frame(kFrameBytes);
-    const uint32_t bank = frame[0], twin_bank = frame[4];   // written by tex_find_bank_block (16-bit)
+    const uint32_t bank = frame[0], twin_bank = frame[4];  // written by tex_find_bank_block (16-bit)
     const uint32_t found = call_game<uint32_t>(kFindBankBlock, address, bank);
     if (found == 0) return kNotFound;
     const Block block(found);
@@ -275,8 +273,8 @@ int32_t tex_free_block(uint32_t address) {
 // selection sort that moves the highest block of the still unsorted front part after its last node, pass by pass.
 // The pass counter lives in the frame, as in the original.
 void tex_block_list_sort(uint32_t head, uint32_t tail) {
-    constexpr uint32_t kListInsertAfter = 0x0C0565D6;   // util_list_insert_after(tail, node, after)
-    constexpr uint32_t kFrameBytes = 36;                // seven saved registers, pr and the pass counter
+    constexpr uint32_t kListInsertAfter = 0x0C0565D6;  // util_list_insert_after(tail, node, after)
+    constexpr uint32_t kFrameBytes = 36;  // seven saved registers, pr and the pass counter
     GuestFrame frame(kFrameBytes);
     const uint32_t pass = frame[0];
     if (load<uint32_t>(head) == 0) return;
@@ -316,13 +314,13 @@ void tex_block_list_sort(uint32_t head, uint32_t tail) {
 // record pool (0C20F658, 0x18000 bytes) and the bank headers, then releases every record of the list at 0C18AE44
 // (0C056EE0) and clears that list. Returns 0.
 int32_t tex_banks_reset() {
-    constexpr uint32_t kReleaseRecord = 0x0C05658C;   // tex_release_slot(record)
+    constexpr uint32_t kReleaseRecord = 0x0C05658C;  // tex_release_slot(record)
     constexpr uint32_t kBlockPool = 0x0C20F658, kBlockPoolBytes = 0x00018000, kBlockRecordBytes = 24;
     constexpr uint32_t kOtherList = 0x0C18AE44, kOtherNext = 4;
-    constexpr uint32_t kReleaseOther = 0x0C056EE0;    // releases one record of that list
+    constexpr uint32_t kReleaseOther = 0x0C056EE0;  // releases one record of that list
     constexpr uint32_t kBankWords = 5;
     {
-        GuestFrame frame(12);   // two saved registers and pr
+        GuestFrame frame(12);  // two saved registers and pr
         const auto release_list = [](uint32_t head) {
             for (uint32_t block = load<uint32_t>(head); block != 0;) {
                 const uint32_t next = Block(block).next();
@@ -357,11 +355,11 @@ int32_t tex_banks_reset() {
 // back, and the chunk is DMA-copied to the destination. The buffer address is kept in the frame's first word and
 // re-read from there, as in the original.
 void tex_move_through_buffer(uint32_t destination, uint32_t source, uint32_t size) {
-    constexpr uint32_t kCopyFromFrameBuffer = 0x0C058C42;   // kmiCopyFromFrameBuffer(buffer, source, bytes)
-    constexpr uint32_t kWritebackLine = 0x0C058A4E;         // cache_writeback_line(address)
-    constexpr uint32_t kDmaCopyBlock = 0x0C058B60;          // ta_dma_copy_block(destination, buffer, bytes)
+    constexpr uint32_t kCopyFromFrameBuffer = 0x0C058C42;  // kmiCopyFromFrameBuffer(buffer, source, bytes)
+    constexpr uint32_t kWritebackLine = 0x0C058A4E;  // cache_writeback_line(address)
+    constexpr uint32_t kDmaCopyBlock = 0x0C058B60;  // ta_dma_copy_block(destination, buffer, bytes)
     constexpr uint32_t kChunkBytes = 2048, kCacheLines = 64, kCacheLineBytes = 32;
-    constexpr uint32_t kFrameBytes = 2084;   // seven saved registers, pr, the buffer pointer and the buffer
+    constexpr uint32_t kFrameBytes = 2084;  // seven saved registers, pr, the buffer pointer and the buffer
     GuestFrame frame(kFrameBytes);
     const uint32_t buffer_pointer = frame[0], buffer = frame[4];
     const auto write_back_buffer = [&] {
@@ -394,11 +392,11 @@ void tex_move_through_buffer(uint32_t destination, uint32_t source, uint32_t siz
 // 32-byte aligned first gives its unaligned head to a new free record; a free block that then touches the next
 // free one absorbs it. Returns 0, or 3 when no block record was available for the split.
 int32_t tex_bank_compact(uint32_t free_head, uint32_t free_tail, uint32_t used_head, uint32_t /*used_tail*/) {
-    constexpr uint32_t kClaimRecord = 0x0C056560;       // tex_claim_free_slot() -> record or 0
-    constexpr uint32_t kReleaseRecord = 0x0C05658C;     // tex_release_slot(record)
-    constexpr uint32_t kListInsertAfter = 0x0C0565D6;   // util_list_insert_after(tail, node, after)
-    constexpr uint32_t kMoveBlock = 0x0C05664A;         // tex_move_through_buffer(destination, source, size)
-    constexpr uint32_t kFrameBytes = 32;                // seven saved registers and pr
+    constexpr uint32_t kClaimRecord = 0x0C056560;  // tex_claim_free_slot() -> record or 0
+    constexpr uint32_t kReleaseRecord = 0x0C05658C;  // tex_release_slot(record)
+    constexpr uint32_t kListInsertAfter = 0x0C0565D6;  // util_list_insert_after(tail, node, after)
+    constexpr uint32_t kMoveBlock = 0x0C05664A;  // tex_move_through_buffer(destination, source, size)
+    constexpr uint32_t kFrameBytes = 32;  // seven saved registers and pr
     constexpr int32_t kOutOfRecords = 3;
     constexpr uint32_t kAlignMask = 31;
     constexpr uint32_t kTableBase = 8, kTableEntries = 12, kTableEntryBytes = 64;
@@ -411,12 +409,14 @@ int32_t tex_bank_compact(uint32_t free_head, uint32_t free_tail, uint32_t used_h
     const auto kind_of = [&](Block block) {
         uint32_t kind = kFixed;
         const uint16_t first = block.flags();
-        if ((first & kSingleOwnerAny) || (!(first & kPairedFlag) && (first & kSingleOwnerUnpaired))) kind = kSingleOwner;
+        if ((first & kSingleOwnerAny) || (!(first & kPairedFlag) && (first & kSingleOwnerUnpaired)))
+            kind = kSingleOwner;
         const uint16_t second = block.flags();
-        if ((second & kTableOwnerAny) || (!(second & kPairedFlag) && (second & kTableOwnerUnpaired))) kind = kTableOwner;
+        if ((second & kTableOwnerAny) || (!(second & kPairedFlag) && (second & kTableOwnerUnpaired)))
+            kind = kTableOwner;
         return kind;
     };
-    const auto starts_after = [](uint32_t a, uint32_t b) {   // signed comparison of the block starts
+    const auto starts_after = [](uint32_t a, uint32_t b) {  // signed comparison of the block starts
         return static_cast<int32_t>(Block(a).start()) > static_cast<int32_t>(Block(b).start());
     };
     GuestFrame frame(kFrameBytes);
@@ -429,7 +429,7 @@ int32_t tex_bank_compact(uint32_t free_head, uint32_t free_tail, uint32_t used_h
         if (kind != kFixed) {
             const Block hole(hole_node), block(used_node);
             if (static_cast<uint32_t>(hole.size()) + hole.start() == block.start()) {
-                if ((hole.start() & kAlignMask) != 0) {   // the original computes the signed remainder mod 32
+                if ((hole.start() & kAlignMask) != 0) {  // the original computes the signed remainder mod 32
                     const uint32_t record = call_game<uint32_t>(kClaimRecord);
                     if (record == 0) return kOutOfRecords;
                     const Block head(record);

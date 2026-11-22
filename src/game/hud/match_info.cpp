@@ -18,7 +18,7 @@ namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kSpriteAlloc = 0x0C122798;       // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
-constexpr uint32_t kScreenWord = 0x0C122514;        // engine_word_0c362304_get()
+constexpr uint32_t kScreenWord = 0x0C122514;        // gd_status_first_word_get()
 constexpr uint32_t kDrawTeamPanels = 0x0C0E8E74;    // hud_draw_team_panels()
 constexpr uint32_t kDrawBannerFrame = 0x0C0E994C;   // hud_draw_banner_frame()
 constexpr uint32_t kClearScoreFrame = 0x0C0E9F58;   // hud_clear_score_frame()
@@ -151,8 +151,8 @@ void draw_match_info(ContextPointer context) {
         y = y + screen_word() + kCountGap;
         const uint32_t count = kSideCounts + 4 * side;
         if (load<int32_t>(count) > kMostIcons) {
-            int32_t x = side != 0 ? kSecondNumberEdge - static_cast<int32_t>(layout(kRightSideMark).width())
-                                  : kFirstCountX;
+            int32_t x =
+                side != 0 ? kSecondNumberEdge - static_cast<int32_t>(layout(kRightSideMark).width()) : kFirstCountX;
             const uint32_t sprite = place(kPanelLayer, x, y, icon);
             if (sprite != 0) {
                 store<float>(sprite + 4, load<float>(sprite + 4) + kIconShiftX);
@@ -168,8 +168,8 @@ void draw_match_info(ContextPointer context) {
             call_game(kDrawNumberRow, 0u, load<uint32_t>(count) & 0xFFFF, kNumberDigits, kPanelLayer);
         } else {
             for (int32_t n = 1; !(n > load<int32_t>(count)); ++n) {
-                const int32_t offset = static_cast<int32_t>(
-                    multiply_32(static_cast<uint32_t>(n - 1), layout(icon).width()));
+                const int32_t offset =
+                    static_cast<int32_t>(multiply_32(static_cast<uint32_t>(n - 1), layout(icon).width()));
                 const int32_t x = side != 0
                                       ? kSecondIconsEdge - static_cast<int32_t>(layout(kRightSideMark).width()) - offset
                                       : offset + kFirstCountX;

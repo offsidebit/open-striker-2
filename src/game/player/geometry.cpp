@@ -129,7 +129,8 @@ void player_calc_speed_scale(uint32_t record, ContextPointer context) {
     const float limit = -minimum;
     entry = base + kFirstOfBase;
     do {
-        const uint32_t ai = load<uint32_t>(ctx.player(static_cast<int32_t>(load<uint32_t>(entry))) + Player::kTeamPointer);
+        const uint32_t ai =
+            load<uint32_t>(ctx.player(static_cast<int32_t>(load<uint32_t>(entry))) + Player::kTeamPointer);
         const float scaled = load<float>(base + kScale) * load<float>(ai + kSpeed);
         entry += 4;
         if (scaled > limit) store<float>(ai + kSpeed, load<float>(base + kScale) * limit);

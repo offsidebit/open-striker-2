@@ -103,9 +103,7 @@ void update_scoreboard(ContextPointer context) {
 
         const bool swapped = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + kClockSwap) == 1;
         const uint32_t firstSide = swapped ? 1 : 0, secondSide = swapped ? 0 : 1;
-        auto show_number = [&](uint32_t value) {
-            call_game(kShowNumber, value, 0u, 0u, kDigitModels, kNumberSpacing);
-        };
+        auto show_number = [&](uint32_t value) { call_game(kShowNumber, value, 0u, 0u, kDigitModels, kNumberSpacing); };
         if (load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockMatchMode) == kTournamentMode) {
             auto score = [&](uint32_t side) {
                 const uint32_t row = load<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsRow);

@@ -232,8 +232,10 @@ int32_t ai_guard_step(uint32_t actor, uint32_t kind, ContextPointer context) {
             }
         }
         store<float>(actor + kActorX, x);
-        if (kReferenceZLimit > std::fabs(z)) store<float>(actor + kActorZ, z);
-        else store<float>(actor + kActorZ, 0.0f > z ? -kReferenceZLimit : kReferenceZLimit);
+        if (kReferenceZLimit > std::fabs(z))
+            store<float>(actor + kActorZ, z);
+        else
+            store<float>(actor + kActorZ, 0.0f > z ? -kReferenceZLimit : kReferenceZLimit);
     }
 
     if (load<int8_t>(actor + kActorChase) != 0 && far) return call_game<int32_t>(kChaseHeading, actor);

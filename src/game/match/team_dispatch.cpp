@@ -19,7 +19,7 @@ namespace vs2::game::match {
 namespace {
 
 // Game functions called from here.
-constexpr uint32_t kResetSelection = 0x0C104C20;     // match_reset_team_selection_b(selection)
+constexpr uint32_t kResetSelection = 0x0C104C20;     // match_reset_team_selection_second_queue(selection)
 constexpr uint32_t kPushEvent = 0x0C104CD0;          // player_event_queue2_push(player, code)
 constexpr uint32_t kPushEventExtra = 0x0C104D78;     // player_event_queue2_push_ex(player, code, extra)
 constexpr uint32_t kPushEventPoint = 0x0C104E0E;     // player_event_queue2_push_values(player, code, x, z)
@@ -249,30 +249,18 @@ void play_events(ContextPointer context, uint32_t side) {
         call_game(kAssignAttackerMarks, team);
 
         switch (load<int32_t>(load<uint32_t>(context.address + kModeRecord) + 4)) {
-        case 0:
-        case 1:
-        case 2:
-        case 4:
-            call_game(kQueueContact, side);
-            break;
-        case 3:
-            call_game(kQueueChanged, side);
-            break;
-        case 5:
-            call_game(kQueueEntry, side);
-            break;
-        case 6:
-        case 7:
-            call_game(kQueueTargets, side);
-            break;
-        case 8:
-        case 9:
-            call_game(kQueueLead, side);
-            break;
-        case kPlayModeStop:
-            return;
-        default:
-            break;
+            case 0:
+            case 1:
+            case 2:
+            case 4: call_game(kQueueContact, side); break;
+            case 3: call_game(kQueueChanged, side); break;
+            case 5: call_game(kQueueEntry, side); break;
+            case 6:
+            case 7: call_game(kQueueTargets, side); break;
+            case 8:
+            case 9: call_game(kQueueLead, side); break;
+            case kPlayModeStop: return;
+            default: break;
         }
 
         const auto word = [](uint32_t address) { return load<int32_t>(address); };
@@ -332,27 +320,18 @@ void side_routines(uint32_t side, uint32_t first, uint32_t last) {
 // the match mode on `side`: 0 normal play, 1 and 3 team routine pairs, 2 the
 // scripted scenes; other modes do nothing more.
 void team_dispatch_by_mode(ContextPointer context, uint32_t selection, uint32_t side) {
-    constexpr uint32_t kMode1First = 0x0C0B8B76, kMode1Last = 0x0C0B7E7E;   // team_dispatch_side_routine_a, sub_0c0b7e7e
-    constexpr uint32_t kMode3First = 0x0C0B73EC, kMode3Last = 0x0C0B77E8;   // team_choose_action_code, sub_0c0b77e8
+    constexpr uint32_t kMode1First = 0x0C0B8B76, kMode1Last = 0x0C0B7E7E;  // team_dispatch_side_routine_latch_6768, sub_0c0b7e7e
+    constexpr uint32_t kMode3First = 0x0C0B73EC, kMode3Last = 0x0C0B77E8;  // team_choose_action_code, sub_0c0b77e8
     {
-        GuestFrame frame(8);   // one saved register and pr
+        GuestFrame frame(8);  // one saved register and pr
         call_game(kResetSelection, selection);
     }
     switch (load<int32_t>(load<uint32_t>(context.address + kModeRecord))) {
-    case 0:
-        play_events(context, side);
-        break;
-    case 1:
-        side_routines(side, kMode1First, kMode1Last);
-        break;
-    case 2:
-        scene_events(context, side);
-        break;
-    case 3:
-        side_routines(side, kMode3First, kMode3Last);
-        break;
-    default:
-        break;
+        case 0: play_events(context, side); break;
+        case 1: side_routines(side, kMode1First, kMode1Last); break;
+        case 2: scene_events(context, side); break;
+        case 3: side_routines(side, kMode3First, kMode3Last); break;
+        default: break;
     }
 }
 
@@ -360,7 +339,7 @@ void team_dispatch_by_mode(ContextPointer context, uint32_t selection, uint32_t 
 // chosen by `index` % 5 (the caller passes the owner's word +8): 0C139680, 0C1396A0, 0C1396C0, 0C139880 or 0C1396E0,
 // each with the arguments 0 and 6. A negative remainder requests nothing.
 void request_indexed_action(int32_t index, uint32_t owner) {
-    constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;   // ball_set_action_request(owner, table, a, b)
+    constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;  // ball_set_action_request(owner, table, a, b)
     constexpr uint32_t kTables[] = {0x0C139680, 0x0C1396A0, 0x0C1396C0, 0x0C139880, 0x0C1396E0};
     constexpr int32_t kTableCount = 5;
     constexpr uint32_t kRequestA = 0, kRequestB = 6;
@@ -377,12 +356,12 @@ void request_indexed_action(int32_t index, uint32_t owner) {
 // (the team of the player's side byte +14): 0C139B90 with 14 when it is set - for the first player only when it is
 // exactly 1 - otherwise 0C139B00 with 12, both with 7.
 void pair_for_duel(uint32_t first, uint32_t second, ContextPointer context) {
-    constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;   // ball_set_action_request(owner, table, a, b)
-    constexpr uint32_t kObjects = 196;                   // controller: 26 pointers to the match objects
-    constexpr uint32_t kTeams = 76;                      // controller: a pointer per side
+    constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;  // ball_set_action_request(owner, table, a, b)
+    constexpr uint32_t kObjects = 196;  // controller: 26 pointers to the match objects
+    constexpr uint32_t kTeams = 76;  // controller: a pointer per side
     constexpr uint32_t kObjectSlotRecord = 3328, kObjectX = 1136, kObjectZ = 1144;
     constexpr uint32_t kObjectByte12 = 12, kObjectSide = 14;
-    constexpr uint32_t kTeamMode = 192;                  // team: s8
+    constexpr uint32_t kTeamMode = 192;  // team: s8
     constexpr uint32_t kSetTable = 0x0C139B90, kClearTable = 0x0C139B00;
     constexpr uint32_t kSetArgument = 14, kClearArgument = 12, kRequestArgument = 7;
     constexpr uint32_t kSlotFlags = 480, kSlotPartnerByte = 500, kSlotMidX = 512, kSlotMidZ = 516;

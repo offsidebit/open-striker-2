@@ -24,10 +24,9 @@ struct HalfwordCopy {
 
 // Halfwords copied from the settings area, in the order the original stores them.
 constexpr HalfwordCopy kHalfwordCopies[] = {
-    {216, 0x0C1A27E4}, {218, 0x0C1A27E6}, {220, 0x0C1A27EA}, {222, 0x0C1A27E8}, {224, 0x0C1A27EC},
-    {226, 0x0C1A27EE}, {228, 0x0C1A27FC}, {230, 0x0C1A27FA}, {232, 0x0C1A27F0}, {234, 0x0C1A27F2},
-    {236, 0x0C1A27F4}, {238, 0x0C1A27F6}, {240, 0x0C1A27F8}, {242, 0x0C1A27FE}, {244, 0x0C1A2800},
-    {246, 0x0C1A2802},
+    {216, 0x0C1A27E4}, {218, 0x0C1A27E6}, {220, 0x0C1A27EA}, {222, 0x0C1A27E8}, {224, 0x0C1A27EC}, {226, 0x0C1A27EE},
+    {228, 0x0C1A27FC}, {230, 0x0C1A27FA}, {232, 0x0C1A27F0}, {234, 0x0C1A27F2}, {236, 0x0C1A27F4}, {238, 0x0C1A27F6},
+    {240, 0x0C1A27F8}, {242, 0x0C1A27FE}, {244, 0x0C1A2800}, {246, 0x0C1A2802},
 };
 
 void clear_words(uint32_t first_offset, uint32_t count) {

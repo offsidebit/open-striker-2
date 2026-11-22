@@ -22,7 +22,7 @@ constexpr uint32_t kRefreshSlotEntries = 0x0C11DA0E; // (4, 0): refreshes the ca
 constexpr uint32_t kSlotSelectUpdate = 0x0C11C4F2;   // vmu_slot_select_update(mode), on the context
 constexpr uint32_t kButtonA = 0x0C1157E0;            // input_button_4_free(port selector)
 constexpr uint32_t kButtonB = 0x0C115842;            // input_button_2_free(port selector)
-constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_a(effect)
+constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_command_2(effect)
 constexpr uint32_t kLayerScale = 0x0C122638;         // sprite_layer_get_scale(layer) -> float
 constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;    // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 constexpr uint32_t kGetSlotRecord = 0x0C121F86;      // vmu_get_slot_record(slot) -> record
@@ -246,27 +246,20 @@ int32_t list_phase(ContextPointer context) {
     set_hud_flags(hud_flags() & kKeepOtherFlags);
     const uint32_t messageSlot = static_cast<uint32_t>(load<int8_t>(kScanIndex));
     switch (load<uint8_t>(kProbeMode)) {
-    case kModeCount:
-    case kModeIdle:
-        list_step(context);
-        break;
-    case kModeReading:
-        read_step(messageSlot);
-        break;
-    case kModeFailed:
-        call_game<int32_t>(kDrawPanel, 15u, messageSlot);
-        leave_on_a_or_b();
-        break;
-    default:
-        break;
+        case kModeCount:
+        case kModeIdle: list_step(context); break;
+        case kModeReading: read_step(messageSlot); break;
+        case kModeFailed:
+            call_game<int32_t>(kDrawPanel, 15u, messageSlot);
+            leave_on_a_or_b();
+            break;
+        default: break;
     }
     return call_game<int32_t>(kTransitionStep, kScreenReplay);
 }
 
 // The 5-bit score field `packed` of the goal record.
-uint32_t score_of(uint32_t record, uint32_t packed) {
-    return bitfield_extract_u32(record + kRecordScore, packed);
-}
+uint32_t score_of(uint32_t record, uint32_t packed) { return bitfield_extract_u32(record + kRecordScore, packed); }
 // One less, but 0 when that is negative as a signed byte.
 uint32_t one_less_clamped(uint32_t score) { return static_cast<int8_t>(score - 1) < 0 ? 0 : score - 1; }
 
@@ -342,11 +335,11 @@ int32_t vmu_saved_goals_screen_step(ContextPointer context) {
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);
     if (load<int8_t>(kReturnFlag) != 0) result = kResultReturned;
     switch (load<uint8_t>(kPhase)) {
-    case kPhaseCards: return choose_card(context);
-    case kPhaseListing: build_list(frame); return result;
-    case kPhaseList: return list_phase(context);
-    case kPhaseReplay: return replay_phase(context);
-    default: return result;
+        case kPhaseCards: return choose_card(context);
+        case kPhaseListing: build_list(frame); return result;
+        case kPhaseList: return list_phase(context);
+        case kPhaseReplay: return replay_phase(context);
+        default: return result;
     }
 }
 

@@ -79,9 +79,7 @@ void save_view(uint32_t camera) {
     copy_struct_words(kSavedLookAt, camera + kCameraLookAt, kViewBytes);
 }
 
-float blend_fraction(int32_t frame, int32_t start, float steps) {
-    return static_cast<float>(frame - start) / steps;
-}
+float blend_fraction(int32_t frame, int32_t start, float steps) { return static_cast<float>(frame - start) / steps; }
 
 // The eased swing towards key `key` and back; with the timer at or below 0 (just reset) the view is saved instead.
 // Then the timer advances.

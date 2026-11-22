@@ -12,11 +12,11 @@ namespace vs2::game::match {
 
 void init_match(ContextPointer context) {
     constexpr uint32_t kValidateSave = 0x0C0768EE;      // save_validate_block()
-    constexpr uint32_t kNoop07F8E4 = 0x0C07F8E4;        // util_noop_0c07f8e4()
+    constexpr uint32_t kNoop07F8E4 = 0x0C07F8E4;        // match_init_hook_noop()
     constexpr uint32_t kInitStateBlock = 0x0C0ABC8A;    // match_init_state_block()
     constexpr uint32_t kReadSeed = 0x0C10CED4;          // hud_read_clock_word(&seed)
     constexpr uint32_t kSeedRandom = 0x0C10A964;        // rand_seed_mul(seed)
-    constexpr uint32_t kNoop116C44 = 0x0C116C44;        // util_noop_0c116c44(a, b, c)
+    constexpr uint32_t kNoop116C44 = 0x0C116C44;        // scene_fade_hook_noop(a, b, c)
     constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;   // gfx_set_slot_position(slot, x, y)
     constexpr uint32_t kInitSixSlots = 0x0C0EC0FC;      // util_init_six_slots()
     constexpr uint32_t kInitPlayers = 0x0C0926A4;       // player_init_table()

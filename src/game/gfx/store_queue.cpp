@@ -18,9 +18,7 @@ namespace vs2::game::gfx {
 
 // Sends a filled store queue out (`pref` on `queueAddress`). The line-drawing code calls it through a function
 // pointer after writing the eight words of a TA vertex to the queue.
-void store_queue_flush(uint32_t queueAddress) {
-    mem_pref(queueAddress);
-}
+void store_queue_flush(uint32_t queueAddress) { mem_pref(queueAddress); }
 
 // Copies `bytes` bytes from `source` to `destination` (usually a store queue; the callers flush it afterwards).
 // When all three are multiples of 8 the copy moves 64-bit register pairs (`fschg` around paired fmov: each pair is

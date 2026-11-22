@@ -40,14 +40,14 @@ void player_sync_pos_vec(uint32_t record, ContextPointer context) {
         if (static_cast<uint32_t>(index) == load<uint8_t>(record + kRecordSide)) {
             store<uint32_t>(frame[0], load<uint32_t>(team + kTeamMarkerA));
             store<uint32_t>(frame[4], load<uint32_t>(team + kTeamMarkerB));
-            call_game<void>(kResolve, record, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))),
-                            2u, frame[0]);
+            call_game<void>(kResolve, record,
+                            static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))), 2u, frame[0]);
             store<uint32_t>(team + kTeamMarkerA, load<uint32_t>(frame[0]));
             store<uint32_t>(team + kTeamMarkerB, load<uint32_t>(frame[4]));
         } else {
             store<uint32_t>(frame[0], load<uint32_t>(team + kTeamMarkerB));
-            call_game<void>(kResolve, record, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))),
-                            1u, frame[0]);
+            call_game<void>(kResolve, record,
+                            static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))), 1u, frame[0]);
             store<uint32_t>(team + kTeamMarkerB, load<uint32_t>(frame[0]));
         }
     }
@@ -66,15 +66,15 @@ void player_sync_from_input(uint32_t record, ContextPointer context) {
             store<uint32_t>(frame[0], static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kInputA))));
             store<uint32_t>(frame[4], static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kInputB))));
             store<uint32_t>(frame[8], static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kInputC))));
-            call_game<void>(kResolve, record, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))),
-                            3u, frame[0]);
+            call_game<void>(kResolve, record,
+                            static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))), 3u, frame[0]);
             store<uint8_t>(record + kInputA, static_cast<uint8_t>(load<uint32_t>(frame[0])));
             store<uint8_t>(record + kInputB, static_cast<uint8_t>(load<uint32_t>(frame[4])));
             store<uint8_t>(record + kInputC, static_cast<uint8_t>(load<uint32_t>(frame[8])));
         } else {
             store<uint32_t>(frame[0], load<uint32_t>(team + kTeamMarkerB));
-            call_game<void>(kResolve, record, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))),
-                            1u, frame[0]);
+            call_game<void>(kResolve, record,
+                            static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))), 1u, frame[0]);
             store<uint32_t>(team + kTeamMarkerB, load<uint32_t>(frame[0]));
         }
     }

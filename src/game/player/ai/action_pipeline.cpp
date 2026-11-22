@@ -131,124 +131,133 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
 
     int8_t code;   // the code of modes 0, 1 and 6 (and those beyond 11), settled at the end
     switch (mode) {
-    case 2:
-        if (kMinPointRate > load<float>(ai + kAiPointRate)) {
-            store<uint8_t>(out, 0);
-            set_flag(1);
+        case 2:
+            if (kMinPointRate > load<float>(ai + kAiPointRate)) {
+                store<uint8_t>(out, 0);
+                set_flag(1);
+                return;
+            }
+            zone_value(load<uint32_t>(ai + kAiPointHeading));
+            set_flag(0);
+            return;
+        case 3:
+        case 8:
+        case 9:
+        case 10: {
+            const uint32_t offset = load<uint32_t>(load<uint32_t>(slot + kSlotEntry) + kEntryHeadingOffset);
+            const uint32_t turn = mirrored(player) ? 0u - offset : offset;
+            zone_value((load<uint32_t>(player + kPlayerHeading) + turn) & 0xFFFF);
+            set_flag(0);
             return;
         }
-        zone_value(load<uint32_t>(ai + kAiPointHeading));
-        set_flag(0);
-        return;
-    case 3: case 8: case 9: case 10: {
-        const uint32_t offset = load<uint32_t>(load<uint32_t>(slot + kSlotEntry) + kEntryHeadingOffset);
-        const uint32_t turn = mirrored(player) ? 0u - offset : offset;
-        zone_value((load<uint32_t>(player + kPlayerHeading) + turn) & 0xFFFF);
-        set_flag(0);
-        return;
-    }
-    case 5: {
-        const uint32_t kick = load<uint32_t>(ctx + kContextKick);
-        if (load<int32_t>(kick + kKickActive) == 0 ||
-            (load<int8_t>(ai + kAiCode) == 5 && load<int32_t>(kick + kKickWord112) == 0)) {
-            store<int8_t>(out, load<int8_t>(ai + kAiCode));
+        case 5: {
+            const uint32_t kick = load<uint32_t>(ctx + kContextKick);
+            if (load<int32_t>(kick + kKickActive) == 0 ||
+                (load<int8_t>(ai + kAiCode) == 5 && load<int32_t>(kick + kKickWord112) == 0)) {
+                store<int8_t>(out, load<int8_t>(ai + kAiCode));
+                qualified();
+                set_flag(0);
+                return;
+            }
+            const uint32_t target = load<uint32_t>(ctx + kContextKick);
+            const float dz = load<float>(target + kKickTargetZ) - load<float>(player + kPlayerZ);
+            const float dx = load<float>(target + kKickTargetX) - load<float>(player + kPlayerX);
+            // The original compares the constant -1 it stores as the direction's height with 0; the test always holds.
+            cell_towards(dx, dz);
             qualified();
             set_flag(0);
             return;
         }
-        const uint32_t target = load<uint32_t>(ctx + kContextKick);
-        const float dz = load<float>(target + kKickTargetZ) - load<float>(player + kPlayerZ);
-        const float dx = load<float>(target + kKickTargetX) - load<float>(player + kPlayerX);
-        // The original compares the constant -1 it stores as the direction's height with 0; the test always holds.
-        cell_towards(dx, dz);
-        qualified();
-        set_flag(0);
-        return;
-    }
-    case 11: {
-        const uint32_t point = frame[20];
-        call_game(kSidePoint, point, slot, player);
-        const float dz = load<float>(point + 4) - load<float>(player + kPlayerZ);
-        const float dx = load<float>(point) - load<float>(player + kPlayerX);
-        cell_towards(dx, dz);
-        set_flag(0);
-        return;
-    }
-    case 4: {
-        uint32_t heading;
-        if (load<float>(ai + kAiRating) > kRatingForOwnPoint) {
-            heading = load<uint32_t>(ai + kAiWord112);
-        } else {
-            const uint32_t ball = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall);
-            heading = (static_cast<uint32_t>(load<int16_t>(ball + 6)) + kHalfTurnBall) & 0xFFFF;
+        case 11: {
+            const uint32_t point = frame[20];
+            call_game(kSidePoint, point, slot, player);
+            const float dz = load<float>(point + 4) - load<float>(player + kPlayerZ);
+            const float dx = load<float>(point) - load<float>(player + kPlayerX);
+            cell_towards(dx, dz);
+            set_flag(0);
+            return;
         }
-        zone_value(heading);
-        set_flag(1);
-        return;
-    }
-    case 7:
-        return;
-    case 1: {
-        const uint32_t number = side_number();
-        const uint32_t kick = load<uint32_t>(ctx + kContextKick);
-        if (load<uint32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchPlayer) == number &&
-            load<uint32_t>(kick + kKickSide) == number &&
-            load<int32_t>(load<uint32_t>(ctx + kContextKick) + kKickState) == 1) {
-            // The player takes the kick: codes 4 and 6 count as qualified on the side the lateral weight points to.
-            const int8_t aiCode = load<int8_t>(ai + kAiCode);
-            const bool lateralRight = load<int32_t>(ai + kAiLateral) >= 0;
-            if (aiCode == 5) code = kCodeQualified;
-            else if (aiCode == 4) code = lateralRight ? kCodeQualified : aiCode;
-            else if (aiCode == 6) code = lateralRight ? aiCode : kCodeQualified;
-            else code = aiCode;
+        case 4: {
+            uint32_t heading;
+            if (load<float>(ai + kAiRating) > kRatingForOwnPoint) {
+                heading = load<uint32_t>(ai + kAiWord112);
+            } else {
+                const uint32_t ball = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall);
+                heading = (static_cast<uint32_t>(load<int16_t>(ball + 6)) + kHalfTurnBall) & 0xFFFF;
+            }
+            zone_value(heading);
+            set_flag(1);
+            return;
+        }
+        case 7: return;
+        case 1: {
+            const uint32_t number = side_number();
+            const uint32_t kick = load<uint32_t>(ctx + kContextKick);
+            if (load<uint32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchPlayer) == number &&
+                load<uint32_t>(kick + kKickSide) == number &&
+                load<int32_t>(load<uint32_t>(ctx + kContextKick) + kKickState) == 1) {
+                // The player takes the kick: codes 4 and 6 count as qualified on the side the lateral weight points to.
+                const int8_t aiCode = load<int8_t>(ai + kAiCode);
+                const bool lateralRight = load<int32_t>(ai + kAiLateral) >= 0;
+                if (aiCode == 5)
+                    code = kCodeQualified;
+                else if (aiCode == 4)
+                    code = lateralRight ? kCodeQualified : aiCode;
+                else if (aiCode == 6)
+                    code = lateralRight ? aiCode : kCodeQualified;
+                else
+                    code = aiCode;
+                break;
+            }
+            code = load<int8_t>(ai + kAiCode);
+            if (load<int8_t>(ai + kAiByte176) != 3 || load<int8_t>(ai + kAiCode) != 5) break;
+            if (load<uint8_t>(slot + kSlotKind) != 2) break;
+            if (load<uint8_t>(slot + kSlotCode) != 2 && load<uint8_t>(slot + kSlotCode) != 13) break;
+            const int32_t teamSlot = load<int8_t>(player + kPlayerTeamSlot);
+            const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * static_cast<uint32_t>(teamSlot));
+            if ((load<uint32_t>(ai + kAiHeading) & 0xFFFF) != load<uint16_t>(team + kTeamHeading)) break;
+            const int32_t gap =
+                static_cast<int16_t>(load<uint32_t>(ai + kAiHeading) - load<uint32_t>(player + kPlayerHeading));
+            if ((static_cast<uint32_t>(gap >= 0 ? gap : -gap) & 0xFFFF) >= kWideGap) break;
+            // Facing the team's heading: code 4 or 6 by the side of the gap, and a lateral weight that shrinks as the
+            // AI record's lateral value grows.
+            code = gap >= 0 ? 4 : 6;
+            const int32_t lateral = load<int32_t>(ai + kAiLateral);
+            const int32_t sign = lateral >= 0 ? 1 : -1;
+            const int32_t magnitude =
+                static_cast<int32_t>(static_cast<uint32_t>(lateral >= 0 ? lateral : -lateral) & 0xFFFF);
+            store<int32_t>(slot + kSlotWeight, static_cast<int32_t>(static_cast<uint32_t>(kLateralBase - magnitude) *
+                                                                    static_cast<uint32_t>(sign)));
             break;
         }
-        code = load<int8_t>(ai + kAiCode);
-        if (load<int8_t>(ai + kAiByte176) != 3 || load<int8_t>(ai + kAiCode) != 5) break;
-        if (load<uint8_t>(slot + kSlotKind) != 2) break;
-        if (load<uint8_t>(slot + kSlotCode) != 2 && load<uint8_t>(slot + kSlotCode) != 13) break;
-        const int32_t teamSlot = load<int8_t>(player + kPlayerTeamSlot);
-        const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * static_cast<uint32_t>(teamSlot));
-        if ((load<uint32_t>(ai + kAiHeading) & 0xFFFF) != load<uint16_t>(team + kTeamHeading)) break;
-        const int32_t gap =
-            static_cast<int16_t>(load<uint32_t>(ai + kAiHeading) - load<uint32_t>(player + kPlayerHeading));
-        if ((static_cast<uint32_t>(gap >= 0 ? gap : -gap) & 0xFFFF) >= kWideGap) break;
-        // Facing the team's heading: code 4 or 6 by the side of the gap, and a lateral weight that shrinks as the
-        // AI record's lateral value grows.
-        code = gap >= 0 ? 4 : 6;
-        const int32_t lateral = load<int32_t>(ai + kAiLateral);
-        const int32_t sign = lateral >= 0 ? 1 : -1;
-        const int32_t magnitude =
-            static_cast<int32_t>(static_cast<uint32_t>(lateral >= 0 ? lateral : -lateral) & 0xFFFF);
-        store<int32_t>(slot + kSlotWeight, static_cast<int32_t>(static_cast<uint32_t>(kLateralBase - magnitude) *
-                                                               static_cast<uint32_t>(sign)));
-        break;
-    }
-    default: {
-        // The AI record's zone, cleared while the ball's owner of the player's side is out of the central area in
-        // the phases the world flag or the AI record's field 78 mark with 9.
-        code = load<int8_t>(ai + kAiZone);
-        if (load<uint8_t>(ai + kAiByte23) != 1 || load<int8_t>(ai + kAiCode) != 0) break;
-        const uint32_t world = load<uint32_t>(ctx + kContextWorld);
-        if (load<int32_t>(world + kWorldOwner) == -2) break;
-        const uint32_t ownerNumber = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldOwner);
-        const uint32_t owner = load<uint32_t>(ctx + kContextPlayers + 4 * ownerNumber);
-        if (load<int8_t>(owner + kPlayerTeamSlot) != load<int8_t>(player + kPlayerTeamSide)) break;
-        const bool marked = load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldFlag14680) == 1 ||
-                            call_game<int8_t>(kField78Inactive, ai) == 9 || call_game<int8_t>(kField78Active, ai) == 9;
-        if (!marked) break;
-        if (std::fabs(load<float>(player + kPlayerX)) > kPitchHalfX ||
-            std::fabs(load<float>(player + kPlayerZ)) > kPitchHalfZ) {
-            code = 0;
+        default: {
+            // The AI record's zone, cleared while the ball's owner of the player's side is out of the central area in
+            // the phases the world flag or the AI record's field 78 mark with 9.
+            code = load<int8_t>(ai + kAiZone);
+            if (load<uint8_t>(ai + kAiByte23) != 1 || load<int8_t>(ai + kAiCode) != 0) break;
+            const uint32_t world = load<uint32_t>(ctx + kContextWorld);
+            if (load<int32_t>(world + kWorldOwner) == -2) break;
+            const uint32_t ownerNumber = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldOwner);
+            const uint32_t owner = load<uint32_t>(ctx + kContextPlayers + 4 * ownerNumber);
+            if (load<int8_t>(owner + kPlayerTeamSlot) != load<int8_t>(player + kPlayerTeamSide)) break;
+            const bool marked = load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldFlag14680) == 1 ||
+                                call_game<int8_t>(kField78Inactive, ai) == 9 ||
+                                call_game<int8_t>(kField78Active, ai) == 9;
+            if (!marked) break;
+            if (std::fabs(load<float>(player + kPlayerX)) > kPitchHalfX ||
+                std::fabs(load<float>(player + kPlayerZ)) > kPitchHalfZ) {
+                code = 0;
+            }
+            break;
         }
-        break;
-    }
     }
 
     const bool open = code == 0 && (load<uint8_t>(slot + kSlotByte202) == 1 || load<int8_t>(slot + kSlotByte82) == 0);
     store<uint8_t>(out + 1, open ? 1 : 0);
-    if (load<int8_t>(slot + kSlotByte80) != 0 && code == 0) store<int8_t>(out, load<int8_t>(slot + kSlotByte80));
-    else store<int8_t>(out, code);
+    if (load<int8_t>(slot + kSlotByte80) != 0 && code == 0)
+        store<int8_t>(out, load<int8_t>(slot + kSlotByte80));
+    else
+        store<int8_t>(out, code);
 }
 
 // The side bit for an action on `object` (ai_pipeline_choose_side @0C061AC6). The object's kind (bits 19..22 of
@@ -257,8 +266,7 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
 // heading, and take the side the point lies on. Kind 3 compares two half-words of the control record, kind 5 asks
 // the slot comparison, and ids no rule covers keep the candidate's side (flipped for a mirrored player). Returns
 // 0 or 1.
-int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, uint32_t record,
-                             ContextPointer context) {
+int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, uint32_t record, ContextPointer context) {
     constexpr uint32_t kKindField = 0x1304;   // bits 19..22 of the object's word +24
     constexpr uint32_t kObjectFlags = 24;
     constexpr uint32_t kObjectTrackRate = 88, kObjectTrackLength = 116;   // floats
@@ -320,8 +328,10 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
             const uint32_t ai = load<uint32_t>(player + kPlayerAi);
             const uint32_t heading = load<uint32_t>(slot + kSlotHeading);
             int32_t bearing;
-            if (kick_active()) bearing = signed16(angle_to_kick() - heading);
-            else bearing = signed16(static_cast<uint32_t>(load<int16_t>(ai + kAiPointHeading)) - heading);
+            if (kick_active())
+                bearing = signed16(angle_to_kick() - heading);
+            else
+                bearing = signed16(static_cast<uint32_t>(load<int16_t>(ai + kAiPointHeading)) - heading);
             return bearing >= 0 ? 1 : 0;
         }
         const uint8_t objectKind = load<uint8_t>(object + kObjectKind);
@@ -332,8 +342,8 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
             // The point the object's track reaches when the player gets there: both parts of the way in whole
             // track units, rounded up.
             const float rate = load<float>(object + kObjectTrackRate);
-            const float mode = static_cast<float>(static_cast<int32_t>(
-                bitfield_extract_s16(candidate, kActionModeField) & 0xFFFF));
+            const float mode =
+                static_cast<float>(static_cast<int32_t>(bitfield_extract_s16(candidate, kActionModeField) & 0xFFFF));
             const float length = load<float>(object + kObjectTrackLength) - mode;
             const int32_t lead = call_game<int32_t>(kRatioRoundUp, length, rate);
             const float extra = load<float>(player + kPlayerExtra);
@@ -450,8 +460,10 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
     };
     const auto preset_side = [&](uint32_t preset) {
         call_game(preset, action);
-        if (flip) flip_side();
-        else copy_side();
+        if (flip)
+            flip_side();
+        else
+            copy_side();
     };
 
     if (index == kIndexMode4 || index == kIndexMode5) {
@@ -464,8 +476,10 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
             set_mode_bits(action, kModeBits2);
         }
     } else if (index == kIndexPartnerA || index == kIndexPartnerB) {
-        if ((heading_gap(slot, load<uint32_t>(frame[4])) >= 0) == flip) copy_side();
-        else flip_side();
+        if ((heading_gap(slot, load<uint32_t>(frame[4])) >= 0) == flip)
+            copy_side();
+        else
+            flip_side();
     } else if (load<int8_t>(slot + kSlotByte47) == 1 && load<uint8_t>(object + kObjectKind) == kKindPreset) {
         preset_side(kLowIndexPreset);
     } else if (load<int8_t>(slot + kSlotByte47) == 1 && load<int32_t>(object + kObjectId) >= kFirstHighPreset &&
@@ -484,9 +498,12 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
     const auto choose_by_gap = [&](uint32_t base) {
         const int32_t gap = heading_gap(slot, load<uint32_t>(player + kPlayerAi));
         bool towards;
-        if (gap > kSideWindow) towards = true;
-        else if (gap >= -kSideWindow) return;
-        else towards = false;
+        if (gap > kSideWindow)
+            towards = true;
+        else if (gap >= -kSideWindow)
+            return;
+        else
+            towards = false;
         const bool sideSet = (load<int8_t>(action) & kSideBit) != 0;
         replace_index(action, sideSet == towards ? base + 1 : base);
     };

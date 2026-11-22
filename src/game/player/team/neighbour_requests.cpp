@@ -45,8 +45,8 @@ void ai_request_neighbour_actions(ContextPointer context) {
     for (uint32_t index = 1, listOffset = 4; neighbours_left(index); ++index, listOffset += 4) {
         const uint32_t sideTeam = load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[kOffsetSlot]));
         const uint32_t mate = load<uint32_t>(sideTeam + kTeamList + listOffset);
-        const uint32_t mateTeam = load<uint32_t>(load<uint32_t>(context.address + kCtxPlayers + 4 * mate) +
-                                                 kPlayerTeamRecord);
+        const uint32_t mateTeam =
+            load<uint32_t>(load<uint32_t>(context.address + kCtxPlayers + 4 * mate) + kPlayerTeamRecord);
         if (partner != kNoPartner && static_cast<uint32_t>(partner) == mate) continue;
         const uint32_t team = load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[kOffsetSlot]));
         const int32_t first = load<int8_t>(team + kTeamFirstOfSide);

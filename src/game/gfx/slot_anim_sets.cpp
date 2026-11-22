@@ -33,12 +33,12 @@ struct Move {
 
 // The first three words of each group are copied one by one (`element` * 4 added to every offset), ...
 constexpr Move kElementMoves[] = {
-    {0, {1308, 1272}},  {16, {1320, 1284}}, {32, {1392, 1356}}, {48, {1404, 1368}},
+    {0, {1308, 1272}},  {16, {1320, 1284}}, {32, {1392, 1356}},       {48, {1404, 1368}},
     {64, {1332, 1296}}, {80, {1416, 1380}}, {96, {1344, 1428, 1248}}, {112, {1260}},
 };
 // ... and the group after them has its own layout, read from the row's fourth word.
 constexpr Move kTailMoves[] = {
-    {0, {1532, 1520}},  {16, {1524, 1536}}, {32, {1560, 1548}}, {48, {1564, 1552}},
+    {0, {1532, 1520}},  {16, {1524, 1536}}, {32, {1560, 1548}},       {48, {1564, 1552}},
     {64, {1540, 1528}}, {80, {1568, 1556}}, {96, {1544, 1572, 1512}}, {112, {1516}},
 };
 constexpr uint32_t kElements = 3, kTailSource = 12;

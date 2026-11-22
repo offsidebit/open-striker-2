@@ -25,8 +25,8 @@ constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(
 constexpr uint32_t kDrawThreeDigits = 0x0C0860E8;      // draw_three_digit_number(value, x, y)
 constexpr uint32_t kMeterLevel = 0x0C0CD5DE;           // hud_compute_meter_level(last row, side) -> level
 constexpr uint32_t kRankWordsDescending = 0x0C084988;  // rank_words_descending(words, ranks, count)
-constexpr uint32_t kPlaySoundA = 0x0C11603E;           // snd_play_se_a(sound)
-constexpr uint32_t kPlaySoundB = 0x0C116052;           // snd_play_se_b(sound)
+constexpr uint32_t kPlaySoundA = 0x0C11603E;           // snd_play_se_command_2(sound)
+constexpr uint32_t kPlaySoundB = 0x0C116052;           // snd_play_se_command_3(sound)
 
 // The screen record.
 constexpr uint32_t kLastRow = 0, kTeam = 1, kFrame = 7, kMode = 8, kEarnedFlags = 12;

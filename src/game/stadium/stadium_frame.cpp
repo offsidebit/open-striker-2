@@ -105,70 +105,70 @@ void frame_dispatch(ContextPointer context, uint32_t stadium, uint32_t full) {
     };
 
     switch (kind()) {
-    case 1:
-        draw_markers_and_step_effects();
-        for (int32_t section = 23; section >= 0; --section) {
-            if (in_view(section)) call_game(kDrawSectionKind1, static_cast<uint32_t>(section));
-        }
-        if (fullFrame) call_game(kDrawEffects);
-        break;
-    case 3:
-        draw_markers_and_step_effects();
-        for (int32_t section = 15; section >= 0; --section) {
-            if (in_view(section)) call_game(kDrawSectionKind3, static_cast<uint32_t>(section));
-        }
-        if (fullFrame) call_game(kDrawEffects);
-        break;
-    case 0:
-        // Two layers of 8 sections.
-        draw_markers_and_step_effects();
-        for (int32_t section = 7; section >= 0; --section) {
-            if (in_view(section)) call_game(kDrawSectionKind0, static_cast<uint32_t>(section));
-            if (in_view(section + 8)) call_game(kDrawSectionKind0Upper, static_cast<uint32_t>(section));
-        }
-        if (fullFrame) call_game(kDrawEffects);
-        break;
-    case 2:
-        // Three layers of 16 sections; sections 1, 6, 9 and 14 have no upper layer.
-        draw_markers_and_step_effects();
-        for (int32_t section = 15; section >= 0; --section) {
-            if (in_view(section)) call_game(kDrawSectionKind2, static_cast<uint32_t>(section));
-            if (in_view(section + 16)) call_game(kDrawSectionKind2Middle, static_cast<uint32_t>(section));
-            if (in_view(section + 32) && section != 1 && section != 6 && section != 9 && section != 14) {
-                call_game(kDrawSectionKind2Upper, static_cast<uint32_t>(section));
+        case 1:
+            draw_markers_and_step_effects();
+            for (int32_t section = 23; section >= 0; --section) {
+                if (in_view(section)) call_game(kDrawSectionKind1, static_cast<uint32_t>(section));
             }
-        }
-        if (fullFrame) call_game(kDrawEffects);
-        break;
-    default: {
-        draw_marker_pair();
-        if (kind() != kKindNoEffects) call_game(kStepEffects);
-        call_game(kMarkerFirstPair);
-
-        const uint32_t kindIndex = kind() - kKindTableFirst;
-        const int32_t sections = load<int8_t>(kKindSectionCounts + kindIndex);
-        const uint32_t models = load<uint32_t>(kKindSectionModels + 4 * kindIndex);
-        for (int32_t section = 0; section < sections; ++section) {
-            if (!in_view(section)) continue;
-            const uint32_t index = static_cast<uint32_t>(section);
-            if (load<int16_t>(models + kSectionModelBytes * index) == kNoModel) continue;
-            call_game(kDrawSectionModels, index, models);
-            if (section == 2 || section == 7) {
-                if (kindIndex == kKind5) {
-                    call_game(kDrawSectionModels, index, kKind5ExtraModels);
-                } else if (kindIndex == kKind6) {
-                    call_game(kDrawSectionModels, index, kKind6ExtraModels);
+            if (fullFrame) call_game(kDrawEffects);
+            break;
+        case 3:
+            draw_markers_and_step_effects();
+            for (int32_t section = 15; section >= 0; --section) {
+                if (in_view(section)) call_game(kDrawSectionKind3, static_cast<uint32_t>(section));
+            }
+            if (fullFrame) call_game(kDrawEffects);
+            break;
+        case 0:
+            // Two layers of 8 sections.
+            draw_markers_and_step_effects();
+            for (int32_t section = 7; section >= 0; --section) {
+                if (in_view(section)) call_game(kDrawSectionKind0, static_cast<uint32_t>(section));
+                if (in_view(section + 8)) call_game(kDrawSectionKind0Upper, static_cast<uint32_t>(section));
+            }
+            if (fullFrame) call_game(kDrawEffects);
+            break;
+        case 2:
+            // Three layers of 16 sections; sections 1, 6, 9 and 14 have no upper layer.
+            draw_markers_and_step_effects();
+            for (int32_t section = 15; section >= 0; --section) {
+                if (in_view(section)) call_game(kDrawSectionKind2, static_cast<uint32_t>(section));
+                if (in_view(section + 16)) call_game(kDrawSectionKind2Middle, static_cast<uint32_t>(section));
+                if (in_view(section + 32) && section != 1 && section != 6 && section != 9 && section != 14) {
+                    call_game(kDrawSectionKind2Upper, static_cast<uint32_t>(section));
                 }
             }
-            if (section == 14 && kindIndex == kKind6) call_game(kDrawSectionModels, index, kKind6ExtraModels);
+            if (fullFrame) call_game(kDrawEffects);
+            break;
+        default: {
+            draw_marker_pair();
+            if (kind() != kKindNoEffects) call_game(kStepEffects);
+            call_game(kMarkerFirstPair);
+
+            const uint32_t kindIndex = kind() - kKindTableFirst;
+            const int32_t sections = load<int8_t>(kKindSectionCounts + kindIndex);
+            const uint32_t models = load<uint32_t>(kKindSectionModels + 4 * kindIndex);
+            for (int32_t section = 0; section < sections; ++section) {
+                if (!in_view(section)) continue;
+                const uint32_t index = static_cast<uint32_t>(section);
+                if (load<int16_t>(models + kSectionModelBytes * index) == kNoModel) continue;
+                call_game(kDrawSectionModels, index, models);
+                if (section == 2 || section == 7) {
+                    if (kindIndex == kKind5) {
+                        call_game(kDrawSectionModels, index, kKind5ExtraModels);
+                    } else if (kindIndex == kKind6) {
+                        call_game(kDrawSectionModels, index, kKind6ExtraModels);
+                    }
+                }
+                if (section == 14 && kindIndex == kKind6) call_game(kDrawSectionModels, index, kKind6ExtraModels);
+            }
+            if (kind() == kKindNoEffects) {
+                call_game(kMarkerThirdPair);
+                return;
+            }
+            if (fullFrame) call_game(kDrawEffects);
+            break;
         }
-        if (kind() == kKindNoEffects) {
-            call_game(kMarkerThirdPair);
-            return;
-        }
-        if (fullFrame) call_game(kDrawEffects);
-        break;
-    }
     }
     call_game(kTickAiSlots);
     call_game(kMarkerThirdPair);
