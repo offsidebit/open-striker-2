@@ -56,7 +56,7 @@ instruction as a comment on every line. It is organised for reading:
   apart. The scan stops at the end of the code (`CODE_END`, 0C129B60): the
   data after it - starting with the SDK's version strings - was once decoded
   as 844 bogus functions;
-* **names** for functions from `tools/recomp/names.txt` (2686 real names;
+* **names** for functions from `tools/recomp/names.txt` (2687 real names;
   1 is still `sub_` with a tentative description; `docs/06`);
 * a header comment per function with its name, address and description;
 * the **value of every literal-pool constant** next to the instruction that
