@@ -30,6 +30,11 @@ static inline void set16(uint32_t o, uint16_t v) { std::memcpy(g_regs + o, &v, 2
 static inline uint32_t chreg(int ch, uint32_t o) { return reg16(ch * 0x80 + o); }
 
 static uint32_t SCIEB, SCIPD, MCIEB, MCIPD;
+// VS2_AICA_TRACE=<file>: every write to the AICA registers, in order: sample number, who (A = the sound driver on the
+// ARM7, S = the SH-4), register offset, size, value. The reference a native sound driver is compared with.
+static FILE* g_aicaTrace = nullptr;
+static uint64_t g_traceSample = 0;
+static bool g_traceFromArm = false;
 static void dsp_sync();   // wait until the effects processor has mixed every sample handed to it
 static Arm g_arm;
 static bool g_armRunning = false, g_armReleased = false;
@@ -853,7 +858,9 @@ void arm_wr32(uint32_t a, uint32_t v) {
         std::memcpy(g_aram + (a & 0x1FFFFC), &v, 4);
         return;
     }
+    g_traceFromArm = true;
     aica_reg_write(a & 0x7FFF, v, 4);
+    g_traceFromArm = false;
 }
 void arm_wr16(uint32_t a, uint16_t v) {
     if (a < 0x800000) {
@@ -861,7 +868,9 @@ void arm_wr16(uint32_t a, uint16_t v) {
         std::memcpy(g_aram + (a & 0x1FFFFE), &v, 2);
         return;
     }
+    g_traceFromArm = true;
     aica_reg_write(a & 0x7FFF, v, 2);
+    g_traceFromArm = false;
 }
 void arm_wr8(uint32_t a, uint8_t v) {
     if (a < 0x800000) {
@@ -869,7 +878,9 @@ void arm_wr8(uint32_t a, uint8_t v) {
         g_aram[a & 0x1FFFFF] = v;
         return;
     }
+    g_traceFromArm = true;
     aica_reg_write(a & 0x7FFF, v, 1);
+    g_traceFromArm = false;
 }
 
 uint32_t aica_reg_read(uint32_t off, int size) {
@@ -895,6 +906,9 @@ uint32_t aica_reg_read(uint32_t off, int size) {
 }
 
 void aica_reg_write(uint32_t off, uint32_t v, int size) {
+    if (g_aicaTrace)
+        std::fprintf(g_aicaTrace, "%llu %c %04x %d %x\n", (unsigned long long)g_traceSample, g_traceFromArm ? 'A' : 'S',
+                     off & 0x7FFF, size, v);
     // assemble a 16-bit register value from byte writes
     const uint32_t ro = off & 0x7FFE;
     // The effects processor reads these as it mixes: the levels of its outputs, the ring buffer register, the
@@ -998,6 +1012,7 @@ void aica_advance() {
         init = true;
         for (int i = 0; i < 0x2000; ++i) g_gain[i] = (float)std::pow(2.0, -i / 64.0);
         if (const char* w = getenv("VS2_WAV")) g_wav = std::fopen(w, "wb");
+        if (const char* t = getenv("VS2_AICA_TRACE")) g_aicaTrace = std::fopen(t, "w");
     }
     const uint64_t target = g_cpu.cycles * 44100ull / kCpuHz;
     if (target <= g_samplesDone) return;
@@ -1022,6 +1037,7 @@ void aica_advance() {
         g_dspThreaded = true;
     }
     for (uint64_t i = 0; i < n; ++i) {
+        ++g_traceSample;
         sample_tick();
         if (g_armRunning) arm_run(kArmInstrPerSample);
         int32_t l = 0, r = 0;
@@ -1077,6 +1093,10 @@ void aica_shutdown() {
                      "[aica] dsp: mpro=%d coef=%d madrs=%d efsdl_sum=%d imxl_sum=%d filter_on_voices=%d lfo_voices=%d "
                      "rbp=%04x\n",
                      mpro, coef, madrs, efsdl, isel, filt, lfo, reg16(0x2804));
+    }
+    if (g_aicaTrace) {
+        std::fclose(g_aicaTrace);
+        g_aicaTrace = nullptr;
     }
     if (g_wav) {
         // raw stereo s16 44100; header written by tools for inspection
