@@ -259,18 +259,18 @@ The game keeps advancing its list pointers by the bytes a parameter would have t
 checks and emulated time are unchanged. The offset colour is zeroed in the frame where the material does not use it
 (the sprite header takes it from a stale store-queue word).
 
-`VS2_TA_STATS=1` prints the coverage. Scripted session (12001 frames): 141.7 M vertices and 8.5 M headers native
-(from 0), 352k sprites; still decoded from bytes: modifier volumes (list 1: 5.4 M triangles, 1.1 M headers), 40 k
-list-0 vertices of the texture-id sub-drawers, 0.2 M list-2 vertices (lines), the dummy headers, end-of-list and
-user-clip blocks.
+`VS2_TA_STATS=1` prints the coverage. Scripted session (12001 frames): 141.9 M vertices, 9.6 M headers, 5.76 M
+modifier-volume triangles and 353k sprites are native (0 before); what is still decoded from bytes is the list
+framing (end-of-list, user clip, the dummy sprite header and padding that close a list: `ta_list_flush_via_sq`, the
+list-start dummies, `ta_dma_start_next`, the generated `pvr_flip_wait`) and 24k vertices of the generated
+texture-id sub-drawers.
 
 ### Remaining
 
-1. Modifier volumes (`modifier_volume.cpp`): the emitter uses the store queue as a sliding window; make it keep
-   corners as values.
-2. The texture-id sub-drawers (0C03FB80 and 0C0406E0 with their stages) are still generated code writing queue bytes.
-3. Lines (`line_draw.cpp`, `line_emit.cpp`, the strip writer), list framing (`ta_list_flush.cpp`,
-   `ta_frame_lists.cpp`, `region_array.cpp`).
-4. Stop writing bytes where nothing reads them (sprites still write theirs for the buffered-sprite validation).
-5. Stage 5 (frame state), textures without VRAM decoding, deleting the byte decoder and `hw/ta.cpp`'s parsing,
-   then the timing stage.
+1. The texture-id sub-drawers (0C03FB80 and 0C0406E0 with their stages): still generated code writing queue bytes.
+2. List framing: closing blocks, dummies, `region_array.cpp`, `ta_frame_lists.cpp` (see above); replicate their effect
+   on the decoder (list type, the dummy sprite) exactly, or re-baseline the frame hashes after a pixel check.
+3. Stage 5 (frame state: clear colour, fog, alpha reference, shadow scale, presort from registers), textures without
+   VRAM decoding, then deleting the byte decoder and `hw/ta.cpp`'s parsing (the checker only needs the originals'
+   bytes in the write log, not a decoder).
+4. Timing stage, then audio (`aica_advance` is the largest single cost: 22% of the profile), input, files.
