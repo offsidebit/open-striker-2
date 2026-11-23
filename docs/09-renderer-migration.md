@@ -328,3 +328,16 @@ between the game and the host, roughly from the most tractable to the most work:
    file (`Sh4Ctx`), the 16 MB guest memory with its address routing (`is_ram`, store-queue areas) and the
    `call_game` / `rc_call` bridges between rewritten and generated code. Removing it means turning the game's data
    (records at fixed guest addresses) into host structures: the last and largest step.
+
+### Sound: what removing the ARM7 involves (measured 2026-11-23)
+
+`SNDDRV.BIN` (58 KB of ARM7 code, the game's own sound driver) is recompiled by `tools/recomp/armrecomp.py` one basic
+block per word-aligned address (33 MB of generated C++, `gen/arm`), with no function boundaries, names or notes: the
+driver's logic is not known. The ARM costs about 1.5% of the run time; the point of removing it is the layer. The
+SH-4 side already speaks to it through readable code (`src/game/sound`: command ring, commands, slots, track and time
+cues, bank requests; 1,955 lines), and the driver answers by programming AICA voices, so the interface is known from
+both ends. The work is the SH-4 campaign again, on ARM: find the functions (entry points, calling convention, the
+command dispatcher), name them, rewrite them in C++ against the voice engine, check each against the recompiled
+block code (AICA register writes and sound RAM identical, then the audio hash), and finally drop the ARM core and the
+register file in favour of a native mixer that takes the commands directly. Everything the mixer needs from the
+driver (envelope programs, pitch tables, sequencing) lives in that code.
