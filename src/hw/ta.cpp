@@ -1,25 +1,21 @@
-// Tile Accelerator FIFO: tracks parameter sizes (so list-end interrupts fire at
-// the right place) and records each frame's display list for the renderer.
-#include <map>
+// Tile Accelerator FIFO: tracks parameter sizes (so list-end interrupts fire at the right place) and hands every
+// block to the frame decoder of the context the lists are being built in.
 #include "dc.h"
 #include "registers.h"
 #include "ta.h"
 
 namespace vs2 {
 
-static std::map<uint32_t, TaContext> g_ctx;
-static TaContext* g_cur = nullptr;
+static bool g_open = false;
+static uint32_t g_key = 0;   // the context the lists go to
 static int listType = -1;
 static int vertBytes = 32;
 static bool need2nd = false;
 
-static uint32_t key_of(uint32_t base) { return base & 0xF00000; }
-
 void ta_list_init(uint32_t ispBase, uint32_t) {
-    TaContext& c = g_ctx[key_of(ispBase)];
-    c.key = key_of(ispBase);
-    c.data.clear();
-    g_cur = &c;
+    g_key = ta_context_key(ispBase);
+    g_open = true;
+    ta_stream_open(g_key);
     listType = -1;
     need2nd = false;
 }
@@ -28,11 +24,6 @@ void ta_list_cont() {
     need2nd = false;
 }
 uint32_t ta_next_opb() { return pvr_reg(reg::kPvrTaNextOpbInit); }
-
-TaContext* ta_find_context(uint32_t paramBase) {
-    auto it = g_ctx.find(key_of(paramBase));
-    return it == g_ctx.end() ? nullptr : &it->second;
-}
 
 static int vertex_size_for(uint32_t pcw) {
     const bool tex = pcw & 8, uv16 = pcw & 1, vol = pcw & 0x40;
@@ -54,8 +45,8 @@ static bool header_is_64(uint32_t pcw) {
 }
 
 void ta_write_block(const uint8_t* p) {
-    if (!g_cur) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
-    g_cur->data.insert(g_cur->data.end(), p, p + 32);
+    if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+    ta_stream_block(g_key, p);
     if (need2nd) {
         need2nd = false;
         return;

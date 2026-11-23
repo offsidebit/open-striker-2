@@ -1,4 +1,5 @@
-// The tile accelerator's parameter stream decoded into a native frame (ta_decoder.cpp).
+// The tile accelerator's parameter stream decoded into native frames as it arrives (ta_decoder.cpp); the TA
+// side (src/hw/ta.cpp) feeds it through ta_stream_open / ta_stream_block (ta.h).
 #pragma once
 #include <cstdint>
 #include <vector>
@@ -7,8 +8,9 @@
 
 namespace vs2 {
 
-// Decodes one frame's TA parameter stream into `frame` (vertices, draws, shadow volumes; the setup is left alone).
-void decode_ta(const std::vector<uint8_t>& stream, render::Frame& frame);
+// The frame built so far from the parameters sent to the TA context `key` (nullptr if none was opened), with its
+// open strip finished. Its setup is left to the caller.
+render::Frame* ta_stream_frame(uint32_t key);
 
 // The native material of a polygon header's ISP, TSP and texture control words.
 render::Material material_from_pvr(uint32_t isp, uint32_t tsp, uint32_t tcw, bool shadowReceiver);

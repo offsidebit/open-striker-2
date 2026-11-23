@@ -1,6 +1,6 @@
-// STARTRENDER: the frame the game asked the PowerVR to render, handed to the native renderer. The TA context the
-// game filled for the parameter base is decoded into a render::Frame, and the frame settings are read from the
-// PVR registers and the background plane in texture memory.
+// STARTRENDER: the frame the game asked the PowerVR to render, handed to the native renderer. The frame of the
+// TA context for the parameter base was built as its parameters arrived (ta_decoder.cpp); the frame settings are
+// read here from the PVR registers and the background plane in texture memory.
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -55,13 +55,21 @@ render::FrameSetup frame_setup(uint32_t paramBase) {
 void pvr_start_render() {
     const auto start = std::chrono::steady_clock::now();
     const uint32_t paramBase = pvr_reg(reg::kPvrParamBase);
-    TaContext* context = ta_find_context(paramBase);
-    if (context) {
-        static render::Frame frame;
-        decode_ta(context->data, frame);
-        frame.setup = frame_setup(paramBase);
-        if (frame.setup.sortTranslucent) render::sort_translucent(frame);
-        render::draw_frame(frame);
+    if (render::Frame* frame = ta_stream_frame(ta_context_key(paramBase))) {
+        frame->setup = frame_setup(paramBase);
+        // Sorting appends the reordered translucent triangles; the context's frame is put back afterwards, since
+        // the game may render the same context again.
+        const size_t vertices = frame->vertices.size();
+        std::vector<render::Draw> draws;
+        if (frame->setup.sortTranslucent) {
+            draws = frame->draws;
+            render::sort_translucent(*frame);
+        }
+        render::draw_frame(*frame);
+        if (frame->setup.sortTranslucent) {
+            frame->vertices.resize(vertices);
+            frame->draws = std::move(draws);
+        }
     }
     g_renderUs +=
         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
