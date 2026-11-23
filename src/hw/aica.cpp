@@ -778,13 +778,35 @@ static bool image_loaded() {
            std::memcmp(g_aram + 0x600, g_armImage + 0x600, g_armImageSize - 0x600) == 0;
 }
 
+// VS2_ARMCOUNT=<file>: how often each block of the sound driver runs (word addresses), written at exit.
+static uint64_t* g_armCounts = nullptr;
+static const char* g_armCountPath = nullptr;
+static void arm_count_dump() {
+    if (FILE* f = std::fopen(g_armCountPath, "w")) {
+        for (size_t i = 0; i < g_armBlockCount; ++i)
+            if (g_armCounts[i]) std::fprintf(f, "%06zx %llu\n", i * 4, (unsigned long long)g_armCounts[i]);
+        std::fclose(f);
+    }
+}
+
 static void arm_run(int64_t n) {
     Arm* a = &g_arm;
+    if (!g_armCounts) {
+        static const char* path = std::getenv("VS2_ARMCOUNT");
+        static bool once = false;
+        if (path && !once) {
+            once = true;
+            g_armCountPath = path;
+            g_armCounts = new uint64_t[g_armBlockCount]();
+            std::atexit(arm_count_dump);
+        }
+    }
     a->budget += n;
     while (a->budget > 0) {
         if (g_fiqLine && !(a->ctl & 0x40)) arm_exception(a, M_FIQ, 0x1C, a->pc + 4);
         const uint32_t pc = a->pc;
         if ((pc >> 2) < g_armBlockCount) {
+            if (g_armCounts) ++g_armCounts[pc >> 2];
             a->pc = g_armBlocks[pc >> 2](a);
         } else {
             static int warned = 0;
