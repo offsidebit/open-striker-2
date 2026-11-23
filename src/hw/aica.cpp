@@ -3,6 +3,9 @@
 #include <array>
 #include <algorithm>
 #include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 #include <ctime>
 #include <cstdlib>
 #include <cmath>
@@ -27,6 +30,7 @@ static inline void set16(uint32_t o, uint16_t v) { std::memcpy(g_regs + o, &v, 2
 static inline uint32_t chreg(int ch, uint32_t o) { return reg16(ch * 0x80 + o); }
 
 static uint32_t SCIEB, SCIPD, MCIEB, MCIPD;
+static void dsp_sync();   // wait until the effects processor has mixed every sample handed to it
 static Arm g_arm;
 static bool g_armRunning = false, g_armReleased = false;
 static uint32_t g_fiqLevel = 0;
@@ -287,8 +291,9 @@ static void voice_step(int ch, int32_t& outL, int32_t& outR) {
 
 // ---------------------------------------------------------------------------
 // DSP (effects processor): 128-step microprogram, run once per sample.
-int32_t g_mixsFwd[16];
-static int32_t* const g_mixs = g_mixsFwd;
+int32_t g_mixsFwd[16];   // the voices' effect sends of the sample being mixed (main thread)
+static int32_t g_dspIn[16];   // the DSP's copy of them (the DSP may run on its own thread)
+static int32_t* const g_mixs = g_dspIn;
 static int32_t g_efreg[16], g_temp[128], g_mems[32];
 static uint32_t g_dec = 0;
 
@@ -438,7 +443,6 @@ static void dsp_step() {
         if (o.EWT) g_efreg[o.EWA] += SHIFTED >> 8;
     }
     --g_dec;
-    std::memset(g_mixsFwd, 0, sizeof g_mixsFwd);
 }
 
 // ---------------------------------------------------------------------------
@@ -500,6 +504,138 @@ static void push_sample(int32_t l, int32_t r) {
     g_ring[(wr & (kRing - 1)) * 2] = (int16_t)l;
     g_ring[(wr & (kRing - 1)) * 2 + 1] = (int16_t)r;
     g_wr.store(wr + 1, std::memory_order_release);
+}
+
+// ---------------------------------------------------------------------------
+// The effects processor and the final mix, per sample, on a thread of their own.
+//
+// A sample's voices are mixed on the emulation thread (their envelope and position state is what the sound driver
+// reads); what is left - the DSP microprogram over the voices' effect sends, its outputs' levels and pans, the master
+// volume, the output - needs only that sample's sends and the registers the DSP reads. Samples are handed over in
+// order, and every write to something the thread reads (dsp_sync, aica_aram_access) waits until the samples queued so
+// far are done, so the audio is exactly what a single thread would produce.
+struct DspJob {
+    int32_t l, r;
+    int32_t sends[16];
+    float master;
+};
+
+static void mix_sample(const DspJob& job) {
+    std::memcpy(g_dspIn, job.sends, sizeof g_dspIn);
+    dsp_step();
+    int32_t l = job.l, r = job.r;
+    for (int effect = 0; effect < 16; ++effect) {   // the DSP's effect outputs, each with its own level and pan
+        const uint32_t e = reg16(0x2000 + effect * 4);
+        const int efsdl = (e >> 8) & 0xF, efpan = e & 0x1F;
+        if (!efsdl || !g_efreg[effect]) continue;
+        const int att = (15 - efsdl) * 32, pa = (efpan & 0xF) * 32;
+        const int aL = att + ((efpan & 0x10) ? pa : 0), aR = att + ((efpan & 0x10) ? 0 : pa);
+        l += (int32_t)(g_efreg[effect] * g_gain[aL]);
+        r += (int32_t)(g_efreg[effect] * g_gain[aR]);
+    }
+    push_sample((int32_t)(l * job.master * 0.5f), (int32_t)(r * job.master * 0.5f));
+}
+
+namespace {
+
+constexpr uint32_t kJobs = 1u << 13;
+
+class DspThread {
+public:
+    // Hands over a sample (the queue is single-producer, single-consumer).
+    void submit(const DspJob& job) {
+        const uint64_t wr = produced_.load(std::memory_order_relaxed);
+        while (wr - consumed_.load(std::memory_order_acquire) >= kJobs) {   // full: let the thread catch up
+            wake();
+            std::this_thread::yield();
+        }
+        jobs_[wr & (kJobs - 1)] = job;
+        produced_.store(wr + 1, std::memory_order_release);
+    }
+    // Lets the thread start on what has been submitted.
+    void wake() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        work_.notify_one();
+    }
+    bool idle() const { return consumed_.load(std::memory_order_acquire) == produced_.load(std::memory_order_acquire); }
+    void drain() {
+        if (idle()) return;
+        wake();
+        std::unique_lock<std::mutex> lock(mutex_);
+        done_.wait(lock, [this] { return idle(); });
+    }
+    void start() {
+        thread_ = std::thread([this] { run(); });
+    }
+    void stop() {
+        if (!thread_.joinable()) return;
+        drain();
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            stop_ = true;
+            work_.notify_one();
+        }
+        thread_.join();
+    }
+    bool running() const { return thread_.joinable(); }
+
+private:
+    void run() {
+        for (;;) {
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                work_.wait(lock, [this] { return stop_ || !idle(); });
+                if (stop_ && idle()) return;
+            }
+            uint64_t done = consumed_.load(std::memory_order_relaxed);
+            while (done < produced_.load(std::memory_order_acquire)) {
+                mix_sample(jobs_[done & (kJobs - 1)]);
+                consumed_.store(++done, std::memory_order_release);
+            }
+            std::lock_guard<std::mutex> lock(mutex_);
+            done_.notify_all();
+        }
+    }
+
+    std::thread thread_;
+    std::mutex mutex_;
+    std::condition_variable work_, done_;
+    bool stop_ = false;
+    std::atomic<uint64_t> produced_{0}, consumed_{0};
+    DspJob jobs_[kJobs];
+};
+
+DspThread g_dspThread;
+bool g_dspThreaded = false;
+
+}  // namespace
+
+static void dsp_sync() {
+    if (g_dspThreaded) g_dspThread.drain();
+}
+
+// The part of sound RAM the DSP reads and writes: from RBP (the ring buffer register's pointer), as far as the
+// microprogram's memory steps reach - the ring buffer's length, or 64K words for steps that address a table. Empty
+// when no step touches memory. Recomputed when the ring buffer register or the microprogram changes (both wait for
+// the DSP first). Sound RAM accesses by anything else that fall in it wait for the samples queued (the SH-4 loads
+// the effect's memory through here; the sound driver's own accesses elsewhere do not wait).
+static uint32_t g_ringBase = 0, g_ringBytes = 0;
+
+static void refresh_ring_window() {
+    const uint32_t rbr = reg16(0x2804);
+    const uint32_t ringWords = 8192u << ((rbr >> 13) & 3);
+    bool ring = false, table = false;
+    for (int step = 0; step < 128; ++step) {
+        const uint16_t i2 = reg16(0x3400 + step * 16 + 8);
+        if (i2 & 0x6000) (i2 & 0x8000 ? table : ring) = true;   // MWT or MRD, addressing a table or the ring
+    }
+    g_ringBase = (rbr & 0xFFFu) << 11;
+    g_ringBytes = std::max(ring ? ringWords * 2 : 0u, table ? 0x20000u : 0u);
+}
+
+void aica_aram_access(uint32_t address) {
+    if (g_ringBytes == 0 || !g_dspThreaded) return;
+    if ((((address & 0x1FFFFF) - g_ringBase) & 0x1FFFFF) < g_ringBytes) g_dspThread.drain();
 }
 
 // ---------------------------------------------------------------------------
@@ -666,6 +802,7 @@ void aica_reg_write(uint32_t off, uint32_t v, int size);
 
 uint32_t arm_rd32(uint32_t a) {
     if (a < 0x800000) {
+        aica_aram_access(a);
         uint32_t v;
         std::memcpy(&v, g_aram + (a & 0x1FFFFC), 4);
         return v;
@@ -674,6 +811,7 @@ uint32_t arm_rd32(uint32_t a) {
 }
 uint32_t arm_rd16(uint32_t a) {
     if (a < 0x800000) {
+        aica_aram_access(a);
         uint16_t v;
         std::memcpy(&v, g_aram + (a & 0x1FFFFE), 2);
         return v;
@@ -681,11 +819,15 @@ uint32_t arm_rd16(uint32_t a) {
     return aica_reg_read(a & 0x7FFF, 2);
 }
 uint32_t arm_rd8(uint32_t a) {
-    if (a < 0x800000) return g_aram[a & 0x1FFFFF];
+    if (a < 0x800000) {
+        aica_aram_access(a);
+        return g_aram[a & 0x1FFFFF];
+    }
     return aica_reg_read(a & 0x7FFF, 1);
 }
 void arm_wr32(uint32_t a, uint32_t v) {
     if (a < 0x800000) {
+        aica_aram_access(a);
         std::memcpy(g_aram + (a & 0x1FFFFC), &v, 4);
         return;
     }
@@ -693,6 +835,7 @@ void arm_wr32(uint32_t a, uint32_t v) {
 }
 void arm_wr16(uint32_t a, uint16_t v) {
     if (a < 0x800000) {
+        aica_aram_access(a);
         std::memcpy(g_aram + (a & 0x1FFFFE), &v, 2);
         return;
     }
@@ -700,6 +843,7 @@ void arm_wr16(uint32_t a, uint16_t v) {
 }
 void arm_wr8(uint32_t a, uint8_t v) {
     if (a < 0x800000) {
+        aica_aram_access(a);
         g_aram[a & 0x1FFFFF] = v;
         return;
     }
@@ -731,6 +875,9 @@ uint32_t aica_reg_read(uint32_t off, int size) {
 void aica_reg_write(uint32_t off, uint32_t v, int size) {
     // assemble a 16-bit register value from byte writes
     const uint32_t ro = off & 0x7FFE;
+    // The effects processor reads these as it mixes: the levels of its outputs, the ring buffer register, the
+    // coefficients, address offsets and microprogram. A change takes effect after the samples already queued.
+    if ((ro >= 0x2000 && ro < 0x2100) || ro == 0x2804 || (ro >= 0x3000 && ro < 0x3C00)) dsp_sync();
     uint16_t old = reg16(ro), nv;
     if (size == 1)
         nv = (off & 1) ? (uint16_t)((old & 0x00FF) | ((v & 0xFF) << 8)) : (uint16_t)((old & 0xFF00) | (v & 0xFF));
@@ -797,6 +944,7 @@ void aica_reg_write(uint32_t off, uint32_t v, int size) {
     }
     set16(ro, nv);
     if (ro >= 0x3400 && ro < 0x3C00) g_dspDirty = true;   // DSP microprogram changed
+    if (ro == 0x2804 || (ro >= 0x3400 && ro < 0x3C00)) refresh_ring_window();
 }
 
 // SH-4 view (0x00700000..)
@@ -843,23 +991,31 @@ void aica_advance() {
     }
     const int mvol = reg16(0x2800) & 0xF;
     const float master = (float)std::pow(2.0, -(15 - mvol) * 32 / 64.0);
+    static const bool threaded = [] {
+        const char* e = std::getenv("VS2_AUDIO_THREAD");
+        return !(e && e[0] == '0') && std::thread::hardware_concurrency() > 1;
+    }();
+    if (threaded && !g_dspThreaded) {
+        g_dspThread.start();
+        g_dspThreaded = true;
+    }
     for (uint64_t i = 0; i < n; ++i) {
         sample_tick();
         if (g_armRunning) arm_run(kArmInstrPerSample);
         int32_t l = 0, r = 0;
         for (int ch = 0; ch < 64; ++ch) voice_step(ch, l, r);
-        dsp_step();
-        for (int effect = 0; effect < 16; ++effect) {   // the DSP's effect outputs, each with its own level and pan
-            const uint32_t e = reg16(0x2000 + effect * 4);
-            const int efsdl = (e >> 8) & 0xF, efpan = e & 0x1F;
-            if (!efsdl || !g_efreg[effect]) continue;
-            const int att = (15 - efsdl) * 32, pa = (efpan & 0xF) * 32;
-            const int aL = att + ((efpan & 0x10) ? pa : 0), aR = att + ((efpan & 0x10) ? 0 : pa);
-            l += (int32_t)(g_efreg[effect] * g_gain[aL]);
-            r += (int32_t)(g_efreg[effect] * g_gain[aR]);
-        }
-        push_sample((int32_t)(l * master * 0.5f), (int32_t)(r * master * 0.5f));
+        DspJob job;
+        job.l = l;
+        job.r = r;
+        std::memcpy(job.sends, g_mixsFwd, sizeof job.sends);
+        std::memset(g_mixsFwd, 0, sizeof g_mixsFwd);
+        job.master = master;
+        if (g_dspThreaded)
+            g_dspThread.submit(job);
+        else
+            mix_sample(job);
     }
+    if (g_dspThreaded) g_dspThread.wake();
     g_samplesDone = target;
     static uint64_t lastLog = 0;
     if (g_logLevel >= 1 && g_samplesDone - lastLog >= 44100 * 5) {
@@ -880,6 +1036,10 @@ void aica_advance() {
 }
 
 void aica_shutdown() {
+    if (g_dspThreaded) {
+        g_dspThread.stop();
+        g_dspThreaded = false;
+    }
     if (g_logLevel >= 1) {
         int mpro = 0, coef = 0, madrs = 0, efsdl = 0, isel = 0, filt = 0, lfo = 0;
         for (int i = 0; i < 128 * 8; i += 2) mpro += reg16(0x3400 + i) != 0;
