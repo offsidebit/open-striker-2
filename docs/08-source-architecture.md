@@ -226,20 +226,20 @@ Rules that keep a rewrite exact:
 
 | subsystem | functions | run in play | named | rewritten |
 |---|---:|---:|---:|---:|
-| camera | 55 | 23 | 26 | 26 |
-| engine | 774 | 236 | 280 | 232 |
-| gfx | 915 | 382 | 406 | 365 |
-| hud | 319 | 210 | 215 | 211 |
-| input | 175 | 68 | 81 | 71 |
-| match | 871 | 465 | 468 | 465 |
-| math | 109 | 54 | 58 | 58 |
-| player | 1394 | 881 | 884 | 881 |
-| save | 297 | 121 | 127 | 119 |
-| sdk | 152 | 29 | 58 | 29 |
-| sound | 84 | 56 | 57 | 56 |
-| stadium | 55 | 30 | 30 | 30 |
-| startup | 4 | 3 | 3 | 3 |
-| total | 5204 | 2558 | 2693 | 2546 |
+| camera | 50 | 23 | 50 | 26 |
+| engine | 505 | 229 | 505 | 225 |
+| gfx | 1114 | 383 | 1114 | 366 |
+| hud | 342 | 210 | 342 | 211 |
+| input | 190 | 69 | 190 | 72 |
+| match | 887 | 466 | 887 | 466 |
+| math | 167 | 59 | 167 | 63 |
+| player | 1391 | 880 | 1391 | 880 |
+| save | 291 | 121 | 291 | 119 |
+| sdk | 125 | 29 | 125 | 29 |
+| sound | 83 | 56 | 83 | 56 |
+| stadium | 55 | 30 | 55 | 30 |
+| startup | 4 | 3 | 4 | 3 |
+| total | 5204 | 2558 | 5204 | 2546 |
 
 ("rewritten" counts every bound function, live or not; "named" counts the
 generated functions with a real name.) Of the 2558 functions that run in play,
@@ -250,8 +250,12 @@ chain that reaches `c_setjmp` (which saves its caller's return address), the
 stages of the hand-written model drawer and modifier-volume emitter (private
 register protocols, FPU pair moves), idle loops the timing model needs, and a
 few routines that jump into code shared with their neighbours with a frame
-still open. Every function that runs in play has a real name; the unnamed
-`sub_` functions left are not reached in the recorded sessions.
+still open. Every function has a real name and a one-line description, including the
+2511 that the recorded sessions never reach: those stay generated (the
+differential check cannot prove a rewrite of code that never runs), and their
+names and descriptions, made from their code, callees and callers, appear as
+comments above the generated functions. Names of copies and alternate entries
+say so (`_duplicate`, `_entry_plus_<n>_bytes`).
 
 Rewritten so far:
 
