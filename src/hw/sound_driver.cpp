@@ -41,20 +41,6 @@ void efx_set_pan(uint32_t pan, uint32_t slot);
 void update_ram_layout();
 
 HostState g_host;
-bool g_shadow = false;
-void (*g_trackHook)(uint32_t track) = nullptr;
-namespace {
-// Shadow oracle hooks into a pass (null in the standalone driver): before service s; inside the track parse of
-// service 9 and of a start_sequence in service 1 (g_trackHook points); in the ring reader before reading the word
-// at ring offset 4k (point 2k) and before handling the word just taken from 4k (point 2k + 1).
-struct PassHooks {
-    void (*before)(int service);
-    void (*track)(uint32_t point);
-    void (*ringTrack)(uint32_t point);
-    void (*ring)(uint32_t point);
-};
-PassHooks g_hooks{};
-}  // namespace
 
 void halt(const char* where) {
     if (!g_host.halted) std::fprintf(stderr, "[snd] driver halted: %s\n", where);
@@ -445,7 +431,7 @@ void midi_in() {
 
 void fiq_entry() {
     if (g8(0x08) != 1) sg8(0x08, 1);   // first entry: the original sets up its FIQ stack
-    const uint32_t level = g_shadow ? 1 : rd8(kCommon + 0x500);   // the shadow replays timer interrupts only
+    const uint32_t level = rd8(kCommon + 0x500);
     if (level == 2) {
         midi_in();
     } else if (level == 1) {
@@ -457,7 +443,7 @@ void fiq_entry() {
         } else {
             sg8(0x03, 1);
             // 0x0d9c unmasks the FIQ before timer B is acknowledged: the interrupt is taken again at once
-            if (g_shadow || fiq_pending()) fiq_entry();   // (the shadow replays the ARM's, which always nests)
+            if (fiq_pending()) fiq_entry();
             track_timer_tick();
             fiq_stats();
             sg8(0x03, 0);
@@ -492,7 +478,6 @@ void echo_command() {   // f_0840. UNVERIFIED: never ran (G+1 is never 1).
 void read_command_ring() {   // f_0770
     uint32_t rdo = rd32(kMailbox + 0x04);
     for (;;) {
-        if (g_hooks.ring) g_hooks.ring((rdo >> 2) * 2);
         if (g32(0x180) == 0x100) return;
         if (rd32(kRing + rdo) == 0) return;
         ++g_host.work;
@@ -501,7 +486,6 @@ void read_command_ring() {   // f_0770
         rdo += 4;
         if (rdo == 0x100) rdo = 0;
         wr32(kMailbox + 0x04, rdo);
-        if (g_hooks.ring) g_hooks.ring((((rdo - 4) & 0xfc) >> 2) * 2 + 1);
         for (uint32_t i = 0; i < 4; ++i) wr8(kMailbox + 0x0f - i, rd8(kMailbox + 0x08 + i));   // byte swap
         const uint32_t ev = rd32(kMailbox + 0x0c);
         const uint32_t status = rd8(kMailbox + 0x0f);
@@ -723,19 +707,14 @@ void pass_stats() {   // f_0734
     if (ticks > rd32(kMailbox + 0xa8)) wr32(kMailbox + 0xa8, ticks);
 }
 
-// One main-loop pass (0x066c): the ten services in order. The shadow oracle replays the ARM's interrupts and the
-// SH-4's sound RAM writes just before service s (index 10: after the last one) through `before`; the standalone
-// driver takes interrupts between passes instead.
+// One main-loop pass (0x066c): the ten services in order; interrupts are taken between passes.
 constexpr int kServices = 10;
 void main_pass() {
     for (int s = g_sched.paused ? 4 : 0; s <= kServices; ++s) {
-        if (g_hooks.before) g_hooks.before(s);
         switch (s) {
             case 0: drain_events(); break;
             case 1:
-                g_trackHook = g_hooks.ringTrack;
                 read_command_ring();
-                g_trackHook = nullptr;
                 break;
             case 2: bank_rescan_poll(); break;
             case 3: block_move_poll(); break;
@@ -747,9 +726,7 @@ void main_pass() {
             case 7: voice_service_tick(); break;
             case 8: pass_stats(); break;
             case 9:
-                g_trackHook = g_hooks.track;
                 track_parse();
-                g_trackHook = nullptr;
                 break;
             default: break;
         }
@@ -836,14 +813,6 @@ void efx_set_pan(uint32_t pan, uint32_t slot) {   // f_59c8. UNVERIFIED: never r
 
 // ---------------------------------------------------------------------------------------------------------------
 // public interface
-bool native_enabled() {
-    static const bool on = [] {
-        const char* e = std::getenv("VS2_NATIVE_SOUND");
-        return e && e[0] == '1';
-    }();
-    return on;
-}
-
 void start() {
     g_sched = Sched{};
     g_sched.released = true;
@@ -873,427 +842,6 @@ void step() {
         g_sched.passAcc -= kSamplesPerPass;
         if (!g_host.halted) main_pass();
     }
-}
-
-}  // namespace vs2::snd
-
-// ---------------------------------------------------------------------------------------------------------------
-// shadow oracle (VS2_NATIVE_SOUND=shadow)
-
-namespace vs2 {
-uint32_t aica_reg_read(uint32_t off, int size);
-uint32_t aica_voice_status(int ch);   // SGC / EG level of a voice as 0x2810 reads it, without side effects
-uint32_t aica_voice_ca(int ch);       // its play position as 0x2814 reads it
-void aica_trace_log(uint32_t off, uint32_t v, int size, char who);
-const uint8_t* aica_register_file();
-}  // namespace vs2
-
-namespace vs2::snd {
-namespace {
-uint8_t* g_shRam = nullptr;   // 2 MB
-struct ShadowEvent {          // a timer interrupt or an SH-4 store, to replay at service `at` of the next pass
-    uint8_t at, size;         // size 0: timer interrupt
-    uint8_t track;            // at == 9 or 1: replayed at this point of the parse (see g_trackHook; 0xff: none)
-    uint16_t ring;            // at == 1: replayed at this point of the ring reader (see PassHooks; 0xffff: none)
-    mutable bool done;
-    uint32_t off;
-    uint8_t bytes[4];
-};
-std::vector<ShadowEvent> g_shEvents;
-struct Readback {
-    uint32_t off, ch, value;
-};
-std::vector<Readback> g_shReads;   // the ARM's in its current pass
-size_t g_shReadPos = 0;
-uint64_t g_shReadMisses = 0;
-uint32_t replayed_read(uint32_t off, uint32_t ch, uint32_t live) {
-    if (g_shReadPos < g_shReads.size() && g_shReads[g_shReadPos].off == off && g_shReads[g_shReadPos].ch == ch)
-        return g_shReads[g_shReadPos++].value;
-    ++g_shReadMisses;
-    return live;
-}
-uint8_t g_shRegs[0x8000];
-struct ShadowState {
-    bool booted = false;
-    int service = kServices;      // the ARM's main-loop service in progress
-    uint64_t passes = 0, compares = 0, diffs = 0, reported = 0, sh4Writes = 0, ringOverruns = 0;
-    uint64_t lastWork = 0;
-};
-ShadowState g_sh;
-constexpr uint32_t kReturnPoints[kServices + 1] = {0x66c, 0x678, 0x684, 0x690, 0x69c, 0x6a8,
-                                                   0x6b4, 0x6c0, 0x6cc, 0x6d8, 0x6e4};
-
-// Where in the shadow's next pass an event the ARM sees now belongs: before the service the ARM is about to start,
-// or after the one it is inside (nextPc = the next block the ARM runs).
-uint8_t event_slot(uint32_t nextPc, bool ringWord = false);
-
-void replay_one(const ShadowEvent& e);
-void replay_events(int service) {
-    if (service == 2)   // ring-reader events not reached (the reader stopped earlier)
-        for (const ShadowEvent& e : g_shEvents)
-            if (e.at == 1 && e.ring != 0xffff && !e.done) {
-                e.done = true;
-                replay_one(e);
-            }
-    if (service == kServices)   // track events not reached in the parse
-        for (const ShadowEvent& e : g_shEvents)
-            if (e.at == 9 && e.track != 0xff && !e.done) {
-                e.done = true;
-                replay_one(e);
-            }
-    for (const ShadowEvent& e : g_shEvents)
-        if (e.at == service && e.track == 0xff && e.ring == 0xffff) replay_one(e);
-}
-uint32_t g_ringPoint = 0xffff;   // the ring word being handled
-void replay_ring(uint32_t point) {
-    if (point & 1) g_ringPoint = point;
-    for (const ShadowEvent& e : g_shEvents)
-        if (e.at == 1 && e.ring == point && e.track == 0xff && !e.done) {
-            e.done = true;
-            replay_one(e);
-        }
-}
-void replay_ring_track(uint32_t point) {
-    for (const ShadowEvent& e : g_shEvents)
-        if (e.at == 1 && e.ring == g_ringPoint && e.track != 0xff && !e.done &&
-            (e.track == point || (point < 16 && e.track >= 16 && e.track < 16 + point))) {
-            e.done = true;
-            replay_one(e);
-        }
-}
-void replay_track(uint32_t point) {
-    for (const ShadowEvent& e : g_shEvents)
-        if (e.at == 9 && e.ring == 0xffff && e.track != 0xff && !e.done &&
-            (e.track == point || (point < 16 && e.track >= 16 && e.track < 16 + point))) {
-            e.done = true;   // (a track that ended before its wait was read leaves its events to the next point)
-            replay_one(e);
-        }
-}
-void replay_one(const ShadowEvent& e) {
-    {
-        if (e.size == 0) {
-            fiq_entry();
-            return;
-        }
-        if (e.off >= kRing && e.off < kSlotMirrorHigh) {
-            uint32_t w;
-            std::memcpy(&w, g_shRam + (e.off & ~3u), 4);
-            if (w != 0 && ++g_sh.ringOverruns <= 10)
-                std::fprintf(
-                    stderr, "[shadow] ring overrun: SH-4 wrote ring slot 0x%x the native driver has not read\n", e.off);
-        }
-        std::memcpy(g_shRam + e.off, e.bytes, e.size);
-    }
-}
-
-// VS2_SHADOW_DEBUG=<pass>: logs where the SH-4 stores and the interrupts around that pass are replayed.
-bool debug_pass() {
-    static const long dbg = std::getenv("VS2_SHADOW_DEBUG") ? std::atol(std::getenv("VS2_SHADOW_DEBUG")) : -1;
-    return dbg >= 0 && (long)g_sh.passes + 1 >= dbg - 12 && (long)g_sh.passes + 1 <= dbg;
-}
-
-uint16_t sh_reg16(uint32_t o) { return (uint16_t)(g_shRegs[o] | (g_shRegs[o + 1] << 8)); }
-
-const char* describe(uint32_t a, char* buf, size_t n) {
-    if (a >= kTracks && a < kTrackGlobals)
-        std::snprintf(buf, n, "track(%u)+0x%x", (a - kTracks) / 0x30, (a - kTracks) % 0x30);
-    else if (a >= kIcs && a < kKeyOnQueue)
-        std::snprintf(buf, n, "ics(%u)+0x%x", (a - kIcs) / 0x60, (a - kIcs) % 0x60);
-    else if (a >= kVoices && a < kPartMaps)
-        std::snprintf(buf, n, "vrec(%u)+0x%x", (a - kVoices) / 0x40, (a - kVoices) % 0x40);
-    else if (a >= kParts && a < kVoices)
-        std::snprintf(buf, n, "part(%u)+0x%x", (a - kParts) / 0x40, (a - kParts) % 0x40);
-    else if (a >= kBankRecs && a < kMidiOutQueue)
-        std::snprintf(buf, n, "bankrec(%u)+0x%x", (a - kBankRecs) / 0x20, (a - kBankRecs) % 0x20);
-    else if (a >= kPartMaps && a < kBankRecs)
-        std::snprintf(buf, n, "partmap(%u)+0x%x", (a - kPartMaps) / 0x40, (a - kPartMaps) % 0x40);
-    else if (a >= kG && a < kEventQueue)
-        std::snprintf(buf, n, "G+0x%x", a - kG);
-    else if (a >= kEventQueue && a < kParts)
-        std::snprintf(buf, n, "eventq+0x%x", a - kEventQueue);
-    else
-        std::snprintf(buf, n, "0x%x", a);
-    return buf;
-}
-
-// Compares [lo, hi) of the shadow with the ARM's sound RAM; logs the first difference and resynchronises the range
-// (so that a later, independent difference shows up too) unless VS2_SHADOW_NORESYNC is set.
-// Not compared: the stacks (not reproduced) and the driver's statistics words 0xe8/0xec/0xf8 (the FIQ samples the
-// event queue depth and the pass rate; they depend on where in a pass the interrupt landed).
-bool ignored(uint32_t a) { return (a >= 0xb000 && a < 0xb200) || (a >= 0xe8 && a < 0xf0) || (a >= 0xf8 && a < 0xfc); }
-
-void compare(uint32_t lo, uint32_t hi, const char* what) {
-    ++g_sh.compares;
-    for (uint32_t a = lo; a < hi; ++a) {
-        if (g_shRam[a] == g_aram[a] || ignored(a)) continue;
-        uint32_t last = a, count = 0;
-        for (uint32_t b = a; b < hi; ++b)
-            if (g_shRam[b] != g_aram[b] && !ignored(b)) {
-                last = b;
-                ++count;
-            }
-        // without resynchronisation the same difference persists: report it when its extent changes
-        static uint32_t prevFirst = 0, prevCount = 0, prevLo = 0;
-        const bool same = lo == prevLo && a == prevFirst && count == prevCount;
-        prevLo = lo;
-        prevFirst = a;
-        prevCount = count;
-        ++g_sh.diffs;
-        if (!same && ++g_sh.reported <= 200) {
-            char d1[48], d2[48];
-            std::fprintf(
-                stderr,
-                "[shadow] %s differs after pass %llu: first %s (0x%x) native %02x arm %02x; %u bytes up to %s\n", what,
-                (unsigned long long)g_sh.passes, describe(a, d1, sizeof d1), a, g_shRam[a], g_aram[a], count,
-                describe(last, d2, sizeof d2));
-        }
-        if (!same && g_sh.reported <= 200 && std::getenv("VS2_SHADOW_VERBOSE")) {
-            int shown = 0;
-            for (uint32_t b = a; b < hi && shown < 80; ++b)
-                if (g_shRam[b] != g_aram[b] && !ignored(b)) {
-                    char d[48];
-                    std::fprintf(stderr, "[shadow]    %-20s native %02x arm %02x\n", describe(b, d, sizeof d),
-                                 g_shRam[b], g_aram[b]);
-                    ++shown;
-                }
-        }
-        static const bool noResync = std::getenv("VS2_SHADOW_NORESYNC") != nullptr;
-        if (!noResync) std::memcpy(g_shRam + lo, g_aram + lo, hi - lo);
-        return;
-    }
-}
-}  // namespace
-
-uint32_t shadow_rd(uint32_t a, int size) {
-    if (a < 0x800000) {
-        const uint32_t o = a & 0x1fffff;
-        if (size == 1) return g_shRam[o];
-        if (size == 2) return g_shRam[o & ~1u] | (g_shRam[(o & ~1u) + 1] << 8);
-        uint32_t v;
-        std::memcpy(&v, g_shRam + (o & ~3u), 4);
-        return v;
-    }
-    const uint32_t off = a & 0x7fff;
-    uint32_t v;
-    switch (off & ~3u) {
-        case 0x2810: {   // the shadow's MSLC voice; the value the ARM read in its pass
-            const uint32_t ch = (sh_reg16(0x280c) >> 8) & 0x3f;
-            v = replayed_read(0x2810, ch, aica_voice_status(ch));
-            break;
-        }
-        case 0x2814: {
-            const uint32_t ch = (sh_reg16(0x280c) >> 8) & 0x3f;
-            v = replayed_read(0x2814, ch, aica_voice_ca(ch));
-            break;
-        }
-        case 0x289c:
-        case 0x28a0:
-        case 0x28b4:
-        case 0x28b8:
-        case 0x2808: v = aica_reg_read(off & ~3u, 4); break;
-        case 0x2d00: v = 1; break;
-        default: v = sh_reg16(off & 0x7ffe);
-    }
-    if (size == 1) return (off & 1) ? (v >> 8) & 0xff : v & 0xff;
-    return v & (size == 2 ? 0xffff : 0xffffffff);
-}
-
-void shadow_wr(uint32_t a, uint32_t v, int size) {
-    if (a < 0x800000) {
-        const uint32_t o = a & 0x1fffff;
-        if (size == 1)
-            g_shRam[o] = (uint8_t)v;
-        else if (size == 2) {
-            g_shRam[o & ~1u] = (uint8_t)v;
-            g_shRam[(o & ~1u) + 1] = (uint8_t)(v >> 8);
-        } else {
-            std::memcpy(g_shRam + (o & ~3u), &v, 4);
-        }
-        return;
-    }
-    const uint32_t off = a & 0x7fff;
-    aica_trace_log(off, v, size, 'N');
-    const uint32_t ro = off & 0x7ffe;
-    const uint16_t old = sh_reg16(ro);
-    uint16_t nv;
-    if (size == 1)
-        nv = (off & 1) ? (uint16_t)((old & 0x00ff) | ((v & 0xff) << 8)) : (uint16_t)((old & 0xff00) | (v & 0xff));
-    else
-        nv = (uint16_t)v;
-    if (ro < 0x2000 && (ro & 0x7f) == 0) nv &= 0x7fff;   // KYONEX is not stored
-    g_shRegs[ro] = (uint8_t)nv;
-    g_shRegs[ro + 1] = (uint8_t)(nv >> 8);
-    if (ro != 0x2d04 && ro != 0x280c && ro != 0x2894 && ro != 0x28a4) ++g_host.work;
-}
-
-bool shadow_enabled() {
-    static const bool on = [] {
-        const char* e = std::getenv("VS2_NATIVE_SOUND");
-        return e && std::string(e) == "shadow";
-    }();
-    return on;
-}
-
-void shadow_reset() {
-    if (!g_shRam) g_shRam = new uint8_t[kAramSize];
-    std::memcpy(g_shRam, g_aram, kAramSize);
-    std::memcpy(g_shRegs, aica_register_file(), sizeof g_shRegs);
-    g_sh = ShadowState{};
-    g_sched = Sched{};
-    g_host = HostState{};
-    std::fprintf(stderr, "[shadow] ARM7 reset: native driver shadowing it\n");
-}
-
-void shadow_sh4_write(uint32_t off, int size, uint32_t armPc) {
-    if (!g_shRam) return;
-    if (g_sh.booted) {   // replayed where the ARM is in its pass
-        ShadowEvent e{
-            event_slot(armPc, off >= kRing && off < kSlotMirrorHigh), (uint8_t)size, 0xff, 0xffff, false, off, {}};
-        std::memcpy(e.bytes, g_aram + off, size);
-        if (debug_pass())
-            std::fprintf(stderr, "[shadow] pass %llu: SH-4 store 0x%x size %d at service %d (ARM in %d, pc %x)\n",
-                         (unsigned long long)g_sh.passes + 1, off, size, e.at, g_sh.service, armPc);
-        g_shEvents.push_back(e);
-        ++g_sh.sh4Writes;
-        return;
-    }
-    ++g_sh.sh4Writes;
-    std::memcpy(g_shRam + off, g_aram + off, size);
-}
-
-void shadow_arm_block(uint32_t pc, uint32_t interruptedPc, uint32_t interruptedR8) {
-    if (!g_shRam) return;
-    if (pc == 0xd60) {   // timer interrupt: the outer entry (G+3 == 0 before the handler sets it)
-        if (g_aram[kG + 3] == 1) return;
-        ShadowEvent e{event_slot(interruptedPc), 0, 0xff, 0xffff, false, 0, {}};
-        // inside the ring reader: at the ring word the ARM was at (and inside the parse of a sequence it started)
-        if (g_sh.service == 1 && interruptedPc != 0x83c && !(interruptedPc >= 0x770 && interruptedPc < 0x77c)) {
-            const uint32_t rdArm = g_aram[kMailbox + 4];
-            const uint32_t taken = (((rdArm - 4) & 0xfc) >> 2) * 2 + 1;   // handling the word before rdArm
-            e.at = 1;
-            if (interruptedPc >= 0x77c && interruptedPc < 0x7a0)
-                e.ring = (uint16_t)((rdArm >> 2) * 2);
-            else if (interruptedPc >= 0x7a0 && interruptedPc < 0x7b4)
-                e.ring = (uint16_t)((rdArm >> 2) * 2 + 1);
-            else if ((interruptedPc >= 0x7b4 && interruptedPc <= 0x814) ||
-                     (interruptedPc >= 0x28a8 && interruptedPc < 0x2900) ||
-                     (interruptedPc >= 0x6e24 && interruptedPc <= 0x7504))
-                e.ring = (uint16_t)taken;   // before the word is handled (routing, the A0 push, the direct command)
-            else if (interruptedPc > 0x7504 && interruptedPc < 0x75ac) {
-                e.ring = (uint16_t)taken;   // start_sequence after the track is set up: before its parse
-                e.track = 0;
-            } else if (interruptedPc >= 0x6990 && interruptedPc < 0x6c60 && interruptedR8 >= kTracks &&
-                       interruptedR8 < kTrackGlobals) {
-                const uint32_t t = (interruptedR8 - kTracks) / 0x30;
-                e.ring = (uint16_t)taken;
-                if (interruptedPc <= 0x69bc)
-                    e.track = (uint8_t)t;
-                else if (interruptedPc <= 0x6a28)
-                    e.track = (uint8_t)(16 + t);
-                else if (t + 1 < 16)
-                    e.track = (uint8_t)(t + 1);
-                else
-                    e.ring = (uint16_t)((rdArm >> 2) * 2);   // after the parse: before reading the next word
-            } else {
-                e.ring = (uint16_t)((rdArm >> 2) * 2);   // after handling the word: before reading the next
-            }
-        }
-        // inside the track parse: between the track the ARM was at and the next one
-        if (e.at == 10 && g_sh.service == 9 && interruptedR8 >= kTracks && interruptedR8 < kTrackGlobals) {
-            // before the track the ARM was at if it had not read its level yet (0x69bc), between its level and its
-            // wait if it had not read the wait (0x6a2c), else before the next track
-            const uint32_t t = (interruptedR8 - kTracks) / 0x30;
-            uint32_t point = t + 1;   // 16: after the last track, i.e. after the service
-            if (interruptedPc >= 0x6990 && interruptedPc <= 0x69bc)
-                point = t;
-            else if (interruptedPc > 0x69bc && interruptedPc <= 0x6a28)
-                point = 16 + t;
-            else if (t + 1 >= 16)
-                point = 0xff;
-            if (point != 0xff) {
-                e.at = 9;
-                e.track = (uint8_t)point;
-            }
-        }
-        if (debug_pass())
-            std::fprintf(stderr, "[shadow] pass %llu: interrupt at service %d point %d ring %d (ARM in %d, pc %x)\n",
-                         (unsigned long long)g_sh.passes + 1, e.at, e.track, e.ring, g_sh.service, interruptedPc);
-        g_shEvents.push_back(e);
-        return;
-    }
-    // The shadow boots when the ARM runs its last boot block (0x654: INIT and the FIQ unmask; it runs on into the
-    // first pass without a block start at 0x66c), and runs its pass k when the ARM reaches 0x66c after its pass k.
-    if (pc != 0x66c && pc != 0x654) {
-        for (int s = 1; s <= kServices; ++s)
-            if (pc == kReturnPoints[s]) g_sh.service = s;
-        return;
-    }
-    g_shadow = true;
-    if (pc == 0x654) {
-        if (g_sh.booted) {
-            g_shadow = false;
-            return;
-        }
-        boot();
-        g_sh.booted = true;
-        compare(0x40, 0x5c, "sound RAM after boot");   // (the ARM stores INIT in the block that is about to run)
-        compare(0x60, 0x10000, "sound RAM after boot");
-    } else {
-        ++g_sh.passes;
-        g_hooks = PassHooks{replay_events, replay_track, replay_ring_track, replay_ring};
-        main_pass();
-        g_hooks = PassHooks{};
-        if (debug_pass())
-            std::fprintf(stderr, "[shadow] pass %llu done: events %zu; track0 flags %02x wait %08x (ARM %02x %08x)\n",
-                         (unsigned long long)g_sh.passes, g_shEvents.size(), rd8(kTracks), rd32(kTracks + 0x14),
-                         g_aram[kTracks], *(uint32_t*)(g_aram + kTracks + 0x14));
-        static const bool every = std::getenv("VS2_SHADOW_EVERY") != nullptr;
-        if (every || g_host.work != g_sh.lastWork || (g_sh.passes & 4095) == 0) {
-            g_sh.lastWork = g_host.work;
-            compare(0x40, 0x10000, "driver RAM");
-        }
-        if (g_host.banksChanged) {
-            g_host.banksChanged = false;
-            const uint32_t top = g32(0x84) - g32(0x90);
-            if (top > 0x10000 && top <= kAramSize) compare(0x10000, top, "bank area");
-        }
-    }
-    g_shadow = false;
-    g_shEvents.clear();
-    g_sh.service = 0;
-    g_shReadMisses += g_shReads.size() - g_shReadPos;
-    g_shReads.clear();
-    g_shReadPos = 0;
-}
-
-void shadow_arm_readback(uint32_t off, uint32_t ch, uint32_t value) {
-    if (g_sh.booted) g_shReads.push_back(Readback{off, ch, value & 0xffff});
-}
-
-namespace {
-uint8_t event_slot(uint32_t nextPc, bool ringWord) {
-    const int at = g_sh.service;
-    // at the start of a service (its call block or its first block): before it; back at the next call block:
-    // before the next one
-    static constexpr uint32_t kEntries[kServices] = {0x6e8, 0x770,  0x898, 0x91c, 0x9d4,
-                                                     0xa04, 0x29b0, 0xfd0, 0x734, 0x6990};
-    if (nextPc == kReturnPoints[at] || (at < kServices && nextPc == kEntries[at])) return (uint8_t)at;
-    if (at == kServices || nextPc == kReturnPoints[at + 1]) return (uint8_t)(at == kServices ? at : at + 1);
-    // read_command_ring (service 1) re-checks the ring on every iteration: a word written while it runs is read in
-    // this pass unless the ARM is already at its exit (0x83c)
-    if (ringWord && at == 1 && nextPc != 0x83c) return 1;
-    return (uint8_t)(at + 1);   // inside a service: after it
-}
-}  // namespace
-
-void shadow_shutdown() {
-    if (!g_shRam) return;
-    std::fprintf(stderr,
-                 "[shadow] %llu passes, %llu compares, %llu differences, %llu SH-4 writes mirrored, %llu ring "
-                 "overruns, %llu voice readbacks not matched%s\n",
-                 (unsigned long long)g_sh.passes, (unsigned long long)g_sh.compares, (unsigned long long)g_sh.diffs,
-                 (unsigned long long)g_sh.sh4Writes, (unsigned long long)g_sh.ringOverruns,
-                 (unsigned long long)g_shReadMisses, g_host.halted ? ", native driver halted" : "");
 }
 
 }  // namespace vs2::snd

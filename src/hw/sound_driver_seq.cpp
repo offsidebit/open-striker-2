@@ -167,7 +167,6 @@ void parse_track(uint32_t t) {
         }
     }
     // 0x6a28
-    if (g_trackHook) g_trackHook(16 + (t - kTracks) / kTrackSize);   // shadow oracle: before the wait is read
     r3 = rd8(t + kTrOut);
     if (((int32_t)rd32(t + kTrWait) >> 16) > 0) return;
     uint32_t p = rd32(t + kTrData);  // r4
@@ -658,7 +657,6 @@ void track_clock_resync() {
 // f_6990: once per main-loop pass.
 void track_parse() {
     for (uint32_t i = 0; i < kNumTracks; ++i) {
-        if (g_trackHook) g_trackHook(i);   // the shadow oracle replays a timer interrupt between two tracks
         parse_track(kTracks + i * kTrackSize);
     }
 }

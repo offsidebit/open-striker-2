@@ -17,10 +17,8 @@ endif()
 
 #-- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -
 #Generated code that does not depend on the timing model : the embedded
-#program image and the recompiled ARM7 sound driver.
-file(GLOB ARM_SOURCES ${GEN}/arm/*.cpp)
-add_library(vs2image STATIC ${GEN}/image/game_image.cpp ${ARM_SOURCES})
-set_source_files_properties(${ARM_SOURCES} PROPERTIES COMPILE_OPTIONS "-O1;-w")
+#program image.
+add_library(vs2image STATIC ${GEN}/image/game_image.cpp)
 target_include_directories(vs2image PRIVATE src/hw src/cpu)
 
 # Dreamcast hardware and CPU services, built twice: for the game with the

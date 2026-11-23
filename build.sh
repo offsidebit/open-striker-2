@@ -19,9 +19,8 @@ echo "== 1/6 extracting executables from the disc"
 python3 tools/disc_extract.py "$DISC" "$WORK"
 python3 tools/embed_image.py "$WORK/IP.BIN" "$WORK/1ST_READ.BIN" "$GEN/image/game_image.cpp"
 
-echo "== 2/6 recompiling the ARM7 sound driver"
+echo "== 2/6 generating the reference interpreter"
 python3 tools/recomp/gen_interp.py
-python3 tools/recomp/armrecomp.py "$WORK/SNDDRV.BIN" "$GEN/arm"
 
 echo "== 3/6 building the runtime"
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release >/dev/null

@@ -4,54 +4,40 @@
 // Constant tables are read from the driver image in sound RAM (the SH-4 copies it there before releasing the ARM),
 // as the original did; nothing from the disc is compiled in.
 //
-// Every access goes through the ARM's memory views (arm_rd8/16/32r, arm_wr8/16/32) at the width the original
+// Every access goes through the AICA memory views (aica_mem_rd8/16/32, aica_mem_wr8/16/32) at the width the original
 // instruction used: AICA registers keep 16 bits per 32-bit slot, a byte store to voice +0x01 fires KYONEX, reading
 // 0x2810 clears the loop flag, and the VS2_AICA_TRACE log records the width.
 //
-// Names follow work/arm/ANALYSIS.md; each function names the ARM address it reproduces (f_xxxx). Code that never ran
+// Names follow docs/10-sound-driver.md; each function names the ARM address it reproduces (f_xxxx). Code that never ran
 // in the four reference sessions (ANALYSIS section 6.3) is marked UNVERIFIED.
 #pragma once
 #include <cstdint>
 
-#include "arm.h"
-
 namespace vs2::snd {
 
 // ---------------------------------------------------------------------------------------------------------------
-// memory. In the shadow oracle (VS2_NATIVE_SOUND=shadow) the driver runs on a private copy of sound RAM and of
-// the register file instead, next to the ARM7 driver (sound_driver.cpp).
-extern bool g_shadow;
-uint32_t shadow_rd(uint32_t a, int size);
-void shadow_wr(uint32_t a, uint32_t v, int size);
-inline uint32_t rotate_word(uint32_t a, uint32_t v) {
-    const uint32_t s = (a & 3) * 8;
-    return s ? (v >> s) | (v << (32 - s)) : v;
-}
-inline uint32_t rd8(uint32_t a) { return g_shadow ? shadow_rd(a, 1) : arm_rd8(a); }
-inline uint32_t rd16(uint32_t a) { return g_shadow ? shadow_rd(a, 2) : arm_rd16(a); }   // LDRH: low bit ignored
+// memory: sound RAM (below 0x800000) and the AICA registers (aica.cpp), at the width the original's instruction used
+}  // namespace vs2::snd
+namespace vs2 {
+uint32_t aica_mem_rd32(uint32_t a);
+uint32_t aica_mem_rd16(uint32_t a);
+uint32_t aica_mem_rd8(uint32_t a);
+void aica_mem_wr32(uint32_t a, uint32_t v);
+void aica_mem_wr16(uint32_t a, uint16_t v);
+void aica_mem_wr8(uint32_t a, uint8_t v);
+}  // namespace vs2
+namespace vs2::snd {
+inline uint32_t rd8(uint32_t a) { return aica_mem_rd8(a); }
+inline uint32_t rd16(uint32_t a) { return aica_mem_rd16(a); }   // LDRH: low bit ignored
 inline uint32_t rd32(uint32_t a) {   // LDR: an unaligned address rotates the word
-    return g_shadow ? rotate_word(a, shadow_rd(a, 4)) : arm_rd32r(a);
+    const uint32_t v = aica_mem_rd32(a & ~3u), s = (a & 3) * 8;
+    return s ? (v >> s) | (v << (32 - s)) : v;
 }
 inline int32_t rds8(uint32_t a) { return (int8_t)rd8(a); }
 inline int32_t rds16(uint32_t a) { return (int16_t)rd16(a); }
-inline void wr8(uint32_t a, uint32_t v) {
-    if (g_shadow)
-        shadow_wr(a, v & 0xff, 1);
-    else
-        arm_wr8(a, (uint8_t)v);
-}
-inline void wr16(uint32_t a, uint32_t v) {
-    if (g_shadow)
-        shadow_wr(a, v & 0xffff, 2);
-    else
-        arm_wr16(a, (uint16_t)v);
-}
-inline void wr32(uint32_t a, uint32_t v) {   // STR: the low two address bits are ignored
-    if (g_shadow)
-        shadow_wr(a, v, 4);
-    else
-        arm_wr32(a, v);
-}
+inline void wr8(uint32_t a, uint32_t v) { aica_mem_wr8(a, (uint8_t)v); }
+inline void wr16(uint32_t a, uint32_t v) { aica_mem_wr16(a, (uint16_t)v); }
+inline void wr32(uint32_t a, uint32_t v) { aica_mem_wr32(a, v); }   // STR: the low two address bits are ignored
 
 // ---------------------------------------------------------------------------------------------------------------
 // fixed addresses (ANALYSIS section 2.1)
@@ -96,15 +82,11 @@ inline void sg32(uint32_t off, uint32_t v) { wr32(kG + off, v); }
 struct HostState {
     bool booted = false;
     bool halted = false;   // the original would spin forever here (start_sequence with no free track, 0x7500)
-    uint64_t work = 0;           // events, ring words and register writes (the shadow compares after work)
-    bool banksChanged = false;   // a bank rebuild or block move finished (the shadow compares the bank area)
+    uint64_t work = 0;           // events, ring words and register writes
+    bool banksChanged = false;   // a bank rebuild or block move finished
 };
 extern HostState g_host;
 void halt(const char* where);
-// Shadow oracle only: called in the main-loop track parse before each track (0..15) and before a track's wait is
-// read (16 + track).
-extern void (*g_trackHook)(
-    uint32_t point);   // logs once and stops the main loop (interrupts keep running, as on the ARM)
 
 // ---------------------------------------------------------------------------------------------------------------
 // sound_driver.cpp: core

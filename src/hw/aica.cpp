@@ -1,5 +1,5 @@
 // Native AICA: sound-chip registers, timers, interrupts, 64-voice synthesis,
-// plus the ARM7 core state and block dispatcher for the recompiled driver.
+// driven by the native sound driver (sound_driver.cpp).
 #include <array>
 #include <algorithm>
 #include <atomic>
@@ -10,14 +10,11 @@
 #include <cstdlib>
 #include <cmath>
 #include <cstring>
-#include "arm.h"
 #include "dc.h"
 #include "registers.h"
 #include "sound_driver.h"
 
 namespace vs2 {
-
-extern const uint8_t g_armImage[];   // driver image the blocks were compiled from
 
 // ---------------------------------------------------------------------------
 // registers
@@ -32,13 +29,12 @@ static inline uint32_t chreg(int ch, uint32_t o) { return reg16(ch * 0x80 + o); 
 
 static uint32_t SCIEB, SCIPD, MCIEB, MCIPD;
 // VS2_AICA_TRACE=<file>: every write to the AICA registers, in order: sample number, who (A = the sound driver on the
-// ARM7, S = the SH-4), register offset, size, value. The reference a native sound driver is compared with.
+// ARM7 (reference traces), N = the native sound driver, S = the SH-4), register offset, size, value. The reference a native sound driver is compared with.
 static FILE* g_aicaTrace = nullptr;
 static uint64_t g_traceSample = 0;
-static bool g_traceFromArm = false;
 static void dsp_sync();   // wait until the effects processor has mixed every sample handed to it
-static Arm g_arm;
-static bool g_armRunning = false, g_armReleased = false;
+static bool g_traceFromDriver = false;   // the write comes from the native sound driver
+static bool g_armReleased = false;   // the SH-4 has released the sound CPU from reset
 static uint32_t g_fiqLevel = 0;
 static bool g_fiqLine = false;
 
@@ -669,213 +665,20 @@ static void sample_tick() {
 }
 
 // ---------------------------------------------------------------------------
-// ARM core
-uint32_t arm_get_cpsr(const Arm* a) { return (a->n << 31) | (a->z << 30) | (a->c << 29) | (a->v << 28) | a->ctl; }
-
-static uint32_t* spsr_slot(Arm* a, uint32_t mode) {
-    switch (mode) {
-        case M_FIQ: return &a->spsr_fiq;
-        case M_IRQ: return &a->spsr_irq;
-        case M_SVC: return &a->spsr_svc;
-        case M_ABT: return &a->spsr_abt;
-        case M_UND: return &a->spsr_und;
-        default: return nullptr;
-    }
-}
-static uint32_t* bank13(Arm* a, uint32_t mode) {
-    switch (mode) {
-        case M_IRQ: return a->irq13_14;
-        case M_SVC: return a->svc13_14;
-        case M_ABT: return a->abt13_14;
-        case M_UND: return a->und13_14;
-        default: return nullptr;
-    }
-}
-static void save_bank(Arm* a, uint32_t mode) {
-    if (mode == M_FIQ) {
-        for (int i = 0; i < 7; ++i) a->fiq8_14[i] = a->r[8 + i];
-    } else {
-        for (int i = 0; i < 5; ++i) a->usr8_14[i] = a->r[8 + i];
-        if (uint32_t* b = bank13(a, mode)) {
-            b[0] = a->r[13];
-            b[1] = a->r[14];
-        } else {
-            a->usr8_14[5] = a->r[13];
-            a->usr8_14[6] = a->r[14];
-        }
-    }
-    if (uint32_t* s = spsr_slot(a, mode)) *s = a->spsr;
-}
-static void load_bank(Arm* a, uint32_t mode) {
-    if (mode == M_FIQ) {
-        for (int i = 0; i < 7; ++i) a->r[8 + i] = a->fiq8_14[i];
-    } else {
-        for (int i = 0; i < 5; ++i) a->r[8 + i] = a->usr8_14[i];
-        if (uint32_t* b = bank13(a, mode)) {
-            a->r[13] = b[0];
-            a->r[14] = b[1];
-        } else {
-            a->r[13] = a->usr8_14[5];
-            a->r[14] = a->usr8_14[6];
-        }
-    }
-    if (uint32_t* s = spsr_slot(a, mode)) a->spsr = *s;
-}
-void arm_set_cpsr(Arm* a, uint32_t v) {
-    const uint32_t om = a->ctl & 0x1F, nm = v & 0x1F;
-    if (om != nm) {
-        save_bank(a, om);
-        load_bank(a, nm);
-    }
-    a->n = v >> 31;
-    a->z = (v >> 30) & 1;
-    a->c = (v >> 29) & 1;
-    a->v = (v >> 28) & 1;
-    a->ctl = v & 0xFF;
-}
-void arm_msr_cpsr(Arm* a, uint32_t v, uint32_t mask) {
-    if ((a->ctl & 0x1F) == M_USR) mask &= 0xFF000000u;
-    arm_set_cpsr(a, (arm_get_cpsr(a) & ~mask) | (v & mask));
-}
-uint32_t arm_get_user_reg(Arm* a, int r) {
-    const uint32_t m = a->ctl & 0x1F;
-    if (r < 8 || m == M_USR || m == M_SYS) return a->r[r];
-    if (m == M_FIQ) return a->usr8_14[r - 8];
-    if (r < 13) return a->r[r];
-    return a->usr8_14[r - 8];
-}
-void arm_set_user_reg(Arm* a, int r, uint32_t v) {
-    const uint32_t m = a->ctl & 0x1F;
-    if (r < 8 || m == M_USR || m == M_SYS) {
-        a->r[r] = v;
-        return;
-    }
-    if (m == M_FIQ || r >= 13)
-        a->usr8_14[r - 8] = v;
-    else
-        a->r[r] = v;
-}
-static void arm_exception(Arm* a, uint32_t mode, uint32_t vec, uint32_t lr) {
-    const uint32_t old = arm_get_cpsr(a);
-    arm_set_cpsr(a, (old & ~0x3Fu) | mode | 0x80 | (mode == M_FIQ ? 0x40 : 0));
-    a->spsr = old;
-    a->r[14] = lr;
-    a->pc = vec;
-}
-uint32_t arm_undefined(Arm* a, uint32_t addr) {
-    static int n = 0;
-    if (n++ < 5) std::fprintf(stderr, "[arm] undefined instruction at %06x\n", addr);
-    arm_exception(a, M_UND, 0x04, addr + 4);
-    return 0x04;
-}
-uint32_t arm_swi(Arm* a, uint32_t addr) {
-    arm_exception(a, M_SVC, 0x08, addr + 4);
-    return 0x08;
-}
-
-static void arm_reset() {
-    std::memset(&g_arm, 0, sizeof g_arm);
-    g_arm.ctl = M_SVC | 0xC0;
-    g_arm.pc = 0;
-}
-
-static bool image_loaded() {
-    return std::memcmp(g_aram, g_armImage, 0x40) == 0 &&
-           std::memcmp(g_aram + 0x600, g_armImage + 0x600, g_armImageSize - 0x600) == 0;
-}
-
-// VS2_ARMCOUNT=<file>: how often each block of the sound driver runs (word addresses), written at exit.
-static uint64_t* g_armCounts = nullptr;
-static const char* g_armCountPath = nullptr;
-static void arm_count_dump() {
-    if (FILE* f = std::fopen(g_armCountPath, "w")) {
-        for (size_t i = 0; i < g_armBlockCount; ++i)
-            if (g_armCounts[i]) std::fprintf(f, "%06zx %llu\n", i * 4, (unsigned long long)g_armCounts[i]);
-        std::fclose(f);
-    }
-}
-
-// VS2_NATIVE_SOUND=shadow: the same loop, with the native driver stepped in lockstep at the main-loop and timer
-// entry blocks (sound_driver.h).
-static uint32_t g_shadowMainPc = 0;   // where the last interrupt from the main loop landed
-static void arm_run_shadow(Arm* a) {
-    static uint32_t irqPc = 0, irqR8 = 0;
-    while (a->budget > 0) {
-        if (g_fiqLine && !(a->ctl & 0x40)) {
-            irqPc = a->pc;
-            irqR8 = a->r[8];
-            if ((a->ctl & 0x1F) != M_FIQ) {   // inside a leaf helper: where it returns to (the word at sp)
-                const uint32_t sp = a->r[13] & 0x1FFFFC;
-                if ((irqPc >= 0x2818 && irqPc < 0x2870) || (irqPc >= 0x28A8 && irqPc < 0x2980))
-                    std::memcpy(&irqPc, g_aram + sp, 4);
-            }
-            if ((a->ctl & 0x1F) != M_FIQ) g_shadowMainPc = a->pc;
-            arm_exception(a, M_FIQ, 0x1C, a->pc + 4);
-        }
-        const uint32_t pc = a->pc;
-        if (pc == 0xD60 || pc == 0x654 || (pc >= 0x66C && pc <= 0x6E4)) snd::shadow_arm_block(pc, irqPc, irqR8);
-        if ((pc >> 2) < g_armBlockCount) {
-            if (g_armCounts) ++g_armCounts[pc >> 2];
-            a->pc = g_armBlocks[pc >> 2](a);
-        } else {
-            a->budget = 0;
-            return;
-        }
-    }
-}
-
-static void arm_run(int64_t n) {
-    Arm* a = &g_arm;
-    if (!g_armCounts) {
-        static const char* path = std::getenv("VS2_ARMCOUNT");
-        static bool once = false;
-        if (path && !once) {
-            once = true;
-            g_armCountPath = path;
-            g_armCounts = new uint64_t[g_armBlockCount]();
-            std::atexit(arm_count_dump);
-        }
-    }
-    a->budget += n;
-    static const bool shadow = snd::shadow_enabled();
-    if (shadow) {
-        arm_run_shadow(a);
-        return;
-    }
-    while (a->budget > 0) {
-        if (g_fiqLine && !(a->ctl & 0x40)) arm_exception(a, M_FIQ, 0x1C, a->pc + 4);
-        const uint32_t pc = a->pc;
-        if ((pc >> 2) < g_armBlockCount) {
-            if (g_armCounts) ++g_armCounts[pc >> 2];
-            a->pc = g_armBlocks[pc >> 2](a);
-        } else {
-            static int warned = 0;
-            if (warned++ < 3) std::fprintf(stderr, "[arm] pc %08x outside the driver image\n", pc);
-            a->budget = 0;
-            return;
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
 // memory views
 uint32_t aica_reg_read(uint32_t off, int size);
 void aica_reg_write(uint32_t off, uint32_t v, int size);
 
-static bool g_shadowReads = false;   // VS2_NATIVE_SOUND=shadow: the ARM's voice readbacks go to the shadow too
-uint32_t arm_rd32(uint32_t a) {
+uint32_t aica_mem_rd32(uint32_t a) {
     if (a < 0x800000) {
         aica_aram_access(a);
         uint32_t v;
         std::memcpy(&v, g_aram + (a & 0x1FFFFC), 4);
         return v;
     }
-    const uint32_t v = aica_reg_read(a & 0x7FFF, 4);
-    if (g_shadowReads && ((a & 0x7FFC) == 0x2810 || (a & 0x7FFC) == 0x2814))
-        snd::shadow_arm_readback(a & 0x7FFC, (reg16(0x280C) >> 8) & 0x3F, v);
-    return v;
+    return aica_reg_read(a & 0x7FFF, 4);
 }
-uint32_t arm_rd16(uint32_t a) {
+uint32_t aica_mem_rd16(uint32_t a) {
     if (a < 0x800000) {
         aica_aram_access(a);
         uint16_t v;
@@ -884,42 +687,42 @@ uint32_t arm_rd16(uint32_t a) {
     }
     return aica_reg_read(a & 0x7FFF, 2);
 }
-uint32_t arm_rd8(uint32_t a) {
+uint32_t aica_mem_rd8(uint32_t a) {
     if (a < 0x800000) {
         aica_aram_access(a);
         return g_aram[a & 0x1FFFFF];
     }
     return aica_reg_read(a & 0x7FFF, 1);
 }
-void arm_wr32(uint32_t a, uint32_t v) {
+void aica_mem_wr32(uint32_t a, uint32_t v) {
     if (a < 0x800000) {
         aica_aram_access(a);
         std::memcpy(g_aram + (a & 0x1FFFFC), &v, 4);
         return;
     }
-    g_traceFromArm = true;
+    g_traceFromDriver = true;
     aica_reg_write(a & 0x7FFF, v, 4);
-    g_traceFromArm = false;
+    g_traceFromDriver = false;
 }
-void arm_wr16(uint32_t a, uint16_t v) {
+void aica_mem_wr16(uint32_t a, uint16_t v) {
     if (a < 0x800000) {
         aica_aram_access(a);
         std::memcpy(g_aram + (a & 0x1FFFFE), &v, 2);
         return;
     }
-    g_traceFromArm = true;
+    g_traceFromDriver = true;
     aica_reg_write(a & 0x7FFF, v, 2);
-    g_traceFromArm = false;
+    g_traceFromDriver = false;
 }
-void arm_wr8(uint32_t a, uint8_t v) {
+void aica_mem_wr8(uint32_t a, uint8_t v) {
     if (a < 0x800000) {
         aica_aram_access(a);
         g_aram[a & 0x1FFFFF] = v;
         return;
     }
-    g_traceFromArm = true;
+    g_traceFromDriver = true;
     aica_reg_write(a & 0x7FFF, v, 1);
-    g_traceFromArm = false;
+    g_traceFromDriver = false;
 }
 
 uint32_t aica_reg_read(uint32_t off, int size) {
@@ -944,27 +747,9 @@ uint32_t aica_reg_read(uint32_t off, int size) {
     return v & (size == 2 ? 0xFFFF : 0xFFFFFFFF);
 }
 
-// For the native driver's shadow oracle (sound_driver.cpp): voice state without the read side effects, the trace
-// log, and the register file.
-uint32_t aica_voice_status(int ch) {
-    const Voice& vc = g_v[ch & 63];
-    return ((uint32_t)(vc.active ? vc.egState : 3) << 13) | (uint32_t)(vc.eg & 0x1FFF);
-}
-uint32_t aica_voice_ca(int ch) { return (uint32_t)(g_v[ch & 63].posfp >> 18) & 0xFFFF; }
-void aica_trace_log(uint32_t off, uint32_t v, int size, char who) {
-    if (g_aicaTrace)
-        std::fprintf(g_aicaTrace, "%llu %c %04x %d %x\n", (unsigned long long)g_traceSample, who, off & 0x7FFF, size, v);
-}
-const uint8_t* aica_register_file() { return g_regs; }
-static void shadow_sh4_write(uint32_t off, int size) {
-    // where the ARM's main loop is: inside the interrupt handler, the point it interrupted
-    const uint32_t pc = (g_arm.ctl & 0x1F) == M_FIQ ? g_shadowMainPc : g_arm.pc;
-    snd::shadow_sh4_write(off, size, pc);
-}
-
 void aica_reg_write(uint32_t off, uint32_t v, int size) {
     if (g_aicaTrace)
-        std::fprintf(g_aicaTrace, "%llu %c %04x %d %x\n", (unsigned long long)g_traceSample, g_traceFromArm ? 'A' : 'S',
+        std::fprintf(g_aicaTrace, "%llu %c %04x %d %x\n", (unsigned long long)g_traceSample, g_traceFromDriver ? 'N' : 'S',
                      off & 0x7FFF, size, v);
     // assemble a 16-bit register value from byte writes
     const uint32_t ro = off & 0x7FFE;
@@ -1024,14 +809,12 @@ void aica_reg_write(uint32_t off, uint32_t v, int size) {
             const bool run = !(nv & 1);
             if (run && !g_armReleased) {
                 g_armReleased = true;
-                g_armRunning = false;
-                LOGI("[aica] ARM7 released from reset");
-                if (snd::native_enabled()) snd::start();   // VS2_NATIVE_SOUND: the native driver instead
+                LOGI("[aica] sound CPU released from reset: native sound driver starts");
+                snd::start();
             }
             if (!run) {
                 g_armReleased = false;
-                g_armRunning = false;
-                if (snd::native_enabled()) snd::stop();
+                snd::stop();
             }
             return;
         }
@@ -1063,14 +846,6 @@ void aica_write(uint32_t a, uint32_t v, int size) {
 // ---------------------------------------------------------------------------
 // clocking: called from hw_advance with the SH-4 cycle counter
 static uint64_t g_samplesDone = 0;
-constexpr int kArmInstrPerSample = 128;
-// VS2_ARM_IPS=<n>: ARM7 instructions per sample (default 128). A diagnostic for how much the game depends on the
-// sound driver's speed; any other value changes the audio and possibly the game.
-static const int64_t g_armInstrPerSample = [] {
-    const char* e = std::getenv("VS2_ARM_IPS");
-    return e && *e ? (int64_t)std::atoi(e) : (int64_t)kArmInstrPerSample;
-}();
-
 void aica_advance() {
     static bool init = false;
     if (!init) {
@@ -1086,17 +861,6 @@ void aica_advance() {
         g_samplesDone = target - 4410;
         n = 4410;
     }  // never batch more than 100 ms
-    const bool nativeSound = snd::native_enabled();
-    if (!nativeSound && g_armReleased && !g_armRunning && image_loaded()) {
-        arm_reset();
-        g_armRunning = true;
-        if (snd::shadow_enabled()) {
-            snd::shadow_reset();
-            g_aramWriteHook = shadow_sh4_write;
-            g_shadowReads = true;
-        }
-        LOGI("[aica] sound driver image verified, ARM7 running");
-    }
     const int mvol = reg16(0x2800) & 0xF;
     const float master = (float)std::pow(2.0, -(15 - mvol) * 32 / 64.0);
     static const bool threaded = [] {
@@ -1110,8 +874,7 @@ void aica_advance() {
     for (uint64_t i = 0; i < n; ++i) {
         ++g_traceSample;
         sample_tick();
-        if (g_armRunning) arm_run(g_armInstrPerSample);
-        else if (nativeSound) snd::step();
+        snd::step();
         int32_t l = 0, r = 0;
         for (int ch = 0; ch < 64; ++ch) voice_step(ch, l, r);
         DspJob job;
@@ -1139,14 +902,13 @@ void aica_advance() {
             ringBusy += w != 0;
         }
         std::fprintf(stderr,
-                     "[aica] t=%llus kyonex=%llu keyons=%llu active=%d cmdq=%u armpc=%06x scipd=%03x scieb=%03x\n",
+                     "[aica] t=%llus kyonex=%llu keyons=%llu active=%d cmdq=%u scipd=%03x scieb=%03x\n",
                      (unsigned long long)(g_samplesDone / 44100), (unsigned long long)g_kyonex,
-                     (unsigned long long)g_keyOns, act, ringBusy, g_arm.pc, SCIPD, SCIEB);
+                     (unsigned long long)g_keyOns, act, ringBusy, SCIPD, SCIEB);
     }
 }
 
 void aica_shutdown() {
-    snd::shadow_shutdown();
     if (g_dspThreaded) {
         g_dspThread.stop();
         g_dspThreaded = false;
