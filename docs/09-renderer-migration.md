@@ -281,3 +281,15 @@ the shadow shade and the presort flag, set in `pvr_write_reg` where the game con
 is recorded per TA context when the game places the background polygon (`ta_place_background_polygon`). The renderer
 reads only this. `VS2_CHECK_SCENE=1` compares it with the registers and the background plane in texture memory:
 no difference over seeds 77, 303 and 7. The renderer still selects the context from PARAM_BASE and TA_ISP_BASE.
+
+### What stays as a compatibility shim
+
+Per stage 6, generated code that still writes TA blocks runs through the byte path (`hw/ta.cpp` size tracking and the
+decoder's `block()`): the texture-id sub-drawers (0C03FB80 and its stages, 0C0406E0: hand-written SH-4 with private
+register protocols and 64-bit pair moves, about 600 instructions, reached by about 24k vertices in a 12,000-frame
+session and only in the long seeds 7 and 145) and the list framing (end-of-list, user clip, the dummy sprite header and
+padding, list-start dummies: about 0.1 M blocks against 150 M native parameters). Rewriting them removes the shim;
+it does not change what the renderer draws or how fast.
+
+Measured now: the byte path carries under 0.1% of the parameters of a session. Left outside the renderer: textures
+are still decoded from texture memory (cached; 0.8% of the profile).
