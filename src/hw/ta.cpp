@@ -30,16 +30,24 @@ static std::unordered_map<uint32_t, BufferedSprite> g_bufferedSprites;
 // Coverage of the native submission path (VS2_TA_STATS=1 prints it at exit): how many sprites the game handed
 // over, and how many of the buffered ones were applied (the others were found overwritten and decoded as bytes).
 static struct NativeStats {
-    uint64_t direct = 0, buffered = 0, applied = 0, stale = 0, vertices = 0;
+    uint64_t direct = 0, buffered = 0, applied = 0, stale = 0, vertices = 0, headers = 0;
+    uint64_t bytes[8][2] = {};   // blocks still decoded from bytes: [parameter type][list 0 / other]
     ~NativeStats() {
         if (std::getenv("VS2_TA_STATS"))
-            std::fprintf(
-                stderr,
-                "[ta] native sprites: %llu direct, %llu buffered (%llu applied, %llu stale), %llu native vertices\n",
-                (unsigned long long)direct, (unsigned long long)buffered, (unsigned long long)applied,
-                (unsigned long long)stale, (unsigned long long)vertices);
+            std::fprintf(stderr,
+                         "[ta] native sprites: %llu direct, %llu buffered (%llu applied, %llu stale), %llu native "
+                         "vertices, %llu native headers\n",
+                         (unsigned long long)direct, (unsigned long long)buffered, (unsigned long long)applied,
+                         (unsigned long long)stale, (unsigned long long)vertices, (unsigned long long)headers);
+        if (std::getenv("VS2_TA_STATS"))
+            for (int t = 0; t < 8; ++t)
+                if (bytes[t][0] | bytes[t][1])
+                    std::fprintf(stderr, "[ta] decoded from bytes, parameter type %d: %llu on list 0, %llu on others\n",
+                                 t, (unsigned long long)bytes[t][0], (unsigned long long)bytes[t][1]);
     }
 } g_nativeStats;
+
+static int vertex_size_for(uint32_t pcw);
 
 extern std::vector<uint32_t>* g_hwWriteLog;
 extern bool g_hwWritesSuppressed;
@@ -47,6 +55,16 @@ extern bool g_hwWritesSuppressed;
 bool ta_native_enabled() {
     static const bool disabled = std::getenv("VS2_NO_NATIVE_SUBMIT") != nullptr;
     return !disabled && !g_hwWriteLog && !g_hwWritesSuppressed;
+}
+
+void ta_native_header_direct(const TaHeader& header) {
+    if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+    // What ta_write_block makes of a polygon header's first block.
+    if (listType < 0) listType = (header.control >> 24) & 7;
+    vertBytes = (listType == 1 || listType == 3) ? 64 : vertex_size_for(header.control);
+    need2nd = false;
+    ta_stream_native_header(g_key, header);
+    ++g_nativeStats.headers;
 }
 
 void ta_native_vertex_direct(const TaVertex& vertex) {
@@ -120,10 +138,14 @@ static bool header_is_64(uint32_t pcw) {
 
 void ta_write_block(const uint8_t* p) {
     if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
-    if (g_skipDecode != 0)
+    if (g_skipDecode != 0) {
         --g_skipDecode;
-    else
+    } else {
+        uint32_t first;
+        std::memcpy(&first, p, 4);
+        ++g_nativeStats.bytes[first >> 29][listType <= 0 ? 0 : 1];
         ta_stream_block(g_key, p);
+    }
     if (need2nd) {
         need2nd = false;
         return;

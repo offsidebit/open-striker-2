@@ -35,6 +35,16 @@ struct TaVertex {
     uint32_t u, v, word6, word7;
     bool stripEnd;
 };
+// A polygon header as the model drawer computed it: the four words, and for a 64-byte header the face colour
+// block (base colour, then offset colour, as floats).
+struct TaHeader {
+    uint32_t control, isp, tsp, texture;
+    bool hasFace;
+    float face[8];
+};
+void ta_stream_native_header(uint32_t key, const TaHeader& header);
+// The header goes to the TA FIFO now; the TA's list and parameter-size tracking sees it as if its blocks had passed.
+void ta_native_header_direct(const TaHeader& header);
 void ta_stream_native_vertex(uint32_t key, const TaVertex& vertex);
 // The vertex goes to the TA FIFO now (the polygon header was sent before it).
 void ta_native_vertex_direct(const TaVertex& vertex);

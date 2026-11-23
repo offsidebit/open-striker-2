@@ -172,16 +172,23 @@ public:
 
     // A sprite as the game computed it (see TaSprite).
     void native_sprite(const TaSprite& s);
+    // A polygon header as the game computed it.
+    void native_header(const TaHeader& h) {
+        uint32_t words[16] = {h.control, h.isp, h.tsp, h.texture};
+        if (h.hasFace)
+            for (int i = 0; i < 8; ++i) words[8 + i] = float_bits_of(h.face[i]);
+        parameter(reinterpret_cast<const uint8_t*>(words));
+    }
     // A vertex as the game computed it, for the polygon header already received.
     void native_vertex(const TaVertex& v) {
         const uint32_t words[16] = {v.stripEnd ? 0xFFFFFFFFu : 0xE0000000u,
-                                   float_bits_of(v.x),
-                                   float_bits_of(v.y),
-                                   float_bits_of(v.invW),
-                                   v.u,
-                                   v.v,
-                                   v.word6,
-                                   v.word7};
+                                    float_bits_of(v.x),
+                                    float_bits_of(v.y),
+                                    float_bits_of(v.invW),
+                                    v.u,
+                                    v.v,
+                                    v.word6,
+                                    v.word7};
         parameter(reinterpret_cast<const uint8_t*>(words));
     }
 
@@ -391,6 +398,8 @@ ContextDecoder& context_for(uint32_t key) {
 void ta_stream_open(uint32_t key) { context_for(key).reset(); }
 
 void ta_stream_block(uint32_t key, const uint8_t* block) { context_for(key).block(block); }
+
+void ta_stream_native_header(uint32_t key, const TaHeader& header) { context_for(key).native_header(header); }
 
 void ta_stream_native_vertex(uint32_t key, const TaVertex& vertex) { context_for(key).native_vertex(vertex); }
 

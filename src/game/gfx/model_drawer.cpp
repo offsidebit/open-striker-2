@@ -316,6 +316,9 @@ private:
     uint32_t cursor_ = 0;           // read position in the model
     uint32_t listWrite_ = 0;        // the current TA list's write pointer
     uint32_t queue_ = 0;            // store-queue address of the next 32-byte block
+    bool fifo_ = false;             // the current list goes straight to the TA and is submitted as values
+    bool direct_ = false;           // ... and so does this mesh (the texture-id sub-drawers write store-queue bytes)
+    FaceColours pendingFace_{};     // the face colours of a native mesh, for its first block header
     uint32_t listTable_ = 0;        // the lists' write pointers
     uint32_t listOffset_ = 0;       // byte offset of the current list's pointer in it
     uint32_t clipWord_ = 0;         // near limit bits + flag
@@ -424,6 +427,8 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
     }
     cursor_ = mesh + 32;
     queue_ = kStoreQueueBase | (listWrite_ & kStoreQueueOffsetMask);
+    fifo_ = ta_native_enabled() && ta_fifo_list(listWrite_);
+    direct_ = false;
 
     // The sphere against the near limit (the flag bit of the previous mesh is still part of the limit here). The
     // far side is depth + R - R - R, computed in that order.
@@ -457,6 +462,7 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
 
     // Accepted.
     const int8_t textureId = load<int8_t>(mesh + 36);
+    direct_ = fifo_ && textureId != -2 && textureId != -3;
     float ambient = load<float>(mesh + 40);
     cursor_ = mesh + 80;
     HeaderFloats floats{{right, left, float_from(header.isp), top, w, frame_.light_colour(0), frame_.light_colour(1),
@@ -466,7 +472,10 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
     if ((header.pcw & kColourTypeHigh) == 0) {
         // Face colours, sent with the first block header.
         const FaceColours c = face_colours(mesh, fade);
-        put_face_colours(queue_ + kBlockBytes, c);
+        if (direct_)
+            pendingFace_ = c;
+        else
+            put_face_colours(queue_ + kBlockBytes, c);
         floats = {
             {c.colour[0], c.colour[1], c.colour[2], c.colour[3], c.offset[0], c.offset[1], c.offset[2], c.offset[3]},
             load<float>(kOffsetColourFactors + 8)};
@@ -530,12 +539,22 @@ bool ModelDrawer::cull_mesh(MeshHeader& header, uint32_t mesh, float fade) {
     if (nextPcw == 0) return false;
     if ((header.pcw & kColourTypeHigh) == 0 && (header.pcw & kColourTypeLow) != 0) {
         const FaceColours c = face_colours(mesh, fade);
-        store<uint32_t>(queue_ + 4, 0);
-        store<uint32_t>(queue_ + 8, 0);
-        store<uint32_t>(queue_ + 12, 0);
-        mem_pref(queue_);
-        put_face_colours(queue_ + kBlockBytes, c);
-        mem_pref(queue_ + kBlockBytes);
+        if (fifo_) {
+            TaHeader out{header.pcw, 0, 0, 0, true, {}};
+            for (int i = 0; i < 4; ++i) {
+                out.face[i] = c.colour[i];
+                out.face[4 + i] = c.offset[i];
+            }
+            ta_native_header_direct(out);
+            queue_ += 2 * kBlockBytes;
+        } else {
+            store<uint32_t>(queue_ + 4, 0);
+            store<uint32_t>(queue_ + 8, 0);
+            store<uint32_t>(queue_ + 12, 0);
+            mem_pref(queue_);
+            put_face_colours(queue_ + kBlockBytes, c);
+            mem_pref(queue_ + kBlockBytes);
+        }
         listWrite_ += 2 * kBlockBytes;
         store<uint32_t>(listTable_ + listOffset_, listWrite_);
     }
@@ -601,6 +620,20 @@ void ModelDrawer::send_block_header(uint32_t flags) {
     uint32_t culling = flags & kBlockCulling;
     if (static_cast<int32_t>(frame_.pcw_mask()) < 0) culling ^= 1;
     const uint32_t isp = (load<uint32_t>(kHeaderCache + 4) & ~kCullingMask) | (culling << kCullingShift);
+    if (direct_) {
+        TaHeader out{control, isp, load<uint32_t>(kHeaderCache + 8), load<uint32_t>(kHeaderCache + 12), firstBlock, {}};
+        if (firstBlock) {
+            for (int i = 0; i < 4; ++i) {
+                out.face[i] = pendingFace_.colour[i];
+                out.face[4 + i] = pendingFace_.offset[i];
+            }
+        }
+        ta_native_header_direct(out);
+        const uint32_t bytes = firstBlock ? 2 * kBlockBytes : kBlockBytes;
+        listWrite_ += bytes;
+        queue_ += bytes;
+        return;
+    }
     const uint32_t block = queue_;
     put_word_pair(block + 8, load<uint32_t>(kHeaderCache + 8), load<uint32_t>(kHeaderCache + 12));
     put_word_pair(block + 0, control, isp);
@@ -627,7 +660,7 @@ void ModelDrawer::emit_vertices(bool triangles) {
         remaining = next_word();
     }
     // A list that goes straight to the TA takes the vertices as values; the store queues are not written.
-    const bool direct = ta_native_enabled() && ta_fifo_list(listWrite_);
+    const bool direct = direct_;
     if (mode == Shading::Constant && !direct) {
         put_pair(queue_ - 8, 1.0f, 0.0f);
         put_pair(queue_ + 24, 1.0f, 0.0f);
