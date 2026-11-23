@@ -290,8 +290,10 @@ void sh4_raise_exception(Sh4Ctx* c, uint32_t vector_offset, uint32_t intevt, uin
 
 // ---------------------------------------------------------------------------
 // store queues
+// A flush is not counted as a hardware access: it costs no emulated time, and the rewrite checker compares what
+// reaches the tile accelerator or memory (g_hwWriteLog, RAM), not how it got there - a native emitter hands the
+// same parameters to the TA without going through the store queues.
 void mem_sq_flush(uint32_t a) {
-    ++g_hwAccesses;
     const int q = (a >> 5) & 1;
     const uint32_t dst = ((g_qacr[q] & 0x1C) << 24) | (a & 0x03FFFFE0);
     const uint8_t* src = (const uint8_t*)g_sq[q];
