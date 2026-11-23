@@ -232,3 +232,45 @@ re-baselined deliberately and documented.
 Stage 0: half a day. 1: two days. 2: about a week. 3: three days. 4: four days.
 5: two days. 6: two days. The timing change (4.1) is a further week and is the
 real boundary between "native renderer" and "native game".
+
+
+## Progress (2026-11-23)
+
+Development loop: `tools/gate.sh` (34 s: bit-exact hash of every decoded frame + audio), `tools/quick_check.sh`
+(about 10 min: build, gate, one checked session), `tools/bench.sh oracle` (about 45 s, pixels) at stage boundaries,
+the full `tools/verify_rewrites.sh` once per commit batch. `gen/` is regenerated incrementally.
+
+### Native submission (done for the model drawer and sprites)
+
+Producers hand the decoder values instead of parameter bytes (`src/hw/ta.h`): `TaSprite`, `TaHeader`, `TaVertex`.
+Three destinations, chosen from the list address the game keeps:
+
+* **List to the TA FIFO (list 0, direct):** applied at once (`ta_native_*_direct`); the TA's list-type and
+  parameter-size tracking is told as if the blocks had passed (a list-end interrupt needs the list type).
+* **List built in RAM, sent by ch2 DMA at vblank (lists 1-3):** parameters are collected in *runs* keyed by a
+  one-block *marker* written at the run's first address (`ta_native_run_*`). The DMA applies the run when it reaches
+  the marker and skips the run's blocks. A run whose marker was overwritten (list reset, slot reuse) is ignored, so
+  the list code needs no invalidation hook.
+* **Under the rewrite checker or with `VS2_NO_NATIVE_SUBMIT`:** the producers write the bytes as before, so the
+  checker still compares the TA writes of the rewrite with the original's, and the frame-hash gate verifies the
+  native path against it.
+
+The game keeps advancing its list pointers by the bytes a parameter would have taken, so list bookkeeping, overflow
+checks and emulated time are unchanged. The offset colour is zeroed in the frame where the material does not use it
+(the sprite header takes it from a stale store-queue word).
+
+`VS2_TA_STATS=1` prints the coverage. Scripted session (12001 frames): 141.7 M vertices and 8.5 M headers native
+(from 0), 352k sprites; still decoded from bytes: modifier volumes (list 1: 5.4 M triangles, 1.1 M headers), 40 k
+list-0 vertices of the texture-id sub-drawers, 0.2 M list-2 vertices (lines), the dummy headers, end-of-list and
+user-clip blocks.
+
+### Remaining
+
+1. Modifier volumes (`modifier_volume.cpp`): the emitter uses the store queue as a sliding window; make it keep
+   corners as values.
+2. The texture-id sub-drawers (0C03FB80 and 0C0406E0 with their stages) are still generated code writing queue bytes.
+3. Lines (`line_draw.cpp`, `line_emit.cpp`, the strip writer), list framing (`ta_list_flush.cpp`,
+   `ta_frame_lists.cpp`, `region_array.cpp`).
+4. Stop writing bytes where nothing reads them (sprites still write theirs for the buffered-sprite validation).
+5. Stage 5 (frame state), textures without VRAM decoding, deleting the byte decoder and `hw/ta.cpp`'s parsing,
+   then the timing stage.
