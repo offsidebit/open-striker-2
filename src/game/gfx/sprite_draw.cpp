@@ -111,7 +111,6 @@ constexpr uint32_t kStoreQueueBytes = 32;
 constexpr uint32_t kListAddressKeepMask = 0xFC000000;
 constexpr uint32_t kQueueAreaMask = 0x1C;   // the bits of QACR that select the external area
 constexpr uint32_t kTileAcceleratorBegin = 0x10000000, kTileAcceleratorEnd = 0x10800000;
-constexpr uint32_t kStaleOffsetColourWord = 5;
 
 constexpr uint32_t kVertexParameterWord = 0xFFFFFFFF;
 constexpr uint32_t kTextureTag = 0x53500000;  // ORed with the texture index into the vertex's unused word
@@ -238,7 +237,7 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     native.tsp = descriptor.tsp() | load<uint32_t>(kHeaderMasks + 4);
     native.texture = descriptor.texture_control();
     native.baseColour = descriptor.colour();
-    native.offsetColour = g_sq[(queue >> 5) & 1][kStaleOffsetColourWord];
+    native.offsetColour = 0;   // the header's sixth word is stale queue content, unused by the renderer
     for (uint32_t corner = 0; corner < kCorners; ++corner) {
         native.x[corner] = load<float>(xs + 4 * corner);
         native.y[corner] = load<float>(ys + 4 * corner);
@@ -251,35 +250,41 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     const uint32_t destination = flushQueue | (queue & kQueueAddressMask & ~(kStoreQueueBytes - 1));
     const bool toTileAccelerator = destination >= kTileAcceleratorBegin && destination < kTileAcceleratorEnd;
     const bool submitNatively = ta_native_enabled();
-    if (toTileAccelerator && submitNatively) ta_native_sprite_direct(native);
+    const bool nativeToFifo = submitNatively && toTileAccelerator;
+    const bool nativeToRam = submitNatively && ta_ram_destination(destination);
+    if (nativeToFifo) ta_native_sprite_direct(native);
+    if (nativeToRam) ta_native_run_sprite(destination, native);
+    if (nativeToFifo || nativeToRam) {
+        // Submitted as values: no store-queue words, only the list pointer moves past the three blocks.
+        queue += kStoreQueueBytes * kTaSpriteBlocks;
+    } else {
+        // The header: five words (the rest of the queue goes out as it was).
+        store<uint32_t>(queue + 0, descriptor.control() | load<uint32_t>(kHeaderMasks));
+        store<uint32_t>(queue + 4, descriptor.isp());
+        store<uint32_t>(queue + 8, descriptor.tsp() | load<uint32_t>(kHeaderMasks + 4));
+        store<uint32_t>(queue + 12, descriptor.texture_control());
+        store<uint32_t>(queue + 16, descriptor.colour());
+        mem_pref(queue);
+        queue += kStoreQueueBytes;
 
-    // The header: five words (the rest of the queue goes out as it was).
-    store<uint32_t>(queue + 0, descriptor.control() | load<uint32_t>(kHeaderMasks));
-    store<uint32_t>(queue + 4, descriptor.isp());
-    store<uint32_t>(queue + 8, descriptor.tsp() | load<uint32_t>(kHeaderMasks + 4));
-    store<uint32_t>(queue + 12, descriptor.texture_control());
-    store<uint32_t>(queue + 16, descriptor.colour());
-    mem_pref(queue);
-    queue += kStoreQueueBytes;
-
-    // The sprite vertex (two queues): corners A, B, C with x, y, 1/depth, corner D with x, y, then the texture
-    // coordinates.
-    store<uint32_t>(queue + 0, kVertexParameterWord);
-    for (uint32_t corner = 0; corner < kCorners; ++corner) {
-        const uint32_t out = queue + 4 + 12 * corner;
-        store<uint32_t>(out, load<uint32_t>(xs + 4 * corner));
-        store<uint32_t>(out + 4, load<uint32_t>(ys + 4 * corner));
-        if (corner + 1 < kCorners) store<float>(out + 8, inverseDepth);
+        // The sprite vertex (two queues): corners A, B, C with x, y, 1/depth, corner D with x, y, then the texture
+        // coordinates.
+        store<uint32_t>(queue + 0, kVertexParameterWord);
+        for (uint32_t corner = 0; corner < kCorners; ++corner) {
+            const uint32_t out = queue + 4 + 12 * corner;
+            store<uint32_t>(out, load<uint32_t>(xs + 4 * corner));
+            store<uint32_t>(out + 4, load<uint32_t>(ys + 4 * corner));
+            if (corner + 1 < kCorners) store<float>(out + 8, inverseDepth);
+        }
+        store<uint32_t>(queue + 48, static_cast<uint32_t>(texture) | kTextureTag);
+        store<uint32_t>(queue + 52, v0High | u0High);
+        store<uint32_t>(queue + 56, v0High | u1High);
+        store<uint32_t>(queue + 60, v1High | u1High);
+        mem_pref(queue);
+        queue += kStoreQueueBytes;
+        mem_pref(queue);
+        queue += kStoreQueueBytes;
     }
-    store<uint32_t>(queue + 48, static_cast<uint32_t>(texture) | kTextureTag);
-    store<uint32_t>(queue + 52, v0High | u0High);
-    store<uint32_t>(queue + 56, v0High | u1High);
-    store<uint32_t>(queue + 60, v1High | u1High);
-    mem_pref(queue);
-    queue += kStoreQueueBytes;
-    mem_pref(queue);
-    queue += kStoreQueueBytes;
-    if (!toTileAccelerator && submitNatively) ta_native_sprite_buffered(destination, native);
 
     // The list's TA address moves past the sprite (its top bits are kept).
     const uint32_t entry = load<uint32_t>(kListAddresses) + static_cast<uint32_t>(list) * 4;

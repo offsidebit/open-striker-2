@@ -26,9 +26,8 @@ constexpr uint32_t kTaSpriteBlocks = 3;    // 32 bytes of header and 64 of verte
 void ta_stream_native_sprite(uint32_t key, const TaSprite& sprite);
 // The sprite goes to the TA FIFO now: it is applied at once and the three blocks that follow are not decoded again.
 void ta_native_sprite_direct(const TaSprite& sprite);
-// The sprite was written into a list in main RAM at `address`: it is applied when the list's DMA reaches it, if the
-// RAM still holds the bytes that were written.
-void ta_native_sprite_buffered(uint32_t address, const TaSprite& sprite);
+// The sprite goes into a list built in RAM at `address` (see ta_native_run_header).
+void ta_native_run_sprite(uint32_t address, const TaSprite& sprite);
 // Called by the DMA before it sends the block `block` read from `address`. Returns how many blocks it covered when
 // they were native (applied here, nothing to send), else 0.
 uint32_t ta_dma_block(uint32_t address, const uint8_t* block);
