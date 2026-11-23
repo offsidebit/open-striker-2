@@ -293,6 +293,11 @@ private:
         else
             ta_native_run_vertex(ta_list_destination(listWrite_), vertex);
     }
+    // A block submitted as values advances the list and the queue as a written block does, without the write.
+    void skip_block() {
+        listWrite_ += kBlockBytes;
+        queue_ += kBlockBytes;
+    }
     void finish_block(uint32_t block) {
         listWrite_ += kBlockBytes;
         mem_pref(block);
@@ -735,8 +740,7 @@ void ModelDrawer::emit_vertices(bool triangles) {
             if (!direct) put_pair(block + 24, intensity, offset);
         }
         if (direct) {
-            submit_vertex(
-                {x, y, inverseW, vertex.u, vertex.v, float_bits(intensity), float_bits(offset), stripEnds});
+            submit_vertex({x, y, inverseW, vertex.u, vertex.v, float_bits(intensity), float_bits(offset), stripEnds});
             listWrite_ += kBlockBytes;
             queue_ += kBlockBytes;
         } else {
@@ -793,6 +797,14 @@ LitVertex ModelDrawer::light_vertex() {
 // 0C038180: sends a lit vertex (PCW = its store-queue address, 0xFFFFFFFF when the countdown ends the strip).
 // Returns whether it ended the strip.
 bool ModelDrawer::emit_lit_vertex(const LitVertex& vertex, uint32_t& remaining) {
+    if (direct_) {
+        const bool stripEnds = --remaining == 0;
+        submit_vertex({vertex.x * vertex.inverseW, vertex.y * vertex.inverseW, vertex.inverseW,
+                       load<uint32_t>(vertex.texCoords), load<uint32_t>(vertex.texCoords + 4),
+                       float_bits(vertex.intensity), float_bits(vertex.offset), stripEnds});
+        skip_block();
+        return stripEnds;
+    }
     const uint32_t block = queue_;
     put_pair(block + 24, vertex.intensity, vertex.offset);
     put_word_pair(block + 16, load<uint32_t>(vertex.texCoords), load<uint32_t>(vertex.texCoords + 4));
@@ -828,6 +840,12 @@ void ModelDrawer::emit_ring_vertex(uint32_t index, bool stripEnd) {
     const float inverseW = load<float>(slot + 12);
     const float y = load<float>(slot + 8) * inverseW;
     const float x = load<float>(slot + 4) * inverseW;
+    if (direct_) {
+        submit_vertex({x, y, inverseW, load<uint32_t>(slot + 16), load<uint32_t>(slot + 20), load<uint32_t>(slot + 24),
+                       load<uint32_t>(slot + 28), stripEnd});
+        skip_block();
+        return;
+    }
     const uint32_t block = queue_;
     put_word_pair(block + 24, load<uint32_t>(slot + 24), load<uint32_t>(slot + 28));
     put_word_pair(block + 16, load<uint32_t>(slot + 16), load<uint32_t>(slot + 20));
@@ -852,6 +870,15 @@ void ModelDrawer::emit_near_point(uint32_t from, uint32_t to, bool stripEnd) {
         const float start = load<float>(a + offset);
         return t * (load<float>(b + offset) - start) + start;
     };
+    if (direct_) {
+        const float intensity = lerp(24), offset = lerp(28);
+        const float u = lerp(16), v = lerp(20);
+        const float y = lerp(8), x = lerp(4);
+        submit_vertex({x * nearZ, y * nearZ, nearZ, float_bits(u), float_bits(v), float_bits(intensity),
+                       float_bits(offset), stripEnd});
+        skip_block();
+        return;
+    }
     const uint32_t block = queue_;
     const float intensity = lerp(24), offset = lerp(28);
     put_pair(block + 24, intensity, offset);
