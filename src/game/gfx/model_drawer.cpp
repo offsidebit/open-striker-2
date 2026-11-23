@@ -37,6 +37,7 @@
 // (for negative floats that means a depth above the limit; the comparison is kept on the bits).
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 
 #include "abi.h"
@@ -242,6 +243,7 @@ struct LitVertex {
     float intensity, offset;
     uint32_t texCoords;     // address of the record's (u, v)
     bool behind;            // behind the near plane
+    float colour[4];        // vertex-colour meshes: alpha, red, green, blue
 };
 
 // A ring slot: {depth bits, x, y, 1/w, u, v, intensity, offset}.
@@ -285,6 +287,8 @@ private:
     bool can_draw_colour_mesh() const;
     void send_colour_block_header(uint32_t flags);
     void emit_colour_vertices(bool triangles);
+    void submit_colour_vertex(float x, float y, float inverseW, uint32_t u, uint32_t v, const float colour[4],
+                              bool stripEnd);
     // A header or vertex as values: straight to the TA for a FIFO list, into a run for a list built in RAM.
     void submit_header(const TaHeader& header) const {
         if (fifo_)
@@ -348,6 +352,14 @@ private:
     bool fifo_ = false;             // the current list goes straight to the TA and is submitted as values
     bool ram_ = false;              // the current list is built in RAM: its native parameters go into runs
     bool colourMesh_ = false;       // this mesh is drawn by the vertex-colour blocks below
+    // The vertex-colour clipper's ring of four vertices (the original keeps them in scratch memory at 0C03FCA0).
+    struct ColourSlot {
+        uint32_t depthBits;
+        float x, y, inverseW;
+        uint32_t u, v;
+        float colour[4];
+    } colourRing_[4] = {};
+    LitVertex light_colour_vertex();
     float colourFactors_[4] = {};   // alpha, red, green, blue scales of its vertex colours
     bool direct_ = false;  // this mesh is submitted as values (the texture-id sub-drawers write queue bytes)
     FaceColours pendingFace_{};  // the face colours of a native mesh, for its first block header
@@ -377,6 +389,12 @@ void ModelDrawer::set_up(uint32_t model, uint32_t parameters, float fade) {
 
     highlight_ = {load<float>(parameters + 4), load<float>(parameters + 8), load<float>(parameters + 0)};
     clipWord_ = load<uint32_t>(parameters + 12);
+    // Development aid (VS2_TEST_NEAR_SCALE=f): scales the near limit so that many more meshes and vertices are clipped,
+    // to compare the native clippers with the generated ones; both see the same limit.
+    static const float testScale =
+        std::getenv("VS2_TEST_NEAR_SCALE") ? std::strtof(std::getenv("VS2_TEST_NEAR_SCALE"), nullptr) : 0.0f;
+    if (testScale != 0.0f)
+        clipWord_ = float_bits(float_from(clipWord_ & ~kClipFlag) * testScale) | (clipWord_ & kClipFlag);
     store<uint32_t>(frame_.word(56), load<uint32_t>(parameters + 0));
     store<uint32_t>(frame_.word(48), load<uint32_t>(parameters + 4));
     store<uint32_t>(frame_.word(52), load<uint32_t>(parameters + 8));
@@ -557,8 +575,17 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
         }
         if (colourMesh_) {
             send_colour_block_header(word);
+            const bool crossesNearPlane = (clipWord_ & kClipFlag) != 0;
             clipWord_ &= ~kClipFlag;
-            emit_colour_vertices((word & kBlockTriangles) != 0);
+            if (!crossesNearPlane) {
+                emit_colour_vertices((word & kBlockTriangles) != 0);
+                continue;
+            }
+            // The clipper for triangle blocks (0C0404E0) jumps through a table that was never compiled: no recorded
+            // session reaches it, and the original would stop there too.
+            if (!(word & kBlockClippedStrip)) sh4_fatal("vertex-colour mesh: clipped triangle block", g_cpu.pr);
+            if ((word & kBlockGouraud) == 0) clipWord_ += kClipFlag;   // flat: the clipper copies colours back
+            clip_strip();
             continue;
         }
         send_block_header(word);
@@ -699,9 +726,7 @@ void ModelDrawer::send_block_header(uint32_t flags) {
 
 constexpr uint32_t kSubDrawerHook = 0x0C18A928;   // when set the sub-drawer jumps to it instead of drawing
 
-bool ModelDrawer::can_draw_colour_mesh() const {
-    return (fifo_ || ram_) && (clipWord_ & kClipFlag) == 0 && load<uint32_t>(kSubDrawerHook) == 0;
-}
+bool ModelDrawer::can_draw_colour_mesh() const { return (fifo_ || ram_) && load<uint32_t>(kSubDrawerHook) == 0; }
 
 // The block's polygon header from the header cache: Gouraud from the block flags, the colour type forced to
 // floating, culling as for the lit blocks. One 32-byte block.
@@ -896,12 +921,13 @@ void ModelDrawer::emit_vertices(bool triangles) {
 // intensity of an odd colour source is 1 only when the diffuse term is positive (ambient otherwise), and n0 enters
 // the products as it is.
 LitVertex ModelDrawer::light_vertex() {
+    if (colourMesh_) return light_colour_vertex();
     const VertexRecord record = locate_vertex(cursor_);
     cursor_ = record.next;
     const VertexData vertex(record.data);
     const Vec4 t = vector_unit::transform({vertex.x, vertex.y, vertex.z, 1.0f});
     const float diffuse = vector_unit::dot(light_, {vertex.n1, vertex.n2, vertex.n0, 0.0f});
-    LitVertex lit{float_bits(t.w), t.y, t.z, 1.0f / t.x, light_.w, 0.0f, record.data + 24, false};
+    LitVertex lit{float_bits(t.w), t.y, t.z, 1.0f / t.x, light_.w, 0.0f, record.data + 24, false, {}};
     if (diffuse > 0.0f) {
         lit.intensity = lit.intensity + diffuse;
         if (colourSource_ != 0) {
@@ -920,9 +946,58 @@ LitVertex ModelDrawer::light_vertex() {
     return lit;
 }
 
+// 0C040260: as light_vertex for a vertex-colour mesh. The colour scales are applied before the lighting factor here
+// (green and red by their light colours first, then by ambient + diffuse / 127), unlike in the unclipped blocks.
+LitVertex ModelDrawer::light_colour_vertex() {
+    static const float kLitScale = float_from(0x3C010204u);   // 1 / 127
+    const VertexRecord record = locate_vertex(cursor_);
+    cursor_ = record.next;
+    const uint32_t data = record.data;
+    const Vec4 t = vector_unit::transform({load<float>(data), load<float>(data + 4), load<float>(data + 8), 1.0f});
+    const uint32_t normals = load<uint32_t>(data + 12), colour = load<uint32_t>(data + 16);
+    LitVertex vertex{float_bits(t.w), t.y, t.z, 1.0f / t.x, 0.0f, 0.0f, data + 24, false, {}};
+    float blue = static_cast<float>(colour & 0xFF) * colourFactors_[3];
+    float green = static_cast<float>((colour >> 8) & 0xFF) * colourFactors_[2];
+    float red = static_cast<float>((colour >> 16) & 0xFF) * colourFactors_[1];
+    if (static_cast<int8_t>(normals >> 24) > 0) {
+        float scale = light_.w;
+        const float diffuse = vector_unit::dot(
+            {light_.x, light_.y, light_.z, 0.0f},
+            {static_cast<float>(static_cast<int8_t>(normals >> 8)), static_cast<float>(static_cast<int8_t>(normals)),
+             static_cast<float>(static_cast<int8_t>(normals >> 16)), 0.0f});
+        if (diffuse > 0.0f) scale = scale + diffuse * kLitScale;
+        red = red * scale;
+        green = green * scale;
+        blue = blue * scale;
+    }
+    vertex.colour[0] = static_cast<float>(colour >> 24) * colourFactors_[0];
+    vertex.colour[1] = red;
+    vertex.colour[2] = green;
+    vertex.colour[3] = blue;
+    vertex.behind = behind_near_plane(t.w);
+    return vertex;
+}
+
+// The vertex-colour clipper's vertices go out as 64-byte parameters: 0C040320 (the vertex just lit), 0C0403C0 (a ring
+// vertex, divided by w) and 0C040420 (the point where an edge meets the near plane, everything interpolated).
+void ModelDrawer::submit_colour_vertex(float x, float y, float inverseW, uint32_t u, uint32_t v, const float colour[4],
+                                       bool stripEnd) {
+    submit_vertex64(
+        {x, y, inverseW, u, v, {colour[0], colour[1], colour[2], colour[3]}, {0.0f, 0.0f, 0.0f, 0.0f}, stripEnd});
+    listWrite_ += 2 * kBlockBytes;
+    queue_ += 2 * kBlockBytes;
+}
+
 // 0C038180: sends a lit vertex (PCW = its store-queue address, 0xFFFFFFFF when the countdown ends the strip).
 // Returns whether it ended the strip.
 bool ModelDrawer::emit_lit_vertex(const LitVertex& vertex, uint32_t& remaining) {
+    if (colourMesh_) {
+        const bool stripEnds = --remaining == 0;
+        submit_colour_vertex(vertex.x * vertex.inverseW, vertex.y * vertex.inverseW, vertex.inverseW,
+                             load<uint32_t>(vertex.texCoords), load<uint32_t>(vertex.texCoords + 4), vertex.colour,
+                             stripEnds);
+        return stripEnds;
+    }
     if (direct_) {
         const bool stripEnds = --remaining == 0;
         submit_vertex({vertex.x * vertex.inverseW, vertex.y * vertex.inverseW, vertex.inverseW,
@@ -945,6 +1020,17 @@ bool ModelDrawer::emit_lit_vertex(const LitVertex& vertex, uint32_t& remaining) 
 
 // 0C0381C0: keeps a lit vertex, undivided, in ring slot `index & 3`.
 void ModelDrawer::store_ring(uint32_t index, const LitVertex& vertex) const {
+    if (colourMesh_) {
+        ColourSlot& slot = const_cast<ColourSlot&>(colourRing_[index & 3]);
+        slot = {vertex.depthBits,
+                vertex.x,
+                vertex.y,
+                vertex.inverseW,
+                load<uint32_t>(vertex.texCoords),
+                load<uint32_t>(vertex.texCoords + 4),
+                {vertex.colour[0], vertex.colour[1], vertex.colour[2], vertex.colour[3]}};
+        return;
+    }
     const uint32_t slot = ring_slot(index);
     put_pair(slot + 24, vertex.intensity, vertex.offset);
     put_word_pair(slot + 16, load<uint32_t>(vertex.texCoords), load<uint32_t>(vertex.texCoords + 4));
@@ -955,6 +1041,12 @@ void ModelDrawer::store_ring(uint32_t index, const LitVertex& vertex) const {
 
 // 0C0381E0: flat shading - the newest slot's intensity pair into the two slots before it.
 void ModelDrawer::copy_colour_back(uint32_t newest) const {
+    if (colourMesh_) {
+        ColourSlot* ring = const_cast<ColourSlot*>(colourRing_);
+        for (uint32_t back = 1; back <= 2; ++back)
+            for (int i = 0; i < 4; ++i) ring[(newest - back) & 3].colour[i] = ring[newest & 3].colour[i];
+        return;
+    }
     const uint32_t intensity = load<uint32_t>(ring_slot(newest) + 24), offset = load<uint32_t>(ring_slot(newest) + 28);
     put_word_pair(ring_slot(newest - 1) + 24, intensity, offset);
     put_word_pair(ring_slot(newest - 2) + 24, intensity, offset);
@@ -962,6 +1054,12 @@ void ModelDrawer::copy_colour_back(uint32_t newest) const {
 
 // 0C038220: sends ring slot `index & 3`, now divided by w.
 void ModelDrawer::emit_ring_vertex(uint32_t index, bool stripEnd) {
+    if (colourMesh_) {
+        const ColourSlot& slot = colourRing_[index & 3];
+        submit_colour_vertex(slot.x * slot.inverseW, slot.y * slot.inverseW, slot.inverseW, slot.u, slot.v, slot.colour,
+                             stripEnd);
+        return;
+    }
     const uint32_t slot = ring_slot(index);
     const float inverseW = load<float>(slot + 12);
     const float y = load<float>(slot + 8) * inverseW;
@@ -987,6 +1085,20 @@ void ModelDrawer::emit_ring_vertex(uint32_t index, bool stripEnd) {
 // are multiplied by the near z, which is also the point's 1/w. Its PCW is 0xF0000000 at the end of the strip,
 // otherwise the queue address + 4.
 void ModelDrawer::emit_near_point(uint32_t from, uint32_t to, bool stripEnd) {
+    if (colourMesh_) {
+        const ColourSlot &a = colourRing_[from & 3], &b = colourRing_[to & 3];
+        const float fromDepth = float_from(a.depthBits), toDepth = float_from(b.depthBits);
+        const float t = (float_from(clipWord_) - fromDepth) / (toDepth - fromDepth);
+        const uint32_t nearZBits = frame_.near_z();
+        const float nearZ = float_from(nearZBits);
+        const auto lerp = [t](float start, float end) { return t * (end - start) + start; };
+        const float x = lerp(a.x, b.x) * nearZ, y = lerp(a.y, b.y) * nearZ;
+        const float u = lerp(float_from(a.u), float_from(b.u)), v = lerp(float_from(a.v), float_from(b.v));
+        const float colour[4] = {lerp(a.colour[0], b.colour[0]), lerp(a.colour[1], b.colour[1]),
+                                 lerp(a.colour[2], b.colour[2]), lerp(a.colour[3], b.colour[3])};
+        submit_colour_vertex(x, y, nearZ, float_bits(u), float_bits(v), colour, stripEnd);
+        return;
+    }
     const uint32_t a = ring_slot(from), b = ring_slot(to);
     const float fromDepth = load<float>(a), toDepth = load<float>(b);
     const float t = (float_from(clipWord_) - fromDepth) / (toDepth - fromDepth);
