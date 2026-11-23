@@ -72,18 +72,10 @@ there, so the loop must stay a safe point of the recompiled code.
 What it does: calls ta_dma_key_idle(key) until it reports 1, i.e. waits for the TA/texture DMA that uses the
 key to finish.
 
-@0c037720
-Stays generated for now: bound natively (as the drawer of 0C037722 with a fade of 1) it changed the audio of the
-oracle run, on a path the checker cannot replay (one that reads hardware). See
-work/rewrite/round21/withdrawn.txt and the analysis in work/rewrite/round20/analysis_model_drawer.txt.
-What it does: the model drawer at full opacity: sets fr4 = 1.0 and runs into model_draw_routine_faded
-(0C037722, rewritten in src/game/gfx/model_drawer.cpp). Its stages 0C037B00..0C038500 below are only reached
-from this generated copy.
-
 @0c037b00
 Stays generated: a stage of the hand-written model drawer with a private register protocol (r4 block cursor,
 r5 store-queue word count, r6 store-queue address, r12 near-limit bits, fr8..fr15 highlight, light and ambient).
-Only the generated 0C037720 calls it; the rewritten drawer has its own version.
+Nothing calls it any more (0C037720 is rewritten); the rewritten drawer has its own version.
 What it does: transforms, lights and sends one strip block of a model mesh to the TA through the store queues.
 
 @0c037e60

@@ -65,6 +65,7 @@ constexpr uint32_t kVertexRing = 0x0C1BEDC0;            // four 32-byte vertex s
 constexpr uint32_t kHighlightRows = 0x0C1AD1BC;         // base of the 512-byte highlight rows, by texture id
 constexpr uint32_t kHighlightRowShift = 9;
 constexpr int32_t kHighlightThreshold = 309;            // indices above it land in the curve table at 0C1AD690
+constexpr uint32_t kMeshLoop = 0x0C0377CC, kBlockLoop = 0x0C0379D8;   // the original's loop heads
 constexpr uint32_t kSubDrawerMinus2 = 0x0C0406E0;       // draws meshes with texture id -2
 constexpr uint32_t kSubDrawerMinus3 = 0x0C03FB80;       // draws meshes with texture id -3
 
@@ -361,6 +362,9 @@ void ModelDrawer::draw_meshes() {
     do {
         header.pcw |= frame_.pcw_mask();
         header.tsp |= frame_.tsp_mask();
+        // The original's loop back-edges are interrupt safe points: the store-queue area writes advance emulated
+        // time, so an event can fall due inside the drawer and is taken at the next back-edge.
+        loop_back_edge(kMeshLoop);
     } while (draw_mesh(header));
 }
 
@@ -490,6 +494,7 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
     light_.w = ambient;
 
     for (;;) {
+        loop_back_edge(kBlockLoop);
         const uint32_t word = next_word();
         if (static_cast<int32_t>(word) <= 0) {
             store<uint32_t>(listTable_ + listOffset_, listWrite_);
@@ -1079,9 +1084,8 @@ void draw_model(uint32_t model, uint32_t parameters, float fade) {
 
 }  // namespace
 
-// model_draw_routine_default @0C037720 (fade 1: it sets fr4 = 1 and runs into 0C037722) stays generated for now:
-// bound natively it changed the audio of the oracle run, on a path the checker cannot replay (one that reads
-// hardware - most likely a sub-drawer hand-over). See work/rewrite/round21/withdrawn.txt.
+// model_draw_routine_default @0C037720: the drawer at full opacity (it sets fr4 = 1 and runs into 0C037722).
+void model_draw_routine_default(uint32_t model, uint32_t parameters) { draw_model(model, parameters, 1.0f); }
 
 // model_draw_routine_faded @0C037722: the drawer with the caller's fade; below 1 the meshes go to the translucent
 // list and their face colour alpha is multiplied by it.
@@ -1089,4 +1093,5 @@ void model_draw_routine_faded(uint32_t model, uint32_t parameters, float fade) {
 
 }  // namespace vs2::game::gfx
 
+VS2_GAME_FUNCTION(0x0C037720, model_draw_routine_default, game::gfx::model_draw_routine_default)
 VS2_GAME_FUNCTION(0x0C037722, model_draw_routine_faded, game::gfx::model_draw_routine_faded)
