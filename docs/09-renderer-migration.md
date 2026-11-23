@@ -341,3 +341,17 @@ command dispatcher), name them, rewrite them in C++ against the voice engine, ch
 block code (AICA register writes and sound RAM identical, then the audio hash), and finally drop the ARM core and the
 register file in favour of a native mixer that takes the commands directly. Everything the mixer needs from the
 driver (envelope programs, pitch tables, sequencing) lives in that code.
+
+#### Sound driver, measured and analysed (2026-11-23; `work/arm/ANALYSIS.md`, not committed)
+
+`VS2_ARMCOUNT` shows that 700 blocks (about 4,400 instructions) of `SNDDRV.BIN` ever run, in four 20,000 to
+60,000 frame sessions. The driver is a cooperative MIDI-like engine: one main loop (0x66c, ten polling services per
+pass, 12 M passes in a session) and one timer FIQ (timer B, every 44 samples). The SH-4's ring words become
+`status<<24 | d1<<16 | d2<<8 | port` events in a 256-entry queue, dispatched one per pass; notes resolve DTPK
+combination -> part -> program -> split -> zone -> sample, one AICA voice per zone; 16 sequence tracks; an "ICS"
+engine for continuous sounds. Most of the execution count is polling (voice-status monitor, track parser).
+
+Deciding point for a native replacement: the audio is what the ARM's instruction budget (128 per sample) and the
+level-triggered FIQ (two entries per timer period) make of the driver's polling. A native driver that handles
+commands when they arrive does the same work, but not at the same samples, so the audio hash would differ slightly
+(sub-millisecond note timing). Keeping the hash exact means keeping a model of the ARM's passes.
