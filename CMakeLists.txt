@@ -29,6 +29,8 @@ target_include_directories(vs2image PRIVATE src/hw src/cpu)
 function(vs2_hw_library name sync)
   add_library(${name} STATIC
     src/hw/mem.cpp src/hw/holly.cpp src/hw/ta.cpp src/hw/aica.cpp src/hw/bios.cpp src/hw/boot.cpp
+    src/hw/sound_driver.cpp src/hw/sound_driver_voice.cpp src/hw/sound_driver_notes.cpp
+    src/hw/sound_driver_seq.cpp src/hw/sound_driver_ics.cpp src/hw/sound_driver_a123.cpp
     src/cpu/sh4core.cpp src/cpu/interp.cpp
     src/port/widescreen_boot.cpp)
   target_include_directories(${name} PUBLIC src/cpu src/hw src/port PRIVATE ${GEN}/interp)

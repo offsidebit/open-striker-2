@@ -13,6 +13,7 @@
 #include "arm.h"
 #include "dc.h"
 #include "registers.h"
+#include "sound_driver.h"
 
 namespace vs2 {
 
@@ -794,6 +795,35 @@ static void arm_count_dump() {
     }
 }
 
+// VS2_NATIVE_SOUND=shadow: the same loop, with the native driver stepped in lockstep at the main-loop and timer
+// entry blocks (sound_driver.h).
+static uint32_t g_shadowMainPc = 0;   // where the last interrupt from the main loop landed
+static void arm_run_shadow(Arm* a) {
+    static uint32_t irqPc = 0, irqR8 = 0;
+    while (a->budget > 0) {
+        if (g_fiqLine && !(a->ctl & 0x40)) {
+            irqPc = a->pc;
+            irqR8 = a->r[8];
+            if ((a->ctl & 0x1F) != M_FIQ) {   // inside a leaf helper: where it returns to (the word at sp)
+                const uint32_t sp = a->r[13] & 0x1FFFFC;
+                if ((irqPc >= 0x2818 && irqPc < 0x2870) || (irqPc >= 0x28A8 && irqPc < 0x2980))
+                    std::memcpy(&irqPc, g_aram + sp, 4);
+            }
+            if ((a->ctl & 0x1F) != M_FIQ) g_shadowMainPc = a->pc;
+            arm_exception(a, M_FIQ, 0x1C, a->pc + 4);
+        }
+        const uint32_t pc = a->pc;
+        if (pc == 0xD60 || pc == 0x654 || (pc >= 0x66C && pc <= 0x6E4)) snd::shadow_arm_block(pc, irqPc, irqR8);
+        if ((pc >> 2) < g_armBlockCount) {
+            if (g_armCounts) ++g_armCounts[pc >> 2];
+            a->pc = g_armBlocks[pc >> 2](a);
+        } else {
+            a->budget = 0;
+            return;
+        }
+    }
+}
+
 static void arm_run(int64_t n) {
     Arm* a = &g_arm;
     if (!g_armCounts) {
@@ -807,6 +837,11 @@ static void arm_run(int64_t n) {
         }
     }
     a->budget += n;
+    static const bool shadow = snd::shadow_enabled();
+    if (shadow) {
+        arm_run_shadow(a);
+        return;
+    }
     while (a->budget > 0) {
         if (g_fiqLine && !(a->ctl & 0x40)) arm_exception(a, M_FIQ, 0x1C, a->pc + 4);
         const uint32_t pc = a->pc;
@@ -827,6 +862,7 @@ static void arm_run(int64_t n) {
 uint32_t aica_reg_read(uint32_t off, int size);
 void aica_reg_write(uint32_t off, uint32_t v, int size);
 
+static bool g_shadowReads = false;   // VS2_NATIVE_SOUND=shadow: the ARM's voice readbacks go to the shadow too
 uint32_t arm_rd32(uint32_t a) {
     if (a < 0x800000) {
         aica_aram_access(a);
@@ -834,7 +870,10 @@ uint32_t arm_rd32(uint32_t a) {
         std::memcpy(&v, g_aram + (a & 0x1FFFFC), 4);
         return v;
     }
-    return aica_reg_read(a & 0x7FFF, 4);
+    const uint32_t v = aica_reg_read(a & 0x7FFF, 4);
+    if (g_shadowReads && ((a & 0x7FFC) == 0x2810 || (a & 0x7FFC) == 0x2814))
+        snd::shadow_arm_readback(a & 0x7FFC, (reg16(0x280C) >> 8) & 0x3F, v);
+    return v;
 }
 uint32_t arm_rd16(uint32_t a) {
     if (a < 0x800000) {
@@ -905,6 +944,24 @@ uint32_t aica_reg_read(uint32_t off, int size) {
     return v & (size == 2 ? 0xFFFF : 0xFFFFFFFF);
 }
 
+// For the native driver's shadow oracle (sound_driver.cpp): voice state without the read side effects, the trace
+// log, and the register file.
+uint32_t aica_voice_status(int ch) {
+    const Voice& vc = g_v[ch & 63];
+    return ((uint32_t)(vc.active ? vc.egState : 3) << 13) | (uint32_t)(vc.eg & 0x1FFF);
+}
+uint32_t aica_voice_ca(int ch) { return (uint32_t)(g_v[ch & 63].posfp >> 18) & 0xFFFF; }
+void aica_trace_log(uint32_t off, uint32_t v, int size, char who) {
+    if (g_aicaTrace)
+        std::fprintf(g_aicaTrace, "%llu %c %04x %d %x\n", (unsigned long long)g_traceSample, who, off & 0x7FFF, size, v);
+}
+const uint8_t* aica_register_file() { return g_regs; }
+static void shadow_sh4_write(uint32_t off, int size) {
+    // where the ARM's main loop is: inside the interrupt handler, the point it interrupted
+    const uint32_t pc = (g_arm.ctl & 0x1F) == M_FIQ ? g_shadowMainPc : g_arm.pc;
+    snd::shadow_sh4_write(off, size, pc);
+}
+
 void aica_reg_write(uint32_t off, uint32_t v, int size) {
     if (g_aicaTrace)
         std::fprintf(g_aicaTrace, "%llu %c %04x %d %x\n", (unsigned long long)g_traceSample, g_traceFromArm ? 'A' : 'S',
@@ -969,10 +1026,12 @@ void aica_reg_write(uint32_t off, uint32_t v, int size) {
                 g_armReleased = true;
                 g_armRunning = false;
                 LOGI("[aica] ARM7 released from reset");
+                if (snd::native_enabled()) snd::start();   // VS2_NATIVE_SOUND: the native driver instead
             }
             if (!run) {
                 g_armReleased = false;
                 g_armRunning = false;
+                if (snd::native_enabled()) snd::stop();
             }
             return;
         }
@@ -1005,6 +1064,12 @@ void aica_write(uint32_t a, uint32_t v, int size) {
 // clocking: called from hw_advance with the SH-4 cycle counter
 static uint64_t g_samplesDone = 0;
 constexpr int kArmInstrPerSample = 128;
+// VS2_ARM_IPS=<n>: ARM7 instructions per sample (default 128). A diagnostic for how much the game depends on the
+// sound driver's speed; any other value changes the audio and possibly the game.
+static const int64_t g_armInstrPerSample = [] {
+    const char* e = std::getenv("VS2_ARM_IPS");
+    return e && *e ? (int64_t)std::atoi(e) : (int64_t)kArmInstrPerSample;
+}();
 
 void aica_advance() {
     static bool init = false;
@@ -1021,9 +1086,15 @@ void aica_advance() {
         g_samplesDone = target - 4410;
         n = 4410;
     }  // never batch more than 100 ms
-    if (g_armReleased && !g_armRunning && image_loaded()) {
+    const bool nativeSound = snd::native_enabled();
+    if (!nativeSound && g_armReleased && !g_armRunning && image_loaded()) {
         arm_reset();
         g_armRunning = true;
+        if (snd::shadow_enabled()) {
+            snd::shadow_reset();
+            g_aramWriteHook = shadow_sh4_write;
+            g_shadowReads = true;
+        }
         LOGI("[aica] sound driver image verified, ARM7 running");
     }
     const int mvol = reg16(0x2800) & 0xF;
@@ -1039,7 +1110,8 @@ void aica_advance() {
     for (uint64_t i = 0; i < n; ++i) {
         ++g_traceSample;
         sample_tick();
-        if (g_armRunning) arm_run(kArmInstrPerSample);
+        if (g_armRunning) arm_run(g_armInstrPerSample);
+        else if (nativeSound) snd::step();
         int32_t l = 0, r = 0;
         for (int ch = 0; ch < 64; ++ch) voice_step(ch, l, r);
         DspJob job;
@@ -1074,6 +1146,7 @@ void aica_advance() {
 }
 
 void aica_shutdown() {
+    snd::shadow_shutdown();
     if (g_dspThreaded) {
         g_dspThread.stop();
         g_dspThreaded = false;

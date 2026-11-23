@@ -12,6 +12,7 @@ Sh4Ctx g_cpu;
 uint8_t* g_ram;
 uint8_t* g_vram;
 uint8_t* g_aram;
+void (*g_aramWriteHook)(uint32_t off, int size) = nullptr;
 static uint8_t g_ocram[0x2000];
 int g_logLevel = 1;
 
@@ -454,6 +455,7 @@ static void write_device(uint32_t a, uint32_t v, int size) {
     if (p >= 0x00800000 && p < 0x00A00000) {
         aica_aram_access(p & 0x1FFFFF);
         put(g_aram + (p & 0x1FFFFF));
+        if (g_aramWriteHook) g_aramWriteHook(p & 0x1FFFFF, size);
         return;
     }
     if (p >= reg::kSystemBusBegin && p < reg::kSystemBusEnd) {

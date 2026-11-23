@@ -65,6 +65,7 @@ void ta_texture_write(uint32_t addr, const uint8_t* p, uint32_t len);
 uint32_t aica_read(uint32_t a, int size);
 void aica_advance();
 void aica_aram_access(uint32_t address);   // sound RAM accesses that may touch the DSP ring buffer wait for the DSP thread
+extern void (*g_aramWriteHook)(uint32_t off, int size);   // SH-4 stores to sound RAM (set by the sound shadow)
 void aica_write(uint32_t a, uint32_t v, int size);
 void maple_dma(uint32_t table);
 uint32_t vram32_to_64(uint32_t off32);
