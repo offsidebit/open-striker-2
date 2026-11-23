@@ -438,6 +438,7 @@ static void ch2_dma_start() {
                 uint32_t v = R32(src + i + k * 4);
                 std::memcpy(blk + k * 4, &v, 4);
             }
+            ta_dma_block(src + i);
             ta_write_block(blk);
         }
     } else if (dst >= 0x11000000 && dst < 0x12000000) {

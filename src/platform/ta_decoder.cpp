@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "frame_builder.h"
+#include "ta.h"
 #include "ta_decoder.h"
 
 namespace vs2 {
@@ -164,6 +165,9 @@ public:
         pending_ = false;
     }
 
+    // A sprite as the game computed it (see TaSprite).
+    void native_sprite(const TaSprite& s);
+
     void block(const uint8_t* p) {
         if (pending_) {   // second half of a 64-byte parameter
             std::memcpy(pair_ + 32, p, 32);
@@ -209,15 +213,8 @@ private:
                 break;
             case 4:   // polygon or modifier-volume header
             case 5: { // sprite header
-                if (list_ < 0) list_ = (pcw >> 24) & 7;
-                header_.pcw = pcw;
-                header_.isp = u32(p, 1);
-                header_.tsp = u32(p, 2);
-                header_.tcw = u32(p, 3);
+                set_header(pcw, u32(p, 1), u32(p, 2), u32(p, 3));
                 sprite_ = (pcw >> 29) == 5;
-                // The TA mirrors the object-control bits into the ISP word.
-                header_.isp = (header_.isp & 0xFC1FFFFF) | ((pcw & 8) ? 1u << 25 : 0) | ((pcw & 4) ? 1u << 24 : 0) |
-                              ((pcw & 2) ? 1u << 23 : 0) | ((pcw & 1) ? 1u << 22 : 0);
                 if (sprite_) {
                     spriteBase_ = u32(p, 4);
                     spriteOffset_ = u32(p, 5);
@@ -269,19 +266,41 @@ private:
         }
     }
 
-    // A sprite: corners A, B, C given, D = A + C - B; one colour pair for the whole quad.
+    // A polygon or sprite header: the list is the one of the first header after the previous end of list.
+    void set_header(uint32_t pcw, uint32_t isp, uint32_t tsp, uint32_t tcw) {
+        if (list_ < 0) list_ = (pcw >> 24) & 7;
+        header_.pcw = pcw;
+        header_.tsp = tsp;
+        header_.tcw = tcw;
+        // The TA mirrors the object-control bits into the ISP word.
+        header_.isp = (isp & 0xFC1FFFFF) | ((pcw & 8) ? 1u << 25 : 0) | ((pcw & 4) ? 1u << 24 : 0) |
+                      ((pcw & 2) ? 1u << 23 : 0) | ((pcw & 1) ? 1u << 22 : 0);
+    }
+
+    // A sprite from its vertex parameter: corners A, B, C given, D = A + C - B; one colour pair for the quad.
     void sprite(const uint8_t* p) {
+        TaSprite s;
+        for (int i = 0; i < 3; ++i) {
+            s.x[i] = f32(p, 1 + 3 * i);
+            s.y[i] = f32(p, 2 + 3 * i);
+            s.depth[i] = f32(p, 3 + 3 * i);
+            s.uv[i] = u32(p, 13 + i);
+        }
+        s.x[3] = f32(p, 10);
+        s.y[3] = f32(p, 11);
         Vertex q[4];
-        const float ax = f32(p, 1), ay = f32(p, 2), az = f32(p, 3), bx = f32(p, 4), by = f32(p, 5), bz = f32(p, 6);
-        const float cx = f32(p, 7), cy = f32(p, 8), cz = f32(p, 9), dx = f32(p, 10), dy = f32(p, 11);
-        const uint32_t auv = u32(p, 13), buv = u32(p, 14), cuv = u32(p, 15);
-        q[0] = {ax, ay, az, uv16f(auv >> 16), uv16f(auv & 0xFFFF), {}, {}};
-        q[1] = {bx, by, bz, uv16f(buv >> 16), uv16f(buv & 0xFFFF), {}, {}};
-        q[2] = {cx, cy, cz, uv16f(cuv >> 16), uv16f(cuv & 0xFFFF), {}, {}};
-        q[3] = {dx, dy, az + cz - bz, q[0].u + q[2].u - q[1].u, q[0].v + q[2].v - q[1].v, {}, {}};
-        for (auto& v : q) {
-            unpack_argb(spriteBase_, v.base);
-            unpack_argb(spriteOffset_, v.offset);
+        for (int i = 0; i < 3; ++i)
+            q[i] = {s.x[i], s.y[i], s.depth[i], uv16f(s.uv[i] >> 16), uv16f(s.uv[i] & 0xFFFF), {}, {}};
+        q[3] = {
+            s.x[3], s.y[3], s.depth[0] + s.depth[2] - s.depth[1], q[0].u + q[2].u - q[1].u, q[0].v + q[2].v - q[1].v,
+            {},     {}};
+        quad(q);
+    }
+
+    void quad(Vertex q[4]) {
+        for (int i = 0; i < 4; ++i) {
+            unpack_argb(spriteBase_, q[i].base);
+            unpack_argb(spriteOffset_, q[i].offset);
         }
         builder.sprite(q);
     }
@@ -293,6 +312,22 @@ private:
     uint8_t pair_[64];
     bool pending_ = false;
 };
+
+// A sprite as the game computed it: the polygon header, then the quad.
+void ContextDecoder::native_sprite(const TaSprite& s) {
+    set_header(s.control, s.isp, s.tsp, s.texture);
+    sprite_ = true;
+    spriteBase_ = s.baseColour;
+    spriteOffset_ = s.offsetColour;
+    header_.vtype = 15;
+    builder.begin_polygon(polygon_of(header_, list_));
+    Vertex q[4];
+    for (int i = 0; i < 3; ++i)
+        q[i] = {s.x[i], s.y[i], s.depth[i], uv16f(s.uv[i] >> 16), uv16f(s.uv[i] & 0xFFFF), {}, {}};
+    q[3] = {s.x[3], s.y[3], s.depth[0] + s.depth[2] - s.depth[1], q[0].u + q[2].u - q[1].u, q[0].v + q[2].v - q[1].v,
+            {},     {}};
+    quad(q);
+}
 
 std::map<uint32_t, std::unique_ptr<ContextDecoder>> g_contexts;
 
@@ -339,6 +374,8 @@ ContextDecoder& context_for(uint32_t key) {
 void ta_stream_open(uint32_t key) { context_for(key).reset(); }
 
 void ta_stream_block(uint32_t key, const uint8_t* block) { context_for(key).block(block); }
+
+void ta_stream_native_sprite(uint32_t key, const TaSprite& sprite) { context_for(key).native_sprite(sprite); }
 
 render::Frame* ta_stream_frame(uint32_t key) {
     auto it = g_contexts.find(key);

@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "ta.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -108,6 +109,9 @@ constexpr uint32_t kQueueAreaControl0 = 0xFF000038, kQueueAreaControl1 = 0xFF000
 constexpr uint32_t kQueueAddressMask = 0x03FFFFFF, kStoreQueueArea = 0xE0000000, kQueueAreaShift = 24;
 constexpr uint32_t kStoreQueueBytes = 32;
 constexpr uint32_t kListAddressKeepMask = 0xFC000000;
+constexpr uint32_t kQueueAreaMask = 0x1C;   // the bits of QACR that select the external area
+constexpr uint32_t kTileAcceleratorBegin = 0x10000000, kTileAcceleratorEnd = 0x10800000;
+constexpr uint32_t kStaleOffsetColourWord = 5;
 
 constexpr uint32_t kVertexParameterWord = 0xFFFFFFFF;
 constexpr uint32_t kTextureTag = 0x53500000;  // ORed with the texture index into the vertex's unused word
@@ -225,6 +229,29 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     store<uint32_t>(kQueueAreaControl1, areaBits);
     uint32_t queue = (listAddress & kQueueAddressMask) | kStoreQueueArea;
 
+    // The sprite as the tile accelerator will see it, for the renderer: the header's words, the quad and its
+    // texture coordinates. The header goes out with the rest of the queue as it was: its offset colour is the
+    // queue's stale sixth word.
+    TaSprite native;
+    native.control = descriptor.control() | load<uint32_t>(kHeaderMasks);
+    native.isp = descriptor.isp();
+    native.tsp = descriptor.tsp() | load<uint32_t>(kHeaderMasks + 4);
+    native.texture = descriptor.texture_control();
+    native.baseColour = descriptor.colour();
+    native.offsetColour = g_sq[(queue >> 5) & 1][kStaleOffsetColourWord];
+    for (uint32_t corner = 0; corner < kCorners; ++corner) {
+        native.x[corner] = load<float>(xs + 4 * corner);
+        native.y[corner] = load<float>(ys + 4 * corner);
+        if (corner + 1 < kCorners) native.depth[corner] = inverseDepth;
+    }
+    native.uv[0] = v0High | u0High;
+    native.uv[1] = v0High | u1High;
+    native.uv[2] = v1High | u1High;
+    const uint32_t flushQueue = (areaBits & kQueueAreaMask) << kQueueAreaShift;
+    const uint32_t destination = flushQueue | (queue & kQueueAddressMask & ~(kStoreQueueBytes - 1));
+    const bool toTileAccelerator = destination >= kTileAcceleratorBegin && destination < kTileAcceleratorEnd;
+    if (toTileAccelerator) ta_native_sprite_direct(native);
+
     // The header: five words (the rest of the queue goes out as it was).
     store<uint32_t>(queue + 0, descriptor.control() | load<uint32_t>(kHeaderMasks));
     store<uint32_t>(queue + 4, descriptor.isp());
@@ -251,6 +278,7 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     queue += kStoreQueueBytes;
     mem_pref(queue);
     queue += kStoreQueueBytes;
+    if (!toTileAccelerator) ta_native_sprite_buffered(destination, native);
 
     // The list's TA address moves past the sprite (its top bits are kept).
     const uint32_t entry = load<uint32_t>(kListAddresses) + static_cast<uint32_t>(list) * 4;

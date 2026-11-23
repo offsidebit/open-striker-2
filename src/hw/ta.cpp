@@ -1,5 +1,9 @@
 // Tile Accelerator FIFO: tracks parameter sizes (so list-end interrupts fire at the right place) and hands every
 // block to the frame decoder of the context the lists are being built in.
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <unordered_map>
 #include "dc.h"
 #include "registers.h"
 #include "ta.h"
@@ -11,6 +15,59 @@ static uint32_t g_key = 0;   // the context the lists go to
 static int listType = -1;
 static int vertBytes = 32;
 static bool need2nd = false;
+static uint32_t g_skipDecode = 0;   // blocks that were applied natively and must not be decoded from their bytes
+
+// Main RAM is reached through several mirrors (cached 0x8C.., uncached 0xAC..): lists are keyed by physical address.
+static constexpr uint32_t kPhysicalMask = 0x1FFFFFFF;
+
+struct BufferedSprite {
+    TaSprite sprite;
+    uint8_t bytes[kTaSpriteBlocks * 32];   // what the game wrote into the list
+};
+static std::unordered_map<uint32_t, BufferedSprite> g_bufferedSprites;
+
+// Coverage of the native submission path (VS2_TA_STATS=1 prints it at exit): how many sprites the game handed
+// over, and how many of the buffered ones were applied (the others were found overwritten and decoded as bytes).
+static struct NativeStats {
+    uint64_t direct = 0, buffered = 0, applied = 0, stale = 0;
+    ~NativeStats() {
+        if (std::getenv("VS2_TA_STATS"))
+            std::fprintf(stderr, "[ta] native sprites: %llu direct, %llu buffered (%llu applied, %llu stale)\n",
+                         (unsigned long long)direct, (unsigned long long)buffered, (unsigned long long)applied,
+                         (unsigned long long)stale);
+    }
+} g_nativeStats;
+
+void ta_native_sprite_direct(const TaSprite& sprite) {
+    if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+    ta_stream_native_sprite(g_key, sprite);
+    g_skipDecode = kTaSpriteBlocks;
+    ++g_nativeStats.direct;
+}
+
+void ta_native_sprite_buffered(uint32_t address, const TaSprite& sprite) {
+    ++g_nativeStats.buffered;
+    BufferedSprite& entry = g_bufferedSprites[address & kPhysicalMask];
+    entry.sprite = sprite;
+    for (uint32_t i = 0; i < sizeof entry.bytes; ++i) entry.bytes[i] = R8(address + i);
+}
+
+void ta_dma_block(uint32_t address) {
+    if (g_bufferedSprites.empty() || g_skipDecode != 0) return;
+    const auto it = g_bufferedSprites.find(address & kPhysicalMask);
+    if (it == g_bufferedSprites.end()) return;
+    bool same = true;
+    for (uint32_t i = 0; i < sizeof it->second.bytes && same; ++i) same = R8(address + i) == it->second.bytes[i];
+    if (same) {
+        if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+        ta_stream_native_sprite(g_key, it->second.sprite);
+        g_skipDecode = kTaSpriteBlocks;
+        ++g_nativeStats.applied;
+    } else {
+        ++g_nativeStats.stale;
+    }
+    g_bufferedSprites.erase(it);
+}
 
 void ta_list_init(uint32_t ispBase, uint32_t) {
     g_key = ta_context_key(ispBase);
@@ -46,7 +103,10 @@ static bool header_is_64(uint32_t pcw) {
 
 void ta_write_block(const uint8_t* p) {
     if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
-    ta_stream_block(g_key, p);
+    if (g_skipDecode != 0)
+        --g_skipDecode;
+    else
+        ta_stream_block(g_key, p);
     if (need2nd) {
         need2nd = false;
         return;

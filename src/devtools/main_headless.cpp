@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 #include "dc.h"
+#include "ta.h"
 
 namespace vs2 {
 bool boot_from_disc(const std::string& discPath, uint32_t* entry);
@@ -12,6 +13,7 @@ uint64_t g_renders = 0;
 void pvr_start_render() { ++g_renders; }
 void ta_stream_open(uint32_t) {}
 void ta_stream_block(uint32_t, const uint8_t*) {}
+void ta_stream_native_sprite(uint32_t, const TaSprite&) {}
 void frontend_vblank() {
     if (g_logLevel >= 1 && (g_frames % 60) == 0)
         std::fprintf(stderr, "[frame %llu] renders=%llu pc=%08x cycles=%llu\n", (unsigned long long)g_frames,
