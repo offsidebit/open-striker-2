@@ -227,19 +227,19 @@ Rules that keep a rewrite exact:
 | subsystem | functions | run in play | named | rewritten |
 |---|---:|---:|---:|---:|
 | camera | 50 | 23 | 50 | 26 |
-| engine | 505 | 229 | 505 | 225 |
-| gfx | 1114 | 383 | 1114 | 366 |
+| engine | 505 | 229 | 505 | 228 |
+| gfx | 1141 | 383 | 1141 | 367 |
 | hud | 342 | 210 | 342 | 211 |
 | input | 190 | 69 | 190 | 72 |
 | match | 887 | 466 | 887 | 466 |
 | math | 167 | 59 | 167 | 63 |
 | player | 1391 | 880 | 1391 | 880 |
-| save | 291 | 121 | 291 | 119 |
-| sdk | 125 | 29 | 125 | 29 |
+| save | 291 | 121 | 291 | 120 |
+| sdk | 98 | 29 | 98 | 30 |
 | sound | 83 | 56 | 83 | 56 |
 | stadium | 55 | 30 | 55 | 30 |
 | startup | 4 | 3 | 4 | 3 |
-| total | 5204 | 2558 | 5204 | 2546 |
+| total | 5204 | 2558 | 5204 | 2552 |
 
 ("rewritten" counts every bound function, live or not; "named" counts the
 generated functions with a real name.) Of the 2558 functions that run in play,
@@ -256,6 +256,13 @@ differential check cannot prove a rewrite of code that never runs), and their
 names and descriptions, made from their code, callees and callers, appear as
 comments above the generated functions. Names of copies and alternate entries
 say so (`_duplicate`, `_entry_plus_<n>_bytes`).
+
+Two longer scripted sessions (seeds 7 and 145, 60,000 frames each) reach ten functions the
+recorded sessions above never do. Six of them are rewritten and verified; four stages of the model
+sub-drawer stay generated, with notes. The same sessions found two bugs in older rewrites
+(`ai_check_facing`, `util_clear_slot_table`), now fixed. Verify a large change with them too:
+`VS2_VERIFY_SESSIONS="7:60001 145:60001 77:12001 51:20001 303:40001 13:40001 17:40001"` (about 2.5 hours
+with all seven in parallel; raise `VS2_CHECK_TIMEOUT` above its 9000 seconds if the machine is busy).
 
 Rewritten so far:
 
