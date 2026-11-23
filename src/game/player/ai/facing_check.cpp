@@ -28,8 +28,7 @@ constexpr uint32_t kTeamLevel = 833;  // byte: written facing level
 // Returns 1 when player `first` may deal with player `second` (both pair-table lookups
 // succeed within a window of 16383 on the heading, or the teams share a flag bit and the angle between them is
 // small), else 0. As a side effect the facing level of each team is written: the first team's level (0, 1 or 3)
-// and the second's (0, 2 or 3). When the pair-table path decides, or the teams share no flag bit, the original
-// never sets the register it stores as the second team's level: that byte is whatever the caller had in r11.
+// and the second's (0, 2 or 3).
 int32_t check_facing(uint32_t first, uint32_t second, ContextPointer context) {
     constexpr uint32_t kPairMask = 0x19800;
     constexpr int32_t kWindow = 16383;
@@ -43,7 +42,7 @@ int32_t check_facing(uint32_t first, uint32_t second, ContextPointer context) {
     const uint32_t code = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(second + kPlayerCode)));
     const uint32_t kind = load<uint32_t>(load<uint32_t>(context.address + kContextKinds) + 4 * code);
     uint8_t level = 0;  // facing level written to the first team
-    uint32_t second_level = g_cpu.r[11];  // facing level written to the second team; the caller's r11 until set
+    uint8_t second_level = 0;  // facing level written to the second team
     int32_t result = 0;
 
     // The other's heading after its action's turn offset (negated when its flag bit 1 is set).
@@ -60,7 +59,10 @@ int32_t check_facing(uint32_t first, uint32_t second, ContextPointer context) {
         const bool both = call_game<uint32_t>(kPairGetField, table, first_id, kPairMask) != 0 &&
                           call_game<uint32_t>(kPairGetField, table, second_id, kPairMask) != 0;
         result = both ? 1 : 0;
-        if (result == 1) level = static_cast<uint8_t>(window >= kClose ? 1 : 3);
+        if (result == 1) {
+            level = static_cast<uint8_t>(window >= kClose ? 1 : 3);
+            second_level = 3;
+        }
     } else {
         const bool shared = (static_cast<int32_t>(load<int8_t>(team_first + kTeamMask)) &
                              static_cast<int32_t>(load<int8_t>(team_second + kTeamMask))) != 0;
@@ -88,7 +90,7 @@ int32_t check_facing(uint32_t first, uint32_t second, ContextPointer context) {
         }
     }
     store<uint8_t>(team_first + kTeamLevel, level);
-    store<uint8_t>(team_second + kTeamLevel, static_cast<uint8_t>(second_level));
+    store<uint8_t>(team_second + kTeamLevel, second_level);
     return result;
 }
 

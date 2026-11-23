@@ -11,7 +11,7 @@ namespace {
 // BIOS entry points are reached through words of the BIOS vector area.
 constexpr uint32_t kGdromVector = 0x8C0000BC;   // GD-ROM syscall; r7 selects the call
 constexpr uint32_t kSystemVector = 0x8C0000B0;  // r7 = 3
-constexpr uint32_t kFlashVector = 0x8C0000B8;   // r7 = 0 or 1
+constexpr uint32_t kFlashVector = 0x8C0000B8;   // flash ROM; r7 = 0 info, 1 read, 2 write
 
 constexpr uint32_t kDeviceContextPointer = 0x0C18A508;  // word: address of the disc device object
 constexpr uint32_t kDeviceSlot3C = 60;                  // device object: function words
@@ -65,6 +65,12 @@ uint32_t system_call_0(uint32_t a, uint32_t b, uint32_t c) { return bios_call(kS
 uint32_t system_call_3(uint32_t a, uint32_t b, uint32_t c) { return bios_call(kSystemVector, a, b, c, 3); }
 uint32_t flash_call_0(uint32_t a, uint32_t b, uint32_t c) { return bios_call(kFlashVector, a, b, c, 0); }
 uint32_t flash_call_1(uint32_t a, uint32_t b, uint32_t c) { return bios_call(kFlashVector, a, b, c, 1); }
+// The flash ROM write (offset, source, bytes): flash bits can only be cleared, so the bytes are ANDed into the
+// flash. Returns the number of bytes written.
+uint32_t flash_write(uint32_t offset, uint32_t source, uint32_t bytes) {
+    constexpr uint32_t kWrite = 2;
+    return bios_call(kFlashVector, offset, source, bytes, kWrite);
+}
 
 // GD call 2, then always 1.
 int gd_call_2_then_one(uint32_t a, uint32_t b) {
@@ -273,6 +279,7 @@ VS2_GAME_FUNCTION(0x0C0302FA, gd_bios_call_2_ret1, game::engine::gd_call_2_then_
 VS2_GAME_FUNCTION(0x0C036F18, sys_bios_call_3, game::engine::system_call_3)
 VS2_GAME_FUNCTION(0x0C03F350, bios_call_index0, game::engine::flash_call_0)
 VS2_GAME_FUNCTION(0x0C03F364, bios_call_index1, game::engine::flash_call_1)
+VS2_GAME_FUNCTION(0x0C03F378, bios_flash_write, game::engine::flash_write)
 VS2_GAME_FUNCTION(0x0C030220, gd_drive_is_busy, game::engine::gd_drive_is_busy)
 VS2_GAME_FUNCTION(0x0C021EE8, gd_dev_call_54, game::engine::device_call_54)
 VS2_GAME_FUNCTION(0x0C021E32, gd_dev_call_3c, game::engine::device_call_3c)

@@ -89,32 +89,34 @@ void model_draw_index(uint32_t index) {
 
 // Draws model `index` with the model matrix (0C361FBC) as the current matrix: pushes the current matrix, loads the
 // model matrix into XMTRX in its place (not multiplied in), draws through the setup path for whole-drawn models or
-// the direct path otherwise (without the scene preparation draw_model does), and pops. The fraction is 1 here;
-// the entry right after this one (0C11462C) is the same routine with a caller-given fraction.
-void model_draw_index_saved_mtx(uint32_t index) {
+// the direct path otherwise (without the scene preparation draw_model does), and pops; a fraction below 1 selects
+// the partial variants.
+void model_draw_index_saved_mtx_lerp(uint32_t index, float fraction) {
     vector_unit::require_single_moves("model_draw_index_saved_mtx entered with FPSCR.SZ=1");
-    constexpr float kFraction = 1.0f;
     const uint32_t entry = model_entry(index);
     if (entry == 0) return;
     {
         GuestFrame frame(12);   // r13, fr15 and pr
         call_game(kMatrixPush, 0);
         vector_unit::load_matrix(kModelMatrix);
-        const bool partial = 1.0f > kFraction;
+        const bool partial = 1.0f > fraction;
         if (ModelEntry(entry).flags() & kFlagWholeDraw) {
             if (partial)
-                call_game(kDrawSetupB, entry, kFraction);
+                call_game(kDrawSetupB, entry, fraction);
             else
                 call_game(kDrawSetupA, entry);
         } else {
             if (partial)
-                call_game(kDrawWholeB, entry, kFraction);
+                call_game(kDrawWholeB, entry, fraction);
             else
                 call_game(kDrawWholeA, entry);
         }
     }
     tail_call_game(kMatrixPop, 1);
 }
+
+// The same at full size: the original sets the fraction to 1 and runs into the routine above.
+void model_draw_index_saved_mtx(uint32_t index) { model_draw_index_saved_mtx_lerp(index, 1.0f); }
 
 // Rebuilds the camera basis if the entry asks for it, pushes the matrix, loads the basis registers and continues
 // into the draw body.
@@ -195,6 +197,7 @@ VS2_GAME_FUNCTION(0x0C1146EE, model_draw_index_fast, game::gfx::model_draw_index
 VS2_GAME_FUNCTION(0x0C1146F0, model_draw_index_lerp_fast, game::gfx::model_draw_index_lerp_fast)
 VS2_GAME_FUNCTION(0x0C11452E, model_draw_index, game::gfx::model_draw_index)
 VS2_GAME_FUNCTION(0x0C11462A, model_draw_index_saved_mtx, game::gfx::model_draw_index_saved_mtx)
+VS2_GAME_FUNCTION(0x0C11462C, model_draw_index_saved_mtx_lerp, game::gfx::model_draw_index_saved_mtx_lerp)
 VS2_GAME_FUNCTION(0x0C02B5C0, gfx_draw_setup_int, game::gfx::model_begin_draw)
 VS2_GAME_FUNCTION(0x0C02B620, gfx_draw_setup_fraction, game::gfx::model_begin_draw_fraction)
 VS2_GAME_FUNCTION(0x0C02BD10, gfx_model_push_and_load_basis, game::gfx::model_push_and_load_basis)

@@ -7,7 +7,7 @@
 0c021550 gdFsClose Katana SDK (libshinobi)
 0c023758 buCalcCRC Katana SDK (libshinobi)
 0c0238ca syRtcCompareDate Katana SDK (libshinobi)
-0c023d20 syCfgSetSoundMode Katana SDK (libshinobi)
+0c023d20 syCfgSetSoundMode Katana SDK (libshinobi): (mode 0 or 1) stores the console sound mode at 8C00007E and writes it to flash (sys_cfg_sync_flash_block5 mask 2); 0, -1 without a configuration handle, for another mode or when the write fails
 0c023e32 syCfgGetDefaultLanguage Katana SDK (libshinobi)
 0c028150 kmSetFogTable Katana SDK (libninja)
 0c02e320 snd_driver_boot copy the ARM7 driver to sound RAM and wait for its ready flag
@@ -3399,20 +3399,20 @@
 0c03ed28 engine_empty_return bare rts
 0c03f21c save_compare_byte_step one step of a byte-wise compare between two buffers (save/memcmp helper)
 0c03f312 task_manager_tick_thunk jump stub: jmp to task_manager_tick with the value from 0x0C1C01C8 as argument
-0c03f378 engine_vector_b8_mode2 jump stub into the 0x8C0000B8 trap vector with r7 = 2
+0c03f378 bios_flash_write flash ROM BIOS call WRITE through the vector at 8C0000B8 (r7 = 2): (flash offset, source, bytes) -> bytes written
 0c03f38c engine_vector_b8_mode3 jump stub into the 0x8C0000B8 trap vector with r7 = 3
 0c03f3a0 engine_state_step_28 28-instruction engine state step called only from sub_0c03213e
 0c03f414 engine_bytes_equal_step byte-by-byte compare step between two buffers; returns 0 on mismatch
 0c03f44a engine_copy_byte_step copies one byte from a source pointer to a destination pointer
-0c03f4a0 flash_record_scan_step scans a flash record, no sub-calls (35 instructions), used by the flash block walkers
+0c03f4a0 flash_bitmap_build (used, bitmap, blocks) fills a flash partition's slot bitmap of blocks * 64 bytes: the first used bits 0 (most significant first), the rest 1; returns 0
 0c03f4f4 flash_crc16_update CRC-16 table update over a flash block using util_crc16_table
 0c03f628 flash_block_checked_op flash block operation with three sub-calls and CRC checking (structure only, not traced to its callers)
-0c03f6e4 flash_block_checked_read flash block read with two sub-calls and the CRC table util_crc16_table (structure only)
+0c03f6e4 flash_manager_append_block write request step: builds the 64-byte record of block +40 (number, 60 bytes from +48, CRC-16) at +52, copies it into the work buffer, then writes the slot bitmap and the record as the next slot of the partition; 0, -6 format, -10 full, -2 write failed
 0c03f804 flash_block_process one flash block step with three sub-calls, called from flash_manager_status_step
 0c03f968 sys_cfg_flash_block_sync copies system config to a flash block (two sub-calls), called from sys_cfg_sync_flash_block5
 0c03fb10 sdk_libshinobi_call_pair libshinobi internal helper with two sub-calls (structure only, not traced)
 0c03fb66 sdk_libshinobi_leaf_14 libshinobi internal leaf (14 instructions, no named callees)
-0c03fb80 sdk_libshinobi_dispatch_113 libshinobi internal body with four sub-calls (113 instructions, structure only)
+0c03fb80 model_subdrawer_vertex_colour model drawer's sub-drawer for texture id -3 (private register protocol): meshes whose vertices carry their own ARGB colour, lit and sent as 64-byte vertices; a hook word at 0C18A928 replaces it when set
 0c03fbba sdk_libshinobi_dispatch_85 libshinobi internal body with four sub-calls (85 instructions, structure only)
 0c03fc08 sdk_libshinobi_dispatch_80 libshinobi internal body with four sub-calls (80 instructions, structure only)
 0c03fca0 sdk_libshinobi_leaf_33 libshinobi internal leaf (33 instructions, no sub-calls)
@@ -3422,14 +3422,14 @@
 0c03fd34 sdk_libshinobi_retry_loop_tail entry two-to-four bytes into sdk_libshinobi_retry_loop, two sub-calls
 0c03fd80 sdk_libshinobi_wait_pair libshinobi internal, two sub-calls, self-recursive through 0c03fd84
 0c03fd84 sdk_libshinobi_wait_pair_tail entry into sdk_libshinobi_wait_pair past its first instruction
-0c03fdc0 sdk_libshinobi_common_body libshinobi internal body (126 instructions), shared callee of the sdk_libshinobi_dispatch_* group
+0c03fdc0 model_vc_emit_strip_block vertex-colour sub-drawer stage (private register protocol, FPU pair moves): transforms, lights and sends one strip block through the store queues
 0c03fee0 sdk_libshinobi_body_125 libshinobi internal body (125 instructions), called from the dispatch group
-0c040000 sdk_libshinobi_engine_222 libshinobi internal body (222 instructions) with six sub-calls, called from the dispatch group
+0c040000 model_vc_clip_strip_block vertex-colour sub-drawer stage (private register protocol): sends a strip block that crosses the near plane, clipped; second entry at 0C040004
 0c040004 sdk_libshinobi_engine_222_tail entry two-to-four bytes into sdk_libshinobi_engine_222
 0c040058 sdk_libshinobi_engine_218 libshinobi internal body (218 instructions), six sub-calls
 0c04005a sdk_libshinobi_engine_218_tail entry two bytes into sdk_libshinobi_engine_218
 0c0400fa sdk_libshinobi_engine_218_identical libshinobi internal body (218 instructions), six sub-calls
-0c040260 sdk_libshinobi_table_81 libshinobi internal body (81 instructions), shared callee of the engine group
+0c040260 model_vc_light_clip_vertex vertex-colour sub-drawer helper (r4 cursor, r12 near limit): transforms and lights one vertex, colour in fr8..fr11, 1/w in fr7, T = near-plane test
 0c040302 sdk_libshinobi_leaf_3 three-instruction libshinobi leaf (fmul, fmov)
 0c040320 sdk_libshinobi_leaf_26 libshinobi internal leaf (26 instructions)
 0c040360 sdk_libshinobi_leaf_14_engine libshinobi internal leaf (14 instructions)
@@ -5107,7 +5107,7 @@
 0c1112d8 save_draw_slot_panel draws a save slot panel with pad_port_get and sprite alpha
 0c11191c save_draw_option_panel draws the save option panel from three sub-steps (0c110fee, 0c111126, 0c110ee8)
 0c111a92 save_menu_voice_step sends the voice set command and steps the save menu (menu_cursor_vertical_step, snd_send_voice_set)
-0c1124fe save_asset_wait_toggle toggles the asset wait mode and plays the track (asset_wait_mode_get, asset_wait_mode_set, snd_play_track)
+0c1124fe save_sound_options_play_entry sound options screen: when the play button is pressed, plays entry index of kind 0 (music track), 1 (sound effect) or 2 (voice) with the asset loader in plain-wait mode, then restores the mode
 0c112670 save_menu_screen_step steps the save menu screen and plays sound commands 2 and 3
 0c113120 match_return_value_1 returns the constant 1 (empty stub)
 0c113124 match_return_value_4 returns the constant 4 (empty stub)
@@ -5121,7 +5121,7 @@
 0c1142e0 gfx_reset_on_error resets the graphics state on an error code (gd_get_error_code, gfx_forward_reset, gfx_refresh_slots)
 0c114400 gfx_set_default_float_table sets the default float table (0c361fbc) for the graphics state
 0c11446c gfx_set_offset_and_fov sets the model offset and the camera field of view (camera_set_fov, gfx_set_offset_vec3)
-0c11462c gfx_draw_setup_mtx draws the setup with the matrix push and gfx_draw_setup_int
+0c11462c model_draw_index_saved_mtx_lerp model_draw_index_saved_mtx with a caller-given fraction (fr4; below 1 selects the partial draw paths)
 0c114688 gfx_mtx_pop_thunk jump stub: pops the matrix with argument 1 via gfx_mtx_pop
 0c114bf4 gfx_set_offset_after_push sets the offset after pushing the matrix (sub_0c10cc92, gfx_set_offset_vec3)
 0c114c1e gfx_set_offset_vec3_pair sets the offset as a vec3 pair from two float arguments

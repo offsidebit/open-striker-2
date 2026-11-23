@@ -80,7 +80,7 @@ run_check() {
     local seed=$1 frames=$2 xdg="$out/xdg_$1"
     rm -rf "$xdg"; cp -r work/out/xdg "$xdg"
     env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME="$xdg" VS2_FAST=1 VS2_CHECK_REWRITES=1 \
-        VS2_RANDOM_INPUT="$seed" VS2_QUIT_FRAME="$frames" timeout -s KILL 9000 build/vs2 --widescreen "$cdi" \
+        VS2_RANDOM_INPUT="$seed" VS2_QUIT_FRAME="$frames" timeout -s KILL "${VS2_CHECK_TIMEOUT:-9000}" build/vs2 --widescreen "$cdi" \
         > "$out/check_s$seed.log" 2>&1 || echo "check run seed $seed exited with $?" >&2
 }
 # Sessions as seed:frames. Seeds 303 and 13 run long enough to finish matches and reach the result and
@@ -101,7 +101,7 @@ for session in "${sessions[@]}"; do
     grep -a 'not checked by replay' "$out/check_s$seed.log" | sort -u || true
     grep -a '^\[rewrite\]   ' "$out/check_s$seed.log" |
         awk '{c += $5; m += $7} $7 + 0 > 0 {bad = bad "\n   mismatching: " $2 " (" $7 " of " $5 ")"}
-             END {print "   " NR " functions, " c " checked calls, " m " mismatches" bad}'
+             END {print "   " NR " functions, " c " checked calls, " m " mismatches" bad}' || true
 done
 # Called in some session but compared in none.
 cat "$out"/check_s*.log | grep -a '^\[rewrite\]   ' |
