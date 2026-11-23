@@ -1,5 +1,5 @@
 // Set-up of a team's formation tables: the per-team byte and word tables copied from the formation-indexed tables in
-// the game data, the slot assignments made through player_lookup_anim_frame, and the kit colour selection.
+// the game data, the slot assignments made through team_slot_player_index, and the kit colour selection.
 //
 // The record is a team record (its words at +0x04 are player numbers, its s8 at +0x11C selects the formation).
 // Most destination fields have no established meaning; they are named by offset.
@@ -14,7 +14,7 @@ namespace {
 constexpr uint32_t kTeamFormation = 0x11C;  // s8: index into the formation tables below
 constexpr uint32_t kTeamPlayers = 0x04;     // words: player numbers, indexed by the slot lookup's result
 
-constexpr uint32_t kLookupSlot = 0x0C0FE720;  // player_lookup_anim_frame(team, slot) -> s8 index into kTeamPlayers
+constexpr uint32_t kLookupSlot = 0x0C0FE720;  // team_slot_player_index(team, slot) -> s8 index into kTeamPlayers
 
 constexpr uint8_t kNone = 0xFE;     // -2 as a byte: an empty entry
 constexpr uint32_t kNoneWord = 0xFFFFFFFE;

@@ -23,7 +23,7 @@ namespace {
 constexpr uint32_t kShowMessage6514 = 0x0C0F9F14;  // hud_show_msg_6514()
 constexpr uint32_t kDrawMarker = 0x0C0F9EAC;       // stadium_draw_section_marker_lines()
 constexpr uint32_t kMarkerSecondPair = 0x0C08C792; // hud_marker_second_pair()
-constexpr uint32_t kDrawGoals = 0x0C0F96A0;        // stadium_draw_section_if_visible()
+constexpr uint32_t kDrawGoals = 0x0C0F96A0;        // stadium_draw_goals_if_visible()
 constexpr uint32_t kMarkerFirstPair = 0x0C08C760;  // hud_marker_first_pair()
 constexpr uint32_t kModeFlags = 0x0C1147B0;        // gfx_get_mode_flags()
 constexpr uint32_t kTanHalfAngle = 0x0C0F9320;     // math_tan_half_angle(flags) -> float

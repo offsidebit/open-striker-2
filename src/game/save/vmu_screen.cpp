@@ -1,6 +1,6 @@
 // The memory card screen, one frame at a time (vmu_screen_step). The screen phase byte selects what the frame
 // does: probing the cards (and loading the settings from the file found), choosing a slot, a yes / no question,
-// and the last messages, while vmu_save_flow_step runs every frame. Messages are shown with vmu_draw_panel, which
+// and the last messages, while vmu_screen_transition_step runs every frame. Messages are shown with vmu_draw_panel, which
 // returns the answer once its fade has run (1..3), 4 while it is busy and 0 while idle; storing an answer and a fade
 // timer of 10 into the panel closes it.
 //
@@ -18,7 +18,7 @@ namespace {
 constexpr uint32_t kClearLayerFlag0 = 0x0C122C3C;    // sprite_layer_clear_flag0_all(layer)
 constexpr uint32_t kClearLayerFlags = 0x0C122CC0;    // sprite_layer_clear_flags_all()
 constexpr uint32_t kDrawTileGrid = 0x0C0ED1B6;       // hud_draw_tile_grid(depth)
-constexpr uint32_t kSaveFlowStep = 0x0C11DDEC;       // vmu_save_flow_step(mode) -> status
+constexpr uint32_t kSaveFlowStep = 0x0C11DDEC;       // vmu_screen_transition_step(mode) -> status
 constexpr uint32_t kCountPresent = 0x0C11D830;       // vmu_count_present(name, blocks, &status) -> count
 constexpr uint32_t kDrawPanel = 0x0C11B3D0;          // vmu_draw_panel(message, slot) -> answer / 4 busy / 0
 constexpr uint32_t kSlotReady = 0x0C022A12;          // (slot) -> nonzero when the slot's device answers

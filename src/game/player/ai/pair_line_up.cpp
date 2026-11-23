@@ -11,7 +11,7 @@
 
 namespace vs2::game::player {
 
-// ai_check_pair_flag_2000(first, second): player numbers. Point and offsets in world units; the facing point's x is
+// player_pair_line_up(first, second): player numbers. Point and offsets in world units; the facing point's x is
 // 10 for a player whose s8 +14 is 1, else -10.
 void pair_line_up(uint32_t firstNumber, uint32_t secondNumber, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 48;   // r11..r13, fr12..fr15, pr and 16 bytes of locals

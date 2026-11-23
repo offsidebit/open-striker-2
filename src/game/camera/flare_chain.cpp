@@ -158,9 +158,9 @@ float project(uint32_t outX, uint32_t outY, Vec3 p, float focal, bool fetchFocal
 
 }  // namespace
 
-// camera_compute_view (see the file comment).
+// camera_draw_flare_chain (see the file comment).
 void draw_flare_chain(ContextPointer context) {
-    math::require_single_moves("camera_compute_view entered with FPSCR.SZ=1");
+    math::require_single_moves("camera_draw_flare_chain entered with FPSCR.SZ=1");
     GuestFrame frame(kFrameBytes);
     float fadeBase[kClassCount], fadeRadius[kClassCount], depthBase[kClassCount], depthStep[kClassCount];
     float spread[kClassCount];

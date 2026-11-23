@@ -148,7 +148,7 @@ constexpr uint32_t kSubstate = 0x06;                // s16
 constexpr uint32_t kStateWord8 = 0x08;              // s16
 constexpr uint32_t kSubstateTimer = 0x18;           // s32
 
-constexpr uint32_t kMemoryCardFlowStep = 0x0C11E920;   // vmu_flow_phase_step(phase): non-zero once done
+constexpr uint32_t kMemoryCardFlowStep = 0x0C11E920;   // vmu_card_sync_step(phase): non-zero once done
 constexpr uint32_t kSetPhase = 0x0C0A4A48;          // match_set_phase(mode)
 constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;   // asset_slot_update(group)
 constexpr uint32_t kPlaySoundA = 0x0C11603E;        // snd_play_se_command_2(effect)

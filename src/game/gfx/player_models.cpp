@@ -15,7 +15,7 @@ namespace {
 using math::fsca_sin_cos;
 using math::SineCosine;
 
-constexpr uint32_t kMultiplyByMatrix = 0x0C0293C0;   // math_xform_4vec4_xmtrx(m): XMTRX = XMTRX * m
+constexpr uint32_t kMultiplyByMatrix = 0x0C0293C0;   // math_mtx_postmultiply(m): XMTRX = XMTRX * m
 constexpr uint32_t kModelDrawIndex = 0x0C11452E;
 constexpr uint32_t kBoneMatrices = 1920;             // offset of the bone matrices in the player record
 constexpr uint32_t kBoneMatrixBytes = 64;

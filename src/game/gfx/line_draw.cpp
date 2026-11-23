@@ -64,7 +64,7 @@ uint32_t gfx_begin_lines(uint32_t flags) {
     constexpr uint32_t kQueueAreaControl0 = 0xFF000038, kQueueAreaControl1 = 0xFF00003C;
     constexpr uint32_t kQueueAddressMask = 0x03FFFFFF, kStoreQueueArea = 0xE0000000;
     constexpr uint32_t kHeaderWords = 8, kStoreQueueBytes = 32;
-    constexpr uint32_t kFlushStoreQueue = 0x0C0375AA;       // gfx_noop_hook: pref @address
+    constexpr uint32_t kFlushStoreQueue = 0x0C0375AA;       // store_queue_flush: pref @address
     constexpr uint32_t kUseSecondList = 1;
     constexpr float kHalf = 0.5f, kMinusOne = -1.0f;
     constexpr uint32_t kFrameBytes = 8;   // saved r14 and pr

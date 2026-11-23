@@ -22,7 +22,7 @@ constexpr uint32_t kTestFlags18 = 0x0C0E4C66;     // player_test_flags_0x18(play
 constexpr uint32_t kRatioRoundUp = 0x0C109E6A;    // ratio_round_up(a, b): a / b in whole frames, rounded up
 constexpr uint32_t kClampTurn = 0x0C0F8110;       // player_clamp_turn(player, angle, low, high) + side word
 constexpr uint32_t kTurnLimits = 0x0C0F7E9A;      // player_turn_limits(player, entry, low out, high out) + 2 words
-constexpr uint32_t kAngleCheck = 0x0C0F85BC;      // player_angle_check_record(player, angle, out, count)
+constexpr uint32_t kAngleCheck = 0x0C0F85BC;      // player_heading_within_goal_posts(player, angle, out, count)
 
 // Match context (r14).
 constexpr uint32_t kContextAngle = 0;             // the angle routine: (x, z) -> binary angle

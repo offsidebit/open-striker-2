@@ -13,7 +13,7 @@ uint32_t gfx_alloc_surface(uint32_t stack, uint32_t buffer, int32_t capacity) {
     constexpr uint32_t kAlignment = 32;
     constexpr int32_t kMaxCapacity = 32767;
     constexpr uint32_t kClearStack = 0x0C029F80;
-    constexpr uint32_t kStoreMatrix = 0x0C028900;   // gfx_mtx_store_regs(destination)
+    constexpr uint32_t kStoreMatrix = 0x0C028900;   // gfx_mtx_store_current(destination)
     constexpr uint32_t kFrameBytes = 8;             // saved r14 and pr
     const uint32_t base = (buffer + (kAlignment - 1)) & ~(kAlignment - 1);
     if (buffer != base) capacity -= 1;

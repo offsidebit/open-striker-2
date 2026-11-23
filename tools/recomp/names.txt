@@ -349,7 +349,7 @@
 0c02b450 gfx_mtx_load_rotated_neg load XMTRX from 16 words at r4, each 4-word column (s0,s1,s2,s3) becoming (s3,s0,s1,-s3); s2 is unused
 0c02b500 gfx_build_lut build the 32x128 float lookup table at 0C1AD690 and copy the active ctx float to 0C1BED24
 0c02b5c0 gfx_draw_setup_int integer-fraction entry: rebuild camera basis if the entry lacks flag 2, push matrix, load basis registers, continue into draw body 0c02bc30
-0c02b620 gfx_draw_setup_fraction same as gfx_draw_setup_a with a float fraction, continues into 0c02bca0
+0c02b620 gfx_draw_setup_fraction same as gfx_draw_setup_int with a float fraction, continues into 0c02bca0
 0c02b690 gfx_set_active_ctx store param_1 into DAT_0c18a8c8 and DAT_0c1bed24
 0c02b6f0 gfx_set_viewport_rect store viewport size and offsets (floats) into DAT_0c18a8d0..8f8
 0c02b790 gfx_store_vec3_and_copy store fr4,fr5,fr6 as 3 floats at 0C18A900 and copy those 12 bytes to 0C18A910 (purpose unknown) (moderate: mechanics read from the code, purpose not verified)
@@ -671,7 +671,7 @@
 0c0570de tex_encode_addr convert a texture VRAM address from the 64-bit area to the interleaved 32-bit-area offset
 0c057182 pvr_setup_core_registers register setup of kmiInitializeHardware: reads the PVR id and revision, branches on the mode word (0..9), writes the core registers from constants and the shadows at 0C23A65C.., and copies a table into PVR memory with sq_copy_words (moderate: mechanics read from the code, purpose not verified)
 0c057520 kamui_config_lookup Kamui configuration lookup (section, key, default): section HARDWARE key EnableTexture16MB gives 0, other HARDWARE keys the strcmp leftover r4 (missing return), any other section the default
-0c057584 kamui_prepare_state zeroes the 0x4F4-byte Kamui state block, stores default pointers/sizes (496, 512), runs engine_vector_table_init, reads two hardware options with cfg_get_hw_option and calls ta_init_default_state; first step of gfx_init_kamui_mode
+0c057584 kamui_prepare_state zeroes the 0x4F4-byte Kamui state block, stores default pointers/sizes (496, 512), runs engine_vector_table_init, reads two hardware options with kamui_config_lookup and calls ta_init_default_state; first step of gfx_init_kamui_mode
 0c0578ec pvr_write_reg_thunk thunk to pvr_write_reg
 0c057a20 kamui_init_state register the PVR interrupt handler 0C058710 with Kamui and clear the interrupt bookkeeping words
 0c057a70 pvr_show_rendered_slot display the first rendered frame slot (FB_R_SOF1/2) and apply a pending FB_R_CTRL/VO_CONTROL change
@@ -695,7 +695,7 @@
 0c059980 pvr_display_params_to_shadows takes a display parameter block passed by value on the stack and packs its fields into the PVR register shadows: clip X/Y (0C23A910/0C23A914, 11-bit fields), 0C23A918, 0C23A91C (10-bit fields), 0C23A924/0C23A928 and the SPG shadows 0C23A958/0C23A95C
 0c059b20 pvr_build_display_params fills the 116-byte display parameter block from width, lines, pixel format (16/16/16/16/24/32 bits), scan mode and two stack arguments, records the frame size, the field offsets 0C23A874/78 and the tile counts 0C23AAB8/BC, and passes the block by value to pvr_display_params_to_shadows; returns 0
 0c05a120 pvr_set_video_timing packs the 63-word video timing description passed by value into the SPG/VO register images 0C23A93C..0C23A968 (SPG_CONTROL, SPG_HBLANK_INT, SPG_VBLANK_INT, SPG_HBLANK, SPG_LOAD, SPG_VBLANK, SPG_WIDTH, VO_CONTROL, VO_STARTX/Y with the screen offsets 0C23A6AC/B0), optionally waits for the SPG_STATUS scanline to wrap to 0, then writes them to the PVR (video output blanked; FB_R_CTRL clock divider from 0C23A678 bit 0, FB_R_SIZE 0)
-0c05aa20 ta_setup_default_scene builds the 63-word default scene configuration block on the stack (allocation mode 6 of 0C23A65C picks word 28 = 22, else 31) and passes it by value to ta_config_scene (0C05A120); sets 0C23A97C/0C23A974/0C23A978
+0c05aa20 ta_setup_default_scene builds the 63-word default scene configuration block on the stack (allocation mode 6 of 0C23A65C picks word 28 = 22, else 31) and passes it by value to pvr_set_video_timing (0C05A120); sets 0C23A97C/0C23A974/0C23A978
 0c05ab60 util_return_one return 1
 0c05ab7c s16_step_toward_masked same as 0c05abaa with the result masked to 16 bits
 0c05abaa s16_step_toward step a 16-bit-wrapped value toward a target by at most n (full 32-bit result)
@@ -1123,7 +1123,7 @@
 0c08ea24 player_init_lane_entry initialises a lane entry: entries 0/1 at lateral 53 with depth 5.76 or 4.16, entries 2/3 at lateral 12 and depth 34.25
 0c08ea96 player_init_lane_entries fills the lane entry pointer table and initialises the four lane entries
 0c08eadc player_init_lane_entries_alias second entry point that branches straight to the lane entries initialisation
-0c08eae0 ai_slot_record_step per-frame step of one of the four slot records at 0C2E65A4 (state byte +1, counter +2, floats from +4): measures its distance to the ball record (+14488), runs a state machine on +1 and plays snd_play_se_a; called by ai_update_all_slots
+0c08eae0 ai_slot_record_step per-frame step of one of the four slot records at 0C2E65A4 (state byte +1, counter +2, floats from +4): measures its distance to the ball record (+14488), runs a state machine on +1 and plays snd_play_se_command_2; called by ai_update_all_slots
 0c08ef70 ai_update_all_slots loop over the 4 AI slots calling ai_update_slot with DAT_0c29e19e
 0c08efd0 util_init_ai_slots init loop over 0x10-stride records at DAT_0c2e6528 calling ai_clear_slot
 0c08f002 ai_clear_slot zero 5 header fields of an AI slot record (+0..+0xd)
@@ -1131,7 +1131,7 @@
 0c08f01a ai_tick_slots AI slot tick: place and steer (mode 1 / phase 25) or countdown that restarts idle slots
 0c08f282 ai_slot_draw_billboard_frame when the slot's phase byte (+13) is set and its direction from the camera record (+28) is inside the view cone (|angle| below 49152, or at least 16384 when 0C2E6532 is set) draws model 0C12EBAC[frame +12] with a billboard matrix, advances the frame and after 6 frames clears frame and phase
 0c08f38e rand_init_slot_pos randomise a slot position (x, y) with fixed z and set its flag bytes
-0c08f3f4 hud_draw_sprite_17866_rows sets the line state floats (gfx_set_line_state_a/b) and draws sprite 17866 in a 20-step loop at random (rand_float_abs) offsets in rows at x 8/24/32 and y 16..600 via hud_draw_sprite_alpha
+0c08f3f4 hud_draw_sprite_17866_rows sets the line state floats (gfx_set_line_segment_length/b) and draws sprite 17866 in a 20-step loop at random (rand_float_abs) offsets in rows at x 8/24/32 and y 16..600 via hud_draw_sprite_alpha
 0c08f618 screen_fade_reset resets the screen fade block 0C2E1F84 (flags -1, frames and delay 0, track values 0) and puts sprite layers 0..5 at the origin
 0c08f6a6 screen_fade_start sets up the screen fade block 0C2E1F84 for mode flags and 7 over a frame count (track distances to the targets of the record at r14+36, steps, level 31 / -31; every mode but 4 resets the block first) and falls through into screen_fade_step
 0c09005a screen_fade_step per-frame step of the screen fade at 0C2E1F84: advance 20 value/step pairs and the -31..31 level, apply it to sprite layers 0-5 and the render state colour word
@@ -1201,7 +1201,7 @@
 0c095ac4 player_reset_motion_block resets the motion block parameters and counters, restarts it and keeps a copy of its slots and flag
 0c095b16 player_init_motion_block restarts the motion block from its two parameters: state 2, slots unset, counters zero
 0c095bf4 player_start_block_action restarts the motion block and starts the action of the current match phase for the team slots
-0c095d2e ai_players_frame_step per-frame step of the players record (restart and match steps): advances its counters (+160, +232, +104 of the ctx+16 record), resets the sub-records (ai_reset_sub_records) when the target is out of range (0.55/1.1, angle 16383), clears pass state and pending requests (player_clear_pass_state, ai_clear_pending), updates group flags (ai_update_group_flags), computes a polar offset into +236 and stores ai_record_in_play at +212
+0c095d2e ai_players_frame_step per-frame step of the players record (restart and match steps): advances its counters (+160, +232, +104 of the ctx+16 record), resets the sub-records (ai_record_reset_entries) when the target is out of range (0.55/1.1, angle 16383), clears pass state and pending requests (player_clear_pass_state, ai_clear_pending), updates group flags (ai_update_group_flags), computes a polar offset into +236 and stores ai_record_in_play at +212
 0c0961e6 ai_pair_step_entry stores player_pick_preferred of the two players named at +812 of the two ctx+76 records into the record's +24, then branches into ai_pair_select_step (0c09628c)
 0c096240 ai_pair_distance_to_record planar distance of two context player records stored as a float at +208
 0c09628c ai_pair_select_step per-frame selection of the players record's pair slots: clears the 8 candidate words at +8/+16 and +204 to -2, then by match phase (+16 of ctx+52, 23 first) chooses pair indices with ai_set_pair_index (15 sites) and targets with ai_choose_slot_target, using team_find_nearest_member, player_pick_preferred and team_record_band_sample
@@ -1561,7 +1561,7 @@
 0c0bf374 match_mode_jump_in_play call through the table at 0C13A0B0 by match phase (+0x14), then run 0C0767FA (about 45k calls)
 0c0bf3c8 match_phase_start first step of the phase: formats the number record, clears the state word, advances the step and runs its handler
 0c0bf41c match_call_action_code_1 tail call to 0x0C113202 with 1
-0c0bf422 match_play_phase_frame_step in-play per-frame step: ball out of play, golden goal and play situation checks (match_check_*), per-team counters (match_inc_team_counter, 0C2E65B4), referee timers 0C1930A0/A4, score situation, hud_clear_player_card, match_ring_launch, phase changes (match_set_phase_0c0bd8fa) and sounds (moderate: mechanics read from the code, purpose not verified)
+0c0bf422 match_play_phase_frame_step in-play per-frame step: ball out of play, golden goal and play situation checks (match_check_*), per-team counters (match_inc_team_counter, 0C2E65B4), referee timers 0C1930A0/A4, score situation, hud_clear_player_card, match_ring_launch, phase changes (match_set_play_phase) and sounds (moderate: mechanics read from the code, purpose not verified)
 0c0bfaa4 match_mode_jump_phase3 match phase 3 dispatcher: runs the step of handler window 0C13A0B8 (match sequence A), the golden-goal check and 0C0767FA
 0c0bfac0 match_sequence_a_start first step of match sequence A
 0c0bfb50 match_sequence_a_wait sequence A wait: on an event of type 18 sets the phase, focus flags (1, 50) and player card; timer end loads action slot 1
@@ -2008,7 +2008,7 @@
 0c0f0cee team_choose_zone_players from the zone (0..4) of the record's float +28 against its reference team's bands, picks the playing team's chosen players (+792, record bytes +80/+81, +796) from its 4-byte zone row and the other team's +796
 0c0f0ff4 player_angle_abs_diff on a 16-bit change of at least 1820 from +0x3e to +0x3c sets the team side code +0x31c to the record code for that direction (+0x50/+0x51), old code to +0x0b
 0c0f1054 team_update_aim_point aim point 21 units ahead of the team named player clamped to the team pitch limits (+0x10/+0x14), then refreshes the record choice bytes +0x0D/+0x0E
-0c0f1194 player_pick_first_candidate picks the first candidate for a player's slot byte +13 (record or piece -> value): scans candidates with math_polar_offset16; also used by team_update_aim_point and player_set_piece_setup_b
+0c0f1194 player_pick_first_candidate picks the first candidate for a player's slot byte +13 (record or piece -> value): scans candidates with math_polar_offset16; also used by team_update_aim_point and player_set_piece_setup_second_kind
 0c0f1260 player_action_find_target nearest team-mate (within 500 units) on the AI position floats, skipping flagged and marked players
 0c0f130c team_sync_slot_refs copy slot words of the two teams per the row tables at 0C16DDA2/0C16DDE3 and mirror them into a record
 0c0f1404 player_action_range_check updates the team side code +0x31c from the reference player x against the team origin (+-2184); a change stores the old code at record +0x0b
@@ -2074,18 +2074,18 @@
 0c0f9590 player_set_mode_from_code sets mode byte +10 from a code, loads the 16-bit table entry and the six palette words
 0c0f96a0 stadium_draw_goals_if_visible draws each goal (models 28848/28849 at x = +-52.375, net effects 0C2DDFD0 and line lists 0C16EA0C/0C16EA50) when the point 53.2 behind its goal line projects on screen
 0c0f99da stadium_draw_object_models draws one stadium object's models (model_draw_index_unit) placed from the pose probe (player_probe_pose, matrix at +1920+1184) at x = -104.94 / 67.94 / 104.94 and plays sound 272 on a 48-count (math_mod_int, byte 0C2E45E2); called by stadium_frame_dispatch
-0c0f9eac stadium_draw_section_marker_lines sets the line states from the current matrix block (gfx_set_line_state_a/b with 64.0 and 0.01), draws the line list 0C199F78 (gfx_draw_line_list_mod) and model 28862; also reached from the stand/section drawers
+0c0f9eac stadium_draw_section_marker_lines sets the line states from the current matrix block (gfx_set_line_segment_length/b with 64.0 and 0.01), draws the line list 0C199F78 (gfx_draw_line_list_mod) and model 28862; also reached from the stand/section drawers
 0c0f9f14 hud_show_msg_6514 show message 0x6514 when the flag 0x20 is set and 0x2855cc is clear
-0c0f9f68 stadium_draw_visible_sections_25862 per-frame: for each stadium section (model ids 25862..25897) tests visibility with camera_get_focal and stadium_section_visible, draws the models (model_draw_index_unit / saved_mtx) via stadium_draw_section_if_visible and stadium_draw_section_marker_lines, shows hud_show_msg_6514 and hud_marker_first/second_pair; called by stadium_frame_update
+0c0f9f68 stadium_draw_visible_sections_25862 per-frame: for each stadium section (model ids 25862..25897) tests visibility with camera_get_focal and stadium_section_visible, draws the models (model_draw_index_unit / saved_mtx) via stadium_draw_goals_if_visible and stadium_draw_section_marker_lines, shows hud_show_msg_6514 and hud_marker_first/second_pair; called by stadium_frame_update
 0c0fa518 stadium_draw_section_kind0 stadium kind 0: draws one section's three objects (records of 0C2E42A8 from index (section*3)&0xFF, stride 44) lifted 0.2 and rotated by the +10 heading, model ids from table 0C16EF84 (model_draw_index_unit); called by stadium_frame_dispatch
 0c0fa5c2 stadium_draw_section_kind0_upper stadium kind 0, upper sections: the same three lifted (0.2) objects with model ids from table 0C16F3A4; called by stadium_frame_dispatch
 0c0fa66e hud_show_number_2d show a number of up to two digits (clamped to 99) via the text layer
 0c0fa70e hud_show_timer show the match timer text from the option table (0c093090) (330 bytes)
 0c0fa87a hud_update_scoreboard update the scoreboard (562 bytes): message 0x6503 and team score fields
 0c0fab10 hud_show_msg_63e5 show message 0x63e5 when the flag 0x20 is set and 0x2855cc is clear
-0c0fab4c stadium_draw_visible_sections_25610 like stadium_draw_visible_sections_a for the models 25610..25632: visibility with stadium_section_visible, draws the sections, board numbers (stadium_board_draw_numbers_a) and hud_marker_first/second_pair; called by stadium_frame_update
+0c0fab4c stadium_draw_visible_sections_25610 like stadium_draw_visible_sections_25862 for the models 25610..25632: visibility with stadium_section_visible, draws the sections, board numbers (stadium_board_draw_numbers_models_25540) and hud_marker_first/second_pair; called by stadium_frame_update
 0c0fae80 stadium_draw_section_kind1 stadium kind 1: draws one section's three objects (records of 0C2E42A8, stride 44) at their positions rotated by the +10 heading, model ids from table 0C17075C; called by stadium_frame_dispatch
-0c0faf06 stadium_board_draw_numbers_models_25540 draws the stadium board numbers: model_draw_index_unit / saved_mtx for models 25540, 26621, 26633 plus hud_show_number_2d values (math_div_int, math_mod_int) from table 0C16EB74; called by stadium_draw_visible_sections_b
+0c0faf06 stadium_board_draw_numbers_models_25540 draws the stadium board numbers: model_draw_index_unit / saved_mtx for models 25540, 26621, 26633 plus hud_show_number_2d values (math_div_int, math_mod_int) from table 0C16EB74; called by stadium_draw_visible_sections_25610
 0c0fafec hud_show_msg_64b3 show message 0x64b3 when the flag 0x20 is set and 0x2855cc is clear
 0c0fb028 stadium_draw_stand_sections stadium with three-layer 16-section stands: test each section against the camera heading and its bounding spheres (flags 0C2E4508), draw the models in view and the section-dependent extras
 0c0fb554 stadium_draw_section_kind2 stadium kind 2: draws one section's three objects at their positions and headings, model ids from table 0C1718CC; called by stadium_frame_dispatch
@@ -2303,7 +2303,7 @@
 0c10dfa8 hud_draw_kind_sprite_21103 right-aligned label from x 576 (kind, y, value): kind 0 sprite 21104, 1 sprite 21103, 2 sprites 21037 (opaque) + 21104, 3 sprites 21103 + 21038 (opaque), other kinds the sprite id its caller left in r13; each placed left of the previous by its layout width * 8 (+8 between two) with hud_draw_sprite_scaled at scale 0.00199
 0c10e06e hud_draw_kind_sprite_21826 right-aligned label from x 576 (kind, y, value): kind 2 sprites 20021 (opaque) + 20093, kind 3 sprites 20092 + 20022 (opaque), other kinds the sprite id its caller left in r13; same placement as hud_draw_kind_sprite_21103
 0c10e144 hud_options_rows_draw options-menu rows: opens the 76-byte frame of the row loop (argument at +72, page = halfword +8 of the r14+52 menu record, 6 kept and others mod 7, at byte +30, 80.0 at +60) and jumps into the loop test 0C10F58E, which runs the row body 0C10E17E while the row index is below the page's count in 0C1A027C
-0c10fa20 menu_option_row_change changes one row (r5 = row index, jump chain 0..) of an option page: value limit from table 0C1A0660 by mode (6 or mode mod 7), pad button check input_button_4_free, writes the settings bytes (0C2DB4A0.. 0C2DB4CB), mode helpers match_mode_setting_a/c and match_phase_stat_code, plays sound 293 on a change
+0c10fa20 menu_option_row_change changes one row (r5 = row index, jump chain 0..) of an option page: value limit from table 0C1A0660 by mode (6 or mode mod 7), pad button check input_button_4_free, writes the settings bytes (0C2DB4A0.. 0C2DB4CB), mode helpers match_mode_setting_column3/c and match_phase_stat_code, plays sound 293 on a change
 0c110218 menu_options_step options menu frame: left/right change the cursor row setting in the saved block 0C2DB4B4 (+19 mod 4, +21 bit 5, +18 mod 3, +0 mod 5 swapping asset group 46 entry); button 4 on row 4 returns 1
 0c110e3c save_init_slot_entry writes the default eight-byte button assignment of a port then tail-calls the port block copy
 0c1117f2 save_update_record rebuilds a port's mask entry from its saved assignment and reports it to the mask handler
@@ -2331,7 +2331,7 @@
 0c11452e model_draw_index draw model by index from table at DAT_0C362244 (index <= 0x7189)
 0c1145a6 model_draw_index_unit draw model by index at unit fraction (1.0)
 0c1145a8 model_draw_index_lerp draw model by index with float fraction (<1 uses partial path)
-0c11462a model_draw_index_saved_mtx push matrix, reload the matrix saved at 0C361FBC into XMTRX and draw model by index (<=0x7189) via gfx_draw_setup_a/b, pop
+0c11462a model_draw_index_saved_mtx push matrix, reload the matrix saved at 0C361FBC into XMTRX and draw model by index (<=0x7189) via gfx_draw_setup_int/b, pop
 0c1146ee model_draw_index_fast draw model by index at full size without composing the model matrix first
 0c1146f0 model_draw_index_lerp_fast draw model by index with float fraction (below 1 selects the partial path), no model matrix
 0c1147b0 gfx_get_mode_flags return the gfx mode word at 0C361F6C

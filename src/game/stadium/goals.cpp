@@ -97,12 +97,12 @@ void draw_full_goal(uint32_t netLines) {
 
 }  // namespace
 
-// stadium_draw_section_if_visible: for the goal at +x, then the one at -x, the point 53.2 units out (just behind the
+// stadium_draw_goals_if_visible: for the goal at +x, then the one at -x, the point 53.2 units out (just behind the
 // goal line) is projected; when it is in front of the camera and inside the screen the goal is drawn - the simple
 // model when the camera is on the other half of the pitch (outside camera modes 4 and 7), else the full goal with its
 // net. In camera mode 7 only one goal is drawn, chosen by the byte +8 of the context's +24 record (1: the -x goal).
 void draw_goals_if_visible(ContextPointer context) {
-    math::require_single_moves("stadium_draw_section_if_visible entered with FPSCR.SZ=1");
+    math::require_single_moves("stadium_draw_goals_if_visible entered with FPSCR.SZ=1");
     GuestFrame frame(kFrameBytes);
     const float focal = call_game<float>(kFocal);
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);

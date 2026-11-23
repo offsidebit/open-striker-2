@@ -293,7 +293,7 @@ void model_draw_parts_by_flags(uint32_t record) {
     constexpr uint32_t kUpdateTransformCache = 0x0C0AA80A;
     constexpr uint32_t kBodyPlacement = 0x0C0AA9DC;       // model_place_points_look_at(record)
     constexpr uint32_t kBodyPartMatrix = 0x0C0AAE9C;      // model_part_mtx_heading_pitch
-    constexpr uint32_t kAimAtPoint = 0x0C0A9E8A;          // mtx_transform_point_xf(point, out distance)
+    constexpr uint32_t kAimAtPoint = 0x0C0A9E8A;          // mtx_aim_at_point(point, out distance)
     constexpr uint32_t kOptionalPart = 0x0C0A8E62;        // model_build_head_matrix(record)
     constexpr uint32_t kSolveArm = 0x0C0A987E;            // model_solve_arm(record, kind)
     constexpr uint32_t kLowerPoints = 0x0C0AADB2, kLowerMatrix = 0x0C0AAFBC, kLowerBasis = 0x0C0A91C4;

@@ -42,7 +42,7 @@ constexpr uint32_t kNoop = 0x0C08CE3A;                // hud_main_draw_hook_noop
 constexpr uint32_t kPlayersFrame = 0x0C08D21E;        // match_players_frame_update()
 constexpr uint32_t kNotifyActiveObject = 0x0C071946;  // match_notify_active_object()
 constexpr uint32_t kStadiumDispatch = 0x0C0FD132;     // stadium_frame_dispatch(stadium, mode)
-constexpr uint32_t kComputeView = 0x0C09070A;         // camera_compute_view()
+constexpr uint32_t kComputeView = 0x0C09070A;         // camera_draw_flare_chain()
 
 // Context words.
 constexpr uint32_t kCtxRing = 0x04, kCtxOptions = 0x0C, kCtxStadium = 0x20, kCtxModeRecord = 0x24, kCtxClock = 0x34;

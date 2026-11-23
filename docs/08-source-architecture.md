@@ -251,7 +251,7 @@ stages of the hand-written model drawer and modifier-volume emitter (private
 register protocols, FPU pair moves), idle loops the timing model needs, and a
 few routines that jump into code shared with their neighbours with a frame
 still open. Every function that runs in play has a real name; the unnamed
-`sub_` functions left are never reached in play.
+`sub_` functions left are not reached in the recorded sessions.
 
 Rewritten so far:
 
