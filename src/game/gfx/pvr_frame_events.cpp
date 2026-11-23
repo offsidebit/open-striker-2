@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "gfx/records.h"
 #include "guest.h"
+#include "scene_state.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -108,6 +109,10 @@ void ta_place_background_polygon() {
         for (uint32_t i = 0; i < kBackgroundWords; ++i) {
             store<uint32_t>(pointer + kVideoMemory + 4 * i, load<uint32_t>(kBackgroundPolygon + 4 * i));
         }
+        // The renderer clears the frame to the colour of the polygon's first vertex.
+        uint32_t polygon[kBackgroundWords];
+        for (uint32_t i = 0; i < kBackgroundWords; ++i) polygon[i] = load<uint32_t>(kBackgroundPolygon + 4 * i);
+        render::scene_set_background(list, polygon);
     }
     store<uint32_t>(kListEndPending, 0);
     const uint32_t count = load<uint32_t>(kTimerCount);

@@ -14,6 +14,9 @@ struct SceneState {
     uint32_t alphaReference = 0;       // bits 7..0
     uint32_t shadowScale = 0;          // bit 8: use the scale in bits 7..0 (otherwise 128)
     uint32_t feedConfig = 0;           // bit 0 set: the triangles come presorted
+    // The colour the frame of each TA context is cleared to (0xAARRGGBB), by context key (the list memory it is built
+    // in, ta_context_key): that of the first vertex of the background polygon the game placed for it.
+    uint32_t backgroundColour[16] = {};
 };
 
 SceneState& scene();
@@ -21,5 +24,8 @@ SceneState& scene();
 // A write to the graphics chip's register at `offset` from its base (what pvr_write_reg stores): the registers that
 // describe the scene are kept here as well.
 void scene_note_register_write(uint32_t offset, uint32_t value);
+
+// The game placed the background polygon for the TA context `contextKey`: `polygon` is its words (the ISP word first).
+void scene_set_background(uint32_t contextKey, const uint32_t* polygon);
 
 }  // namespace vs2::render

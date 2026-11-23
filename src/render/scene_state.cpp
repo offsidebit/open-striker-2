@@ -24,4 +24,13 @@ void scene_note_register_write(uint32_t offset, uint32_t value) {
         state.fogTable[(offset - kFogTable) >> 2] = value;
 }
 
+void scene_set_background(uint32_t contextKey, const uint32_t* polygon) {
+    // The polygon's ISP word says whether its vertices carry texture coordinates (and of which size); the colour is
+    // the first vertex's, after its position (three words) and the three words of the polygon header.
+    const uint32_t isp = polygon[0];
+    const bool textured = isp & (1u << 25), packedUv = isp & (1u << 22);
+    const uint32_t colourWord = 6 + (textured ? (packedUv ? 1 : 2) : 0);
+    scene().backgroundColour[(contextKey >> 20) & 15] = polygon[colourWord];
+}
+
 }  // namespace vs2::render
