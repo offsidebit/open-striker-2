@@ -3,6 +3,9 @@
 
 namespace vs2 {
 
+struct TaHeader;
+struct TaVertex;
+
 // The consumer of the parameter stream: the frontend decodes each block into a native frame as it arrives
 // (src/platform/ta_decoder.cpp); the headless build ignores it. A context is keyed by the parameter memory it
 // stands for (ta_context_key of TA_ISP_BASE when lists start, of PARAM_BASE when it is rendered).
@@ -25,8 +28,23 @@ void ta_native_sprite_direct(const TaSprite& sprite);
 // The sprite was written into a list in main RAM at `address`: it is applied when the list's DMA reaches it, if the
 // RAM still holds the bytes that were written.
 void ta_native_sprite_buffered(uint32_t address, const TaSprite& sprite);
-// Called by the DMA before it sends the block at `address`.
-void ta_dma_block(uint32_t address);
+// Called by the DMA before it sends the block `block` read from `address`. Returns how many blocks it covered when
+// they were native (applied here, nothing to send), else 0.
+uint32_t ta_dma_block(uint32_t address, const uint8_t* block);
+
+// Parameters for a list that is built in main RAM and sent by DMA later. They are collected in runs, one per stretch
+// of consecutive native parameters, and a one-block marker written at the run's first address stands for the whole
+// run: the DMA applies the run when it reaches the marker, and ignores a run whose marker was overwritten (the list
+// was reset). `address` is where the game's list pointer is when the parameter would have been written.
+inline bool ta_ram_list(uint32_t listAddress) {
+    const uint32_t destination = (((listAddress >> 24) & 0x1C) << 24) | (listAddress & 0x03FFFFE0);
+    return destination >= 0x0C000000 && destination < 0x0D000000;
+}
+inline uint32_t ta_list_destination(uint32_t listAddress) {
+    return (((listAddress >> 24) & 0x1C) << 24) | (listAddress & 0x03FFFFE0);
+}
+void ta_native_run_header(uint32_t address, const TaHeader& header);
+void ta_native_run_vertex(uint32_t address, const TaVertex& vertex);
 
 // One vertex of a polygon as the model drawer computed it: the TA vertex parameter's words after the parameter
 // control word (x, y, 1/w, u, v and two colour words, whose meaning depends on the polygon header).

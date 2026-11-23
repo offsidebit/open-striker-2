@@ -280,6 +280,19 @@ private:
 
     // Block level.
     void send_block_header(uint32_t flags);
+    // A header or vertex as values: straight to the TA for a FIFO list, into a run for a list built in RAM.
+    void submit_header(const TaHeader& header) const {
+        if (fifo_)
+            ta_native_header_direct(header);
+        else
+            ta_native_run_header(ta_list_destination(listWrite_), header);
+    }
+    void submit_vertex(const TaVertex& vertex) const {
+        if (fifo_)
+            ta_native_vertex_direct(vertex);
+        else
+            ta_native_run_vertex(ta_list_destination(listWrite_), vertex);
+    }
     void finish_block(uint32_t block) {
         listWrite_ += kBlockBytes;
         mem_pref(block);
@@ -317,14 +330,15 @@ private:
     uint32_t listWrite_ = 0;        // the current TA list's write pointer
     uint32_t queue_ = 0;            // store-queue address of the next 32-byte block
     bool fifo_ = false;             // the current list goes straight to the TA and is submitted as values
-    bool direct_ = false;           // ... and so does this mesh (the texture-id sub-drawers write store-queue bytes)
-    FaceColours pendingFace_{};     // the face colours of a native mesh, for its first block header
-    uint32_t listTable_ = 0;        // the lists' write pointers
-    uint32_t listOffset_ = 0;       // byte offset of the current list's pointer in it
-    uint32_t clipWord_ = 0;         // near limit bits + flag
-    uint32_t colourSource_ = 0;     // highlight row address, 0 (lit) or the negative texture id
-    Vec3 highlight_{};              // highlight vector (the strip loops also pass every second vertex through it)
-    Vec4 light_{};                  // light direction and, in w, the mesh's ambient intensity
+    bool ram_ = false;              // the current list is built in RAM: its native parameters go into runs
+    bool direct_ = false;  // this mesh is submitted as values (the texture-id sub-drawers write queue bytes)
+    FaceColours pendingFace_{};  // the face colours of a native mesh, for its first block header
+    uint32_t listTable_ = 0;  // the lists' write pointers
+    uint32_t listOffset_ = 0;  // byte offset of the current list's pointer in it
+    uint32_t clipWord_ = 0;  // near limit bits + flag
+    uint32_t colourSource_ = 0;  // highlight row address, 0 (lit) or the negative texture id
+    Vec3 highlight_{};  // highlight vector (the strip loops also pass every second vertex through it)
+    Vec4 light_{};  // light direction and, in w, the mesh's ambient intensity
 };
 
 // --- Set-up ---------------------------------------------------------------------------------------------------
@@ -358,7 +372,7 @@ void ModelDrawer::set_up(uint32_t model, uint32_t parameters, float fade) {
     store<uint32_t>(frame_.word(44), load<uint32_t>(kHeaderMasks + 4));
 
     listTable_ = load<uint32_t>(kListAddresses);
-    listOffset_ = 0xFFFFFFFF;       // no list yet: the first mesh always sets the queue area
+    listOffset_ = 0xFFFFFFFF;  // no list yet: the first mesh always sets the queue area
 }
 
 void ModelDrawer::draw_meshes() {
@@ -427,7 +441,9 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
     }
     cursor_ = mesh + 32;
     queue_ = kStoreQueueBase | (listWrite_ & kStoreQueueOffsetMask);
-    fifo_ = ta_native_enabled() && ta_fifo_list(listWrite_);
+    const bool native = ta_native_enabled();
+    fifo_ = native && ta_fifo_list(listWrite_);
+    ram_ = native && ta_ram_list(listWrite_);
     direct_ = false;
 
     // The sphere against the near limit (the flag bit of the previous mesh is still part of the limit here). The
@@ -438,8 +454,8 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
     const float farSide = (nearSide - radius) - radius;
     clipWord_ &= ~kClipFlag;
     if (nearSide > limit) {
-        clipWord_ += kClipFlag;                                 // crosses the near plane ...
-        if (farSide > limit) return cull_mesh(header, mesh, fade);   // ... or lies entirely behind it
+        clipWord_ += kClipFlag;  // crosses the near plane ...
+        if (farSide > limit) return cull_mesh(header, mesh, fade);  // ... or lies entirely behind it
     }
 
     // The four screen edges, in screen units times w. The header cache words are stored as the tests pass.
@@ -462,7 +478,7 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
 
     // Accepted.
     const int8_t textureId = load<int8_t>(mesh + 36);
-    direct_ = fifo_ && textureId != -2 && textureId != -3;
+    direct_ = (fifo_ || ram_) && textureId != -2 && textureId != -3;
     float ambient = load<float>(mesh + 40);
     cursor_ = mesh + 80;
     HeaderFloats floats{{right, left, float_from(header.isp), top, w, frame_.light_colour(0), frame_.light_colour(1),
@@ -518,7 +534,7 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
         if (!crossesNearPlane) {
             emit_vertices((word & kBlockTriangles) != 0);
         } else {
-            if ((word & kBlockGouraud) == 0) clipWord_ += kClipFlag;     // flat: the clipper copies colours back
+            if ((word & kBlockGouraud) == 0) clipWord_ += kClipFlag;  // flat: the clipper copies colours back
             if (word & kBlockClippedStrip)
                 clip_strip();
             else
@@ -539,13 +555,13 @@ bool ModelDrawer::cull_mesh(MeshHeader& header, uint32_t mesh, float fade) {
     if (nextPcw == 0) return false;
     if ((header.pcw & kColourTypeHigh) == 0 && (header.pcw & kColourTypeLow) != 0) {
         const FaceColours c = face_colours(mesh, fade);
-        if (fifo_) {
+        if (fifo_ || ram_) {
             TaHeader out{header.pcw, 0, 0, 0, true, {}};
             for (int i = 0; i < 4; ++i) {
                 out.face[i] = c.colour[i];
                 out.face[4 + i] = c.offset[i];
             }
-            ta_native_header_direct(out);
+            submit_header(out);
             queue_ += 2 * kBlockBytes;
         } else {
             store<uint32_t>(queue_ + 4, 0);
@@ -569,7 +585,7 @@ bool ModelDrawer::cull_mesh(MeshHeader& header, uint32_t mesh, float fade) {
 // with T set at the end of the model. (r0..r3 and FPUL get the values the original has at its jsr.)
 bool ModelDrawer::hand_over_to_sub_drawer(uint32_t address, const HeaderFloats& floats, uint32_t r0, uint32_t r1,
                                           uint32_t r2, uint32_t fpul, MeshHeader& header) {
-    constexpr uint32_t kFrameReadPosition = 36;     // the original's frame read pointer after the header values
+    constexpr uint32_t kFrameReadPosition = 36;  // the original's frame read pointer after the header values
     g_cpu.r[0] = r0;
     g_cpu.r[1] = r1;
     g_cpu.r[2] = r2;
@@ -628,7 +644,7 @@ void ModelDrawer::send_block_header(uint32_t flags) {
                 out.face[4 + i] = pendingFace_.offset[i];
             }
         }
-        ta_native_header_direct(out);
+        submit_header(out);
         const uint32_t bytes = firstBlock ? 2 * kBlockBytes : kBlockBytes;
         listWrite_ += bytes;
         queue_ += bytes;
@@ -665,7 +681,7 @@ void ModelDrawer::emit_vertices(bool triangles) {
         put_pair(queue_ - 8, 1.0f, 0.0f);
         put_pair(queue_ + 24, 1.0f, 0.0f);
     }
-    float carry = 0.0f;         // lit: the previous intensity minus itself, added to n0 (0 or NaN)
+    float carry = 0.0f;  // lit: the previous intensity minus itself, added to n0 (0 or NaN)
     uint32_t number = 0;
     for (;;) {
         const VertexRecord record = locate_vertex(cursor_);
@@ -697,7 +713,7 @@ void ModelDrawer::emit_vertices(bool triangles) {
         const uint32_t block = queue_;
         const float x = t.y * inverseW, y = t.z * inverseW;
         uint32_t control = 0;
-        float intensity = 1.0f, offset = 0.0f;   // constant: the words the original leaves in the queues
+        float intensity = 1.0f, offset = 0.0f;  // constant: the words the original leaves in the queues
         if (mode == Shading::Constant) {
             control = block + 24;
         } else {
@@ -719,7 +735,7 @@ void ModelDrawer::emit_vertices(bool triangles) {
             if (!direct) put_pair(block + 24, intensity, offset);
         }
         if (direct) {
-            ta_native_vertex_direct(
+            submit_vertex(
                 {x, y, inverseW, vertex.u, vertex.v, float_bits(intensity), float_bits(offset), stripEnds});
             listWrite_ += kBlockBytes;
             queue_ += kBlockBytes;
@@ -871,7 +887,7 @@ uint32_t ModelDrawer::triangle_behind_bits() const {
 void ModelDrawer::clip_strip() {
     enum class Step { Start, InFront, Behind, SideChanged, Next, Continue, StripEnd };
     uint32_t remaining = next_word();
-    uint32_t newest = 0;        // number of the newest vertex: its ring slot is newest & 3
+    uint32_t newest = 0;  // number of the newest vertex: its ring slot is newest & 3
     uint32_t history = 0;
     LitVertex vertex{};
     Step step = Step::Start;
@@ -884,7 +900,7 @@ void ModelDrawer::clip_strip() {
                 vertex = light_vertex();
                 push(vertex.behind);
                 if (vertex.behind) {
-                    remaining -= 2;     // the first two vertices are counted here
+                    remaining -= 2;  // the first two vertices are counted here
                     newest = 1;
                     vertex = light_vertex();
                     push(vertex.behind);
@@ -992,18 +1008,18 @@ void ModelDrawer::clip_strip() {
                 const uint32_t k = newest;
                 bool stripEnds = false;
                 switch (history & 7) {
-                    case 0b010:     // in front, behind, in front
+                    case 0b010:  // in front, behind, in front
                         emit_ring_vertex(k, false);
                         emit_near_point(k - 1, k, false);
                         stripEnds = --remaining == 0;
                         emit_ring_vertex(k, stripEnds);
                         step = stripEnds ? Step::StripEnd : Step::Next;
                         break;
-                    case 0b011:     // in front, behind, behind: close the strip and skip
+                    case 0b011:  // in front, behind, behind: close the strip and skip
                         emit_near_point(k - 2, k, true);
                         step = (--remaining == 0) ? Step::StripEnd : Step::Behind;
                         break;
-                    case 0b100:     // behind, in front, in front: back to sending vertices as they come
+                    case 0b100:  // behind, in front, in front: back to sending vertices as they come
                         emit_near_point(k - 2, k, false);
                         emit_ring_vertex(k - 1, false);
                         stripEnds = --remaining == 0;
@@ -1015,12 +1031,12 @@ void ModelDrawer::clip_strip() {
                             step = Step::InFront;
                         }
                         break;
-                    case 0b101:     // behind, in front, behind
+                    case 0b101:  // behind, in front, behind
                         stripEnds = --remaining == 0;
                         emit_near_point(k - 1, k, stripEnds);
                         step = stripEnds ? Step::StripEnd : Step::Next;
                         break;
-                    case 0b110:     // behind, behind, in front: the winding decides on one extra point
+                    case 0b110:  // behind, behind, in front: the winding decides on one extra point
                         if (k & 1) {
                             emit_near_point(k - 1, k, false);
                             emit_near_point(k - 2, k, false);
@@ -1033,7 +1049,7 @@ void ModelDrawer::clip_strip() {
                         emit_ring_vertex(k, stripEnds);
                         step = stripEnds ? Step::StripEnd : Step::Next;
                         break;
-                    default:        // in front, in front, behind (the table sends 000 and 111 here too)
+                    default:  // in front, in front, behind (the table sends 000 and 111 here too)
                         emit_near_point(k - 2, k, false);
                         emit_ring_vertex(k - 1, false);
                         stripEnds = --remaining == 0;
@@ -1103,7 +1119,7 @@ void ModelDrawer::clip_triangles() {
                     emit_ring_vertex(1, false);
                     emit_near_point(1, 2, true);
                     break;
-                default:        // 0b110
+                default:  // 0b110
                     emit_near_point(0, 2, false);
                     emit_near_point(1, 2, false);
                     emit_ring_vertex(2, true);

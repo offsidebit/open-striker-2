@@ -30,20 +30,22 @@ static std::unordered_map<uint32_t, BufferedSprite> g_bufferedSprites;
 // Coverage of the native submission path (VS2_TA_STATS=1 prints it at exit): how many sprites the game handed
 // over, and how many of the buffered ones were applied (the others were found overwritten and decoded as bytes).
 static struct NativeStats {
-    uint64_t direct = 0, buffered = 0, applied = 0, stale = 0, vertices = 0, headers = 0;
-    uint64_t bytes[8][2] = {};   // blocks still decoded from bytes: [parameter type][list 0 / other]
+    uint64_t direct = 0, buffered = 0, applied = 0, stale = 0, vertices = 0, headers = 0, runs = 0;
+    uint64_t bytes[8][8] = {};   // blocks still decoded from bytes: [parameter type][list type, 7 = none yet]
     ~NativeStats() {
         if (std::getenv("VS2_TA_STATS"))
             std::fprintf(stderr,
                          "[ta] native sprites: %llu direct, %llu buffered (%llu applied, %llu stale), %llu native "
-                         "vertices, %llu native headers\n",
+                         "vertices, %llu native headers, %llu RAM runs\n",
                          (unsigned long long)direct, (unsigned long long)buffered, (unsigned long long)applied,
-                         (unsigned long long)stale, (unsigned long long)vertices, (unsigned long long)headers);
+                         (unsigned long long)stale, (unsigned long long)vertices, (unsigned long long)headers,
+                         (unsigned long long)runs);
         if (std::getenv("VS2_TA_STATS"))
             for (int t = 0; t < 8; ++t)
-                if (bytes[t][0] | bytes[t][1])
-                    std::fprintf(stderr, "[ta] decoded from bytes, parameter type %d: %llu on list 0, %llu on others\n",
-                                 t, (unsigned long long)bytes[t][0], (unsigned long long)bytes[t][1]);
+                for (int l = 0; l < 8; ++l)
+                    if (bytes[t][l])
+                        std::fprintf(stderr, "[ta] decoded from bytes: parameter type %d, list %d: %llu blocks\n", t, l,
+                                     (unsigned long long)bytes[t][l]);
     }
 } g_nativeStats;
 
@@ -87,10 +89,96 @@ void ta_native_sprite_buffered(uint32_t address, const TaSprite& sprite) {
     for (uint32_t i = 0; i < sizeof entry.bytes; ++i) entry.bytes[i] = R8(address + i);
 }
 
-void ta_dma_block(uint32_t address) {
-    if (g_bufferedSprites.empty() || g_skipDecode != 0) return;
+// --- Runs of native parameters in RAM lists -------------------------------------------------------------------
+
+namespace {
+
+struct NativeCommand {
+    bool isHeader;
+    TaHeader header;
+    TaVertex vertex;
+};
+struct NativeRun {
+    uint32_t blocks = 0;
+    uint64_t generation = 0;
+    std::vector<NativeCommand> commands;
+};
+constexpr uint32_t kMarkerMagic = 0x4E415456;   // "NATV": the marker block's first word
+std::unordered_map<uint32_t, NativeRun> g_runs;   // by id
+struct OpenRun {
+    uint32_t end = 0, id = 0;
+};
+OpenRun g_openRuns[8];   // runs that can still grow: where the next parameter must start, and which run
+unsigned g_nextOpenRun = 0;
+uint32_t g_runCounter = 0;
+uint64_t g_listInits = 0;
+
+// The run a parameter at `address` continues, or a new one; `open` is the entry that tracks where it can grow.
+NativeRun& run_for(uint32_t address, OpenRun*& open) {
+    for (OpenRun& candidate : g_openRuns)
+        if (candidate.id != 0 && candidate.end == address) {
+            const auto it = g_runs.find(candidate.id);
+            if (it != g_runs.end()) {
+                open = &candidate;
+                return it->second;
+            }
+        }
+    // A new run: its marker takes the first block.
+    const uint32_t id = ++g_runCounter;
+    NativeRun& run = g_runs[id];
+    run.generation = g_listInits;
+    uint32_t marker[8] = {kMarkerMagic, id};
+    std::memcpy(g_ram + (address & 0xFFFFFF), marker, sizeof marker);
+    open = &g_openRuns[g_nextOpenRun++ % 8];
+    open->id = id;
+    return run;
+}
+
+void append(uint32_t address, bool isHeader, const TaHeader& header, const TaVertex& vertex, uint32_t blocks) {
+    OpenRun* open = nullptr;
+    NativeRun& run = run_for(address, open);
+    run.commands.push_back({isHeader, header, vertex});
+    run.blocks += blocks;
+    open->end = address + blocks * 32;
+}
+
+}  // namespace
+
+void ta_native_run_header(uint32_t address, const TaHeader& header) {
+    append(address & kPhysicalMask, true, header, {}, header.hasFace ? 2 : 1);
+    ++g_nativeStats.headers;
+}
+
+void ta_native_run_vertex(uint32_t address, const TaVertex& vertex) {
+    append(address & kPhysicalMask, false, {}, vertex, 1);
+    ++g_nativeStats.vertices;
+}
+
+uint32_t ta_dma_block(uint32_t address, const uint8_t* block) {
+    uint32_t words[2];
+    std::memcpy(words, block, 8);
+    if (words[0] == kMarkerMagic) {
+        const auto it = g_runs.find(words[1]);
+        if (it == g_runs.end()) return 0;
+        NativeRun run = std::move(it->second);
+        g_runs.erase(it);
+        if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+        for (const NativeCommand& command : run.commands) {
+            if (command.isHeader) {
+                if (listType < 0) listType = (command.header.control >> 24) & 7;
+                vertBytes = (listType == 1 || listType == 3) ? 64 : vertex_size_for(command.header.control);
+                need2nd = false;
+                ta_stream_native_header(g_key, command.header);
+            } else {
+                ta_stream_native_vertex(g_key, command.vertex);
+            }
+        }
+        ++g_nativeStats.runs;
+        return run.blocks;
+    }
+    if (g_bufferedSprites.empty() || g_skipDecode != 0) return 0;
     const auto it = g_bufferedSprites.find(address & kPhysicalMask);
-    if (it == g_bufferedSprites.end()) return;
+    if (it == g_bufferedSprites.end()) return 0;
     bool same = true;
     for (uint32_t i = 0; i < sizeof it->second.bytes && same; ++i) same = R8(address + i) == it->second.bytes[i];
     if (same) {
@@ -102,9 +190,14 @@ void ta_dma_block(uint32_t address) {
         ++g_nativeStats.stale;
     }
     g_bufferedSprites.erase(it);
+    return 0;
 }
 
 void ta_list_init(uint32_t ispBase, uint32_t) {
+    // Runs whose marker was overwritten are never applied: forget those from frames long gone.
+    if (++g_listInits % 64 == 0)
+        for (auto it = g_runs.begin(); it != g_runs.end();)
+            it = (it->second.generation + 16 < g_listInits) ? g_runs.erase(it) : std::next(it);
     g_key = ta_context_key(ispBase);
     g_open = true;
     ta_stream_open(g_key);
@@ -143,7 +236,7 @@ void ta_write_block(const uint8_t* p) {
     } else {
         uint32_t first;
         std::memcpy(&first, p, 4);
-        ++g_nativeStats.bytes[first >> 29][listType <= 0 ? 0 : 1];
+        ++g_nativeStats.bytes[first >> 29][listType < 0 ? 7 : listType & 7];
         ta_stream_block(g_key, p);
     }
     if (need2nd) {
