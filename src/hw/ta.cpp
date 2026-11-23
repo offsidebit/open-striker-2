@@ -101,38 +101,41 @@ void ta_native_sprite_direct(const TaSprite& sprite) {
 
 namespace {
 
-struct NativeCommand {
-    enum class Kind : uint8_t { Header, Vertex, Triangle, Sprite, Vertex64 } kind;
-    TaHeader header;
-    TaVertex vertex;
-    TaTriangle triangle;
-    TaSprite sprite;
-    TaVertex64 vertex64;
-};
+// A run keeps its parameters by kind, in the order they were submitted: `kinds` says which vector the next one comes
+// from, so a vertex costs its own 32 bytes and one byte of order, not a union of every parameter's size.
+enum class Kind : uint8_t { Header, Vertex, Triangle, Sprite, Vertex64 };
 struct NativeRun {
     uint32_t blocks = 0;
     uint64_t generation = 0;
-    std::vector<NativeCommand> commands;
+    std::vector<Kind> kinds;
+    std::vector<TaHeader> headers;
+    std::vector<TaVertex> vertices;
+    std::vector<TaTriangle> triangles;
+    std::vector<TaSprite> sprites;
+    std::vector<TaVertex64> vertices64;
 };
 constexpr uint32_t kMarkerMagic = 0x4E415456;   // "NATV": the marker block's first word
-std::unordered_map<uint32_t, NativeRun> g_runs;   // by id
+std::unordered_map<uint32_t, NativeRun> g_runs;   // by id; the elements never move
 struct OpenRun {
-    uint32_t end = 0, id = 0;
+    uint32_t end = 0;
+    NativeRun* run = nullptr;
 };
 OpenRun g_openRuns[8];   // runs that can still grow: where the next parameter must start, and which run
 unsigned g_nextOpenRun = 0;
+OpenRun* g_lastOpen = nullptr;   // the one used last: nearly every parameter continues it
 uint32_t g_runCounter = 0;
 uint64_t g_listInits = 0;
 
 // The run a parameter at `address` continues, or a new one; `open` is the entry that tracks where it can grow.
 NativeRun& run_for(uint32_t address, OpenRun*& open) {
+    if (g_lastOpen && g_lastOpen->run && g_lastOpen->end == address) {
+        open = g_lastOpen;
+        return *open->run;
+    }
     for (OpenRun& candidate : g_openRuns)
-        if (candidate.id != 0 && candidate.end == address) {
-            const auto it = g_runs.find(candidate.id);
-            if (it != g_runs.end()) {
-                open = &candidate;
-                return it->second;
-            }
+        if (candidate.run && candidate.end == address) {
+            open = g_lastOpen = &candidate;
+            return *candidate.run;
         }
     // A new run: its marker takes the first block.
     const uint32_t id = ++g_runCounter;
@@ -140,15 +143,23 @@ NativeRun& run_for(uint32_t address, OpenRun*& open) {
     run.generation = g_listInits;
     uint32_t marker[8] = {kMarkerMagic, id};
     std::memcpy(g_ram + (address & 0xFFFFFF), marker, sizeof marker);
-    open = &g_openRuns[g_nextOpenRun++ % 8];
-    open->id = id;
+    open = g_lastOpen = &g_openRuns[g_nextOpenRun++ % 8];
+    open->run = &run;
     return run;
 }
 
-void append(uint32_t address, const NativeCommand& command, uint32_t blocks) {
+// A run leaves the table (applied, or too old): it can no longer grow.
+void forget_run(const NativeRun* run) {
+    for (OpenRun& open : g_openRuns)
+        if (open.run == run) open.run = nullptr;
+}
+
+template <typename T>
+void append(uint32_t address, Kind kind, std::vector<T> NativeRun::* list, const T& parameter, uint32_t blocks) {
     OpenRun* open = nullptr;
     NativeRun& run = run_for(address, open);
-    run.commands.push_back(command);
+    run.kinds.push_back(kind);
+    (run.*list).push_back(parameter);
     run.blocks += blocks;
     open->end = address + blocks * 32;
 }
@@ -156,45 +167,50 @@ void append(uint32_t address, const NativeCommand& command, uint32_t blocks) {
 }  // namespace
 
 void ta_native_run_header(uint32_t address, const TaHeader& header) {
-    append(address & kPhysicalMask, {NativeCommand::Kind::Header, header, {}, {}, {}, {}}, header.hasFace ? 2 : 1);
+    append(address & kPhysicalMask, Kind::Header, &NativeRun::headers, header, header.hasFace ? 2 : 1);
     ++g_nativeStats.headers;
 }
 
 void ta_native_run_vertex(uint32_t address, const TaVertex& vertex) {
-    append(address & kPhysicalMask, {NativeCommand::Kind::Vertex, {}, vertex, {}, {}, {}}, 1);
+    append(address & kPhysicalMask, Kind::Vertex, &NativeRun::vertices, vertex, 1);
     ++g_nativeStats.vertices;
 }
 
 void ta_native_run_sprite(uint32_t address, const TaSprite& sprite) {
-    append(address & kPhysicalMask, {NativeCommand::Kind::Sprite, {}, {}, {}, sprite, {}}, kTaSpriteBlocks);
+    append(address & kPhysicalMask, Kind::Sprite, &NativeRun::sprites, sprite, kTaSpriteBlocks);
     ++g_nativeStats.buffered;
 }
 
 void ta_native_run_vertex64(uint32_t address, const TaVertex64& vertex) {
-    append(address & kPhysicalMask, {NativeCommand::Kind::Vertex64, {}, {}, {}, {}, vertex}, 2);
+    append(address & kPhysicalMask, Kind::Vertex64, &NativeRun::vertices64, vertex, 2);
     ++g_nativeStats.vertices64;
 }
 
 void ta_native_run_triangle(uint32_t address, const TaTriangle& triangle) {
-    append(address & kPhysicalMask, {NativeCommand::Kind::Triangle, {}, {}, triangle, {}, {}}, 2);
+    append(address & kPhysicalMask, Kind::Triangle, &NativeRun::triangles, triangle, 2);
     ++g_nativeStats.triangles;
 }
 
 bool ta_native_run_retract(uint32_t address, uint32_t blocks) {
     address &= kPhysicalMask;
     for (OpenRun& open : g_openRuns) {
-        if (open.id == 0 || open.end != address) continue;
-        const auto it = g_runs.find(open.id);
-        if (it == g_runs.end()) continue;
-        NativeRun& run = it->second;
+        if (!open.run || open.end != address) continue;
+        NativeRun& run = *open.run;
         uint32_t taken = 0;
-        while (taken < blocks && run.commands.size() > 1) {   // the first block is the marker's
-            const NativeCommand& tail = run.commands.back();
-            const uint32_t size = tail.kind == NativeCommand::Kind::Triangle                        ? 2
-                                  : tail.kind == NativeCommand::Kind::Header && tail.header.hasFace ? 2
-                                                                                                    : 1;
+        while (taken < blocks && run.kinds.size() > 1) {   // the first block is the marker's
+            const Kind tail = run.kinds.back();
+            const uint32_t size = tail == Kind::Triangle                               ? 2
+                                  : tail == Kind::Header && run.headers.back().hasFace ? 2
+                                                                                       : 1;
             if (taken + size > blocks) return false;
-            run.commands.pop_back();
+            switch (tail) {
+                case Kind::Header: run.headers.pop_back(); break;
+                case Kind::Vertex: run.vertices.pop_back(); break;
+                case Kind::Triangle: run.triangles.pop_back(); break;
+                case Kind::Sprite: run.sprites.pop_back(); break;
+                case Kind::Vertex64: run.vertices64.pop_back(); break;
+            }
+            run.kinds.pop_back();
             taken += size;
         }
         if (taken != blocks) return false;
@@ -211,27 +227,30 @@ uint32_t ta_dma_block(uint32_t, const uint8_t* block) {
     if (words[0] == kMarkerMagic) {
         const auto it = g_runs.find(words[1]);
         if (it == g_runs.end()) return 0;
-        NativeRun run = std::move(it->second);
-        g_runs.erase(it);
+        const NativeRun& run = it->second;
         if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
-        for (const NativeCommand& command : run.commands) {
-            if (command.kind == NativeCommand::Kind::Vertex64) {
-                ta_stream_native_vertex64(g_key, command.vertex64);
-            } else if (command.kind == NativeCommand::Kind::Sprite) {
-                ta_stream_native_sprite(g_key, command.sprite);
-            } else if (command.kind == NativeCommand::Kind::Triangle) {
-                ta_stream_native_triangle(g_key, command.triangle);
-            } else if (command.kind == NativeCommand::Kind::Header) {
-                if (listType < 0) listType = (command.header.control >> 24) & 7;
-                vertBytes = (listType == 1 || listType == 3) ? 64 : vertex_size_for(command.header.control);
-                need2nd = false;
-                ta_stream_native_header(g_key, command.header);
-            } else {
-                ta_stream_native_vertex(g_key, command.vertex);
+        size_t header = 0, vertex = 0, triangle = 0, sprite = 0, vertex64 = 0;
+        for (const Kind kind : run.kinds) {
+            switch (kind) {
+                case Kind::Sprite: ta_stream_native_sprite(g_key, run.sprites[sprite++]); break;
+                case Kind::Triangle: ta_stream_native_triangle(g_key, run.triangles[triangle++]); break;
+                case Kind::Vertex64: ta_stream_native_vertex64(g_key, run.vertices64[vertex64++]); break;
+                case Kind::Vertex: ta_stream_native_vertex(g_key, run.vertices[vertex++]); break;
+                case Kind::Header: {
+                    const TaHeader& h = run.headers[header++];
+                    if (listType < 0) listType = (h.control >> 24) & 7;
+                    vertBytes = (listType == 1 || listType == 3) ? 64 : vertex_size_for(h.control);
+                    need2nd = false;
+                    ta_stream_native_header(g_key, h);
+                    break;
+                }
             }
         }
+        const uint32_t blocks = run.blocks;
+        forget_run(&run);
+        g_runs.erase(it);
         ++g_nativeStats.runs;
-        return run.blocks;
+        return blocks;
     }
     return 0;
 }
@@ -239,8 +258,14 @@ uint32_t ta_dma_block(uint32_t, const uint8_t* block) {
 void ta_list_init(uint32_t ispBase, uint32_t) {
     // Runs whose marker was overwritten are never applied: forget those from frames long gone.
     if (++g_listInits % 64 == 0)
-        for (auto it = g_runs.begin(); it != g_runs.end();)
-            it = (it->second.generation + 16 < g_listInits) ? g_runs.erase(it) : std::next(it);
+        for (auto it = g_runs.begin(); it != g_runs.end();) {
+            if (it->second.generation + 16 < g_listInits) {
+                forget_run(&it->second);
+                it = g_runs.erase(it);
+            } else {
+                ++it;
+            }
+        }
     g_key = ta_context_key(ispBase);
     g_open = true;
     ta_stream_open(g_key);

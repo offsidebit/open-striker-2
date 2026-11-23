@@ -2,6 +2,7 @@
 // headers become render::Polygon (the ISP/TSP/TCW words translated into materials in one place), vertices in the
 // fifteen TA formats become render::Vertex, sprites and modifier-volume triangles go to the FrameBuilder. One
 // frame is kept per TA context (the parameter base the game renders from).
+#include <cmath>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -26,6 +27,16 @@ struct Header {
     uint32_t pcw = 0, isp = 0, tsp = 0, tcw = 0;
     float face[4] = {1, 1, 1, 1}, faceOffs[4] = {0, 0, 0, 0};   // ARGB order as given
     int vtype = 0;
+    // Derived from the face colours when the header is complete (prepare), for the intensity vertex types.
+    uint8_t alpha = 255, offsetAlpha = 0;
+    bool uniformFace = true;       // the three colour channels of the face colour are equal
+    bool offsetFinite = true;      // so an offset intensity of 0 gives an offset of 0
+    void prepare() {
+        alpha = f2b(face[0]);
+        offsetAlpha = f2b(faceOffs[0]);
+        uniformFace = face[1] == face[2] && face[1] == face[3];
+        offsetFinite = std::isfinite(faceOffs[1]) && std::isfinite(faceOffs[2]) && std::isfinite(faceOffs[3]);
+    }
 };
 
 static int vertex_type(uint32_t pcw, int list) {
@@ -72,9 +83,15 @@ static void decode_vertex(const Header& ps, const uint8_t* p, Vertex& v) {
     v.u = v.v = 0;
     uint32_t base = 0xFFFFFFFF, offs = 0;
     auto intensity = [&](float bi, float oi) {
-        uint8_t b[4] = {f2b(ps.face[1] * bi), f2b(ps.face[2] * bi), f2b(ps.face[3] * bi), f2b(ps.face[0])};
-        uint8_t o[4] = {f2b(ps.faceOffs[1] * oi), f2b(ps.faceOffs[2] * oi), f2b(ps.faceOffs[3] * oi),
-                        f2b(ps.faceOffs[0])};
+        const uint8_t red = f2b(ps.face[1] * bi);
+        uint8_t b[4] = {red, ps.uniformFace ? red : f2b(ps.face[2] * bi), ps.uniformFace ? red : f2b(ps.face[3] * bi),
+                        ps.alpha};
+        uint8_t o[4] = {0, 0, 0, ps.offsetAlpha};
+        if (oi != 0.0f || !ps.offsetFinite) {
+            o[0] = f2b(ps.faceOffs[1] * oi);
+            o[1] = f2b(ps.faceOffs[2] * oi);
+            o[2] = f2b(ps.faceOffs[3] * oi);
+        }
         std::memcpy(v.base, b, 4);
         std::memcpy(v.offset, o, 4);
     };
@@ -201,15 +218,26 @@ public:
     }
     // A vertex as the game computed it, for the polygon header already received.
     void native_vertex(const TaVertex& v) {
-        const uint32_t words[16] = {v.stripEnd ? 0xFFFFFFFFu : 0xE0000000u,
-                                    float_bits_of(v.x),
-                                    float_bits_of(v.y),
-                                    float_bits_of(v.invW),
-                                    v.u,
-                                    v.v,
-                                    v.word6,
-                                    v.word7};
-        parameter(reinterpret_cast<const uint8_t*>(words));
+        // The word layout of a 32-byte vertex parameter, as decode_vertex reads it (the parameter control word is
+        // not read: the vertex is in the polygon the header opened).
+        uint32_t words[8];
+        words[1] = float_bits_of(v.x);
+        words[2] = float_bits_of(v.y);
+        words[3] = float_bits_of(v.invW);
+        words[4] = v.u;
+        words[5] = v.v;
+        words[6] = v.word6;
+        words[7] = v.word7;
+        if (list_ == 1 || list_ == 3 || sprite_) {   // a modifier-volume or sprite polygon: the general path
+            words[0] = v.stripEnd ? 0xFFFFFFFFu : 0xE0000000u;
+            uint32_t padded[16] = {};
+            std::memcpy(padded, words, sizeof words);
+            parameter(reinterpret_cast<const uint8_t*>(padded));
+            return;
+        }
+        Vertex out;
+        decode_vertex(header_, reinterpret_cast<const uint8_t*>(words), out);
+        builder.strip_vertex(out, v.stripEnd);
     }
 
     void block(const uint8_t* p) {
@@ -280,6 +308,7 @@ private:
                             for (int k = 0; k < 4; ++k) header_.face[k] = f32(p + 32, k);
                     }
                 }
+                header_.prepare();
                 builder.begin_polygon(polygon_of(header_, list_));
                 break;
             }
