@@ -102,6 +102,10 @@ void FrameBuilder::emit_strip(std::vector<Vertex>& strip) {
     if (draws.empty() || draws.back().pass != polygon_.pass || draws.back().material != polygon_.material)
         draws.push_back({polygon_.material, polygon_.pass, static_cast<uint32_t>(frame_.vertices.size()), 0});
     Draw& draw = draws.back();
+    // The offset colour only matters when it is added after texturing or carries the per-vertex fog factor. Where
+    // it is unused the game leaves whatever the store queue held (a sprite's header takes its sixth word from it), so
+    // it is zeroed: the frame then does not depend on the queue's history.
+    const bool offsetUsed = polygon_.material.offsetColour || polygon_.material.fog == Fog::PerVertex;
     for (size_t i = 2; i < strip.size(); ++i) {
         Vertex t[3] = {strip[i - 2], strip[i - 1], strip[i]};
         if (culled(polygon_.cull, t[0], t[1], t[2], (i & 1) != 0)) continue;
@@ -110,6 +114,11 @@ void FrameBuilder::emit_strip(std::vector<Vertex>& strip) {
                 std::memcpy(t[k].base, t[2].base, 4);
                 std::memcpy(t[k].offset, t[2].offset, 4);
             }
+        }
+        if (!offsetUsed) {
+            std::memset(t[0].offset, 0, 4);
+            std::memset(t[1].offset, 0, 4);
+            std::memset(t[2].offset, 0, 4);
         }
         // --widescreen: 2D layers arrive in 4:3 screen coordinates and are centred (pillarboxed); full-screen 2D
         // layers (fades, pause dimming) are stretched to cover the whole frame.

@@ -14,6 +14,7 @@ void pvr_start_render() { ++g_renders; }
 void ta_stream_open(uint32_t) {}
 void ta_stream_block(uint32_t, const uint8_t*) {}
 void ta_stream_native_sprite(uint32_t, const TaSprite&) {}
+void ta_stream_native_vertex(uint32_t, const TaVertex&) {}
 void frontend_vblank() {
     if (g_logLevel >= 1 && (g_frames % 60) == 0)
         std::fprintf(stderr, "[frame %llu] renders=%llu pc=%08x cycles=%llu\n", (unsigned long long)g_frames,

@@ -28,6 +28,25 @@ void ta_native_sprite_buffered(uint32_t address, const TaSprite& sprite);
 // Called by the DMA before it sends the block at `address`.
 void ta_dma_block(uint32_t address);
 
+// One vertex of a polygon as the model drawer computed it: the TA vertex parameter's words after the parameter
+// control word (x, y, 1/w, u, v and two colour words, whose meaning depends on the polygon header).
+struct TaVertex {
+    float x, y, invW;
+    uint32_t u, v, word6, word7;
+    bool stripEnd;
+};
+void ta_stream_native_vertex(uint32_t key, const TaVertex& vertex);
+// The vertex goes to the TA FIFO now (the polygon header was sent before it).
+void ta_native_vertex_direct(const TaVertex& vertex);
+// Whether native submission is in use: not while the rewrite checker replays a call (it compares the TA writes),
+// and not with VS2_NO_NATIVE_SUBMIT set.
+bool ta_native_enabled();
+// Whether a list address (what the game keeps per list, whose top bits go to QACR) leads to the TA FIFO.
+inline bool ta_fifo_list(uint32_t listAddress) {
+    const uint32_t destination = (((listAddress >> 24) & 0x1C) << 24) | (listAddress & 0x03FFFFE0);
+    return destination >= 0x10000000 && destination < 0x10800000;
+}
+
 void ta_list_init(uint32_t ispBase, uint32_t olBase);
 void ta_list_cont();
 uint32_t ta_next_opb();

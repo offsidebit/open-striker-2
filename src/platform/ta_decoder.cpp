@@ -43,6 +43,11 @@ static int vertex_type(uint32_t pcw, int list) {
     return uv16 ? 14 : 13;
 }
 
+static inline uint32_t float_bits_of(float f) {
+    uint32_t b;
+    std::memcpy(&b, &f, 4);
+    return b;
+}
 static inline float f32(const uint8_t* p, int w) {
     float f;
     std::memcpy(&f, p + w * 4, 4);
@@ -167,6 +172,18 @@ public:
 
     // A sprite as the game computed it (see TaSprite).
     void native_sprite(const TaSprite& s);
+    // A vertex as the game computed it, for the polygon header already received.
+    void native_vertex(const TaVertex& v) {
+        const uint32_t words[16] = {v.stripEnd ? 0xFFFFFFFFu : 0xE0000000u,
+                                   float_bits_of(v.x),
+                                   float_bits_of(v.y),
+                                   float_bits_of(v.invW),
+                                   v.u,
+                                   v.v,
+                                   v.word6,
+                                   v.word7};
+        parameter(reinterpret_cast<const uint8_t*>(words));
+    }
 
     void block(const uint8_t* p) {
         if (pending_) {   // second half of a 64-byte parameter
@@ -374,6 +391,8 @@ ContextDecoder& context_for(uint32_t key) {
 void ta_stream_open(uint32_t key) { context_for(key).reset(); }
 
 void ta_stream_block(uint32_t key, const uint8_t* block) { context_for(key).block(block); }
+
+void ta_stream_native_vertex(uint32_t key, const TaVertex& vertex) { context_for(key).native_vertex(vertex); }
 
 void ta_stream_native_sprite(uint32_t key, const TaSprite& sprite) { context_for(key).native_sprite(sprite); }
 

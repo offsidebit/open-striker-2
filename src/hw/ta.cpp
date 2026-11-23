@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <unordered_map>
+#include <vector>
 #include "dc.h"
 #include "registers.h"
 #include "ta.h"
@@ -29,14 +30,30 @@ static std::unordered_map<uint32_t, BufferedSprite> g_bufferedSprites;
 // Coverage of the native submission path (VS2_TA_STATS=1 prints it at exit): how many sprites the game handed
 // over, and how many of the buffered ones were applied (the others were found overwritten and decoded as bytes).
 static struct NativeStats {
-    uint64_t direct = 0, buffered = 0, applied = 0, stale = 0;
+    uint64_t direct = 0, buffered = 0, applied = 0, stale = 0, vertices = 0;
     ~NativeStats() {
         if (std::getenv("VS2_TA_STATS"))
-            std::fprintf(stderr, "[ta] native sprites: %llu direct, %llu buffered (%llu applied, %llu stale)\n",
-                         (unsigned long long)direct, (unsigned long long)buffered, (unsigned long long)applied,
-                         (unsigned long long)stale);
+            std::fprintf(
+                stderr,
+                "[ta] native sprites: %llu direct, %llu buffered (%llu applied, %llu stale), %llu native vertices\n",
+                (unsigned long long)direct, (unsigned long long)buffered, (unsigned long long)applied,
+                (unsigned long long)stale, (unsigned long long)vertices);
     }
 } g_nativeStats;
+
+extern std::vector<uint32_t>* g_hwWriteLog;
+extern bool g_hwWritesSuppressed;
+
+bool ta_native_enabled() {
+    static const bool disabled = std::getenv("VS2_NO_NATIVE_SUBMIT") != nullptr;
+    return !disabled && !g_hwWriteLog && !g_hwWritesSuppressed;
+}
+
+void ta_native_vertex_direct(const TaVertex& vertex) {
+    if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+    ta_stream_native_vertex(g_key, vertex);
+    ++g_nativeStats.vertices;
+}
 
 void ta_native_sprite_direct(const TaSprite& sprite) {
     if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);

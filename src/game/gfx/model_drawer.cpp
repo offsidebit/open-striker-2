@@ -42,6 +42,7 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "ta.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -625,7 +626,9 @@ void ModelDrawer::emit_vertices(bool triangles) {
     } else {
         remaining = next_word();
     }
-    if (mode == Shading::Constant) {
+    // A list that goes straight to the TA takes the vertices as values; the store queues are not written.
+    const bool direct = ta_native_enabled() && ta_fifo_list(listWrite_);
+    if (mode == Shading::Constant && !direct) {
         put_pair(queue_ - 8, 1.0f, 0.0f);
         put_pair(queue_ + 24, 1.0f, 0.0f);
     }
@@ -660,15 +663,15 @@ void ModelDrawer::emit_vertices(bool triangles) {
 
         const uint32_t block = queue_;
         const float x = t.y * inverseW, y = t.z * inverseW;
-        uint32_t control;
+        uint32_t control = 0;
+        float intensity = 1.0f, offset = 0.0f;   // constant: the words the original leaves in the queues
         if (mode == Shading::Constant) {
             control = block + 24;
         } else {
             control = (mode == Shading::Lit && number == 1) ? block + kBlockBytes : block - kBlockBytes;
             const float n0 = (mode == Shading::Lit ? carry : 0.0f) + vertex.n0;
             const float diffuse = vector_unit::dot(light_, {vertex.n1, vertex.n2, n0, 0.0f});
-            float intensity = light_.w;
-            float offset = 0.0f;
+            intensity = light_.w;
             if (diffuse > 0.0f) {
                 intensity = intensity + diffuse;
                 if (mode == Shading::Highlight) {
@@ -680,13 +683,20 @@ void ModelDrawer::emit_vertices(bool triangles) {
                 }
             }
             carry = intensity - intensity;
-            put_pair(block + 24, intensity, offset);
+            if (!direct) put_pair(block + 24, intensity, offset);
         }
-        put_word_pair(block + 16, vertex.u, vertex.v);
-        put_pair(block + 8, y, inverseW);
-        put_pair(block + 0, t.x, x);
-        store<uint32_t>(block, stripEnds ? kStripEnd : control);
-        finish_block(block);
+        if (direct) {
+            ta_native_vertex_direct(
+                {x, y, inverseW, vertex.u, vertex.v, float_bits(intensity), float_bits(offset), stripEnds});
+            listWrite_ += kBlockBytes;
+            queue_ += kBlockBytes;
+        } else {
+            put_word_pair(block + 16, vertex.u, vertex.v);
+            put_pair(block + 8, y, inverseW);
+            put_pair(block + 0, t.x, x);
+            store<uint32_t>(block, stripEnds ? kStripEnd : control);
+            finish_block(block);
+        }
 
         // Every second vertex passes through fr8..fr11 in the original; the unlit and lit loops leave the last one
         // there (divided unless it was the final vertex; the lit loop's final step loads u into fr10).

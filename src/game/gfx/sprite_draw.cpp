@@ -250,7 +250,8 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     const uint32_t flushQueue = (areaBits & kQueueAreaMask) << kQueueAreaShift;
     const uint32_t destination = flushQueue | (queue & kQueueAddressMask & ~(kStoreQueueBytes - 1));
     const bool toTileAccelerator = destination >= kTileAcceleratorBegin && destination < kTileAcceleratorEnd;
-    if (toTileAccelerator) ta_native_sprite_direct(native);
+    const bool submitNatively = ta_native_enabled();
+    if (toTileAccelerator && submitNatively) ta_native_sprite_direct(native);
 
     // The header: five words (the rest of the queue goes out as it was).
     store<uint32_t>(queue + 0, descriptor.control() | load<uint32_t>(kHeaderMasks));
@@ -278,7 +279,7 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     queue += kStoreQueueBytes;
     mem_pref(queue);
     queue += kStoreQueueBytes;
-    if (!toTileAccelerator) ta_native_sprite_buffered(destination, native);
+    if (!toTileAccelerator && submitNatively) ta_native_sprite_buffered(destination, native);
 
     // The list's TA address moves past the sprite (its top bits are kept).
     const uint32_t entry = load<uint32_t>(kListAddresses) + static_cast<uint32_t>(list) * 4;
