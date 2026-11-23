@@ -64,6 +64,10 @@ struct TaHeader {
 void ta_stream_native_header(uint32_t key, const TaHeader& header);
 // The header goes to the TA FIFO now; the TA's list and parameter-size tracking sees it as if its blocks had passed.
 void ta_native_header_direct(const TaHeader& header);
+// Where a flush of the store-queue block at `queueAddress` lands with the QACR the game has set.
+uint32_t ta_queue_destination(uint32_t queueAddress);
+inline bool ta_fifo_destination(uint32_t destination) { return destination >= 0x10000000 && destination < 0x10800000; }
+inline bool ta_ram_destination(uint32_t destination) { return destination >= 0x0C000000 && destination < 0x0D000000; }
 // One triangle of a modifier volume: three corners as (x, y, 1/w).
 struct TaTriangle {
     float corner[3][3];

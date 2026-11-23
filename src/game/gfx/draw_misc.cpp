@@ -1,9 +1,12 @@
 // Small graphics-library routines: dirty-state flushes, sprite-layer helpers, colour setting and the line/quad
 // vertex writers.
+#include <cstring>
+
 #include "abi.h"
 #include "gfx/matrix.h"
 #include "gfx/records.h"
 #include "guest.h"
+#include "ta.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -158,6 +161,30 @@ void ta_write_strip_vertex(uint32_t destination, uint32_t source, uint32_t value
     constexpr uint32_t kStripFlag = 0xE0000000, kEndFlag = 0xF0000000;
     constexpr uint32_t kVertexCount = 4;
     const uint32_t value = load<uint32_t>(valueAddress);
+    const uint32_t landing = ta_queue_destination(destination);
+    if (ta_native_enabled() && (ta_fifo_destination(landing) || ta_ram_destination(landing))) {
+        // The vertices as values; the hook's only effect, the interrupt safe point of the call, is kept.
+        for (uint32_t vertex = 0; vertex < kVertexCount; ++vertex) {
+            const Float3 coordinates(source);
+            TaVertex out{};
+            const uint32_t bits[3] = {coordinates.x_bits(), coordinates.y_bits(), coordinates.z_bits()};
+            std::memcpy(&out.x, &bits[0], 4);
+            std::memcpy(&out.y, &bits[1], 4);
+            std::memcpy(&out.invW, &bits[2], 4);
+            out.u = value;
+            out.v = 0;
+            out.word6 = value;
+            out.word7 = 0;
+            out.stripEnd = vertex == 3;
+            if (ta_fifo_destination(landing))
+                ta_native_vertex_direct(out);
+            else
+                ta_native_run_vertex(landing + vertex * StripVertex::kBytes, out);
+            source += 12;
+            RC_CHECK(&g_cpu, kHook);
+        }
+        return;
+    }
     for (uint32_t vertex = 0; vertex < kVertexCount; ++vertex) {
         const StripVertex out(destination);
         const Float3 coordinates(source);

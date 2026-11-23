@@ -51,8 +51,13 @@ static struct NativeStats {
 
 static int vertex_size_for(uint32_t pcw);
 
+extern uint32_t g_qacr[2];
 extern std::vector<uint32_t>* g_hwWriteLog;
 extern bool g_hwWritesSuppressed;
+
+uint32_t ta_queue_destination(uint32_t queueAddress) {
+    return ((g_qacr[(queueAddress >> 5) & 1] & 0x1C) << 24) | (queueAddress & 0x03FFFFE0);
+}
 
 bool ta_native_enabled() {
     static const bool disabled = std::getenv("VS2_NO_NATIVE_SUBMIT") != nullptr;
