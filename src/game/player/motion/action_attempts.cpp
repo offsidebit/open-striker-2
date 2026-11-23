@@ -1,11 +1,11 @@
-// Player AI action attempts: small routines of the per-player dispatcher (sub_0c05dc4c) that each check whether
+// Player AI action attempts: small routines of the per-player dispatcher (ai_player_attempt_dispatcher) that each check whether
 // one kind of action applies and, if so, run the game's action pipeline for it:
 //
 //   1. snd_dispatch_kind(player, other, player's +0 word, mode) with a pushed pointer to a kind byte: picks a
 //      handler from the kind and returns a record whose u16 at +4 is a time;
-//   2. sub_0c0616ae(player, other, action, that record) with three pushed words (a pointer to a byte, a word and a
+//   2. ai_pipeline_resolve_action_word(player, other, action, that record) with three pushed words (a pointer to a byte, a word and a
 //      word): fills the 2-byte action word at `action` (its top 10 bits are an object index);
-//   3. sub_0c061078(player, other, that record, action) with four pushed words: applies the action; its result
+//   3. ai_pipeline_apply_action(player, other, that record, action) with four pushed words: applies the action; its result
 //      byte (0, 1 or more) is tested by some callers.
 //
 // `player` (r4) and `other` (r5) are the two records the dispatcher hands to every check; `other` holds the team
@@ -75,7 +75,7 @@ uint32_t context_object(ContextPointer context, uint32_t index) {
 uint32_t s16_word(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(address))); }
 
 // The common tail of the attempts that serve role 6: with a positive rate, the team timer becomes the role's frame
-// count divided by the rate (passed through sub_0c0e4e9a); the player's byte +41 is then set. The role and the
+// count divided by the rate (passed through player_predicted_ball_heading); the player's byte +41 is then set. The role and the
 // rate are read again each time, as the original does.
 void finish_role_action(uint32_t player, uint32_t team) {
     constexpr uint16_t kRole = 6;
@@ -359,7 +359,7 @@ uint32_t apply_preset_action(uint32_t player, uint32_t other, ContextPointer con
 }
 
 // ai_attempt_code4_action: when the team's byte +24 is 4, sets the player's code +197 to 4 (its old value becomes the kind)
-// and, for a player whose byte +137 is 1 and whose situation code (sub_0c06459a) is non-zero, sets the code +199 to
+// and, for a player whose byte +137 is 1 and whose situation code (ai_situation_code) is non-zero, sets the code +199 to
 // 89 and runs the pipeline in mode 0 (preparing with flag 1); returns 1 when the action resolved to object 520 or 521
 // and the apply step returned 1. With the team byte not 4, a code +197 of 4 is cleared. Returns 0 otherwise.
 int32_t attempt_code4_action(uint32_t player, uint32_t other) {
@@ -410,7 +410,7 @@ int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer
     constexpr uint32_t kCellForDifference = 0x0C062478;  // ai_cell_value_for_difference(player, other, out)
     constexpr uint32_t kAnimationKey = 0x0C0EE6B2;  // player_anim_key_for_action(player, other, word, 0)
     constexpr uint32_t kTargetObject = 0x0C0EE470;  // player_select_target_obj(player, other, word, 0)
-    constexpr uint32_t kCellForPosition = 0x0C062430;  // sub_0c062430(player, other, out)
+    constexpr uint32_t kCellForPosition = 0x0C062430;  // 0C062430(player, other, out)
     constexpr uint32_t kClearController = 0x0C0F5824;  // player_clear_state_flags(controller)
     constexpr uint32_t kStoreRate = 0x0C0DAE38;  // player_set_value_4a4_clear_flag_100(record, rate)
     constexpr uint32_t kPresetRecord = 0x0C12BE14;
@@ -606,7 +606,7 @@ done:
 // with descriptor byte +19 set, without the team's +208/+556 flags, or when the context's +8 record names `other`'s
 // side. Then, unless the state byte excludes it (30 always proceeds; others need a clear +19 byte of the +0 record
 // and, besides 26, neither +18 type 7 nor state 23), it takes the zone pair of the team's cell (the second value
-// goes to the team's +92 word), tries sub_0c06342a for a team in phase 6 (gated by a timer below 5/36 or by
+// goes to the team's +92 word), tries ai_attempt_phase6_action for a team in phase 6 (gated by a timer below 5/36 or by
 // ai_track_side_test, and by the context's side), and otherwise runs the pipeline: an action resolving to an object of
 // type 23 (or 9 with the team's +120 word 1) is applied first with flag 6; if that result byte is above 1, or for
 // other objects, the action is prepared and resolved again and - unless a controlled player's role id matches it -
@@ -750,10 +750,10 @@ int32_t attempt_general_action(uint32_t player, uint32_t other, uint32_t mode, C
     return result;
 }
 
-// ai_attempt_budgeted_action: the action attempt with a pass budget. After sub_0c05ebc8 allows it, a code byte is chosen - 7 when
-// `other` is its team's current player and sub_0c0adf18 accepts, else from the team phase +964 (6: 4 when a match
+// ai_attempt_budgeted_action: the action attempt with a pass budget. After ai_eligibility_test allows it, a code byte is chosen - 7 when
+// `other` is its team's current player and ai_action_list_gate accepts, else from the team phase +964 (6: 4 when a match
 // timer passed 100/9, otherwise 8 or 1 by the player's byte +49; 3: 9; 4: 10; other phases: 8 or 1) - and the action
-// is prepared with it (and, for a controlled player, must pass sub_0c0629b4). Then up to one pass (two when the kind
+// is prepared with it (and, for a controlled player, must pass ai_action_vetoed). Then up to one pass (two when the kind
 // - the player's +197 code, or 0 in mode 1 - is 0) runs the pipeline in `mode`; an action on an object whose byte
 // +24 is 1 is applied with the code, ending the attempt when the result byte is 0 or 1 (the range check of `other`
 // can veto that for a late timer outside `other`'s side). Some states of the player add a pass or, for count 5
@@ -903,7 +903,7 @@ int32_t attempt_budgeted_action(uint32_t player, uint32_t other, uint8_t mode, C
     return result;
 }
 
-// ai_attempt_phase6_action: the phase-6 action of sub_0c05edb6. Up to one pass (two when the player's +197 code - the kind - is
+// ai_attempt_phase6_action: the phase-6 action of ai_attempt_general_action. Up to one pass (two when the player's +197 code - the kind - is
 // 0 or `mode` is 1; one more for the +68/+117/+199 state 43/4/7) runs the pipeline in `mode` (preparing with flag 1)
 // and applies the action with flag 1; returns 1 as soon as the apply step's result byte is 0 or 1, else 0.
 int32_t attempt_phase_action(uint32_t player, uint32_t other, uint32_t mode) {

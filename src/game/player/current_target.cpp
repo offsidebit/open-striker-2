@@ -56,7 +56,7 @@ int32_t keep_current_target(ContextPointer context) {
     return static_cast<int32_t>(gapOwner) > kHeadingLimit ? 1 : 0;
 }
 
-// Stores `candidate` as the AI's target (+0xE0) when there is none (-2) or sub_0c0e41d4 prefers it to the current one.
+// Stores `candidate` as the AI's target (+0xE0) when there is none (-2) or player_pick_pair_best prefers it to the current one.
 void player_set_target_if_free(uint32_t ai, uint32_t candidate) {
     constexpr uint32_t kAiTarget = 0xE0;
     constexpr uint32_t kNoTarget = 0xFFFFFFFE;  // -2

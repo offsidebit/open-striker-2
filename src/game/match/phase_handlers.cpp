@@ -42,7 +42,7 @@ constexpr uint32_t kCountdown = 0x0C2E6530;          // u16 frame counter of the
 constexpr uint32_t kRestartSteps = 0x0C13A0A8;
 
 // Display record (context +0x24) fields.
-constexpr uint32_t kDisplayValue = 168;              // u32 value formatted by sub_0c09311c
+constexpr uint32_t kDisplayValue = 168;              // u32 value formatted by hud_display_apply_clock
 constexpr uint32_t kDisplayPending = 172;            // u8 cleared before the display is refreshed
 constexpr uint32_t kDisplayShown = 173;              // s8, zero while the display still has to be refreshed
 
@@ -240,8 +240,8 @@ void restart_step(ContextPointer context) {
 // match_pair_decision_step @0C0C0432: step 1 of the window at 0C13A0D0, a decision about a player (kind 1 or 2 at +136
 // of the pair record). The bookkeeping looks like card accounting - a player whose kinds add up to 2 is marked at +15
 // of his team-side record and counted in his team - but that reading is not established, so the names stay neutral.
-// Each frame the followed player's pose indices are refreshed and sub_0c0c00d4 gets the kind, the frames since the
-// decision and whether the player's sum would reach 2. The step ends when its timer was already 0, or when sub_0c0655c8
+// Each frame the followed player's pose indices are refreshed and match_decision_draw_sprites gets the kind, the frames since the
+// decision and whether the player's sum would reach 2. The step ends when its timer was already 0, or when ai_role_overlap
 // reports and more than 40 frames have passed: the kind is counted per team code, the match state's +60 set while the
 // decision is younger than 60 frames, and the next phase chosen - 11 directly, or 8 / 7 by where the side record's
 // point lies (player_classify_point bits 2 and 3), switching to 19 when the event timer is at 30. Then the followed

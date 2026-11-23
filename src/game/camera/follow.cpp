@@ -181,7 +181,7 @@ void update_target_pose(ContextPointer context, uint32_t subjectAddress) {
     }
 }
 
-// ball_follower_update: runs the record's update (sub_0c079cb4), then places it at
+// ball_follower_update: runs the record's update (player_ease_motion_offsets), then places it at
 // the ball plus its offset (+0x90/+0x94/+0x98) and half a unit up. While the
 // ball is more than one unit high its height is followed at 0.2 of it (0.12
 // beyond z = -31); otherwise at height 0.

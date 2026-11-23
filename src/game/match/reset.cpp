@@ -72,8 +72,8 @@ void reset_match_vars(uint8_t full) {
 // state 6 all cleared; otherwise +56 from the 0C17B66C entry chosen by
 // match_mode_setting_column2, and +48 and +52 either cleared (while 0C25B77C is
 // set - it was cleared just before, but the original tests it) or taken from
-// the 0C17B620 entry chosen by sub_0c113164 and 300. Then clears the event
-// globals around 0C2E4718, runs sub_0c0765ca and clears 0C2C0244 and the
+// the 0C17B620 entry chosen by match_phase_stat_code and 300. Then clears the event
+// globals around 0C2E4718, runs snd_queues_reset and clears 0C2C0244 and the
 // match state's first two bytes.
 void reset_kickoff_state(ContextPointer context) {
     constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;    // sprite_layer_clear_flags_all_thunk()
@@ -131,7 +131,7 @@ void reset_kickoff_state(ContextPointer context) {
 }
 
 // match_reset_state (0C115660): the full reset back to the start of the game, on the match controller:
-// clears the reset request byte 0C1A0914, runs sub_0c097610 when the match state's word +0x4C is set, stops
+// clears the reset request byte 0C1A0914, runs match_undo_setup when the match state's word +0x4C is set, stops
 // the sound (cue commands 8 and 12 with 127 around the stop-all), re-initialises the match state block,
 // clears the pause flag and sets phase 1, then sub-state 6 (also saved to 0C25B764) with a 1800-frame timer
 // and five halfwords of the state cleared; releases sound channels 11..1, loads sound 507 on channel 10,

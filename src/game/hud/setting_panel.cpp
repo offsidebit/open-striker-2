@@ -13,6 +13,7 @@
 #include "hud/records.h"
 #include "match/match_record.h"
 #include "libc/runtime.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -40,7 +41,6 @@ bool skips_middle_level(int16_t state) { return !(state == 0 || state == 5 || st
 constexpr uint32_t kGetLayerScale = 0x0C122638;      // sprite_layer_get_scale(layer)
 constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;    // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;     // hud_draw_unit_sprite(asset, x, y, z)
-constexpr uint32_t kLayout = 0x0C1A2A98;             // 6 bytes per frame: +4 width - 1, +5 height - 1
 constexpr uint32_t kLayoutEntrySize = 6;
 constexpr uint32_t kFrameIndexMask = 0xBFFF;
 constexpr uint32_t kShowAfter = 8;
@@ -56,7 +56,7 @@ constexpr float kTitleX = 280.0f, kLeftX = 256.0f, kArrowsY = 208.0f, kSwitchX =
 constexpr float kLayoutUnit = 8.0f;
 
 uint32_t layout_entry(uint32_t frame) {
-    return kLayout + kLayoutEntrySize * (static_cast<uint16_t>(frame) & kFrameIndexMask);
+    return kSpriteLayouts + kLayoutEntrySize * (static_cast<uint16_t>(frame) & kFrameIndexMask);
 }
 
 float layer_depth() { return call_game<float>(kGetLayerScale, 0u) * kDepthScale; }
@@ -225,8 +225,8 @@ void draw_setting_panel_frame(ContextPointer context) {
     constexpr uint32_t kFrameCursor = 17883, kFrameFooter = 17880;
     constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;  // hud_draw_bordered_panel (see sprite_frames.cpp)
     constexpr uint32_t kSwitchModeFlags = 0x30, kRowFlags = 0x36, kArrowOnFlag = 0x02, kRowsFlag = 0x40;
-    constexpr uint32_t kRowLayout = kLayout + 8994;  // layout entry of the row (frame 1499)
-    constexpr uint32_t kArrowLeftWidth = kLayout + 8992;  // u8
+    constexpr uint32_t kRowLayout = kSpriteLayouts + 8994;  // layout entry of the row (frame 1499)
+    constexpr uint32_t kArrowLeftWidth = kSpriteLayouts + 8992;  // u8
     constexpr uint32_t kRowsAdjust = 0x0C1A4D6B;  // u8
     constexpr float kMaxAlpha = 0.9f, kFadeDivisor = 64.0f, kCursorDepth = 0x1.b33332p-1f;  // 0.85 (0x3F599999)
     constexpr float kBorder = 0x1.999998p+0f;  // 1.6 (0x3FCCCCCC)

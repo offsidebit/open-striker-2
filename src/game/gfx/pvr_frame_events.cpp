@@ -115,7 +115,7 @@ void ta_place_background_polygon() {
 }
 
 // Starts rendering the first slot whose tile accelerator lists are complete (state 3) when no render is running
-// (0C23A864 clear): first builds the pending translucent dummy object for its parity (sub_0c058f60, when the
+// (0C23A864 clear): first builds the pending translucent dummy object for its parity (ta_build_region_array, when the
 // parity's bit is set in 0C23A81C, which it then clears), marks the slot rendering (4), resets the core if
 // asked to (0C23A660 bit 4), programs the region/parameter bases, the frame buffer start (unless held), the
 // background plane, clipping, stride and write control from their shadows, the SPG control in fixed-base mode,

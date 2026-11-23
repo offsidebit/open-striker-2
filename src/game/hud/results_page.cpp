@@ -43,14 +43,14 @@ void draw_moving_cells(uint32_t page, int32_t first, int32_t last) {
 //   360, 728, 1096  the slide starts: 129 frames (+152) from offset 0 (+156).
 // Then, on every frame, the slide count goes down by one; while it is
 // positive the layer is placed at (0, offset) with the offset cut to 16 bits, and the offset goes down by one; once
-// it has run out the layer's offset is cleared (sub_0c122e2a, a tail call). The layer's words are set to
+// it has run out the layer's offset is cleared (0C122E2A, a tail call). The layer's words are set to
 // (0, 4, 10, 7) first.
 void draw_results_page(uint32_t page, int32_t frame) {
     constexpr uint32_t kSetLayerWords = 0x0C122E6A;   // sprite_layer_set_words(layer, a, b, c; d on the stack)
     constexpr uint32_t kSpriteAlloc = 0x0C122798;     // sprite_layer_alloc(layer, x, y, frame)
     constexpr uint32_t kSpriteFree = 0x0C12287C;      // sprite_layer_free_at_position(layer, x, y, frame)
     constexpr uint32_t kSetLayerOffset = 0x0C122DDE;  // sprite_layer_set_offset(layer, x, y)
-    constexpr uint32_t kClearLayerOffset = 0x0C122E2A;   // sub_0c122e2a(layer): offset back to (0, 0)
+    constexpr uint32_t kClearLayerOffset = 0x0C122E2A;   // 0C122E2A(layer): offset back to (0, 0)
     constexpr uint32_t kPageSlideFrames = 152;   // u32
     constexpr uint32_t kPageSlideOffset = 156;   // float
     constexpr uint32_t kSlideLength = 129;

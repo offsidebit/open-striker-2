@@ -5,6 +5,7 @@
 // beyond what the code shows; offsets are written out.
 #include "abi.h"
 #include "guest.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
@@ -38,10 +39,7 @@ constexpr uint32_t kProfileSlot = 964;        // byte
 
 constexpr uint32_t kEntryByte16 = 16, kEntryKind = 24, kEntryWord136 = 136;
 
-int32_t heading_gap(uint32_t a, uint32_t b) {
-    const int32_t difference = static_cast<int16_t>(a - b);
-    return static_cast<uint16_t>(difference >= 0 ? difference : -difference);
-}
+using math::heading_gap;
 
 uint8_t entry_kind(uint32_t player) { return load<uint8_t>(load<uint32_t>(player + kPlayerEntry) + kEntryKind); }
 

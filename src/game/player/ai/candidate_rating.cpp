@@ -6,6 +6,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
@@ -39,10 +40,7 @@ constexpr uint32_t kLerpFrac16 = 0x0C10A02A;    // math_lerp_frac16(angle, a, b)
 constexpr float kTinySquare = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
 constexpr float kNegativeZero = -0.0f;          // (0x80000000) added to both deltas, as the original does
 
-int32_t heading_gap(uint32_t a, uint32_t b) {
-    const int32_t difference = static_cast<int16_t>(a - b);
-    return static_cast<uint16_t>(difference >= 0 ? difference : -difference);
-}
+using math::heading_gap;
 
 }  // namespace
 

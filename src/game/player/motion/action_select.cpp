@@ -57,14 +57,14 @@ void take_latch(uint32_t record, uint8_t bit, uint8_t action) {
 // table (the word behind `source` +4) for it. Types 2 and 3 select 32 and 33. Otherwise the actions 89, 22, 21 and 20
 // are kept; the latched actions 9 and 77 are handed to a record of kind 3 / 5 when the owner's flags or check allow
 // and the record's animation is of class 8 or 10, or when the record's flags +0x7F/+0x80 allow; in the second case a
-// record that finds neither latch free gets 8 (and the latch word is cleared); everything else asks sub_0c0ee1e4. Rows
+// record that finds neither latch free gets 8 (and the latch word is cleared); everything else asks player_default_action. Rows
 // are 60 bytes: actions 5, 7, 8 use row 1, 9 row 2, 77 row 3, 33 row 4, 32 row 5, 89/22/21 row
 // 6, 20 row 7, all others row 0.
 uint32_t choose_action_row(uint32_t record, uint32_t owner, uint32_t source, uint32_t type, ContextPointer context) {
     constexpr int32_t kNoAnim = -1;
-    constexpr uint32_t kSourceTable = 4;   // word in `source`: pointer to the action table pointer
+    constexpr uint32_t kSourceTable = 4;  // word in `source`: pointer to the action table pointer
     constexpr uint32_t kRowBytes = 60;
-    constexpr uint32_t kSavedBytes = 20;   // four saved registers and the return address
+    constexpr uint32_t kSavedBytes = 20;  // four saved registers and the return address
 
     const int32_t anim = static_cast<int32_t>(load<uint32_t>(record + kAnimId));
     const uint32_t descriptor =
@@ -155,23 +155,23 @@ int32_t player_default_action(uint32_t player, ContextPointer context) {
     constexpr uint32_t kSavedBytes = 40;  // two registers, fr13, fr14, pr and 20 bytes of locals
     constexpr uint32_t kLocalTrackPoint = 12;  // two floats: x, z
     constexpr int32_t kActionPlain = 2;
-    constexpr uint32_t kPlayerOwner = 3328;     // pointer: the player's AI state record
+    constexpr uint32_t kPlayerOwner = 3328;  // pointer: the player's AI state record
     constexpr uint32_t kPlayerTeamPosition = 13;  // s8: index within the team, 0 for its first player
     constexpr uint32_t kOwnerTrackedDistance = 148, kOwnerPrevTrackedDistance = 152;  // floats
-    constexpr uint32_t kOwnerTrackedHeading = 132;    // s16
-    constexpr uint32_t kOwnerPairValue = 172;      // word
+    constexpr uint32_t kOwnerTrackedHeading = 132;  // s16
+    constexpr uint32_t kOwnerPairValue = 172;  // word
     constexpr uint32_t kOwnerTargetHeading = 540;  // s16
     constexpr uint32_t kOwnerTargetDistance = 544;  // float
-    constexpr uint32_t kOwnerAction = 628;         // pointer: the current action record (code +0, kind u8 +17)
-    constexpr uint32_t kOwnerMoveState = 964;      // u8
-    constexpr uint32_t kWorldReference = 14488;    // pointer: reference record (s16 angle +6, x +8, z +16, +20)
-    constexpr uint32_t kWorldFlag = 14680;         // s8
+    constexpr uint32_t kOwnerAction = 628;  // pointer: the current action record (code +0, kind u8 +17)
+    constexpr uint32_t kOwnerMoveState = 964;  // u8
+    constexpr uint32_t kWorldReference = 14488;  // pointer: reference record (s16 angle +6, x +8, z +16, +20)
+    constexpr uint32_t kWorldFlag = 14680;  // s8
     constexpr uint32_t kStateFlagWord = 152, kStateFlagByte = 156;
     constexpr int32_t kTrackAhead = 30;
     constexpr uint16_t kQuarterTurn = 16383, kWideGap = 28671;
     constexpr int8_t kField78Marked = 9;
     const float kCoincidentSquared = float_from_bits(0x33D6BF94);  // 1e-7
-    constexpr float kReferenceHigh = 0x1.638e36p+3f;              // 11.1111097 (0x4131C71B)
+    constexpr float kReferenceHigh = 0x1.638e36p+3f;  // 11.1111097 (0x4131C71B)
 
     const GuestFrame frame(kSavedBytes);
     const MatchContext ctx(context);

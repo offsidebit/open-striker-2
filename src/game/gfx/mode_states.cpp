@@ -74,10 +74,10 @@ void mode_substate_announce(ContextPointer context) {
     constexpr uint32_t kGetEngineWord = 0x0C1230DA, kSetEngineWord = 0x0C1230E0;
     constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;                   // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kSlideOut = 0x0C0EC190,
-                       kSlideIn = 0x0C0EC144;    // sprite_layers_set_pos_negated(n) / sub_0c0ec144(n)
+                       kSlideIn = 0x0C0EC144;  // sprite_layers_set_pos_negated(n) / sprite_layers_set_pos_offset(n)
     constexpr uint32_t kHudReset = 0x0C10874E,
-                       kHudUpdate = 0x0C108774;  // hud_reset_slot_4_alias() / sub_0c108774(record)
-    constexpr uint32_t kPlayVoice = 0x0C116052;                          // snd_play_se_command_3(id)
+                       kHudUpdate = 0x0C108774;  // hud_reset_slot_4_alias() / hud_competition_screen_frame(record)
+    constexpr uint32_t kPlayVoice = 0x0C116052;  // snd_play_se_command_3(id)
     constexpr uint32_t kHighlight = 0x0C2855CC;
     constexpr int32_t kReloadAt = 10, kSlideThreshold = 8;
     constexpr int32_t kEngineWordWhileLoading = -2;
@@ -87,7 +87,7 @@ void mode_substate_announce(ContextPointer context) {
     constexpr uint32_t kVoiceBase = 110, kVoiceCount = 5;
     constexpr int32_t kWaitFrames = 300;
     {
-        GuestFrame frame(12);   // saved register, pr and the saved engine word
+        GuestFrame frame(12);  // saved register, pr and the saved engine word
         call_game(kSetSlotPosition, 2, 0, 0);
         call_game(kSetSlotPosition, 3, 0, 0);
         call_game(kTeamStats);
@@ -133,13 +133,13 @@ void mode_substate_announce(ContextPointer context) {
 // than 1, also runs the fade stub and the team flag check. When the timer runs out: clears the digit row, waits 45
 // frames and advances.
 void mode_substate_digit_row(ContextPointer context) {
-    constexpr uint32_t kCameraReset = 0x0C08E836;   // camera_reset_defaults()
-    constexpr uint32_t kQueryFlag = 0x0C116BB0;     // match_scene_step_hook_noop(&flag): an empty stub
-    constexpr uint32_t kDigitRow = 0x0C10931C;      // hud_draw_state_row(record, value)
-    constexpr uint32_t kTeamFlags = 0x0C1086EE;     // hud_meter_select_step(record)
+    constexpr uint32_t kCameraReset = 0x0C08E836;  // camera_reset_defaults()
+    constexpr uint32_t kQueryFlag = 0x0C116BB0;  // match_scene_step_hook_noop(&flag): an empty stub
+    constexpr uint32_t kDigitRow = 0x0C10931C;  // hud_draw_state_row(record, value)
+    constexpr uint32_t kTeamFlags = 0x0C1086EE;  // hud_meter_select_step(record)
     constexpr uint32_t kDigitValue = 0x0C2CB0E8;
     constexpr int32_t kFlagSkip = 1, kWaitFrames = 45;
-    GuestFrame frame(12);   // saved register, pr and the flag
+    GuestFrame frame(12);  // saved register, pr and the flag
     const uint32_t flag = frame[0];
     store<uint32_t>(flag, 0);
     call_game(kCameraReset);
@@ -162,23 +162,23 @@ void mode_substate_digit_row(ContextPointer context) {
 void mode_substate_player_list(ContextPointer context) {
     constexpr uint32_t kListRecordPointer = 0x0C2E48E0;
     constexpr uint32_t kDrawList = 0x0C107CEC, kDrawBanner = 0x0C1085D4, kUpdateList = 0x0C107F22;
-    constexpr uint32_t kPlaySound = 0x0C11603E, kSoundCue = 0x0C115F88;   // snd_play_se_command_2(id), snd_cue_cmd_12(v)
+    constexpr uint32_t kPlaySound = 0x0C11603E, kSoundCue = 0x0C115F88;  // snd_play_se_command_2(id), snd_cue_cmd_12(v)
     constexpr uint32_t kInitMatchState = 0x0C0ABC8A, kTeamEventBegin = 0x0C0ABD80;
-    constexpr uint32_t kClearSpriteFlag = 0x0C122C3C;                     // sprite_layer_clear_flag0_all(layer)
+    constexpr uint32_t kClearSpriteFlag = 0x0C122C3C;  // sprite_layer_clear_flag0_all(layer)
     constexpr uint32_t kAssetGroupScan = 0x0C0EC45C;
     constexpr uint32_t kReleaseChannel = 0x0C124834, kAssignChannel = 0x0C1246BC;
     constexpr uint32_t kSetPhase = 0x0C0A4A48, kPlayTrack = 0x0C115FE4;
     constexpr uint32_t kGlobalWord = 0x0C29DD20, kGlobalByte = 0x0C29DD24, kStatsBytes = 0x0C2DB4A0;
     constexpr uint32_t kGlobalHalf = 0x0C2D82B0;
     constexpr uint32_t kSetupShown = 10;
-    constexpr uint32_t kPendingBit = 2, kEnabledBits = 0x705, kTeamShift = 4;   // 16 bits a team
+    constexpr uint32_t kPendingBit = 2, kEnabledBits = 0x705, kTeamShift = 4;  // 16 bits a team
     constexpr uint32_t kJingle = 290, kCueValue = 127, kSpriteLayer = 4, kAssetGroup = 26, kAssetEntry = 25;
     constexpr int32_t kChannels = 11;
-    constexpr uint32_t kAssignA[] = {512, 9, 32}, kAssignB[] = {480, 11, 4};   // snd_channel_load_sound arguments
+    constexpr uint32_t kAssignA[] = {512, 9, 32}, kAssignB[] = {480, 11, 4};  // snd_channel_load_sound arguments
     constexpr uint32_t kPhase = 10, kTrack = 28;
     constexpr int32_t kWaitWithFlag = 75, kWaitWithoutFlag = 45;
     {
-        GuestFrame frame(12);   // two saved registers and pr
+        GuestFrame frame(12);  // two saved registers and pr
         const int32_t shown = load<int8_t>(ModeContext(context).setup() + kSetupShown);
         call_game(kDrawList, load<uint32_t>(kListRecordPointer));
         call_game(kDrawBanner);
@@ -218,12 +218,12 @@ void mode_substate_player_list(ContextPointer context) {
 // Returns `state` (the original leaves it in the result register).
 uint32_t mode_set_entry_state(ContextPointer context, uint32_t entry, uint32_t state) {
     constexpr uint32_t kHookBefore = 0x0C116BCC,
-                       kHookAfter = 0x0C116BC0;   // mode_entry_state_before_hook_noop / _0c116bc0
+                       kHookAfter = 0x0C116BC0;  // mode_entry_state_before_hook_noop / _0c116bc0
     constexpr uint32_t kEntries = 36, kEntryBytes = 36, kEntryState = 9, kEntryWord = 32;
     constexpr uint32_t kStateWatched = 18;
     const auto entry_address = [&] { return ModeContext(context).setup() + kEntries + (entry & 0xFF) * kEntryBytes; };
     {
-        GuestFrame frame(16);   // three saved registers and pr
+        GuestFrame frame(16);  // three saved registers and pr
         call_game(kHookBefore, state, entry);
         const bool watched = (state & 0xFF) == kStateWatched && load<uint32_t>(entry_address() + kEntryWord) != 0;
         call_game(kHookAfter, state, entry, static_cast<uint32_t>(watched));
@@ -239,15 +239,15 @@ void mode_reset_to_phase_0(ContextPointer context) {
     constexpr uint32_t kGetEngineWord = 0x0C1230DA, kSetEngineWord = 0x0C1230E0;
     constexpr int32_t kEngineWordWhileLoading = -2;
     constexpr uint32_t kAssetGroup = 13;
-    constexpr uint32_t kSetPair = 0x0C027E40, kPairValue = 8;   // gfx_set_pair(a, b)
+    constexpr uint32_t kSetPair = 0x0C027E40, kPairValue = 8;  // gfx_set_pair(a, b)
     constexpr uint32_t kHookA = 0x0C116BB4, kHookB = 0x0C116BBC;
     constexpr uint32_t kStatsFlag = 0x0C2DB4B5;
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;          // sprite_layer_clear_flags_all_thunk()
-    constexpr uint32_t kSetPhase = 0x0C0A4A48;                  // match_set_phase(phase), on the context
+    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;  // sprite_layer_clear_flags_all_thunk()
+    constexpr uint32_t kSetPhase = 0x0C0A4A48;  // match_set_phase(phase), on the context
     // The original switches on a constant 1 here; its case 0 is kept for the record.
     constexpr int32_t kVariant = 1;
     {
-        GuestFrame frame(12);   // saved register, pr and the saved engine word
+        GuestFrame frame(12);  // saved register, pr and the saved engine word
         store<uint32_t>(frame[0], call_game<uint32_t>(kGetEngineWord));
         call_game(kSetEngineWord, kEngineWordWhileLoading);
         call_game(kAssetSlotUpdate, kAssetGroup);
@@ -267,7 +267,7 @@ void mode_reset_to_phase_0(ContextPointer context) {
 
 // Jump stubs of the menu scene's sub-state table (0C1351C8, entries 8 and 10) into the screen handlers.
 void jump_to_options_screen() {
-    constexpr uint32_t kOptionsScreen = 0x0C11050E;       // options menu frame (menu_options_step, 5 rows)
+    constexpr uint32_t kOptionsScreen = 0x0C11050E;  // options menu frame (menu_options_step, 5 rows)
     tail_call_game(kOptionsScreen);
 }
 void jump_to_sound_options_screen() {

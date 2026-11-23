@@ -17,9 +17,9 @@ namespace vs2::game::player {
 //  * else 52.614 - (30 - |x|) * 3 / 28.
 // Then the record's flag +0x5C is set to 1, after an action unless the AI's +0x15 is set. A "special" player has the
 // object class byte +0x10 13 or 15, or kind 50 or 54. When the AI's +0x17 is 1 or the team's +0x78 is zero, a special
-// player runs sub_0c0f5f84 (a non-zero result returns without the flag), any other sub_0c0f5cba. Otherwise a special
+// player runs shot_apply_post_aim (a non-zero result returns without the flag), any other shot_adjust_aim. Otherwise a special
 // player copies the event's +0x58 to +0x24 and clears the flag instead unless the event's +0x150 is set, any other
-// runs sub_0c0f5a9c.
+// runs shot_choose_aim.
 void ai_record_set_depth(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 12;  // r13, pr and a slot
     constexpr uint32_t kRoutineA = 0x0C0F5F84;  // shot_apply_post_aim(record, player) -> zero to set the flag

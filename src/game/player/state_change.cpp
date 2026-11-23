@@ -49,7 +49,7 @@ constexpr uint32_t kPlayerFlags = 24;       // word: bits 0, 2, 8 and 10 handled
 constexpr uint32_t kPlayerHeading = 44;     // word
 constexpr uint32_t kPlayerState = 68;       // s16: the state code
 constexpr uint32_t kPlayerScaleA = 1172, kPlayerScaleB = 1176;   // floats reset to 1
-constexpr uint32_t kPlayerEvaluation = 1192;                     // float: result of sub_0c0e25f4
+constexpr uint32_t kPlayerEvaluation = 1192;                     // float: result of ai_action_weight
 constexpr uint32_t kAiHeading = 96;         // s16 in the AI record
 constexpr uint32_t kAiFlag = 118;           // byte in the AI record
 

@@ -11,37 +11,37 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(owner) -> s8
-constexpr uint32_t kField78Active = 0x0C0E52C2;    // player_get_field78_active(owner) -> s8
-constexpr uint32_t kTraitSet = 0x0C0BD338;         // player_object_trait_set(player) -> 1 when set
-constexpr uint32_t kCanAct = 0x0C0BD282;           // player_can_act(player) -> 1 when it may act
-constexpr uint32_t kPairCheckB = 0x0C0E3D12;       // player_pair_check_lerp_and_intersection(player, opponent) -> 1
-constexpr uint32_t kPairCheckA = 0x0C0E3968;       // player_pair_check_polar_and_intersection(player, opponent) -> 1
-constexpr uint32_t kLerpFraction = 0x0C10A02A;     // math_lerp_frac16(fraction, from, to) -> float
+constexpr uint32_t kField78Active = 0x0C0E52C2;  // player_get_field78_active(owner) -> s8
+constexpr uint32_t kTraitSet = 0x0C0BD338;  // player_object_trait_set(player) -> 1 when set
+constexpr uint32_t kCanAct = 0x0C0BD282;  // player_can_act(player) -> 1 when it may act
+constexpr uint32_t kPairCheckB = 0x0C0E3D12;  // player_pair_check_lerp_and_intersection(player, opponent) -> 1
+constexpr uint32_t kPairCheckA = 0x0C0E3968;  // player_pair_check_polar_and_intersection(player, opponent) -> 1
+constexpr uint32_t kLerpFraction = 0x0C10A02A;  // math_lerp_frac16(fraction, from, to) -> float
 
 // Fields of the player.
-constexpr uint32_t kPlayerSlot = 12;           // s8
-constexpr uint32_t kPlayerTeamPosition = 13;   // s8: index within the team, 0 for its first player
-constexpr uint32_t kPlayerTeam = 14;           // s8: index into MatchContext::team
-constexpr uint32_t kPlayerOtherTeam = 15;      // s8
-constexpr uint32_t kPlayerHeading = 44;        // word, compared as a halfword
-constexpr uint32_t kPlayerActionIndex = 68;    // s16: index into MatchContext::object_array
-constexpr uint32_t kPlayerFlags83 = 83;        // u8; bit 0x80 forces mode 1
+constexpr uint32_t kPlayerSlot = 12;  // s8
+constexpr uint32_t kPlayerTeamPosition = 13;  // s8: index within the team, 0 for its first player
+constexpr uint32_t kPlayerTeam = 14;  // s8: index into MatchContext::team
+constexpr uint32_t kPlayerOtherTeam = 15;  // s8
+constexpr uint32_t kPlayerHeading = 44;  // word, compared as a halfword
+constexpr uint32_t kPlayerActionIndex = 68;  // s16: index into MatchContext::object_array
+constexpr uint32_t kPlayerFlags83 = 83;  // u8; bit 0x80 forces mode 1
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
-constexpr uint32_t kPlayerOwner = 3328;        // pointer: the player's AI record
+constexpr uint32_t kPlayerOwner = 3328;  // pointer: the player's AI record
 
 // Fields of the AI record.
-constexpr uint32_t kOwnerLatch208 = 208;       // s8
-constexpr uint32_t kOwnerMode = 228;           // s8: the mode byte this routine chooses
-constexpr uint32_t kOwnerUseOwnPoints = 236;   // u8
+constexpr uint32_t kOwnerLatch208 = 208;  // s8
+constexpr uint32_t kOwnerMode = 228;  // s8: the mode byte this routine chooses
+constexpr uint32_t kOwnerUseOwnPoints = 236;  // u8
 constexpr uint32_t kOwnerValue248 = 248, kOwnerValue252 = 252;  // floats
 constexpr uint32_t kOwnerTargetDistance = 544;  // float
 
 // Fields of a team record.
-constexpr uint32_t kTeamFlag192 = 192;         // s8
-constexpr uint32_t kTeamActiveSlot = 776;      // word
-constexpr uint32_t kTeamSlot816 = 816;         // word: a player slot
+constexpr uint32_t kTeamFlag192 = 192;  // s8
+constexpr uint32_t kTeamActiveSlot = 776;  // word
+constexpr uint32_t kTeamSlot816 = 816;  // word: a player slot
 
-constexpr uint32_t kMatchStateSide = 52;       // word of the match state record: a team index
+constexpr uint32_t kMatchStateSide = 52;  // word of the match state record: a team index
 
 }  // namespace
 

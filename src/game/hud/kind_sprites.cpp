@@ -5,12 +5,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;   // hud_draw_sprite_scaled(sprite, x, y, scale, value)
-constexpr uint32_t kLayout = 0x0C1A2A98;             // 6 bytes per sprite frame, +4 the width
 constexpr uint32_t kLayoutBytes = 6, kLayoutWidth = 4;
 constexpr uint32_t kFrameMask = 0xBFFF;              // bit 14 of a sprite id is not part of its frame number
 constexpr uint32_t kFrameBytes = 36;                 // r11..r13, fr12..fr15, pr and the saved y
@@ -25,7 +25,8 @@ public:
     explicit RightAlignedRow(float y) : y_(y) {}
 
     void draw(uint32_t sprite, float value) {
-        const uint32_t width = load<uint8_t>(kLayout + kLayoutBytes * ((sprite & 0xFFFF) & kFrameMask) + kLayoutWidth);
+        const uint32_t width =
+            load<uint8_t>(kSpriteLayouts + kLayoutBytes * ((sprite & 0xFFFF) & kFrameMask) + kLayoutWidth);
         g_cpu.fpul = width;
         x_ = x_ - static_cast<float>(static_cast<int32_t>(width)) * kUnit;
         call_game(kDrawSpriteScaled, sprite, x_, y_, kScale, value);

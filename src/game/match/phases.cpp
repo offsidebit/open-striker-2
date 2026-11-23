@@ -88,7 +88,7 @@ void intro_countdown(ContextPointer context) {
 
 // match_kickoff_start_play: kick-off phase. Both teams take their eligibility step;
 // when the phase timer runs out every player is reset to its default
-// (sub_0c06a990 then player_reset_to_default, on the player's linked record
+// (ai_refresh_from_entry then player_reset_to_default, on the player's linked record
 // +0x274), the kick-off cue 87 plays unless both sides have scored and the
 // state's +0x12 word is set, the match moves to phase 2, the camera record
 // (+0x1C) is reset, both teams take their start step, the HUD is refreshed
@@ -148,7 +148,7 @@ void kickoff_start_play(ContextPointer context) {
 // while fading in (more than 240 frames left) or out (fewer than 60), draws
 // the title sprite 17856 with alpha = frames from the fade end / 60. When
 // the timer runs out the scene advances: its index is saved to 0C25B764,
-// incremented, and sub_0c0a85f0 runs (a tail call).
+// incremented, and asset_release_scene_handles runs (a tail call).
 void attract_title_step(ContextPointer context) {
     constexpr uint32_t kScreenFadeReset = 0x0C08F618;   // screen_fade_reset()
     constexpr uint32_t kCamera = 0x0C361F3C;

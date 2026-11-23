@@ -2,7 +2,7 @@
 // indices are moved to the matching entry of a table of preset action words: 35..41 to the words of objects
 // 370..376 (any other index, 33 included, to the word of object 369), and 383..386 to the words of objects 388..391
 // (any other index, 382 included, to the word of object 387). The whole 16-bit word is replaced - index, mode and
-// side - by a plain copy. Called from sub_0c0616ae: the low family when the record it examines has kind 23 (byte
+// side - by a plain copy. Called from ai_pipeline_resolve_action_word: the low family when the record it examines has kind 23 (byte
 // +17), the high family when that record's first word lies in 382..386.
 #include "abi.h"
 #include "guest.h"
@@ -12,7 +12,7 @@ namespace vs2::game::player {
 namespace {
 
 // Preset action words: the first is the fallback, entry k the replacement for the k-th index of the family.
-constexpr uint32_t kLowPresets = 0x0C12BAB2;   // objects 369 (fallback), 370..376
+constexpr uint32_t kLowPresets = 0x0C12BAB2;  // objects 369 (fallback), 370..376
 constexpr uint32_t kHighPresets = 0x0C12BAC4;  // objects 387 (fallback), 388..391
 
 constexpr uint32_t kLowFirst = 35, kLowLast = 41;

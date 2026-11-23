@@ -9,7 +9,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kHomePoint = 0x0C0CA338;         // sub_0c0ca338(team, &x, &z): the team's reference point
+constexpr uint32_t kHomePoint = 0x0C0CA338;         // 0C0CA338(team, &x, &z): the team's reference point
 constexpr uint32_t kActionCode = 0x0C113202;  // player_mode_allowed_bits(code): non-zero when the match code holds
 constexpr uint32_t kPhaseGlobal = 0x0C25B77C;  // word: tested for non-zero before the reference-point check
 

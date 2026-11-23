@@ -96,7 +96,7 @@ constexpr uint32_t kFigureAScale = 5, kNoFigureAScore = 1000;
 constexpr uint32_t kFrameBytes = 112;   // r8..r13, fr12..fr15, pr and 68 bytes of locals
 
 // Picking the reward: the first four rows are averaged into row 4 for the meter, then row 4 is cleared again.
-constexpr uint32_t kClearTeamStatsRow = 0x0C0E8930;   // sub_0c0e8930(row): zeroes that 80-byte row
+constexpr uint32_t kClearTeamStatsRow = 0x0C0E8930;   // 0C0E8930(row): zeroes that 80-byte row
 constexpr int32_t kRowsBeforeReward = 4;
 constexpr uint32_t kAverageRow = 4;
 constexpr int32_t kAveragedRows = 4;

@@ -6,6 +6,7 @@
 #include "player/player.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -14,14 +15,6 @@ constexpr uint32_t kStepMotion = 0x0C0C97B6;      // player_step_motion(ai, &x, 
 constexpr uint32_t kFindNearest = 0x0C0E1B1A;     // team_find_nearest_excl1(team, excluded, mode, x, z)
 constexpr uint32_t kCollisionRadii = 0x0C06553A;  // player_get_collision_radii(player, &a, &b) -> 1 when in range
 constexpr uint32_t kPlayerPosX = 0x470, kPlayerPosZ = 0x478;  // floats in a player record: position
-
-// Length of (dx, dz), taken as 0 when the squared length is below the game's epsilon.
-float length_or_zero(float dx, float dz) {
-    const float epsilon = float_from_bits(0x33D6BF94);
-    float squared = dz * dz;
-    squared = dx * dx + squared;
-    return epsilon > squared ? 0.0f : std::sqrt(squared);
-}
 
 }  // namespace
 
@@ -39,13 +32,14 @@ int32_t player_distance_to_target(uint32_t /*unused*/, uint32_t player, ContextP
     call_game<void>(kStepMotion, ai, frame[0], frame[4]);
     const float x = load<float>(frame[0]);
     const float z = load<float>(frame[4]);
-    const float own = length_or_zero(load<float>(player + kPlayerPosX) - x, load<float>(player + kPlayerPosZ) - z);
-    const float anchor = length_or_zero(x - load<float>(ai + kAnchorX), z - load<float>(ai + kAnchorZ));
+    const float own = planar_distance(load<float>(player + kPlayerPosX) - x, load<float>(player + kPlayerPosZ) - z);
+    const float anchor = planar_distance(x - load<float>(ai + kAnchorX), z - load<float>(ai + kAnchorZ));
     if (kFarSum > own + anchor) return 0;
     const int32_t nearest = call_game<int32_t>(kFindNearest, static_cast<int32_t>(load<int8_t>(player + kRecordTeam)),
                                                static_cast<int32_t>(load<int8_t>(player + kRecordNumber)), 1u, x, z);
     const uint32_t member = ctx.player(nearest);
-    const float distance = length_or_zero(load<float>(member + kPlayerPosX) - x, load<float>(member + kPlayerPosZ) - z);
+    const float distance =
+        planar_distance(load<float>(member + kPlayerPosX) - x, load<float>(member + kPlayerPosZ) - z);
     return kNearMember > distance ? 0 : 1;
 }
 

@@ -9,7 +9,7 @@ namespace vs2::game::gfx {
 namespace {
 
 constexpr uint32_t kSlotRoleByte = 0x0C0952CC;     // player_slot_role_byte(slot) -> signed role byte
-constexpr uint32_t kSpecialClip = 0x0C0FEFCA;      // sub_0c0fefca(team record, style, 0) -> clip index
+constexpr uint32_t kSpecialClip = 0x0C0FEFCA;      // 0C0FEFCA(team record, style, 0) -> clip index
 
 constexpr uint32_t kRoleClipTables = 0x0C1651BC;   // word per role: base of its 14-byte clip rows
 constexpr uint32_t kClipRowBytes = 14, kClipAnimByte = 11;

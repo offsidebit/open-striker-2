@@ -1,7 +1,7 @@
 // One line of the results grid: 37 numbered entries in blocks of eight lines on sprite layer 5. A shown entry
 // gets its number (two digit sprites), a sprite chosen through the caller's table by the entry's kind byte and a
 // sprite listed per kind, all placed with the flag 0x8000; an entry not shown gets three placeholder sprites in
-// place of its tens digit and the plainer placement of sub_0c12287c.
+// place of its tens digit and the plainer placement of sprite_layer_free_at_position.
 #include <cstdint>
 
 #include "abi.h"
@@ -16,7 +16,7 @@ namespace vs2::game::hud {
 // digit at x 5 (only for numbers from 10), the units digit at x 7, the kind's sprite through `table` at x 9 and the
 // kind's listed sprite at x 11, each placed by sprite_layer_alloc_flags with the flag pushed as its fifth argument
 // (the pushes after the tens digit stay on the stack until the end). Otherwise: placeholders 20907, 20905 and 20903
-// at x 5, then the units digit, the listed sprite and the kind's sprite, through sub_0c12287c.
+// at x 5, then the units digit, the listed sprite and the kind's sprite, through sprite_layer_free_at_position.
 void draw_results_cell(uint32_t table, int32_t index, uint32_t shown, uint32_t block) {
     constexpr uint32_t kAllocFlags = 0x0C122756;     // sprite_layer_alloc_flags(layer, x, y, frame, [stack] flags)
     constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)

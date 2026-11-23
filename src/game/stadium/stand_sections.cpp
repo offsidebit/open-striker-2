@@ -155,7 +155,7 @@ void draw_section_models(uint32_t table, uint32_t count, bool allowAlways) {
 // each, the layers are tested (when re-tested) and then the models of the layers in view are drawn, plus the
 // section's model of the stadium mode's row (0C17198C, 16 per mode) when layer 0 is in view. In camera modes 2 and 3
 // (the camera record's byte +176) only layers 0 and 1 are used and layer 2 is cleared when re-tested. Then extra
-// models for sections 1, 6, 9, 14 of layer 1 (and of layer 2, outside camera modes 2 and 3), sub_0c0fb700 when
+// models for sections 1, 6, 9, 14 of layer 1 (and of layer 2, outside camera modes 2 and 3), stadium_board_draw_timer_numbers when
 // section 7 or 8 of layer 1 or 2 is in view, and the 20 models of the table at 0C1719EC.
 void draw_stand_sections(ContextPointer context, uint32_t object) {
     constexpr int32_t kHeadingOffset = 51200;

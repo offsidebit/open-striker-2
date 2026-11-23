@@ -18,7 +18,7 @@ constexpr uint32_t kStateKind = 0x08;                // match state: s16 match m
 constexpr uint32_t kStateStep = 0x14;                // match state: s16
 constexpr uint32_t kStateWord28 = 0x1C;              // match state: s32
 constexpr uint32_t kStateTimer = 0x20;               // match state: s32
-constexpr uint32_t kStateWord84 = 84;                // match state: s32, 1 asks for sub_0c0bd6d4 once
+constexpr uint32_t kStateWord84 = 84;                // match state: s32, 1 asks for match_switch_sides once
 
 // Controller fields.
 constexpr uint32_t kContextMatchRecord = 0x0C;
@@ -150,11 +150,11 @@ void result_jingle_step(ContextPointer context) {
     count_step_on(context);
 }
 
-// match_result_table_step: step 1. Runs sub_0c0bd6d4 once when the state's word +84 or the word at 0C25B780 is 1
+// match_result_table_step: step 1. Runs match_switch_sides once when the state's word +84 or the word at 0C25B780 is 1
 // (clearing +84), shows the display (code 2) unless it is already shown, clears the four state bytes, resets the power
 // gauge, clears flag 0 of the sprite layers, places the scaled panels and sprite 19389 at (26, 47) on layer 0; outside
 // match mode 6 draws the team statistics panel of the bytes at 0C2E674C..0C2E674E at (62, 10); draws the table
-// corners (1), starts the state clip of the 22 players, runs replay_prepare_goal_replays and sub_0c0d2ab8 on the motion
+// corners (1), starts the state clip of the 22 players, runs replay_prepare_goal_replays and player_init_goal_replay_slot on the motion
 // record, sets the step timer to 65 and goes straight on to the next step.
 void result_table_step(ContextPointer context) {
     constexpr uint32_t kOnceRoutine = 0x0C0BD6D4;  // match_switch_sides()

@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -32,13 +33,6 @@ constexpr uint32_t kExcludedActionA = kActionTable + 2112, kExcludedActionB = kA
 // Player record.
 constexpr uint32_t kSlot = 12, kTeamIndex = 14;  // s8
 constexpr uint32_t kPositionX = 1136, kPositionZ = 1144;
-
-// The game's distance: below the epsilon the square root is skipped.
-float planar_distance(float dx, float dz) {
-    const float kEpsilon = float_from_bits(0x33D6BF94);  // 1e-7
-    const float sumSquares = dx * dx + dz * dz;
-    return kEpsilon > sumSquares ? 0.0f : std::sqrt(sumSquares);
-}
 
 }  // namespace
 

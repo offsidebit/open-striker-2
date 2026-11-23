@@ -1,5 +1,5 @@
 // One step of the pair separation: the excluded pair is pushed apart part by part, every other overlapping pair
-// point to point, and then the step continues with sub_0c07bb6a.
+// point to point, and then the step continues with 0C07BB6A.
 #include <cstdint>
 
 #include "abi.h"
@@ -10,7 +10,7 @@ namespace {
 
 constexpr uint32_t kPushApartPartMidpoints = 0x0C07B3CC;  // ai_pair_push_apart_midpoints(pairs)
 constexpr uint32_t kSeparateOverlapping = 0x0C07B88C;     // player_separate_overlapping(pairs)
-constexpr uint32_t kPairStepContinue = 0x0C07BB6A;        // sub_0c07bb6a(): reads only the context
+constexpr uint32_t kPairStepContinue = 0x0C07BB6A;        // 0C07BB6A(): reads only the context
 
 }  // namespace
 

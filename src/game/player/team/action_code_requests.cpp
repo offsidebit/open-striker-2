@@ -61,14 +61,14 @@ void mark_request_pending(uint32_t ai) {
 
 }  // namespace
 
-// Codes 30 and 31: when sub_0c0bb574(side, code) allows it, the focus player and his partner (AI word +500) get
+// Codes 30 and 31: when 0C0BB574(side, code) allows it, the focus player and his partner (AI word +500) get
 // the code's request tables (0C138FB0 / 0C138FE0 for 30, 0C139040 / 0C139070 for 31) with bit 7; the point 3/7 of
 // the way from the partner to the focus player, moved half a unit back along the direction from the focus player
 // to the partner, becomes the focus player's pending action (with that direction as its angle), and the point
 // moved half a unit the other way (the direction turned by 32767) the partner's team request. Returns 1 when the
 // requests were made, else 0.
 int32_t try_request_action_30_31(uint32_t code, ContextPointer context) {
-    constexpr uint32_t kAllowed = 0x0C0BB574;   // sub_0c0bb574(side, code) -> non-zero when allowed
+    constexpr uint32_t kAllowed = 0x0C0BB574;   // 0C0BB574(side, code) -> non-zero when allowed
     constexpr uint32_t kFirstCode = 30, kSecondCode = 31;
     constexpr uint32_t kBit = 7, kRequestFlags = 354;
     constexpr int32_t kHalfTurn = 32767;   // added to the angle as the original does (not 32768)
@@ -184,17 +184,17 @@ int32_t try_request_action_29(uint32_t code, ContextPointer context) {
     return 1;
 }
 
-// Code 23: when sub_0c0bacf8 has run and sub_0c0bb70c allows the code, the focus player's two partners (AI words
+// Code 23: when 0C0BACF8 has run and 0C0BB70C allows the code, the focus player's two partners (AI words
 // +500 and +504) and he define a point - 0.3 times the sum of their x, the focus player's z. The focus player gets
 // the table 0C138C50 (no bit) and the pending action 100 at that x moved by 1.8 (-1.8 for a side other than 0),
 // with the angle 0x4000 for side 0, else 0xC000; the partners become linked to him and
-// get team requests (sub_0c0b5aa8, code 23) at the point moved by -1.6 times the side team's +72 in x and by -2 /
+// get team requests (0C0B5AA8, code 23) at the point moved by -1.6 times the side team's +72 in x and by -2 /
 // +2 in z. Returns 1 when the requests were made, else 0.
 int32_t try_request_action_23(uint32_t code, ContextPointer context) {
     constexpr uint32_t kCode = 23;
-    constexpr uint32_t kPrepare = 0x0C0BACF8;    // sub_0c0bacf8(code)
-    constexpr uint32_t kAllowed = 0x0C0BB70C;    // sub_0c0bb70c(code) -> non-zero when allowed
-    constexpr uint32_t kMateRequest = 0x0C0B5AA8;   // sub_0c0b5aa8(code, player, x, z): a team request for a mate
+    constexpr uint32_t kPrepare = 0x0C0BACF8;    // 0C0BACF8(code)
+    constexpr uint32_t kAllowed = 0x0C0BB70C;    // 0C0BB70C(code) -> non-zero when allowed
+    constexpr uint32_t kMateRequest = 0x0C0B5AA8;   // 0C0B5AA8(code, player, x, z): a team request for a mate
     constexpr uint32_t kFocusTable = 0x0C138C50;
     constexpr uint32_t kFocusFlags = 290, kPendingCode = 100;
     constexpr uint32_t kAngleSide0 = 16384, kAngleOtherSide = 49152;

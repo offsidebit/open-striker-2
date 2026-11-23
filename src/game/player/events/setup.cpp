@@ -322,7 +322,7 @@ constexpr uint32_t kTeamCode = 0x00;  // s8 of a team record: index of its side 
 
 constexpr uint32_t kRestX = 0x0C0E50E2;  // player_slot_mean_extent(player) -> x of the player's rest point
 constexpr uint32_t kRestZ = 0x0C0E5108;  // player_count_offset(player) -> its z
-constexpr uint32_t kPickLevelRow = 0x0C0FEFCA;  // sub_0c0fefca(team, row, 1) -> row
+constexpr uint32_t kPickLevelRow = 0x0C0FEFCA;  // 0C0FEFCA(team, row, 1) -> row
 constexpr uint32_t kApplyLevels = 0x0C0E5516;  // ai_apply_level_table
 
 constexpr uint32_t kCoincidentSquaredBits = 0x33D6BF94;  // 1e-7: squared distances below it count as zero
@@ -408,7 +408,7 @@ void ai_event_reset_state(uint32_t ai, ContextPointer context) {
 }
 
 // Sets the AI's six level values (+0x258..+0x26C) and its level byte (+0x270) from the player's level record: a
-// 14-byte record of 2-bit fields picked by the player's set (+0x10) and row (+0x0D, or sub_0c0fefca's row for a team in
+// 14-byte record of 2-bit fields picked by the player's set (+0x10) and row (+0x0D, or 0C0FEFCA's row for a team in
 // mode 37). Each field indexes a row of the value table; value k is column k of its row. When the player's row is
 // non-zero, three of the fields are first lowered by one if the side's options say so and kept within their range.
 void ai_apply_level_table(uint32_t ai, ContextPointer context) {

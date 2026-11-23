@@ -6,6 +6,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -30,15 +31,6 @@ constexpr uint32_t kMessageCode = 2;          // u16 in the message
 
 constexpr uint32_t kSegmentTest = 0x0C1099AA;  // math_point_in_view_band(handle, x, z, refX, refZ, a, b, c)
 
-constexpr float kTinySquare = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
-
-// Distance from (x, z) deltas, 0 when the square is below kTinySquare.
-float planar_length(float dx, float dz) {
-    const float dzSquare = dz * dz;
-    const float square = dx * dx + dzSquare;
-    return kTinySquare > square ? 0.0f : std::sqrt(square);
-}
-
 }  // namespace
 
 // ai_message_in_range @0C067B0E: 1 when the message `message` is in range of the point `point` (x +0, z +8) for `player`.
@@ -59,7 +51,7 @@ int32_t message_in_range(uint32_t /*unused*/, uint32_t player, uint32_t point, u
     if (load<uint16_t>(message + kMessageCode) == kCodeNear) {
         const float dx = load<float>(point + kPointX) - load<float>(target + kPlayerX);
         const float dz = load<float>(point + kPointZ) - load<float>(target + kPlayerZ);
-        return planar_length(dx, dz) > kNearRange ? 0 : 1;
+        return planar_distance(dx, dz) > kNearRange ? 0 : 1;
     }
 
     if (load<uint8_t>(load<uint32_t>(profile + kProfileStateRecord) + kRecordState) != 1) return 0;
@@ -68,7 +60,7 @@ int32_t message_in_range(uint32_t /*unused*/, uint32_t player, uint32_t point, u
     }
     const float dx = load<float>(point + kPointX) - load<float>(player + kPlayerX);
     const float dz = load<float>(point + kPointZ) - load<float>(player + kPlayerZ);
-    const float distance = planar_length(dx, dz);
+    const float distance = planar_distance(dx, dz);
     const uint32_t entry = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldEntry);
     if (load<uint8_t>(entry + kEntryKind) != 17) return 0;
     if (!(distance + kMargin > kMinimum)) return 0;

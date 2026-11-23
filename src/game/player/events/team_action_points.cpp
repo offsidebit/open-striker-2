@@ -9,6 +9,7 @@
 #include "player/context.h"
 #include "math/fsca.h"
 #include "player/fields.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -292,11 +293,6 @@ constexpr uint32_t kLocalPostHeading = 20;
 // |x| as the original computes it: negated when 0 > x (so -0 stays -0).
 float magnitude(float x) { return 0.0f > x ? -x : x; }
 
-float length_or_zero(float dx, float dz) {
-    const float square = dx * dx + dz * dz;
-    return kTinySquare > square ? 0.0f : std::sqrt(square);
-}
-
 }  // namespace
 
 // player_action_support_point @0C0F3774: the point of a player the team's play byte hands to the action (play byte
@@ -343,14 +339,14 @@ void action_support_point(uint32_t action, uint32_t player, ContextPointer conte
     float z = call_game<float>(kStepAxis, ai, level);
 
     const float distance =
-        length_or_zero(load<float>(action + kActionSpotX) - x, load<float>(action + kActionSpotZ) - z);
+        planar_distance(load<float>(action + kActionSpotX) - x, load<float>(action + kActionSpotZ) - z);
     if (kSupportReach > distance) {
         const math::SineCosine direction = math::fsca_sin_cos(load<uint16_t>(action + kActionDirection));
         store<float>(frame[kLocalDirSin], direction.sin);
         store<float>(frame[kLocalDirCos], direction.cos);
         const float reachX = kSupportReach * load<float>(frame[kLocalDirSin]) + load<float>(action + kActionSpotX);
         const float reachZ = kSupportReach * load<float>(frame[kLocalDirCos]) + load<float>(action + kActionSpotZ);
-        const float push = length_or_zero(reachX - x, reachZ - z);
+        const float push = planar_distance(reachX - x, reachZ - z);
         x = push * load<float>(frame[kLocalDirSin]) + x;
         z = push * load<float>(frame[kLocalDirCos]) + z;
     }
@@ -361,7 +357,7 @@ void action_support_point(uint32_t action, uint32_t player, ContextPointer conte
         const auto spot_z = [action]() { return load<float>(action + kActionSpotZ); };
         const auto target_x = [actionTeam]() { return load<float>(actionTeam + kTeamTargetX); };
         const auto target_z = [actionTeam]() { return load<float>(actionTeam + kTeamTargetZ); };
-        const float targetDistance = length_or_zero(spot_x() - target_x(), spot_z() - target_z());
+        const float targetDistance = planar_distance(spot_x() - target_x(), spot_z() - target_z());
         const uint32_t toTarget =
             static_cast<uint16_t>(context_angle(context, target_x() - spot_x(), target_z() - spot_z()));
         const math::SineCosine aim = math::fsca_sin_cos(toTarget);

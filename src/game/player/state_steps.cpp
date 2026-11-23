@@ -1,4 +1,4 @@
-// Per-player state steps run every frame by the match loop (0C0BE0D8 calls sub_0c06d564 for each player with the
+// Per-player state steps run every frame by the match loop (0C0BE0D8 calls ai_step_player_state for each player with the
 // AI record at +628 of the player's +0xD00 block and the player record itself).
 //
 // `ai` (r4) is that AI record: its +0 word points to a descriptor whose fields (+20 sound id, +24 class byte, +100,
@@ -34,13 +34,13 @@ uint32_t move_target(uint32_t ai, uint32_t player) {
 }  // namespace
 
 // ai_step_player_state: the per-frame state step. While the side's +496 slot is set and the block's +118 byte clear, an
-// idle AI (byte +45 clear) either finishes a class-1 move flagged at +113 (sub_0c06da14 sets +45) or, for a human
-// player with +135 set, or after sub_0c06d860 with the block's +480 word clear, runs sub_0c06e7d4. Otherwise a class-1
+// idle AI (byte +45 clear) either finishes a class-1 move flagged at +113 (ai_finish_class1_move sets +45) or, for a human
+// player with +135 set, or after ai_should_reposition with the block's +480 word clear, runs ai_scan_pairs. Otherwise a class-1
 // move flagged at +113 ends once the animation time passes the AI's +328 time plus 3 (the state block at +276 and the
-// block's +32 word are reset and sub_0c0702d4 restarts the player). For computer players, states 82/83 (when the
+// block's +32 word are reset and ai_release_mode_flag restarts the player). For computer players, states 82/83 (when the
 // timer owner is this side and the team's +36 word is set) and 77/79 (when the team's +47 count is non-zero, the
 // owner is another side and the count is not above the animation time) start a move toward move_target: they set
-// +45, call sub_0c066fb2 and sub_0c0a48ae, hand sub_0c070fa8 the move's parameters (from the +20 controller record,
+// +45, call ai_start_move_probe_target and ai_mark_pass_candidates, hand match_ring_launch the move's parameters (from the +20 controller record,
 // or the descriptor's +128/+132 and the event ring's two head values) and play the descriptor's sound.
 void step_player_state(uint32_t ai, uint32_t player, ContextPointer context) {
     constexpr uint32_t kFinish = 0x0C06DA14;  // ai_finish_class1_move(ai, player): non-zero when the move finished

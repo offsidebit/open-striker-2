@@ -1,4 +1,4 @@
-// Initialisation of a player's state record (the record player_set_slot, sub_0c09cb96, works on): everything is
+// Initialisation of a player's state record (the record player_set_slot, player_set_action_slot, works on): everything is
 // cleared, the scale at +124 starts at 1.0, and a fresh record is put in slot 11 with phase 2 and flag 1.
 // Field meanings are not established; the clear lists are grouped by store width as the original writes them.
 #include "abi.h"
@@ -7,12 +7,12 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kScale = 124;   // float, 1.0 after the clear
-constexpr uint32_t kPhase = 14;    // byte
-constexpr uint32_t kFlag = 9;      // byte
+constexpr uint32_t kScale = 124;  // float, 1.0 after the clear
+constexpr uint32_t kPhase = 14;  // byte
+constexpr uint32_t kFlag = 9;  // byte
 
 constexpr uint32_t kClearState = 0x0C09C840;  // player_clear_state_record(record)
-constexpr uint32_t kSetSlot = 0x0C09CB96;     // player_set_action_slot(record, slot); also reads the context (r14)
+constexpr uint32_t kSetSlot = 0x0C09CB96;  // player_set_action_slot(record, slot); also reads the context (r14)
 
 }  // namespace
 

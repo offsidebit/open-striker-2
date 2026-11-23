@@ -9,7 +9,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kFrameUpdate = 0x0C0696AC;  // player_frame_update(record, owner)
-constexpr uint32_t kRefreshTail = 0x0C0BD572;  // sub_0c0bd572(record): int result, reached by a tail jump
+constexpr uint32_t kRefreshTail = 0x0C0BD572;  // 0C0BD572(record): int result, reached by a tail jump
 
 constexpr uint32_t kGetField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(player) -> s8
 constexpr uint32_t kGetField78Active = 0x0C0E52C2;    // player_get_field78_active(player) -> s8
@@ -17,7 +17,7 @@ constexpr uint32_t kGetField78Active = 0x0C0E52C2;    // player_get_field78_acti
 }  // namespace
 
 // Runs the frame update on the sub-record at +628 (with the player's first word as owner), then hands the sub-record
-// at +964 to sub_0c0bd572 as a tail call; its result is ours.
+// at +964 to 0C0BD572 as a tail call; its result is ours.
 int32_t player_refresh_slot_frame_update_pair(uint32_t player) {
     constexpr uint32_t kUpdateRecord = 628;   // 628 + player: record updated by player_frame_update
     constexpr uint32_t kTailRecord = 964;     // 964 + player: record handed to the tail callee
@@ -147,6 +147,7 @@ int32_t reset_slot_request(uint32_t slot, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0E688E, player_refresh_slot_frame_update_pair, game::player::player_refresh_slot_frame_update_pair)
+VS2_GAME_FUNCTION(0x0C0E688E, player_refresh_slot_frame_update_pair,
+                  game::player::player_refresh_slot_frame_update_pair)
 VS2_GAME_FUNCTION(0x0C0E111C, player_slot_in_match_mode, game::player::slot_in_match_mode)
 VS2_GAME_FUNCTION(0x0C0CD2C0, player_reset_slot_request, game::player::reset_slot_request)

@@ -1,4 +1,4 @@
-// Default render states: a 36-word state record filled with fixed values, converted (sub_0c04ea00) and applied.
+// Default render states: a 36-word state record filled with fixed values, converted (pvr_pack_polygon_header) and applied.
 #include <cstddef>
 
 #include "abi.h"
@@ -12,7 +12,7 @@ struct StateWord {
 };
 
 constexpr uint32_t kControlWord = 0x03F3FFFF;
-constexpr uint32_t kOneFloatBits = 0x3F800000;   // 1.0f: the eight floats from +112
+constexpr uint32_t kOneFloatBits = 0x3F800000;  // 1.0f: the eight floats from +112
 constexpr uint32_t kFirstFloat = 112, kFloatCount = 8;
 
 // The words in the order the originals store them (+64 is written twice).
@@ -29,11 +29,11 @@ constexpr StateWord kStateB[] = {
 
 template <size_t N>
 void fill_and_apply(uint32_t state, const StateWord (&words)[N], uint32_t apply) {
-    constexpr uint32_t kConvert = 0x0C04EA00;   // pvr_pack_polygon_header(state)
+    constexpr uint32_t kConvert = 0x0C04EA00;  // pvr_pack_polygon_header(state)
     for (const StateWord& word : words) store<uint32_t>(state + word.offset, word.value);
     for (uint32_t i = 0; i < kFloatCount; ++i) store<uint32_t>(state + kFirstFloat + 4 * i, kOneFloatBits);
     {
-        GuestFrame frame(8);   // saved register and pr
+        GuestFrame frame(8);  // saved register and pr
         call_game(kConvert, state);
     }
     tail_call_game(apply, state);

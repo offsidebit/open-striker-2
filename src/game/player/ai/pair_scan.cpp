@@ -34,7 +34,7 @@ constexpr uint32_t kAiPair = 192;                // word: the pair chosen last
 // For a pair allowed by the current mask word whose metric exists: when |reference - metric| is below the pair's
 // tolerance the pair is taken and the walk ends, otherwise its bit is dropped from the remaining mask. With a pair
 // taken: ai_mark_target(record, player), and when the pair differs from the record's last one (+192) the posture
-// (+138) picks sub_0c06f3ea (15, 16) or sub_0c06e8dc, and +192 becomes the pair.
+// (+138) picks ai_pair_launch_posture_15_16 (15, 16) or ai_pair_launch_general, and +192 becomes the pair.
 void ai_scan_pairs(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint8_t kPosturePassA = 16, kPosturePassB = 15;
 

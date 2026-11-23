@@ -42,7 +42,7 @@ constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 // team's current player. Then, when the partner's flag 0x20 is set or the actor owns the ball, it returns 0 if the
 // actor is close to the record's point (squared distance below 43.73 in mode 1; below 37.37 in the other modes, and
 // only while the ball's float +20 is below 1.111). Otherwise, when the state's slot player (+204, not -2) belongs to
-// the actor's opposing team and sub_0c0a2c86(record, him, 0) is non-zero, it clears the record's byte +10 and
+// the actor's opposing team and ai_target_wins_race(record, him, 0) is non-zero, it clears the record's byte +10 and
 // returns 0; in every other case 1.
 int32_t ai_continue_check(uint32_t record, ContextPointer context) {
     constexpr uint32_t kPartnerFlagNear = 0x20;

@@ -65,7 +65,9 @@ uint32_t set_active_index(uint32_t index) {
 
 uint32_t slot_flag(uint32_t index) { return load<uint32_t>(slot_record(index) + kSlotFlagOffset); }
 
-void set_slot_operation(uint32_t index, uint32_t value) { store<uint32_t>(slot_record(index) + kSlotOperationOffset, value); }
+void set_slot_operation(uint32_t index, uint32_t value) {
+    store<uint32_t>(slot_record(index) + kSlotOperationOffset, value);
+}
 
 // Stores six parameters into words +20 .. +40 of slot `index` (the last three are stack arguments), then sets the
 // slot's flag word to 1.

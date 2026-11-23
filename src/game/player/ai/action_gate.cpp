@@ -1,4 +1,4 @@
-// One step of the per-player AI dispatcher (sub_0c05dc4c): unless a set of match conditions holds the AI back, run
+// One step of the per-player AI dispatcher (ai_player_attempt_dispatcher): unless a set of match conditions holds the AI back, run
 // the action deciders in turn and report whether one of them acted. When it is held back, an AI record left in
 // action state 4 (+197) is reset. The record is the player's AI record; `player` is the player record itself
 // (side byte +12, control index +14). The context (r14) is the match context.
@@ -8,28 +8,28 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kChooseAction = 0x0C063790;   // ai_action_decider_first(record, player) -> non-zero when it acted
-constexpr uint32_t kActionState4 = 0x0C063DEC;   // ai_attempt_code4_action(record, player) -> non-zero when it acted
+constexpr uint32_t kChooseAction = 0x0C063790;  // ai_action_decider_first(record, player) -> non-zero when it acted
+constexpr uint32_t kActionState4 = 0x0C063DEC;  // ai_attempt_code4_action(record, player) -> non-zero when it acted
 constexpr uint32_t kUpdateTargets = 0x0C063F04;  // ai_attempt_kind4_action(record, player) -> non-zero when it acted
 
-constexpr uint32_t kContextWorld = 4;            // word: world record; s8 at +0 is its mode (2 holds the AI back)
-constexpr uint32_t kContextMatch = 8;            // word: match record
-constexpr uint32_t kContextControls = 76;        // control record per control index
-constexpr uint32_t kWorldBall = 14488;           // world: word, a record whose float +12 is the ball height
+constexpr uint32_t kContextWorld = 4;  // word: world record; s8 at +0 is its mode (2 holds the AI back)
+constexpr uint32_t kContextMatch = 8;  // word: match record
+constexpr uint32_t kContextControls = 76;  // control record per control index
+constexpr uint32_t kWorldBall = 14488;  // world: word, a record whose float +12 is the ball height
 constexpr uint32_t kBallHeight = 12;
-constexpr uint32_t kMatchSide = 204;             // match: word, a side number
-constexpr uint32_t kControlMode = 192;           // control: s8, 1 lets the hold-back conditions apply
-constexpr uint32_t kControlSide = 776;           // control: word, a side number
+constexpr uint32_t kMatchSide = 204;  // match: word, a side number
+constexpr uint32_t kControlMode = 192;  // control: s8, 1 lets the hold-back conditions apply
+constexpr uint32_t kControlSide = 776;  // control: word, a side number
 
-constexpr uint32_t kPlayerSide = 12;             // s8
-constexpr uint32_t kPlayerControl = 14;          // s8
+constexpr uint32_t kPlayerSide = 12;  // s8
+constexpr uint32_t kPlayerControl = 14;  // s8
 
-constexpr uint32_t kRecordDescriptor = 4;        // AI record: word, descriptor with s8 +19 and u8 +24
-constexpr uint32_t kRecordMode85 = 85;           // AI record: u8
-constexpr uint32_t kRecordActionState = 197;     // AI record: u8
-constexpr uint32_t kRecordMode208 = 208;         // AI record: u8
+constexpr uint32_t kRecordDescriptor = 4;  // AI record: word, descriptor with s8 +19 and u8 +24
+constexpr uint32_t kRecordMode85 = 85;  // AI record: u8
+constexpr uint32_t kRecordActionState = 197;  // AI record: u8
+constexpr uint32_t kRecordMode208 = 208;  // AI record: u8
 
-constexpr float kLowBall = 0x1.7FFFFEp+0f;       // 1.49999988 (0x3FBFFFFF)
+constexpr float kLowBall = 0x1.7FFFFEp+0f;  // 1.49999988 (0x3FBFFFFF)
 constexpr int8_t kWorldModeHeld = 2;
 constexpr uint8_t kActionState4Value = 4, kMode85Excluded = 4;
 
@@ -40,7 +40,7 @@ constexpr uint8_t kActionState4Value = 4, kMode85Excluded = 4;
 // +19 is clear and its +24 is 1. Going ahead: when the control's side is the player's own, the three deciders are
 // tried in order, otherwise only the first; the result is 1 when a decider acted.
 int32_t ai_try_actions(uint32_t record, uint32_t player, ContextPointer context) {
-    GuestFrame frame(16);   // three saved registers and the return address
+    GuestFrame frame(16);  // three saved registers and the return address
     const uint32_t ctx = context.address;
 
     const int32_t controlIndex = load<int8_t>(player + kPlayerControl);

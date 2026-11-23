@@ -134,12 +134,6 @@ const float kTouchlineZ = 31.5f;
 const float kThrowSpeed = 0x1.dffffep+2f;      // 7.4999995 (0x40EFFFFF)
 const float kHeaderSpeed = 0x1.638e36p+1f;     // 2.7777774 (0x4031C71B)
 
-uint32_t float_bits(float value) {
-    uint32_t bits;
-    std::memcpy(&bits, &value, sizeof bits);
-    return bits;
-}
-
 }  // namespace
 
 // ai_finish_class1_move(move, player): finishes the class-1 move of the AI move record `move` for `player`; returns

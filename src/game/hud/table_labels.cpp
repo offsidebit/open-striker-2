@@ -11,6 +11,7 @@
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "hud/records.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -57,9 +58,8 @@ void draw_label_column(uint32_t x, uint32_t y, uint32_t team) {
     constexpr uint32_t kRowLabel = 7;                                 // u8 index into kLabelFrames
     constexpr uint32_t kLabelFrames = 0x0C1931A4;                     // s16 frames
     constexpr uint32_t kCellFrame = 20362, kCellShadow = 20388;
-    constexpr uint32_t kLayout = 0x0C1A2A98;
-    constexpr uint32_t kLabelWidth = kLayout + 24232;   // u8: width of the label (frame 4038, +4)
-    constexpr uint32_t kCharLayout = kLayout + 23646;   // layout entry of frame 3941
+    constexpr uint32_t kLabelWidth = kSpriteLayouts + 24232;   // u8: width of the label (frame 4038, +4)
+    constexpr uint32_t kCharLayout = kSpriteLayouts + 23646;   // layout entry of frame 3941
     constexpr uint32_t kNameLength = 3, kNameGap = 2;
     constexpr float kCellPixels = 8.0f, kLabelDrop = 2.0f;
     // Six saved registers, pr and 16 bytes of locals: the team, its row offset, the character layout entry and the

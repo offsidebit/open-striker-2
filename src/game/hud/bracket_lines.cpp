@@ -15,7 +15,7 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawLine = 0x0C08E87A;  // sub_0c08e87a(x0, y0, x1, y1): one line of the bracket
+constexpr uint32_t kDrawLine = 0x0C08E87A;  // 0C08E87A(x0, y0, x1, y1): one line of the bracket
 
 // Float tables. "half" is 0 for the left half, 1 for the right one; "winner" is a match's 0/1 winner byte.
 constexpr uint32_t kTowardCentre = 0x0C17B2C0;  // by half: +1 / -1, the x direction towards the screen centre

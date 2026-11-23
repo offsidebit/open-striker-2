@@ -7,6 +7,7 @@
 #include "guest.h"
 #include "hud/records.h"
 #include "libc/runtime.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -35,7 +36,7 @@ uint32_t signed_byte(uint32_t value) { return static_cast<uint32_t>(static_cast<
 // the width byte of the last padding sprite, else 16 when padding was asked for but not needed, else the low 16
 // bits of `options`.
 int32_t draw_number_row(uint32_t options, int32_t value, uint32_t digits, uint32_t layerArgument) {
-    constexpr uint32_t kLayoutTable = 0x0C1A2A98, kLayoutEntrySize = 6;
+    constexpr uint32_t kLayoutTable = kSpriteLayouts, kLayoutEntrySize = 6;
     constexpr uint32_t kFrameIndexMask = 0xFFFFBFFF;
     constexpr uint32_t kPadOption = 1, kMinusOffset = 10;
     constexpr int32_t kBase = 10, kPaddingAsked = 16;

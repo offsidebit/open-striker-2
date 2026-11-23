@@ -110,7 +110,7 @@ void side_pair(ContextPointer context, uint32_t value, uint32_t firstOut, uint32
     }
 }
 
-// match_slot_ratio_16 / sub_0c0ad2ae: the slot's byte +16 (or +17) over its share
+// match_slot_ratio_16 / match_slot_ratio_17: the slot's byte +16 (or +17) over its share
 // sum (see slot_ratio), as a float.
 float slot_ratio_16(ContextPointer context, uint32_t slotIndex) { return slot_ratio(context, slotIndex, 0x10); }
 float slot_ratio_17(ContextPointer context, uint32_t slotIndex) { return slot_ratio(context, slotIndex, 0x11); }
@@ -146,7 +146,7 @@ void randomize_timer(ContextPointer context) {
 // match record) and its step counter (+0x18 + 4 * side). The inputs are the
 // side's share of the two teams' scores (+912 of the team records, as a
 // percentage of their sum + 1), the difference of the teams' bytes +124 and
-// of the sides' slot bytes +14, the current phase code (sub_0c113164) and
+// of the sides' slot bytes +14, the current phase code (match_phase_stat_code) and
 // the match timers at +48 / +56 of the match state (which only count every
 // 720 frames). In the record's kind 2 the first update adds 5 and then the
 // timer updates add the clamped (-3..3) balance - 45; otherwise the first

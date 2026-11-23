@@ -118,9 +118,16 @@ Shared building blocks, one copy each:
   routine at word +0) and the multiplications that leave
   their product in MACL (`multiply_s16`, `multiply_u16`, `multiply_32`,
   `SavedMacl`), the interrupt mask (`interrupt_mask`, `set_interrupt_mask`),
-  `trap` (trapa) and the loop safe point (`loop_back_edge`);
+  `trap` (trapa), the loop safe point (`loop_back_edge`) and `LentRegister`
+  (a value lent to a callee-saved register a callee reads as a hidden input);
 * `src/game/guest.h` - typed loads and stores, `GuestRecord` views,
-  `signed_index` for byte table indices;
+  `signed_index` for byte table indices, `float_bits`;
+* `src/game/math/heading.h` - `heading_gap`, the distance between two binary
+  angles the short way round;
+* `src/game/player/zones/planar.h` - `planar_distance`, the player code's
+  distance with its tiny-square cut-off;
+* `src/game/gfx/sprite_layout.h` - the sprite layout table (6-byte entry per
+  sprite frame, width and height bytes) that the HUD and menu drawers read;
 * `src/game/gfx/vector_unit.h` - the SH-4 matrix bank (XMTRX) and the
   `ftrv` / `fipr` products in the hardware's summation order
   (`planar_length_squared` for the game's `fipr` distance test); the math code's

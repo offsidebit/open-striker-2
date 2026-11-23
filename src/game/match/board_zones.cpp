@@ -86,4 +86,5 @@ void ball_rebound_board_zone_table_c_with_goal_strip(uint32_t ball) {
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C075CDA, ball_rebound_board_zone_table_b, game::match::ball_rebound_board_zone_table_b)
-VS2_GAME_FUNCTION(0x0C075DA4, ball_rebound_board_zone_table_c_with_goal_strip, game::match::ball_rebound_board_zone_table_c_with_goal_strip)
+VS2_GAME_FUNCTION(0x0C075DA4, ball_rebound_board_zone_table_c_with_goal_strip,
+                  game::match::ball_rebound_board_zone_table_c_with_goal_strip)

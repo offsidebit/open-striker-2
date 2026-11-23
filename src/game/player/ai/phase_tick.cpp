@@ -1,4 +1,4 @@
-// The per-frame tick of a player state record (the record player_set_slot, sub_0c09cb96, works on; see
+// The per-frame tick of a player state record (the record player_set_slot, player_set_action_slot, works on; see
 // state_init.cpp): the match phase (s16 +16 of the context's +52 record) may first move the record to slot 8 or 10,
 // push a ball event and set a target, then a per-team countdown is kept, and the tick ends in player_ai_tick for
 // the record's player. The record holds a subject record (+0, whose s16 +68 is an action id) and the player it

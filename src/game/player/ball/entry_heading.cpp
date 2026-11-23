@@ -1,38 +1,39 @@
-// A gate of the ball update (sub_0c0b22e2): whether the current entry of a ball AI record, for a player of a team,
+// A gate of the ball update (ball_entry_select_player_fallback): whether the current entry of a ball AI record, for a player of a team,
 // may go ahead given the ball's position and the heading from the ball to the member of the team's cell 0 (team
 // +347 picks it from the team's member list). Field meanings beyond the comparisons are not established.
 #include <cmath>
 
 #include "abi.h"
 #include "guest.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Ball AI record.
-constexpr uint32_t kEntryIndex = 132;     // u8: current 44-byte entry (entries start at the record)
+constexpr uint32_t kEntryIndex = 132;  // u8: current 44-byte entry (entries start at the record)
 constexpr uint32_t kEntrySize = 44;
 constexpr uint32_t kRecordHeading = 224;  // s16
-constexpr uint32_t kRecordMode = 173;     // u8: 1 adds the last checks
-constexpr uint32_t kEntryCode = 37;       // u8: the ball action code; only 0 and 5 pass
+constexpr uint32_t kRecordMode = 173;  // u8: 1 adds the last checks
+constexpr uint32_t kEntryCode = 37;  // u8: the ball action code; only 0 and 5 pass
 
 // Player, AI and team records.
-constexpr uint32_t kPlayerSide = 14;     // s8: index of the team in the context
-constexpr uint32_t kPlayerAi = 3328;     // word: AI record
+constexpr uint32_t kPlayerSide = 14;  // s8: index of the team in the context
+constexpr uint32_t kPlayerAi = 3328;  // word: AI record
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;  // floats
-constexpr uint32_t kAiActive = 17;       // s8: zero fails the check
-constexpr uint32_t kAiHeading = 52;      // word
+constexpr uint32_t kAiActive = 17;  // s8: zero fails the check
+constexpr uint32_t kAiHeading = 52;  // word
 constexpr uint32_t kAiAimHeading = 660;  // s16
-constexpr uint32_t kAiRange = 148;       // float of the cell-0 member's AI record
+constexpr uint32_t kAiRange = 148;  // float of the cell-0 member's AI record
 constexpr uint32_t kTeamCellMember = 347;  // s8: cell 0's index into the member list
-constexpr uint32_t kTeamMembers = 4;       // words: player indices
-constexpr uint32_t kTeamLineX = 864;       // float
-constexpr uint32_t kTeamDirection = 76;    // float: a sign factor for x
+constexpr uint32_t kTeamMembers = 4;  // words: player indices
+constexpr uint32_t kTeamLineX = 864;  // float
+constexpr uint32_t kTeamDirection = 76;  // float: a sign factor for x
 constexpr uint32_t kTeamHalfCodeAhead = 60, kTeamHalfCodeBehind = 61;  // s8
 constexpr int8_t kHalfCodeRequired = 2;
 
 // Match context and world.
-constexpr uint32_t kContextAngle = 0;     // word: the angle function, (dx, dz) -> binary angle
+constexpr uint32_t kContextAngle = 0;  // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextWorld = 4;
 constexpr uint32_t kContextTeams = 76;
 constexpr uint32_t kContextPlayers = 196;
@@ -44,17 +45,13 @@ constexpr float kMinRangeCodeFive = 20.0f, kMaxRange = 40.0f;
 constexpr float kMaxBallHeight = 0.5f;
 constexpr float kLineTolerance = 10.0f;
 constexpr float kNearGoalX = 0x1.208F5Cp+5f;  // game value 36.0699997
-constexpr float kWideZ = 0x1.233332p+3f;      // game value 9.09999943
-constexpr float kBallMaxZ = 0x1.419998p+4f;   // game value 20.0999985
-constexpr float kBallFarX = 0x1.787AE0p+5f;   // game value 47.0599976
+constexpr float kWideZ = 0x1.233332p+3f;  // game value 9.09999943
+constexpr float kBallMaxZ = 0x1.419998p+4f;  // game value 20.0999985
+constexpr float kBallFarX = 0x1.787AE0p+5f;  // game value 47.0599976
 constexpr uint32_t kAimLimit = 16383, kRecordLimit = 6143, kAiLimit = 4095;
 constexpr uint32_t kHalfTurn = 32768;
 
-// |a - b| of two 16-bit headings, as an unsigned halfword.
-uint32_t heading_gap(uint32_t a, uint32_t b) {
-    const int32_t difference = static_cast<int16_t>(a - b);
-    return static_cast<uint32_t>(difference >= 0 ? difference : -difference) & 0xFFFF;
-}
+using math::heading_gap;
 
 uint32_t ball_sample(ContextPointer context) {
     return load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBallNow);

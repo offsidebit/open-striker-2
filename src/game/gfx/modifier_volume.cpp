@@ -97,11 +97,6 @@ constexpr uint32_t kClipFlag = 1;
 // A held cap point word with this value means "none" (and in the y word: closed volumes not asked for).
 constexpr uint32_t kNoPoint = 0xFFFFFFFF;
 
-uint32_t bits_of(float value) {
-    uint32_t bits;
-    std::memcpy(&bits, &value, sizeof bits);
-    return bits;
-}
 float float_from(uint32_t bits) {
     float value;
     std::memcpy(&value, &bits, sizeof value);
@@ -238,8 +233,8 @@ private:
     void emit_cap_as_b();
     void emit_cap_triangle(uint32_t number);
     void hold_cap_point() {
-        capY_ = bits_of(out_.y);
-        capX_ = bits_of(out_.x);
+        capY_ = float_bits(out_.y);
+        capX_ = float_bits(out_.x);
     }
     // The strip moves on by one vertex: the two vertices swap places (the newest has just replaced the older one).
     void swap_pair() {
@@ -261,7 +256,7 @@ private:
         store<uint32_t>(corner + 0, x);
         mem_pref(corner);
     }
-    void end_b_with_output() { end_b(bits_of(out_.x), bits_of(out_.y), bits_of(out_.inverseW)); }
+    void end_b_with_output() { end_b(float_bits(out_.x), float_bits(out_.y), float_bits(out_.inverseW)); }
 
     EmitFrame frame_;
     uint32_t cursor_ = 0;           // read position in the model

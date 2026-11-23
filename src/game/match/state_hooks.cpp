@@ -87,10 +87,10 @@ int32_t raise_counter(ContextPointer context, uint32_t record, int32_t value) {
 
 // match_reset_record_block: clears the record's first word after the position check and
 // (outside scene 0 of the main mode) sound cue 8, points 0C2E2060 at the
-// block 0C2E2038 and resets that block (sub_0c094904).
+// block 0C2E2038 and resets that block (0C094904).
 void reset_record(ContextPointer context, uint32_t record) {
     constexpr uint32_t kSoundCue8 = 0x0C115F4A;        // snd_cue_cmd_8()
-    constexpr uint32_t kResetBlock = 0x0C094904;       // sub_0c094904(block)
+    constexpr uint32_t kResetBlock = 0x0C094904;       // 0C094904(block)
     constexpr uint32_t kBlockPointer = 0x0C2E2060, kBlock = 0x0C2E2038;
     constexpr uint32_t kScene = 0x06;
     {
@@ -143,7 +143,7 @@ int32_t kicker_code(ContextPointer context, uint32_t player) {
     return state == kKickState ? 6 : -1;
 }
 
-// match_begin_pressed_team_events: starts the team event (sub_0c0abd80) for each side whose
+// match_begin_pressed_team_events: starts the team event (match_begin_side_turn) for each side whose
 // pressed flag (0C25B768 + 4 * side) is 1.
 void begin_pressed_team_events() {
     constexpr uint32_t kPressed = 0x0C25B768;

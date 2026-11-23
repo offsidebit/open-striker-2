@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -62,7 +63,6 @@ constexpr float kFarReach = 6.0f;
 constexpr float kLineScale = 6.0f;
 constexpr float kHalfLength = 52.5f;
 constexpr float kHalfWidth = 34.0f;
-constexpr float kMinSquaredDistance = 0x1.ad7f28p-24f;  // 1e-7 (0x33D6BF94)
 
 // `value` limited to [low, high], tested the way the game's clamp does it (it also handles reversed bounds).
 float clamp(float value, float low, float high) {
@@ -72,12 +72,6 @@ float clamp(float value, float low, float high) {
     }
     if (low > value) return low;
     return value > high ? high : value;
-}
-
-float distance(float dx, float dz) {
-    const float dzSquared = dz * dz;
-    const float squared = dx * dx + dzSquared;
-    return kMinSquaredDistance > squared ? 0.0f : std::sqrt(squared);
 }
 
 bool kind_flag(int8_t kind, uint32_t mask) {
@@ -123,7 +117,9 @@ float owner_value(uint32_t player, ContextPointer context) {
         const float halfSpread = static_cast<float>(load<int8_t>(state + kStateHalfSpread)) / kMinimum;
         at_state_point();
         const float base = kind + halfSpread;
-        reach = distance(load<float>(player + kPlayerX) - x, load<float>(player + kPlayerZ) - z) / kReachDivisor + base;
+        reach =
+            planar_distance(load<float>(player + kPlayerX) - x, load<float>(player + kPlayerZ) - z) / kReachDivisor +
+            base;
         reach = reach + kMinimum;
     } else if (load<int8_t>(match.team(load<int8_t>(player + kPlayerTeam)) + kTeamFlag192) != 0) {
         at_player();
@@ -165,7 +161,7 @@ float owner_value(uint32_t player, ContextPointer context) {
         reach = kMinimum;
     } else {
         at_state_point();
-        reach = distance(load<float>(player + kPlayerX) - x, load<float>(player + kPlayerZ) - z) / kReachDivisor;
+        reach = planar_distance(load<float>(player + kPlayerX) - x, load<float>(player + kPlayerZ) - z) / kReachDivisor;
         if (match_owner() == 1) {
             const float limit = load<float>(state + kStateReachBase) / kReachDivisor;
             if (reach > limit) reach = limit;
@@ -187,7 +183,7 @@ float owner_value(uint32_t player, ContextPointer context) {
             call_game<int32_t>(kSegmentHit, frame[kLocalEndX], frame[kLocalEndZ], x, z, load<float>(frame[kLocalEndX]),
                                load<float>(frame[kLocalEndZ]), lineX, kHalfWidth, lineX, -kHalfWidth);
         if (hit == 1) {
-            reach = distance(x - load<float>(frame[kLocalEndX]), z - load<float>(frame[kLocalEndZ]));
+            reach = planar_distance(x - load<float>(frame[kLocalEndX]), z - load<float>(frame[kLocalEndZ]));
         }
     }
     if (kMinimum > reach) reach = kMinimum;

@@ -31,7 +31,7 @@ public:
     float planar_b() const { return load<float>(at(0x54)); }    // and heading go into the snapshot)
     int32_t snapshot_sequence() const { return load<int32_t>(at(0x3990)); }  // ring counter of the snapshot; -2: none
     uint32_t word_38a8() const { return load<uint32_t>(at(0x38A8)); }
-    uint32_t motion_mode() const { return load<uint32_t>(at(0x3B18)); }  // non-zero: sub_0c07452c runs
+    uint32_t motion_mode() const { return load<uint32_t>(at(0x3B18)); }  // non-zero: obj_update_motion runs
     uint32_t word_3c88() const { return load<uint32_t>(at(0x3C88)); }
 };
 
@@ -144,7 +144,7 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
 
 // match_replay_snapshot_to_ring: when the object's snapshot sequence (+0x3990) equals the ring's
 // counter (+4), replays the snapshot into the event ring: pushes its position
-// (sub_0c070c16), inserts its words and planar values (sub_0c070fa8), restores
+// (match_ring_begin_at_point), inserts its words and planar values (match_ring_launch), restores
 // the word at +0x3C88 and commits the replay note. A set one-shot byte at
 // +0x398C is then cleared and sound effect 249 played.
 void replay_snapshot(ContextPointer context, uint32_t objectAddress) {

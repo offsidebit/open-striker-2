@@ -15,6 +15,7 @@
 #include "libc/runtime.h"
 #include "match/match_record.h"
 #include "sh4ctx.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -69,7 +70,7 @@ uint32_t team(ContextPointer context, int32_t side) {
     return match::MatchContext(context).team(static_cast<uint32_t>(side));
 }
 
-// A 0x20-byte sprite record as drawn by sub_0c09c6fc: three frame numbers, a
+// A 0x20-byte sprite record as drawn by hud_alloc_blend_sprite: three frame numbers, a
 // position, the index of the frame to show, a mode word and a layer.
 class SpriteRecord : public GuestRecord {
 public:
@@ -98,9 +99,8 @@ public:
 // bytes of the table at 0C1A2A98 (+17314, +17320 and the entry at +17322).
 // The first argument is not used.
 void hide_slot_rect(uint32_t /*unused*/, uint32_t slotArgument, uint32_t layerArgument) {
-    constexpr uint32_t kLayout = 0x0C1A2A98;
-    constexpr uint32_t kLayoutEntry = kLayout + 17322;
-    constexpr uint32_t kExtraWidthA = kLayout + 17320, kExtraWidthB = kLayout + 17314;
+    constexpr uint32_t kLayoutEntry = kSpriteLayouts + 17322;
+    constexpr uint32_t kExtraWidthA = kSpriteLayouts + 17320, kExtraWidthB = kSpriteLayouts + 17314;
     constexpr uint32_t kEntryWidth = 4, kEntryHalfHeight = 5;
     constexpr uint32_t kRowWidth = 48, kRowX = 4, kRowY = 53, kRowExtraHeight = 2;
     const uint32_t slot = slotArgument & 0xFF;

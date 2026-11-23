@@ -16,16 +16,17 @@
 #include "guest.h"
 #include "hud/records.h"
 #include "match/match_record.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kSpriteAlloc = 0x0C122798;     // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
 constexpr uint32_t kScreenOriginY = 0x0C12251A;   // gd_status_second_word_get()
-constexpr uint32_t kLayout = 0x0C1A2A98;
-constexpr uint32_t kColumnEntry = kLayout + 12156;   // entry 2026 (frame 18410): a column's width
-constexpr uint32_t kRowEntry = kLayout + 12192;      // entry 2032 (frame 18416): the top row's height
-constexpr uint32_t kInnerEntry = kLayout + 14232;    // entry 2372 (frame 18756): its +4 byte drops the inner pieces
+constexpr uint32_t kColumnEntry = kSpriteLayouts + 12156;   // entry 2026 (frame 18410): a column's width
+constexpr uint32_t kRowEntry = kSpriteLayouts + 12192;      // entry 2032 (frame 18416): the top row's height
+constexpr uint32_t kInnerEntry =
+    kSpriteLayouts + 14232;    // entry 2372 (frame 18756): its +4 byte drops the inner pieces
 constexpr uint32_t kSideStates = 0x0C25B73C;      // u32 per side
 
 constexpr uint32_t kTopInner = 18758, kTopInnerMiddle = 18759, kTopRightNotch = 18415;

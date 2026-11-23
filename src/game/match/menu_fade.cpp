@@ -8,6 +8,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match_record.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::match {
 namespace {
@@ -111,7 +112,7 @@ void menu_draw_main(ContextPointer context) {
     constexpr uint32_t kFadingOut = 0x0C25B75C;           // s8
     constexpr uint32_t kCursor = 0x0C2DB4A0;              // s8
     constexpr uint32_t kFrames = 0x0C192FA0, kSelectedFrames = 0x0C192FAC;   // s16 per entry
-    constexpr uint32_t kLayout = 0x0C1A2A98, kLayoutEntrySize = 6, kLayoutWidth = 4;
+    constexpr uint32_t kLayout = kSpriteLayouts, kLayoutEntrySize = 6, kLayoutWidth = 4;
     constexpr uint32_t kPanelEntry = kLayout + 28014, kToggleEntry = kLayout + 28386;
     constexpr uint32_t kFrameIndexMask = 0xFFFFBFFF;
     constexpr uint32_t kPulseClock = 44;                  // match state: s32

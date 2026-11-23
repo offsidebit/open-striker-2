@@ -1,6 +1,6 @@
 // The reset chain of a team record (the controller's +0x4C records): each
 // stage stores its block of fields and then continues into the next stage as
-// a tail call - team_init_side into sub_0c0fd752 into sub_0c0fd7ce into
+// a tail call - team_init_side into team_reset_counters into team_reset_markers into
 // team_setup_formation (the kit colours). In the original the first three simply fall
 // through into the next function's code once their frame is popped.
 //
@@ -28,12 +28,12 @@ constexpr uint32_t kSetKitColors = 0x0C0FDD30; // team_setup_formation(team)
 // also as 16-bit angles at +96..+102 and widened to words at +80..+92), the x
 // of the two goal lines (+744, +752: the signs at +76 and +72 times 52.5,
 // half the pitch length), a few unset markers, the team's event state
-// (player_handle_team_event_latch with event 0) - and continues with sub_0c0fd752.
+// (player_handle_team_event_latch with event 0) - and continues with team_reset_counters.
 // MACL is pushed on entry and popped before the jump.
 void init_team_side(uint32_t team, uint32_t side, ContextPointer context) {
     constexpr uint32_t kHandleEvent = 0x0C0FD994;     // player_handle_team_event_latch(team, event)
     constexpr uint32_t kOtherSide = 1;                // u8
-    constexpr uint32_t kActive = 120;                 // s32, as sub_0c0fd752 sets it
+    constexpr uint32_t kActive = 120;                 // s32, as team_reset_counters sets it
     constexpr uint32_t kSlotByte24 = 0x18;
     constexpr uint32_t kPlayerNumbers = 4;            // eleven s32
     constexpr int16_t kPlayersPerSide = 11;
@@ -98,7 +98,7 @@ void init_team_side(uint32_t team, uint32_t side, ContextPointer context) {
 
 // team_reset_counters: marks the team active (+120) unless its slot's byte +24 is 1,
 // clears its counters around +912..+957, resets its players' state
-// (player_reset_state_600) and continues with sub_0c0fd7ce.
+// (player_reset_state_600) and continues with team_reset_markers.
 void reset_team_counters(uint32_t team, ContextPointer context) {
     constexpr uint32_t kResetPlayers = 0x0C0FFF7C;    // player_reset_state_600(team)
     constexpr uint32_t kActive = 120;                 // s32
@@ -129,7 +129,7 @@ void reset_team_counters(uint32_t team, ContextPointer context) {
 // +804, +888..+908 and +952, sets the float pair at +696/+700 (0.4 and 0 when
 // +192 equals the team's index byte - the original compares the two - else
 // 0.3 and 6), clears the players' flags (player_clear_flags_0x2d0) and
-// continues with sub_0c0fdd30.
+// continues with team_setup_formation.
 void reset_team_markers(uint32_t team, ContextPointer context) {
     constexpr uint32_t kClearPlayerFlags = 0x0C0FFB1E;    // player_clear_flags_0x2d0(team)
     constexpr uint32_t kOtherTeam = 192, kNamedTeam = 193;  // u8

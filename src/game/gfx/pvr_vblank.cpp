@@ -66,7 +66,7 @@ public:
     }
 };
 
-constexpr uint32_t kResetTaDma = 0x0C0545E2;         // sub_0c0545e2(): stops the TA DMA and resets the TA
+constexpr uint32_t kResetTaDma = 0x0C0545E2;         // 0C0545E2(): stops the TA DMA and resets the TA
 constexpr uint32_t kShowRenderedSlot = 0x0C057A70;   // pvr_show_rendered_slot()
 constexpr uint32_t kStartSlotLists = 0x0C057BA0;     // ta_start_slot_lists() -> 0 if a send fails
 constexpr uint32_t kStartRender = 0x0C057E4A;        // pvr_start_render()

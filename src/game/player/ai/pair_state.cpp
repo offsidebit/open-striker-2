@@ -1,4 +1,4 @@
-// Per-frame decision whether a player (re)starts its paired state with another player through sub_0c070378
+// Per-frame decision whether a player (re)starts its paired state with another player through ai_reset_on_state_entry
 // (tentative from the original analysis: player_update_state, "updates player state flags against team and ball
 // ownership"). The decision reads the context object (r14): the world record at +4 and the match record at +8.
 // Field meanings are not established beyond what the code shows; offsets are written out.

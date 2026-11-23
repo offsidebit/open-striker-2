@@ -18,7 +18,7 @@ constexpr uint32_t kSettings = 0x0C2DB4B4;
 constexpr uint32_t kSaveBlock = 0x0C2DBD9C;
 
 constexpr uint32_t kModeSetting = 0x0C1130EE;  // match_mode_setting_column3() -> the setting of the current match mode
-constexpr uint32_t kUpdateRecord = 0x0C1117F2; // save_update_record(port)
+constexpr uint32_t kUpdateRecord = 0x0C1117F2;  // save_update_record(port)
 
 // One bit field written by the pack: the settings byte at `source` (masked, shifted right by `shift`) goes into
 // the save word at `word`.
@@ -50,7 +50,7 @@ constexpr PackedField kFieldsAfterMode[] = {
 };
 constexpr uint32_t kWideSource = 48, kWideWord = 8, kWidePacked = 0x000C;  // 12-bit word
 constexpr uint32_t kWideMask = 4095;
-constexpr uint32_t kHalfSource = 52, kHalfWord = 4, kHalfPacked = 0x0010;           // 16-bit halfword field
+constexpr uint32_t kHalfSource = 52, kHalfWord = 4, kHalfPacked = 0x0010;  // 16-bit halfword field
 
 // The byte-for-byte parts: {settings offset, save offset, bytes}.
 struct CopiedRange {
@@ -58,8 +58,8 @@ struct CopiedRange {
     uint32_t save;
     uint32_t bytes;
 };
-constexpr uint32_t kWordA = 80, kWordASave = 180;      // one word each way
-constexpr CopiedRange kHalfwords = {200, 102, 76};    // copied as halfwords
+constexpr uint32_t kWordA = 80, kWordASave = 180;  // one word each way
+constexpr CopiedRange kHalfwords = {200, 102, 76};  // copied as halfwords
 constexpr CopiedRange kByteRanges[] = {{582, 28, 37}, {620, 188, 1488}, {2108, 65, 37}};
 constexpr uint32_t kWordB = 2148, kWordBSave = 184;
 // Ten 12-byte entries at +2152: bytes 4..8 go to +1676 (five per entry), bytes 0..3 to +4336 (four per entry).

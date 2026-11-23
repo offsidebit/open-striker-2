@@ -129,9 +129,9 @@ void follow_entry_cost(uint32_t step, int32_t entries, uint32_t kind, uint32_t m
 }
 
 // ai_follow_candidate: a candidate track index for following `entries` entries ahead: the entry cost's count is added to
-// the world's current track index (0 when that passes the last usable index), and sub_0c0a2ad8 maps the allowance
+// the world's current track index (0 when that passes the last usable index), and ai_follow_track_index_for_allowance maps the allowance
 // to a track index. Returns that index when it lies beyond the counted one, 0 when the counted index is 0 and -1
-// when sub_0c0a2ad8 finds nothing or the index is not beyond.
+// when ai_follow_track_index_for_allowance finds nothing or the index is not beyond.
 int32_t follow_candidate(uint32_t step, int32_t entries, uint32_t kind, uint32_t mode, ContextPointer context) {
     constexpr uint32_t kAllowance = 0, kCount = 4, kStep = 8;
     constexpr int32_t kNone = -1;

@@ -1,4 +1,4 @@
-// The gate in front of the AI's action-candidate list (sub_0c0ae0ea): a player only gets a list when his team and AI
+// The gate in front of the AI's action-candidate list (ai_build_action_candidates): a player only gets a list when his team and AI
 // record are in the right modes, the point he is heading for (the ball, his own position, or a point on the event
 // track 13 frames ahead) lies in his team's slot 2 area, and his facing is inside the allowed arc. The context (r14)
 // is the match context. Field meanings beyond what the code shows are not established.
@@ -9,42 +9,42 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSlotCodeIsTwo = 0x0C0B10BE;     // ai_slot_code_is_two(team index, x, z)
-constexpr uint32_t kEntryTimeFloat = 0x0C068698;    // ai_entry_time_float(block, player) -> float
-constexpr uint32_t kTrackPos = 0x0C071DB2;          // match_track_pos(world, frame, &x, &z) -> non-zero when found
+constexpr uint32_t kSlotCodeIsTwo = 0x0C0B10BE;  // ai_slot_code_is_two(team index, x, z)
+constexpr uint32_t kEntryTimeFloat = 0x0C068698;  // ai_entry_time_float(block, player) -> float
+constexpr uint32_t kTrackPos = 0x0C071DB2;  // match_track_pos(world, frame, &x, &z) -> non-zero when found
 constexpr uint32_t kCopyContextPoint = 0x0C068958;  // ai_copy_context_point(out, block, player, 2)
-constexpr uint32_t kAngleInsideArc = 0x0C102404;    // player_angle_inside_arc(team, angle, value, degrees)
-constexpr uint32_t kBuildActionList = 0x0C0AE0EA;   // ai_build_action_candidates(out, player, parameter)
+constexpr uint32_t kAngleInsideArc = 0x0C102404;  // player_angle_inside_arc(team, angle, value, degrees)
+constexpr uint32_t kBuildActionList = 0x0C0AE0EA;  // ai_build_action_candidates(out, player, parameter)
 
 // Fields of the match context and the records it points to.
-constexpr uint32_t kContextWorld = 4;       // word: world record
-constexpr uint32_t kContextState = 8;       // word: match state record; its word +60 is a player number
-constexpr uint32_t kContextStates = 56;     // word: table of state descriptors indexed by a player's state code
-constexpr uint32_t kContextTeams = 76;      // words: team records indexed by a player's s8 at +14
+constexpr uint32_t kContextWorld = 4;  // word: world record
+constexpr uint32_t kContextState = 8;  // word: match state record; its word +60 is a player number
+constexpr uint32_t kContextStates = 56;  // word: table of state descriptors indexed by a player's state code
+constexpr uint32_t kContextTeams = 76;  // words: team records indexed by a player's s8 at +14
 constexpr uint32_t kStateNumber = 60;
-constexpr uint32_t kWorldBall = 14488;      // word: ball record (x +8, z +16)
-constexpr uint32_t kWorldOwner = 14504;     // word: number of the ball owner
-constexpr uint32_t kWorldOutFlag = 14680;   // s8: 1 = ball out of play
-constexpr uint32_t kWorldPending = 15504;   // s8
+constexpr uint32_t kWorldBall = 14488;  // word: ball record (x +8, z +16)
+constexpr uint32_t kWorldOwner = 14504;  // word: number of the ball owner
+constexpr uint32_t kWorldOutFlag = 14680;  // s8: 1 = ball out of play
+constexpr uint32_t kWorldPending = 15504;  // s8
 constexpr uint32_t kBallX = 8, kBallZ = 16;
-constexpr uint32_t kDescriptorKind = 17;    // u8 in a state descriptor: 30 excludes the player
-constexpr uint32_t kTeamBusy = 192;         // s8 in a team record
+constexpr uint32_t kDescriptorKind = 17;  // u8 in a state descriptor: 30 excludes the player
+constexpr uint32_t kTeamBusy = 192;  // s8 in a team record
 
 // Fields of a player record and of his AI record (+0xD00).
-constexpr uint32_t kPlayerNumber = 12;      // s8
-constexpr uint32_t kPlayerTeamIndex = 14;   // s8
-constexpr uint32_t kPlayerState = 68;       // s16
+constexpr uint32_t kPlayerNumber = 12;  // s8
+constexpr uint32_t kPlayerTeamIndex = 14;  // s8
+constexpr uint32_t kPlayerState = 68;  // s16
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
-constexpr uint32_t kAiMode = 24;            // s8: must be 2
-constexpr uint32_t kAiHeading = 52;         // word
-constexpr uint32_t kAiAimHeading = 244;     // s16
-constexpr uint32_t kAiBlock = 628;          // sub-record handed to the entry lookups
-constexpr uint32_t kAiLocked = 677;         // s8: 1 excludes the player
-constexpr uint32_t kAiArcAngle = 680;       // word
-constexpr uint32_t kAiSubMode = 825;        // s8: must be 2
+constexpr uint32_t kAiMode = 24;  // s8: must be 2
+constexpr uint32_t kAiHeading = 52;  // word
+constexpr uint32_t kAiAimHeading = 244;  // s16
+constexpr uint32_t kAiBlock = 628;  // sub-record handed to the entry lookups
+constexpr uint32_t kAiLocked = 677;  // s8: 1 excludes the player
+constexpr uint32_t kAiArcAngle = 680;  // word
+constexpr uint32_t kAiSubMode = 825;  // s8: must be 2
 
 // Fields of the output record.
-constexpr uint32_t kOutReady = 272, kOutReadyCopy = 276;   // words
+constexpr uint32_t kOutReady = 272, kOutReadyCopy = 276;  // words
 
 }  // namespace
 

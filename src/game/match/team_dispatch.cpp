@@ -320,8 +320,9 @@ void side_routines(uint32_t side, uint32_t first, uint32_t last) {
 // the match mode on `side`: 0 normal play, 1 and 3 team routine pairs, 2 the
 // scripted scenes; other modes do nothing more.
 void team_dispatch_by_mode(ContextPointer context, uint32_t selection, uint32_t side) {
-    constexpr uint32_t kMode1First = 0x0C0B8B76, kMode1Last = 0x0C0B7E7E;  // team_dispatch_side_routine_latch_6768, sub_0c0b7e7e
-    constexpr uint32_t kMode3First = 0x0C0B73EC, kMode3Last = 0x0C0B77E8;  // team_choose_action_code, sub_0c0b77e8
+    constexpr uint32_t kMode1First = 0x0C0B8B76,
+                       kMode1Last = 0x0C0B7E7E;  // team_dispatch_side_routine_latch_6768, 0C0B7E7E
+    constexpr uint32_t kMode3First = 0x0C0B73EC, kMode3Last = 0x0C0B77E8;  // team_choose_action_code, 0C0B77E8
     {
         GuestFrame frame(8);  // one saved register and pr
         call_game(kResetSelection, selection);

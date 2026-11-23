@@ -146,7 +146,7 @@ constexpr uint32_t kWorldFlag14680 = 14680;       // world: s8
 constexpr uint32_t kWorldDrift = 14728;           // world: float, must share the ball z's sign
 constexpr uint32_t kBallZ = 16;
 
-constexpr uint32_t kActorSlot = 8;                // u8: the slot set by sub_0c09cb96
+constexpr uint32_t kActorSlot = 8;                // u8: the slot set by player_set_action_slot
 constexpr uint32_t kActorFlag10 = 10;             // s8
 constexpr uint32_t kActorMode11 = 11;             // u8: the actor's mode
 constexpr uint32_t kActorCount = 12;              // u8: 3 or more ends some modes
@@ -164,7 +164,7 @@ constexpr uint32_t kCountLimit = 3;
 }  // namespace
 
 // ai_choose_actor_slot @0C09D218: chooses the actor's next slot from its mode (+11; when it is 0 the situation code is
-// refreshed first and the mode re-read) and sets it with sub_0c09cb96, which the original reaches by a tail branch.
+// refreshed first and the mode re-read) and sets it with player_set_action_slot, which the original reaches by a tail branch.
 //   mode 0: slot 3 while the match holds (+216 == 1); 0 when the flag +10 is set or one of the opposing control
 //           targets accepts the actor; otherwise the movement record is sent to its AI point and the slot is 7.
 //   mode 1: slot 5.   mode 2: slot 1 when +80 is 1, else the "other" choice below.
@@ -180,7 +180,7 @@ void ai_choose_actor_slot(uint32_t actor, ContextPointer context) {
     constexpr uint32_t kKeep = 0xFFFFFFFF;
     uint32_t slot = kKeep;
     {
-        GuestFrame frame(20);   // three saved registers, the return address and one local word
+        GuestFrame frame(20);  // three saved registers, the return address and one local word
         const uint32_t player = load<uint32_t>(actor + kActorPlayer);
         const uint32_t movement = load<uint32_t>(actor + kActorRecord);
         if (load<int8_t>(actor + kActorMode11) == 0) call_game<void>(kSituationCode, actor);

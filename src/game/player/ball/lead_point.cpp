@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -69,13 +70,6 @@ constexpr float kAreaDepthFar = 41.5f;
 constexpr float kLaneDepth = 51.875f;
 constexpr float kZoneWidth = 0x1.a47ae0p+1f;  // 3.285 (0x40523D70)
 constexpr float kHalfWidth = 34.0f;
-constexpr float kMinSquaredDistance = 0x1.ad7f28p-24f;  // 1e-7 (0x33D6BF94)
-
-float distance(float dx, float dz) {
-    const float dzSquared = dz * dz;
-    const float squared = dx * dx + dzSquared;
-    return kMinSquaredDistance > squared ? 0.0f : std::sqrt(squared);
-}
 
 int8_t side_code(uint32_t team, bool ahead) {
     return load<int8_t>(team + (ahead ? kTeamSideCodeLeft : kTeamSideCodeRight));
@@ -165,7 +159,8 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
     }
     if (load<uint32_t>(match.state() + kMatchStatePlayer) == receiverIndex &&
         load<float>(receiverState + kStateProgressB) > load<float>(passerState + kStateProgressA)) {
-        const float apart = distance(load<float>(passer + kPlayerX) - aimX, load<float>(passer + kPlayerZ) - aimZ);
+        const float apart =
+            planar_distance(load<float>(passer + kPlayerX) - aimX, load<float>(passer + kPlayerZ) - aimZ);
         if (reach > apart) reach = bonus > apart ? bonus : apart;
     }
 
@@ -231,8 +226,8 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
                                load<float>(receiver + kPlayerX), load<float>(receiver + kPlayerZ),
                                load<float>(frame[kLocalLeadX]), load<float>(frame[kLocalLeadZ]));
         if (hit == 1) {
-            const float toLine = distance(load<float>(receiver + kPlayerX) - load<float>(frame[kLocalHitX]),
-                                          load<float>(receiver + kPlayerZ) - load<float>(frame[kLocalHitZ]));
+            const float toLine = planar_distance(load<float>(receiver + kPlayerX) - load<float>(frame[kLocalHitX]),
+                                                 load<float>(receiver + kPlayerZ) - load<float>(frame[kLocalHitZ]));
             if (toLine > bonus && reach > toLine) reach = toLine;
         }
     }

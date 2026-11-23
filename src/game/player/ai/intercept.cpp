@@ -1,6 +1,6 @@
 // Intercept tests of the AI: where the ball's track will be when a player could reach it, and whether that point is
-// usable. The track is looked up with match_track_lookup (sub_0c071d50) a whole number of steps ahead; the point
-// is then judged by sub_0c065c02 (ai_evaluate_vector_target), filtered by its height, and written into the caller's
+// usable. The track is looked up with match_track_lookup (match_track_sample_at) a whole number of steps ahead; the point
+// is then judged by ai_intercept_point_judge (ai_evaluate_vector_target), filtered by its height, and written into the caller's
 // candidate record (+0x1C..+0x24 the point, +40/+44 its offset from the player's reach point). The context (r14)
 // is the match context.
 #include "abi.h"
@@ -10,7 +10,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kRatioRoundUp = 0x0C109E6A;     // ratio_round_up(a, b): a / b in whole units, rounded up
+constexpr uint32_t kRatioRoundUp = 0x0C109E6A;  // ratio_round_up(a, b): a / b in whole units, rounded up
 constexpr uint32_t kTrackLookup = 0x0C071D50;  // match_track_sample_at(world, steps, &x, &y, [&z]) -> 0 without track
 constexpr uint32_t kEvaluateTarget =
     0x0C065C02;  // ai_intercept_point_judge(player, pair, point, candidate, time, rate)
@@ -143,7 +143,7 @@ constexpr float kMinusZero = -0.0f;
 
 }  // namespace
 
-// ai_point_target_test @0C065A38: tests the AI record's own point (+524, +528) as an intercept target with sub_0c065c02 (pair
+// ai_point_target_test @0C065A38: tests the AI record's own point (+524, +528) as an intercept target with ai_intercept_point_judge (pair
 // 0), the point taken relative to the gap between the player's two anchor points. A usable point becomes the
 // candidate's point and offset (result 1). Otherwise, in AI mode 2, the candidate gets the direction from anchor 0
 // to the AI point, scaled by the object's reach, and its angle (result 0). The direction angle is guarded like in

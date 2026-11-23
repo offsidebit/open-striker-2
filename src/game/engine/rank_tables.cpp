@@ -66,9 +66,9 @@ constexpr int32_t kTeams = 37;
 constexpr float kPercent = 100.0f;
 
 constexpr uint32_t kReadDate = 0x0C10A13A;     // engine_get_clock_year_month_day(&year, &month, &day)
-constexpr uint32_t kResetRanking = 0x0C10A224;  // sub_0c10a224: first-time set-up of the ranking tables
-constexpr uint32_t kBeforeUpdate = 0x0C10A6D8;  // sub_0c10a6d8
-constexpr uint32_t kAfterUpdate = 0x0C076B0C;   // sub_0c076b0c
+constexpr uint32_t kResetRanking = 0x0C10A224;  // 0C10A224: first-time set-up of the ranking tables
+constexpr uint32_t kBeforeUpdate = 0x0C10A6D8;  // 0C10A6D8
+constexpr uint32_t kAfterUpdate = 0x0C076B0C;   // 0C076B0C
 
 }  // namespace
 

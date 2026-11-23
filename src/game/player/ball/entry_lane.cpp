@@ -15,36 +15,36 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kClassifyAction = 0x0C0B1EDE;  // ball_classify_action_coarse(side, word) -> class 0, 1 or 2
-constexpr uint32_t kBallDistance = 0x0C0B13A8;    // ball_dist_to_point(record) -> float
+constexpr uint32_t kBallDistance = 0x0C0B13A8;  // ball_dist_to_point(record) -> float
 constexpr uint32_t kNearestInLane =
-    0x0C0E1936;   // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
-constexpr uint32_t kBallHeading = 0x0C0B140C;     // ball_entry_heading(record): heading from the ball to the target
-constexpr uint32_t kPolarPoint = 0x0C0B0CE4;      // player_polar_point_around_world_ref(record, heading, radius)
+    0x0C0E1936;  // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
+constexpr uint32_t kBallHeading = 0x0C0B140C;  // ball_entry_heading(record): heading from the ball to the target
+constexpr uint32_t kPolarPoint = 0x0C0B0CE4;  // player_polar_point_around_world_ref(record, heading, radius)
 
 // Ball AI record.
 constexpr uint32_t kEntryIndex = 132;  // u8: current 44-byte entry (entries start at the record)
 constexpr uint32_t kEntrySize = 44;
-constexpr uint32_t kAction = 136;      // word: pointer to the current action descriptor
-constexpr uint32_t kLane = 236;        // byte: 2 after a team member was found in the lane, 1 after aiming
-constexpr uint32_t kBoostDone = 252;   // word: non-zero once the speed boost was given
-constexpr uint32_t kBoosted = 316;     // word: set to 1 with the boost
+constexpr uint32_t kAction = 136;  // word: pointer to the current action descriptor
+constexpr uint32_t kLane = 236;  // byte: 2 after a team member was found in the lane, 1 after aiming
+constexpr uint32_t kBoostDone = 252;  // word: non-zero once the speed boost was given
+constexpr uint32_t kBoosted = 316;  // word: set to 1 with the boost
 
 // Entry of the ball AI record.
 constexpr uint32_t kEntryX = 0, kEntryZ = 4;  // floats: the target point
-constexpr uint32_t kEntrySpeed = 8;           // float
-constexpr uint32_t kEntryPlayer = 39;         // s8: index of the player the entry is about, -2 for none
+constexpr uint32_t kEntrySpeed = 8;  // float
+constexpr uint32_t kEntryPlayer = 39;  // s8: index of the player the entry is about, -2 for none
 
 // Player records and their AI records.
-constexpr uint32_t kPlayerSide = 14;     // s8
-constexpr uint32_t kPlayerTeamSlot = 15; // s8: handed to the lane search
-constexpr uint32_t kPlayerAi = 3328;     // word: AI record
+constexpr uint32_t kPlayerSide = 14;  // s8
+constexpr uint32_t kPlayerTeamSlot = 15;  // s8: handed to the lane search
+constexpr uint32_t kPlayerAi = 3328;  // word: AI record
 constexpr uint32_t kPlayerHeading = 40;  // word
-constexpr uint32_t kPlayerObject = 68;   // s16: index into the context's object array
-constexpr uint32_t kAiClassWord = 52;    // word handed to the classifier
-constexpr uint32_t kAiMode = 176;        // u8: 0 or 1 selects the first descriptor
-constexpr uint32_t kAiHeading = 132;     // s16
-constexpr uint32_t kAiObject = 838;      // u16: index into the context's object array
-constexpr uint32_t kObjectType = 17;     // u8 of an object
+constexpr uint32_t kPlayerObject = 68;  // s16: index into the context's object array
+constexpr uint32_t kAiClassWord = 52;  // word handed to the classifier
+constexpr uint32_t kAiMode = 176;  // u8: 0 or 1 selects the first descriptor
+constexpr uint32_t kAiHeading = 132;  // s16
+constexpr uint32_t kAiObject = 838;  // u16: index into the context's object array
+constexpr uint32_t kObjectType = 17;  // u8 of an object
 
 // Match context and world.
 constexpr uint32_t kContextWorld = 4;

@@ -302,7 +302,7 @@ void load_assets() {
 // match record's +35 (0: the first, 1: the second) becomes 38, or 39 while the
 // word 0C2855CC is set.
 void load_banner_set(uint32_t set, ContextPointer context) {
-    constexpr uint32_t kLoadBannerCodes = 0x0C116354;   // sub_0c116354(banner, a, b, c)
+    constexpr uint32_t kLoadBannerCodes = 0x0C116354;   // 0C116354(banner, a, b, c)
     constexpr uint32_t kLoadBannerA = 0x0C1161E4;       // hud_banner_load_slot_0x90(banner)
     constexpr uint32_t kLoadBannerB = 0x0C11624A;       // hud_banner_load_slots_0x94_0x98(banner, first, second)
     constexpr uint32_t kLoadBannerPair = 0x0C116620;    // hud_banner_load_pair(first, second)

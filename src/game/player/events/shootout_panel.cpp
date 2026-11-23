@@ -6,43 +6,43 @@
 #include "guest.h"
 #include "gfx/vector_unit.h"
 #include "player/context.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kModeSettingA = 0x0C1130EE;     // match_mode_setting_column3() -> the current match mode's setting
-constexpr uint32_t kScreenWord = 0x0C122514;       // gd_status_first_word_get() -> the panel's top
-constexpr uint32_t kSpriteAlloc = 0x0C122798;      // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
-constexpr uint32_t kDrawMarks = 0x0C0F4C46;        // pk_shootout_draw_marks(team, index, 0)
+constexpr uint32_t kModeSettingA = 0x0C1130EE;  // match_mode_setting_column3() -> the current match mode's setting
+constexpr uint32_t kScreenWord = 0x0C122514;  // gd_status_first_word_get() -> the panel's top
+constexpr uint32_t kSpriteAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
+constexpr uint32_t kDrawMarks = 0x0C0F4C46;  // pk_shootout_draw_marks(team, index, 0)
 
 constexpr uint32_t kKicksPerSetting = 0x0C16DC48;  // u32 per setting: kicks per team, 12345 for open-ended
 constexpr uint32_t kOpenEnded = 12345;
 constexpr int32_t kOpenEndedKicks = 5;
-constexpr uint32_t kLayout = 0x0C1A2A98;           // 6 bytes per sprite frame: +4 width, +5 height
 constexpr uint32_t kLayoutBytes = 6;
 constexpr uint32_t kLayoutWidth = 4, kLayoutHeight = 5;
 constexpr uint32_t kFrameNumberMask = 0xFFFFBFFF;  // a sprite id without its 0x4000 bit is its layout index
-constexpr uint32_t kTeamNameFrames = 0x0C199F28;   // s16 sprite frame per team code
-constexpr uint32_t kAltCodeFlag = 0x0C2855CC;      // word: 0 picks code 38, else 39
+constexpr uint32_t kTeamNameFrames = 0x0C199F28;  // s16 sprite frame per team code
+constexpr uint32_t kAltCodeFlag = 0x0C2855CC;  // word: 0 picks code 38, else 39
 constexpr int32_t kAltCodeOff = 38, kAltCodeOn = 39;
 
-constexpr uint32_t kMarkFrame = 3125;              // its width spaces the marks
-constexpr uint32_t kRowFrame = 1098;               // its height spaces the rows
-constexpr uint32_t kFillerFrame = 3123;            // its width is the filler's unit
+constexpr uint32_t kMarkFrame = 3125;  // its width spaces the marks
+constexpr uint32_t kRowFrame = 1098;  // its height spaces the rows
+constexpr uint32_t kFillerFrame = 3123;  // its width is the filler's unit
 constexpr uint32_t kFillerSprite = 19507, kEndSprite = 19510;
 constexpr int32_t kLayer = 3;
 constexpr int32_t kRowWidth = 56;
-constexpr int32_t kNameField = 23;                 // the name and the filler together
+constexpr int32_t kNameField = 23;  // the name and the filler together
 constexpr uint32_t kTopMargin = 12;
-constexpr uint32_t kSpriteScaleX = 16;             // float of a placed sprite
+constexpr uint32_t kSpriteScaleX = 16;  // float of a placed sprite
 
-constexpr uint32_t kCtxClockRecord = 0x34;         // context: record whose s16 +8 is non-zero while it runs
+constexpr uint32_t kCtxClockRecord = 0x34;  // context: record whose s16 +8 is non-zero while it runs
 constexpr uint32_t kClockTick = 8;
-constexpr uint32_t kOptionsSide = 35;              // u8 of the options record: the side with the alternative code
-constexpr uint32_t kOptionsSideCodes = 36 + 8;     // s8 team code of each side, 36 bytes apart
+constexpr uint32_t kOptionsSide = 35;  // u8 of the options record: the side with the alternative code
+constexpr uint32_t kOptionsSideCodes = 36 + 8;  // s8 team code of each side, 36 bytes apart
 constexpr uint32_t kSideCodeStride = 36;
 
-constexpr uint32_t kFrameBytes = 48;               // r8..r13, pr, macl and 16 bytes of locals
+constexpr uint32_t kFrameBytes = 48;  // r8..r13, pr, macl and 16 bytes of locals
 constexpr uint32_t kLocalRowLayout = 0, kLocalFillerLayout = 4, kLocalNameEntry = 8, kLocalLeft = 12;
 
 }  // namespace
@@ -61,11 +61,11 @@ void shootout_draw_panel(ContextPointer context) {
     const uint32_t setting = call_game<uint32_t>(kModeSettingA) & 0xFF;
     const uint32_t perTeam = load<uint32_t>(kKicksPerSetting + 4 * setting);
     const int32_t kicks = perTeam == kOpenEnded ? kOpenEndedKicks : static_cast<int32_t>(perTeam);
-    const int32_t markWidth = load<uint8_t>(kLayout + kLayoutBytes * kMarkFrame + kLayoutWidth);
+    const int32_t markWidth = load<uint8_t>(kSpriteLayouts + kLayoutBytes * kMarkFrame + kLayoutWidth);
     const int32_t marks = kicks == 3 ? 3 : (kicks == 4 ? 4 : 5);
     store<uint32_t>(frame[kLocalLeft], static_cast<uint32_t>((kRowWidth - marks * markWidth) / 2));
-    store<uint32_t>(frame[kLocalRowLayout], kLayout + kLayoutBytes * kRowFrame);
-    store<uint32_t>(frame[kLocalFillerLayout], kLayout + kLayoutBytes * kFillerFrame);
+    store<uint32_t>(frame[kLocalRowLayout], kSpriteLayouts + kLayoutBytes * kRowFrame);
+    store<uint32_t>(frame[kLocalFillerLayout], kSpriteLayouts + kLayoutBytes * kFillerFrame);
 
     for (uint32_t side = 0; static_cast<int32_t>(side) <= 1; ++side) {
         uint32_t x = load<uint32_t>(frame[kLocalLeft]);
@@ -86,7 +86,7 @@ void shootout_draw_panel(ContextPointer context) {
         call_game<uint32_t>(kSpriteAlloc, kLayer, x, y, static_cast<uint32_t>(load<int16_t>(nameEntry)));
 
         const uint32_t nameFrame = load<uint16_t>(load<uint32_t>(frame[kLocalNameEntry])) & kFrameNumberMask;
-        const uint32_t nameWidth = load<uint8_t>(kLayout + kLayoutWidth + kLayoutBytes * nameFrame);
+        const uint32_t nameWidth = load<uint8_t>(kSpriteLayouts + kLayoutWidth + kLayoutBytes * nameFrame);
         const int32_t gap = kNameField - static_cast<int32_t>(nameWidth);
         x += nameWidth;
         if (gap > 0) {

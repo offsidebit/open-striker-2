@@ -205,7 +205,7 @@ void player_card_check(uint32_t record, ContextPointer context) {
 }
 
 // Handles a team event of kind `mode` for a record: mode 2 (or an options entry whose +20 word is 1) first runs the
-// full reset (sub_0c0fda5c) and clears the latch byte +285; otherwise the 32 bytes at +296 are cleared and the latch is
+// full reset (0C0FDA5C) and clears the latch byte +285; otherwise the 32 bytes at +296 are cleared and the latch is
 // set to `mode`, or to the other side when the entry allows it and a random roll is at least 0.75. The latch is then
 // copied to +286..+288, and +292 and +289 are cleared.
 void player_handle_team_event_latch(uint32_t record, uint32_t mode, ContextPointer context) {

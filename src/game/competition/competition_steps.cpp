@@ -150,7 +150,7 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
 
 // competition_start_match and its identical twin competition_start_match_twin: prepare the next match of a competition:
 // re-initialise both sides' slot records, clear byte +11 of the match record and the players' listed flags, then
-// continue in sub_0c0855fa (a tail jump) with the addresses `record` + 6064, + 6066 and + 12 and the match record's
+// continue in match_set_up_sides (a tail jump) with the addresses `record` + 6064, + 6066 and + 12 and the match record's
 // current slot (s8 +10, read before the re-initialisation).
 void start_competition_match(uint32_t record, ContextPointer context) {
     constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;  // match_init_slot_record(side)

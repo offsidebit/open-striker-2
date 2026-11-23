@@ -89,7 +89,7 @@ void evaluate_motion(uint32_t record, uint32_t force) {
 }
 
 // player_start_motion_row @0C0B145A: fills the motion record's current 44-byte row (selected by byte +132) with a starting
-// pose, then marks it consumed. Returns 1 when the follow-up update (sub_0c0b34cc) ran for a normal case and
+// pose, then marks it consumed. Returns 1 when the follow-up update (ball_motion_row_followup_update) ran for a normal case and
 // 0 when the row was set from a profile pose or the record is in one of the excluded configurations.
 //   * Row byte +37 == 6: pose from the record's row for the player's slot (+14): floats +12 and +16 of that row.
 //   * Else, team byte +766 == 39: floats +20 and +24 of that row.

@@ -73,12 +73,6 @@ constexpr float kHalf = 0.5f;
 constexpr uint8_t kAlwaysSettle = 4;  // setting value: a draw is always settled
 constexpr uint8_t kNoDraws = 4;  // setting value: no draws at all
 
-uint32_t float_bits(float value) {
-    uint32_t bits;
-    std::memcpy(&bits, &value, sizeof bits);
-    return bits;
-}
-
 float random_float() { return call_game<float>(kRandomFloat); }
 
 uint32_t setting(uint32_t function) { return call_game<uint32_t>(function) & 0xFF; }
@@ -292,7 +286,7 @@ void simulate_marked_groups(uint32_t record) {
 }
 
 // group_prepare_match @0C08AE74: prepares the group record's next match for play: resets both sides' slot records, clears
-// the options byte +11, sets the match up between the two teams' cells (sub_0c0855fa, which also decides whether
+// the options byte +11, sets the match up between the two teams' cells (match_set_up_sides, which also decides whether
 // the sides are swapped), clears the players' byte +14 and then gives each of the ten outfield players of both
 // elevens (entries 1..10 and 12..21 of the context's player list) the byte of its team's block at +512 - the first
 // team's to the first eleven, or to the second when the sides are swapped (re-read for every player).

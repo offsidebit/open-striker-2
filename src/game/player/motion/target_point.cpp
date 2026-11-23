@@ -6,6 +6,7 @@
 #include "guest.h"
 #include "player/ai/records.h"
 #include "player/fields.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -25,14 +26,6 @@ constexpr uint32_t kWorldBall = 0x3898;
 constexpr uint32_t kBallX = 0x08, kBallZ = 0x10, kBallField14 = 0x14;
 
 uint32_t ball_record(const MatchContext& ctx) { return load<uint32_t>(ctx.world() + kWorldBall); }
-
-// Distance as the game computes it: below the epsilon the square root is skipped and the distance is 0.
-float planar_distance(float dx, float dz) {
-    const float kEpsilon = float_from_bits(0x33D6BF94);  // 1e-7, one ulp below 1e-7f
-    const float dz2 = dz * dz;
-    const float sumSquares = dx * dx + dz2;
-    return kEpsilon > sumSquares ? 0.0f : std::sqrt(sumSquares);
-}
 
 }  // namespace
 

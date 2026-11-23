@@ -494,12 +494,12 @@ int32_t begin_side_turn(ContextPointer context, uint32_t side) {
 }
 
 // match_update_slot_roles: the per-frame role update of the two slots chosen for `pad`
-// (a byte) by sub_0c0abba0. A slot whose state is unset (-2) takes the entry
+// (a byte) by match_side_pair. A slot whose state is unset (-2) takes the entry
 // of the role table 0C1359B2 (two s8 per state, column chosen by whether the
 // pad holds the three buttons 4, 512 and 1024 in its half of the held mask)
 // as its +10 code, the column going to +7; the other slot takes one of its
-// two entries (the second is tried first when sub_0c0ac48a allows it).
-// Then sub_0c0ac5b4 settles the transitions, and for each side slot (0, 1)
+// two entries (the second is tried first when match_slot_state_allows allows it).
+// Then match_settle_slot_transitions settles the transitions, and for each side slot (0, 1)
 // with a set state the presentation entry is told its state
 // (mode_set_entry_state) when its +9 code differs or its transition bytes
 // are 0/1, the effect is sent when its +12 is 1, and the no-op hook runs for
@@ -653,7 +653,7 @@ int32_t finish_side_game(ContextPointer context, uint32_t side) {
 //   reset and the other side becomes current; then the current slot's byte +14 moves to +15 and to the +0x1C
 //   record's byte +209, +14 is cleared, +6 counted up, and the record's byte +33 set.
 // Closing the records adds the record's two totals (+0, +4) to the statistics and clears them, records the slot's
-// duration word (+0) and clears it, and runs sub_0c076cfe for the side. In every case but the first, the slot word
+// duration word (+0) and clears it, and runs stat_record_session for the side. In every case but the first, the slot word
 // is cleared (engine_clear_slot_word), so is the side's mark at 0C2C0248 - and the other side's in mode 2 - and the
 // mode byte is returned.
 int32_t close_side_session(ContextPointer context, uint32_t side) {

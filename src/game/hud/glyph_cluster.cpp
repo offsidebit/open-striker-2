@@ -6,15 +6,15 @@
 #include "abi.h"
 #include "guest.h"
 #include "sh4ctx.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kFrameTable = 0x0C17B328;       // rows of three s16 frames (6 bytes each)
 constexpr uint32_t kRowSize = 6;
-constexpr uint32_t kLayoutTable = 0x0C1A2A98;      // sprite layout entries (6 bytes each, see LayoutEntry)
-constexpr uint32_t kFirstWidth = kLayoutTable + 2088 + 4;    // u8: advance from the first glyph to the second
-constexpr uint32_t kSecondWidth = kLayoutTable + 2112 + 4;   // u8: advance from the second glyph to the third
+constexpr uint32_t kFirstWidth = kSpriteLayouts + 2088 + 4;    // u8: advance from the first glyph to the second
+constexpr uint32_t kSecondWidth = kSpriteLayouts + 2112 + 4;   // u8: advance from the second glyph to the third
 constexpr uint32_t kSpriteLayerAlloc = 0x0C122798; // sprite_layer_alloc(layer, x, y, frame)
 constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
 constexpr uint32_t kLayer = 1;
@@ -34,7 +34,7 @@ void draw_row(uint32_t function, uint32_t x, uint32_t y, uint32_t row) {
 }  // namespace
 
 // hud_draw_glyph_cluster @0C1097A8: draws at (x, y), the low bytes of the first two arguments. Type 4 draws the
-// first four rows of the frame table through sub_0c12287c; any other type draws its own row
+// first four rows of the frame table through sprite_layer_free_at_position; any other type draws its own row
 // (table + 6 * type) through sprite_layer_alloc.
 void glyph_cluster(uint32_t x, uint32_t y, uint32_t type) {
     GuestFrame frame(40);    // six saved registers, pr and 12 bytes of locals

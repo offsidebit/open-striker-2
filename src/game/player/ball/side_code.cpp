@@ -1,6 +1,6 @@
 // The side code of a ball entry: 3 while the match state's +112 already holds 3, otherwise 2 ("none") unless a
 // side is found. Mode 0 looks at the attacking team's holder (the team record's +824 names it): with the ball
-// heading (sub_0c0b140c) inside one of two windows chosen by the teams' +836 / +876 lines and close to the
+// heading (ball_entry_heading) inside one of two windows chosen by the teams' +836 / +876 lines and close to the
 // direction from the ball to the holder, it records the holder pair (+116 / +117) and returns the attacking team's
 // index. Any other mode returns the side of the first recorded player when it is ahead of the second along x.
 // What the lines and windows stand for in the match is not established.

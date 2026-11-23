@@ -122,7 +122,7 @@ int32_t goal_event_stays_low(uint32_t record, int32_t index) {
 }
 
 // goal_score_runs: sums the points of each run of events by one side, from the
-// event sub_0c0d9704 picks to the last one: a run ends where the side
+// event goal_attack_start picks to the last one: a run ends where the side
 // changes or at the last event (unless it is the run's own start).
 int32_t goal_score_runs(uint32_t record, float factor) {
     // Saved r10..r13, fr15 and pr.

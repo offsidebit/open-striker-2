@@ -48,11 +48,11 @@ constexpr int32_t kResultLatchClear = 675;  // the original leaves this offset i
 
 }  // namespace
 
-// ai_cover_offset_step @0C0A21CC. Once started (+76 set) only sub_0c0a0ee4 runs. Otherwise: offset point = the other player's
+// ai_cover_offset_step @0C0A21CC. Once started (+76 set) only ai_update_follow runs. Otherwise: offset point = the other player's
 // position plus (sin, cos) of the direction times 6.252 (5.5135 while the side has an active slot), x clamped to
 // +-50; blend = own * returned + offset weight * offset point (0.45/0.55 in actor mode 2 on a side of mode 2, else
 // 0.65/0.35), averaged once more with the returned point when |x| < 41.5. The result is what the original leaves
-// in r0: sub_0c0a0ee4's result, the latch byte, or 675.
+// in r0: ai_update_follow's result, the latch byte, or 675.
 int32_t ai_cover_offset_step(uint32_t actor, uint32_t source, ContextPointer context) {
     const uint32_t ctx = context.address;
     // Three saved registers, two saved floats, the return address and 24 bytes of locals: the returned point (+0,

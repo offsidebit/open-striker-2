@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -35,14 +36,6 @@ constexpr uint32_t kCollidesBit = 14;
 
 constexpr uint32_t kShiftPosition = 0x0C0DADE4;  // player_shift_position(player, dx, dz)
 constexpr uint32_t kPairMidpoint3 = 0x0C07BCC0;  // ai_pair_midpoint3(player, part, &x, &y, &z (stack)) -> 0 if none
-
-constexpr float kTinySquare = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
-
-// Length of (dx, dz) as the game takes it: zero when the square is tiny, so no square root of (almost) nothing.
-float planar_distance(float dx, float dz) {
-    const float square = dz * dz + dx * dx;
-    return kTinySquare > square ? 0.0f : std::sqrt(square);
-}
 
 bool collides(uint32_t player) {
     if (load<uint32_t>(player + kPlayerPresent) == 0) return false;

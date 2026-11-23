@@ -36,9 +36,9 @@ void draw_board_numbers_b(ContextPointer context) {
     constexpr uint32_t kLeftPosition = 0x0C16EBEC, kRightPosition = 0x0C16EBF8;
     constexpr uint32_t kDigits = 0x0C16EC74;
     constexpr uint32_t kBoardModel = 25636;
-    constexpr float kSpacing = -0x1.199998p+0f;    // -1.1 (0xBF8CCCCC)
+    constexpr float kSpacing = -0x1.199998p+0f;  // -1.1 (0xBF8CCCCC)
     {
-        GuestFrame frame(16);    // saved r12, r13, fr15 and pr
+        GuestFrame frame(16);  // saved r12, r13, fr15 and pr
         for (uint32_t model : kModels) call_game(kDrawSavedModel, model);
         const bool sideZeroFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         const uint32_t leftSide = sideZeroFirst ? 0 : 1, rightSide = sideZeroFirst ? 1 : 0;
@@ -59,16 +59,16 @@ void draw_board_timer_numbers(ContextPointer context) {
     constexpr uint32_t kTimerModel = 25717, kFrameModel = 26655, kNumbersModel = 26660, kBoardModel = 25718;
     constexpr uint32_t kLeftPosition = 0x0C16EBB4, kRightPosition = 0x0C16EBC0, kTimerPosition = 0x0C16EBCC;
     constexpr uint32_t kDigits = 0x0C16EBA0;
-    constexpr uint32_t kShowTimer = 0x0C0FA70E;         // hud_show_timer(digits, layout, x, y, z)
+    constexpr uint32_t kShowTimer = 0x0C0FA70E;  // hud_show_timer(digits, layout, x, y, z)
     constexpr uint32_t kTimerDigits = 0x0C16EBD8;
     constexpr uint32_t kClockPhase = 16;
     constexpr int16_t kPhaseOpening = 25;
-    constexpr float kSpacing = 0x1.e3c6a8p+1f;          // 3.7795 (0x4071E354)
-    constexpr float kTimerOuter = 0x1.31e4f4p+1f;       // 2.3898 (0x4018F27A)
-    constexpr float kTimerInner = 0x1.b1e4f6p+1f;       // 3.3898 (0x4058F27B)
+    constexpr float kSpacing = 0x1.e3c6a8p+1f;  // 3.7795 (0x4071E354)
+    constexpr float kTimerOuter = 0x1.31e4f4p+1f;  // 2.3898 (0x4018F27A)
+    constexpr float kTimerInner = 0x1.b1e4f6p+1f;  // 3.3898 (0x4058F27B)
     const auto phase = [&] { return load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase); };
     {
-        GuestFrame frame(16);    // saved r12, r13, fr15 and pr
+        GuestFrame frame(16);  // saved r12, r13, fr15 and pr
         call_game(kDrawSavedModel, kTimerModel);
         call_game(kDrawSavedModel, kFrameModel);
         if (phase() != kPhaseOpening) call_game(kDrawSavedModel, kNumbersModel);
@@ -93,10 +93,10 @@ void draw_board_numbers_a(ContextPointer context) {
     constexpr uint32_t kModels[] = {25540, 26621, 26633};
     constexpr uint32_t kLeftPosition = 0x0C16EB88, kRightPosition = 0x0C16EB94;
     constexpr uint32_t kDigits = 0x0C16EB74;
-    constexpr float kSpacing = 1.8f;    // 0x3FE66666
+    constexpr float kSpacing = 1.8f;  // 0x3FE66666
     uint32_t secondSide;
     {
-        GuestFrame frame(16);    // saved r12, r13, fr15 and pr
+        GuestFrame frame(16);  // saved r12, r13, fr15 and pr
         for (uint32_t model : kModels) call_game(kDrawSavedModel, model);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         secondSide = sideOneFirst ? 0 : 1;
@@ -121,7 +121,7 @@ void draw_board_team_numbers(ContextPointer context) {
     constexpr uint32_t kTeamNumberRows = 0x0C2E65BC, kRowSize = 80, kRowSideSize = 40;
     constexpr uint32_t kOptionRow = 11, kClockPhase = 16;
     constexpr int16_t kPhaseRows = 21;
-    constexpr float kSpacing = 0x1.666666p-1f;    // 0.7 (0x3F333333)
+    constexpr float kSpacing = 0x1.666666p-1f;  // 0.7 (0x3F333333)
     if (load<uint32_t>(kSectionFlags + 8) != 1 && load<uint32_t>(kSectionFlags + 12) != 1) return;
 
     const auto row_number = [&](uint32_t side) {
@@ -130,7 +130,7 @@ void draw_board_team_numbers(ContextPointer context) {
     };
     uint32_t second;
     {
-        GuestFrame frame(20);    // saved r11..r13, fr15 and pr
+        GuestFrame frame(20);  // saved r11..r13, fr15 and pr
         for (uint32_t model : kModels) call_game(kDrawSavedModel, model);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         const uint32_t firstSide = sideOneFirst ? 1 : 0, secondSide = sideOneFirst ? 0 : 1;

@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
@@ -36,10 +37,7 @@ constexpr uint32_t kPhaseSeven = 7;
 constexpr uint32_t kQuarterTurn = 16383;
 constexpr int32_t kDone = 6;
 
-uint32_t heading_gap(uint32_t a, int32_t b) {
-    const int32_t gap = static_cast<int16_t>(a - static_cast<uint32_t>(b));
-    return static_cast<uint16_t>(gap < 0 ? -gap : gap);
-}
+using math::heading_gap;
 
 // fr15 is callee-saved: the original changes it below and restores it on return.
 class RestoreFr15 {

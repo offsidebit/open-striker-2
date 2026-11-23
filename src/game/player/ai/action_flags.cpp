@@ -98,7 +98,7 @@ void ai_action_flags(uint32_t record, uint32_t player, uint32_t flags, ContextPo
     }
 }
 
-// ai_action_field_conflict: the conflict test behind bit 4 of sub_0c06a9f8's flag word. Two 5-bit fields are compared: the
+// ai_action_field_conflict: the conflict test behind bit 4 of ai_build_entry_flag_word's flag word. Two 5-bit fields are compared: the
 // player's own (bits 18..14 of word +24 of the AI record's first record) and the action's (bits 23..19 of word +24
 // of the action record). Before that, unless the player's byte +13 is set, a few situations count as a conflict
 // outright: an action of type 71 or above while the AI state is below 71, a set byte +23 in the side's record, an

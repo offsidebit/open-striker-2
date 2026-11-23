@@ -4,9 +4,9 @@
 
 namespace vs2::game::gfx {
 
-// Refreshes the textures, then releases (sub_0c123680) every non-zero handle of the scene block: the two pairs
+// Refreshes the textures, then releases (asset_release_entries) every non-zero handle of the scene block: the two pairs
 // at +128/+136, the singles at +144..+160, +176, +180, +212, +196, +200 and - with the handle at +204 - the two
-// handles 0C320334 and 0C320338 too; then runs sub_0c123db8 and continues into gfx_pack_control_word.
+// handles 0C320334 and 0C320338 too; then runs engine_asset_requery_banks and continues into gfx_pack_control_word.
 void asset_release_scene_handles() {
     constexpr uint32_t kScene = 0x0C2D8198;
     constexpr uint32_t kRefreshTextures = 0x0C025320;   // tex_refresh_all()

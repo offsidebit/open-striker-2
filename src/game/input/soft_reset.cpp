@@ -11,7 +11,7 @@ namespace {
 constexpr uint32_t kPadPortGet = 0x0C1233B4;    // pad_port_get(port) -> port record
 constexpr uint32_t kFatalError = 0x0C10D9EC;    // fatal_error(code, detail)
 constexpr uint32_t kDeviceOpenFile = 0x0C021E78; // device function +0x30 (reads no argument) -> open file or 0
-constexpr uint32_t kFileAbort = 0x0C021B2E;     // sub_0c021b2e(file)
+constexpr uint32_t kFileAbort = 0x0C021B2E;     // 0C021B2E(file)
 constexpr uint32_t kFileClose = 0x0C021550;     // gdFsClose(file)
 constexpr uint32_t kSetPhase = 0x0C0A4A48;      // match_set_phase(phase)
 

@@ -18,9 +18,9 @@ constexpr uint32_t kTargetHeading = 0x0C078EB4;      // motion_target_heading(re
 constexpr uint32_t kApplyTurnRate = 0x0C078E6C;      // player_apply_turn_rate(record) -> heading
 constexpr uint32_t kClampOffset = 0x0C07A452;        // math_clamp_offset_float(target, value, limit) -> float
 constexpr uint32_t kStepState11 = 0x0C0D3480;  // camera_replay_shot_step(record): run in state 11 instead of the step
-constexpr uint32_t kStepState15 = 0x0C0D76B8;  // sub_0c0d76b8(record): run in state 15 instead of the step
+constexpr uint32_t kStepState15 = 0x0C0D76B8;  // 0C0D76B8(record): run in state 15 instead of the step
 constexpr uint32_t kStepTowardTarget = 0x0C07A2A8;  // player_step_toward_target_clamped(record)
-constexpr uint32_t kKind6Step = 0x0C078904;  // sub_0c078904(record): extra step for kind 6
+constexpr uint32_t kKind6Step = 0x0C078904;  // 0C078904(record): extra step for kind 6
 
 constexpr uint32_t kPositionZ = 8;  // float
 constexpr uint32_t kLookAtX = 24, kLookAtZ = 32;  // floats

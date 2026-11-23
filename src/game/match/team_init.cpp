@@ -25,7 +25,7 @@ constexpr int32_t kPercentA = 100, kPercentB = 50;
 
 }  // namespace
 
-// team_init_colors @0C0E8B1A: for both entries of `team`, stores the result of sub_0c0cd338(team, side) (the
+// team_init_colors @0C0E8B1A: for both entries of `team`, stores the result of hud_team_row_rating(team, side) (the
 // meter value for the team and that side) in the entry's colour byte.
 void team_init_colors(uint32_t team) {
     constexpr uint32_t kMeterValue = 0x0C0CD338;     // hud_team_row_rating(team, side)
@@ -65,7 +65,7 @@ void team_init_ratings(uint32_t team, ContextPointer context) {
 }
 
 // team_init_match_stats @0C0E8588: initialises a team's statistics: the possession, rating and colour
-// initialisers run in turn (sub_0c0e8968, team_calc_possession_pct, and the two above), then the match
+// initialisers run in turn (team_stat_record_time, team_calc_possession_pct, and the two above), then the match
 // record's bytes at +42 and +78 are copied into the two entries' byte +10 (the second entry's +10 is
 // entry 0's +50).
 void team_init_match_stats(uint32_t team, ContextPointer context) {

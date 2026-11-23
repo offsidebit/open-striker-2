@@ -9,7 +9,7 @@ namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kOpen = 0x0C03F864;          // flash_manager_open(partition, work buffer) -> 0, -8 bad header
-constexpr uint32_t kReformat = 0x0C03F968;      // sub_0c03f968(0) -> 0 on success: run after a bad header
+constexpr uint32_t kReformat = 0x0C03F968;      // 0C03F968(0) -> 0 on success: run after a bad header
 constexpr uint32_t kRead = 0x0C03F9F4;          // fmMngRead(block, buffer) -> 0 when the request is queued
 constexpr uint32_t kWrite = 0x0C03FA30;         // fmMngWrite(block, buffer) -> 0 when the request is queued
 constexpr uint32_t kStatusStep = 0x0C03FA70;    // flash_manager_status_step() -> 2 busy, 1 done, else failed

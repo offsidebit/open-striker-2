@@ -115,12 +115,6 @@ constexpr uint32_t kCoordinateHigh = 0xFFFF0000;
 constexpr int32_t kCoordinateShift = 16;
 constexpr uint32_t kCorners = 4;
 
-uint32_t bits_of(float value) {
-    uint32_t bits;
-    std::memcpy(&bits, &value, sizeof bits);
-    return bits;
-}
-
 }  // namespace
 
 // Draws `spriteAddress`. Returns -1 when its texture reference is beyond the pool, 0 otherwise (also when the
@@ -220,8 +214,8 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     } else if (clip == kFlagUserClipOutside) {
         descriptor.set_control(descriptor.control() | kControlClipOutside);
     }
-    const uint32_t u0High = bits_of(u0) & kCoordinateHigh, u1High = bits_of(u1) & kCoordinateHigh;
-    const uint32_t v0High = bits_of(v0) >> kCoordinateShift, v1High = bits_of(v1) >> kCoordinateShift;
+    const uint32_t u0High = float_bits(u0) & kCoordinateHigh, u1High = float_bits(u1) & kCoordinateHigh;
+    const uint32_t v0High = float_bits(v0) >> kCoordinateShift, v1High = float_bits(v1) >> kCoordinateShift;
 
     int32_t list = sprite.blend_mode();
     if (list == kBlendByTranslucency) list = translucent ? kTranslucentList : kOpaqueList;

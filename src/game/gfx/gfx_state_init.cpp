@@ -6,7 +6,7 @@
 namespace vs2::game::gfx {
 
 // Records `value` at 0C362244, clears the state flags (setting bit 0x8000 when the GD-ROM reports no error),
-// registers gfx_apply_dirty_render_state as the frame callback (sub_0c0261e0), refreshes the render slots,
+// registers gfx_apply_dirty_render_state as the frame callback (gfx_forward_reset), refreshes the render slots,
 // clears the 129-float table at +260, sets +256 to 600 and +44 to 0, marks the state (bit 0), clears +48 and
 // continues into the default view setup at 0C11446C.
 void gfx_state_init(uint32_t value) {

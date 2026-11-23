@@ -10,10 +10,10 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kModeAllowedBits = 0x0C113202;  // player_mode_allowed_bits(bit) -> non-zero when allowed
-constexpr uint32_t kRoutineClock = 0x0C0B8728;     // sub_0c0b8728(side)
-constexpr uint32_t kRoutineMatched = 0x0C0B87F4;   // sub_0c0b87f4(side)
-constexpr uint32_t kFallbackA = 0x0C0B8484;        // sub_0c0b8484(side)
-constexpr uint32_t kFallbackB = 0x0C0B8A00;        // sub_0c0b8a00(side)
+constexpr uint32_t kRoutineClock = 0x0C0B8728;     // 0C0B8728(side)
+constexpr uint32_t kRoutineMatched = 0x0C0B87F4;   // 0C0B87F4(side)
+constexpr uint32_t kFallbackA = 0x0C0B8484;        // 0C0B8484(side)
+constexpr uint32_t kFallbackB = 0x0C0B8A00;        // 0C0B8A00(side)
 constexpr uint32_t kLatchA = 0x0C2E6768, kLatchB = 0x0C2E676C;  // words: 1 once the dispatcher ran
 constexpr uint32_t kHoldPending = 0x0C25B77C;      // word
 

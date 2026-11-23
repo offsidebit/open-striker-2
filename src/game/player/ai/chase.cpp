@@ -1,6 +1,6 @@
 // AI step records of the chase family. An AI step record holds the other player (+0), its own player (+4), a state
 // byte (+11), a sub-state byte (+14) and a "chase started" word (+104). The chase step aims the player at a point
-// produced by sub_0c068958, clamped across the pitch, and keeps the distance from the other player up to date.
+// produced by ai_copy_context_point, clamped across the pitch, and keeps the distance from the other player up to date.
 // Where the context (r14) is read it is a ContextPointer whose fields are named by offset only.
 #include <cmath>
 
@@ -11,34 +11,35 @@ namespace vs2::game::player {
 namespace {
 
 // AI step record.
-constexpr uint32_t kStepOther = 0;        // word: the other player
-constexpr uint32_t kStepPlayer = 4;       // word: the player the step drives
-constexpr uint32_t kStepState = 11;       // byte: step state
-constexpr uint32_t kStepSubState = 14;    // byte: step sub-state
-constexpr uint32_t kStepChasing = 104;    // word: 1 once the chase target has been set
+constexpr uint32_t kStepOther = 0;  // word: the other player
+constexpr uint32_t kStepPlayer = 4;  // word: the player the step drives
+constexpr uint32_t kStepState = 11;  // byte: step state
+constexpr uint32_t kStepSubState = 14;  // byte: step sub-state
+constexpr uint32_t kStepChasing = 104;  // word: 1 once the chase target has been set
 constexpr uint8_t kStateChase = 7;
 
 // Player records.
-constexpr uint32_t kPlayerZoneRecord = 628;    // embedded record passed to sub_0c068958; its word +0 is a descriptor
-constexpr uint32_t kZoneDescriptorKind = 18;   // byte of that descriptor: 7 disables the chase target
-constexpr uint32_t kPlayerTargetCode = 132;    // word passed to player_set_target_pos
-constexpr uint32_t kPlayerTimer = 264;         // word: step timer
-constexpr uint32_t kPlayerDistance = 544;      // float: distance to the other player
-constexpr uint32_t kPlayerNearFlag = 675;      // byte: set when sub_0c09cb84 reports 0
-constexpr uint32_t kPlayerStateCode = 964;     // byte: the player's AI state code
-constexpr uint32_t kPlayerX = 1136;            // float position x
-constexpr uint32_t kPlayerZ = 1144;            // float position z
+constexpr uint32_t kPlayerZoneRecord =
+    628;  // embedded record passed to ai_copy_context_point; its word +0 is a descriptor
+constexpr uint32_t kZoneDescriptorKind = 18;  // byte of that descriptor: 7 disables the chase target
+constexpr uint32_t kPlayerTargetCode = 132;  // word passed to player_set_target_pos
+constexpr uint32_t kPlayerTimer = 264;  // word: step timer
+constexpr uint32_t kPlayerDistance = 544;  // float: distance to the other player
+constexpr uint32_t kPlayerNearFlag = 675;  // byte: set when player_target_action_code_ge_71 reports 0
+constexpr uint32_t kPlayerStateCode = 964;  // byte: the player's AI state code
+constexpr uint32_t kPlayerX = 1136;  // float position x
+constexpr uint32_t kPlayerZ = 1144;  // float position z
 constexpr int32_t kChaseTimer = 25;
 
-constexpr float kAcrossLimit = 0x1.9F3332p+5f;   // game value 51.8999977
-constexpr float kZeroDistance = 0x1.AD7F28p-24f; // game value 9.99999941e-08: below it the distance is 0
+constexpr float kAcrossLimit = 0x1.9F3332p+5f;  // game value 51.8999977
+constexpr float kZeroDistance = 0x1.AD7F28p-24f;  // game value 9.99999941e-08: below it the distance is 0
 
-constexpr uint32_t kChaseTarget = 0x0C068958;     // ai_copy_context_point(out x/z, zone record, other, 0)
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;    // player_set_target_pos(player, mode, code, x, z)
+constexpr uint32_t kChaseTarget = 0x0C068958;  // ai_copy_context_point(out x/z, zone record, other, 0)
+constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(player, mode, code, x, z)
 constexpr uint32_t kThresholdCheck =
     0x0C09CB84;  // player_target_action_code_ge_71(step): non-zero when over a threshold
-constexpr uint32_t kChaseFollowUp = 0x0C0A0EE4;   // ai_update_follow(step)
-constexpr uint32_t kChaseStep = 0x0C0A3FBC;       // the chase step below
+constexpr uint32_t kChaseFollowUp = 0x0C0A0EE4;  // ai_update_follow(step)
+constexpr uint32_t kChaseStep = 0x0C0A3FBC;  // the chase step below
 
 }  // namespace
 
@@ -82,7 +83,7 @@ int32_t chase_step(uint32_t step) {
     return subState;
 }
 
-// Puts the step into the chase state: unless it already is in it and sub_0c09cb84 reports 0, the step state becomes
+// Puts the step into the chase state: unless it already is in it and player_target_action_code_ge_71 reports 0, the step state becomes
 // 7, the chase step runs and the sub-state is cleared. Either way the player's AI state code becomes 7. Returns
 // 964, the value the original leaves in r0.
 int32_t enter_chase(uint32_t step) {
@@ -99,25 +100,25 @@ int32_t enter_chase(uint32_t step) {
 
 namespace {
 
-constexpr uint32_t kStepTrackIndex = 144;   // word: chosen track entry (or index)
-constexpr uint32_t kStepTargetX = 160;      // float: target x of the step
-constexpr uint32_t kStepTargetZ = 168;      // float: target z of the step
-constexpr uint32_t kStepTargetSet = 56;     // word: 1 once the target has been handed to the player
+constexpr uint32_t kStepTrackIndex = 144;  // word: chosen track entry (or index)
+constexpr uint32_t kStepTargetX = 160;  // float: target x of the step
+constexpr uint32_t kStepTargetZ = 168;  // float: target z of the step
+constexpr uint32_t kStepTargetSet = 56;  // word: 1 once the target has been handed to the player
 constexpr uint32_t kStepSkipSecondPass = 12;  // signed byte: non-zero skips the second pass once one was found
 
-constexpr uint32_t kContextWorld = 4;       // context word: world record
-constexpr uint32_t kContextMatch = 8;       // context word: a record with a side word at +60
+constexpr uint32_t kContextWorld = 4;  // context word: world record
+constexpr uint32_t kContextMatch = 8;  // context word: a record with a side word at +60
 constexpr uint32_t kMatchSide = 60;
 constexpr int32_t kAnySide = -2;
-constexpr uint32_t kWorldTrackBase = 4;     // world word: base index of the event track
-constexpr uint32_t kWorldActive = 24;       // world word: zero means "no candidates", the track index is cleared
-constexpr uint32_t kWorldSide = 14516;      // world word compared with the subject's side byte
-constexpr uint32_t kSubjectSide = 14;       // signed byte of the step's +0 record
+constexpr uint32_t kWorldTrackBase = 4;  // world word: base index of the event track
+constexpr uint32_t kWorldActive = 24;  // world word: zero means "no candidates", the track index is cleared
+constexpr uint32_t kWorldSide = 14516;  // world word compared with the subject's side byte
+constexpr uint32_t kSubjectSide = 14;  // signed byte of the step's +0 record
 
-constexpr uint32_t kCandidate = 0x0C0A2618;     // ai_follow_candidate(step, entries, kind, mode): < 0 when unusable
-constexpr uint32_t kRefreshTarget = 0x0C0A2E9A; // ai_follow_refresh_target(step) (ai/follow_cost.cpp)
+constexpr uint32_t kCandidate = 0x0C0A2618;  // ai_follow_candidate(step, entries, kind, mode): < 0 when unusable
+constexpr uint32_t kRefreshTarget = 0x0C0A2E9A;  // ai_follow_refresh_target(step) (ai/follow_cost.cpp)
 constexpr uint32_t kStoreSpeedLevel = 0x0C0A2008;  // ai_store_speed_level(step)
-constexpr uint32_t kTrackPos = 0x0C071DB2;      // match_track_pos(world, index, out x, out z)
+constexpr uint32_t kTrackPos = 0x0C071DB2;  // match_track_pos(world, index, out x, out z)
 
 constexpr int32_t kNoCandidate = 511;
 constexpr float kFollowLimit = 52.5f;

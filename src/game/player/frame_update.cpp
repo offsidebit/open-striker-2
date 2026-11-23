@@ -9,11 +9,11 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kRefreshPairState = 0x0C0698B0;   // ai_refresh_pair_state(record, owner)
+constexpr uint32_t kRefreshPairState = 0x0C0698B0;  // ai_refresh_pair_state(record, owner)
 constexpr uint32_t kSelectActiveEntry = 0x0C07057C;  // ai_select_active_entry(record, owner)
 constexpr uint32_t kAiDispatch =
-    0x0C05DC4C;         // ai_player_attempt_dispatcher(record, owner): the per-player AI dispatcher
-constexpr uint32_t kAnimStateUpdate = 0x0C0B8E38;    // player_anim_state_update(owner)
+    0x0C05DC4C;  // ai_player_attempt_dispatcher(record, owner): the per-player AI dispatcher
+constexpr uint32_t kAnimStateUpdate = 0x0C0B8E38;  // player_anim_state_update(owner)
 constexpr uint32_t kTestFlags = 0x0C0E4C66;  // player_test_flags_0x18(owner): 1 when bit 10 is set without 11
 constexpr uint32_t kRecordStateChange = 0x0C06A724;  // player_record_state_change(record, owner)
 constexpr uint32_t kRefreshFromEntry = 0x0C06A990;  // ai_refresh_from_entry(record, owner)

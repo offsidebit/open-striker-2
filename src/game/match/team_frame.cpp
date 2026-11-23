@@ -126,7 +126,7 @@ void team_frame_update(ContextPointer context, uint32_t team) {
 
 namespace {
 
-// Shared by sub_0c1028d8 / sub_0c104c20: for every player of the team, the
+// Shared by match_reset_team_selection_first_queue / match_reset_team_selection_second_queue: for every player of the team, the
 // linked record's byte at +0x79 takes the byte at +0x78 when the words at
 // +0x58 and +0x5C of the context's +0x08 record are equal (0 otherwise), and
 // +0x78 is cleared.
@@ -150,7 +150,7 @@ void fill_none(uint32_t from, uint32_t to) {
     for (uint32_t address = from; address < to; address += 4) store<int32_t>(address, kNone);
 }
 
-constexpr uint32_t kTeamUpdate = 0x0C102544;  // sub_0c102544(context, team)
+constexpr uint32_t kTeamUpdate = 0x0C102544;  // 0C102544(context, team)
 constexpr uint32_t kTeamPicks = 0x284;  // two words of the team record, reset to -2
 
 }  // namespace
@@ -158,7 +158,7 @@ constexpr uint32_t kTeamPicks = 0x284;  // two words of the team record, reset t
 // match_reset_team_selection_first_queue: for the team named by the word at +0x24 of the context's
 // +0x08 record: clears the first player event queue, rolls the players'
 // flags, resets the team's two picks and words 0..4 of `selection` to -2, and
-// ends in sub_0c102544.
+// ends in 0C102544.
 void reset_team_selection_a(ContextPointer context, uint32_t selection) {
     constexpr uint32_t kSideRecord = 0x08, kTeamIndex = 0x24;
     constexpr uint32_t kClearQueue = 0x0C102962;  // player_event_queue_clear

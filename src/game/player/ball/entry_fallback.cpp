@@ -21,6 +21,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -110,7 +111,6 @@ constexpr uint32_t kFocusKind = 10;            // u8
 constexpr uint32_t kFocusTarget = 340;         // s8: a player number, -2 for none
 constexpr uint8_t kFocusKindNear = 5;
 
-constexpr float kMinSquared = 0x1.ad7f28p-24f;  // 1e-7 (0x33D6BF94): below it the distance is 0
 constexpr float kGoalLineX = 52.5f;
 constexpr float kPostUnit = 0x1.123d7p+2f;      // 4.285 (0x40891EB8)
 constexpr float kPostUnitWide = 34.0f;
@@ -125,12 +125,6 @@ constexpr uint8_t kClassNone = 4;
 constexpr uint32_t kEighthTurn = 8191;
 
 uint32_t profile(uint32_t number) { return kProfileTable + kProfileSize * number; }
-
-uint32_t bits_of(float value) {
-    uint32_t bits;
-    std::memcpy(&bits, &value, sizeof bits);
-    return bits;
-}
 
 // The record's current entry (mulu.w, leaving the product in MACL).
 uint32_t current_entry(uint32_t record) {
@@ -152,12 +146,6 @@ uint32_t animation_record(ContextPointer context, uint32_t index) {
 }
 
 float post(uint32_t team, uint32_t index) { return load<float>(team + kTeamPosts + 4 * index); }
-
-// sqrt(dx * dx + dz * dz), or 0 below kMinSquared.
-float guarded_distance(float dx, float dz) {
-    const float squared = dx * dx + dz * dz;
-    return kMinSquared > squared ? 0.0f : std::sqrt(squared);
-}
 
 uint8_t action_class_b(uint32_t player, uint32_t ai) {
     return static_cast<uint8_t>(call_game<uint32_t>(kClassifyActionB, static_cast<uint32_t>(side_of(player)),
@@ -196,7 +184,7 @@ float reach_across_goal(uint32_t record, uint32_t player, uint32_t team, uint32_
     const float lateral = post(team, postIndex) * kAreaLineX - load<float>(player + kPlayerX);
     float tangent;
     {
-        const PushedWords kept{bits_of(lateral)};
+        const PushedWords kept{float_bits(lateral)};
         tangent = call_game<float>(kTanU16, static_cast<uint32_t>(load<int16_t>(record + kRecordHeading)));
     }
     const float z = lateral / tangent + load<float>(player + kPlayerZ);
@@ -327,8 +315,8 @@ void target_hold(uint32_t record, uint32_t player, ContextPointer context) {
         if (nearest != static_cast<uint32_t>(kNoPlayer) && load<int8_t>(ai + kAiStyle) != kStyleShort) {
             // Half of the mate's distance beyond the reach is added.
             const uint32_t mate = player_by_number(context, nearest);
-            const float distance = guarded_distance(load<float>(player + kPlayerX) - load<float>(mate + kPlayerX),
-                                                    load<float>(player + kPlayerZ) - load<float>(mate + kPlayerZ));
+            const float distance = planar_distance(load<float>(player + kPlayerX) - load<float>(mate + kPlayerX),
+                                                   load<float>(player + kPlayerZ) - load<float>(mate + kPlayerZ));
             const float beyond = distance - load<float>(record + kRecordReachHigh);
             if (beyond > 0.0f) store<float>(entry + kEntryReach, kHalf * beyond + load<float>(entry + kEntryReach));
         }
@@ -456,8 +444,8 @@ void reach_to_side_point(uint32_t record, uint32_t player, ContextPointer contex
                                          load<float>(entry + kEntryZ) - load<float>(player + kPlayerZ));
     store<uint32_t>(record + kRecordHeading, static_cast<uint16_t>(static_cast<int16_t>(toward)));
     const auto distance = [&] {
-        return guarded_distance(load<float>(player + kPlayerX) - load<float>(entry + kEntryX),
-                                load<float>(player + kPlayerZ) - load<float>(entry + kEntryZ));
+        return planar_distance(load<float>(player + kPlayerX) - load<float>(entry + kEntryX),
+                               load<float>(player + kPlayerZ) - load<float>(entry + kEntryZ));
     };
     if (load<uint8_t>(record + kRecordStage) != kStageHeading) {
         store<float>(entry + kEntryReach, distance());
@@ -515,8 +503,8 @@ void target_focus(uint32_t record, uint32_t player, ContextPointer context) {
                 store<uint8_t>(entry + kEntryTarget, named);
                 store<uint32_t>(record + kRecordTargetNumber, signed_index(named));
                 const float crossX = load<float>(frame[kLocalCrossX]), crossZ = load<float>(frame[kLocalCrossZ]);
-                store<float>(entry + kEntryReach, guarded_distance(load<float>(player + kPlayerX) - crossX,
-                                                                   load<float>(player + kPlayerZ) - crossZ));
+                store<float>(entry + kEntryReach, planar_distance(load<float>(player + kPlayerX) - crossX,
+                                                                  load<float>(player + kPlayerZ) - crossZ));
                 store<float>(record + kRecordPointX, load<float>(frame[kLocalCrossX]));
                 store<float>(record + kRecordPointZ, load<float>(frame[kLocalCrossZ]));
             }

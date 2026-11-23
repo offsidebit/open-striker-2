@@ -2,7 +2,7 @@
 //
 // The game-state block around 0C35DEB5 (cleared by match_reset_game_state)
 // holds the selected screen, the screen last selected and a few counters and
-// flags that restart whenever the selection changes; sub_0c10bff0 then draws
+// flags that restart whenever the selection changes; 0C10BFF0 then draws
 // the selected screen on every VMU with an LCD (it asks vmu_is_lcd_device).
 #include <cstdint>
 
@@ -23,7 +23,7 @@ constexpr uint32_t kByteDEBD = 0x0C35DEBD, kByteDEBB = 0x0C35DEBB, kByteDEBA = 0
 constexpr uint32_t kByteDEC2 = 0x0C35DEC2, kByteDEC0 = 0x0C35DEC0;
 constexpr uint32_t kWordD8AC = 0x0C35D8AC, kWordD8B0 = 0x0C35D8B0;
 
-constexpr uint32_t kDrawScreen = 0x0C10BFF0;       // sub_0c10bff0(context, screen)
+constexpr uint32_t kDrawScreen = 0x0C10BFF0;       // 0C10BFF0(context, screen)
 
 enum Screen : uint8_t {
     kScreenIdle = 0,

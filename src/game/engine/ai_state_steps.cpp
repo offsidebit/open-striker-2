@@ -7,6 +7,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/heading.h"
 
 namespace vs2::game::engine {
 namespace {
@@ -43,29 +44,25 @@ constexpr uint32_t kAiSwitchResult = 0x3C4; // s8: returned when the state switc
 
 constexpr uint32_t kSetTargetIfFree = 0x0C0E4C18;  // player_set_target_if_free(ai, team slot)
 constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kEvalPair = 0x0C0E3D12;         // player_pair_check_lerp_and_intersection(player, partner) -> 1 or not
-constexpr uint32_t kTrySwitchState = 0x0C0E4A44;   // player_try_switch_state(ai, state) -> 1 when switched
-constexpr uint32_t kEaseHeading = 0x0C0E3584;      // player_ease_heading_to_point(player, 0) -> heading
-constexpr uint32_t kMoveTo = 0x0C0C86E4;           // player_move_to(ai, mode, value, flag, x, z)
+constexpr uint32_t kEvalPair = 0x0C0E3D12;  // player_pair_check_lerp_and_intersection(player, partner) -> 1 or not
+constexpr uint32_t kTrySwitchState = 0x0C0E4A44;  // player_try_switch_state(ai, state) -> 1 when switched
+constexpr uint32_t kEaseHeading = 0x0C0E3584;  // player_ease_heading_to_point(player, 0) -> heading
+constexpr uint32_t kMoveTo = 0x0C0C86E4;  // player_move_to(ai, mode, value, flag, x, z)
 
 constexpr int32_t kAiTimerReset = 25;
 constexpr int32_t kStateFlagged = 7, kStatePaired = 5, kStateDefault = 3;
-constexpr uint32_t kCodeLow = 5, kCodeHigh = 8;    // point code bands (see below)
+constexpr uint32_t kCodeLow = 5, kCodeHigh = 8;  // point code bands (see below)
 constexpr int32_t kMoveAligned = 0, kMoveTurning = 4;
 constexpr int32_t kMoveFlag = 1;
-constexpr int32_t kHeadingTolerance = 16383;       // just under a quarter turn
+constexpr int32_t kHeadingTolerance = 16383;  // just under a quarter turn
 
-// Gap between two 16-bit headings: the difference wrapped to 16 signed bits, its magnitude taken as 16 bits.
-int32_t heading_gap(uint32_t heading, int16_t other) {
-    const int32_t difference = static_cast<int16_t>(heading - static_cast<uint32_t>(static_cast<int32_t>(other)));
-    return (difference >= 0 ? difference : -difference) & 0xFFFF;
-}
+using math::heading_gap;
 
 }  // namespace
 
 // AI state handler at 0C0DBC1E (entered through the jump stub at 0C0DBBB6): offers the player to the partner the
 // control record selects, picks the frame's target point, chooses the next state (7 when the point code is low and
-// the world flag is set, else 5 or 3 by sub_0c0e3d12) and, unless the state switch succeeds, moves the player
+// the world flag is set, else 5 or 3 by player_pair_check_lerp_and_intersection) and, unless the state switch succeeds, moves the player
 // towards the point - in mode 0 when it already faces it (both heading gaps under a quarter turn, tested only in
 // phase 7 and for point codes 6..7 without the world flag or codes from 8 up), in mode 4 otherwise.
 int32_t pick_point_and_move(uint32_t player, ContextPointer context) {

@@ -62,7 +62,7 @@ constexpr uint32_t kFrameReceive = 0x0C03D6DA;     // mpdrv_frame_recv_main()
 constexpr uint32_t kSnapshotPorts = 0x0C030A46;    // maple_snapshot_ports()
 constexpr uint32_t kSetBusyFlag = 0x0C03D6C4;      // maple_set_busy_flag()
 constexpr uint32_t kStatusWord = 0x0C03DA14;       // maple_get_status_word()
-constexpr uint32_t kCountQueued = 0x0C030E22;      // sub_0c030e22() -> frames queued
+constexpr uint32_t kCountQueued = 0x0C030E22;      // 0C030E22() -> frames queued
 constexpr uint32_t kRequestDone =
     0x0C03111E;      // maple_device_entry_word32_equals_thunk(port, argument) -> nonzero when done
 constexpr uint32_t kTouchRequest = 0x0C031102;     // maple_touch_request_entry(port)

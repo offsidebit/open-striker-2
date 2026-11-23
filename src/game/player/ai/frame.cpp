@@ -8,23 +8,12 @@
 #include "guest.h"
 #include "player/player.h"
 #include "player/fields.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kPositionX = 0x470, kPositionZ = 0x478;  // floats of a player
-
-// Squared distances below this count as "no distance" (1e-7, the game's usual threshold).
-constexpr uint32_t kCoincidentSquaredBits = 0x33D6BF94;
-
-// Planar distance of (dx, dz), with the game's guard against the square root of a tiny value. The game squares dz
-// first and adds dx * dx to it.
-float planar_distance(float dx, float dz) {
-    const float kCoincidentSquared = float_from_bits(kCoincidentSquaredBits);
-    const float dzSquared = dz * dz;
-    const float squared = dx * dx + dzSquared;
-    return kCoincidentSquared > squared ? 0.0f : std::sqrt(squared);
-}
 
 // Game routines called through the game's calling convention.
 constexpr uint32_t kMatchTrackPos = 0x0C071DB2;       // match_track_pos(world, entry, x*, z*)
@@ -32,7 +21,7 @@ constexpr uint32_t kChooseTargetPoint = 0x0C0E1D94;   // ai_choose_target_point(
 constexpr uint32_t kSyncStateFlag = 0x0C068F28;       // player_sync_state_flag(record, player)
 constexpr uint32_t kPairMetric = 0x0C07BD40;          // player_pair_metric(player, pair, value*) -> 1 when written
 constexpr uint32_t kUpdateRolePose = 0x0C0E6B64;      // ai_update_pose(ai, mode)
-constexpr uint32_t kUpdateRolePoseTail = 0x0C0E6D94;  // sub_0c0e6d94(ai, mode)
+constexpr uint32_t kUpdateRolePoseTail = 0x0C0E6D94;  // 0C0E6D94(ai, mode)
 constexpr uint32_t kResetPlayerState = 0x0C0F5790;    // player_reset_action_slot_state(record, player, 0, ai)
 // The state-block routines (block, player[, value]).
 constexpr uint32_t kRecordStateChange = 0x0C06A724;   // player_record_state_change
@@ -51,7 +40,7 @@ constexpr uint32_t kResetMotionState = 0x0C063688;    // player_reset_motion_sta
 //  * the point at +0x37C/+0x380 with word +0x354 and mode +0xA9 when +0xEC is 1;
 //  * the event track (match_track_pos, entry 12, mode 9) for a player of the controlling team (its team byte equals
 //    the state's +0x3C) whose bit 10 of +0x18 is set and whose AI byte +0x344 is clear;
-//  * otherwise sub_0c0e1d94, which also returns the mode.
+//  * otherwise ai_choose_target_point, which also returns the mode.
 // The three values pass through stack slots because the callees write them through pointers.
 void player_ai_pick_target_point(uint32_t player, ContextPointer context) {
     constexpr uint32_t kAiLatch = 0x23D;             // s8: point already picked
@@ -240,7 +229,7 @@ void player_ai_check_pair_metrics(uint32_t ai, ContextPointer context) {
 
 // Advances a small request record: a pending request (+0x0C == 1) becomes active (+0x08 = 1, +0x0C = 0), otherwise
 // the record goes idle (+0x08 = 0, +0x14 = -2). When it names a player (+0x10 not -2), that player is reset
-// (sub_0c0f5790, with its AI's +0x18 and state block +0xC5 cleared first), unless both state block pointers (+0x274,
+// (player_reset_action_slot_state, with its AI's +0x18 and state block +0xC5 cleared first), unless both state block pointers (+0x274,
 // +0x278) lead to type-3 descriptors while the block's +0xD0 is set, or the world's bytes +0x3959/+0x3958 are not 1/0.
 void player_reset_when_idle(uint32_t record, ContextPointer context) {
     constexpr uint32_t kActive = 0x08, kPending = 0x0C, kPlayerNumber = 0x10, kRequestWord = 0x14;

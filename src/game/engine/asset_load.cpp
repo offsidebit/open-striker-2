@@ -5,7 +5,7 @@
 // handed to the disc device's open function. A load opens the file, reads its
 // size, keeps the CPU cache coherent with the DMA target, starts a
 // sector-aligned read and waits for it - plainly, or through the loading
-// animation (sub_0c1230ec, still generated: it polls the read status), as the
+// animation (asset_wait_with_loading_anim, still generated: it polls the read status), as the
 // loader's wait mode word selects.
 #include <cstdint>
 
@@ -35,7 +35,7 @@ constexpr uint32_t kWaitComplete = 0x0C02144C;     // gdFsWaitCompleteReq(handle
 constexpr uint32_t kWaitAnimated =
     0x0C1230EC;     // asset_wait_with_loading_anim(handle, mode): wait while drawing the animation
 constexpr uint32_t kFileClose = 0x0C021550;        // gdFsClose(handle)
-constexpr uint32_t kFileAbort = 0x0C021B2E;        // sub_0c021b2e(handle)
+constexpr uint32_t kFileAbort = 0x0C021B2E;        // 0C021B2E(handle)
 constexpr uint32_t kFatalError = 0x0C10D9EC;       // fatal_error(a, b)
 
 constexpr uint32_t kCacheLineShift = 5;            // 32-byte cache blocks

@@ -152,7 +152,7 @@ void counter_reset_check(ContextPointer context) {
 // clock (state +48) is past 900, the other side's slot state is 37 and its
 // flag in 0C2C023C is 1, a threshold is built from: the current side's share
 // of the two teams' +912 counts (in percent, clamped to 50..60, minus 50,
-// times 120), half the 0C17B620 entry chosen by sub_0c113164, and 600 per
+// times 120), half the 0C17B620 entry chosen by match_phase_stat_code, and 600 per
 // goal of lead (0..3) of the current side over the other. Once the clock
 // passes it - and only while the current side is not behind - the event at
 // 0C2E4720 becomes 19 for 30 frames (the previous one saved to 0C2E472C), the

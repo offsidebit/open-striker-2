@@ -9,7 +9,7 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSpecialClip = 0x0C0FEFCA;  // sub_0c0fefca(team record, style, 0) -> clip index
+constexpr uint32_t kSpecialClip = 0x0C0FEFCA;  // 0C0FEFCA(team record, style, 0) -> clip index
 
 // Saved r8..r13, pr and MACL, plus 24 bytes of locals.
 constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 4 + 24;

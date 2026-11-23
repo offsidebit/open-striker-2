@@ -35,7 +35,7 @@ constexpr uint32_t kPlayerTeamIndex = 14;   // s8
 // distance (<= 20.1), window and - unless `skipDiamond` - diamond tests twice in a row, exactly as the original does
 // (the second round re-reads the distance and the point; the diamond test reuses the point read first). Then fails
 // when team_any_in_cone finds one of the actor's team (bands 0..6, offset 2) along the record's heading (+244).
-// On success arms sub_0c0e3828(actor, his number, 90, 30) and returns 1; otherwise returns 0.
+// On success arms player_ai_mark_player_on_cycle(actor, his number, 90, 30) and returns 1; otherwise returns 0.
 int32_t ai_target_point_open(uint32_t actor, uint32_t record, uint8_t skipDiamond, ContextPointer context) {
     constexpr float kMaxDistance = 0x1.419998p+4f;  // game value 20.0999985 (0x41A0CCCC)
     constexpr float kDiamond = 52.5f;

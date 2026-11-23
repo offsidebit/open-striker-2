@@ -1,7 +1,7 @@
-// A preset action attempt of the per-player AI dispatcher (sub_0c05dc4c), of the same family as the attempts in
+// A preset action attempt of the per-player AI dispatcher (ai_player_attempt_dispatcher), of the same family as the attempts in
 // motion/action_attempts.cpp: `player` (r4) and `other` (r5) are the two records the dispatcher hands to every
 // check. When `other` is in the right state, the preset action word at 0C12BAEA is copied field by field and applied
-// through sub_0c061078 with the preset record at 0C12BE14.
+// through ai_pipeline_apply_action with the preset record at 0C12BE14.
 #include "abi.h"
 #include "guest.h"
 #include "player/action_word.h"
@@ -12,19 +12,19 @@ namespace {
 
 constexpr uint32_t kApplyAction =
     0x0C061078;  // ai_pipeline_apply_action(player, other, record, action) + four pushed words
-constexpr uint32_t kTestFlags = 0x0C0E4C66;    // player_test_flags_0x18(record): 1 when bit 10 is set without 11
+constexpr uint32_t kTestFlags = 0x0C0E4C66;  // player_test_flags_0x18(record): 1 when bit 10 is set without 11
 
 constexpr uint32_t kPresetRecord = 0x0C12BE14;
 constexpr uint32_t kPresetWord = 0x0C12BAEA;
 
 // Fields of `other`.
-constexpr uint32_t kOtherFlags = 83;         // byte: bit 7 must be set
-constexpr uint32_t kOtherActionIndex = 68;   // s16: action in progress
+constexpr uint32_t kOtherFlags = 83;  // byte: bit 7 must be set
+constexpr uint32_t kOtherActionIndex = 68;  // s16: action in progress
 constexpr int16_t kRequiredAction = 479;
 
 // Match context.
 constexpr uint32_t kContextMatch = 52;  // word: match record
-constexpr uint32_t kMatchFlags = 44;    // word: its two low bits must be clear
+constexpr uint32_t kMatchFlags = 44;  // word: its two low bits must be clear
 
 }  // namespace
 

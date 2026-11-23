@@ -59,18 +59,18 @@ constexpr uint32_t kActionCodeLate = 0x0C09CB84; // player_target_action_code_ge
 // Handlers by slot.
 constexpr uint32_t kSlotHandlers[] = {
     0x0C09D5CE,  // 0: ai_goal_guard_step
-    0x0C09D7D0,  // 1: sub_0c09d7d0
+    0x0C09D7D0,  // 1: ai_slot1_step
     0x0C09DE70,  // 2: ai_defend_enter
-    0x0C09E574,  // 3: sub_0c09e574
-    0x0C09EB44,  // 4: sub_0c09eb44
+    0x0C09E574,  // 3: ai_slot3_step
+    0x0C09EB44,  // 4: ai_slot4_step
     0x0C09F104,  // 5: ai_actor_turn_step
-    0x0C09F2AA,  // 6: sub_0c09f2aa
-    0x0C09F3E0,  // 7: sub_0c09f3e0
-    0x0C09F910,  // 8: sub_0c09f910
+    0x0C09F2AA,  // 6: ai_slot_set_mode7_target_behind
+    0x0C09F3E0,  // 7: ai_slot7_step
+    0x0C09F910,  // 8: ai_slot8_step
     0x0C09FFDE,  // 9
     0x0C0A06A0,  // 10: ai_enter_chase
-    0x0C0A06DC,  // 11: sub_0c0a06dc
-    0x0C0A0716,  // 12: sub_0c0a0716
+    0x0C0A06DC,  // 11: ai_enter_seek
+    0x0C0A0716,  // 12: ai_slot12_step
 };
 constexpr uint32_t kSlotCount = sizeof kSlotHandlers / sizeof kSlotHandlers[0];
 

@@ -1,4 +1,4 @@
-// The opening phase of a screen made of eight menu pages (drawn by hud_draw_menu_page), run by sub_0c08a440 while
+// The opening phase of a screen made of eight menu pages (drawn by hud_draw_menu_page), run by hud_draw_side_menu_rows while
 // the screen record's phase byte +12 is 0. The record's s16 at +10 is the phase timer.
 #include <cstdint>
 
@@ -8,42 +8,42 @@
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kPlaySoundA = 0x0C11603E;         // snd_play_se_command_2(id)
-constexpr uint32_t kPlaySoundB = 0x0C116052;         // snd_play_se_command_3(id)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;     // hud_draw_unit_sprite(sprite, x, y, depth)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;    // hud_draw_sprite_alpha(sprite, six floats; depth, alpha last)
-constexpr uint32_t kDrawMenuPage = 0x0C08A0F6;       // hud_draw_menu_page(screen, page, fade)
+constexpr uint32_t kPlaySoundA = 0x0C11603E;  // snd_play_se_command_2(id)
+constexpr uint32_t kPlaySoundB = 0x0C116052;  // snd_play_se_command_3(id)
+constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;  // hud_draw_unit_sprite(sprite, x, y, depth)
+constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(sprite, six floats; depth, alpha last)
+constexpr uint32_t kDrawMenuPage = 0x0C08A0F6;  // hud_draw_menu_page(screen, page, fade)
 constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
-constexpr uint32_t kButtonFree = 0x0C1157E0;         // input_button_4_free(pad)
+constexpr uint32_t kButtonFree = 0x0C1157E0;  // input_button_4_free(pad)
 constexpr uint32_t kReleaseAssetGroup = 0x0C0EC45C;  // asset_group_release_all(group)
-constexpr uint32_t kUpdateAssetSlot = 0x0C0EC33C;    // asset_slot_update(slot)
-constexpr uint32_t kLoadChannelSound = 0x0C1246BC;   // snd_channel_load_sound(sound, channel, flags)
+constexpr uint32_t kUpdateAssetSlot = 0x0C0EC33C;  // asset_slot_update(slot)
+constexpr uint32_t kLoadChannelSound = 0x0C1246BC;  // snd_channel_load_sound(sound, channel, flags)
 
-constexpr uint32_t kContextOptions = 0x0C;   // context word: the match options record
-constexpr uint32_t kOptionsSide = 10;        // options: s8 side whose controller is read
+constexpr uint32_t kContextOptions = 0x0C;  // context word: the match options record
+constexpr uint32_t kOptionsSide = 10;  // options: s8 side whose controller is read
 constexpr uint32_t kModeRecordPointer = 0x0C2DA628;  // u32: a record whose byte +2 is a mode
 constexpr uint32_t kModeByte = 2;
-constexpr int8_t kSingleModeLimit = 1;       // above this mode the screen reads side 2
+constexpr int8_t kSingleModeLimit = 1;  // above this mode the screen reads side 2
 constexpr uint32_t kBothSides = 2;
 
-constexpr uint32_t kTimer = 10;              // s16
-constexpr uint32_t kPhase = 12;              // s8
+constexpr uint32_t kTimer = 10;  // s16
+constexpr uint32_t kPhase = 12;  // s8
 
 constexpr int32_t kPageCount = 8;
-constexpr int32_t kPageDelay = 20;           // the pages fade in one after another, this many ticks apart
+constexpr int32_t kPageDelay = 20;  // the pages fade in one after another, this many ticks apart
 constexpr int32_t kFadeLimit = 160;
-constexpr int16_t kWaitTime = 360;           // the timer stops here until the button is pressed
+constexpr int16_t kWaitTime = 360;  // the timer stops here until the button is pressed
 constexpr int16_t kFadeOutStart = 361;
-constexpr int16_t kPhaseEnd = 382;           // after this the phase ends
+constexpr int16_t kPhaseEnd = 382;  // after this the phase ends
 constexpr float kFadeOutTicks = 18.0f;
 
 constexpr uint32_t kOpenSound = 225, kConfirmSoundA = 286, kConfirmSoundB = 285, kEndSound = 207;
 constexpr uint32_t kTitleSprite = 0x4F52, kPromptSpriteA = 0x4F5F, kPromptSpriteB = 0x4F60, kFadeSprite = 0x45C0;
 constexpr float kTitleX = 128.0f, kTitleY = 40.0f, kTitleDepth = 0x1.00e6aep-9f;  // 0.00196 (0x3B007357)
 constexpr float kPromptXA = 560.0f, kPromptXB = 584.0f, kPromptY = 416.0f;
-constexpr float kPromptDepth = 0x1.0385c4p-9f;                                     // 0.00198 (0x3B01C2E2)
+constexpr float kPromptDepth = 0x1.0385c4p-9f;  // 0.00198 (0x3B01C2E2)
 constexpr float kFadeScale = -8.0f, kFadeX = 82.0f, kFadeY = 62.0f;
-constexpr float kFadeDepth = 0x1.003ee8p-9f;                                       // 0.001955 (0x3B001F74)
+constexpr float kFadeDepth = 0x1.003ee8p-9f;  // 0.001955 (0x3B001F74)
 constexpr uint32_t kReleasedGroup = 43, kUpdatedSlot = 42;
 constexpr uint32_t kChannelSound = 514, kChannel = 11, kChannelFlags = 32;
 

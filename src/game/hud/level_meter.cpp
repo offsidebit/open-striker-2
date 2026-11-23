@@ -22,9 +22,9 @@ constexpr uint32_t kLevel = kMeter + 0x0B;                                // s8
 
 constexpr uint32_t kComputeLevel = 0x0C0CD5DE;     // hud_compute_meter_level(match byte +11, match byte +10)
 constexpr uint32_t kUpdateLevelMeter = 0x0C0CD810;  // hud_update_level_meter(), below
-constexpr uint32_t kMeterAux = 0x0C0CD86A;         // sub_0c0cd86a()
+constexpr uint32_t kMeterAux = 0x0C0CD86A;         // 0C0CD86A()
 constexpr uint32_t kPlaceMeter = 0x0C0CD96C;       // (x, y, step), through sprite_layer_alloc
-constexpr uint32_t kPlaceMeterB = 0x0C0CD9B2;      // (x, y, step), through sub_0c12287c
+constexpr uint32_t kPlaceMeterB = 0x0C0CD9B2;      // (x, y, step), through sprite_layer_free_at_position
 
 // The meter's row: 17, or 20 in the match state's mode 9 (s16 at +0x12).
 uint32_t meter_row(ContextPointer context) {
@@ -72,7 +72,7 @@ void update_level_meter(ContextPointer context) {
 }
 
 // hud_refresh_level_meter: while either enable word is set, updates the meter (and
-// runs sub_0c0cd86a) and draws it with sprite_layer_alloc.
+// runs 0C0CD86A) and draws it with sprite_layer_alloc.
 void refresh_level_meter(ContextPointer context) {
     if (load<uint32_t>(kEnableA) == 0 && load<uint32_t>(kEnableB) == 0) return;
     uint32_t row;

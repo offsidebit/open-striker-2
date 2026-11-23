@@ -27,7 +27,7 @@ constexpr uint32_t kSubstate = 0x0E;                // s16 in the match state
 }  // namespace
 
 // mode_substate_prepare (0C097C24): puts slots 2 and 3 at the origin, stores the mode value, clears the display
-// record, calls sub_0c0ac22c with 1 when the match record's current slot is 0, clears the flags word of the
+// record, calls match_update_slot_roles with 1 when the match record's current slot is 0, clears the flags word of the
 // other side's slot (1 - current), refreshes the player state bytes and resets the sound queues; then
 // advances the sub-state and runs the new sub-state's handler at once (a tail call through the table).
 void mode_substate_prepare(ContextPointer context) {

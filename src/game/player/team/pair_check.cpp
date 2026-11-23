@@ -158,7 +158,7 @@ int32_t player_pair_distance_check(uint32_t first, uint32_t second, ContextPoint
 // happens (0) unless the record of that number still has no partner. When player_pair_kinds_match holds, the own
 // team's option entry decides: kind 37 pairs with the other team's player 9, kind 8 with its player 2. Otherwise -
 // with neither team's byte +956 positive, option byte +9 not 2, the two teams' option bytes +14 at most 3 apart and
-// neither team's byte +957 set - sub_0c0e1816 lists the five players of the other team nearest to the player and the
+// neither team's byte +957 set - player_collect_team_neighbours lists the five players of the other team nearest to the player and the
 // first of them (that team's word +256) becomes the partner, unless it is -2. The partner's record then names the
 // player as its partner too.
 int32_t player_pair_with_opponent(uint32_t player, ContextPointer context) {

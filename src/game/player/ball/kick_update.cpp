@@ -142,7 +142,7 @@ void kick_record_update(uint32_t record, uint32_t player, ContextPointer context
     update_spin(ctx, record, player);
 }
 
-// Kick speed, first rule set (sub_0c0f6358): the speed +52 for the player's object kind, at most 34.72.
+// Kick speed, first rule set (player_kick_speed_by_object_kind): the speed +52 for the player's object kind, at most 34.72.
 //  * kinds 27, 28, 50, 54: a quadratic speed curve of the scaled power (+68, or +72 for object 159 when +68 is below
 //    32), clamped and with curve rows chosen by the mode +88, the kind and the power; slow kicks of modes 0..3 by an
 //    owner with flag bits 0xC are damped by 0.8, objects 167..170 by 0.85 or 0.8;
@@ -270,7 +270,7 @@ void kick_speed_a(uint32_t record, uint32_t player, ContextPointer context) {
     if (load<float>(record + kRecordSpeed) > kMaxSpeed) store<float>(record + kRecordSpeed, kMaxSpeed);
 }
 
-// Kick angle, second rule set (sub_0c0f67c8): the angle word +44 (65536 units per turn) from the owner's skill +252,
+// Kick angle, second rule set (player_kick_angle_by_skill_and_power): the angle word +44 (65536 units per turn) from the owner's skill +252,
 // the kick power and the object's kind, state and id. Kinds 27, 28, 50 and 54 use a linear curve of the scaled power
 // (the second half of a curve row, x * d + e) and, outside mode 10, add a skill- or power-dependent term; kinds 61 and
 // 62 pick, by the object's state, its angle word +136 and its id, a fixed angle or a linear function of the skill per
@@ -522,7 +522,7 @@ void kick_angle_b(uint32_t record, uint32_t player, ContextPointer context) {
     store<int32_t>(record + kRecordAngle, angle);
 }
 
-// Kick record +56 (a float term of the kick; its meaning is not established), third rule set (sub_0c0f6ef2): the
+// Kick record +56 (a float term of the kick; its meaning is not established), third rule set (player_kick_curve_term_by_power): the
 // last pair of a curve row (x * f + g) of the scaled power, for kinds 27, 28, 50 and 54 and, for some ids, kinds 61 and
 // 62; then, unless the mode is 1 or 2, moved by a third of the difference between the scaled power and the distance
 // +64 when the distance is short enough. The original keeps a constant 1 in a register and tests it before each

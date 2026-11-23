@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::sound {
 
@@ -16,7 +17,7 @@ int32_t half_toward_zero(int32_t value) { return (value + (value < 0 ? 1 : 0)) >
 // clock_sprite_cues_update @0C0A58EC: per-frame update driven by the halfword counter at kCounter.
 //  * A word (kOffsetWord) drifts down by one frame in the windows 100..130 and 390..420 and up by one in the windows
 //    249..279 and 539..569; it is handed to the sprite layer 2 as its position on every frame.
-//  * On the frames 100, 280, 390 and 570 sprites from the layout table (kLayout, 6-byte entries: +4 width - 1,
+//  * On the frames 100, 280, 390 and 570 sprites from the layout table (kSpriteLayouts, 6-byte entries: +4 width - 1,
 //    +5 height - 1) are placed centred in an 80 x 60 area, five pixels above the middle: frames 100 and 280 put two
 //    adjacent sprites (ids 0x4951 and 0x4950) side by side, frames 390 and 570 a single sprite (id 0x494D). Frames 100
 //    and 390 allocate through sprite_layer_alloc, 280 and 570 through its second entry point.
@@ -24,10 +25,9 @@ int32_t half_toward_zero(int32_t value) { return (value + (value < 0 ? 1 : 0)) >
 void clock_sprite_cues_update() {
     constexpr uint32_t kCounter = 0x0C29E19E;       // halfword
     constexpr uint32_t kOffsetWord = 0x0C25B778;
-    constexpr uint32_t kLayout = 0x0C1A2A98;
-    constexpr uint32_t kPairFirstWidth = kLayout + 14308;     // entry 2384
-    constexpr uint32_t kPairSecond = kLayout + 14310;         // entry 2385 (width at +4, height at +5)
-    constexpr uint32_t kSingle = kLayout + 14286;             // entry 2381
+    constexpr uint32_t kPairFirstWidth = kSpriteLayouts + 14308;     // entry 2384
+    constexpr uint32_t kPairSecond = kSpriteLayouts + 14310;         // entry 2385 (width at +4, height at +5)
+    constexpr uint32_t kSingle = kSpriteLayouts + 14286;             // entry 2381
     constexpr uint32_t kWidth = 4, kHeight = 5;
     constexpr uint32_t kSetPosition = 0x0C1226E8, kSpriteAlloc = 0x0C122798, kFreeSpritesAt = 0x0C12287C;
     constexpr uint32_t kLayer = 2;

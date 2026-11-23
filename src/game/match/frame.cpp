@@ -27,8 +27,8 @@ uint32_t float_to_unsigned(float value) {
 
 // match_update_stadium_objects: while the match runs (not paused through 0C2D82B0, the scene
 // switch 0C2DCEBC not 1, the state's word at +0x4C set) and a stadium mode
-// record is present (+0x20), runs sub_0c0959b8 when the context's word at
-// +0x6C is set, then sub_0c091d94 on the first n objects of the table at
+// record is present (+0x20), runs player_step_feet_and_particles when the context's word at
+// +0x6C is set, then stadium_object_update on the first n objects of the table at
 // 0C2E42A8 - n depends on the stadium mode: 42, 72, 60, 48 for modes 0..3,
 // three times the byte of the table at 0C17AA7E for the others. Then copies
 // the byte at 0C2E4718 to 0C2E4719 (also when no mode record is present).

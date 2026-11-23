@@ -37,7 +37,7 @@ constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 // ai_seek_position_step @0C0A4752: in phase 5, when the actor's side matches the focus record's, the mover is sent (force 4)
 // to (direction * 51.2, 0) on its side with the heading from that point toward the focus position. In phase 9 the
 // seek record's flag is cleared and the mover is sent (force 1) to the actor's position with the actor's heading.
-// Every other case - including phase 5 with another side - is the generic step sub_0c0a0c7c(seek, 1). All three
+// Every other case - including phase 5 with another side - is the generic step ai_guard_step(seek, 1). All three
 // end in a tail jump; the result the callee leaves is not used by any caller.
 void seek_position_step(uint32_t seek, ContextPointer context) {
     constexpr int16_t kPhaseSidePoint = 5, kPhaseOnActor = 9;

@@ -1,4 +1,4 @@
-// The HUD name table record (built by sub_0c1077b8, "hud_build_name_table",
+// The HUD name table record (built by hud_name_entry_setup, "hud_build_name_table",
 // for the players of one team). Only its reset is rewritten here; the fields
 // are named by offset because their use is not established.
 #include <cstdint>

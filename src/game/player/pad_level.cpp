@@ -1,7 +1,7 @@
 // A pad-driven level of a player's action record: while one of the side's pad buttons is held the level (+116)
 // moves toward a target level at a rate set by the AI's mode character (+766: 'S', 'R', 'M', 'P'), rising
 // (state 3) or falling (state 7) and stopping at the target. Which button is held picks the target: one of the two
-// levels the record keeps at +108/+112 (refreshed by sub_0c0a43e6 first), or the team's own level (+100). The pad
+// levels the record keeps at +108/+112 (refreshed by player_scan_nearest_two_sides first), or the team's own level (+100). The pad
 // masks are the 44-byte rows of the table at 0x0C192EC8 selected by the side's list word, tested against the
 // context's held-buttons word. The context (r14) is the match context.
 #include "abi.h"
@@ -11,7 +11,7 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kRefreshTargets =
-    0x0C0A43E6;     // player_scan_nearest_two_sides(record, reach): refreshes the levels at +108/+112
+    0x0C0A43E6;  // player_scan_nearest_two_sides(record, reach): refreshes the levels at +108/+112
 constexpr uint32_t kSettleLevel = 0x0C0A4374;  // player_clamp_scan_window(record): settles +116 against the targets
 
 constexpr uint32_t kPadMasks = 0x0C192EC8;  // 44-byte rows, one per value of a side's list word
@@ -70,7 +70,7 @@ int32_t level_rate(uint32_t player, uint32_t ai, uint8_t mode) {
 }  // namespace
 
 // player_step_pad_level @0C0A4154: one step of the pad-driven level of `record` (see the file comment), then the level is
-// settled by sub_0c0a4374 (the original falls through into it). Without a held button the state goes idle unless
+// settled by player_clamp_scan_window (the original falls through into it). Without a held button the state goes idle unless
 // it is kept (5). Mode 'S' does not move a level that is on the wrong side of the team's level.
 void player_step_pad_level(uint32_t record, ContextPointer context) {
     const uint32_t ctx = context.address;

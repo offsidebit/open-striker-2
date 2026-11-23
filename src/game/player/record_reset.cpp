@@ -11,7 +11,7 @@ namespace {
 constexpr uint32_t kInitSlot = 0x0C0690F6;       // ai_record_init(record + 628): AI slot initialisation
 constexpr uint32_t kClearStruct = 0x0C0BC418;    // util_clear_struct(record + 964)
 constexpr uint32_t kInitStepRecord = 0x0C07C5D0; // player_init_step_record(record + 1004)
-constexpr uint32_t kFinish = 0x0C07BE18;         // sub_0c07be18(record + 1056): ends the reset (tail call)
+constexpr uint32_t kFinish = 0x0C07BE18;         // 0C07BE18(record + 1056): ends the reset (tail call)
 
 struct FieldStore {
     uint16_t offset;
@@ -52,7 +52,7 @@ void apply(uint32_t record, const FieldStore (&stores)[N]) {
 }
 
 // The shared body: clears the record's fields, re-initialises its AI slot and step record and finishes with
-// sub_0c07be18 (a tail call, so its result is the function's result).
+// 0C07BE18 (a tail call, so its result is the function's result).
 void reset_fields(uint32_t record) {
     constexpr uint32_t kFrameBytes = 8;  // saved register and return address
     constexpr uint32_t kWord8 = 8, kByte16 = 16, kByte17 = 17, kByte23 = 23;

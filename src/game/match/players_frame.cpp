@@ -14,41 +14,42 @@ namespace {
 
 constexpr uint32_t kCameraFraming = 0x0C0E0660;      // camera_update_framing()
 constexpr uint32_t kUpdateVisibility = 0x0C0E0AC8;   // player_update_visibility(player)
-constexpr uint32_t kRefreshNow = 0x0C0DDACC;         // model_draw_players_deferred_refresh(player): the immediate refresh
-constexpr uint32_t kRefreshDeferred = 0x0C0DD6AC;    // model_draw_players_full_set(player): the refresh of the ordered pass
-constexpr uint32_t kSlotRoleByte = 0x0C0952CC;       // player_slot_role_byte(side) -> s8 role
-constexpr uint32_t kRoleExtra = 0x0C0DC934;          // 0C0DC934(player, value, scale)
-constexpr uint32_t kRoleSprite = 0x0C0DC740;         // player_draw_role_marker(player, kind, index, a, b, c, d)
-constexpr uint32_t kRoleGroup = 0x0C08CE3E;          // sub_0c08ce3e(player, side)
-constexpr uint32_t kDisplayExtra = 0x0C0DCA44;       // 0C0DCA44(player, x, y)
-constexpr uint32_t kTeamAppearance = 0x0C095324;     // player_refresh_team_appearance()
-constexpr uint32_t kTeamExtras = 0x0C08CF2A;         // hud_draw_slot_models_scaled()
+constexpr uint32_t kRefreshNow = 0x0C0DDACC;  // model_draw_players_deferred_refresh(player): the immediate refresh
+constexpr uint32_t kRefreshDeferred =
+    0x0C0DD6AC;  // model_draw_players_full_set(player): the refresh of the ordered pass
+constexpr uint32_t kSlotRoleByte = 0x0C0952CC;  // player_slot_role_byte(side) -> s8 role
+constexpr uint32_t kRoleExtra = 0x0C0DC934;  // 0C0DC934(player, value, scale)
+constexpr uint32_t kRoleSprite = 0x0C0DC740;  // player_draw_role_marker(player, kind, index, a, b, c, d)
+constexpr uint32_t kRoleGroup = 0x0C08CE3E;  // 0C08CE3E(player, side)
+constexpr uint32_t kDisplayExtra = 0x0C0DCA44;  // 0C0DCA44(player, x, y)
+constexpr uint32_t kTeamAppearance = 0x0C095324;  // player_refresh_team_appearance()
+constexpr uint32_t kTeamExtras = 0x0C08CF2A;  // hud_draw_slot_models_scaled()
 
-constexpr uint32_t kWord2855C8 = 0x0C2855C8;         // u32 cleared each frame
-constexpr uint32_t kVisibilityFlag = 0x0C2C0250;     // u32 cleared each frame and before each refresh in mode 1
-constexpr uint32_t kPauseWord = 0x0C2D82B0;          // s16, non-zero while paused
-constexpr uint32_t kFrameTicker = 0x0C2E46F7;        // u8 counted while not paused
+constexpr uint32_t kWord2855C8 = 0x0C2855C8;  // u32 cleared each frame
+constexpr uint32_t kVisibilityFlag = 0x0C2C0250;  // u32 cleared each frame and before each refresh in mode 1
+constexpr uint32_t kPauseWord = 0x0C2D82B0;  // s16, non-zero while paused
+constexpr uint32_t kFrameTicker = 0x0C2E46F7;  // u8 counted while not paused
 
 // Per-role entries: 2 bytes (+0 enabled when 1, +1 group), 16-byte group members (+0 s8 count - 1 in the first,
 // +1 s8 player of the side, +4 kind, +8 / +12 floats), 8-byte display offsets (two floats).
 constexpr uint32_t kRoleTable = 0x0C12E988;
 constexpr uint32_t kRoleGroups = 0x0C12E9D4;
 constexpr uint32_t kDisplayOffsets = 0x0C12EA74;
-constexpr int32_t kLastRole = 37;                    // the highest role; 37 itself has its own extras
+constexpr int32_t kLastRole = 37;  // the highest role; 37 itself has its own extras
 constexpr int32_t kRolePartner8 = 8, kRolePartner7 = 7;
 
-constexpr uint32_t kPlayers = 196;                   // context: the 22 player record pointers
+constexpr uint32_t kPlayers = 196;  // context: the 22 player record pointers
 constexpr uint32_t kPlayerCount = 22;
 constexpr uint32_t kPlayersPerSide = 11;
-constexpr uint32_t kPlayerStride = 4096;             // the player records follow each other
-constexpr uint32_t kPlayerActive = 0;                // player: u32, 0 for an unused record
-constexpr uint32_t kPlayerValue15 = 15;              // player: s8 handed to 0C0DC934
-constexpr uint32_t kPlayerKind = 20;                 // player: s8 kind (4 counts as 3)
-constexpr uint32_t kPlayerFlags83 = 83;              // player: s8, bit 2 defers the refresh
+constexpr uint32_t kPlayerStride = 4096;  // the player records follow each other
+constexpr uint32_t kPlayerActive = 0;  // player: u32, 0 for an unused record
+constexpr uint32_t kPlayerValue15 = 15;  // player: s8 handed to 0C0DC934
+constexpr uint32_t kPlayerKind = 20;  // player: s8 kind (4 counts as 3)
+constexpr uint32_t kPlayerFlags83 = 83;  // player: s8, bit 2 defers the refresh
 constexpr uint32_t kPlayerPendingA = 3772, kPlayerPendingB = 3773;  // player: s8 refresh requests
-constexpr uint32_t kDisplay = 36;                    // context: display record (+2, +3 bytes)
+constexpr uint32_t kDisplay = 36;  // context: display record (+2, +3 bytes)
 
-constexpr uint32_t kOrderRows = 4;                   // kinds 0..3
+constexpr uint32_t kOrderRows = 4;  // kinds 0..3
 constexpr uint32_t kOrderWords = kOrderRows * kPlayerCount;
 
 }  // namespace

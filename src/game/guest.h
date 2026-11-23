@@ -51,6 +51,13 @@ void store(uint32_t address, T value) {
     }
 }
 
+// The bit pattern of a float, as the game stores it in a 32-bit word.
+inline uint32_t float_bits(float value) {
+    uint32_t bits;
+    std::memcpy(&bits, &value, sizeof bits);
+    return bits;
+}
+
 // A signed byte used as a table index, sign-extended to a 32-bit word the way the original (`mov.b`) does before
 // scaling it: index -1 addresses the word before the table.
 inline uint32_t signed_index(int8_t value) { return static_cast<uint32_t>(static_cast<int32_t>(value)); }

@@ -9,6 +9,7 @@
 #include "math/fsca.h"
 #include "player/context.h"
 #include "player/player.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -45,14 +46,6 @@ constexpr uint32_t kCtxControllers = 76;    // inline array of controller record
 constexpr uint32_t kControllerFirst = 8;    // word: first player index of the team
 constexpr uint32_t kControllerLast = 44;    // word: last player index of the team
 
-constexpr float kMinDistanceSquared = 0x1.ad7f28p-24f;   // game value 9.99999941e-08
-
-float distance(float dx, float dz) {
-    const float dzSquared = dz * dz;
-    const float squared = dx * dx + dzSquared;
-    return kMinDistanceSquared > squared ? 0.0f : std::sqrt(squared);
-}
-
 }  // namespace
 
 // ai_find_lane_mate @0C07E326: for each listed lane, looks for a team-mate (other than the player) whose distance
@@ -88,12 +81,12 @@ int32_t find_lane_mate(uint32_t ai, uint32_t player, uint32_t /*unused*/, uint32
             const float playerX = load<float>(player + kPlayerX), playerZ = load<float>(player + kPlayerZ);
             const float mateX = load<float>(mate + kPlayerX), mateZ = load<float>(mate + kPlayerZ);
 
-            const float reach = distance(playerX - mateX, playerZ - mateZ);
+            const float reach = planar_distance(playerX - mateX, playerZ - mateZ);
             if (!(reach > bandNear) || !(bandFar > reach)) continue;
             // The point at the mate's distance along the lane, and how far the mate is from it.
             const float pointX = reach * direction.sin + playerX;
             const float pointZ = reach * direction.cos + playerZ;
-            const float miss = distance(pointX - mateX, pointZ - mateZ);
+            const float miss = planar_distance(pointX - mateX, pointZ - mateZ);
             const float tolerance = toleranceSlope * (reach - bandNear) + toleranceNear;
             if (miss > tolerance) continue;
 

@@ -38,8 +38,8 @@ void draw_bone_models(uint32_t player, uint32_t view, uint32_t count) {
 constexpr uint32_t kModelDrawIndexUnit = 0x0C1145A6, kModelDrawIndexLerp = 0x0C1145A8;
 constexpr uint32_t kSetContext1 = 0x0C02B420;        // gfx_set_ctx_1(value)
 constexpr uint32_t kMatrixTranslate = 0x0C029F60;    // gfx_mtx_translate(vec3)
-constexpr uint32_t kDrawMarker = 0x0C0DD01C;  // sub_0c0dd01c(player, kind, x, z): returns a s8 slot, < 0: none
-constexpr uint32_t kDrawMarkerSlot = 0x0C0DD5A8;  // sub_0c0dd5a8(player, kind, slot, x, z)
+constexpr uint32_t kDrawMarker = 0x0C0DD01C;  // 0C0DD01C(player, kind, x, z): returns a s8 slot, < 0: none
+constexpr uint32_t kDrawMarkerSlot = 0x0C0DD5A8;  // 0C0DD5A8(player, kind, slot, x, z)
 
 // Offsets in the player record.
 constexpr uint32_t kTeamIndex = 12;  // s8
@@ -83,8 +83,8 @@ void apply_part_scale(uint32_t player, uint32_t part) {
 // The deferred refresh of a player in the ordered drawing pass (the player's flag 0x2000 set): draws the 16 part
 // models of its model set on the skeleton's bone matrices, then three more parts (models 16..18 of the set) on
 // the bones listed at 0C17B838, each translated by an offset from the table at 0C17B840 (or 0C17B9F0 for marker
-// kind 0) chosen by the set indices +17 and +20; then the markers under the player (sub_0c0dd01c /
-// sub_0c0dd5a8, kinds 0..3, by the flags at 0C285C2C, 0C285C2B and 0C2E48F8).
+// kind 0) chosen by the set indices +17 and +20; then the markers under the player (0C0DD01C /
+// 0C0DD5A8, kinds 0..3, by the flags at 0C285C2C, 0C285C2B and 0C2E48F8).
 void model_draw_players_full_set(uint32_t player, ContextPointer context) {
     vector_unit::require_single_moves("model_draw_players_full_set entered with FPSCR.SZ=1");
     constexpr uint32_t kDrawnThisPass = 0x2000;

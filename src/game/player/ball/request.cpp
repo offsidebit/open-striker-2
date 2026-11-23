@@ -34,7 +34,7 @@ void player_request_action_with_bit(uint32_t owner, uint32_t second, uint32_t th
 // Requests the canned ball action for a code 11..22: the action table of the code (twelve tables at 0x0C138B00 and
 // up) is passed on with player_request_action_with_bit for the team record of the active player (named by the match
 // state's word +176), a pending action 30 is set at a point 10 units behind the player's position (+1136/+1144), the
-// team word +480 gets bit 1, and code 14 additionally runs sub_0c0b97aa for the player's slot. Returns 1, or 0 for a
+// team word +480 gets bit 1, and code 14 additionally runs 0C0B97AA for the player's slot. Returns 1, or 0 for a
 // code outside 11..22.
 int32_t player_request_table_action(uint32_t code, ContextPointer context) {
     constexpr uint32_t kCtxState = 8, kStateActive = 176, kPlayerTeam = 3328, kPlayerSlot = 14;

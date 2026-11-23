@@ -8,6 +8,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match_record.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::match {
 namespace {
@@ -16,7 +17,7 @@ constexpr uint32_t kShootoutSteps = 0x0C13A26C;
 
 constexpr uint32_t kStateStep = 0x14;                // match state: s16
 constexpr uint32_t kStateTimer = 0x20;               // match state: s32
-constexpr uint32_t kStateWord84 = 84;                // match state: s32, 1 asks for sub_0c0bd6d4 once
+constexpr uint32_t kStateWord84 = 84;                // match state: s32, 1 asks for match_switch_sides once
 
 // Controller fields.
 constexpr uint32_t kContextPlayBlock = 0x08;         // words +44/+48: the two sides' team indices
@@ -92,9 +93,9 @@ void shootout_intro_step(ContextPointer context) {
     tail_call_game(kScreenFadeStart, kFadeOut, kFadeOutFrames);
 }
 
-// pk_shootout_setup_step: step 1. Runs sub_0c0bd6d4 once when the state's word +84 is 1 (clearing it), sets the four
-// state bytes to 1, resets the power gauge, runs sub_0c0f4a92, draws the match info, the side count and the team
-// scores, sets the play block's words +44/+48 to 0 and 1, runs sub_0c0f48bc on the controller's +0x18 record, refreshes
+// pk_shootout_setup_step: step 1. Runs match_switch_sides once when the state's word +84 is 1 (clearing it), sets the four
+// state bytes to 1, resets the power gauge, runs pk_shootout_draw_panel, draws the match info, the side count and the team
+// scores, sets the play block's words +44/+48 to 0 and 1, runs ai_build_side_lists on the controller's +0x18 record, refreshes
 // the players' poses, plays sound 100 and goes straight on to the next step.
 void shootout_setup_step(ContextPointer context) {
     constexpr uint32_t kOnceRoutine = 0x0C0BD6D4;  // match_switch_sides()
@@ -199,12 +200,12 @@ void shootout_ready_step(ContextPointer context) {
 // * otherwise the ball is checked for leaving play. With a goal side set (world +14752 not -2): event 10 for one
 //   frame with the play block's +176 the world's player +14512 - when the world's +14704 is set, its owner +14516
 //   is not the kicking team and that player plays for the kicking team - or else the world's +14504, and +180 = 1
-//   for team 0; then the team leaders are swapped, sub_0c0f49ea(record, 1), sound 102 and the pair owner's state
-//   18. Without a goal side, when sub_0c0f1b24 answers non-zero: event 9 for one frame, sub_0c0f49ea(record, 0),
+//   for team 0; then the team leaders are swapped, player_commit_attempt(record, 1), sound 102 and the pair owner's state
+//   18. Without a goal side, when player_ball_in_reach_or_wide answers non-zero: event 9 for one frame, player_commit_attempt(record, 0),
 //   the play block's +176 the kicker and the owner state 19. Either way the result is settled
 //   (pk_shootout_settle_result).
 // Finally, once the frame count is beyond 120 the shootout gives up on the kick: the card and the stat boxes are
-// cleared, event 9 is set with no timer, sub_0c0f49ea(record, 0), the play block's +176 the kicker, the owner
+// cleared, event 9 is set with no timer, player_commit_attempt(record, 0), the play block's +176 the kicker, the owner
 // state 19, and the result is settled (a tail call).
 void shootout_kick_step(ContextPointer context) {
     constexpr uint32_t kDrawMinuteMarker = 0x0C0EA90C;  // hud_draw_minute_marker(team, frames)
@@ -397,15 +398,15 @@ void shootout_after_kick_step(ContextPointer context) {
 }
 
 // pk_shootout_report_result: hands the shootout's result (byte +125 of the controller's +0x18 record: 1 or 2 for the
-// side that won, presumably) to the competition record of the match mode - sub_0c083708 with the session record in mode
-// 3, sub_0c087fa0 with the knockout record in modes 2 and 12 - and notes it in 0C25B785 (0 for 1, 1 for 2). When the
+// side that won, presumably) to the competition record of the match mode - 0C083708 with the session record in mode
+// 3, 0C087FA0 with the knockout record in modes 2 and 12 - and notes it in 0C25B785 (0 for 1, 1 for 2). When the
 // state's word +84 is 1 the result is first mapped 1 -> 2 and then 2 -> 1, one after the other as the original
-// does (so a 1 stays 1 and a 2 becomes 1). sub_0c087fa0 can also read the fourth argument register (through
+// does (so a 1 stays 1 and a 2 becomes 1). 0C087FA0 can also read the fourth argument register (through
 // competition_read_slot_pairs, for a round byte outside 0..4), which the original passes on unchanged from its caller; it is left
 // untouched here too.
 void report_shootout_result(ContextPointer context) {
-    constexpr uint32_t kSessionResult = 0x0C083708;  // sub_0c083708(record, result)
-    constexpr uint32_t kKnockoutResult = 0x0C087FA0;  // sub_0c087fa0(record, result)
+    constexpr uint32_t kSessionResult = 0x0C083708;  // 0C083708(record, result)
+    constexpr uint32_t kKnockoutResult = 0x0C087FA0;  // 0C087FA0(record, result)
     constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
     constexpr uint32_t kKnockoutRecordPointer = 0x0C2DB094;
     constexpr uint32_t kResultNote = 0x0C25B785;  // u8
@@ -471,10 +472,9 @@ void pk_shootout_draw_marks(uint32_t team, uint32_t index, uint32_t mark) {
     constexpr uint32_t kSpriteAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame)
     constexpr uint32_t kFreeInRect = 0x0C122D4E;  // sprite_layer_free_in_rect(layer, x0, y0, x1, [stack] y1)
     constexpr uint32_t kKicksPerSide = 0x0C16DC48;  // s32 per setting
-    constexpr uint32_t kLayout = 0x0C1A2A98;  // 6 bytes per sprite frame: +4 width, +5 height
-    constexpr uint32_t kMarkEntry = kLayout + 18750;  // sprite 3125
-    constexpr uint32_t kLabelEntry = kLayout + 18726;  // sprite 3121
-    constexpr uint32_t kRowHeight = kLayout + 6593;  // sprite 1098's height byte
+    constexpr uint32_t kMarkEntry = kSpriteLayouts + 18750;  // sprite 3125
+    constexpr uint32_t kLabelEntry = kSpriteLayouts + 18726;  // sprite 3121
+    constexpr uint32_t kRowHeight = kSpriteLayouts + 6593;  // sprite 1098's height byte
     constexpr uint32_t kWidth = 4, kHeight = 5;
     constexpr int32_t kOpenEnded = 12345, kOpenEndedKicks = 5;
     constexpr int32_t kRowWidth = 56, kLeft = 24, kTopOffset = 12;

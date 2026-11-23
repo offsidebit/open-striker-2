@@ -106,12 +106,6 @@ constexpr float kFadeDivisor = 20.0f;
 constexpr uint32_t kFrameBytes = 44;
 constexpr uint32_t kHudPointerSlot = 0, kStampSlot = 4;
 
-uint32_t float_bits(float value) {
-    uint32_t bits;
-    std::memcpy(&bits, &value, sizeof bits);
-    return bits;
-}
-
 void set(uint32_t address, uint8_t value) { store<uint8_t>(address, value); }
 uint8_t copy_of(uint32_t address) { return static_cast<uint8_t>(load<int8_t>(address)); }
 

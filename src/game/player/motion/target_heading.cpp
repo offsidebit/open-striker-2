@@ -110,7 +110,7 @@ int32_t motion_target_heading(uint32_t record, ContextPointer context) {
 //     set by the team and whether the sub-state is 2;
 //   * 3 / 4: the heading is (state limit - timer) or (timer - state limit), times 16384, divided by `limit`;
 //   * 5 / 6: a fixed heading, 47104 for team 0 or 18432;
-//   * 7 / 8: the heading sub_0c0ba760 gives;
+//   * 7 / 8: the heading player_queue_angle gives;
 //   * otherwise the heading approaches the target by a step of (target - start) / limit.
 void player_action_step(uint32_t record, int32_t limit, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 12;  // two saved registers and the return address

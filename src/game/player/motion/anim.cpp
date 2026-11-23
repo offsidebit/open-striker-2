@@ -105,7 +105,7 @@ uint32_t player_anim_seek_entry4_by_class(uint32_t player, uint32_t stepped, uin
 }
 
 // The current key of the record's second animation (entry 1, mode 1): starts from entry 1 of the owner's key table,
-// lets sub_0c0688bc say how many keys there are and steps forward with player_anim_advance_keys for `player`.
+// lets ai_type_priority say how many keys there are and steps forward with player_anim_advance_keys for `player`.
 uint32_t player_anim_key_1(uint32_t passthrough, uint32_t player, uint32_t record) {
     constexpr uint32_t kFrameBytes = 16;  // pr and 12 bytes of locals
     constexpr uint32_t kKeyTable = 4, kEntry = 1, kMode = 1;

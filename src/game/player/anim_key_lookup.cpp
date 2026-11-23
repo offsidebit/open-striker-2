@@ -17,8 +17,8 @@ constexpr uint32_t kKeyTable = 4;    // word in an animation owner record: addre
 }  // namespace
 
 // The keyframe of an animation that is current at the player's frame: starts from entry `entry` of the record's
-// key table ([record+4]), lets sub_0c0688bc (with `mode`) say how many keys there are, and steps forward with
-// player_anim_advance_keys. `passthrough` is only handed on to sub_0c0688bc.
+// key table ([record+4]), lets ai_type_priority (with `mode`) say how many keys there are, and steps forward with
+// player_anim_advance_keys. `passthrough` is only handed on to ai_type_priority.
 static uint32_t find_key(uint32_t passthrough, uint32_t player, uint32_t record, uint32_t entry, uint32_t mode) {
     constexpr uint32_t kFrameBytes = 16;  // pr and 12 bytes of locals
     const GuestFrame frame(kFrameBytes);
@@ -65,7 +65,8 @@ uint32_t player_anim_seek_entry1_mode1(uint32_t ai, uint32_t player, uint32_t re
 // The first key of the record's first animation, or one of the two following key records picked at random (one in
 // five each), for an AI whose counter +0x4C is above 60 while the word at [context+0x34]+0x20 is below 120 and
 // the context object's +0x4C is clear. The first argument is not used.
-uint32_t player_anim_pick_random_first_or_next_two(uint32_t /*unused*/, uint32_t player, uint32_t record, ContextPointer context) {
+uint32_t player_anim_pick_random_first_or_next_two(uint32_t /*unused*/, uint32_t player, uint32_t record,
+                                                   ContextPointer context) {
     constexpr uint32_t kContextClock = 0x34, kClockTicks = 0x20;
     constexpr int32_t kClockLimit = 120;
     constexpr uint32_t kContextObject = 0x18, kObjectBlock = 0x4C;
@@ -95,4 +96,5 @@ VS2_GAME_FUNCTION(0x0C0ED786, player_anim_find_key, game::player::player_anim_fi
 VS2_GAME_FUNCTION(0x0C0ED7B2, player_anim_find_key_for_contact, game::player::player_anim_find_key)
 VS2_GAME_FUNCTION(0x0C0ED86A, player_anim_key_2, game::player::player_anim_key_2)
 VS2_GAME_FUNCTION(0x0C0EE72A, player_anim_seek_entry1_mode1, game::player::player_anim_seek_entry1_mode1)
-VS2_GAME_FUNCTION(0x0C0EDBE4, player_anim_pick_random_first_or_next_two, game::player::player_anim_pick_random_first_or_next_two)
+VS2_GAME_FUNCTION(0x0C0EDBE4, player_anim_pick_random_first_or_next_two,
+                  game::player::player_anim_pick_random_first_or_next_two)

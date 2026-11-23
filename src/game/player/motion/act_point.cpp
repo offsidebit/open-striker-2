@@ -7,9 +7,12 @@
 #include "libc/runtime.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
+
+using math::heading_gap;
 
 constexpr uint32_t kSetTargetIfFree = 0x0C0E4C18;  // player_set_target_if_free(ai, slot)
 constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
@@ -43,11 +46,6 @@ constexpr uint32_t kWorldBallNow = 0x3898;
 constexpr uint32_t kSampleHeading = 6;             // s16
 
 constexpr uint32_t kQuarterTurn = 16383;
-
-uint32_t turn_between(uint32_t a, uint32_t b) {
-    const int32_t difference = static_cast<int16_t>(a - b);
-    return static_cast<uint32_t>(difference >= 0 ? difference : -difference) & 0xFFFF;
-}
 
 uint32_t s16_at(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(address))); }
 
@@ -92,9 +90,9 @@ int32_t player_act_walk_to_ai_point(uint32_t player, ContextPointer context) {
         bool aligned = kind >= 8 || (kind > 5 && !far_kinds_off());
         aligned = aligned && load<uint32_t>(ctx.state() + kStatePhase) == kPhasePlay;
         aligned =
-            aligned && turn_between(direction, s16_at(load<uint32_t>(ctx.world() + kWorldBallNow) + kSampleHeading)) <
-                           kQuarterTurn;
-        aligned = aligned && turn_between(direction, s16_at(ai + kHeading)) < kQuarterTurn;
+            aligned &&
+            heading_gap(direction, s16_at(load<uint32_t>(ctx.world() + kWorldBallNow) + kSampleHeading)) < kQuarterTurn;
+        aligned = aligned && heading_gap(direction, s16_at(ai + kHeading)) < kQuarterTurn;
         mode = aligned ? 0 : 4;
     }
     call_game<void>(kMoveTo, ai, mode, value, 1u, x, z);
@@ -238,8 +236,8 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
         return state;
     }
     if (load<uint32_t>(ctx.state() + kStatePhase) == kPhasePlay &&
-        turn_between(direction, s16_at(load<uint32_t>(ctx.world() + kWorldBallNow) + kSampleHeading)) < kQuarterTurn &&
-        turn_between(direction, s16_at(ai + kHeading)) < kQuarterTurn) {
+        heading_gap(direction, s16_at(load<uint32_t>(ctx.world() + kWorldBallNow) + kSampleHeading)) < kQuarterTurn &&
+        heading_gap(direction, s16_at(ai + kHeading)) < kQuarterTurn) {
         const PushedWords refineKind{kRefineKind};
         call_game<void>(kMoveToRefined, ai, 0u, action, 1u, x, z);
         return state;

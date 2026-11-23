@@ -162,7 +162,7 @@ uint8_t focus_state(ContextPointer context) { return load<uint8_t>(focus_record(
 
 }  // namespace
 
-// match_sequence_a_start, sub_0c0bfc58, sub_0c0bfdea, sub_0c0c071c: first steps of
+// match_sequence_a_start, match_sequence_b_start, match_sequence_c_start, match_sequence_d_start: first steps of
 // sequences. The later ones also show the match info panels at stage 11 and
 // set every player's state; the third and fourth count a statistic for the
 // side (statistic 3 and 4); the fourth skips the mode refresh.
@@ -445,7 +445,7 @@ void set_mode(ContextPointer context, uint32_t mode) {
 // match_sequence_d_wait: the wait step of the sequence at 0C13A0D8. It waits for the active player's float at +1184 to
 // pass a threshold that depends on the current event: above 14 for subtype 50, above 10 for subtype 49, above 18
 // for event types 14 and 3. Then the word at 0C2E209C becomes 7, the phase 2, the focus record gets the flag pair
-// (1, 120) for subtype 50 and (1, 48) otherwise, sub_0c0f2418 marks the side's slots (0 for subtype 50, 2 for 49,
+// (1, 120) for subtype 50 and (1, 48) otherwise, player_mark_side_slots marks the side's slots (0 for subtype 50, 2 for 49,
 // 1 otherwise) and the player card and stat boxes are cleared. Its timer counts down while positive or while the
 // word behind context +0x10 is set, and once it is out (or has gone below -59) the team record loads action slot
 // 4 and the match state's +60 is cleared. The subtype is kept in a stack byte, as in the original; the event's

@@ -204,6 +204,20 @@ private:
     uint32_t savedSp_, base_;
 };
 
+// Lends a value to a callee-saved register for a scope, and restores the register afterwards. Used where the
+// original holds a value in such a register across its calls and a callee reads it as a hidden input (or saves it
+// where a later routine reads it).
+class LentRegister {
+public:
+    LentRegister(uint32_t index, uint32_t value) : index_(index), saved_(g_cpu.r[index]) { g_cpu.r[index] = value; }
+    ~LentRegister() { g_cpu.r[index_] = saved_; }
+    LentRegister(const LentRegister&) = delete;
+    LentRegister& operator=(const LentRegister&) = delete;
+
+private:
+    uint32_t index_, saved_;
+};
+
 // The `index`-th argument a caller passed on the stack (0 = the fifth argument, at @(0,r15) on entry). Read it
 // before opening any GuestFrame: it is relative to the stack pointer the function was entered with.
 template <typename T = uint32_t>

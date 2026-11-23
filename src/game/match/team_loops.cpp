@@ -24,14 +24,14 @@ void for_each_player(ContextPointer context, uint32_t team, uint32_t function) {
 
 }  // namespace
 
-// team_build_status_lines: builds every player's status line (sub_0c0e5516).
+// team_build_status_lines: builds every player's status line (ai_apply_level_table).
 void build_status_lines(ContextPointer context, uint32_t team) {
     constexpr uint32_t kBuildStatus = 0x0C0E5516;      // ai_apply_level_table(record)
     GuestFrame frame(16);    // r13, r12, r11 and pr
     for_each_player(context, team, kBuildStatus);
 }
 
-// team_clear_pending_roles: clears every player's pending role (sub_0c0e5358), then the
+// team_clear_pending_roles: clears every player's pending role (player_clear_pending_role), then the
 // team's byte +124.
 void clear_pending_roles(ContextPointer context, uint32_t team) {
     constexpr uint32_t kClearRole = 0x0C0E5358;        // player_clear_pending_role(record)
@@ -43,8 +43,8 @@ void clear_pending_roles(ContextPointer context, uint32_t team) {
 
 // team_update_player_float_pairs: for every player of both teams, fills the float pair at
 // +0x470/+0x478 of the player record. A player whose team-side record has the
-// byte +15 equal to 1 gets the pair computed by sub_0c0e50e2 (half the sum of
-// two floats of its team, truncated) and sub_0c0e5108 (from its s8 at +12) -
+// byte +15 equal to 1 gets the pair computed by player_slot_mean_extent (half the sum of
+// two floats of its team, truncated) and player_count_offset (from its s8 at +12) -
 // unless it belongs to the team named by the u8 at +8 of `request` and its s8
 // at +12 equals that team's word +792; every other player copies the pair
 // from +0x1D0/+0x1D4 of its team-side record. The meaning of the pair is not

@@ -9,13 +9,13 @@
 namespace vs2::game::camera {
 namespace {
 
-constexpr uint32_t kRotateRoll = 0x0C029C10;          // sub_0c029c10(angle): rotation by a 16-bit angle
+constexpr uint32_t kRotateRoll = 0x0C029C10;          // 0C029C10(angle): rotation by a 16-bit angle
 constexpr uint32_t kInverseSqrt = 0x0C027360;         // math_inv_sqrt(x): 1 / sqrt(x), guarded at zero
 constexpr uint32_t kRotateElevation = 0x0C0299D0;     // gfx_mtx_rotate_x_sincos(sine, cosine)
 constexpr uint32_t kRotateHeading = 0x0C029B80;       // gfx_mtx_rotate_y_sincos(sine, cosine)
 constexpr uint32_t kTranslateNegative = 0x0C029F40;   // gfx_mtx_translate_neg(point)
 constexpr uint32_t kStoreMatrix = 0x0C028900;         // gfx_mtx_store_regs(out): current matrix to out (0: the top)
-constexpr uint32_t kLoadMatrix = 0x0C029060;          // sub_0c029060(in): 16 floats at in (0: the top) made current
+constexpr uint32_t kLoadMatrix = 0x0C029060;          // 0C029060(in): 16 floats at in (0: the top) made current
 
 // The graphics library keeps several matrix stacks. The live one is described by the 12-byte header at 0C1AD308
 // (depth, capacity, base, top - gfx/matrix.h); the headers of all of them are kept in 12-byte slots from that same

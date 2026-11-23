@@ -102,7 +102,7 @@ float turn_scale(uint32_t player, int32_t turn, bool sideFlag) {
 }  // namespace
 
 // ball_start_action_with_turn @0C0B0094: starts the action on `record` for `player` in `mode` (see the file comment). In mode 2
-// an object that is not of kind 38 also goes through the generic sub_0c0ad808, the entry's side code -2 is replaced
+// an object that is not of kind 38 also goes through the generic ball_start_action_generic, the entry's side code -2 is replaced
 // by the nearest mate, and the record is bound to the player.
 void start_ball_action_with_turn(uint32_t record, uint32_t player, uint32_t mode, ContextPointer context) {
     const uint32_t ctx = context.address;

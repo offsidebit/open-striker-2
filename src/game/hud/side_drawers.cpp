@@ -1,6 +1,6 @@
 // Two of the per-side drawers picked by hud_draw_side_panels: the "status"
-// drawer (sub_0c09b1dc), which shows the panel's countdown in seconds and a
-// marker bar for the side, and the "slot" drawer (sub_0c09b67c), which
+// drawer (hud_draw_side_status), which shows the panel's countdown in seconds and a
+// marker bar for the side, and the "slot" drawer (hud_draw_side_slot), which
 // updates the side's cell state words in the panel record and then hands
 // over to one of two cell drawers, the second of which (the paired cells,
 // hud_draw_slot_cell_sprites) is also here.
@@ -16,6 +16,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -316,7 +317,6 @@ void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sid
     constexpr uint32_t kPlayerFramesA = 0x0C134822, kPlayerFramesB = 0x0C1347CE;
     constexpr uint32_t kMarkerFramesA = 0x0C192E8C, kMarkerFramesB = 0x0C192EA0;  // s16 per slot state
     constexpr uint32_t kBlankMarker = 2 * 9;  // the state 9 entry
-    constexpr uint32_t kLayout = 0x0C1A2A98;  // 6 bytes per frame: +4 width
     constexpr uint32_t kLayoutEntryBytes = 6, kLayoutWidth = 4;
     constexpr uint32_t kFrameIndexMask = 0xBFFF;
 
@@ -379,7 +379,7 @@ void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sid
 
     const auto frame_width = [](int16_t frameNumber) -> int32_t {
         const uint32_t index = static_cast<uint16_t>(frameNumber) & kFrameIndexMask;
-        return load<uint8_t>(kLayout + kLayoutEntryBytes * index + kLayoutWidth);
+        return load<uint8_t>(kSpriteLayouts + kLayoutEntryBytes * index + kLayoutWidth);
     };
     // The set A player frame is centred on its marker (halved towards zero).
     int32_t firstCentring = 0, secondCentring = 0;

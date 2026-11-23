@@ -282,7 +282,7 @@ void model_place_points_look_at(uint32_t record, ContextPointer context) {
 // model_part_mtx_heading_pitch place the body, whose translation is kept at +2992. For the parts of the upper group
 // (+32 & 0xFFFC0000) that translation is also kept at +1968, and under a pushed matrix turned by the angles at +770 and
 // aimed at the point +692: the bases of two joints (angles +848; angles +854 after a shift along X by +3756, whose
-// translation goes to +2928) are stored at +1920 and +2880, the optional part of bits 0x30000000 (sub_0c0a8e62) leaves
+// translation goes to +2928) are stored at +1920 and +2880, the optional part of bits 0x30000000 (model_build_head_matrix) leaves
 // its full matrix at +3008 translated to (+3516, +3524) when bit 0x10000000 is set, and the two arms (kinds 3,
 // 0x0F800000, and 4, 0x007C0000) are placed by model_solve_arm, each under its own pushed matrix. For the lower group
 // (+32 & 0x8003FE00), from the identity again, model_part_points_to_view and model_part_mtx_heading place it

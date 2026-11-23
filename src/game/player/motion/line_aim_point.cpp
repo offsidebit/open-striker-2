@@ -8,18 +8,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr float kMinDistanceSquared = 0x1.ad7f28p-24f;   // the game's 1e-7 (0x33D6BF94): below it the distance is 0
-
-float planar_distance(float dx, float dz) {
-    const float squared = dx * dx + dz * dz;
-    return kMinDistanceSquared > squared ? 0.0f : std::sqrt(squared);
-}
-
-}  // namespace
+namespace {}  // namespace
 
 // player_compute_aim_point(record, &x, &z): `record` is an AI record (+0 the body record, +12 its team, +13 the
 // other team, +280 eleven floats indexed by the team's level).

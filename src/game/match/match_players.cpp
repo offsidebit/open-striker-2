@@ -497,7 +497,7 @@ uint32_t heading_target_angle(ContextPointer context, uint32_t player, uint32_t 
     return (quotient + base) & 0xFFFF;
 }
 
-// match_reset_player_side_blocks: after sub_0c08eadc re-initialises the AI slot table, resets
+// match_reset_player_side_blocks: after player_init_lane_entries_alias re-initialises the AI slot table, resets
 // 0C2E6764 to -2, the byte +204 of the controller's +28 record and 0C2E6760,
 // and the block +472..+523 of every player's +0xD00 record: two words to -1,
 // two to -2, two floats to 0.0, a halfword and the rest of the words to 0.

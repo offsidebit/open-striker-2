@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "hud/records.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -14,11 +15,10 @@ constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_positi
 constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;   // sprite_layer_alloc(layer, x, y, frame): sprite or 0
 constexpr uint32_t kScreenOriginY = 0x0C362308;      // read through gd_status_second_word_get
 
-constexpr uint32_t kLayout = 0x0C1A2A98;
-constexpr uint32_t kRowA = kLayout + 162;            // bytes +4 (width), +5 (height) of two layout rows
-constexpr uint32_t kRowB = kLayout + 108;
-constexpr uint32_t kRowGauge = kLayout + 126;
-constexpr uint32_t kRowGaugeAlt = kLayout + 112;     // byte: used while the alternate flag is set
+constexpr uint32_t kRowA = kSpriteLayouts + 162;            // bytes +4 (width), +5 (height) of two layout rows
+constexpr uint32_t kRowB = kSpriteLayouts + 108;
+constexpr uint32_t kRowGauge = kSpriteLayouts + 126;
+constexpr uint32_t kRowGaugeAlt = kSpriteLayouts + 112;     // byte: used while the alternate flag is set
 
 constexpr uint32_t kShowFrames = 0x0C2E46BC;         // s16: frames left to show the gauge
 constexpr uint32_t kAlternate = 0x0C2E46B3;          // s8: also the owner of the shown gauge

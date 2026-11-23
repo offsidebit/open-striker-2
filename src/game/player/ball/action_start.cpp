@@ -137,7 +137,7 @@ constexpr uint32_t kObjectKind = 17;  // u8: kind 43 keeps the turned heading in
 }  // namespace
 
 // ball_start_action_turned @0C0B039C: the variant of start_ball_action above used by the AI updates (0C06B2D2, 0C06BC10, ...).
-// A player in state 442 goes through sub_0c0ad808. Otherwise the entry gets kind 0, the team's side code and
+// A player in state 442 goes through ball_start_action_generic. Otherwise the entry gets kind 0, the team's side code and
 // parameter 15, and the heading is the player's turned by 910 units - backwards when the focus point's x * z is
 // negative; in mode 2 it is the player's own heading unless his object kind is 43, and the record is bound to the
 // player. The predicted point comes from player_polar_point_around_world_ref; the curves are evaluated as above.
@@ -249,7 +249,7 @@ uint32_t snap_to_octant(uint32_t heading) {
 
 // ball_action_heading @0C0B0D3A: sets the action record's heading (+148). The cases, in the original's order: the active
 // entry's kind 6 aims from the ball to the side entry's point A; object kinds 82/83 take the side's goal heading;
-// kind 39 runs sub_0c0ae7f8 and aims from the ball to point B; object state 418 takes the AI's +660; an AI player
+// kind 39 runs ai_place_heading_target and aims from the ball to point B; object state 418 takes the AI's +660; an AI player
 // without a frozen focus takes the AI heading (+52). Otherwise the rest heading (+224) is taken and, unless the
 // focus is frozen, snapped to an eighth of a turn - after adding the object's turn to the AI aim base and the swing
 // with an extra quarter-ish turn (53249 / 12287 by the swing's sign) when the swing exceeds 4095.

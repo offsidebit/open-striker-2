@@ -1,4 +1,4 @@
-// HUD messages drawn as models by index (sub_0c11462a). Several messages get
+// HUD messages drawn as models by index (model_draw_index_saved_mtx). Several messages get
 // a second model, 28847, drawn after them - except while bit 0x20 is set in
 // either of the match record's words at +0x40/+0x64 and the word at 0C2855CC
 // is clear.

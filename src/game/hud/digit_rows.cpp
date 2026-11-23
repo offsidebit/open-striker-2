@@ -35,7 +35,7 @@ constexpr uint32_t kUnused = 255;
 
 constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
 constexpr uint32_t kPlaceGlyph = 0x0C10976C;          // hud_place_glyph(x, y, code, part)
-constexpr uint32_t kPlaceGlyphAlloc = 0x0C109730;     // as sub_0c10976c, through sprite_layer_alloc
+constexpr uint32_t kPlaceGlyphAlloc = 0x0C109730;     // as hud_place_glyph, through sprite_layer_alloc
 constexpr uint32_t kDrawRowFrame = 0x0C1097A8;        // hud_draw_glyph_cluster(x, y, style)
 constexpr uint32_t kGlyphLayer = 1;
 

@@ -80,19 +80,6 @@ constexpr uint32_t kBankFirst = 56, kBankSecond = 60;
 constexpr uint32_t kSizes = 64;              // five list sizes in bytes
 constexpr uint32_t kShares = 84;             // five percentages
 
-// Lends a value to a register the original holds it in across its calls (a callee reads it, or saves it where a
-// later routine may read it), and restores the register when the scope ends.
-class LentRegister {
-public:
-    LentRegister(uint32_t index, uint32_t value) : index_(index), saved_(g_cpu.r[index]) { g_cpu.r[index] = value; }
-    ~LentRegister() { g_cpu.r[index_] = saved_; }
-    LentRegister(const LentRegister&) = delete;
-    LentRegister& operator=(const LentRegister&) = delete;
-
-private:
-    uint32_t index_, saved_;
-};
-
 uint32_t flag_bit(uint32_t config, uint32_t bit) { return (load<uint32_t>(config + kConfigFlags) & bit) != 0 ? 1 : 0; }
 
 // `bytes` scaled by `share` percent, as the compiler converts between unsigned integers and floats.

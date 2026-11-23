@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -31,16 +32,9 @@ constexpr uint32_t kAiExcluded = 0x0F;     // s8: 1 keeps the player out of both
 constexpr int32_t kNoPlayer = -2;
 constexpr float kSearchRadius = 500.0f;
 constexpr float kAheadDistance = 21.0f;
-constexpr float kMinDistanceSquared = 0x1.ad7f28p-24f;   // the game's 1e-7 (0x33D6BF94): below it the distance is 0
 
 uint32_t ai_record(const MatchContext& match, int32_t number) {
     return load<uint32_t>(match.player(number) + kPlayerAi);
-}
-
-// The planar distance of (dx, dz) the way both searches compute it: no square root of a (near) zero square.
-float planar_distance(float dx, float dz) {
-    const float squared = dx * dx + dz * dz;
-    return kMinDistanceSquared > squared ? 0.0f : std::sqrt(squared);
 }
 
 }  // namespace

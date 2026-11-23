@@ -230,7 +230,7 @@ void team_select_candidate(uint32_t team, ContextPointer context) {
 
 // Refreshes the team's target slot (+0x278, previous value kept in +0x27C). It is dropped (-2) when the world's state
 // byte is 2, the opposing team's +0x328 is clear, or the slot at +0x280 is a switch candidate; searched for
-// (sub_0c1010f0) when there is none; and otherwise dropped only when the slot owning the ball's z (slot scale x 20.1,
+// (player_search_target_slot) when there is none; and otherwise dropped only when the slot owning the ball's z (slot scale x 20.1,
 // against +0x3A/+0x3B) is the +0x280 slot but the slot owning the world's target z (scale x 29.2 / 2) is not.
 void team_update_target_slot(uint32_t team, ContextPointer context) {
     constexpr uint32_t kTarget = 0x278, kPreviousTarget = 0x27C, kCurrentSlot = 0x280;

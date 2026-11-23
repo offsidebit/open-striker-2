@@ -17,9 +17,12 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/current_matrix.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
+
+using math::heading_gap;
 
 constexpr uint32_t kEventGetXz = 0x0C070F2E;        // match_event_get_xz(ring, index, &x, &z)
 constexpr uint32_t kPairMidpoint3 = 0x0C07BCC0;     // ai_pair_midpoint3(player, part, &x, &y, &z (stack))
@@ -112,12 +115,6 @@ constexpr uint32_t kPart0X = 40, kPart0Y = 16, kPart0Z = 36, kPart1X = 32, kPart
 
 float guarded_sqrt(float square) { return kTinySquare > square ? 0.0f : std::sqrt(square); }
 
-// |a - b| of two binary angles as the 16-bit magnitude of their sign-extended difference.
-uint32_t angle_gap(uint32_t a, uint32_t b) {
-    const int32_t gap = static_cast<int16_t>(a - b);
-    return static_cast<uint32_t>(gap < 0 ? -gap : gap) & 0xFFFF;
-}
-
 uint32_t ring_of(uint32_t ctx) { return load<uint32_t>(ctx + kCtxRing); }
 int32_t index_of(uint32_t player) { return load<int8_t>(player + kPlayerIndex); }
 int32_t side_of(uint32_t player) { return load<int8_t>(player + kPlayerSide); }
@@ -208,7 +205,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
         // and always for pairs 2..4.
         bool flip = false;
         if ((pair == 0 || pair == 1) &&
-            angle_gap(heading, load<uint32_t>(player + kPlayerHeading)) < static_cast<uint32_t>(kQuarterTurnLess1)) {
+            heading_gap(heading, load<uint32_t>(player + kPlayerHeading)) < static_cast<uint32_t>(kQuarterTurnLess1)) {
             for (const uint32_t word : {kPart1Z, kPart1Y, kPart1X, kPart0Z, kPart0Y, kPart0X})
                 store<float>(frame[word], 0.0f);
             {
@@ -274,7 +271,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
         else if (kFlightShort > speed)
             longLaunch = false;
     } else if (kFlightLong > speed) {
-        if (angle_gap(facingAngle, heading) < static_cast<uint32_t>(kSixth)) longLaunch = false;
+        if (heading_gap(facingAngle, heading) < static_cast<uint32_t>(kSixth)) longLaunch = false;
     }
     const uint32_t posture = load<uint8_t>(record + kRecordPosture);
     if (posture == 63 || posture == 64) longLaunch = true;
@@ -357,7 +354,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     const float forward = std::fabs(pitchSc.cos * speed);
     bool steer = false;
     float aimX = 0.0f, aimZ = 0.0f;
-    if (angle_gap(heading, static_cast<uint32_t>(runHeading)) < static_cast<uint32_t>(kEighthLess1) &&
+    if (heading_gap(heading, static_cast<uint32_t>(runHeading)) < static_cast<uint32_t>(kEighthLess1) &&
         runSpeed > forward) {
         aimX = runX * 0x1.199998p+0f;    // 1.1 (0x3F8CCCCC)
         aimZ = runZ * 0x1.199998p+0f;

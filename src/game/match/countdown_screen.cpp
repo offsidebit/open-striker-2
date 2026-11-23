@@ -21,7 +21,7 @@ namespace {
 
 constexpr uint32_t kTickSeconds = 0x0C0E9DAE;        // hud_tick_banner_seconds(frames)
 constexpr uint32_t kPlayEffect = 0x0C11603E;         // snd_play_se_command_2(effect)
-constexpr uint32_t kStripHook = 0x0C0EC074;          // sub_0c0ec074(): called in mode 9 with the +0x14 flag set
+constexpr uint32_t kStripHook = 0x0C0EC074;          // 0C0EC074(): called in mode 9 with the +0x14 flag set
 constexpr uint32_t kResetGaugeLayers = 0x0C0EC024;   // hud_reset_gauge_layers()
 constexpr uint32_t kFinishSideGame = 0x0C0ABE58;     // match_finish_side_game(slot)
 constexpr uint32_t kShowLevelMeter = 0x0C0CD92E;     // hud_show_level_meter()

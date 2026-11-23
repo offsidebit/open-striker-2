@@ -11,6 +11,7 @@
 #include "hud/records.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -20,7 +21,6 @@ constexpr uint32_t kSpriteLayerSetOffset = 0x0C122DDE;   // sprite_layer_set_off
 constexpr uint32_t kScreenWord04 = 0x0C122514;           // gd_status_first_word_get()
 constexpr uint32_t kScreenOriginY = 0x0C12251A;          // gd_status_second_word_get()
 constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;         // hud_draw_unit_sprite(asset, x, y, z)
-constexpr uint32_t kLayout = 0x0C1A2A98;
 constexpr uint32_t kSpriteAlloc = 0x0C122798;            // sprite_layer_alloc(layer, x, y, frame)
 constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
 constexpr uint32_t kClearLayerFlags = 0x0C122C3C;        // sprite_layer_clear_flag0_all(layer)
@@ -108,7 +108,7 @@ void draw_score_row(ContextPointer context) {
 // hud_hide_meter_text: clears the meter text rectangle of `slot` (48 units per
 // slot from x = 4, from 55 below the screen origin) on layer 0.
 void hide_meter_text(uint32_t slot) {
-    constexpr uint32_t kTextEntry = kLayout + 17754, kExtraWidth = kLayout + 17458;
+    constexpr uint32_t kTextEntry = kSpriteLayouts + 17754, kExtraWidth = kSpriteLayouts + 17458;
     constexpr uint32_t kSlotWidth = 48, kSlotX = 4, kTop = 55;
     // Saved r13 and pr.
     GuestFrame frame(8);
@@ -146,8 +146,8 @@ void hide_side_markers(uint32_t sideArgument) {
 // hud_hide_second_side_markers: the same for the second pair of side markers (layout
 // entries +28968, widened by the byte at +28966, and +29148).
 void hide_side_markers_b(uint32_t sideArgument) {
-    constexpr uint32_t kUpperEntry = kLayout + 28968, kUpperExtraWidth = kLayout + 28966;
-    constexpr uint32_t kLowerEntry = kLayout + 29148;
+    constexpr uint32_t kUpperEntry = kSpriteLayouts + 28968, kUpperExtraWidth = kSpriteLayouts + 28966;
+    constexpr uint32_t kLowerEntry = kSpriteLayouts + 29148;
     constexpr uint32_t kUpperY = 42, kLowerY = 45;
     const int32_t side = static_cast<int8_t>(sideArgument);
     // Saved r13, pr and a local holding `side`.
@@ -225,7 +225,7 @@ void draw_side_scores(ContextPointer context) {
 // hud_draw_countdown_seconds: the countdown banner: clears its rectangle (centred on
 // x = 64 from y = 3) and draws the seconds left - the match state's +0x1C
 // frame count rounded up to whole seconds, at least 0, modulo 60 - as a
-// two-digit number through sub_0c0e8bf2.
+// two-digit number through hud_draw_number_row.
 void draw_countdown_seconds(ContextPointer context) {
     constexpr uint32_t kDrawNumber = 0x0C0E8BF2;  // hud_draw_number_row(a, value, digits, b, [stack] x, y, frame, ...)
     constexpr uint32_t kBannerEntry = 0x0C1A9C7A;
@@ -251,13 +251,13 @@ void draw_countdown_seconds(ContextPointer context) {
 // hud_draw_minute_marker: in match mode 3, once a whole minute of `frames` has passed
 // (a positive multiple of 60), shows the minute marker for `side`: sprite
 // 19448 on layer 1, its rectangle cleared on layer 0, and the minute number
-// (frames / 60 - 1, modulo 60) drawn with sub_0c0e8bf2. The x position
+// (frames / 60 - 1, modulo 60) drawn with hud_draw_number_row. The x position
 // comes from the layout widths of entries +12156 and +18384 (mirrored for
 // side 1), the y position from the screen origin and the marker's height.
 void draw_minute_marker(ContextPointer context, uint32_t side, int32_t frames) {
     constexpr uint32_t kDrawNumber = 0x0C0E8BF2;  // hud_draw_number_row(a, value, digits, b, [stack] x, y, frame, ...)
     constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;
-    constexpr uint32_t kTextEntry = kLayout + 12156, kMarkerEntry = kLayout + 18384;
+    constexpr uint32_t kTextEntry = kSpriteLayouts + 12156, kMarkerEntry = kSpriteLayouts + 18384;
     constexpr uint32_t kMarkerFrame = 19448, kNumberFrame = 19406, kDigits = 2;
     constexpr int16_t kModeTimed = 3;
     constexpr int32_t kFramesPerMinute = 60;  // the units of `frames` are the caller's
@@ -363,8 +363,8 @@ void show_message_19376() {
 // width (entry +17892) either side of x = 40, from one unit above the
 // vertically centred frame 2992 down to its height.
 void draw_banner_box() {
-    constexpr uint32_t kBoxEntry = kLayout + 17892;
-    constexpr uint32_t kCentredHeight = kLayout + 17957;  // u8: height of frame 2992 (+5)
+    constexpr uint32_t kBoxEntry = kSpriteLayouts + 17892;
+    constexpr uint32_t kCentredHeight = kSpriteLayouts + 17957;  // u8: height of frame 2992 (+5)
     constexpr uint32_t kLeft = 39, kRight = 41;
     GuestFrame frame(8);  // saved pr and a local
     const uint32_t width = LayoutEntry(kBoxEntry).width();
@@ -392,7 +392,7 @@ void tick_banner_seconds(int32_t frames) {
 }
 
 // hud_show_boxed_message_19376: draws the banner box and message frame 19376 in it (with the
-// second sprite entry point), as sub_0c0e9d7c places it.
+// second sprite entry point), as hud_show_message_19376 places it.
 void show_boxed_message_19376() {
     constexpr uint32_t kEntry = 0x0C1A70B8;
     constexpr uint32_t kFrame = 19376;
@@ -507,8 +507,8 @@ void place_scaled_panels() {
 // as wide as frame 2006 centred on the row, from y = 14 down to 38 below the
 // height of frame 3008. The pushed y1 words stay on the stack until the end.
 void clear_centred_box() {
-    constexpr uint32_t kWidth = kLayout + 12040;  // u8: width of frame 2006 (+4)
-    constexpr uint32_t kHeight = kLayout + 18053;  // u8: height of frame 3008 (+5)
+    constexpr uint32_t kWidth = kSpriteLayouts + 12040;  // u8: width of frame 2006 (+4)
+    constexpr uint32_t kHeight = kSpriteLayouts + 18053;  // u8: height of frame 3008 (+5)
     constexpr uint32_t kTop = 14, kBottomMargin = 38;
     GuestFrame frame(20);  // saved r10..r13 and pr
     const uint32_t width = load<uint8_t>(kWidth);
@@ -692,8 +692,8 @@ void clear_banner_rows() {
 // origin. The layout bytes are read signed and the sums kept as bytes, as
 // the original does; every pushed y1 stays on the stack until the end.
 void clear_stat_boxes() {
-    constexpr uint32_t kEntry2039 = kLayout + 12234, kEntry2043 = kLayout + 12258;
-    constexpr uint32_t kHeight3004 = kLayout + 18029, kHeight2041 = kLayout + 12251;
+    constexpr uint32_t kEntry2039 = kSpriteLayouts + 12234, kEntry2043 = kSpriteLayouts + 12258;
+    constexpr uint32_t kHeight3004 = kSpriteLayouts + 18029, kHeight2041 = kSpriteLayouts + 12251;
     constexpr uint32_t kLeft = 4, kTop = 33, kRight = 76, kHeightExtra = 34, kWidthExtra = 4;
     const auto byte = [](uint32_t address) { return static_cast<int32_t>(load<int8_t>(address)); };
     GuestFrame frame(36);  // saved r10..r13, pr and 16 bytes of locals
@@ -727,8 +727,8 @@ void clear_stat_boxes() {
 // from 31 below the screen origin less the height of entry 3064, as tall as
 // entries 3064, 2026 and frame 2032 together.
 void clear_player_card(ContextPointer context) {
-    constexpr uint32_t kEntry2026 = kLayout + 12156, kEntry3064 = kLayout + 18384;
-    constexpr uint32_t kHeight2032 = kLayout + 12197;
+    constexpr uint32_t kEntry2026 = kSpriteLayouts + 12156, kEntry3064 = kSpriteLayouts + 18384;
+    constexpr uint32_t kHeight2032 = kSpriteLayouts + 12197;
     constexpr uint32_t kRightEntry = 0x0C1A5A14;
     constexpr int16_t kPhaseShown = 3;
     constexpr uint32_t kLeft = 3, kTopOffset = 31, kRightEdge = 77;
@@ -777,7 +777,7 @@ void draw_team_header(ContextPointer context) {
     tail_call_game(kDrawNumber, static_cast<uint32_t>(static_cast<uint8_t>(second)), kNumberX, kSecondY);
 }
 
-// hud_place_panel_four_cells: fills panel layer 4 with the panel cells (sub_0c0ecb9c) and
+// hud_place_panel_four_cells: fills panel layer 4 with the panel cells (hud_place_panel_cells) and
 // continues, as a tail call, into the code at 0C0A5E08 (which draws frames
 // 21015 and 21014 on layer 2 and the table corners).
 void hide_panel_four() {
@@ -858,12 +858,12 @@ void draw_caption_bars(ContextPointer context) {
 }
 
 // hud_show_clock_each_second: on every whole second of the match clock (the match state's +48, in frames, once positive) draws
-// the clock through sub_0c0e981a (layer 0, the seconds, x centring the banner entry 0C1A7274 plus one, 5 below the
+// the clock through 0C0E981A (layer 0, the seconds, x centring the banner entry 0C1A7274 plus one, 5 below the
 // screen word at 0C362304), which shows them as minutes and seconds.
 void show_clock_each_second(ContextPointer context) {
     constexpr uint32_t kClockFrames = 48;  // match state: s32
     constexpr int32_t kFramesPerSecond = 60;
-    constexpr uint32_t kDrawClock = 0x0C0E981A;  // sub_0c0e981a(layer, seconds, x, y)
+    constexpr uint32_t kDrawClock = 0x0C0E981A;  // 0C0E981A(layer, seconds, x, y)
     constexpr uint32_t kBannerEntry = 0x0C1A7274;
     constexpr uint32_t kTop = 5;
     const auto clock = [&context]() {
@@ -891,7 +891,7 @@ void show_time_banner(ContextPointer context) {
     constexpr uint32_t kRecordKind = 9;  // match record: u8
     constexpr uint8_t kKindClock = 0, kKindGolden = 1, kKindGoalText = 2;
     constexpr uint32_t kGoalTextChoice = 0x0C2DB4B4;  // s8
-    constexpr uint32_t kDrawClock = 0x0C0E981A;  // sub_0c0e981a(layer, seconds, x, y)
+    constexpr uint32_t kDrawClock = 0x0C0E981A;  // 0C0E981A(layer, seconds, x, y)
     constexpr uint32_t kShowGoldenBanner = 0x0C0E9A34;  // hud_show_golden_banner()
     constexpr uint32_t kShowVGoalText = 0x0C0E9A62;  // hud_show_vgoal_text()
     constexpr uint32_t kShowGoldenGoalText = 0x0C0E9A90;  // hud_show_ggoal_text()

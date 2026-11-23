@@ -1,10 +1,11 @@
 // Speed boosts of a ball AI record's current entry. For an open entry (or while the record waits, +308), it runs the
-// lane check (sub_0c0b0a8c) when the ball's owner is known and, for one of four action descriptors and a named
+// lane check (ball_check_entry_lane) when the ball's owner is known and, for one of four action descriptors and a named
 // player whose object is of type 11, raises the entry speed by 40% when the named player's heading toward the
 // entry's point and the record's heading (+148) are close to its team's headings. For an entry of code 8 of a
 // team in mode 3 it raises the speed by 30% instead when the record's heading is within 90 degrees of the team's.
 #include "abi.h"
 #include "guest.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
@@ -12,52 +13,48 @@ namespace {
 // Ball AI record.
 constexpr uint32_t kEntryIndex = 132;  // u8: current 44-byte entry (entries start at the record)
 constexpr uint32_t kEntrySize = 44;
-constexpr uint32_t kAction = 136;      // word: pointer to the current action descriptor
-constexpr uint32_t kHeading = 148;     // s16
-constexpr uint32_t kLane = 236;        // u8: 2 when the lane check found a team member
-constexpr uint32_t kWaiting = 308;     // word: 1 forces the open-entry case
-constexpr uint32_t kBoosted = 316;     // word: set to 1 with the boost
+constexpr uint32_t kAction = 136;  // word: pointer to the current action descriptor
+constexpr uint32_t kHeading = 148;  // s16
+constexpr uint32_t kLane = 236;  // u8: 2 when the lane check found a team member
+constexpr uint32_t kWaiting = 308;  // word: 1 forces the open-entry case
+constexpr uint32_t kBoosted = 316;  // word: set to 1 with the boost
 
 // Entry of the ball AI record.
 constexpr uint32_t kEntryX = 0, kEntryZ = 4;  // floats: the target point
-constexpr uint32_t kEntrySpeed = 8;           // float
-constexpr uint32_t kEntryCode = 37;           // u8: the ball action code
-constexpr uint32_t kEntryPlayer = 39;         // s8: index of the player the entry is about, -2 for none
+constexpr uint32_t kEntrySpeed = 8;  // float
+constexpr uint32_t kEntryCode = 37;  // u8: the ball action code
+constexpr uint32_t kEntryPlayer = 39;  // s8: index of the player the entry is about, -2 for none
 
 // Player, AI and team records.
-constexpr uint32_t kPlayerSide = 12;     // s8
-constexpr uint32_t kPlayerTeam = 14;     // s8: index of the team in the context
-constexpr uint32_t kPlayerObject = 68;   // s16: index into the context's object array
-constexpr uint32_t kPlayerAi = 3328;     // word
+constexpr uint32_t kPlayerSide = 12;  // s8
+constexpr uint32_t kPlayerTeam = 14;  // s8: index of the team in the context
+constexpr uint32_t kPlayerObject = 68;  // s16: index into the context's object array
+constexpr uint32_t kPlayerAi = 3328;  // word
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
-constexpr uint32_t kAiMode = 176;        // s8: 0 or 1 allow the boost
-constexpr uint32_t kAiFlags = 180;       // word: bit 0 must be set
-constexpr uint32_t kObjectType = 17;     // u8
+constexpr uint32_t kAiMode = 176;  // s8: 0 or 1 allow the boost
+constexpr uint32_t kAiFlags = 180;  // word: bit 0 must be set
+constexpr uint32_t kObjectType = 17;  // u8
 constexpr uint32_t kTeamHeadingA = 88, kTeamHeadingB = 92;  // s16
-constexpr uint32_t kTeamSides = 824;     // three words compared with the named player's side
-constexpr uint32_t kTeamMode = 731;      // s8
+constexpr uint32_t kTeamSides = 824;  // three words compared with the named player's side
+constexpr uint32_t kTeamMode = 731;  // s8
 
 // Match context.
 constexpr uint32_t kContextAngle = 0, kContextOptions = 24, kContextObjects = 56, kContextTeams = 76;
 constexpr uint32_t kContextPlayers = 196;
-constexpr uint32_t kOptionsMode = 10;    // u8: 5 makes the entry code irrelevant
+constexpr uint32_t kOptionsMode = 10;  // u8: 5 makes the entry code irrelevant
 
 constexpr uint32_t kOwnerKnown = 0x0C0B192A;  // player_ball_owner_is_known(record)
-constexpr uint32_t kLaneCheck = 0x0C0B0A8C;   // ball_check_entry_lane(record, player)
+constexpr uint32_t kLaneCheck = 0x0C0B0A8C;  // ball_check_entry_lane(record, player)
 constexpr uint32_t kBoostedActions[] = {0x0C135AE4, 0x0C135B44, 0x0C135D24, 0x0C135D84};
 
 constexpr uint8_t kOptionsModeAny = 5, kObjectTypeBoost = 11, kCodeLate = 8;
 constexpr int8_t kTeamModeLate = 3;
 constexpr int32_t kNone = -2;
 constexpr uint32_t kCloseHeading = 2047, kLateHeading = 20479;
-constexpr float kBoost = 0x1.666666p+0f;      // game value 1.39999998
+constexpr float kBoost = 0x1.666666p+0f;  // game value 1.39999998
 constexpr float kLateBoost = 0x1.4CCCCCp+0f;  // game value 1.29999995
 
-// |a - b| of two 16-bit headings, as an unsigned halfword.
-uint32_t heading_gap(uint32_t a, uint32_t b) {
-    const int32_t difference = static_cast<int16_t>(a - b);
-    return static_cast<uint32_t>(difference >= 0 ? difference : -difference) & 0xFFFF;
-}
+using math::heading_gap;
 
 uint32_t s16_word(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(address))); }
 

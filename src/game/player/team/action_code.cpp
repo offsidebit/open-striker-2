@@ -15,10 +15,10 @@ namespace {
 constexpr uint32_t kRandomAbs = 0x0C10AA1C;          // rand_float_abs() -> [0, 1)
 constexpr uint32_t kPlaceAtAnchor = 0x0C068B74;      // ai_place_at_player_anchor(player, 0)
 constexpr uint32_t kKickerCode = 0x0C0BB3DE;         // match_kicker_code(side) -> code or -1
-constexpr uint32_t kKickerBusy = 0x0C0BB00E;         // sub_0c0bb00e(player) -> non-zero
-constexpr uint32_t kSideCode = 0x0C0B6F9C;           // sub_0c0b6f9c(side) -> code or -1
-constexpr uint32_t kFallbackCode = 0x0C0B9CB2;       // sub_0c0b9cb2() -> code
-constexpr uint32_t kCodeAllowed = 0x0C0BB70C;        // sub_0c0bb70c(code) -> 1 when allowed
+constexpr uint32_t kKickerBusy = 0x0C0BB00E;         // 0C0BB00E(player) -> non-zero
+constexpr uint32_t kSideCode = 0x0C0B6F9C;           // 0C0B6F9C(side) -> code or -1
+constexpr uint32_t kFallbackCode = 0x0C0B9CB2;       // 0C0B9CB2() -> code
+constexpr uint32_t kCodeAllowed = 0x0C0BB70C;        // 0C0BB70C(code) -> 1 when allowed
 constexpr uint32_t kClassifyContact = 0x0C0BB166;    // player_classify_contact(player) -> u8 class
 constexpr uint32_t kRequestTable = 0x0C0B5B98;       // player_request_table_action(code) -> non-zero when done
 constexpr uint32_t kRequestWithMates = 0x0C0B5C7A;   // player_request_action_with_mates(code) -> non-zero
@@ -70,7 +70,7 @@ constexpr float kRollScale = 100.0f;
 // 0C2E6768). With the ball's last player (world +14752) another than the focus player's own entry: 9 when the side's
 // team count +957 is 2 or more or the ball object is in the goal mouth, else 9 or 10 by the options levels and the
 // clock. Otherwise (and outside clock phase 9, which gives 0) the kicker code, or - when there is none - 24/25 by a
-// roll of 0..99 (unless the kicker is busy without the side's entry allowing it), the side code (sub_0c0b6f9c), 25 in
+// roll of 0..99 (unless the kicker is busy without the side's entry allowing it), the side code (0C0B6F9C), 25 in
 // options mode 2, a clock-scaled chance of 1, 4 in options mode 1 when well ahead and close, or by the side's level
 // 24, 25 or the fallback code, or a late-match chance of 4 or 8. A missing code or 4 may still become 8, the codes 7,
 // 24 and 25 become 28 or 26 by the contact class, codes outside 0..31 are replaced by the fallback code, and the code
@@ -197,8 +197,8 @@ void team_choose_action_code(uint32_t side, ContextPointer context) {
 }
 
 // The other side's counterpart in the match-mode-3 routines: once per frame (the latch 0C2E676C) it hands the side
-// to one of three deciders - sub_0c0b99a0 when the ball's last player (world +14752) is another than the focus
-// player's own options entry, sub_0c0b7c16 in clock phase 9, else sub_0c0b788c. The deciders are tail calls and see
+// to one of three deciders - 0C0B99A0 when the ball's last player (world +14752) is another than the focus
+// player's own options entry, 0C0B7C16 in clock phase 9, else 0C0B788C. The deciders are tail calls and see
 // the last player and the focus player's AI record in the second and third argument registers, as the original
 // leaves them.
 void team_dispatch_focus_decision(uint32_t side, ContextPointer context) {

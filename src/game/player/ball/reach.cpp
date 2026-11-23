@@ -38,7 +38,7 @@ constexpr uint32_t kMotionGate = 0x0C062E94;     // ai_heading_window_check(owne
 //  * the match state's word +60 must be -2 (anyone) or the player's slot; while the world flag is clear and the
 //    state's +80 is not -2, byte 38 of the touch record's 44-byte row number +88 must not name +80;
 //  * owners flagged +556 pass when the state's +204 is the player's slot or (touch record byte +127 being -2) the
-//    player's event entry is 9; owners flagged +756 pass unless their object kind is 7 and sub_0c062e94 refuses;
+//    player's event entry is 9; owners flagged +756 pass unless their object kind is 7 and ai_heading_window_check refuses;
 //  * phase byte +10 of the context's +0x18 record: 2, 3, 4 refuse; 5, 6 (or 7 in clock mode 9, step 4) pass for the
 //    team whose index is the record's byte +8;
 //  * object kinds 45-47, 51-53, 27, 28, 50, 54, 61, 62 pass; kinds 2, 6, 8, 10, 13 compare the ball's float +20

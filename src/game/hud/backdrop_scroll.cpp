@@ -1,4 +1,4 @@
-// Scrolling of the backdrop panels (sprite layer 4, set up by sub_0c0ea02e) with the camera: the panels move
+// Scrolling of the backdrop panels (sprite layer 4, set up by hud_place_scaled_panels) with the camera: the panels move
 // sideways with the camera's heading and up and down with its pitch.
 #include <cmath>
 

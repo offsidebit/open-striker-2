@@ -16,9 +16,9 @@ constexpr uint32_t kReceiverLeadPoint = 0x0C0CA3CE;  // player_receiver_lead_poi
 constexpr uint32_t kProjectOnLine = 0x0C109E36;      // math_project_point_on_line(&x, &z, p, a, b)
 constexpr uint32_t kQueueRunEvent = 0x0C102AB6;      // player_event_queue_push_rev(player, code, x, z)
 constexpr uint32_t kSegmentIntersection = 0x0C109D98;  // math_segment_intersection(&x, &z, 8 floats) -> 1 / 0
-constexpr uint32_t kPairCheckA = 0x0C0E3968;         // player_pair_check_polar_and_intersection(player, other) -> byte
-constexpr uint32_t kPairCheckB = 0x0C0E3D12;         // player_pair_check_lerp_and_intersection(player, other) -> byte
-constexpr uint32_t kQueueStateEvent = 0x0C1040BA;    // player_queue_state_event(player, mode)
+constexpr uint32_t kPairCheckA = 0x0C0E3968;  // player_pair_check_polar_and_intersection(player, other) -> byte
+constexpr uint32_t kPairCheckB = 0x0C0E3D12;  // player_pair_check_lerp_and_intersection(player, other) -> byte
+constexpr uint32_t kQueueStateEvent = 0x0C1040BA;  // player_queue_state_event(player, mode)
 
 }  // namespace
 
@@ -39,13 +39,13 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
     // Team record.
     constexpr uint32_t kTeamModeBeyond = 0x3C, kTeamModeWithin = 0x3D;  // s8, chosen by an x comparison
     constexpr uint32_t kTeamFirstMember = 0x08, kTeamLastMember = 0x2C;  // words: member indices
-    constexpr uint32_t kTeamMarkers = 0x284, kTeamAttackers = 0x28C;    // two words each: player numbers
+    constexpr uint32_t kTeamMarkers = 0x284, kTeamAttackers = 0x28C;  // two words each: player numbers
     constexpr uint32_t kTeamHeldLineX = 0x36C;  // float
     // Player and AI records.
-    constexpr uint32_t kPlayerNumber = 0x0C;    // s8
+    constexpr uint32_t kPlayerNumber = 0x0C;  // s8
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
     constexpr uint32_t kPlayerAi = 0xD00;
-    constexpr uint32_t kAiBusy = 0x78;          // s8: non-zero keeps the member out of the search
+    constexpr uint32_t kAiBusy = 0x78;  // s8: non-zero keeps the member out of the search
     constexpr uint32_t kAiPairA = 0x7A, kAiPairB = 0x7B;  // bytes: results of the pair checks
     constexpr uint32_t kAiTargetX = 0x240, kAiTargetZ = 0x244;
     // Match state and world.

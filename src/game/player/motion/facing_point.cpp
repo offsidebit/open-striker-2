@@ -11,7 +11,7 @@ namespace vs2::game::player {
 
 // The heading (stored at +0x60 and +0xC8) is, for action 1, the direction from the match owner (player number at
 // state +0xB0) to the world's tracked record (world +0x3898, its point at +0x08/+0x10); for actions 30 and 31, the
-// direction from the owner to the player its AI names at +0x1F4; for stances 7 and 8, sub_0c0ba760's angle; otherwise
+// direction from the owner to the player its AI names at +0x1F4; for stances 7 and 8, player_queue_angle's angle; otherwise
 // the reverse of the direction from the record's position (+0x00, +0x08) to its point ahead (+0x18, +0x20). The point
 // ahead is then set to the position plus (sin, cos) of the heading.
 void motion_record_update_facing(uint32_t record, ContextPointer context) {

@@ -110,7 +110,7 @@ bool update_request(uint32_t request, uint32_t player, uint32_t ai, TeamRecord t
 // --- 0C0BC5C6 -------------------------------------------------------------------------------------------------
 
 constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kTrackPoint = 0x0C0BC828;       // sub_0c0bc828(player, &x, &z) -> s8, nonzero with a point
+constexpr uint32_t kTrackPoint = 0x0C0BC828;       // 0C0BC828(player, &x, &z) -> s8, nonzero with a point
 constexpr uint32_t kRequest8StepA = 0x0C0DE87A;    // request 8 when the team's list flag is 0
 constexpr uint32_t kRequest8StepB = 0x0C0DAEE4;    // request 8 otherwise
 
@@ -131,7 +131,7 @@ void ai_update_request(uint32_t request, uint32_t player, ContextPointer context
 }
 
 // Serves this frame's request (0C0BC5C6). First, a player whose flag bit 0x80 (+0x53) is set may track a point of its
-// own (sub_0c0bc828) while the match state is 0 and not in phase 10; the request is then handled. Requests 1..5 then
+// own (0C0BC828) while the match state is 0 and not in phase 10; the request is then handled. Requests 1..5 then
 // choose a target: the team's slot player in a free match stands still; a player with a forced point (AI +0xEC == 1)
 // goes there; otherwise the ball record's player decides (heading difference over 0x4FFF, side and pass count) whether
 // the request is handled as is or a fresh AI point is picked (player_ai_pick_target_point) and set or moved to.

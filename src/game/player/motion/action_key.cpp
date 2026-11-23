@@ -249,7 +249,8 @@ uint32_t player_select_action_key_entry3(uint32_t player, uint32_t record, uint3
 // 0, 2 or 3 depending on the slot state, a track point at most 47.06 units away and a world flag (+14700); action 38
 // gives 4 or 5 from the world record's float +8 (47.5 units) and the sides in the world and match state; the actions
 // 107, 108, 120, 121 and 122 give 8, 9, 6, 7 and 10.
-uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t record, uint32_t owner, ContextPointer context) {
+uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t record, uint32_t owner,
+                                                      ContextPointer context) {
     constexpr uint32_t kFrameBytes = 40;  // five saved registers and 20 bytes of locals
     constexpr uint32_t kOwnerAnims = 4, kEntryOffset = 8, kKeySize = 60, kSelector = 2;
     constexpr uint32_t kPlayerAction = 199, kPlayerRecord = 0, kRecordType = 17;
@@ -476,6 +477,7 @@ uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32
 
 VS2_GAME_FUNCTION(0x0C0EED88, player_select_action_key, game::player::player_select_action_key)
 VS2_GAME_FUNCTION(0x0C0ED948, player_select_action_key_entry3, game::player::player_select_action_key_entry3)
-VS2_GAME_FUNCTION(0x0C0EE7A0, player_select_action_key_entry2_action_37_38, game::player::player_select_action_key_entry2_action_37_38)
+VS2_GAME_FUNCTION(0x0C0EE7A0, player_select_action_key_entry2_action_37_38,
+                  game::player::player_select_action_key_entry2_action_37_38)
 VS2_GAME_FUNCTION(0x0C0EE95A, player_anim_seek_track, game::player::player_anim_seek_track)
 VS2_GAME_FUNCTION(0x0C0EDC8C, player_select_target_action_key, game::player::player_select_target_action_key)

@@ -435,7 +435,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
 
 namespace {
 
-constexpr uint32_t kPanelFinish = 0x0C11B152;  // sub_0c11b152(3): called after the panels of messages 1 and 20
+constexpr uint32_t kPanelFinish = 0x0C11B152;  // 0C11B152(3): called after the panels of messages 1 and 20
 
 constexpr uint32_t kPanelMessage = 0x0C349E32;  // byte: message last shown by the panel
 constexpr uint32_t kPanelState = 0x0C349F19;  // signed byte: 0 idle, 1..3 answered, 5 closing

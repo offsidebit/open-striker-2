@@ -8,6 +8,7 @@
 #include "player/context.h"
 #include "player/fields.h"
 #include "player/action_word.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -59,13 +60,6 @@ int32_t switch_state(uint32_t player, uint32_t index) {
     store<uint32_t>(record + kMarkedPlayer, kMarkDefault);
     if (call_game<int32_t>(kTrySwitchState, record, index) == 1) return load<int8_t>(record + kResultByte);
     return static_cast<int32_t>(index);
-}
-
-// The game's distance: below the epsilon the square root is skipped.
-float planar_distance(float dx, float dz) {
-    const float kEpsilon = float_from_bits(0x33D6BF94);  // 1e-7
-    const float sumSquares = dx * dx + dz * dz;
-    return kEpsilon > sumSquares ? 0.0f : std::sqrt(sumSquares);
 }
 
 }  // namespace
@@ -634,9 +628,12 @@ VS2_GAME_FUNCTION(0x0C0DF9D0, player_act_submit_scaled, game::player::player_act
 VS2_GAME_FUNCTION(0x0C0DFA54, player_act_submit_vel, game::player::player_act_submit_vel)
 VS2_GAME_FUNCTION(0x0C0DEC92, player_act_timer_check, game::player::player_check_slot)
 VS2_GAME_FUNCTION(0x0C0DEAFC, player_act_table_submit, game::player::player_act_table_submit)
-VS2_GAME_FUNCTION(0x0C0DF374, player_act_submit_slot_point_then_mark, game::player::player_act_submit_slot_point_then_mark)
-VS2_GAME_FUNCTION(0x0C0DF3C8, player_act_submit_ctx14_point58_then_mark, game::player::player_act_submit_ctx14_point58_then_mark)
-VS2_GAME_FUNCTION(0x0C0DF410, player_act_submit_ctx18_point10_then_mark, game::player::player_act_submit_ctx18_point10_then_mark)
+VS2_GAME_FUNCTION(0x0C0DF374, player_act_submit_slot_point_then_mark,
+                  game::player::player_act_submit_slot_point_then_mark)
+VS2_GAME_FUNCTION(0x0C0DF3C8, player_act_submit_ctx14_point58_then_mark,
+                  game::player::player_act_submit_ctx14_point58_then_mark)
+VS2_GAME_FUNCTION(0x0C0DF410, player_act_submit_ctx18_point10_then_mark,
+                  game::player::player_act_submit_ctx18_point10_then_mark)
 VS2_GAME_FUNCTION(0x0C0C86E4, player_move_to, game::player::player_move_to)
 VS2_GAME_FUNCTION(0x0C0C873C, player_move_to_refined, game::player::player_move_to_refined)
 VS2_GAME_FUNCTION(0x0C0DE87A, player_act_submit_record_point, game::player::player_act_submit_record_point)

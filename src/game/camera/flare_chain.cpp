@@ -77,12 +77,6 @@ Vec3 load_vec3(uint32_t address) { return {load<float>(address), load<float>(add
 
 uint32_t camera(ContextPointer context) { return load<uint32_t>(context.address + kCtxCamera); }
 
-uint32_t float_bits(float value) {
-    uint32_t bits;
-    std::memcpy(&bits, &value, sizeof bits);
-    return bits;
-}
-
 // The camera's view direction: its heading (x, z) and its pitch (y against the horizontal distance, which is 0
 // below 1e-7 squared), both through the context's angle routine and sign-extended.
 int32_t camera_heading(ContextPointer context) {

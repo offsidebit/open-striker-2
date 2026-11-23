@@ -26,7 +26,7 @@ constexpr uint8_t kKindPaired = 2;
 // read before the update). Nothing changes (0) while the team is inactive,
 // while the record at 0C2E4974's word at +4 is positive, or when the match
 // record is of kind 2 and its two bytes at +0x32/+0x56 differ. The value is
-// refreshed first by sub_0c0ac908.
+// refreshed first by match_update_side_rating.
 int32_t side_tier_changed(ContextPointer context, uint32_t sideArgument) {
     constexpr uint32_t kHoldRecord = 0x0C2E4974;
     constexpr uint32_t kHoldCount = 4;

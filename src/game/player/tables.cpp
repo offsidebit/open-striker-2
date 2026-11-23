@@ -139,7 +139,7 @@ void start_state_clip(uint32_t player, ContextPointer context) {
     constexpr uint32_t kAnimRowShift = 7;
     constexpr uint32_t kTeamKind = 2;
     constexpr int32_t kTeamKindSpecial = 37;
-    constexpr uint32_t kSpecialClip = 0x0C0FEFCA;  // sub_0c0fefca(team record, style, 0) -> clip index
+    constexpr uint32_t kSpecialClip = 0x0C0FEFCA;  // 0C0FEFCA(team record, style, 0) -> clip index
     constexpr uint32_t kModeRecordFlag = 4;  // s16 in the mode record: 1 clears the clip bits
     constexpr uint32_t kClipBitsOffset = 0, kClipByteOffset = 10, kClipAnimRow = 12;
     constexpr uint32_t kSavedBytes = 20;  // two saved registers, return address, MACL and one local

@@ -1,4 +1,4 @@
-// The per-frame step of an intercept slot of a player's state record (sub_0c0a10e2, called by the slot steps and
+// The per-frame step of an intercept slot of a player's state record (ai_intercept_step, called by the slot steps and
 // ai_defend_enter). The record holds a target point (+160/+164/+168) and the time index (+144) at which the ball
 // is predicted there. Each frame the step
 //  * grades the distance from a point 0.6 ahead of the player to the target point into a band (+18: within 1, 2 or

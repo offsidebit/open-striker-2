@@ -10,9 +10,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/zones/planar.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
+
+using math::heading_gap;
 
 // AI record.
 constexpr uint32_t kAiPlayer = 0;             // word: the player record
@@ -32,24 +36,11 @@ constexpr uint32_t kBallX = 8, kBallZ = 16;   // floats
 
 constexpr int32_t kTurnLimit = 182;           // about one degree
 constexpr int32_t kReferenceLimit = 364;      // about two degrees
-constexpr float kMinSquaredDistance = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
 
 enum class Axis { X, Z };
 
 uint32_t heading(ContextPointer context, float dx, float dz) {
     return static_cast<uint16_t>(context_angle(context, dx, dz));
-}
-
-// |a - b| of two binary angles, as the 16-bit difference.
-uint32_t angle_gap(uint32_t a, uint32_t b) {
-    const int32_t gap = static_cast<int16_t>(a - b);
-    return static_cast<uint16_t>(gap < 0 ? -gap : gap);
-}
-
-// Planar distance, zero below a tiny squared distance.
-float guarded_distance(float dx, float dz) {
-    const float squared = dx * dx + dz * dz;
-    return kMinSquaredDistance > squared ? 0.0f : std::sqrt(squared);
 }
 
 // Writes the refined point: the halved axis first, then the other one.
@@ -59,14 +50,16 @@ void write_refined_point(ContextPointer context, uint32_t player, uint32_t direc
         const float playerX = load<float>(player + kPlayerX);
         const float halfX = (x + playerX) / 2.0f;
         const uint32_t halved = heading(context, halfX - playerX, z - load<float>(player + kPlayerZ));
-        const bool useHalf = angle_gap(halved, direct) > kTurnLimit || angle_gap(halved, reference) > kReferenceLimit;
+        const bool useHalf =
+            heading_gap(halved, direct) > kTurnLimit || heading_gap(halved, reference) > kReferenceLimit;
         store<float>(outX, useHalf ? halfX : x);
         store<float>(outZ, z);
     } else {
         const float playerZ = load<float>(player + kPlayerZ);
         const float halfZ = (z + playerZ) / 2.0f;
         const uint32_t halved = heading(context, x - load<float>(player + kPlayerX), halfZ - playerZ);
-        const bool useHalf = angle_gap(halved, direct) > kTurnLimit || angle_gap(halved, reference) > kReferenceLimit;
+        const bool useHalf =
+            heading_gap(halved, direct) > kTurnLimit || heading_gap(halved, reference) > kReferenceLimit;
         store<float>(outZ, useHalf ? halfZ : z);
         store<float>(outX, x);
     }
@@ -118,9 +111,9 @@ void adjust_point_near(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPointer
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     store<uint32_t>(frame[0], world);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
-    const float ballDistance = guarded_distance(x - load<float>(ball + kBallX), z - load<float>(ball + kBallZ));
+    const float ballDistance = planar_distance(x - load<float>(ball + kBallX), z - load<float>(ball + kBallZ));
     const float playerDistance =
-        guarded_distance(x - load<float>(player + kPlayerX), z - load<float>(player + kPlayerZ));
+        planar_distance(x - load<float>(player + kPlayerX), z - load<float>(player + kPlayerZ));
     const uint32_t direct = direct_heading(context, player, x, z);
     const uint32_t reference = load<uint32_t>(ai + kAiReferenceHeading);
     const bool alongX = playerDistance > ballDistance || ballDistance > load<float>(ai + kAiDistanceLimit);

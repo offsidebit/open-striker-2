@@ -166,7 +166,7 @@ void start_round_match(uint32_t record, uint32_t /*unused*/, uint32_t /*unused*/
 // record's round byte (+3) is at most 4 and the first byte of both pairs read for it (read_slot_pairs) is 112 ('p',
 // the mark of an unattended team), the match record's byte +11 becomes the round number plus one (at most 3), the
 // teams (the second bytes of the pairs) play a contest against the competition record, whose result goes to
-// sub_0c086be2, and sub_0c086cfa advances the round before the next pair is read. The competition record's byte
+// 0C086BE2, and 0C086CFA advances the round before the next pair is read. The competition record's byte
 // +161 is cleared first. The fourth argument reaches read_slot_pairs only for the first call: the second call
 // passes along whatever the callees left in that register, as the original does (it is only read for a round byte
 // outside 0..4).
@@ -174,8 +174,8 @@ void play_unattended_rounds(uint32_t record, uint32_t /*unused*/, uint32_t /*unu
                             ContextPointer context) {
     constexpr uint32_t kReadPairs = 0x0C086AE4;  // read_slot_pairs(record, &first, &second, fallback)
     constexpr uint32_t kResolveContest = 0x0C10952E;  // match_resolve_contest(competition, a, b): 0 when a wins
-    constexpr uint32_t kStoreRoundResult = 0x0C086BE2;  // sub_0c086be2(record, contest result)
-    constexpr uint32_t kAdvanceRound = 0x0C086CFA;  // sub_0c086cfa(record)
+    constexpr uint32_t kStoreRoundResult = 0x0C086BE2;  // 0C086BE2(record, contest result)
+    constexpr uint32_t kAdvanceRound = 0x0C086CFA;  // 0C086CFA(record)
     constexpr uint32_t kCompetitionPointer = 0x0C2E4B74;  // word: address of the competition record
     constexpr uint32_t kCompetitionRules = 161;  // competition record, byte
     constexpr uint32_t kContextMatchRecord = 12, kMatchRecordRound = 11;
@@ -261,7 +261,7 @@ void set_up_side(uint32_t matchRecord, uint32_t slot, uint32_t cell, uint32_t ow
 //    (match record byte +10) the tested cell is the second one when the mode record at 0C2DA628 has 1 at +2 or the
 //    context's clock record has 7 at +8, otherwise it is the first.
 // The record's per-side words (+64 / +100), its flag byte (+35, set to 255 first) and the word at 0C2855CC are then
-// set from each cell's team code and sub_0c0ac1fc / sub_0c0ac22c tell the slot records; bytes +60 and +96 say
+// set from each cell's team code and match_set_slot_value / match_update_slot_roles tell the slot records; bytes +60 and +96 say
 // whether the first and second cell are unmarked.
 void assign_match_sides(uint32_t firstCell, uint32_t secondCell, ContextPointer context) {
     constexpr uint32_t kRand = 0x0C0275C0;  // rand_seed(seed)

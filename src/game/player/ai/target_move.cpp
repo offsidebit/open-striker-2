@@ -1,5 +1,5 @@
 // Evaluation of a move toward an action entry's target for a player: the time at which the entry's object can be
-// met (its start time plus whole steps until the object's time at +116) is handed to the evaluator sub_0c0662c6
+// met (its start time plus whole steps until the object's time at +116) is handed to the evaluator ai_plan_pair_contact
 // together with the player's zone point. The zone record is the AI record's embedded record at +628.
 #include "abi.h"
 #include "guest.h"
@@ -8,18 +8,18 @@ namespace vs2::game::player {
 namespace {
 
 // Player, AI and zone records.
-constexpr uint32_t kPlayerAi = 3328;   // word: AI record
-constexpr uint32_t kAiZone = 628;      // embedded zone record
-constexpr uint32_t kAiZoneValue = 552; // word copied into the zone record on success
-constexpr uint32_t kZoneValue = 108;   // word
+constexpr uint32_t kPlayerAi = 3328;  // word: AI record
+constexpr uint32_t kAiZone = 628;  // embedded zone record
+constexpr uint32_t kAiZoneValue = 552;  // word copied into the zone record on success
+constexpr uint32_t kZoneValue = 108;  // word
 constexpr uint32_t kZoneRestricted = 113;  // s8: 1 asks ai_type_range_flag first
 constexpr uint32_t kZoneResultX = 152, kZoneResultZ = 156;  // floats
-constexpr uint32_t kZonePointX = 160, kZonePointZ = 164;    // floats
+constexpr uint32_t kZonePointX = 160, kZonePointZ = 164;  // floats
 
 // Action entry (fifth argument).
-constexpr uint32_t kEntryObject = 2;   // u16: index into the context's object table
-constexpr uint32_t kEntryStart = 4;    // float: start time
-constexpr uint32_t kEntryStep = 8;     // float: time per step
+constexpr uint32_t kEntryObject = 2;  // u16: index into the context's object table
+constexpr uint32_t kEntryStart = 4;  // float: start time
+constexpr uint32_t kEntryStep = 8;  // float: time per step
 constexpr uint32_t kObjectTime = 116;  // float of the object
 
 // Result record (sixth argument).
@@ -30,7 +30,7 @@ constexpr uint32_t kResultPointX = 40, kResultPointZ = 44;
 constexpr uint32_t kContextObjects = 56;
 
 constexpr uint32_t kRatioRoundUp = 0x0C109E6A;  // ratio_round_up(a, b): whole steps of b in a, rounded up
-constexpr uint32_t kRangeFlag = 0x0C067F9C;     // ai_type_range_flag(player) -> non-zero when in range
+constexpr uint32_t kRangeFlag = 0x0C067F9C;  // ai_type_range_flag(player) -> non-zero when in range
 constexpr uint32_t kEvaluate = 0x0C0662C6;  // ai_plan_pair_contact(player, a, b, entry, time) + &point, result pushed
 constexpr uint32_t kCopyVec3 = 0x0C065820;  // vec3_copy_to_0x1c(record, source)
 

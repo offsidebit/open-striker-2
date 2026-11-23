@@ -24,7 +24,7 @@ constexpr uint32_t kContextFlags = 36;  // word: record whose byte +2 enables th
 constexpr uint32_t kRandomAbs = 0x0C10AA1C;      // rand_float_abs()
 constexpr uint32_t kRandomPlace = 0x0C08F38E;    // rand_init_slot_pos(slot)
 constexpr uint32_t kSteerSlot = 0x0C08F282;      // ai_slot_draw_billboard_frame(slot)
-constexpr uint32_t kRestartSlot = 0x0C08F19C;    // sub_0c08f19c(slot)
+constexpr uint32_t kRestartSlot = 0x0C08F19C;    // 0C08F19C(slot)
 
 uint32_t slot_at(int32_t index) { return load<uint32_t>(kSlots + 4 * index); }
 

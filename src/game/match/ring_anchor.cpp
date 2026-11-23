@@ -4,7 +4,7 @@
 // address of a player-like record and at +0x04 the event ring. Two 64-byte
 // slot records of that player (slots 18 and 19 of the array at +0x780; their
 // position triple is at +0x30) are averaged, the ring gets a new entry there
-// (sub_0c070c16) and is cleared for the owner byte at +0x0C of the second
+// (match_ring_begin_at_point) and is cleared for the owner byte at +0x0C of the second
 // argument. What the two slots are (presumably two points of the body model)
 // is not established; the names stay neutral.
 #include <cstdint>
@@ -59,7 +59,7 @@ void push_and_finish(ContextPointer context, uint32_t record, uint32_t object, f
 // match_restart_ring_weighted: like restart_ring_at_midpoint, after running the blend helper
 // on `object` with flags 0x840000. With a positive weight (capped at 1) the
 // point moves from the midpoint towards a second point: the pair-0 offset of
-// `object` (sub_0c07bcc0, writing slot B's locals; it leaves them unchanged
+// `object` (ai_pair_midpoint3, writing slot B's locals; it leaves them unchanged
 // when the pair does not apply), averaged with the midpoint.
 void restart_ring_weighted(ContextPointer context, uint32_t record, uint32_t object, float weight) {
     constexpr uint32_t kBlendFlags = 0x00840000;

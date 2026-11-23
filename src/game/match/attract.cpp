@@ -117,7 +117,7 @@ void attract_step(ContextPointer context) {
     constexpr int32_t kDemoHoldFrames = 1800, kInterruptFrames = 34;
     constexpr uint32_t kNoop0a83fa = 0x0C0A83FA;       // match_step_dispatch_hook_noop()
     constexpr uint32_t kCheckButtons = 0x0C0A8462;     // match_check_side_buttons(): 1 if a side pressed
-    constexpr uint32_t kHandlePressed = 0x0C0A83FE;    // sub_0c0a83fe(): runs 0C0CD2C0 for each pressed side
+    constexpr uint32_t kHandlePressed = 0x0C0A83FE;    // 0C0A83FE(): runs 0C0CD2C0 for each pressed side
     {
         GuestFrame frame(8);    // pr and the saved mode
         const int16_t mode = scene_state(context).mode();
@@ -147,7 +147,7 @@ void attract_step(ContextPointer context) {
 // scene end 0C0A4FE4.
 void interrupt_scene() {
     constexpr uint8_t kDemoScene = 5;
-    constexpr uint32_t kInterruptBody = 0x0C0A4FE4;    // sub_0c0a4fe4()
+    constexpr uint32_t kInterruptBody = 0x0C0A4FE4;    // 0C0A4FE4()
     if (load<uint8_t>(kSavedScene) == kDemoScene) {
         GuestFrame frame(4);    // pr
         call_game(kDispatchState);
@@ -460,7 +460,7 @@ void scene_6_title(ContextPointer context) {
 }
 
 // match_scene_8_lineup (scene 8): the team line-up. At 16 frames left it places
-// slots 2 and 3; at 15 it picks a random pair of teams (sub_0c0a515c) for
+// slots 2 and 3; at 15 it picks a random pair of teams (rand_pick_team_pair) for
 // slots 0 and 1 and loads their assets (group 23 with layer 5's handler
 // switched to 2 the first time round, otherwise group 14); at 14, unless the
 // local flag is set, it updates the slot pair. Then it counts down and steps
@@ -518,7 +518,7 @@ void scene_8_lineup(ContextPointer context) {
 // record has 2 at +2), 1196 (word = 30000) and 660 (word = 0, packets
 // 20/64). Every frame it draws the score banner (while the demonstration
 // counter is non-zero), runs the match state and the results display of the
-// elapsed time (sub_0c0cc81a on the second pass, sub_0c10a48a on the first).
+// elapsed time (hud_table_script_step on the second pass, hud_draw_results_page on the first).
 // When the time is up or the scene is aborted, it releases asset groups 14
 // and 23 and, unless 0C2E46F8 was set (which it then clears), resets the
 // match, picks the next phase (5 after a goal-of-the-day best, 1 for 120
@@ -604,7 +604,7 @@ void scene_10_results(ContextPointer context) {
 // match_scene_21_run_state (scene 21 of the handler table): runs the match state machine once, then the common scene
 // end 0C0A4FE4 (a tail call), like the interrupt scene does after an interrupted demonstration.
 void run_state_then_end_scene() {
-    constexpr uint32_t kSceneEnd = 0x0C0A4FE4;    // sub_0c0a4fe4()
+    constexpr uint32_t kSceneEnd = 0x0C0A4FE4;    // 0C0A4FE4()
     {
         GuestFrame frame(4);    // pr
         call_game(kDispatchState);

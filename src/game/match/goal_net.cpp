@@ -154,10 +154,10 @@ void goal_net_update(ContextPointer context) {
 // match_build_net_edges: rebuilds the edge table of a net from its chain of 32 points
 // (xyz floats from net +12). The chain is first shifted by one point, each
 // new point being its predecessor minus `offset` (the head becomes -offset),
-// so the chain trails the moving end. Then, for 33 steps, sub_0c0cc000 turns
+// so the chain trails the moving end. Then, for 33 steps, gfx_triangle_normal_offsets turns
 // a pair of consecutive chain points and the view direction (the camera
 // position minus the current ball's) into two projected points, collected in
-// two 33-entry tables of 24-byte rows on the stack; sub_0c0cc0e4 and
+// two 33-entry tables of 24-byte rows on the stack; goal_net_compute_normals and
 // engine_load_vertex_sets finish the table. The first three steps use the origin and the
 // negated head instead of chain points. `extra` is handed through unchanged.
 void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float offset_y, float offset_z,
@@ -173,7 +173,7 @@ void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float
     constexpr uint32_t kRowSize = 24, kSecondTable = 33 * kRowSize;
 
     // Locals of the original frame (above its 44 bytes of saved registers).
-    constexpr uint32_t kFirstPoint = 0, kSecondPoint = 12;  // three floats each, sub_0c0cc000's outputs
+    constexpr uint32_t kFirstPoint = 0, kSecondPoint = 12;  // three floats each, gfx_triangle_normal_offsets's outputs
     constexpr uint32_t kView = 24;  // three floats
     constexpr uint32_t kLagOffset = 36;  // u32: byte offset of the lagging point
     constexpr uint32_t kLagZ = 40;  // float

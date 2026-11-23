@@ -1,5 +1,5 @@
 // The per-side marker of a player panel: two layer rows of the panel set
-// up with sub_0c122e6a, the side's panel frame (19405), and the marker
+// up with sprite_layer_set_words, the side's panel frame (19405), and the marker
 // sprite chosen by the side's slot state and team byte.
 //
 // Tables: 0C17ADBE holds 3 bytes per slot state (two keys into the order
@@ -10,6 +10,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -20,7 +21,6 @@ constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(layer,
 constexpr uint32_t kStateKeys = 0x0C17ADBE;         // 3 bytes per slot state
 constexpr uint32_t kKeyOrder = 0x0C17AD74;          // u8 rank per key
 constexpr uint32_t kMarkerFrames = 0x0C13479A;      // s16 frame, 4 bytes per marker index
-constexpr uint32_t kLayout = 0x0C1A2A98;            // 6 bytes per frame: +4 width - 1
 constexpr uint32_t kFrameIndexMask = 0xBFFF;
 
 constexpr uint32_t kPanelFrame = 19405;
@@ -90,13 +90,13 @@ void draw_side_marker(ContextPointer context, uint32_t level, uint32_t sideArgum
     if (static_cast<uint8_t>(state) == static_cast<uint8_t>(kStateSpecial) || load<int32_t>(slot + 0x14) == 1) {
         const uint32_t teamRecord = load<uint32_t>(context.address + kTeamTable + load<uint32_t>(frame[12]));
         const int32_t marker = load<int8_t>(teamRecord + kTeamFrames + savedTeamByte);
-        x = load<uint8_t>(kLayout + 18118) + panelX + load<uint8_t>(kLayout + 18112);
+        x = load<uint8_t>(kSpriteLayouts + 18118) + panelX + load<uint8_t>(kSpriteLayouts + 18112);
         markerFrame = load<int16_t>(kMarkerFrames + 4 * static_cast<uint32_t>(marker));
     } else {
         const uint32_t marker = load<uint8_t>(kStateKeys + 3 * static_cast<uint8_t>(state) + savedTeamByte);
         markerFrame = load<int16_t>(kMarkerFrames + 4 * marker);
         const uint32_t frameIndex = static_cast<uint16_t>(markerFrame) & kFrameIndexMask;
-        const uint32_t width = load<uint8_t>(kLayout + 6 * frameIndex + 4);
+        const uint32_t width = load<uint8_t>(kSpriteLayouts + 6 * frameIndex + 4);
         x = static_cast<uint32_t>(multiply_u16(width, static_cast<uint8_t>(teamByte))) + panelX;
     }
     x += kPanelX;
@@ -123,7 +123,7 @@ uint32_t draw_marker_pair(uint32_t side, uint32_t first, uint32_t firstColumn, u
         call_game(kSpriteLayerAlloc, kLayer, x, y, firstFrame);
     }
     const uint32_t frameIndex = static_cast<uint16_t>(firstFrame) & kFrameIndexMask;
-    const uint32_t width = load<uint8_t>(kLayout + kLayoutEntry * frameIndex + kLayoutWidth);
+    const uint32_t width = load<uint8_t>(kSpriteLayouts + kLayoutEntry * frameIndex + kLayoutWidth);
     const int32_t secondFrame = load<int16_t>(kMarkerFrames + 4 * second + kColumnBytes * secondColumn);
     return tail_call_game<uint32_t>(kSpriteLayerAlloc, kLayer, x + width, y, secondFrame);
 }

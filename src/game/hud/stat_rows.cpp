@@ -3,7 +3,7 @@
 // characters, then byte fields); each column has a drawer taking (x, y, team),
 // listed in two tables of six function pointers - 0C140CC4 for the drawers
 // that place their sprites with sprite_layer_alloc, 0C140CDC for the copies
-// that use the second sprite entry point (sub_0c12287c). What the byte fields
+// that use the second sprite entry point (sprite_layer_free_at_position). What the byte fields
 // count has not been established, so they are named by offset.
 #include <cstdint>
 
@@ -12,6 +12,7 @@
 #include "hud/records.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -33,7 +34,6 @@ constexpr uint32_t kFrameLayer = 2, kShadowLayer = 3, kContentLayer = 1;
 // gd_status_second_word_get in the original, a plain load).
 constexpr uint32_t kScreenOriginY = 0x0C362308;
 // Sprite layout table: 6 bytes per frame, +4 width - 1, +5 height - 1.
-constexpr uint32_t kLayout = 0x0C1A2A98;
 constexpr uint32_t kLayoutEntryBytes = 6;
 
 // One team's row of the table.
@@ -160,8 +160,8 @@ void draw_bar_column_b(uint32_t x, uint32_t y, uint32_t team) { draw_bar_cell(x,
 void draw_label_column_b(uint32_t x, uint32_t y, uint32_t team) {
     constexpr uint32_t kLabelFrames = 0x0C1931A4;
     constexpr uint32_t kLabelLayer = 5, kBackLayer = 0;
-    constexpr uint32_t kLabelWidth = kLayout + 24232;       // u8: width of the label (frame 4038, +4)
-    constexpr uint32_t kCharLayout = kLayout + 23646;       // layout entry of frame 3941
+    constexpr uint32_t kLabelWidth = kSpriteLayouts + 24232;       // u8: width of the label (frame 4038, +4)
+    constexpr uint32_t kCharLayout = kSpriteLayouts + 23646;       // layout entry of frame 3941
     constexpr uint32_t kNameLength = 3, kNameGap = 2;
     constexpr uint32_t kTextLocal = 12;
 
@@ -226,8 +226,8 @@ void draw_table_corners(ContextPointer context, uint32_t modeArgument) {
     constexpr int16_t kPhaseHidden = 6;
     constexpr uint32_t kRowY = 57, kRightEdge = 76, kRightX = 6;
     constexpr uint32_t kLeftA = 18354, kLeftB = 18356, kRight = 18355;
-    constexpr uint32_t kLayoutA = kLayout + 1970 * kLayoutEntryBytes;   // +11820
-    constexpr uint32_t kLayoutB = kLayout + 1972 * kLayoutEntryBytes;   // +11832
+    constexpr uint32_t kLayoutA = kSpriteLayouts + 1970 * kLayoutEntryBytes;   // +11820
+    constexpr uint32_t kLayoutB = kSpriteLayouts + 1972 * kLayoutEntryBytes;   // +11832
     constexpr uint32_t kRightLayout = 0x0C1A58CA;                       // layout entry of frame 18355 (+5 height)
     constexpr uint32_t kCornerLayer = 0;
     GuestFrame frame(28);    // five saved registers, pr and a local

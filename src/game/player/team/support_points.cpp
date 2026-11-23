@@ -12,6 +12,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
@@ -77,7 +78,6 @@ constexpr float kHalfLength = 52.5f;
 constexpr float kLineUnit = 33.5f;
 constexpr float kAimUnit = 41.5f;
 constexpr float kWideZ = 27.05f;            // 0x41D86666: beyond it the direction is re-chosen by side
-constexpr float kMinSquared = 0x1.ad7f28p-24f;  // 0x33D6BF94, just below 1e-7: shorter vectors have length 0
 
 // Radius: (level - 10) / 10, +-2 by direction and probe, clamped to 0..6, plus a bonus.
 constexpr float kLevelOffset = -10.0f, kLevelScale = 10.0f;
@@ -111,14 +111,8 @@ constexpr Spread kSpread15Back{-2730, 13653};
 
 uint32_t angle16(int32_t angle) { return static_cast<uint32_t>(angle) & 0xFFFF; }
 
-// Length of (dx, dz), 0 below the game's minimum square.
-float guarded_length(float dx, float dz) {
-    const float squared = dx * dx + dz * dz;
-    return kMinSquared > squared ? 0.0f : std::sqrt(squared);
-}
-
 float player_distance_from(uint32_t player, float x, float z) {
-    return guarded_length(load<float>(player + kPlayerX) - x, load<float>(player + kPlayerZ) - z);
+    return planar_distance(load<float>(player + kPlayerX) - x, load<float>(player + kPlayerZ) - z);
 }
 
 // The mates considered for each point: up to 4 from the zone list plus up to 3 extra players.
@@ -306,7 +300,7 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
                                load<float>(zAt)) != 1) {
             return;
         }
-        const float gap = guarded_length(0.0f, lineGap);
+        const float gap = planar_distance(0.0f, lineGap);
         const int32_t offset = static_cast<int16_t>(call_game<uint32_t>(kAsinAngle, gap / radius));
         store<uint32_t>(angleAt, fold_onto_line(load<int32_t>(angleAt), offset));
         call_game(kPolarOffset, load<uint32_t>(angleAt), xAt, zAt, x, z, radius);
@@ -367,7 +361,7 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
             const uint32_t mateOwner = load<uint32_t>(mate + kPlayerOwner);
             const float aimX = load<float>(mateOwner + kOwnerAimX);
             const float aimZ = load<float>(load<uint32_t>(mate + kPlayerOwner) + kOwnerAimZ);
-            const float fromAim = guarded_length(aimX - pointX, aimZ - pointZ) * kAimWeight;
+            const float fromAim = planar_distance(aimX - pointX, aimZ - pointZ) * kAimWeight;
             return kPlayerWeight * player_distance_from(mate, pointX, pointZ) + fromAim;
         };
         best[point][0] = best[point][1] = kNobody;

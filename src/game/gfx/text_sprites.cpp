@@ -1,5 +1,5 @@
 // Text drawn as sprites: digits, characters and two-digit numbers placed through one of the two sprite layer
-// entry points - sprite_layer_alloc (0C122798) or sub_0c12287c - both called as (layer, x, y, sprite id). The
+// entry points - sprite_layer_alloc (0C122798) or sprite_layer_free_at_position - both called as (layer, x, y, sprite id). The
 // "_b" functions are the copies that use the second entry point. Glyph sprite ids are consecutive from 20260 for
 // the plain font.
 #include "abi.h"
@@ -9,12 +9,12 @@
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kSpriteAlloc = 0x0C122798;     // sprite_layer_alloc(layer, x, y, id)
-constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
+constexpr uint32_t kSpriteAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, id)
+constexpr uint32_t kFreeSpritesAt = 0x0C12287C;  // sprite_layer_free_at_position(layer, x, y, frame)
 constexpr uint32_t kTextLayer = 5;
-constexpr int32_t kDigitSprites = 20363;          // sprite id of the digit 0
+constexpr int32_t kDigitSprites = 20363;  // sprite id of the digit 0
 constexpr int32_t kSpriteDot = 20373, kSpriteBang = 20351;
-constexpr int32_t kPlainFont = 20260;             // sprite id of character code 0 in the plain font
+constexpr int32_t kPlainFont = 20260;  // sprite id of character code 0 in the plain font
 
 uint32_t byte(uint32_t value) { return value & 0xFF; }
 
@@ -35,7 +35,7 @@ int32_t glyph(uint32_t text, bool plain_font) {
 void put_number(uint32_t entry, uint32_t x, uint32_t y, uint32_t value, uint32_t style) {
     constexpr uint32_t kStyle1Digits = 0x0C140C72, kOtherDigits = 0x0C140C86;
     constexpr int32_t kBase = 10;
-    constexpr uint32_t kFrameBytes = 32;   // six saved registers, pr and the table local
+    constexpr uint32_t kFrameBytes = 32;  // six saved registers, pr and the table local
     GuestFrame frame(kFrameBytes);
     const uint32_t column = byte(x), row = byte(y), number = byte(value);
     const uint32_t table = byte(style) == 1 ? kStyle1Digits : kOtherDigits;
@@ -74,7 +74,7 @@ void text_clear_label(uint32_t x, uint32_t y, uint32_t index) {
     constexpr uint32_t kLabelSprites = 0x0C1930D8, kLabelShadows = 0x0C193114;
     constexpr uint32_t kShadowLayer = 3, kFrameLayer = 0;
     constexpr int32_t kLabelFrame = 20360;
-    constexpr uint32_t kFrameBytes = 24;   // three saved registers, pr, the index and its table offset
+    constexpr uint32_t kFrameBytes = 24;  // three saved registers, pr, the index and its table offset
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], index);
     store<uint32_t>(frame[4], 4 * index);
@@ -95,16 +95,16 @@ void text_clear_number(uint32_t x, uint32_t y, uint32_t value, uint32_t style) {
 // column `x`, row `y` of the 8-pixel grid - the tens two columns left of `x` - with the digit sprite ids of the
 // s16 table 0C12DA2C when `alternate` is set, else 0C12DA18.
 void hud_draw_number_alpha(int32_t x, int32_t y, int32_t value, uint32_t alternate, float alpha) {
-    constexpr uint32_t kDrawSprite = 0x0C0ECE54;   // hud_draw_sprite_alpha(id, x, y, sx, sy, depth, alpha)
+    constexpr uint32_t kDrawSprite = 0x0C0ECE54;  // hud_draw_sprite_alpha(id, x, y, sx, sy, depth, alpha)
     constexpr uint32_t kDigits = 0x0C12DA18, kAlternateDigits = 0x0C12DA2C;
     constexpr float kCell = 8.0f, kUnitScale = 1.0f;
-    constexpr float kDepth = 0x1.00e6aep-9f;       // 0.00196 as the game stores it (0x3B007357)
+    constexpr float kDepth = 0x1.00e6aep-9f;  // 0.00196 as the game stores it (0x3B007357)
     constexpr int32_t kBase = 10, kTensOffset = 2;
     const uint32_t digits = alternate != 0 ? kAlternateDigits : kDigits;
     const float row = static_cast<float>(y) * kCell;
     const auto sprite = [digits](uint32_t digit) { return static_cast<int32_t>(load<int16_t>(digits + 2 * digit)); };
     if (value > 9) {
-        GuestFrame frame(36);   // three saved registers, four saved floats, pr and the column
+        GuestFrame frame(36);  // three saved registers, four saved floats, pr and the column
         const float column = static_cast<float>(x - kTensOffset) * kCell;
         const uint32_t tens = static_cast<uint32_t>(game_mod(game_div(value, kBase), kBase));
         call_game(kDrawSprite, sprite(tens), column, row, kUnitScale, kUnitScale, kDepth, alpha);

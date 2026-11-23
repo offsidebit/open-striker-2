@@ -226,6 +226,7 @@ VS2_GAME_FUNCTION(0x0C0E718C, player_ai_cancel_invalid_pass, game::player::playe
 VS2_GAME_FUNCTION(0x0C0E7532, player_ai_update_pass_wait, game::player::player_ai_update_pass_wait)
 VS2_GAME_FUNCTION(0x0C0DB248, player_run_event_slot, game::player::player_run_event_slot)
 VS2_GAME_FUNCTION(0x0C0DBDC4, player_run_event_action, game::player::player_run_event_action)
-VS2_GAME_FUNCTION(0x0C0DF114, player_act_timed_submit_list_a_steering, game::player::player_act_timed_submit_list_a_steering)
+VS2_GAME_FUNCTION(0x0C0DF114, player_act_timed_submit_list_a_steering,
+                  game::player::player_act_timed_submit_list_a_steering)
 VS2_GAME_FUNCTION(0x0C0BD282, player_can_act, game::player::player_can_act)
 VS2_GAME_FUNCTION(0x0C0DB174, player_move_slot, game::player::player_move_slot)

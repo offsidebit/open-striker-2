@@ -5,7 +5,7 @@
 // position at 0C29DD28, the +8 record's slot word - the player on the ball -
 // at 0C29DD34 with a flag at 0C29DD3C, the world's owner word at 0C29DD38).
 // match_replay_apply_players pushes the frame's three event words and re-applies every
-// player whose recorded frame changed; sub_0c0d122c sets up a player's slot
+// player whose recorded frame changed; match_replay_apply_slot sets up a player's slot
 // and, for an action of kind 12 or 16 whose contact point matches the ball,
 // looks ahead for the frame in which the player gets the ball.
 #include <cstdint>
@@ -52,7 +52,7 @@ float unsigned_to_float(uint32_t value) {
     return result;
 }
 
-// Calls sub_0c0dae1e with its fifth argument pushed, as the original does.
+// Calls player_set_part_values with its fifth argument pushed, as the original does.
 void set_slot(uint32_t player, uint32_t flags, int32_t a, int32_t b, float value, int32_t e) {
     GuestFrame stackArgument(4);
     store<int32_t>(stackArgument[0], e);
@@ -123,7 +123,7 @@ void apply_slot(ContextPointer context, uint32_t time, uint32_t index) {
 // match_replay_apply_players: pushes the frame's event words into the ring and re-applies
 // the players: every present player gets its recorded time; in mode 0 only
 // those marked present whose applied time differs from `time` are re-applied.
-// A re-applied player gets its slot (sub_0c0d122c) and its animation, with
+// A re-applied player gets its slot (match_replay_apply_slot) and its animation, with
 // flag 0x50 set in mode 1 and bit 2 cleared there.
 void apply_players(ContextPointer context, int32_t mode, uint32_t time) {
     constexpr uint32_t kRing = 0x04;

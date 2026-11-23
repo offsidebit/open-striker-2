@@ -13,6 +13,7 @@
 #include "guest.h"
 #include "hud/records.h"
 #include "match/match_record.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -26,7 +27,6 @@ constexpr uint32_t kDrawScoreLine = 0x0C0E9EBC;     // hud_draw_score_line()
 // hud_draw_number_row(options, value, digits, layer, [stack] x, y, frame)
 constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;
 
-constexpr uint32_t kLayout = 0x0C1A2A98;            // 6 bytes per sprite frame
 constexpr uint32_t kLayoutEntrySize = 6;
 constexpr uint32_t kLayoutIndexMask = 0xFFFFBFFF;   // the frame number without its 0x4000 flag
 
@@ -45,7 +45,9 @@ constexpr uint32_t kNumberFrame = 18391;            // the count's number sprite
 constexpr int32_t kRowWidth = 80;
 constexpr uint32_t kTitleLayer = 1, kPanelLayer = 0;
 
-LayoutEntry layout(uint32_t frame) { return LayoutEntry(kLayout + kLayoutEntrySize * (frame & kLayoutIndexMask)); }
+LayoutEntry layout(uint32_t frame) {
+    return LayoutEntry(kSpriteLayouts + kLayoutEntrySize * (frame & kLayoutIndexMask));
+}
 
 uint32_t screen_word() { return call_game<uint32_t>(kScreenWord); }
 

@@ -1,4 +1,4 @@
-// Real-time clock helpers: sub_0c10ced4 packs four fields of the clock into one word of packed decimal digits;
+// Real-time clock helpers: hud_read_clock_word packs four fields of the clock into one word of packed decimal digits;
 // util_bcd_weekday gives the day of the week of a packed-decimal date.
 #include <cstdint>
 

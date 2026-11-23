@@ -6,9 +6,12 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
+
+using math::heading_gap;
 
 // Game routines called through the game's calling convention.
 constexpr uint32_t kAngleNearClass = 0x0C1024AC;  // player_angle_near_class(team, angle, 4) -> 3 near a quarter turn
@@ -38,12 +41,6 @@ const float kDegree = 0x1.6c16c0p+7f;     // 182.044434 (0x43360B60): binary ang
 constexpr uint32_t kTightTurn = 4095, kQuarterTurn = 12287;
 constexpr uint32_t kTightGap = 2002, kWideGap = 10922, kOpenGap = 18204;
 constexpr uint32_t kStraightAim = 4187, kSmallTurn = 1456, kMiddleTurn = 12196;
-
-// Magnitude of the 16-bit angle difference a - b.
-uint32_t angle_gap(uint32_t a, uint32_t b) {
-    const int16_t difference = static_cast<int16_t>(a - b);
-    return static_cast<uint16_t>(difference >= 0 ? difference : -difference);
-}
 
 }  // namespace
 
@@ -88,14 +85,14 @@ void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t paramete
         const float pointX = load<float>(team + kTeamDirection) * (kPointStep * static_cast<float>(i) + kFirstPoint);
         const float dz = load<float>(entry + kEntryAimZ) - load<float>(player + kPlayerZ);
         const uint32_t towards = angleTo(pointX - load<float>(player + kPlayerX), dz);
-        facingTurn[kPoints - 1 - i] = static_cast<uint16_t>(angle_gap(towards, facing));
-        aimTurn[kPoints - 1 - i] = static_cast<uint16_t>(angle_gap(towards, aim));
+        facingTurn[kPoints - 1 - i] = static_cast<uint16_t>(heading_gap(towards, facing));
+        aimTurn[kPoints - 1 - i] = static_cast<uint16_t>(heading_gap(towards, aim));
     }
 
     const uint32_t reference = load<uint32_t>(ctx.world() + kWorldReference);
     const uint32_t towardsReference =
         angleTo(load<float>(reference + 8) - load<float>(player + kPlayerX), -load<float>(player + kPlayerZ) + 0.0f);
-    const uint32_t referenceGap = angle_gap(aim, towardsReference);
+    const uint32_t referenceGap = heading_gap(aim, towardsReference);
     int32_t first = 1, last = 4, best = 0;
     uint32_t gap;
     if (call_game<int32_t>(kAngleNearClass, team, aim, 4) == 3) {
@@ -154,7 +151,7 @@ void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t paramete
     };
     if (static_cast<uint16_t>(ownGap) < kStraightAim) {
         const int16_t turn = static_cast<int16_t>(towardsAim() - aim);
-        const uint32_t size = angle_gap(static_cast<uint32_t>(turn), 0);
+        const uint32_t size = heading_gap(static_cast<uint32_t>(turn), 0);
         int32_t degrees = size <= kSmallTurn ? 0 : size <= kMiddleTurn ? 45 : 90;
         if (turn < 0) degrees = -degrees;
         angle = op_ftrc(static_cast<float>(degrees) * kDegree) + aim;

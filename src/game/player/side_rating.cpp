@@ -11,8 +11,8 @@ namespace {
 
 constexpr uint32_t kSlotRatio16 = 0x0C0AD268;   // match_slot_ratio_16(slot): float
 constexpr uint32_t kSlotRatio17 = 0x0C0AD2AE;   // match_slot_ratio_17(slot): float
-constexpr uint32_t kScoreA = 0x0C0AD088;        // sub_0c0ad088(): int, from the match record
-constexpr uint32_t kScoreB = 0x0C0AD160;        // sub_0c0ad160(): int, from the match record
+constexpr uint32_t kScoreA = 0x0C0AD088;        // 0C0AD088(): int, from the match record
+constexpr uint32_t kScoreB = 0x0C0AD160;        // 0C0AD160(): int, from the match record
 
 constexpr uint32_t kContextMatchRecord = 0x0C;  // context word: the match record
 constexpr uint32_t kContextTeams = 0x4C;        // context: inline array of team record pointers

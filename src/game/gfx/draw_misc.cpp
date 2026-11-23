@@ -223,15 +223,18 @@ void ta_emit_line_seg_whole(uint32_t destination, uint32_t p, uint32_t q, uint32
     emit_line_quad(destination, p, q, valueAddress, a, b, true, true);
 }
 
-void ta_emit_line_seg_last_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
+void ta_emit_line_seg_last_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a,
+                                 float b) {
     emit_line_quad(destination, p, q, valueAddress, a, b, true, false);
 }
 
-void ta_emit_line_seg_middle_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
+void ta_emit_line_seg_middle_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a,
+                                   float b) {
     emit_line_quad(destination, p, q, valueAddress, a, b, false, false);
 }
 
-void ta_emit_line_seg_first_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
+void ta_emit_line_seg_first_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a,
+                                  float b) {
     emit_line_quad(destination, p, q, valueAddress, a, b, false, true);
 }
 

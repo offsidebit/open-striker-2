@@ -6,13 +6,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kSpriteAlloc = 0x0C122798;     // sprite_layer_alloc(layer, x, y, sprite)
 constexpr uint32_t kScreenOriginY = 0x0C12251A;   // gd_status_second_word_get()
-constexpr uint32_t kLayout = 0x0C1A2A98;          // 6 bytes per sprite frame: +4 width, +5 height
 constexpr uint32_t kLayoutBytes = 6, kLayoutWidth = 4, kLayoutHeight = 5;
 constexpr uint32_t kFrameMask = 0xBFFF;           // bit 14 of a sprite id is not part of its frame number
 constexpr uint32_t kLayer = 0;
@@ -24,7 +24,7 @@ constexpr uint32_t kPiece18429 = 18429, kPiece18430 = 18430, kPiece18431 = 18431
 constexpr uint32_t kCardRow = 33;
 constexpr int32_t kSide0Column = 4, kSide1Right = 76;
 
-uint32_t layout_entry(uint32_t sprite) { return kLayout + kLayoutBytes * (sprite & kFrameMask); }
+uint32_t layout_entry(uint32_t sprite) { return kSpriteLayouts + kLayoutBytes * (sprite & kFrameMask); }
 uint32_t width(uint32_t sprite) { return load<uint8_t>(layout_entry(sprite) + kLayoutWidth); }
 uint32_t height(uint32_t sprite) { return load<uint8_t>(layout_entry(sprite) + kLayoutHeight); }
 

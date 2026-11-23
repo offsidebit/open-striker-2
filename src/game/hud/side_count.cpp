@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/match_record.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -15,12 +16,11 @@ constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;  // hud_draw_number_row(a, value
 constexpr uint32_t kScreenOrigin = 0x0C122514;  // gd_status_first_word_get(): y origin of the HUD rows
 
 // Sprite layout entries (6 bytes each: +4 width - 1, +5 height - 1).
-constexpr uint32_t kLayout = 0x0C1A2A98;
 constexpr uint32_t kLayoutEntry = 6;
 constexpr uint32_t kLayoutWidth = 4, kLayoutHeight = 5;
-constexpr uint32_t kLabelLayout = kLayout + kLayoutEntry * 3066;  // the label
-constexpr uint32_t kRowLayout = kLayout + kLayoutEntry * 2979;  // the number row
-constexpr uint32_t kDigitLayout = kLayout + kLayoutEntry * 2969;  // one digit
+constexpr uint32_t kLabelLayout = kSpriteLayouts + kLayoutEntry * 3066;  // the label
+constexpr uint32_t kRowLayout = kSpriteLayouts + kLayoutEntry * 2979;  // the number row
+constexpr uint32_t kDigitLayout = kSpriteLayouts + kLayoutEntry * 2969;  // one digit
 
 constexpr uint32_t kLabelFrame = 19363;
 constexpr uint32_t kDigitFrame = 19353;

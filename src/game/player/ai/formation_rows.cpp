@@ -1,4 +1,4 @@
-// A loop over the three rows handled by sub_0c0896c0 (tentatively a formation-row setter: it reads the row table at
+// A loop over the three rows handled by hud_draw_team_cell_row (tentatively a formation-row setter: it reads the row table at
 // 0C192BD8 for its row index). What the four pass-through arguments are has not been established.
 #include "abi.h"
 #include "guest.h"
@@ -11,7 +11,7 @@ constexpr int32_t kRowCount = 3;
 
 }  // namespace
 
-// ai_set_three_rows: sub_0c0896c0(a, b, row, c, d) for rows 0, 1 and 2. The original keeps its four arguments in its
+// ai_set_three_rows: hud_draw_team_cell_row(a, b, row, c, d) for rows 0, 1 and 2. The original keeps its four arguments in its
 // frame and reloads them for every call.
 void set_three_rows(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     constexpr uint32_t kLocalC = 0, kLocalA = 4, kLocalB = 8, kLocalD = 12;

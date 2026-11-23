@@ -45,8 +45,8 @@ constexpr int32_t kSideWindow = 5461;      // heading gap (binary angle) beyond 
 
 bool mirrored(uint32_t player) { return ((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0; }
 
-// Heading gap between the player's AI record and the slot, as a signed 16-bit angle.
-int32_t heading_gap(uint32_t slot, uint32_t ai) {
+// Signed heading difference from the slot to the AI record, -32768 .. 32767 (a signed 16-bit angle).
+int32_t heading_offset(uint32_t slot, uint32_t ai) {
     return static_cast<int16_t>(static_cast<uint32_t>(load<int16_t>(ai + kAiHeading)) -
                                 load<uint32_t>(slot + kSlotHeading));
 }
@@ -476,7 +476,7 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
             set_mode_bits(action, kModeBits2);
         }
     } else if (index == kIndexPartnerA || index == kIndexPartnerB) {
-        if ((heading_gap(slot, load<uint32_t>(frame[4])) >= 0) == flip)
+        if ((heading_offset(slot, load<uint32_t>(frame[4])) >= 0) == flip)
             copy_side();
         else
             flip_side();
@@ -496,7 +496,7 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
     }
 
     const auto choose_by_gap = [&](uint32_t base) {
-        const int32_t gap = heading_gap(slot, load<uint32_t>(player + kPlayerAi));
+        const int32_t gap = heading_offset(slot, load<uint32_t>(player + kPlayerAi));
         bool towards;
         if (gap > kSideWindow)
             towards = true;

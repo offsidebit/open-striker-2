@@ -15,14 +15,14 @@ constexpr uint32_t kSetupWords = 0, kCustomHeight = 24, kFrameRequests = 28, kFr
 constexpr uint32_t kSecondFrameRequest = 44, kFirstTarget = 60, kSecondTarget = 64, kTargetWord = 68;
 constexpr uint32_t kInitState = 84, kListSetupWord = 88;
 
-constexpr uint32_t kSetupLists = 0x0C04FCEE;       // sub_0c04fcee(a, b, c, d, [e]) -> 0 or an error
-constexpr uint32_t kSetupListsAlt = 0x0C050200;    // sub_0c050200(a, b) -> 0 or an error (returns the r12 it gets)
+constexpr uint32_t kSetupLists = 0x0C04FCEE;       // 0C04FCEE(a, b, c, d, [e]) -> 0 or an error
+constexpr uint32_t kSetupListsAlt = 0x0C050200;    // 0C050200(a, b) -> 0 or an error (returns the r12 it gets)
 constexpr uint32_t kAllocFrameBuffer = 0x0C04A960; // ta_alloc_frame_buffer(surface, second, height, custom, [clear])
 constexpr uint32_t kBindTargets = 0x0C04B8F6;      // ta_bind_render_targets(first, second, custom, word)
 constexpr uint32_t kReinitialise = 0x0C051300;     // ta_reinitialise(state), reads r12 (see below)
 constexpr uint32_t kGetTaState = 0x0C051508;       // ta_get_init_state()
-constexpr uint32_t kSetTaStateBits = 0x0C051480;   // sub_0c051480(bits) -> the resulting state
-constexpr uint32_t kTaStateWord = 0x0C051500;      // sub_0c051500(word)
+constexpr uint32_t kSetTaStateBits = 0x0C051480;   // 0C051480(bits) -> the resulting state
+constexpr uint32_t kTaStateWord = 0x0C051500;      // 0C051500(word)
 constexpr uint32_t kWriteRegister = 0x0C058AC4;    // pvr_write_reg(offset, value)
 constexpr uint32_t kReadRegister = 0x0C058AF6;     // pvr_read_reg(offset)
 
@@ -58,23 +58,10 @@ constexpr int32_t kErrorNoTarget = 14, kErrorFormatMismatch = 15, kErrorSizeMism
 
 uint32_t display_word(uint32_t offset) { return load<uint32_t>(kDisplayBlock + offset); }
 
-// Lends a value to a callee-saved register a callee reads as a hidden input, as the original had it there, and
-// restores the register afterwards (the original saved and restored it around its own body).
-class LentRegister {
-public:
-    LentRegister(uint32_t index, uint32_t value) : index_(index), saved_(g_cpu.r[index]) { g_cpu.r[index] = value; }
-    ~LentRegister() { g_cpu.r[index_] = saved_; }
-    LentRegister(const LentRegister&) = delete;
-    LentRegister& operator=(const LentRegister&) = delete;
-
-private:
-    uint32_t index_, saved_;
-};
-
 }  // namespace
 
-// ta_reinitialise: redoes the TA set-up the display block records. State 1 re-runs sub_0c04fcee on the set-up
-// words, state 2 sub_0c050200 (which gets this function's own r12 unchanged, as in the original: the native code
+// ta_reinitialise: redoes the TA set-up the display block records. State 1 re-runs 0C04FCEE on the set-up
+// words, state 2 0C050200 (which gets this function's own r12 unchanged, as in the original: the native code
 // never touches it); then the recorded frame buffers are allocated again (one when both requests are the same
 // surface) and the render targets bound. In single-buffer mode (or with 0C18AD48 = 1) the filling slot becomes
 // the current one, its state is cleared and the TA is reset and pointed at the slot parity's buffers. Returns the

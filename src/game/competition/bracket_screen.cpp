@@ -11,8 +11,8 @@ namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
-constexpr uint32_t kDrawBracket = 0x0C086DBC;          // sub_0c086dbc(record): draws the bracket as shown
-constexpr uint32_t kDrawAdvance = 0x0C0891A8;  // sub_0c0891a8(round, cell, frame, layout): a winner moving on
+constexpr uint32_t kDrawBracket = 0x0C086DBC;          // bracket_screen_draw(record): draws the bracket as shown
+constexpr uint32_t kDrawAdvance = 0x0C0891A8;  // 0C0891A8(round, cell, frame, layout): a winner moving on
 constexpr uint32_t kButton4Free = 0x0C1157E0;  // input_button_4_free(side)
 constexpr uint32_t kPlaySound = 0x0C11603E;  // snd_play_se_command_2(sound)
 constexpr uint32_t kClearLayerFlags = 0x0C122CC0;  // sprite_layer_clear_flags_all()
@@ -74,17 +74,17 @@ bool button_4_confirmed(uint32_t side) {
 
 }  // namespace
 
-// bracket_screen_step @0C0876D0(record): one frame of the bracket screen's replay. It draws the bracket (sub_0c086dbc) and:
+// bracket_screen_step @0C0876D0(record): one frame of the bracket screen's replay. It draws the bracket (bracket_screen_draw) and:
 //   * at the played position (round and match): past the final it marks the screen done (step 2, frame -100);
 //     otherwise it waits for button 4, then records whether the button came alone (+6 = 0 when button 4 was pressed
 //     with none of 0x703 held, else 1) and moves to step 1;
-//   * elsewhere it draws the shown match's winner moving on (sub_0c0891a8 with the round, the winner's cell index -
+//   * elsewhere it draws the shown match's winner moving on (0C0891A8 with the round, the winner's cell index -
 //     the first cell when the next round's slot has its team code - the frame counter and the layout for the
 //     session's number of teams), counts the frame and, after 160 frames, moves to the next match (the next round
 //     after the round's last; round 3 is skipped when both its cells are marked); button 4 jumps to the played
 //     position.
 // The cells come from the pair tables of rounds 0..2 and of the final (round 4); a negative round reads the two
-// addresses sub_0c086dbc left in its scratch registers, as the original does, and round 3 draws nothing.
+// addresses bracket_screen_draw left in its scratch registers, as the original does, and round 3 draws nothing.
 void step_bracket_screen(uint32_t record, ContextPointer context) {
     const GuestFrame frame(kStepFrameBytes);
     int32_t side = s8(load<uint32_t>(context.address + kControlRecord) + kControlSide);
@@ -92,7 +92,7 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
     const uint32_t pad = static_cast<uint32_t>(side);
     call_game(kSideControllerClass, pad);
     call_game(kDrawBracket, record);
-    // What sub_0c086dbc leaves in r4 and r5: the original's entry and slot when the round has no table.
+    // What bracket_screen_draw leaves in r4 and r5: the original's entry and slot when the round has no table.
     uint32_t entry = g_cpu.r[4], slot = g_cpu.r[5];
 
     const bool atPlayedPosition =
@@ -126,7 +126,7 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
         slot = record + kChampion;
     }
     // The layout table for the session's number of teams; the default one is kept in the frame's local word, where
-    // the original keeps it while sub_0c0891a8 runs.
+    // the original keeps it while 0C0891A8 runs.
     const uint32_t session = load<uint32_t>(kSessionRecordPointer);
     store<uint32_t>(frame[kLayoutLocal], kLayoutSixteen);
     const auto layout = [session, &frame] {

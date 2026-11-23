@@ -17,12 +17,6 @@ const GfxContext context_block(GfxContext::kAddress);
 
 bool configuration_pending() { return context_block.configuration_pending() == 1; }
 
-uint32_t float_bits(float value) {
-    uint32_t bits;
-    std::memcpy(&bits, &value, sizeof bits);
-    return bits;
-}
-
 }  // namespace
 
 // Sets the background clear colour (opaque: alpha forced to 0xFF). The register-0x40 writer takes its argument on

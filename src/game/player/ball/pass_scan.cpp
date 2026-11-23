@@ -10,9 +10,12 @@
 #include "libc/runtime.h"
 #include "player/fields.h"
 #include "player/zones/planar.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
+
+using math::heading_gap;
 
 constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, &x, &z, x, z, radius)
 constexpr uint32_t kDistanceBand = 0x0C1003FC;     // player_distance_band(team, distance) -> 0..3
@@ -51,12 +54,6 @@ constexpr uint32_t kMateHeading = 132;    // s16 in a team-mate's AI record
 constexpr uint32_t kMateDistance = 148;   // float in a team-mate's AI record
 
 constexpr uint32_t kEventState = 10;      // byte of the event record (the context word +0x18)
-
-// Magnitude of the 16-bit angle a - b.
-uint32_t turn_between(uint32_t a, uint32_t b) {
-    const int32_t difference = static_cast<int16_t>(a - b);
-    return static_cast<uint32_t>(difference >= 0 ? difference : -difference) & 0xFFFF;
-}
 
 uint32_t s16_at(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(address))); }
 
@@ -108,7 +105,7 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
         scale = kCloseScale;
         scaled = true;
     } else if (call_game<int32_t>(kIsPassive, static_cast<uint32_t>(load<uint8_t>(entry + kEntryCode))) == 1 &&
-               turn_between(s16_at(ai + kAngle), s16_at(team + kTeamAngle92)) < kPassiveTurn) {
+               heading_gap(s16_at(ai + kAngle), s16_at(team + kTeamAngle92)) < kPassiveTurn) {
         scale = kPassiveScale;
         scaled = true;
     }
@@ -118,8 +115,8 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
         scale_field(ai + kNearValue, scale);
         scale_field(ai + kNearDistance, kNearScale);
     } else if (load<int8_t>(entry + kEntryCode) == 0 &&
-               !(turn_between(s16_at(ai + kAngle), load<uint32_t>(team + kTeamWord80)) >= kAlignedTurn &&
-                 turn_between(s16_at(ai + kAngle), s16_at(team + kTeamAngle84)) >= kAlignedTurn)) {
+               !(heading_gap(s16_at(ai + kAngle), load<uint32_t>(team + kTeamWord80)) >= kAlignedTurn &&
+                 heading_gap(s16_at(ai + kAngle), s16_at(team + kTeamAngle84)) >= kAlignedTurn)) {
         const float factor = load<uint32_t>(ai + kWideWindow) == 1 ? kNearScale : kNarrowScale;
         scale_field(ai + kFarValue, factor);
         scale_field(ai + kNearValue, factor);
@@ -149,7 +146,7 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
         const float mateDistance = load<float>(mateAi + kMateDistance);
         if (mateDistance > load<float>(ai + kFarDistance) * kReachMargin) continue;
         // The team-mate must face back along the play: his heading within 60 degrees of the reverse direction.
-        if (turn_between(s16_at(mateAi + kMateHeading) + kHalfTurn, s16_at(ai + kAngle)) >= kFacingTurn) continue;
+        if (heading_gap(s16_at(mateAi + kMateHeading) + kHalfTurn, s16_at(ai + kAngle)) >= kFacingTurn) continue;
         const PushedWords best{frame[kLocalBest]};
         call_game<void>(kEvaluate, ai, player, mate, frame[kLocalBestValue], slope, load<float>(mateAi + kMateDistance),
                         pointX, pointZ);
@@ -308,7 +305,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
                 } else if (towards != 0) {
                     quarter = kQuarter;
                 }
-                const uint32_t gap = turn_between(mateAngle, quarter);
+                const uint32_t gap = heading_gap(mateAngle, quarter);
                 if (gap < kAlignedTurn) {
                     store<float>(ai + kLeadWeight, kLeadAligned);
                 } else if (gap >= kObliqueTurn) {
@@ -340,7 +337,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
         static_cast<uint16_t>(angleTo(targetX - load<float>(reference + 8), targetZ - load<float>(reference + 16)));
     const int16_t turn = static_cast<int16_t>(targetAngle - load<int16_t>(ai + kAngle));
     if (load<uint32_t>(ai + kLimitTurns) != 0 &&
-        turn_between(targetAngle, load<uint32_t>(player + kHeading)) > kLimitTurn) {
+        heading_gap(targetAngle, load<uint32_t>(player + kHeading)) > kLimitTurn) {
         return;
     }
 
@@ -395,14 +392,14 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
             const float span = std::fabs(load<float>(ai + kIdealDistance) - edge);
             const float share = span == 0.0f ? 0.0f : std::fabs(offIdeal) / span * 22.5f;
             toleranceDegrees = 45.0f - share;
-        } else if (turn_between(s16_at(ai + kAngle), 0) >= kFacingTurn &&
-                   turn_between(s16_at(ai + kAngle) + kMinusHalf, 0) >= kFacingTurn) {
+        } else if (heading_gap(s16_at(ai + kAngle), 0) >= kFacingTurn &&
+                   heading_gap(s16_at(ai + kAngle) + kMinusHalf, 0) >= kFacingTurn) {
             toleranceDegrees = 22.5f;
         } else {
             toleranceDegrees = 15.0f;
         }
     }
-    const uint32_t turnSize = turn_between(static_cast<uint32_t>(turn), 0);
+    const uint32_t turnSize = heading_gap(static_cast<uint32_t>(turn), 0);
     if (static_cast<int32_t>(turnSize) >= static_cast<int32_t>(op_ftrc(toleranceDegrees * kDegree))) return;
 
     if (load<int8_t>(load<uint32_t>(ai + kAction) + kActionKeepsValue) == 0) {

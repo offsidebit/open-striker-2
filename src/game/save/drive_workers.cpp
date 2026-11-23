@@ -26,7 +26,8 @@ constexpr uint32_t kCheckDevice = 0x0C0313D4;      // maple_device_entry_check_t
 constexpr uint32_t kRequestMediaInfo = 0x0C03121A; // (unit, function, partition) -> request id, < 0 when not sent
 constexpr uint32_t kAnswerArrived = 0x0C03111E;    // (unit, request id) -> nonzero once its answer is in
 constexpr uint32_t kCardRemoved = 0x0C0313CE;      // (unit) -> nonzero when the unit's device went away
-constexpr uint32_t kReadDeviceInfo = 0x0C031454;   // pad_read_port_info_five_fields(fields, device record) -> < 0 on failure
+constexpr uint32_t kReadDeviceInfo =
+    0x0C031454;   // pad_read_port_info_five_fields(fields, device record) -> < 0 on failure
 constexpr uint32_t kRequestBlockRead = 0x0C031260; // (unit, function, partition, phase; block) -> request id
 constexpr uint32_t kRequestBlockWrite = 0x0C03128C;  // (unit, function, partition, phase; block, data, words)
 constexpr uint32_t kRequestWriteStatus = 0x0C0312C0; // (unit, function, partition, phase; block) -> request id

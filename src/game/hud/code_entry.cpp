@@ -78,7 +78,7 @@ void code_entry_sequence1(ContextPointer context, uint32_t entry, uint32_t side)
     if (feed_token(1, entry + kCursor + side, entry, side) == kSequenceComplete) store<uint32_t>(entry + kDone, 1);
 }
 
-// hud_code_entry_sequence3: sequence 3 (cursor +0x1C), unless sub_0c1082dc refuses;
+// hud_code_entry_sequence3: sequence 3 (cursor +0x1C), unless hud_entry_needs_display refuses;
 // completion plays sound 273 and sets word +0x10.
 void code_entry_sequence3(ContextPointer context, uint32_t entry, uint32_t side) {
     constexpr uint32_t kCursor = 0x1C, kDone = 0x10;

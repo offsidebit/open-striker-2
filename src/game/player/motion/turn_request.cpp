@@ -30,8 +30,8 @@ constexpr uint32_t kBallX = 8, kBallZ = 16;  // floats in the ball record
 // Fields of a player record.
 constexpr uint32_t kPlayerTurnTimer = 160;  // word
 constexpr uint32_t kPlayerTurnMode = 164;  // byte
-constexpr uint32_t kPlayerTurnValue = 36;  // float passed to sub_0c079298
-constexpr uint32_t kPlayerTurnLimit = 44;  // float passed to sub_0c079298
+constexpr uint32_t kPlayerTurnValue = 36;  // float passed to player_turn_limit_near_corner
+constexpr uint32_t kPlayerTurnLimit = 44;  // float passed to player_turn_limit_near_corner
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 
 float distance_to_ball(uint32_t player, uint32_t ball) {
@@ -48,7 +48,7 @@ float distance_to_ball(uint32_t player, uint32_t ball) {
 // at that team's word +4), the second the current player of team state +104. When both are more than 15 from the
 // ball the player's turn mode becomes 10 with timer 120 and the result is 0, or 2730 with mode 11 when the angle to
 // the ball turned by half a turn exceeds 2730 either way; a ball at negative x negates the result and adds 2 to the
-// mode. Otherwise the mode becomes 14 with timer 240 and the result is sub_0c079298(player, 0, +36, +44).
+// mode. Otherwise the mode becomes 14 with timer 240 and the result is player_turn_limit_near_corner(player, 0, +36, +44).
 int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
     constexpr uint32_t kStateCodeAlternate = 10;
     constexpr float kFarFromBall = 15.0f;

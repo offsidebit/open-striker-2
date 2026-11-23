@@ -37,7 +37,7 @@ void ramp_crowd_amount() {
 // match_step_level_toward_distance: every tenth frame (by the match state's frame count, +0x2C),
 // moves the level at +0x18 of `record` one step towards the pair distance of
 // the record at 0C2E208C minus 10, truncated and kept within 0..70, and hands
-// a changed level to sub_0c095178. Then, while the float at 0C2E2090 is below
+// a changed level to snd_send_level. Then, while the float at 0C2E2090 is below
 // 30000, adds the float at 0C2E2094 to it, clamped to 0..30000.
 void step_levels(ContextPointer context, uint32_t record) {
     constexpr uint32_t kStateFrames = 0x2C;
@@ -271,7 +271,7 @@ void goal_crowd_reaction(ContextPointer context, uint32_t side) {
 //          with a per-frame delta of 7200 over seven eighths of the match length, level 70; step 4
 //   4      play: mode transition (outside sub-state 1), delayed effects, the queued effect, the
 //          pending crowd call (0C2E209C) and the timed calls, the crowd amount ramp and the
-//          level step, ending in sub_0c094966 on the record 0C2E2060 points to
+//          level step, ending in 0C094966 on the record 0C2E2060 points to
 //   5      a call and the event message of the 0C2E2060 record, step 6; 6: level step only
 //   8 / 9  step 9; at step 9 the side sounds run until the +16 record's first word is 1, then a
 //          call and 36 frames of step 10 (mode transition, side sounds, effect 310 on a change of
@@ -301,7 +301,7 @@ void state_step(ContextPointer context, uint32_t record) {
     constexpr uint32_t kStepLevels = 0x0C094F98;          // match_step_level_toward_distance(record)
     constexpr uint32_t kEventMessage = 0x0C0948D8;        // match_send_event_message(record)
     constexpr uint32_t kSideSounds = 0x0C095074;          // match_step_level_by_state(record)
-    constexpr uint32_t kPlayStepEnd = 0x0C094966;         // sub_0c094966(record)
+    constexpr uint32_t kPlayStepEnd = 0x0C094966;         // 0C094966(record)
 
     // Sequence record fields.
     constexpr uint32_t kStep = 0x00, kTimer = 0x04, kCallDelay = 0x08, kQueuedEffect = 0x0C, kEffectDelay = 0x10;
@@ -522,7 +522,7 @@ void state_step(ContextPointer context, uint32_t record) {
 // `record`'s words +0x20, +0x08 and +0x10 cleared and +0x04 set to 4, the pair owner's counter raised to 480, the
 // balance (0C2E2098) set to the halfword at 0C2E45E4 minus 16384, the word at 0C2E209C to -2, the crowd delta to
 // 7200 / (0.875 * the 0C17B620 entry of the current phase code), and the crowd amount to 2160 (0x4506FFFF, just
-// below) when the two sides' states form a matching pair, else 0. Finally, as a tail call, sub_0c095178 sends the
+// below) when the two sides' states form a matching pair, else 0. Finally, as a tail call, snd_send_level sends the
 // owner the level 70.
 void start_levels(uint32_t record, ContextPointer context) {
     constexpr uint32_t kClassSounds = 0x0C093D5E;         // snd_start_class_sounds(index)
@@ -565,12 +565,12 @@ void start_levels(uint32_t record, ContextPointer context) {
 
 // match_step_level_by_state: moves the level at +0x18 of `record` one step towards a target chosen by the record's
 // state word (+0x00), on the frames where the match state's frame count (+0x2C) is a multiple of the state's period,
-// and hands a changed level to sub_0c095178 (a tail call):
+// and hands a changed level to snd_send_level (a tail call):
 //   * states 9 and 16: target 60, every frame;
 //   * states 10 and 17: target 0, every 4th frame;
 //   * states 11, 12 and 20: target 0, every frame;
 //   * any other state: every 2nd frame, the pair distance minus 10, truncated and kept within 0..70 (0 below 0;
-//     the distance is measured again for the upper clamp and once more for the value), as in sub_0c094f98.
+//     the distance is measured again for the upper clamp and once more for the value), as in match_step_level_toward_distance.
 // The original sets a flag to 1 just before testing it, so a fourth arm of its code (target 70 or 0 by the distance,
 // period 2) is unreachable and not reproduced.
 void step_level_by_state(uint32_t record, ContextPointer context) {

@@ -1,5 +1,5 @@
 // A per-motion marker value: for some motions (identified by a kind byte and an id word) the game keeps a fixed
-// value in code, a frame number by the look of its only caller (sub_0c06a9f8 compares it with the record's limit
+// value in code, a frame number by the look of its only caller (ai_build_entry_flag_word compares it with the record's limit
 // at +96 and truncates it to an integer). Motions without one get an extrapolation of the record's own floats
 // instead: +116 plus 16 times +88 (the caller computes the same pair as +116 - 16 * +88, so they read like a
 // current value and a per-step rate). Which event the marker stands for is not established.
@@ -9,9 +9,9 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kMotionId = 0;         // word
-constexpr uint32_t kMotionKind = 17;      // u8: 7, 8, 10 and 11 have markers
-constexpr uint32_t kMotionRate = 88;      // float
+constexpr uint32_t kMotionId = 0;  // word
+constexpr uint32_t kMotionKind = 17;  // u8: 7, 8, 10 and 11 have markers
+constexpr uint32_t kMotionRate = 88;  // float
 constexpr uint32_t kMotionCurrent = 116;  // float
 
 constexpr float kExtrapolationSteps = 16.0f;
@@ -48,7 +48,7 @@ float kind8_marker(uint32_t id) {
         case 56: return 26.0f;
         case 57: return 23.0f;
         case 58: return 24.0f;
-        default: return kNoMarker;   // 48 too
+        default: return kNoMarker;  // 48 too
     }
 }
 

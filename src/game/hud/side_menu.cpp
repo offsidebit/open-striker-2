@@ -160,7 +160,7 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
 //
 // Phase 0 is the opening (screen_opening_phase_tick). In phases 1 and 2 two panels slide in or out by 32 units
 // per step of +7: the upper one (phase 1 slides it in: +7 counts down) holds the page's rows (ai_set_three_rows)
-// and title, the lower one (phase 2: +7 counts up to 15) the same rows drawn by sub_0c089b88. While the page
+// and title, the lower one (phase 2: +7 counts up to 15) the same rows drawn by group_table_draw. While the page
 // slides (+6 not 0), the old and the new page are both drawn, shifted by 48 / 20 units per step, clipped to the
 // panel. When nothing moves the page arrows and the panel switch hint pulse. Then the pad of the side
 // (side_controller_class) is read: right and left turn the page (up to page 7 and down to page 0), down in

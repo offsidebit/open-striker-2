@@ -10,6 +10,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
@@ -64,11 +65,7 @@ constexpr float kRowLimit15 = 15.0f;
 
 int32_t widen(int8_t value) { return value; }
 
-// |a - b| of two headings, taken as a signed half-word and then as an unsigned one.
-int32_t heading_gap(uint32_t a, uint32_t b) {
-    const int32_t difference = static_cast<int16_t>(a - b);
-    return static_cast<int32_t>(static_cast<uint32_t>(difference >= 0 ? difference : -difference) & 0xFFFF);
-}
+using math::heading_gap;
 
 }  // namespace
 
@@ -105,7 +102,7 @@ int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared
     uint32_t window = load<uint16_t>(entry + kEntryChaseWindow);
     if (wide_window_flag() && (code == 113 || code == 114)) window += kWideWindow;
     if (load<int8_t>(world() + kWorldFlag15505) == 0 && chase_allowed() == 0 &&
-        heading_gap(half_word(ai + kAiChaseHeading), slot_heading()) > static_cast<int32_t>(window)) {
+        heading_gap(half_word(ai + kAiChaseHeading), slot_heading()) > window) {
         return 0;
     }
 
@@ -115,17 +112,17 @@ int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared
         const uint8_t kind = load<uint8_t>(entry + kEntryKind);
         if (kind == 1) {
             return !(heading_gap(slot_heading(), half_word(ai + kAiHeading240)) >
-                     static_cast<int32_t>(load<uint16_t>(entry + kEntryWindow)));
+                     static_cast<uint32_t>(load<uint16_t>(entry + kEntryWindow)));
         }
         if (kind != 2) return true;
 
-        int32_t kindWindow = load<uint16_t>(entry + kEntryWindow);
+        uint32_t kindWindow = load<uint16_t>(entry + kEntryWindow);
         if (wide_window_flag() && load<int8_t>(world() + kWorldFlag14680) == 1 && code != 68 && code != 69) {
             kindWindow += kWideWindow;
         }
         if (code == 68 || code == 69 || code == 73) {
             // Against the team's heading. (Every gap passes: one below 60 degrees cannot exceed 135.)
-            const int32_t gap = heading_gap(slot_heading(), half_word(team_of(kPlayerTeamSlot) + kTeamHeading));
+            const uint32_t gap = heading_gap(slot_heading(), half_word(team_of(kPlayerTeamSlot) + kTeamHeading));
             if (gap >= kNarrowGap) return true;
             return !(gap > kWideGap);
         }

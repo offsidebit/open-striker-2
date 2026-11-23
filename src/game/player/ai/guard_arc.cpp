@@ -1,7 +1,7 @@
 // The point an AI actor guards for its reference point (+128 x, +136 z): by its constants a goalkeeper's position
 // on an arc in front of his goal. The reference x is first clamped to +-52. A line is drawn from the reference
 // point through the middle between it and a point derived from the near post (x = side * 52.375, z = +-3.785 by
-// the reference's z sign) turned toward the reference; where that line meets the arc (radius from sub_0c0a3120,
+// the reference's z sign) turned toward the reference; where that line meets the arc (radius from ai_scaled_reach_distance,
 // centre offset side * 54.879) is the answer - the root nearer to x = 0 - or the goal-line point when it misses.
 // The result is cached (+172/+176 the reference it was computed for, +180/+184 the point). The context (r14) is the
 // match context. The formula is mirrored operation by operation; its geometric reading is a guess.
@@ -14,24 +14,24 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kArcRadius = 0x0C0A3120;   // ai_scaled_reach_distance(actor, reference x) -> radius (float)
+constexpr uint32_t kArcRadius = 0x0C0A3120;  // ai_scaled_reach_distance(actor, reference x) -> radius (float)
 
-constexpr uint32_t kContextAngle = 0;         // word: the angle function, (dx, dz) -> binary angle
-constexpr uint32_t kContextControls = 76;     // control record per side; float +76 is the side's sign
+constexpr uint32_t kContextAngle = 0;  // word: the angle function, (dx, dz) -> binary angle
+constexpr uint32_t kContextControls = 76;  // control record per side; float +76 is the side's sign
 constexpr uint32_t kControlSign = 76;
 
 constexpr uint32_t kActorPlayer = 0;
-constexpr uint32_t kActorX = 128, kActorZ = 136;               // floats: the reference point
-constexpr uint32_t kActorCachedX = 172, kActorCachedZ = 176;   // floats: reference of the cached result
-constexpr uint32_t kActorPointX = 180, kActorPointZ = 184;     // floats: the cached result
-constexpr uint32_t kPlayerSide = 14;          // s8
+constexpr uint32_t kActorX = 128, kActorZ = 136;  // floats: the reference point
+constexpr uint32_t kActorCachedX = 172, kActorCachedZ = 176;  // floats: reference of the cached result
+constexpr uint32_t kActorPointX = 180, kActorPointZ = 184;  // floats: the cached result
+constexpr uint32_t kPlayerSide = 14;  // s8
 
 constexpr float kClampX = 52.0f;
 constexpr float kCacheTolerance = 0.5f;
 constexpr float kLineX = 52.375f;
-constexpr float kArcCentre = 0x1.B7083p+5f;   // 54.8789978 (0x425B8418)
-constexpr float kPostZ = 0x1.E47AE0p+1f;      // 3.78499985 (0x40723D70)
-constexpr float kMinSquare = 0x1.AD7F28p-24f; // 9.99999941e-08 (0x33D6BF94)
+constexpr float kArcCentre = 0x1.B7083p+5f;  // 54.8789978 (0x425B8418)
+constexpr float kPostZ = 0x1.E47AE0p+1f;  // 3.78499985 (0x40723D70)
+constexpr float kMinSquare = 0x1.AD7F28p-24f;  // 9.99999941e-08 (0x33D6BF94)
 
 float root_or_zero(float square) { return kMinSquare > square ? 0.0f : std::sqrt(square); }
 
@@ -131,26 +131,26 @@ void ai_guard_arc_point(uint32_t actor, uint32_t outX, uint32_t outZ, ContextPoi
 
 namespace {
 
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;   // player_ai_pick_target_point(player)
-constexpr uint32_t kGuardArcPoint = 0x0C0A2ED6;     // ai_guard_arc_point(actor, &x, &z), above
-constexpr uint32_t kChaseHeading = 0x0C0A45D4;      // ai_chase_world_point(actor) -> passed on
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;      // player_set_target_pos(record, mode, heading, x, z)
-constexpr uint32_t kSteerToPoint = 0x0C0A408E;      // ai_steer_to_point(actor, mode, heading, x, z)
-constexpr uint32_t kSteerStep = 0x0C0A0EE4;         // ai_update_follow(actor) -> passed on
+constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
+constexpr uint32_t kGuardArcPoint = 0x0C0A2ED6;  // ai_guard_arc_point(actor, &x, &z), above
+constexpr uint32_t kChaseHeading = 0x0C0A45D4;  // ai_chase_world_point(actor) -> passed on
+constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(record, mode, heading, x, z)
+constexpr uint32_t kSteerToPoint = 0x0C0A408E;  // ai_steer_to_point(actor, mode, heading, x, z)
+constexpr uint32_t kSteerStep = 0x0C0A0EE4;  // ai_update_follow(actor) -> passed on
 
-constexpr uint32_t kContextWorld = 4;               // word: world record, the ball record at +14488
-constexpr uint32_t kContextFocus = 24;              // word: focus record (x +28, z +32)
-constexpr uint32_t kContextPlayers = 196;           // player record per player index
+constexpr uint32_t kContextWorld = 4;  // word: world record, the ball record at +14488
+constexpr uint32_t kContextFocus = 24;  // word: focus record (x +28, z +32)
+constexpr uint32_t kContextPlayers = 196;  // player record per player index
 constexpr uint32_t kWorldBall = 14488;
 constexpr uint32_t kBallX = 8, kBallZ = 16;
 constexpr uint32_t kFocusX = 28, kFocusZ = 32;
-constexpr uint32_t kControlOpponent = 776;          // control: word, a player index
+constexpr uint32_t kControlOpponent = 776;  // control: word, a player index
 
 constexpr uint32_t kActorMovement = 4;
-constexpr uint32_t kActorLatch = 14;                // byte
-constexpr uint32_t kActorChase = 20;                // s8: with a far reference the chase step takes over
-constexpr uint32_t kMoveTimer = 264;                // movement: word, set to 25
-constexpr uint32_t kPlayerOtherSide = 15;           // s8
+constexpr uint32_t kActorLatch = 14;  // byte
+constexpr uint32_t kActorChase = 20;  // s8: with a far reference the chase step takes over
+constexpr uint32_t kMoveTimer = 264;  // movement: word, set to 25
+constexpr uint32_t kPlayerOtherSide = 15;  // s8
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 constexpr uint32_t kPlayerAi = 3328;
 constexpr uint32_t kAiPointX = 576, kAiPointZ = 580;
@@ -175,8 +175,8 @@ uint32_t opponent_of(uint32_t ctx, uint32_t player, uint32_t sideField) {
 //   other: the AI point of the opponent named by the other side's control, or failing that (point beyond the
 //          player's |x| - 1 or |z| > 34) the own side's one, or failing that the first opponent's position (far);
 //          z clamped to +-12.
-// Kinds 0 and 1 set the movement timer to 25. With the chase flag (+20) and a far reference sub_0c0a45d4 takes over.
-// The result is the original's r0: the chase step's or sub_0c0a0ee4's result, or 1 after a direct move.
+// Kinds 0 and 1 set the movement timer to 25. With the chase flag (+20) and a far reference ai_chase_world_point takes over.
+// The result is the original's r0: the chase step's or ai_update_follow's result, or 1 after a direct move.
 int32_t ai_guard_step(uint32_t actor, uint32_t kind, ContextPointer context) {
     const uint32_t ctx = context.address;
     // Six saved registers, a saved float, the return address and 16 bytes of locals: the guarded point (+0, +4), an

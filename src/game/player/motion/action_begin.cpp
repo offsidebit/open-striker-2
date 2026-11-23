@@ -21,17 +21,17 @@ constexpr uint32_t kApplyHit = 0x0C0F263C;         // player_set_step_target(act
 
 // Sets the action flag (+10 = 1), clears the word +76 and the position, copies the team's 16-bit value +100 into
 // +62 and +60, clears the slot flags, marks each of the two teams (+808: 0 for the player's own team, 1 for the
-// other), runs sub_0c0ef36a for this player against each of the 11 players listed in each team (words +4..+44,
-// indices into the context's player array), syncs the position slot and finishes with sub_0c0f518a (a tail jump).
+// other), runs player_set_action_start_points for this player against each of the 11 players listed in each team (words +4..+44,
+// indices into the context's player array), syncs the position slot and finishes with team_update_player_float_pairs (a tail jump).
 // The team byte +8 is re-read for every team, after the per-player calls.
 void reset_and_pair_all(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kActionFlag = 10;        // byte
-    constexpr uint32_t kTeamIndex = 8;          // byte: index into MatchContext::team
-    constexpr uint32_t kWord76 = 76;            // word, cleared
+    constexpr uint32_t kActionFlag = 10;  // byte
+    constexpr uint32_t kTeamIndex = 8;  // byte: index into MatchContext::team
+    constexpr uint32_t kWord76 = 76;  // word, cleared
     constexpr uint32_t kValueA = 62, kValueB = 60;  // 16-bit copies of the team's value +100
-    constexpr uint32_t kTeamValue = 100;        // 16-bit
-    constexpr uint32_t kTeamOtherFlag = 808;    // word: 1 when the team is not the player's
-    constexpr uint32_t kTeamMembers = 4;        // 11 words: player indices
+    constexpr uint32_t kTeamValue = 100;  // 16-bit
+    constexpr uint32_t kTeamOtherFlag = 808;  // word: 1 when the team is not the player's
+    constexpr uint32_t kTeamMembers = 4;  // 11 words: player indices
     constexpr uint32_t kTeamMembersEnd = 48;
     constexpr int32_t kTeams = 2;
     constexpr uint32_t kFrameBytes = 32;  // r8..r13, fr15 and pr
@@ -72,21 +72,21 @@ void reset_and_pair_all(uint32_t player, ContextPointer context) {
 // becomes its main point +464/+468 and, from there, its second point +456/+460. A player of the action's side takes
 // points around the action centre (+28/+32): the team's active slot (+792) at the action angle +60 with radius +92
 // (main point) and 2 (second point); the slots named by +80 / +81 at the angle +62 plus or minus 60 degrees with
-// radius 10 (both points). Everyone else is handed to sub_0c0f263c.
+// radius 10 (both points). Everyone else is handed to player_set_step_target.
 void place_player_for_action(uint32_t action, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kActionSide = 8;             // u8: index into MatchContext::team
+    constexpr uint32_t kActionSide = 8;  // u8: index into MatchContext::team
     constexpr uint32_t kActionCentreX = 28, kActionCentreZ = 32;  // floats
-    constexpr uint32_t kActionAngle = 60, kActionTurn = 62;       // s16 angles
+    constexpr uint32_t kActionAngle = 60, kActionTurn = 62;  // s16 angles
     constexpr uint32_t kActionSlotLeft = 80, kActionSlotRight = 81;  // u8 slots
-    constexpr uint32_t kActionRadius = 92;          // float
-    constexpr uint32_t kPlayerSlot = 12;            // s8
-    constexpr uint32_t kPlayerSide = 14;            // s8
+    constexpr uint32_t kActionRadius = 92;  // float
+    constexpr uint32_t kPlayerSlot = 12;  // s8
+    constexpr uint32_t kPlayerSide = 14;  // s8
     constexpr uint32_t kPlayerOwner = 0xD00;
-    constexpr uint32_t kOwnerIdle = 17;             // s8: 0 = idle
+    constexpr uint32_t kOwnerIdle = 17;  // s8: 0 = idle
     constexpr uint32_t kOwnerMainX = 464, kOwnerMainZ = 468, kOwnerSecondX = 456, kOwnerSecondZ = 460;
     constexpr uint32_t kOwnerStoredX = 524, kOwnerStoredZ = 528;
-    constexpr uint32_t kTeamActiveSlot = 792;       // word
-    constexpr uint32_t kCtxAiRecords = 84;          // inline array of AI record pointers, by side
+    constexpr uint32_t kTeamActiveSlot = 792;  // word
+    constexpr uint32_t kCtxAiRecords = 84;  // inline array of AI record pointers, by side
     constexpr uint16_t kSixtyDegrees = 10922, kMinusSixtyDegrees = 54614;
     constexpr uint32_t kFrameBytes = 28;  // r11..r13, fr15, pr and two local floats
     constexpr uint32_t kLocalX = 0, kLocalZ = 4;

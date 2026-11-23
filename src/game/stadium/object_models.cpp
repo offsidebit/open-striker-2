@@ -22,27 +22,27 @@
 namespace vs2::game::stadium {
 namespace {
 
-constexpr uint32_t kDrawModel = 0x0C1145A6;        // model_draw_index_unit(id)
-constexpr uint32_t kPlaySound = 0x0C11603E;        // snd_play_se_command_2(id)
-constexpr uint32_t kProbePose = 0x0C0DA884;        // player_probe_pose(player, mask, frame)
+constexpr uint32_t kDrawModel = 0x0C1145A6;  // model_draw_index_unit(id)
+constexpr uint32_t kPlaySound = 0x0C11603E;  // snd_play_se_command_2(id)
+constexpr uint32_t kProbePose = 0x0C0DA884;  // player_probe_pose(player, mask, frame)
 
 // The object record.
-constexpr uint32_t kObjectAnimation = 11;          // u8: 1 while the second animation runs
-constexpr uint32_t kObjectFrame = 12;              // u8: animation frame
-constexpr uint32_t kFirstModels = 0x0C16E8A8;      // s16 per frame, first animation (48 frames, looping)
-constexpr uint32_t kSecondModels = 0x0C16EAB8;     // s16 per frame, second animation (66 frames, once)
+constexpr uint32_t kObjectAnimation = 11;  // u8: 1 while the second animation runs
+constexpr uint32_t kObjectFrame = 12;  // u8: animation frame
+constexpr uint32_t kFirstModels = 0x0C16E8A8;  // s16 per frame, first animation (48 frames, looping)
+constexpr uint32_t kSecondModels = 0x0C16EAB8;  // s16 per frame, second animation (66 frames, once)
 constexpr uint32_t kFirstFrameCount = 48;
 constexpr uint8_t kSecondFrameCount = 66;
 constexpr uint32_t kStartSound = 272;
 
-constexpr uint32_t kPauseRecord = 0x0C2D8198;      // s16 at +280: non-zero freezes the animation
+constexpr uint32_t kPauseRecord = 0x0C2D8198;  // s16 at +280: non-zero freezes the animation
 constexpr uint32_t kPauseWord = 280;
-constexpr uint32_t kFirstAnimationOn = 0x0C2E45E2; // u8: the first animation advances only when set
-constexpr uint32_t kAttachMode = 0x0C2E6760;       // u8: 1 or 2 draws the object on the player's pose matrix
+constexpr uint32_t kFirstAnimationOn = 0x0C2E45E2;  // u8: the first animation advances only when set
+constexpr uint32_t kAttachMode = 0x0C2E6760;  // u8: 1 or 2 draws the object on the player's pose matrix
 
 // Context and records reached from it.
 constexpr uint32_t kCtxWorld = 4, kCtxState = 8, kCtxClock = 52, kCtxPlayers = 196, kCtxProbeOutput = 296;
-constexpr uint32_t kWorldCounter = 4;              // s32: running match counter
+constexpr uint32_t kWorldCounter = 4;  // s32: running match counter
 constexpr uint32_t kWorldStartTime = 14744;  // s32: counter value at which the object's second animation starts
 constexpr uint32_t kWorldHeading = 15484;  // s16 binary angle
 constexpr uint32_t kStateSelectedPlayer = 176;  // s32: index into the context's player table

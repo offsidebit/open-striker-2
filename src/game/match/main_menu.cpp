@@ -25,6 +25,7 @@
 #include "match_record.h"
 #include "pad.h"
 #include "sh4ctx.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::match {
 namespace {
@@ -32,7 +33,6 @@ namespace {
 constexpr uint32_t kCursor = 0x0C2DB4A0;            // s8: the selected entry
 constexpr uint32_t kSelectedSprites = 0x0C19302C;   // two s16 sprites per entry
 constexpr uint32_t kPlainSprites = 0x0C193018;      // two s16 sprites per entry
-constexpr uint32_t kLayoutTable = 0x0C1A2A98;       // 6 bytes per sprite: +4 width in grid columns
 constexpr uint32_t kLayoutEntrySize = 6;
 constexpr uint32_t kLayoutIndexMask = 0xBFFF;       // the sprite number without its 0x4000 flag
 constexpr uint32_t kNoSprite = 0xFFFF;
@@ -51,7 +51,7 @@ constexpr float kMenuDepth = 0x1.0385c4p-9f;        // 0.00198
 constexpr float kBackdropDepth = 0x1.04d55p-9f;     // 0.00199
 
 uint32_t layout_width(uint32_t sprite) {
-    return load<uint8_t>(kLayoutTable + kLayoutEntrySize * (sprite & kLayoutIndexMask) + 4);
+    return load<uint8_t>(kSpriteLayouts + kLayoutEntrySize * (sprite & kLayoutIndexMask) + 4);
 }
 
 // x of a run `columns` wide centred on the grid (halved towards zero, as the
@@ -158,7 +158,7 @@ constexpr uint32_t kButton2Free = 0x0C115842;       // input_button_2_free(pad)
 constexpr uint32_t kButton4Free = 0x0C1157E0;       // input_button_4_free(pad)
 constexpr uint32_t kAssetLoad = 0x0C122F6C;         // asset_load(asset, buffer)
 constexpr uint32_t kClearLayerFlag = 0x0C122C3C;    // sprite_layer_clear_flag0_all(layer)
-constexpr uint32_t kCopyPortBlock = 0x0C110D84;     // sub_0c110d84(port): copies the port's saved bytes
+constexpr uint32_t kCopyPortBlock = 0x0C110D84;     // 0C110D84(port): copies the port's saved bytes
 constexpr uint32_t kReleaseGroup = 0x0C0EC45C;      // asset_group_release_all(group)
 constexpr uint32_t kDrawMainMenu = 0x0C0A79D8;      // menu_main_draw()
 
@@ -342,7 +342,7 @@ void main_menu_select_step(ContextPointer context) {
     }
 }
 
-// The two panels drawn over the menu by its sub-screens (sub_0c0a7110, sub_0c0a74d0): both use the menu's second
+// The two panels drawn over the menu by its sub-screens (0C0A7110, 0C0A74D0): both use the menu's second
 // cursor byte, a bordered panel of sprites 17857 (centre) and 17863 (edges) at opacity 0.95, and the main menu's
 // pulse for the selected entry, scaled by 0.85.
 namespace {

@@ -28,7 +28,7 @@ float unsigned_to_float(uint32_t value) {
     return result;
 }
 
-// pose[i] += offset[i] * weight over the two runs of pose floats (sub_0c0aa516).
+// pose[i] += offset[i] * weight over the two runs of pose floats (0C0AA516).
 void add_weighted_offsets(uint32_t player, float weight) {
     uint32_t pose = player + kPoseFloats;
     uint32_t offset = player + kSavedOffsets;

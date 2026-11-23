@@ -104,11 +104,6 @@ constexpr uint32_t kTriangleVertices = 3;
 // blocks; flat shading inside a clipper call).
 constexpr uint32_t kClipFlag = 1;
 
-uint32_t bits_of(float value) {
-    uint32_t bits;
-    std::memcpy(&bits, &value, sizeof bits);
-    return bits;
-}
 float float_from(uint32_t bits) {
     float value;
     std::memcpy(&value, &bits, sizeof value);
@@ -311,7 +306,7 @@ private:
         cursor_ += kSharedVertexBytes;
         if (word & kInlineVertex) cursor_ += kInlineVertexBytes - kSharedVertexBytes;
     }
-    bool behind_near_plane(float depth) const { return clipWord_ > bits_of(depth); }
+    bool behind_near_plane(float depth) const { return clipWord_ > float_bits(depth); }
     void clip_strip();
     void clip_triangles();
 
@@ -336,7 +331,7 @@ void ModelDrawer::set_up(uint32_t model, uint32_t parameters, float fade) {
     const float scale = load<float>(kModelScale);
     const float inverseScale = 1.0f / scale;
     store<float>(frame_.word(0), fade);
-    store<uint32_t>(frame_.word(4), bits_of(scale) & ~kSignBit);
+    store<uint32_t>(frame_.word(4), float_bits(scale) & ~kSignBit);
     store<float>(kModelScale, 1.0f);
     store<uint32_t>(frame_.word(8), load<uint32_t>(kEdgeMarginX));
     store<uint32_t>(frame_.word(16), load<uint32_t>(kViewportWidth));
@@ -712,7 +707,7 @@ LitVertex ModelDrawer::light_vertex() {
     const VertexData vertex(record.data);
     const Vec4 t = vector_unit::transform({vertex.x, vertex.y, vertex.z, 1.0f});
     const float diffuse = vector_unit::dot(light_, {vertex.n1, vertex.n2, vertex.n0, 0.0f});
-    LitVertex lit{bits_of(t.w), t.y, t.z, 1.0f / t.x, light_.w, 0.0f, record.data + 24, false};
+    LitVertex lit{float_bits(t.w), t.y, t.z, 1.0f / t.x, light_.w, 0.0f, record.data + 24, false};
     if (diffuse > 0.0f) {
         lit.intensity = lit.intensity + diffuse;
         if (colourSource_ != 0) {

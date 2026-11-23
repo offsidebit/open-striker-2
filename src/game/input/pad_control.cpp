@@ -34,7 +34,7 @@ constexpr int32_t kActive = 1;
 constexpr int16_t kFirstPlayPhase = 1, kLastPlayPhase = 9;
 
 constexpr uint32_t kDeviceStateByte = 0x0C345FA7;  // nonzero: the disc device reports a state change
-constexpr uint32_t kTriggerCheck = 0x0C120454;     // sub_0c120454() -> nonzero to drop the trigger bit
+constexpr uint32_t kTriggerCheck = 0x0C120454;     // 0C120454() -> nonzero to drop the trigger bit
 constexpr uint32_t kTriggerLatch = 0x0C349F18;     // byte set to 1 when the check says so
 
 // Port records (pad_port_get): device word +0, buttons +12 (bit 3 = Start).
@@ -53,7 +53,7 @@ constexpr uint32_t kSaveUpdateRecord = 0x0C1117F2;  // save_update_record(port)
 constexpr uint32_t kPanelInput = 0x0C11368C;   // hud_setting_panel_input(port) -> nonzero while it stays up
 constexpr uint32_t kPanelDraw = 0x0C1137E4;    // hud_setting_panel_draw()
 constexpr uint32_t kOverlayUpdate = 0x0C11397E;  // hud_overlay_update()
-constexpr uint32_t kNoDeviceStep = 0x0C114058;   // sub_0c114058(): the step while a port has no device
+constexpr uint32_t kNoDeviceStep = 0x0C114058;   // 0C114058(): the step while a port has no device
 constexpr uint32_t kPanelFrame = 0x0C1133CC;   // hud_draw_setting_panel_frame()
 
 // Pad masks that close the panel (pressed) unless one of the held masks is down.

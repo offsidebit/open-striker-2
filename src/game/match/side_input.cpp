@@ -16,7 +16,7 @@ constexpr uint32_t kSidePressed = 0x0C25B768;        // u32 per side: 1 when its
 constexpr uint32_t kSideCount = 2;
 constexpr uint32_t kPressSoundA = 282, kPressSoundB = 283;
 
-// Kick-off confirmation (sub_0c09a794).
+// Kick-off confirmation (match_check_kickoff_press).
 constexpr uint32_t kReturnStub = 0x0C09A954;          // util_return_stub()
 constexpr uint32_t kConfirmSide = 0x0C09A71C;         // (side): confirmation sounds and HUD for a side
 constexpr uint32_t kSetNameChar = 0x0C107966;         // hud_set_name_char(entry, side)

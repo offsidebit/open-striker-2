@@ -1,8 +1,8 @@
-// Role assignment for two players of a side: the side's marked player (team word +776) and the partner sub_0c10415c
+// Role assignment for two players of a side: the side's marked player (team word +776) and the partner player_choose_partner
 // picks for it. Both are evaluated against the match state's owner (+80, presumably the ball holder; called the holder
 // below) into their AI bytes +122/+123,
 // the better one of the pair is chosen, and event-queue entries give each its state before the side's formation pass
-// (sub_0c103704) runs and the pair is stored for the caller.
+// (team_send_window_runners) runs and the pair is stored for the caller.
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
@@ -12,38 +12,38 @@ namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kPartnerIndex = 0x0C10415C;   // player_choose_partner(player) -> player index
-constexpr uint32_t kEvaluateA = 0x0C0E3968;      // player_pair_check_polar_and_intersection(player, holder) -> byte
-constexpr uint32_t kEvaluateB = 0x0C0E3D12;      // player_pair_check_lerp_and_intersection(player, holder) -> byte
+constexpr uint32_t kPartnerIndex = 0x0C10415C;  // player_choose_partner(player) -> player index
+constexpr uint32_t kEvaluateA = 0x0C0E3968;  // player_pair_check_polar_and_intersection(player, holder) -> byte
+constexpr uint32_t kEvaluateB = 0x0C0E3D12;  // player_pair_check_lerp_and_intersection(player, holder) -> byte
 constexpr uint32_t kPickPreferred = 0x0C0E40D4;  // player_pick_preferred(side, holder side) -> side
-constexpr uint32_t kTurnDeltaAbs = 0x0C0E38D8;   // player_turn_delta_abs(player) -> 1 when turned
-constexpr uint32_t kPickPairBest = 0x0C0E41D4;   // player_pick_pair_best(side, side) -> side
-constexpr uint32_t kQueuePush = 0x0C10297A;      // player_event_queue_push(side, state)
-constexpr uint32_t kQueuePushEx = 0x0C102A20;    // player_event_queue_push_ex(side, state, extra)
-constexpr uint32_t kQueueState = 0x0C1040BA;     // player_queue_state_event(side, mode)
+constexpr uint32_t kTurnDeltaAbs = 0x0C0E38D8;  // player_turn_delta_abs(player) -> 1 when turned
+constexpr uint32_t kPickPairBest = 0x0C0E41D4;  // player_pick_pair_best(side, side) -> side
+constexpr uint32_t kQueuePush = 0x0C10297A;  // player_event_queue_push(side, state)
+constexpr uint32_t kQueuePushEx = 0x0C102A20;  // player_event_queue_push_ex(side, state, extra)
+constexpr uint32_t kQueueState = 0x0C1040BA;  // player_queue_state_event(side, mode)
 constexpr uint32_t kPlanFormation = 0x0C103704;  // team_send_window_runners(output, side)
-constexpr uint32_t kStorePair = 0x0C10413A;      // player_store_pair(output, first, second)
+constexpr uint32_t kStorePair = 0x0C10413A;  // player_store_pair(output, first, second)
 
 // Saved r8..r13, fr15 and pr, plus 48 bytes of locals.
 constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 4 + 48;
-constexpr uint32_t kLocalFirstSlot = 0;   // word: address of the pair's first entry
+constexpr uint32_t kLocalFirstSlot = 0;  // word: address of the pair's first entry
 constexpr uint32_t kLocalSecondSlot = 4;  // word: address of its second entry
-constexpr uint32_t kLocalWorldFlag = 8;   // word
-constexpr uint32_t kLocalCursor = 12;     // word: address of the current eligibility word
-constexpr uint32_t kLocalSide = 16;       // byte
-constexpr uint32_t kLocalOutput = 20;     // word
-constexpr uint32_t kLocalEligible = 24;   // two words: 1 when the member may take the ball
-constexpr uint32_t kLocalAi = 32;         // two words: the members' AI records
-constexpr uint32_t kLocalPair = 40;       // two words: the members (player records)
+constexpr uint32_t kLocalWorldFlag = 8;  // word
+constexpr uint32_t kLocalCursor = 12;  // word: address of the current eligibility word
+constexpr uint32_t kLocalSide = 16;  // byte
+constexpr uint32_t kLocalOutput = 20;  // word
+constexpr uint32_t kLocalEligible = 24;  // two words: 1 when the member may take the ball
+constexpr uint32_t kLocalAi = 32;  // two words: the members' AI records
+constexpr uint32_t kLocalPair = 40;  // two words: the members (player records)
 
 constexpr uint32_t kCtxPlayers = 196;
 constexpr uint32_t kStateMode = 4, kStateHolder = 80, kStateSide = 192;  // words of the match state
 constexpr uint32_t kWorldFlag = 14680;  // s8
-constexpr uint32_t kTeamMarked = 776;   // word: player index
+constexpr uint32_t kTeamMarked = 776;  // word: player index
 constexpr uint32_t kPlayerAi = 3328;
-constexpr uint32_t kPlayerSide = 12;    // s8
+constexpr uint32_t kPlayerSide = 12;  // s8
 constexpr uint32_t kAiEvaluationA = 122, kAiEvaluationB = 123;  // bytes
-constexpr uint32_t kAiReach = 248;      // float
+constexpr uint32_t kAiReach = 248;  // float
 constexpr uint32_t kHolderReach = 252;  // float in the holder's AI record
 
 // State bytes handed to player_event_queue_push(_ex), which sets them on the player; their meaning is not established.
@@ -171,22 +171,22 @@ void team_assign_pair_roles(uint32_t output, uint32_t side, ContextPointer conte
 // is evaluated too and, when free and preferred over the holder, gets the state event. The pair is stored last.
 void team_assign_pair_roles_lane(uint32_t output, uint32_t side, ContextPointer context) {
     constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player): fills the AI's +0x240
-    constexpr uint32_t kWindowRunners = 0x0C103704;    // team_send_window_runners(output, side) -> 1 when sent
-    constexpr uint32_t kNearestInLane = 0x0C0E1936;    // player_nearest_in_lane(side, 1, x0, z0, x1, z1, 0, margin)
+    constexpr uint32_t kWindowRunners = 0x0C103704;  // team_send_window_runners(output, side) -> 1 when sent
+    constexpr uint32_t kNearestInLane = 0x0C0E1936;  // player_nearest_in_lane(side, 1, x0, z0, x1, z1, 0, margin)
     constexpr uint32_t kFrameBytes = 96;  // r8-r13, fr13-fr15, pr and 56 bytes of locals
     // Word 0 holds the team, then the clearing cursor into the eligibility words, the pair's address, the world
     // reference and the lane runner's AI record; word 4 is the setting cursor.
     constexpr uint32_t kLocalScratch = 0, kLocalCursorSet = 4;
     constexpr uint32_t kLocalWorldFlag = 8, kLocalSide = 12, kLocalHolderSide = 16, kLocalOutput = 20;
     constexpr uint32_t kLocalEligible = 32, kLocalAi = 40, kLocalPair = 48;  // two words each
-    constexpr uint32_t kCtxBall = 20;                      // pointer: the ball record
-    constexpr uint32_t kBallKind = 125;                    // u8
-    constexpr uint32_t kBallAimX = 88, kBallAimZ = 92;     // floats
+    constexpr uint32_t kCtxBall = 20;  // pointer: the ball record
+    constexpr uint32_t kBallKind = 125;  // u8
+    constexpr uint32_t kBallAimX = 88, kBallAimZ = 92;  // floats
     constexpr uint32_t kStateCode = 4, kStateAttackMode = 216;  // words of the match state
-    constexpr uint32_t kWorldReference = 14488;            // pointer: record with x +8, z +16
+    constexpr uint32_t kWorldReference = 14488;  // pointer: record with x +8, z +16
     constexpr uint32_t kReferenceX = 8, kReferenceZ = 16;
     constexpr uint32_t kAiTargetX = 576, kAiTargetZ = 580;  // floats
-    constexpr uint32_t kAiBusy = 120;                       // s8
+    constexpr uint32_t kAiBusy = 120;  // s8
     constexpr float kMarginDivisor = 5.0f, kMinimumMargin = 2.0f;
     constexpr int32_t kNone = -2;
 

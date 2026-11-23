@@ -20,7 +20,7 @@ namespace {
 constexpr uint32_t kPairMidpoint3 = 0x0C07BCC0;          // ai_pair_midpoint3(player, part, &x, &y, &z (stack))
 constexpr uint32_t kPrepareContacts = 0x0C07B0AA;        // ai_pair_prepare_heading_distances(pair)
 constexpr uint32_t kScanTeamRows = 0x0C07B71E;           // ai_pair_scan_team_rows(pair)
-constexpr uint32_t kSeparationStep = 0x0C07AB38;         // the separation proper (sub_0c07ab38(pair))
+constexpr uint32_t kSeparationStep = 0x0C07AB38;         // the separation proper (0C07AB38(pair))
 
 // Body tables: five groups, and the parts 0..16.
 constexpr uint32_t kGroupRadius = 0x0C1928B0;    // float[5]; group 0's radius is also the pair's near distance

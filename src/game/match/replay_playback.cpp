@@ -310,11 +310,11 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
 }
 
 // replay_goals_step: one frame of the goal replays after a match. Plays a frame (replay_playback_step); when that
-// playback has ended, counts the goal record index 0C29E15A on and answers what sub_0c0d0706 answers for the new
+// playback has ended, counts the goal record index 0C29E15A on and answers what 0C0D0706 answers for the new
 // index (it looks for the next record to play); otherwise answers 0.
 int32_t replay_goals_step(ContextPointer context) {
     constexpr uint32_t kPlaybackStep = 0x0C0D0380;      // replay_playback_step() -> non-zero once ended
-    constexpr uint32_t kNextRecord = 0x0C0D0706;        // sub_0c0d0706(index)
+    constexpr uint32_t kNextRecord = 0x0C0D0706;        // 0C0D0706(index)
     constexpr uint32_t kRecordIndex = 0x0C29E15A;       // u8 index of the goal record being replayed
     GuestFrame frame(4);    // saved pr
     if (call_game<uint32_t>(kPlaybackStep, context) == 0) return 0;
@@ -328,9 +328,9 @@ int32_t replay_goals_step(ContextPointer context) {
 // 7 and up (the scoring side is the bit field at +10 of each 120-byte goal record; the record count is the byte at
 // 0C29E159) into 0C29E15C, then walks the replay index 0C29E15B down from the last record to 7: without a match
 // mode it stops at the side's last goal; with one it counts the side's goals once more on the way down. Then the
-// replays start from record 7 (sub_0c0d0706, a tail call). MACL is saved and restored around the products.
+// replays start from record 7 (0C0D0706, a tail call). MACL is saved and restored around the products.
 void prepare_goal_replays(ContextPointer context) {
-    constexpr uint32_t kStartReplays = 0x0C0D0706;      // sub_0c0d0706(index)
+    constexpr uint32_t kStartReplays = 0x0C0D0706;      // 0C0D0706(index)
     constexpr uint32_t kGoalRecords = 0x0C29E1A0, kGoalRecordSize = 120;
     constexpr uint32_t kScoringSideField = 10, kScoringSideBits = 1026;
     constexpr uint32_t kRecordCount = 0x0C29E159;       // u8

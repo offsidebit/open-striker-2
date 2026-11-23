@@ -12,6 +12,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "math/heading.h"
 
 namespace vs2::game::player {
 namespace {
@@ -258,9 +259,7 @@ struct Step {
 
     // Heading gap between the AI record's heading and the player's, as an unsigned 16-bit magnitude.
     uint32_t heading_gap() const {
-        const int32_t gap = static_cast<int16_t>(static_cast<uint32_t>(load<int16_t>(ai + kAiHeading)) -
-                                                 load<uint32_t>(player + kPlayerHeading));
-        return static_cast<uint32_t>(gap >= 0 ? gap : -gap) & 0xFFFF;
+        return math::heading_gap(load<int16_t>(ai + kAiHeading), load<uint32_t>(player + kPlayerHeading));
     }
 
     // Steps the controller's pad level: the side either has a pad or is played by the machine.

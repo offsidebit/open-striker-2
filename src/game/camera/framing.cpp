@@ -1,6 +1,6 @@
 // The camera's per-frame situation flags and its three framing values.
 //
-// camera_update_framing runs once a frame (from sub_0c08d21e). It sets six flag bytes
+// camera_update_framing runs once a frame (from match_players_frame_update). It sets six flag bytes
 // at 0C285C28.. from the match phase, the demonstration counter and two
 // tracked x positions, then counts the players whose flags word has bit
 // 0x2000 set, smooths that count over four frames and picks the three floats

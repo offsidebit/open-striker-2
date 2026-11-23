@@ -1,4 +1,4 @@
-// A distance an AI record uses when it clamps positions (its caller is sub_0c0a2ed6): a base of 4.758 plus up to
+// A distance an AI record uses when it clamps positions (its caller is ai_guard_arc_point): a base of 4.758 plus up to
 // 16.43 more, scaled from a team float times the caller's value. The meaning of the inputs is not established; they
 // are named by offset where needed. The context (r14) is the match context.
 #include "abi.h"

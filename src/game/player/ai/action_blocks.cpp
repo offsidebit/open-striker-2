@@ -1,4 +1,4 @@
-// Choice of the parameter blocks for an AI action (called by the per-player AI step sub_0c05ac48). The blocks are
+// Choice of the parameter blocks for an AI action (called by the per-player AI step ai_select_and_run_action). The blocks are
 // constant records in the game's data (0C12B7A8...0C12BA84); which game situation each one describes has not been
 // established, so they are named by the case that selects them.
 #include "abi.h"
@@ -19,17 +19,17 @@ constexpr uint32_t kBlockKind2 = 0x0C12B9A0;
 constexpr uint32_t kBlockKind3 = 0x0C12B9DC, kBlockKind3Second = 0x0C12BA84;
 
 // Player and AI record fields.
-constexpr uint32_t kPlayerAi = 3328;    // word: the AI record
-constexpr uint32_t kPlayerSide = 12;    // s8
+constexpr uint32_t kPlayerAi = 3328;  // word: the AI record
+constexpr uint32_t kPlayerSide = 12;  // s8
 constexpr uint32_t kAiStoredCode = 24;  // byte: receives the code argument when no block applies
 
 // Match context.
-constexpr uint32_t kContextWorld = 4;         // word: world record
-constexpr uint32_t kContextMatch = 8;         // word: match record
-constexpr uint32_t kContextBall = 20;         // word: record whose byte +125 is a ball state
-constexpr uint32_t kWorldKind7Gate = 14680;   // s8: zero always allows the kind-7 block
-constexpr uint32_t kMatchSide = 204;          // word compared with the player's side
-constexpr uint32_t kBallState = 125;          // u8: 0..3 allow the kind-7 block
+constexpr uint32_t kContextWorld = 4;  // word: world record
+constexpr uint32_t kContextMatch = 8;  // word: match record
+constexpr uint32_t kContextBall = 20;  // word: record whose byte +125 is a ball state
+constexpr uint32_t kWorldKind7Gate = 14680;  // s8: zero always allows the kind-7 block
+constexpr uint32_t kMatchSide = 204;  // word compared with the player's side
+constexpr uint32_t kBallState = 125;  // u8: 0..3 allow the kind-7 block
 
 }  // namespace
 

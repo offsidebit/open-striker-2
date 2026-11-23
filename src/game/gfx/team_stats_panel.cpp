@@ -18,6 +18,7 @@
 #include "hud/records.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
+#include "gfx/sprite_layout.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -28,7 +29,6 @@ constexpr uint32_t kPlaceTextSprite = 0x0C0EB5E0;    // hud_place_text_sprite(x,
 constexpr uint32_t kDrawCappedCount = 0x0C0EBE7A;    // hud_draw_capped_count(x, y, value, b): two digits
 constexpr uint32_t kDrawShortValue = 0x0C0EBEE4;     // hud_draw_short_value(x, y, value, b): three digits
 
-constexpr uint32_t kLayout = 0x0C1A2A98;             // 6 bytes per sprite frame: +4 width, +5 height
 constexpr uint32_t kLayoutBytes = 6;
 constexpr uint32_t kFrameNumberMask = 0xFFFFBFFF;    // a sprite id without its 0x4000 bit is its layout index
 constexpr uint32_t kTextSprites = 0x0C19959C;        // u32 sprite id per text code
@@ -64,7 +64,7 @@ constexpr int32_t kModeNoList = 20, kModeNoListA = 27, kModeNoListB = 14;
 constexpr uint32_t kFrameBytes = 96;                 // six saved registers, pr and 68 bytes of locals
 
 hud::LayoutEntry layout(uint32_t frame) {
-    return hud::LayoutEntry(kLayout + kLayoutBytes * (frame & kFrameNumberMask));
+    return hud::LayoutEntry(kSpriteLayouts + kLayoutBytes * (frame & kFrameNumberMask));
 }
 int32_t width(uint32_t frame) { return static_cast<int32_t>(layout(frame).width()); }
 int32_t height(uint32_t frame) { return static_cast<int32_t>(layout(frame).height()); }
