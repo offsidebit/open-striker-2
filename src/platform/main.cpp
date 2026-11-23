@@ -16,7 +16,7 @@
 #include <vector>
 #include "dc.h"
 #include "frontend.h"
-#include "gl.h"
+#include "renderer.h"
 
 namespace vs2gl {
 #define VS2_DEF(T, N) T N = nullptr;
@@ -40,15 +40,6 @@ using namespace vs2gl;
 namespace vs2 {
 bool boot_from_disc(const std::string& discPath, uint32_t* entry);
 uint64_t interp_run(uint64_t maxInstr);
-void renderer_init();
-GLuint renderer_fbo();
-void renderer_read_pixels(std::vector<uint8_t>& rgb, int& w, int& h);
-extern int g_renderW, g_renderH, g_msaa;
-extern bool g_widescreen;
-extern float g_wideVisW;
-extern bool g_aniso;
-extern uint64_t g_renderedFrames;
-extern uint32_t g_lastDrawnTris;
 extern std::string g_vmuPath;
 extern int g_language;
 void vmu_flush();
@@ -110,7 +101,7 @@ void frontend_vblank() {
         dh = wh;
         dw = (int)((int64_t)wh * g_renderW / g_renderH);
     }
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, renderer_fbo());
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, render::framebuffer());
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     glViewport(0, 0, ww, wh);
     glClearColor(0, 0, 0, 1);
@@ -127,12 +118,12 @@ void frontend_vblank() {
     if (g_shotFrames.count(g_frames)) {
         std::vector<uint8_t> px;
         int w, h;
-        renderer_read_pixels(px, w, h);
+        render::read_pixels(px, w, h);
         char name[512];
         std::snprintf(name, sizeof name, "%s/frame_%06llu.png", g_shotDir.c_str(), (unsigned long long)g_frames);
         write_png(name, px, w, h);
-        std::fprintf(stderr, "[shot] %s (renders=%llu tris=%u)\n", name, (unsigned long long)g_renderedFrames,
-                     g_lastDrawnTris);
+        std::fprintf(stderr, "[shot] %s (renders=%llu tris=%u)\n", name, (unsigned long long)render::g_drawnFrames,
+                     render::g_lastTriangles);
     }
     bench_frame();
     if (g_quitAtFrame && g_frames >= g_quitAtFrame) g_quit = true;
@@ -158,8 +149,8 @@ void frontend_vblank() {
     }
     frametimes_frame(swapStart);
     if ((g_frames % 300) == 0)
-        LOGI("[frame %llu] renders=%llu tris=%u", (unsigned long long)g_frames, (unsigned long long)g_renderedFrames,
-             g_lastDrawnTris);
+        LOGI("[frame %llu] renders=%llu tris=%u", (unsigned long long)g_frames, (unsigned long long)render::g_drawnFrames,
+             render::g_lastTriangles);
 }
 }  // namespace vs2
 
@@ -270,7 +261,7 @@ int main(int argc, char** argv) {
         LOGI("display %d Hz: %s", hz, g_vsyncPacing ? "vsync, one frame per refresh" : "timer-paced 60 Hz");
     }
     if (!vs2gl::load(SDL_GL_GetProcAddress)) return 1;
-    renderer_init();
+    render::init();
     // The emulated frame must finish within one display refresh; ask the
     // desktop for a higher scheduling priority (rtkit on Linux, no root
     // needed) so other processes don't push a frame past the vsync.

@@ -1,16 +1,19 @@
-// TA display list -> GPU triangles: polygon/sprite/modifier-volume parameters
-// of the PowerVR2 tile accelerator decoded into vertices and draw batches.
+// TA display list -> native frame: the polygon, sprite and modifier-volume parameters of the PowerVR2 tile
+// accelerator decoded into render::Frame vertices, draws and shadow volumes. This is the one place that reads
+// the hardware's polygon words (ISP/TSP/TCW) and turns them into native materials.
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <vector>
 
 #include "dc.h"
-#include "display_list.h"
+#include "ta_decoder.h"
 #include "registers.h"
 #include "ta.h"
 
 namespace vs2 {
+
+using render::Vertex;
 
 // ---------------------------------------------------------------------------
 // GPU vertex + draw batches
@@ -19,16 +22,15 @@ namespace vs2 {
 // a fixed depth (1/w ~ 500). A triangle belongs to it only if all three
 // vertices share that depth; 3D geometry near the camera can reach large 1/w
 // too, but never with equal depth on all corners of a ground/wall triangle.
-static inline bool is_overlay_tri(const GVert& a, const GVert& b, const GVert& c) {
+static inline bool is_overlay_tri(const Vertex& a, const Vertex& b, const Vertex& c) {
     if (a.z < 256.0f || b.z < 256.0f || c.z < 256.0f) return false;
     if (std::fabs(a.z - 500.0f) < 0.5f) return false;   // vertices the game clipped at its near plane
     const float tol = a.z * 1e-4f;
     return std::fabs(a.z - b.z) <= tol && std::fabs(a.z - c.z) <= tol;
 }
 
-std::vector<GVert> g_verts;
-std::vector<Batch> g_batches;
-std::vector<GVert> g_modTris;      // opaque modifier-volume triangles
+// The frame being decoded.
+static render::Frame* g_frame = nullptr;
 
 // ---------------------------------------------------------------------------
 // colour helpers
@@ -44,7 +46,43 @@ struct PolyState {
     float face[4] = {1, 1, 1, 1}, faceOffs[4] = {0, 0, 0, 0};   // ARGB order as given
     int vtype = 0;
     int list = 0;
+    bool drawn = false;   // the list is one the renderer draws (opaque, punch-through, translucent)
+    render::Pass pass = render::Pass::Opaque;
+    render::Material material;
 };
+
+render::Material material_from_pvr(uint32_t isp, uint32_t tsp, uint32_t tcw, bool shadowReceiver) {
+    using namespace render;
+    Material m;
+    m.depthCompare = static_cast<Compare>((isp >> 29) & 7);
+    m.depthWrite = ((isp >> 26) & 1) == 0;
+    m.shadowReceiver = shadowReceiver;
+    m.source = static_cast<BlendFactor>((tsp >> 29) & 7);
+    m.destination = static_cast<BlendFactor>((tsp >> 26) & 7);
+    m.useVertexAlpha = (tsp >> 20) & 1;
+    m.fog = static_cast<Fog>((tsp >> 22) & 3);
+    m.offsetColour = (isp >> 24) & 1;
+    m.textured = (isp >> 25) & 1;
+    if (m.textured) {
+        m.shading = static_cast<TextureShading>((tsp >> 6) & 3);
+        m.ignoreTextureAlpha = (tsp >> 19) & 1;
+        m.filtered = ((tsp >> 13) & 3) != 0;
+        const uint32_t clamp = (tsp >> 15) & 3, flip = (tsp >> 17) & 3;   // bit 1: U, bit 0: V
+        m.wrapU = (clamp & 2) ? Wrap::Clamp : (flip & 2) ? Wrap::Mirror : Wrap::Repeat;
+        m.wrapV = (clamp & 1) ? Wrap::Clamp : (flip & 1) ? Wrap::Mirror : Wrap::Repeat;
+        m.texture = {tcw, static_cast<uint8_t>(tsp & 0x3F)};
+    }
+    return m;
+}
+
+// Fills in the native side of a polygon header (after its ISP word has the object-control bits mirrored in).
+static void set_material(PolyState& ps) {
+    ps.drawn = ps.list == 0 || ps.list == 2 || ps.list == 4;
+    ps.pass = ps.list == 2   ? render::Pass::Translucent
+              : ps.list == 4 ? render::Pass::PunchThrough
+                             : render::Pass::Opaque;
+    ps.material = material_from_pvr(ps.isp, ps.tsp, ps.tcw, (ps.pcw & 0x80) != 0);
+}
 
 static int vertex_type(uint32_t pcw, int list) {
     if (list == 1 || list == 3) return 17;          // modifier volume
@@ -78,7 +116,7 @@ static inline float uv16f(uint16_t h) {
     return f;
 }
 
-static void decode_vertex(const PolyState& ps, const uint8_t* p, GVert& v) {
+static void decode_vertex(const PolyState& ps, const uint8_t* p, Vertex& v) {
     v.x = f32(p, 1);
     v.y = f32(p, 2);
     v.z = f32(p, 3);
@@ -89,7 +127,7 @@ static void decode_vertex(const PolyState& ps, const uint8_t* p, GVert& v) {
         uint8_t o[4] = {f2b(ps.faceOffs[1] * oi), f2b(ps.faceOffs[2] * oi), f2b(ps.faceOffs[3] * oi),
                         f2b(ps.faceOffs[0])};
         std::memcpy(v.base, b, 4);
-        std::memcpy(v.offs, o, 4);
+        std::memcpy(v.offset, o, 4);
     };
     switch (ps.vtype) {
         case 0:
@@ -97,7 +135,7 @@ static void decode_vertex(const PolyState& ps, const uint8_t* p, GVert& v) {
         case 1: {
             uint8_t b[4] = {f2b(f32(p, 5)), f2b(f32(p, 6)), f2b(f32(p, 7)), f2b(f32(p, 4))};
             std::memcpy(v.base, b, 4);
-            std::memset(v.offs, 0, 4);
+            std::memset(v.offset, 0, 4);
             return;
         }
         case 2:
@@ -131,7 +169,7 @@ static void decode_vertex(const PolyState& ps, const uint8_t* p, GVert& v) {
             uint8_t b[4] = {f2b(f32(p, 9)), f2b(f32(p, 10)), f2b(f32(p, 11)), f2b(f32(p, 8))};
             uint8_t o[4] = {f2b(f32(p, 13)), f2b(f32(p, 14)), f2b(f32(p, 15)), f2b(f32(p, 12))};
             std::memcpy(v.base, b, 4);
-            std::memcpy(v.offs, o, 4);
+            std::memcpy(v.offset, o, 4);
             return;
         }
         case 7:
@@ -150,10 +188,10 @@ static void decode_vertex(const PolyState& ps, const uint8_t* p, GVert& v) {
         }
     }
     unpack_argb(base, v.base);
-    unpack_argb(offs, v.offs);
+    unpack_argb(offs, v.offset);
 }
 
-static bool cull_tri(uint32_t isp, const GVert& a, const GVert& b, const GVert& c, bool flip) {
+static bool cull_tri(uint32_t isp, const Vertex& a, const Vertex& b, const Vertex& c, bool flip) {
     const int mode = (isp >> 27) & 3;
     if (mode < 2) return false;
     float det = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
@@ -161,25 +199,28 @@ static bool cull_tri(uint32_t isp, const GVert& a, const GVert& b, const GVert& 
     return mode == 2 ? det < 0 : det > 0;
 }
 
-static void emit_strip(const PolyState& ps, std::vector<GVert>& strip) {
+static void emit_strip(const PolyState& ps, std::vector<Vertex>& strip) {
     if (strip.size() < 3) {
         strip.clear();
         return;
     }
-    if (g_batches.empty() || g_batches.back().isp != ps.isp || g_batches.back().tsp != ps.tsp ||
-        g_batches.back().tcw != ps.tcw || g_batches.back().list != ps.list ||
-        g_batches.back().shadow != ((ps.pcw & 0x80) != 0))
-        g_batches.push_back({ps.isp, ps.tsp, ps.tcw, ps.list, (uint32_t)g_verts.size(), 0, (ps.pcw & 0x80) != 0});
-    Batch& b = g_batches.back();
+    if (!ps.drawn) {
+        strip.clear();
+        return;
+    }
+    std::vector<render::Draw>& draws = g_frame->draws;
+    if (draws.empty() || draws.back().pass != ps.pass || draws.back().material != ps.material)
+        draws.push_back({ps.material, ps.pass, (uint32_t)g_frame->vertices.size(), 0});
+    render::Draw& b = draws.back();
     const bool gouraud = ps.isp & (1u << 23);
     for (size_t i = 2; i < strip.size(); ++i) {
-        GVert t[3] = {strip[i - 2], strip[i - 1], strip[i]};
+        Vertex t[3] = {strip[i - 2], strip[i - 1], strip[i]};
         const bool odd = i & 1;
         if (cull_tri(ps.isp, t[0], t[1], t[2], odd)) continue;
         if (!gouraud) {   // flat: colour of the last vertex
             for (int k = 0; k < 2; ++k) {
                 std::memcpy(t[k].base, t[2].base, 4);
-                std::memcpy(t[k].offs, t[2].offs, 4);
+                std::memcpy(t[k].offset, t[2].offset, 4);
             }
         }
         // --widescreen: 2D layers arrive in 4:3 screen coordinates and are
@@ -193,8 +234,8 @@ static void emit_strip(const PolyState& ps, std::vector<GVert>& strip) {
                         yx = std::max(t[0].y, std::max(t[1].y, t[2].y));
             if (mn <= 0.5f && mx >= 639.5f && yn <= 0.5f && yx >= 479.5f) ov = 1.0f;
         }
-        t[0].overlay2d = t[1].overlay2d = t[2].overlay2d = ov;
-        g_verts.insert(g_verts.end(), t, t + 3);
+        t[0].fullScreen2d = t[1].fullScreen2d = t[2].fullScreen2d = ov;
+        g_frame->vertices.insert(g_frame->vertices.end(), t, t + 3);
         b.count += 3;
     }
     strip.clear();
@@ -204,7 +245,7 @@ static void emit_strip(const PolyState& ps, std::vector<GVert>& strip) {
 // overfill the 4:3 view and scrolled with the camera. Extend such a sprite to
 // the edges of the wide view, carrying the texture mapping along, so the extra
 // width shows more of the (repeating) panorama instead of the clear colour.
-static void widen_backdrop_sprite(const PolyState& ps, GVert q[4]) {
+static void widen_backdrop_sprite(const PolyState& ps, Vertex q[4]) {
     if ((ps.tsp >> 16) & 1) return;                                   // U clamped: nothing more to show
     float mnx = q[0].x, mxx = q[0].x, mny = q[0].y, mxy = q[0].y;
     for (int i = 1; i < 4; ++i) {
@@ -220,14 +261,14 @@ static void widen_backdrop_sprite(const PolyState& ps, GVert q[4]) {
     const float e1x = q[1].x - q[0].x, e1y = q[1].y - q[0].y, e2x = q[2].x - q[0].x, e2y = q[2].y - q[0].y;
     const float det = e1x * e2y - e2x * e1y;
     if (std::fabs(det) < 1e-6f) return;
-    auto remap = [&](GVert& v, float nx) {
+    auto remap = [&](Vertex& v, float nx) {
         const float dx = nx - q[0].x, dy = v.y - q[0].y;
         const float a = (dx * e2y - e2x * dy) / det, b = (e1x * dy - dx * e1y) / det;
         v.u = q[0].u + a * (q[1].u - q[0].u) + b * (q[2].u - q[0].u);
         v.v = q[0].v + a * (q[1].v - q[0].v) + b * (q[2].v - q[0].v);
         v.x = nx;
     };
-    GVert r[4] = {q[0], q[1], q[2], q[3]};
+    Vertex r[4] = {q[0], q[1], q[2], q[3]};
     for (int i = 0; i < 4; ++i) {
         if (q[i].x == mnx && mnx > x0)
             remap(r[i], x0);
@@ -238,7 +279,7 @@ static void widen_backdrop_sprite(const PolyState& ps, GVert q[4]) {
 }
 
 static void emit_sprite(const PolyState& ps, const uint8_t* p, uint32_t baseCol, uint32_t offsCol) {
-    GVert q[4];
+    Vertex q[4];
     const float ax = f32(p, 1), ay = f32(p, 2), az = f32(p, 3), bx = f32(p, 4), by = f32(p, 5), bz = f32(p, 6);
     const float cx = f32(p, 7), cy = f32(p, 8), cz = f32(p, 9), dx = f32(p, 10), dy = f32(p, 11);
     const uint32_t auv = u32(p, 13), buv = u32(p, 14), cuv = u32(p, 15);
@@ -249,57 +290,21 @@ static void emit_sprite(const PolyState& ps, const uint8_t* p, uint32_t baseCol,
     q[3] = {dx, dy, az + cz - bz, q[0].u + q[2].u - q[1].u, q[0].v + q[2].v - q[1].v, {}, {}};
     for (auto& v : q) {
         unpack_argb(baseCol, v.base);
-        unpack_argb(offsCol, v.offs);
+        unpack_argb(offsCol, v.offset);
     }
     if (g_widescreen) widen_backdrop_sprite(ps, q);
-    std::vector<GVert> s = {q[0], q[1], q[3], q[2]};
+    std::vector<Vertex> s = {q[0], q[1], q[3], q[2]};
     PolyState st = ps;
     st.isp |= 1u << 23;
     emit_strip(st, s);
 }
 
-// PVR auto-sort: translucent triangles are composited back to front by depth.
-void sort_translucent() {
-    struct Tri {
-        float key;
-        uint32_t v;
-        uint32_t batch;
-    };
-    std::vector<Tri> tris;
-    std::vector<Batch> keep;
-    for (uint32_t bi = 0; bi < g_batches.size(); ++bi) {
-        const Batch& b = g_batches[bi];
-        if (b.list != 2) {
-            keep.push_back(b);
-            continue;
-        }
-        for (uint32_t t = 0; t < b.count; t += 3) {
-            const GVert* v = &g_verts[b.first + t];
-            tris.push_back({std::max(v[0].z, std::max(v[1].z, v[2].z)), b.first + t, bi});
-        }
-    }
-    if (tris.empty()) return;
-    std::stable_sort(tris.begin(), tris.end(), [](const Tri& a, const Tri& b) { return a.key < b.key; });
-    const std::vector<Batch> old = g_batches;
-    g_batches = keep;
-    for (const Tri& t : tris) {
-        const Batch& ob = old[t.batch];
-        if (g_batches.empty() || g_batches.back().list != 2 || g_batches.back().isp != ob.isp ||
-            g_batches.back().tsp != ob.tsp || g_batches.back().tcw != ob.tcw)
-            g_batches.push_back({ob.isp, ob.tsp, ob.tcw, 2, (uint32_t)g_verts.size(), 0});
-        GVert tri[3] = {g_verts[t.v], g_verts[t.v + 1], g_verts[t.v + 2]};
-        g_verts.insert(g_verts.end(), tri, tri + 3);
-        g_batches.back().count += 3;
-    }
-}
-
-void parse_ta(const std::vector<uint8_t>& d) {
-    g_verts.clear();
-    g_batches.clear();
-    g_modTris.clear();
+void decode_ta(const std::vector<uint8_t>& d, render::Frame& frame) {
+    g_frame = &frame;
+    frame.clear();
     PolyState ps;
     int list = -1;
-    std::vector<GVert> strip;
+    std::vector<Vertex> strip;
     uint32_t spriteBase = 0xFFFFFFFF, spriteOffs = 0;
     bool isSprite = false;
     for (size_t o = 0; o + 32 <= d.size();) {
@@ -327,6 +332,7 @@ void parse_ta(const std::vector<uint8_t>& d) {
                 // Mirror the obj-control bits into the ISP word (the TA does this).
                 ps.isp = (ps.isp & 0xFC1FFFFF) | ((pcw & 8) ? 1u << 25 : 0) | ((pcw & 4) ? 1u << 24 : 0) |
                          ((pcw & 2) ? 1u << 23 : 0) | ((pcw & 1) ? 1u << 22 : 0);
+                set_material(ps);
                 if (isSprite) {
                     spriteBase = u32(p, 4);
                     spriteOffs = u32(p, 5);
@@ -366,7 +372,7 @@ void parse_ta(const std::vector<uint8_t>& d) {
                 }
                 if (mod) {                                           // modifier volume triangle
                     if (list == 1) {
-                        GVert t[3] = {};
+                        Vertex t[3] = {};
                         t[0].x = f32(p, 1);
                         t[0].y = f32(p, 2);
                         t[0].z = f32(p, 3);
@@ -376,7 +382,7 @@ void parse_ta(const std::vector<uint8_t>& d) {
                         t[2].x = f32(p, 7);
                         t[2].y = f32(p + 32, 0);
                         t[2].z = f32(p + 32, 1);
-                        g_modTris.insert(g_modTris.end(), t, t + 3);
+                        frame.shadowVolumes.insert(frame.shadowVolumes.end(), t, t + 3);
                     }
                     o += 64;
                     break;
@@ -386,7 +392,7 @@ void parse_ta(const std::vector<uint8_t>& d) {
                     o += 64;
                     break;
                 }
-                GVert v;
+                Vertex v;
                 decode_vertex(ps, p, v);
                 strip.push_back(v);
                 if (pcw & (1u << 28)) emit_strip(ps, strip);
@@ -397,6 +403,7 @@ void parse_ta(const std::vector<uint8_t>& d) {
         }
     }
     emit_strip(ps, strip);
+    g_frame = nullptr;
 }
 
 }  // namespace vs2

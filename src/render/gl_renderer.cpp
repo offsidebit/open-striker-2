@@ -1,25 +1,26 @@
-// PVR2 renderer: draws the frame's display list (display_list.h) with
-// OpenGL 3.3 - shaders, framebuffers, sampler objects, the batch loop.
-#include <chrono>
+// The native renderer: draws a render::Frame with OpenGL 3.3 - shaders, framebuffers, sampler objects and the
+// draw loop. It knows the frame only through frame.h: materials, vertices, shadow volumes and frame settings.
 #include <algorithm>
-#include <string>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
-#include "dc.h"
-#include "registers.h"
-#include "gl.h"
-#include "ta.h"
-#include "display_list.h"
-#include "texture_cache.h"
+
+#include "renderer.h"
 
 using namespace vs2gl;
 
 namespace vs2 {
+extern int g_logLevel;   // 0 quiet, 1 info
 
 // Enhancements over the original hardware (configurable from the frontend).
 int g_msaa = 4;            // multisample anti-aliasing (the PVR2 had none)
 bool g_aniso = true;       // mipmaps + anisotropic filtering on filtered textures
+int g_renderW = 640 * 2, g_renderH = 480 * 2;   // overridden by --scale
+}  // namespace vs2
+
+namespace vs2::render {
 
 // ---------------------------------------------------------------------------
 // GL objects
@@ -31,8 +32,6 @@ static GLint u_xoff, u_2dfix;
 static GLint u_fogTab, u_fogMode, u_fogDensity, u_fogColRam, u_fogColVert;
 static GLuint g_fogTex = 0;
 static GLint u_tex, u_texEnable, u_shad, u_useAlpha, u_ignTexA, u_offset, u_alphaTest, u_alphaRef, u_scale;
-int g_renderW = 640 * 2, g_renderH = 480 * 2;   // overridden by --scale
-
 static const char* kVS = R"(#version 330 core
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec2 aUV;
@@ -117,7 +116,7 @@ static GLuint compile(GLenum type, const char* src) {
 }
 
 static void init_samplers();
-void renderer_init() {
+void init() {
     g_prog = glCreateProgram();
     glAttachShader(g_prog, compile(GL_VERTEX_SHADER, kVS));
     glAttachShader(g_prog, compile(GL_FRAGMENT_SHADER, kFS));
@@ -150,11 +149,11 @@ void renderer_init() {
     glBindVertexArray(g_vao);
     glGenBuffers(1, &g_vbo);
     glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(GVert), (void*)0);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(GVert), (void*)12);
-    glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(GVert), (void*)20);
-    glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(GVert), (void*)24);
-    glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, sizeof(GVert), (void*)28);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)12);
+    glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex), (void*)20);
+    glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex), (void*)24);
+    glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)28);
     for (int i = 0; i < 5; ++i) glEnableVertexAttribArray(i);
     glGenFramebuffers(1, &g_fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, g_fbo);
@@ -186,29 +185,33 @@ void renderer_init() {
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             std::fprintf(stderr, "MSAA FBO incomplete, disabled\n");
             g_msFbo = 0;
-        } else
-            LOGI("renderer: %dx%d, %dx MSAA on %s", g_renderW, g_renderH, samples,
-                 (const char*)glGetString(GL_RENDERER));
+        } else if (g_logLevel >= 1)
+            std::fprintf(stderr, "renderer: %dx%d, %dx MSAA on %s\n", g_renderW, g_renderH, samples,
+                         (const char*)glGetString(GL_RENDERER));
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     init_samplers();
 }
 
-GLuint renderer_fbo() { return g_fbo; }
+GLuint framebuffer() { return g_fbo; }
 
-static const GLenum kDepthFunc[8] = {GL_NEVER,   GL_LESS,     GL_EQUAL,  GL_LEQUAL,
-                                     GL_GREATER, GL_NOTEQUAL, GL_GEQUAL, GL_ALWAYS};
-static GLenum blend_factor(int instr, bool src) {
-    switch (instr) {
-        case 0: return GL_ZERO;
-        case 1: return GL_ONE;
-        case 2: return src ? GL_DST_COLOR : GL_SRC_COLOR;
-        case 3: return src ? GL_ONE_MINUS_DST_COLOR : GL_ONE_MINUS_SRC_COLOR;
-        case 4: return GL_SRC_ALPHA;
-        case 5: return GL_ONE_MINUS_SRC_ALPHA;
-        case 6: return GL_DST_ALPHA;
-        default: return GL_ONE_MINUS_DST_ALPHA;
+static GLenum gl_compare(Compare c) {
+    static const GLenum kCompare[8] = {GL_NEVER,   GL_LESS,     GL_EQUAL,  GL_LEQUAL,
+                                       GL_GREATER, GL_NOTEQUAL, GL_GEQUAL, GL_ALWAYS};
+    return kCompare[static_cast<int>(c)];
+}
+static GLenum gl_blend(BlendFactor f, bool source) {
+    switch (f) {
+        case BlendFactor::Zero: return GL_ZERO;
+        case BlendFactor::One: return GL_ONE;
+        case BlendFactor::OtherColour: return source ? GL_DST_COLOR : GL_SRC_COLOR;
+        case BlendFactor::OneMinusOtherColour: return source ? GL_ONE_MINUS_DST_COLOR : GL_ONE_MINUS_SRC_COLOR;
+        case BlendFactor::SourceAlpha: return GL_SRC_ALPHA;
+        case BlendFactor::OneMinusSourceAlpha: return GL_ONE_MINUS_SRC_ALPHA;
+        case BlendFactor::DestinationAlpha: return GL_DST_ALPHA;
+        case BlendFactor::OneMinusDestinationAlpha: return GL_ONE_MINUS_DST_ALPHA;
     }
+    return GL_ONE;
 }
 
 // Texture sampling state as sampler objects: [filtered][wrap S][wrap T],
@@ -307,43 +310,14 @@ struct GlState {
     }
 };
 
-uint64_t g_renderedFrames = 0;
-uint32_t g_lastDrawnTris = 0;
+uint64_t g_drawnFrames = 0;
+uint32_t g_lastTriangles = 0;
 
-uint64_t g_renderUs = 0;   // diagnostics: host time spent converting + drawing frames
-void pvr_start_render() {
-    const auto rs0 = std::chrono::steady_clock::now();
-    struct RenderTimer {
-        std::chrono::steady_clock::time_point t;
-        ~RenderTimer() {
-            g_renderUs +=
-                std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t).count();
-        }
-    } renderTimer{rs0};
-    const uint32_t paramBase = pvr_reg(reg::kPvrParamBase);
-    TaContext* ctx = ta_find_context(paramBase);
-    if (!ctx) return;
-    parse_ta(ctx->data);
-    if (!(pvr_reg(reg::kPvrIspFeedConfig) & 1)) sort_translucent();   // ISP_FEED_CFG presort bit clear -> auto-sort
+namespace {
 
-    glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo());
-    glViewport(0, 0, g_renderW, g_renderH);
-    // Background: use the colour of the background plane's first vertex.
-    {
-        const uint32_t tag = pvr_reg(reg::kPvrIspBackground);
-        const uint32_t addr = (paramBase & 0xF00000) + ((tag >> 3) & 0x1FFFFF) * 4;
-        const int skip = (tag >> 24) & 7;
-        uint32_t isp;
-        std::memcpy(&isp, g_vram + vram32_to_64(addr), 4);
-        const bool tex = isp & (1u << 25), uv16 = isp & (1u << 22);
-        uint32_t colAddr = addr + 12 + 12 + (tex ? (uv16 ? 4 : 8) : 0);
-        uint32_t col;
-        std::memcpy(&col, g_vram + vram32_to_64(colAddr), 4);
-        (void)skip;
-        uint8_t c[4];
-        unpack_argb(col, c);
-        glClearColor(c[0] / 255.f, c[1] / 255.f, c[2] / 255.f, 1.f);
-    }
+// The per-frame uniforms and fog table.
+void apply_setup(const FrameSetup& setup) {
+    glClearColor(setup.clearColour[0] / 255.f, setup.clearColour[1] / 255.f, setup.clearColour[2] / 255.f, 1.f);
     glClearDepth(0.0);
     glDepthMask(GL_TRUE);
     glClearStencil(0);
@@ -351,126 +325,130 @@ void pvr_start_render() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     glUseProgram(g_prog);
     glUniform1i(u_tex, 0);
-    {   // fog unit state
-        uint8_t tab[128 * 4];
-        for (int i = 0; i < 128; ++i) {
-            const uint32_t e = pvr_reg(reg::kPvrFogTable + i * 4);
-            tab[i * 4] = (e >> 8) & 0xFF;
-            tab[i * 4 + 1] = e & 0xFF;
-            tab[i * 4 + 2] = 0;
-            tab[i * 4 + 3] = 255;
-        }
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, g_fogTex);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 128, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, tab);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glActiveTexture(GL_TEXTURE0);
-        glUniform1i(u_fogTab, 1);
-        const uint32_t dens = pvr_reg(reg::kPvrFogDensity);
-        glUniform1f(u_fogDensity, (float)(((dens >> 8) & 0xFF) / 128.0 * std::ldexp(1.0, (int8_t)(dens & 0xFF))));
-        const uint32_t cr = pvr_reg(reg::kPvrFogColorRam), cv = pvr_reg(reg::kPvrFogColorVertex);
-        glUniform3f(u_fogColRam, ((cr >> 16) & 0xFF) / 255.f, ((cr >> 8) & 0xFF) / 255.f, (cr & 0xFF) / 255.f);
-        glUniform3f(u_fogColVert, ((cv >> 16) & 0xFF) / 255.f, ((cv >> 8) & 0xFF) / 255.f, (cv & 0xFF) / 255.f);
+    uint8_t table[128 * 4];
+    for (int i = 0; i < 128; ++i) {
+        table[i * 4] = setup.fogTable[i][0];
+        table[i * 4 + 1] = setup.fogTable[i][1];
+        table[i * 4 + 2] = 0;
+        table[i * 4 + 3] = 255;
     }
-    // Widescreen: the visible window extends past the game's 640-wide screen on
-    // both sides (geometry the game submits beyond x=0..640 becomes visible).
-    const float visW = 480.0f * (float)g_renderW / (float)g_renderH;
-    glUniform2f(u_scale, 2.0f / visW, 2.0f / 480.0f);
-    glUniform1f(u_xoff, (visW - 640.0f) * 0.5f);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, g_fogTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 128, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, table);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glActiveTexture(GL_TEXTURE0);
+    glUniform1i(u_fogTab, 1);
+    glUniform1f(u_fogDensity, setup.fogDensity);
+    glUniform3f(u_fogColRam, setup.fogColourTable[0], setup.fogColourTable[1], setup.fogColourTable[2]);
+    glUniform3f(u_fogColVert, setup.fogColourVertex[0], setup.fogColourVertex[1], setup.fogColourVertex[2]);
+    // Widescreen: the visible window extends past the game's 640-wide screen on both sides (geometry beyond
+    // x = 0..640 becomes visible).
+    const float visibleWidth = 480.0f * (float)g_renderW / (float)g_renderH;
+    glUniform2f(u_scale, 2.0f / visibleWidth, 2.0f / 480.0f);
+    glUniform1f(u_xoff, (visibleWidth - 640.0f) * 0.5f);
     if (g_widescreen)
         glUniform2f(u_2dfix, -(g_wideVisW - 640.0f) * 0.5f, 640.0f / g_wideVisW);
     else
         glUniform2f(u_2dfix, 0.0f, 1.0f);
+}
+
+// Shadow volumes: toggle stencil bit 0 where a volume face lies in front of the scene, then darken the shadow
+// receivers (stencil bit 1) that ended up inside a volume.
+void draw_shadows(GLint volumesFirst, GLsizei volumeVertices, GLint quadFirst) {
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    glDepthMask(GL_FALSE);
+    glDepthFunc(GL_GREATER);
+    glDisable(GL_BLEND);
+    glUniform1i(u_texEnable, 0);
+    glUniform1i(u_alphaTest, 0);
+    glStencilMask(0x01);
+    glStencilFunc(GL_ALWAYS, 0, 0xFF);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_INVERT);
+    glDrawArrays(GL_TRIANGLES, volumesFirst, volumeVertices);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDisable(GL_DEPTH_TEST);
+    glStencilMask(0);
+    glStencilFunc(GL_EQUAL, 3, 0x03);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ZERO, GL_SRC_COLOR);
+    glUniform1i(u_useAlpha, 1);
+    glUniform1i(u_offset, 0);
+    glUniform1i(u_fogMode, 2);
+    glDrawArrays(GL_TRIANGLES, quadFirst, 6);
+    glEnable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+}
+
+// GL sampler wrap index: 0 clamp, 1 mirrored repeat, 2 repeat.
+int sampler_wrap(Wrap w) { return w == Wrap::Clamp ? 0 : w == Wrap::Mirror ? 1 : 2; }
+
+}  // namespace
+
+void draw_frame(Frame& frame) {
+    glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo());
+    glViewport(0, 0, g_renderW, g_renderH);
+    apply_setup(frame.setup);
     glBindVertexArray(g_vao);
-    glBindBuffer(GL_ARRAY_BUFFER, g_vbo);   // filled once below, after the extra geometry is appended
+    glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
     glEnable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
-    const float alphaRef = (pvr_reg(reg::kPvrPunchThroughRef) & 0xFF) / 255.0f;
-    // Draw order: opaque, punch-through, translucent (submission order within each).
-    const int order[3] = {0, 4, 2};
-    uint32_t tris = 0;
-    // append modifier-volume triangles and a full-screen quad to the vertex buffer
-    const uint32_t modFirst = (uint32_t)g_verts.size();
-    g_verts.insert(g_verts.end(), g_modTris.begin(), g_modTris.end());
-    const uint32_t quadFirst = (uint32_t)g_verts.size();
+
+    // One vertex buffer for the frame: the draws' vertices, then the shadow volumes, then a full-screen quad in
+    // the shadow shade (removed again before returning).
+    const size_t ownVertices = frame.vertices.size();
+    const uint32_t volumesFirst = (uint32_t)frame.vertices.size();
+    frame.vertices.insert(frame.vertices.end(), frame.shadowVolumes.begin(), frame.shadowVolumes.end());
+    const uint32_t quadFirst = (uint32_t)frame.vertices.size();
     {
-        GVert q[6] = {};
-        const float xy[6][2] = {{-1000, -1000}, {2000, -1000}, {-1000, 2000},
-                                {2000, -1000},  {2000, 2000},  {-1000, 2000}};
+        Vertex quad[6] = {};
+        const float corners[6][2] = {{-1000, -1000}, {2000, -1000}, {-1000, 2000},
+                                     {2000, -1000},  {2000, 2000},  {-1000, 2000}};
         for (int i = 0; i < 6; ++i) {
-            q[i].x = xy[i][0];
-            q[i].y = xy[i][1];
-            q[i].z = 1.0f;
+            quad[i].x = corners[i][0];
+            quad[i].y = corners[i][1];
+            quad[i].z = 1.0f;
+            quad[i].base[0] = quad[i].base[1] = quad[i].base[2] = frame.setup.shadowShade;
+            quad[i].base[3] = 255;
         }
-        const uint32_t sc = pvr_reg(reg::kPvrShadowScale);
-        const uint8_t shade = (sc & 0x100) ? (uint8_t)(sc & 0xFF) : 128;
-        for (auto& v : q) {
-            v.base[0] = v.base[1] = v.base[2] = shade;
-            v.base[3] = 255;
-        }
-        g_verts.insert(g_verts.end(), q, q + 6);
+        frame.vertices.insert(frame.vertices.end(), quad, quad + 6);
     }
-    glBufferData(GL_ARRAY_BUFFER, g_verts.size() * sizeof(GVert), g_verts.data(), GL_STREAM_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, frame.vertices.size() * sizeof(Vertex), frame.vertices.data(), GL_STREAM_DRAW);
     glEnable(GL_STENCIL_TEST);
-    for (int li : order) {
-        if (li == 2 && !g_modTris.empty()) {
-            // 1) volumes toggle stencil bit 0 where a face lies in front of the scene
-            glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-            glDepthMask(GL_FALSE);
-            glDepthFunc(GL_GREATER);
-            glDisable(GL_BLEND);
-            glUniform1i(u_texEnable, 0);
-            glUniform1i(u_alphaTest, 0);
-            glStencilMask(0x01);
-            glStencilFunc(GL_ALWAYS, 0, 0xFF);
-            glStencilOp(GL_KEEP, GL_KEEP, GL_INVERT);
-            glDrawArrays(GL_TRIANGLES, (GLint)modFirst, (GLsizei)g_modTris.size());
-            // 2) darken shadow receivers inside a volume (stencil == 3)
-            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-            glDisable(GL_DEPTH_TEST);
-            glStencilMask(0);
-            glStencilFunc(GL_EQUAL, 3, 0x03);
-            glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_ZERO, GL_SRC_COLOR);
-            glUniform1i(u_useAlpha, 1);
-            glUniform1i(u_offset, 0);
-            glUniform1i(u_fogMode, 2);
-            glDrawArrays(GL_TRIANGLES, (GLint)quadFirst, 6);
-            glEnable(GL_DEPTH_TEST);
-            glDisable(GL_BLEND);
-        }
-        GlState st;   // starts "unknown": the first batch sets everything
-        for (const Batch& b : g_batches) {
-            if (b.list != li || b.count == 0) continue;
-            const bool tex = b.isp & (1u << 25);
-            // GL state is only touched when it differs from the previous batch.
-            st.depthFunc(kDepthFunc[(b.isp >> 29) & 7]);
-            // Translucent polygons are sorted by the PVR, not depth-buffered against each other.
-            st.depthMask((li == 2 || (b.isp & (1u << 26))) ? GL_FALSE : GL_TRUE);
-            st.stencil(li != 2 ? (b.shadow ? 2 : 1) : 0);   // opaque/punch-through: stencil bit 1 = shadow receiver
-            if (li == 2)
-                st.blend(blend_factor((b.tsp >> 29) & 7, true), blend_factor((b.tsp >> 26) & 7, false));
+
+    uint32_t triangles = 0;
+    for (const Pass pass : {Pass::Opaque, Pass::PunchThrough, Pass::Translucent}) {
+        if (pass == Pass::Translucent && !frame.shadowVolumes.empty())
+            draw_shadows((GLint)volumesFirst, (GLsizei)frame.shadowVolumes.size(), (GLint)quadFirst);
+        const bool translucent = pass == Pass::Translucent;
+        GlState st;   // starts "unknown": the first draw sets everything
+        for (const Draw& draw : frame.draws) {
+            if (draw.pass != pass || draw.count == 0) continue;
+            const Material& m = draw.material;
+            // GL state is only touched when it differs from the previous draw.
+            st.depthFunc(gl_compare(m.depthCompare));
+            // The translucent pass is sorted, not depth-buffered against itself.
+            st.depthMask((translucent || !m.depthWrite) ? GL_FALSE : GL_TRUE);
+            st.stencil(translucent ? 0 : (m.shadowReceiver ? 2 : 1));   // stencil bit 1 = shadow receiver
+            if (translucent)
+                st.blend(gl_blend(m.source, true), gl_blend(m.destination, false));
             else
                 st.noBlend();
-            st.uniform(0, u_texEnable, tex ? 1 : 0);
-            st.uniform(1, u_shad, (b.tsp >> 6) & 3);
-            st.uniform(2, u_useAlpha, (b.tsp >> 20) & 1);
-            st.uniform(3, u_ignTexA, (b.tsp >> 19) & 1);
-            st.uniform(4, u_offset, (b.isp >> 24) & 1);
-            st.uniform(5, u_alphaTest, li == 4 ? 1 : 0);
-            st.uniform(6, u_fogMode, (int)((b.tsp >> 22) & 3));
-            st.alphaRef(alphaRef);
-            if (tex) {
-                st.texture(get_texture(b.tcw, b.tsp));
-                const int filt = ((b.tsp >> 13) & 3) != 0;
-                const int clamp = (b.tsp >> 15) & 3, flip = (b.tsp >> 17) & 3;
-                const int ws = (clamp & 2) ? 0 : (flip & 2) ? 1 : 2, wt = (clamp & 1) ? 0 : (flip & 1) ? 1 : 2;
-                st.sampler(g_samplers[filt][ws][wt]);
+            st.uniform(0, u_texEnable, m.textured ? 1 : 0);
+            st.uniform(1, u_shad, static_cast<int>(m.shading));
+            st.uniform(2, u_useAlpha, m.useVertexAlpha ? 1 : 0);
+            st.uniform(3, u_ignTexA, m.ignoreTextureAlpha ? 1 : 0);
+            st.uniform(4, u_offset, m.offsetColour ? 1 : 0);
+            st.uniform(5, u_alphaTest, pass == Pass::PunchThrough ? 1 : 0);
+            st.uniform(6, u_fogMode, static_cast<int>(m.fog));
+            st.alphaRef(frame.setup.alphaReference);
+            if (m.textured) {
+                st.texture(texture_for(m.texture));
+                st.sampler(g_samplers[m.filtered ? 1 : 0][sampler_wrap(m.wrapU)][sampler_wrap(m.wrapV)]);
             }
-            glDrawArrays(GL_TRIANGLES, (GLint)b.first, (GLsizei)b.count);
-            tris += b.count / 3;
+            glDrawArrays(GL_TRIANGLES, (GLint)draw.first, (GLsizei)draw.count);
+            triangles += draw.count / 3;
         }
     }
     glBindSampler(0, 0);
@@ -483,11 +461,12 @@ void pvr_start_render() {
         glBlitFramebuffer(0, 0, g_renderW, g_renderH, 0, 0, g_renderW, g_renderH, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    g_lastDrawnTris = tris;
-    ++g_renderedFrames;
+    frame.vertices.resize(ownVertices);
+    g_lastTriangles = triangles;
+    ++g_drawnFrames;
 }
 
-void renderer_read_pixels(std::vector<uint8_t>& rgb, int& w, int& h) {
+void read_pixels(std::vector<uint8_t>& rgb, int& w, int& h) {
     w = g_renderW;
     h = g_renderH;
     rgb.resize((size_t)w * h * 3);
@@ -497,4 +476,4 @@ void renderer_read_pixels(std::vector<uint8_t>& rgb, int& w, int& h) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-}  // namespace vs2
+}  // namespace vs2::render

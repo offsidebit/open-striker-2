@@ -10,6 +10,7 @@
 #include "dc.h"
 #include "registers.h"
 #include "ta.h"
+#include "renderer.h"
 #include "texture_cache.h"
 
 using namespace vs2gl;
@@ -282,3 +283,6 @@ GLuint get_texture(uint32_t tcw, uint32_t tsp) {
 }
 
 }  // namespace vs2
+
+// The renderer's texture lookup: a material's texture is the cached decode of texture memory.
+GLuint vs2::render::texture_for(const TextureKey& key) { return get_texture(key.control, key.sizeBits); }

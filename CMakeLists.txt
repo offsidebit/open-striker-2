@@ -42,8 +42,8 @@ vs2_hw_library(vs2hw ON)
 vs2_hw_library(vs2hw_interp OFF)
 
 set(PLATFORM_SOURCES src/platform/main.cpp src/platform/input.cpp src/platform/diagnostics.cpp
-                     src/platform/display_list.cpp src/platform/texture_cache.cpp src/platform/gl_renderer.cpp
-                     src/platform/png.cpp)
+                     src/platform/ta_decoder.cpp src/platform/pvr_render.cpp src/platform/texture_cache.cpp
+                     src/platform/png.cpp src/render/frame.cpp src/render/gl_renderer.cpp)
 
 # ---------------------------------------------------------------------------
 # The game: statically recompiled SH-4 code, the native port layer and the
@@ -58,7 +58,7 @@ if(RC_SOURCES)
     ${GAME_SOURCES}
     ${RC_SOURCES})
   target_compile_definitions(vs2 PRIVATE VS2_RECOMP)
-  target_include_directories(vs2 PRIVATE src/platform src/game ${GEN}/recomp ${SDL2_INCLUDE_DIRS})
+  target_include_directories(vs2 PRIVATE src/platform src/render src/game ${GEN}/recomp ${SDL2_INCLUDE_DIRS})
   target_link_libraries(vs2 PRIVATE vs2hw ${SDL2_LIBRARIES} GL z)
   set_source_files_properties(${RC_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-fno-strict-aliasing;-w")
   # Game code - generated and rewritten - must round every float operation
@@ -75,7 +75,7 @@ add_executable(vs2_headless src/devtools/main_headless.cpp)
 target_link_libraries(vs2_headless PRIVATE vs2hw_interp)
 
 add_executable(vs2_interp ${PLATFORM_SOURCES})
-target_include_directories(vs2_interp PRIVATE src/platform ${SDL2_INCLUDE_DIRS})
+target_include_directories(vs2_interp PRIVATE src/platform src/render ${SDL2_INCLUDE_DIRS})
 target_link_libraries(vs2_interp PRIVATE vs2hw_interp ${SDL2_LIBRARIES} GL z)
 
 # Asset inspection tool (validates the extraction and the asset database).
