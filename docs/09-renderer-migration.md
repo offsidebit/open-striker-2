@@ -1,0 +1,204 @@
+# Migration to a native game: starting with the renderer
+
+## 0. The goal
+
+Today the game is *recompiled but still runs on a console*: the recompiled and
+hand-rewritten SH-4 code executes against an emulated memory map, writes
+PowerVR registers, builds tile-accelerator parameter blocks, pushes them
+through store queues, and is driven by an interrupt clock that charges 64
+cycles per hardware access.
+
+The destination is the opposite: **the game expresses its own concepts** —
+models, materials, voices, buttons, files — and the Dreamcast disappears from
+the path, remaining at most as a shim for the code that has not been rewritten
+yet.
+
+The renderer is the first seam because it is already abstracted
+(`render::Frame`) and because it is the largest remaining concentration of
+console-shaped code.
+
+| | today | destination |
+|---|---|---|
+| geometry | TA parameter blocks, 15 vertex formats | strips of `render::Vertex` |
+| materials | ISP/TSP/TCW bit words | `render::Material` |
+| frame setup | PVR registers read at START_RENDER | native frame state |
+| timing | 64 cycles per hardware access, interrupts | frame clock |
+| audio | AICA/ARM7 emulation | native mixer fed by the game's voices |
+| input, files | Maple bus, GD-ROM GFS | SDL, `stdio` |
+
+## 1. Where the renderer stands
+
+```
+game code (2,562 native rewrites + recompiled remainder)
+  │  builds 32/64-byte TA blocks in guest memory, writes PVR registers,
+  │  pushes lists with store queues / DMA
+  ▼
+hw/ta.cpp (99 lines)            FIFO block tracking, list-end interrupts
+  ▼
+platform/ta_decoder.cpp (350)   PCW → 15 vertex formats; ISP/TSP/TCW → Material
+  ▼
+platform/pvr_render.cpp (78)    PVR registers → FrameSetup
+  ▼
+render/gl_renderer.cpp (479)    native OpenGL 3.3
+```
+
+The renderer itself is native already. The *scene description* is not: it is
+recovered by decoding the console's command stream.
+
+Already in place and reused: `render/frame.h` (`Vertex`, `Material`, `Draw`,
+`Pass`, `FrameSetup`, `Frame`, `sort_translucent`), `render/frame_builder.h`
+(strips, sprites, shadow triangles, culling, gouraud), `render/renderer.h`.
+
+## 2. Invariants during the migration, and what we deliberately drop
+
+Kept as the safety net, stage by stage:
+
+1. **Pixels and audio identical** — `tools/bench.sh oracle` (8 screenshots and
+   the raw audio, hashed).
+2. **Frame identity** — a new frame hash over vertices, materials and draw
+   order: stronger than screenshots, because it catches ordering and material
+   changes that a still image can hide.
+3. **Pass rules** — lists 0/2/4 are drawn, 1/3 are modifier volumes; within a
+   pass submission order is kept; the translucent pass auto-sorts unless
+   `ISP_FEED_CFG` bit 0 disables it.
+4. **Texture identity** — the same decode for the same texture, palette and VQ
+   state.
+
+Deliberately dropped **at the end**, not before:
+
+* the 64-cycle hardware-access charge (`hw/mem.cpp:340`) — replaced by a frame
+  clock once the game no longer needs console timing;
+* the TA parameter formats and the ISP/TSP/TCW words — they exist only to
+  describe a frame to a decoder we are deleting;
+* PVR register state as the renderer's input.
+
+Note: the game *does* still touch PVR registers — `FOG_TABLE` ×13,
+`SHADOW_SCALE` ×8, `FOG_DENSITY` ×4, `ISP_FEED_CFG` ×2, `PARAM_BASE` ×2
+references in `src/game`, and reads `SPG_STATUS` back in `pvr_vblank.cpp`. Those
+calls are the seam too: each one becomes a native state field.
+
+## 3. Stages
+
+Every stage ends with the oracle byte-identical and the frame hashes unchanged.
+
+### Stage 0 — instrumentation (no behaviour change)
+
+* `VS2_FRAME_HASH`: hash `FrameSetup`, each `Draw`'s material fields and each
+  `Vertex` bit-exactly; log per frame and context.
+* `VS2_FRAME_DUMP=<file>`: text form for diffing.
+
+*Exit:* the 8 oracle frames have recorded hashes; screenshots unchanged.
+
+### Stage 1 — materials
+
+`src/game/gfx/polygon_header.cpp` (270 lines) already maps a vertex context's
+fields onto the ISP/TSP/TCW bits. Build `render::Material` from the same fields
+there, and in debug mode assert `material_from_pvr(packed) == built`.
+
+*Exit:* zero mismatches over a full session.
+
+### Stage 2 — model geometry (the bulk)
+
+`model_draw.cpp`, `model_drawer.cpp`, `vertex_position_store.cpp`,
+`vertex_normals.cpp`, `triangle_normal_offset.cpp`, `model_part_matrix.cpp`.
+
+These compute the final position, colour and UV in registers, then scatter them
+into blocks. Route them into a `gfx::DrawSink` instead.
+
+*Exit:* identical frame hashes; then delete the scattering.
+
+**Read first:** `work/rewrite/round21/withdrawn.txt` — binding
+`model_draw_routine_default` (`0C037720`) natively changed the oracle's audio
+and hit a hardware-reading path the checker cannot replay. This is stage 2's
+first file. An uncommitted attempt on disk at the time of writing did not
+compile (missing `_orig` symbol) and has been reverted; the tree builds.
+
+### Stage 3 — sprites, text, lines, 2D
+
+`sprite_quad.cpp`, `sprite_draw.cpp`, `sprite_layer*`, `text_sprites.cpp`,
+`text_glyphs.cpp`, `bitmap_blit.cpp`, `bitmap_expand.cpp`, `line_emit.cpp`,
+`line_draw.cpp`; carries `fullScreen2d` and the widescreen 4:3-centring rules.
+
+### Stage 4 — modifier volumes
+
+`modifier_volume.cpp` (843 lines) emits 64-byte modifier parameters through
+store queues. Feed `FrameBuilder::shadow_triangle`; keep the
+opaque-list-volumes-only rule.
+
+### Stage 5 — frame state
+
+Replace `pvr_render.cpp::frame_setup` (clear colour from the background
+polygon, fog table, fog density and colours, punch-through reference, shadow
+scale, presort) with native state set by the rewrites that currently write
+those registers (`fog_table.cpp`, `display_config.cpp`,
+`ta_scene_defaults.cpp`). The register writes can then go.
+
+### Stage 6 — delete the console renderer
+
+* `START_RENDER` draws the sink's frame; `ta_decoder.cpp` is deleted.
+* `hw/ta.cpp` shrinks to list-end interrupts, or those move into the sink's
+  `end_list`.
+* Any remaining generated code that still writes TA blocks runs through a
+  compatibility shim until it is rewritten (see `docs/08` for the remaining
+  set).
+
+*Exit:* oracle identical; PVR registers no longer read by the renderer.
+
+## 4. After the renderer: the rest of the console
+
+The same pattern applies to the other subsystems, in this order (value per
+unit of risk):
+
+1. **Timing** — replace the 64-cycle access charge and interrupt delivery with
+   a frame clock: the game advances one frame per `present()`. This is the
+   change that makes it a game rather than a console; it must come after the
+   renderer because the renderer is what defines a frame.
+2. **Audio** — `hw/aica.cpp` + ARM7 emulation gives way to a native mixer fed
+   by the same voice calls; `DTPK` banks are already decoded (`docs/03`).
+3. **Input** — Maple bus → SDL events (mostly done in `platform/input.cpp`).
+4. **Files/saves** — GD-ROM GFS → asset table reads; VMU → a file.
+5. **Memory map** — once only rewritten code remains, guest memory becomes
+   plain game data structures.
+
+## 5. Verification
+
+| check | command | proves |
+|---|---|---|
+| pixel + audio oracle | `tools/bench.sh oracle <cdi> <out>` | nothing visible or audible changed |
+| frame hash (new) | `VS2_FRAME_HASH=1` | same vertices, materials, order |
+| rewrite checker | `VS2_TRACE_HW*` | a rewritten function reaches the hardware identically |
+| bench | `tools/bench.sh bench <cdi>` | no performance regression |
+
+During stages 0–6 the oracle is the contract. Once the timing model changes
+(section 4.1) the oracle can no longer be bit-exact by construction; from then
+on the contract becomes "same frames, same audio content", and the oracle is
+re-baselined deliberately and documented.
+
+## 6. Risks
+
+1. **Time drift** — removing TA writes removes hardware accesses and can shift
+   interrupts. Keep the writes through stages 1–5; make the timing change a
+   single, deliberate stage.
+2. **Ordering** — translucent auto-sort and per-pass order; frame hashes catch
+   what screenshots do not.
+3. **Texture identity** — TCW-derived keys must resolve to the same decode
+   (palettes, VQ).
+4. **Widescreen** — `fullScreen2d` and the 4:3-centring rules must survive the
+   seam.
+5. **Not-yet-rewritten code** — the compatibility shim must stay until
+   `docs/08`'s remaining set is empty.
+
+## 7. Definition of done
+
+* No TA parameter decoding; `ta_decoder.cpp` deleted.
+* The renderer is fed only by `gfx::DrawSink`.
+* The game's render state is native data, not PVR registers.
+* Oracle (or the deliberately re-baselined equivalent) green; frame hashes
+  green; rewrite checker clean.
+* Follow-on subsystems (timing, audio, input, files) carry the same pattern.
+
+## 8. Rough effort
+
+Stage 0: half a day. 1: two days. 2: about a week. 3: three days. 4: four days.
+5: two days. 6: two days. The timing change (4.1) is a further week and is the
+real boundary between "native renderer" and "native game".

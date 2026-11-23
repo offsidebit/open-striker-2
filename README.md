@@ -50,5 +50,6 @@ work/         scratch space, never committed
 | [06](docs/06-native-port.md) | the native port: recompiler, runtime, hardware, timing, naming |
 | [07](docs/07-optimization.md) | performance work and how it was measured |
 | [08](docs/08-source-architecture.md) | source architecture, readable code, hand rewrites |
+| [09](docs/09-renderer-migration.md) | plan: renderer from PowerVR command emulation to native scene submission |
 
 > The game data is © SEGA. Nothing derived from the disc (`extract/`, `gen/`) may be published; the port builds from the user's own disc.
