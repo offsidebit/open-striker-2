@@ -43,14 +43,20 @@ oracle)
     # verified neutral (docs/09): the frame hashes and every screenshot and the
     # audio are byte-identical, and the run drops from ~19 min to ~2 min, since
     # otherwise Mesa's software rasteriser redraws ~11,700 frames nobody sees.
-    run VS2_DRAW_ONLY_SHOTS=1 VS2_SHOTS=$shots VS2_SHOTDIR="$fresh" VS2_WAV="$fresh/audio.raw" \
-        VS2_QUIT_FRAME=12001 "$bin" ${VS2_ORACLE_ARGS---widescreen} "$cdi" >"$fresh/run.log" 2>&1 || true
+    # VS2_FRAME_HASH gives the stronger check (docs/09): the decoded frames are
+    # hashed bit-exactly, so an ordering or material change cannot hide behind
+    # a screenshot that happens to look the same.
+    run VS2_DRAW_ONLY_SHOTS=1 VS2_FRAME_HASH=1 VS2_SHOTS=$shots VS2_SHOTDIR="$fresh" \
+        VS2_WAV="$fresh/audio.raw" VS2_QUIT_FRAME=12001 "$bin" \
+        ${VS2_ORACLE_ARGS---widescreen} "$cdi" >"$fresh/run.log" 2>&1 || true
     n=$(ls "$fresh" | grep -c '^frame_.*\.png$' || true)
     if [ "$n" -ne 8 ] || [ ! -s "$fresh/audio.raw" ]; then
         echo "oracle run failed ($n of 8 screenshots):" >&2; tail -5 "$fresh/run.log" >&2; exit 1
     fi
     (cd "$fresh" && sha256sum frame_*.png audio.raw > hashes.txt)
-    cp "$fresh"/hashes.txt "$fresh"/frame_*.png "$fresh"/audio.raw "$out"/ && cat "$out/hashes.txt" ;;
+    grep '\[framehash\]' "$fresh/run.log" > "$fresh/framehashes.txt"
+    cp "$fresh"/hashes.txt "$fresh"/framehashes.txt "$fresh"/frame_*.png "$fresh"/audio.raw "$out"/ &&
+        cat "$out/hashes.txt" && echo "frame hashes: $(wc -l < "$out/framehashes.txt")" ;;
 profile)
     run VS2_PROFILE="$tmp/prof.txt" VS2_QUIT_FRAME=9001 "$bin" --widescreen --msaa 1 "$cdi" >/dev/null 2>&1
     python3 "$here/tools/prof_report.py" "$tmp/prof.txt" "$bin" ;;
