@@ -35,12 +35,12 @@ ab)
         done
     done | sort -k1,1 -k2,2n | awk '!seen[$1]++ {print "best", $1, $2, "ms/frame main thread,", $3, "ms/frame process CPU (match window)"}' ;;
 oracle)
-    # VS2_ORACLE_ARGS overrides the display options (default: --widescreen).
+    # VS2_ORACLE_ARGS overrides the display options (default: --widescreen; set it empty for 4:3).
     # Runs into a fresh directory and fails unless every screenshot was written.
     out="$3"; mkdir -p "$out"; fresh="$tmp/oracle"; mkdir -p "$fresh"
     shots=900,2200,3000,5000,6500,8750,10100,12000
     run VS2_SHOTS=$shots VS2_SHOTDIR="$fresh" VS2_WAV="$fresh/audio.raw" \
-        VS2_QUIT_FRAME=12001 "$bin" ${VS2_ORACLE_ARGS:---widescreen} "$cdi" >"$fresh/run.log" 2>&1 || true
+        VS2_QUIT_FRAME=12001 "$bin" ${VS2_ORACLE_ARGS---widescreen} "$cdi" >"$fresh/run.log" 2>&1 || true
     n=$(ls "$fresh" | grep -c '^frame_.*\.png$' || true)
     if [ "$n" -ne 8 ] || [ ! -s "$fresh/audio.raw" ]; then
         echo "oracle run failed ($n of 8 screenshots):" >&2; tail -5 "$fresh/run.log" >&2; exit 1
