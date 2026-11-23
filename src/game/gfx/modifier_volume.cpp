@@ -51,6 +51,7 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "ta.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -245,7 +246,51 @@ private:
     // the first block sent; the queue moves to the next triangle.
     void begin_b() {
         queue_ += kBlockBytes;
-        mem_pref(queue_);
+        flush_half(queue_);
+    }
+    // Where a flush of the queue block at `queueAddress` lands: the list's destination with that block's offset.
+    uint32_t destination(uint32_t queueAddress) const {
+        return ta_list_destination((listWrite_ & ~kStoreQueueOffsetMask) | (queueAddress & kStoreQueueOffsetMask));
+    }
+    // Native submission: the parameters are taken from the queue words at the moment the original flushes them.
+    bool native() const { return fifo_ || ram_; }
+    void submit_header(uint32_t queueAddress) const {
+        const uint32_t* q = g_sq[(queueAddress >> 5) & 1];
+        const TaHeader header{q[0], q[1], q[2], q[3], false, {}};
+        if (fifo_)
+            ta_native_header_direct(header);
+        else
+            ta_native_run_header(destination(queueAddress), header);
+    }
+    // The triangle whose first block is the queue block at `queueAddress` (the second block follows it).
+    void submit_triangle(uint32_t queueAddress) const {
+        const uint32_t* a = g_sq[(queueAddress >> 5) & 1];
+        const uint32_t* b = g_sq[((queueAddress + kBlockBytes) >> 5) & 1];
+        const uint32_t words[9] = {a[1], a[2], a[3], a[4], a[5], a[6], a[7], b[0], b[1]};
+        TaTriangle triangle;
+        for (int i = 0; i < 9; ++i) std::memcpy(&triangle.corner[i / 3][i % 3], &words[i], 4);
+        if (fifo_)
+            ta_native_triangle_direct(triangle);
+        else
+            ta_native_run_triangle(destination(queueAddress), triangle);
+    }
+    // A header flushed from the queue block at `queueAddress`.
+    void flush_header(uint32_t queueAddress) const {
+        if (native())
+            submit_header(queueAddress);
+        else
+            mem_pref(queueAddress);
+    }
+    // The flush that completes a triangle (the first block's), whose second block the original flushed first.
+    void flush_triangle(uint32_t queueAddress) const {
+        if (native())
+            submit_triangle(queueAddress & ~(kBlockBytes - 1));
+        else
+            mem_pref(queueAddress);
+    }
+    // A flush that only the byte path needs (the triangle goes out whole at its completing flush).
+    void flush_half(uint32_t queueAddress) const {
+        if (!native()) mem_pref(queueAddress);
     }
     void end_b(uint32_t x, uint32_t y, uint32_t z) {
         const uint32_t corner = queue_ - kBlockBytes + kCornerB;
@@ -254,7 +299,7 @@ private:
         store<uint32_t>(corner + 4, y);
         listWrite_ += kTriangleBytes;
         store<uint32_t>(corner + 0, x);
-        mem_pref(corner);
+        flush_triangle(corner);
     }
     void end_b_with_output() { end_b(float_bits(out_.x), float_bits(out_.y), float_bits(out_.inverseW)); }
 
@@ -262,6 +307,7 @@ private:
     uint32_t cursor_ = 0;           // read position in the model
     uint32_t listWrite_ = 0;        // the list's write pointer
     uint32_t queue_ = 0;            // store-queue address of the current triangle (or global parameter)
+    bool fifo_ = false, ram_ = false;   // the list goes to the TA or is built in RAM: native submission
     uint32_t listTable_ = 0;
     uint32_t lastHeader_;           // queue address right after the open volume's global parameter
     uint32_t clipWord_ = 0;         // near limit bits + flag
@@ -301,6 +347,9 @@ void ModifierVolumeEmitter::set_up(uint32_t model, uint32_t parameters, uint32_t
     capX_ = listWrite_ & kStoreQueueOffsetMask;
     capY_ = capPoint;
     queue_ = kStoreQueueBase | capX_;
+    const bool native = ta_native_enabled();
+    fifo_ = native && ta_fifo_list(listWrite_);
+    ram_ = native && ta_ram_list(listWrite_);
     cursor_ = model + kModelHeaderBytes + kSphereOffset;
 }
 
@@ -386,7 +435,7 @@ void ModifierVolumeEmitter::open_volume(uint32_t flags) {
     store<uint32_t>(queue_, frame_.volume_control());
     listWrite_ += kBlockBytes;
     store<uint32_t>(queue_ + 4, isp);
-    mem_pref(queue_);
+    flush_header(queue_);
     queue_ += kBlockBytes;
     frame_.set_volume_isp(isp);
     lastHeader_ = queue_;
@@ -399,20 +448,27 @@ void ModifierVolumeEmitter::open_volume(uint32_t flags) {
 // are left as they are (a global parameter ignores them).
 void ModifierVolumeEmitter::close_volume() {
     const uint32_t next = queue_;
-    mem_pref(next);
+    flush_half(next);
     const uint32_t control = frame_.volume_control();
     listWrite_ += kTriangleBytes;
     const uint32_t isp = frame_.volume_isp();
     const uint32_t lastPolygonIsp = frame_.last_polygon_isp() | isp;
-    mem_pref(next + kBlockBytes);
+    // In a list built in RAM the two global parameters below overwrite the last triangle where it was sent first.
+    if (ram_) {
+        const bool retracted = ta_native_run_retract(destination(next), 2);
+        (void)
+            retracted;  // a triangle that did not go out natively (cannot happen under one list) has nothing to take back
+    }
+    flush_triangle(next);  // sent again, 64 bytes further on
+    if (!native()) mem_pref(next + kBlockBytes);
     store<uint32_t>(next - 64, control);
     store<uint32_t>(next - 60, isp);
-    mem_pref(next - 64);
+    flush_header(next - 64);
     store<uint32_t>(next - 32, control | kVolumeBit);
     store<uint32_t>(next - 28, lastPolygonIsp);
-    mem_pref(next - 32);
+    flush_header(next - 32);
     queue_ = next + kTriangleBytes;
-    capX_ = lastPolygonIsp;     // the original leaves this word in the held point's x register
+    capX_ = lastPolygonIsp;  // the original leaves this word in the held point's x register
 }
 
 // After a block: a word > 0 is the next block's flags (then its count). Returns false at the end of the mesh.
@@ -450,11 +506,11 @@ void ModifierVolumeEmitter::put_projected(uint32_t corner, const Vec4& v) {
 // The third vertex into corner B, and the triangle is sent (its second block first).
 void ModifierVolumeEmitter::finish_projected_triangle(const Vec4& v, float& x, float& y, float& inverseW) {
     inverseW = 1.0f / v.x;
-    mem_pref(queue_ + kBlockBytes);
+    flush_half(queue_ + kBlockBytes);
     y = v.z * inverseW;
     x = v.y * inverseW;
     put_corner(queue_ + kCornerB, x, y, inverseW);
-    mem_pref(queue_ + kCornerB);
+    flush_triangle(queue_ + kCornerB);
 }
 
 // 0C03BA68: a strip of `count` vertices as count - 2 triangles. After the first two corners every vertex completes
@@ -515,7 +571,7 @@ bool ModifierVolumeEmitter::emit_clipped(BlockKind kind, uint32_t flags) {
         if (queue_ != lastHeader_) {
             close_volume();
         } else {
-            queue_ -= kBlockBytes;      // nothing behind the volume's global parameter: take it back
+            queue_ -= kBlockBytes;  // nothing behind the volume's global parameter: take it back
             listWrite_ -= kBlockBytes;
         }
     }
@@ -624,10 +680,10 @@ void ModifierVolumeEmitter::emit_cap_triangle(uint32_t number) {
     queue_ += kBlockBytes;
     store<uint32_t>(corner + 4, capY_);
     listWrite_ += kTriangleBytes;
-    mem_pref(queue_);
+    flush_half(queue_);
     queue_ += kBlockBytes;
     store<uint32_t>(corner + 0, capX_);
-    mem_pref(corner);
+    flush_triangle(corner);
 }
 
 // The first two vertices of a clipped strip or triangle: those in front go into A or C; an edge crossing the near

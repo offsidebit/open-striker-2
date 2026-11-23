@@ -30,16 +30,16 @@ static std::unordered_map<uint32_t, BufferedSprite> g_bufferedSprites;
 // Coverage of the native submission path (VS2_TA_STATS=1 prints it at exit): how many sprites the game handed
 // over, and how many of the buffered ones were applied (the others were found overwritten and decoded as bytes).
 static struct NativeStats {
-    uint64_t direct = 0, buffered = 0, applied = 0, stale = 0, vertices = 0, headers = 0, runs = 0;
+    uint64_t direct = 0, buffered = 0, applied = 0, stale = 0, vertices = 0, headers = 0, runs = 0, triangles = 0;
     uint64_t bytes[8][8] = {};   // blocks still decoded from bytes: [parameter type][list type, 7 = none yet]
     ~NativeStats() {
         if (std::getenv("VS2_TA_STATS"))
             std::fprintf(stderr,
                          "[ta] native sprites: %llu direct, %llu buffered (%llu applied, %llu stale), %llu native "
-                         "vertices, %llu native headers, %llu RAM runs\n",
+                         "vertices, %llu native headers, %llu RAM runs, %llu volume triangles\n",
                          (unsigned long long)direct, (unsigned long long)buffered, (unsigned long long)applied,
                          (unsigned long long)stale, (unsigned long long)vertices, (unsigned long long)headers,
-                         (unsigned long long)runs);
+                         (unsigned long long)runs, (unsigned long long)triangles);
         if (std::getenv("VS2_TA_STATS"))
             for (int t = 0; t < 8; ++t)
                 for (int l = 0; l < 8; ++l)
@@ -69,6 +69,12 @@ void ta_native_header_direct(const TaHeader& header) {
     ++g_nativeStats.headers;
 }
 
+void ta_native_triangle_direct(const TaTriangle& triangle) {
+    if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+    ta_stream_native_triangle(g_key, triangle);
+    ++g_nativeStats.triangles;
+}
+
 void ta_native_vertex_direct(const TaVertex& vertex) {
     if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
     ta_stream_native_vertex(g_key, vertex);
@@ -94,9 +100,10 @@ void ta_native_sprite_buffered(uint32_t address, const TaSprite& sprite) {
 namespace {
 
 struct NativeCommand {
-    bool isHeader;
+    enum class Kind : uint8_t { Header, Vertex, Triangle } kind;
     TaHeader header;
     TaVertex vertex;
+    TaTriangle triangle;
 };
 struct NativeRun {
     uint32_t blocks = 0;
@@ -134,10 +141,10 @@ NativeRun& run_for(uint32_t address, OpenRun*& open) {
     return run;
 }
 
-void append(uint32_t address, bool isHeader, const TaHeader& header, const TaVertex& vertex, uint32_t blocks) {
+void append(uint32_t address, const NativeCommand& command, uint32_t blocks) {
     OpenRun* open = nullptr;
     NativeRun& run = run_for(address, open);
-    run.commands.push_back({isHeader, header, vertex});
+    run.commands.push_back(command);
     run.blocks += blocks;
     open->end = address + blocks * 32;
 }
@@ -145,13 +152,43 @@ void append(uint32_t address, bool isHeader, const TaHeader& header, const TaVer
 }  // namespace
 
 void ta_native_run_header(uint32_t address, const TaHeader& header) {
-    append(address & kPhysicalMask, true, header, {}, header.hasFace ? 2 : 1);
+    append(address & kPhysicalMask, {NativeCommand::Kind::Header, header, {}, {}}, header.hasFace ? 2 : 1);
     ++g_nativeStats.headers;
 }
 
 void ta_native_run_vertex(uint32_t address, const TaVertex& vertex) {
-    append(address & kPhysicalMask, false, {}, vertex, 1);
+    append(address & kPhysicalMask, {NativeCommand::Kind::Vertex, {}, vertex, {}}, 1);
     ++g_nativeStats.vertices;
+}
+
+void ta_native_run_triangle(uint32_t address, const TaTriangle& triangle) {
+    append(address & kPhysicalMask, {NativeCommand::Kind::Triangle, {}, {}, triangle}, 2);
+    ++g_nativeStats.triangles;
+}
+
+bool ta_native_run_retract(uint32_t address, uint32_t blocks) {
+    address &= kPhysicalMask;
+    for (OpenRun& open : g_openRuns) {
+        if (open.id == 0 || open.end != address) continue;
+        const auto it = g_runs.find(open.id);
+        if (it == g_runs.end()) continue;
+        NativeRun& run = it->second;
+        uint32_t taken = 0;
+        while (taken < blocks && run.commands.size() > 1) {   // the first block is the marker's
+            const NativeCommand& tail = run.commands.back();
+            const uint32_t size = tail.kind == NativeCommand::Kind::Triangle                        ? 2
+                                  : tail.kind == NativeCommand::Kind::Header && tail.header.hasFace ? 2
+                                                                                                    : 1;
+            if (taken + size > blocks) return false;
+            run.commands.pop_back();
+            taken += size;
+        }
+        if (taken != blocks) return false;
+        run.blocks -= taken;
+        open.end -= taken * 32;
+        return true;
+    }
+    return false;
 }
 
 uint32_t ta_dma_block(uint32_t address, const uint8_t* block) {
@@ -164,7 +201,9 @@ uint32_t ta_dma_block(uint32_t address, const uint8_t* block) {
         g_runs.erase(it);
         if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
         for (const NativeCommand& command : run.commands) {
-            if (command.isHeader) {
+            if (command.kind == NativeCommand::Kind::Triangle) {
+                ta_stream_native_triangle(g_key, command.triangle);
+            } else if (command.kind == NativeCommand::Kind::Header) {
                 if (listType < 0) listType = (command.header.control >> 24) & 7;
                 vertBytes = (listType == 1 || listType == 3) ? 64 : vertex_size_for(command.header.control);
                 need2nd = false;
