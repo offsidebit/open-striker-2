@@ -123,7 +123,13 @@ struct MachineState {
     }
 };
 
-bool should_check(const FunctionStats& s) { return !s.touchesHardware && (s.calls <= 64 || s.calls % 4096 == 0); }
+// The first calls of each function are checked, then one in 4096. VS2_CHECK_FIRST (default 64) lowers the first
+// count for quick check runs; the full verification keeps the default.
+bool should_check(const FunctionStats& s) {
+    static const uint64_t first =
+        std::getenv("VS2_CHECK_FIRST") ? std::strtoull(std::getenv("VS2_CHECK_FIRST"), nullptr, 10) : 64;
+    return !s.touchesHardware && (s.calls <= first || s.calls % 4096 == 0);
+}
 
 // Stack below the caller's stack pointer: the original's own frame (saved
 // registers, locals). Dead once it returns, so not compared.
@@ -134,15 +140,27 @@ constexpr uint32_t kDeadStackBytes = 64 * 1024;
 std::string first_difference(const MachineState& want, uint32_t entrySp, ResultRegister result) {
     char buf[160];
     const uint32_t deadEnd = entrySp & 0xFFFFFF, deadBegin = deadEnd - std::min(deadEnd, kDeadStackBytes);
+    // Index of the first differing byte of [from, to), found a block at a time with memcmp; `to` if none.
+    const auto first_mismatch = [](const uint8_t* a, const uint8_t* b, size_t from, size_t to) {
+        constexpr size_t kBlock = 4096;
+        for (size_t i = from; i < to; i += kBlock) {
+            const size_t n = std::min(kBlock, to - i);
+            if (std::memcmp(a + i, b + i, n) == 0) continue;
+            while (a[i] == b[i]) ++i;
+            return i;
+        }
+        return to;
+    };
     const auto memory = [&](const char* what, const std::vector<uint8_t>& w, const uint8_t* got, uint32_t base) {
+        // The original's dead stack is not compared (RAM only): check the bytes before it and after it.
         const bool isRam = got == g_ram;
-        for (size_t i = 0; i < w.size(); ++i)
-            if (w[i] != got[i] && !(isRam && i >= deadBegin && i < deadEnd)) {
-                std::snprintf(buf, sizeof buf, "%s byte at %08zx: original %02x, rewrite %02x", what, base + i, w[i],
-                              got[i]);
-                return true;
-            }
-        return false;
+        const size_t deadFrom = isRam ? std::min<size_t>(deadBegin, w.size()) : w.size();
+        const size_t deadTo = isRam ? std::min<size_t>(deadEnd, w.size()) : w.size();
+        size_t i = first_mismatch(w.data(), got, 0, deadFrom);
+        if (i == deadFrom) i = first_mismatch(w.data(), got, deadTo, w.size());
+        if (i == w.size()) return false;
+        std::snprintf(buf, sizeof buf, "%s byte at %08zx: original %02x, rewrite %02x", what, base + i, w[i], got[i]);
+        return true;
     };
     if (memory("RAM", want.ram, g_ram, 0x0C000000)) return buf;
 
