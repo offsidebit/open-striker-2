@@ -270,7 +270,14 @@ texture-id sub-drawers.
 1. The texture-id sub-drawers (0C03FB80 and 0C0406E0 with their stages): still generated code writing queue bytes.
 2. List framing: closing blocks, dummies, `region_array.cpp`, `ta_frame_lists.cpp` (see above); replicate their effect
    on the decoder (list type, the dummy sprite) exactly, or re-baseline the frame hashes after a pixel check.
-3. Stage 5 (frame state: clear colour, fog, alpha reference, shadow scale, presort from registers), textures without
-   VRAM decoding, then deleting the byte decoder and `hw/ta.cpp`'s parsing (the checker only needs the originals'
+3. Textures without VRAM decoding (stage 5, the frame state, is done: see below), then deleting the byte decoder and `hw/ta.cpp`'s parsing (the checker only needs the originals'
    bytes in the write log, not a decoder).
 4. Timing stage, then audio (`aica_advance` is the largest single cost: 22% of the profile), input, files.
+
+### Stage 5 — frame state (done)
+
+`render::SceneState` (`src/render/scene_state.h`) holds fog (table, density, colours), the punch-through reference,
+the shadow shade and the presort flag, set in `pvr_write_reg` where the game configures the display; the clear colour
+is recorded per TA context when the game places the background polygon (`ta_place_background_polygon`). The renderer
+reads only this. `VS2_CHECK_SCENE=1` compares it with the registers and the background plane in texture memory:
+no difference over seeds 77, 303 and 7. The renderer still selects the context from PARAM_BASE and TA_ISP_BASE.
