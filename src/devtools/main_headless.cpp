@@ -17,6 +17,7 @@ void ta_stream_native_sprite(uint32_t, const TaSprite&) {}
 void ta_stream_native_vertex(uint32_t, const TaVertex&) {}
 void ta_stream_native_header(uint32_t, const TaHeader&) {}
 void ta_stream_native_triangle(uint32_t, const TaTriangle&) {}
+void ta_stream_native_vertex64(uint32_t, const TaVertex64&) {}
 void frontend_vblank() {
     if (g_logLevel >= 1 && (g_frames % 60) == 0)
         std::fprintf(stderr, "[frame %llu] renders=%llu pc=%08x cycles=%llu\n", (unsigned long long)g_frames,

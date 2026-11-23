@@ -6,6 +6,7 @@ namespace vs2 {
 struct TaHeader;
 struct TaVertex;
 struct TaTriangle;
+struct TaVertex64;
 
 // The consumer of the parameter stream: the frontend decodes each block into a native frame as it arrives
 // (src/platform/ta_decoder.cpp); the headless build ignores it. A context is keyed by the parameter memory it
@@ -77,6 +78,18 @@ void ta_native_run_triangle(uint32_t address, const TaTriangle& triangle);
 // The game overwrote the `blocks` blocks before `address` in a list built in RAM: take back the native parameters
 // that were there (only whole parameters at the tail of the open run). Returns whether it could.
 bool ta_native_run_retract(uint32_t address, uint32_t blocks);
+// A 64-byte vertex (the polygon header's colour type is floating): the 32-byte vertex's words, then four colour
+// floats (alpha, red, green, blue) and four offset colour floats.
+struct TaVertex64 {
+    float x, y, invW;
+    uint32_t u, v;
+    float colour[4];
+    float offset[4];
+    bool stripEnd;
+};
+void ta_stream_native_vertex64(uint32_t key, const TaVertex64& vertex);
+void ta_native_vertex64_direct(const TaVertex64& vertex);
+void ta_native_run_vertex64(uint32_t address, const TaVertex64& vertex);
 void ta_stream_native_vertex(uint32_t key, const TaVertex& vertex);
 // The vertex goes to the TA FIFO now (the polygon header was sent before it).
 void ta_native_vertex_direct(const TaVertex& vertex);

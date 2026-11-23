@@ -66,7 +66,8 @@ constexpr uint32_t kVertexRing = 0x0C1BEDC0;            // four 32-byte vertex s
 constexpr uint32_t kHighlightRows = 0x0C1AD1BC;         // base of the 512-byte highlight rows, by texture id
 constexpr uint32_t kHighlightRowShift = 9;
 constexpr int32_t kHighlightThreshold = 309;            // indices above it land in the curve table at 0C1AD690
-constexpr uint32_t kMeshLoop = 0x0C0377CC, kBlockLoop = 0x0C0379D8;   // the original's loop heads
+constexpr uint32_t kMeshLoop = 0x0C0377CC, kBlockLoop = 0x0C0379D8,
+                   kColourVertexLoop = 0x0C03FDD6;   // the original's loop heads
 constexpr uint32_t kSubDrawerMinus2 = 0x0C0406E0;       // draws meshes with texture id -2
 constexpr uint32_t kSubDrawerMinus3 = 0x0C03FB80;       // draws meshes with texture id -3
 
@@ -280,12 +281,22 @@ private:
 
     // Block level.
     void send_block_header(uint32_t flags);
+    // Meshes with a colour in every vertex (texture id -3), drawn in blocks that do not cross the near plane.
+    bool can_draw_colour_mesh() const;
+    void send_colour_block_header(uint32_t flags);
+    void emit_colour_vertices(bool triangles);
     // A header or vertex as values: straight to the TA for a FIFO list, into a run for a list built in RAM.
     void submit_header(const TaHeader& header) const {
         if (fifo_)
             ta_native_header_direct(header);
         else
             ta_native_run_header(ta_list_destination(listWrite_), header);
+    }
+    void submit_vertex64(const TaVertex64& vertex) const {
+        if (fifo_)
+            ta_native_vertex64_direct(vertex);
+        else
+            ta_native_run_vertex64(ta_list_destination(listWrite_), vertex);
     }
     void submit_vertex(const TaVertex& vertex) const {
         if (fifo_)
@@ -336,6 +347,8 @@ private:
     uint32_t queue_ = 0;            // store-queue address of the next 32-byte block
     bool fifo_ = false;             // the current list goes straight to the TA and is submitted as values
     bool ram_ = false;              // the current list is built in RAM: its native parameters go into runs
+    bool colourMesh_ = false;       // this mesh is drawn by the vertex-colour blocks below
+    float colourFactors_[4] = {};   // alpha, red, green, blue scales of its vertex colours
     bool direct_ = false;  // this mesh is submitted as values (the texture-id sub-drawers write queue bytes)
     FaceColours pendingFace_{};  // the face colours of a native mesh, for its first block header
     uint32_t listTable_ = 0;  // the lists' write pointers
@@ -450,6 +463,7 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
     fifo_ = native && ta_fifo_list(listWrite_);
     ram_ = native && ta_ram_list(listWrite_);
     direct_ = false;
+    colourMesh_ = false;
 
     // The sphere against the near limit (the flag bit of the previous mesh is still part of the limit here). The
     // far side is depth + R - R - R, computed in that order.
@@ -517,8 +531,16 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
         constexpr uint32_t kAmbientScaleOffset = 36;
         floats.low[1] = frame_.ambient_scale();
         light_.w = ambient * frame_.ambient_scale();
-        return hand_over_to_sub_drawer(kSubDrawerMinus3, floats, kAmbientScaleOffset, kSubDrawerMinus3, afterColours,
-                                       limitBits, header);
+        if (!can_draw_colour_mesh())
+            return hand_over_to_sub_drawer(kSubDrawerMinus3, floats, kAmbientScaleOffset, kSubDrawerMinus3,
+                                           afterColours, limitBits, header);
+        // The sub-drawer scales the vertex colours by the fade and the light colour, each divided by 255.
+        static const float kColourScale = float_from(0x3B808080u);   // 1 / 255
+        colourFactors_[0] = frame_.fade() * kColourScale;
+        for (uint32_t i = 0; i < 3; ++i) colourFactors_[1 + i] = frame_.light_colour(i) * kColourScale;
+        colourMesh_ = true;
+        direct_ = true;
+        ambient = light_.w;
     } else {
         ambient = 1.0f;
     }
@@ -532,6 +554,12 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
             if (word == 0) return false;
             header = read_header_tail(word);
             return true;
+        }
+        if (colourMesh_) {
+            send_colour_block_header(word);
+            clipWord_ &= ~kClipFlag;
+            emit_colour_vertices((word & kBlockTriangles) != 0);
+            continue;
         }
         send_block_header(word);
         const bool crossesNearPlane = (clipWord_ & kClipFlag) != 0;
@@ -660,6 +688,104 @@ void ModelDrawer::send_block_header(uint32_t flags) {
     put_word_pair(block + 0, control, isp);
     finish_block(block);
     if (firstBlock) finish_block(queue_);
+}
+
+// --- Meshes with a colour in every vertex (texture id -3) -------------------------------------------------------
+//
+// The original hands these to a sub-drawer (0C03FB80 and its stages) that writes a 32-byte header and 64-byte
+// vertices: {PCW, x, y, 1/w, u, v, -, -} then the colour as four floats (alpha, red, green, blue) and an empty offset
+// colour. A vertex record is {x, y, z, packed normal + lit flag, ARGB, -, u, v}. A lit vertex (flag byte > 0)
+// takes ambient + diffuse / 127 for its red, green and blue. Blocks that cross the near plane are not drawn here.
+
+constexpr uint32_t kSubDrawerHook = 0x0C18A928;   // when set the sub-drawer jumps to it instead of drawing
+
+bool ModelDrawer::can_draw_colour_mesh() const {
+    return (fifo_ || ram_) && (clipWord_ & kClipFlag) == 0 && load<uint32_t>(kSubDrawerHook) == 0;
+}
+
+// The block's polygon header from the header cache: Gouraud from the block flags, the colour type forced to
+// floating, culling as for the lit blocks. One 32-byte block.
+void ModelDrawer::send_colour_block_header(uint32_t flags) {
+    constexpr uint32_t kColourTypeMask = 0x30, kFloatingColour = 0x10, kGouraudBit = 2, kBlockGouraudBit = 0x40;
+    uint32_t control = load<uint32_t>(kHeaderCache) & ~kGouraudBit;
+    control |= (flags & kBlockGouraudBit) >> 5;
+    control = (control & ~kColourTypeMask) | kFloatingColour;
+    uint32_t culling = flags & kBlockCulling;
+    if (static_cast<int32_t>(frame_.pcw_mask()) < 0) culling ^= 1;
+    const uint32_t isp = (load<uint32_t>(kHeaderCache + 4) & ~kCullingMask) | (culling << kCullingShift);
+    submit_header({control, isp, load<uint32_t>(kHeaderCache + 8), load<uint32_t>(kHeaderCache + 12), false, {}});
+    skip_block();
+}
+
+// The strip or triangle block's vertices (0C03FDC0 and 0C03FEE0), as for emit_vertices: the count follows the flags;
+// strips chain through kBlockContinues.
+void ModelDrawer::emit_colour_vertices(bool triangles) {
+    static const float kLitScale = float_from(0x3C010204u);   // 1 / 127
+    uint32_t triangleCount = 0, remaining;
+    if (triangles) {
+        triangleCount = next_word();
+        remaining = kTriangleVertices;
+    } else {
+        remaining = next_word();
+    }
+    for (;;) {
+        loop_back_edge(kColourVertexLoop);
+        const VertexRecord record = locate_vertex(cursor_);
+        cursor_ = record.next;
+        const uint32_t data = record.data;
+        const Vec4 t = vector_unit::transform({load<float>(data), load<float>(data + 4), load<float>(data + 8), 1.0f});
+        const float inverseW = 1.0f / t.x;
+        const uint32_t normals = load<uint32_t>(data + 12), colour = load<uint32_t>(data + 16);
+        const bool lit = static_cast<int8_t>(normals >> 24) > 0;
+
+        float alpha = static_cast<float>(colour >> 24) * colourFactors_[0];
+        float red = static_cast<float>((colour >> 16) & 0xFF), green = static_cast<float>((colour >> 8) & 0xFF);
+        float blue = static_cast<float>(colour & 0xFF) * colourFactors_[3];
+        if (lit) {
+            // fipr: light . (n1, n0, n2), then ambient + diffuse / 127 when the light shines on it.
+            float scale = light_.w;
+            const float diffuse = vector_unit::dot({light_.x, light_.y, light_.z, 0.0f},
+                                                   {static_cast<float>(static_cast<int8_t>(normals >> 8)),
+                                                    static_cast<float>(static_cast<int8_t>(normals)),
+                                                    static_cast<float>(static_cast<int8_t>(normals >> 16)), 0.0f});
+            if (diffuse > 0.0f) scale = scale + diffuse * kLitScale;
+            red = red * scale;
+            green = green * scale;
+            blue = blue * scale;
+        }
+        green = green * colourFactors_[2];
+        red = red * colourFactors_[1];
+
+        const bool stripEnds = --remaining == 0;
+        bool done = false;
+        if (stripEnds) {
+            if (triangles) {
+                if (--triangleCount == 0)
+                    done = true;
+                else
+                    remaining = kTriangleVertices;
+            } else {
+                const uint32_t following = load<uint32_t>(cursor_);
+                if (static_cast<int32_t>(following) > 0 && (following & kBlockContinues)) {
+                    remaining = load<uint32_t>(cursor_ + 4);
+                    cursor_ += 8;
+                } else {
+                    done = true;
+                }
+            }
+        }
+        submit_vertex64({t.y * inverseW,
+                         t.z * inverseW,
+                         inverseW,
+                         load<uint32_t>(data + 24),
+                         load<uint32_t>(data + 28),
+                         {alpha, red, green, blue},
+                         {0.0f, 0.0f, 0.0f, 0.0f},
+                         stripEnds});
+        listWrite_ += 2 * kBlockBytes;
+        queue_ += 2 * kBlockBytes;
+        if (done) return;
+    }
 }
 
 // 0C037B00 (strips, chained through kBlockContinues) and 0C038500 (independent triangles): every vertex is

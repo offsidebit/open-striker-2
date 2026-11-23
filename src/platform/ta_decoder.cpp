@@ -172,6 +172,20 @@ public:
 
     // A sprite as the game computed it (see TaSprite).
     void native_sprite(const TaSprite& s);
+    // A 64-byte vertex as the game computed it.
+    void native_vertex64(const TaVertex64& v) {
+        uint32_t words[16] = {v.stripEnd ? 0xFFFFFFFFu : 0xE0000000u,
+                              float_bits_of(v.x),
+                              float_bits_of(v.y),
+                              float_bits_of(v.invW),
+                              v.u,
+                              v.v};
+        for (int i = 0; i < 4; ++i) {
+            words[8 + i] = float_bits_of(v.colour[i]);
+            words[12 + i] = float_bits_of(v.offset[i]);
+        }
+        parameter(reinterpret_cast<const uint8_t*>(words));
+    }
     // A modifier-volume triangle as the game computed it.
     void native_triangle(const TaTriangle& t) {
         uint32_t words[16] = {0xE0000000u};
@@ -404,6 +418,8 @@ ContextDecoder& context_for(uint32_t key) {
 void ta_stream_open(uint32_t key) { context_for(key).reset(); }
 
 void ta_stream_block(uint32_t key, const uint8_t* block) { context_for(key).block(block); }
+
+void ta_stream_native_vertex64(uint32_t key, const TaVertex64& vertex) { context_for(key).native_vertex64(vertex); }
 
 void ta_stream_native_triangle(uint32_t key, const TaTriangle& triangle) { context_for(key).native_triangle(triangle); }
 
