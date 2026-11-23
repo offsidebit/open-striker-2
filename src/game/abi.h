@@ -342,23 +342,33 @@ constexpr ResultRegister result_register(R (*)(A...)) {
 // Runs a rewrite in place of its original (and, when checking, compares them).
 void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, const char* name, ResultRegister result);
 
+// Set during start-up (rewrite_check.cpp) when neither VS2_CHECK_REWRITES nor VS2_DISABLE_REWRITES asks for
+// anything: every rewrite then simply runs in place of its original, so the call does that inline instead of going
+// through run_rewrite. It reads false until then, which takes the full path - always correct.
+extern bool g_rewritesRunDirectly;
+
+// The body of every bound function: the interrupt safe point the original starts with, then the rewrite.
+template <auto native>
+inline void dispatch_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, const char* name) {
+    if (__builtin_expect(g_rewritesRunDirectly, 1)) {
+        RC_CHECK(c, address);
+        call_native<native>(c);
+        return;
+    }
+    run_rewrite(c, address, original, call_native<native>, name, result_register(native));
+}
+
 }  // namespace vs2::game
 
-#define VS2_GAME_FUNCTION(address, symbol, native)                                                     \
-    namespace vs2 {                                                                                    \
-    void symbol(Sh4Ctx* c) {                                                                           \
-        ::vs2::game::run_rewrite(c, address, symbol##_orig, ::vs2::game::call_native<native>, #symbol, \
-                                 ::vs2::game::result_register(native));                                \
-    }                                                                                                  \
+#define VS2_GAME_FUNCTION(address, symbol, native)                                                        \
+    namespace vs2 {                                                                                       \
+    void symbol(Sh4Ctx* c) { ::vs2::game::dispatch_rewrite<native>(c, address, symbol##_orig, #symbol); } \
     }
 
 // A rewrite of a function the port already wraps (src/port/widescreen.cpp adjusts the arguments of a few graphics
 // library calls and then runs the original). This defines <symbol>_rewritten, which the port's wrapper calls in place
 // of <symbol>_orig: the rewrite then runs - and is checked against the original - behind the port's adjustment.
-#define VS2_GAME_FUNCTION_BEHIND_PORT(address, symbol, native)                                         \
-    namespace vs2 {                                                                                    \
-    void symbol##_rewritten(Sh4Ctx* c) {                                                               \
-        ::vs2::game::run_rewrite(c, address, symbol##_orig, ::vs2::game::call_native<native>, #symbol, \
-                                 ::vs2::game::result_register(native));                                \
-    }                                                                                                  \
+#define VS2_GAME_FUNCTION_BEHIND_PORT(address, symbol, native)                                                        \
+    namespace vs2 {                                                                                                   \
+    void symbol##_rewritten(Sh4Ctx* c) { ::vs2::game::dispatch_rewrite<native>(c, address, symbol##_orig, #symbol); } \
     }

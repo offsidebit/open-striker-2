@@ -80,6 +80,11 @@ struct DisabledRewrites {
     bool contains(const char* name) const { return all || names.count(name) != 0; }
 };
 const DisabledRewrites g_disabled;
+}  // namespace
+
+bool g_rewritesRunDirectly = g_mode == CheckMode::Off && !g_disabled.all && g_disabled.names.empty();
+
+namespace {
 
 struct FunctionStats {
     uint64_t calls = 0, checked = 0, mismatches = 0;
