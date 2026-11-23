@@ -15,9 +15,9 @@ if(NOT EXISTS ${GEN}/image/game_image.cpp)
   message(FATAL_ERROR "gen/image/game_image.cpp missing - run ./build.sh with your disc image first")
 endif()
 
-# ---------------------------------------------------------------------------
-# Generated code that does not depend on the timing model: the embedded
-# program image and the recompiled ARM7 sound driver.
+#-- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -
+#Generated code that does not depend on the timing model : the embedded
+#program image and the recompiled ARM7 sound driver.
 file(GLOB ARM_SOURCES ${GEN}/arm/*.cpp)
 add_library(vs2image STATIC ${GEN}/image/game_image.cpp ${ARM_SOURCES})
 set_source_files_properties(${ARM_SOURCES} PROPERTIES COMPILE_OPTIONS "-O1;-w")
@@ -43,7 +43,7 @@ vs2_hw_library(vs2hw_interp OFF)
 
 set(PLATFORM_SOURCES src/platform/main.cpp src/platform/input.cpp src/platform/diagnostics.cpp
                      src/platform/ta_decoder.cpp src/platform/pvr_render.cpp src/platform/texture_cache.cpp
-                     src/platform/png.cpp src/render/frame.cpp src/render/frame_builder.cpp src/render/frame_hash.cpp src/render/gl_renderer.cpp)
+                     src/platform/png.cpp src/render/frame.cpp src/render/frame_builder.cpp src/render/scene_state.cpp src/render/frame_hash.cpp src/render/gl_renderer.cpp)
 
 # ---------------------------------------------------------------------------
 # The game: statically recompiled SH-4 code, the native port layer and the

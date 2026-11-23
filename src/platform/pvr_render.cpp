@@ -3,12 +3,15 @@
 // read here from the PVR registers and the background plane in texture memory.
 #include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "dc.h"
 #include "registers.h"
 #include "frame_hash.h"
 #include "renderer.h"
+#include "scene_state.h"
 #include "ta.h"
 #include "ta_decoder.h"
 
@@ -17,6 +20,24 @@ namespace vs2 {
 uint64_t g_renderUs = 0;   // diagnostics: host time spent converting + drawing frames
 
 namespace {
+
+// VS2_CHECK_SCENE=1: report when the native scene state differs from the registers (a write that did not go through
+// pvr_write_reg).
+void checkScene(const render::SceneState& scene) {
+    static const bool on = std::getenv("VS2_CHECK_SCENE") != nullptr;
+    if (!on) return;
+    bool bad =
+        scene.shadowScale != pvr_reg(reg::kPvrShadowScale) || scene.feedConfig != pvr_reg(reg::kPvrIspFeedConfig) ||
+        scene.fogColourTable != pvr_reg(reg::kPvrFogColorRam) ||
+        scene.fogColourVertex != pvr_reg(reg::kPvrFogColorVertex) || scene.fogDensity != pvr_reg(reg::kPvrFogDensity) ||
+        scene.alphaReference != pvr_reg(reg::kPvrPunchThroughRef);
+    for (int i = 0; i < 128; ++i) bad |= scene.fogTable[i] != pvr_reg(reg::kPvrFogTable + i * 4);
+    static bool reported = false;
+    if (bad && !reported) {
+        reported = true;
+        std::fprintf(stderr, "[scene] native scene state differs from the registers\n");
+    }
+}
 
 render::FrameSetup frame_setup(uint32_t paramBase) {
     render::FrameSetup setup;
@@ -32,22 +53,21 @@ render::FrameSetup frame_setup(uint32_t paramBase) {
         std::memcpy(&colour, g_vram + vram32_to_64(colourAddress), 4);
         unpack_argb(colour, setup.clearColour);
     }
+    const render::SceneState& scene = render::scene();
     for (int i = 0; i < 128; ++i) {
-        const uint32_t entry = pvr_reg(reg::kPvrFogTable + i * 4);
-        setup.fogTable[i][0] = (entry >> 8) & 0xFF;
-        setup.fogTable[i][1] = entry & 0xFF;
+        setup.fogTable[i][0] = (scene.fogTable[i] >> 8) & 0xFF;
+        setup.fogTable[i][1] = scene.fogTable[i] & 0xFF;
     }
-    const uint32_t density = pvr_reg(reg::kPvrFogDensity);
-    setup.fogDensity = (float)(((density >> 8) & 0xFF) / 128.0 * std::ldexp(1.0, (int8_t)(density & 0xFF)));
-    const uint32_t table = pvr_reg(reg::kPvrFogColorRam), vertex = pvr_reg(reg::kPvrFogColorVertex);
+    setup.fogDensity =
+        (float)(((scene.fogDensity >> 8) & 0xFF) / 128.0 * std::ldexp(1.0, (int8_t)(scene.fogDensity & 0xFF)));
     for (int k = 0; k < 3; ++k) {
-        setup.fogColourTable[k] = ((table >> (16 - 8 * k)) & 0xFF) / 255.f;
-        setup.fogColourVertex[k] = ((vertex >> (16 - 8 * k)) & 0xFF) / 255.f;
+        setup.fogColourTable[k] = ((scene.fogColourTable >> (16 - 8 * k)) & 0xFF) / 255.f;
+        setup.fogColourVertex[k] = ((scene.fogColourVertex >> (16 - 8 * k)) & 0xFF) / 255.f;
     }
-    setup.alphaReference = (pvr_reg(reg::kPvrPunchThroughRef) & 0xFF) / 255.0f;
-    const uint32_t shadow = pvr_reg(reg::kPvrShadowScale);
-    setup.shadowShade = (shadow & 0x100) ? (uint8_t)(shadow & 0xFF) : 128;
-    setup.sortTranslucent = !(pvr_reg(reg::kPvrIspFeedConfig) & 1);   // ISP_FEED_CFG presort bit clear: auto-sort
+    setup.alphaReference = (scene.alphaReference & 0xFF) / 255.0f;
+    setup.shadowShade = (scene.shadowScale & 0x100) ? (uint8_t)(scene.shadowScale & 0xFF) : 128;
+    setup.sortTranslucent = !(scene.feedConfig & 1);   // presort bit clear: the chip sorts
+    checkScene(scene);
     return setup;
 }
 
