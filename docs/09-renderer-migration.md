@@ -303,3 +303,28 @@ sprite header and padding, list-start dummies, the generated `pvr_flip_wait`): u
 session. Rewriting them removes the shim; it does not change what the renderer draws or how fast.
 
 Left outside the renderer: textures are still decoded from texture memory (cached; 0.8% of the profile).
+
+## Main objective: as native as possible (restated 2026-11-23)
+
+The goal of the migration is a game that runs as a native program: no translation layer and no Dreamcast
+abstraction between the game's code and the host. Speed follows from that, it is not the aim. What still stands
+between the game and the host, roughly from the most tractable to the most work:
+
+1. **Render submission shim** (done except for framing): the byte path of `hw/ta.cpp` and the decoder's `block()`
+   serve only the clipped texture-id triangle clipper that was never reached, list framing (end-of-list, user clip,
+   the closing dummy sprite, list-start dummies) and the generated `pvr_flip_wait`. Removing it means rewriting those
+   and `pvr_flip_wait` (241 SH-4 instructions, with the render-done wait: it belongs to the timing layer below).
+2. **Textures** are decoded from emulated texture memory (twiddled, VQ, palettised) at draw time. Native: decode when
+   the game loads a texture, keyed by the game's own texture id.
+3. **Sound**: the AICA register file, an ARM7 interpreter and the game's own sound-driver image (ARM code) run per
+   sample. Native: a mixer that takes the game's commands directly (the command queue in sound RAM is the interface),
+   no ARM7. The DSP and the final mix already run on a thread of their own (`VS2_AUDIO_THREAD=0` turns it off).
+4. **Timing and Holly**: a cycle counter, 64 emulated cycles per hardware access, idle points, interrupt windows,
+   SB/PVR register files. Native: frame pacing and events from the host clock and vsync; the game's waits become
+   native waits. This is the boundary between "native renderer" and "native game" (docs/09, stage 4.1).
+5. **Peripherals**: GD-ROM (GDFS) and VMU saves behind the BIOS's HLE, the Maple pad bus, the BIOS HLE itself.
+6. **The SH-4 itself**: `gen/` (647k instructions of recompiled code; 2,552 of the 2,558 live functions are rewritten,
+   the rest are the exception vectors, boot shims, `c_setjmp`, idle loops and the sub-drawer leftovers), the register
+   file (`Sh4Ctx`), the 16 MB guest memory with its address routing (`is_ram`, store-queue areas) and the
+   `call_game` / `rc_call` bridges between rewritten and generated code. Removing it means turning the game's data
+   (records at fixed guest addresses) into host structures: the last and largest step.
