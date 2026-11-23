@@ -108,3 +108,13 @@ other processes: median frame work 5.4 ms, p99 11 ms).
 the FPU mode every function is entered with. Over 2 × 30,000 frames: PR was
 never set (so single precision is exact), SZ varies between callers (so it
 stays dynamic, mirrored in a local).
+
+## Development-speed switches (not shipped behaviour)
+
+* `VS2_DRAW_ONLY_SHOTS=1` — rasterise only the frames named in `VS2_SHOTS`.
+  The simulation, the decoded frames and their hashes are unchanged (verified
+  byte-identical over the 12,001-frame oracle, screenshots and audio included);
+  it exists because Mesa's software rasteriser was redrawing ~11,700 frames
+  nobody looks at. `tools/bench.sh oracle` uses it: 18m48s -> 1m45s.
+* `--scale 1 --msaa 1` — the frame hash is resolution-independent, so
+  iteration runs use the cheapest raster settings.

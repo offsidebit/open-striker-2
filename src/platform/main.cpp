@@ -67,6 +67,14 @@ void frontend_shutdown() {
 void rc_run(uint32_t entry);
 
 void frontend_vblank() {
+    // Development speed (VS2_DRAW_ONLY_SHOTS): rasterise only the frames we are
+    // going to look at. The game's own work - and the frame hashes - are
+    // unchanged, so a scripted run still verifies; it just does not spend the
+    // time in the software rasteriser on frames nobody sees.
+    static const bool drawOnlyShots = getenv("VS2_DRAW_ONLY_SHOTS") != nullptr;
+    // frontend_vblank runs after the frame's vblank interrupt has counted it, so the
+    // frame about to be produced is g_frames + 1.
+    render::g_drawEnabled = !drawOnlyShots || g_shotFrames.count(g_frames + 1) != 0;
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
         if (ev.type == SDL_QUIT)

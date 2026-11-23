@@ -7,6 +7,7 @@
 
 #include "dc.h"
 #include "registers.h"
+#include "frame_hash.h"
 #include "renderer.h"
 #include "ta.h"
 #include "ta_decoder.h"
@@ -52,11 +53,35 @@ render::FrameSetup frame_setup(uint32_t paramBase) {
 
 }  // namespace
 
+namespace {
+// docs/09 stage 0: a bit-exact signature of the frame the decoder produced, so a
+// change of producer is either provably neutral or provably not.
+bool frame_hash_enabled() {
+    static const bool on = std::getenv("VS2_FRAME_HASH") != nullptr;
+    return on;
+}
+std::FILE* frame_dump_file() {
+    static std::FILE* f = []() -> std::FILE* {
+        const char* p = std::getenv("VS2_FRAME_DUMP");
+        return p ? std::fopen(p, "w") : nullptr;
+    }();
+    return f;
+}
+}  // namespace
+
 void pvr_start_render() {
     const auto start = std::chrono::steady_clock::now();
     const uint32_t paramBase = pvr_reg(reg::kPvrParamBase);
     if (render::Frame* frame = ta_stream_frame(ta_context_key(paramBase))) {
         frame->setup = frame_setup(paramBase);
+        if (frame_hash_enabled()) {
+            static uint64_t renders = 0;
+            std::fprintf(stderr, "[framehash] %llu ctx=%06x verts=%zu draws=%zu shadows=%zu hash=%016llx\n",
+                         (unsigned long long)renders++, ta_context_key(paramBase), frame->vertices.size(),
+                         frame->draws.size(), frame->shadowVolumes.size(),
+                         (unsigned long long)render::hash_frame(*frame));
+        }
+        if (std::FILE* f = frame_dump_file()) render::dump_frame(*frame, f);
         // Sorting appends the reordered translucent triangles; the context's frame is put back afterwards, since
         // the game may render the same context again.
         const size_t vertices = frame->vertices.size();
@@ -65,7 +90,7 @@ void pvr_start_render() {
             draws = frame->draws;
             render::sort_translucent(*frame);
         }
-        render::draw_frame(*frame);
+        if (render::g_drawEnabled) render::draw_frame(*frame);
         if (frame->setup.sortTranslucent) {
             frame->vertices.resize(vertices);
             frame->draws = std::move(draws);

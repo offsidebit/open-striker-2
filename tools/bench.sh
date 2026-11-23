@@ -39,7 +39,11 @@ oracle)
     # Runs into a fresh directory and fails unless every screenshot was written.
     out="$3"; mkdir -p "$out"; fresh="$tmp/oracle"; mkdir -p "$fresh"
     shots=900,2200,3000,5000,6500,8750,10100,12000
-    run VS2_SHOTS=$shots VS2_SHOTDIR="$fresh" VS2_WAV="$fresh/audio.raw" \
+    # VS2_DRAW_ONLY_SHOTS rasterises only the eight captured frames. It is
+    # verified neutral (docs/09): the frame hashes and every screenshot and the
+    # audio are byte-identical, and the run drops from ~19 min to ~2 min, since
+    # otherwise Mesa's software rasteriser redraws ~11,700 frames nobody sees.
+    run VS2_DRAW_ONLY_SHOTS=1 VS2_SHOTS=$shots VS2_SHOTDIR="$fresh" VS2_WAV="$fresh/audio.raw" \
         VS2_QUIT_FRAME=12001 "$bin" ${VS2_ORACLE_ARGS---widescreen} "$cdi" >"$fresh/run.log" 2>&1 || true
     n=$(ls "$fresh" | grep -c '^frame_.*\.png$' || true)
     if [ "$n" -ne 8 ] || [ ! -s "$fresh/audio.raw" ]; then

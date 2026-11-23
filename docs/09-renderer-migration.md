@@ -81,13 +81,43 @@ calls are the seam too: each one becomes a native state field.
 
 Every stage ends with the oracle byte-identical and the frame hashes unchanged.
 
-### Stage 0 — instrumentation (no behaviour change)
+### Stage 0 — instrumentation (done)
 
-* `VS2_FRAME_HASH`: hash `FrameSetup`, each `Draw`'s material fields and each
-  `Vertex` bit-exactly; log per frame and context.
+* `VS2_FRAME_HASH`: hashes `FrameSetup`, every `Draw`'s material fields and
+  every `Vertex` (bit-exact) and logs one `[framehash]` line per render call
+  (`src/render/frame_hash.cpp`, hooked in `pvr_start_render`).
 * `VS2_FRAME_DUMP=<file>`: text form for diffing.
+* `tools/frame_diff.py a.txt b.txt` reports the first diverging render call.
 
-*Exit:* the 8 oracle frames have recorded hashes; screenshots unchanged.
+Baseline at `78f8244`: 8 screenshots + audio in `work/out/baseline/hashes.txt`,
+11,693 render hashes in `work/out/baseline/framehashes.txt`.
+
+**The old baseline was stale.** `work/out/oracle_sync/hashes.txt` is from 20
+November; HEAD is from 23 November and includes `c8a1a30` ("store-queue flushes
+no longer count as hardware accesses"), which changes emulated time and
+therefore the game's course by design. The recorded baseline had to be
+re-taken; the current build is deterministic (two runs hash identically) and
+frame 900 renders the correct title screen.
+
+### Development speed
+
+Verifying a stage used to cost 19 minutes, which is too slow to iterate on.
+Three levers, all measured on a run to frame 900:
+
+| setting | time | notes |
+|---|---|---|
+| default (`--scale 2`, MSAA 4) | 40.7 s | the oracle's settings |
+| `--scale 1 --msaa 1` | 9.6 s | frame hashes are resolution-independent |
+| `VS2_DRAW_ONLY_SHOTS=1` (plus the above) | 3.9 s | skips rasterisation, keeps simulation |
+| the same, one screenshot captured | 8.4 s | the captured frame is drawn |
+
+`VS2_DRAW_ONLY_SHOTS` is **verified neutral**: over the full 12,001-frame
+oracle the frame hashes are identical, and all eight screenshots and the raw
+audio are byte-identical to the fully-drawn run — while the run drops from
+18 m 48 s to 1 m 45 s. `tools/bench.sh oracle` now uses it by default.
+
+Iteration therefore uses `--scale 1 --msaa 1` + the gate and diffs frame
+hashes; the pixel oracle (now ~2 min) is for stage boundaries.
 
 ### Stage 1 — materials
 

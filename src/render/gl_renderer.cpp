@@ -22,6 +22,8 @@ int g_renderW = 640 * 2, g_renderH = 480 * 2;   // overridden by --scale
 
 namespace vs2::render {
 
+bool g_drawEnabled = true;   // VS2_DRAW_ONLY_SHOTS: see renderer.h
+
 // ---------------------------------------------------------------------------
 // GL objects
 static GLuint g_prog = 0, g_vao = 0, g_vbo = 0, g_fbo = 0, g_fbTex = 0, g_fbDepth = 0;

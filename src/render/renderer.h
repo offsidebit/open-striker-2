@@ -26,6 +26,11 @@ void read_pixels(std::vector<uint8_t>& rgb, int& width, int& height);
 // translucent passes. The frame's vertex list is used as the vertex buffer and is left as it was.
 void draw_frame(Frame& frame);
 
+// Development switch (VS2_DRAW_ONLY_SHOTS): skip the GL work on frames that are
+// not captured. The scene is still decoded and hashed, so game behaviour and
+// the frame hashes are unaffected; only rasterisation is skipped.
+extern bool g_drawEnabled;
+
 // Diagnostics.
 extern uint64_t g_drawnFrames;
 extern uint32_t g_lastTriangles;
