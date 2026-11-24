@@ -409,6 +409,9 @@ def ident(a):
     return NAMES[a][0] if a in NAMES else f"sub_{a:08x}"
 
 
+KEEP = None   # --keep: the generated functions still allowed to run (tools/recomp/migration_keep.txt)
+
+
 def emit_function(fn, all_funcs, out):
     """Emit one SH-4 function as structured C++.
 
@@ -689,6 +692,9 @@ def emit_function(fn, all_funcs, out):
         out.append("//")
         out.extend(f"// {line}".rstrip() for line in NOTES[fn.entry])
     out.append(f"void {name}(Sh4Ctx* c) {{")
+    if KEEP is not None and fn.entry not in OVERRIDES and fn.entry not in KEEP:
+        # not migrated and not on the backlog: a strict build (VS2_STRICT_GEN) stops here and reports the address
+        out.append(f'  RC_NOT_MIGRATED(c, 0x{fn.entry | A:08x}u, "{ident(fn.entry)}");')
     out.append(f"  RC_ENTER(c, 0x{fn.entry | A:08x}u);")
     if used:
         out.append("  uint32_t " + ", ".join(f"r{k} = c->r[{k}]" for k in used) + ";")
@@ -723,6 +729,11 @@ def main():
     if "--prune" in args:   # drop the functions listed in the file (reach.py's "unreachable now" list)
         prune_path = args[args.index("--prune") + 1]
         args = [a for a in args if a not in ("--prune", prune_path)]
+    global KEEP
+    if "--keep" in args:   # the migration backlog: every other generated function aborts in a strict build
+        keep_path = args[args.index("--keep") + 1]
+        args = [a for a in args if a not in ("--keep", keep_path)]
+        KEEP = {int(l.split()[0], 16) & PHYS for l in open(keep_path) if l.strip() and not l.startswith("#")}
     function_idx = args[0] if args else None
     sysram = open(sysram_path, "rb").read() if os.path.exists(sysram_path) else None
     code = Code(exe, sysram)

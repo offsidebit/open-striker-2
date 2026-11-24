@@ -26,6 +26,12 @@ void rc_trapa(Sh4Ctx* c, uint32_t imm, uint32_t pc);
 // A function the recompiler left out as unreachable ran after all: record its address as a seed and stop.
 [[noreturn]] void rc_pruned(Sh4Ctx* c, uint32_t fn);
 
+// Migration: a generated function that is not on the backlog (tools/recomp/migration_keep.txt) should not run: it is
+// a function still to be rewritten. The first time one runs its address and name are recorded (rc_not_migrated) and
+// it runs on; VS2_MIGRATE_STRICT=1 stops there instead.
+void rc_not_migrated(Sh4Ctx* c, uint32_t fn, const char* name);
+#define RC_NOT_MIGRATED(c, pc, name) rc_not_migrated(c, pc, name)
+
 // g_callLog: declared in dc.h
 void call_log(Sh4Ctx* c, uint32_t target);
 #define RC_TCALL(c, t)                                                     \

@@ -1,4 +1,5 @@
 // Runtime for recompiled code: dispatch, interrupt delivery, fallbacks.
+#include <unordered_set>
 #include <algorithm>
 #include <cstdlib>
 #include <map>
@@ -67,6 +68,28 @@ static RcFunc lookup(uint32_t a) {
         "\nThis code path was not recompiled yet. It has been recorded in ~/.local/share/vs2-native/seeds.txt;\n"
         "run ./build.sh again to include it.\n");
     sh4_fatal("recompiler coverage miss", target);
+}
+
+void rc_not_migrated(Sh4Ctx* c, uint32_t fn, const char* name) {
+    static std::unordered_set<uint32_t> seen;
+    fn &= 0x1FFFFFFF;
+    if (!seen.insert(fn).second) return;   // each function is recorded once per run
+    static const bool strict = getenv("VS2_MIGRATE_STRICT") != nullptr;
+    std::fprintf(stderr, "[migrate] not migrated: %08x %s (called from %08x)\n", fn, name, c->pr);
+    std::string path = getenv("VS2_MIGRATE_LOG")
+                           ? getenv("VS2_MIGRATE_LOG")
+                           : std::string(getenv("XDG_DATA_HOME")
+                                             ? getenv("XDG_DATA_HOME")
+                                             : std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share") +
+                                 "/vs2-native/not_migrated.txt";
+    if (FILE* f = std::fopen(path.c_str(), "a")) {
+        std::fprintf(f, "%08x %s called-from %08x\n", fn, name, c->pr);
+        std::fclose(f);
+    }
+    if (strict) {
+        std::fflush(stderr);
+        std::_Exit(3);
+    }
 }
 
 [[noreturn]] void rc_pruned(Sh4Ctx* c, uint32_t fn) { fallback(c, fn, c->pr); }
