@@ -793,7 +793,10 @@ def main():
 
     if reach_out:
         import reach
-        reach.analyse(code, exe, funcs, executed, entries, GAME_SRC, CODE_END, reach_out)
+        reach.analyse(code, exe, funcs, executed, entries, GAME_SRC, CODE_END, reach_out, REWRITES.keys())
+        reach.analyse_rewritten(code, exe, funcs, executed, GAME_SRC, set(REWRITES) | set(OVERRIDES),
+                                os.path.join(os.path.dirname(__file__), "names.txt"),
+                                os.path.join(os.path.dirname(__file__), "..", "..", "src"), reach_out + ".now")
         return
 
     idle_path = os.path.join(os.path.dirname(__file__), "idle_loops.txt")
