@@ -40,7 +40,7 @@ src/game/       game functions rewritten by hand (tier 2), by subsystem;
   match/ hud/ camera/ stadium/ gfx/ math/ input/ save/ sound/
                 one directory per game subsystem
 src/devtools/   headless runner on the interpreter (boot trace for build.sh); fpscr_audit.cpp (VS2_FPSCR_AUDIT builds)
-tools/recomp/   recompilers (recomp.py, armrecomp.py), instruction semantics
+tools/recomp/   recompiler (recomp.py), instruction semantics
                 (sem.py) and their data: names.txt, subsystems.txt,
                 idle_loops.txt, notes.txt (why the remaining functions stay
                 generated), vs2_flow.txt

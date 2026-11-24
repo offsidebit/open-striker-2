@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "abi.h"
+#include "display.h"
 #include "guest.h"
 #include "math/current_matrix.h"
 
@@ -25,7 +26,6 @@ int32_t section_visible(ContextPointer context, uint32_t spheres, uint32_t view,
     constexpr uint32_t kCtxCamera = 0x1C, kCtxClock = 0x34, kClockPhase = 16;
     constexpr int16_t kPhaseTight = 2;
     constexpr uint32_t kPullBack = 0x0C19A2C8;               // three floats
-    constexpr uint32_t kScreenHalfWidth = 0x0C0F9458;        // float 320, patched by the widescreen mode
     constexpr float kScreenHalfHeight = 240.0f;
 
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
@@ -39,7 +39,7 @@ int32_t section_visible(ContextPointer context, uint32_t spheres, uint32_t view,
 
     const uint32_t clock = load<uint32_t>(context.address + kCtxClock);
     const float margin = load<int16_t>(clock + kClockPhase) == kPhaseTight ? -1.0f : -1.75f;
-    const float screenHalfWidth = load<float>(kScreenHalfWidth);
+    const float screenHalfWidth = screen_half_width();
     uint32_t focalBits;
     std::memcpy(&focalBits, &focal, sizeof focalBits);
 

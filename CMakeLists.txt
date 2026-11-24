@@ -30,7 +30,7 @@ function(vs2_hw_library name sync)
     src/hw/sound_driver.cpp src/hw/sound_driver_voice.cpp src/hw/sound_driver_notes.cpp
     src/hw/sound_driver_seq.cpp src/hw/sound_driver_ics.cpp src/hw/sound_driver_a123.cpp
     src/cpu/sh4core.cpp src/cpu/interp.cpp
-    src/port/widescreen_boot.cpp)
+)
   target_include_directories(${name} PUBLIC src/cpu src/hw src/port PRIVATE ${GEN}/interp)
   target_compile_options(${name} PRIVATE -Wall -Wextra -Wshadow)
   target_link_libraries(${name} PUBLIC vs2image)
@@ -54,7 +54,7 @@ if(RC_SOURCES)
   add_executable(vs2
     ${PLATFORM_SOURCES}
     src/cpu/rc_runtime.cpp src/devtools/fpscr_audit.cpp
-    src/port/tasks.cpp src/port/widescreen.cpp src/port/idle.cpp
+    src/port/tasks.cpp src/port/idle.cpp
     ${GAME_SOURCES}
     ${RC_SOURCES})
   target_compile_definitions(vs2 PRIVATE VS2_RECOMP)

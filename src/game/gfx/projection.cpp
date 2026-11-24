@@ -1,10 +1,13 @@
 // The graphics library's view set-up: the perspective projection (projection matrix, frustum planes, depth range)
 // and the screen window, and the screen-space margins the model drawers cull against, which depend on both.
 //
-// The port wraps both calls (src/port/widescreen.cpp widens them for --widescreen) and then runs these.
+// Under --widescreen the window and the projection are widened here (see display.h).
 #include <iterator>
 
+#include <cmath>
+
 #include "abi.h"
+#include "display.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 
@@ -81,6 +84,15 @@ void store_plane(uint32_t plane, float x, float y, float z) {
 // the horizontal half-angle and the vertical one atan(tan(a/2) / aspect).
 void set_perspective(float aspect, float nearPlane, float farPlane, int32_t angle) {
     require_single_moves("gfx_set_perspective entered with FPSCR.SZ=1");
+    if (display_is_wide()) {
+        // x = cot(a/2), y = aspect * cot(a/2): widen the angle so tan(a/2) grows by k and raise the aspect by k, so
+        // y (the vertical scale) is unchanged and the 4:3 area keeps its mapping.
+        constexpr double kTurn = 2.0 * 3.14159265358979323846 / 65536.0;
+        const double k = display_widening();
+        const double half = static_cast<double>(angle) * 0.5 * kTurn;
+        angle = static_cast<int32_t>(std::lround(std::atan(std::tan(half) * k) * 2.0 / kTurn));
+        aspect = static_cast<float>(aspect * k);
+    }
     // The original works in fr12..fr15 (restored on return) and still holds its values there when it multiplies
     // the matrix; math_mtx_postmultiply carries fr12..fr15 over its bank switch, so they are set as it had them.
     const SavedCalleeSavedFloats savedFloats;
@@ -168,6 +180,12 @@ void set_perspective(float aspect, float nearPlane, float farPlane, int32_t angl
 // stretched by that factor.
 void set_viewport(float x0, float y0, float width, float height) {
     require_single_moves("gfx_set_viewport entered with FPSCR.SZ=1");
+    // The game asks for its whole 640-unit screen; a wider display gets a window widened symmetrically around the
+    // 4:3 centre, so everything the extra width shows is projected, kept and drawn.
+    if (display_is_wide() && x0 == 0.0f && width == kScreenWidth) {
+        x0 = -display_margin();
+        width = display_width();
+    }
     constexpr uint32_t kDisplayWidth = 0x0C1BED48;     // s16: display size in pixels, the clip rectangle's limit
     constexpr uint32_t kDisplayHeight = 0x0C1BED4A;    // s16
     constexpr uint32_t kHalfResolution = 0x0C1BED4E;   // s16: non-zero when window coordinates are doubled
@@ -249,5 +267,5 @@ void set_viewport(float x0, float y0, float width, float height) {
 
 }  // namespace vs2::game::gfx
 
-VS2_GAME_FUNCTION_BEHIND_PORT(0x0C02A830, gfx_set_perspective, game::gfx::set_perspective)
-VS2_GAME_FUNCTION_BEHIND_PORT(0x0C02AFE0, gfx_set_viewport, game::gfx::set_viewport)
+VS2_GAME_FUNCTION(0x0C02A830, gfx_set_perspective, game::gfx::set_perspective)
+VS2_GAME_FUNCTION(0x0C02AFE0, gfx_set_viewport, game::gfx::set_viewport)

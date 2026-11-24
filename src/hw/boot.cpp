@@ -7,7 +7,6 @@
 namespace vs2 {
 
 void mem_init();
-void widescreen_boot_patch();
 bool g_widescreen = false;
 float g_wideVisW = 640.0f;   // visible width in game-screen units (853.3 for 16:9)
 
@@ -27,7 +26,6 @@ bool boot_from_disc(const std::string& discPath, uint32_t* entry) {
     LOGI("boot: program image (%u bytes, built in) at 8c010000; assets from %s", vs2_program_image_size,
          discPath.c_str());
     bios_install(&g_cpu);
-    widescreen_boot_patch();   // src/port/widescreen_boot.cpp (no-op unless --widescreen)
     // The first 64 KB of 1ST_READ.BIN is Katana's system startup: it installs the
     // exception/interrupt handlers in the system area (VBR 0x8C00F400) and then
     // enters the game proper at 0x0C020000. It runs on top of the HLE BIOS.

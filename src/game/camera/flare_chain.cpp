@@ -18,6 +18,7 @@
 #include <cstring>
 
 #include "abi.h"
+#include "display.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "math/current_matrix.h"
@@ -43,7 +44,6 @@ constexpr uint32_t kSpriteModels = 0x0C12EFD8;     // u16[6] per sprite: the mod
 constexpr uint32_t kClassCount = 3, kSprites = 8;
 constexpr uint32_t kMaxRadiusStep = 5;
 
-constexpr uint32_t kScreenHalfWidth = 0x0C09097C;  // float 320, patched by the widescreen mode
 constexpr float kScreenHalfHeight = 240.0f;
 constexpr float kMinSquared = 0x1.AD7F28p-24f;     // 1e-7 (0x33D6BF94)
 constexpr float kFarDistance = 30.0f;
@@ -215,7 +215,7 @@ void draw_flare_chain(ContextPointer context) {
 
     project(frame[kScreenX], frame[kScreenY], far, 0.0f, true);
     g_cpu.fpul = float_bits(kMinSquared);
-    if (std::fabs(load<float>(frame[kScreenX])) > load<float>(kScreenHalfWidth)) return;
+    if (std::fabs(load<float>(frame[kScreenX])) > screen_half_width()) return;
     if (std::fabs(load<float>(frame[kScreenY])) > kScreenHalfHeight) return;
 
     uint32_t cls = 0;

@@ -8,7 +8,7 @@ Dreamcast hardware it talks to is **replaced by native implementations**.
  your disc (.cdi) ──► build.sh ──► build/vs2
                          │
    1ST_READ.BIN (SH-4) ──┼─► tools/recomp/recomp.py    ─► gen/recomp/*.cpp   (game, ~6000 functions)
-   SNDDRV.BIN  (ARM7)  ──┴─► tools/recomp/armrecomp.py ─► gen/arm/*.cpp      (sound driver)
+   SNDDRV.BIN  (ARM7) is not run: src/hw/sound_driver*.cpp is its native C++ replacement (docs/10)
                                                       + src/*            (hand-written runtime)
 ```
 
@@ -28,7 +28,7 @@ fully-native criteria, the benchmark/oracle tools and measured optimizations.
 
 ## The recompilers
 
-| | SH-4 game (`tools/recomp/recomp.py`) | ARM7 sound driver (`tools/recomp/armrecomp.py`) |
+| | SH-4 game (`tools/recomp/recomp.py`) | (ARM7 sound driver: replaced by native code, no recompiler) |
 |---|---|---|
 | unit | one C++ function per game function | one block function per word address |
 | control flow | structured `if`/`else`/`for(;;)`, `goto` only where needed | each block returns the next PC; tiny dispatch loop |
@@ -117,7 +117,7 @@ together. The rules are data: `tools/recomp/subsystems.txt`.
 | `hw/bios.cpp`, `hw/boot.cpp` | Dreamcast BIOS syscalls, GD-ROM reads straight from the `.cdi`, flash settings, boot |
 | `hw/ta.cpp`, `platform/display_list.cpp`, `platform/texture_cache.cpp`, `platform/gl_renderer.cpp` | PowerVR2 tile accelerator: TA command stream → triangles and batches, texture decoding and cache, OpenGL 3.3 drawing |
 | `hw/registers.h` | named addresses of the Holly, PowerVR2, AICA and SH-4 peripheral registers |
-| `hw/aica.cpp`, `hw/arm.h` | AICA sound chip: 64 voices, ADPCM, envelopes, LFO, DSP reverb; ARM7 core state |
+| `hw/aica.cpp`, `hw/sound_driver*.cpp` | AICA sound chip: 64 voices, ADPCM, envelopes, LFO, DSP reverb; the native sound driver |
 | `cpu/rc_runtime.cpp` | dispatch of indirect calls, interrupt delivery at safe points, idle points |
 | `cpu/sh4core.cpp` | CPU services: fatal errors, interrupt acceptance, SLEEP, TRAPA |
 | `port/tasks.cpp` | engine task scheduler (native coroutines) |
@@ -169,8 +169,8 @@ sampling profile.
 ## Beyond the original hardware
 
 * internal resolution up to 8× (`--scale`), 4× MSAA by default (`--msaa`)
-* 16:9 widescreen (`--widescreen`), true hor+: `src/port/widescreen.cpp` overrides the
-  engine's viewport and perspective setup so the game itself projects, keeps
+* 16:9 widescreen (`--widescreen`), true hor+: the game's own viewport,
+  perspective, sprite, line and visibility code (`src/game/display.h`) projects, keeps
   (does not cull) and draws everything in the wider view; the 4:3 centre maps
   exactly as before. 2D (HUD, menus, sprites) keeps its 4:3 layout, centred;
   screen-space backdrops that overfill the view (the stadium sky) are extended

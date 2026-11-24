@@ -12,7 +12,7 @@ out="$(mktemp -d "${TMPDIR:-/tmp}/vs2quick.XXXXXX")"; trap 'rm -rf "$out"' EXIT
 cp -r work/out/xdg "$out/xdg"
 env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME="$out/xdg" VS2_FAST=1 VS2_LOG=0 \
     VS2_CHECK_REWRITES=1 VS2_CHECK_FIRST="${VS2_CHECK_FIRST:-8}" VS2_DRAW_ONLY_SHOTS=1 VS2_RANDOM_INPUT=77 \
-    VS2_QUIT_FRAME=12001 build/vs2 --widescreen --scale 1 --msaa 1 "$cdi" > "$out/check.log" 2>&1 || true
+    VS2_QUIT_FRAME=12001 build/vs2 --scale 1 --msaa 1 "$cdi" > "$out/check.log" 2>&1 || true
 m=$(grep -ac MISMATCH "$out/check.log" || true)
 echo "checker: $m mismatches"
 grep -a -m 10 MISMATCH "$out/check.log" || true

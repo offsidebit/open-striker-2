@@ -82,7 +82,7 @@ run_check() {
     local seed=$1 frames=$2 xdg="$out/xdg_$1"
     rm -rf "$xdg"; cp -r work/out/xdg "$xdg"
     env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME="$xdg" VS2_FAST=1 VS2_CHECK_REWRITES=1 \
-        VS2_DRAW_ONLY_SHOTS=1 VS2_RANDOM_INPUT="$seed" VS2_QUIT_FRAME="$frames" timeout -s KILL "${VS2_CHECK_TIMEOUT:-9000}" build/vs2 --widescreen --scale 1 --msaa 1 "$cdi" \
+        VS2_DRAW_ONLY_SHOTS=1 VS2_RANDOM_INPUT="$seed" VS2_QUIT_FRAME="$frames" timeout -s KILL "${VS2_CHECK_TIMEOUT:-9000}" build/vs2 --scale 1 --msaa 1 "$cdi" \
         > "$out/check_s$seed.log" 2>&1 || echo "check run seed $seed exited with $?" >&2
 }
 # Sessions as seed:frames. Seeds 303 and 13 run long enough to finish matches and reach the result and

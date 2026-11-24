@@ -2,11 +2,11 @@
 // and blend mode, and the header and the four-corner sprite vertex go to the tile accelerator through the store
 // queues.
 //
-// The port wraps the call (src/port/widescreen.cpp keeps sprites at their 4:3 size under --widescreen) and then
-// runs this.
+// Under --widescreen sprites keep their 4:3 size (see display.h).
 #include <cstring>
 
 #include "abi.h"
+#include "display.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "ta.h"
@@ -159,7 +159,7 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     const float cosine = call_game<float>(kCos, sprite.angle());
     const uint32_t xs = frame[kCornerX], ys = frame[kCornerY];
     call_game(kQuadCorners, spriteAddress, xs, ys, scaleX, scaleY, sine, cosine);
-    const float toScreenX = load<float>(kScreenScaleX) * load<float>(kViewportWidth);
+    const float toScreenX = load<float>(kScreenScaleX) * (display_is_wide() ? kScreenWidth : load<float>(kViewportWidth));
     const float toScreenY = load<float>(kScreenScaleY) * load<float>(kViewportHeight);
     for (uint32_t corner = 0; corner < kCorners; ++corner) {
         loop_back_edge(kScaleLoop);
@@ -294,4 +294,4 @@ int32_t draw_sprite(uint32_t spriteAddress) {
 
 }  // namespace vs2::game::gfx
 
-VS2_GAME_FUNCTION_BEHIND_PORT(0x0C02C858, gfx_draw_sprite, game::gfx::draw_sprite)
+VS2_GAME_FUNCTION(0x0C02C858, gfx_draw_sprite, game::gfx::draw_sprite)

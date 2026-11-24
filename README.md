@@ -1,6 +1,6 @@
 # Virtua Striker 2 (USA) — native Linux port
 
-**Status: playable.** The game is statically recompiled from its SH-4 and ARM7
+**Status: playable.** The game is statically recompiled from its SH-4
 machine code into C++ and runs natively on Linux with hand-written replacements
 for the Dreamcast hardware (graphics, sound, input, saves, disc). No emulator.
 
@@ -29,7 +29,7 @@ src/
               recompiled originals, which stay available as <name>_orig)
   devtools/   headless runner on the interpreter (boot trace used by build.sh), FPU-mode audit
 tools/
-  recomp/     the SH-4 and ARM7 recompilers, instruction semantics, and the
+  recomp/     the SH-4 recompiler, instruction semantics, and the
               knowledge they use: names.txt (function names), idle_loops.txt
   vs2tool/    asset inspection tool (C++)
   *.py *.sh   disc extraction, asset decoders, benchmark/oracle, naming checks

@@ -364,11 +364,3 @@ inline void dispatch_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, const
     namespace vs2 {                                                                                       \
     void symbol(Sh4Ctx* c) { ::vs2::game::dispatch_rewrite<native>(c, address, symbol##_orig, #symbol); } \
     }
-
-// A rewrite of a function the port already wraps (src/port/widescreen.cpp adjusts the arguments of a few graphics
-// library calls and then runs the original). This defines <symbol>_rewritten, which the port's wrapper calls in place
-// of <symbol>_orig: the rewrite then runs - and is checked against the original - behind the port's adjustment.
-#define VS2_GAME_FUNCTION_BEHIND_PORT(address, symbol, native)                                                        \
-    namespace vs2 {                                                                                                   \
-    void symbol##_rewritten(Sh4Ctx* c) { ::vs2::game::dispatch_rewrite<native>(c, address, symbol##_orig, #symbol); } \
-    }

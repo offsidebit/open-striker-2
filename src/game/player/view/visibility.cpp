@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "display.h"
 #include "guest.h"
 #include "player/context.h"
 
@@ -109,7 +110,6 @@ void update_visibility(ContextPointer context, uint32_t player) {
     constexpr float kDepthOffset = -2.0f;
     constexpr float kMinDistance = 2.0f;
     constexpr float kScreenHalfHeight = 240.0f;
-    constexpr uint32_t kScreenHalfWidth = 0x0C0E0C90;  // float 320, patched by the widescreen mode
     constexpr float kCloseHalfWidth = 170.0f, kCloseHalfHeight = 140.0f;
     constexpr float kMinSquaredLength = 0x1.AD7F28p-24f;  // 1e-7 (0x33D6BF94)
     constexpr float kLaneScaleA = 0x1.208F5Cp+5f;  // 36.07 (0x421047AE)
@@ -160,7 +160,7 @@ void update_visibility(ContextPointer context, uint32_t player) {
         return;
     }
 
-    const bool onScreen = !(std::fabs(screenX) > load<float>(kScreenHalfWidth)) &&
+    const bool onScreen = !(std::fabs(screenX) > screen_half_width()) &&
                           !(std::fabs(screenY) > kScreenHalfHeight) && !(depth > 0.0f) && distance > kMinDistance;
     if (!onScreen) {
         p.setFlags(p.flags() & ~kFlagInView);

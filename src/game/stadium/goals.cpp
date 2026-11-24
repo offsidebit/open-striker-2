@@ -16,6 +16,7 @@
 #include <cstring>
 
 #include "abi.h"
+#include "display.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "math/current_matrix.h"
@@ -37,7 +38,6 @@ constexpr uint32_t kGoalNegative = 0x0C16EAAC;     // x, y, z: the goal at x = -
 constexpr uint32_t kNetLinesPositive = 0x0C16EA0C, kNetLinesNegative = 0x0C16EA50;
 constexpr uint32_t kNetEffects = 0x0C2DDFD0;       // u32[4]: effect records drawn with the full goal
 constexpr uint32_t kNetEffectCount = 4;
-constexpr uint32_t kScreenHalfWidth = 0x0C0F97D8;  // float 320, patched by the widescreen mode
 constexpr float kScreenHalfHeight = 240.0f;
 constexpr float kBehindGoalLine = 0x1.A99998p+5f;  // 53.2 (0x4254CCCC); the goal lines are at +-52.375
 constexpr float kLineWidthA = 32.0f, kLineWidthB = 1.0f;
@@ -111,7 +111,7 @@ void draw_goals_if_visible(ContextPointer context) {
     const bool simpleAllowed = cameraMode != kCameraModeFour && notModeSeven;
 
     const ViewPoint positive = project_behind_goal(kBehindGoalLine);
-    const float screenHalfWidth = load<float>(kScreenHalfWidth);
+    const float screenHalfWidth = screen_half_width();
     if (on_screen(positive, focal, screenHalfWidth) &&
         (notModeSeven || load<uint8_t>(load<uint32_t>(context.address + kCtxSideRecord) + kModeGoalSide) != 1)) {
         place_at(kGoalPositive);

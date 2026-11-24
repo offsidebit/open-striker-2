@@ -3,11 +3,11 @@
 // one of the ta_emit_line_seg variants (the first piece, the middle ones, the last one), or as a single quad when
 // it is short.
 //
-// The port wraps the call (src/port/widescreen.cpp moves both points by the viewport origin under --widescreen)
-// and then runs this.
+// Under --widescreen both points are moved by the viewport origin first (see display.h).
 #include <cmath>
 
 #include "abi.h"
+#include "display.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 
@@ -18,6 +18,7 @@ constexpr uint32_t kSegmentLength = 0x0C18A930;   // float: screen length of one
 constexpr uint32_t kLineWidth = 0x0C18A934;       // float: width of the line
 
 // The step between pieces and the two ends of the current piece (x, y, z floats each).
+constexpr uint32_t kViewportOffsetX = 0x0C18A8BC;
 constexpr uint32_t kStep = 0x0C1B1710;
 constexpr uint32_t kPieceStart = 0x0C1B171C, kPieceEnd = 0x0C1B1728;
 
@@ -56,6 +57,12 @@ uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value)
     constexpr uint32_t kFrameBytes = 36;   // six saved registers, two saved floats and pr
     constexpr float kHalf = 0.5f;
     GuestFrame frame(kFrameBytes);
+    // gfx_begin_lines puts the screen centre at width/2 and ignores the viewport origin x0 (0 on the Dreamcast); its
+    // clip bounds are right, only the final position is off by x0.
+    if (display_is_wide()) {
+        const float x0 = load<float>(kViewportOffsetX);
+        for (const uint32_t point : {start, end}) store<float>(point + kX, load<float>(point + kX) + x0);
+    }
 
     const float dx = load<float>(start + kX) - load<float>(end + kX);
     const float dy = load<float>(start + kY) - load<float>(end + kY);
@@ -114,4 +121,4 @@ uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value)
 
 }  // namespace vs2::game::gfx
 
-VS2_GAME_FUNCTION_BEHIND_PORT(0x0C02DE10, gfx_emit_line, game::gfx::emit_line)
+VS2_GAME_FUNCTION(0x0C02DE10, gfx_emit_line, game::gfx::emit_line)
