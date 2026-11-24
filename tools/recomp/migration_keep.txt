@@ -117,3 +117,425 @@
 0c116354 hud_release_banner_slots  # 279 lines; releases the banner slots with hud_release_banner_slots_0x9c_0xa0 and inserts th
 0c116be0 match_noop_hook_2  # 12 lines; empty function: returns at once
 0c1223ca save_store_vmu_record_76  # 33 lines; stores three values into the VMU record of 76 bytes
+0c02042a gdfs_tail_call_with_request_buffer_and_size  # 27 lines; take the request at +28 of r4 and tail-call 0C02FD54 with its buffer (+44) and size (+48), or with zero/zero w
+0c020452 gdfs_copy_word_16_to_60_when_first_word_ge_2  # 26 lines; if r4 is non-null and its first word is >= 2, copy the word at +16 to +60 of the structure
+0c020b74 gdfs_find_dir_entry_in_root  # 49 lines; file_find_dir_entry on the context's directory with the 150-byte record at +44 of the context; returns 0
+0c021708 gdfs_start_request_device_slot_04  # 128 lines; checks the request is active (+76), then calls device method +4 with the request's buffer fields (+8, +16, +20
+0c021b2e gdfs_start_request_with_timer_and_wait  # 177 lines; larger variant that reads tmr_read_counter0, compares against a timeout (0x00EE6B28), starts the request throu
+0c021da6 gd_dev_call_14_and_clear_current  # 27 lines; call the current disc device's method at +20 and clear DAT_0c18a508
+0c021e78 gd_dev_call_30  # 23 lines; jump to the current disc device's method at +48 (0 when there is no device)
+0c02209c util_cb_remove  # 50 lines; remove the callback node whose id equals r4 from priority list (r4 >> 16) and put it on the free list; returns
+0c022368 util_cb_remove_masked  # 37 lines; util_cb_remove with interrupts masked (SR.IMASK set), then restore SR
+0c02284c vmu_reset_hotplug_state_and_stop_tasks  # 24 lines; clear DAT_0c18a584, util_store_word_idx(*0C129AF0, 0), call 0C032898 and tail-jump to 0C0331A8
+0c02286a vmu_shutdown_if_all_slots_idle  # 57 lines; check vmu_get_slot_flag for slots 0..7: -1 if any is busy, else run the hotplug shutdown (vmu_reset_hotplug_st
+0c022a54 vmu_begin_operation_18  # 40 lines; VMU slot async operation 18: returns -1 when vmu_get_slot_flag(slot) is set, else vmu_set_slot_operation(slot,
+0c022eb2 vmu_begin_operation_7_with_name  # 47 lines; VMU slot async operation 7: -1 if the slot flag is set, else set operation 7, its parameters and the slot name
+0c022fd2 vmu_get_file_info_by_name_unless_busy  # 32 lines; returns -1 while the slot flag is set, else tail-calls the routine that finds a directory entry by name and fi
+0c02323c vmu_begin_operation_14_with_name  # 52 lines; VMU slot async operation 14: -1 if the slot flag is set, else set operation 14, its parameters and the slot na
+0c0237ce rtc_clear_cached_seconds_and_tail_call  # 18 lines; zero the cached RTC seconds word DAT_0c1ab6b0 and tail-jump to 0c022368 with the argument loaded from DAT_0c1a
+0c023d16 option_clear_handle  # 16 lines; store 0 in the option handle word DAT_0c18a5b0 and return 0 (counterpart of option_set_handle)
+0c023e32 syCfgGetDefaultLanguage  # 33 lines; Katana SDK (libshinobi)
+0c023ecc sys_cfg_get_block_info_if_ready  # 24 lines; call sys_bios_read_info(0); if it returns 0 tail-jump to sys_bios_call_3 (returns the block pointer), else ret
+0c02418a vibration_start  # 30 lines; (unit, 5-byte parameter block: unit, flag, power, frequency, increment) -> -2 when the vibration-unit check 0C
+0c0252e0 tex_merge_slot_attr_into_descriptor  # 37 lines; merge the attribute words +48/+52 of the texture slot of entry r5 into the descriptor r4 (+8 keeps its upper b
+0c025680 tex_free_entry_blocks  # 67 lines; release the texture entry r4 of the table at 0C20E198: decrement its use count (+4) or, when it reaches zero, 
+0c025750 tex_find_free_block_run  # 114 lines; search the 16x4 block bitmap at 0C1AC020 for a run of (r5+15)/16 free blocks (mode r4 == 16 uses the fixed sea
+0c025810 tex_mark_block_run_used  # 51 lines; set the bits of a run of blocks (start r4, size r5 rounded to 16) in the bitmap at 0C1AC020
+0c025920 gfx_store_global_word_in_field_4  # 15 lines; copy the word at DAT_0c18a614 into +4 of the structure r4
+0c025ca0 gfx_init_frame_buffers_and_builtin_texture  # 67 lines; depending on the mode in DAT_0c1ac090 allocate the two frame buffers (ta_alloc_frame_buffer), bind the render 
+0c026ae0 gfx_select_border_colour_by_index  # 57 lines; switch on 1..4 selecting one of the colour words 0xFF0000FF, 0xFFFF0000, 0xFF00FF00, 0xFFFF00FF and call pvr_s
+0c026b70 gfx_fn_pair_empty_callback  # 12 lines; empty callback (only rts), the alternative registered by gfx_set_fn_pair
+0c026c00 gfx_forward_global_strip_context_to_submit  # 15 lines; tail-jump to 0C050392 with r4 = the global strip context 0C1BAF20
+0c027cb0 gfx_submit_sprite_quad_to_store_queue  # 186 lines; build a four-vertex sprite from positions/size and write the TA vertices (0xF0000000 end flag) through the sto
+0c027e50 gfx_setup_store_queue_and_submit_sprite_header  # 134 lines; set QACR0/QACR1 (FF000038/3C) from the display words, write the sprite list header (0x03FFFFFF masks) and call
+0c027fb0 gfx_update_viewport_from_window  # 76 lines; recompute gfx_viewport_x0 / gfx_viewport_width and related words from the window words at 0C1AC418..0C1AC424 a
+0c028040 gfx_set_register_block_head_word  # 14 lines; store r4 into the first word of the register block at DAT_0c1ac480
+0c028050 gfx_fetch_state_block_and_apply_registers  # 36 lines; call 0C03CE80 with an aligned stack buffer to read a state block into 0C1AC214 and apply it with the routine a
+0c028420 gfx_light_table_transform_entries_to_view_space  # 56 lines; push the matrix, invert it (0C0288A0), then for the 16 entries of the 176-byte table at 0C1AC6B4 with a non-ze
+0c028480 gfx_transform_first_light_and_ambient_dirs  # 30 lines; transpose the current matrix, transform the direction at 0C1AC6B4+104 into +128 and the direction 0C18A844 int
+0c028730 gfx_mtx_transform_point_xyz  # 24 lines; out(r5, written backwards from the end) = XMTRX * (point at r4, 1), three floats
+0c0288a0 gfx_mtx_invert_rigid_from_registers  # 57 lines; invert the rotation+translation matrix held in the FPU registers with fipr dot products: transposed rotation a
+0c0299a0 gfx_mtx_rotate_x_u16_angle  # 34 lines; current matrix = current * rotation about X by a 16-bit angle: fsca gives sin/cos, two ftrv build columns 1 an
+0c029b50 gfx_mtx_rotate_y_u16_angle  # 32 lines; current matrix = current * rotation about Y by a 16-bit angle: fsca gives sin/cos, two ftrv build columns 0 an
+0c029c10 gfx_mtx_rotate_z_u16_angle  # 32 lines; current matrix = current * rotation about Z by a 16-bit angle: fsca gives sin/cos, two ftrv build columns 0 an
+0c029e70 gfx_mtx_scale_rows_by_vec3  # 34 lines; multiply the first 4 values of each of three XMTRX rows by the three floats at r4
+0c02b320 gfx_screen_matrix_multiply_by_slot_matrix  # 68 lines; multiply the 16 floats of gfx_screen_matrix by the matrix of the slot at DAT_0c1ad32c using four ftrv per bank
+0c02bc88 camera_unused_code_data_bsrf_pair  # 17 lines; data decoded as code: bsrf r12 pairs with stc sr, nothing meaningful
+0c02bcf8 camera_unused_code_data_bsrf_pair_wide  # 17 lines; data decoded as code: bsrf r12 pair with +34 offsets, nothing meaningful
+0c02d360 gfx_draw_line  # 134 lines; graphics library: draw one software-projected translucent line
+0c02dd90 gfx_emit_wide_line_four_vertices  # 70 lines; expand a segment into four strip vertices offset by the half width fr4 and write them with ta_write_strip_vert
+0c02f884 bfsbu  # 39 lines; Katana SDK (libsh4nlfzn)
+0c02f964 math_bitfield_extract_u8  # 24 lines; unsigned 8-bit bitfield extract from *r2 (width and offset packed in r1), leaf routine next to the bfs* helper
+0c02fd54 engine_bios_vector_jump_5  # 17 lines; Indirect jump: loads entry 5 of the BIOS vector table at 0x8C0000BC via a pool constant and jumps to it with r
+0c02fe30 engine_crc16_update_bytes  # 42 lines; Table-driven CRC-16 over r6 bytes at r5 starting from r4; returns the CRC in r0.
+0c02fe6a engine_crc16_verify_block  # 34 lines; Computes CRC-16 over 10 bytes at r4 and returns 1 if it matches the complemented check word passed in r5, else
+0c02fe98 engine_nibble_index_from_byte  # 24 lines; Maps the byte in r4 to a 0..59 index from its high and low nibbles; used by engine_index_from_three_bytes.
+0c02feb2 engine_index_from_three_bytes  # 37 lines; Combines three engine_nibble_index_from_byte results as (a*60 + b)*75 + c; returns the index.
+0c02feec engine_decode_record_with_header  # 157 lines; Decodes a 4-byte record at r4 after checking that its header halfword equals 100, verifying the CRC via engine
+0c030398 str_equal_ignore_case_counted  # 58 lines; Compares two strings up to a count in r6, mapping each char with str_toupper_char; returns 1 on match.
+0c0303e4 str_equal_checked_first  # 32 lines; compare two NUL-terminated strings, testing the first string's byte before each comparison; return 1 if equal 
+0c030440 str_equal_bytes_tail  # 37 lines; Tail of str_equal_bytes: compares bytes at r4 and r6 until NUL, advancing both; returns the result in r0.
+0c030762 file_path_table_load_entry  # 191 lines; Loads one path-table entry: reads 2048-byte sectors with file_read_sectors, parses with gdFsGetLE4 and copies 
+0c030a24 hw_counter_bump_store_halfword  # 28 lines; Increments a counter in a global block and stores a halfword to a hardware register (pool constant).
+0c030e22 maple_port_touch_scan  # 108 lines; Walks the ports, reading each entry with maple_get_port_entry and calling maple_touch_request_entry for touch 
+0c031338 maple_mpdrv_extra_call_checked  # 30 lines; Calls a maple driver helper (sub_0c03ec08), then calls maple_service_poll when the port flag at 4328 is set.
+0c031612 kdDevGetVibrationInfo  # 38 lines; Katana SDK (libshinobi)
+0c031d32 tmr_read_counter0_diff  # 14 lines; Returns r4 minus r5 (timer counter difference).
+0c032098 pad_parse_status_button_bits  # 31 lines; Parses the button bit fields of a status block using the masks 0x00020000, 0x003FFF00 and 0x00010000.
+0c032898 save_clear_1024_block  # 19 lines; Clears a 1024-byte save work block with mem_set_bytes.
+0c032b58 vmsfs_c_execcallback  # 31 lines; Katana SDK (libshinobi)
+0c032c7c save_set_slot_params  # 35 lines; Writes the slot parameters into the save work area.
+0c032ebc vmsfs_init_work_new  # 48 lines; Katana SDK (libshinobi)
+0c0331a8 save_init_work_tables_helper  # 21 lines; Clears a 2624-byte table and calls sub_0c03ed28.
+0c033356 vmu_slot_dispatch_read_blocks  # 131 lines; Reads blocks from a VMU slot through io_port_read_blocks, checking slots with vmu_check_slot_valid.
+0c033432 vmu_invoke_slot_hook_tail  # 70 lines; Tail of vmu_invoke_slot_hook: calls the hook and returns its status.
+0c0334d0 vmu_slot_entry_flag_check  # 34 lines; Checks the flag word of a VMU slot entry against -255 and returns 1 when set.
+0c0334fc vmu_slot_validate_and_read  # 117 lines; Validates a VMU slot, checks io_port readiness, decodes the year with rtc_decode_year and finds entries by nam
+0c0335ee vmu_slot_dir_scan_main  # 389 lines; Scans the VMU directory for save entries; reads date with rtc_read_date_bcd and calls the slot helpers.
+0c03391e vmu_slot_entry_wrap  # 63 lines; Calls vmu_slot_entry_setup and returns its result.
+0c0339a8 vmu_slot_entry_setup  # 59 lines; Sets up a VMU slot entry in the 328-byte work block and calls the slot hook.
+0c033e12 vmu_slot_open_entry_checked  # 183 lines; Opens a VMU directory entry after checking io port readiness.
+0c034300 vmu_write_dir_entry_chain  # 102 lines; Writes a directory entry and its chain, calling vmu_write_next_chain_block.
+0c0344e6 vmu_write_next_chain_block_checked  # 126 lines; Writes the next block of a VMU chain after the mode-handler and readiness checks.
+0c0345f2 vmu_read_next_chain_block_wrap  # 79 lines; Calls vmu_read_next_chain_block and returns its result.
+0c034d60 vmu_delete_file_checked  # 110 lines; Deletes a VMU file after the readiness checks, using vmu_delete_file and vmu_noop_zero.
+0c034e44 vmu_delete_file_range  # 152 lines; Deletes a range of VMU files via vmu_delete_file after readiness checks.
+0c034f66 vmu_find_entry_then_write  # 138 lines; Finds a VMU entry by name and writes it.
+0c035298 vmu_find_entry_then_write_block  # 133 lines; Finds a VMU entry by name and writes its block.
+0c035458 vmu_slot_next_entry_checked  # 97 lines; Advances to the next VMU slot entry after a readiness check.
+0c03571a vmu_clear_slot_flags_mask65535  # 57 lines; Clears slot flags with the mask 65535 in the 328-byte block.
+0c03576a vmu_clear_slot_flags_mask65532  # 60 lines; Clears slot flags with the mask 65532 in the 328-byte block.
+0c0357be vmu_clear_slot_flags  # 63 lines; Clears slot flags in the 328-byte block.
+0c03582e vmu_call_mode_handler_mask  # 81 lines; Calls vmu_call_mode_handler with the 65530/65532/65535 masks applied.
+0c03589e vmu_slot_next_entry_loop  # 182 lines; Loops over VMU slot entries, checking readiness and calling the entry helpers.
+0c035a8e vmu_read_dir_blocks_full  # 156 lines; Reads the full VMU directory blocks and calls the mode handler.
+0c035e58 vmu_parse_entry_fields  # 47 lines; Parses the fields of a VMU directory entry with vmu_parse_entry.
+0c035ee2 vmu_slot_write_blocks_by_index  # 24 lines; Writes VMU blocks for a slot index by calling vmu_entry_write_blocks.
+0c035fe6 vmu_write_fat_blocks_checked  # 86 lines; Writes FAT blocks after the mode-handler and slot checks.
+0c03663c vmu_entry_read_blocks_checked  # 71 lines; Reads VMU entry blocks through vmu_entry_read_blocks after the slot validity check.
+0c0366ca vmu_entry_write_blocks_checked  # 71 lines; Writes VMU entry blocks through vmu_entry_write_blocks after the slot validity check.
+0c0369e4 vmu_write_file_verified_dir  # 122 lines; Writes a file and its directory entry, verifying with vmu_count_free_blocks and vmu_write_dir_entry.
+0c036afc vmu_read_file_verify_compare  # 142 lines; Reads a VMU file and compares it with vmsfs_memcmp.
+0c036c1c vmu_call_mode_handler_clear_65530  # 72 lines; Calls vmu_call_mode_handler with the 65530 and -65536 masks.
+0c036c82 vmu_slot_next_entry_open  # 96 lines; Advances to the next slot entry and opens it.
+0c036daa vmu_check_chain_write_entry  # 111 lines; Checks chain links and writes the entry with vmu_entry_write_blocks.
+0c037006 vibration_send_params  # 138 lines; builds the maple vibration condition bytes from count 5-byte parameter entries and sends them with function co
+0c038840 model_emit_triangle_ftrv_main  # 493 lines; Main triangle emitter: op_ftrv transform plus model_emit_triangle_fipr_ftrv, model_emit_triangle_fanout_main, 
+0c038842 model_emit_triangle_ftrv_main_off2  # 492 lines; Variant of model_emit_triangle_ftrv_main entered 2 bytes in.
+0c038c20 model_emit_triangle_fipr_ftrv  # 521 lines; Transforms triangle vertices with op_fipr and op_ftrv.
+0c038fa0 model_emit_triangle_fanout_main  # 340 lines; Fans out triangle emission to model_emit_triangle_fipr_mid and the model_emit_triangle_dpair_copy helpers.
+0c039220 model_emit_triangle_fipr_mid  # 110 lines; Transforms a triangle with op_fipr and op_ftrv for the mid-size path.
+0c0392e0 model_emit_triangle_dpair_copy_20  # 35 lines; Copies 20 dpair-held values with dpair helpers.
+0c039320 model_emit_triangle_dpair_copy_13  # 26 lines; Copies 13 dpair-held values with dpair helpers.
+0c039340 model_emit_triangle_dpair_copy_24  # 37 lines; Copies 24 dpair-held values with dpair helpers.
+0c039380 model_emit_triangle_dpair_copy_24_alt  # 39 lines; Copies 24 dpair-held values, a second copy of model_emit_triangle_dpair_copy_24 with different register use.
+0c0393c0 model_emit_triangle_dpair_copy_69  # 84 lines; Copies 69 dpair-held values with dpair helpers.
+0c039460 model_emit_triangle_fanout_sub  # 81 lines; Calls model_emit_triangle_fanout helpers and model_emit_triangle_ftrv_62 for the sub-fan path.
+0c0395c0 model_emit_triangle_ftrv_62  # 84 lines; Transforms 62 values with op_ftrv.
+0c039660 model_emit_triangle_fipr_ftrv_big  # 489 lines; Large triangle transform with op_fipr and op_ftrv.
+0c03c7a0 gfx_run_texture_commands  # 172 lines; 16-bit command-stream interpreter (jump table on opcode 0..29) over texture records; calls tex_apply_default_a
+0c03c960 gfx_walk_command_tree  # 49 lines; same node walk as gfx_walk_node_tree, applying gfx_run_texture_commands to each payload
+0c03c9c0 tex_bind_block_slots  # 120 lines; binds an asset texture block: allocates an index, loads the slot (tex_load_slot), clears the slot table entry;
+0c03caa0 tex_release_block_slots  # 122 lines; reverse of tex_bind_block_slots: frees the slot (tex_free_slot) and index (tex_free_index) of a texture block
+0c03ce80 engine_clear_block_helper  # 27 lines; small wrapper (one sub-call) used by sub_0c028050, sub_0c032d60 and sub_0c03d820 to clear a block
+0c03d820 maple_device_entry_or_null  # 51 lines; returns the device entry for an index (one sub-call) and checks its state; callers in maple_* accessor chain
+0c03d920 maple_ctx_load_10c0  # 19 lines; loads the word at Maple context offset 0x10C0, zero-extended to 16 bits
+0c03d952 maple_ctx_load_10cc  # 16 lines; loads Maple context offset 0x10CC
+0c03d966 maple_ctx_load_10d0  # 16 lines; loads Maple context offset 0x10D0
+0c03d992 maple_ctx_load_10c8  # 16 lines; loads Maple context offset 0x10C8
+0c03d9a6 maple_ctx_load_10d8  # 16 lines; loads Maple context offset 0x10D8
+0c03d9c0 maple_ctx_load_10e4  # 16 lines; loads Maple context offset 0x10E4
+0c03d9de maple_ctx_load_10dc  # 16 lines; loads Maple context offset 0x10DC
+0c03da28 maple_ctx_load_0fbc  # 16 lines; loads Maple context offset 0x0FBC
+0c03df70 maple_build_port_frames  # 281 lines; builds the per-port frame records of a Maple DMA frame (about 237 instructions, called by maple_dma_start_fram
+0c03ec08 maple_frame_wait_retry  # 32 lines; waits for a Maple frame with two sub-calls, called from sub_0c031338
+0c03ec44 maple_wait_flag_clear  # 28 lines; waits until the Maple flag is cleared (16 instructions, callers sub_0c031caa and maple_frame_wait_retry)
+0c03ed28 engine_empty_return  # 12 lines; bare rts
+0c03f38c engine_vector_b8_mode3  # 16 lines; jump stub into the 0x8C0000B8 trap vector with r7 = 3
+0c03f3a0 engine_state_step_28  # 43 lines; 28-instruction engine state step called only from sub_0c03213e
+0c03f4f4 flash_crc16_update  # 61 lines; CRC-16 table update over a flash block using util_crc16_table
+0c03f628 flash_block_checked_op  # 113 lines; flash block operation with three sub-calls and CRC checking (structure only, not traced to its callers)
+0c03f804 flash_block_process  # 59 lines; one flash block step with three sub-calls, called from flash_manager_status_step
+0c03f968 sys_cfg_flash_block_sync  # 86 lines; copies system config to a flash block (two sub-calls), called from sys_cfg_sync_flash_block5
+0c03fa30 fmMngWrite  # 48 lines; Katana SDK (libshinobi)
+0c03fb80 model_subdrawer_vertex_colour  # 146 lines; model drawer's sub-drawer for texture id -3 (private register protocol): meshes whose vertices carry their own
+0c03fca0 sdk_libshinobi_leaf_33  # 54 lines; libshinobi internal leaf (33 instructions, no sub-calls)
+0c03fcb8 sdk_libshinobi_leaf_20  # 37 lines; libshinobi internal leaf (20 instructions)
+0c03fcc8 sdk_libshinobi_leaf_36  # 57 lines; libshinobi internal leaf (36 instructions)
+0c03fdc0 model_vc_emit_strip_block  # 157 lines; vertex-colour sub-drawer stage (private register protocol, FPU pair moves): transforms, lights and sends one s
+0c03fee0 sdk_libshinobi_body_125  # 161 lines; libshinobi internal body (125 instructions), called from the dispatch group
+0c040000 model_vc_clip_strip_block  # 325 lines; vertex-colour sub-drawer stage (private register protocol): sends a strip block that crosses the near plane, c
+0c040260 model_vc_light_clip_vertex  # 102 lines; vertex-colour sub-drawer helper (r4 cursor, r12 near limit): transforms and lights one vertex, colour in fr8..
+0c040320 sdk_libshinobi_leaf_26  # 41 lines; libshinobi internal leaf (26 instructions)
+0c040360 sdk_libshinobi_leaf_14_engine  # 27 lines; libshinobi internal leaf (14 instructions)
+0c040380 sdk_libshinobi_leaf_20_engine  # 33 lines; libshinobi internal leaf (20 instructions)
+0c0403c0 sdk_libshinobi_leaf_36_engine  # 51 lines; libshinobi internal leaf (36 instructions)
+0c040420 sdk_libshinobi_leaf_83  # 98 lines; libshinobi internal leaf (83 instructions)
+0c0404e0 sdk_libshinobi_pair_52  # 81 lines; libshinobi internal body (52 instructions), five sub-calls
+0c040640 sdk_libshinobi_leaf_63  # 85 lines; libshinobi internal leaf (63 instructions)
+0c0406e0 model_draw_part_dispatch  # 156 lines; draws one model part (125 instructions, four sub-calls); callers model_draw_routine_default and model_draw_rou
+0c040820 sdk_libshinobi_body_230  # 286 lines; libshinobi internal body (230 instructions), one sub-call
+0c040920 sdk_libshinobi_leaf_125  # 155 lines; libshinobi internal leaf (125 instructions), called from model_draw_part_dispatch
+0c040a46 sdk_libshinobi_leaf_128  # 163 lines; libshinobi internal leaf (128 instructions), callers sdk_libshinobi_body_230
+0c040a80 sdk_libshinobi_leaf_122  # 151 lines; libshinobi internal leaf (122 instructions), called from model_draw_part_dispatch
+0c040be0 sdk_libshinobi_body_134  # 206 lines; libshinobi internal body (134 instructions), five sub-calls
+0c040d80 sdk_libshinobi_leaf_99  # 122 lines; libshinobi internal leaf (99 instructions)
+0c040e80 sdk_libshinobi_leaf_19  # 34 lines; libshinobi internal leaf (19 instructions)
+0c040ec0 sdk_libshinobi_leaf_13  # 26 lines; libshinobi internal leaf (13 instructions)
+0c040ee0 sdk_libshinobi_leaf_27  # 42 lines; libshinobi internal leaf (27 instructions)
+0c040f20 sdk_libshinobi_leaf_60  # 75 lines; libshinobi internal leaf (60 instructions)
+0c040fc0 sdk_libshinobi_body_35  # 56 lines; libshinobi internal body (35 instructions) with four sub-calls
+0c041100 sdk_libshinobi_leaf_38  # 51 lines; libshinobi internal leaf (38 instructions)
+0c042bd8 math_divide_wide_core  # 1072 lines; large arithmetic routine (776 instructions) with six sub-calls, calls math_div_int, called from sub_0c03ce80 a
+0c043318 math_unsigned_divmod_helper  # 352 lines; helper (231 instructions) using rt_unsigned_div and rt_unsigned_mod, called by math_divide_wide_core and math_
+0c043522 math_copy_result_words  # 59 lines; copies a result record with memcpy (38 instructions), called from math_divide_wide_core and math_divide_wide_f
+0c04357a math_store_byte_field  # 21 lines; stores a byte into a field of a record (7 instructions)
+0c04358a math_load_byte_field  # 23 lines; loads a byte field from a record (9 instructions)
+0c0435a4 math_tail_helper_37  # 51 lines; arithmetic helper (37 instructions), no named callers
+0c043b44 math_divmod_scaled_core  # 1099 lines; large arithmetic routine (805 instructions) with three sub-calls, using math_div_int and math_mod_int, called 
+0c044242 math_scaled_step  # 69 lines; arithmetic step (46 instructions) called from math_divmod_scaled_core
+0c0442ac math_zero_return  # 22 lines; six-instruction helper called from math_divide_wide_core, math_divide_wide_full and math_divmod_scaled_core
+0c0442bc its  # 157 lines; Katana SDK (libsh4nlfzn)
+0c0443ec math_format_decimal_core  # 406 lines; number formatting core (332 instructions) with calcnpw, lsfts, math_div_int, memcpy and unpack
+0c0447dc math_format_leaf_12  # 31 lines; formatting helper (12 instructions), called from math_format_decimal_core
+0c0447fc calcnpw  # 123 lines; Katana SDK (libsh4nlfzn)
+0c0448fc math_format_step_34  # 47 lines; formatting step (34 instructions) with two sub-calls, called from math_format_decimal_core
+0c044946 math_format_lsft_153  # 182 lines; formatting step (153 instructions) using lsft, called from math_format_step_34
+0c044ac4 math_format_step_116  # 150 lines; formatting step (116 instructions) with one sub-call, called from math_format_step_34
+0c044be4 lsfts  # 55 lines; Katana SDK (libsh4nlfzn)
+0c044c30 math_format_memcpy_jump  # 24 lines; jump stub into memcpy (12 instructions), called from math_format_decimal_core and pow10
+0c044c54 rsfts  # 61 lines; Katana SDK (libsh4nlfzn)
+0c044cac sub  # 84 lines; Katana SDK (libsh4nlfzn)
+0c044d24 memcmp  # 44 lines; Katana SDK (libsh4nlfzn)
+0c044d58 unpack  # 132 lines; Katana SDK (libsh4nlfzn)
+0c044e60 memcmp_alt  # 44 lines; Katana SDK (libsh4nlfzn): second function matching the same signature
+0c044e94 math_calcnpw_leaf_33  # 47 lines; helper (33 instructions) called from calcnpw
+0c044ee4 math_calcnpw_shift_172  # 241 lines; helper (172 instructions) using lsft, rsft, memcpy and mem_set_bytes, called from calcnpw
+0c045078 math_format_leaf_26  # 44 lines; helper (26 instructions), called from math_format_step_153 and math_format_step_116
+0c0450bc lsft  # 51 lines; Katana SDK (libsh4nlfzn)
+0c045104 mult64  # 56 lines; Katana SDK (libsh4nlfzn)
+0c045174 math_unpack_leaf_13  # 28 lines; helper (13 instructions), called from unpack
+0c045190 math_calcnpw_mult_132  # 163 lines; helper (132 instructions) with math_div_int, math_mod_int, memcpy and pow10, called from calcnpw
+0c0452e4 math_calcnpw_divide_102  # 145 lines; helper (102 instructions) using math_div_int, called from calcnpw and math_calcnpw_mult_132
+0c0453d0 math_mult64_divide_54  # 85 lines; helper (54 instructions) using math_div_int, called from calcnpw and mult64
+0c045454 math_mult_divide_30  # 47 lines; helper (30 instructions) using math_div_int, called from math_calcnpw_shift_172 and mult
+0c04549c mult  # 111 lines; Katana SDK (libsh4nlfzn)
+0c045568 pow10  # 79 lines; Katana SDK (libsh4nlfzn)
+0c045600 rsft  # 53 lines; Katana SDK (libsh4nlfzn)
+0c04564c math_mult_leaf_14  # 29 lines; leaf (14 instructions) called from mult
+0c0457e0 gfx_mtx_push_pop_block  # 161 lines; matrix stack block (125 instructions) with two sub-calls to gfx_mtx_push and gfx_mtx_pop, called from gfx_mtx_
+0c0459a0 model_draw_index_block  # 151 lines; model draw index helper (115 instructions) with gfx_mtx_push, gfx_mtx_pop and gfx_mtx_translate_xyz, called fr
+0c0459e0 model_draw_index_unit_tail  # 142 lines; entry into the model draw index helper group (106 instructions) with gfx_mtx_translate_xyz
+0c045a34 model_draw_index_saved  # 100 lines; saved-matrix model draw index helper (64 instructions) with gfx_mtx_translate_xyz
+0c045b60 gfx_mtx_leaf_127  # 139 lines; matrix leaf helper (127 instructions), no named callees
+0c045c64 util_skip_4_bytes  # 13 lines; advances r4 by four bytes and returns
+0c045c68 util_read_block_header  # 30 lines; reads a block header (13 instructions)
+0c045d00 gfx_mtx_leaf_121  # 146 lines; matrix leaf helper (121 instructions)
+0c045e40 gfx_mtx_leaf_205  # 260 lines; matrix leaf helper (205 instructions), one sub-call
+0c046040 gfx_mtx_leaf_112  # 130 lines; matrix leaf helper (112 instructions)
+0c0467e0 gfx_mtx_leaf_57  # 70 lines; matrix leaf helper (57 instructions)
+0c0471e0 gfx_model_emit_block_run  # 258 lines; model emitter (197 instructions) with one sub-call
+0c047560 gfx_model_leaf_32  # 48 lines; model leaf (32 instructions) reading the 0C20E1B8 table
+0c0480e0 gfx_model_leaf_33_from_mtx  # 49 lines; model leaf (33 instructions), called from gfx_mtx_push_pop_pair and gfx_mtx_push_pop_block
+0c0494a0 engine_loop_state_prologue  # 121 lines; saves fr12/fr13 and r11..r14, sets r12 = 1 and r11 = 0 before the loop; called from sub_0c045e40
+0c049570 engine_jump_via_8c0000e0  # 15 lines; loads the pointer at 0x8C0000E0 and jumps through it; entry for an indirect dispatch
+0c0495ca engine_empty_hook_frame  # 12 lines; empty rts; called from sub_0c10d948 (hook with no body)
+0c04998a syHwFinish  # 39 lines; Katana SDK (libshinobi)
+0c0499c6 sdk_or_flags_jump  # 19 lines; ORs r3 into r4 and jumps through a pointer; SDK helper called from syHwFinish
+0c0499d6 sdk_zero_table_entries  # 28 lines; zeroes a table of 32-byte entries between two globals; loops until the end pointer
+0c049a68 pdVmsLcdBltAsmFlipV  # 47 lines; Katana SDK (libshinobi)
+0c049a9a pdVmsLcdBltAsmFlipH  # 46 lines; Katana SDK (libshinobi)
+0c049af2 pdVmsLcdBltAsm  # 37 lines; Katana SDK (libshinobi)
+0c049b78 sdk_select_by_index_0_3  # 101 lines; compare-and-branch dispatch on r5 = 0..3 to four handlers; called from sys_table_entry_set_masked
+0c04a076 gfx_unused_code_rts_render_done_plus4  # 12 lines; empty rts fragment 4 bytes after km_render_done_callback; decoded as code, never reached
+0c04a07a gfx_unused_code_rts_render_done_plus8  # 12 lines; empty rts fragment 8 bytes after km_render_done_callback; decoded as code, never reached
+0c04a0a0 gfx_unused_code_rts_list_done_minus8  # 12 lines; empty rts fragment 8 bytes before km_list_done_callback; decoded as code, never reached
+0c04a0a4 gfx_unused_code_rts_list_done_minus4  # 12 lines; empty rts fragment 4 bytes before km_list_done_callback; decoded as code, never reached
+0c04a0ac gfx_unused_code_rts_list_done_plus4  # 16 lines; empty rts fragment 4 bytes after km_list_done_callback; decoded as code, never reached
+0c04a0b4 gfx_pvr_set_reg_0x40_dispatch  # 53 lines; switch on r4 = 1..4 that writes a PVR register 0x40 variant through pvr_set_reg_0x40
+0c04a0f2 gfx_store_one_at_offset4  # 14 lines; stores 1 at offset 4 of the pointer in r4; no callers
+0c04b440 gfx_store_two_pointers  # 17 lines; stores r4 and r5 into two global pointers; no callers
+0c04b8a0 kmiSetOpaqueDummy  # 56 lines; Katana SDK (libninja)
+0c04dfbc gfx_tex_size_from_header  # 87 lines; reads the size fields of the texture header at offset 12 and computes the log2 size code; called by tex_comput
+0c04e0c0 gfx_tex_load_dma_copy  # 58 lines; copies a texture with ta_dma_copy_block after computing its size; called by kmLoadTexture
+0c04e700 kmiConvertUVnum  # 66 lines; Katana SDK (libninja)
+0c04fcee gfx_ta_list_setup_full  # 371 lines; large TA list setup: builds the list mask, layout and option words and reinitialises the TA state; called from
+0c0501bc gfx_ta_dma_key_idle_wait  # 25 lines; calls ta_dma_key_idle and returns whether it was idle; called from ta_queue_frame_lists
+0c050200 gfx_ta_list_setup_partial  # 172 lines; TA list setup with list mask, layout and option words; called from ta_reinitialise
+0c050392 gfx_kmi_fb_free_if_set  # 41 lines; calls kmiFBfreeEx when the test value is set; no callers
+0c051480 gfx_or_global_flags  # 17 lines; ORs r4 into a flag global at 0x0C0514F0; called from ta_alloc_frame_buffer and ta_bind_render_targets
+0c051500 gfx_store_global_pointer  # 15 lines; stores r4 into the global pointer at 0x0C0515A0; called from ta_bind_render_targets
+0c051a64 engine_irq_restore_sr  # 26 lines; restores the SR level saved by engine_irq_disable_store_sr; calls get_sr; no callers
+0c051a82 engine_irq_jump_if_nonzero  # 49 lines; jumps through a pointer when r5 is nonzero; called from gd_read_sectors_cmd and sub_0c030022
+0c051ade engine_irq_disable_store_sr_mode1  # 27 lines; second SR guard with its own mask constant; calls get_sr; no callers
+0c051c9c engine_pop_two_regs_tail_mode1  # 16 lines; restores r12 and r13 after an 8-byte frame; tail of the second guard
+0c051ca6 engine_irq_jump_if_nonzero_mode1  # 49 lines; jumps through a pointer when r5 is nonzero; called from sys_bios_read_info
+0c051d02 engine_irq_disable_store_sr_mode2  # 27 lines; third SR guard with its own mask constant; calls get_sr; no callers
+0c051ec0 engine_pop_two_regs_tail_mode2  # 16 lines; restores r12 and r13 after an 8-byte frame; tail of the third guard
+0c05203c engine_hw_finish_hook_empty  # 12 lines; empty rts used as the hook called from syHwFinish
+0c05216c engine_icache_irq_guard_enter  # 120 lines; saves SR, sets the interrupt-disable bit and calls get_sr; called from sys_icache_invalidate
+0c052240 engine_irq_restore_sr_tail  # 18 lines; restores SR from the stack and pops r12/r13; tail of the icache guard
+0c052610 sdk_copy_words_byte_loop  # 26 lines; copies words with a byte-count loop using dt; no callers
+0c052628 engine_read_u16_swapped  # 16 lines; reads a 16-bit value at r4+r5 and swaps its bytes; no callers
+0c05263a engine_swap_low_bytes_add  # 15 lines; swaps the bytes of r6 and adds r5 to r4; no callers
+0c0545e2 sdk_vblank_clear_flags  # 62 lines; clears the two vblank flag globals and sets a flag; called from pvr_vblank_in_handler
+0c0551b2 tex_fb_free_mem_query  # 171 lines; computes free texture memory with kmiFBgetfreememEx and the bank list; called from tex_alloc_by_format, sub_0c
+0c0553c0 kmiFBfreeEx  # 33 lines; Katana SDK (libninja)
+0c0553f0 tex_bank_release_slot_block  # 150 lines; releases a texture bank block via tex_free_block and the free-slot helpers; called from sub_0c04d308, sub_0c04
+0c05610c tex_bank_list_rebuild  # 251 lines; rebuilds the bank free list with math_mod_int and the util_list_* helpers; called from sub_0c0551b2
+0c056a12 tex_bank_list_remove_release  # 368 lines; removes and releases a bank entry through tex_release_slot and the util_list_* helpers; called from sub_0c0561
+0c056d60 tex_bank_size_divide  # 130 lines; divides a bank size by the unit with rt_unsigned_div; called from sub_0c0551b2 and sub_0c0553f0
+0c056e88 tex_bank_reset_entry  # 38 lines; resets the bank entry fields at offset 0 of the table; called from sub_0c0551b2
+0c056ee0 tex_banks_reset_range  # 35 lines; resets a range of texture bank entries; called from tex_banks_reset, sub_0c0551b2, sub_0c0553f0
+0c056f06 tex_bank_head_store  # 22 lines; stores the bank list head pointer; called from sub_0c0551b2
+0c056f18 tex_bank_list_unlink  # 45 lines; unlinks a node from the bank list; called from sub_0c0553f0
+0c057100 tex_fb_free_mark  # 48 lines; marks a frame-buffer region free and clears its bank bits; called from kmiFBfreeEx
+0c0579e8 gfx_indirect_dispatch_pointer  # 16 lines; jumps through the pointer at 0x0C057A04 with r4 saved; called from pvr_flip_wait, ta_queue_frame_lists and sub
+0c058534 gfx_frame_dispatch_step  # 150 lines; dispatches the frame step through gfx_indirect_dispatch_pointer; called from sub_0c058696 and sub_0c0586ca
+0c058696 gfx_vblank_set_mode4  # 38 lines; stores 4 into the vblank mode global and increments a counter in r4 at offset 32; called from sub_0c058710 and
+0c0586ca gfx_vblank_set_mode8  # 32 lines; stores 8 into the vblank mode global and increments a counter in r4 at offset 28; called from sub_0c058710 and
+0c0586f2 gfx_vblank_set_mode2  # 27 lines; stores 2 into the vblank mode global and reads a flag global; called from sub_0c058710 and sub_0c05871e
+0c0589d2 tex_index_table_lookup  # 24 lines; looks up a table entry at index r4 times 12 and returns the pointer; called from tex_alloc_by_format and sub_0
+0c058e82 kmiCreateDummyTranslucentObject  # 63 lines; Katana SDK (libninja)
+0c05a400 gfx_apply_video_timing  # 377 lines; copies the display config with mem_copy_words_unrolled and sets video timing through pvr_set_video_timing; cal
+0c05a744 gfx_apply_video_timing_tail  # 298 lines; variant of gfx_apply_video_timing that writes timing from a second table; called from gfx_apply_display_config
+0c05ab68 util_swap_bytes_loop  # 24 lines; swaps the byte order of a word buffer in a loop with dt; called from maple_recv_edge_flags and maple_update_un
+0c062430 player_lookup_map_cell_value  # 29 lines; looks up a map cell value with map_cell_lookup_value; called from ai_perform_requested_action
+0c070aa8 match_place_player_from_entity  # 116 lines; places a player from a match entity through player_place_from_entity; called from ai_state_code_step
+0c075ed0 player_rebound_box_setup  # 88 lines; Stores the object pointer, then calls ball_rebound_box with the box bounds 52.5, 34, 60.5 and 100; called from
+0c076430 player_rebound_box_wide_bounds  # 152 lines; Calls ball_rebound_box with wider float bounds (61.25, 41.25, 61.34) and a 1.65 factor; called from match_step
+0c076690 snd_queue_push_round_n  # 37 lines; For r4 rounds, pushes pattern 7351, pattern 22_6 and 14 bytes on channel 2 into the sound command queue
+0c076b0c save_copy_block_crc_tail  # 36 lines; Copies a 68-byte block with mem_copy_words_unrolled, then tail-jumps to util_crc16_block on the saved area
+0c076bb0 save_bump_counter_278  # 71 lines; Loads the 16-bit word at 278 in a save table, adds 1 to the counter at offset 4 of the record and stores it ba
+0c077646 player_ease_and_step_position  # 156 lines; Eases the motion offsets (player_ease_motion_offsets) then calls player_clear_flags, player_set_position and p
+0c0777fa player_smooth_follow_step_tail  # 35 lines; Calls camera_smooth_follow and player_step_toward_target_limited on the player record, then tail-jumps to play
+0c0778ce player_update_step_by_state  # 405 lines; Large per-state update of a player record: calls player_set_position and player_step_toward_target_limited; ma
+0c0783ca player_follow_view_matrix_tail  # 64 lines; Calls camera_get_focal, camera_smooth_follow, gfx_get_view_matrix, player_set_position and player_step_toward_
+0c07f22c ai_clear_choice_slot  # 15 lines; Stores r5 at offset 8 of r4 and clears the byte at offset 12 of r4
+0c07f5da ai_init_choice_entry_table  # 76 lines; Stores r5 at offset 8 and clears the byte at offset 12 of the record in r4, then tail-jumps to ai_clear_choice
+0c081c50 hud_draw_box_clamped  # 223 lines; Draws a clamped box (176 instructions) using math_mod_int with bounds 12200, -12200 and 4580; stores offsets 1
+0c0835c6 hud_copy_record_bytes_pair  # 175 lines; Copies byte fields at offsets 1, 2 and 9 between two records (149 instructions); referenced from match_time_up
+0c083708 hud_copy_record_halfwords_pair  # 102 lines; Copies halfword fields at offsets 2 and 10 between records (82 instructions); referenced from pk_shootout_repo
+0c084a88 match_init_slot_and_clear_flags  # 42 lines; Initialises a slot record (match_init_slot_record) and clears the listed player flags (player_clear_listed_fla
+0c087f78 competition_slot_pair_step_if_flag5  # 36 lines; Tests the byte at offset 5 of r4 and tail-jumps to competition_store_match_winner (0c086be2) when set, else re
+0c087fa0 competition_slot_pair_step_flag5_arg  # 33 lines; Same test as competition_slot_pair_step_if_flag5 with the byte at offset 5 and the second argument from r5, th
+0c087fee competition_slot_record_scan  # 252 lines; Scans a slot record (176 instructions); referenced from match_release_assets_and_switch and match_reset_block_
+0c08818c bracket_draw_marker_panel  # 1448 lines; Draws the bracket marker panel (1358 instructions) with camera_set_fov, gfx_set_offset_vec3, hud_marker_first_
+0c08c54c hud_sprite_noop_return_layer  # 12 lines; Bare rts with no prologue: empty sprite layer helper, the target of the sprite layer functions at 0c08c554, 0c
+0c08c550 hud_sprite_noop_return_slot  # 12 lines; Bare rts with no prologue: empty sprite slot helper, the target of hud_sprite_layer_free_rect_slot and hud_spr
+0c08c554 hud_sprite_layer_free_rect  # 36 lines; Frees a sprite layer rectangle (sprite_layer_free_in_rect) and calls hud_sprite_noop_return_layer
+0c08c58a hud_sprite_layer_free_rect_slot  # 36 lines; Frees a sprite layer rectangle (sprite_layer_free_in_rect) and calls hud_sprite_noop_return_slot
+0c08c646 hud_sprite_layer_alloc_slot  # 34 lines; Allocates a sprite layer (sprite_layer_alloc) and calls hud_sprite_noop_return_layer and hud_sprite_layer_free
+0c08c6ea hud_sprite_layer_alloc_pair  # 37 lines; Allocates a sprite layer (sprite_layer_alloc) and calls hud_sprite_noop_return_slot and hud_sprite_layer_free_
+0c08c834 hud_set_blend_and_mask_flush  # 42 lines; Sets the blend pair and colour mask (gfx_set_blend_pair_clamped, gfx_set_color_mask3) with a value 80 and tail
+0c08f19c ai_slot_random_offset  # 128 lines; Adds a random offset (rand_float_abs) to float fields of a slot record (111 instructions); referenced from ai_
+0c0912ec effect_table_draw_entry  # 184 lines; Draws one effect table entry (159 instructions) with gfx_get_matrix_block and model_draw_index_fast; reference
+0c091464 effect_table_draw_particles  # 799 lines; Draws the effect table particles (748 instructions) with model_draw_index_fast, model_draw_index_lerp_fast, gf
+0c092914 effect_frame_draw_unit  # 118 lines; Draws an effect unit with model_draw_index_unit (100 instructions), then tail-jumps through r2; referenced fro
+0c09300e math_bcd_time_div_mod  # 38 lines; Splits a value with math_div_int and math_mod_int using divisors 10 and 1 (22 instructions)
+0c0932f2 hud_project_point_marker  # 200 lines; Projects a point with camera_project_point and draws a marker (170 instructions); referenced from match_07
+0c093750 hud_word_diff_packed  # 30 lines; Computes a packed word difference: extracts two words and subtracts them (16 instructions)
+0c093772 hud_word_diff_high_byte  # 28 lines; Computes a shifted word difference through hud_word_diff_packed (16 instructions)
+0c093796 hud_float_fmac_return  # 16 lines; Computes fr5 = fr5 + fr4 * fr0 after a multiply, and returns it in fr0 (4 instructions)
+0c0937c8 hud_display_compute_fields  # 446 lines; Computes display fields (409 instructions) with hud_word_diff_packed, hud_word_diff_high_byte and hud_float_fm
+0c099f00 scene_match_end_table_jump  # 18 lines; Looks up a pointer in the table at 0C134704 by the 16-bit index at offset 14 and jumps through it (6 instructi
+0c099f0e scene_match_end_counter_bump  # 16 lines; Increments the 16-bit counter at offset 14 of the record (4 instructions)
+0c099f60 scene_match_end_clock_play  # 81 lines; Starts the match end clock track (62 instructions): asset_slot_update, engine_get_clock_year_month_day, screen
+0c099ff0 scene_match_end_marker_panel  # 64 lines; Draws the match end marker panel (46 instructions): asset_group_release_all, hud_place_panel_cells, hud_draw_u
+0c09a71c scene_match_kickoff_side_turn  # 36 lines; Begins the side turn (match_begin_side_turn), resets the slot request (player_reset_slot_request), plays snd_p
+0c09bd68 hud_cell_blink_draw  # 314 lines; Draws a blinking cell (245 instructions): gd_status_second_word_get, hud_cell_blink_on, match_get_slot_state, 
+0c09bfb2 hud_cell_blink_phase  # 33 lines; Returns 2 in r0 when the byte at offset 0 of r4 is zero, else the value passed in r4 (12 instructions)
+0c09c2dc hud_panel_random_sparkle  # 162 lines; Random sparkle on a panel (137 instructions) using rand_float_abs; referenced from hud_panel_sparkle_spawn
+0c09c424 hud_panel_sparkle_spawn  # 371 lines; Spawns panel sparkles (299 instructions): gd_status_second_word_get, rand_float_abs, sprite_layer_alloc, sprit
+0c0a150c ai_defend_store_target  # 72 lines; Stores a speed level and a target point for the defending player (59 instructions); referenced from ai_defend_
+0c0ac19c match_level_session_step  # 60 lines; level session step: adds the session totals (stat_add_totals), records the duration and session statistics; ca
+0c0b599a ball_pass_special_action_update  # 23 lines; special action update for ball_pass_scan (ai, player): scales the value at +176 by a fabs term and writes it t
+0c0b5aa8 player_request_action_bit_step  # 94 lines; code 23 team request (action_code_requests.cpp): requests an action with the bit via player_request_action_wit
+0c0b8590 ball_rt_struct_copy_request_load_at_4  # 308 lines; middle of ball_rt_struct_copy_request (rt_struct_copy_a, ball_set_action_request). Label inside the routine, e
+0c0b8660 ball_rt_struct_copy_request_load_at_4_load_at_4  # 309 lines; end part of ball_rt_struct_copy_request. Label inside the routine, entered mid-body.
+0c0b87f4 ball_rand_action_request  # 140 lines; side routine chosen when both sides' option blocks agree on their +14 byte (side_routines.cpp): rand_float_abs
+0c0b88b0 ball_rand_action_request_value_196_tail  # 123 lines; later part of ball_rand_action_request. Label inside the routine, entered mid-body.
+0c0b8a44 player_pair_request_step_after_player_collect_team_neighbours  # 174 lines; entry of player_pair_request_step_late past its first load. Shares the routine's code.
+0c0b8b28 player_pair_line_up_step_load_at_4_tail_4  # 165 lines; middle of player_pair_line_up_step_third. Label inside the routine, entered mid-body.
+0c0b97aa player_request_table_action_step  # 231 lines; runs for code 14 on the player's slot (request.cpp) and returns 1, or 0; calls player_request_action_with_bit 
+0c0b9c2c team_rand_pick_step  # 70 lines; random pick (rand_float_abs, scaled by 6.0) that returns the code 1, 2 or 3 to its caller sub_0c0b9cb2
+0c0b9cb2 team_fallback_action_code  # 142 lines; returns the fallback action code (action_code.cpp kFallbackCode): calls rand_float_abs, sub_0c0bb574, sub_0c0b
+0c0bac00 team_action_collect_request  # 135 lines; team action request that collects neighbours (player_collect_team_neighbours) and calls sub_0c0bb574, with the
+0c0bacf8 team_action_request_23_step  # 216 lines; code 23 routine (action_code_requests.cpp): calls player_try_request_action_23, sub_0c0b69a4, sub_0c0bb70c and
+0c0bb574 team_action_30_31_step  # 224 lines; team action step (about 220 instructions) that calls player_try_request_action_30_31, sub_0c0b6f9c, sub_0c0b9c
+0c0bb70c team_action_code_allowed  # 147 lines; returns 1 when a code is allowed (action_code.cpp kCodeAllowed); calls sub_0c0bacf8, player_try_request_action
+0c0bba6c player_pose_step_anim_limit  # 81 lines; pose step (player, state_code_step.cpp kPoseStepF): player_probe_advance_to_anim_limit with constants 32767 an
+0c0bbaf2 player_pose_step_advance  # 200 lines; pose step with advance (player, state_code_step.cpp kPoseStepE): sub_0c0bc33c and player_probe_advance_to_anim
+0c0bbcb8 player_pose_step_code  # 397 lines; pose step (player, state_code_step.cpp kPoseStepB), about 395 instructions: player_probe_advance_to_anim_limit
+0c0bc246 player_pose_step_bounded  # 119 lines; bounded pose step (player, state_code_step.cpp kPoseStepC): player_probe_advance_to_anim_limit and the table a
+0c0bc33c ai_state_probe_helper  # 64 lines; helper (about 60 instructions) that updates the probe values 628, 629, 1184 and 1192; called by ai_state_probe
+0c0bc828 ai_polar_candidate_scan  # 331 lines; scans the player table with polar offset math (stride 36, float constants); called only by ai_serve_request
+0c0c3a84 match_switch_sides_reset_frame  # 487 lines; switches sides, clears pending roles, resets fade, updates clock and panels and loads the channel sound; long 
+0c0c3f54 match_release_store_and_select  # 158 lines; stores player bytes, releases sound channels and match assets, selects the slot and sets the match phase
+0c0ca338 player_anim_step_helper  # 88 lines; per-player animation step helper, called by player_step_anim and two model draw callers
+0c0cbfae match_draw_active_object_unit  # 36 lines; draws one model unit for the active object (calls model_draw_index_unit); called by match_notify_active_object
+0c0cd86a hud_level_meter_sound_cue  # 47 lines; plays sound command 3 for the level meter when the enable bits are set; called by hud_refresh_level_meter
+0c0cd96c hud_refresh_level_meter_entry_plus_148_bytes  # 45 lines; alternate entry 148 bytes into hud_refresh_level_meter (same body; the first 148 bytes are skipped); base: whi
+0c0cdc92 replay_read_records_step  # 808 lines; replay read step: reads the record address, replay records of kinds 1 and 3, and player frame data; long share
+0c0d75d4 camera_update_follow_target  # 106 lines; classifies the camera target, smooth-follows it and updates the player movement
+0c0d76b8 camera_replay_adjust_toward_player  # 59 lines; adjusts the replay camera position toward the player; called by player_update_movement
+0c0da160 goal_replay_shot_distance_check  # 79 lines; computes the goal shot distance from replay kind 1 data; called by goal_evaluate_score
+0c0db1c0 player_check_slot_thunk  # 12 lines; jump stub to player_check_slot
+0c0dc3e4 player_set_target_pos_nudge  # 43 lines; sets the player target position by a small nudge; called by player_action_submit_dispatch and its alias
+0c0dc680 player_set_target_pos_checked  # 80 lines; sets the player target position with bounds checks; called by player_action_submit_dispatch
+0c0dca44 model_draw_player_unit_ctx_compact  # 110 lines; draws one player model unit with the graphics context set; second, shorter body with the same callees
+0c0dd5a8 model_draw_players_small_loop  # 139 lines; player draw loop of 124 instructions; called from model_draw_players_full_set and model_draw_players_deferred_
+0c0df09e player_move_to_default_cycle  # 53 lines; marks the default cycle for a player, turns the heading with ai_turn_heading and moves to the target
+0c0df458 ai_apply_action_target  # 127 lines; reads the bitfield, applies an AI pipeline action and sets the player target position
+0c0df600 player_target_step_small  # 47 lines; sets the player target position for a small step; called by player_act_submit_vel_dispatch
+0c0df920 player_target_step_medium  # 103 lines; sets the player target position for a medium step; called by player_act_submit_vel_dispatch
+0c0dfa0a player_target_pose_nudge  # 31 lines; sets the player target position with a small pose nudge; called by player_act_submit_vel_dispatch
+0c0dfa8a player_target_pose_nudge_alt  # 43 lines; sets the player target position with a pose nudge; second body with the same callees
+0c0dfacc player_target_step_tail  # 36 lines; sets the player target position for a tail step; called by player_act_submit_vel_dispatch
+0c0e03a0 player_store_pose_pair_3488  # 187 lines; copies float pose pairs from a clip table into the player record at +3488/+3492, reads the clock; called from 
+0c0e9a62 hud_show_vgoal_text  # 32 lines; HUD: "V GOAL!" banner
+0c0e9d1c hud_alloc_sprite_18403  # 35 lines; allocates a sprite layer with id 18403 at the position computed from the record at 0x0C1A59EA
+0c0eb0fc hud_place_team_stats_slot  # 70 lines; places the team stats slot with gfx_set_slot_position, chosen by the status byte at +18; called from match_tim
+0c0ec074 hud_place_slot_for_mode  # 93 lines; chooses a slot position from the status byte at +16 (modes 16, 14, 9) and calls gfx_set_slot_position; called 
+0c0ed028 hud_fill_asset_info_33797  # 76 lines; fills an asset info record with the value 33797 and float arguments
+0c0fd060 hud_draw_slot_banner  # 71 lines; draws a slot banner from fixed sprite and table addresses with the 0.7 scale
+0c0fda5c player_update_meter_random  # 201 lines; updates a player meter with a random offset (rand_float_abs) and hud_compute_meter_level
+0c0fefca match_init_menu_table  # 84 lines; initialises the match menu table from three table addresses
+0c10a6d8 hud_copy_blocks_148_620  # 94 lines; copies blocks of 148 and 620 bytes with mem_copy_words_then_low_bytes
+0c10d1de engine_return_zero  # 13 lines; empty function: returns 0
+0c10d948 engine_close_gd_file_chain  # 55 lines; closes the GD file chain: calls the 0c021e78, 0c021b2e, 0c021da6 and 0c023d16 routines and gdFsClose
+0c10d9ec fatal_error  # 22 lines; fatal error report (exits to BIOS)
+0c114058 hud_draw_bordered_unit_panel  # 121 lines; draws a bordered panel with unit sprites and hud_draw_bordered_panel
+0c114400 gfx_set_default_float_table  # 34 lines; sets the default float table (0c361fbc) for the graphics state
+0c116a08 hud_bind_asset_block_28695  # 88 lines; binds the hud asset block 28695 and loads the 0x0C1A2790 table
+0c117894 replay_pack_for_save  # 376 lines; replay: pack a replay into the memory-card file layout
+0c117bce match_unpack_bitfield_3856  # 170 lines; unpacks a bitfield using the constants 3856 and 2313 (math_bitfield_extract_s32/u32)
+0c117d3e match_unpack_bitfield_2313  # 79 lines; unpacks a bitfield using the constants 2313 and 4874
+0c117de4 match_store_quad_args  # 48 lines; stores four argument values into the record
+0c117e54 match_unpack_bitfield_4095  # 256 lines; unpacks a bitfield clamped to plus or minus 4095
+0c118098 replay_unpack_from_save  # 371 lines; replay: unpack a replay read from the memory card
+0c1183c4 match_unpack_bitfield_4874  # 123 lines; unpacks a bitfield with the constants 3856 and 4874, calling sub_0c02f964
+0c1184e4 match_unpack_bitfield_pair_4874  # 79 lines; unpacks a bitfield pair with the constants 4874 and 2313
+0c118580 match_store_triple  # 48 lines; stores three values into the record at offsets 10 and 2
+0c1185e4 match_unpack_bitfield_4877  # 239 lines; unpacks a bitfield with the constants 4877 and 3341
+0c1187d8 match_pack_fields_4164  # 871 lines; packs fields into a word with the constants 4164, 256 and 1096
+0c118e16 match_update_field_slow_mvn  # 250 lines; updates a field with slow_mvn and the constants -2040 and 128
+0c118fd4 match_replay_pack_for_save  # 40 lines; packs the replay for save (replay_pack_for_save) and calls sub_0c1187d8
+0c119024 match_replay_unpack_for_load  # 23 lines; unpacks the replay for load (replay_unpack_from_save) after sub_0c118e16
+0c11956a match_draw_bitfield_row  # 1984 lines; draws a row of bitfield-selected values (math_bitfield_extract_u32, rt_unsigned_div)
+0c11a624 match_draw_sprite_160  # 203 lines; draws a sprite at position 160 with rt_unsigned_mod and sprite_layer_get_scale
+0c11a82c match_draw_sprite_scaled  # 176 lines; draws a sprite with the 0.7 scale and hud_draw_sprite_alpha
+0c11bf60 save_setup_goal_replay_slot  # 543 lines; sets up the goal replay slot (player_init_goal_replay_slot) with snd_play_se_command and math_div_int
+0c11cf16 vmu_scan_slot_records  # 41 lines; scans the VMU slot records (vmu_get_slot_record, vmu_slot_responds_thunk)
+0c11d226 save_draw_timer_digits  # 594 lines; draws timer digits from a bitfield with sprite_layer_get_scale
+0c11db1c save_entry_scan_step  # 101 lines; steps the save entry scan over VMU records (save_entry_scan)
+0c11dbb6 vmu_draw_scan_status  # 151 lines; draws the VMU scan status with slow_mvn and bitfield extraction
+0c11dcf0 vmu_draw_scan_pad  # 51 lines; draws the VMU scan pad with slow_mvn
+0c1203b0 save_release_assets_and_sprites  # 34 lines; releases the asset group and the sprite layers
+0c1203e4 save_release_assets_and_panels  # 34 lines; releases the asset group, updates the asset slot and places the scaled panels
+0c121f72 engine_gd_sys_call_thunk  # 24 lines; jump stub: calls the GD system routine at 0c02286a
+0c12213e engine_vmu_block_crc_check  # 57 lines; checks the VMU block CRC after building it (vmu_build_block_crc, ta_check_idle)
+0c1222bc engine_gd_sys_call_thunk_22eb2  # 17 lines; jump stub: calls the GD system routine at 0c022eb2
+0c122e2a gfx_find_sprite_layer_record  # 44 lines; finds a sprite layer record (sprite_layer_get_checked, sprite_layer_get_field0)
+0c123a50 engine_recalc_scale_0_1  # 119 lines; recalculates a scale value (recursive helper, 0.1 float)
+0c123b76 engine_bit_test_1024  # 269 lines; tests bit 1024 of the flags word
