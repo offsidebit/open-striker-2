@@ -2412,7 +2412,7 @@
 0c11c48e vmu_build_present_mask builds the bit mask of memory card slots whose device answers and that hold a card
 0c11c4f2 vmu_slot_select_update draws the memory card slot selection screen (port boxes, slot entries, block meters, pulsing cursor, footer) and moves the cursor between present slots with the directional buttons, sound 292 on a move (rewritten, src/game/save/vmu_draw.cpp)
 0c11d764 vmu_get_slot_status compute a slot status code into *out (5 absent, 4 error, 3/2 insufficient free blocks, 0 ok) and store slot id at out+1
-0c11d830 vmu_count_present counts the slots that pass the guarded check and records the worst outcome
+0c11d830 vmu_count_present (name, blocks, status) -> how many of the 8 card slots hold the file; status[0] keeps the best outcome (0 found, 2 absent with room, 3 no room, 4 card error, 5 no card) and status[1] its slot; an idle loop (a slot whose record is not filled in is examined again)
 0c11d912 vmu_update_present_bits refreshes the per-slot status bytes and present mask for the eight slots
 0c11d996 vmu_mark_config_file_slots for each of the eight card slots: sets its bit in 0C349E30 when the card answers and the guarded check of VS2_DATA_CNF (0C17FD78) returns 0, clears it otherwise; re-tests a slot while its record is not filled yet
 0c11dd38 save_checksum_compute compute 16-bit checksum of 0x88C-word block at DAT_0C2DBD9C into DAT_0C2DCEB4
@@ -3159,15 +3159,15 @@
 0c03247e sys_info_digit_index_2 Returns 2 (digit index for the system info table).
 0c032482 sys_info_digit_index_3 Returns 3 (digit index for the system info table).
 0c032898 save_clear_1024_block Clears a 1024-byte save work block with mem_set_bytes.
-0c0328b0 save_scan_slots_main Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry at offset 0 of save_scan_slots_main, same body.
-0c0328b4 save_scan_slots_off4 Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry at offset 4 of save_scan_slots_main, same body.
-0c0328b8 save_scan_slots_off8 Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry at offset 8 of save_scan_slots_main, same body.
-0c0328bc save_scan_slots_off12 Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry at offset 12 of save_scan_slots_main, same body.
-0c0328c0 save_scan_slots_off16 Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry at offset 16 of save_scan_slots_main, same body.
-0c0328c4 save_scan_slots_off20 Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry at offset 20 of save_scan_slots_main, same body.
-0c0328c8 save_scan_slots_off24 Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry at offset 24 of save_scan_slots_main, same body.
-0c0328cc save_scan_slots_off28 Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry at offset 28 of save_scan_slots_main, same body.
-0c032a3e save_scan_slots_tail Tail of save_scan_slots_main with the same helper calls; shorter body.
+0c0328b0 vmu_port_server_0 VMU port 0's server task (spawned by vmu_port_tasks_start): runs the operation stored at +8 of its request record (0C1B2550 + 128 * port) on vmu_* card routines, stores the result in 0C1B2530 + 4 * port, clears the request words +0..+40 and calls the completion callback +116 (port, operation, result, +124); with no request it sleeps a frame; never returns
+0c0328b4 vmu_port_server_1 VMU port 1's server task (spawned by vmu_port_tasks_start): runs the operation stored at +8 of its request record (0C1B2550 + 128 * port) on vmu_* card routines, stores the result in 0C1B2530 + 4 * port, clears the request words +0..+40 and calls the completion callback +116 (port, operation, result, +124); with no request it sleeps a frame; never returns
+0c0328b8 vmu_port_server_2 VMU port 2's server task (spawned by vmu_port_tasks_start): runs the operation stored at +8 of its request record (0C1B2550 + 128 * port) on vmu_* card routines, stores the result in 0C1B2530 + 4 * port, clears the request words +0..+40 and calls the completion callback +116 (port, operation, result, +124); with no request it sleeps a frame; never returns
+0c0328bc vmu_port_server_3 VMU port 3's server task (spawned by vmu_port_tasks_start): runs the operation stored at +8 of its request record (0C1B2550 + 128 * port) on vmu_* card routines, stores the result in 0C1B2530 + 4 * port, clears the request words +0..+40 and calls the completion callback +116 (port, operation, result, +124); with no request it sleeps a frame; never returns
+0c0328c0 vmu_port_server_4 VMU port 4's server task (spawned by vmu_port_tasks_start): runs the operation stored at +8 of its request record (0C1B2550 + 128 * port) on vmu_* card routines, stores the result in 0C1B2530 + 4 * port, clears the request words +0..+40 and calls the completion callback +116 (port, operation, result, +124); with no request it sleeps a frame; never returns
+0c0328c4 vmu_port_server_5 VMU port 5's server task (spawned by vmu_port_tasks_start): runs the operation stored at +8 of its request record (0C1B2550 + 128 * port) on vmu_* card routines, stores the result in 0C1B2530 + 4 * port, clears the request words +0..+40 and calls the completion callback +116 (port, operation, result, +124); with no request it sleeps a frame; never returns
+0c0328c8 vmu_port_server_6 VMU port 6's server task (spawned by vmu_port_tasks_start): runs the operation stored at +8 of its request record (0C1B2550 + 128 * port) on vmu_* card routines, stores the result in 0C1B2530 + 4 * port, clears the request words +0..+40 and calls the completion callback +116 (port, operation, result, +124); with no request it sleeps a frame; never returns
+0c0328cc vmu_port_server_7 VMU port 7's server task (spawned by vmu_port_tasks_start): runs the operation stored at +8 of its request record (0C1B2550 + 128 * port) on vmu_* card routines, stores the result in 0C1B2530 + 4 * port, clears the request words +0..+40 and calls the completion callback +116 (port, operation, result, +124); with no request it sleeps a frame; never returns
+0c032a3e save_scan_slots_tail Tail of vmu_port_server_0 with the same helper calls; shorter body.
 0c032c20 save_slot_clear_header_128 Clears a 128-byte slot header in the save work area.
 0c032c7c save_set_slot_params Writes the slot parameters into the save work area.
 0c032d60 save_copy_slot_header_via_helper Copies a slot header and calls sub_0c03ce80 to finish it.
@@ -4060,19 +4060,19 @@
 0c085276 model_ring_marker_row Draws a marker row (97 instructions) with hud_draw_model_ring, hud_draw_sprite_alpha and math_mod_int
 0c0852e2 model_ring_marker_store Stores a marker byte and calls hud_draw_model_ring and hud_draw_sprite_alpha (56 instructions)
 0c086212 rating_screen_meter_and_rank Computes the meter level (hud_compute_meter_level), ranks words (rank_words_descending) and draws a three-digit number; plays snd_play_se_command_2 and _3 (407 instructions)
-0c086be2 competition_slot_pair_step Reads slot pairs (competition_read_slot_pairs) and stores bytes at offsets 1 of r2 and r4; referenced from competition_play_unattended_rounds and tail-jumped to from competition_slot_pair_step_if_flag5
+0c086be2 competition_store_match_winner (record, result, _, fallbackSecond): reads the record's match (competition_read_slot_pairs, fourth argument passed on) and copies the winner's cell (frame pair `result`) to the next round's slot: +44/+60/+68 cell `match` for rounds 0/1/2 (round 2 also copies the loser to the third-place cells +74), +78 for round 3, +72 for the final, the record itself otherwise
 0c086c0c competition_slot_kind_check Compares a slot byte against 4 and stores a byte at offset 1 of r4 (19 instructions)
 0c086c4e competition_slot_half_store Halves r5 and stores the byte at offset 1 of r4 (24 instructions)
 0c086cbe competition_slot_index_pair_store Computes an index from r0 and stores bytes at offsets 1 of r2 and r4 (23 instructions)
-0c086cfa competition_slot_count_bump Increments the byte count at offset 0 of r4 and stores r0 at offset 3; called from match_release_assets_and_switch and match_reset_block_and_switch
+0c086cfa competition_advance_match (record): next match: +0 counts up; after the round's 1 << max(0, 3 - round) matches it goes back to 0 and the round (+3) counts up
 0c087314 bracket_draw_path_rows_copy_first Bracket path row drawing (461 instructions) with bracket_draw_path, hud_draw_sprite_alpha, math_div_int and math_mod_int; byte-identical instruction sequence to the next three copies
 0c087324 bracket_draw_path_rows_copy_second Second of four byte-identical 461-instruction bracket path row routines; same helpers as bracket_draw_path_rows_copy_first
 0c08734c bracket_draw_path_rows_copy_third Third of four byte-identical 461-instruction bracket path row routines; same helpers as bracket_draw_path_rows_copy_first
 0c087358 bracket_draw_path_rows_copy_fourth Fourth of four byte-identical 461-instruction bracket path row routines; same helpers as bracket_draw_path_rows_copy_first
 0c087424 bracket_draw_path_sprites Draws bracket path sprites (341 instructions) with hud_draw_sprite_alpha, math_div_int and math_mod_int
-0c087a14 bracket_screen_select_panel Bracket screen selection panel (349 instructions): calls bracket_screen_draw, competition_assign_match_sides, competition_draw_selection_panel, competition_read_slot_pairs, hud_draw_side_rows_styled and snd_play_se_command_3
-0c087f78 competition_slot_pair_step_if_flag5 Tests the byte at offset 5 of r4 and tail-jumps to competition_slot_pair_step (0c086be2) when set, else returns
-0c087fa0 competition_slot_pair_step_flag5_arg Same test as competition_slot_pair_step_if_flag5 with the byte at offset 5 and the second argument from r5, then tail-jumps to competition_slot_pair_step
+0c087a14 bracket_screen_select_panel bracket screen step 1: the match panel (reads/assigns the match's pairs, draws the bracket, round sound at frame 20, slide in 0..19, hold and button 4 20..80, slide out 81..100); returns 1 past frame 100
+0c087f78 competition_slot_pair_step_if_flag5 Tests the byte at offset 5 of r4 and tail-jumps to competition_store_match_winner (0c086be2) when set, else returns
+0c087fa0 competition_slot_pair_step_flag5_arg Same test as competition_slot_pair_step_if_flag5 with the byte at offset 5 and the second argument from r5, then tail-jumps to competition_store_match_winner
 0c087fc4 competition_slot_is_unassigned Tests the byte at offset 68 of r4 against -2 and returns the result in r0 (17 instructions); referenced from match_release_assets_and_switch and match_reset_block_and_switch
 0c087fee competition_slot_record_scan Scans a slot record (176 instructions); referenced from match_release_assets_and_switch and match_reset_block_and_switch
 0c08818c bracket_draw_marker_panel Draws the bracket marker panel (1358 instructions) with camera_set_fov, gfx_set_offset_vec3, hud_marker_first_pair, hud_draw_unit_sprite, input_button_4_free, math_div_int and snd_play_se_command; side_controller_class
@@ -4085,7 +4085,7 @@
 0c088d30 bracket_draw_marker_small_setoffset Small bracket marker (249 instructions) that loads gfx_set_offset_vec3 first, then camera_set_fov and hud_marker_first_pair
 0c089042 bracket_draw_sprite_count Draws a sprite count (111 instructions) with hud_draw_sprite_alpha and bounds 641 and 18747
 0c08904a bracket_draw_sprite_count_offset8 Draws a sprite count (107 instructions) starting with a loop count of 8 in r3, using hud_draw_sprite_alpha
-0c0891a8 bracket_draw_sprite_grid Draws a sprite grid (256 instructions) with math_div_int, math_mod_int and hud_draw_sprite_alpha; referenced from bracket_screen_step
+0c0891a8 bracket_draw_winner_path (round, cell, frame, layout): the lit path of a winner moving on, growing piece by piece over frames 80..160 (pieces of bracket_draw_path's layout lists, sprite 18747 at half size; the growing piece is scaled from the cell's side)
 0c089348 bracket_draw_sprite_indexed Draws an indexed bracket sprite (146 instructions) through math_mod_int and hud_draw_sprite_alpha, with the bounds 641 and 18747
 0c089444 bracket_clear_record_bytes Stores zero bytes at offsets 1 to 13 of the bracket record in r4 (93 instructions), with the constants 520 and 0C25AC20
 0c08a006 tournament_draw_pairing_cells Draws the tournament pairing cells (379 instructions) with hud_draw_cell_icon, hud_draw_cell_number, hud_draw_framed_box, hud_draw_icon_strip and tournament_pairing_outcome
@@ -4105,7 +4105,7 @@
 0c08c6ea hud_sprite_layer_alloc_pair Allocates a sprite layer (sprite_layer_alloc) and calls hud_sprite_noop_return_slot and hud_sprite_layer_free_rect_slot (22 instructions)
 0c08c72a hud_set_blend_and_mask Sets the blend pair (gfx_set_blend_pair_clamped) and the colour mask (gfx_set_color_mask3), then tail-jumps through r2 to gfx_flush_dirty_state
 0c08c834 hud_set_blend_and_mask_flush Sets the blend pair and colour mask (gfx_set_blend_pair_clamped, gfx_set_color_mask3) with a value 80 and tail-jumps through r2; referenced from match_ring_draw_object_models
-0c08ce3e hud_scale_slot_values_tail Scales slot values (96 instructions) with float constants near 0.905 and 0.9 and tail-jumps through r3; referenced from match_players_frame_update
+0c08ce3e model_draw_player_pulsing (player, side): updates the side's pulsing scale (0C2C033C) and its rate (0C2C0344): held at 0.905 while state +8 < 2; on slow frames it springs around 0.9..0.91 and jumps to 0.96 when the player moved; then tail-calls model_draw_player_unit_ctx(player, s8 +14, scale)
 0c08d032 hud_draw_slot_models_ctx Draws slot models (286 instructions) with gfx_set_ctx_1 and model_draw_index_unit
 0c08d30c match_players_draw_role_markers Draws the player role markers (322 instructions) with model_draw_players_full_set, model_draw_players_deferred_refresh, player_draw_role_marker, player_refresh_team_appearance and player_slot_role_byte
 0c08d312 match_players_draw_role_markers_slot88 Draws the player role markers (273 instructions) with the same helpers as match_players_draw_role_markers, starting from a loop value of 88
@@ -4177,7 +4177,7 @@
 0c0989be scene_bracket_select_slot_jump Reads the slot pointer at 0C2DAFA0 and byte at offset 0, then jumps through r1 with argument 4 (15 instructions)
 0c0989e2 scene_bracket_release_and_reset Releases the bracket scene (70 instructions): asset_group_release_all, asset_slot_update, match_reset_vars, match_set_phase, snd_channel_load_sound and snd_cue_cmd_12; calls sub_0c0837d0
 0c0989e6 scene_bracket_release_fragment_jsr Mid-function fragment inside scene_bracket_release_and_reset: sets argument 1 and calls sub_0c1202ae (68 instructions)
-0c098b24 scene_team_select_reset_slots Resets team select slots (18 instructions): asset_slot_update, sprite_layer_clear_flags_all_thunk and util_init_six_slots, then increments the counter at offset 14
+0c098b24 scene_bracket_reset_slots knockout bracket scene sub-state 0 (table 0C134690): clears the sprite layers, re-initialises the layer slots, updates asset group 30 (mode 12) or 61, advances the sub-state
 0c098b52 scene_bracket_play_rounds Plays the bracket rounds (65 instructions): calls competition_play_unattended_rounds and snd_play_track, loads sound 508 and related cues
 0c098b5a scene_bracket_play_rounds_entry Entry to the bracket rounds play (61 instructions) with the same helper calls as scene_bracket_play_rounds
 0c098c48 scene_bracket_run_screen Runs the bracket screen (bracket_screen_run) and stores the counter at offset 14 (12 instructions)
@@ -4186,10 +4186,10 @@
 0c098e24 scene_team_select_counter_bump Increments the 16-bit counter at offset 14 of the record (4 instructions)
 0c098e4c scene_team_select_reset_group Resets the team select group (95 instructions): ai_reset_group_record, snd_channel_load_sound, snd_play_track, sprite_layer_clear_flags_all_thunk and util_init_six_slots
 0c098e4e scene_team_select_reset_group_jsr Same as scene_team_select_reset_group, entered through an indirect jsr to sprite_layer_clear_flags_all_thunk (94 instructions)
-0c098f5a scene_team_select_setup Team select scene setup (140 instructions): asset_slot_update, hud_place_panel_cells, match_init_state_block, match_set_phase, snd_channel_load_sound, snd_cue_cmd_12 and sprite_layer_clear_flags_all
-0c098f5e scene_team_select_setup_jsr Team select scene setup (138 instructions), entered through an indirect jsr to sprite_layer_clear_flags_all; same helper set as scene_team_select_setup
-0c0990da scene_group_stage_start_match Starts a group stage match (125 instructions) with competition_start_match, competition_start_match_twin, competition_pick_random_entries, group_draw, bracket_draw and match_select_slot
-0c0990de scene_group_stage_start_match_jsr Starts a group stage match (123 instructions), entered through an indirect jsr to sprite_layer_clear_flags_all; same helper set as scene_group_stage_start_match
+0c098f5a scene_team_select_run_screen team select sub-state 2: places the title sprites, runs team_select_screen_step; at session step 7 releases the screen, enters phase 10, clears fade/menu globals, plays track 28
+0c098f5e scene_team_select_setup_jsr Team select scene setup (138 instructions), entered through an indirect jsr to sprite_layer_clear_flags_all; same helper set as scene_team_select_run_screen
+0c0990da scene_team_select_start_match team select sub-state 3: releases the screen's assets, updates both save records, then by match mode draws the box/bracket/groups or starts a match and selects its slot
+0c0990de scene_group_stage_start_match_jsr Starts a group stage match (123 instructions), entered through an indirect jsr to sprite_layer_clear_flags_all; same helper set as scene_team_select_start_match
 0c09928c scene_group_stage_reset_vars Stores zero bytes at offset 14 and calls match_reset_vars (24 instructions)
 0c09928e scene_group_stage_reset_vars_read Reads the byte at offset 14 of the record and calls match_reset_vars (23 instructions)
 0c0992c2 scene_group_stage_advance Advances the group stage (113 instructions): group_advance_cursor, group_simulate_marked, hud_rank_three_stat_columns, player_advance_wrapping_counter, screen_fade_reset and snd_play_se_command; tail-jumps through r2
@@ -4275,9 +4275,9 @@
 0c0a4ad8 match_init_slots_and_display Initialises slots and the display block (114 instructions): anim_slot_start, effect_init_table, effect_record_init, gfx_set_slot_position, hud_init_display_block and hud_read_clock_word
 0c0a4c56 match_state_color_setup Sets colour and scale state (106 instructions): asset_wait_mode_set, cam_set_view_offsets, gfx_set_color_rgb01, gfx_set_color_u8x3, gfx_set_scale_pair and gfx_flush_dirty_state; tail-jumps through r1
 0c0a4d48 mode_reset_phase_0_slots Resets the phase 0 slots (42 instructions): asset_slot_update, asset_wait_mode_get and set, gfx_set_pair and match_set_phase; branches to 0c0a4a48
-0c0a4e18 scene_startup_set_timer_600 Stores the 16-bit value 600 at offset 24 of the record and jumps through r3 (28 instructions)
-0c0a4e52 scene_startup_load_lang_release Releases assets and loads the language pack (asset_load_lang_pack): asset_group_release_all, asset_group_release_entry, match_set_phase and vmu_screen_step (58 instructions)
-0c0a4e54 scene_startup_load_lang_release_jsr Same as scene_startup_load_lang_release, entered through an indirect jsr to vmu_screen_step (57 instructions)
+0c0a4e18 scene_startup_begin_card_check game phase 0 step 0 (table 0C135158): opens the memory card screen: step timer (+24) 600, step saved to 0C25B764 and advanced, curtain bytes 0C349F1E = 20 / 0C349F1F = 1, language 0C2DB4B4 copied to 0C349F2A, then tail-calls asset_slot_update for its group (0C1A191C)
+0c0a4e52 scene_startup_card_screen_step game phase 0 step 1: runs vmu_screen_step; on report 3 releases the loaded language's asset group (and its group-46 pack entry and reloads the language pack when the language changed), clears sprite flags, sets phase 1 with a 120-frame timer and tail-calls match_reset_vars(0); returns the screen's report otherwise
+0c0a4e54 scene_startup_load_lang_release_jsr Same as scene_startup_card_screen_step, entered through an indirect jsr to vmu_screen_step (57 instructions)
 0c0a4fe4 match_attract_interrupt_reset Resets the attract mode interrupt state (127 instructions): match_begin_pressed_team_events, match_enter_attract_scene, match_undo_setup, screen_fade_reset, screen_fade_start, snd_channel_release and snd_send_stop_all
 0c0a5148 match_attract_interrupt_dispatch Dispatches the attract mode interrupt (135 instructions) through match_dispatch_state, then runs the same reset as match_attract_interrupt_reset (bra 0c0a4fe4)
 0c0a5414 match_scene_opening_step Steps the opening scene (165 instructions): asset_slot_update, asset_wait_mode_get, gfx_set_slot_position, hud_show_player_banner_pair, match_check_pos_cond, match_reset_vars and snd_channel_load_sound
@@ -4322,10 +4322,10 @@
 0c0a7f78 match_set_phase_12_thunk stub that calls match_set_phase with phase 12 (r4 = 12) and tail-jumps to it
 0c0a7f8c menu_fade_reset_begin menu fade-in start: calls screen_fade_reset and stores the sub-state at 0C25B764
 0c0a7faa match_reset_vars_release_slots resets match variables (match_reset_vars), clears sprite layer flags, releases asset groups and updates asset slots 0C349F1E/0C349F1F
-0c0a7fec scene_saved_goals_reset_step saved goals scene step: vmu_saved_goals_screen_step, clears sprite flags, releases asset groups, resets banners and the clock display, calls match_setup and effect_table_refresh
-0c0a7ff8 scene_saved_goals_reset_step_value_255 entry of scene_saved_goals_reset_step past its first load. Shares the routine's code.
-0c0a8318 scene_asset_slot_update_set_phase scene step: calls asset_slot_update for the slot bytes, then match_set_phase
-0c0a8344 scene_begin_step_one sets the scene timer (+24) to 0 and the step (+6) to 1 on the scene object at r14+52, returns
+0c0a7fec scene_saved_goals_screen_step game phase 8 step 2: runs vmu_saved_goals_screen_step; 1: sets the scene up from the viewed goal record (0C29E1A0 + 120 * s8 0C29E16A: present sides, team, highlight 0C2855CC, match_setup, clock displays, effect_table_refresh); 2: match_dispatch_state, and when 0C25B770 or 0C2DCEBC is set restarts replay_start_goal_playback(1, index, 0); 3: undoes the match setup, clears the scene and advances the step
+0c0a7ff8 scene_saved_goals_reset_step_value_255 entry of scene_saved_goals_screen_step past its first load. Shares the routine's code.
+0c0a8318 scene_saved_goals_leave game phase 8 step 3: asset_slot_update(25), clears the step timer, match_set_phase(7) and sets the return mode (+8) to 9
+0c0a8344 scene_soft_reset_begin game phase 11 step 0: clears the step timer (+24) and sets the step (+6) to 1
 0c0a83a0 scene_soft_reset_fade_step soft-reset fade step: derives the fade from the scene timer (+24), draws the fade sprite (hud_draw_sprite_alpha) and advances when done, using the reset request 0C1A0914
 0c0a83a2 scene_soft_reset_fade_step_load_at_52 entry of scene_soft_reset_fade_step past its first instructions: same fade body
 0c0a83fe match_substate_continuation common continuation of the match sub-states (substate_steps.cpp, a 34-frame timer then continues here): for sides 0 and 1 whose pressed flag (0C25B768) is set, calls player_reset_slot_request and clears the flag
@@ -4683,10 +4683,10 @@
 0c0c0804 match_sequence_d_wait_entry_plus_92_bytes alternate entry 92 bytes into match_sequence_d_wait (same body; the first 92 bytes are skipped); base: wait step of the sequence at 0C13A0D8: waits for the active player's +1184 float to pass 14/10/18 by event, then phase 2 and focus code 7
 0c0c0906 match_mode_jump_timed_restart_entry_plus_2_bytes alternate entry 2 bytes into match_mode_jump_timed_restart (same body; the first 2 bytes are skipped); base: match phase 8 dispatcher: runs the step of handler window 0C13A0E0 (match_timed_restart_step), the golden-goal check and 0C0767FA
 0c0c09ae match_timed_restart_wait_step_entry_plus_2_bytes alternate entry 2 bytes into match_timed_restart_wait_step (same body; the first 2 bytes are skipped); base: step 1 of window 0C13A0E0: minute marker, phase 2 on kind 16, timer to -60, then the player's slot table refresh
-0c0c0a88 hud_match_side_panel_update updates the match HUD side panels: clock, panel state, side balances, motion record state and side rows
-0c0c0a92 hud_match_side_panel_update_entry_plus_10_bytes alternate entry 10 bytes into hud_match_side_panel_update (same body; the first 10 bytes are skipped); base: updates the match HUD side panels: clock, panel state, side balances, motion record state and side rows
-0c0c0abc hud_match_side_panel_update_entry_plus_52_bytes alternate entry 52 bytes into hud_match_side_panel_update (same body; the first 52 bytes are skipped); base: updates the match HUD side panels: clock, panel state, side balances, motion record state and side rows
-0c0c0c0c hud_match_side_panel_update_entry_plus_388_bytes alternate entry 388 bytes into hud_match_side_panel_update (same body; the first 388 bytes are skipped); base: updates the match HUD side panels: clock, panel state, side balances, motion record state and side rows
+0c0c0a88 match_pre_kickoff_show_panels step 0 of the pre-kickoff window 0C13A0E8 (phase 10): clock display, match_set_state_bytes(1,1,1,1), score panel, side balances, motion record, side rows and scores; for a kicking side resets the sound queues and pushes the side's 2+28-entry sequence; then a 900-frame timer and a tail call to the next window step
+0c0c0a92 hud_match_side_panel_update_entry_plus_10_bytes alternate entry 10 bytes into match_pre_kickoff_show_panels (same body; the first 10 bytes are skipped); base: updates the match HUD side panels: clock, panel state, side balances, motion record state and side rows
+0c0c0abc hud_match_side_panel_update_entry_plus_52_bytes alternate entry 52 bytes into match_pre_kickoff_show_panels (same body; the first 52 bytes are skipped); base: updates the match HUD side panels: clock, panel state, side balances, motion record state and side rows
+0c0c0c0c hud_match_side_panel_update_entry_plus_388_bytes alternate entry 388 bytes into match_pre_kickoff_show_panels (same body; the first 388 bytes are skipped); base: updates the match HUD side panels: clock, panel state, side balances, motion record state and side rows
 0c0c0c0e match_clear_flag_mask_calls calls the pointer at r13 twice with mask arguments (flag 15 and value 0) to clear match flags
 0c0c0cd8 match_reset_counters_and_hud_scores resets match counters and redraws HUD side scores, corner box, clears sprite layer flags and sets play phase
 0c0c0cde match_reset_counters_and_hud_scores_entry_plus_6_bytes alternate entry 6 bytes into match_reset_counters_and_hud_scores (same body; the first 6 bytes are skipped); base: resets match counters and redraws HUD side scores, corner box, clears sprite layer flags and sets play phase
@@ -4797,7 +4797,7 @@
 0c0ca338 player_anim_step_helper per-player animation step helper, called by player_step_anim and two model draw callers
 0c0caa2c player_choose_speed_rows_entry_plus_518_bytes alternate entry 518 bytes into player_choose_speed_rows (same body; the first 518 bytes are skipped); base: load the speed-table rows for the action code (+0x11/+0x13) through the team slot lists, pick and owner rules
 0c0caa4c player_choose_speed_rows_entry_plus_550_bytes alternate entry 550 bytes into player_choose_speed_rows (same body; the first 550 bytes are skipped); base: load the speed-table rows for the action code (+0x11/+0x13) through the team slot lists, pick and owner rules
-0c0cb150 anim_slot_start_entry_plus_336_bytes alternate entry 336 bytes into anim_slot_start (same body; the first 336 bytes are skipped); base: start an animation slot on a kind (resource 28842 + kind), anim_slot_setup, then 0c0cb150
+0c0cb150 anim_slot_gather_points last step of anim_slot_start: engine_gather_model_points(slot, points +12, count +4), then tail-calls anim_slot_reset_points(slot)
 0c0cbdb4 goal_net_mark_vertices (net, positions, count): stores each vertex position (three floats, 40 bytes apart) into the net's model record at the two offsets the net's vertex table names, marking the first word's bit 0; the tail call of goal_net_tick (formerly the alternate entry 742 bytes into goal_net_tick)
 0c0cbfae match_draw_active_object_unit draws one model unit for the active object (calls model_draw_index_unit); called by match_notify_active_object
 0c0ccd5e hud_table_draw_digits_entry_plus_10_bytes alternate entry 10 bytes into hud_table_draw_digits (same body; the first 10 bytes are skipped); base: table screen column: cell frame and the row's +5 byte as one or two digits (sprite_layer_alloc)
@@ -4810,10 +4810,10 @@
 0c0cd930 hud_show_level_meter_entry_plus_2_bytes alternate entry 2 bytes into hud_show_level_meter (same body; the first 2 bytes are skipped); base: updates the level meter and draws it unconditionally with the second sprite entry point
 0c0cd952 hud_show_level_meter_entry_plus_36_bytes alternate entry 36 bytes into hud_show_level_meter (same body; the first 36 bytes are skipped); base: updates the level meter and draws it unconditionally with the second sprite entry point
 0c0cd96c hud_refresh_level_meter_entry_plus_148_bytes alternate entry 148 bytes into hud_refresh_level_meter (same body; the first 148 bytes are skipped); base: while either enable word is set updates and draws the level meter
-0c0cd9b2 hud_show_level_meter_entry_plus_132_bytes alternate entry 132 bytes into hud_show_level_meter (same body; the first 132 bytes are skipped); base: updates the level meter and draws it unconditionally with the second sprite entry point
+0c0cd9b2 hud_clear_level_meter (x, y, step): clears the level meter's frame sprite 18442 at (x, y) and the step's sprite (0C1931F4) one frame width (0C1A5AD4) + 1 to its right, on layer 0, through sprite_layer_free_at_position
 0c0cda30 replay_init_buffers_entry_plus_8_bytes alternate entry 8 bytes into replay_init_buffers (same body; the first 8 bytes are skipped); base: replay work data set-up: copies the two prepared 20736-byte blocks (0C17FE00, 0C184F00) into the work buffer, clears the replay flag 0C29E168 and the goal record 0C29E1A0 (2760 bytes) and rebuilds the halfword table 0C29E170
 0c0cdc92 replay_read_records_step replay read step: reads the record address, replay records of kinds 1 and 3, and player frame data; long shared body
-0c0ce3a8 replay_record_address_scan replay step: computes record addresses, reads the goal replay record and kind 1 records; long shared body
+0c0ce3a8 replay_build_plain_goal_record replay: goal record 0 (0C29E1A0) for a goal that is not evaluated (match_goal_step uses it outside the goal stage or when 0C29E16E is 1): rotates the capture ring if it wrapped, writes the header and per-side settings like replay_build_goal_record, sets the event count to 8, starts the goal playback, reads every captured frame back, clears the goal flags and points, camera shot 54, start (+2) 16; returns 16
 0c0ce904 replay_build_goal_record_entry_plus_348_bytes alternate entry 348 bytes into replay_build_goal_record (same body; the first 348 bytes are skipped); base: replay: after a goal, rotate the capture ring, build goal record 0 at 0C29E1A0 (window, settings, up to six ball-touch events from the read-back frames, the goal event), run goal_evaluate_score, choose the replay camera shot (+206) and start frames, and copy the record to its goal slot and the highlight slot
 0c0cf4f4 replay_build_goal_record_entry_plus_3404_bytes alternate entry 3404 bytes into replay_build_goal_record (same body; the first 3404 bytes are skipped); base: replay: after a goal, rotate the capture ring, build goal record 0 at 0C29E1A0 (window, settings, up to six ball-touch events from the read-back frames, the goal event), run goal_evaluate_score, choose the replay camera shot (+206) and start frames, and copy the record to its goal slot and the highlight slot
 0c0cf6d0 replay_goal_record_compare replay step: reads kind 1 and kind 3 records and compares goal shot distance and bitfields; long shared body
@@ -4881,7 +4881,7 @@
 0c0dc680 player_set_target_pos_checked sets the player target position with bounds checks; called by player_action_submit_dispatch
 0c0dc934 model_draw_player_unit_ctx draws one player model unit with the graphics context set (gfx_set_ctx_1); called by match_players_frame_update
 0c0dca44 model_draw_player_unit_ctx_compact draws one player model unit with the graphics context set; second, shorter body with the same callees
-0c0dd01c model_draw_players_full_loop large player draw loop (751 instructions) with float constants; called from model_draw_players_full_set and model_draw_players_deferred_refresh; lies before the deferred refresh body
+0c0dd01c model_draw_player_shadow (player, light, x, z; r14 context): ground shadow of a player: picks the detail (0 full = model_draw_indexed_set10, 1 reduced = model_draw_indexed_set6, 2 blob = model_draw_ground_shadow; 3-5 resolved by the light's distance zone from camera_aim_at_point) from the match phase/clock mode, 0C2E48F8 pass, replay mode 0C29E168, camera distance +3768, hide requests +3772/+3773 and the squad (+3328) floats +148/+164; makes the ground projection (mtx_build_ground_projection(zone, x, z)) and keeps XMTRX at 0C2854C8 + 64*light; counts calls in 0C2C0250; returns the detail, 2 at kick-off (phase 25, < 4000 ticks), -1 once 16 second-pass shadows are drawn outside replays, -2 when the light is too far
 0c0dd5a8 model_draw_players_small_loop player draw loop of 124 instructions; called from model_draw_players_full_set and model_draw_players_deferred_refresh; lies before the deferred refresh body
 0c0de800 player_act_submit_vel_dispatch player velocity action dispatcher: finds the list-a index, sets the target position and submits velocity; long shared body
 0c0de95c player_act_submit_vel_dispatch_entry_plus_348_bytes alternate entry 348 bytes into player_act_submit_vel_dispatch (same body; the first 348 bytes are skipped); base: player velocity action dispatcher: finds the list-a index, sets the target position and submits velocity; long shared body

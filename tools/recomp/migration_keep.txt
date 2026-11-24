@@ -3,18 +3,6 @@
 # ~/.local/share/vs2-native/not_migrated.txt; VS2_MIGRATE_STRICT=1 stops there): migrate those in batches.
 # Remove a line when its function is rewritten in src/game. Done when this file is empty.
 # Format: <address> <name>  # description
-0c0328b0 save_scan_slots_main  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
-0c0328b4 save_scan_slots_off4  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
-0c0328b8 save_scan_slots_off8  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
-0c0328bc save_scan_slots_off12  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
-0c0328c0 save_scan_slots_off16  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
-0c0328c4 save_scan_slots_off20  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
-0c0328c8 save_scan_slots_off24  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
-0c0328cc save_scan_slots_off28  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
-0c033222 save_io_port_can_start_check  # 39 lines; Calls io_port_can_start and returns its result; gate for the save I/O path.
-0c036f2c vibration_unit_present  # 30 lines; (unit) -> 1 when the device word from maple_touch_request_entry has the vibratio
-0c04b360 kmUseAnotherModifier  # 31 lines; Katana SDK (libninja)
-0c054a80 ta_dma_wait_key_idle  # 25 lines; repeats ta_dma_key_idle(key) until it reports 1 (an idle loop, tools/recomp/idle
 0c05d2bc player_anim_state_dispatch  # 1091 lines; large AI animation state dispatch that selects animation ids through ai_anim_id_
 0c0692c0 player_flag_test_table  # 67 lines; tests a table of flag bytes for the player record; no callers
 0c077334 player_update_fade_and_position  # 295 lines; Updates a player record: calls player_set_position and player_step_toward_target
@@ -35,53 +23,27 @@
 0c07be18 ai_copy_byte_13_and_clear  # 17 lines; Copies the byte at offset 13 of the record in r14 into the byte at r4 and clears
 0c07ef28 ai_set_flag_if_field8_nonneg  # 32 lines; Sets the byte at (table 3328 + r5) to 1 when the field at offset 8 of r4 is non-
 0c084876 match_release_assets_and_switch  # 138 lines; Releases match assets (match_release_assets), resets the record block and switch
-0c086be2 competition_slot_pair_step  # 167 lines; Reads slot pairs (competition_read_slot_pairs) and stores bytes at offsets 1 of 
-0c086cfa competition_slot_count_bump  # 38 lines; Increments the byte count at offset 0 of r4 and stores r0 at offset 3; called fr
-0c087a14 bracket_screen_select_panel  # 423 lines; Bracket screen selection panel (349 instructions): calls bracket_screen_draw, co
-0c0891a8 bracket_draw_sprite_grid  # 346 lines; Draws a sprite grid (256 instructions) with math_div_int, math_mod_int and hud_d
-0c08ce3e hud_scale_slot_values_tail  # 120 lines; Scales slot values (96 instructions) with float constants near 0.905 and 0.9 and
 0c093f68 match_start_level_reset  # 101 lines; Resets the match start levels (68 instructions): match_reset_message_record, mat
 0c094904 match_reset_message_fields  # 24 lines; Resets fields of a message record (12 instructions): stores -2 and zero at offse
 0c094966 match_goal_event_dispatch  # 538 lines; Dispatches a goal event (406 instructions): ai_match_owner_byte, match_goal_crow
 0c097dfa match_scene_play_setup  # 466 lines; Sets up the match play scene (339 instructions): asset_release_scene_handles, hu
 0c098186 match_kickoff_pad_check  # 43 lines; Checks the pad port (pad_port_get) and gd_error_to_status before calling match_r
 0c0981ca match_frame_slots_and_clock_thunk  # 14 lines; Jump stub: loads the target 0C0BDA22 and jumps to match_frame_slots_and_clock (n
-0c098b24 scene_team_select_reset_slots  # 33 lines; Resets team select slots (18 instructions): asset_slot_update, sprite_layer_clea
-0c098b52 scene_bracket_play_rounds  # 90 lines; Plays the bracket rounds (65 instructions): calls competition_play_unattended_ro
-0c098c48 scene_bracket_run_screen  # 26 lines; Runs the bracket screen (bracket_screen_run) and stores the counter at offset 14
-0c098c64 scene_bracket_start_round  # 237 lines; Starts a bracket round (157 instructions): asset_group_release_all, competition_
-0c098e24 scene_team_select_counter_bump  # 16 lines; Increments the 16-bit counter at offset 14 of the record (4 instructions)
-0c098e4c scene_team_select_reset_group  # 140 lines; Resets the team select group (95 instructions): ai_reset_group_record, snd_chann
-0c098f5a scene_team_select_setup  # 203 lines; Team select scene setup (140 instructions): asset_slot_update, hud_place_panel_c
-0c0990da scene_group_stage_start_match  # 180 lines; Starts a group stage match (125 instructions) with competition_start_match, comp
-0c09928c scene_group_stage_reset_vars  # 39 lines; Stores zero bytes at offset 14 and calls match_reset_vars (24 instructions)
-0c0992c2 scene_group_stage_advance  # 148 lines; Advances the group stage (113 instructions): group_advance_cursor, group_simulat
-0c099402 scene_group_stage_side_menu  # 76 lines; Group stage side menu (59 instructions): asset_group_release_all, asset_slot_upd
-0c099492 scene_group_stage_prepare  # 62 lines; Prepares a group stage match (43 instructions): group_prepare_match, match_selec
-0c09ac76 hud_panel_slot_state_update  # 111 lines; Updates the panel slot state (84 instructions): gd_status_second_word_get, playe
 0c09c996 player_state_record_clear_step  # 62 lines; Clears a player state record with player_clear_state_record (46 instructions)
 0c09c9f6 player_state_record_init_entry  # 21 lines; Calls player_init_state_record with the record in r4 (9 instructions)
 0c09ca0c player_init_state_record_thunk  # 12 lines; jump stub to player_init_state_record
 0c09ca1c player_state_card_update  # 115 lines; Updates the player state card (91 instructions): ai_threshold_tier, hud_draw_sid
 0c09cae0 player_init_state_record_thunk_b  # 12 lines; second jump stub to player_init_state_record
 0c09cae4 player_state_record_init_team_stat  # 68 lines; Initialises a player state record (player_init_state_record), sets the action sl
-0c0a4e18 scene_startup_set_timer_600  # 40 lines; Stores the 16-bit value 600 at offset 24 of the record and jumps through r3 (28 
-0c0a4e52 scene_startup_load_lang_release  # 81 lines; Releases assets and loads the language pack (asset_load_lang_pack): asset_group_
 0c0a4fe4 match_attract_interrupt_reset  # 167 lines; Resets the attract mode interrupt state (127 instructions): match_begin_pressed_
-0c0a5e08 hud_table_corners_alloc  # 37 lines; Gets a status word (gd_status_second_word_get) and allocates a sprite layer (spr
 0c0a6284 match_scene_setup_counter  # 25 lines; Calls match_setup and increments the 16-bit counter at offset 6 of the record (1
 0c0a62a2 match_scene_pick_active_slot  # 27 lines; Calls match_pick_active_slot and match_dispatch_state (13 instructions)
-0c0a68cc scene_mode_select_enter  # 190 lines; mode-select entry: resets the fade, sets the asset wait mode, plays sounds 512 (
 0c0a6fb8 match_place_both_slots  # 142 lines; clears sprite layer flag 0, places both slots with gfx_set_slot_position, alloca
 0c0a7110 match_menu_panel_step  # 481 lines; match menu step (about 480 instructions): one of the two panels drawn over the m
 0c0a74d0 match_menu_draw_step  # 188 lines; match menu draw step: the other panel drawn over the menu by its sub-screens (ma
 0c0a768a match_entry_card_save_step  # 127 lines; game phase 10 sub-step: memory card save (vmu_card_sync_step, save_update_record
 0c0a777a match_enter_presentation_thunk  # 14 lines; jump stub to unnamed presentation code at 0C110668 (sub_0c110668) that enters ma
 0c0a7faa match_reset_vars_release_slots  # 40 lines; resets match variables (match_reset_vars), clears sprite layer flags, releases a
-0c0a7fec scene_saved_goals_reset_step  # 341 lines; saved goals scene step: vmu_saved_goals_screen_step, clears sprite flags, releas
-0c0a8318 scene_asset_slot_update_set_phase  # 24 lines; scene step: calls asset_slot_update for the slot bytes, then match_set_phase
-0c0a8344 scene_begin_step_one  # 18 lines; sets the scene timer (+24) to 0 and the step (+6) to 1 on the scene object at r1
-0c0a83a0 scene_soft_reset_fade_step  # 58 lines; soft-reset fade step: derives the fade from the scene timer (+24), draws the fad
 0c0a83fe match_substate_continuation  # 41 lines; common continuation of the match sub-states (substate_steps.cpp, a 34-frame time
 0c0abcf4 match_finish_state_block  # 57 lines; finish routine that match_calls.cpp runs when the state field at +4 is 3; the bo
 0c0ad088 player_side_rating_score_side0  # 127 lines; returns the side-0 score integer for the side rating, read from the match record
@@ -103,7 +65,6 @@
 0c0ba638 ai_state_21_follow_pose  # 151 lines; AI state 21 (state_dispatch.cpp table entry 21): player_set_position and player_
 0c0bd572 player_countdown_timers_12_and_2_fields  # 31 lines; decrements the u16 timer at player +12 while positive, then the u16 at +2 while 
 0c0bda22 match_frame_slots_and_clock  # 990 lines; match per-frame step for player slots: refreshes AI mode and frame-update pairs,
-0c0c0a88 hud_match_side_panel_update  # 244 lines; updates the match HUD side panels: clock, panel state, side balances, motion rec
 0c0c0cd8 match_reset_counters_and_hud_scores  # 121 lines; resets match counters and redraws HUD side scores, corner box, clears sprite lay
 0c0c192c match_goal_replay_start_hud  # 258 lines; after a goal: resets the goal net, starts the goal replay playback and redraws H
 0c0c36d8 match_init_stats_and_time_up  # 69 lines; initialises match stats, sets state bytes and shows the time-up or half-time mes
@@ -118,12 +79,8 @@
 0c0c74fc match_reset_vars_and_queues  # 76 lines; switches sides, resets match variables and state bytes, plays cue 8 and sound co
 0c0c84fc match_copy_side_byte_to_slot  # 57 lines; copies the byte at the side offset 0x176 into the global at 0C2E4736 and compute
 0c0c8550 match_player_reset_and_event_setup  # 103 lines; resets team markers and full player records, starts state clips, sets up event m
-0c0cb150 anim_slot_start_entry_plus_336_bytes  # 20 lines; alternate entry 336 bytes into anim_slot_start (same body; the first 336 bytes a
-0c0cd9b2 hud_show_level_meter_entry_plus_132_bytes  # 45 lines; alternate entry 132 bytes into hud_show_level_meter (same body; the first 132 by
-0c0ce3a8 replay_record_address_scan  # 478 lines; replay step: computes record addresses, reads the goal replay record and kind 1 
 0c0d20a0 player_update_movement_frame  # 1292 lines; player movement frame step: sets position, classifies the camera target, smooth-
 0c0dae5c player_action_submit_dispatch  # 232 lines; player action dispatcher: finds the list-b index, sets target position and submi
-0c0dd01c model_draw_players_full_loop  # 808 lines; large player draw loop (751 instructions) with float constants; called from mode
 0c0de800 player_act_submit_vel_dispatch  # 249 lines; player velocity action dispatcher: finds the list-a index, sets the target posit
 0c0e0620 player_reset_list_cursors  # 41 lines; zeroes three global list cursors and copies a 16-byte list head
 0c0e6d94 player_zone_pair_lookup  # 163 lines; pose-to-grid lookup of a pair of cells through map_cell_lookup_pair; compares ce
@@ -159,5 +116,4 @@
 0c115908 match_release_snd_slots  # 476 lines; releases the sound slots and reloads the asset block (snd_slots_release, snd_slo
 0c116354 hud_release_banner_slots  # 279 lines; releases the banner slots with hud_release_banner_slots_0x9c_0xa0 and inserts th
 0c116be0 match_noop_hook_2  # 12 lines; empty function: returns at once
-0c11d830 vmu_count_present  # 132 lines; counts the slots that pass the guarded check and records the worst outcome
 0c1223ca save_store_vmu_record_76  # 33 lines; stores three values into the VMU record of 76 bytes

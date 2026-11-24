@@ -860,10 +860,14 @@ def main():
             sys.exit(f"{src}: VS2_GAME_FUNCTION(0x{a:08X}, ...) is not a function the recompiler found")
         if ident(a) != symbol:
             sys.exit(f"{src}: VS2_GAME_FUNCTION(0x{a:08X}, {symbol}, ...) - names.txt calls it {ident(a)}")
-        waits = [h for h in IDLE_LOOPS if h in funcs[a & PHYS].insns]
+        # An idle loop is where emulated time passes in the synchronous timing model: a rewrite may contain one
+        # if its source calls idle_back_edge(<loop head>) at the loop's back-edge, as the original does.
+        text = open(os.path.join(GAME_SRC, "..", "..", src)).read()
+        waits = [h for h in IDLE_LOOPS if h in funcs[a & PHYS].insns and "idle_back_edge(" not in text]
         if waits:
             sys.exit(f"{src}: 0x{a:08X} contains the idle loop at 0x{waits[0]:08X} (idle_loops.txt): time passes "
-                     "there in the synchronous timing model, so the function must stay generated")
+                     "there in the synchronous timing model; call idle_back_edge(<loop head>) at its back-edge "
+                     "(src/game/abi.h) or the function must stay generated")
     load_subsystems()
     os.makedirs(outdir, exist_ok=True)
     pruned_stubs = set()

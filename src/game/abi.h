@@ -138,6 +138,12 @@ inline void loop_back_edge(uint32_t resumeAddress) {
     if (c->pendingIrq | (c->cycles >= g_rcNextEvent) | RC_SPIN_TICK()) rc_events(c, resumeAddress);
 }
 
+// The back-edge of a loop listed in tools/recomp/idle_loops.txt (RC_IDLE_L in the generated code): the game waits
+// there for the hardware, and in the synchronous timing model this is where emulated time passes. A rewrite of a
+// function that contains such a loop calls it at the original's back-edge, with the loop head as `resumeAddress`;
+// tools/recomp/recomp.py only binds such a function when its source does.
+inline void idle_back_edge(uint32_t resumeAddress) { rc_idle_point(&g_cpu, resumeAddress); }
+
 // SR.IMASK (bits 4-7), the level an interrupt request must exceed to be taken. Both go through the whole status
 // register as the originals' stc/and/or/ldc sequences do; every write re-evaluates pending requests (set_sr), so a
 // rewrite that masks and unmasks opens and closes the interrupt window at the same points as its original.

@@ -21,7 +21,7 @@ struct PortTask {
 };
 
 // The eight stacks (the first is the slot record table, filled with 0 instead of a marker), their scan entries
-// (save_scan_slots_main and its entry points +4 .. +28) and the addresses the spawn calls return to.
+// (vmu_port_server_0 .. vmu_port_server_7, one body entered at +0 .. +28) and the addresses the spawn calls return to.
 constexpr PortTask kTasks[kPortCount] = {
     {0x0C1B2950, 48, 0x0C0328B0, 0x0C032828}, {0x0C1B2D50, 49, 0x0C0328B4, 0x0C032836},
     {0x0C1B3150, 50, 0x0C0328B8, 0x0C032844}, {0x0C1B3550, 51, 0x0C0328BC, 0x0C032852},
