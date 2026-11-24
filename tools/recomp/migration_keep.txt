@@ -539,3 +539,22 @@
 0c122e2a gfx_find_sprite_layer_record  # 44 lines; finds a sprite layer record (sprite_layer_get_checked, sprite_layer_get_field0)
 0c123a50 engine_recalc_scale_0_1  # 119 lines; recalculates a scale value (recursive helper, 0.1 float)
 0c123b76 engine_bit_test_1024  # 269 lines; tests bit 1024 of the flags word
+0c0b69a4 player_request_lane_init_step  # 164 lines; lane request: player_init_lane_entries_alias, player_request_action_with_bit and player_set_team_request, usin
+0c0c218c match_step_jump_field20_near_anim_frame  # 18 lines; dispatches on the u16 step at match block +20 through a handler table and jumps to it
+0c0c21ca match_scene_reset_fade_and_layers  # 92 lines; resets the screen fade, clears layer flags and gauge layers, sets the player mode from code and slot position
+0c0c2318 match_event_track_and_panels  # 599 lines; match frame step: clock and state updates, scaled panels, event track begin, team roles and player reset; long
+0c0c22b4 match_side_state_check_stride36  # 50 lines; checks the byte at +11 of the match block for value 4, then walks the 36-byte records at +36 stride
+0c0c2828 match_team_stats_and_close_session  # 353 lines; match frame step: draws the team stats panel, plays sound command 3 and closes the side session; long shared b
+0c0c219a match_anim_frame_wrapper  # 40 lines; calls player_anim_frame; its callers are the unnamed match frame functions 0c0c2828 and 0c0c282c
+0c0c2fb0 match_sprite_slot_alloc_free  # 104 lines; frees a sprite layer at a position and allocates a new one, with sound cues 2 and 3 and a no-op hook
+0c0c30b4 match_scene_release_handles  # 138 lines; no-op hook, sets slot position, screen fade start, releases scene asset handles and stores match slot values; 
+0c116b60 match_noop_hook  # 12 lines; empty function: returns at once
+0c0eb57e hud_draw_stats_panels  # 312 lines; draws the set of team stats panels, calling hud_draw_numbered_panel for each row; called from 0c0c2828, 0c0c28
+0c0c2afc match_asset_wait_fade_reset  # 332 lines; asset wait mode get and set, screen fade start and reset, clear all sprite flags, sets state bytes; long share
+0c0c3480 match_group_release_slot_update  # 225 lines; releases all asset groups and updates the asset slot; sets player mode from code; long shared body
+0c0ebf4a hud_draw_side_panel  # 98 lines; draws a side panel: sprite-layer alloc, the free thunk and hud_alloc_sprite_from_table; callers in 0c0c2afc an
+0c0e8d92 sprite_layer_free_at_position_26_thunk  # 21 lines; jump stub: frees the sprite layer at the given position with fixed layer 26 (jumps to sprite_layer_free_at_pos
+0c0ebf22 hud_alloc_sprite_from_table  # 31 lines; allocates a sprite layer with fields packed from its three byte arguments and the table at 0x0C19947C
+0c0eb1a0 hud_draw_numbered_panel  # 239 lines; draws a numbered panel with sprite layers and a value row, called from 0c0eb57e
+0c0c2de8 match_asset_wait_fade_step  # 74 lines; asset wait mode get and set and screen fade start, then sprite flag clear thunk
+0c0c2e60 match_asset_wait_screen_step  # 54 lines; asset wait mode get and set and screen fade start, with the sprite flag clear thunk
