@@ -71,10 +71,7 @@ PY
 fi
 python3 tools/names_check.py | tail -1
 
-python3 tools/recomp/recomp.py work/build/1ST_READ.BIN work/build/flow.txt gen/recomp --sysram work/build/trace.txt.sysram
-cmake -S . -B build >/dev/null
-cmake --build build -j"$(nproc)" --target vs2 2>&1 | grep -E "error|warning: " | head -40 || true
-[ -x build/vs2 ] || { echo "build failed" >&2; exit 1; }
+tools/check_build.sh
 
 # The check sessions take no screenshots: rasterisation is skipped (VS2_DRAW_ONLY_SHOTS) - it only costs time and
 # changes nothing the checker compares.
@@ -82,7 +79,7 @@ run_check() {
     local seed=$1 frames=$2 xdg="$out/xdg_$1"
     rm -rf "$xdg"; cp -r work/out/xdg "$xdg"
     env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME="$xdg" VS2_FAST=1 VS2_CHECK_REWRITES=1 \
-        VS2_DRAW_ONLY_SHOTS=1 VS2_RANDOM_INPUT="$seed" VS2_QUIT_FRAME="$frames" timeout -s KILL "${VS2_CHECK_TIMEOUT:-9000}" build/vs2 --scale 1 --msaa 1 "$cdi" \
+        VS2_DRAW_ONLY_SHOTS=1 VS2_RANDOM_INPUT="$seed" VS2_QUIT_FRAME="$frames" timeout -s KILL "${VS2_CHECK_TIMEOUT:-9000}" build-check/vs2 --scale 1 --msaa 1 "$cdi" \
         > "$out/check_s$seed.log" 2>&1 || echo "check run seed $seed exited with $?" >&2
 }
 # Sessions as seed:frames. Seeds 303 and 13 run long enough to finish matches and reach the result and

@@ -14,6 +14,8 @@ SNDDRV.BIN
 # --- Everything generated from the user's disc ---------------------------------------------------------------------
 # (embedded program image, recompiled game and sound driver, asset database, interpreter tables)
 gen/
+gen-check/
+build-check/
 
 # --- Build trees, scratch space -----------------------------------------------------------------------------------
 build*/

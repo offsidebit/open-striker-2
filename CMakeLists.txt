@@ -48,7 +48,10 @@ set(PLATFORM_SOURCES src/platform/main.cpp src/platform/input.cpp src/platform/d
 # ---------------------------------------------------------------------------
 # The game: statically recompiled SH-4 code, the native port layer and the
 # hand-rewritten game modules.
-file(GLOB RC_SOURCES ${GEN}/recomp/*.cpp)
+# VS2_RECOMP_DIR: generated SH-4 code to build; the default is the pruned set in gen/recomp, the rewrite checker
+# builds an unpruned copy (tools/check_build.sh) because it runs the original bodies of the rewritten functions.
+set(VS2_RECOMP_DIR ${GEN}/recomp CACHE PATH "directory with the generated SH-4 functions")
+file(GLOB RC_SOURCES ${VS2_RECOMP_DIR}/*.cpp)
 file(GLOB_RECURSE GAME_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/game/*.cpp)
 if(RC_SOURCES)
   add_executable(vs2
@@ -58,7 +61,7 @@ if(RC_SOURCES)
     ${GAME_SOURCES}
     ${RC_SOURCES})
   target_compile_definitions(vs2 PRIVATE VS2_RECOMP)
-  target_include_directories(vs2 PRIVATE src/platform src/render src/game ${GEN}/recomp ${SDL2_INCLUDE_DIRS})
+  target_include_directories(vs2 PRIVATE src/platform src/render src/game ${VS2_RECOMP_DIR} ${SDL2_INCLUDE_DIRS})
   target_link_libraries(vs2 PRIVATE vs2hw ${SDL2_LIBRARIES} GL z)
   set_source_files_properties(${RC_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-fno-strict-aliasing;-w")
   # Game code - generated and rewritten - must round every float operation
