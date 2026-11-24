@@ -8,9 +8,11 @@
 // decision to 6. Its timer (0C2E4724) counts the event down; when it runs out
 // the event becomes the next match phase.
 #include <cmath>
+#include <algorithm>
 #include <cstdint>
 
 #include "abi.h"
+#include "cheats.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match_record.h"
@@ -126,6 +128,12 @@ uint32_t player_record(ContextPointer context, uint32_t index) {
 //     out of play starts its event.
 // It ends with the HUD's display state step.
 void play_phase_frame_step(ContextPointer context) {
+    if (const int frames = g_cheatClockPending.exchange(0); frames > 0) {   // F10: take time off the match clock
+        constexpr uint32_t kRemaining = 48;   // s32 in the match state: frames left, counts down from 7200
+        const uint32_t clock = load<uint32_t>(context.address + 0x34) + kRemaining;
+        store<int32_t>(clock, std::max<int32_t>(1, load<int32_t>(clock) - frames));
+    }
+
     constexpr uint32_t kFrameBytes = 44;             // six saved registers, three float registers, pr, a local
     constexpr uint32_t kStateFrames = 40, kStateClockA = 52, kStateClockB = 56, kStateRequest = 84;
     constexpr uint32_t kStatePhase = 4;              // s16

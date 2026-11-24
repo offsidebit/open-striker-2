@@ -4,14 +4,23 @@
 //
 // Layout entries (6 bytes, see power_gauge.cpp) hold width - 1 at +4 and
 // height - 1 at +5; the code here uses the raw bytes as the original does.
+#include <algorithm>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 
 #include "abi.h"
+#include "cheats.h"
 #include "guest.h"
 #include "hud/records.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
 #include "gfx/sprite_layout.h"
+
+namespace vs2::game {
+std::atomic<int> g_cheatGoalsPending{0};
+std::atomic<int> g_cheatClockPending{0};
+}  // namespace vs2::game
 
 namespace vs2::game::hud {
 namespace {
@@ -197,6 +206,10 @@ void draw_side_scores(ContextPointer context) {
         // Saved r12, r13, pr and 12 bytes of locals.
         GuestFrame frame(24);
         const match::MatchRecord record(context);
+        if (const int goals = g_cheatGoalsPending.exchange(0); goals > 0) {   // F9: the player scores
+            const uint32_t counter = record.slot_at(0) + match::SlotRecord::kCounter;
+            store<uint8_t>(counter, static_cast<uint8_t>(std::min<uint32_t>(99, load<uint8_t>(counter) + goals)));
+        }
         first = record.slot(0).counter();
         second = record.slot(1).counter();
         const uint32_t width = LayoutEntry(kNumberEntry).width();

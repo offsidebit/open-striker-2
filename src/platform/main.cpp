@@ -1,6 +1,7 @@
 // SDL2 + OpenGL frontend: options, the window, the frame loop (presentation,
 // screenshots, pacing). Input, diagnostics and PNG output live in their own
 // files (frontend.h).
+#include "cheats.h"
 #include <ctime>
 #include <SDL2/SDL.h>
 #include <signal.h>
@@ -106,6 +107,10 @@ void frontend_vblank() {
         else if (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) {
             if (ev.key.keysym.sym == SDLK_ESCAPE) g_quit = true;
             if (ev.key.keysym.sym == SDLK_TAB && ev.type == SDL_KEYDOWN) g_unthrottled = !g_unthrottled;
+            if (ev.key.keysym.sym == SDLK_F9 && ev.type == SDL_KEYDOWN && !ev.key.repeat)
+                vs2::game::g_cheatGoalsPending += 4;   // cheat: four goals for the player (applied during the match)
+            if (ev.key.keysym.sym == SDLK_F10 && ev.type == SDL_KEYDOWN && !ev.key.repeat)
+                vs2::game::g_cheatClockPending += 600;   // cheat: ten seconds off the match clock
             if (ev.key.keysym.sym == SDLK_F11 && ev.type == SDL_KEYDOWN)
                 SDL_SetWindowFullscreen(g_win, (SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN_DESKTOP)
                                                    ? 0
@@ -208,6 +213,8 @@ static void usage(const char* a0) {
 }
 
 int main(int argc, char** argv) {
+    if (const char* g = getenv("VS2_CHEAT_GOALS")) vs2::game::g_cheatGoalsPending += atoi(g);   // test aid for the F9 cheat
+    if (const char* g = getenv("VS2_CHEAT_CLOCK")) vs2::game::g_cheatClockPending += atoi(g);   // and F10
     int scale = 2;
     bool fullscreen = false, dumpTex = false, widescreen = false, noVsync = false;
     const char* disc = nullptr;
