@@ -26,14 +26,7 @@ OVERRIDES = {
     0x0C0439EA: "task sleep(n): cooperative task yields to the scheduler",
     0x0C043A2C: "task scheduler tick: resumes ready tasks",
     0x0C0437B6: "task create: set up a task context",
-    0x0C02A830: "perspective setup: widened for --widescreen (src/port/widescreen.cpp)",
-    0x0C02AFE0: "viewport setup: widened for --widescreen (src/port/widescreen.cpp)",
-    0x0C02A5C4: "perspective setup (vertical-angle form): widened for --widescreen",
-    0x0C02AAC4: "perspective setup (vertical-angle form): widened for --widescreen",
-    0x0C02ACC2: "perspective setup: widened for --widescreen",
-    0x0C02C858: "2D sprite: sized for 4:3 under --widescreen",
     0x0C04A0B0: "render-done wait callback: idles to the next hardware event",
-    0x0C02DE10: "software line emitter: viewport origin applied under --widescreen",
 }
 
 
@@ -722,6 +715,10 @@ def main():
     if "--sysram" in args:
         sysram_path = args[args.index("--sysram") + 1]
         args = [a for a in args if a not in ("--sysram", sysram_path)]
+    reach_out = None
+    if "--reach" in args:   # report the functions no root can reach (reach.py) and stop
+        reach_out = args[args.index("--reach") + 1]
+        args = [a for a in args if a not in ("--reach", reach_out)]
     function_idx = args[0] if args else None
     sysram = open(sysram_path, "rb").read() if os.path.exists(sysram_path) else None
     code = Code(exe, sysram)
@@ -793,6 +790,11 @@ def main():
                 tp = t & PHYS
                 if tp in entries and tp not in funcs and code.u16(tp) is not None:
                     pending.append(tp)
+
+    if reach_out:
+        import reach
+        reach.analyse(code, exe, funcs, executed, entries, GAME_SRC, CODE_END, reach_out)
+        return
 
     idle_path = os.path.join(os.path.dirname(__file__), "idle_loops.txt")
     if os.path.exists(idle_path):
