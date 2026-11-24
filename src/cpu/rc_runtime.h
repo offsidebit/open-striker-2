@@ -23,6 +23,8 @@ void rc_ret_mismatch(Sh4Ctx* c, uint32_t ret, uint32_t site);
 [[noreturn]] void rc_bad_op(Sh4Ctx* c, uint32_t pc);
 void rc_trapa(Sh4Ctx* c, uint32_t imm, uint32_t pc);
 [[noreturn]] void rc_fell_off_end(Sh4Ctx* c, uint32_t fn);
+// A function the recompiler left out as unreachable ran after all: record its address as a seed and stop.
+[[noreturn]] void rc_pruned(Sh4Ctx* c, uint32_t fn);
 
 // g_callLog: declared in dc.h
 void call_log(Sh4Ctx* c, uint32_t target);

@@ -69,6 +69,8 @@ static RcFunc lookup(uint32_t a) {
     sh4_fatal("recompiler coverage miss", target);
 }
 
+[[noreturn]] void rc_pruned(Sh4Ctx* c, uint32_t fn) { fallback(c, fn, c->pr); }
+
 void rc_call(Sh4Ctx* c, uint32_t target, uint32_t ret) {
     if (bios_is_hle(target)) {
         bios_call(c, target);
