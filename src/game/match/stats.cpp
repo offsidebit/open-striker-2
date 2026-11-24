@@ -147,9 +147,20 @@ void record_session(ContextPointer context, uint32_t side) {
     call_game(kExpandImage, stats.image(), 0u, kExpandedImageBytes);
 }
 
+// team_stat_clear_one_team @0C0E8930: clears team `team`'s 80-byte block of the team statistics table (rows of 80
+// bytes, 0C2E65BC; gfx/team_stats_panel.cpp) with mem_fill_u32, a tail call. The original pushes the argument for a
+// moment: the word below the stack pointer keeps it.
+void clear_team_stats(uint32_t team) {
+    constexpr uint32_t kTeamStats = 0x0C2E65BC, kBlockBytes = 80;
+    constexpr uint32_t kFillWords = 0x0C10CD8E;   // mem_fill_u32(destination, value, bytes)
+    store<uint32_t>(g_cpu.r[15] - 4, team);
+    tail_call_game(kFillWords, kTeamStats + (((team << 2) + team) << 4), 0u, kBlockBytes);
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C076C5C, stat_count_pair, game::match::count_pair)
 VS2_GAME_FUNCTION(0x0C076CB4, stat_record_duration, game::match::record_duration)
 VS2_GAME_FUNCTION(0x0C076E0A, stat_add_totals, game::match::add_totals)
 VS2_GAME_FUNCTION(0x0C076CFE, stat_record_session, game::match::record_session)
+VS2_GAME_FUNCTION(0x0C0E8930, team_stat_clear_one_team, game::match::clear_team_stats)

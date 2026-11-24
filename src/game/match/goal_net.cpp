@@ -349,9 +349,39 @@ void goal_net_check_entry(ContextPointer context) {
     store<uint8_t>(effect() + kEffectSoundPlayed, 1);
 }
 
+// goal_net_mark_vertices(net, positions, count) @0C0CBDB4 (formerly goal_net_tick_entry_plus_742_bytes): for each of
+// `count` vertices (40 bytes apart in `positions`, three floats at the start) and for each of the two vertex
+// records the net's table (the pointer at +16, two words a vertex) names, when set: the position is stored in the
+// net's model record at that offset (record table 0C302CCC by the net's +24) and the first float's word is marked by
+// setting its bit 0. Does nothing for a count of 0 or less.
+void goal_net_mark_vertices(uint32_t net, uint32_t positions, int32_t count) {
+    constexpr uint32_t kModelRecords = 0x0C302CCC;     // model record pointers
+    constexpr uint32_t kNetModel = 24, kNetVertexTable = 16;
+    constexpr uint32_t kVertexBytes = 40, kPairBytes = 8, kMark = 1;
+    const uint32_t model = load<uint32_t>(kModelRecords + (load<uint32_t>(net + kNetModel) << 2));
+    uint32_t table = load<uint32_t>(net + kNetVertexTable);
+    if (!(count > 0)) return;
+    for (int32_t vertex = 0; vertex < count;) {
+        for (uint32_t pair = 0; pair < kPairBytes; pair += 4) {
+            const uint32_t offset = load<uint32_t>(table + pair);
+            if (offset == 0) continue;
+            const uint32_t record = load<uint32_t>(table + pair) + model;
+            store<uint32_t>(record, load<uint32_t>(positions));
+            store<uint32_t>(record, load<uint32_t>(record) | kMark);
+            store<uint32_t>(load<uint32_t>(table + pair) + model + 4, load<uint32_t>(positions + 4));
+            store<uint32_t>(load<uint32_t>(table + pair) + model + 8, load<uint32_t>(positions + 8));
+        }
+        ++vertex;
+        positions += kVertexBytes;
+        table += kPairBytes;
+        if (vertex < count) loop_back_edge(0x0C0CBDCA);
+    }
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0CBACE, goal_net_tick, game::match::goal_net_tick)
 VS2_GAME_FUNCTION(0x0C0CBB24, goal_net_update, game::match::goal_net_update)
 VS2_GAME_FUNCTION(0x0C0CC36C, match_build_net_edges, game::match::build_net_edges)
 VS2_GAME_FUNCTION(0x0C0CC56E, goal_net_check_entry, game::match::goal_net_check_entry)
+VS2_GAME_FUNCTION(0x0C0CBDB4, goal_net_mark_vertices, game::match::goal_net_mark_vertices)

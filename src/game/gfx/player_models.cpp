@@ -351,6 +351,47 @@ void model_draw_ground_shadow(uint32_t player, int32_t layer, uint32_t orientati
     call_game(kModelDrawIndex, kShadowModel);
 }
 
+// model_draw_player_unit_ctx @0C0DC934 (player, scale): the extra model drawn on a player (flag 0x2000, model set 0..2):
+// the second bone matrix becomes the current matrix, its origin moved by the player's second part scale's z times
+// 0.1 along the matrix's z axis, and its axes scaled by `scale` times that part's three scale factors; the part's
+// context value (+1516) goes to gfx_set_ctx_1 and the model 3676 (3678 when the player's byte +19 is above 1) is
+// drawn (a tail call, after the caller's fr12..fr15 and the frame are restored). The scale triple is parked in the
+// frame as the original does; FPUL ends holding the matrix's last word.
+void model_draw_player_unit_ctx(uint32_t player, float scale) {
+    vector_unit::require_single_moves("model_draw_player_unit_ctx entered with FPSCR.SZ=1");
+    constexpr uint32_t kDrawnThisPass = 0x2000;
+    constexpr int8_t kLastModelSet = 2;
+    constexpr uint32_t kSecondBone = 1;
+    constexpr uint32_t kPartScalesSecond = kPartScales + 12;     // the second part's scale triple
+    constexpr uint32_t kSizeByte = 19;
+    constexpr int8_t kLargeSize = 1;
+    constexpr uint32_t kModelSmall = 3676, kModelLarge = 3678;
+    constexpr float kLift = 0x1.999998p-4f;   // 0.099999994 (0x3DCCCCCC)
+    static_assert(__builtin_bit_cast(uint32_t, kLift) == 0x3DCCCCCCu);
+    uint32_t model;
+    {
+        const SavedCalleeSavedFloats calleeSavedFloats;
+        GuestFrame frame(40);   // three pushed floats, a local, pr, fr12..fr15 and r13
+        if ((load<uint32_t>(player + kFlags) & kDrawnThisPass) == 0) return;
+        if (load<int8_t>(player + kModelSet) > kLastModelSet) return;
+        vector_unit::load_matrix(player + kBoneMatrices + kBoneMatrixBytes * kSecondBone);
+        const uint32_t partScale = player + kPartScalesSecond;
+        const float scaleY = load<float>(partScale + 4), scaleX = load<float>(partScale), scaleZ = load<float>(partScale + 8);
+        store<float>(frame[12], scaleY);
+        const float contextValue = load<float>(player + kPartContext + 4);
+        vector_unit::translate(0.0f, 0.0f, scaleZ * kLift);
+        const float x = scale * scaleX, z = scale * scaleZ, y = scale * scaleY;
+        store<float>(frame[8], z);
+        store<float>(frame[4], y);
+        store<float>(frame[0], x);
+        g_cpu.fpul = g_cpu.xf.u[15];
+        vector_unit::scale_columns(x, y, z);
+        call_game(kSetContext1, contextValue);
+        model = load<int8_t>(player + kSizeByte) > kLargeSize ? kModelLarge : kModelSmall;
+    }
+    tail_call_game(kModelDrawIndexUnit, model);
+}
+
 }  // namespace vs2::game::gfx
 
 VS2_GAME_FUNCTION(0x0C0DCF24, model_draw_indexed_set6, game::gfx::model_draw_indexed_set6)
@@ -358,3 +399,4 @@ VS2_GAME_FUNCTION(0x0C0DCFA0, model_draw_indexed_set10, game::gfx::model_draw_in
 VS2_GAME_FUNCTION(0x0C0DCDC4, model_draw_ground_shadow, game::gfx::model_draw_ground_shadow)
 VS2_GAME_FUNCTION(0x0C0DD6AC, model_draw_players_full_set, game::gfx::model_draw_players_full_set)
 VS2_GAME_FUNCTION(0x0C0DDACC, model_draw_players_deferred_refresh, game::gfx::model_draw_players_deferred_refresh)
+VS2_GAME_FUNCTION(0x0C0DC934, model_draw_player_unit_ctx, game::gfx::model_draw_player_unit_ctx)

@@ -200,8 +200,19 @@ void menu_draw_main(ContextPointer context) {
     }
 }
 
+// menu_fade_reset_begin @0C0A7F8C: starts the menu's fade-in: resets the screen fade, remembers the current
+// sub-state in 0C25B764 and advances it.
+void menu_fade_reset_begin(ContextPointer context) {
+    constexpr uint32_t kScreenFadeReset = 0x0C08F618;   // screen_fade_reset()
+    GuestFrame frame(4);   // pr
+    call_game(kScreenFadeReset);
+    store<uint8_t>(kSavedSubstate, static_cast<uint8_t>(load<int16_t>(MatchContext(context).match_state() + kSubstate)));
+    advance_substate(context);
+}
+
 }  // namespace vs2::game::match
 
 VS2_GAME_FUNCTION(0x0C0A78FA, menu_fade_out_step, game::match::menu_fade_out_step)
 VS2_GAME_FUNCTION(0x0C0A78C8, menu_fade_out_begin, game::match::menu_fade_out_begin)
 VS2_GAME_FUNCTION(0x0C0A6A40, menu_draw_main, game::match::menu_draw_main)
+VS2_GAME_FUNCTION(0x0C0A7F8C, menu_fade_reset_begin, game::match::menu_fade_reset_begin)

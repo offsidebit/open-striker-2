@@ -3,20 +3,6 @@
 # ~/.local/share/vs2-native/not_migrated.txt; VS2_MIGRATE_STRICT=1 stops there): migrate those in batches.
 # Remove a line when its function is rewritten in src/game. Done when this file is empty.
 # Format: <address> <name>  # description
-0c020166 gdfs_request_state_machine_step  # 370 lines; GD file system request state machine run by gdfs_server_poll: switch on the requ
-0c02047c gdfs_init_mount_disc_and_load_root_directory  # 390 lines; GD file system start-up: sets the context blocks (0C18A4F8/4FC/500), enable the 
-0c0209f6 gdfs_change_directory_by_path  # 142 lines; parse a path (stops at '/' 47 or '\\' 92), look the directory up (file_path_tabl
-0c020c2c gdfs_open_dir_entry_for_request  # 76 lines; file_find_dir_entry for r5, then file_req_init on the request; reports through e
-0c020de4 gdfs_device_get_status_word  # 31 lines; call the device method at +32 with a stack output word; returns that word, or -1
-0c021d74 gd_dev_select_default_and_call_0c  # 24 lines; store the default disc device object 0C1299C4 in DAT_0c18a508 and call its metho
-0c021dda gd_dev_call_20  # 23 lines; jump to the current disc device's method at +32 (0 when there is no device); tar
-0c022184 irq_dispatch_holly_status_to_callback_lists  # 119 lines; read the Holly interrupt status words (A05F6900/04/08), clear the handled bits a
-0c022a00 vmu_slot_second_hook_set_all_thunk  # 14 lines; jump stub to vmu_slot_second_hook_set_all
-0c02a310 vec3_normalize_in_place_return_length  # 34 lines; normalize the 3 floats at r4 in place using fipr/fsrra (no zero guard); fr0 retu
-0c02bc30 camera_unused_code_mode_dispatch_through_null_table  # 39 lines; never-linked SDK code: reads *r4 and calls entries +24, +28 or +32 of a function
-0c02bca0 camera_unused_code_mode_dispatch_through_null_table_duplicate  # 39 lines; byte-for-byte duplicate of camera_unused_code_mode_dispatch_through_null_table w
-0c03213e maple_map_status_code_full  # 157 lines; Maps a maple status code to pad state, filling pad status and calling maple_touc
-0c03276c vmu_port_tasks_start  # 135 lines; clears the eight per-port words at 0C1B2530, fills the eight 1 KB task stacks at
 0c0328b0 save_scan_slots_main  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
 0c0328b4 save_scan_slots_off4  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
 0c0328b8 save_scan_slots_off8  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
@@ -25,26 +11,12 @@
 0c0328c4 save_scan_slots_off20  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
 0c0328c8 save_scan_slots_off24  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
 0c0328cc save_scan_slots_off28  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
-0c032bf0 vmu_slot_hook_set_all  # 26 lines; store the callback (r4) in field +116 of all 8 slot records (0C1B2550, 128 bytes
-0c032c08 vmu_slot_second_hook_set_all  # 26 lines; store the callback (r4) in field +120 of all 8 slot records (0C1B2550, 128 bytes
 0c033222 save_io_port_can_start_check  # 39 lines; Calls io_port_can_start and returns its result; gate for the save I/O path.
-0c0339fc vmu_slot_count_free_and_check  # 146 lines; Counts free blocks with vmu_count_free_blocks and checks the slot readiness.
-0c03475a vmu_find_entry_then_read_chain  # 84 lines; Finds a VMU entry by name and reads its chain.
-0c03481c vmu_slot_addr_check_ready  # 138 lines; Computes a slot address with vmu_slot_addr and checks it is ready.
-0c03491e vmu_slot_addr_check_loop  # 134 lines; Loops over VMU slot addresses, checking readiness with vmu_slot_check_ready.
-0c03629e vmu_read_drive_blocks_dispatch  # 85 lines; Dispatches VMU drive block reads (vmu_read_dir_blocks, vmu_drive_request_block_r
 0c036f2c vibration_unit_present  # 30 lines; (unit) -> 1 when the device word from maple_touch_request_entry has the vibratio
-0c03d8d0 maple_device_entry_word32_equals  # 29 lines; compares word +32 of the Maple device entry with r5 (via maple_get_device_entry)
-0c03d8f4 maple_device_entry_byte12_get  # 18 lines; reads byte +12 of the Maple device entry, zero-extended
-0c03d904 maple_device_entry_byte13_set  # 18 lines; writes byte +13 of the Maple device entry
-0c03d93e maple_ctx_load_10c4  # 16 lines; loads the byte-order flag word at Maple context offset 0x10C4
-0c049ac6 pdVmsLcdBltAsmFlipHV  # 45 lines; Katana SDK (libshinobi)
 0c04b360 kmUseAnotherModifier  # 31 lines; Katana SDK (libninja)
-0c051854 cpu_cache_invalidate_range  # 49 lines; invalidate the cache over an address range (CacheBlockInvalidate)
 0c054a80 ta_dma_wait_key_idle  # 25 lines; repeats ta_dma_key_idle(key) until it reports 1 (an idle loop, tools/recomp/idle
 0c05d2bc player_anim_state_dispatch  # 1091 lines; large AI animation state dispatch that selects animation ids through ai_anim_id_
 0c0692c0 player_flag_test_table  # 67 lines; tests a table of flag bytes for the player record; no callers
-0c0767fa snd_queue_push_record_fields  # 115 lines; Reads fields at offsets 6, 10 and 12 of a record and pushes them to the sound qu
 0c077334 player_update_fade_and_position  # 295 lines; Updates a player record: calls player_set_position and player_step_toward_target
 0c077d8c player_approach_angle_and_step  # 170 lines; Approaches a target angle (math_approach_angle16), clamps an offset (math_clamp_
 0c077f7a player_follow_camera_update  # 58 lines; Calls camera_smooth_follow, player_step_toward_target_limited and player_update_
@@ -71,9 +43,6 @@
 0c093f68 match_start_level_reset  # 101 lines; Resets the match start levels (68 instructions): match_reset_message_record, mat
 0c094904 match_reset_message_fields  # 24 lines; Resets fields of a message record (12 instructions): stores -2 and zero at offse
 0c094966 match_goal_event_dispatch  # 538 lines; Dispatches a goal event (406 instructions): ai_match_owner_byte, match_goal_crow
-0c0976fa mode_scene_reset_slots  # 64 lines; Resets scene slots (43 instructions): asset_slot_update, gfx_set_slot_position, 
-0c097766 mode_name_entry_setup  # 101 lines; Sets up the name entry screen (83 instructions): asset_wait_mode_get and set, gf
-0c0979e0 mode_slot_release_and_save  # 78 lines; Releases the mode slot assets and saves the record (57 instructions): asset_grou
 0c097dfa match_scene_play_setup  # 466 lines; Sets up the match play scene (339 instructions): asset_release_scene_handles, hu
 0c098186 match_kickoff_pad_check  # 43 lines; Checks the pad port (pad_port_get) and gd_error_to_status before calling match_r
 0c0981ca match_frame_slots_and_clock_thunk  # 14 lines; Jump stub: loads the target 0C0BDA22 and jumps to match_frame_slots_and_clock (n
@@ -108,8 +77,6 @@
 0c0a74d0 match_menu_draw_step  # 188 lines; match menu draw step: the other panel drawn over the menu by its sub-screens (ma
 0c0a768a match_entry_card_save_step  # 127 lines; game phase 10 sub-step: memory card save (vmu_card_sync_step, save_update_record
 0c0a777a match_enter_presentation_thunk  # 14 lines; jump stub to unnamed presentation code at 0C110668 (sub_0c110668) that enters ma
-0c0a7f6c menu_jump_entry_9_thunk  # 14 lines; jump stub from menu sub-state table 0C1351C8 entry 9: tail jump to unnamed code 
-0c0a7f8c menu_fade_reset_begin  # 25 lines; menu fade-in start: calls screen_fade_reset and stores the sub-state at 0C25B764
 0c0a7faa match_reset_vars_release_slots  # 40 lines; resets match variables (match_reset_vars), clears sprite layer flags, releases a
 0c0a7fec scene_saved_goals_reset_step  # 341 lines; saved goals scene step: vmu_saved_goals_screen_step, clears sprite flags, releas
 0c0a8318 scene_asset_slot_update_set_phase  # 24 lines; scene step: calls asset_slot_update for the slot bytes, then match_set_phase
@@ -121,11 +88,9 @@
 0c0ad160 player_side_rating_score_side1  # 127 lines; returns the side-1 score integer for the side rating, read from the match record
 0c0b21a2 player_clamp_angle_to_window  # 145 lines; clamps an angle to a window (player, &angle, window kind: 1 = 24575, 2 = 16383 a
 0c0b5750 ball_pass_code13_update  # 305 lines; pass scan update for action code 13 (ai, player): player_distance_band, ball_cla
-0c0b77e8 team_dispatch_mode3_last  # 79 lines; last mode-3 team dispatch routine (team_dispatch.cpp kMode3Last): enqueues a pla
 0c0b788c player_own_option_decider  # 429 lines; decider for a player's own options entry outside clock phase 9 (action_code.cpp;
 0c0b7c16 player_own_option_decider_phase9  # 198 lines; decider for a player's own options entry in clock phase 9 (action_code.cpp): cal
 0c0b7dda player_event_queue_push_step  # 81 lines; player event queue push: player_event_queue_push with the constants 480, 488 and
-0c0b7e7e team_dispatch_mode1_last  # 72 lines; last mode-1 team dispatch routine (team_dispatch.cpp kMode1Last): enqueues a pla
 0c0b7ee8 player_event_queue_push_alt  # 72 lines; player event queue push, alternate path to player_event_queue_push with the cons
 0c0b8484 ball_rt_struct_copy_request  # 365 lines; side routine and the dispatcher's own fall-back (side_routines.cpp): copies stru
 0c0b8728 ball_set_action_request_block  # 94 lines; side routine chosen as a tail call while the clock record's +84 is clear and no 
@@ -154,27 +119,20 @@
 0c0c84fc match_copy_side_byte_to_slot  # 57 lines; copies the byte at the side offset 0x176 into the global at 0C2E4736 and compute
 0c0c8550 match_player_reset_and_event_setup  # 103 lines; resets team markers and full player records, starts state clips, sets up event m
 0c0cb150 anim_slot_start_entry_plus_336_bytes  # 20 lines; alternate entry 336 bytes into anim_slot_start (same body; the first 336 bytes a
-0c0cbdb4 goal_net_tick_entry_plus_742_bytes  # 82 lines; alternate entry 742 bytes into goal_net_tick (same body; the first 742 bytes are
 0c0cd9b2 hud_show_level_meter_entry_plus_132_bytes  # 45 lines; alternate entry 132 bytes into hud_show_level_meter (same body; the first 132 by
 0c0ce3a8 replay_record_address_scan  # 478 lines; replay step: computes record addresses, reads the goal replay record and kind 1 
 0c0d20a0 player_update_movement_frame  # 1292 lines; player movement frame step: sets position, classifies the camera target, smooth-
-0c0d7754 camera_init_state_globals  # 33 lines; stores zero and one into the camera state globals at 0C2E48A0 through 0C2E48B0 a
-0c0d777e camera_default_if_unset  # 58 lines; if the camera state global is zero, sets the default camera values from table 14
 0c0dae5c player_action_submit_dispatch  # 232 lines; player action dispatcher: finds the list-b index, sets target position and submi
-0c0dc934 model_draw_player_unit_ctx  # 139 lines; draws one player model unit with the graphics context set (gfx_set_ctx_1); calle
 0c0dd01c model_draw_players_full_loop  # 808 lines; large player draw loop (751 instructions) with float constants; called from mode
 0c0de800 player_act_submit_vel_dispatch  # 249 lines; player velocity action dispatcher: finds the list-a index, sets the target posit
 0c0e0620 player_reset_list_cursors  # 41 lines; zeroes three global list cursors and copies a 16-byte list head
 0c0e6d94 player_zone_pair_lookup  # 163 lines; pose-to-grid lookup of a pair of cells through map_cell_lookup_pair; compares ce
 0c0e70ce player_copy_pass_fields_if_free  # 35 lines; copies pass request fields (+28..+48) from one record to another when the source
 0c0e77ac player_check_action_row_masks  # 38 lines; checks the action byte at +100 and the row masks at +92 via ai_table_row_overlap
-0c0e8930 team_stat_clear_one_team  # 22 lines; clears the 80-byte statistics block of one team in the team stat table (mem_fill
 0c0e981a hud_draw_banner_with_number  # 92 lines; draws a banner frame with a text line and a number row
 0c0e9a90 hud_show_ggoal_text  # 32 lines; HUD: "G GOAL!" banner
 0c0e9cb4 hud_show_goal_text  # 32 lines; HUD: "GOAL!" banner (penalty shootout)
 0c0f84ac player_clamp_lateral_pos_3_66  # 156 lines; clamps the lateral position to plus or minus 3.66 and stores it
-0c0f9e36 stadium_draw_line_segments  # 44 lines; draws line segments with gfx line width and segment length settings
-0c0fcd9c stadium_scale_span_1023  # 56 lines; scales a span with the 1023 limit and rt_unsigned_div, used by the stadium draw 
 0c0fea78 match_select_speed_rows  # 196 lines; selects the speed rows for the match with player_choose_speed_rows
 0c102544 player_clear_bytes_888_900  # 34 lines; clears the record words at 888 and 900
 0c102c4e player_dispatch_side_latch_676_thunk  # 21 lines; jump stub: dispatches the side routine latch with constant 676 via team_dispatch

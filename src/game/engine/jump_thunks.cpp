@@ -35,6 +35,9 @@ uint32_t jump_to_0c021dda_with_zero(uint32_t a, uint32_t, uint32_t c, uint32_t d
     return forward(0x0C021DDA, a, 0, c, d);
 }
 
+// vmu_slot_second_hook_set_all_thunk: a tail jump to vmu_slot_second_hook_set_all(callback); r4 is the caller's.
+uint32_t jump_to_vmu_slot_second_hook_set_all() { return tail_call_game<uint32_t>(0x0C032C08); }
+
 }  // namespace vs2::game::engine
 
 VS2_GAME_FUNCTION(0x0C022A12, vmu_slot_responds_thunk, game::engine::jump_to_0c033222)
@@ -49,4 +52,5 @@ VS2_GAME_FUNCTION(0x0C020786, gd_fs_init_thunk, game::engine::jump_to_0c021d74)
 VS2_GAME_FUNCTION(0x0C0229FA, vmu_slot_hook_set_all_thunk, game::engine::jump_to_0c032bf0)
 VS2_GAME_FUNCTION(0x0C0313D4, maple_device_entry_check_thunk, game::engine::jump_to_0c03d904)
 VS2_GAME_FUNCTION(0x0C021538, gd_dev_call_20_arg2_zero_thunk, game::engine::jump_to_0c021dda_with_zero)
+VS2_GAME_FUNCTION(0x0C022A00, vmu_slot_second_hook_set_all_thunk, game::engine::jump_to_vmu_slot_second_hook_set_all)
 VS2_GAME_FUNCTION(0x0C02BD70, pvr_set_reg_0x74_sign_thunk, game::engine::jump_to_pvr_set_reg_0x74_sign)

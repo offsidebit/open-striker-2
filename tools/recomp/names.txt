@@ -3187,17 +3187,17 @@
 0c0335ee vmu_slot_dir_scan_main Scans the VMU directory for save entries; reads date with rtc_read_date_bcd and calls the slot helpers.
 0c03391e vmu_slot_entry_wrap Calls vmu_slot_entry_setup and returns its result.
 0c0339a8 vmu_slot_entry_setup Sets up a VMU slot entry in the 328-byte work block and calls the slot hook.
-0c0339fc vmu_slot_count_free_and_check Counts free blocks with vmu_count_free_blocks and checks the slot readiness.
+0c0339fc vmu_slot_read_card_info (drive, out): fills the 48-byte card information record: 32 bytes of the root block's text, the decoded date, the table limit, block count, free-block counts and header words; -255/-253 when the drive is not usable
 0c033c3c vmu_slot_mode_dispatch Dispatches a VMU slot operation by mode through vmu_call_mode_handler.
 0c033e12 vmu_slot_open_entry_checked Opens a VMU directory entry after checking io port readiness.
 0c0340c6 vmu_create_file_checked Creates a VMU file after checking the slot and the readiness flags.
 0c034300 vmu_write_dir_entry_chain Writes a directory entry and its chain, calling vmu_write_next_chain_block.
 0c0344e6 vmu_write_next_chain_block_checked Writes the next block of a VMU chain after the mode-handler and readiness checks.
 0c0345f2 vmu_read_next_chain_block_wrap Calls vmu_read_next_chain_block and returns its result.
-0c03475a vmu_find_entry_then_read_chain Finds a VMU entry by name and reads its chain.
-0c03481c vmu_slot_addr_check_ready Computes a slot address with vmu_slot_addr and checks it is ready.
+0c03475a vmu_slot_check_find_entry (drive, name): checks the drive is usable (-255/-253), then finds the directory entry of the name (vmu_find_entry_by_name); 0 when found, -251 when not
+0c03481c vmu_slot_first_file_name (drive, out): restarts the file walk of the drive record (+24) and copies the name of the first file entry (type 0x33 or 0xCC) to out; 0, -251 when none, or the drive check's error
 0c03485a vmu_slot_addr_check_wrap Calls vmu_slot_addr and vmu_slot_check_ready and returns the result.
-0c03491e vmu_slot_addr_check_loop Loops over VMU slot addresses, checking readiness with vmu_slot_check_ready.
+0c03491e vmu_slot_next_file_name (drive, out): continues the file walk from the drive record's index (+24) and copies the next file entry's name to out; 0, -251 when none, or the drive check's error
 0c034a14 vmu_parse_entry_checked Parses a VMU directory entry after the readiness checks; decodes the year with rtc_decode_year.
 0c034b5c vmu_parse_entry_checked_variant Parses a VMU directory entry like vmu_parse_entry_checked, with a different field path.
 0c034d08 vmu_slot_mark_dirty_clear Clears a VMU slot and marks it dirty via vmu_slot_mark_dirty.
@@ -3977,7 +3977,7 @@
 0c0765a2 engine_hook_dispatch_22_6 Dispatches r4 (0 or 1) to engine_noop_return with constants 22 or 6; called from engine_hook_run_phase_2_and_14
 0c076690 snd_queue_push_round_n For r4 rounds, pushes pattern 7351, pattern 22_6 and 14 bytes on channel 2 into the sound command queue
 0c0767f6 snd_noop_return Bare rts with no prologue: empty sound helper, the target of snd_queue_push_record_fields
-0c0767fa snd_queue_push_record_fields Reads fields at offsets 6, 10 and 12 of a record and pushes them to the sound queue via snd_queue_push_bytes; calls snd_noop_return
+0c0767fa snd_queue_push_record_fields run after every sub-state handler and phase dispatcher: while the frame counter 0C2CB0E8 & 0x7F is 0 or 63 and the screen's entries are set, sends two requests to snd_queue_push_bytes or snd_noop_return
 0c076b0c save_copy_block_crc_tail Copies a 68-byte block with mem_copy_words_unrolled, then tail-jumps to util_crc16_block on the saved area
 0c076bb0 save_bump_counter_278 Loads the 16-bit word at 278 in a save table, adds 1 to the counter at offset 4 of the record and stores it back
 0c077334 player_update_fade_and_position Updates a player record: calls player_set_position and player_step_toward_target_limited, starts and resets the screen fade (screen_fade_start, screen_fade_reset)
@@ -4798,7 +4798,7 @@
 0c0caa2c player_choose_speed_rows_entry_plus_518_bytes alternate entry 518 bytes into player_choose_speed_rows (same body; the first 518 bytes are skipped); base: load the speed-table rows for the action code (+0x11/+0x13) through the team slot lists, pick and owner rules
 0c0caa4c player_choose_speed_rows_entry_plus_550_bytes alternate entry 550 bytes into player_choose_speed_rows (same body; the first 550 bytes are skipped); base: load the speed-table rows for the action code (+0x11/+0x13) through the team slot lists, pick and owner rules
 0c0cb150 anim_slot_start_entry_plus_336_bytes alternate entry 336 bytes into anim_slot_start (same body; the first 336 bytes are skipped); base: start an animation slot on a kind (resource 28842 + kind), anim_slot_setup, then 0c0cb150
-0c0cbdb4 goal_net_tick_entry_plus_742_bytes alternate entry 742 bytes into goal_net_tick (same body; the first 742 bytes are skipped); base: goal-net tick: when _DAT_0c29e120 is set, runs 0c0cb1be and 0c0cbdb4
+0c0cbdb4 goal_net_mark_vertices (net, positions, count): stores each vertex position (three floats, 40 bytes apart) into the net's model record at the two offsets the net's vertex table names, marking the first word's bit 0; the tail call of goal_net_tick (formerly the alternate entry 742 bytes into goal_net_tick)
 0c0cbfae match_draw_active_object_unit draws one model unit for the active object (calls model_draw_index_unit); called by match_notify_active_object
 0c0ccd5e hud_table_draw_digits_entry_plus_10_bytes alternate entry 10 bytes into hud_table_draw_digits (same body; the first 10 bytes are skipped); base: table screen column: cell frame and the row's +5 byte as one or two digits (sprite_layer_alloc)
 0c0cce0a hud_table_clear_digits_column_entry_plus_10_bytes alternate entry 10 bytes into hud_table_clear_digits_column (same body; the first 10 bytes are skipped); base: digit column of the team table, second drawer table 0C140CDC: clears the digit sprites of the row (sprite_layer_free_at_position via text_clear_digit); counterpart of hud_table_draw_digits
@@ -4866,8 +4866,8 @@
 0c0d75c6 camera_replay_shot_step_entry_plus_16710_bytes alternate entry 16710 bytes into camera_replay_shot_step (same body; the first 16710 bytes are skipped); base: replay camera director, once a frame in camera state 11: places the camera for the shot code (+206, 55-entry table), then in playback (capture mode 5) runs the shot's presentation (rate targets, slow motion, offside line, result sprites) and the timing step (event cursor, playback rate)
 0c0d75d4 camera_update_follow_target classifies the camera target, smooth-follows it and updates the player movement
 0c0d76b8 camera_replay_adjust_toward_player adjusts the replay camera position toward the player; called by player_update_movement
-0c0d7754 camera_init_state_globals stores zero and one into the camera state globals at 0C2E48A0 through 0C2E48B0 and sets -2
-0c0d777e camera_default_if_unset if the camera state global is zero, sets the default camera values from table 14488
+0c0d7754 replay_note_init sets the replay note's initial state: idle (0C2E48A0), touch words 1, times -2, ball position (52.5, 0)
+0c0d777e replay_note_check_ball_limit while the replay note is idle: by the magnitude of the float +8 of the ball object, beyond 52.728157 marks the note taken, within 52.0218391 sets the committed touch to 1
 0c0d934c replay_read_player_frame_step replay step: reads player frame records and kind 1 records with bitfield and division helpers; long shared body
 0c0da160 goal_replay_shot_distance_check computes the goal shot distance from replay kind 1 data; called by goal_evaluate_score
 0c0da804 player_resolve_target_position_wrapper calls player_resolve_target_position and returns; code lies 60 bytes before player_anim_frame, so it is a separate entry
@@ -5037,7 +5037,7 @@
 0c0fcad4 stadium_draw_unit_25951 draws the stadium unit 25951 via model_draw_index_unit after an fsca/ftrv setup
 0c0fcae4 stadium_draw_unit_25951_tail tail of stadium_draw_unit_25951
 0c0fcd30 stadium_draw_unit_by_div_mod draws a stadium unit chosen by division and modulo of its index (model_draw_index_unit)
-0c0fcd9c stadium_scale_span_1023 scales a span with the 1023 limit and rt_unsigned_div, used by the stadium draw functions
+0c0fcd9c stadium_board_draw_scrolled_model (board, model, reversed, offset): scroll offsets of the model record from the board counter (divided by 7 with rt_unsigned_div, a fraction of 1024, plus 0.3 or -0.3), then a tail call to model_draw_index_saved_mtx
 0c0fd060 hud_draw_slot_banner draws a slot banner from fixed sprite and table addresses with the 0.7 scale
 0c0fda08 player_store_status_285 stores the status values at 285 and the record field r1 (player status write)
 0c0fda5c player_update_meter_random updates a player meter with a random offset (rand_float_abs) and hud_compute_meter_level

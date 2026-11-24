@@ -131,6 +131,42 @@ void sys_icache_invalidate(uint32_t address, uint32_t argument) {
     set_sr(&g_cpu, get_sr(&g_cpu) & ~SR_BL);
 }
 
+
+// irq_dispatch_holly_status_to_callback_lists @0C022184: the body of the Holly interrupt dispatch. It samples the
+// event code register (INTEVT) into 0C1AA940, raises the interrupt level to 14 and reads the normal, external and
+// error status words of the Holly ASIC (A05F6900/04/08); for every status bit it finds set it runs the callback list
+// of that source (util_cb_run_list): bits 0x1000..0x8000 of the normal status give lists 2..5, bits 0x10000, 0x20000
+// and 0x40000 lists 6..8, and bits 1, 2, 4 and 8 of the external status lists 9..12. The error status is only read.
+// It then restores the interrupt level, samples INTEVT again into 0C1AA944 and returns 0.
+uint32_t irq_dispatch_holly_status() {
+    constexpr uint32_t kEventCode = 0xFF100008;               // INTEVT
+    constexpr uint32_t kEventBefore = 0x0C1AA940, kEventAfter = 0x0C1AA944;
+    constexpr uint32_t kNormalStatus = 0xA05F6900, kExternalStatus = 0xA05F6904, kErrorStatus = 0xA05F6908;
+    constexpr uint32_t kRunList = 0x0C021FFA;                 // util_cb_run_list(list)
+    constexpr uint32_t kHandlerLevel = 14;
+    struct Source {
+        uint32_t bit, list;
+    };
+    constexpr Source kNormalSources[] = {{0x1000, 2},  {0x2000, 3},  {0x4000, 4},  {0x8000, 5},
+                                         {0x10000, 6}, {0x20000, 7}, {0x40000, 8}};
+    constexpr Source kExternalSources[] = {{1, 9}, {2, 10}, {4, 11}, {8, 12}};
+    GuestFrame frame(16);   // r13, r14, return address and the saved level
+    store<uint32_t>(kEventBefore, load<uint32_t>(kEventCode));
+    store<uint32_t>(frame[0], interrupt_mask());
+    set_interrupt_mask(kHandlerLevel);
+    const uint32_t external = load<uint32_t>(kExternalStatus);
+    const uint32_t normal = load<uint32_t>(kNormalStatus);
+    (void)load<uint32_t>(kErrorStatus);
+    for (const Source& source : kNormalSources) {
+        if (normal & source.bit) call_game(kRunList, source.list);
+    }
+    for (const Source& source : kExternalSources) {
+        if (external & source.bit) call_game(kRunList, source.list);
+    }
+    set_interrupt_mask(load<uint32_t>(frame[0]) & 15);
+    store<uint32_t>(kEventAfter, load<uint32_t>(kEventCode));
+    return 0;
+}
 }  // namespace vs2::game::engine
 
 VS2_GAME_FUNCTION(0x0C02249A, cb_table_init_masked, game::engine::cb_table_init_masked)
@@ -139,3 +175,4 @@ VS2_GAME_FUNCTION(0x0C022730, irq_vector_swap, game::engine::irq_vector_swap)
 VS2_GAME_FUNCTION(0x0C026730, timer_start_ch0, game::engine::timer_start_ch0)
 VS2_GAME_FUNCTION(0x0C049C82, sys_table_entry_set_masked, game::engine::sys_table_entry_set_masked)
 VS2_GAME_FUNCTION(0x0C0520FC, sys_icache_invalidate, game::engine::sys_icache_invalidate)
+VS2_GAME_FUNCTION(0x0C022184, irq_dispatch_holly_status_to_callback_lists, game::engine::irq_dispatch_holly_status)

@@ -222,6 +222,61 @@ void invalidate_range_lines_upper(Sh4Ctx& cpu) {
     r[14] = pop(cpu);
 }
 
+// cpu_cache_invalidate_range @0C051854 (r4 = start, r5 = size): invalidates the operand-cache lines of the range.
+// It pushes r14, r13 and r12 and 8 bytes of locals (the frame the tails above run in) and keeps start and size in
+// r12 and r13. An empty range just leaves through the frame release (engine_pop_two_regs_tail). A range of 0x30000
+// bytes or more goes through the cache's address arrays (engine_irq_disable_store_sr); a smaller one is invalidated
+// line by line with ocbi - a no-op on this port - from the 32-byte line holding the start, ((start & 31) + size + 31)
+// / 32 lines, and then leaves the same way.
+ExitsThroughPc cpu_cache_invalidate_range(Sh4Ctx& cpu) {
+    constexpr uint32_t kPopTail = 0x0C051A78;            // engine_pop_two_regs_tail
+    constexpr uint32_t kArrayInvalidate = 0x0C0518BA;    // engine_irq_disable_store_sr
+    constexpr uint32_t kWholeCacheBytes = 0x00030000;
+    constexpr uint32_t kLineMask = 0x1FFFFFE0;
+    constexpr uint32_t kLoopHead = 0x0C0518AC;
+    uint32_t* const r = cpu.r;
+    push(cpu, r[14]);
+    push(cpu, r[13]);
+    push(cpu, r[12]);
+    r[15] += static_cast<uint32_t>(-8);
+    r[13] = r[5];
+    cpu.t = (r[13] & r[13]) == 0;
+    r[12] = r[4];
+    if (cpu.t) {
+        r[3] = kPopTail;
+        jump_game(kPopTail);
+        return {};
+    }
+    r[2] = kWholeCacheBytes;
+    r[14] = kLineMask;
+    cpu.t = r[13] >= r[2];
+    r[14] &= r[12];
+    if (cpu.t) {
+        r[3] = kArrayInvalidate;
+        jump_game(kArrayInvalidate);
+        return {};
+    }
+    r[5] = 31;
+    r[4] = r[14];
+    r[5] &= r[12];
+    r[5] += r[13];
+    r[5] += 31;
+    r[5] >>= 2;
+    r[5] >>= 2;
+    cpu.t = r[5] & 1;
+    r[5] >>= 1;
+    for (;;) {   // ocbi @r4
+        r[5] -= 1;
+        cpu.t = r[5] == 0;
+        r[4] += kLineBytes;
+        if (cpu.t) break;
+        loop_back_edge(kLoopHead);
+    }
+    r[2] = kPopTail;
+    jump_game(kPopTail);
+    return {};
+}
+
 // engine_pop_two_regs_tail: releases cpu_cache_invalidate_range's frame and returns from it.
 void pop_range_frame(Sh4Ctx& cpu) {
     cpu.r[15] += 8;
@@ -232,6 +287,7 @@ void pop_range_frame(Sh4Ctx& cpu) {
 
 }  // namespace vs2::game::engine
 
+VS2_GAME_FUNCTION(0x0C051854, cpu_cache_invalidate_range, game::engine::cpu_cache_invalidate_range)
 VS2_GAME_FUNCTION(0x0C0518BA, engine_irq_disable_store_sr, game::engine::invalidate_range_lines)
 VS2_GAME_FUNCTION(0x0C0519FA, engine_irq_call_guarded, game::engine::invalidate_range_lines_upper)
 VS2_GAME_FUNCTION(0x0C051A78, engine_pop_two_regs_tail, game::engine::pop_range_frame)
