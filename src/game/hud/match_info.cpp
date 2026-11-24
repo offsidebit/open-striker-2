@@ -181,6 +181,92 @@ void draw_match_info(ContextPointer context) {
     }
 }
 
+// hud_draw_goal_points_panel @0C0E8EAC: the goal-of-the-day points panel shown after a goal, in match state 5 or in
+// stage 11 step 10 - otherwise just the team panels (a tail jump). A title sprite (18402; while a goal is clear to
+// score in mode 8, sprite 17864 faded to half and stretched five by two times, with 17868 over it), `marks` mark
+// sprites (at most 10, 18401) at the positions of row `marks - 1` of the table at 0C16D560 (ten rows of ten x, y
+// word pairs), and the points (at most 999) as a three-digit number row, or three dashes when they are negative.
+// Every y is offset by the screen word, which the original reads again for each sprite; the words it pushes for the
+// number row are pushed around those reads as in the original.
+void draw_goal_points_panel(int32_t points, int32_t marks, ContextPointer context) {
+    constexpr uint32_t kClearToScore = 0x0C0ACD7C;  // goal_is_clear_to_score() -> 0 / 1
+    constexpr uint32_t kStateCode = 4, kStateMode = 8, kStateStage = 16, kStateStep = 18;  // match state: s16
+    constexpr int16_t kPointsState = 5, kPointsStage = 11, kPointsStep = 10, kClearMode = 8;
+    constexpr uint32_t kMarkPositions = 0x0C16D560, kMarkRowBytes = 80, kMarkPositionBytes = 8;
+    constexpr int32_t kMostMarks = 10, kMostPoints = 999;
+    constexpr uint32_t kTitle = 18402, kClearTitle = 17864, kClearTitleOver = 17868, kMark = 18401;
+    constexpr uint32_t kDash = 18400, kDigit = 18391;
+    constexpr uint32_t kMarkLayer = 0, kTitleLayer = 1, kTitleOverLayer = 2, kNumberLayer = 0;
+    constexpr int32_t kTitleX = 71, kNumberX = 74, kDashesEndX = 71;
+    constexpr uint32_t kTitleY = 7, kClearTitleY = 8, kNumberY = 8;
+    constexpr uint32_t kNumberDigits = 3;
+    constexpr uint32_t kSpriteX = 4, kSpriteY = 8, kSpriteScaleX = 16, kSpriteScaleY = 20, kSpriteAlpha = 44;
+    constexpr float kTitleFade = 0.5f, kTitleStretchX = 5.0f, kTitleStretchY = 2.0f, kTitleRaise = 1.0f;
+    constexpr float kOverFade = 0x1.999998p-3f;     // 0.19999999 (0x3E4CCCCC)
+    constexpr float kOverStretchX = 0x1.5ffffep+2f; // 5.4999995 (0x40AFFFFF)
+    constexpr float kOverStretchY = 2.5f, kOverShiftX = 2.0f, kOverRaise = 3.0f;
+    const auto scale = [](uint32_t sprite, uint32_t field, float factor) {
+        store<float>(sprite + field, load<float>(sprite + field) * factor);
+    };
+    const auto shift = [](uint32_t sprite, uint32_t field, float amount) {
+        store<float>(sprite + field, load<float>(sprite + field) - amount);
+    };
+
+    const uint32_t state = match::MatchContext(context).match_state();
+    if (load<int16_t>(state + kStateCode) != kPointsState &&
+        (load<int16_t>(state + kStateStage) != kPointsStage || load<int16_t>(state + kStateStep) != kPointsStep)) {
+        tail_call_game(kDrawTeamPanels);
+        return;
+    }
+    // Saved r8..r13, fr15, pr and the mark position pointer.
+    GuestFrame frame(36);
+    if (marks > kMostMarks) marks = kMostMarks;
+    if (points > kMostPoints) points = kMostPoints;
+    if (call_game<uint32_t>(kClearToScore) != 0 &&
+        load<int16_t>(match::MatchContext(context).match_state() + kStateMode) == kClearMode) {
+        const uint32_t title = place(kTitleLayer, kTitleX, screen_word() + kClearTitleY, kClearTitle);
+        if (title != 0) {
+            scale(title, kSpriteAlpha, kTitleFade);
+            shift(title, kSpriteY, kTitleRaise);
+            scale(title, kSpriteScaleX, kTitleStretchX);
+            scale(title, kSpriteScaleY, kTitleStretchY);
+        }
+        const uint32_t over = place(kTitleOverLayer, kTitleX, screen_word() + kClearTitleY, kClearTitleOver);
+        if (over != 0) {
+            scale(over, kSpriteAlpha, kOverFade);
+            shift(over, kSpriteX, kOverShiftX);
+            shift(over, kSpriteY, kOverRaise);
+            scale(over, kSpriteScaleX, kOverStretchX);
+            scale(over, kSpriteScaleY, kOverStretchY);
+        }
+    } else {
+        place(kTitleLayer, kTitleX, screen_word() + kTitleY, kTitle);
+    }
+
+    uint32_t position = kMarkPositions + kMarkRowBytes * static_cast<uint32_t>(marks - 1);
+    for (int32_t mark = 0; mark < marks; ++mark, position += kMarkPositionBytes) {
+        const uint32_t origin = screen_word();
+        place(kMarkLayer, load<int32_t>(position), load<uint32_t>(position + 4) + origin, kMark);
+    }
+
+    if (points < 0) {
+        for (int32_t x = kNumberX; x > kDashesEndX; --x) {
+            uint32_t origin;
+            {
+                PushedWords pushed{kDash};
+                origin = screen_word();
+            }
+            place(kNumberLayer, x, origin + kNumberY, kDash);
+        }
+    } else {
+        PushedWords frameWord{kDigit};
+        const uint32_t y = screen_word() + kNumberY;
+        PushedWords coordinates{y, static_cast<uint32_t>(kNumberX)};
+        call_game(kDrawNumberRow, 0u, static_cast<uint32_t>(points) & 0xFFFF, kNumberDigits, kNumberLayer);
+    }
+}
+
 }  // namespace vs2::game::hud
 
 VS2_GAME_FUNCTION(0x0C0E928C, hud_draw_match_info, game::hud::draw_match_info)
+VS2_GAME_FUNCTION(0x0C0E8EAC, hud_draw_goal_points_panel, game::hud::draw_goal_points_panel)

@@ -323,6 +323,50 @@ int32_t replay_goals_step(ContextPointer context) {
     return call_game<int32_t>(kNextRecord, static_cast<uint32_t>(index));
 }
 
+// replay_play_next_goal_record: starts the replay of the first goal record from `first` on that the side being shown
+// scored (the side test of prepare_goal_replays below). Answers 1 when there is none. Otherwise the teams are put on
+// the ends they played when that record was stored (a word per record from 7 on at 0C285490, against the match
+// state's switched-ends flag +84, match_switch_sides when they differ) and replay_start_goal_playback(1, index,
+// window) starts it, window 3 for the last record to replay (0C29E15B) and 2 for the others; answers 0.
+int32_t play_next_goal_record(int32_t first, ContextPointer context) {
+    constexpr uint32_t kGoalRecordSize = 120;
+    constexpr uint32_t kScoringSideField = 10, kScoringSideBits = 1026;
+    constexpr uint32_t kGoalRecordCount = 0x0C29E159;   // u8
+    constexpr uint32_t kLastReplay = 0x0C29E15B;        // s8 index of the last record to replay
+    constexpr uint32_t kNotedSide = 0x0C25B785;         // s8
+    constexpr uint32_t kStoredSwitched = 0x0C285490;    // u32 per goal record 7..10: 1 when stored on switched ends
+    constexpr uint32_t kSwitchSides = 0x0C0BD6D4;       // match_switch_sides()
+    constexpr uint32_t kStateMode = 0x08;               // match state: s16
+    constexpr uint32_t kStateSwitched = 84;             // match state: u32 1 while the teams play on switched ends
+    constexpr int32_t kFirstReplayRecord = 7;
+    constexpr uint32_t kRestore = 1, kWindowLast = 3, kWindowOther = 2;
+    const SavedMacl savedMacl;
+    GuestFrame frame(16);   // saved r12, r13, pr and MACL
+    const auto state = [&] { return MatchContext(context).match_state(); };
+    const int32_t count = load<uint8_t>(kGoalRecordCount);
+    int32_t index = first;
+    for (; index < count; ++index) {
+        const bool matchMode = load<int16_t>(state() + kStateMode) != 0;
+        const uint32_t record = kGoalRecord + multiply_32(kGoalRecordSize, static_cast<uint32_t>(index));
+        const uint32_t side = bitfield_extract_s16(record + kScoringSideField, kScoringSideBits);
+        const int8_t shown = matchMode ? load<int8_t>(kNotedSide) : MatchRecord(context).current_slot();
+        if (side == static_cast<uint32_t>(static_cast<int32_t>(shown))) break;
+    }
+    if (index >= count) return 1;
+    const uint32_t window = index == load<int8_t>(kLastReplay) ? kWindowLast : kWindowOther;
+    const uint32_t storedSwitched = kStoredSwitched + (static_cast<uint32_t>(index - kFirstReplayRecord) << 2);
+    if (load<uint32_t>(state() + kStateSwitched) == 0 && load<uint32_t>(storedSwitched) != 0) {
+        store<uint32_t>(state() + kStateSwitched, 1);
+        call_game(kSwitchSides);
+    }
+    if (load<uint32_t>(state() + kStateSwitched) == 1 && load<uint32_t>(storedSwitched) == 0) {
+        store<uint32_t>(state() + kStateSwitched, 0);
+        call_game(kSwitchSides);
+    }
+    call_game(kAddEvent, kRestore, static_cast<uint32_t>(index), window);
+    return 0;
+}
+
 // replay_prepare_goal_replays: prepares the goal replays after a match for the side being shown (the match record's
 // current side, or with a match mode set (state +8) the side noted at 0C25B785). Counts that side's goals among records
 // 7 and up (the scoring side is the bit field at +10 of each 120-byte goal record; the record count is the byte at
@@ -383,3 +427,4 @@ VS2_GAME_FUNCTION(0x0C0D0380, replay_playback_step, game::match::replay_playback
 VS2_GAME_FUNCTION(0x0C0D0038, replay_start_goal_playback, game::match::replay_start_goal_playback)
 VS2_GAME_FUNCTION(0x0C0D06E4, replay_goals_step, game::match::replay_goals_step)
 VS2_GAME_FUNCTION(0x0C0D05DA, replay_prepare_goal_replays, game::match::prepare_goal_replays)
+VS2_GAME_FUNCTION(0x0C0D0706, replay_play_next_goal_record, game::match::play_next_goal_record)

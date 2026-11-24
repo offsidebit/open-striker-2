@@ -4000,7 +4000,7 @@
 0c07848c player_ease_motion_then_follow Calls player_ease_motion_offsets and player_set_position on the record in r4, then tail-jumps to 0c0789a0 (player_follow_target_step)
 0c078514 player_set_position_follow_tail Calls player_set_position with constants 1.3 and 0.4 on the record in r4, then tail-jumps to 0c0789a0 (player_follow_target_step)
 0c0785c8 player_ease_motion_set_position Calls player_ease_motion_offsets and player_set_position with constants 0.1, 31 and 0.6, then tail-jumps to 0c0789a0
-0c07871a player_begin_ring_at_bounds Calls match_ring_begin_at_point with clamp bounds 58.5, -58.5, 36 and -36 derived from the record; 224 instructions
+0c07871a player_state_13_track_ball player object state 13: restarts the event ring at the clamped ball position when the ball is off the pitch, targets the ball and eases its point toward half a unit from it
 0c078904 player_clamp_pos_58_24 Clamps a float position at the record to +/-58.24 (literal pool) and stores it through r4; referenced from player_update_movement
 0c079448 ai_turn_request_smoothstep Requests a turn (ai_set_turn_request) with a smoothstep curve value (curve_smoothstep_eval) and util_ge_u32 bounds test
 0c07ab38 ai_pair_scan_mark_near_ball Scans player pairs, marking rows near the ball (ai_pair_mark_rows_near_ball) with midpoints from ai_cached_pair_midpoint and ai_pair_midpoint; 612 instructions
@@ -4112,7 +4112,7 @@
 0c08d340 match_players_draw_role_markers_loop Loop body of the player role markers (270 instructions), starting from a counter at offset 4 of the stack frame; same helpers as match_players_draw_role_markers
 0c08d730 hud_draw_slot_status_panel Draws the slot status panel (789 instructions) with gfx_set_ctx_1, match_get_slot_state, player_get_pos_out and math_mod_int
 0c08e044 hud_draw_slot_model_lerp Draws a slot model with interpolated position (424 instructions): gfx_flush_dirty_state, gfx_mtx_push, match_get_slot_state and model_draw_index_lerp_fast
-0c08e87a camera_focal_draw_tail Draws with camera_get_focal and gfx_set_ctx_1 (161 instructions), then tail-jumps through r3
+0c08e87a hud_draw_bracket_line draws one tournament bracket line between two screen points as model 29047 stretched on an identity-based matrix (focal depth), draw scale = length (at least 2.2)
 0c08ef82 ai_slot_record_loop Loops over slot records in a range, calling ai_slot_record_step on each (6 instructions)
 0c08ef98 ai_init_lane_entries Initialises lane entries at 0C2E65A4 through player_init_lane_entry (14 instructions)
 0c08f19c ai_slot_random_offset Adds a random offset (rand_float_abs) to float fields of a slot record (111 instructions); referenced from ai_tick_slots
@@ -4835,7 +4835,7 @@
 0c0d0470 replay_playback_step_entry_plus_240_bytes alternate entry 240 bytes into replay_playback_step (same body; the first 240 bytes are skipped); base: replay: one playback frame (read the next recorded frame at the rate/256 speed, carry positions, advance animations; next goal record or end); 1 when ended
 0c0d0478 replay_playback_step_entry_plus_248_bytes alternate entry 248 bytes into replay_playback_step (same body; the first 248 bytes are skipped); base: replay: one playback frame (read the next recorded frame at the rate/256 speed, carry positions, advance animations; next goal record or end); 1 when ended
 0c0d05a0 replay_playback_step_entry_plus_544_bytes alternate entry 544 bytes into replay_playback_step (same body; the first 544 bytes are skipped); base: replay: one playback frame (read the next recorded frame at the rate/256 speed, carry positions, advance animations; next goal record or end); 1 when ended
-0c0d0706 replay_prepare_goal_replays_entry_plus_300_bytes alternate entry 300 bytes into replay_prepare_goal_replays (same body; the first 300 bytes are skipped); base: counts the shown side's goals among records 7+, walks the replay index to its last goal, starts from record 7
+0c0d0706 replay_play_next_goal_record starts the replay of the next goal record from the given index that the shown side scored (sides switched to match the record); 1 when none is left
 0c0d0d00 replay_bit_field_unpack_unsigned replay helper: unpacks an unsigned bitfield (calls bfslu) into the record fields
 0c0d1314 match_replay_apply_slot_entry_plus_232_bytes alternate entry 232 bytes into match_replay_apply_slot (same body; the first 232 bytes are skipped); base: sets up a player for the recorded time from its replay slot action
 0c0d20a0 player_update_movement_frame player movement frame step: sets position, classifies the camera target, smooth-follows and steps toward the limited target; long shared body
@@ -4919,7 +4919,7 @@
 0c0e8930 team_stat_clear_one_team clears the 80-byte statistics block of one team in the team stat table (mem_fill_u32)
 0c0e8b60 team_stat_store_side_byte stores a per-side byte into the team stat entry at +10 from a source byte table
 0c0e8d92 sprite_layer_free_at_position_26_thunk jump stub: frees the sprite layer at the given position with fixed layer 26 (jumps to sprite_layer_free_at_position)
-0c0e8eac hud_draw_score_panel draws the score panel: three team panels, goal-clear state and number rows
+0c0e8eac hud_draw_goal_points_panel draws the goal-of-the-day points panel (title, new-best marks, 3-digit points or dashes) in the points state, otherwise the team panels
 0c0e90b0 hud_draw_status_banner draws the status banner with a status word and number rows, allocating sprite layers
 0c0e981a hud_draw_banner_with_number draws a banner frame with a text line and a number row
 0c0e9d1c hud_alloc_sprite_18403 allocates a sprite layer with id 18403 at the position computed from the record at 0x0C1A59EA
@@ -5151,11 +5151,11 @@
 0c118e16 match_update_field_slow_mvn updates a field with slow_mvn and the constants -2040 and 128
 0c118fd4 match_replay_pack_for_save packs the replay for save (replay_pack_for_save) and calls sub_0c1187d8
 0c119024 match_replay_unpack_for_load unpacks the replay for load (replay_unpack_from_save) after sub_0c118e16
-0c1191e4 hud_draw_scaled_sprite_0_5 draws a sprite scaled by 0.5 with hud_draw_sprite_alpha and sprite_layer_get_scale
+0c1191e4 save_draw_choice_dialog draws the two-choice dialog of the save screens: two setting row entries (chosen by 0C349F21), the screen dimmer, the prompt bar and the bordered panel (tail jump)
 0c11956a match_draw_bitfield_row draws a row of bitfield-selected values (math_bitfield_extract_u32, rt_unsigned_div)
 0c11a624 match_draw_sprite_160 draws a sprite at position 160 with rt_unsigned_mod and sprite_layer_get_scale
 0c11a82c match_draw_sprite_scaled draws a sprite with the 0.7 scale and hud_draw_sprite_alpha
-0c11b152 save_draw_scaled_sprite draws a sprite scaled by 0.5 through sub_0c1191e4 (hud_draw_scaled_sprite_0_5)
+0c11b152 save_draw_choice_buttons mode 2: the choice dialog and its prompt sprite 19464; mode 3: the two choice buttons with the cursor on the chosen one, fading in by 0C349F1A/10
 0c11bf60 save_setup_goal_replay_slot sets up the goal replay slot (player_init_goal_replay_slot) with snd_play_se_command and math_div_int
 0c11cf16 vmu_scan_slot_records scans the VMU slot records (vmu_get_slot_record, vmu_slot_responds_thunk)
 0c11d226 save_draw_timer_digits draws timer digits from a bitfield with sprite_layer_get_scale
@@ -5179,7 +5179,7 @@
 0c1202ae vmu_file_screen_entry_step steps the VMU file screen entry (asset_slot_update, vmu_file_screen_step)
 0c1203b0 save_release_assets_and_sprites releases the asset group and the sprite layers
 0c1203e4 save_release_assets_and_panels releases the asset group, updates the asset slot and places the scaled panels
-0c120454 save_draw_sprite_bitfield draws a sprite selected by a bitfield (math_bitfield_extract_s16, sprite_layer_get_scale)
+0c120454 save_goal_replay_step one frame of the goal replay save screen after a match (phase 0C349F24: question, card choice, goal file list, delete, write, saved); 1 when it closes
 0c1217e4 save_reset_vmu_state resets the VMU state and runs the match reset (match_reset_vars)
 0c121892 save_reset_vars_172 resets the save variables (172, 220) and runs match_reset_vars
 0c121f72 engine_gd_sys_call_thunk jump stub: calls the GD system routine at 0c02286a

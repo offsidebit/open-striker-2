@@ -6,10 +6,14 @@
 // reveal counter (300 minus the frames given), earlier rounds are drawn complete, and so is the revealed round once its
 // number is in the bracket record's byte +160 (hud_meter_select_step copies it there when a button skips the reveal).
 #include <cstdint>
+#include <utility>
 
 #include "abi.h"
+#include "gfx/vector_unit.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "math/fsca.h"
+#include "player/zones/planar.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::hud {
@@ -120,6 +124,46 @@ void draw_round1(uint32_t bracket, uint8_t round, float reveal) {
 
 }  // namespace
 
+// hud_draw_bracket_line @0C08E87A: one bracket line from screen point (x0, y0) to (x1, y1) (640 x 480), drawn as
+// model 29047 - a bar along x - on a matrix built from the identity: moved to the line's midpoint (screen centre at
+// 320, 240, at the focal distance, everything in units of 100 pixels), turned about z to the line's direction
+// (the match context's direction routine) and stretched to the line's length (0.022 high, 0.01 deep). The draw
+// scale is the length, at least 2.2. The original orders the two x when either pair is out of order - its second
+// test swaps the x again instead of the y, kept here - and leaves through a tail jump into the model drawer.
+void draw_bracket_line(float x0, float y0, float x1, float y1, ContextPointer context) {
+    constexpr uint32_t kFocal = 0x0C1147B6;  // camera_get_focal() -> float
+    constexpr uint32_t kSetDrawScale = 0x0C02B420;  // gfx_set_ctx_1(scale)
+    constexpr uint32_t kDrawModel = 0x0C1145A6;  // model_draw_index_unit(id): with the current matrix
+    constexpr uint32_t kBarModel = 29047;
+    constexpr float kHalf = 2.0f;  // fldi1 + fadd
+    constexpr float kPixelsPerUnit = 100.0f;
+    constexpr float kCentreX = -320.0f, kCentreY = -240.0f;  // added
+    constexpr float kBarHeight = 0x1.6872aep-6f;  // 0.021999998 (0x3CB43957)
+    constexpr float kBarDepth = 0x1.47ae14p-7f;  // 0.01 (0x3C23D70A)
+    constexpr float kMinimumScale = 0x1.199998p+1f;  // 2.1999998 (0x400CCCCC)
+    gfx::vector_unit::require_single_moves("hud_draw_bracket_line");
+    {
+        GuestFrame frame(36);  // fr12..fr15, pr and 16 bytes of locals
+        float a = x0, b = x1;
+        if (a > b) std::swap(a, b);
+        if (y0 > y1) std::swap(a, b);
+        const float midX = (a + b) / kHalf;
+        const float midY = (y0 + y1) / kHalf;
+        const float length = player::planar_distance(a - b, y0 - y1);
+        const int16_t angle = static_cast<int16_t>(context_angle(context, y1 - y0, b - a));
+
+        gfx::vector_unit::load_identity();
+        const float focal = call_game<float>(kFocal);
+        gfx::vector_unit::translate((midX + kCentreX) / kPixelsPerUnit, (midY + kCentreY) / kPixelsPerUnit,
+                                    -focal / kPixelsPerUnit);
+        const math::SineCosine turn = math::fsca_sin_cos(static_cast<uint16_t>(angle));
+        gfx::vector_unit::rotate_z(turn.sin, turn.cos);
+        gfx::vector_unit::scale_columns(length / kPixelsPerUnit, kBarHeight, kBarDepth);
+        call_game(kSetDrawScale, length > kMinimumScale ? length : kMinimumScale);
+    }
+    tail_call_game(kDrawModel, kBarModel);
+}
+
 // hud_draw_tournament_bracket @0C108FE2: the round byte selects the entry point of a cascade - round 3 draws the
 // third, second and first rounds, round 2 the second and first, round 1 the first; any other value draws nothing.
 // The completed-round byte is re-read for every match (each line is drawn by game code in between). The original
@@ -140,3 +184,4 @@ void draw_tournament_bracket(uint32_t bracket, uint32_t frames, ContextPointer c
 }  // namespace vs2::game::hud
 
 VS2_GAME_FUNCTION(0x0C108FE2, hud_draw_tournament_bracket, game::hud::draw_tournament_bracket)
+VS2_GAME_FUNCTION(0x0C08E87A, hud_draw_bracket_line, game::hud::draw_bracket_line)
