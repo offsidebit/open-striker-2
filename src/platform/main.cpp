@@ -55,6 +55,30 @@ static std::string g_shotDir = ".";
 static bool g_unthrottled = false;
 static uint64_t g_quitAtFrame = 0;
 static auto g_lastPresent = std::chrono::steady_clock::now();
+
+// VS2_RAM_DUMP=<frame>:<file>[,<frame>:<file>...]: writes the 16 MB of main RAM after that frame (a development aid:
+// two runs that should be equivalent, e.g. with and without VS2_DISABLE_REWRITES, are compared byte for byte).
+static void dump_ram_if_asked() {
+    static const char* spec = getenv("VS2_RAM_DUMP");
+    if (!spec) return;
+    for (const char* p = spec; *p;) {
+        char* end = nullptr;
+        const uint64_t frame = strtoull(p, &end, 10);
+        if (*end != ':') return;
+        const char* path = end + 1;
+        const char* stop = strchr(path, ',');
+        const std::string file(path, stop ? stop : path + strlen(path));
+        if (frame == g_frames) {
+            if (FILE* f = fopen(file.c_str(), "wb")) {
+                fwrite(g_ram, 1, kRamSize, f);
+                fclose(f);
+                fprintf(stderr, "[ramdump] frame %llu -> %s\n", (unsigned long long)frame, file.c_str());
+            }
+        }
+        if (!stop) return;
+        p = stop + 1;
+    }
+}
 static bool g_vsyncPacing = false;   // swap waits for a ~60 Hz refresh
 
 void frontend_shutdown() {
@@ -134,6 +158,7 @@ void frontend_vblank() {
                      render::g_lastTriangles);
     }
     bench_frame();
+    dump_ram_if_asked();
     if (g_quitAtFrame && g_frames >= g_quitAtFrame) g_quit = true;
     if (!g_unthrottled && !bootHidden) {
         // The display is the clock. With vsync on a ~60 Hz screen the swap

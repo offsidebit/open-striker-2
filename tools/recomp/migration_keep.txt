@@ -3,19 +3,6 @@
 # ~/.local/share/vs2-native/not_migrated.txt; VS2_MIGRATE_STRICT=1 stops there): migrate those in batches.
 # Remove a line when its function is rewritten in src/game. Done when this file is empty.
 # Format: <address> <name>  # description
-0c004000 boot_shim_reset_entry  # 234 lines; startup shim reset entry (P2 area): sets CCR (FF00001C) to 0x808 and FF000010 to
-0c004058 sys_event_vector_dispatch  # 22 lines; startup shim: jump through the handler table at 8C00F5C0 indexed by the saved ev
-0c0044d4 boot_shim_bounce_bit_tick  # 68 lines; startup shim (P2 area): every 4096 calls (counter AC00F720) shifts the byte at A
-0c004530 boot_shim_probe_devices  # 59 lines; startup shim: clears AC00F708/AC00F70C; unless AC00F71C & 7 is 7 calls a routine
-0c00479a boot_shim_probe_dispatch  # 55 lines; startup shim (arg): calls the routine 2166 bytes on when AC00F708 is set and arg
-0c00493a boot_shim_switch_to_entry  # 121 lines; startup shim: stores game_entry at 8C00E078 and jumps to the context switch that
-0c004998 sys_init_handler_tables  # 138 lines; startup shim: clear the VBR area 8C00F400, copy the shim pieces and fill the han
-0c004b18 boot_shim_init_context_slots  # 120 lines; startup shim: clears the context area at 8C00E000 and builds the 0x200-byte cont
-0c004c66 sys_event_entry_save_context_and_dispatch  # 188 lines; startup shim event entry: latches INTEVT/EXPEVT (FF000028) into 8C00FA18, saves 
-0c00fa00 sys_event_entry_save_context_and_dispatch_thunk  # 21 lines; padded vector stub: six nops, push r0 and r1, jump to the context-saving event e
-0c00fa20 sys_event_return_with_saved_registers  # 17 lines; reload r2, r1 and r0 from the words at 8C00FA30 and return from the exception wi
-0c010000 boot_entry  # 27 lines; 1ST_READ.BIN entry: relocates the Katana startup shim
-0c020000 game_entry  # 80 lines; game proper: cache setup, then C runtime init and main
 0c020166 gdfs_request_state_machine_step  # 370 lines; GD file system request state machine run by gdfs_server_poll: switch on the requ
 0c02047c gdfs_init_mount_disc_and_load_root_directory  # 390 lines; GD file system start-up: sets the context blocks (0C18A4F8/4FC/500), enable the 
 0c0209f6 gdfs_change_directory_by_path  # 142 lines; parse a path (stops at '/' 47 or '\\' 92), look the directory up (file_path_tabl
@@ -24,21 +11,10 @@
 0c021d74 gd_dev_select_default_and_call_0c  # 24 lines; store the default disc device object 0C1299C4 in DAT_0c18a508 and call its metho
 0c021dda gd_dev_call_20  # 23 lines; jump to the current disc device's method at +32 (0 when there is no device); tar
 0c022184 irq_dispatch_holly_status_to_callback_lists  # 119 lines; read the Holly interrupt status words (A05F6900/04/08), clear the handled bits a
-0c022788 sys_peripheral_system_start  # 79 lines; clear the peripheral state words (0C1AB698..0C1AB6A8), call vmu_port_tasks_start
 0c022a00 vmu_slot_second_hook_set_all_thunk  # 14 lines; jump stub to vmu_slot_second_hook_set_all
-0c0258b0 pal_set_mode_from_table  # 22 lines; store the palette mode byte r4 at DAT_0c20e181 and call kmSetPaletteMode with en
-0c025f80 gfx_init_mode  # 236 lines; init display mode from param_1 (DMA reset, SBREV, mode flags)
-0c026130 gfx_set_two_bit_mode_word_1_maps_to_0  # 22 lines; store (r4 & 3) in DAT_0c18a618, with the value 1 stored as 0
-0c026c10 gfx_set_background_plane_with_corner_colours  # 89 lines; build three background vertices from the colours r4, r5, r6 and 1/far (fr4), sca
-0c029060 gfx_mtx_load_current  # 38 lines; load XMTRX with the 16 floats at r4 (or the matrix stack's top entry when r4 is 
-0c0290d0 gfx_mtx_load_current_xd  # 31 lines; same as gfx_mtx_load_current but with paired (FPSCR.SZ) moves into the XD regist
 0c02a310 vec3_normalize_in_place_return_length  # 34 lines; normalize the 3 floats at r4 in place using fipr/fsrra (no zero guard); fr0 retu
 0c02bc30 camera_unused_code_mode_dispatch_through_null_table  # 39 lines; never-linked SDK code: reads *r4 and calls entries +24, +28 or +32 of a function
 0c02bca0 camera_unused_code_mode_dispatch_through_null_table_duplicate  # 39 lines; byte-for-byte duplicate of camera_unused_code_mode_dispatch_through_null_table w
-0c02bd70 pvr_set_reg_0x74_sign_thunk  # 14 lines; jump stub to pvr_set_reg_0x74_sign
-0c02d3c0 gfx_draw_line_list_mod  # 158 lines; graphics library: draw a list of projected lines (second display list)
-0c02d540 gfx_draw_line_list  # 157 lines; graphics library: draw a list of software-projected lines (pitch markings)
-0c030c44 maple_poll_frame_state  # 227 lines; Per-frame maple poll: begins the frame, services the poll, snapshots the ports a
 0c03213e maple_map_status_code_full  # 157 lines; Maps a maple status code to pad state, filling pad status and calling maple_touc
 0c03276c vmu_port_tasks_start  # 135 lines; clears the eight per-port words at 0C1B2530, fills the eight 1 KB task stacks at
 0c0328b0 save_scan_slots_main  # 273 lines; Scans save slots through the VMU helper set (vmu_* and io_port_* calls); entry a
@@ -58,37 +34,14 @@
 0c03491e vmu_slot_addr_check_loop  # 134 lines; Loops over VMU slot addresses, checking readiness with vmu_slot_check_ready.
 0c03629e vmu_read_drive_blocks_dispatch  # 85 lines; Dispatches VMU drive block reads (vmu_read_dir_blocks, vmu_drive_request_block_r
 0c036f2c vibration_unit_present  # 30 lines; (unit) -> 1 when the device word from maple_touch_request_entry has the vibratio
-0c03b560 tex_apply_default_attr_slot  # 119 lines; Applies default texture attributes through tex_apply_default_attr and reads them
-0c03b650 tex_free_slot_index_range  # 182 lines; Frees texture slots with tex_free_index and tex_free_slot.
-0c03cea8 engine_init_hw_tables  # 200 lines; start-up hardware table setup: entry_table_reset, irq_enable_source, mem_set_byt
 0c03d8d0 maple_device_entry_word32_equals  # 29 lines; compares word +32 of the Maple device entry with r5 (via maple_get_device_entry)
 0c03d8f4 maple_device_entry_byte12_get  # 18 lines; reads byte +12 of the Maple device entry, zero-extended
 0c03d904 maple_device_entry_byte13_set  # 18 lines; writes byte +13 of the Maple device entry
 0c03d93e maple_ctx_load_10c4  # 16 lines; loads the byte-order flag word at Maple context offset 0x10C4
-0c03f312 task_manager_tick_thunk  # 15 lines; jump stub: jmp to task_manager_tick with the value from 0x0C1C01C8 as argument
-0c043720 task_manager_create  # 89 lines; allocate one of the two cooperative task managers
-0c043a28 task_yield  # 13 lines; task_sleep(1)
-0c0496f4 free  # 103 lines; Katana SDK (libprofiler)
 0c049ac6 pdVmsLcdBltAsmFlipHV  # 45 lines; Katana SDK (libshinobi)
-0c049cfe engine_table_entry_set_call  # 24 lines; calls sys_table_entry_set_masked with the r4/r5 arguments on the stack; no calle
-0c04a03e sdk_table_set_entry_8  # 23 lines; calls sys_table_entry_set_masked with table index 8; no callers
-0c04a058 sdk_table_set_entry_9  # 22 lines; calls sys_table_entry_set_masked with table index 9; called from gfx_init_mode
-0c04add0 kmSetFogTable_alt  # 67 lines; Katana SDK (libninja): second function matching the same signature
-0c04ae80 kmSetPaletteMode  # 28 lines; Katana SDK (libninja)
-0c04aea0 kmSetPaletteData  # 39 lines; Katana SDK (libninja)
-0c04af66 gfx_scale_float_to_int  # 86 lines; multiplies a float from the table at 0x0C04B008 by a float field and converts to
 0c04b360 kmUseAnotherModifier  # 31 lines; Katana SDK (libninja)
-0c04b44c gfx_init_render_state_table  # 188 lines; saves registers and initialises a table of render state values; no callers
-0c04b5c8 gfx_store_pair_or_global  # 69 lines; stores r4 and r5 into two globals and ORs r4 with a third global; no callers
-0c04bbe0 pvr_flip_wait  # 293 lines; frame flip: wait for render done, then swap framebuffers
-0c04f1c0 gfx_ta_state_copy_table  # 344 lines; copies TA state words from a table indexed by r4 into global slots; called from 
 0c051854 cpu_cache_invalidate_range  # 49 lines; invalidate the cache over an address range (CacheBlockInvalidate)
-0c0518ba engine_irq_disable_store_sr  # 151 lines; saves SR, masks the interrupt level and stores the new value; calls get_sr; no c
-0c0519fa engine_irq_call_guarded  # 75 lines; calls through a pointer with r14..r13 as arguments inside an SR guard; calls get
-0c051a78 engine_pop_two_regs_tail  # 16 lines; restores r12 and r13 from the stack after an 8-byte frame; tail of the guard hel
-0c052254 syTmrInit  # 30 lines; Katana SDK (libshinobi)
 0c054a80 ta_dma_wait_key_idle  # 25 lines; repeats ta_dma_key_idle(key) until it reports 1 (an idle loop, tools/recomp/idle
-0c058710 gfx_vblank_frame_handler  # 303 lines; vblank frame handler: calls pvr_vblank_in_handler, the vblank mode helpers, ta_d
 0c05d2bc player_anim_state_dispatch  # 1091 lines; large AI animation state dispatch that selects animation ids through ai_anim_id_
 0c0692c0 player_flag_test_table  # 67 lines; tests a table of flag bytes for the player record; no callers
 0c0767fa snd_queue_push_record_fields  # 115 lines; Reads fields at offsets 6, 10 and 12 of a record and pushes them to the sound qu
@@ -230,9 +183,7 @@
 0c102e50 player_event_queue_push_codes  # 321 lines; pushes event codes into the queue and updates the team codes and role codes
 0c107a9a hud_play_se_command_pair  # 101 lines; plays sound effect command 2 or 3 (snd_play_se_command_2/3) and the hud flag 0c2
 0c109730 match_alloc_sprite_layer  # 41 lines; allocates a sprite layer from the match table at 0x0C17B44C
-0c10a224 engine_store_clock_record  # 110 lines; stores clock fields (year, month, day) into a record with engine_get_clock_year_
 0c10bff0 match_pair_metric_fill  # 654 lines; fills the metric words of a pair with util_fill_words_384 and player_pair_metric
-0c10d560 game_main_init  # 292 lines; main initialisation (asset table, sound driver, GD file system, graphics set-up)
 0c10e144 hud_options_rows_draw  # 41 lines; options-menu rows: opens the 76-byte frame of the row loop (argument at +72, pag
 0c10e17e hud_draw_pad_status  # 2378 lines; draws the pad status row from pad_port_get and match_phase_stat_code
 0c10f58e hud_draw_pad_status_thunk  # 28 lines; jump stub: draws the pad status via hud_draw_pad_status
@@ -247,10 +198,8 @@
 0c1112d8 save_draw_slot_panel  # 582 lines; draws a save slot panel with pad_port_get and sprite alpha
 0c11191c save_draw_option_panel  # 185 lines; draws the save option panel from three sub-steps (0c110fee, 0c111126, 0c110ee8)
 0c111a92 save_menu_voice_step  # 1249 lines; sends the voice set command and steps the save menu (menu_cursor_vertical_step, 
-0c11446c gfx_set_offset_and_fov  # 56 lines; sets the model offset and the camera field of view (camera_set_fov, gfx_set_offs
 0c115908 match_release_snd_slots  # 476 lines; releases the sound slots and reloads the asset block (snd_slots_release, snd_slo
 0c116354 hud_release_banner_slots  # 279 lines; releases the banner slots with hud_release_banner_slots_0x9c_0xa0 and inserts th
 0c116be0 match_noop_hook_2  # 12 lines; empty function: returns at once
 0c11d830 vmu_count_present  # 132 lines; counts the slots that pass the guarded check and records the worst outcome
 0c1223ca save_store_vmu_record_76  # 33 lines; stores three values into the VMU record of 76 bytes
-0c122574 gfx_clear_sprite_layer_slot  # 63 lines; clears a sprite layer slot (sprite_layer_get_count, sprite_layer_get_field4)

@@ -85,7 +85,155 @@ void sys_cache_invalidate_arrays(uint32_t which) {
     set_sr(&g_cpu, savedSr);
 }
 
+// The tails of cpu_cache_invalidate_range (0C051854), which jumps to them through its literal pool. They run in its
+// frame - 8 bytes of locals (+0: the saved interrupt level as a halfword, +4: the cache's RAM-mode flag), then the
+// caller's r12, r13, r14 - and take the range in r12 (start) and r13 (size); they are hand-written code bound at
+// register level. The operand-cache entries whose tag falls in the range are invalidated with ocbi, which the
+// port's caches (none) make a no-op; the address-array reads stay (hardware accesses).
+namespace {
+
+constexpr uint32_t kGuardedInvalidate = 0x0C0519FA;   // engine_irq_call_guarded
+constexpr uint32_t kRestoreLevel = 0x0C051A64;        // engine_irq_restore_sr
+constexpr uint32_t kTagMask = 0x1FFFFC00;
+constexpr uint32_t kEntryIndexMask = 8191;
+constexpr uint32_t kLineAddressMask = 0x1FFFFFE0;
+
+// One pass over the operand-cache entries [first, end): every valid tag in [r4, r5] is invalidated; with r6 set
+// (the array is half on-chip RAM) the pass stops at entry `stop`. `withIndex` adds the entry index and r12 to the
+// tag (the second half's addresses). Returns false when it stopped at `stop`.
+bool scan_entries(Sh4Ctx& cpu, uint32_t first, uint32_t end, uint32_t stop, bool withIndex, uint32_t loopHead) {
+    uint32_t* const r = cpu.r;
+    r[0] = first;
+    r[8] = kOperandAddressArray;
+    r[9] = kTagMask;
+    r[10] = kEntryIndexMask;
+    r[2] = end;
+    r[3] = stop;
+    for (;;) {
+        cpu.t = r[2] > r[0];
+        if (!cpu.t) return true;
+        loop_back_edge(loopHead);
+        r[1] = load<uint32_t>(r[0] | r[8]) & r[9];
+        r[1] |= r[0];
+        if (withIndex) {
+            r[11] = r[0] & r[10];
+            r[1] |= r[11];
+            r[1] |= r[12];
+        }
+        cpu.t = r[4] > r[1];
+        if (!cpu.t) cpu.t = r[1] > r[5];
+        // (in range: ocbi @r1)
+        cpu.t = r[6] == 0;
+        if (!cpu.t) {
+            cpu.t = r[0] == r[3];
+            if (cpu.t) return false;
+        }
+        r[0] += kLineBytes;
+    }
+}
+
+void push(Sh4Ctx& cpu, uint32_t value) {
+    cpu.r[15] -= 4;
+    store<uint32_t>(cpu.r[15], value);
+}
+
+uint32_t pop(Sh4Ctx& cpu) {
+    const uint32_t value = load<uint32_t>(cpu.r[15]);
+    cpu.r[15] += 4;
+    return value;
+}
+
+}  // namespace
+
+// engine_irq_disable_store_sr: masks interrupts (saving the level in the frame), reads the cache configuration and
+// scans the first half of the operand-cache entries for the range; then either jumps on to the second half
+// (engine_irq_call_guarded, when the cache is not half RAM) or restores the level.
+ExitsThroughPc invalidate_range_lines(Sh4Ctx& cpu) {
+    uint32_t* const r = cpu.r;
+    r[0] = interrupt_mask();
+    r[3] = 0xFFFFFF0F;
+    store<uint16_t>(r[15], static_cast<uint16_t>(r[0]));
+    r[0] = set_interrupt_mask(kAllMasked);
+    r[0] = 0x0C0518E8;  // continues in the uncached mirror
+    r[1] = 0xAC0518E8;
+    r[2] = kCacheControl;
+    r[12] += r[13];
+    r[1] = static_cast<uint32_t>(-7);
+    r[3] = kLineAddressMask;
+    r[4] = load<uint32_t>(kCacheControl);
+    r[5] = 1;
+    r[12] -= 1;
+    r[13] = r[4] >> 5;
+    r[4] = (r[4] >> 7) & r[5];
+    store<uint32_t>(r[15] + 4, r[4]);
+    r[12] &= r[3];
+    r[4] = r[14];
+    r[13] &= r[5];
+    r[5] = r[12];
+    r[6] = r[13];
+    push(cpu, r[10]);
+    push(cpu, r[9]);
+    push(cpu, r[8]);
+    scan_entries(cpu, 0, 8192, 4064, false, 0x0C05194C);
+    r[8] = pop(cpu);
+    r[9] = pop(cpu);
+    r[10] = pop(cpu);
+    r[3] = load<uint32_t>(r[15] + 4);
+    cpu.t = r[3] == 0;
+    if (cpu.t) {
+        r[3] = kGuardedInvalidate;
+        jump_game(kGuardedInvalidate);
+        return {};
+    }
+    r[4] = r[14];
+    r[5] = r[12];
+    r[6] = r[13];
+    push(cpu, r[11]);
+    push(cpu, r[10]);
+    push(cpu, r[9]);
+    push(cpu, r[8]);
+    scan_entries(cpu, 8192, 16384, 12256, true, 0x0C0519C0);
+    for (int reg = 8; reg <= 11; ++reg) r[reg] = pop(cpu);
+    r[2] = kRestoreLevel;
+    jump_game(kRestoreLevel);
+    return {};
+}
+
+// engine_irq_call_guarded: scans the second half of the operand-cache entries, then restores the interrupt level
+// saved in the frame and returns from cpu_cache_invalidate_range (its frame, then r12, r13, r14).
+void invalidate_range_lines_upper(Sh4Ctx& cpu) {
+    uint32_t* const r = cpu.r;
+    r[4] = r[14];
+    r[5] = r[12];
+    r[6] = r[13];
+    push(cpu, r[11]);
+    push(cpu, r[10]);
+    push(cpu, r[9]);
+    push(cpu, r[8]);
+    scan_entries(cpu, 8192, 16384, 12256, false, 0x0C051A38);
+    for (int reg = 8; reg <= 11; ++reg) r[reg] = pop(cpu);
+    r[0] = load<uint16_t>(r[15]);
+    r[2] = 0xFFFFFF0F;
+    r[0] = set_interrupt_mask(r[0]);
+    r[3] = get_sr(&cpu) & r[2];
+    r[15] += 8;
+    r[12] = pop(cpu);
+    r[13] = pop(cpu);
+    r[14] = pop(cpu);
+}
+
+// engine_pop_two_regs_tail: releases cpu_cache_invalidate_range's frame and returns from it.
+void pop_range_frame(Sh4Ctx& cpu) {
+    cpu.r[15] += 8;
+    cpu.r[12] = pop(cpu);
+    cpu.r[13] = pop(cpu);
+    cpu.r[14] = pop(cpu);
+}
+
 }  // namespace vs2::game::engine
 
+VS2_GAME_FUNCTION(0x0C0518BA, engine_irq_disable_store_sr, game::engine::invalidate_range_lines)
+VS2_GAME_FUNCTION(0x0C0519FA, engine_irq_call_guarded, game::engine::invalidate_range_lines_upper)
+VS2_GAME_FUNCTION(0x0C051A78, engine_pop_two_regs_tail, game::engine::pop_range_frame)
 VS2_GAME_FUNCTION(0x0C051F08, cpu_invalidate_operand_cache, game::engine::cpu_invalidate_operand_cache)
 VS2_GAME_FUNCTION(0x0C0225B4, sys_cache_invalidate_arrays, game::engine::sys_cache_invalidate_arrays)

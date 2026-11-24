@@ -89,6 +89,49 @@ void sys_peripheral_hotplug_poll() {
     }
 }
 
+namespace {
+constexpr uint32_t kPeripheralWords = 0x0C1AB698;    // four words cleared at start-up (..0C1AB6A4)
+constexpr uint32_t kVmuPortTasksStart = 0x0C03276C;
+constexpr uint32_t kVmuInitHandlerTable = 0x0C032DC6;
+constexpr uint32_t kUtilStoreWordIdx = 0x0C031786;
+constexpr uint32_t kHotplugPoll = 0x0C0228D8;        // sys_peripheral_hotplug_poll
+constexpr uint32_t kFrameHookTable = 0x0C129AF0;     // word: the table the poll is registered in
+}  // namespace
+
+// sys_peripheral_system_start(a, b, slotOperation, readyCallback): clears the peripheral state words, starts the
+// memory-card port tasks and the handler table, registers the hot-plug poll, calls `readyCallback` (if any) when
+// the handler table was set up, and enables hot-plug; interrupts are masked meanwhile. Returns the handler-table
+// result, which the original holds in r14 for its last calls.
+uint32_t sys_peripheral_system_start(uint32_t a, uint32_t b, uint32_t slotOperation, uint32_t readyCallback) {
+    Sh4Ctx& cpu = g_cpu;
+    const uint32_t savedMask = interrupt_mask();
+    GuestFrame frame(28);  // r14, pr, the saved mask, then the four arguments
+    store<uint32_t>(frame[24], cpu.r[14]);
+    store<uint32_t>(frame[20], cpu.pr);
+    store<uint32_t>(frame[12], a);
+    store<uint32_t>(frame[4], b);
+    store<uint32_t>(frame[8], slotOperation);
+    store<uint32_t>(frame[0], readyCallback);
+    store<uint32_t>(frame[16], savedMask);
+    set_interrupt_mask(15);
+    store<uint32_t>(kUseSlotOperation, load<uint32_t>(frame[8]));
+    for (uint32_t word = 0; word < 4; ++word) store<uint32_t>(kPeripheralWords + 4 * word, 0);
+    // The port tasks record the scratch registers and the return address of this call, so they are the original's.
+    cpu.r[1] = kPeripheralWords + 8;
+    cpu.r[3] = kPeripheralWords + 12;
+    cpu.r[2] = kVmuPortTasksStart;
+    call_game_returning_to(0x0C0227C8, kVmuPortTasksStart, load<uint32_t>(frame[4]));
+    const uint32_t result = call_game<uint32_t>(kVmuInitHandlerTable, load<uint32_t>(frame[12]),
+                                                load<uint32_t>(frame[4]), load<uint32_t>(frame[8]));
+    LentRegister held(14, result);
+    call_game(kUtilStoreWordIdx, load<uint32_t>(kFrameHookTable), kHotplugPoll);
+    if (result == 0 && load<uint32_t>(frame[0]) != 0) call_game(load<uint32_t>(frame[0]));
+    store<uint32_t>(kHotplugEnabled, 1);
+    set_interrupt_mask(load<uint32_t>(frame[16]));
+    return result;
+}
+
 }  // namespace vs2::game::engine
 
+VS2_GAME_FUNCTION(0x0C022788, sys_peripheral_system_start, game::engine::sys_peripheral_system_start)
 VS2_GAME_FUNCTION(0x0C0228D8, sys_peripheral_hotplug_poll, game::engine::sys_peripheral_hotplug_poll)

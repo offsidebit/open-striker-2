@@ -27,6 +27,9 @@ uint32_t jump_to_0c021d74(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { retu
 uint32_t jump_to_0c032bf0(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return forward(0x0C032BF0, a, b, c, d); }
 uint32_t jump_to_0c03d904(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return forward(0x0C03D904, a, b, c, d); }
 
+// pvr_set_reg_0x74_sign_thunk: a tail jump to pvr_set_reg_0x74_sign(value), which returns 0.
+uint32_t jump_to_pvr_set_reg_0x74_sign(uint32_t value) { return tail_call_game<uint32_t>(0x0C04F71C, value); }
+
 // Same, but the second argument is replaced by 0 before jumping.
 uint32_t jump_to_0c021dda_with_zero(uint32_t a, uint32_t, uint32_t c, uint32_t d) {
     return forward(0x0C021DDA, a, 0, c, d);
@@ -46,3 +49,4 @@ VS2_GAME_FUNCTION(0x0C020786, gd_fs_init_thunk, game::engine::jump_to_0c021d74)
 VS2_GAME_FUNCTION(0x0C0229FA, vmu_slot_hook_set_all_thunk, game::engine::jump_to_0c032bf0)
 VS2_GAME_FUNCTION(0x0C0313D4, maple_device_entry_check_thunk, game::engine::jump_to_0c03d904)
 VS2_GAME_FUNCTION(0x0C021538, gd_dev_call_20_arg2_zero_thunk, game::engine::jump_to_0c021dda_with_zero)
+VS2_GAME_FUNCTION(0x0C02BD70, pvr_set_reg_0x74_sign_thunk, game::engine::jump_to_pvr_set_reg_0x74_sign)

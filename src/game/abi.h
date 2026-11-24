@@ -184,6 +184,41 @@ R tail_call_game(uint32_t address, A... args) {
         return static_cast<R>(c->r[0]);
 }
 
+// A call (`jsr`) whose callee looks at its return address (c_setjmp stores pr in a jmp_buf, the port's idle hook
+// recognises its call sites): the callee sees `returnAddress`, the address after the original's `jsr` and its delay
+// slot. pr is restored afterwards like call_game does (a register-level rewrite that must leave pr at the return
+// address, as the original's jsr did, sets it itself).
+template <typename R = void, typename... A>
+R call_game_returning_to(uint32_t returnAddress, uint32_t address, A... args) {
+    Sh4Ctx* c = &g_cpu;
+    const uint32_t callerReturn = c->pr, context = c->r[14];
+    abi::set_arguments<A...>(c, std::index_sequence_for<A...>{}, args...);
+    c->pr = returnAddress;
+    rc_call(c, address, returnAddress);
+    c->pr = callerReturn;
+    c->r[14] = context;
+    if constexpr (std::is_void_v<R>)
+        return;
+    else if constexpr (abi::kFloatArg<R>)
+        return c->fr.f[0];
+    else
+        return static_cast<R>(c->r[0]);
+}
+
+// A jump (`jmp @rN`) to code that does not return to the jumper's caller with rts - an exception handler that ends
+// with rte, or the next stage of the boot. Control follows it as the recompiled code does (rc_jump); the rewrite
+// returns `ExitsThroughPc` afterwards, leaving pc where that code left it.
+inline void jump_game(uint32_t address) { rc_jump(&g_cpu, address); }
+
+// `jsr` exactly as the original executes it, for register-level rewrites of hand-written code (boot shims, the
+// exception entry): pr = `returnAddress` (the address after the jsr and its delay slot), the callee runs on the
+// registers as they are, and nothing is restored afterwards - pr keeps the return address, and r14 or any other
+// register is what the callee left.
+inline void jump_to_subroutine(uint32_t address, uint32_t returnAddress) {
+    g_cpu.pr = returnAddress;
+    rc_call(&g_cpu, address, returnAddress);
+}
+
 // Space on the game's stack, released when it goes out of scope. Used for
 // locals whose address is handed to game functions, and to call game
 // functions at the same stack depth as the original did: some read stack
@@ -305,9 +340,17 @@ private:
 // the C calling convention: they take operands in, and return results through,
 // registers of their own choosing. Their rewrites take the whole register file
 // (`void fn(Sh4Ctx& cpu)`) and name the registers they use locally.
+// The return type of a register-level rewrite whose original leaves through pc rather than returning to pr: it ends
+// with an exception return (rte: pc = spc) or jumps on to code that does (jump_game). The rewrite sets pc itself (or
+// the code it jumped to did) and call_native leaves it alone. The checker compares every register, pc included.
+struct ExitsThroughPc {};
+
 template <auto Fn>
 void call_native(Sh4Ctx* c) {
-    if constexpr (std::is_invocable_v<decltype(Fn), Sh4Ctx&>)
+    if constexpr (std::is_same_v<decltype(Fn), ExitsThroughPc (*)(Sh4Ctx&)>) {
+        Fn(*c);
+        return;
+    } else if constexpr (std::is_invocable_v<decltype(Fn), Sh4Ctx&>)
         Fn(*c);
     else
         abi::invoke(Fn, c, std::make_index_sequence<abi::arity(Fn)>{});
@@ -328,6 +371,7 @@ struct NeverReturns {
 };
 
 constexpr ResultRegister result_register(NeverReturns (*)(Sh4Ctx&)) { return ResultRegister::Never; }
+constexpr ResultRegister result_register(ExitsThroughPc (*)(Sh4Ctx&)) { return ResultRegister::AllRegisters; }
 
 template <typename R, typename... A>
 constexpr ResultRegister result_register(R (*)(A...)) {
