@@ -558,3 +558,32 @@
 0c0eb1a0 hud_draw_numbered_panel  # 239 lines; draws a numbered panel with sprite layers and a value row, called from 0c0eb57e
 0c0c2de8 match_asset_wait_fade_step  # 74 lines; asset wait mode get and set and screen fade start, then sprite flag clear thunk
 0c0c2e60 match_asset_wait_screen_step  # 54 lines; asset wait mode get and set and screen fade start, with the sprite flag clear thunk
+0c0c2ed8 match_asset_wait_release_all  # 112 lines; asset wait mode, screen fade start, sound cue 12, releases all asset groups and resets banners
+0c098220 match_scene_player_step_frame  # 31 lines; Calls player_step_frame after loading the scene pointers at 0C134604 and 0C2E4C00 (17 instructions)
+0c098298 match_scene_begin_events  # 490 lines; Begins match scene events (412 instructions) with asset_slot_update, hud_reset_gauge_layers, match_begin_event
+0c0ab0b0 match_slot_table_fill  # 181 lines; fills a slot table row at r13 from the constants 0C2DBD1C and 0C2E6750 via mem_copy_words_then_low_bytes, chec
+0c078378 player_reset_motion_turn_small  # 51 lines; Resets player motion and turn state (player_reset_motion, player_reset_turn_state) with constants 1.8, 10 and 
+0c09824a match_scene_byte_read_return  # 57 lines; Reads the byte at offset 10 of r4 and the pointer at offset 12 of r14, returns the value in r0 (34 instruction
+0c0ab200 hud_draw_slot_counter_rows  # 161 lines; draws the slot counter rows: sprite_layer_alloc, sub_0c0ab696 and sub_0c0ab96a, then hud_draw_number_row with 
+0c0ab696 hud_slot_sprite_rebuild  # 121 lines; frees the sprite rect (sprite_layer_free_in_rect) and allocates a sprite layer for the slot from the table at 
+0c0ab866 hud_slot_sprite_index_helper  # 22 lines; small helper: adjusts a sprite index by 128 and calls sub_0c0ab87c or sub_0c0ab696
+0c0ab96a hud_sprite_alloc_from_table  # 31 lines; allocates a sprite layer (sprite_layer_alloc) using the 0C19304C table indexed by the slot byte
+0c0986e4 match_scene_load_track_panels  # 50 lines; Loads the scene track and panels (38 instructions): asset_wait_mode_get and set, gfx_set_slot_position, hud_pl
+0c098744 match_scene_compare_word_1f88  # 31 lines; Compares a 32-bit field with the global at 0C2E1F88 and the value 30000, then stores 1866 into the 16-bit fiel
+0c098768 match_scene_close_banners  # 80 lines; Resets banners (hud_reset_banners) and closes the side session (match_close_side_session), 60 instructions
+0c0ab364 match_slot_draw_step  # 40 lines; runs sub_0c0ab548, sub_0c0ab798, sub_0c0ab8c2 and sub_0c0ab696 for the slot in r4, playing sound 284 when a ch
+0c0ab548 match_slot_marker_draw  # 198 lines; draws a slot marker: sub_0c0ab696 and sub_0c0ab87c, plays sound 2 (snd_play_se_command_2); called by match_slo
+0c0ab798 hud_slot_sprite_update  # 129 lines; updates a slot's sprite through sub_0c0ab87c and sub_0c0ab696, using the constant 0C192EC8; called by match_sl
+0c0ab3a4 hud_draw_time_counter  # 57 lines; frees the sprite rect (sprite_layer_free_in_rect), splits a time value into minutes and seconds (math_div_int,
+0c0ab404 match_slot_copy_dispatch  # 67 lines; picks one of sub_0c0ab94c, sub_0c0ab8f2, sub_0c0ab93e or sub_0c0ab8c2 by a flag byte, then copies words with m
+0c0ab94c match_slot_copy_by_index  # 26 lines; copies words with mem_copy_words_then_low_bytes from the table at 0C135350 indexed by the byte in r5 (+120 of 
+0c0ab8c2 hud_slot_sprite_draw_by_flags  # 114 lines; frees and allocates the slot's sprite layers (sprite_layer_free_in_rect, sprite_layer_alloc) chosen by the slo
+0c098834 match_scene_init_state_sync  # 63 lines; Initialises the state block (match_init_state_block), sets the phase (match_set_phase) and runs vmu_card_sync_
+0c0a5f54 match_lineup_dispatch_step  # 44 lines; Dispatches the line-up step (26 instructions): hud_panel_slots_hook_noop, match_dispatch_state and sub_0c0a4fe
+0c0c771c match_step_jump_field20_near_sprite_alloc  # 18 lines; dispatches on the u16 step at match block +20 through a handler table
+0c0c772a match_sprite_alloc_and_state  # 132 lines; allocates a sprite layer, plays sound command 2 and sets player state
+0c0c786e match_crowd_pose_setup  # 378 lines; match frame step: frees a sprite layer, sets goal crowd reaction, animation and pose record init, player parts
+0c09404c match_event_send_with_timer_500  # 49 lines; Sends a match event after setting a timer value of 500 (26 instructions), through sub_0c094942
+0c094942 match_event_message_init  # 28 lines; Initialises the message fields at offsets 4 to 28 and calls match_send_event_message (16 instructions)
+0c0c7bb4 match_camera_hud_match_info  # 131 lines; reads the view matrix and focal values, plays sound command 2 and draws the match info and team score HUD
+0c0b660a player_lane_entry_request  # 54 lines; lane entry request: player_init_lane_entries_alias, player_request_action_with_bit and player_set_pending_acti
