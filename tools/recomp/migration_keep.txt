@@ -614,3 +614,16 @@
 0c0844fa hud_store_record_words_8_4  # 121 lines; Stores words at offsets 4 and 8 of the record in r4 from the record fields at offsets 1, 2, 4 and 10; referenc
 0c0fc8d4 stadium_draw_models_26445_26446  # 181 lines; draws the stadium model pair 26445 and 26446 via model_draw_index_saved_mtx
 0c0fcd30 stadium_draw_unit_by_div_mod  # 66 lines; draws a stadium unit chosen by division and modulo of its index (model_draw_index_unit)
+0c0471a0 sub_0c0471a0  # 16 lines; 
+0c045c60 util_skip_2_bytes  # 13 lines; advances r4 by two bytes and returns (one instruction plus delay slot)
+0c045c94 util_read_u16_skip_fdiv  # 18 lines; reads a halfword at +2 and performs an fdiv (6 instructions)
+0c046da0 gfx_model_emit_dispatch  # 260 lines; model emitter (199 instructions) dispatching on 0C046F78/0C046F84 function pointers, one sub-call
+0c047060 gfx_model_emit_leaf_31  # 44 lines; model emitter leaf (31 instructions), one sub-call
+0c0470c0 gfx_model_emit_leaf_33  # 46 lines; model emitter leaf (33 instructions), one sub-call
+0c047120 gfx_model_emit_leaf_33_stride12  # 46 lines; model emitter leaf (33 instructions), sibling of 0c0470c0
+0c0a7780 scene_phase_9_step_dispatch  # 22 lines; game phase 9 dispatcher: increments the scene timer at +24 and jumps through table 0C1351D0 by the phase step 
+0c0a77d8 scene_asset_slot_refresh_step  # 32 lines; scene step that refreshes asset slots (asset_slot_update) for the 0C349F1E/0C349F1F slot bytes and 0C2DB4B4, t
+0c0a7804 scene_phase_9_poll_done  # 24 lines; phase 9 step: calls the unnamed routine at 0C112670 and advances the step at +6 to 2 when it returns 1
+0c112670 save_menu_screen_step  # 251 lines; steps the save menu screen and plays sound commands 2 and 3
+0c0a781c scene_release_assets_load_lang  # 44 lines; scene step: match_set_phase, snd_cue_cmd_12, releases asset groups (asset_group_release_all, asset_group_relea
+0c0b6814 player_request_ball_step  # 186 lines; ball request step: player_collect_team_neighbours, player_request_action_with_bit, player_set_pending_action, 
