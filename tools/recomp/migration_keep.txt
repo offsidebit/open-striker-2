@@ -587,3 +587,30 @@
 0c094942 match_event_message_init  # 28 lines; Initialises the message fields at offsets 4 to 28 and calls match_send_event_message (16 instructions)
 0c0c7bb4 match_camera_hud_match_info  # 131 lines; reads the view matrix and focal values, plays sound command 2 and draws the match info and team score HUD
 0c0b660a player_lane_entry_request  # 54 lines; lane entry request: player_init_lane_entries_alias, player_request_action_with_bit and player_set_pending_acti
+0c0a6300 match_scene_side_button_check  # 75 lines; Checks the side buttons (match_check_side_buttons) and calls match_step_dispatch_hook_noop (53 instructions)
+0c0a6382 match_scene_slots_fade_vmu  # 67 lines; Updates scene slots and the screen fade (48 instructions): asset_slot_update, gfx_set_slot_position, screen_fa
+0c0a6428 match_start_sequence_dispatch  # 45 lines; match start step: recovers the save block, clears the end request 0C25B770, plays sound 456 on channel 11, run
+0c0a6476 match_frame30_checkpoint_step  # 112 lines; match frame step run on frame counters 30 and 1: at 30 draws the corner table and sets up slot records, at 1 s
+0c0a6374 match_scene_dispatch_then_reset  # 17 lines; Calls match_dispatch_state, then tail-jumps to match_attract_interrupt_reset (0C0A4FE4) (5 instructions)
+0c0474a0 gfx_model_leaf_24_prefetch  # 37 lines; model leaf (24 instructions) with one sub-call
+0c047166 gfx_model_emit_store_word  # 30 lines; stores one word into a model record (13 instructions), called from several emitter entries
+0c0474e0 gfx_model_leaf_26  # 39 lines; model leaf (26 instructions) with one sub-call
+0c047520 gfx_model_leaf_26_stride4  # 39 lines; model leaf (26 instructions) with one sub-call, sibling of 0c0474e0
+0c098984 scene_bracket_dispatch_table_jump  # 18 lines; Looks up a pointer in the table at 0C134680 by the 16-bit index at offset 14 and jumps through it (6 instructi
+0c098992 scene_bracket_counter_bump  # 16 lines; Increments the 16-bit counter at offset 14 of the record (4 instructions)
+0c09899c scene_bracket_reset_vars  # 26 lines; Calls match_reset_vars and sub_0c0837b8 and increments the counter at offset 14 (14 instructions)
+0c0837b8 hud_advance_pair_index  # 26 lines; Advances an index by 2 in r5 and clears r6; returns when the loop condition fails; referenced from gfx_04
+0c0989be scene_bracket_select_slot_jump  # 30 lines; Reads the slot pointer at 0C2DAFA0 and byte at offset 0, then jumps through r1 with argument 4 (15 instruction
+0c0996d6 scene_match_intro_dispatch_table  # 18 lines; Loads the 16-bit index at offset 14 and jumps through the table at 0C1346CC (6 instructions)
+0c0996e4 scene_match_intro_counter_bump  # 26 lines; Increments the 16-bit counter at offset 14 of the record (4 instructions)
+0c0996ee scene_match_intro_release_tail  # 74 lines; Releases the match intro (59 instructions): asset_slot_update, match_select_slot, snd_channel_load_sound, snd_
+0c07fb0c team_select_clear_flag_4  # 14 lines; Stores zero to the byte at offset 4 of the record in r4; called from gfx_05 handlers
+0c0834ce hud_group_simulate_step  # 127 lines; Calls group_simulate_match on the record and reads and writes bytes at offset 10 of the record in r13
+0c083da0 hud_rank_entries_descending  # 279 lines; Ranks entries in descending order through rank_words_descending (231 instructions); referenced from gfx_05
+0c09977a scene_match_setup_release  # 28 lines; Calls asset_group_release_all and sub_0c081de8 (hud_match_setup_screen) after storing a 16-bit field at offset
+0c081de8 hud_match_setup_screen  # 2003 lines; Large match setup screen routine (1730 instructions): releases assets, resets match variables and sides, place
+0c083fc2 hud_draw_sprite_grid_div  # 258 lines; Draws a sprite grid (196 instructions) using math_div_int, math_mod_int and hud_draw_sprite_alpha
+0c0997f8 scene_match_setup_cue  # 68 lines; Cues sound command snd_cue_cmd_12 and calls match_select_slot, player_read_state_bytes and sub_0c0844fa (44 in
+0c0844fa hud_store_record_words_8_4  # 121 lines; Stores words at offsets 4 and 8 of the record in r4 from the record fields at offsets 1, 2, 4 and 10; referenc
+0c0fc8d4 stadium_draw_models_26445_26446  # 181 lines; draws the stadium model pair 26445 and 26446 via model_draw_index_saved_mtx
+0c0fcd30 stadium_draw_unit_by_div_mod  # 66 lines; draws a stadium unit chosen by division and modulo of its index (model_draw_index_unit)

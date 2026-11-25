@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build the binary the rewrite checker runs: build-check/vs2, from an UNPRUNED, unmarked copy of the generated
 # SH-4 code (gen-check/recomp). The checker replays the original body of every rewritten function, and those
-# bodies call functions that tools/recomp --prune removes from the normal build (build/vs2, used by the gate).
+# bodies may call functions that tools/recomp --prune removes from the normal build (build/vs2, used by the gate;
+# the normal build is currently generated without --prune, see docs/11-next-steps.md section 3).
 #   tools/check_build.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
