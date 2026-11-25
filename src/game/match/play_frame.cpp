@@ -10,9 +10,13 @@
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
+#include <string>
+#include <cstdlib>
+#include <cstdio>
 
 #include "abi.h"
 #include "cheats.h"
+#include "dc.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match_record.h"
@@ -160,6 +164,26 @@ void play_phase_frame_step(ContextPointer context) {
     constexpr uint32_t kCueDefault = 0, kCueMatched = 1, kCueBehind = 2, kCueOwnGoal = 3, kCueSignal = 4;
 
     const auto ring = [&] { return load<uint32_t>(context.address + kRingRecord); };
+
+    {   // VS2_BALL_JUMP=1: report a ball that moves implausibly far in one frame (a development aid; read-only)
+        static const bool watch = getenv("VS2_BALL_JUMP") != nullptr;
+        if (watch) {
+            static float lastX, lastZ;
+            static bool have = false;
+            const uint32_t entry = load<uint32_t>(ring() + kRingCurrent);
+            const float x = load<float>(entry + 8), z = load<float>(entry + 16);
+            const uint32_t st = load<uint32_t>(context.address + 0x34);
+            if (have && std::fabs(x - lastX) + std::fabs(z - lastZ) > 4.0f) {
+                if (FILE* f = std::fopen((std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share/vs2-native/ball_jumps.txt").c_str(), "a")) {
+                    std::fprintf(f, "frame %llu ball (%.2f, %.2f) -> (%.2f, %.2f) phase %d event_frames %d clock %d request %d pr %08x\n",
+                                 (unsigned long long)g_frames, lastX, lastZ, x, z, (int)load<int16_t>(st + 4), load<int32_t>(st + 40),
+                                 load<int32_t>(st + 48), load<int32_t>(st + 84), g_cpu.pr);
+                    std::fclose(f);
+                }
+            }
+            lastX = x; lastZ = z; have = true;
+        }
+    }
     const auto mode_record = [&] { return load<uint32_t>(context.address + kModeRecord); };
     const auto match_state = [&] { return load<uint32_t>(context.address + kMatchStateRecord); };
     const auto match_record = [&] { return load<uint32_t>(context.address + kMatchRecordField); };
