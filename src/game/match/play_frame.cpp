@@ -169,6 +169,7 @@ void play_phase_frame_step(ContextPointer context) {
         static const bool watch = getenv("VS2_BALL_JUMP") != nullptr;
         if (watch) {
             static float lastX, lastZ;
+            static uint32_t lastEntry = 0;
             static bool have = false;
             const uint32_t entry = load<uint32_t>(ring() + kRingCurrent);
             const float x = load<float>(entry + 8), z = load<float>(entry + 16);
@@ -178,9 +179,17 @@ void play_phase_frame_step(ContextPointer context) {
                     std::fprintf(f, "frame %llu ball (%.2f, %.2f) -> (%.2f, %.2f) phase %d event_frames %d clock %d request %d pr %08x\n",
                                  (unsigned long long)g_frames, lastX, lastZ, x, z, (int)load<int16_t>(st + 4), load<int32_t>(st + 40),
                                  load<int32_t>(st + 48), load<int32_t>(st + 84), g_cpu.pr);
+                    const uint32_t previous = load<uint32_t>(ring() + kRingCurrent + 4);
+                    std::fprintf(f, "  entry %08x (last frame %08x) previous-pointer %08x\n", entry, lastEntry, previous);
+                    for (const uint32_t e : {lastEntry, entry, previous}) {
+                        std::fprintf(f, "  @%08x:", e);
+                        for (uint32_t o = 0; o < 48; o += 4) std::fprintf(f, " %.2f", load<float>(e + o));
+                        std::fprintf(f, "\n");
+                    }
                     std::fclose(f);
                 }
             }
+            lastEntry = entry;
             lastX = x; lastZ = z; have = true;
         }
     }
