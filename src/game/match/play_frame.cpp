@@ -188,6 +188,22 @@ void play_phase_frame_step(ContextPointer context) {
                     }
                     std::fclose(f);
                 }
+                // A set piece (corner, goal kick, throw-in, kick-off) starts with event_frames 0; a jump that comes
+                // with a running count is a teleport: keep the RAM of that frame (at most three).
+                static int dumped = 0;
+                if (load<int32_t>(st + 40) != 0 && dumped < 3) {
+                    ++dumped;
+                    const std::string name = std::string(getenv("HOME") ? getenv("HOME") : ".") +
+                                             "/.local/share/vs2-native/ball_jump_" + std::to_string((unsigned long long)g_frames) + ".ram";
+                    if (FILE* r = std::fopen(name.c_str(), "wb")) {
+                        std::fwrite(g_ram, 1, kRamSize, r);
+                        std::fclose(r);
+                    }
+                    if (FILE* f = std::fopen((std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share/vs2-native/ball_jumps.txt").c_str(), "a")) {
+                        std::fprintf(f, "  TELEPORT: RAM kept in %s\n", name.c_str());
+                        std::fclose(f);
+                    }
+                }
             }
             lastEntry = entry;
             lastX = x; lastZ = z; have = true;
