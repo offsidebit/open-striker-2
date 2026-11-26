@@ -39,6 +39,8 @@ bool load(void* (*getProc)(const char*)) {
 using namespace vs2gl;
 
 namespace vs2 {
+
+static bool g_nativeRes = false;   // --native-res: render at the window's resolution
 bool boot_from_disc(const std::string& discPath, uint32_t* entry);
 uint64_t interp_run(uint64_t maxInstr);
 extern std::string g_vmuPath;
@@ -100,6 +102,17 @@ void frontend_vblank() {
     // frontend_vblank runs after the frame's vblank interrupt has counted it, so the
     // frame about to be produced is g_frames + 1.
     render::g_drawEnabled = !drawOnlyShots || g_shotFrames.count(g_frames + 1) != 0;
+    // Fullscreen on a large display used to render at the small game resolution
+    // and stretch it over the screen; match the window instead so every pixel is
+    // a rendered pixel (the projection keeps its aspect, so the view is the same).
+    if (g_nativeRes || (SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN_DESKTOP)) {
+        int ww, wh;
+        SDL_GL_GetDrawableSize(g_win, &ww, &wh);
+        const float aspect = g_widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
+        const int h = std::min(wh, 4096);
+        const int w = std::min((int)(h * aspect + 0.5f), 4096);
+        render::render_resize(w, h);
+    }
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
         if (ev.type == SDL_QUIT)
@@ -203,6 +216,8 @@ static void usage(const char* a0) {
                  "  --widescreen      16:9 with a wider horizontal field of view (2D screens stay 4:3)\n"
                  "  --msaa N          anti-aliasing samples (default 4, 1 = off)\n"
                  "  --no-aniso        disable mipmaps/anisotropic texture filtering\n"
+
+                 "  --native-res      always render at the window's resolution (sharper)\n"
                  "  --original        render like the Dreamcast (640x480, no AA, no aniso)\n"
                  "  --dump-textures   write every texture to <data>/textures/dump/<hash>.png\n"
                  "  --card-ui         show the original memory-card screens\n"
@@ -232,6 +247,8 @@ int main(int argc, char** argv) {
             g_msaa = atoi(argv[++i]);
         else if (a == "--no-aniso")
             g_aniso = false;
+        else if (a == "--native-res")
+            g_nativeRes = true;
         else if (a == "--original") {
             g_msaa = 1;
             g_aniso = false;

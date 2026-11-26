@@ -78,7 +78,7 @@ add_executable(vs2_headless src/devtools/main_headless.cpp)
 target_link_libraries(vs2_headless PRIVATE vs2hw_interp)
 
 add_executable(vs2_interp ${PLATFORM_SOURCES})
-target_include_directories(vs2_interp PRIVATE src/platform src/render ${SDL2_INCLUDE_DIRS})
+target_include_directories(vs2_interp PRIVATE src/platform src/render src/game src/hw src/cpu ${SDL2_INCLUDE_DIRS})
 target_link_libraries(vs2_interp PRIVATE vs2hw_interp ${SDL2_LIBRARIES} GL z)
 
 # Asset inspection tool (validates the extraction and the asset database).

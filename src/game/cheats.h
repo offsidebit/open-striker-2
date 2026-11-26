@@ -8,9 +8,11 @@
 namespace vs2::game {
 
 // Goals still to be added to the first side (the player) of the running match. F9 adds 4.
-extern std::atomic<int> g_cheatGoalsPending;
+// Inline: the frontend (which also builds without the game sources, vs2_interp) sets
+// them, so the definition has to exist in every build that includes this header.
+inline std::atomic<int> g_cheatGoalsPending{0};
 
 // Frames to take off the match clock (the time left). F10 takes 10 seconds (600 frames).
-extern std::atomic<int> g_cheatClockPending;
+inline std::atomic<int> g_cheatClockPending{0};
 
 }  // namespace vs2::game

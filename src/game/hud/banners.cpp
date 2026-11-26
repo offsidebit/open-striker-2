@@ -17,11 +17,6 @@
 #include "match/match_record.h"
 #include "gfx/sprite_layout.h"
 
-namespace vs2::game {
-std::atomic<int> g_cheatGoalsPending{0};
-std::atomic<int> g_cheatClockPending{0};
-}  // namespace vs2::game
-
 namespace vs2::game::hud {
 namespace {
 

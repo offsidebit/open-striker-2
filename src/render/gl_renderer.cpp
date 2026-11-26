@@ -17,6 +17,7 @@ extern int g_logLevel;   // 0 quiet, 1 info
 // Enhancements over the original hardware (configurable from the frontend).
 int g_msaa = 4;            // multisample anti-aliasing (the PVR2 had none)
 bool g_aniso = true;       // mipmaps + anisotropic filtering on filtered textures
+
 int g_renderW = 640 * 2, g_renderH = 480 * 2;   // overridden by --scale
 }  // namespace vs2
 
@@ -29,6 +30,7 @@ bool g_drawEnabled = true;   // VS2_DRAW_ONLY_SHOTS: see renderer.h
 static GLuint g_prog = 0, g_vao = 0, g_vbo = 0, g_fbo = 0, g_fbTex = 0, g_fbDepth = 0;
 // Multisampled render target (when g_msaa > 1), resolved into g_fbo.
 static GLuint g_msFbo = 0, g_msColor = 0, g_msDepth = 0;
+static int g_msSamples = 1;   // kept so render_resize can re-specify the MSAA storage
 static GLuint draw_fbo() { return g_msFbo ? g_msFbo : g_fbo; }
 static GLint u_xoff, u_2dfix;
 static GLint u_fogTab, u_fogMode, u_fogDensity, u_fogColRam, u_fogColVert;
@@ -174,6 +176,7 @@ void init() {
         GLint maxS = 0;
         glGetIntegerv(GL_MAX_SAMPLES, &maxS);
         const int samples = std::min(g_msaa, (int)maxS);
+        g_msSamples = samples;
         glGenFramebuffers(1, &g_msFbo);
         glBindFramebuffer(GL_FRAMEBUFFER, g_msFbo);
         glGenRenderbuffers(1, &g_msColor);
@@ -196,6 +199,26 @@ void init() {
 }
 
 GLuint framebuffer() { return g_fbo; }
+
+// Re-specifies the storage of the existing targets: used when the window grows
+// (fullscreen on a large display), so the game is not rendered small and then
+// stretched over the whole screen.
+void render_resize(int w, int h) {
+    if (w < 64 || h < 64 || (w == g_renderW && h == g_renderH)) return;
+    g_renderW = w;
+    g_renderH = h;
+    glBindTexture(GL_TEXTURE_2D, g_fbTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glBindRenderbuffer(GL_RENDERBUFFER, g_fbDepth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
+    if (g_msFbo) {
+        glBindRenderbuffer(GL_RENDERBUFFER, g_msColor);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, g_msSamples, GL_RGBA8, w, h);
+        glBindRenderbuffer(GL_RENDERBUFFER, g_msDepth);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, g_msSamples, GL_DEPTH24_STENCIL8, w, h);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
 
 static GLenum gl_compare(Compare c) {
     static const GLenum kCompare[8] = {GL_NEVER,   GL_LESS,     GL_EQUAL,  GL_LEQUAL,

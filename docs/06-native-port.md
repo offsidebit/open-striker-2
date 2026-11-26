@@ -184,6 +184,8 @@ sampling profile.
   (`0c0f9336`, same `|x| <= 320` form) is widened too, so the stands reach
   the screen edges.
 * mipmaps + 16× anisotropic filtering on filtered textures
+* fullscreen renders at the display's own resolution instead of stretching the
+  640x480-derived target over it (`--native-res` does the same for a window)
 * correct per-pixel translucency order (the PVR's auto-sort) and stencil shadows
 * texture packs: `--dump-textures` writes every texture as `<hash>.png`;
   PNGs of any resolution in `~/.local/share/vs2-native/textures/` replace them
