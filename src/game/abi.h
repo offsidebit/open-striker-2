@@ -397,6 +397,19 @@ void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, c
 // through run_rewrite. It reads false until then, which takes the full path - always correct.
 extern bool g_rewritesRunDirectly;
 
+// VS2_BALL_JUMP: which rewrites changed the watched guest bytes this frame (see rewrite_check.cpp).
+struct BallWatch {
+    static constexpr uint32_t kMaxSize = 256, kMaxNotes = 64;
+    uint32_t base = 0, size = 0;
+    struct Note { const char* name; uint32_t offset, pr; };
+    Note notes[kMaxNotes];
+    uint32_t count = 0, dropped = 0;
+    void note(const char* name, uint32_t offset, uint32_t pr) {
+        if (count < kMaxNotes) notes[count++] = {name, offset, pr}; else ++dropped;
+    }
+};
+extern BallWatch g_ballWatch;
+
 // The body of every bound function: the interrupt safe point the original starts with, then the rewrite.
 template <auto native>
 inline void dispatch_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, const char* name) {

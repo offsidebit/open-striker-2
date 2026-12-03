@@ -170,6 +170,8 @@ void play_phase_frame_step(ContextPointer context) {
         if (watch) {
             static float lastX, lastZ;
             static uint32_t lastEntry = 0;
+            static BallWatch prevNotes;
+            constexpr uint32_t kSampleArray = 0x98, kSampleWatchBytes = 0xA8;   // ring + 0x98: samples 0..5 (28 bytes each)
             static bool have = false;
             const uint32_t entry = load<uint32_t>(ring() + kRingCurrent);
             const float x = load<float>(entry + 8), z = load<float>(entry + 16);
@@ -184,6 +186,13 @@ void play_phase_frame_step(ContextPointer context) {
                     for (const uint32_t e : {lastEntry, entry, previous}) {
                         std::fprintf(f, "  @%08x:", e);
                         for (uint32_t o = 0; o < 48; o += 4) std::fprintf(f, " %.2f", load<float>(e + o));
+                        std::fprintf(f, "\n");
+                    }
+                    for (const auto* notes : {&prevNotes, &g_ballWatch}) {
+                        std::fprintf(f, "  %s frame, rewrites that changed the samples (%u, %u more):",
+                                     notes == &prevNotes ? "previous" : "this", notes->count, notes->dropped);
+                        for (uint32_t i = 0; i < notes->count; ++i)
+                            std::fprintf(f, " %s+%u(pr %08x)", notes->notes[i].name, notes->notes[i].offset, notes->notes[i].pr);
                         std::fprintf(f, "\n");
                     }
                     std::fclose(f);
@@ -206,6 +215,11 @@ void play_phase_frame_step(ContextPointer context) {
                 }
             }
             lastEntry = entry;
+            // Watch the first samples (the ones set pieces and the held ball use) for the next frame's notes.
+            prevNotes = g_ballWatch;
+            g_ballWatch.count = g_ballWatch.dropped = 0;
+            g_ballWatch.base = ring() + kSampleArray;
+            g_ballWatch.size = kSampleWatchBytes;
             lastX = x; lastZ = z; have = true;
         }
     }

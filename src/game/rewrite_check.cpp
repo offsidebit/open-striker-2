@@ -82,7 +82,12 @@ struct DisabledRewrites {
 const DisabledRewrites g_disabled;
 }  // namespace
 
-bool g_rewritesRunDirectly = g_mode == CheckMode::Off && !g_disabled.all && g_disabled.names.empty();
+bool g_rewritesRunDirectly = g_mode == CheckMode::Off && !g_disabled.all && g_disabled.names.empty() &&
+                             std::getenv("VS2_BALL_JUMP") == nullptr;
+
+// VS2_BALL_JUMP (a development aid): play_frame points g_ballWatch at the ball's sample array; every rewrite that
+// changes it is noted, and play_frame prints the notes of the frame in which the ball jumps.
+BallWatch g_ballWatch;
 
 namespace {
 
@@ -248,8 +253,26 @@ void print_summary() {
 
 }  // namespace
 
+static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, const char* name,
+                                ResultRegister result);
+
 void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, const char* name,
                  ResultRegister result) {
+    if (g_ballWatch.size == 0) return run_rewrite_checked(c, address, original, rewrite, name, result);
+    uint8_t before[BallWatch::kMaxSize];
+    const uint32_t base = g_ballWatch.base, size = g_ballWatch.size;
+    for (uint32_t i = 0; i < size; ++i) before[i] = load<uint8_t>(base + i);
+    run_rewrite_checked(c, address, original, rewrite, name, result);
+    if (g_ballWatch.base != base) return;
+    for (uint32_t i = 0; i < size; ++i)
+        if (load<uint8_t>(base + i) != before[i]) {
+            g_ballWatch.note(name, i & ~3u, c->pr);
+            break;
+        }
+}
+
+static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, const char* name,
+                                ResultRegister result) {
     // Every recompiled function starts with a safe point where a pending
     // interrupt is taken; keep it so the rewrite takes interrupts at the
     // same moment the original did.
