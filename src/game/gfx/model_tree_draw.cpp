@@ -207,8 +207,49 @@ void model_draw_index_saved(Sh4Ctx& cpu) {
     }
 }
 
+// The entries' epilogue (0C045AF4; private protocol): where the walk returns when an original entry set pr to it
+// (draw_tree above runs the same steps inline, so only the entries' originals reach it - VS2_DISABLE_REWRITES, the
+// checker). GBR is still the drawing state block: the list pointers go back into the lists' words (top bits kept),
+// then GBR, pr, r8..r14 and fr12..fr15 are popped from the entry's frame and the model scale is reset to 1.
+// Scratch registers and T end as the original leaves them.
+void model_draw_epilogue(Sh4Ctx& cpu) {
+    vector_unit::require_single_moves("model tree epilogue entered with FPSCR.SZ=1");
+    const uint32_t lists = load<uint32_t>(kListAddresses);
+    const uint32_t state0 = load<uint32_t>(cpu.gbr + kStateList0);
+    const uint32_t state4 = load<uint32_t>(cpu.gbr + kStateList4);
+    const uint32_t state2 = load<uint32_t>(cpu.gbr + kStateList2);
+    const uint32_t word0 = load<uint32_t>(lists + kList0);
+    const uint32_t word2 = load<uint32_t>(lists + kList2);
+    const uint32_t word4 = load<uint32_t>(lists + kList4);
+    uint32_t sp = cpu.r[15];
+    cpu.gbr = load<uint32_t>(sp);
+    sp += 4;
+    constexpr uint32_t kKeep = ~kOffsetMask;
+    cpu.r[3] = state0 & kOffsetMask;
+    cpu.r[0] = state2 & kOffsetMask;
+    const uint32_t list4_offset = state4 & kOffsetMask;
+    cpu.r[4] = (word0 & kKeep) | cpu.r[3];
+    cpu.r[5] = (word2 & kKeep) | cpu.r[0];
+    cpu.r[6] = (word4 & kKeep) | list4_offset;
+    store<uint32_t>(lists + kList0, cpu.r[4]);
+    store<uint32_t>(lists + kList2, cpu.r[5]);
+    store<uint32_t>(lists + kList4, cpu.r[6]);
+    cpu.r[1] = kModelScale;
+    cpu.r[2] = kKeep;
+    cpu.r[7] = kOffsetMask;
+    cpu.pr = load<uint32_t>(sp);
+    sp += 4;
+    cpu.r[0] = 0x3F800000;   // 127 << 24, shifted right once (shlr: T = the bit shifted out, 0)
+    cpu.t = 0;
+    store<uint32_t>(kModelScale, cpu.r[0]);
+    for (uint32_t i = 0; i < 7; ++i, sp += 4) cpu.r[8 + i] = load<uint32_t>(sp);
+    for (uint32_t i = 0; i < 4; ++i, sp += 4) cpu.fr.u[12 + i] = load<uint32_t>(sp);
+    cpu.r[15] = sp;
+}
+
 }  // namespace vs2::game::gfx
 
 VS2_GAME_FUNCTION(0x0C0459E0, model_draw_index_unit_tail, game::gfx::model_draw_index_unit_tail)
 VS2_GAME_FUNCTION(0x0C0459A0, model_draw_index_block, game::gfx::model_draw_index_block)
 VS2_GAME_FUNCTION(0x0C045A34, model_draw_index_saved, game::gfx::model_draw_index_saved)
+VS2_GAME_FUNCTION(0x0C045AF4, sub_0c045af4, game::gfx::model_draw_epilogue)

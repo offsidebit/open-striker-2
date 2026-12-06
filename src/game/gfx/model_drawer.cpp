@@ -16,9 +16,9 @@
 // The original is one hand-written assembly routine whose locals live in registers across its sub-routines
 // (0C037B00, 0C038500, 0C037E60, 0C038300 and the helpers 0C0380E0..0C038460). Here those locals are the members of
 // ModelDrawer and the sub-routines are its methods; only the two entries are bound. The sub-routines stay
-// generated code that only the original entries call. The sub-drawers for ids -2 and -3 (0C0406E0, 0C03FB80) use
-// the same private register protocol, so the drawer's state is put into the CPU registers before calling them and
-// read back afterwards (hand_over_to_sub_drawer).
+// generated code that only the original entries call. The sub-drawers for ids -2 and -3 (0C0406E0, 0C03FB80,
+// register-level rewrites in model_sub_drawers.cpp) use the same private register protocol, so the drawer's state
+// is put into the CPU registers before calling them natively and read back afterwards (hand_over_to_sub_drawer).
 //
 // Data formats (offsets in bytes):
 //   parameter block: +0 h2, +4 h0, +8 h1 (highlight vector), +12 near limit (float bits), +16 l2, +20 l0, +24 l1
@@ -41,6 +41,7 @@
 #include <cstring>
 
 #include "abi.h"
+#include "gfx/model_sub_drawers.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "ta.h"
@@ -643,6 +644,28 @@ bool ModelDrawer::cull_mesh(MeshHeader& header, uint32_t mesh, float fade) {
 // header's floats in fr0..fr7 and fr11, the highlight vector fr8..fr10, light and ambient fr12..fr15, T set. They
 // draw the mesh, store the list pointer back and return with the next mesh's PCW in r8 and its +4 words at r4, or
 // with T set at the end of the model. (r0..r3 and FPUL get the values the original has at its jsr.)
+//
+// The sub-drawers are native (model_sub_drawers.cpp) and called directly, as call_game would run them: pr is the
+// native caller's marker during the call, r14 is restored afterwards, and the call starts with the interrupt safe
+// point every bound function starts with. With the differential checker or VS2_DISABLE_REWRITES the call goes
+// through the dispatcher instead, which compares them with (or runs) the originals.
+void enter_sub_drawer(uint32_t address) {
+    constexpr uint32_t kNativeCaller = 0xFFFFFFF2u;   // call_game's return address
+    const uint32_t returnAddress = g_cpu.pr, context = g_cpu.r[14];
+    g_cpu.pr = kNativeCaller;
+    if (g_rewritesRunDirectly) {
+        RC_CHECK(&g_cpu, address);
+        if (address == kSubDrawerMinus3)
+            call_native<model_subdrawer_vertex_colour>(&g_cpu);
+        else
+            call_native<model_subdrawer_bump>(&g_cpu);
+    } else {
+        rc_call(&g_cpu, address, kNativeCaller);
+    }
+    g_cpu.pr = returnAddress;
+    g_cpu.r[14] = context;
+}
+
 bool ModelDrawer::hand_over_to_sub_drawer(uint32_t address, const HeaderFloats& floats, uint32_t r0, uint32_t r1,
                                           uint32_t r2, uint32_t fpul, MeshHeader& header) {
     constexpr uint32_t kFrameReadPosition = 36;  // the original's frame read pointer after the header values
@@ -670,7 +693,7 @@ bool ModelDrawer::hand_over_to_sub_drawer(uint32_t address, const HeaderFloats& 
     g_cpu.fr.f[15] = light_.w;
     g_cpu.fpul = fpul;
     g_cpu.t = 1;
-    call_game(address);
+    enter_sub_drawer(address);
 
     cursor_ = g_cpu.r[4];
     listTable_ = g_cpu.r[10];

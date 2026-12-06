@@ -3,11 +3,6 @@
 # ~/.local/share/vs2-native/not_migrated.txt; VS2_MIGRATE_STRICT=1 stops there): migrate those in batches.
 # Remove a line when its function is rewritten in src/game. Done when this file is empty.
 # Format: <address> <name>  # description
-0c05d2bc player_anim_state_dispatch  # 1091 lines; large AI animation state dispatch that selects animation ids through ai_anim_id_
-0c10e17e hud_draw_pad_status  # 2378 lines; draws the pad status row from pad_port_get and match_phase_stat_code
-0c110d84 match_store_stat_bytes  # 58 lines; stores six stat bytes into the record at +0..+5
-0c038840 model_emit_triangle_ftrv_main  # 493 lines; Main triangle emitter: op_ftrv transform plus model_emit_triangle_fipr_ftrv, model_emit_triangle_fanout_main, 
-0c038842 model_emit_triangle_ftrv_main_off2  # 492 lines; Variant of model_emit_triangle_ftrv_main entered 2 bytes in.
 0c038c20 model_emit_triangle_fipr_ftrv  # 521 lines; Transforms triangle vertices with op_fipr and op_ftrv.
 0c038fa0 model_emit_triangle_fanout_main  # 340 lines; Fans out triangle emission to model_emit_triangle_fipr_mid and the model_emit_triangle_dpair_copy helpers.
 0c039220 model_emit_triangle_fipr_mid  # 110 lines; Transforms a triangle with op_fipr and op_ftrv for the mid-size path.
@@ -19,24 +14,6 @@
 0c039460 model_emit_triangle_fanout_sub  # 81 lines; Calls model_emit_triangle_fanout helpers and model_emit_triangle_ftrv_62 for the sub-fan path.
 0c0395c0 model_emit_triangle_ftrv_62  # 84 lines; Transforms 62 values with op_ftrv.
 0c039660 model_emit_triangle_fipr_ftrv_big  # 489 lines; Large triangle transform with op_fipr and op_ftrv.
-0c03fb80 model_subdrawer_vertex_colour  # 146 lines; model drawer's sub-drawer for texture id -3 (private register protocol): meshes whose vertices carry their own
-0c03fdc0 model_vc_emit_strip_block  # 157 lines; vertex-colour sub-drawer stage (private register protocol, FPU pair moves): transforms, lights and sends one s
-0c040000 model_vc_clip_strip_block  # 325 lines; vertex-colour sub-drawer stage (private register protocol): sends a strip block that crosses the near plane, c
-0c040260 model_vc_light_clip_vertex  # 102 lines; vertex-colour sub-drawer helper (r4 cursor, r12 near limit): transforms and lights one vertex, colour in fr8..
-0c0406e0 model_draw_part_dispatch  # 156 lines; draws one model part (125 instructions, four sub-calls); callers model_draw_routine_default and model_draw_rou
 0c0448fc math_format_step_34  # 47 lines; formatting step (34 instructions) with two sub-calls, called from math_format_decimal_core
 0c044946 math_format_lsft_153  # 182 lines; formatting step (153 instructions) using lsft, called from math_format_step_34
 0c044ac4 math_format_step_116  # 150 lines; formatting step (116 instructions) with one sub-call, called from math_format_step_34
-0c0457e0 gfx_mtx_push_pop_block  # 161 lines; matrix stack block (125 instructions) with two sub-calls to gfx_mtx_push and gfx_mtx_pop, called from gfx_mtx_
-0c045d00 gfx_mtx_leaf_121  # 146 lines; matrix leaf helper (121 instructions)
-0c045e40 gfx_mtx_leaf_205  # 260 lines; matrix leaf helper (205 instructions), one sub-call
-0c046040 gfx_mtx_leaf_112  # 130 lines; matrix leaf helper (112 instructions)
-0c0471e0 gfx_model_emit_block_run  # 258 lines; model emitter (197 instructions) with one sub-call
-0c0937c8 hud_display_compute_fields  # 446 lines; Computes display fields (409 instructions) with hud_word_diff_packed, hud_word_diff_high_byte and hud_float_fm
-0c09bd68 hud_cell_blink_draw  # 314 lines; Draws a blinking cell (245 instructions): gd_status_second_word_get, hud_cell_blink_on, match_get_slot_state, 
-0c0b8a44 player_pair_request_step_after_player_collect_team_neighbours  # 174 lines; entry of player_pair_request_step_late past its first load. Shares the routine's code.
-0c0b8b28 player_pair_line_up_step_load_at_4_tail_4  # 165 lines; middle of player_pair_line_up_step_third. Label inside the routine, entered mid-body.
-0c1187d8 match_pack_fields_4164  # 871 lines; packs fields into a word with the constants 4164, 256 and 1096
-0c11956a match_draw_bitfield_row  # 1984 lines; draws a row of bitfield-selected values (math_bitfield_extract_u32, rt_unsigned_div)
-0c081de8 hud_match_setup_screen  # 2003 lines; Large match setup screen routine (1730 instructions): releases assets, resets match variables and sides, place
-0c046da0 gfx_model_emit_dispatch  # 260 lines; model emitter (199 instructions) dispatching on 0C046F78/0C046F84 function pointers, one sub-call

@@ -3,7 +3,12 @@
 #include <SDL2/SDL.h>
 
 #include <algorithm>
+#include <array>
+#include <cstring>
+#include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -11,6 +16,28 @@
 #include "frontend.h"
 
 namespace vs2 {
+extern std::string g_vmuPath;
+namespace {
+// Input journal (always on, tiny): every change of the pad state is appended to
+// <data>/input_last.jnl as "frame buttons rt lt ax ay" (hex), and the VMU as it was at the start is
+// kept as input_last.vmu. A rare event (the ball teleport) can then be replayed from boot with
+// VS2_REPLAY_INPUT=<file> VS2_VMU=<vmu copy>. input_journal_keep(tag) copies both under another name.
+std::string journal_dir() {
+    const char* x = getenv("XDG_DATA_HOME");
+    return (x ? std::string(x) : std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share") + "/vs2-native";
+}
+FILE* g_journal = nullptr;
+uint32_t g_jState[5] = {~0u, 0, 0, 0, 0};
+}  // namespace
+
+void input_journal_keep(const std::string& tag) {
+    if (g_journal) std::fflush(g_journal);
+    std::error_code ec;
+    const std::string d = journal_dir();
+    std::filesystem::copy_file(d + "/input_last.jnl", d + "/input_" + tag + ".jnl", std::filesystem::copy_options::overwrite_existing, ec);
+    std::filesystem::copy_file(d + "/input_last.vmu", d + "/input_" + tag + ".vmu", std::filesystem::copy_options::overwrite_existing, ec);
+}
+
 namespace {
 SDL_GameController* g_pad = nullptr;
 uint32_t g_keyButtons = 0, g_padBtnBits = 0;
@@ -127,11 +154,52 @@ void input_update() {
         }
         if (g_frames + 4 < until) pressed |= cur;
     }
+    // Replay of a journal (VS2_REPLAY_INPUT) replaces every other source.
+    static const char* replayPath = getenv("VS2_REPLAY_INPUT");
+    if (replayPath) {
+        static std::vector<std::array<uint64_t, 6>> rec;
+        static size_t pos = 0;
+        static bool loaded = false;
+        if (!loaded) {
+            loaded = true;
+            if (FILE* f = std::fopen(replayPath, "r")) {
+                unsigned long long fr, b, r, l, x, y;
+                while (std::fscanf(f, "%llx %llx %llx %llx %llx %llx", &fr, &b, &r, &l, &x, &y) == 6) rec.push_back({fr, b, r, l, x, y});
+                std::fclose(f);
+            }
+        }
+        static uint64_t cur[5] = {0xFFFF, 0, 0, 0x80, 0x80};
+        while (pos < rec.size() && rec[pos][0] <= g_frames) {
+            for (int i = 0; i < 5; ++i) cur[i] = rec[pos][i + 1];
+            ++pos;
+        }
+        g_padButtons = (uint32_t)cur[0];
+        g_padTrig[0] = (uint8_t)cur[1];
+        g_padTrig[1] = (uint8_t)cur[2];
+        g_padAxis[0] = (uint8_t)cur[3];
+        g_padAxis[1] = (uint8_t)cur[4];
+        return;
+    }
     g_padButtons = ~pressed & 0xFFFF;
     g_padTrig[0] = rt;
     g_padTrig[1] = lt;
     g_padAxis[0] = (uint8_t)std::clamp(ax, 0, 255);
     g_padAxis[1] = (uint8_t)std::clamp(ay, 0, 255);
+    if (hostInput) {   // deterministic (VS2_FAST) runs are scripted and need no journal
+        if (!g_journal) {
+            const std::string d = journal_dir();
+            std::error_code ec;
+            std::filesystem::copy_file(g_vmuPath.empty() ? d + "/vmu_a1.bin" : g_vmuPath, d + "/input_last.vmu",
+                                       std::filesystem::copy_options::overwrite_existing, ec);
+            g_journal = std::fopen((d + "/input_last.jnl").c_str(), "w");
+        }
+        const uint32_t now[5] = {g_padButtons, g_padTrig[0], g_padTrig[1], g_padAxis[0], g_padAxis[1]};
+        if (g_journal && std::memcmp(now, g_jState, sizeof now) != 0) {
+            std::memcpy(g_jState, now, sizeof now);
+            std::fprintf(g_journal, "%llx %x %x %x %x %x\n", (unsigned long long)g_frames, now[0], now[1], now[2], now[3], now[4]);
+            std::fflush(g_journal);
+        }
+    }
 }
 
 void input_handle_event(const SDL_Event& ev) {

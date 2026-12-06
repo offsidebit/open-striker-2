@@ -11,6 +11,7 @@ namespace vs2 {
 
 // input.cpp: host keyboard and controllers, scripted test input -> the Dreamcast pad
 void input_handle_event(const SDL_Event& event);
+void input_journal_keep(const std::string& tag);   // copy input_last.jnl/.vmu to input_<tag>.*
 void input_update();   // once per frame, before the game reads the pad
 
 // hardware side of the pad (src/hw/holly.cpp)

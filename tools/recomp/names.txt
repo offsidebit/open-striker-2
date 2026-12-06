@@ -55,7 +55,7 @@
 0c043a28 task_yield task_sleep(1)
 0c043a2c task_manager_tick run one frame of a task manager (native coroutines)
 0c0442bc its Katana SDK (libsh4nlfzn)
-0c044700 c_longjmp Hitachi C library longjmp
+0c044700 c_longjmp Hitachi C library longjmp: stores the value (r5) in 0C1C1EA4, restores fr0-fr15, fpul, fpscr, gbr, macl, mach, r1-r15 and pr from the jmp_buf at r4 and returns the value (1 for 0) to the saved pr; referenced only by task_sleep / task_manager_tick, replaced by src/port/tasks.cpp
 0c044774 c_setjmp Hitachi C library setjmp
 0c0447fc calcnpw Katana SDK (libsh4nlfzn)
 0c044be4 lsfts Katana SDK (libsh4nlfzn)
@@ -2730,7 +2730,7 @@
 0c029100 math_mtx_lu_decompose_4x4 in-place 4x4 LU decomposition with implicit row scaling and partial pivoting: matrix at r4 (the stack top when 0), pivot index bytes written at r5, row parity tracked in fr15
 0c029110 math_mtx_lu_decompose_4x4_after_register_saves same routine entered after the register saves: matrix at r4 (stack top when 0), pivot bytes at r5
 0c029284 math_mtx_postmultiply_from_quaternion build a 3x3 rotation block from the quaternion-style floats at r4 (+0..+20, terms like 1 - 2*q^2 and 2*q_i*q_j) in a 64-byte frame, then math_mtx_postmultiply it
-0c02bb50 camera_compute_view_offset_436_5 selects matrix stack 2 and 1, transposes, transforms the direction vectors at 0C18A8F0 and 0C18A8D0 into a vector at 0C1BED08, adds the second to the first, and scales the result to length 436.5 (vec_scale_to_len)
+0c02bb50 camera_compute_view_offset_436_5 selects matrix stack 2 and transposes, transforms the direction at 0C18A8F0 into the view offset 0C1BED08; transposes back, selects stack 1, transposes, transforms 0C18A8D0 into 0C1BED08+16, adds 0C18A8D0 itself to the view offset, transforms it in place, scales it to length 436.5 (vec_scale_to_len) and transposes back
 0c02bb56 camera_compute_view_offset_436_5_after_register_saves same routine as camera_compute_view_offset_436_5 entered after pushing r12-r14 (reloads them itself)
 0c02bc30 camera_unused_code_mode_dispatch_through_null_table never-linked SDK code: reads *r4 and calls entries +24, +28 or +32 of a function table whose base resolves to 0 (relocation not applied), then the +32 entry with r4=1
 0c02bc88 camera_unused_code_data_bsrf_pair data decoded as code: bsrf r12 pairs with stc sr, nothing meaningful
@@ -2844,26 +2844,26 @@
 0c02042a gdfs_tail_call_with_request_buffer_and_size take the request at +28 of r4 and tail-call 0C02FD54 with its buffer (+44) and size (+48), or with zero/zero when there is none
 0c020452 gdfs_copy_word_16_to_60_when_first_word_ge_2 if r4 is non-null and its first word is >= 2, copy the word at +16 to +60 of the structure
 0c02047c gdfs_init_mount_disc_and_load_root_directory GD file system start-up: sets the context blocks (0C18A4F8/4FC/500), enable the interrupt source (irq_enable_source), installs gdfs_server_step, issues the first requests, waits with gdFsWaitCompleteReq, reads the volume descriptor (file_read_sectors, gd_check_cd001_sig, gdFsGetLE4 for fields 140/150/158/166) and loads the root directory (file_load_directory)
-0c0208aa gdfs_init_mount_disc_and_load_root_directory_with_request_init longer entry of the mount code that also initialises the file request (file_req_init); same calls as gdfs_init_mount_disc_and_load_root_directory
+0c0208aa gdfs_reset_and_remount GD file system table entry 1: closes every handle, resets the device (method +0) with interrupts masked, clears the context's served request and flags, re-links the handles, re-inits the internal request and tail-calls gdfs_init_mount_disc_and_load_root_directory; -1 without a context
 0c020994 gdfs_shutdown_close_all run the callback remover (0C022368) on the two list ids at 0C18A4FC and 0C18A500, clear them and call gdFsClose with 4224
 0c0209a0 gdfs_shutdown_close_all_after_register_saves gdfs_shutdown_close_all entered after its register saves
 0c0209f6 gdfs_change_directory_by_path parse a path (stops at '/' 47 or '\\' 92), look the directory up (file_path_table_lookup, file_find_dir_entry) and load it with file_load_directory; used for 2048-byte records and the 150-byte directory record
 0c020a02 gdfs_change_directory_by_path_after_first_saves gdfs_change_directory_by_path entered after the first register pushes
 0c020a08 gdfs_change_directory_by_path_after_register_saves gdfs_change_directory_by_path entered after all register pushes
 0c020b08 gdfs_change_directory_by_path_leaf_entry alternate entry into the gdfs_change_directory_by_path body
-0c020b0c gdfs_copy_directory_bytes_to_buffer copy bytes of the cached directory record (context at 0C18A4F8) into the caller's buffer with mem_copy_bytes
+0c020b0c gdfs_set_current_directory_from_table GD file system table entry 7: copies a directory table's 44-byte entries (at most the current table's capacity, word +4) and its word +8 into the current directory table, sets its count; returns 0 or -12 when entries did not fit
 0c020b20 gdfs_copy_directory_bytes_to_buffer_after_register_saves gdfs_copy_directory_bytes_to_buffer entered after its pushes
 0c020b74 gdfs_find_dir_entry_in_root file_find_dir_entry on the context's directory with the 150-byte record at +44 of the context; returns 0
 0c020bfe file_req_init_clear_fields_tail tail block of file_req_init: clears request fields +52, +60, +64.., +68, +72/74, sets +76 to 1, copies the default halfword from 0C129A44 to +78, clears +80/+82 and returns the request
 0c020c2c gdfs_open_dir_entry_for_request file_find_dir_entry for r5, then file_req_init on the request; reports through engine_set_context_word_30 (sets error word)
 0c020c36 gdfs_open_dir_entry_for_request_after_register_saves gdfs_open_dir_entry_for_request entered after its pushes
 0c020ca8 gdfs_open_dir_entry_for_request_alternate_entry alternate entry into gdfs_open_dir_entry_for_request
-0c020cac gdfs_open_sector_range_request reject start sectors >= 45150 (engine_set_context_word_30), otherwise file_req_init for a sector range request and engine_set_context_word_30
+0c020cac gdfs_open_sector_range_request GD file system table entry 12: opens a request on (start, sectors) in the first free handle; start sectors BELOW 45150 are refused (error -32), no free handle records -9; returns the handle or 0
 0c020cb6 gdfs_open_sector_range_request_after_register_saves gdfs_open_sector_range_request entered after its pushes
 0c020d42 file_ctx_get_word_48 return word +48 of the file system context at 0C18A4F8
-0c020d4a file_ctx_get_word_28 return word +28 of the file system context at 0C18A4F8
-0c020d52 file_ctx_get_word_20 return word +20 of the file system context at 0C18A4F8
-0c020d5a gdfs_start_request_device_slot_38_and_wait set up a request (file_req_setup), call the device method at +56 with the argument, store the result at +60 and wait with gdFsWaitCompleteReq; returns -13 when no request could be set up
+0c020d4a gdfs_get_served_request GD file system table entry 9: the context's word +28 (the request being served)
+0c020d52 gdfs_get_internal_request GD file system table entry 10: the context's word +20 (the internal request)
+0c020d5a gdfs_device_command_56_and_wait GD file system table entry 15: device method +56(a, b) on the internal request with interrupts masked, then gdFsWaitCompleteReq; -13 when it could not start
 0c020d5e gdfs_start_request_device_slot_38_and_wait_after_register_saves gdfs_start_request_device_slot_38_and_wait entered after its first push
 0c020de4 gdfs_device_get_status_word call the device method at +32 with a stack output word; returns that word, or -1 when the call returns 0
 0c020e1c gdfs_start_request_device_slot_3c_command_14 file_req_setup, then with interrupts masked call the device method at +60 with (1, 14, request+64); sets request state 4/10 and links it into the context; returns 0, or -13 on failure
@@ -2874,7 +2874,7 @@
 0c0210fe gdfs_start_request_device_slot_30_after_register_saves gdfs_start_request_device_slot_30 entered after its first pushes
 0c02119a gdfs_start_request_device_slot_30_duplicate byte-identical second copy of gdfs_start_request_device_slot_30
 0c0211a8 gdfs_start_request_device_slot_30_duplicate_after_register_saves second copy of gdfs_start_request_device_slot_30_after_register_saves
-0c021256 gdfs_start_request_device_slot_30_or_34_by_mode file_req_setup, then the device method at +52 or the +48-style call chosen by the current mode (cmp with #1), recording 0C1AA920..0C1AA934
+0c021256 gdfs_restart_recorded_read GD file system table entry 22: restarts the read recorded at 0C1AA920.. (device method +40 or +44) while replaying on a drive version >= 0x00010001, else device method +52(argument); 0 or -13
 0c021264 gdfs_start_request_device_slot_30_or_34_after_register_saves gdfs_start_request_device_slot_30_or_34_by_mode entered after its first pushes
 0c021376 gdfs_start_request_device_slot_3c_command_100 file_req_setup, device method at +60 with (0, 100), store result at +60 and mark the request (state 7/72/64); returns -13 on failure
 0c02140c gdfs_ensure_disc_ready_or_start_command_14 return 1 when context word +52 is 1; else read gdfs_device_get_status_word: status 6 sets +52 to 1 and returns 1, status 0 starts command 14 (gdfs_start_request_device_slot_3c_command_14); returns 0 otherwise
@@ -2966,13 +2966,13 @@
 0c028ac2 gfx_mtx_peek_below_top_after_prologue matrix just below the stack top: loaded as the current matrix (gfx_mtx_load_current_xd) when r4 is 0, else copied to r4 (entered after the r14 save)
 0c028b00 gfx_mtx_store_translation_row store the translation floats XF12-XF14 of the current matrix at r4 (written backwards from +12)
 0c028bd0 gfx_mtx_invert_using_lu general 4x4 inverse: LU decomposition (math_mtx_lu_decompose_4x4) of the matrix at r4 (or the current one) followed by forward/back substitution into a copy, loaded back with gfx_mtx_load_current
-0c028d6c gfx_empty_return_after_invert_using_lu empty function (only rts) following gfx_mtx_invert_using_lu
-0c028db0 gfx_empty_return_second_after_invert_using_lu second empty function (only rts) in the same gap
-0c028e04 gfx_empty_return_before_camera_look_at empty function (only rts) just before camera_look_at
+0c028d6c gfx_mtx_load_xd_3x3_return the closing rts of the unreferenced 3x3 back-bank loader 0C028D20, jumped to (jmp through a literal) when r4 is 0
+0c028db0 gfx_mtx_load_xd_3x4_return the closing rts of the unreferenced back-bank loader 0C028D70 (rows of 3 with a skipped word), jumped to when r4 is 0
+0c028e04 gfx_mtx_load_xd_4x3_return the closing rts of the unreferenced back-bank loader 0C028DC0 (12 values, fr15 = 1), jumped to when r4 is 0
 0c029500 gfx_mtx_push_view_matrix_and_draw_lines gfx_mtx_push of the matrix at 0C1AD320+8, then jump to gfx_draw_lines_default
 0c029524 math_mtx_postmultiply_from_quaternion_compact builds a 3x3 rotation block from the floats at r4+12/16/20 (terms 1 - 2q^2, with a dot product by 0C02A040) in a 64-byte frame, then math_mtx_postmultiply; shorter twin of math_mtx_postmultiply_from_quaternion
 0c0295fa gfx_mtx_postmultiply_basis_from_two_points_and_translate from the vector r4 and the points r5 and r6 build an orthogonal basis in a 76-byte frame, math_mtx_postmultiply it and gfx_mtx_translate
-0c029720 gfx_mtx_stack_pop_count_clamped lower the matrix stack depth word by r4 (at least 1, clamped at 0) and move the top pointer by 64 bytes per entry
+0c029720 gfx_mtx_stack_drop_levels lower the matrix stack depth by r4 (at least 1, clamped at 0) without reloading the matrix; top pointer moved to the new entry when below capacity; returns whether the stack was that deep
 0c029860 gfx_mtx_push_and_load_identity gfx_mtx_push then gfx_mtx_load_identity
 0c029960 gfx_mtx_rotate_about_unnormalized_axis_u16 copy the 3-vector at r4, normalize it (0C02A310) and rotate by the 16-bit angle r5 with gfx_mtx_rotate_about_axis_u16
 0c0299a0 gfx_mtx_rotate_x_u16_angle current matrix = current * rotation about X by a 16-bit angle: fsca gives sin/cos, two ftrv build columns 1 and 2
@@ -3046,7 +3046,7 @@
 0c02fc1e engine_copy_2_words_tail Copies 2 words from r2 to r1 and returns; entry into the unrolled copy starting at engine_copy_16_words_tail.
 0c02fc22 engine_copy_1_word_tail Copies 1 word from r2 to r1 and returns; entry into the unrolled copy starting at engine_copy_16_words_tail.
 0c02fc26 engine_return_no_copy Returns without copying (rts only); end of the unrolled copy.
-0c02fc2c engine_fmac_columns_then_copy_loop Transforms fr registers with fmac (dpair helpers), stores them, then copies r0 bytes in 8-byte steps.
+0c02fc2c engine_copy_ladder_jump_table DATA: 17 words, the jump table of mem_copy_words_unrolled (entries 0C02FC26..0C02FBE6 by byte count 0..64); not code
 0c02fd54 engine_bios_vector_jump_5 Indirect jump: loads entry 5 of the BIOS vector table at 0x8C0000BC via a pool constant and jumps to it with r6=0.
 0c02fd68 engine_bios_vector_jump_6 Indirect jump: loads entry 6 of the BIOS vector table at 0x8C0000BC via a pool constant and jumps to it with r6=0.
 0c02fd7c engine_bios_vector_jump_7 Indirect jump: loads entry 7 of the BIOS vector table at 0x8C0000BC via a pool constant and jumps to it with r6=0.
@@ -3059,9 +3059,9 @@
 0c02feec engine_decode_record_with_header Decodes a 4-byte record at r4 after checking that its header halfword equals 100, verifying the CRC via engine_crc16_verify_block and computing the index.
 0c02ff08 engine_decode_record_no_header Same record decoder as engine_decode_record_with_header, entered without the header test (r0 preset to -1).
 0c030022 engine_gd_read_sectors_cache_wrap Wraps gd_bios_call_0 for a GD read: invalidates the destination with cpu_cache_invalidate_range when needed, then calls the BIOS entry.
-0c03009a engine_gd_bios_call_0_buf_r14 Stores r4 and r5 in an 8-byte stack buffer and calls gd_bios_call_0 with the buffer as r5; saves r14.
+0c03009a gd_cmd_stream_read GD command 28 with parameter block {a, b}
 0c03009c engine_gd_bios_call_0_buf Same as engine_gd_bios_call_0_buf_r14 without saving r14.
-0c0300b6 engine_cache_invalidate_bios_store Calls cpu_cache_invalidate_range, then calls the BIOS entry with r5 when the flag tests pass; returns the status in r12.
+0c0300b6 gd_dma_transfer GD syscall 6 with block {address, bytes}; on 0 invalidates/purges the cache over the destination
 0c0300c0 engine_cache_invalidate_bios_store_no_save Same as engine_cache_invalidate_bios_store, entered without saving r13 and r14.
 0c0300f0 engine_cache_invalidate_jsr_tail Tail of the cache-invalidate dispatch: calls the pointer in r3, then pops r12 and r13 and returns.
 0c030100 engine_epilogue_pop_r12_r13 Epilogue: restores pr, r12 and r13 and returns r12 in r0.
@@ -3075,22 +3075,22 @@
 0c0301ac gd_status_case_7 Case 7 of gd_check_command_result_body: branches to the common exit without a store, then returns to the common exit.
 0c0301b0 gd_status_case_11 Case 11 of gd_check_command_result_body: stores r2 to the status slot at r14, then returns to the common exit.
 0c0301c8 engine_bios_vector_jump_8_thunk Jump stub: jumps to engine_bios_vector_jump_8 through a pool constant.
-0c0301ce engine_gd_bios_call_0_zero_arg Stores r4 and a zero word in an 8-byte frame and calls gd_bios_call_0; saves r14.
+0c0301ce gd_cmd_seek GD command 27 with block {a, 0}
 0c0301d2 engine_gd_bios_call_0_arg_r3 Stores r4 and r3 in an 8-byte frame and calls gd_bios_call_0 with the frame as r5.
 0c03023c engine_bios_vector_7_caller Saves pr and calls engine_bios_vector_jump_7 through a pool pointer, then returns.
-0c03024a engine_gd_bios_call_0_frame16_zero Stores r4, r5, r6 and a zero word in a 16-byte frame and calls gd_bios_call_0; saves r14.
+0c03024a gd_cmd_play GD command 20 with block {a, b, c, 0}
 0c03024e engine_gd_bios_call_0_frame16_r3 Stores r4, r5, r6 and r3 in a 16-byte frame and calls gd_bios_call_0.
-0c03026c engine_gd_bios_call_0_frame16_zero_saved Same as engine_gd_bios_call_0_frame16_zero with r14 saved on entry.
+0c03026c gd_cmd_play2 GD command 21 with block {a, b, c, 0}
 0c030270 engine_gd_bios_call_0_frame16_r3_tail Stores r4, r5, r6 and r3 in a 16-byte frame and calls gd_bios_call_0; no r14 save.
-0c03028e engine_gd_bios_call_0_zero_r5 Calls gd_bios_call_0 with r5 set to zero; no frame.
-0c03029e engine_gd_bios_call_0_frame8_zero_saved Stores r4 and a zero word in an 8-byte frame and calls gd_bios_call_0; saves r14.
+0c03028e gd_cmd_pause GD command 22, no block
+0c03029e gd_cmd_release GD command 23 with block {a, 0}
 0c0302a2 engine_gd_bios_call_0_frame8_zero Stores r4 and r3 in an 8-byte frame and calls gd_bios_call_0 with the frame as r5.
-0c0302bc engine_gd_bios_call_0_frame8_r5_saved Stores r4 and r5 in an 8-byte frame and calls gd_bios_call_0; saves r14.
+0c0302bc gd_cmd_toc2 GD command 19 with block {a, b}
 0c0302be engine_gd_bios_call_0_frame8_r5 Stores r4 and r5 in an 8-byte frame and calls gd_bios_call_0.
-0c0302d8 engine_gd_bios_call_0_frame16_r5_zero_saved Stores r4, r5, r6 and a zero word in a 16-byte frame and calls gd_bios_call_0; saves r14.
+0c0302d8 gd_cmd_subcode GD command 34 with block {a, b, c, 0}
 0c0302dc engine_gd_bios_call_0_frame16_r5_zero Stores r4, r5, r6 and a zero word in a 16-byte frame and calls gd_bios_call_0.
 0c030308 engine_bios_vector_jump_9_thunk Jump stub: jumps to engine_bios_vector_jump_9 through a pool constant.
-0c03030e engine_gd_bios_call_0_frame16_r7_saved Stores r4, r5, r6 and r7 in a 16-byte frame and calls gd_bios_call_0; saves r14.
+0c03030e gd_cmd_status GD command 36 with block {a, b, c, d}
 0c030310 engine_gd_bios_call_0_frame16_r7 Stores r4, r5, r6 and r7 in a 16-byte frame and calls gd_bios_call_0.
 0c030332 gd_send_cmd_0x28_r3_arg Tail of gd_send_cmd_0x28: stores r4 and r3 in an 8-byte frame and calls its BIOS entry.
 0c030398 str_equal_ignore_case_counted Compares two strings up to a count in r6, mapping each char with str_toupper_char; returns 1 on match.
@@ -3240,9 +3240,9 @@
 0c036daa vmu_check_chain_write_entry Checks chain links and writes the entry with vmu_entry_write_blocks.
 0c036f5a engine_vibration_write_and_poll Writes a vibration block with maple_block_write_and_poll when vibration_unit_present is set.
 0c0370f0 engine_vibration_info_query Queries the vibration info through kdDevGetVibrationInfo and touch entries.
-0c03712c engine_scale_clamp_byte Scales and clamps a value to 0..255 using the constants 128 and 255.
+0c03712c vibration_parse_reply Decodes a maple vibration reply (function bit 0x100, length 8): nibble, two 2-bit fields, four flags and two mode-dependent bytes; 0 or -2
 0c037200 engine_scale_clamp_byte_call Calls engine_scale_clamp_byte and returns its result.
-0c037238 engine_vibration_set_levels_full Sets vibration levels using engine_scale_clamp_byte and sub_0c031a30.
+0c037238 vibration_reply_complete Maple completion for a vibration information request: parses the reply, calls the port record's callback, re-sends while retries remain
 0c037248 engine_vibration_set_levels_short Sets vibration levels like engine_vibration_set_levels_full with a shorter path.
 0c0372b6 engine_vibration_touch_query Calls engine_vibration_info_query and sub_0c031a30 to read the vibration touch state.
 0c03730e engine_touch_request_scan Scans touch requests through maple_touch_request_entry.
@@ -3266,46 +3266,46 @@
 0c0384ca model_triangle_behind_bits_ftrv_off12 Variant of model_triangle_behind_bits_ftrv entered 12 bytes in.
 0c0384ce model_triangle_behind_bits_ftrv_off16 Variant of model_triangle_behind_bits_ftrv entered 16 bytes in.
 0c0384f4 model_triangle_behind_bits_fipr_block Transforms a block of triangle vertices with op_fipr and op_ftrv.
-0c038840 model_emit_triangle_ftrv_main Main triangle emitter: op_ftrv transform plus model_emit_triangle_fipr_ftrv, model_emit_triangle_fanout_main, model_emit_triangle_fanout_sub and model_emit_triangle_fipr_ftrv_big.
-0c038842 model_emit_triangle_ftrv_main_off2 Variant of model_emit_triangle_ftrv_main entered 2 bytes in.
-0c038c20 model_emit_triangle_fipr_ftrv Transforms triangle vertices with op_fipr and op_ftrv.
+0c038840 model_draw_routine_ramped ramped model drawer at full opacity (sets fr4 = 1, runs into 0C038842): the default drawer 0C037720 plus an offset-intensity ramp scale * (intensity - threshold) from 0C18A920; selected by gfx_set_clip_planes through the literal pools 0C02BC88/0C02BCF8
+0c038842 model_draw_routine_ramped_faded (model, parameter block, fade in fr4) the ramped model drawer: as model_draw_routine_faded, with the intensity ramp at 0C18A920 (r13 per block) in the lit and highlight vertices and its clipper ring at 0C1BEEC0
+0c038c20 model_ramped_emit_strip_block ramped model drawer stage (private register protocol): as model_emit_strip_block, lit and highlight vertices get the ramp offset
 0c038f02 model_emit_triangle_fipr_small Small triangle transform with op_fipr and op_ftrv.
 0c038f04 model_emit_triangle_fipr_small_off2 Variant of model_emit_triangle_fipr_small entered 2 bytes in.
 0c038f48 model_emit_triangle_fipr_small_off70 Variant of model_emit_triangle_fipr_small entered 70 bytes in.
-0c038fa0 model_emit_triangle_fanout_main Fans out triangle emission to model_emit_triangle_fipr_mid and the model_emit_triangle_dpair_copy helpers.
+0c038fa0 model_ramped_clip_strip_block ramped model drawer stage (private register protocol): as model_clip_strip_block, ring at 0C1BEEC0
 0c03915a model_emit_triangle_fanout_alt Like model_emit_triangle_fanout_main with a different helper order.
-0c039220 model_emit_triangle_fipr_mid Transforms a triangle with op_fipr and op_ftrv for the mid-size path.
-0c0392e0 model_emit_triangle_dpair_copy_20 Copies 20 dpair-held values with dpair helpers.
-0c039320 model_emit_triangle_dpair_copy_13 Copies 13 dpair-held values with dpair helpers.
-0c039340 model_emit_triangle_dpair_copy_24 Copies 24 dpair-held values with dpair helpers.
-0c039380 model_emit_triangle_dpair_copy_24_alt Copies 24 dpair-held values, a second copy of model_emit_triangle_dpair_copy_24 with different register use.
-0c0393c0 model_emit_triangle_dpair_copy_69 Copies 69 dpair-held values with dpair helpers.
-0c039460 model_emit_triangle_fanout_sub Calls model_emit_triangle_fanout helpers and model_emit_triangle_ftrv_62 for the sub-fan path.
-0c0395c0 model_emit_triangle_ftrv_62 Transforms 62 values with op_ftrv.
-0c039660 model_emit_triangle_fipr_ftrv_big Large triangle transform with op_fipr and op_ftrv.
+0c039220 model_ramped_light_clip_vertex ramped model drawer helper: as model_light_clip_vertex with the ramp offset (r13); unlit vertices of a negative colour source get intensity 1
+0c0392e0 model_ramped_emit_lit_vertex ramped model drawer helper: as model_emit_lit_vertex
+0c039320 model_ramped_ring_store_vertex ramped model drawer helper: as model_ring_store_vertex, ring at 0C1BEEC0
+0c039340 model_ramped_ring_copy_colour_back ramped model drawer helper: as model_ring_copy_colour_back, ring at 0C1BEEC0
+0c039380 model_ramped_ring_emit_vertex ramped model drawer helper: as model_ring_emit_vertex, ring at 0C1BEEC0
+0c0393c0 model_ramped_ring_emit_near_point ramped model drawer helper: as model_ring_emit_near_point, ring at 0C1BEEC0
+0c039460 model_ramped_clip_triangle_block ramped model drawer stage (private register protocol): as model_clip_triangle_block
+0c0395c0 model_ramped_triangle_behind_bits ramped model drawer helper: as model_triangle_behind_bits
+0c039660 model_ramped_emit_triangle_block ramped model drawer stage (private register protocol): as model_emit_triangle_block, lit and highlight vertices get the ramp offset
 0c0399ca model_emit_triangle_dispatch Dispatches triangle emission to model_emit_triangle helpers sub_0c039bc0, sub_0c039ce0, sub_0c039de0 and sub_0c03a3a0.
 0c0399d2 model_emit_triangle_dispatch_off8 Variant of model_emit_triangle_dispatch entered 8 bytes in.
 0c039aa0 gfx_return_after_r14_pop Returns (rts only), restoring r14 through the delay slot.
 0c039ac0 gfx_load_const_pair_stub Loads two fixed constants and returns; leaf stub.
 0c039b60 gfx_rc_call_const_stub Calls rc_call with a fixed constant; tail stub.
 0c039b84 gfx_ftrv_block_142 Transforms a block of 142 values with op_ftrv.
-0c039bc0 gfx_ftrv_block_121 Transforms a block of 121 values with op_ftrv.
-0c039ce0 gfx_ftrv_block_111 Transforms a block of 111 values with op_ftrv.
-0c039de0 gfx_fipr_dispatch_360 Transforms a block with op_fipr and op_ftrv and calls the gfx_dpair_copy and gfx_ftrv_block helpers.
+0c039bc0 model_hook_colour_emit_strip packed-colour hook drawer (0C0399CA) stage, private register protocol: sends an unclipped strip block as 32-byte packed-colour TA vertices (offset colour 0); continuation strips while the next word is positive with bit 0x80
+0c039ce0 model_hook_colour_emit_triangles packed-colour hook drawer stage: sends an unclipped block of independent triangles (count at r4, three records each) as 32-byte packed-colour vertices
+0c039de0 model_hook_colour_clip_strip packed-colour hook drawer stage: strip block crossing the near plane; vertices in front sent directly, the rest through the vertex ring at 0C039AA0 with a braf table on the last three behind bits; sets bit 0 of r12
 0c03a004 gfx_fipr_dispatch_348 Transforms a block with op_fipr and op_ftrv, calling the gfx_fipr helpers.
 0c03a006 gfx_fipr_dispatch_348_off2 Variant of gfx_fipr_dispatch_348 entered 2 bytes in.
 0c03a01e gfx_fipr_dispatch_348_off30 Variant of gfx_fipr_dispatch_348 entered 30 bytes in.
 0c03a040 gfx_fipr_dispatch_348_off60 Variant of gfx_fipr_dispatch_348 entered 60 bytes in.
 0c03a07e gfx_fipr_dispatch_348_off126 Variant of gfx_fipr_dispatch_348 entered 126 bytes in.
-0c03a160 gfx_ftrv_block_25 Transforms a block of 25 values with op_ftrv.
-0c03a1a0 gfx_dpair_copy_18 Copies 18 dpair-held values.
-0c03a1e0 gfx_dpair_copy_13 Copies 13 dpair-held values.
-0c03a200 gfx_dpair_copy_24 Copies 24 dpair-held values.
-0c03a240 gfx_dpair_copy_24_alt Copies 24 dpair-held values, a second copy with different register use.
-0c03a280 gfx_dpair_copy_134 Copies 134 dpair-held values.
-0c03a3a0 gfx_dispatch_sub_52 Dispatches to the gfx_dpair_copy helpers for a 52-value block.
-0c03a500 gfx_ftrv_block_62 Transforms 62 values with op_ftrv.
-0c03a5aa gfx_dispatch_variant_85 Dispatches to gfx_dispatch helpers gfx_ftrv_block_119, gfx_ftrv_block_109, gfx_fipr_dispatch_358 and gfx_dispatch_tail_52 for an 85-value block.
+0c03a160 model_hook_colour_load_vertex packed-colour hook clipper helper: loads and transforms the record at r4 (fr4 depth bits, fr5/fr6 x/y, fr7 1/w, fr2 colour, fr3 cleared, r2 its u/v); T = behind the near limit r12
+0c03a1a0 model_hook_colour_send_loaded_vertex packed-colour hook clipper helper: sends the vertex model_hook_colour_load_vertex left (x, y divided by w); dt r3 picks the end-of-strip PCW
+0c03a1e0 model_hook_colour_keep_ring_vertex packed-colour hook clipper helper: keeps the loaded vertex in ring slot r11 & 3 of the ring at 0C039AA0 (r10 left on the slot)
+0c03a200 model_hook_colour_copy_ring_colours_back packed-colour hook clipper helper (flat shading): copies ring slot r11's colours into slots r11 - 1 and r11 - 2
+0c03a240 model_hook_colour_send_ring_vertex packed-colour hook clipper helper: sends ring slot r0 & 3 divided by its w (T = end of strip)
+0c03a280 model_hook_colour_send_near_point packed-colour hook clipper helper: sends the point where the edge from ring slot r0 to slot r11 meets the near plane (1/w = r7), u/v interpolated and the packed colour per byte, offset colour 0 (T = end of strip)
+0c03a3a0 model_hook_colour_clip_triangles packed-colour hook drawer stage: block of independent triangles crossing the near plane; whole triangles sent or skipped, the others through ring slots 0..2 and a braf table by their behind bits; sets bit 0 of r12
+0c03a500 model_hook_colour_classify_triangle packed-colour hook clipper helper: transforms the triangle at r4 (r4 unchanged) and shifts one behind bit per vertex into r9 (first vertex highest)
+0c03a5aa model_hook_draw_colour_offset_mesh hook drawer for vertex-colour meshes (texture id -3) with packed colour and offset colour per vertex, entered from model_subdrawer_vertex_colour through the hook word 0C18A928 after it pushed fr15..fr12 (only the unreferenced setter at 0C02B880 stores it); per block a polygon header and the block's stage
 0c03a5b2 gfx_dispatch_variant_85_off8 Variant of gfx_dispatch_variant_85 entered 8 bytes in.
 0c03a680 gfx_return_after_pr_pop Returns after popping pr (leaf).
 0c03a690 gfx_dpair_call_helper_31 Calls gfx_dpair_helper_41 after a dpair copy.
@@ -3313,24 +3313,24 @@
 0c03a6e0 gfx_dpair_helper_41 Copies 41 dpair-held values.
 0c03a740 gfx_bad_op_dispatch Calls rc_bad_op for an unsupported op, otherwise calls gfx_ftrv_block_127 (0c03a790).
 0c03a790 gfx_ftrv_block_127 Transforms a block of 127 values with op_ftrv.
-0c03a7a0 gfx_ftrv_block_119 Transforms a block of 119 values with op_ftrv.
-0c03a8c0 gfx_ftrv_block_109 Transforms a block of 109 values with op_ftrv.
-0c03a9c0 gfx_fipr_dispatch_358 Transforms a block with op_fipr and op_ftrv and calls gfx_ftrv_block_24 and the gfx_dpair_copy helpers.
-0c03ad40 gfx_ftrv_block_24 Transforms a block of 24 values with op_ftrv.
-0c03ad80 gfx_dpair_copy_18_alt Copies 18 dpair-held values, a second copy with different register use.
-0c03adc0 gfx_dpair_copy_13_alt Copies 13 dpair-held values, a second copy with different register use.
-0c03ade0 gfx_dpair_copy_24_fallback Copies 24 dpair-held values, a fallback copy.
-0c03ae20 gfx_dpair_copy_24_fallback_wide Copies 24 dpair-held values on the wide fallback path.
-0c03ae60 gfx_dpair_block_201 Processes a block of 201 values with dpair helpers.
-0c03b000 gfx_dispatch_tail_52 Dispatches to gfx helpers sub_0c03ad40, sub_0c03ad80, sub_0c03adc0, sub_0c03ade0 and sub_0c03b160 for a 52-value block.
-0c03b160 gfx_ftrv_block_62_tail Transforms 62 values with op_ftrv; tail of gfx_dispatch_tail_52.
+0c03a7a0 model_hook_colour_offset_emit_strip packed colour + offset hook drawer (0C03A5AA) stage: as model_hook_colour_emit_strip, keeping the offset colour
+0c03a8c0 model_hook_colour_offset_emit_triangles packed colour + offset hook drawer stage: as model_hook_colour_emit_triangles, keeping the offset colour
+0c03a9c0 model_hook_colour_offset_clip_strip packed colour + offset hook drawer stage: as model_hook_colour_clip_strip with the ring at 0C03A680, keeping the offset colour
+0c03ad40 model_hook_colour_offset_load_vertex packed colour + offset hook clipper helper: as model_hook_colour_load_vertex, fr3 keeps the offset colour
+0c03ad80 model_hook_colour_offset_send_loaded_vertex packed colour + offset hook clipper helper: same instructions as model_hook_colour_send_loaded_vertex
+0c03adc0 model_hook_colour_offset_keep_ring_vertex packed colour + offset hook clipper helper: keeps the loaded vertex in ring slot r11 & 3 of the ring at 0C03A680
+0c03ade0 model_hook_colour_offset_copy_ring_colours_back packed colour + offset hook clipper helper (flat shading): copies ring slot r11's colours into slots r11 - 1 and r11 - 2 (ring 0C03A680)
+0c03ae20 model_hook_colour_offset_send_ring_vertex packed colour + offset hook clipper helper: sends ring slot r0 & 3 of the ring at 0C03A680 (T = end of strip)
+0c03ae60 model_hook_colour_offset_send_near_point packed colour + offset hook clipper helper: as model_hook_colour_send_near_point, interpolating the offset colour per byte too
+0c03b000 model_hook_colour_offset_clip_triangles packed colour + offset hook drawer stage: as model_hook_colour_clip_triangles (ring 0C03A680)
+0c03b160 model_hook_colour_offset_classify_triangle packed colour + offset hook clipper helper: same instructions as model_hook_colour_classify_triangle
 0c03b4c0 tex_load_part_textures_thunk Jump stub: jumps to tex_load_part_textures.
 0c03b510 asset_parse_wrap_cursor_tail Tail of asset_parse_wrap_until_cursor_zero: wraps the cursor.
 0c03b524 asset_parse_wrap_load_textures Tail of asset_parse_wrap_until_cursor_zero: calls tex_load_part_textures.
 0c03b560 tex_apply_default_attr_slot Applies default texture attributes through tex_apply_default_attr and reads them with tex_get_slot_attr.
 0c03b650 tex_free_slot_index_range Frees texture slots with tex_free_index and tex_free_slot.
 0c03bed2 model_emit_modifier_volume_main Emits modifier volumes with modifier_volume_emit_cap and modifier_volume_emit_cap_triangle.
-0c03c3c0 gfx_return_prefetch_r0 Returns after a prefetch of r0 (leaf).
+0c03c3c0 modifier_volume_emit_cap_triangle_tail rts; pref @r0: the end of modifier_volume_emit_cap_triangle (0C03C3A8); its address only appears in literal words nothing loads
 0c03c470 gfx_vertex_rewrite_57 Rewrites a 57-instruction vertex block (leaf).
 0c03c520 gfx_vertex_dispatch_23 Dispatches to gfx_vertex_rewrite_57 and gfx_vertex_dispatch_23 variants.
 0c03c528 gfx_vertex_dispatch_19 Dispatches to the same helpers as gfx_vertex_dispatch_23, with a 19-instruction body.
@@ -3347,7 +3347,7 @@
 0c03caa0 tex_release_block_slots reverse of tex_bind_block_slots: frees the slot (tex_free_slot) and index (tex_free_index) of a texture block
 0c03cb7e tex_copy_palette_block copies palette entries for a texture block through pal_copy_entries (two sub-calls)
 0c03cc5a gfx_tex_block_flags_update updates word fields of a texture block record (raw access only, callers not found)
-0c03cc96 gfx_tex_load_u16_via_gbr reads a 16-bit index through a gbr-relative table and stores the result back at gbr+8
+0c03cc96 mesh_command_select_texture model mesh drawer command 10 (both tables): GBR+8 = (first halfword of the 8-byte entry (cmd+6 halfword + GBR+2 halfword) of the table at GBR+24) << 21; r4 advanced by 8
 0c03ce80 engine_clear_block_helper small wrapper (one sub-call) used by sub_0c028050, sub_0c032d60 and sub_0c03d820 to clear a block
 0c03cea8 engine_init_hw_tables start-up hardware table setup: entry_table_reset, irq_enable_source, mem_set_bytes and sb_g2apro_set
 0c03d194 maple_scan_all_ports per-frame device scan of the 24 Maple ports: maple_reset_ports_and_rings, maple_cmd_send_cmd1 per port, then maple_set_done_flag
@@ -3439,7 +3439,7 @@
 0c0404e0 sdk_libshinobi_pair_52 libshinobi internal body (52 instructions), five sub-calls
 0c0404e4 sdk_libshinobi_pair_52_tail entry two bytes into sdk_libshinobi_pair_52, five sub-calls
 0c040640 sdk_libshinobi_leaf_63 libshinobi internal leaf (63 instructions)
-0c0406e0 model_draw_part_dispatch draws one model part (125 instructions, four sub-calls); callers model_draw_routine_default and model_draw_routine_faded
+0c0406e0 model_subdrawer_bump model drawer's sub-drawer for texture id -2 (bump-mapped meshes, private register protocol): base colour and bump K1/k from the face colours, light scaled by the offset colour green (undone at the end), per block a 32-byte header and a stage (0C040920 / 0C040A80 / 0C040BE0 / 0C040FC0); a crossing block with neither flag hangs
 0c040820 sdk_libshinobi_body_230 libshinobi internal body (230 instructions), one sub-call
 0c040824 sdk_libshinobi_body_230_tail entry two bytes into sdk_libshinobi_body_230
 0c040920 sdk_libshinobi_leaf_125 libshinobi internal leaf (125 instructions), called from model_draw_part_dispatch
@@ -3456,45 +3456,45 @@
 0c041100 sdk_libshinobi_leaf_38 libshinobi internal leaf (38 instructions)
 0c041160 gfx_vertex_emit_block vertex block emitter (230 instructions, fmov/fmul/fadd on fr registers, writes 32-byte records through r12), two sub-calls
 0c0411a0 gfx_vertex_emit_block_tail entry into gfx_vertex_emit_block about 0x40 bytes later (198 instructions)
-0c041380 gfx_vertex_emit_write_record one vertex record write (38 instructions) with the 0C045CC0 colour value
-0c0413dc gfx_vertex_emit_record_colour vertex record writer (49 instructions) storing r4/r5 and the 0C045CC0 value into 32-byte records at r12
-0c0413f4 gfx_vertex_emit_setup vertex setup routine (29 instructions) with three sub-calls, reads the index table at 0C20E1B8
-0c04143c gfx_vertex_perspective_divide float helper (37 instructions) computing reciprocals of the vertex w values (fdiv)
-0c041488 gfx_color_scale_u8_by_inv255 float colour scale by 1/255 (0x3B808080) applied to four colour components (88 instructions)
-0c041554 gfx_vertex_emit_block_lit vertex block emitter (237 instructions, two sub-calls), a sibling of gfx_vertex_emit_block
+0c041380 gfx_vclip_base_send vertex clipper, base format: writes one 32-byte TA vertex (x y z, u 0, colour r5 with its alpha scaled when 0C045CC0 is non-zero) to the store queue at r12 and flushes it (register level)
+0c0413dc gfx_vclip_base_vertex vertex clipper, base format: sends the vertex of frame slots r0 (index record) / r1 (position), then gfx_vclip_base_send
+0c0413f4 gfx_vclip_base_edge vertex clipper, base format: sends the point where the edge between two frame vertices (r0/r1, r2/r3) meets the near plane (interpolate 0C04143C, colour 0C041488, send 0C041380)
+0c04143c gfx_vclip_interpolate_edge vertex clipper: perspective interpolation of an edge at the near plane (reciprocal w of both ends, weights, x y over w and u v), register level
+0c041488 gfx_vclip_blend_colour vertex clipper: blends two ARGB byte colours (r6 / r7) with the weights fr13 / fr7 into r5, register level
+0c041554 gfx_vclip_lit_block vertex clipper block, lit format (index stride 2, sender chosen by 0C045CEC): saves all registers and sends the cases of a triangle crossing the near plane
 0c041594 gfx_vertex_emit_block_lit_tail entry into gfx_vertex_emit_block_lit (205 instructions)
-0c041794 gfx_vertex_emit_store12 writes three words and a pointer into a 32-byte record (12 instructions)
-0c0417b0 gfx_vertex_emit_store_sub writes one vertex record, one sub-call (16 instructions)
-0c0417d8 gfx_vertex_emit_check_ok validates the vertex record index (21 instructions)
-0c041804 gfx_vertex_emit_store_step one vertex store step, one sub-call (37 instructions)
-0c041868 gfx_vertex_emit_block_fog vertex block emitter (230 instructions, two sub-calls), sibling of gfx_vertex_emit_block_lit
+0c041794 gfx_vclip_lit_send_plain vertex clipper, lit format: sends a vertex (u = fr11) to the store queue
+0c0417b0 gfx_vclip_lit_send_specular vertex clipper, lit format: sends a vertex whose first word is the specular term of fr12 (0C047166)
+0c0417d8 gfx_vclip_lit_vertex vertex clipper, lit format: loads one frame vertex and jumps to the sender in r10
+0c041804 gfx_vclip_lit_edge vertex clipper, lit format: near-plane point of an edge, then calls the sender in r10
+0c041868 gfx_vclip_fog_block vertex clipper block, fog format (index stride 6)
 0c0418a8 gfx_vertex_emit_block_fog_tail entry into gfx_vertex_emit_block_fog (198 instructions)
-0c041a88 gfx_vertex_emit_index_check index check helper (38 instructions)
-0c041ae4 gfx_vertex_emit_record_gather gathers vertex fields into a record (58 instructions)
-0c041b0e gfx_vertex_emit_record_setup setup for a vertex record, three sub-calls (49 instructions)
-0c041b94 gfx_vertex_emit_block_pair vertex block emitter (237 instructions, two sub-calls), sibling of gfx_vertex_emit_block_fog
+0c041a88 gfx_vclip_fog_send vertex clipper, fog format: writes one TA vertex (x y z, u v = fr8 fr9, colour r5)
+0c041ae4 gfx_vclip_fog_vertex vertex clipper, fog format: loads one frame vertex (u v as scaled 16-bit pairs) and sends it
+0c041b0e gfx_vclip_fog_edge vertex clipper, fog format: near-plane point of an edge and its colour, then sends it
+0c041b94 gfx_vclip_pair_block vertex clipper block, pair format (index stride 6, sender chosen by 0C045CEC)
 0c041bd4 gfx_vertex_emit_block_pair_tail entry into gfx_vertex_emit_block_pair (205 instructions)
-0c041dd4 gfx_vertex_emit_store8 writes two words into a 32-byte record (12 instructions)
-0c041df0 gfx_vertex_emit_store_tail one sub-call, stores a vertex record (15 instructions)
-0c041e18 gfx_vertex_emit_check_index index check for the emitter (21 instructions)
-0c041e44 gfx_vertex_emit_store_block one vertex store with one sub-call (53 instructions)
-0c041ed0 gfx_vertex_emit_block_span vertex block emitter (230 instructions, two sub-calls)
+0c041dd4 gfx_vclip_pair_send_plain vertex clipper, pair format: sends a vertex (u v = fr8 fr9, colour fr11)
+0c041df0 gfx_vclip_pair_send_specular vertex clipper, pair format: sends a vertex whose first word is the specular term of fr12 (0C047166)
+0c041e18 gfx_vclip_pair_vertex vertex clipper, pair format: loads one frame vertex and jumps to the sender in r10
+0c041e44 gfx_vclip_pair_edge vertex clipper, pair format: near-plane point of an edge, then calls the sender in r10
+0c041ed0 gfx_vclip_span_block vertex clipper block, span format (index stride 2)
 0c041f10 gfx_vertex_emit_block_span_tail entry into gfx_vertex_emit_block_span (198 instructions)
-0c0420f0 gfx_vertex_emit_span_check index check (50 instructions)
-0c042164 gfx_vertex_emit_span_pack packs span values into a record (69 instructions)
-0c04218c gfx_vertex_emit_span_setup span setup, three sub-calls (45 instructions)
-0c04220c gfx_vertex_emit_block_run vertex block emitter (237 instructions, two sub-calls)
+0c0420f0 gfx_vclip_span_send vertex clipper, span format: writes one TA vertex (packed u v of fr8 / fr9, colour r5 alpha scaled when 0C045CC0 is non-zero)
+0c042164 gfx_vclip_span_vertex vertex clipper, span format: loads one frame vertex (u v as one 32-bit word) and sends it
+0c04218c gfx_vclip_span_edge vertex clipper, span format: near-plane point of an edge and its colour, then sends it
+0c04220c gfx_vclip_run_block vertex clipper block, run format (index stride 2, sender chosen by 0C045CEC)
 0c04224c gfx_vertex_emit_block_run_tail entry into gfx_vertex_emit_block_run (205 instructions)
-0c04244c gfx_vertex_emit_run_store writes a run value into a record (17 instructions)
-0c042470 gfx_vertex_emit_run_check index check, one sub-call (21 instructions)
-0c0424a4 gfx_vertex_emit_run_step run step (39 instructions)
-0c0424d2 gfx_vertex_emit_run_setup run setup, two sub-calls (58 instructions)
-0c042568 gfx_vertex_emit_block_strip vertex block emitter (230 instructions, two sub-calls)
+0c04244c gfx_vclip_run_send_plain vertex clipper, run format: sends a vertex (packed u v, colour fr11, offset colour fr12)
+0c042470 gfx_vclip_run_send_specular vertex clipper, run format: sends a vertex whose offset colour is the specular term of fr12 (0C047166)
+0c0424a4 gfx_vclip_run_vertex vertex clipper, run format: loads one frame vertex and sends it with 0C04244C
+0c0424d2 gfx_vclip_run_edge vertex clipper, run format: near-plane point of an edge, then sends it with 0C04244C
+0c042568 gfx_vclip_strip_block vertex clipper block, strip format (index stride 10)
 0c0425a8 gfx_vertex_emit_block_strip_tail entry into gfx_vertex_emit_block_strip (198 instructions)
-0c042788 gfx_vertex_emit_strip_store strip record store (37 instructions)
-0c0427e0 gfx_vertex_emit_strip_pack strip record packing (55 instructions)
-0c042806 gfx_vertex_emit_strip_setup strip setup, three sub-calls (45 instructions)
-0c042880 gfx_vertex_emit_block_quad vertex block emitter (230 instructions, two sub-calls)
+0c042788 gfx_vclip_strip_send vertex clipper, strip format: writes one TA vertex (u v = fr8 fr9, colour r5 with its top byte scaled by the fade 0C045CC8 when 0C045CC0 is non-zero)
+0c0427e0 gfx_vclip_strip_vertex vertex clipper, strip format: loads one frame vertex (u v and colour from 16-bit values) and sends it
+0c042806 gfx_vclip_strip_edge vertex clipper, strip format: near-plane point of an edge and its colour, then sends it
+0c042880 gfx_vclip_quad_block vertex clipper block, quad format (index stride 6; its vertex / edge / send routines are 0C042B00 / 0C042B16 / 0C042AA0)
 0c0428c0 gfx_vertex_emit_block_quad_tail entry into gfx_vertex_emit_block_quad (198 instructions)
 0c042aa0 gfx_vertex_emit_quad_store quad record store (39 instructions)
 0c042b00 gfx_vertex_emit_quad_pack quad record packing (49 instructions)
@@ -3535,7 +3535,7 @@
 0c045454 math_mult_divide_30 helper (30 instructions) using math_div_int, called from math_calcnpw_shift_172 and mult
 0c04564c math_mult_leaf_14 leaf (14 instructions) called from mult
 0c0457a6 gfx_mtx_push_pop_pair matrix stack helper (148 instructions) with two sub-calls to gfx_mtx_push and gfx_mtx_pop
-0c0457e0 gfx_mtx_push_pop_block matrix stack block (125 instructions) with two sub-calls to gfx_mtx_push and gfx_mtx_pop, called from gfx_mtx_push_pop_pair group
+0c0457e0 model_mesh_draw draws one mesh of a model node (r4 = mesh record: flags, vertices, count, commands, bounding sphere; GBR = drawing state; register protocol): culls the bounding sphere (+16, radius +28) against near/far and the four frustum planes at 0C1AD578, pushes the matrix, runs the light hook (GBR+20), the env-map leaf (mesh flag 0x20), the screen matrix and the vertex hook (GBR+16 unless GBR+68 > 0), then the mesh's command stream (+12) through the handler tables at 0C045B60 (+128 in multi-light mode); pops the matrix
 0c0459a0 model_draw_index_block model draw index helper (115 instructions) with gfx_mtx_push, gfx_mtx_pop and gfx_mtx_translate_xyz, called from the model draw index callers
 0c0459e0 model_draw_index_unit_tail entry into the model draw index helper group (106 instructions) with gfx_mtx_translate_xyz
 0c045a34 model_draw_index_saved saved-matrix model draw index helper (64 instructions) with gfx_mtx_translate_xyz
@@ -3545,9 +3545,9 @@
 0c045c68 util_read_block_header reads a block header (13 instructions)
 0c045c8c util_read_u16_skip reads a halfword at +2 and advances r4 by its value
 0c045c94 util_read_u16_skip_fdiv reads a halfword at +2 and performs an fdiv (6 instructions)
-0c045d00 gfx_mtx_leaf_121 matrix leaf helper (121 instructions)
-0c045e40 gfx_mtx_leaf_205 matrix leaf helper (205 instructions), one sub-call
-0c046040 gfx_mtx_leaf_112 matrix leaf helper (112 instructions)
+0c045d00 model_mesh_light_single vertex hook with one light (r4 = vertices, r6 = count, r7 = mesh): transforms the 24-byte vertices into 16-byte records at *0C20E1AC (x/w, y/w, 1/w, intensity = clamped cosine + ambient); with the mesh's specular flag also the half-vector cosines every 8 bytes at *0C20E1B8 + 4; sets 0C045CEC, 0C20E1B0 / 0C20E1BC
+0c045e40 model_mesh_light_multi vertex hook with several lights (r4 = vertices, r6 = count, r7 = mesh): asks engine_loop_state_prologue which lights reach the mesh, sums each vertex's colour from directional / point / spot lights onto the ambient colour, stores the transformed vertex and the packed 0..255 colour (twice) at *0C20E1B8 + 8; leaves r8, r9, r11 changed
+0c046040 model_mesh_polygon_header mesh command 2 (r4 = command): sets QACR0/1, writes the polygon header words (+4..+16) and the colour block at 0C20F200 into the opaque list at GBR+72 (or the translucent list at GBR+80 with list/blend bits and the fade word when 0C045CC0 is set); r12 = write pointer after it, r3_bank = the list pointer's address, r4 += 20
 0c0460c0 gfx_mtx_leaf_112_same_shape matrix leaf helper (112 instructions), sibling of 0c046040
 0c0461e0 gfx_mtx_leaf_112_ff000038 matrix leaf helper (112 instructions), sibling of 0c046040
 0c046260 gfx_mtx_leaf_73 matrix leaf helper (73 instructions)
@@ -3570,18 +3570,18 @@
 0c046a00 util_advance_4_bytes advances r4 by four bytes and returns
 0c046a20 gfx_model_emit_block_lit model emitter (197 instructions) with one sub-call, entered from the 0c041160 group
 0c046a22 gfx_model_emit_block_lit_tail entry two bytes into gfx_model_emit_block
-0c046bf4 engine_unused_code_table_bf4 mis-decoded data: a table of mov.b instructions produced by decoding constants as code, never executed
-0c046c00 engine_unused_code_table_c00 mis-decoded data of the same kind as engine_unused_code_table_bf4
+0c046bf4 engine_unused_code_table_bf4 DATA: leaf table of gfx_model_emit_block_lit (MACH when 0C045CEC is 0): 0C046C20, 0C046C60, 0C046CA0
+0c046c00 engine_unused_code_table_c00 DATA: leaf table of gfx_model_emit_block_lit (MACH when 0C045CEC is set): 0C046CE0, 0C046D20, 0C046D60
 0c046c20 gfx_model_emit_word_store_16_28 emits one word from the stream through gfx_model_emit_store_word and stores it into the record at +16 and +28 (21 instructions)
 0c046c60 gfx_model_emit_word_store_16_28_dup same body as gfx_model_emit_word_store_16_28 (identical shape, separate literal pool)
 0c046ca0 gfx_model_emit_word_store_16_28_repeat same body as gfx_model_emit_word_store_16_28 (identical shape, separate literal pool)
 0c046ce0 gfx_model_emit_word_store_16 emits one word through gfx_model_emit_store_word and stores it at +16 only
 0c046d20 gfx_model_emit_word_store_16_dup same body as gfx_model_emit_word_store_16
 0c046d60 gfx_model_emit_word_store_16_repeat same body as gfx_model_emit_word_store_16
-0c046da0 gfx_model_emit_dispatch model emitter (199 instructions) dispatching on 0C046F78/0C046F84 function pointers, one sub-call
+0c046da0 model_mesh_strips_wide mesh command 17: triangle strips with 6-byte index records; culls clipped / back-facing triangles and emits the visible runs (leaf tables 0C046F78 / 0C046F84 at MACH, clipped triangles through gfx_vertex_emit_block_pair) into the store queue at r12
 0c046da2 gfx_model_emit_dispatch_tail entry two bytes into gfx_model_emit_dispatch (198 instructions)
-0c046f78 gfx_model_emit_leaf_44 model emitter leaf (44 instructions), target of gfx_model_emit_dispatch
-0c046f84 gfx_model_emit_leaf_38 model emitter leaf (38 instructions), target of gfx_model_emit_dispatch
+0c046f78 gfx_model_emit_leaf_44 DATA, not code: leaf table of gfx_model_emit_dispatch: 0C046FA0, 0C046FE0, 0C047020
+0c046f84 gfx_model_emit_leaf_38 DATA, not code: leaf table of gfx_model_emit_dispatch: 0C047060, 0C0470C0, 0C047120
 0c046fa0 gfx_model_emit_leaf_24 model emitter leaf (24 instructions)
 0c046fe0 gfx_model_emit_leaf_25 model emitter leaf (25 instructions)
 0c047020 gfx_model_emit_leaf_25_prefetch model emitter leaf (25 instructions), sibling of 0c046fe0
@@ -3589,10 +3589,10 @@
 0c0470c0 gfx_model_emit_leaf_33 model emitter leaf (33 instructions), one sub-call
 0c047120 gfx_model_emit_leaf_33_stride12 model emitter leaf (33 instructions), sibling of 0c0470c0
 0c047166 gfx_model_emit_store_word stores one word into a model record (13 instructions), called from several emitter entries
-0c0471e0 gfx_model_emit_block_run model emitter (197 instructions) with one sub-call
+0c0471e0 model_mesh_strips mesh command 19: the same as model_mesh_strips_wide with 2-byte index records (leaf tables 0C0473B4 / 0C0473C0, clipped triangles through gfx_vertex_emit_block_run)
 0c0471e2 gfx_model_emit_block_run_tail entry two bytes into gfx_model_emit_block_b (196 instructions)
-0c0473b4 gfx_model_leaf_44 model leaf (44 instructions)
-0c0473c0 gfx_model_leaf_38 model leaf (38 instructions)
+0c0473b4 gfx_model_leaf_44 DATA, not code: leaf table of gfx_model_emit_block_run: 0C0473E0, 0C047420, 0C047460
+0c0473c0 gfx_model_leaf_38 DATA, not code: leaf table of gfx_model_emit_block_run: 0C0474A0, 0C0474E0, 0C047520
 0c0473e0 gfx_model_leaf_22 model leaf (22 instructions)
 0c047420 gfx_model_leaf_24 model leaf (24 instructions)
 0c047460 gfx_model_leaf_24_stride4 model leaf (24 instructions), sibling of 0c047420
@@ -3602,46 +3602,46 @@
 0c047560 gfx_model_leaf_32 model leaf (32 instructions) reading the 0C20E1B8 table
 0c0475e0 gfx_model_emit_block_plain model emitter (196 instructions) with one sub-call
 0c0475e2 gfx_model_emit_block_plain_tail entry two bytes into gfx_model_emit_block_c (195 instructions)
-0c0477b4 gfx_model_leaf_41 model leaf (41 instructions)
-0c0477c0 gfx_model_leaf_35 model leaf (35 instructions)
+0c0477b4 gfx_model_leaf_41 DATA, not code: leaf table of gfx_model_emit_block_plain (not faded): 0C0477E0, 0C047820, 0C047860
+0c0477c0 gfx_model_leaf_35 DATA, not code: leaf table of gfx_model_emit_block_plain (faded): 0C0478A0, 0C0478E0, 0C047920
 0c0477e0 gfx_model_leaf_19 model leaf (19 instructions)
 0c047820 gfx_model_leaf_21 model leaf (21 instructions)
 0c047860 gfx_model_leaf_21_stride4 model leaf (21 instructions), sibling of 0c047820
 0c0478a0 gfx_model_leaf_26_prefetch model leaf (26 instructions)
 0c0478e0 gfx_model_leaf_28 model leaf (28 instructions)
-0c047920 gfx_model_leaf_28_stride4 model leaf (28 instructions), sibling of 0c0478e0
+0c047920 gfx_model_plain_fade_leaf_2 gfx_model_emit_block_plain second leaf table, slot 2: untextured vertex record at r12+32 with the fade byte
 0c047980 gfx_model_emit_block_fog model emitter (197 instructions) with one sub-call
 0c047982 gfx_model_emit_block_fog_tail entry two bytes into gfx_model_emit_block_d (196 instructions)
 0c047b58 gfx_model_leaf_49 model leaf (49 instructions)
 0c047b64 gfx_model_leaf_43 model leaf (43 instructions)
-0c047b80 gfx_model_leaf_29 model leaf (29 instructions)
-0c047bc0 gfx_model_leaf_31_prefetch model leaf (31 instructions), sibling of 0c047b80
-0c047c00 gfx_model_leaf_31_prefetch_dup model leaf (31 instructions), sibling of 0c047b80
-0c047c40 gfx_model_leaf_36 model leaf (36 instructions)
-0c047ca0 gfx_model_leaf_38_prefetch model leaf (38 instructions)
-0c047d00 gfx_model_leaf_38_prefetch_dup model leaf (38 instructions)
+0c047b80 gfx_model_fog_leaf_0 gfx_model_emit_block_fog first leaf table (0C047B58), slot 0: UV vertex record at r12 with the fog word
+0c047bc0 gfx_model_fog_leaf_1 gfx_model_emit_block_fog first leaf table, slot 1: UV vertex record at r12+32 (index record +6)
+0c047c00 gfx_model_fog_leaf_2 gfx_model_emit_block_fog first leaf table, slot 2: UV vertex record at r12+32 (index record +12)
+0c047c40 gfx_model_fog_fade_leaf_0 gfx_model_emit_block_fog second leaf table (0C047B64), slot 0: UV vertex record at r12 with the fade byte
+0c047ca0 gfx_model_fog_fade_leaf_1 gfx_model_emit_block_fog second leaf table, slot 1
+0c047d00 gfx_model_fog_fade_leaf_2 gfx_model_emit_block_fog second leaf table, slot 2
 0c047d60 gfx_model_emit_block_span model emitter (199 instructions) with one sub-call
 0c047d62 gfx_model_emit_block_span_tail entry two bytes into gfx_model_emit_block_e (198 instructions)
 0c047f3c gfx_model_leaf_36_frame_pop model leaf (36 instructions)
 0c047f48 gfx_model_leaf_30 model leaf (30 instructions)
-0c047f60 gfx_model_leaf_18 model leaf (18 instructions)
-0c047fa0 gfx_model_leaf_20 model leaf (20 instructions)
-0c047fe0 gfx_model_leaf_20_stride4 model leaf (20 instructions), sibling of 0c047fa0
-0c048020 gfx_model_leaf_25_prefetch model leaf (25 instructions)
-0c048060 gfx_model_leaf_27 model leaf (27 instructions)
-0c0480a0 gfx_model_leaf_27_stride4 model leaf (27 instructions), sibling of 0c048060
+0c047f60 gfx_model_span_leaf_0 gfx_model_emit_block_span first leaf table (0C047F3C), slot 0: untextured vertex record at r12 with the fog word
+0c047fa0 gfx_model_span_leaf_1 gfx_model_emit_block_span first leaf table, slot 1
+0c047fe0 gfx_model_span_leaf_2 gfx_model_emit_block_span first leaf table, slot 2
+0c048020 gfx_model_span_fade_leaf_0 gfx_model_emit_block_span second leaf table (0C047F48), slot 0: untextured vertex record with the fade byte
+0c048060 gfx_model_span_fade_leaf_1 gfx_model_emit_block_span second leaf table, slot 1
+0c0480a0 gfx_model_span_fade_leaf_2 gfx_model_emit_block_span second leaf table, slot 2
 0c0480e0 gfx_model_leaf_33_from_mtx model leaf (33 instructions), called from gfx_mtx_push_pop_pair and gfx_mtx_push_pop_block
 0c048160 gfx_model_emit_block_quad model emitter (196 instructions) with one sub-call
 0c048162 gfx_model_emit_block_quad_tail entry two bytes into gfx_model_emit_block_f (195 instructions)
-0c048360 gfx_model_leaf_15 model leaf (15 instructions)
-0c048380 gfx_model_leaf_17 model leaf (17 instructions)
-0c0483a4 gfx_model_leaf_17_stride8 model leaf (17 instructions), sibling of 0c048380
-0c0483e0 gfx_model_leaf_24_prefetch_late model leaf (24 instructions)
-0c048418 gfx_model_leaf_25_prefetch_late model leaf (25 instructions)
-0c048450 gfx_model_leaf_25_prefetch_dup model leaf (25 instructions)
+0c048360 gfx_model_quad_leaf_0 gfx_model_emit_block_quad first leaf table (0C048334), slot 0: vertex record with a colour word from two halfwords
+0c048380 gfx_model_quad_leaf_1 gfx_model_emit_block_quad first leaf table, slot 1
+0c0483a4 gfx_model_quad_leaf_2 gfx_model_emit_block_quad first leaf table, slot 2
+0c0483e0 gfx_model_quad_scaled_leaf_0 gfx_model_emit_block_quad second leaf table (0C048340), slot 0: colour halfword's high byte scaled by 0C045CC8 (mulu.w into MACL)
+0c048418 gfx_model_quad_scaled_leaf_1 gfx_model_emit_block_quad second leaf table, slot 1
+0c048450 gfx_model_quad_scaled_leaf_2 gfx_model_emit_block_quad second leaf table, slot 2
 0c0484a0 gfx_model_emit_block_strip model emitter (197 instructions) with one sub-call
 0c0484a2 gfx_model_emit_block_strip_tail entry two bytes into gfx_model_emit_block_g (196 instructions)
-0c0486a0 gfx_model_leaf_24_last model leaf (24 instructions)
+0c0486a0 gfx_model_strip_leaf_0 gfx_model_emit_block_strip first leaf table (0C048674), slot 0: UV vertex record with a colour word from two halfwords
 0c0486d2 engine_store_s16_vertex_at12 unpacks four s16 fields at r8+12 to floats scaled by fr3 and stores a vertex at r12; no callers (never reached)
 0c048706 engine_store_s16_vertex_at22 same as engine_store_s16_vertex_at12 with the source advanced by 22 bytes
 0c048740 engine_store_s16_vertex_swapped_at6 unpacks s16 fields at r8+6 with byte-swapped words to floats scaled by fr3; no callers
@@ -3649,7 +3649,7 @@
 0c0487d8 engine_store_s16_vertex_swapped_at22 unpacks s16 fields at r8+22 with swapped word order to floats scaled by fr3; no callers
 0c048840 engine_transform_s16_vertex_run transforms a run of packed s16 vertices through the 4x4 matrix at the object record, calling the s16 vec3 loaders and pair transforms; no callers
 0c048848 engine_transform_s16_vertex_run_entry entry after the prologue of engine_transform_s16_vertex_run (frchg variant); no callers
-0c048a00 engine_load_s16_vec3_to_fr loads three s16 values from r2/r5 into fr0..fr2 after a float conversion; leaf called by the transform pair helpers
+0c048a00 engine_store_s16_coordinates_vertex writes a vertex at r12+12 backwards: three words from r5 as pairs (fschg around), r12 as the parameter word, the first s16 at r2 times fr15 at +16 (fr4/fr5 get both scaled); register-level leaf of the s16 transform run
 0c048a40 engine_load_s16_vec3_scaled loads three s16 values from r14 with fldi0 scaling, shifted into FPUL; called from the transform run
 0c048b5c engine_load_s16_vec3_from_r5 loads three s16 values from r5 into fr0..fr2 via FPUL; called by the transform pair helpers
 0c048c68 engine_dispatch_mode_bits braf jump table on (r4 & 0x2a) packed bits to choose a transform mode; called from the transform run
@@ -3700,15 +3700,15 @@
 0c04a0ac gfx_unused_code_rts_list_done_plus4 empty rts fragment 4 bytes after km_list_done_callback; decoded as code, never reached
 0c04a0b4 gfx_pvr_set_reg_0x40_dispatch switch on r4 = 1..4 that writes a PVR register 0x40 variant through pvr_set_reg_0x40
 0c04a0f2 gfx_store_one_at_offset4 stores 1 at offset 4 of the pointer in r4; no callers
-0c04a17c gfx_mode_matches_current compares r4 with the mode word at the global at 0x0C04A1F0; returns whether they match; called from sub_0c04b768
+0c04a17c gfx_wait_vblank_change waits until the V-blank counter 0C23A9CC changes (r0 untouched); called from 0C04B768
 0c04a4b2 gfx_clear_bit0_if_mode1 if r0 == 1, clears bit 0 of a global at 0x0C04A50C and calls a helper through r14; no callers
-0c04a520 gfx_init_frame_display_params builds display parameters on the stack, calls pvr_build_display_params, ta_reset_state, ta_set_list_options and ta_config_pvr_regs; called from sub_0c026168
+0c04a520 gfx_init_frame_display_params records dither/anti-alias flags, works out the screen from the display mode, waits a V-blank, builds display params, writes PVR config regs, soft-resets the TA core, sets list options, waits a V-blank; returns 0
 0c04a526 gfx_init_frame_display_params_tail tail entry of gfx_init_frame_display_params that skips the first register save
 0c04a704 sdk_pvr_reset_and_ta_init writes PVR registers, calls sub_0c057160 and ta_reset_state; reads a global with mask r3
 0c04a768 sdk_poll_frame_counter compares a global counter plus r4 against r1 and branches; no callers
 0c04ad04 gfx_pvr_write_flag_bits tests bits of r3/r4 and writes PVR register bits via pvr_write_reg; no callers
-0c04ad56 gfx_pvr_write_pair_regs writes two PVR registers with constants via a pointer call; callers sub_0c026a80
-0c04adc0 gfx_pvr_write_reg_const writes a constant to a PVR register via pvr_write_reg; callers sub_0c025fc0
+0c04ad56 pvr_set_regs_bc_c0_stacked writes PVR registers 0xBC and 0xC0 with its two stack arguments; returns 0
+0c04adc0 pvr_set_reg_0xb4 writes PVR register 0xB4 with its stack argument; returns 0
 0c04aee2 sdk_clamp_store_u16 clamps r5 to the value in r3 and stores the result as a 16-bit value; no callers
 0c04af66 gfx_scale_float_to_int multiplies a float from the table at 0x0C04B008 by a float field and converts to int with ftrc; no callers
 0c04b044 sdk_set_global_mode_flag stores 3 into a global when the value in r4 matches another global; no callers
@@ -3753,7 +3753,7 @@
 0c04e500 gfx_fb_copy_dma_loop_wide copies a wide frame-buffer block with TA DMA in a loop; called from sdk_fb_copy_dispatch
 0c04e50e gfx_fb_copy_dma_loop_wide_entry entry of gfx_fb_copy_dma_loop_wide; no callers
 0c04f1c0 gfx_ta_state_copy_table copies TA state words from a table indexed by r4 into global slots; called from many gfx_ta_* routines
-0c04f4a0 gfx_ta_state_copy_offsets copies TA state words at fixed offsets 68 and 88; called from sub_0c024c9a
+0c04f4a0 gfx_ta_state_apply_extra_words copies render state words +152/+156 to current state +68/+72 and the face colour to +80..+92, then writes the TA global parameter block (as gfx_ta_state_copy_table); returns 0
 0c04f784 gfx_sq_copy_vertex_block_once copies one vertex block via sq_copy_vertex_block and returns; no callers
 0c04fcee gfx_ta_list_setup_full large TA list setup: builds the list mask, layout and option words and reinitialises the TA state; called from sub_0c025ca0 and ta_reinitialise
 0c04ff08 gfx_ta_clip_offset computes a clipped offset from r3/r4 and stores it at r0+r14; no callers
@@ -3792,43 +3792,43 @@
 0c052614 sdk_copy_words_loop_entry entry of sdk_copy_words_byte_loop; no callers
 0c052628 engine_read_u16_swapped reads a 16-bit value at r4+r5 and swaps its bytes; no callers
 0c05263a engine_swap_low_bytes_add swaps the bytes of r6 and adds r5 to r4; no callers
-0c0526a8 gfx_ta_store_isp_flag_word stores r6 at an indexed slot of the ISP table when bit 0x0c052790 is set; called from gfx_ta_emit_poly_* routines
-0c0526bc gfx_ta_store_isp_flag_pair stores a pair of ISP flag words when bits of r4 are set; called from gfx_ta_emit_poly_* routines
-0c0526f0 gfx_ta_store_isp_flag_masked stores r6 into the ISP table at a masked index; called from gfx_ta_emit_poly_* routines
+0c0526a8 ta_vertex_append_offset appends the offset colour word to the background polygon block 0C23A700 when header bit 0x01000000 is set; returns the next word index
+0c0526bc ta_vertex_append_packed_uv appends a packed UV word (16-bit UVs, header bit 0x00400000) or its two halves to the background polygon block when the header is textured; returns the next word index
+0c0526f0 ta_vertex_append_uv appends the u and v words to the background polygon block when the header is textured (bit 0x02000000); returns the next word index
 0c052804 gfx_ta_emit_poly_f16_entry_direct_l135 polygon emit variant with a 16-byte frame, entry after prologue, no ISP store; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c052904 gfx_ta_emit_poly_f16_full_direct_l231 polygon emit variant with a 16-byte frame, full prologue, no ISP store; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c052904 ta_set_background_polygon_float_colour kmSetBackGroundPlane builder for vertex type 1 (table 0C18ADBC): x, y, z and an ARGB word packed from four floats per vertex
 0c052908 gfx_ta_emit_poly_f16_entry_direct_l229 polygon emit variant with a 16-byte frame, entry after prologue, no ISP store; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c052b00 gfx_ta_emit_poly_f16_full_direct_l186 polygon emit variant with a 16-byte frame, full prologue, no ISP store; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c052b00 ta_set_background_polygon_intensity kmSetBackGroundPlane builder for vertex type 2 (table 0C18ADBC): x, y, z and the intensity replicated into four bytes per vertex
 0c052b04 gfx_ta_emit_poly_f16_entry_direct_l184 polygon emit variant with a 16-byte frame, entry after prologue, no ISP store; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
 0c052b40 gfx_ta_emit_poly_f12_entry_direct_l154 polygon emit variant with a 12-byte frame, entry after prologue, no ISP store; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
 0c052b50 gfx_ta_emit_poly_f12_entry_direct_l146 polygon emit variant with a 12-byte frame, entry after prologue, no ISP store; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c052c64 gfx_ta_emit_poly_f16_full_w0_w2_l185 polygon emit variant with a 16-byte frame, full prologue, ISP store 0526a8 and 0526f0; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c052c64 ta_set_background_polygon_type3 kmSetBackGroundPlane builder for vertex type 3 (table 0C18ADBC): float u/v via gfx_ta_store_isp_flag_masked, packed base colour, offset colour via gfx_ta_store_isp_flag_word
 0c052c6e gfx_ta_emit_poly_f16_entry_w0_w2_l180 polygon emit variant with a 16-byte frame, entry after prologue, ISP store 0526a8 and 0526f0; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c052e00 gfx_ta_emit_poly_f12_full_w0_w1_l175 polygon emit variant with a 12-byte frame, full prologue, ISP store 0526a8 and 0526bc; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c052e00 ta_set_background_polygon_type4 kmSetBackGroundPlane builder for vertex type 4: packed 16-bit u/v, packed base colour, offset colour (the first vertex's for all three)
 0c052e0a gfx_ta_emit_poly_f12_entry_w0_w1_l170 polygon emit variant with a 12-byte frame, entry after prologue, ISP store 0526a8 and 0526bc; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c052f80 gfx_ta_emit_poly_f16_full_w0_w2_l360 polygon emit variant with a 16-byte frame, full prologue, ISP store 0526a8 and 0526f0; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c052f80 ta_set_background_polygon_type5 kmSetBackGroundPlane builder for vertex type 5: float u/v, float ARGB base and offset colours packed via ftrc(c*255)
 0c052f8e gfx_ta_emit_poly_f16_entry_w0_w2_l353 polygon emit variant with a 16-byte frame, entry after prologue, ISP store 0526a8 and 0526f0; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c053280 gfx_ta_emit_poly_f12_full_w0_w1_l350 polygon emit variant with a 12-byte frame, full prologue, ISP store 0526a8 and 0526bc; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c053280 ta_set_background_polygon_type6 kmSetBackGroundPlane builder for vertex type 6: packed 16-bit u/v (the first vertex's for all three), float base and offset colours
 0c05328e gfx_ta_emit_poly_f12_entry_w0_w1_l343 polygon emit variant with a 12-byte frame, entry after prologue, ISP store 0526a8 and 0526bc; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c053560 gfx_ta_emit_poly_f16_full_w0_w2_l305 polygon emit variant with a 16-byte frame, full prologue, ISP store 0526a8 and 0526f0; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c053560 ta_set_background_polygon_type7 kmSetBackGroundPlane builder for vertex type 7: float u/v, base and offset intensity; stores the first vertex's offset intensity twice
 0c05356e gfx_ta_emit_poly_f16_entry_w0_w2_l298 polygon emit variant with a 16-byte frame, entry after prologue, ISP store 0526a8 and 0526f0; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c053800 gfx_ta_emit_poly_f12_full_w0_w1_base_r11 polygon emit variant with a 12-byte frame, full prologue, ISP store 0526a8 and 0526bc; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c053800 ta_set_background_polygon_type8 kmSetBackGroundPlane builder for vertex type 8: packed 16-bit u/v (the first vertex's for all three), base and offset intensity
 0c05380e gfx_ta_emit_poly_f12_entry_w0_w1_base_r11 polygon emit variant with a 12-byte frame, entry after prologue, ISP store 0526a8 and 0526bc; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c053a80 gfx_ta_emit_poly_f16_full_direct_l139 polygon emit variant with a 16-byte frame, full prologue, no ISP store; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c053a80 ta_set_background_polygon_type9 kmSetBackGroundPlane builder for vertex type 9: untextured, packed colour at +16; 15 words
 0c053a84 gfx_ta_emit_poly_f16_entry_direct_l137 polygon emit variant with a 16-byte frame, entry after prologue, no ISP store; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c053b88 gfx_ta_emit_poly_f16_full_direct_l188 polygon emit variant with a 16-byte frame, full prologue, no ISP store; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c053b88 ta_set_background_polygon_type10 kmSetBackGroundPlane builder for vertex type 10: untextured, intensity at +16; 15 words
 0c053b8c gfx_ta_emit_poly_f16_entry_direct_l186 polygon emit variant with a 16-byte frame, entry after prologue, no ISP store; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c053d40 gfx_ta_emit_poly_f16_full_w0_w2_l193 polygon emit variant with a 16-byte frame, full prologue, ISP store 0526a8 and 0526f0; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c053d40 ta_set_background_polygon_type11 kmSetBackGroundPlane builder for vertex type 11: identical copy of type 3 (bound to the same rewrite)
 0c053d4a gfx_ta_emit_poly_f16_entry_w0_w2_l188 polygon emit variant with a 16-byte frame, entry after prologue, ISP store 0526a8 and 0526f0; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c053ec0 gfx_ta_emit_poly_f12_full_w0_w1_l183 polygon emit variant with a 12-byte frame, full prologue, ISP store 0526a8 and 0526bc; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c053ec0 ta_set_background_polygon_type12 kmSetBackGroundPlane builder for vertex type 12: packed 16-bit u/v (the second vertex takes the first's), packed base colour, offset colour
 0c053eca gfx_ta_emit_poly_f12_entry_w0_w1_l178 polygon emit variant with a 12-byte frame, entry after prologue, ISP store 0526a8 and 0526bc; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c054080 gfx_ta_emit_poly_f16_full_w0_w2_l287 polygon emit variant with a 16-byte frame, full prologue, ISP store 0526a8 and 0526f0; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c054080 ta_set_background_polygon_intensity_uv background-plane builder of kmSetBackGroundPlane's table entry 13 (0C18ADF0): header words 0C23A7FC.., per vertex x, y, z, two-word UV (gfx_ta_store_isp_flag_masked), intensity * 255 replicated into four bytes and the offset intensity (gfx_ta_store_isp_flag_word); length to 0C23A7F8, ISP flags, ISP_BACKGND_D shadow 0C23A80C; returns 0
 0c05408e gfx_ta_emit_poly_f16_entry_w0_w2_l280 polygon emit variant with a 16-byte frame, entry after prologue, ISP store 0526a8 and 0526f0; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c054300 gfx_ta_emit_poly_f12_full_w0_w1_base_r12 polygon emit variant with a 12-byte frame, full prologue, ISP store 0526a8 and 0526bc; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
+0c054300 ta_set_background_polygon_intensity_uv16 background-plane builder of table entry 14 (0C18ADF4): as ta_set_background_polygon_intensity_uv with a packed 16-bit UV word (gfx_ta_store_isp_flag_pair); returns 0
 0c05430e gfx_ta_emit_poly_f12_entry_w0_w1_base_r12 polygon emit variant with a 12-byte frame, entry after prologue, ISP store 0526a8 and 0526bc; calls ta_classify_polygon_type and ta_set_isp_flags; no callers
-0c054526 gfx_return_10 empty stub that returns 10 in r0; identical stubs at 0x0C05452A and 0x0C05452E; no callers
-0c05452a gfx_return_10_skip_word same return-10 stub entered two bytes later; no callers
-0c05452e gfx_return_10_skip_2words same return-10 stub entered four bytes later; no callers
+0c054526 ta_background_type15_unsupported background-plane builder table entry 15 (0C18ADF8): rts; mov #10,r0 - the vertex type is not supported
+0c05452a ta_background_type16_unsupported background-plane builder table entry 16 (0C18ADFC): its own rts; mov #10,r0 stub
+0c05452e ta_background_type17_unsupported background-plane builder table entry 17 (0C18AE00): its own rts; mov #10,r0 stub
 0c0545e2 sdk_vblank_clear_flags clears the two vblank flag globals and sets a flag; called from pvr_vblank_in_handler
 0c054e78 tex_encode_addr_kind encodes a texture address with its kind via tex_bank_alloc_kind_block and tex_encode_addr; no callers
 0c05503c tex_alloc_release_block allocates a block with tex_bank_* helpers and releases it through tex_free_block on failure; no callers
@@ -3855,7 +3855,7 @@
 0c056f8e tex_bank_block_find_backward finds a free texture bank block scanning backward with tex_find_bank_block; no callers
 0c05706e tex_bank_slot_index_wrap computes a wrapped bank slot index via sub_0c055a8c; no callers
 0c057100 tex_fb_free_mark marks a frame-buffer region free and clears its bank bits; called from kmiFBfreeEx
-0c057160 gfx_pvr_write_display_reg writes a PVR display register with pvr_write_reg; called from sub_0c04a520, sub_0c04a526, kmStopDisplayFrameBuffer, sub_0c04a704, sub_0c04b2f2
+0c057160 pvr_soft_reset_ta_core pulses SOFTRESET (PVR register 8): writes 3, a dummy 0 to register 0, then 0, with pvr_write_reg; returns the last write's result; called from sub_0c04a520, sub_0c04a526, kmStopDisplayFrameBuffer, sdk_pvr_reset_and_ta_init, gfx_reset_ta_and_pvr
 0c0574f4 sdk_empty_callback_hook empty callback that returns immediately; called from sub_0c057866
 0c057866 sdk_call_empty_hook calls the hook sub_0c0574f4 when the global at 0x0C057984 is nonzero; no callers
 0c0579e8 gfx_indirect_dispatch_pointer jumps through the pointer at 0x0C057A04 with r4 saved; called from pvr_flip_wait, ta_queue_frame_lists and sub_0c04c74e
@@ -3866,14 +3866,14 @@
 0c058710 gfx_vblank_frame_handler vblank frame handler: calls pvr_vblank_in_handler, the vblank mode helpers, ta_dma_start_next and ta_place_background_polygon; no callers
 0c05871e gfx_vblank_frame_handler_entry entry of gfx_vblank_frame_handler that tests the vblank mode bit first; no callers
 0c0589d2 tex_index_table_lookup looks up a table entry at index r4 times 12 and returns the pointer; called from tex_alloc_by_format and sub_0c04d3c0
-0c058b12 gfx_sq_copy_words_wrapper calls sq_copy_words with the table pointer at 0x0C058B48; called from sub_0c04da06
+0c058b12 pvr_copy_from_video_memory (destination, video offset, bytes): sq_copy_words from 0xA5000000 + offset; returns 1; called from sdk_fb_copy_to_texture
 0c05990c gfx_pvr_write_reg_then_jump writes a PVR register via pvr_write_reg and jumps to the second register write; no callers
 0c05a016 gfx_display_params_copy copies display parameters with mem_copy_words_unrolled and pvr_display_params_to_shadows; no callers
 0c05a400 gfx_apply_video_timing copies the display config with mem_copy_words_unrolled and sets video timing through pvr_set_video_timing; called from gfx_apply_display_config
 0c05a744 gfx_apply_video_timing_tail variant of gfx_apply_video_timing that writes timing from a second table; called from gfx_apply_display_config
 0c05ab64 util_return_one_tail returns 1 from an entry 4 bytes into util_return_one; no callers
 0c05ab68 util_swap_bytes_loop swaps the byte order of a word buffer in a loop with dt; called from maple_recv_edge_flags and maple_update_unit_state
-0c05d2bc player_anim_state_dispatch large AI animation state dispatch that selects animation ids through ai_anim_id_46_66_gate and math_mod_int; no callers
+0c05d2bc player_anim_state_dispatch last stage of player_frame_update (tail jump): picks whether the AI record drives the player state word +1228 and its value from the action code, the team pending state and the match event/phase; mirrors it into player flags 0xA0
 0c05f308 player_ai_action_pipeline_step evaluates the AI action pipeline (veto, heading and state checks) and applies the chosen action; no callers
 0c06000c player_ai_state_entry_handler AI state entry handler that applies the action, resets state, dispatches the key animation and tracks the point; no callers
 0c060084 player_ai_state_entry_short shorter AI state entry handler that applies the action and resets state; no callers
@@ -4028,7 +4028,7 @@
 0c081c50 hud_draw_box_clamped Draws a clamped box (176 instructions) using math_mod_int with bounds 12200, -12200 and 4580; stores offsets 1, 4, 8, 12, 24 and 28 of the stack frame
 0c081de8 hud_match_setup_screen Large match setup screen routine (1730 instructions): releases assets, resets match variables and sides, places panel cells and draws side rows; called through hud_01 and gfx_05 handlers
 0c082228 hud_match_select_screen Large match select screen routine (1330 instructions): releases assets, draws side rows, initialises slot records and sets up sides; calls snd_cue_cmd_12
-0c082f28 hud_draw_side_controller_rows Draws controller side rows (567 instructions) with hud_draw_sprite_alpha and hud_draw_unit_sprite, reads side_controller_class and calls sub_0c0841d4 and sub_0c084358
+0c082f28 hud_session_team_record state 1 of the session match setup screen: the record of the team at the ranking cursor (flag, name, 3x7 slot grid, goals for/against and won/drawn/lost totals, one row per opponent with hud_draw_opponent_row, 21 a page), up/down scroll by 3 rows, button 4 back to the table after 20 frames; returns 0
 0c082f60 hud_draw_side_controller_status Draws controller side status (539 instructions) with hud_draw_sprite_alpha and hud_draw_unit_sprite; same helper set as hud_draw_side_controller_rows
 0c082fb6 hud_draw_side_controller_totals Draws controller side totals (499 instructions) with hud_draw_sprite_alpha and hud_draw_unit_sprite; same helper set as hud_draw_side_controller_rows
 0c0830ac hud_draw_side_controller_figures Draws controller side figures (399 instructions) with math_mod_int, input_button_4_free and sub_0c084358; same family as hud_draw_side_controller_rows
@@ -4038,17 +4038,17 @@
 0c0835c6 hud_copy_record_bytes_pair Copies byte fields at offsets 1, 2 and 9 between two records (149 instructions); referenced from match_time_up_countdown
 0c083708 hud_copy_record_halfwords_pair Copies halfword fields at offsets 2 and 10 between records (82 instructions); referenced from pk_shootout_report_result
 0c0837b8 hud_advance_pair_index Advances an index by 2 in r5 and clears r6; returns when the loop condition fails; referenced from gfx_04
-0c0837d0 hud_decode_bitfield_row Decodes a bitfield row (376 instructions) with math_bitfield_extract_u32, math_div_int, math_mod_int and slow_mvn; calls hud_draw_box_clamped
+0c0837d0 session_unpack (packed record, context): restores the session record 0C2DA628 from the packed mode record (team count, pairing count, marks, pairing cells mirrored into both head-to-head cells, settings bytes of slot clock%6 from the bit fields at +2416, 2-bit player flags from +2316); calls build_league_pairs; called from scene_bracket_release_and_reset
 0c083a5c hud_decode_div_mod_row Decodes a value row (117 instructions) with math_div_int, math_mod_int and sub_0c02f964
-0c083b40 hud_mode_setting_row_decode Decodes a match mode setting row (241 instructions) with bfsbu, bfslu, math_div_int, math_mod_int and match_mode_setting_column2 and column3, match_phase_stat_code
+0c083b40 session_pack (packed record, context): packs the session record 0C2DA628 into the mode record: counts, marks, the a-b cell of each pairing, the settings word (bfslu: match_mode_setting_column3, slot byte, match_phase_stat_code, match_mode_setting_column2) and the 2-bit player flags (bfsbu)
 0c083c3c hud_mode_setting_column2_row Decodes a match mode setting column row (134 instructions) with bfsbu, bfslu, math_div_int, math_mod_int and match_mode_setting_column2
 0c083da0 hud_rank_entries_descending Ranks entries in descending order through rank_words_descending (231 instructions); referenced from gfx_05
 0c083fc2 hud_draw_sprite_grid_div Draws a sprite grid (196 instructions) using math_div_int, math_mod_int and hud_draw_sprite_alpha
 0c084000 hud_draw_sprite_grid_fragment Mid-function fragment (no prologue) of the sprite grid drawing: divides and calls hud_draw_sprite_alpha through math_div_int and math_mod_int
-0c0841d4 hud_draw_unit_row_div_mod Draws a unit row (98 instructions) using math_div_int, math_mod_int and hud_draw_unit_sprite; called from hud_draw_side_controller_rows
-0c0842b2 hud_draw_unit_row_short Draws a short unit row (59 instructions) using math_div_int, math_mod_int and hud_draw_unit_sprite; called from hud_draw_unit_row_full
+0c0841d4 hud_draw_number_3_digits (value, x, y, z): value clamped to 999 drawn with the digit sprites 0C12DC52: three digits at x-16, x, x+16, two at x-8, x+8, one at x
+0c0842b2 hud_draw_number_2_digits (value, x, y, z): value clamped to 99 drawn with the digit sprites 0C12DC52 at x-8, x+8 or x
 0c084308 hud_float_pair_copy_return Copies fr14 and fr15 to fr5 and fr6, stores FPUL to fr3 and returns (15 instructions); no named callers found
-0c084358 hud_draw_unit_row_full Draws a full unit row (151 instructions) with hud_draw_unit_sprite, math_div_int and math_mod_int; calls hud_draw_unit_row_short
+0c084358 hud_draw_opponent_row (row, team code, goals for, goals against; result on the stack): one opponent row of hud_session_team_record: frame, name, score (dashes when not played) and the result sprite
 0c0844fa hud_store_record_words_8_4 Stores words at offsets 4 and 8 of the record in r4 from the record fields at offsets 1, 2, 4 and 10; referenced from gfx_05
 0c084876 match_release_assets_and_switch Releases match assets (match_release_assets), resets the record block and switches sides (match_switch_sides); 95 instructions
 0c08487a match_reset_block_and_switch Calls match_reset_record_block and match_switch_sides after the reset helper at 0c0845e0; 93 instructions
@@ -4073,7 +4073,7 @@
 0c087a14 bracket_screen_select_panel bracket screen step 1: the match panel (reads/assigns the match's pairs, draws the bracket, round sound at frame 20, slide in 0..19, hold and button 4 20..80, slide out 81..100); returns 1 past frame 100
 0c087f78 competition_slot_pair_step_if_flag5 Tests the byte at offset 5 of r4 and tail-jumps to competition_store_match_winner (0c086be2) when set, else returns
 0c087fa0 competition_slot_pair_step_flag5_arg Same test as competition_slot_pair_step_if_flag5 with the byte at offset 5 and the second argument from r5, then tail-jumps to competition_store_match_winner
-0c087fc4 competition_slot_is_unassigned Tests the byte at offset 68 of r4 against -2 and returns the result in r0 (17 instructions); referenced from match_release_assets_and_switch and match_reset_block_and_switch
+0c087fc4 competition_final_has_team 1 when either final cell (+68, +70) holds a team (not -2 / 112), 0 when both are empty or placeholders
 0c087fee competition_slot_record_scan Scans a slot record (176 instructions); referenced from match_release_assets_and_switch and match_reset_block_and_switch
 0c08818c bracket_draw_marker_panel Draws the bracket marker panel (1358 instructions) with camera_set_fov, gfx_set_offset_vec3, hud_marker_first_pair, hud_draw_unit_sprite, input_button_4_free, math_div_int and snd_play_se_command; side_controller_class
 0c088408 bracket_draw_marker_panel_indirect Bracket marker panel (1119 instructions), entered through an indirect call (jsr @r13) before its prologue; same helper set as bracket_draw_marker_panel
@@ -4090,7 +4090,7 @@
 0c089444 bracket_clear_record_bytes Stores zero bytes at offsets 1 to 13 of the bracket record in r4 (93 instructions), with the constants 520 and 0C25AC20
 0c08a006 tournament_draw_pairing_cells Draws the tournament pairing cells (379 instructions) with hud_draw_cell_icon, hud_draw_cell_number, hud_draw_framed_box, hud_draw_icon_strip and tournament_pairing_outcome
 0c08a020 tournament_draw_pairing_cells_copy Byte-identical instruction sequence to tournament_draw_pairing_cells (379 instructions); same helper calls
-0c08b850 hud_draw_three_stat_panel Draws a three-column stat panel (327 instructions) with hud_draw_sprite_alpha; referenced from hud_draw_bordered_stat_panel
+0c08b850 hud_draw_group_standings (record, group, progress) with the context: one group box of the group standings screen, the four teams by their rank (byte +12 of the 13-byte records at 0C25AC20), rows fading in with progress, the first two with the qualified sprite set, blinking marks; called by hud_draw_bordered_stat_panel
 0c08bb5a hud_draw_bordered_stat_panel Draws a bordered stat panel (269 instructions) with hud_draw_bordered_panel, hud_draw_unit_sprite, hud_place_panel_cells and sprite_layer_clear_flags_all; calls hud_draw_three_stat_panel and hud_stat_panel_offset_check
 0c08be68 hud_decode_signed_bitfield_row Decodes a signed bitfield row (129 instructions) with math_bitfield_extract_s16
 0c08bfa4 hud_stat_panel_offset_check Computes r5 = r4 + 79 and returns 0 or 1 in r0 (13 instructions); referenced from hud_draw_bordered_stat_panel
@@ -4567,7 +4567,7 @@
 0c0b94bc ai_pipeline_apply_step_load_at_40 last ai_pipeline_apply block: ai_pipeline_apply_action and player_set_value_4a4_clear_flag_100 with the constants 480, 256, 472 and 508
 0c0b9546 ai_pipeline_apply_last_value_480 entry of ai_pipeline_apply_last past its first load. Shares the routine's code.
 0c0b971a ball_store_vector_fields stores two floats and an integer at offsets of the record in r4 (fmov.s and mov.l), no calls
-0c0b9726 ball_set_action_request_record records a ball action request (ball_set_action_request) for the record at table 0C2E6764 using the constants 196, 3328 and table 0C139700
+0c0b9726 ball_set_action_request_record requests action descriptor 0C139700 (code 0, extra 6) through ball_set_action_request for the AI (+3328) of the player in the slot last used (0C2E6764, match context r14 +196), nothing when that slot is -2; reached by the tail jump of player_request_action_pair_step
 0c0b9740 ball_set_action_request_thunk jump stub to ball_set_action_request with r6 = 0 and r7 = 6 (the pre-loaded arguments)
 0c0b97aa player_request_table_action_step runs for code 14 on the player's slot (request.cpp) and returns 1, or 0; calls player_request_action_with_bit and player_collect_team_neighbours; table 0C2C023C
 0c0b99a0 player_decider_last_ball_player one of three action deciders (action_code.cpp), chosen when the ball's last player (world +14752) is not the focus player; collects team neighbours and calls ball_set_action_request
@@ -5089,9 +5089,9 @@
 0c10da62 engine_init_save_pack initialises the save pack: pad port, slot entry init, language pack load and settings record
 0c10e004 hud_store_pair_flag_16385_run1 stores the flag -16385 into a pair of record fields (dpair)
 0c10e104 hud_store_pair_flag_16385_run2 stores the flag -16385 into a pair of record fields (dpair), the twin of hud_store_pair_flag_16385_run1
-0c10e17e hud_draw_pad_status draws the pad status row from pad_port_get and match_phase_stat_code
+0c10e17e hud_draw_pad_status options-menu row body of hud_options_rows_draw, entered by jump with its 76-byte frame open: draws the row at frame +48 (kind from the page row list 0C1A02A8: pad ports, phase stats, mode setting, team option, allowed-mode switches) and its label at x 40, then loops through its own copy of the loop test
 0c10f1f0 hud_draw_unit_sprite_row draws a row of unit sprites with hud_draw_sprite_alpha and hud_draw_sprite_scaled
-0c10f58e hud_draw_pad_status_thunk jump stub: draws the pad status via hud_draw_pad_status
+0c10f58e hud_draw_pad_status_thunk loop test of hud_options_rows_draw (frame open, next row in r3): runs the row body 0C10E17E while the row is below the page count in 0C1A027C, else releases the frame and returns from the parent
 0c10f5e4 hud_draw_panel_cells draws the panel cells with hud_place_panel_cells and hud_draw_kind_sprite_21826
 0c11000a match_clear_word_slot clears a word slot in the match record
 0c110076 match_phase_value_lookup looks up a phase value through player_record_phase_value
@@ -5100,7 +5100,7 @@
 0c11067c match_menu_option_row_step changes the option row of the match menu (menu_option_row_change)
 0c110adc match_draw_meter_sprites draws meter sprites with hud_draw_unit_sprite at fixed sizes
 0c110c10 match_draw_bar_sprites draws bar sprites at fixed sizes with hud_draw_unit_sprite
-0c110d84 match_store_stat_bytes stores six stat bytes into the record at +0..+5
+0c110d84 match_store_stat_bytes copies a port's eight saved assignment bytes (0C2DB4B6 + 8 * port) to the live copy 0C361F18 + 8 * port; returns byte 7 sign-extended (save_init_slot_entry's result)
 0c110ee8 save_draw_select_sprites draws the save select sprites with pad_port_get and the meter sprites
 0c110fee save_handle_select_input handles the save select input from the pad port and plays sound command 2
 0c111126 save_slot_entry_step steps a save slot entry: init and the match stat bytes
@@ -5145,14 +5145,14 @@
 0c1184e4 match_unpack_bitfield_pair_4874 unpacks a bitfield pair with the constants 4874 and 2313
 0c118580 match_store_triple stores three values into the record at offsets 10 and 2
 0c1185e4 match_unpack_bitfield_4877 unpacks a bitfield with the constants 4877 and 3341
-0c1187d8 match_pack_fields_4164 packs fields into a word with the constants 4164, 256 and 1096
+0c1187d8 replay_pack_card_file packs the 18308-byte replay card image into the card file (byte-pair LZ over a 256-byte window, flag and distance-bit streams, head halfwords at +120); returns the file size
 0c11890a match_pack_fields_4152 packs fields into a word with the constants 4152, 256 and 1096
 0c118b0c match_pack_fields_4152_tail tail of match_pack_fields_4152
 0c118e16 replay_file_unpack unpacks the goal-replay file read from the memory card into a buffer (byte-pair LZ, at most 18308 output bytes): halfwords +120/+122/+124 give the flag-stream offset, flag-bit count and back-reference count; inverse of match_pack_fields_4164
 0c118fd4 match_replay_pack_for_save packs the replay for save (replay_pack_for_save) and calls sub_0c1187d8
 0c119024 match_replay_unpack_for_load unpacks the replay for load (replay_unpack_from_save) after sub_0c118e16
 0c1191e4 save_draw_choice_dialog draws the two-choice dialog of the save screens: two setting row entries (chosen by 0C349F21), the screen dimmer, the prompt bar and the bordered panel (tail jump)
-0c11956a match_draw_bitfield_row draws a row of bitfield-selected values (math_bitfield_extract_u32, rt_unsigned_div)
+0c11956a save_draw_goal_list_row draws one row of the memory-card goal list (record index, row, y, highlight position): columns faded by their distance to the highlight; row -1 the header row, row -2 the blocks row
 0c11a624 match_draw_sprite_160 draws a sprite at position 160 with rt_unsigned_mod and sprite_layer_get_scale
 0c11a82c match_draw_sprite_scaled draws a sprite with the 0.7 scale and hud_draw_sprite_alpha
 0c11b152 save_draw_choice_buttons mode 2: the choice dialog and its prompt sprite 19464; mode 3: the two choice buttons with the cursor on the chosen one, fading in by 0C349F1A/10

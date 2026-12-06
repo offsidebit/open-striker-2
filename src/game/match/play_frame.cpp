@@ -22,6 +22,8 @@
 #include "match_record.h"
 #include "sh4ctx.h"
 
+namespace vs2 { void input_journal_keep(const std::string& tag); }
+
 namespace vs2::game::match {
 namespace {
 
@@ -202,6 +204,7 @@ void play_phase_frame_step(ContextPointer context) {
                 static int dumped = 0;
                 if (load<int32_t>(st + 40) != 0 && dumped < 3) {
                     ++dumped;
+                    vs2::input_journal_keep("teleport_" + std::to_string((unsigned long long)g_frames));
                     const std::string name = std::string(getenv("HOME") ? getenv("HOME") : ".") +
                                              "/.local/share/vs2-native/ball_jump_" + std::to_string((unsigned long long)g_frames) + ".ram";
                     if (FILE* r = std::fopen(name.c_str(), "wb")) {

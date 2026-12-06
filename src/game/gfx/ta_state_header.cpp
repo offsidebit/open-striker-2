@@ -66,32 +66,9 @@ uint32_t pack_colour(uint32_t source) {
     return packed;
 }
 
-}  // namespace
-
-// gfx_ta_state_copy_table: applies the render state record `state` (see above); returns 0. The colour words are
-// copied as raw words, as the original's fmov.s pairs do (the last one is left in fr3).
-uint32_t ta_state_apply(uint32_t state) {
-    Sh4Ctx& cpu = g_cpu;
-    GuestFrame savedRegister(4);
-    store<uint32_t>(savedRegister[0], cpu.r[14]);
-
-    store<uint32_t>(kCurrent + kHeader, load<uint32_t>(state + kPackedHeader));
-    store<uint32_t>(kCurrent + kIspTsp, load<uint32_t>(state + kPackedIspTsp));
-    store<uint32_t>(kCurrent + kTsp, load<uint32_t>(state + kPackedTsp));
-    if (((load<uint32_t>(kCurrent + kHeader) >> 24) & kHeaderTextureBits) == 0)
-        store<uint32_t>(kCurrent + kTsp,
-                        (load<uint32_t>(kCurrent + kTsp) & kTextureAddressMask) | kTextureStrideSelect);
-    store<uint32_t>(kCurrent + kTexture, load<uint32_t>(state + kPackedTexture));
-    for (uint32_t i = 0; i < 4; ++i) {
-        cpu.fr.u[3] = load<uint32_t>(state + kFaceColour + 4 * i);
-        store<uint32_t>(kCurrent + kFaceColours + 4 * i, cpu.fr.u[3]);
-    }
-    for (uint32_t i = 0; i < 4; ++i) {
-        cpu.fr.u[3] = load<uint32_t>(state + kOffsetColour + 4 * i);
-        store<uint32_t>(kCurrent + kOffsetColours + 4 * i, cpu.fr.u[3]);
-    }
-    store<uint32_t>(kCurrent + kFlags, load<uint32_t>(state + kPackedFlags));
-
+// Looks up the vertex format of the current header and writes the global parameter block for it (see the top of
+// the file), with its list type and length in 0C20F384.
+void write_parameter_block() {
     const uint32_t header = load<uint32_t>(kCurrent + kHeader);
     store<uint32_t>(kVertexFormat, load<uint32_t>(kVertexFormats + 4 * vertex_format_index(header)));
     uint32_t out = kParameters;
@@ -151,9 +128,55 @@ uint32_t ta_state_apply(uint32_t state) {
     }
     store<uint32_t>(kParameterSummary, load<uint32_t>(kListType));
     store<uint32_t>(kParameterSummary + 4, out - kParameters);
+}
+
+}  // namespace
+
+// gfx_ta_state_copy_table: applies the render state record `state` (see above); returns 0. The colour words are
+// copied as raw words, as the original's fmov.s pairs do (the last one is left in fr3).
+uint32_t ta_state_apply(uint32_t state) {
+    Sh4Ctx& cpu = g_cpu;
+    GuestFrame savedRegister(4);
+    store<uint32_t>(savedRegister[0], cpu.r[14]);
+
+    store<uint32_t>(kCurrent + kHeader, load<uint32_t>(state + kPackedHeader));
+    store<uint32_t>(kCurrent + kIspTsp, load<uint32_t>(state + kPackedIspTsp));
+    store<uint32_t>(kCurrent + kTsp, load<uint32_t>(state + kPackedTsp));
+    if (((load<uint32_t>(kCurrent + kHeader) >> 24) & kHeaderTextureBits) == 0)
+        store<uint32_t>(kCurrent + kTsp,
+                        (load<uint32_t>(kCurrent + kTsp) & kTextureAddressMask) | kTextureStrideSelect);
+    store<uint32_t>(kCurrent + kTexture, load<uint32_t>(state + kPackedTexture));
+    for (uint32_t i = 0; i < 4; ++i) {
+        cpu.fr.u[3] = load<uint32_t>(state + kFaceColour + 4 * i);
+        store<uint32_t>(kCurrent + kFaceColours + 4 * i, cpu.fr.u[3]);
+    }
+    for (uint32_t i = 0; i < 4; ++i) {
+        cpu.fr.u[3] = load<uint32_t>(state + kOffsetColour + 4 * i);
+        store<uint32_t>(kCurrent + kOffsetColours + 4 * i, cpu.fr.u[3]);
+    }
+    store<uint32_t>(kCurrent + kFlags, load<uint32_t>(state + kPackedFlags));
+
+    write_parameter_block();
+    return 0;
+}
+
+// gfx_ta_state_copy_offsets: takes the two words at +152 / +156 of the render state record `state` as the current
+// state's words +68 / +72 and its face colour (+112..+124, raw words through fr3, the last left there) as the words
+// +80..+92, then writes the global parameter block for the current header as gfx_ta_state_copy_table does (no
+// frame). Returns 0.
+uint32_t ta_state_apply_extra_words(uint32_t state) {
+    Sh4Ctx& cpu = g_cpu;
+    store<uint32_t>(kCurrent + kIntensityWords, load<uint32_t>(state + kPackedTsp));
+    store<uint32_t>(kCurrent + kIntensityWords + 4, load<uint32_t>(state + kPackedTexture));
+    for (uint32_t i = 0; i < 4; ++i) {
+        cpu.fr.u[3] = load<uint32_t>(state + kFaceColour + 4 * i);
+        store<uint32_t>(kCurrent + kFaceColoursAlt + 4 * i, cpu.fr.u[3]);
+    }
+    write_parameter_block();
     return 0;
 }
 
 }  // namespace vs2::game::gfx
 
 VS2_GAME_FUNCTION(0x0C04F1C0, gfx_ta_state_copy_table, game::gfx::ta_state_apply)
+VS2_GAME_FUNCTION(0x0C04F4A0, gfx_ta_state_apply_extra_words, game::gfx::ta_state_apply_extra_words)

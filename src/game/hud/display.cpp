@@ -43,7 +43,7 @@ constexpr uint32_t kApplyClock = 0x0C09311C;      // hud_display_apply_clock(rec
 constexpr uint32_t kDisplayReadClock = 0x0C0932AC;   // hud_display_read_clock(record)
 constexpr uint32_t kStateStep = 0x0C093C18;       // hud_display_state_step(record)
 constexpr uint32_t kSetupA = 0x0C0934BC;          // hud_display_load_variant(record, variant 1..3)
-constexpr uint32_t kSetupB = 0x0C0937C8;          // (record, variant 1..3)
+constexpr uint32_t kSetupB = 0x0C0937C8;          // hud_display_compute_fields(record, variant 1..3)
 constexpr uint32_t kSetShadowScale = 0x0C02BD70;  // thunk to pvr_set_reg_0x74_sign(value); returns 0
 
 }  // namespace
@@ -60,24 +60,26 @@ void clear_fields(uint32_t recordAddress) {
     store<float>(record.float9c(), 0.0f);
 }
 
-// hud_display_load_variant (0C0934BC): loads variant `variant` (0..3) of the display settings from the
-// per-variant tables at 0C1339C4..0C133BF8: the halfwords +6/+8 (from the row chosen by the record's byte
-// +0xAC), fifteen words from +0x0C, seventeen floats from +0x48 and the bytes +2/+1. A nonzero byte +1 then
-// becomes the mode record's first byte + 1, at most 4. Then special cases: a mode record byte of 12 clears the
-// first three words, the floats +0x48/+0x50, the halfword +6, byte +1, and sets +8 to 0xC000; otherwise, with
-// an active slot in the match record, the three words and +0x48 take one of two fixed settings (by the global
-// 0C2855CC) and +0x50 becomes 0. Finally, while the match state's halfword +8 is nonzero and its halfword
-// +0x0A is 9, the words become 16, +0x48 0.32 and +0x50 -5.
-void display_load_variant(ContextPointer context, uint32_t recordAddress, uint32_t variant) {
-    constexpr uint32_t kRowIndex = 0xAC;                  // u8: row of the two halfword tables
-    constexpr uint32_t kHalfA = 0x0C1339C4, kHalfB = 0x0C1339DC;   // rows of four s16, one per variant
-    constexpr uint32_t kWordTables = 0x0C1339F4;          // fifteen tables of four words, 16 bytes apart
-    constexpr uint32_t kWordCount = 15, kFirstWord = 0x0C;
-    constexpr uint32_t kFloatTables = 0x0C133AE4;         // seventeen tables of four floats, 16 bytes apart
-    // Destination of each float table, in the original's order (+0x4C is not written).
-    constexpr uint32_t kFloatFields[] = {0x48, 0x50, 0x54, 0x58, 0x5C, 0x60, 0x64, 0x68, 0x70,
-                                         0x74, 0x78, 0x7C, 0x80, 0x84, 0x88, 0x8C, 0x6C};
-    constexpr uint32_t kByte2Table = 0x0C133BF4, kByte1Table = 0x0C133BF8;
+namespace {
+
+// The per-variant settings tables both setups read (variants 1..3 index them; column 0 is not used).
+constexpr uint32_t kRowIndex = 0xAC;                  // u8: row of the two halfword tables
+constexpr uint32_t kHalfA = 0x0C1339C4, kHalfB = 0x0C1339DC;   // rows of four s16, one per variant
+constexpr uint32_t kWordTables = 0x0C1339F4;          // fifteen tables of four words, 16 bytes apart
+constexpr uint32_t kWordCount = 15, kFirstWord = 0x0C;
+constexpr uint32_t kFloatTables = 0x0C133AE4;         // seventeen tables of four floats, 16 bytes apart
+// Destination of each float table, in the original's order (+0x4C is not written).
+constexpr uint32_t kFloatFields[] = {0x48, 0x50, 0x54, 0x58, 0x5C, 0x60, 0x64, 0x68, 0x70,
+                                     0x74, 0x78, 0x7C, 0x80, 0x84, 0x88, 0x8C, 0x6C};
+constexpr uint32_t kByte2Table = 0x0C133BF4, kByte1Table = 0x0C133BF8;   // u8 per variant: bytes +2 and +1
+
+// The end both setups share (the same instructions in 0C0934BC and 0C0937C8): a nonzero byte +1 becomes the mode
+// record's first byte + 1, at most 4; a mode record byte of 12 clears the first three words, the floats
+// +0x48/+0x50, the halfword +6, byte +1, and sets +8 to 0xC000; otherwise, with an active slot in the match
+// record, the three words and +0x48 take one of two fixed settings (by the global 0C2855CC) and +0x50 becomes 0.
+// Finally, while the match state's halfword +8 is nonzero and its halfword +0x0A is 9, the words become 16, +0x48
+// 0.32 and +0x50 -5.
+void apply_mode_overrides(ContextPointer context, uint32_t record) {
     constexpr uint8_t kModeLimit = 4;
     constexpr uint8_t kModeSpecial = 12;
     constexpr uint8_t kNoActiveSlot = 0xFF;
@@ -90,21 +92,6 @@ void display_load_variant(ContextPointer context, uint32_t recordAddress, uint32
     constexpr int16_t kHalf0ASelected = 9;
     constexpr uint32_t kSelectedWord = 16;
     constexpr float kSelectedA = 0.32f, kSelectedB = -5.0f;
-    const uint32_t record = recordAddress;
-    const uint32_t slot = variant & 0xFF;
-    const auto halfword_row = [&](uint32_t table) { return table + 8 * load<uint8_t>(record + kRowIndex); };
-    store<uint16_t>(record + 6, load<uint16_t>(halfword_row(kHalfA) + 2 * slot));
-    store<uint16_t>(record + 8, load<uint16_t>(halfword_row(kHalfB) + 2 * slot));
-    for (uint32_t i = 0; i < kWordCount; ++i) {
-        store<uint32_t>(record + kFirstWord + 4 * i, load<uint32_t>(kWordTables + 16 * i + 4 * slot));
-    }
-    // Floats are copied as their bit patterns (fmov.s).
-    for (uint32_t i = 0; i < sizeof kFloatFields / sizeof kFloatFields[0]; ++i) {
-        store<uint32_t>(record + kFloatFields[i], load<uint32_t>(kFloatTables + 16 * i + 4 * slot));
-    }
-    store<uint8_t>(record + 2, load<uint8_t>(kByte2Table + slot));
-    store<uint8_t>(record + 1, load<uint8_t>(kByte1Table + slot));
-
     const auto mode_byte = [&] { return load<uint8_t>(load<uint32_t>(context.address + 0x20)); };
     if (load<uint8_t>(record + 1) > 0) {
         store<uint8_t>(record + 1, static_cast<uint8_t>(mode_byte() + 1));
@@ -140,6 +127,92 @@ void display_load_variant(ContextPointer context, uint32_t recordAddress, uint32
         store<float>(record + kFloatA, kSelectedA);
         store<float>(record + kFloatB, kSelectedB);
     }
+}
+
+}  // namespace
+
+// hud_display_load_variant (0C0934BC): loads variant `variant` (0..3) of the display settings from the
+// per-variant tables at 0C1339C4..0C133BF8: the halfwords +6/+8 (from the row chosen by the record's byte
+// +0xAC), fifteen words from +0x0C, seventeen floats from +0x48 and the bytes +2/+1, then applies the mode
+// overrides (apply_mode_overrides).
+void display_load_variant(ContextPointer context, uint32_t recordAddress, uint32_t variant) {
+    const uint32_t record = recordAddress;
+    const uint32_t slot = variant & 0xFF;
+    const auto halfword_row = [&](uint32_t table) { return table + 8 * load<uint8_t>(record + kRowIndex); };
+    store<uint16_t>(record + 6, load<uint16_t>(halfword_row(kHalfA) + 2 * slot));
+    store<uint16_t>(record + 8, load<uint16_t>(halfword_row(kHalfB) + 2 * slot));
+    for (uint32_t i = 0; i < kWordCount; ++i) {
+        store<uint32_t>(record + kFirstWord + 4 * i, load<uint32_t>(kWordTables + 16 * i + 4 * slot));
+    }
+    // Floats are copied as their bit patterns (fmov.s).
+    for (uint32_t i = 0; i < sizeof kFloatFields / sizeof kFloatFields[0]; ++i) {
+        store<uint32_t>(record + kFloatFields[i], load<uint32_t>(kFloatTables + 16 * i + 4 * slot));
+    }
+    store<uint8_t>(record + 2, load<uint8_t>(kByte2Table + slot));
+    store<uint8_t>(record + 1, load<uint8_t>(kByte1Table + slot));
+    apply_mode_overrides(context, record);
+}
+
+// hud_display_compute_fields (0C0937C8): the setup of a transition phase. Blends the settings of variant
+// `variant` (1..3, the phase being left) towards those of the next variant (variant + 1, 3 wrapping to 1) by the
+// record's transition progress p (u16 +4, in 256ths): the halfwords +6/+8 through hud_word_diff_packed, the
+// fifteen words through hud_word_diff_high_byte (each keeps the blended byte), the seventeen floats as
+// next * (p / 256) + current * (1 - p / 256) through hud_float_fmac_return. Variant 3's halfword +6 is the odd
+// one: it blends the next variant's value v from v + 0x4000 instead of from the current variant's value. The
+// bytes +2/+1 come from the next variant once p reaches 128, else from the current one. Then the mode overrides
+// of hud_display_load_variant (apply_mode_overrides).
+void display_compute_fields(ContextPointer context, uint32_t recordAddress, uint32_t variant) {
+    constexpr uint32_t kBlendWord = 0x0C093750;     // hud_word_diff_packed(record, from, to): to at p = 0
+    constexpr uint32_t kBlendByte = 0x0C093772;     // hud_word_diff_high_byte(record, from, to)
+    constexpr uint32_t kBlendFloats = 0x0C093796;   // hud_float_fmac_return(a, b, c, d) = c * a + b * d
+    constexpr uint32_t kFrameBytes = 40;   // r8..r13, fr14, fr15, pr and a 4-byte local
+    constexpr uint32_t kProgress = 0x04;   // u16
+    constexpr uint32_t kVariantMask = 3, kWrappedVariant = 1;
+    constexpr uint32_t kOffsetVariant = 3, kOffsetStart = 0x4000;
+    constexpr uint32_t kBytesSwitch = 128;
+    constexpr float kProgressScale = 256.0f;
+    const uint32_t record = recordAddress;
+    const uint32_t current = variant & 0xFF;
+    uint32_t next = (variant + 1) & kVariantMask;
+    if (next == 0) next = kWrappedVariant;
+    const float toNext = static_cast<float>(static_cast<int32_t>(load<uint16_t>(record + kProgress))) / kProgressScale;
+    const float toCurrent = 1.0f - toNext;
+    // The halfwords go to the blend sign-extended (it uses their low 16 bits).
+    const auto halfword = [](uint32_t address) {
+        return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(address)));
+    };
+    const auto halfword_row = [&](uint32_t table) { return table + 8 * load<uint8_t>(record + kRowIndex); };
+    {
+        GuestFrame frame(kFrameBytes);
+        uint32_t blended;
+        if (current == kOffsetVariant) {
+            const uint32_t value = halfword(halfword_row(kHalfA) + 2 * next);
+            blended = call_game<uint32_t>(kBlendWord, record, value, value + kOffsetStart);
+        } else {
+            const uint32_t row = halfword_row(kHalfA);
+            blended = call_game<uint32_t>(kBlendWord, record, halfword(row + 2 * next), halfword(row + 2 * current));
+        }
+        store<uint16_t>(record + 6, static_cast<uint16_t>(blended));
+        const uint32_t rowB = halfword_row(kHalfB);
+        blended = call_game<uint32_t>(kBlendWord, record, halfword(rowB + 2 * next), halfword(rowB + 2 * current));
+        store<uint16_t>(record + 8, static_cast<uint16_t>(blended));
+        for (uint32_t i = 0; i < kWordCount; ++i) {
+            const uint32_t table = kWordTables + 16 * i;
+            blended = call_game<uint32_t>(kBlendByte, record, load<uint32_t>(table + 4 * next),
+                                          load<uint32_t>(table + 4 * current));
+            store<uint32_t>(record + kFirstWord + 4 * i, blended & 0xFF);
+        }
+        for (uint32_t i = 0; i < sizeof kFloatFields / sizeof kFloatFields[0]; ++i) {
+            const uint32_t table = kFloatTables + 16 * i;
+            store<float>(record + kFloatFields[i],
+                         call_game<float>(kBlendFloats, load<float>(table + 4 * next), load<float>(table + 4 * current),
+                                          toNext, toCurrent));
+        }
+    }
+    const uint32_t byteVariant = load<uint16_t>(record + kProgress) >= kBytesSwitch ? next : current;
+    store<uint8_t>(record + 2, load<uint8_t>(kByte2Table + byteVariant));
+    store<uint8_t>(record + 1, load<uint8_t>(kByte1Table + byteVariant));
+    apply_mode_overrides(context, record);
 }
 
 // hud_display_reset (0C093294): clears the record's fields, sets the mode byte to 0xFF, refreshes the clock
@@ -306,3 +379,4 @@ VS2_GAME_FUNCTION(0x0C09311C, hud_display_apply_clock, game::hud::display_apply_
 VS2_GAME_FUNCTION(0x0C0932AC, hud_display_read_clock, game::hud::display_read_clock)
 VS2_GAME_FUNCTION(0x0C093C18, hud_display_state_step, game::hud::display_state_step)
 VS2_GAME_FUNCTION(0x0C0934BC, hud_display_load_variant, game::hud::display_load_variant)
+VS2_GAME_FUNCTION(0x0C0937C8, hud_display_compute_fields, game::hud::display_compute_fields)

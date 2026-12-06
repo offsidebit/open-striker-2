@@ -174,7 +174,7 @@ explains it): the render-done wait calls it on every poll, and the synchronous t
 What it does: nothing (rts); the Kamui library polls it while it waits for the render-done interrupt.
 
 @0c03fb80
-Stays generated: the model drawer's sub-drawer for meshes with texture id -3, entered with the drawer's private
+Native (src/game/gfx/model_sub_drawers.cpp); the SH-4 original stays as backup. Was: the model drawer's sub-drawer for meshes with texture id -3, entered with the drawer's private
 register protocol (r4 mesh cursor, r5 list pointer, r6 store-queue address, r10/r11 list table and offset, r12
 near-limit bits, fr8..fr15, T; src/game/gfx/model_drawer.cpp, hand_over_to_sub_drawer) and returning through
 registers (r4, r8, T). It reads the drawer's frame on the stack at fixed offsets, switches to FPU pair moves
@@ -188,7 +188,7 @@ block's flags and its near-plane bit (rotcr r12): 0C03FDC0 or 0C03FEE0 (flag 0x0
 (0C03FC7C). A block word <= 0 ends the mesh: the list pointer is stored back at r10 + r11.
 
 @0c03fdc0
-Stays generated: a stage of the texture-id -3 sub-drawer (0C03FB80) with its private register protocol (r3
+Native (src/game/gfx/model_sub_drawers.cpp); the SH-4 original stays as backup. Was: a stage of the texture-id -3 sub-drawer (0C03FB80) with its private register protocol (r3
 vertex count, r4 cursor, r5 list pointer, r6 store-queue address, fr12..fr15 colour factors, XMTRX), in FPU
 pair-move mode (fschg on entry and exit) for the vertex writes; it reads the light direction and ambient from
 where the sub-drawer saved fr12..fr15 on the stack.
@@ -196,14 +196,14 @@ What it does: transforms, lights and sends one strip block of a vertex-coloured 
 the store queues; blocks chained by flag 0x80 continue in the same call.
 
 @0c040000
-Stays generated: a stage of the texture-id -3 sub-drawer (private register protocol, see 0C03FB80) that also
+Native (src/game/gfx/model_sub_drawers.cpp); the SH-4 original stays as backup. Was: a stage of the texture-id -3 sub-drawer (private register protocol, see 0C03FB80) that also
 has a second entry at 0C040004 and branches back into its own body from several places; it keeps the clip state
 in r9/r11/r12 across its helper calls (0C040260, 0C040320, 0C040360, 0C040380, 0C0403C0, 0C040420).
 What it does: sends a strip block of a vertex-coloured mesh that crosses the near plane, clipping each triangle
 against it.
 
 @0c040260
-Stays generated: a helper of the texture-id -3 sub-drawer with a private register protocol: r4 vertex cursor,
+Native (src/game/gfx/model_sub_drawers.cpp); the SH-4 original stays as backup. Was: a helper of the texture-id -3 sub-drawer with a private register protocol: r4 vertex cursor,
 r12 near limit, fr12..fr15 colour factors, XMTRX, the saved light direction read at r15 + 36 (inside its
 callers' frames); results in fr0..fr11, r0, r1, r8, r14 and T.
 What it does: transforms one vertex (ftrv), lights it from its three normal bytes when its byte +7 is positive

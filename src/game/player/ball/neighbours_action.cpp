@@ -21,6 +21,9 @@ constexpr uint32_t kLastFocusPlayer = 0x0C2E6764;    // word: the slot used last
 constexpr int32_t kNeighbourKind = 5, kNeighbourFlag = 1;
 constexpr uint32_t kActionDescriptor = 0x0C139760;
 constexpr int32_t kActionCode = 25, kActionExtra = 0;
+constexpr uint32_t kRecordDescriptor = 0x0C139700;
+constexpr int32_t kRecordCode = 0, kRecordExtra = 6;
+constexpr int32_t kNoFocusPlayer = -2;
 
 }  // namespace
 
@@ -49,6 +52,18 @@ void request_neighbours_action(int8_t side, ContextPointer context) {
     tail_call_game(kSetActionRequest, ai, kActionDescriptor, kActionCode, kActionExtra);
 }
 
+// ball_set_action_request_record @0C0B9726: requests action descriptor 0C139700 (code 0, extra 6) for the AI of the
+// player whose slot was used last (0C2E6764), a tail call; nothing when that slot is -2. Its caller
+// player_request_action_pair_step reaches it by a tail jump with the match context in r14.
+void set_action_request_record(ContextPointer context) {
+    const int32_t slot = load<int32_t>(kLastFocusPlayer);
+    if (slot == kNoFocusPlayer) return;
+    const uint32_t player = load<uint32_t>(context.address + kContextPlayers + 4 * static_cast<uint32_t>(slot));
+    tail_call_game(kSetActionRequest, load<uint32_t>(player + kPlayerAi), kRecordDescriptor, kRecordCode,
+                   kRecordExtra);
+}
+
 }  // namespace vs2::game::player
 
+VS2_GAME_FUNCTION(0x0C0B9726, ball_set_action_request_record, game::player::set_action_request_record)
 VS2_GAME_FUNCTION(0x0C0B9752, ball_request_neighbours_action, game::player::request_neighbours_action)

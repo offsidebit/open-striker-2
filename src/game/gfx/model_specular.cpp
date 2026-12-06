@@ -191,6 +191,10 @@ void untextured_vertex(Sh4Ctx& cpu, uint32_t normalSkip, int colour) {
 // gfx_model_specular_term (0C047166; listed as gfx_model_emit_store_word).
 void model_specular_term(Sh4Ctx& cpu) { specular_term(cpu); }
 
+// Entry 0 of the specular power table (0C047184): no further power, fr0 stays the squared base (the original
+// branches straight to the table's rts, as entry 4 at 0C047188 does).
+void model_specular_power_0() {}
+
 // Entry 28 of the specular power table (0C0471A0): fr2 squared into fr0 twice, fr2 squared again in between.
 void model_specular_power_28(Sh4Ctx& cpu) {
     vector_unit::require_single_moves("specular power entry entered with FPSCR.SZ=1");
@@ -216,6 +220,7 @@ void model_leaf_26_stride4(Sh4Ctx& cpu) { untextured_vertex(cpu, 4, 12); }
 
 VS2_GAME_FUNCTION(0x0C047166, gfx_model_emit_store_word, game::gfx::model_specular_term)
 VS2_GAME_FUNCTION(0x0C0471A0, sub_0c0471a0, game::gfx::model_specular_power_28)
+VS2_GAME_FUNCTION(0x0C047184, sub_0c047184, game::gfx::model_specular_power_0)
 VS2_GAME_FUNCTION(0x0C047060, gfx_model_emit_leaf_31, game::gfx::model_emit_leaf_31)
 VS2_GAME_FUNCTION(0x0C0470C0, gfx_model_emit_leaf_33, game::gfx::model_emit_leaf_33)
 VS2_GAME_FUNCTION(0x0C047120, gfx_model_emit_leaf_33_stride12, game::gfx::model_emit_leaf_33_stride12)
