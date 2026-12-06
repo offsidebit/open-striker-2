@@ -33,6 +33,8 @@ public:
     void set_request(uint32_t v) const { store<uint32_t>(at(28), v); }
     uint32_t status() const { return load<uint32_t>(at(32)); }
     void set_status(uint32_t v) const { store<uint32_t>(at(32), v); }
+    uint32_t write_phase() const { return load<uint32_t>(at(36)); }      // the write request's step (0C03F804)
+    void set_write_phase(uint32_t v) const { store<uint32_t>(at(36), v); }
     uint32_t block() const { return load<uint32_t>(at(40)); }             // block number of the request
     void set_block(int32_t v) const { store<int32_t>(at(40), v); }
     void set_result(uint32_t v) const { store<uint32_t>(at(44), v); }
@@ -175,9 +177,122 @@ int32_t flash_manager_append_block(uint32_t managerAddress) {
     return 0;
 }
 
+// fmMngWrite: queues the write of the caller's 60 bytes at `buffer` as flash block `block`; the write step 0C03F804
+// carries it out from phase 0. Returns 0, -11 before initialisation, -9 while another request is pending, -5 for a
+// block out of range.
+int32_t fm_mng_write(int32_t block, uint32_t buffer) {
+    constexpr int32_t kErrorNotInitialised = -11, kErrorBusy = -9, kErrorBadBlock = -5;
+    const FlashManager state = manager();
+    if (!state) return kErrorNotInitialised;
+    if (state.request() != kRequestNone) return kErrorBusy;
+    if (block < 0 || block >= state.block_count()) return kErrorBadBlock;
+    state.set_request(kRequestWrite);
+    manager().set_status(kStatusBusy);
+    manager().set_block(block);
+    manager().set_buffer(buffer);
+    manager().set_write_phase(0);
+    return 0;
+}
+
+// flash_crc16_update (manager, record): a record whose 60 data bytes are all erased (0xFF) and whose CRC is still
+// right is blank: it is erased in full (64 bytes of 0xFF) and 1 is returned; any other record gives 0. The manager
+// argument is not used.
+uint32_t flash_record_drop_if_blank(uint32_t, uint32_t record) {
+    constexpr uint32_t kCrc16 = 0x0C043B08;   // util_crc16_table(length, data) -> CRC-16
+    constexpr uint8_t kErased = 0xFF;
+    GuestFrame frame(12);                     // r14, r13 and pr
+    for (uint32_t i = 0; i < kRecordDataBytes; ++i)
+        if (load<uint8_t>(record + kRecordData + i) != kErased) return 0;
+    const uint32_t crc = call_game<uint32_t>(kCrc16, kRecordCrc, record);
+    if ((crc & 0xFFFF) != load<uint16_t>(record + kRecordCrc)) return 0;
+    for (uint32_t i = 0; i < kBlockBytes; ++i) store<uint8_t>(record + i, kErased);
+    return 1;
+}
+
+// flash_block_checked_op (manager): writes the whole partition again from the work buffer, after it was erased: the
+// header block, then every used record of the image (block number not 0xFFFF, and not blank - blank ones are erased
+// in the image by flash_record_drop_if_blank) packed one after the other from the first slot, then the slot bitmap
+// (written from just after the last image block, for the records kept). The record count becomes the number kept.
+// Returns 0; -6 for a partition of another format, -2 when a flash write fails (the count then stays as it was).
+int32_t flash_partition_rewrite(uint32_t managerAddress) {
+    constexpr uint32_t kFlashWrite = 0x0C03F378;    // bios_flash_write(offset, source, bytes) -> bytes written
+    constexpr uint32_t kDropIfBlank = 0x0C03F4F4;   // flash_record_drop_if_blank(manager, record) -> 1 when blank
+    constexpr uint32_t kBitmapBuild = 0x0C03F4A0;   // flash_bitmap_build(used, bitmap, blocks)
+    constexpr int32_t kErrorFormat = -6, kErrorWrite = -2;
+    constexpr uint16_t kUnusedBlock = 0xFFFF;
+    constexpr uint32_t kOffsetSlot = 0;             // frame word: the bitmap's offset in the partition
+    GuestFrame frame(36);                           // r8..r14, pr and one local word
+    const FlashManager manager(managerAddress);
+    if (manager.format() != 0) return kErrorFormat;
+
+    const uint32_t flashOffset = manager.flash_offset();
+    uint32_t image = manager.work_buffer();
+    if (call_game<uint32_t>(kFlashWrite, flashOffset, image, kBlockBytes) != kBlockBytes) return kErrorWrite;
+    image += kBlockBytes;
+    uint32_t target = flashOffset + kBlockBytes;
+    int32_t kept = 0;
+    int32_t remaining = manager.block_count();
+    if (remaining > 0) {
+        do {
+            if (load<uint16_t>(image) != kUnusedBlock &&
+                call_game<uint32_t>(kDropIfBlank, managerAddress, image) == 0) {
+                if (call_game<uint32_t>(kFlashWrite, target, image, kBlockBytes) != kBlockBytes) return kErrorWrite;
+                ++kept;
+                target += kBlockBytes;
+            }
+            image += kBlockBytes;
+        } while (--remaining > 0);
+    }
+
+    // `image` now points just after the last image block (the header's successor when there are no slots).
+    store<uint32_t>(frame[kOffsetSlot], block_offset(static_cast<uint32_t>(manager.block_count())));
+    call_game(kBitmapBuild, kept, image, manager.bitmap_blocks());
+    const uint32_t bitmapBytes = manager.bitmap_blocks() << kBlockShift;
+    const uint32_t written =
+        call_game<uint32_t>(kFlashWrite, load<uint32_t>(frame[kOffsetSlot]) + flashOffset, image, bitmapBytes);
+    if (written != manager.bitmap_blocks() << kBlockShift) return kErrorWrite;
+    manager.set_records_used(kept);
+    return 0;
+}
+
+// flash_block_process (manager): one step of the write request, by the phase in +36. Phase 0 appends the record
+// (flash_manager_append_block); when every slot is used it moves to phase 1 and returns 1 (still running), otherwise
+// it returns the append's result. Phase 1 calls the flash ROM BIOS (selector 3) on the partition's offset - r5 and
+// r6 are passed on as the caller left them - and moves to phase 2 (returns 1), or returns -3 when the BIOS returns
+// -1. Phase 2 writes the partition again (flash_partition_rewrite) and returns its result. Another phase gives -2.
+int32_t flash_write_step(uint32_t managerAddress) {
+    constexpr uint32_t kAppendBlock = 0x0C03F6E4;       // flash_manager_append_block(manager)
+    constexpr uint32_t kFlashBiosCall3 = 0x0C03F38C;    // engine_vector_b8_mode3(offset, r5, r6)
+    constexpr uint32_t kPartitionRewrite = 0x0C03F628;  // flash_partition_rewrite(manager)
+    constexpr int32_t kErrorFull = -10, kErrorBios = -3, kErrorPhase = -2, kStillRunning = 1;
+    constexpr int32_t kBiosFailed = -1;
+    GuestFrame frame(8);   // r14 and pr
+    const FlashManager manager(managerAddress);
+    switch (manager.write_phase()) {
+    case 0: {
+        const int32_t result = call_game<int32_t>(kAppendBlock, managerAddress);
+        if (result != kErrorFull) return result;
+        manager.set_write_phase(1);
+        return kStillRunning;
+    }
+    case 1:
+        if (call_game<int32_t>(kFlashBiosCall3, manager.flash_offset()) == kBiosFailed) return kErrorBios;
+        manager.set_write_phase(2);
+        return kStillRunning;
+    case 2:
+        return call_game<int32_t>(kPartitionRewrite, managerAddress);
+    default:
+        return kErrorPhase;
+    }
+}
+
 }  // namespace vs2::game::sdk
 
 VS2_GAME_FUNCTION(0x0C03F9F4, fmMngRead, game::sdk::fm_mng_read)
 VS2_GAME_FUNCTION(0x0C03FA70, flash_manager_status_step, game::sdk::flash_manager_status_step)
 VS2_GAME_FUNCTION(0x0C03F4A0, flash_bitmap_build, game::sdk::flash_bitmap_build)
 VS2_GAME_FUNCTION(0x0C03F6E4, flash_manager_append_block, game::sdk::flash_manager_append_block)
+VS2_GAME_FUNCTION(0x0C03FA30, fmMngWrite, game::sdk::fm_mng_write)
+VS2_GAME_FUNCTION(0x0C03F4F4, flash_crc16_update, game::sdk::flash_record_drop_if_blank)
+VS2_GAME_FUNCTION(0x0C03F628, flash_block_checked_op, game::sdk::flash_partition_rewrite)
+VS2_GAME_FUNCTION(0x0C03F804, flash_block_process, game::sdk::flash_write_step)

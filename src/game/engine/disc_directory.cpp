@@ -142,7 +142,66 @@ uint32_t file_path_table_lookup(uint32_t buffer, uint32_t sector, int32_t table_
     }
 }
 
+// file_path_table_load_entry: file_path_table_lookup with the first component given apart - the NUL-terminated
+// `first` (the fifth argument, on the stack) is matched in the root, and `path` + 1 holds the components below it.
+// Returns the directory's first sector (gdFsGetLE4 of the record's extent), or 0 when it is not found or a read
+// fails.
+uint32_t file_path_table_lookup_from(uint32_t buffer, uint32_t sector, int32_t table_size, uint32_t path) {
+    const uint32_t first = stack_argument(0);
+    GuestFrame frame(72);  // seven saved registers, pr and ten locals
+    const uint32_t parent_copy = frame[12];  // the parent number is copied out: it may be unaligned
+    uint32_t first_length = 0;
+    for (uint32_t c = first; load<int8_t>(c) != 0; ++c) ++first_length;
+    const uint32_t buffer_end = buffer + kSectorBytes;
+    uint32_t name = path + 1;
+    bool in_first = true;           // the next match is the first component's
+    uint32_t number = kRootNumber;  // number of the record at `position`
+    uint32_t parent = kRootNumber;  // number of the directory the next component is looked up in
+    uint32_t name_length = 0;       // length of the component at `name`
+    int32_t consumed = 0;
+    uint32_t position = buffer_end;  // nothing read yet
+    for (;;) {
+        uint32_t record = position;
+        if (position >= buffer_end || position + path_record_bytes(position) >= buffer_end) {
+            const uint32_t unread = buffer - position + kSectorBytes;
+            record = buffer - unread;
+            call_game(kCopyBytes, position, record, unread);
+            if (call_game<int32_t>(kReadSectors, sector, 1, buffer) != 0) return 0;
+            ++sector;
+            position = record;
+        }
+
+        call_game(kCopyBytes, record + kPathRecordParent, parent_copy, 2);
+        if (load<uint16_t>(parent_copy) == parent) {
+            if (number == kRootNumber) {
+                parent = number;  // the root matches without a name
+            } else {
+                const uint32_t expected = in_first ? first_length : name_length;
+                const uint32_t compared = in_first ? first : name;
+                if (load<uint8_t>(record) == expected &&
+                    call_game<int32_t>(kNamesEqual, record + kPathRecordName, compared, expected) != 0) {
+                    if (!in_first) name += name_length;
+                    if (load<int8_t>(name) == 0) return call_game<uint32_t>(kGetLe4, record + kPathRecordExtent);
+                    if (in_first)
+                        in_first = false;
+                    else if (number != kRootNumber)
+                        ++name;  // skip the separator
+                    name_length = call_game<uint32_t>(kComponentLength, name, kPathSeparators);
+                    parent = number;
+                }
+            }
+        }
+
+        const uint32_t bytes = path_record_bytes(record);
+        ++number;
+        consumed += bytes;
+        if (consumed >= table_size) return 0;
+        position += bytes;
+    }
+}
+
 }  // namespace vs2::game::engine
 
 VS2_GAME_FUNCTION(0x0C030522, file_load_directory, game::engine::file_load_directory)
 VS2_GAME_FUNCTION(0x0C030662, file_path_table_lookup, game::engine::file_path_table_lookup)
+VS2_GAME_FUNCTION(0x0C030762, file_path_table_load_entry, game::engine::file_path_table_lookup_from)

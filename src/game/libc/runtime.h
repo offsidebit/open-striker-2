@@ -198,4 +198,63 @@ inline int32_t bitfield_store_s32(uint32_t address, uint32_t packed, uint32_t va
     return static_cast<int32_t>(bitfield_store_word(address, packed, value, true));
 }
 
+// math_bitfield_extract_u8 (0C02F964): the byte form of the extractors above - the byte is loaded sign-extended and
+// shifted 24 further, so the field is taken from the top and the result is never negative.
+inline uint32_t bitfield_extract_u8(uint32_t address, uint32_t packed) {
+    const uint32_t byte = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address)));
+    return op_shld(op_shld(byte, ((packed >> 8) & 0xFF) + 24), (packed & 0xFF) - 32);
+}
+
+// bfsbu (0C02F884, Katana SDK): the byte form of bfswu - stores the low `width` bits of `value` into the field of the
+// byte at `address` (`packed` as above), keeping the other bits. Returns what the original leaves in r0: the low
+// `width` bits of the value.
+inline uint32_t bitfield_store_u8(uint32_t address, uint32_t packed, uint32_t value) {
+    const uint32_t width = packed & 0xFF;
+    const uint32_t offset = ((packed >> 8) & 0xFF) + 24;
+    const uint32_t old = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address)));
+    const uint32_t up = 32 - width;
+    const uint32_t raised = op_shld(value, up);
+    const uint32_t field = op_shld(op_shld(old, offset) ^ raised, 0 - up);
+    store<uint8_t>(address, static_cast<uint8_t>(op_shld(field, up - offset) ^ old));
+    return op_shld(raised, 0 - up);
+}
+
+// The compiler's signed 16-bit division helper (0C044E94, the one libsh4nlfzn's calcnpw uses): `dividend` / `divisor`
+// with both cut to 16 bits and sign-extended, through div0s and sixteen div1 steps on the CPU's M, Q and T bits (left
+// as the original leaves them). A zero divisor stores error 1102 in the C library's error word and gives 0.
+// `ladder` receives the dividend register (r1) as the original leaves it (1102 for a zero divisor).
+inline uint32_t signed_divide_16(uint32_t dividend, uint32_t divisor, uint32_t& ladder) {
+    constexpr uint32_t kErrorWord = 0x0C1BEFC4, kDivideByZero = 1102;
+    Sh4Ctx* c = &g_cpu;
+    const uint32_t d = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(divisor)));
+    c->t = d == 0;   // tst r0,r0
+    if (d == 0) {
+        store<uint32_t>(kErrorWord, kDivideByZero);
+        ladder = kDivideByZero;
+        return 0;
+    }
+    uint32_t r1 = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(dividend)));
+    c->q = r1 >> 31;   // div0s r2(=0),r1
+    c->m = 0;
+    c->t = c->q ^ c->m;
+    {   // subc r2(=0),r1
+        const uint32_t before = r1;
+        r1 = before - c->t;
+        c->t = before < r1;
+    }
+    const uint32_t shifted = d << 16;   // shll16 r0
+    c->q = r1 >> 31;                    // div0s r0,r1
+    c->m = shifted >> 31;
+    c->t = c->q ^ c->m;
+    for (int step = 0; step < 16; ++step) op_div1(c, r1, shifted);
+    ladder = r1;
+    uint32_t r0 = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(r1)));   // exts.w r1,r0
+    const uint32_t carry = r0 >> 31;   // rotcl r0
+    r0 = (r0 << 1) | c->t;
+    c->t = carry;
+    const uint32_t sum = r0 + c->t;    // addc r2(=0),r0
+    c->t = sum < r0;
+    return sum;
+}
+
 }  // namespace vs2::game

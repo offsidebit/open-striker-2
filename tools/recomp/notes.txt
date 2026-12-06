@@ -149,12 +149,6 @@ Stays generated: it starts the memory-card port tasks through task_init_global_m
 task's context. A native caller would leave its own values there (the native return marker in pr).
 What it does: clears the VMU entry table fields, zeroes the work area and starts the per-port tasks.
 
-@0c10e144
-Stays generated: it jumps with its 76-byte frame open into the row-loop test of another routine (0C10F58E),
-whose 2400-instruction row body pops that frame itself: the two are one function split by the compiler's
-layout, not two calls.
-What it does: draws the rows of the options menu (called from menu_options_step).
-
 @0c11d830
 Stays generated: an idle loop (tools/recomp/idle_loops.txt): the maple service rewrites the scan index while it
 waits, and in the synchronous timing model time passes at that back-edge.

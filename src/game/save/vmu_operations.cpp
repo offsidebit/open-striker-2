@@ -61,8 +61,50 @@ int32_t vmu_begin_operation_11(uint32_t slot, uint32_t name, uint32_t a, uint32_
     return 0;
 }
 
+// Starts operation 18 on `slot` (parameters: the slot number and zeros).
+int32_t vmu_begin_operation_18(uint32_t slot) {
+    constexpr uint32_t kOperation = 18;
+    constexpr uint32_t kFrameBytes = 12;   // two saved registers and pr
+    GuestFrame frame(kFrameBytes);
+    if (call_game<uint32_t>(kSlotFlag, slot) != 0) return kBusy;
+    call_game(kSetOperation, slot, kOperation);
+    set_parameters(slot, slot, 0, 0, 0, 0, 0);
+    return 0;
+}
+
+// Starts operation 7 on `slot` with the name `name` (parameters: the slot number, the name and zeros).
+int32_t vmu_begin_operation_7(uint32_t slot, uint32_t name) {
+    constexpr uint32_t kOperation = 7;
+    constexpr uint32_t kFrameBytes = 16;   // three saved registers and pr
+    GuestFrame frame(kFrameBytes);
+    if (call_game<uint32_t>(kSlotFlag, slot) != 0) return kBusy;
+    call_game(kSetOperation, slot, kOperation);
+    set_parameters(slot, slot, name, 0, 0, 0, 0);
+    call_game(kSetName, slot, name, name);
+    return 0;
+}
+
+// Starts operation 14 on `slot` with the name `name` and the parameters `a`, `b` and `c` (the fifth argument, on
+// the caller's stack).
+int32_t vmu_begin_operation_14(uint32_t slot, uint32_t name, uint32_t a, uint32_t b) {
+    constexpr uint32_t kOperation = 14;
+    constexpr uint32_t kFrameBytes = 20;   // two saved registers, pr and the two last arguments
+    const uint32_t c = stack_argument(0);
+    GuestFrame frame(kFrameBytes);
+    store<uint32_t>(frame[4], a);
+    store<uint32_t>(frame[0], b);
+    if (call_game<uint32_t>(kSlotFlag, slot) != 0) return kBusy;
+    call_game(kSetOperation, slot, kOperation);
+    set_parameters(slot, slot, name, a, b, c, 0);
+    call_game(kSetName, slot, name, name);
+    return 0;
+}
+
 }  // namespace vs2::game::save
 
 VS2_GAME_FUNCTION(0x0C022A18, vmu_begin_operation_1, game::save::vmu_begin_operation_1)
 VS2_GAME_FUNCTION(0x0C023094, vmu_next_entry_unless_busy, game::save::vmu_next_entry_unless_busy)
 VS2_GAME_FUNCTION(0x0C023128, vmu_begin_operation_11, game::save::vmu_begin_operation_11)
+VS2_GAME_FUNCTION(0x0C022A54, vmu_begin_operation_18, game::save::vmu_begin_operation_18)
+VS2_GAME_FUNCTION(0x0C022EB2, vmu_begin_operation_7_with_name, game::save::vmu_begin_operation_7)
+VS2_GAME_FUNCTION(0x0C02323C, vmu_begin_operation_14_with_name, game::save::vmu_begin_operation_14)

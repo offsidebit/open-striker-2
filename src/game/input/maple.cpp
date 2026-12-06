@@ -40,6 +40,20 @@ uint32_t record_offset(uint32_t index, uint32_t stride) {
 // Writes bit 0x1000 to the ASIC interrupt status register, acknowledging it.
 void ack_asic_interrupt() { store<uint32_t>(kAsicInterruptStatus, kMapleInterruptBit); }
 
+// The handler of the second ASIC interrupt source of the Maple driver (2592): counts the interrupt in the driver's
+// counters (word +24, and the halfword +52 of the frame buffer in use, 0C1B1F1C), then acknowledges it by writing
+// bit 0x2000 to the ASIC interrupt status register.
+void count_asic_interrupt() {
+    constexpr uint32_t kCounters = 0x0C1B1C98;
+    constexpr uint32_t kInterruptCount = 24, kBufferCounts = 52;   // a word; one halfword per frame buffer
+    constexpr uint32_t kCurrentBuffer = 0x0C1B1F1C;               // word: the frame buffer in use
+    constexpr uint32_t kSecondInterruptBit = 0x2000;
+    store<uint32_t>(kCounters + kInterruptCount, load<uint32_t>(kCounters + kInterruptCount) + 1);
+    const uint32_t count = kCounters + kBufferCounts + (load<uint32_t>(kCurrentBuffer) << 1);
+    store<uint16_t>(count, static_cast<uint16_t>(load<uint16_t>(count) + 1));
+    store<uint32_t>(kAsicInterruptStatus, kSecondInterruptBit);
+}
+
 // Copies the interesting parts of every port record of the context into the
 // shadow table: bytes +0..3 and +8..11 and words +16 and +20.
 void snapshot_ports() {
@@ -113,6 +127,7 @@ void set_dma_base() { context().set_dma_base(kMapleDmaRegisters); }
 }  // namespace vs2::game::input
 
 VS2_GAME_FUNCTION(0x0C030A1C, hw_ack_asic_irq_0x1000, game::input::ack_asic_interrupt)
+VS2_GAME_FUNCTION(0x0C030A24, hw_counter_bump_store_halfword, game::input::count_asic_interrupt)
 VS2_GAME_FUNCTION(0x0C030A46, maple_snapshot_ports, game::input::snapshot_ports)
 VS2_GAME_FUNCTION(0x0C0310EE, maple_get_port_entry, game::input::shadow_port_entry)
 VS2_GAME_FUNCTION(0x0C03D6C4, maple_set_busy_flag, game::input::set_busy_flag)

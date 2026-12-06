@@ -4007,7 +4007,7 @@
 0c07bb6a player_shift_position_limits Shifts a player position (player_shift_position) when it passes the float limits 52.5 and 54 and the constant 3.66
 0c07be18 ai_copy_byte_13_and_clear Copies the byte at offset 13 of the record in r14 into the byte at r4 and clears the word at offset 4 of r4
 0c07c20c ai_set_flag_if_field4_nonneg Sets the byte at (table 3328 + r5) to 1 when the field at offset 4 of r4 is non-negative
-0c07ef28 ai_set_flag_if_field8_nonneg Sets the byte at (table 3328 + r5) to 1 when the field at offset 8 of r4 is non-negative
+0c07ef28 ai_store_rounded_angle stores the angle word +8 of r4 moved 4096 away from zero and masked to its 0x2000 step (16 bits) as the AI record's (r5 +3328) word +52, and sets the AI byte +101
 0c07f22c ai_clear_choice_slot Stores r5 at offset 8 of r4 and clears the byte at offset 12 of r4
 0c07f5da ai_init_choice_entry_table Stores r5 at offset 8 and clears the byte at offset 12 of the record in r4, then tail-jumps to ai_clear_choice_slot; uses literal-pool addresses 0C12CFB8 to 0C12D000
 0c07fb0c team_select_clear_flag_4 Stores zero to the byte at offset 4 of the record in r4; called from gfx_05 handlers
@@ -4571,7 +4571,7 @@
 0c0b9740 ball_set_action_request_thunk jump stub to ball_set_action_request with r6 = 0 and r7 = 6 (the pre-loaded arguments)
 0c0b97aa player_request_table_action_step runs for code 14 on the player's slot (request.cpp) and returns 1, or 0; calls player_request_action_with_bit and player_collect_team_neighbours; table 0C2C023C
 0c0b99a0 player_decider_last_ball_player one of three action deciders (action_code.cpp), chosen when the ball's last player (world +14752) is not the focus player; collects team neighbours and calls ball_set_action_request
-0c0b9c2c team_rand_pick_step random pick (rand_float_abs, scaled by 6.0) that returns the code 1, 2 or 3 to its caller sub_0c0b9cb2
+0c0b9c2c team_rand_pick_step random pick of team_fallback_action_code: a roll of 0..5 gives the code 11, 13, 16 or 7 for 1..4, else 25 or 24 by the parity of the clock word +44
 0c0b9cb2 team_fallback_action_code returns the fallback action code (action_code.cpp kFallbackCode): calls rand_float_abs, sub_0c0bb574, sub_0c0bb70c and team_rand_pick_step
 0c0b9d1e team_return_code_11 stub: sets the result to 11 and returns it via the shared tail at 0C0B9D9E
 0c0b9d22 team_return_code_13 stub: sets the result to 13 and returns it via the shared tail at 0C0B9D9E
@@ -4585,8 +4585,8 @@
 0c0bac00 team_action_collect_request team action request that collects neighbours (player_collect_team_neighbours) and calls sub_0c0bb574, with the constants 280, 500, 1136 and 1144
 0c0bacf8 team_action_request_23_step code 23 routine (action_code_requests.cpp): calls player_try_request_action_23, sub_0c0b69a4, sub_0c0bb70c and collects neighbours, with constants 500 and 504
 0c0bb00e team_kicker_busy_check returns non-zero when the kicker is busy (action_code.cpp kKickerBusy); calls team_choose_action_code and sub_0c0b7524
-0c0bb574 team_action_30_31_step team action step (about 220 instructions) that calls player_try_request_action_30_31, sub_0c0b6f9c, sub_0c0b9cb2 and sub_0c0bac00
-0c0bb70c team_action_code_allowed returns 1 when a code is allowed (action_code.cpp kCodeAllowed); calls sub_0c0bacf8, player_try_request_action_23 and team_choose_action_code
+0c0bb574 team_action_30_31_step allows code 30/31 for a side: chooses the focus player's partner (team_action_collect_request), checks the ball side for 30, the nearest team player to the 3/7 point (player_collect_team_neighbours), readiness, options mode and the line gap (+17) of the pair
+0c0bb70c team_action_code_allowed 1 when the focus player's partners chosen by team_action_request_23_step allow the code: code 8 needs a ready partner and the focus player wide (|x| >= 36.07) and not beyond z 20.1; other codes two distinct ready partners
 0c0bba6c player_pose_step_anim_limit pose step (player, state_code_step.cpp kPoseStepF): player_probe_advance_to_anim_limit with constants 32767 and 1184
 0c0bbaf2 player_pose_step_advance pose step with advance (player, state_code_step.cpp kPoseStepE): sub_0c0bc33c and player_probe_advance_to_anim_limit with constants 512, 516 and 500
 0c0bbcb8 player_pose_step_code pose step (player, state_code_step.cpp kPoseStepB), about 395 instructions: player_probe_advance_to_anim_limit with constants 552, 648 and 1156; called from ai_state_code_step
@@ -5148,7 +5148,7 @@
 0c1187d8 match_pack_fields_4164 packs fields into a word with the constants 4164, 256 and 1096
 0c11890a match_pack_fields_4152 packs fields into a word with the constants 4152, 256 and 1096
 0c118b0c match_pack_fields_4152_tail tail of match_pack_fields_4152
-0c118e16 match_update_field_slow_mvn updates a field with slow_mvn and the constants -2040 and 128
+0c118e16 replay_file_unpack unpacks the goal-replay file read from the memory card into a buffer (byte-pair LZ, at most 18308 output bytes): halfwords +120/+122/+124 give the flag-stream offset, flag-bit count and back-reference count; inverse of match_pack_fields_4164
 0c118fd4 match_replay_pack_for_save packs the replay for save (replay_pack_for_save) and calls sub_0c1187d8
 0c119024 match_replay_unpack_for_load unpacks the replay for load (replay_unpack_from_save) after sub_0c118e16
 0c1191e4 save_draw_choice_dialog draws the two-choice dialog of the save screens: two setting row entries (chosen by 0C349F21), the screen dimmer, the prompt bar and the bordered panel (tail jump)

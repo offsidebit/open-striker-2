@@ -95,6 +95,21 @@ void queues_reset() {
     }
 }
 
+// `rounds` times: both patterns above and a 14, each to both queues (the helper queues_reset branches into).
+void queue_push_rounds(int32_t rounds) {
+    constexpr uint32_t kSavedBytes = 12;   // r12, r13 and the return address
+    constexpr uint32_t kLoopHead = 0x0C07669E;
+    GuestFrame frame(kSavedBytes);
+    if (rounds <= 0) return;
+    for (int32_t round = 1;; ++round) {
+        call_game<void>(kPatternA, kSelectBoth, 1u);
+        call_game<void>(kPatternB, kSelectBoth, 1u);
+        call_game<void>(kPushBytes, kSelectBoth, 1u, 14u);
+        if (round >= rounds) break;
+        loop_back_edge(kLoopHead);
+    }
+}
+
 }  // namespace vs2::game::sound
 
 VS2_GAME_FUNCTION(0x0C0765CA, snd_queues_reset, game::sound::queues_reset)
@@ -102,3 +117,4 @@ VS2_GAME_FUNCTION(0x0C076600, snd_queue_push_bytes, game::sound::queue_push_byte
 VS2_GAME_FUNCTION(0x0C0766C0, snd_queue_push_pattern_7351, game::sound::queue_push_pattern_7351)
 VS2_GAME_FUNCTION(0x0C07674A, snd_queue_push_pattern_22_6, game::sound::queue_push_pattern_22_6)
 VS2_GAME_FUNCTION(0x0C0767A0, snd_queue_push_pattern_f6_e6, game::sound::queue_push_pattern_f6_e6)
+VS2_GAME_FUNCTION(0x0C076690, snd_queue_push_round_n, game::sound::queue_push_rounds)

@@ -45,6 +45,14 @@ void store_unsigned_bitfield(Sh4Ctx& cpu) {
     result(cpu) = bitfield_store_u32(address_operand(cpu), second_operand(cpu), result(cpu));
 }
 
+void extract_byte_bitfield(Sh4Ctx& cpu) {
+    result(cpu) = bitfield_extract_u8(address_operand(cpu), second_operand(cpu));
+}
+
+void store_byte_bitfield(Sh4Ctx& cpu) {
+    result(cpu) = bitfield_store_u8(address_operand(cpu), second_operand(cpu), result(cpu));
+}
+
 void store_halfword_bitfield(Sh4Ctx& cpu) {
     const uint32_t value = result(cpu), packed = second_operand(cpu);
     bitfield_store_u16(address_operand(cpu), packed, value);
@@ -99,6 +107,15 @@ void float_remainder(Sh4Ctx& cpu) {
     result(cpu) = second_operand(cpu) = dividend - cpu.fpul;
 }
 
+// --- signed 16-bit division: dividend in r1, divisor in r0 (both cut to 16 bits) ---
+
+// Leaves the quotient in r0 and the ladder's dividend register in r1 (1102 for a zero divisor); r2 is saved.
+void signed_divide_halfwords(Sh4Ctx& cpu) {
+    uint32_t ladder = 0;
+    result(cpu) = signed_divide_16(second_operand(cpu), result(cpu), ladder);
+    second_operand(cpu) = ladder;
+}
+
 // --- slow_mvn: copy r0 bytes from r2 to r1 ---
 
 // The original walks the destination in groups of four bytes, so r1 ends advanced past every complete group (it
@@ -151,6 +168,9 @@ VS2_GAME_FUNCTION(0x0C02F9B0, math_bitfield_extract_s16, game::libc::extract_hal
 VS2_GAME_FUNCTION(0x0C02F8BC, bfsls, game::libc::store_signed_bitfield)
 VS2_GAME_FUNCTION(0x0C02F8F4, bfslu, game::libc::store_unsigned_bitfield)
 VS2_GAME_FUNCTION(0x0C02F92C, bfswu, game::libc::store_halfword_bitfield)
+VS2_GAME_FUNCTION(0x0C02F964, math_bitfield_extract_u8, game::libc::extract_byte_bitfield)
+VS2_GAME_FUNCTION(0x0C02F884, bfsbu, game::libc::store_byte_bitfield)
+VS2_GAME_FUNCTION(0x0C044E94, math_calcnpw_leaf_33, game::libc::signed_divide_halfwords)
 VS2_GAME_FUNCTION(0x0C02F9CC, rt_unsigned_div, game::libc::unsigned_divide)
 VS2_GAME_FUNCTION(0x0C02FA74, rt_unsigned_mod, game::libc::unsigned_remainder)
 VS2_GAME_FUNCTION(0x0C122420, math_div_int, game::libc::float_divide)
