@@ -63,6 +63,7 @@ void pvr_write(uint32_t a, uint32_t v);
 void ta_write_block(const uint8_t* p32);          // 32-byte TA FIFO block
 void ta_texture_write(uint32_t addr, const uint8_t* p, uint32_t len);
 uint32_t aica_read(uint32_t a, int size);
+double aica_rtc_base();   // Unix seconds of the RTC at cycle 0 (see aica.cpp)
 void aica_advance();
 void aica_aram_access(uint32_t address);   // sound RAM accesses that may touch the DSP ring buffer wait for the DSP thread
 void aica_write(uint32_t a, uint32_t v, int size);

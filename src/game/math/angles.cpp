@@ -15,15 +15,11 @@ constexpr float kTwoPi = 0x1.921FB4p+2f;
 constexpr float kUnitsPerTurn = 65536.0f;
 constexpr uint32_t kAngleMask = 0xFFFF;
 
-// sin and cos of a binary angle, as the SH-4's fsca instruction computes them: the angle is taken modulo one
-// turn and evaluated in double precision, then rounded to single.
+// sin and cos of a binary angle, as the SH-4's fsca instruction computes them (see vs2::fsca_sine in sh4ctx.h).
 struct SinCos {
     float sin, cos;
 };
-SinCos sin_cos_fsca(uint32_t angle) {
-    const double radians = static_cast<double>(angle & kAngleMask) * (2.0 * 3.14159265358979323846 / 65536.0);
-    return {static_cast<float>(std::sin(radians)), static_cast<float>(std::cos(radians))};
-}
+SinCos sin_cos_fsca(uint32_t angle) { return {fsca_sine(angle), fsca_cosine(angle)}; }
 
 }  // namespace
 

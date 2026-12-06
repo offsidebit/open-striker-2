@@ -285,6 +285,7 @@ int main(int argc, char** argv) {
     if (const char* d = getenv("VS2_SHOTDIR")) g_shotDir = d;
     if (const char* qf = getenv("VS2_QUIT_FRAME")) g_quitAtFrame = strtoull(qf, nullptr, 10);
     if (getenv("VS2_FAST")) g_unthrottled = true;
+    input_replay_setup();
     if (const char* l = getenv("VS2_LOG")) g_logLevel = atoi(l);
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_AUDIO) != 0) {
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());

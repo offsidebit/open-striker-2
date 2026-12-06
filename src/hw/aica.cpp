@@ -3,6 +3,7 @@
 #include <array>
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
@@ -825,11 +826,33 @@ void aica_reg_write(uint32_t off, uint32_t v, int size) {
     if (ro == 0x2804 || (ro >= 0x3400 && ro < 0x3C00)) refresh_ring_window();
 }
 
+// The RTC counts emulated time from a base (Unix seconds at cycle 0, with a fraction): a fixed date in
+// deterministic runs (VS2_FAST), VS2_RTC_BASE when given (input replays take the journal's), else the host clock
+// at the first read. The game reads the clock every frame and its play depends on when the seconds turn, so
+// counting emulated rather than host time is what makes a session reproducible from its input journal.
+static double g_rtcBase = 0.0;
+static bool g_rtcBaseSet = false;
+double aica_rtc_base() {
+    if (!g_rtcBaseSet) {
+        g_rtcBaseSet = true;
+        if (const char* b = getenv("VS2_RTC_BASE"))
+            g_rtcBase = strtod(b, nullptr);
+        else if (getenv("VS2_FAST"))
+            g_rtcBase = 1700000000.0;
+        else
+            g_rtcBase = std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count() -
+                        (double)g_cpu.cycles / kCpuHz;
+    }
+    return g_rtcBase;
+}
+
 // SH-4 view (0x00700000..)
 uint32_t aica_read(uint32_t a, int size) {
     if (a >= reg::kAicaRtc && a < reg::kAicaRtcEnd) {   // RTC: seconds since 1950
-        static const bool det = getenv("VS2_FAST") != nullptr;
-        uint64_t t = (det ? 1700000000ull + g_cpu.cycles / kCpuHz : (uint64_t)std::time(nullptr)) + 631152000ull;
+        const uint64_t t = (uint64_t)std::floor(aica_rtc_base() + (double)g_cpu.cycles / kCpuHz) + 631152000ull;
+        static const bool trace = getenv("VS2_RTC_TRACE") != nullptr;   // dev aid: when the game reads the clock
+        if (trace) std::fprintf(stderr, "[rtc] frame %llu read %08x -> %llu\n", (unsigned long long)g_frames, a,
+                                (unsigned long long)(t - 631152000ull));
         return (a & 4) ? (uint32_t)t & 0xFFFF : (uint32_t)(t >> 16) & 0xFFFF;
     }
     return aica_reg_read(a & 0x7FFF, size);

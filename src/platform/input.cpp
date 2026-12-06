@@ -19,9 +19,10 @@ namespace vs2 {
 extern std::string g_vmuPath;
 namespace {
 // Input journal (always on, tiny): every change of the pad state is appended to
-// <data>/input_last.jnl as "frame buttons rt lt ax ay" (hex), and the VMU as it was at the start is
-// kept as input_last.vmu. A rare event (the ball teleport) can then be replayed from boot with
-// VS2_REPLAY_INPUT=<file> VS2_VMU=<vmu copy>. input_journal_keep(tag) copies both under another name.
+// <data>/input_last.jnl as "frame buttons rt lt ax ay" (hex), after a first line "rtc <unix seconds>" with the
+// RTC's base (the game reads the clock), and the VMU as it was at the start is kept as input_last.vmu. A rare
+// event (the ball teleport) can then be replayed from boot with VS2_REPLAY_INPUT=<file> VS2_VMU=<vmu copy> and
+// --widescreen when the session was played so. input_journal_keep(tag) copies both under another name.
 std::string journal_dir() {
     const char* x = getenv("XDG_DATA_HOME");
     return (x ? std::string(x) : std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share") + "/vs2-native";
@@ -29,6 +30,16 @@ std::string journal_dir() {
 FILE* g_journal = nullptr;
 uint32_t g_jState[5] = {~0u, 0, 0, 0, 0};
 }  // namespace
+
+void input_replay_setup() {
+    const char* path = getenv("VS2_REPLAY_INPUT");
+    if (!path || getenv("VS2_RTC_BASE")) return;
+    if (FILE* f = std::fopen(path, "r")) {
+        char base[64];
+        if (std::fscanf(f, "rtc %63s", base) == 1) setenv("VS2_RTC_BASE", base, 1);
+        std::fclose(f);
+    }
+}
 
 void input_journal_keep(const std::string& tag) {
     if (g_journal) std::fflush(g_journal);
@@ -164,7 +175,10 @@ void input_update() {
             loaded = true;
             if (FILE* f = std::fopen(replayPath, "r")) {
                 unsigned long long fr, b, r, l, x, y;
-                while (std::fscanf(f, "%llx %llx %llx %llx %llx %llx", &fr, &b, &r, &l, &x, &y) == 6) rec.push_back({fr, b, r, l, x, y});
+                char line[128];
+                while (std::fgets(line, sizeof line, f))
+                    if (std::sscanf(line, "%llx %llx %llx %llx %llx %llx", &fr, &b, &r, &l, &x, &y) == 6)
+                        rec.push_back({fr, b, r, l, x, y});   // the "rtc" line is read by input_replay_setup
                 std::fclose(f);
             }
         }
@@ -192,6 +206,7 @@ void input_update() {
             std::filesystem::copy_file(g_vmuPath.empty() ? d + "/vmu_a1.bin" : g_vmuPath, d + "/input_last.vmu",
                                        std::filesystem::copy_options::overwrite_existing, ec);
             g_journal = std::fopen((d + "/input_last.jnl").c_str(), "w");
+            if (g_journal) std::fprintf(g_journal, "rtc %.6f\n", aica_rtc_base());
         }
         const uint32_t now[5] = {g_padButtons, g_padTrig[0], g_padTrig[1], g_padAxis[0], g_padAxis[1]};
         if (g_journal && std::memcmp(now, g_jState, sizeof now) != 0) {

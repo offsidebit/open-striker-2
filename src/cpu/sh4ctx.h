@@ -269,11 +269,27 @@ inline void op_ftrv(Sh4Ctx* c, int n) {
     v[2] = r2;
     v[3] = r3;
 }
-// FSCA FPUL,DRn: sine and cosine of the 16-bit angle in FPUL (65536 units per turn).
+// The sine and cosine FSCA gives for a 16-bit angle (65536 units per turn). The hardware reads a table whose
+// entries at the half turn (sine) and the quarter turns (cosine) are exact zeros; double-precision sin/cos give
+// about +-1.2e-16 there instead, and the game relies on the zeros: it divides by fsca results behind "== 0"
+// guards (a CPU pass straight down the pitch then got a reach of -4e17 m and the ball teleported). The signs
+// follow the table's odd symmetry, sin(a + half turn) = -sin(a), as Flycast's hardware table has them. Other
+// angles keep the double-precision value, which can differ from the hardware table in the last bit.
+inline float fsca_sine(uint32_t angle) {
+    angle &= 0xFFFF;
+    if (angle == 0x8000) return -0.0f;
+    return (float)std::sin((double)angle * (2.0 * 3.14159265358979323846 / 65536.0));
+}
+inline float fsca_cosine(uint32_t angle) {
+    angle &= 0xFFFF;
+    if (angle == 0x4000) return -0.0f;   // sin of the half turn
+    if (angle == 0xC000) return 0.0f;    // sin of a full turn
+    return (float)std::cos((double)angle * (2.0 * 3.14159265358979323846 / 65536.0));
+}
+// FSCA FPUL,DRn: sine and cosine of the 16-bit angle in FPUL.
 inline void op_fsca(Sh4Ctx* c, int n) {          // n even
-    double ang = (double)(c->fpul & 0xFFFF) * (2.0 * 3.14159265358979323846 / 65536.0);
-    c->fr.f[n] = (float)std::sin(ang);
-    c->fr.f[n + 1] = (float)std::cos(ang);
+    c->fr.f[n] = fsca_sine(c->fpul);
+    c->fr.f[n + 1] = fsca_cosine(c->fpul);
 }
 // FTRC FRm,FPUL: float to int32, truncating; out-of-range values and NaN saturate as on the SH-4.
 inline uint32_t op_ftrc(float f) {
