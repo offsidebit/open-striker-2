@@ -11,7 +11,7 @@ namespace {
 
 constexpr uint32_t kContextMatch = 4;        // word: match record
 constexpr uint32_t kContextSides = 76;       // words: side records indexed by a player's side index
-constexpr uint32_t kContextKinds = 56;       // words: kind records indexed by the AI record's kind index
+constexpr uint32_t kContextKinds = 56;       // word: table of kind records indexed by the AI record's kind index
 
 constexpr uint32_t kMatchDisabled = 14680;   // s8
 constexpr uint32_t kMatchEntityIndex = 14504;
@@ -48,17 +48,18 @@ int32_t code_allowed(uint32_t ai, uint32_t player, ContextPointer context) {
 
     const uint32_t team = load<uint32_t>(player + Player::kTeamPointer);
     const uint32_t kind_index = load<uint16_t>(ai + kAiKindIndex);
-    const uint32_t kind = load<uint32_t>(context.address + kContextKinds + 4 * kind_index);
+    const uint32_t kind = load<uint32_t>(load<uint32_t>(context.address + kContextKinds) + 4 * kind_index);
     const uint8_t code = load<uint8_t>(ai + kAiCode);
-    const uint32_t match = load<uint32_t>(context.address + kContextMatch);
+    // The match record is read only on the paths that use it, as the original does: r14 is not always a record.
+    const auto match_record = [&] { return load<uint32_t>(context.address + kContextMatch); };
 
     if (load<uint8_t>(load<uint32_t>(ai + kAiDescriptor) + kRecordType) == kTypeDescriptor &&
         load<uint8_t>(kind + kRecordType) == kTypeKind) {
         return code == kCodeWide || code == kCodeEdge ? 1 : 0;
     }
     if (code == kCodeLine) {
-        if (load<int8_t>(match + kMatchDisabled) != 0) return 1;
-        const uint32_t line = load<uint32_t>(match + kMatchLine);
+        if (load<int8_t>(match_record() + kMatchDisabled) != 0) return 1;
+        const uint32_t line = load<uint32_t>(match_record() + kMatchLine);   // read again, as the original does
         if (kLineLimit > load<float>(line + kLineFloat)) return 0;
         const int16_t difference = static_cast<int16_t>(static_cast<uint32_t>(load<int16_t>(line + kLineAngle)) -
                                                         static_cast<uint32_t>(load<int16_t>(team + kTeamAngle)));
@@ -68,11 +69,11 @@ int32_t code_allowed(uint32_t ai, uint32_t player, ContextPointer context) {
     if (code == kCodeWide) {
         if (!(kHalfWidth > std::fabs(load<float>(player + kPlayerX)))) return 1;
         if (!(kHalfLength > std::fabs(load<float>(player + kPlayerZ)))) return 1;
-        if (load<int8_t>(match + kMatchDisabled) != 1) return 1;
+        if (load<int8_t>(match_record() + kMatchDisabled) != 1) return 1;
         const uint32_t side_index =
             static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSideIndex)));
         const uint32_t side = load<uint32_t>(context.address + kContextSides + 4 * side_index);
-        return load<uint32_t>(side + kSideEntity) != load<uint32_t>(match + kMatchEntityIndex) ? 1 : 0;
+        return load<uint32_t>(side + kSideEntity) != load<uint32_t>(match_record() + kMatchEntityIndex) ? 1 : 0;
     }
     for (const uint8_t refused : kRefused) {
         if (code == refused) return 0;

@@ -38,3 +38,12 @@ faded leaves 0C047B58..0C047F48 of the model emitter, 0C052610, 0C055500, 0C09A9
 0C1202AE). Most are DATA tables the emitter points at or addresses in comments; none ran in the three 30,001-frame
 strict sessions. The boundary between the native code and the generated tree is therefore small; what keeps the rest of
 gen/ alive is only the dispatch tables and indirect jumps that `--prune` cannot prove unused (a53bf34).
+
+## Checker findings on new seeds (2026-12-13)
+
+Seeds 12, 16 and 17 (20,001 frames, 64 calls per function compared) found:
+- `ai_code_allowed` (0C05C99E): the kind table at context +56 is a pointer, not an inline table; the rewrite read the
+  wrong kind record (sometimes address 0x11). Fixed; seed 12 now has 0 mismatches.
+- `hud_draw_pad_status` / `_thunk` (0C10E17E, 0C10F58E): differences in the locals of the parent's frame, which these
+  pieces release on exit. They run only when the generated original of `hud_options_rows_draw` runs (under the
+  checker); the game runs the native loop. Open: write the loop state back to the frame where the original keeps it.
