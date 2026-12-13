@@ -6,6 +6,7 @@ namespace {
 
 constexpr uint32_t kOptionRecord = 0x0C2D8C18;   // word: the option record of the scene
 constexpr uint32_t kCtxRecord = 52;              // context word: the scene's step record
+constexpr uint32_t kCtxStep = 52;
 constexpr uint32_t kStepCounter = 14;            // s16 in the step record
 constexpr uint32_t kStepMode = 8;                // s16 in the step record
 constexpr uint32_t kSlotUpdate = 0x0C0EC33C;     // asset_slot_update(slot)
@@ -96,8 +97,54 @@ uint32_t match_intro_release(ContextPointer context) {
     return status;
 }
 
+// scene_model_ring_release_slots (context in r14): releases the fixed hud entry and asset group 24, sets the
+// state byte of the record at context +32 (util_store_byte_if_changed), reads the record's state bytes, selects
+// slot 2 and sets the step record's word +28 to 45. The state is the class word (table 0C134658) of the option
+// record's current entry, unless the mode mask at context +60 has the bit 8 << (16 * the options' byte +10): then
+// 12 when the word at 0C2855CC is set, else 11 for a class of 4 or more and 2 below. The original's r0 is an incidental value of match_select_slot's tail
+// callee; the scene dispatcher (scene_state_dispatch.cpp) ignores it.
+void model_ring_release_slots(ContextPointer context) {
+    constexpr uint32_t kReleaseFixedEntry = 0x0C1169E0;   // hud_release_fixed_entry()
+    constexpr uint32_t kReleaseGroup = 0x0C0EC45C;        // asset_group_release_all(group)
+    constexpr uint32_t kStoreIfChanged = 0x0C0F9532;      // util_store_byte_if_changed(record, value)
+    constexpr uint32_t kReadStateBytes = 0x0C0F94FA;      // player_read_state_bytes(record)
+    constexpr uint32_t kSelectSlot = 0x0C09A972;          // match_select_slot(slot)
+    constexpr uint32_t kClassWords = 0x0C134658;          // word per class
+    constexpr uint32_t kOverride = 0x0C2855CC;
+    constexpr uint32_t kCtxOptions = 12, kCtxPlayer = 32, kCtxModeMask = 60, kOptionsShift = 10;
+    constexpr uint32_t kEntries = 31, kStepWord = 28, kStepValue = 45;
+    GuestFrame frame(16);   // r13, r12, r11 and pr
+    {
+        call_game(kReleaseFixedEntry);
+        call_game(kReleaseGroup, 24u);
+        const uint32_t options = load<uint32_t>(context.address + kCtxOptions);
+        const uint32_t mask = load<uint32_t>(context.address + kCtxModeMask);
+        const uint32_t shift = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(options + kOptionsShift))) << 4;
+        const uint32_t bit = op_shld(8u, shift);
+        const uint32_t option = load<uint32_t>(kOptionRecord);
+        const auto class_word = [&] {
+            const uint32_t entry = signed_index(load<int8_t>(option));
+            const uint32_t cls = signed_index(load<int8_t>(option + kEntries + entry));
+            return load<uint32_t>(kClassWords + (cls << 2));
+        };
+        uint32_t state;
+        if ((mask & bit) == 0) {
+            state = class_word();
+        } else if (load<uint32_t>(kOverride) != 0) {
+            state = 12;
+        } else {
+            state = static_cast<int32_t>(class_word()) >= 4 ? 11 : 2;
+        }
+        call_game(kStoreIfChanged, load<uint32_t>(context.address + kCtxPlayer), state);
+        call_game(kReadStateBytes, load<uint32_t>(context.address + kCtxPlayer));
+        call_game(kSelectSlot, 2u);
+        store<uint32_t>(load<uint32_t>(context.address + kCtxStep) + kStepWord, kStepValue);
+    }
+}
+
 }  // namespace vs2::game::competition
 
 VS2_GAME_FUNCTION(0x0C0988AC, scene_model_ring_reset_all, game::competition::model_ring_reset_all)
 VS2_GAME_FUNCTION(0x0C0988E0, scene_model_ring_select_call, game::competition::model_ring_select_call)
 VS2_GAME_FUNCTION(0x0C0995F6, scene_match_intro_release, game::competition::match_intro_release)
+VS2_GAME_FUNCTION(0x0C0988FC, scene_model_ring_release_slots, game::competition::model_ring_release_slots)
