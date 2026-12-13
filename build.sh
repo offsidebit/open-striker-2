@@ -33,7 +33,7 @@ cat tools/recomp/vs2_flow.txt "$WORK/trace.txt" > "$WORK/flow.txt"
 if [ -f "$SEEDS" ]; then sed 's/^/C 00000000 /' "$SEEDS" >> "$WORK/flow.txt"; fi
 
 echo "== 5/6 recompiling the game (SH-4 -> C++)"
-python3 tools/recomp/recomp.py "$WORK/1ST_READ.BIN" "$WORK/flow.txt" "$GEN/recomp" --sysram "$WORK/trace.txt.sysram" --keep tools/recomp/migration_keep.txt
+python3 tools/recomp/recomp.py "$WORK/1ST_READ.BIN" "$WORK/flow.txt" "$GEN/recomp" --sysram "$WORK/trace.txt.sysram" --keep tools/recomp/migration_keep.txt --prune tools/recomp/prune.txt
 
 echo "== 6/6 building the game"
 cmake -S . -B build >/dev/null
