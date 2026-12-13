@@ -29,3 +29,12 @@ through a dispatch table that the gate does not exercise (a53bf34). Pruning wait
 4. When no live code reads guest RAM: delete `gen/`, `Sh4Ctx`, `rc_call`, then the TA byte path and the timing model.
 
 A/B every step (`tools/bench.sh ab`), oracle and gate identical; keep a step only if it is not slower.
+
+## Native code -> generated code (measured 2026-12-13)
+
+Of the 527 generated functions that are not rewritten, only 24 have their address named anywhere in `src/`
+(0C039AA0, 0C03A680, 0C04391E task_exit, 0C043892 task_destroy, 0C045B60, the leaf tables 0C046BF4..0C0477C0 and the
+faded leaves 0C047B58..0C047F48 of the model emitter, 0C052610, 0C055500, 0C09A95C, 0C0AB93E, 0C0AB9F2, 0C0BDC28,
+0C1202AE). Most are DATA tables the emitter points at or addresses in comments; none ran in the three 30,001-frame
+strict sessions. The boundary between the native code and the generated tree is therefore small; what keeps the rest of
+gen/ alive is only the dispatch tables and indirect jumps that `--prune` cannot prove unused (a53bf34).
