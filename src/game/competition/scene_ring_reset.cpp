@@ -223,6 +223,60 @@ void match_intro_start_pairs(ContextPointer context) {
     store<uint32_t>(load<uint32_t>(context.address + kCtxRecord) + kStepWord, kStepValue);
 }
 
+// The rating screen scene (state 11, handler table 0C134734). The asset group of the screen is the word of table
+// 0C134744 at the label set byte 0C2DB4B4.
+namespace {
+constexpr uint32_t kRatingGroups = 0x0C134744, kLabelSet = 0x0C2DB4B4;
+constexpr uint32_t kRatingPending = 0x0C345FA6;   // u8: the memory card still has to be synced
+uint32_t rating_group() { return load<uint32_t>(kRatingGroups + (static_cast<uint32_t>(load<uint8_t>(kLabelSet)) << 2)); }
+}
+
+// scene_rating_screen_counter_bump (context in r14): advances the step. Returns the new counter.
+int32_t rating_screen_counter_bump(ContextPointer context) { return advance_step(context); }
+
+// scene_rating_screen_fade_play (context in r14): resets the screen fade, updates the screen's asset slot, clears the
+// intro record's byte +7, loads sound 494 on channel 11 and 513 on channel 10, plays track 42 and advances the step.
+int32_t rating_screen_fade_play(ContextPointer context) {
+    constexpr uint32_t kFadeReset = 0x0C08F618;   // screen_fade_reset()
+    call_game(kFadeReset);
+    call_game(kSlotUpdate, rating_group());
+    store<uint8_t>(load<uint32_t>(kIntroRecord) + 7, 0);
+    call_game(kLoadSound, 494u, 11u, 4u);
+    call_game(kLoadSound, 513u, 10u, 32u);
+    call_game(kPlayTrack, 42u);
+    return advance_step(context);
+}
+
+// scene_rating_screen_draw_step (context in r14): draws the rating screen; when it reports the end (non-zero) the
+// step advances, the card sync becomes pending and the screen's asset group is released (a tail call). Else 0.
+uint32_t rating_screen_draw_step(ContextPointer context) {
+    constexpr uint32_t kDraw = 0x0C086176;   // rating_screen_draw(record) -> non-zero when closed
+    if (call_game<uint32_t>(kDraw, load<uint32_t>(kIntroRecord)) == 0) return 0;
+    advance_step(context);
+    store<uint8_t>(kRatingPending, 1);
+    return tail_call_game<uint32_t>(kReleaseGroup, rating_group());
+}
+
+// scene_rating_screen_release: while the card sync is pending, runs a step of it (mode 8) and clears the flag when
+// it reports done; returns that result. Then: releases the scene's asset handles, updates asset slot 25, releases
+// sound channel 10, sets the word 0C2DCEBC to 1 and goes to phase 7 (a tail call).
+uint32_t rating_screen_release() {
+    constexpr uint32_t kCardSync = 0x0C11E920;        // vmu_card_sync_step(mode) -> non-zero when done
+    constexpr uint32_t kReleaseHandles = 0x0C0A85F0;  // asset_release_scene_handles()
+    constexpr uint32_t kChannelRelease = 0x0C124834;  // snd_channel_release(channel)
+    constexpr uint32_t kReturnFlag = 0x0C2DCEBC;
+    if (load<uint8_t>(kRatingPending) != 0) {
+        const uint32_t done = call_game<uint32_t>(kCardSync, 8u);
+        if (done != 0) store<uint8_t>(kRatingPending, 0);
+        return done;
+    }
+    call_game(kReleaseHandles);
+    call_game(kSlotUpdate, 25u);
+    call_game(kChannelRelease, 10u);
+    store<uint32_t>(kReturnFlag, 1);
+    return tail_call_game<uint32_t>(kSetPhase, 7u);
+}
+
 }  // namespace vs2::game::competition
 
 VS2_GAME_FUNCTION(0x0C0988AC, scene_model_ring_reset_all, game::competition::model_ring_reset_all)
@@ -234,3 +288,7 @@ VS2_GAME_FUNCTION(0x0C09A53C, scene_match_intro_step_counter, game::competition:
 VS2_GAME_FUNCTION(0x0C09A546, scene_match_intro_pick_reward, game::competition::match_intro_pick_reward)
 VS2_GAME_FUNCTION(0x0C09A57E, scene_match_intro_screen_call, game::competition::match_intro_screen_call)
 VS2_GAME_FUNCTION(0x0C09A59A, scene_match_intro_start_pairs, game::competition::match_intro_start_pairs)
+VS2_GAME_FUNCTION(0x0C09A612, scene_rating_screen_counter_bump, game::competition::rating_screen_counter_bump)
+VS2_GAME_FUNCTION(0x0C09A660, scene_rating_screen_fade_play, game::competition::rating_screen_fade_play)
+VS2_GAME_FUNCTION(0x0C09A6A6, scene_rating_screen_draw_step, game::competition::rating_screen_draw_step)
+VS2_GAME_FUNCTION(0x0C09A6DA, scene_rating_screen_release, game::competition::rating_screen_release)
