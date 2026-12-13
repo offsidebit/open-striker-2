@@ -210,3 +210,59 @@ What it does: transforms one vertex (ftrv), lights it from its three normal byte
 (ambient plus the scaled positive part of the dot product with the light direction), unpacks its ARGB colour into fr8..fr11 times the colour
 factors (and the light intensity), and leaves 1/w in fr7 and the near-plane test of its depth bits against r12
 in T.
+
+@0c038c20
+Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp); this generated copy is only the SH-4 backup, reached from nothing but the generated original of the ramped drawer (0C038840), which is bound natively. It uses the drawer's private register protocol.
+What it does: Transforms triangle vertices with op_fipr and op_ftrv.
+
+@0c038fa0
+Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp); this generated copy is only the SH-4 backup, reached from nothing but the generated original of the ramped drawer (0C038840), which is bound natively. It uses the drawer's private register protocol.
+What it does: Fans out triangle emission to model_emit_triangle_fipr_mid and the model_emit_triangle_dpair_copy helpers.
+
+@0c039220
+Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp); this generated copy is only the SH-4 backup, reached from nothing but the generated original of the ramped drawer (0C038840), which is bound natively. It uses the drawer's private register protocol.
+What it does: Transforms a triangle with op_fipr and op_ftrv for the mid-size path.
+
+@0c0392e0
+Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp); this generated copy is only the SH-4 backup, reached from nothing but the generated original of the ramped drawer (0C038840), which is bound natively. It uses the drawer's private register protocol.
+What it does: Copies 20 dpair-held values with dpair helpers.
+
+@0c039320
+Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp); this generated copy is only the SH-4 backup, reached from nothing but the generated original of the ramped drawer (0C038840), which is bound natively. It uses the drawer's private register protocol.
+What it does: Copies 13 dpair-held values with dpair helpers.
+
+@0c039340
+Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp); this generated copy is only the SH-4 backup, reached from nothing but the generated original of the ramped drawer (0C038840), which is bound natively. It uses the drawer's private register protocol.
+What it does: Copies 24 dpair-held values with dpair helpers.
+
+@0c039380
+Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp); this generated copy is only the SH-4 backup, reached from nothing but the generated original of the ramped drawer (0C038840), which is bound natively. It uses the drawer's private register protocol.
+What it does: Copies 24 dpair-held values, a second copy of model_emit_triangle_dpair_copy_24 with different register use.
+
+@0c0393c0
+Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp); this generated copy is only the SH-4 backup, reached from nothing but the generated original of the ramped drawer (0C038840), which is bound natively. It uses the drawer's private register protocol.
+What it does: Copies 69 dpair-held values with dpair helpers.
+
+@0c039460
+Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp); this generated copy is only the SH-4 backup, reached from nothing but the generated original of the ramped drawer (0C038840), which is bound natively. It uses the drawer's private register protocol.
+What it does: Calls model_emit_triangle_fanout helpers and model_emit_triangle_ftrv_62 for the sub-fan path.
+
+@0c0395c0
+Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp); this generated copy is only the SH-4 backup, reached from nothing but the generated original of the ramped drawer (0C038840), which is bound natively. It uses the drawer's private register protocol.
+What it does: Transforms 62 values with op_ftrv.
+
+@0c039660
+Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp); this generated copy is only the SH-4 backup, reached from nothing but the generated original of the ramped drawer (0C038840), which is bound natively. It uses the drawer's private register protocol.
+What it does: Large triangle transform with op_fipr and op_ftrv.
+
+@0c0448fc
+Stays generated: part of the decimal-exponent estimate of math_format_decimal_core (native, src/game/libc/number_format.cpp). This step, or the one that calls it, switches the FPU to double precision (FPSCR.PR = 1), which the runtime does not model: the generated code stops there (rc_fpu_pr_unsupported), as does the native printf conversion before reaching it, so it has never run in any session. A native rewrite waits for double-precision support.
+What it does: formatting step (34 instructions) with two sub-calls, called from math_format_decimal_core
+
+@0c044946
+Stays generated: part of the decimal-exponent estimate of math_format_decimal_core (native, src/game/libc/number_format.cpp). This step, or the one that calls it, switches the FPU to double precision (FPSCR.PR = 1), which the runtime does not model: the generated code stops there (rc_fpu_pr_unsupported), as does the native printf conversion before reaching it, so it has never run in any session. A native rewrite waits for double-precision support.
+What it does: formatting step (153 instructions) using lsft, called from math_format_step_34
+
+@0c044ac4
+Stays generated: part of the decimal-exponent estimate of math_format_decimal_core (native, src/game/libc/number_format.cpp). This step, or the one that calls it, switches the FPU to double precision (FPSCR.PR = 1), which the runtime does not model: the generated code stops there (rc_fpu_pr_unsupported), as does the native printf conversion before reaching it, so it has never run in any session. A native rewrite waits for double-precision support.
+What it does: formatting step (116 instructions) with one sub-call, called from math_format_step_34

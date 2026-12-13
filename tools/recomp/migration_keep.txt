@@ -3,17 +3,3 @@
 # ~/.local/share/vs2-native/not_migrated.txt; VS2_MIGRATE_STRICT=1 stops there): migrate those in batches.
 # Remove a line when its function is rewritten in src/game. Done when this file is empty.
 # Format: <address> <name>  # description
-0c038c20 model_emit_triangle_fipr_ftrv  # 521 lines; Transforms triangle vertices with op_fipr and op_ftrv.
-0c038fa0 model_emit_triangle_fanout_main  # 340 lines; Fans out triangle emission to model_emit_triangle_fipr_mid and the model_emit_triangle_dpair_copy helpers.
-0c039220 model_emit_triangle_fipr_mid  # 110 lines; Transforms a triangle with op_fipr and op_ftrv for the mid-size path.
-0c0392e0 model_emit_triangle_dpair_copy_20  # 35 lines; Copies 20 dpair-held values with dpair helpers.
-0c039320 model_emit_triangle_dpair_copy_13  # 26 lines; Copies 13 dpair-held values with dpair helpers.
-0c039340 model_emit_triangle_dpair_copy_24  # 37 lines; Copies 24 dpair-held values with dpair helpers.
-0c039380 model_emit_triangle_dpair_copy_24_alt  # 39 lines; Copies 24 dpair-held values, a second copy of model_emit_triangle_dpair_copy_24 with different register use.
-0c0393c0 model_emit_triangle_dpair_copy_69  # 84 lines; Copies 69 dpair-held values with dpair helpers.
-0c039460 model_emit_triangle_fanout_sub  # 81 lines; Calls model_emit_triangle_fanout helpers and model_emit_triangle_ftrv_62 for the sub-fan path.
-0c0395c0 model_emit_triangle_ftrv_62  # 84 lines; Transforms 62 values with op_ftrv.
-0c039660 model_emit_triangle_fipr_ftrv_big  # 489 lines; Large triangle transform with op_fipr and op_ftrv.
-0c0448fc math_format_step_34  # 47 lines; formatting step (34 instructions) with two sub-calls, called from math_format_decimal_core
-0c044946 math_format_lsft_153  # 182 lines; formatting step (153 instructions) using lsft, called from math_format_step_34
-0c044ac4 math_format_step_116  # 150 lines; formatting step (116 instructions) with one sub-call, called from math_format_step_34
