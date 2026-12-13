@@ -172,6 +172,57 @@ void model_ring_release_slots(ContextPointer context) {
     }
 }
 
+// The pre-match intro scene (state 10, handler table 0C134724), on the intro record named by the word at 0C2E48F4.
+namespace {
+constexpr uint32_t kIntroRecord = 0x0C2E48F4;
+}
+
+// scene_match_intro_step_counter (context in r14): advances the step. Returns the new counter.
+int32_t match_intro_step_counter(ContextPointer context) { return advance_step(context); }
+
+// scene_match_intro_pick_reward (context in r14): resets the screen fade, loads sound 484 on channel 11, plays track
+// 32, updates asset slot 22, clears the intro record's byte +7, picks the side's reward and advances the step.
+int32_t match_intro_pick_reward(ContextPointer context) {
+    constexpr uint32_t kFadeReset = 0x0C08F618;      // screen_fade_reset()
+    constexpr uint32_t kPickReward = 0x0C0866A0;     // rating_screen_pick_reward(record)
+    call_game(kFadeReset);
+    call_game(kLoadSound, 484u, 11u, 4u);
+    call_game(kPlayTrack, 32u);
+    call_game(kSlotUpdate, 22u);
+    store<uint8_t>(load<uint32_t>(kIntroRecord) + 7, 0);
+    call_game(kPickReward, load<uint32_t>(kIntroRecord));
+    return advance_step(context);
+}
+
+// scene_match_intro_screen_call (context in r14): one frame of the intro screen; when it reports the end (non-zero)
+// the step advances. Returns 0, or the new step counter.
+int32_t match_intro_screen_call(ContextPointer context) {
+    constexpr uint32_t kScreenStep = 0x0C085E68;     // match_intro_screen_step(record) -> non-zero when done
+    if (call_game<uint32_t>(kScreenStep, load<uint32_t>(kIntroRecord)) == 0) return 0;
+    return advance_step(context);
+}
+
+// scene_match_intro_start_pairs (context in r14): cue 127, releases asset group 22, sets the match up from the
+// intro record's pair entry, shows the stadium board of the record at context +32 with 4 - the record's first byte
+// (0 for a byte above 3), reads that record's state bytes, selects slot 2 and sets the step record's word +28 to 45.
+// The original's r0 is an incidental value of match_select_slot's tail callee; the scene dispatcher ignores it.
+void match_intro_start_pairs(ContextPointer context) {
+    constexpr uint32_t kStartPairs = 0x0C086032;     // competition_start_slot_pairs(record)
+    constexpr uint32_t kShowBoard = 0x0C0FD0C8;      // stadium_show_board(record, board, flag)
+    constexpr uint32_t kReadStateBytes = 0x0C0F94FA; // player_read_state_bytes(record)
+    constexpr uint32_t kCtxPlayer = 32, kStepWord = 28, kStepValue = 45;
+    GuestFrame frame(8);   // r13 and pr
+    call_game(kCue, 127u);
+    call_game(kReleaseGroup, 22u);
+    call_game(kStartPairs, load<uint32_t>(kIntroRecord));
+    const uint8_t kind = load<uint8_t>(load<uint32_t>(kIntroRecord));
+    const uint32_t board = kind <= 3 ? 4u - kind : 0u;
+    call_game(kShowBoard, load<uint32_t>(context.address + kCtxPlayer), board, 0u);
+    call_game(kReadStateBytes, load<uint32_t>(context.address + kCtxPlayer));
+    call_game(kSelectSlot, 2u);
+    store<uint32_t>(load<uint32_t>(context.address + kCtxRecord) + kStepWord, kStepValue);
+}
+
 }  // namespace vs2::game::competition
 
 VS2_GAME_FUNCTION(0x0C0988AC, scene_model_ring_reset_all, game::competition::model_ring_reset_all)
@@ -179,3 +230,7 @@ VS2_GAME_FUNCTION(0x0C0988E0, scene_model_ring_select_call, game::competition::m
 VS2_GAME_FUNCTION(0x0C0995F6, scene_match_intro_release, game::competition::match_intro_release)
 VS2_GAME_FUNCTION(0x0C0988FC, scene_model_ring_release_slots, game::competition::model_ring_release_slots)
 VS2_GAME_FUNCTION(0x0C0989E2, scene_bracket_release_and_reset, game::competition::bracket_release_and_reset)
+VS2_GAME_FUNCTION(0x0C09A53C, scene_match_intro_step_counter, game::competition::match_intro_step_counter)
+VS2_GAME_FUNCTION(0x0C09A546, scene_match_intro_pick_reward, game::competition::match_intro_pick_reward)
+VS2_GAME_FUNCTION(0x0C09A57E, scene_match_intro_screen_call, game::competition::match_intro_screen_call)
+VS2_GAME_FUNCTION(0x0C09A59A, scene_match_intro_start_pairs, game::competition::match_intro_start_pairs)
