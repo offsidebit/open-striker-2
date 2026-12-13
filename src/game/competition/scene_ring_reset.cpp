@@ -11,6 +11,22 @@ constexpr uint32_t kStepCounter = 14;            // s16 in the step record
 constexpr uint32_t kStepMode = 8;                // s16 in the step record
 constexpr uint32_t kSlotUpdate = 0x0C0EC33C;     // asset_slot_update(slot)
 
+constexpr uint32_t kReleaseGroup = 0x0C0EC45C;      // asset_group_release_all(group)
+constexpr uint32_t kResetVars = 0x0C11904C;         // match_reset_vars(flag)
+constexpr uint32_t kSelectSlot = 0x0C09A972;        // match_select_slot(slot)
+constexpr uint32_t kCue = 0x0C115F88;               // snd_cue_cmd_12(volume)
+constexpr uint32_t kSetPhase = 0x0C0A4A48;          // match_set_phase(phase)
+constexpr uint32_t kLoadSound = 0x0C1246BC;         // snd_channel_load_sound(sound, channel, kind)
+constexpr uint32_t kPlayTrack = 0x0C115FE4;         // snd_play_track(track)
+constexpr uint32_t kStage = 0x0C349F2A;             // u8: the current stage
+constexpr uint32_t kStageGroups = 0x0C1A191C;       // u8 per stage: its asset group
+constexpr uint32_t kMenuWord = 0x0C29DD20, kMenuFlag = 0x0C29DD24, kCursorRow = 0x0C2DB4A0;
+constexpr uint32_t kMenuHalf = 0x0C2D82B0;
+
+void release_stage_group() {
+    call_game(kReleaseGroup, static_cast<uint32_t>(load<uint8_t>(kStageGroups + load<uint8_t>(kStage))));
+}
+
 // One more on the step record's counter; returns the new value (the original's r0, from a sign-extending mov.w).
 int32_t advance_step(ContextPointer context) {
     const uint32_t record = load<uint32_t>(context.address + kCtxRecord);
@@ -53,25 +69,28 @@ int32_t model_ring_select_call(ContextPointer context) {
 //   3: cue 127, resets the match variables, releases the stage's asset group, updates asset slot 25, phase 10,
 //      clears the menu state, loads sound 480 on channel 11 and plays track 28 (a tail call).
 //   anything else: returns it.
+// The common back-out of the VMU screens (result 3): cue 127, resets the match variables, releases the stage's asset
+// group, updates asset slot 25, phase 10, clears the menu state, loads sound 480 on channel 11 and plays track 28
+// (a tail call).
+static uint32_t back_out_to_menu() {
+    call_game(kCue, 127u);
+    call_game(kResetVars, 0u);
+    release_stage_group();
+    call_game(kSlotUpdate, 25u);
+    call_game(kSetPhase, 10u);
+    store<uint32_t>(kMenuWord, 0);
+    store<uint8_t>(kMenuFlag, 0);
+    store<uint8_t>(kCursorRow, 0);
+    store<uint8_t>(kCursorRow + 1, 0);
+    store<uint16_t>(kMenuHalf, 0);
+    call_game(kLoadSound, 480u, 11u, 4u);
+    return tail_call_game<uint32_t>(kPlayTrack, 28u);
+}
+
 uint32_t match_intro_release(ContextPointer context) {
     constexpr uint32_t kVmuScreenFrame = 0x0C120350;    // vmu_screen_frame(mode) -> status
-    constexpr uint32_t kReleaseGroup = 0x0C0EC45C;      // asset_group_release_all(group)
-    constexpr uint32_t kResetVars = 0x0C11904C;         // match_reset_vars(flag)
     constexpr uint32_t kDecodeRow = 0x0C08BE68;         // hud_decode_signed_bitfield_row(row, bits)
-    constexpr uint32_t kSelectSlot = 0x0C09A972;        // match_select_slot(slot)
-    constexpr uint32_t kCue = 0x0C115F88;               // snd_cue_cmd_12(volume)
-    constexpr uint32_t kSetPhase = 0x0C0A4A48;          // match_set_phase(phase)
-    constexpr uint32_t kLoadSound = 0x0C1246BC;         // snd_channel_load_sound(sound, channel, kind)
-    constexpr uint32_t kPlayTrack = 0x0C115FE4;         // snd_play_track(track)
-    constexpr uint32_t kStage = 0x0C349F2A;             // u8: the current stage
-    constexpr uint32_t kStageGroups = 0x0C1A191C;       // u8 per stage: its asset group
     constexpr uint32_t kSettingsRow = 0x0C2DB3D8, kSettingsBits = 0x0C2DB094;
-    constexpr uint32_t kMenuWord = 0x0C29DD20, kMenuFlag = 0x0C29DD24, kCursorRow = 0x0C2DB4A0;
-    constexpr uint32_t kMenuHalf = 0x0C2D82B0;
-    const auto release_stage_group = [] {
-        call_game(kReleaseGroup, static_cast<uint32_t>(load<uint8_t>(kStageGroups + load<uint8_t>(kStage))));
-    };
-
     const uint32_t status = call_game<uint32_t>(kVmuScreenFrame, 1u);
     if (status == 4) {
         release_stage_group();
@@ -80,20 +99,31 @@ uint32_t match_intro_release(ContextPointer context) {
         store<uint16_t>(load<uint32_t>(context.address + kCtxRecord) + kStepMode, 12);
         return tail_call_game<uint32_t>(kSelectSlot, 6u);
     }
-    if (status == 3) {
-        call_game(kCue, 127u);
-        call_game(kResetVars, 0u);
+    if (status == 3) return back_out_to_menu();
+    return status;
+}
+
+// scene_bracket_release_and_reset (context in r14): runs a step of the VMU file screen (mode 1) and acts on its result.
+//   4: releases the stage's asset group, resets the match variables, restores the session record from the packed
+//      record at 0C2DAFA0, clears the options' byte +10 when the session's byte +2 is above 1, and selects slot 8
+//      (a tail call).
+//   3: the back-out of back_out_to_menu.
+//   anything else: returns it.
+uint32_t bracket_release_and_reset(ContextPointer context) {
+    constexpr uint32_t kVmuFileStep = 0x0C1202AE;       // vmu_file_screen_entry_step(mode) -> status
+    constexpr uint32_t kSessionUnpack = 0x0C0837D0;     // session_unpack(packed, context)
+    constexpr uint32_t kPackedSession = 0x0C2DAFA0, kSession = 0x0C2DA628;
+    constexpr uint32_t kCtxOptions = 12, kOptionsByte = 10, kSessionCount = 2;
+    const uint32_t status = call_game<uint32_t>(kVmuFileStep, 1u);
+    if (status == 4) {
         release_stage_group();
-        call_game(kSlotUpdate, 25u);
-        call_game(kSetPhase, 10u);
-        store<uint32_t>(kMenuWord, 0);
-        store<uint8_t>(kMenuFlag, 0);
-        store<uint8_t>(kCursorRow, 0);
-        store<uint8_t>(kCursorRow + 1, 0);
-        store<uint16_t>(kMenuHalf, 0);
-        call_game(kLoadSound, 480u, 11u, 4u);
-        return tail_call_game<uint32_t>(kPlayTrack, 28u);
+        call_game(kResetVars, 0u);
+        call_game(kSessionUnpack, load<uint32_t>(kPackedSession));
+        if (load<int8_t>(load<uint32_t>(kSession) + kSessionCount) > 1)
+            store<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsByte, 0);
+        return tail_call_game<uint32_t>(kSelectSlot, 8u);
     }
+    if (status == 3) return back_out_to_menu();
     return status;
 }
 
@@ -148,3 +178,4 @@ VS2_GAME_FUNCTION(0x0C0988AC, scene_model_ring_reset_all, game::competition::mod
 VS2_GAME_FUNCTION(0x0C0988E0, scene_model_ring_select_call, game::competition::model_ring_select_call)
 VS2_GAME_FUNCTION(0x0C0995F6, scene_match_intro_release, game::competition::match_intro_release)
 VS2_GAME_FUNCTION(0x0C0988FC, scene_model_ring_release_slots, game::competition::model_ring_release_slots)
+VS2_GAME_FUNCTION(0x0C0989E2, scene_bracket_release_and_reset, game::competition::bracket_release_and_reset)
