@@ -5,7 +5,9 @@
 // a 16-bit binary exponent and a 64-bit mantissa with the leading bit at bit 7 of the first byte), builds the power of
 // ten it needs from the tables at 0C12ADD0.. (calcnpw and its helpers), and turns 64-bit integers into digit strings
 // (its). Every local buffer a callee writes through stays in the game's stack frame, at the original's offsets.
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 
 #include "abi.h"
 #include "guest.h"
@@ -28,7 +30,6 @@ constexpr uint32_t kMultiply = 0x0C045104;        // mult64(exponent, mantissa, 
 constexpr uint32_t kPow10 = 0x0C045568;           // pow10(n, exponent out, mantissa out)
 constexpr uint32_t kScaleBytes = 0x0C0453D0;      // math_mult64_divide_54(number, bytes, bits)
 constexpr uint32_t kUnpack = 0x0C044D58;          // unpack(sign out, exponent out, mantissa out); the double in dr4
-constexpr uint32_t kDecimalExponent = 0x0C0448FC; // math_format_step_34(): decimal exponent of the double in dr4
 constexpr uint32_t kTenToThe = 0x0C044C30;        // math_format_memcpy_jump(n, out): copies the 8-byte 10^n
 constexpr uint32_t kAllZero = 0x0C0447DC;         // math_bytes_all_zero(bytes, count)
 constexpr uint32_t kCalcnpw = 0x0C0447FC;         // calcnpw(exponent, mantissa, power, out)
@@ -78,6 +79,19 @@ void load_double_registers(uint32_t value) {
 void clear_precision_and_size() {
     constexpr uint32_t kKeep = ~(FPSCR_PR | FPSCR_SZ);
     set_fpscr(&g_cpu, g_cpu.fpscr & kKeep);
+}
+
+// Decimal exponent estimate of the finite double at `value` (math_format_step_34 and its two steps, frexp and the
+// integer part, in the original): trunc(trunc(binary exponent * 0.301)), where the binary exponent is frexp's, so the
+// mantissa is in [0.5, 1). A zero has exponent 0. Native doubles replace the original's FPSCR.PR = 1 arithmetic.
+int32_t decimal_exponent_estimate(uint32_t value) {
+    uint64_t bits = static_cast<uint64_t>(load<uint32_t>(value)) | (static_cast<uint64_t>(load<uint32_t>(value + 4)) << 32);
+    double x;
+    std::memcpy(&x, &bits, sizeof x);
+    if (!std::isfinite(x)) sh4_fatal("decimal exponent of a non-finite double", g_cpu.pr);
+    int binaryExponent = 0;
+    std::frexp(x, &binaryExponent);
+    return static_cast<int32_t>(static_cast<double>(binaryExponent) * 0.301);
 }
 
 // Copies bytes `skip`.. of the 8-byte `number` to its start and clears the rest (a shift by `skip` whole bytes, which
@@ -443,9 +457,7 @@ int32_t format_decimal(int32_t digits, uint32_t out, uint32_t exponentOut, uint3
 
     const int16_t unbiased = static_cast<int16_t>(load<int16_t>(binaryExponent) - kExponentBias);
     store<int16_t>(binaryExponent, unbiased);
-    load_double_registers(value);
-    clear_precision_and_size();
-    int32_t decimalExponent = call_game<int32_t>(kDecimalExponent);
+    int32_t decimalExponent = decimal_exponent_estimate(value);
     if (unbiased < 0) decimalExponent -= 1;
 
     clear_precision_and_size();

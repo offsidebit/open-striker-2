@@ -256,13 +256,13 @@ Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp);
 What it does: Large triangle transform with op_fipr and op_ftrv.
 
 @0c0448fc
-Stays generated: part of the decimal-exponent estimate of math_format_decimal_core (native, src/game/libc/number_format.cpp). This step, or the one that calls it, switches the FPU to double precision (FPSCR.PR = 1), which the runtime does not model: the generated code stops there (rc_fpu_pr_unsupported), as does the native printf conversion before reaching it, so it has never run in any session. A native rewrite waits for double-precision support.
+Native, as decimal_exponent_estimate in src/game/libc/number_format.cpp: frexp's binary exponent times 0.301 (the constant at 0C044A38), truncated, computed with host doubles. This generated copy is only the SH-4 backup (the original switches to FPSCR.PR = 1, which the runtime does not model); nothing native reaches it.
 What it does: formatting step (34 instructions) with two sub-calls, called from math_format_decimal_core
 
 @0c044946
-Stays generated: part of the decimal-exponent estimate of math_format_decimal_core (native, src/game/libc/number_format.cpp). This step, or the one that calls it, switches the FPU to double precision (FPSCR.PR = 1), which the runtime does not model: the generated code stops there (rc_fpu_pr_unsupported), as does the native printf conversion before reaching it, so it has never run in any session. A native rewrite waits for double-precision support.
+Native, as decimal_exponent_estimate in src/game/libc/number_format.cpp: frexp's binary exponent times 0.301 (the constant at 0C044A38), truncated, computed with host doubles. This generated copy is only the SH-4 backup (the original switches to FPSCR.PR = 1, which the runtime does not model); nothing native reaches it.
 What it does: formatting step (153 instructions) using lsft, called from math_format_step_34
 
 @0c044ac4
-Stays generated: part of the decimal-exponent estimate of math_format_decimal_core (native, src/game/libc/number_format.cpp). This step, or the one that calls it, switches the FPU to double precision (FPSCR.PR = 1), which the runtime does not model: the generated code stops there (rc_fpu_pr_unsupported), as does the native printf conversion before reaching it, so it has never run in any session. A native rewrite waits for double-precision support.
+Native, as decimal_exponent_estimate in src/game/libc/number_format.cpp: frexp's binary exponent times 0.301 (the constant at 0C044A38), truncated, computed with host doubles. This generated copy is only the SH-4 backup (the original switches to FPSCR.PR = 1, which the runtime does not model); nothing native reaches it.
 What it does: formatting step (116 instructions) with one sub-call, called from math_format_step_34
