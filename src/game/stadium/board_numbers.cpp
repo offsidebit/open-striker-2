@@ -145,9 +145,35 @@ void draw_board_team_numbers(ContextPointer context) {
     tail_call_game(kShowNumber, second, 1u, 0u, kDigits, kSpacing);
 }
 
+// stadium_draw_models_26681_26692 (context in r14): when the board is shown (word 0C2E4598 is 1) draws the models
+// 26681 and 26692, then the two sides' team numbers (side 1 first when the clock record's word +84 is 1) at 0C1733C4
+// and 0C1733D0 with the digit models 0C1733AE, spaced -1.4 along z; the second number is a tail call.
+void draw_models_26681_26692(ContextPointer context) {
+    constexpr uint32_t kBoardShown = 0x0C2E4598;
+    constexpr uint32_t kFirstModel = 26681, kSecondModel = 26692;
+    constexpr uint32_t kLeftPosition = 0x0C1733C4, kRightPosition = 0x0C1733D0, kDigits = 0x0C1733AE;
+    constexpr float kSpacing = -0x1.666666p+0f;   // -1.4 (0xBFB33333)
+    uint32_t rightSide;
+    {
+        GuestFrame frame(16);  // saved r12, r13, fr15 and pr
+        if (load<uint32_t>(kBoardShown) != 1) return;
+        call_game(kDrawSavedModel, kFirstModel);
+        call_game(kDrawSavedModel, kSecondModel);
+        const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
+        const uint32_t leftSide = sideOneFirst ? 1 : 0;
+        rightSide = sideOneFirst ? 0 : 1;
+        math::require_single_moves("stadium_draw_models_26681_26692 with FPSCR.SZ=1");
+        place_at(kLeftPosition);
+        call_game(kShowNumber, side_team_number(context, leftSide), 0u, 1u, kDigits, kSpacing);
+        place_at(kRightPosition);
+    }
+    tail_call_game(kShowNumber, side_team_number(context, rightSide), 0u, 1u, kDigits, kSpacing);
+}
+
 }  // namespace vs2::game::stadium
 
 VS2_GAME_FUNCTION(0x0C0FBAE0, stadium_board_draw_numbers_models_25635, game::stadium::draw_board_numbers_b)
 VS2_GAME_FUNCTION(0x0C0FB700, stadium_board_draw_timer_numbers, game::stadium::draw_board_timer_numbers)
 VS2_GAME_FUNCTION(0x0C0FAF06, stadium_board_draw_numbers_models_25540, game::stadium::draw_board_numbers_a)
 VS2_GAME_FUNCTION(0x0C0FC600, stadium_board_draw_team_numbers, game::stadium::draw_board_team_numbers)
+VS2_GAME_FUNCTION(0x0C0FBFF2, stadium_draw_models_26681_26692, game::stadium::draw_models_26681_26692)
