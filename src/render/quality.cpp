@@ -10,6 +10,7 @@ namespace vs2 {
 int g_ssaa = 1;
 bool g_alphaToCoverage = false;
 bool g_alphaMips = false;
+bool g_hudEdges = false;   // read by the game (src/game/display.h)
 }  // namespace vs2
 
 namespace vs2::render {

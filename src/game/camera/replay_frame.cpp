@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/replay_state.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -42,8 +43,6 @@ constexpr uint32_t kEventSize = 12, kEventPlayer = 2, kEventBits = 8;
 constexpr uint32_t kEventKind = 0x0205;          // bitfield: 5 bits from bit 2
 constexpr uint32_t kEventMark = 0x0002;          // bitfield: the top 2 bits
 // Shot 53's walk from the ball to the match state's player, in 60 steps.
-constexpr uint32_t kWalkX = 0x0C2854A0, kWalkZ = 0x0C2854A4;  // floats
-constexpr uint32_t kWalkSteps = 0x0C193210;      // s32
 constexpr int32_t kWalkStepCount = 60;
 // Shot 14's script: 44-byte entries.
 constexpr uint32_t kScript = 0x0C140E8C;
@@ -161,9 +160,10 @@ Next shot_walk_to_player(uint32_t camera, ContextPointer context, uint32_t recor
     if (load<int8_t>(camera + kShotStep) == 0) {
         const uint32_t ball = world_ball(context);
         set_position(camera, load<float>(ball + kBallX), 1.0f, load<float>(ball + kBallZ));
-        store<uint32_t>(kWalkX, load<uint32_t>(world_ball(context) + kBallX));
-        store<uint32_t>(kWalkZ, load<uint32_t>(world_ball(context) + kBallZ));
-        store<int32_t>(kWalkSteps, 0);
+        WalkBlock& walk = walk_block("player_update_movement_frame");
+        walk.x.set(load<float>(world_ball(context) + kBallX));   // word copies, as the original's
+        walk.z.set(load<float>(world_ball(context) + kBallZ));
+        walk.steps.set(0);
         return Next::Follow;
     }
     const uint32_t player = player_record(
@@ -172,12 +172,13 @@ Next shot_walk_to_player(uint32_t camera, ContextPointer context, uint32_t recor
     const float steps = static_cast<float>(kWalkStepCount);
     const float stepX = (load<float>(player + kPlayerX) - load<float>(ball + kBallX)) / steps;
     const float stepZ = (load<float>(player + kPlayerZ) - load<float>(ball + kBallZ)) / steps;
-    if (!(load<int32_t>(kWalkSteps) >= kWalkStepCount)) {
-        store<float>(kWalkX, load<float>(kWalkX) + stepX);
-        store<float>(kWalkZ, load<float>(kWalkZ) + stepZ);
-        store<int32_t>(kWalkSteps, load<int32_t>(kWalkSteps) + 1);
+    WalkBlock& walk = walk_block("player_update_movement_frame");
+    if (!(walk.steps.get() >= kWalkStepCount)) {
+        walk.x.set(walk.x.get() + stepX);
+        walk.z.set(walk.z.get() + stepZ);
+        walk.steps.set(walk.steps.get() + 1);
     }
-    set_position(camera, load<float>(kWalkX), kEyeHeight, load<float>(kWalkZ));
+    set_position(camera, walk.x.get(), kEyeHeight, walk.z.get());
     if (at_last_event(record)) store<int8_t>(camera + kShotStep, 0);
     return Next::Follow;
 }

@@ -16,6 +16,7 @@
 #include "texture_cache.h"
 #include "texture_decode.h"
 #include "texture_uploads.h"
+#include "texture_upscale.h"
 #include "quality.h"
 
 using namespace vs2gl;
@@ -33,6 +34,7 @@ struct TexEntry {
     uint32_t palHash = 0;
     uint64_t lastUse = 0;
     uint64_t epoch = 0;
+    uint64_t upscalePending = 0;   // --tex-upscale: the upscaled texture being made (texture_upscale.h)
 };
 static std::unordered_map<uint64_t, TexEntry> g_tex;
 
@@ -100,7 +102,7 @@ void texture_pack_init(const std::string& pack, bool dump) {
 
 // Texture packs: every texture has a content hash; <pack>/<hash>.png replaces it (any resolution), and dump mode
 // writes the originals out as PNG.
-static void apply_texture_pack(std::vector<uint32_t>& px, int& w, int& h) {
+static bool apply_texture_pack(std::vector<uint32_t>& px, int& w, int& h) {
     uint64_t hsh = 1469598103934665603ull ^ ((uint64_t)w << 32 | (uint32_t)h);
     for (uint32_t c : px) {
         hsh ^= c;
@@ -122,18 +124,34 @@ static void apply_texture_pack(std::vector<uint32_t>& px, int& w, int& h) {
             px.swap(rp);
             w = rw;
             h = rh;
+            return true;
         }
     }
+    return false;
 }
+
+// VS2_TEX_STATS=1: GPU memory the textures hold (level 0, and a third more with mipmaps).
+static int64_t g_texResidentBytes = 0, g_texResidentPeak = 0;
+static int64_t texture_bytes(int w, int h) { return int64_t(w) * h * 4 * (g_aniso ? 4 : 3) / 3; }
+static void resident(int64_t bytes) {
+    g_texResidentBytes += bytes;
+    g_texResidentPeak = std::max(g_texResidentPeak, g_texResidentBytes);
+}
+static struct ResidentAtExit {
+    ~ResidentAtExit() {
+        if (std::getenv("VS2_TEX_STATS"))
+            std::fprintf(stderr, "[tex] GPU texture memory: %.1f MB now, %.1f MB peak\n", g_texResidentBytes / 1048576.0,
+                         g_texResidentPeak / 1048576.0);
+    }
+} g_residentAtExit;
 
 // Puts the decoded rows `px` (`w` x `h`) into the GL texture `id` of storage size `storedW` x `storedH`, after the
 // texture pack. Immutable storage, allocated once per size: a texture re-uploaded with the same dimensions (the
 // common case) only has its contents replaced.
-static void upload(GLuint& id, int& storedW, int& storedH, std::vector<uint32_t>& px, int w, int h) {
-    ++g_texUploads;
-    apply_texture_pack(px, w, h);
+static void place(GLuint& id, int& storedW, int& storedH, const std::vector<uint32_t>& px, int w, int h) {
     if (id && (storedW != w || storedH != h)) {
         glDeleteTextures(1, &id);
+        resident(-texture_bytes(storedW, storedH));
         id = 0;
     }
     if (!id) {
@@ -143,6 +161,7 @@ static void upload(GLuint& id, int& storedW, int& storedH, std::vector<uint32_t>
         if (g_aniso)
             while ((std::max(w, h) >> levels) > 0) ++levels;
         glTexStorage2D(GL_TEXTURE_2D, levels, GL_RGBA8, w, h);
+        resident(texture_bytes(w, h));
     } else {
         glBindTexture(GL_TEXTURE_2D, id);
     }
@@ -160,7 +179,32 @@ static void upload(GLuint& id, int& storedW, int& storedH, std::vector<uint32_t>
     storedH = h;
 }
 
-static void release_stored(render::GpuTexture& gpu) { glDeleteTextures(1, &gpu.id); }
+// --tex-upscale: the texture as decoded is placed now and replaced by its upscaled version when that is made
+// (finish_upscale), unless it is ready already.
+static void upload(GLuint& id, int& storedW, int& storedH, uint64_t& upscalePending, std::vector<uint32_t>& px, int w,
+                   int h) {
+    ++g_texUploads;
+    upscalePending = 0;
+    if (!apply_texture_pack(px, w, h))
+        if (render::UpscaledTexels upscaled = render::texture_upscale(px, w, h, upscalePending)) {
+            place(id, storedW, storedH, *upscaled, w, h);
+            return;
+        }
+    place(id, storedW, storedH, px, w, h);
+}
+
+static void finish_upscale(GLuint& id, int& storedW, int& storedH, uint64_t& upscalePending) {
+    int w = 0, h = 0;
+    bool gone = false;
+    const render::UpscaledTexels upscaled = render::texture_upscale_ready(upscalePending, w, h, gone);
+    if (upscaled) place(id, storedW, storedH, *upscaled, w, h);
+    if (upscaled || gone) upscalePending = 0;
+}
+
+static void release_stored(render::GpuTexture& gpu) {
+    if (gpu.id) resident(-texture_bytes(gpu.w, gpu.h));
+    glDeleteTextures(1, &gpu.id);
+}
 
 // A texture the game loaded (render/texture_uploads.h): made once from its decoded rows, and again for a palettised
 // one when its palette changed.
@@ -173,6 +217,7 @@ static GLuint stored_texture(render::StoredTexture& stored, uint32_t tcw, uint32
         made->control = tcw;
     }
     render::GpuTexture& gpu = *made;
+    if (gpu.upscalePending) finish_upscale(gpu.id, gpu.w, gpu.h, gpu.upscalePending);
     uint32_t paletteHash = 0;
     if (gpu.id) {
         if (!stored.palettised || gpu.paletteEpoch == g_texEpoch) return gpu.id;
@@ -200,7 +245,7 @@ static GLuint stored_texture(render::StoredTexture& stored, uint32_t tcw, uint32
             std::fprintf(stderr, "[tex] MISMATCH tcw=%08x tsp=%02x\n", tcw, tsp & 0x3F);
         }
     }
-    upload(gpu.id, gpu.w, gpu.h, px, stored.w, stored.h);
+    upload(gpu.id, gpu.w, gpu.h, gpu.upscalePending, px, stored.w, stored.h);
     gpu.paletteHash = paletteHash;
     gpu.paletteEpoch = g_texEpoch;
     return gpu.id;
@@ -213,6 +258,7 @@ GLuint get_texture(uint32_t tcw, uint32_t tsp) {
     // Anything else is decoded from texture memory, again when its pages or the palette changed.
     const uint64_t key = ((uint64_t)tcw << 32) | (tsp & 0x3F);
     TexEntry& e = g_tex[key];
+    if (e.upscalePending) finish_upscale(e.id, e.w, e.h, e.upscalePending);
     if (e.id && e.epoch == g_texEpoch) return e.id;
     const uint64_t gen = tex_gen(tcw, tsp);
     const uint32_t ph = pal_hash(tcw);
@@ -223,7 +269,7 @@ GLuint get_texture(uint32_t tcw, uint32_t tsp) {
     std::vector<uint32_t> px;
     int w, h;
     decode_texture(tcw, tsp, px, w, h);
-    upload(e.id, e.w, e.h, px, w, h);
+    upload(e.id, e.w, e.h, e.upscalePending, px, w, h);
     e.gen = gen;
     e.palHash = ph;
     e.epoch = g_texEpoch;

@@ -1,5 +1,6 @@
 // The sprite layer table: 12-byte layer entries (sprite records at +0, item records at +4, item count at +8).
 #include "abi.h"
+#include "display.h"
 #include "gfx/records.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
@@ -201,6 +202,7 @@ void sprite_layer_draw_with_offset(int32_t layer) {
     constexpr uint32_t kTopBit = 0x8000, kTopBits = 0xC000;
     constexpr uint32_t kLiftedShade = 0x2000;
     constexpr int32_t kBlendNormal = 2, kBlendNone = -1;
+    constexpr float kSizeUnit = 8.0f;                 // a sprite's size (+8, +10) counts units of 8 screen units
 
     GuestFrame frame(76);   // r8-r14, fr12-fr15, pr and 28 bytes of locals
     if (layer >= load<int32_t>(kSpriteLayerCount)) return;
@@ -237,9 +239,14 @@ void sprite_layer_draw_with_offset(int32_t layer) {
         for (int32_t i = 0; i < sprite_entry(layer).signed_count(); ++i, sprites += SpriteRecord92::kBytes) {
             const DrawnSprite sprite(sprites);
             if ((sprite.flags() & kSpriteInUse) == 0 || !selected(sprite.draw_flags())) continue;
-            sprite.set_draw_x(sprite.draw_x() - offsetX);
+            const float layoutX = sprite.draw_x() - offsetX;
+            sprite.set_draw_x(layoutX);
             sprite.set_draw_y(sprite.draw_y() - offsetY);
             sprite.set_scale(scale);
+            // --hud-edges: a match HUD sprite in a side of the screen is drawn at the wide display's edge.
+            const float edgeShift = hud_edge_shift(layoutX, sprite.draw_y(), kSizeUnit * sprite.width(),
+                                                   kSizeUnit * sprite.height());
+            if (edgeShift != 0.0f) sprite.set_draw_x(layoutX + edgeShift);
             const uint32_t savedAlpha = sprite.alpha_bits(), savedFlags = sprite.draw_flags();
             sprite.set_alpha(alpha);
             sprite.set_draw_flags(sprite.draw_flags() | extraFlags);
@@ -247,6 +254,7 @@ void sprite_layer_draw_with_offset(int32_t layer) {
             call_game(kDrawSprite, sprite.info());
             sprite.set_alpha_bits(savedAlpha);
             sprite.set_draw_flags(savedFlags);
+            if (edgeShift != 0.0f) sprite.set_draw_x(layoutX);
             sprite.set_draw_x(sprite.draw_x() + offsetX);
             sprite.set_draw_y(sprite.draw_y() + offsetY);
         }

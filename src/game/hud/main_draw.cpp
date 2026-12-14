@@ -10,6 +10,7 @@
 // library's base, read through gfx_flush_dirty_state and left as the caller set it. So every callee gets its inputs
 // as arguments or through XMTRX, built here exactly as the original builds it.
 #include "abi.h"
+#include "display.h"
 #include "guest.h"
 #include "hud/matrix_steps.h"
 #include "libc/runtime.h"
@@ -188,6 +189,7 @@ void draw_main(ContextPointer context) {
     constexpr int16_t kPhaseA = 19, kPhaseB = 10;
     constexpr uint8_t kNoSlot = 255, kStadiumKindNoView = 2;
     math::require_single_moves("hud_draw_main entered with FPSCR.SZ=1");
+    note_match_hud_pass();   // --hud-edges (display.h)
     GuestFrame frame(kSavedBytes);
     const uint32_t ctx = context.address;
 

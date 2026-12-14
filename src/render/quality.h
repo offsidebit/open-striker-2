@@ -8,7 +8,8 @@
 //                     out edges (crowd, nets, hair, foliage) are anti-aliased by MSAA instead of stair-stepped.
 //   --alpha-mips      mipmaps weighted by alpha: transparent texels no longer bleed their (often black) colour into
 //                     the smaller levels, so distant cut-out and translucent textures keep their colour.
-//   --quality high    all of the above with --ssaa 2, --msaa 4 and anisotropic filtering.
+//   --tex-upscale N   textures upscaled N times once, in the background (texture_upscale.h).
+//   --quality high    all of the above with --ssaa 2, --msaa 4, --tex-upscale 2 and anisotropic filtering.
 #pragma once
 #include <cstdint>
 #include <vector>
@@ -19,6 +20,7 @@ namespace vs2 {
 extern int g_ssaa;               // supersampling factor per axis; 1 = off
 extern bool g_alphaToCoverage;   // --alpha-coverage (needs MSAA)
 extern bool g_alphaMips;         // --alpha-mips
+extern bool g_hudEdges;          // --hud-edges (used by the game, src/game/display.h)
 }  // namespace vs2
 
 namespace vs2::render {

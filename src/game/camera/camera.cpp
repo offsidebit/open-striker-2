@@ -10,6 +10,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/aim_state.h"
 #include "guest.h"
 #include "sh4ctx.h"
 
@@ -130,26 +131,23 @@ void basis_update() {
 // angles come from the function whose address is the first word of the
 // context object, called as (a, b) -> 16-bit angle.
 int32_t aim_at_point(ContextPointer context, int32_t index, float x, float z) {
-    constexpr uint32_t kEnabled = 0x0C2E48F8, kBaseAngles = 0x0C2E48FA;
-    constexpr uint32_t kYaw = 0x0C2E4944, kPitch = 0x0C2E4946;
-    constexpr uint32_t kTable = 0x0C2E490C, kEntrySize = 12;
     constexpr uint32_t kDefaultPitchBias = 32768, kDefaultYawBias = 49152;
     constexpr float kMinimumDistanceSquared = 9.9999994e-08f;    // 0x33D6BF94
     constexpr float kMaxDistance = 90.0f, kZoneScale = 0.07142857f;    // 1/14, 0x3D924924
     constexpr int32_t kLastZone = 6, kTooFar = -1;
     GuestFrame frame(24);   // saved fr12..fr15, pr and the copy of x
     store<float>(frame[0], x);
+    AimBlock& aim = aim_block("camera_aim_at_point");
 
-    if (load<int8_t>(kEnabled) == 0) {
-        store<uint16_t>(kPitch, static_cast<uint16_t>(load<int16_t>(kBaseAngles) + kDefaultPitchBias));
-        store<uint16_t>(kYaw, static_cast<uint16_t>(load<int16_t>(kBaseAngles + 2) + kDefaultYawBias));
+    if (aim.preset_flag() == 0) {
+        aim.set_pitch(static_cast<uint16_t>(static_cast<int16_t>(aim.heading()) + kDefaultPitchBias));
+        aim.set_yaw(static_cast<uint16_t>(static_cast<int16_t>(aim.elevation()) + kDefaultYawBias));
         return 0;
     }
-    const uint32_t entryIndex = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(index)));
-    const uint32_t entry = kTable + kEntrySize * entryIndex;
-    const float entryHeight = load<float>(entry + 4);
-    const float entryZ = load<float>(entry + 8);
-    const float entryX = load<float>(entry);
+    const AimBlock::Row entry = aim.row(static_cast<int8_t>(index));
+    const float entryHeight = entry.height;
+    const float entryZ = entry.z;
+    const float entryX = entry.x;
     const float dz = z - entryZ;
     const float dx = x - entryX;
     const float squared = dx * dx + dz * dz;    // dz*dz first, then dx*dx added (fmac)
@@ -158,9 +156,9 @@ int32_t aim_at_point(ContextPointer context, int32_t index, float x, float z) {
 
     const uint32_t angle_function = load<uint32_t>(context.address);
     const int32_t yaw = call_game<int32_t>(angle_function, context, distance, entryHeight);
-    store<uint16_t>(kYaw, static_cast<uint16_t>(0u - static_cast<uint32_t>(static_cast<int16_t>(yaw))));
+    aim.set_yaw(static_cast<uint16_t>(0u - static_cast<uint32_t>(static_cast<int16_t>(yaw))));
     const int32_t pitch = call_game<int32_t>(angle_function, context, entryX - x, entryZ - z);
-    store<uint16_t>(kPitch, static_cast<uint16_t>(static_cast<int16_t>(pitch)));
+    aim.set_pitch(static_cast<uint16_t>(static_cast<int16_t>(pitch)));
     const int32_t zone = static_cast<int32_t>(op_ftrc(distance * kZoneScale));
     return zone >= kLastZone + 1 ? kLastZone : zone;
 }

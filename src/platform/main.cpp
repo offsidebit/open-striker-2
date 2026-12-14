@@ -18,6 +18,7 @@
 #include "dc.h"
 #include "frontend.h"
 #include "quality.h"
+#include "texture_upscale.h"
 #include "renderer.h"
 
 namespace vs2gl {
@@ -215,12 +216,14 @@ static void usage(const char* a0) {
                  "  --fullscreen      start fullscreen (F11 toggles)\n"
                  "  --no-vsync        don't sync to the display (timer-paced 60 Hz instead)\n"
                  "  --widescreen      16:9 with a wider horizontal field of view (2D screens stay 4:3)\n"
+                 "  --hud-edges       with --widescreen: the match HUD's side panels move to the screen edges\n"
                  "  --msaa N          anti-aliasing samples (default 4, 1 = off)\n"
                  "  --no-aniso        disable mipmaps/anisotropic texture filtering\n"
                  "  --ssaa N          supersampling: draw at N x N the render size and filter down (default 1)\n"
                  "  --alpha-coverage  anti-aliased edges on cut-out textures (crowd, nets; needs --msaa)\n"
                  "  --alpha-mips      mipmaps that keep the colour of cut-out and translucent textures\n"
-                 "  --quality high    --ssaa 2 --msaa 4 --alpha-coverage --alpha-mips (+ anisotropic filtering)\n"
+                 "  --tex-upscale N   upscale every texture N times (2..4) once when it is loaded\n"
+                 "  --quality high    --ssaa 2 --msaa 4 --alpha-coverage --alpha-mips --tex-upscale 2 (+ anisotropic filtering)\n"
 
                  "  --native-res      always render at the window's resolution (sharper)\n"
                  "  --original        render like the Dreamcast (640x480, no AA, no aniso)\n"
@@ -258,6 +261,10 @@ int main(int argc, char** argv) {
             g_alphaToCoverage = true;
         else if (a == "--alpha-mips")
             g_alphaMips = true;
+        else if (a == "--hud-edges")
+            g_hudEdges = true;
+        else if (a == "--tex-upscale" && i + 1 < argc)
+            g_texUpscale = std::clamp(atoi(argv[++i]), 1, 4);
         else if (a == "--quality" && i + 1 < argc) {
             const std::string level = argv[++i];
             if (level == "high") {
@@ -266,6 +273,7 @@ int main(int argc, char** argv) {
                 g_aniso = true;
                 g_alphaToCoverage = true;
                 g_alphaMips = true;
+                g_texUpscale = 2;
             } else if (level != "default") {
                 std::fprintf(stderr, "--quality: 'high' or 'default'\n");
                 return 1;

@@ -17,6 +17,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/replay_state.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -58,9 +59,6 @@ constexpr uint32_t kSideStates = 0x0C25B73C;         // u32 per side
 constexpr int32_t kSideState2047 = 2047;
 constexpr uint32_t kLanguage = 0x0C2DB4B4;           // s8: saved language, picks the commentary samples
 constexpr uint32_t kHudPassCount = 0x0C2E46F8;       // s32
-constexpr uint32_t kTitleSprite = 0x0C19320C;        // the result title's sprite
-constexpr uint32_t kOffsideCounter = 0x0C1932D4;     // s32: frames the offside shot has been held
-constexpr uint32_t kOffsideCameraX = 0x0C2854C0, kOffsideCameraZ = 0x0C2854C4;
 constexpr uint32_t kLayoutWidths = 0x0C1A2A9C;       // layout table +4: u8 width, 6 bytes per sprite frame
 constexpr uint32_t kSpriteFrameMask = 0xFFFFBFFF;    // bit 14 of a sprite frame is a flag, not part of the index
 constexpr uint32_t kResultSounds = 0x0C141070, kResultSoundsAlternate = 0x0C141090;   // u32 per step
@@ -1399,8 +1397,9 @@ void present_result(Shot& s) {
         cam.set_list_cursor(0);
         const int32_t width = load<uint8_t>(kLayoutWidths + 6 * (kTitleFrame & kSpriteFrameMask));
         const int32_t left = (kTitleSpan - width) / 2;
-        store<uint32_t>(kTitleSprite, call_game<uint32_t>(kSpriteAlloc, kSpriteLayer, left, kTitleY,
-                                                          static_cast<int32_t>(static_cast<int16_t>(kTitleFrame))));
+        const uint32_t title = call_game<uint32_t>(kSpriteAlloc, kSpriteLayer, left, kTitleY,
+                                                   static_cast<int32_t>(static_cast<int16_t>(kTitleFrame)));
+        offside_block("camera_replay_shot_step").titleSprite.set(title);
     }
     const int32_t gauge = clock() - load<int16_t>(kStepTimes + 4);
     if (gauge >= 0 && !(gauge >= kGaugeFrames)) {
@@ -1456,31 +1455,32 @@ void present_offside_line(Shot& s) {
     const uint32_t defender = player_record(s.context, signed_index(load<int8_t>(play + 116)));
     const float stepX = (load<float>(defender + kPlayerX) - ball_x(s.context)) / 60.0f;
     const float stepZ = (load<float>(defender + kPlayerZ) - ball_z(s.context) + 0.0f) / 60.0f;
+    OffsideBlock& offside = offside_block("camera_replay_shot_step");
     if (static_cast<int32_t>(load<uint16_t>(kTargetChangeFrame)) - 2 == replay_frame()) {
-        store<int32_t>(kOffsideCounter, load<int32_t>(kOffsideCounter) + 1);
+        offside.framesHeld.set(offside.framesHeld.get() + 1);
         save_replay_position(cam.address());
-        if (load<int32_t>(kOffsideCounter) > kHoldFrames) {
+        if (offside.framesHeld.get() > kHoldFrames) {
             cam.set_step(1);
-            if (load<int32_t>(kOffsideCounter) < kMoveUntil) {
-                store<float>(kOffsideCameraX, load<float>(kOffsideCameraX) + stepX);
-                store<float>(kOffsideCameraZ, load<float>(kOffsideCameraZ) + stepZ);
+            if (offside.framesHeld.get() < kMoveUntil) {
+                offside.x.set(offside.x.get() + stepX);
+                offside.z.set(offside.z.get() + stepZ);
             }
-            cam.set_x(load<float>(kOffsideCameraX));
+            cam.set_x(offside.x.get());
             cam.set_y(4.0f);
-            cam.set_z(load<float>(kOffsideCameraZ));
+            cam.set_z(offside.z.get());
         } else {
             cam.set_step(0);
             const float x = ball_x(s.context);
-            store<float>(kOffsideCameraX, x);
+            offside.x.set(x);
             cam.set_x(x);
             cam.set_y(4.0f);
             const float z = ball_z(s.context) + 15.0f;
-            store<float>(kOffsideCameraZ, z);
+            offside.z.set(z);
             cam.set_z(z);
         }
         store<int32_t>(kSlowMotion, -45);
     } else {
-        store<int32_t>(kOffsideCounter, 0);
+        offside.framesHeld.set(0);
     }
     // The line's two ends, in the frame words gfx_draw_line reads.
     const uint32_t lineMan = player_record(s.context, signed_index(load<int8_t>(play + 117)));

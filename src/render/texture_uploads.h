@@ -38,6 +38,7 @@ struct GpuTexture {
     int w = 0, h = 0;          // its storage size (a texture pack may replace the decoded size)
     uint32_t paletteHash = 0;  // palettised: the palette it was made with
     uint64_t paletteEpoch = 0; // ... checked again when palette or texture memory writes moved g_texEpoch
+    uint64_t upscalePending = 0;  // --tex-upscale: the upscaled texture being made (texture_upscale.h)
 };
 
 struct StoredTexture {
