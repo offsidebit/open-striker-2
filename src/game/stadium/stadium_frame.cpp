@@ -11,6 +11,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "stadium/stadium_state.h"
 #include "guest.h"
 
 namespace vs2::game::stadium {
@@ -36,8 +37,6 @@ constexpr uint32_t kDrawSectionKind2Upper = 0x0C0FB662;   // stadium_draw_sectio
 constexpr uint32_t kDrawSectionKind3 = 0x0C0FBA04;        // stadium_draw_section_kind3
 constexpr uint32_t kDrawSectionModels = 0x0C0FCDF4;       // stadium_draw_object_trio_param(section, models)
 
-constexpr uint32_t kSectionInView = 0x0C2E4508;        // u32 per section: 1 in view
-constexpr int32_t kInView = 1;
 
 // Match controller fields.
 constexpr uint32_t kViewRecord = 0x24;                 // record whose byte +2 picks the marker pair
@@ -49,7 +48,7 @@ constexpr uint32_t kStateScene = 10;                   // s16
 constexpr int16_t kPhaseNoParticles = 1;
 constexpr int16_t kSceneNoStands = 3;
 
-bool in_view(int32_t section) { return load<int32_t>(kSectionInView + 4 * static_cast<uint32_t>(section)) == kInView; }
+bool in_view(int32_t section) { return section_flags("stadium_frame_dispatch").in_view(static_cast<uint32_t>(section)); }
 
 }  // namespace
 

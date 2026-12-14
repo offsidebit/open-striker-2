@@ -11,6 +11,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "stadium/stadium_state.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "math/current_matrix.h"
@@ -32,7 +33,6 @@ constexpr uint32_t kSectionVisible = 0x0C0F9336;   // stadium_section_visible(sp
 constexpr uint32_t kDrawSavedModel = 0x0C11462A;   // model_draw_index_saved_mtx(id)
 constexpr uint32_t kDrawBoardNumbers = 0x0C0FAF06; // stadium_board_draw_numbers_models_25540()
 
-constexpr uint32_t kSectionFlags = 0x0C2E4508;     // u32 per section: 1 in view
 constexpr uint32_t kSections = 54;
 constexpr uint32_t kSectionAngles = 0x0C16E928;    // s16, 30 angles repeated around the ring
 constexpr int32_t kAngleCount = 30;
@@ -58,8 +58,9 @@ constexpr int32_t kInView = 1;
 
 constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 28;   // r8..r13, pr and 28 bytes of locals
 
-uint32_t flag_at(uint32_t word) { return kSectionFlags + 4 * word; }
-bool flag_set(uint32_t word) { return load<int32_t>(flag_at(word)) == kInView; }
+// The section-in-view flags (stadium_state.h).
+void set_flag(uint32_t word, int32_t value) { section_flags("stadium_draw_visible_sections_25610").set(word, value); }
+bool flag_set(uint32_t word) { return section_flags("stadium_draw_visible_sections_25610").in_view(word); }
 void draw_saved(int32_t model) { call_game(kDrawSavedModel, static_cast<uint32_t>(model)); }
 
 // The camera's heading (eye to target, through the controller's angle routine) plus the stadium's offset, 16 bits.
@@ -75,7 +76,7 @@ uint16_t view_heading(ContextPointer context) {
 // angles repeat every 30 sections) and its spheres pass the view test; the matrix block stays pushed while the
 // focal length is asked for.
 void test_section(uint32_t object, uint16_t heading, uint32_t section) {
-    store<int32_t>(flag_at(section), 0);
+    set_flag(section, 0);
     const int16_t angle = load<int16_t>(kSectionAngles + 2 * game_mod(static_cast<int32_t>(section), kAngleCount));
     if (static_cast<uint16_t>(static_cast<int16_t>(heading) - angle) >= kViewSpan) return;
     const uint32_t matrices = call_game<uint32_t>(kMatrixBlock);
@@ -86,7 +87,7 @@ void test_section(uint32_t object, uint16_t heading, uint32_t section) {
     }
     const uint32_t spheres = load<uint32_t>(kSectionSpheres + 4 * section);
     if (call_game<int32_t>(kSectionVisible, spheres, matrices, load<float>(object + kObjectViewTan), focal) == kInView)
-        store<int32_t>(flag_at(section), kInView);
+        set_flag(section, kInView);
 }
 
 // Models drawn after the sections, by the section word that shows them; the pairs come in both stadium modes.

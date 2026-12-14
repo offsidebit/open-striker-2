@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "abi.h"
+#include "stadium/stadium_state.h"
 #include "display.h"
 #include "guest.h"
 #include "math/current_matrix.h"
@@ -25,7 +26,6 @@ int32_t section_visible(ContextPointer context, uint32_t spheres, uint32_t view,
     constexpr uint32_t kEntrySize = 16;
     constexpr uint32_t kCtxCamera = 0x1C, kCtxClock = 0x34, kClockPhase = 16;
     constexpr int16_t kPhaseTight = 2;
-    constexpr uint32_t kPullBack = 0x0C19A2C8;               // three floats
     constexpr float kScreenHalfHeight = 240.0f;
 
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
@@ -44,12 +44,13 @@ int32_t section_visible(ContextPointer context, uint32_t spheres, uint32_t view,
     std::memcpy(&focalBits, &focal, sizeof focalBits);
 
     for (uint32_t entry = spheres; !(load<float>(entry) == kListEnd); entry += kEntrySize) {
-        store<float>(kPullBack + 8, margin * load<float>(entry + 12) / tanHalfAngle);
+        PullBack& pullBack = pull_back("stadium_section_visible");
+        pullBack.xyz.set(2, margin * load<float>(entry + 12) / tanHalfAngle);
         float* m = math::current_matrix();
         m[0] = 1.0f, m[1] = 0.0f, m[2] = 0.0f;
         m[4] = 0.0f, m[5] = 1.0f, m[6] = 0.0f;
         m[8] = 0.0f, m[9] = 0.0f, m[10] = 1.0f;
-        m[12] = load<float>(kPullBack), m[13] = load<float>(kPullBack + 4), m[14] = load<float>(kPullBack + 8);
+        m[12] = pullBack.xyz.get(0), m[13] = pullBack.xyz.get(1), m[14] = pullBack.xyz.get(2);
         math::multiply_current_by(view);
         g_cpu.fpul = focalBits;    // the multiply saved the original's fr12, which held the focal length
 

@@ -13,6 +13,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "stadium/stadium_state.h"
 #include "guest.h"
 #include "math/current_matrix.h"
 #include "stadium/heading_matrix.h"
@@ -34,7 +35,6 @@ constexpr uint32_t kDrawModel = 0x0C1145A6;        // model_draw_index_unit(id):
 constexpr uint32_t kDrawSavedModel = 0x0C11462A;   // model_draw_index_saved_mtx(id)
 constexpr uint32_t kUpdateScoreboard = 0x0C0FA87A; // hud_update_scoreboard()
 
-constexpr uint32_t kSectionFlags = 0x0C2E4508;     // u32 per section: 1 in view
 constexpr uint32_t kSections = 8, kLayerWords = 8;
 constexpr uint32_t kLayerAngles[] = {0x0C16E908, 0x0C16E918};    // s16 per section
 constexpr uint32_t kLayerSpheres[] = {0x0C16EF54, 0x0C16F374};   // u32 per section: sphere list
@@ -56,8 +56,9 @@ constexpr int32_t kInView = 1;
 
 constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 20;   // r8..r13, pr and 20 bytes of locals
 
-uint32_t flag_at(uint32_t word) { return kSectionFlags + 4 * word; }
-bool flag_set(uint32_t word) { return load<int32_t>(flag_at(word)) == kInView; }
+// The section-in-view flags (stadium_state.h).
+void set_flag(uint32_t word, int32_t value) { section_flags("stadium_draw_visible_sections_25862").set(word, value); }
+bool flag_set(uint32_t word) { return section_flags("stadium_draw_visible_sections_25862").in_view(word); }
 
 void draw_saved(int16_t model) { call_game(kDrawSavedModel, static_cast<uint32_t>(static_cast<int32_t>(model))); }
 void draw_rotated(int16_t model) {
@@ -89,7 +90,7 @@ void test_section(uint32_t object, uint16_t heading, uint32_t layer, uint32_t se
         inView = call_game<int32_t>(kSectionVisible, load<uint32_t>(kLayerSpheres[layer] + 4 * section), matrices,
                                     tangent, focal) == kInView;
     }
-    store<int32_t>(flag_at(kLayerWords * layer + section), inView ? 1 : 0);
+    set_flag(kLayerWords * layer + section, inView ? 1 : 0);
 }
 
 // The models after the sections: each is drawn when the first of its section words (or the second, when there is

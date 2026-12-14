@@ -7,7 +7,7 @@
 #pragma once
 #include <cstdint>
 
-#include "camera/bridge.h"
+#include "bridge.h"
 
 namespace vs2::game::camera {
 

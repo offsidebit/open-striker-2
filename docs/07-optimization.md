@@ -31,6 +31,18 @@ default; 4:3 and `--original` were also compared for the renderer changes via
 `VS2_ORACLE_ARGS`). The machine
 used for development has other load, so comparisons are A/B best-of-4 runs.
 
+Headless runs (`SDL_VIDEODRIVER=offscreen`) render on the GPU: SDL's offscreen
+driver opens EGL device 0, which is the Radeon (radeonsi) on this machine, not
+Mesa's software rasteriser (`SDL_HINT_EGL_DEVICE=1` selects llvmpipe). The
+gates (`tools/gate.sh`) are unaffected, since they compare decoded-frame hashes
+and audio, not pixels. The screenshot baseline was rasterised by llvmpipe, so
+`tools/bench.sh oracle` pins EGL device 1 (override with
+`VS2_ORACLE_EGL_DEVICE=0`). Timings taken on llvmpipe are not representative:
+in a match it spent ~1 s of CPU per frame across all cores against ~20 ms on
+the GPU path. Under heavy machine load this laptop caps CPU and iGPU clocks
+(1.4 GHz cores, 200 MHz GPU), so compare builds with paired runs (both builds
+at the same time) rather than sequential ones.
+
 ## Changes and measured effect
 
 Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):

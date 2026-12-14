@@ -1,6 +1,7 @@
 // The graphics library's current matrix and matrix stack (see matrix.h).
 #include "gfx/matrix.h"
 
+#include <cstring>
 #include <utility>
 
 #include "abi.h"
@@ -23,7 +24,16 @@ float dot4(float a0, float a1, float a2, float a3, float b0, float b1, float b2,
     return a0 * b0 + a1 * b1 + a2 * b2 + a3 * b3;
 }
 
+// The 64 bytes at `address` as one block of main RAM, or null when they are elsewhere (word by word then).
+uint8_t* ram_block64(uint32_t address) {
+    return is_ram(address) && (address & 0xFFFFFF) <= 0x1000000 - 64 ? g_ram + (address & 0xFFFFFF) : nullptr;
+}
+
 void load_matrix(float* m, uint32_t address) {
+    if (uint8_t* p = ram_block64(address)) {   // bit copies either way
+        std::memcpy(m, p, 64);
+        return;
+    }
     for (int i = 0; i < 16; ++i) m[i] = load_float(address + 4 * i);
 }
 
@@ -36,7 +46,10 @@ int32_t push_matrix(uint32_t matrix) {
     const int32_t depth = static_cast<int16_t>(R16(stack + MatrixStack::kDepth));
     const int32_t capacity = static_cast<int16_t>(R16(stack + MatrixStack::kCapacity));
 
-    for (int i = 0; i < 16; ++i) store_float(top + 4 * i, current()[i]);
+    if (uint8_t* p = ram_block64(top))
+        std::memcpy(p, current(), 64);
+    else
+        for (int i = 0; i < 16; ++i) store_float(top + 4 * i, current()[i]);
     W32(stack + MatrixStack::kTop, top + 64);
     W16(stack + MatrixStack::kDepth, static_cast<uint16_t>(depth + 1));
     if (matrix) load_matrix(current(), matrix);

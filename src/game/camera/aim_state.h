@@ -6,7 +6,7 @@
 // reads it there: the player shadow and model drawers and the ring drawer read the preset flag, the ground shadow
 // drawer reads the two angles, the HUD reads the direction, and the generated originals of the camera functions
 // (run by the rewrite checker) read all of it. Nothing outside the camera code writes the block; the audit mode
-// (VS2_CAMERA_AUDIT=1) checks that at every entry and reports the first field that drifted.
+// (VS2_BRIDGE_AUDIT=1) checks that at every entry and reports the first field that drifted.
 //
 // The guest copy is read back on first use and, under the rewrite checker or with rewrites disabled, at every entry
 // (bridge.h).

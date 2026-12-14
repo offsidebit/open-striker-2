@@ -16,6 +16,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "stadium/stadium_state.h"
 #include "guest.h"
 #include "sh4ctx.h"
 
@@ -33,7 +34,6 @@ constexpr uint32_t kMatrixBlock = 0x0C11442C;      // gfx_get_matrix_block()
 constexpr uint32_t kFocal = 0x0C1147B6;            // camera_get_focal()
 constexpr uint32_t kSectionVisible = 0x0C0F9336;   // stadium_section_visible(spheres, matrices, tan, focal)
 
-constexpr uint32_t kSectionFlags = 0x0C2E4508;     // u32 per section: 1 in view
 
 constexpr uint32_t kCamera = 28;                   // controller: camera record
 constexpr uint32_t kCameraPosition = 0, kCameraTarget = 24;
@@ -50,9 +50,10 @@ constexpr int32_t kInView = 1;
 
 uint32_t match_state(ContextPointer context) { return load<uint32_t>(context.address + 0x34); }
 
-uint32_t flag_at(uint32_t index) { return kSectionFlags + 4 * index; }
+// The section-in-view flags (stadium_state.h).
+void set_flag(uint32_t index, int32_t value) { section_flags("stadium stand sections").set(index, value); }
 
-bool flag_set(uint32_t index) { return load<int32_t>(flag_at(index)) == kInView; }
+bool flag_set(uint32_t index) { return section_flags("stadium stand sections").in_view(index); }
 
 void draw_model(int32_t model) { call_game(kDrawModel, model); }
 
@@ -122,7 +123,7 @@ void test_stand_section(uint32_t object, uint16_t heading, uint32_t layer, uint3
     const StandLayer& stand = kStandLayers[layer];
     const bool inView = heading_within(heading, load<int16_t>(stand.angles + 2 * section)) &&
                         spheres_visible(object, load<uint32_t>(stand.spheres + 4 * section));
-    store<int32_t>(flag_at(kLayerWords * layer + section), inView ? 1 : 0);
+    set_flag(kLayerWords * layer + section, inView ? 1 : 0);
 }
 
 void draw_stand_section(uint32_t layer, uint32_t section) {
@@ -184,7 +185,7 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
             test_stand_section(object, heading, 0, section);
             test_stand_section(object, heading, 1, section);
             if (twoLayers) {
-                store<int32_t>(flag_at(2 * kLayerWords + section), 0);
+                set_flag(2 * kLayerWords + section, 0);
             } else {
                 test_stand_section(object, heading, 2, section);
             }
@@ -232,10 +233,10 @@ void draw_section_row(ContextPointer context, uint32_t object) {
 
     for (uint32_t section = 0; section < kSections; ++section) {
         if (retest(context, section, parity)) {
-            store<int32_t>(flag_at(section), 0);
+            set_flag(section, 0);
             if (heading_within(heading, load<int16_t>(kAngles + 2 * section)) &&
                 spheres_visible(object, load<uint32_t>(kSpheres + 4 * section))) {
-                store<int32_t>(flag_at(section), kInView);
+                set_flag(section, kInView);
             }
         }
         if (flag_set(section)) draw_model(load<int16_t>(models + 2 * section));
@@ -288,10 +289,10 @@ void draw_kind_sections(ContextPointer context, uint32_t object) {
     for (int32_t index = 0; index < sections; ++index, spheres += 4, angles += 2, models += 2) {
         const uint32_t section = static_cast<uint32_t>(index);
         if (retest(context, section, parity)) {
-            store<int32_t>(flag_at(section), 0);
+            set_flag(section, 0);
             const int16_t angle = load<int16_t>(angles);
             if (heading_within(heading, angle) || static_cast<uint16_t>(angle) == kAnyHeading) {
-                if (spheres_visible(object, load<uint32_t>(spheres))) store<int32_t>(flag_at(section), kInView);
+                if (spheres_visible(object, load<uint32_t>(spheres))) set_flag(section, kInView);
             }
         }
         if (flag_set(section)) draw_model(load<int16_t>(models));

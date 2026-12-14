@@ -46,7 +46,10 @@ oracle)
     # VS2_FRAME_HASH gives the stronger check (docs/09): the decoded frames are
     # hashed bit-exactly, so an ordering or material change cannot hide behind
     # a screenshot that happens to look the same.
-    run VS2_DRAW_ONLY_SHOTS=1 VS2_FRAME_HASH=1 VS2_SHOTS=$shots VS2_SHOTDIR="$fresh" \
+    # SDL's offscreen driver takes EGL device 0, the GPU (radeonsi here); the screenshot baseline was rasterised
+    # by Mesa's software rasteriser, so the oracle pins EGL device 1 (llvmpipe) to stay comparable. Frame hashes
+    # and audio do not depend on the rasteriser.
+    run SDL_HINT_EGL_DEVICE="${VS2_ORACLE_EGL_DEVICE-1}" VS2_DRAW_ONLY_SHOTS=1 VS2_FRAME_HASH=1 VS2_SHOTS=$shots VS2_SHOTDIR="$fresh" \
         VS2_WAV="$fresh/audio.raw" VS2_QUIT_FRAME=12001 "$bin" \
         ${VS2_ORACLE_ARGS---widescreen} "$cdi" >"$fresh/run.log" 2>&1 || true
     n=$(ls "$fresh" | grep -c '^frame_.*\.png$' || true)

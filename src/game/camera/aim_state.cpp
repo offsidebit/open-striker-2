@@ -1,7 +1,7 @@
 // The camera's aim block: host copy and its guest mirror (see aim_state.h).
 #include "camera/aim_state.h"
 
-#include "camera/bridge.h"
+#include "bridge.h"
 #include "guest.h"
 
 namespace vs2::game::camera {

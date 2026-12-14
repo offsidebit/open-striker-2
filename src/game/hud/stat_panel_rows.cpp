@@ -35,8 +35,9 @@ constexpr uint8_t kMarkByte = 112;                     // 'p'
 // column bytes the row's table entry (a signed byte of 0C12E774) designates into the panel record, counts the rows
 // whose first byte is not 'p', and stores the two fields extracted from the halfword at table +194 in the output
 // block. When more than one row differs the panel's mode byte (+10 of the context's word +12) is cleared; the
-// status record's byte +1 is set to 16.
-void decode_signed_bitfield_row(ContextPointer context, uint32_t record) {
+// status record's byte +1 is set to 16. The panel record is the second argument (r5): the original overwrites r4
+// with the stat table's address before reading it, and the context is the caller's r14.
+void decode_signed_bitfield_row(ContextPointer context, uint32_t /*unused (r4)*/, uint32_t record) {
     int32_t differing = 0;
     for (uint32_t row = 0;;) {
         const int32_t signedRow = static_cast<int32_t>(row);
