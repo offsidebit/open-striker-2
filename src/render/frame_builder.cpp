@@ -88,7 +88,8 @@ void FrameBuilder::sprite(Vertex corners[4]) {
     // A quad as a four-vertex strip A, B, D, C, always Gouraud shaded.
     const Polygon outer = polygon_;
     polygon_.gouraud = true;
-    std::vector<Vertex> quad = {corners[0], corners[1], corners[3], corners[2]};
+    static std::vector<Vertex> quad;   // storage reused between sprites (frames are built on one thread)
+    quad.assign({corners[0], corners[1], corners[3], corners[2]});
     emit_strip(quad);
     polygon_ = outer;
 }
@@ -99,7 +100,8 @@ void FrameBuilder::emit_strip(std::vector<Vertex>& strip) {
         return;
     }
     std::vector<Draw>& draws = frame_.draws;
-    if (draws.empty() || draws.back().pass != polygon_.pass || draws.back().material != polygon_.material)
+    if (draws.empty() || draws.back().pass != polygon_.pass || draws.back().material != polygon_.material ||
+        draws.back().gpu >= 0)
         draws.push_back({polygon_.material, polygon_.pass, static_cast<uint32_t>(frame_.vertices.size()), 0});
     Draw& draw = draws.back();
     // The offset colour only matters when it is added after texturing or carries the per-vertex fog factor. Where

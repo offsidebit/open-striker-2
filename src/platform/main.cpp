@@ -19,6 +19,7 @@
 #include "frontend.h"
 #include "quality.h"
 #include "texture_upscale.h"
+#include "gpu_models.h"
 #include "renderer.h"
 
 namespace vs2gl {
@@ -222,6 +223,7 @@ static void usage(const char* a0) {
                  "  --ssaa N          supersampling: draw at N x N the render size and filter down (default 1)\n"
                  "  --alpha-coverage  anti-aliased edges on cut-out textures (crowd, nets; needs --msaa)\n"
                  "  --alpha-mips      mipmaps that keep the colour of cut-out and translucent textures\n"
+                 "  --gpu-transform   (experimental) transform and light model meshes on the GPU\n"
                  "  --tex-upscale N   upscale every texture N times (2..4) once when it is loaded\n"
                  "  --quality high    --ssaa 2 --msaa 4 --alpha-coverage --alpha-mips --tex-upscale 2 (+ anisotropic filtering)\n"
 
@@ -263,6 +265,8 @@ int main(int argc, char** argv) {
             g_alphaMips = true;
         else if (a == "--hud-edges")
             g_hudEdges = true;
+        else if (a == "--gpu-transform")
+            g_gpuTransform = true;
         else if (a == "--tex-upscale" && i + 1 < argc)
             g_texUpscale = std::clamp(atoi(argv[++i]), 1, 4);
         else if (a == "--quality" && i + 1 < argc) {

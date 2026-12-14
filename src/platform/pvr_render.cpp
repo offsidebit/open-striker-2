@@ -71,6 +71,8 @@ render::FrameSetup frame_setup(uint32_t paramBase) {
 
 }  // namespace
 
+void state_hash_frame();
+
 namespace {
 // docs/09 stage 0: a bit-exact signature of the frame the decoder produced, so a
 // change of producer is either provably neutral or provably not.
@@ -100,6 +102,7 @@ void pvr_start_render() {
                          (unsigned long long)render::hash_frame(*frame));
         }
         if (std::FILE* f = frame_dump_file()) render::dump_frame(*frame, f);
+        state_hash_frame();   // VS2_STATE_HASH (state_hash.cpp)
         // Sorting appends the reordered translucent triangles; the context's frame is put back afterwards, since
         // the game may render the same context again.
         const size_t vertices = frame->vertices.size();

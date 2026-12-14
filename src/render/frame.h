@@ -78,11 +78,25 @@ struct Material {
     bool operator!=(const Material& o) const { return !(*this == o); }
 };
 
-// `count` vertices from `first` in Frame::vertices: count / 3 triangles.
+// --gpu-transform (gpu_models.h): a block of a model mesh drawn from its cached vertex buffer, transformed and lit
+// in the vertex shader the way the model drawer does it on the CPU.
+struct GpuDraw {
+    uint32_t mesh = 0;               // gpu_models.h mesh id
+    float matrix[16] = {};           // XMTRX as the drawer reads it: t = M * (x, y, z, 1); t = (w, sx, sy, depth)
+    float light[4] = {};             // intensity = light.w + max(0, dot(light.xyz, (n1, n2, n0)))
+    bool lit = false;                // false: constant intensity 1
+    float face[4] = {}, faceOffset[4] = {};   // the polygon's face colours (ARGB as given), from the decoder
+    bool uniformFace = true;
+    uint8_t cull = 0;                // render::Cull of the polygon
+};
+
+// `count` vertices from `first` in Frame::vertices: count / 3 triangles. `gpu` >= 0: the draw is
+// Frame::gpuDraws[gpu] instead (first and count unused).
 struct Draw {
     Material material;
     Pass pass;
     uint32_t first, count;
+    int32_t gpu = -1;
 };
 
 struct FrameSetup {
@@ -100,11 +114,13 @@ struct Frame {
     std::vector<Vertex> vertices;
     std::vector<Draw> draws;
     std::vector<Vertex> shadowVolumes;   // closed volumes as triangles; only their positions matter
+    std::vector<GpuDraw> gpuDraws;       // --gpu-transform
 
     void clear() {
         vertices.clear();
         draws.clear();
         shadowVolumes.clear();
+        gpuDraws.clear();
     }
 };
 

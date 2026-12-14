@@ -321,21 +321,6 @@ list 47,320, user clip 49,528, polygon/volume headers 50,520 of which 35,562 lis
 headers 41,514, vertices and triangles 28,508), after **0**. 109,857 framing parameters and 35,490 list-start headers are
 applied as values. Frame hashes and audio identical in 16:9 and 4:3, and with `VS2_NO_NATIVE_SUBMIT=1`.
 
-### Textures decoded at load (done 2026-12-14)
-
-kmLoadTexture (all three paths, small VQ included) hands each load to `src/render/texture_uploads`, which decodes it
-at once with the shared decoder `src/render/texture_decode.h` and keys it by the polygon words that will name it
-(texture control word and TSP size bits; palettised textures as indices, the palette applied at lookup). The store
-owns the GL textures, so a draw of a loaded texture is one hash lookup and never reads emulated texture memory. The
-allocator's compaction (`tex_move_through_buffer`, 0C05664A) moves stored textures with it. Texture memory is
-compared with the stored bytes only under `VS2_CHECK_TEXTURES=1`; `VS2_TEX_STATS=1` prints the counters. Seeds 77
-(12,001 frames) and 7 (30,001): every lookup served from the store, 0 differences against texture memory. Stride
-textures and format 7 still decode from texture memory (no session loads one).
-
-The vertex-colour clip stage (0C040000, helpers 0C040260 and 0C040320..0C040420), the triangle clipper 0C0404E0 and
-the bump sub-drawer 0C0406E0 were already rewritten (`model_sub_drawers.cpp`, `sdk/shinobi_colour_clip.cpp`,
-`sdk/shinobi_colour_triangles.cpp`); in native mode they are not reached (0 byte-decoded blocks over seeds 77 and 7).
-
 ### What stays as a compatibility shim
 
 The byte path (`hw/ta.cpp` size tracking and the decoder's `block()`) now serves only the rewrite checker,

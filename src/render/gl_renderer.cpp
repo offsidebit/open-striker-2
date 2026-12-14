@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "gpu_models.h"
 #include "quality.h"
 #include "renderer.h"
 
@@ -167,7 +168,12 @@ void init() {
     u_fogDensity = glGetUniformLocation(g_prog, "uFogDensity");
     u_fogColRam = glGetUniformLocation(g_prog, "uFogColRam");
     u_fogColVert = glGetUniformLocation(g_prog, "uFogColVert");
-    glGenTextures(1, &g_fogTex);
+    glGenTextures(1, &g_fogTex);   // the 128-entry fog table, re-uploaded only when it changes (apply_setup)
+    glBindTexture(GL_TEXTURE_2D, g_fogTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 128, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glBindTexture(GL_TEXTURE_2D, 0);
     glGenVertexArrays(1, &g_vao);
     glBindVertexArray(g_vao);
     glGenBuffers(1, &g_vbo);
@@ -380,9 +386,13 @@ void apply_setup(const FrameSetup& setup) {
     }
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, g_fogTex);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 128, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, table);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    static uint8_t uploaded[sizeof table];
+    static bool haveUploaded = false;
+    if (!haveUploaded || std::memcmp(uploaded, table, sizeof table) != 0) {   // the game rarely changes its fog
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 128, 1, GL_RGBA, GL_UNSIGNED_BYTE, table);
+        std::memcpy(uploaded, table, sizeof table);
+        haveUploaded = true;
+    }
     glActiveTexture(GL_TEXTURE0);
     glUniform1i(u_fogTab, 1);
     glUniform1f(u_fogDensity, setup.fogDensity);
@@ -473,7 +483,7 @@ void draw_frame(Frame& frame) {
         if (alphaCoverage) glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE);
         GlState st;   // starts "unknown": the first draw sets everything
         for (const Draw& draw : frame.draws) {
-            if (draw.pass != pass || draw.count == 0) continue;
+            if (draw.pass != pass || (draw.count == 0 && draw.gpu < 0)) continue;
             const Material& m = draw.material;
             // GL state is only touched when it differs from the previous draw.
             st.depthFunc(gl_compare(m.depthCompare));
@@ -495,6 +505,10 @@ void draw_frame(Frame& frame) {
             if (m.textured) {
                 st.texture(texture_for(m.texture));
                 st.sampler(g_samplers[m.filtered ? 1 : 0][sampler_wrap(m.wrapU)][sampler_wrap(m.wrapV)]);
+            }
+            if (draw.gpu >= 0) {   // --gpu-transform: a cached mesh, drawn with the state set above
+                gpu_models_draw(frame, draw);
+                continue;
             }
             glDrawArrays(GL_TRIANGLES, (GLint)draw.first, (GLsizei)draw.count);
             triangles += draw.count / 3;

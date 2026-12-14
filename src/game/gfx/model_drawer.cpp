@@ -39,10 +39,12 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <xmmintrin.h>
 
 #include "abi.h"
 #include "gfx/model_sub_drawers.h"
 #include "gfx/vector_unit.h"
+#include "gpu_models.h"
 #include "guest.h"
 #include "ta.h"
 
@@ -225,15 +227,41 @@ struct VertexData {
     float x, y, z, n0, n1, n2;
     uint32_t u, v;          // bit copies
 
-    explicit VertexData(uint32_t data)
-        : x(load<float>(data)),
-          y(load<float>(data + 4)),
-          z(load<float>(data + 8)),
-          n0(load<float>(data + 12)),
-          n1(load<float>(data + 16)),
-          n2(load<float>(data + 20)),
-          u(load<uint32_t>(data + 24)),
-          v(load<uint32_t>(data + 28)) {}
+    explicit VertexData(uint32_t data) {
+        // Nearly always eight consecutive words of main RAM: one copy instead of eight checked loads.
+        if (is_ram(data) && (data & 0xFFFFFF) <= 0x1000000 - sizeof(VertexData)) {
+            std::memcpy(this, g_ram + (data & 0xFFFFFF), sizeof(VertexData));
+            return;
+        }
+        x = load<float>(data);
+        y = load<float>(data + 4);
+        z = load<float>(data + 8);
+        n0 = load<float>(data + 12);
+        n1 = load<float>(data + 16);
+        n2 = load<float>(data + 20);
+        u = load<uint32_t>(data + 24);
+        v = load<uint32_t>(data + 28);
+    }
+};
+static_assert(sizeof(VertexData) == 32, "VertexData mirrors the 32-byte vertex record");
+
+// XMTRX held in registers for a loop that does not change it: `ftrv` as four packed products summed column by
+// column, in the order vector_unit::transform sums each row (bit-identical: the same IEEE single operations).
+struct MatrixColumns {
+    __m128 c0, c1, c2, c3;
+    MatrixColumns()
+        : c0(_mm_loadu_ps(g_cpu.xf.f)),
+          c1(_mm_loadu_ps(g_cpu.xf.f + 4)),
+          c2(_mm_loadu_ps(g_cpu.xf.f + 8)),
+          c3(_mm_loadu_ps(g_cpu.xf.f + 12)) {}
+    Vec4 transform(float x, float y, float z) const {
+        __m128 r = _mm_add_ps(_mm_mul_ps(c0, _mm_set1_ps(x)), _mm_mul_ps(c1, _mm_set1_ps(y)));
+        r = _mm_add_ps(r, _mm_mul_ps(c2, _mm_set1_ps(z)));
+        r = _mm_add_ps(r, _mm_mul_ps(c3, _mm_set1_ps(1.0f)));
+        Vec4 out;
+        _mm_storeu_ps(&out.x, r);
+        return out;
+    }
 };
 
 // A vertex transformed and lit for the clipper (0C0380E0).
@@ -324,6 +352,7 @@ private:
         return (colourSource_ & 1) ? Shading::Constant : Shading::Highlight;
     }
     void emit_vertices(bool triangles);
+    bool emit_vertices_gpu(uint32_t flags);   // --gpu-transform (render/gpu_models.h)
 
     // Near-plane clipping.
     LitVertex light_vertex();
@@ -593,7 +622,7 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
         const bool crossesNearPlane = (clipWord_ & kClipFlag) != 0;
         clipWord_ &= ~kClipFlag;
         if (!crossesNearPlane) {
-            emit_vertices((word & kBlockTriangles) != 0);
+            if (!(g_gpuTransform && emit_vertices_gpu(word))) emit_vertices((word & kBlockTriangles) != 0);
         } else {
             if ((word & kBlockGouraud) == 0) clipWord_ += kClipFlag;  // flat: the clipper copies colours back
             if (word & kBlockClippedStrip)
@@ -862,11 +891,12 @@ void ModelDrawer::emit_vertices(bool triangles) {
     }
     float carry = 0.0f;  // lit: the previous intensity minus itself, added to n0 (0 or NaN)
     uint32_t number = 0;
+    const MatrixColumns matrix;   // nothing in the loop touches the FPU registers
     for (;;) {
         const VertexRecord record = locate_vertex(cursor_);
         cursor_ = record.next;
         const VertexData vertex(record.data);
-        const Vec4 t = vector_unit::transform({vertex.x, vertex.y, vertex.z, 1.0f});
+        const Vec4 t = matrix.transform(vertex.x, vertex.y, vertex.z);
         const float inverseW = 1.0f / t.x;
         ++number;
 
@@ -936,6 +966,92 @@ void ModelDrawer::emit_vertices(bool triangles) {
         }
         if (done) return;
     }
+}
+
+// --gpu-transform: the block drawn from a cached mesh by the GPU (render/gpu_models.h, docs/13-gpu-transform.md)
+// instead of transformed, lit and sent here. What the game can see moves exactly as in emit_vertices: the cursor,
+// the list and queue pointers (one block per vertex) and the last vertices the loop leaves in highlight_. Returns
+// false, having consumed nothing, for a block this path does not take: lists built in RAM (their parameters are
+// applied later by the DMA), highlight shading, flat blocks, 16-bit texture coordinates, lists other than opaque and
+// punch-through (the translucent list is sorted per triangle on the CPU).
+bool ModelDrawer::emit_vertices_gpu(uint32_t flags) {
+    constexpr uint32_t kOpaqueListOffset = 0, kPunchThroughListOffset = 4 << 2;
+    const Shading mode = shading();
+    if (!fifo_ || !direct_ || mode == Shading::Highlight || (flags & kBlockGouraud) == 0 ||
+        (load<uint32_t>(kHeaderCache) & 1) != 0 ||
+        (listOffset_ != kOpaqueListOffset && listOffset_ != kPunchThroughListOffset))
+        return false;
+    const bool triangles = (flags & kBlockTriangles) != 0;
+    static std::vector<render::GpuVertex> vertices;   // reused (models are drawn on one thread)
+    static std::vector<uint32_t> strips;
+    vertices.clear();
+    strips.clear();
+    const uint32_t start = cursor_;
+    uint32_t triangleCount = 0, remaining;
+    if (triangles) {
+        triangleCount = next_word();
+        remaining = kTriangleVertices;
+    } else {
+        remaining = next_word();
+    }
+    uint32_t inStrip = 0, lastData[2] = {0, 0};
+    for (bool done = false; !done;) {
+        const VertexRecord record = locate_vertex(cursor_);
+        cursor_ = record.next;
+        const VertexData vertex(record.data);
+        vertices.push_back({vertex.x, vertex.y, vertex.z, {vertex.n1, vertex.n2, vertex.n0}, float_from(vertex.u),
+                            float_from(vertex.v)});
+        lastData[0] = lastData[1];
+        lastData[1] = record.data;
+        ++inStrip;
+        if (--remaining == 0) {
+            strips.push_back(inStrip);
+            inStrip = 0;
+            if (triangles) {
+                if (--triangleCount == 0)
+                    done = true;
+                else
+                    remaining = kTriangleVertices;
+            } else {
+                const uint32_t following = load<uint32_t>(cursor_);
+                if (static_cast<int32_t>(following) > 0 && (following & kBlockContinues)) {
+                    remaining = load<uint32_t>(cursor_ + 4);
+                    cursor_ += 8;
+                } else {
+                    done = true;
+                }
+            }
+        }
+    }
+    const uint32_t count = static_cast<uint32_t>(vertices.size());
+    listWrite_ += count * kBlockBytes;
+    queue_ += count * kBlockBytes;
+    // What emit_vertices leaves in highlight_: the last even-numbered vertex, and the final u of a lit block.
+    const MatrixColumns matrix;
+    const bool lit = mode == Shading::Lit;
+    if (count % 2 == 0) {
+        const VertexData vertex(lastData[1]);
+        const Vec4 t = matrix.transform(vertex.x, vertex.y, vertex.z);
+        highlight_ = {t.x, t.y, lit ? float_from(vertex.u) : t.z};
+    } else {
+        if (count >= 2) {
+            const VertexData vertex(lastData[0]);
+            const Vec4 t = matrix.transform(vertex.x, vertex.y, vertex.z);
+            const float inverseW = 1.0f / t.x;
+            highlight_ = {t.x, t.y * inverseW, t.z * inverseW};
+        }
+        if (lit) highlight_.z = float_from(VertexData(lastData[1]).u);
+    }
+    render::GpuDraw draw;
+    draw.mesh = render::gpu_mesh_for(start, vertices, strips);
+    std::memcpy(draw.matrix, g_cpu.xf.f, sizeof draw.matrix);
+    draw.light[0] = light_.x;
+    draw.light[1] = light_.y;
+    draw.light[2] = light_.z;
+    draw.light[3] = light_.w;
+    draw.lit = lit;
+    ta_stream_native_gpu_draw(draw);
+    return true;
 }
 
 // --- Near-plane clipping --------------------------------------------------------------------------------------

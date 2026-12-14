@@ -38,6 +38,14 @@ public:
     }
     // A screen-space quad with corners in order A, B, C, D (D opposite B), drawn with the current polygon.
     void sprite(Vertex corners[4]);
+    // --gpu-transform: a mesh block drawn from its cached buffer with the current polygon, in submission order.
+    void gpu_draw(GpuDraw draw) {
+        emit_strip(strip_);
+        if (!polygon_.drawn) return;
+        draw.cull = static_cast<uint8_t>(polygon_.cull);
+        frame_.draws.push_back({polygon_.material, polygon_.pass, 0, 0, static_cast<int32_t>(frame_.gpuDraws.size())});
+        frame_.gpuDraws.push_back(draw);
+    }
     // One triangle of a shadow volume.
     void shadow_triangle(const Vertex triangle[3]);
     // Finishes the open strip (end of a list, or before the frame is drawn).

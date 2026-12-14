@@ -45,7 +45,7 @@ set(PLATFORM_SOURCES src/platform/main.cpp src/platform/input.cpp src/platform/b
                      src/platform/ta_decoder.cpp src/platform/pvr_render.cpp src/platform/texture_cache.cpp
                      src/platform/png.cpp src/render/frame.cpp src/render/frame_builder.cpp src/render/scene_state.cpp src/render/frame_hash.cpp src/render/gl_renderer.cpp
                      src/render/texture_uploads.cpp src/render/quality.cpp
-                     src/render/texture_upscale.cpp)
+                     src/render/texture_upscale.cpp src/render/gpu_models.cpp src/platform/state_hash.cpp)
 
 # ---------------------------------------------------------------------------
 # The game: statically recompiled SH-4 code, the native port layer and the

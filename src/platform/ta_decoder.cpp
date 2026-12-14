@@ -9,6 +9,7 @@
 
 #include "frame_builder.h"
 #include "ta.h"
+#include "gpu_models.h"
 #include "ta_decoder.h"
 
 namespace vs2 {
@@ -246,6 +247,15 @@ public:
         decode_vertex(header_, reinterpret_cast<const uint8_t*>(words), out);
         builder.strip_vertex(out, v.stripEnd);
     }
+    // --gpu-transform (render/gpu_models.h): a mesh block for the polygon the last header opened, with its colours.
+    void native_gpu_draw(render::GpuDraw& d) {
+        for (int i = 0; i < 4; ++i) {
+            d.face[i] = header_.face[i];
+            d.faceOffset[i] = header_.faceOffs[i];
+        }
+        d.uniformFace = header_.uniformFace;
+        builder.gpu_draw(d);
+    }
 
     void block(const uint8_t* p) {
         if (pending_) {   // second half of a 64-byte parameter
@@ -414,6 +424,7 @@ void ContextDecoder::native_sprite_vertex(const TaSprite& s) {
 }
 
 std::map<uint32_t, std::unique_ptr<ContextDecoder>> g_contexts;
+ContextDecoder* g_lastContext = nullptr;   // the context the last parameter went to (--gpu-transform)
 
 }  // namespace
 
@@ -452,6 +463,7 @@ ContextDecoder& context_for(uint32_t key) {
         cached = context.get();
         cachedKey = key;
     }
+    g_lastContext = cached;
     return *cached;
 }
 
@@ -474,6 +486,10 @@ void ta_stream_native_sprite_vertex(uint32_t key, const TaSprite& sprite) {
 }
 
 void ta_stream_native_end_of_list(uint32_t key) { context_for(key).native_end_of_list(); }
+
+void ta_stream_native_gpu_draw(render::GpuDraw& draw) {
+    if (g_lastContext) g_lastContext->native_gpu_draw(draw);
+}
 
 render::Frame* ta_stream_frame(uint32_t key) {
     auto it = g_contexts.find(key);
