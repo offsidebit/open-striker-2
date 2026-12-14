@@ -757,6 +757,28 @@ int32_t vmu_file_screen_step(uint32_t operation, ContextPointer context) {
     }
 }
 
+// vmu_file_screen_entry_step(mode): the first call (counter 0C349F38 at 0) copies the label set byte 0C2DB4B4 into the
+// stage byte 0C349F2A, updates that stage's asset slot (table 0C1A191C), sets the screen bytes 0C349F1E = 20 and
+// 0C349F1F = 1, counts the call and returns 0; later calls run vmu_file_screen_step(mode + 6), with the mode's low
+// byte sign-extended as the original reloads it from its frame, and return its result.
+uint32_t vmu_file_screen_entry_step(uint32_t mode) {
+    constexpr uint32_t kCounter = 0x0C349F38, kStage = 0x0C349F2A, kLabelSet = 0x0C2DB4B4;
+    constexpr uint32_t kStageSlots = 0x0C1A191C, kScreenA = 0x0C349F1E, kScreenB = 0x0C349F1F;
+    constexpr uint32_t kSlotUpdate = 0x0C0EC33C;    // asset_slot_update(slot)
+    constexpr uint32_t kScreenStep = 0x0C11EEEC;    // vmu_file_screen_step(mode)
+    const GuestFrame frame(16);   // r13, r12, pr and the mode byte
+    store<uint8_t>(frame[0], static_cast<uint8_t>(mode));
+    if (load<uint32_t>(kCounter) != 0)
+        return call_game<uint32_t>(kScreenStep, signed_index(load<int8_t>(frame[0])) + 6);
+    store<uint8_t>(kStage, load<uint8_t>(kLabelSet));
+    call_game(kSlotUpdate, static_cast<uint32_t>(load<uint8_t>(kStageSlots + load<uint8_t>(kStage))));
+    store<uint8_t>(kScreenA, 20);
+    store<uint8_t>(kScreenB, 1);
+    store<uint32_t>(kCounter, load<uint32_t>(kCounter) + 1);
+    return 0;
+}
+
 }  // namespace vs2::game::save
 
 VS2_GAME_FUNCTION(0x0C11EEEC, vmu_file_screen_step, game::save::vmu_file_screen_step)
+VS2_GAME_FUNCTION(0x0C1202AE, vmu_file_screen_entry_step, game::save::vmu_file_screen_entry_step)
