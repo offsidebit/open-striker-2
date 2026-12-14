@@ -473,6 +473,7 @@ void draw_frame(Frame& frame) {
     glBufferData(GL_ARRAY_BUFFER, frame.vertices.size() * sizeof(Vertex), frame.vertices.data(), GL_STREAM_DRAW);
     glEnable(GL_STENCIL_TEST);
 
+    if (!frame.gpuDraws.empty()) gpu_models_begin_frame(frame);   // --gpu-transform
     uint32_t triangles = 0;
     for (const Pass pass : {Pass::Opaque, Pass::PunchThrough, Pass::Translucent}) {
         if (pass == Pass::Translucent && !frame.shadowVolumes.empty())
@@ -482,7 +483,8 @@ void draw_frame(Frame& frame) {
         const bool alphaCoverage = pass == Pass::PunchThrough && g_alphaToCoverage && g_msFbo;
         if (alphaCoverage) glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE);
         GlState st;   // starts "unknown": the first draw sets everything
-        for (const Draw& draw : frame.draws) {
+        for (size_t di = 0; di < frame.draws.size(); ++di) {
+            const Draw& draw = frame.draws[di];
             if (draw.pass != pass || (draw.count == 0 && draw.gpu < 0)) continue;
             const Material& m = draw.material;
             // GL state is only touched when it differs from the previous draw.
@@ -507,7 +509,10 @@ void draw_frame(Frame& frame) {
                 st.sampler(g_samplers[m.filtered ? 1 : 0][sampler_wrap(m.wrapU)][sampler_wrap(m.wrapV)]);
             }
             if (draw.gpu >= 0) {   // --gpu-transform: a cached mesh, drawn with the state set above
-                gpu_models_draw(frame, draw);
+                di = gpu_models_draw_run(frame, di, [&](const Material& t) {
+                    st.texture(texture_for(t.texture));
+                    st.sampler(g_samplers[t.filtered ? 1 : 0][sampler_wrap(t.wrapU)][sampler_wrap(t.wrapV)]);
+                });
                 continue;
             }
             glDrawArrays(GL_TRIANGLES, (GLint)draw.first, (GLsizei)draw.count);

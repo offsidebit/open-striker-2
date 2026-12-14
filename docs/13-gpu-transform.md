@@ -120,9 +120,11 @@ the vertex shader do the transform.
 3. **Mesh cache** (`src/render/gpu_models.{h,cpp}`):
    - Key: the block's guest address. A content hash of the gathered vertices and strip lengths decides whether the
      cached copy still holds; a different hash rebuilds it in place.
-   - Value: a static VBO `{pos, normal (n1, n2, n0), u, v}` and an index buffer triangulated from the strips. Odd
-     strip triangles get their first two vertices swapped, so the screen-area cull test needs no per-triangle flip.
-   - GL buffers are created lazily when the mesh is first drawn.
+   - Value: vertices `{pos, normal (n1, n2, n0), u, v}` and indices triangulated from the strips. Odd strip
+     triangles get their first two vertices swapped, so the screen-area cull test needs no per-triangle flip.
+   - All meshes live in one shared vertex buffer, one index buffer and one VAO (an arena, grown by doubling from
+     CPU copies). A mesh is appended when first drawn and drawn with glDrawElementsBaseVertex. A rebuilt mesh is
+     appended again; the old copy stays unused (no eviction).
 4. **Frame data:**
    - `render::GpuDraw` = {mesh id, XMTRX (16 floats, column-major as `g_cpu.xf.f`), light vec4, lit flag, face and
      offset colours, uniform-face flag, cull mode}.
@@ -133,14 +135,25 @@ the vertex shader do the transform.
      calls `FrameBuilder::gpu_draw`, which closes the open strip and pushes a Draw at the current position, so order
      is kept.
    - `emit_strip` never appends vertices to a GPU draw.
-5. **Renderer.** `draw_frame` sets the material state as for any draw (depth, blend, stencil, uniforms, texture,
-   sampler), then calls `gpu_models_draw` instead of `glDrawArrays`. That function:
-   - binds a program linked from its own vertex shader and the renderer's fragment shader object, taken from the
-     current program, so texturing, fog, alpha test and log depth are the same code;
-   - copies the renderer program's current uniforms into it;
-   - sets the matrix and lighting uniforms, and the cull state (glCullFace, with the winding from the screen-area
-     sign);
-   - draws the mesh's VAO, then restores the program and VAO.
+5. **Renderer.**
+   - Before the passes, `draw_frame` calls `gpu_models_begin_frame`. It uploads all of `Frame::gpuDraws` once into
+     a texture buffer (RGBA32F, 8 texels per draw: the 4 matrix columns, light, face, face offset, flags) on
+     texture unit 7.
+   - In a pass, `draw_frame` sets the material state as for any draw (depth, blend, stencil, uniforms, texture,
+     sampler). At a GPU draw it calls `gpu_models_draw_run(frame, index)` instead of `glDrawArrays`. That function:
+     - takes the run of GPU draws in this pass whose materials differ at most in texture, filtering and wrap
+       (draws of other passes in between are skipped, as the pass loop skips them) and returns the last index, so
+       the renderer continues after it. A texture change inside the run is bound through a callback that uses the
+       renderer's own GL state cache;
+     - binds, once per run, a program linked from its own vertex shader and the renderer's fragment shader
+       object (taken from the current program, so texturing, fog, alpha test and log depth are the same code);
+     - copies the renderer program's uniforms into it only when the frame, the pass or one of the material fields
+       the renderer turns into uniforms changed (textured, shading, vertex alpha, ignore texture alpha, offset,
+       fog). The texture and sampler are unit state;
+     - per draw sets only `uDraw` (the vertex shader reads its matrix and lighting from the table with
+       texelFetch) and the cull state when it changes (glFrontFace, with the winding from the screen-area sign),
+       then calls glDrawElementsBaseVertex on the shared VAO;
+     - restores the program and VAO at the end of the run.
 6. **Not changed:**
    - src/hw/ta.cpp (off-limits). Direct vertices were never counted there, so no change was needed.
    - Translucent sorting.
@@ -205,12 +218,28 @@ Side-by-side images: frame_*_cpu_vs_gpu.png.
 | no drawing, 12001 frames | 2.83 ms/frame wall, 3.78 ms CPU | 2.42 ms/frame wall (-14%), 3.41 ms CPU (-10%) |
 | drawing (radeonsi), 7000 frames | 3.17 ms/frame wall, 4.70 ms CPU | 4.16 ms/frame wall (+31%), 5.86 ms CPU (+25%) |
 | same, after copying uniforms only on material/pass change | 3.82 ms/frame wall, 5.48 ms CPU | 5.70 ms/frame wall (+49%), 7.04 ms CPU (+28%) |
+| drawing, runs + shared VAO + draw table (second session) | 3.69 ms/frame wall, 5.39 ms CPU | 4.43 ms/frame wall (+20%), 6.08 ms CPU (+13%) |
+| same, plus uniform copies only on uniform-relevant material change | 3.53 ms/frame wall, 5.18 ms CPU | 3.80 ms/frame wall (+8%), 5.64 ms CPU (+9%) |
+| runs no longer broken by a texture change (third session), drawing | 3.77 ms/frame wall, 5.58 ms CPU | 4.38 ms/frame wall (+16%), 5.73 ms CPU (+3%) |
+| the second-session binary in the same minute, for comparison | 3.79 ms/frame wall, 5.59 ms CPU | 4.44 ms/frame wall (+17%), 5.93 ms CPU (+6%) |
+| second-session binary, machine loaded (load average ~22), drawing | 9.72 ms/frame wall, 11.79 ms CPU | 10.44 ms/frame wall (+7%), 13.71 ms CPU (+16%) |
+| second-session binary, machine loaded, no drawing, 12001 frames | 7.73 ms/frame wall, 8.89 ms CPU | 6.85 ms/frame wall (-11%), 8.22 ms CPU (-8%) |
 
 The game, decoding and frame-building side is faster. Drawing is slower because of the slice's per-draw GL cost:
 about 320 GPU draws per frame, each with a program switch, about 15 glGetUniform and glUniform calls
-(`copy_uniforms`), and two glGetIntegerv. That cost has to go before the flag can pay off (next steps 3 and 6). Copying uniforms only on a material or pass
-change did not help (the second drawing row was a noisier pair). The remaining suspects are the program switch per
-draw and the many tiny glDrawElements calls: batch or instance them.
+(`copy_uniforms`), and two glGetIntegerv. That cost has to go before the flag can pay off (next steps 3 and 6).
+
+Second session (runs, a shared VAO and a per-draw table): the drawing penalty fell from about +30-50% to about
++8% wall. Uniform copies are now rare (5590 in 7000 frames). But runs are short: 1.47M runs for 2.24M GPU draws,
+about 1.5 draws per run, because consecutive blocks usually differ in texture. So there are still about 210 program
+switches per frame.
+
+Third session: runs continue across texture changes. That brought runs from 1.47M to 427k (about 61 per frame), but
+the gain was small: CPU went from +6% to +3% against flag-off in back-to-back pairs, and wall time is unchanged
+within noise. So program switches are no longer the main cost. The likely remaining costs are the ~320 small draw
+calls per frame with a uniform set each, and the GPU side (tiny draws, texelFetch per vertex). Measure with the
+GPU probe before going further. The A/B numbers from the second session were taken while other work loaded the machine (load
+average about 22), so they are noisy; only the off/on ratio of a pair means anything.
 
 GPU time and bytes uploaded per frame were not measured yet.
 
@@ -227,10 +256,15 @@ GPU time and bytes uploaded per frame were not measured yet.
    - lists built in RAM: needs a native "GPU draw" kind in ta.cpp runs; ta.cpp is off-limits today;
    - near-plane-crossing meshes: GL clipping with a user clip plane on the depth row instead of the CPU clipper;
    - translucent: draw-level sorting is not the same as the CPU per-triangle sort, so this needs a decision.
-3. **Per-draw cost.** `copy_uniforms` reads the renderer program's uniforms back with glGetUniform per GPU draw.
-   Replace it with a uniform block shared by both programs, or with the renderer exporting its material uniform
-   values. Batch consecutive GPU draws with the same material into one multi-draw with per-draw matrices (UBO or
-   SSBO), or instance them.
+3. **Per-draw cost.** Done in the second session: runs, the shared VAO, the per-draw table, and rare uniform copies.
+   What is left:
+   - Done in the third session: runs no longer break on a texture change (about 61 runs per frame).
+   - Better still, draw opaque GPU draws without switching programs at all. Give the renderer's own vertex shader a
+     "transform" mode selected by a uniform or an attribute, so both kinds of draw share one program.
+   - Then multi-draw: glMultiDrawElementsBaseVertex with the draw index from gl_DrawID (GL 4.6 or
+     ARB_shader_draw_parameters, which radeonsi has), or from an instanced attribute with a base instance (GL 4.2).
+   - Step 2 of the brief (material uniforms through a UBO) was not done. With uniform copies this rare it matters
+     less than the program switches.
 4. **Mesh cache lifetime.** Meshes are never evicted and are keyed by block address only. Add an LRU or a frame
    stamp, and make a rebuild never touch a mesh referenced by the frame being drawn.
 5. **Paired A/B:** `ab.sh [binary] [frames]` (set DRAW=1 to include GL). Still to

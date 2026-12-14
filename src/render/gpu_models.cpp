@@ -3,6 +3,7 @@
 
 #include <SDL2/SDL.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -27,10 +28,25 @@ namespace {
 struct Mesh {
     uint64_t hash = 0;
     std::vector<GpuVertex> vertices;
-    std::vector<uint32_t> indices;
-    GLuint vao = 0, vbo = 0, ibo = 0;
+    std::vector<uint32_t> indices;   // relative to the mesh's first vertex
+    uint32_t baseVertex = 0, firstIndex = 0;   // where it sits in the shared buffers, once uploaded
     bool uploaded = false;
 };
+// All meshes share one vertex buffer, one index buffer and one vertex array, so consecutive GPU draws only change
+// a draw index (see gpu_models_draw_run). A rebuilt mesh is appended again; the old copy is left unused.
+struct Arena {
+    GLuint vao = 0, vbo = 0, ibo = 0;
+    std::vector<GpuVertex> vertices;   // CPU copies, so the GL buffers can be reallocated when they grow
+    std::vector<uint32_t> indices;
+    size_t vertexCapacity = 0, indexCapacity = 0;   // of the GL buffers
+} g_arena;
+// The frame's per-draw data: 8 RGBA32F texels per GpuDraw (matrix columns, light, face, face offset, flags).
+struct DrawTable {
+    GLuint buffer = 0, texture = 0;
+    std::vector<float> data;
+} g_drawTable;
+constexpr GLenum kDrawTableUnit = GL_TEXTURE7;
+constexpr GLint kDrawTableUnitIndex = 7;
 std::vector<Mesh> g_meshes;
 std::unordered_map<uint32_t, uint32_t> g_byAddress;   // block address -> mesh id
 GpuModelStats g_stats;
@@ -40,10 +56,11 @@ struct StatsAtExit {
         if (!g_gpuTransform || !std::getenv("VS2_GPU_STATS")) return;
         std::fprintf(stderr,
                      "[gpu-transform] taken: %llu blocks, %llu vertices; drawn: %llu draws, %llu vertices; meshes=%llu "
-                     "rebuilt=%llu\n",
+                     "rebuilt=%llu runs=%llu uniform-copies=%llu\n",
                      (unsigned long long)g_stats.blocksTaken, (unsigned long long)g_stats.verticesTaken,
                      (unsigned long long)g_stats.draws, (unsigned long long)g_stats.vertices,
-                     (unsigned long long)g_stats.meshes, (unsigned long long)g_stats.rebuilt);
+                     (unsigned long long)g_stats.meshes, (unsigned long long)g_stats.rebuilt, (unsigned long long)g_stats.runs,
+                     (unsigned long long)g_stats.uniformCopies);
     }
 } g_statsAtExit;
 
@@ -94,6 +111,9 @@ PFNGLUNIFORM1FVPROC p_uniform1fv = nullptr;
 PFNGLUNIFORM2FVPROC p_uniform2fv = nullptr;
 PFNGLUNIFORM3FVPROC p_uniform3fv = nullptr;
 PFNGLUNIFORM4FVPROC p_uniform4fv = nullptr;
+PFNGLDRAWELEMENTSBASEVERTEXPROC p_drawElementsBaseVertex = nullptr;
+PFNGLTEXBUFFERPROC p_texBuffer = nullptr;
+PFNGLACTIVETEXTUREPROC p_activeTexture = nullptr;
 
 template <typename T>
 void fetch(T& pointer, const char* name) {
@@ -106,12 +126,8 @@ const char* const kTransformVS = R"(#version 330 core
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec2 aUV;
-uniform mat4 uMatrix;
-uniform vec4 uLight;
-uniform int uLit;
-uniform vec4 uFace;        // A, R, G, B
-uniform vec4 uFaceOffset;  // A, R, G, B
-uniform int uUniformFace;
+uniform samplerBuffer uDraws;   // 8 texels per draw: matrix columns, light, face, face offset, flags
+uniform int uDraw;
 uniform vec2 uScale;
 uniform float uXOff;
 out vec2 vUV;
@@ -119,12 +135,20 @@ out vec4 vBase;
 out vec4 vOffs;
 noperspective out float vZ;
 void main(){
+  int d = uDraw * 8;
+  mat4 uMatrix = mat4(texelFetch(uDraws, d), texelFetch(uDraws, d + 1), texelFetch(uDraws, d + 2),
+                      texelFetch(uDraws, d + 3));
+  vec4 uLight = texelFetch(uDraws, d + 4);
+  vec4 uFace = texelFetch(uDraws, d + 5);         // A, R, G, B
+  vec4 uFaceOffset = texelFetch(uDraws, d + 6);   // A, R, G, B
+  vec4 flags = texelFetch(uDraws, d + 7);         // lit, uniform face
+  bool uLit = flags.x != 0.0, uUniformFace = flags.y != 0.0;
   vec4 t = uMatrix * vec4(aPos, 1.0);     // (w, screen x * w, screen y * w, depth)
   float invW = 1.0 / t.x;
   vec2 screen = t.yz * invW;
   float intensity = 1.0;
-  if (uLit != 0) intensity = uLight.w + max(dot(uLight.xyz, aNormal), 0.0);
-  vec3 face = uUniformFace != 0 ? vec3(uFace.y) : uFace.yzw;
+  if (uLit) intensity = uLight.w + max(dot(uLight.xyz, aNormal), 0.0);
+  vec3 face = uUniformFace ? vec3(uFace.y) : uFace.yzw;
   vBase = clamp(vec4(face * intensity, uFace.x), 0.0, 1.0);
   vOffs = vec4(0.0, 0.0, 0.0, clamp(uFaceOffset.x, 0.0, 1.0));
   // From here as the renderer's vertex shader does it for a screen-space vertex (x, y, 1/w).
@@ -137,7 +161,7 @@ void main(){
 
 struct Program {
     GLuint id = 0, source = 0;   // ours, and the renderer's it was linked against
-    GLint matrix = -1, light = -1, lit = -1, face = -1, faceOffset = -1, uniformFace = -1;
+    GLint draw = -1, draws = -1;
     struct Copied {
         GLint from, to;
         GLenum type;
@@ -159,6 +183,9 @@ bool make_program(GLuint rendererProgram) {
         fetch(p_uniform2fv, "glUniform2fv");
         fetch(p_uniform3fv, "glUniform3fv");
         fetch(p_uniform4fv, "glUniform4fv");
+        fetch(p_drawElementsBaseVertex, "glDrawElementsBaseVertex");
+        fetch(p_texBuffer, "glTexBuffer");
+        fetch(p_activeTexture, "glActiveTexture");
     }
     GLuint shaders[4] = {};
     GLsizei count = 0;
@@ -194,12 +221,8 @@ bool make_program(GLuint rendererProgram) {
         std::fprintf(stderr, "[gpu-transform] link: %s\n", log);
         return false;
     }
-    p.matrix = glGetUniformLocation(p.id, "uMatrix");
-    p.light = glGetUniformLocation(p.id, "uLight");
-    p.lit = glGetUniformLocation(p.id, "uLit");
-    p.face = glGetUniformLocation(p.id, "uFace");
-    p.faceOffset = glGetUniformLocation(p.id, "uFaceOffset");
-    p.uniformFace = glGetUniformLocation(p.id, "uUniformFace");
+    p.draw = glGetUniformLocation(p.id, "uDraw");
+    p.draws = glGetUniformLocation(p.id, "uDraws");
     GLint uniforms = 0;
     glGetProgramiv(rendererProgram, GL_ACTIVE_UNIFORMS, &uniforms);
     for (GLint i = 0; i < uniforms; ++i) {
@@ -209,7 +232,7 @@ bool make_program(GLuint rendererProgram) {
         GLenum type = 0;
         p_getActiveUniform(rendererProgram, (GLuint)i, sizeof name, &length, &size, &type, name);
         const GLint to = glGetUniformLocation(p.id, name);
-        if (to < 0) continue;
+        if (to < 0 || to == p.draws) continue;
         p.copied.push_back({glGetUniformLocation(rendererProgram, name), to, type, size});
     }
     g_program = std::move(p);
@@ -231,23 +254,44 @@ void copy_uniforms() {
     }
 }
 
+// Appends the mesh to the shared buffers (growing them when full) and records where it is.
 void upload(Mesh& mesh) {
-    if (!mesh.vao) {
-        glGenVertexArrays(1, &mesh.vao);
-        glGenBuffers(1, &mesh.vbo);
-        glGenBuffers(1, &mesh.ibo);
+    Arena& a = g_arena;
+    if (!a.vao) {
+        glGenVertexArrays(1, &a.vao);
+        glGenBuffers(1, &a.vbo);
+        glGenBuffers(1, &a.ibo);
+        glBindVertexArray(a.vao);
+        glBindBuffer(GL_ARRAY_BUFFER, a.vbo);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, a.ibo);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex), (void*)offsetof(GpuVertex, x));
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex), (void*)offsetof(GpuVertex, n));
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(GpuVertex), (void*)offsetof(GpuVertex, u));
     }
-    glBindVertexArray(mesh.vao);
-    glBindBuffer(GL_ARRAY_BUFFER, mesh.vbo);
-    glBufferData(GL_ARRAY_BUFFER, mesh.vertices.size() * sizeof(GpuVertex), mesh.vertices.data(), GL_STATIC_DRAW);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, mesh.ibo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, mesh.indices.size() * 4, mesh.indices.data(), GL_STATIC_DRAW);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex), (void*)offsetof(GpuVertex, x));
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex), (void*)offsetof(GpuVertex, n));
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(GpuVertex), (void*)offsetof(GpuVertex, u));
+    mesh.baseVertex = (uint32_t)a.vertices.size();
+    mesh.firstIndex = (uint32_t)a.indices.size();
+    a.vertices.insert(a.vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
+    a.indices.insert(a.indices.end(), mesh.indices.begin(), mesh.indices.end());
+    glBindVertexArray(a.vao);   // the caller restores the renderer's
+    glBindBuffer(GL_ARRAY_BUFFER, a.vbo);
+    if (a.vertices.size() > a.vertexCapacity) {
+        a.vertexCapacity = std::max<size_t>(a.vertices.size() * 2, 1 << 16);
+        glBufferData(GL_ARRAY_BUFFER, a.vertexCapacity * sizeof(GpuVertex), nullptr, GL_STATIC_DRAW);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, a.vertices.size() * sizeof(GpuVertex), a.vertices.data());
+    } else {
+        glBufferSubData(GL_ARRAY_BUFFER, mesh.baseVertex * sizeof(GpuVertex), mesh.vertices.size() * sizeof(GpuVertex),
+                        mesh.vertices.data());
+    }
+    if (a.indices.size() > a.indexCapacity) {
+        a.indexCapacity = std::max<size_t>(a.indices.size() * 2, 1 << 17);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, a.indexCapacity * 4, nullptr, GL_STATIC_DRAW);
+        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, a.indices.size() * 4, a.indices.data());
+    } else {
+        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, mesh.firstIndex * 4, mesh.indices.size() * 4, mesh.indices.data());
+    }
     mesh.uploaded = true;
 }
 
@@ -280,49 +324,127 @@ uint32_t gpu_mesh_for(uint32_t address, const std::vector<GpuVertex>& vertices,
     return id;
 }
 
-void gpu_models_draw(const Frame& frame, const Draw& frameDraw) {
-    const GpuDraw& draw = frame.gpuDraws[frameDraw.gpu];
-    if (draw.mesh >= g_meshes.size()) return;
-    Mesh& mesh = g_meshes[draw.mesh];
-    if (mesh.indices.empty()) return;
-    // The renderer's program and vertex array, read again for the frame's first GPU draw only.
+void gpu_models_begin_frame(const Frame& frame) {
+    if (frame.gpuDraws.empty()) return;
+    DrawTable& t = g_drawTable;
+    t.data.resize(frame.gpuDraws.size() * 32);
+    float* out = t.data.data();
+    for (const GpuDraw& d : frame.gpuDraws) {
+        std::memcpy(out, d.matrix, 16 * sizeof(float));
+        std::memcpy(out + 16, d.light, 4 * sizeof(float));
+        std::memcpy(out + 20, d.face, 4 * sizeof(float));
+        std::memcpy(out + 24, d.faceOffset, 4 * sizeof(float));
+        out[28] = d.lit ? 1.0f : 0.0f;
+        out[29] = d.uniformFace ? 1.0f : 0.0f;
+        out[30] = out[31] = 0.0f;
+        out += 32;
+    }
+    if (!p_texBuffer) {
+        fetch(p_texBuffer, "glTexBuffer");
+        fetch(p_activeTexture, "glActiveTexture");
+    }
+    GLint active = 0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    p_activeTexture(kDrawTableUnit);
+    if (!t.buffer) {
+        glGenBuffers(1, &t.buffer);
+        glGenTextures(1, &t.texture);
+        glBindTexture(GL_TEXTURE_BUFFER, t.texture);
+        glBindBuffer(GL_TEXTURE_BUFFER, t.buffer);
+        p_texBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, t.buffer);
+    }
+    glBindBuffer(GL_TEXTURE_BUFFER, t.buffer);
+    glBufferData(GL_TEXTURE_BUFFER, t.data.size() * sizeof(float), t.data.data(), GL_STREAM_DRAW);
+    glBindTexture(GL_TEXTURE_BUFFER, t.texture);
+    p_activeTexture((GLenum)active);
+}
+
+namespace {
+bool same_but_texture(const Material& a, Material b) {
+    b.texture = a.texture;
+    b.filtered = a.filtered;
+    b.wrapU = a.wrapU;
+    b.wrapV = a.wrapV;
+    return a == b;
+}
+}  // namespace
+
+size_t gpu_models_draw_run(const Frame& frame, size_t first,
+                           const std::function<void(const Material&)>& bindTexture) {
+    const Draw& head = frame.draws[first];
+    // The renderer's program and vertex array, read again for the frame's first GPU run only.
     static GLint rendererProgram = 0, vertexArray = 0;
     static Material lastMaterial;
     static Pass lastPass = Pass::Opaque;
-    const bool firstInFrame = frameDraw.gpu == 0 || !g_program.id;
+    static const Frame* lastFrame = nullptr;
+    static size_t lastFrameDraws = 0;
+    // The last draw of the run: GPU draws of the same material and pass, skipping draws of other passes.
+    size_t last = first;
+    for (size_t j = first + 1; j < frame.draws.size(); ++j) {
+        const Draw& d = frame.draws[j];
+        if (d.pass != head.pass) continue;
+        if (d.gpu < 0 || !same_but_texture(d.material, head.material)) break;
+        last = j;
+    }
+    const bool firstInFrame = head.gpu == 0 || !g_program.id || lastFrame != &frame ||
+                              lastFrameDraws != frame.gpuDraws.size();
     if (firstInFrame) {
         glGetIntegerv(GL_CURRENT_PROGRAM, &rendererProgram);
         glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vertexArray);
-        if (g_program.source != (GLuint)rendererProgram && !make_program((GLuint)rendererProgram)) return;
+        if (g_program.source != (GLuint)rendererProgram && !make_program((GLuint)rendererProgram)) return last;
+        lastFrame = &frame;
+        lastFrameDraws = frame.gpuDraws.size();
     }
-    if (!mesh.uploaded) upload(mesh);
     glUseProgram(g_program.id);
-    if (firstInFrame || frameDraw.material != lastMaterial || frameDraw.pass != lastPass) {
-        copy_uniforms();   // the renderer's uniforms only change with the material, the pass and the frame
-        lastMaterial = frameDraw.material;
-        lastPass = frameDraw.pass;
+    // The renderer's uniforms only change with the frame, the pass and these material fields (gl_renderer.cpp,
+    // draw_frame); the texture and sampler are unit state, which the program does not hold.
+    const Material& m = head.material;
+    const bool sameUniforms = m.textured == lastMaterial.textured && m.shading == lastMaterial.shading &&
+                              m.useVertexAlpha == lastMaterial.useVertexAlpha &&
+                              m.ignoreTextureAlpha == lastMaterial.ignoreTextureAlpha &&
+                              m.offsetColour == lastMaterial.offsetColour && m.fog == lastMaterial.fog;
+    if (firstInFrame || !sameUniforms || head.pass != lastPass) {
+        copy_uniforms();
+        ++g_stats.uniformCopies;
+        glUniform1i(g_program.draws, kDrawTableUnitIndex);
+        lastMaterial = head.material;
+        lastPass = head.pass;
     }
-    p_uniformMatrix4fv(g_program.matrix, 1, GL_FALSE, draw.matrix);
-    p_uniform4fv(g_program.light, 1, draw.light);
-    glUniform1i(g_program.lit, draw.lit ? 1 : 0);
-    p_uniform4fv(g_program.face, 1, draw.face);
-    p_uniform4fv(g_program.faceOffset, 1, draw.faceOffset);
-    glUniform1i(g_program.uniformFace, draw.uniformFace ? 1 : 0);
-    // Back-face culling as the frame builder's screen-area test: screen y points down, so a negative screen area
-    // is counter-clockwise in GL's window space.
-    const Cull cull = static_cast<Cull>(draw.cull);
-    if (cull != Cull::None) {
-        glEnable(GL_CULL_FACE);
-        glCullFace(GL_BACK);
-        glFrontFace(cull == Cull::NegativeArea ? GL_CW : GL_CCW);
+    ++g_stats.runs;
+    int cullState = -1;   // GL_CULL_FACE off; else the front face
+    if (g_arena.vao) glBindVertexArray(g_arena.vao);   // upload() binds it too, creating it
+    for (size_t j = first; j <= last; ++j) {
+        const Draw& frameDraw = frame.draws[j];
+        if (frameDraw.pass != head.pass) continue;
+        const GpuDraw& draw = frame.gpuDraws[frameDraw.gpu];
+        if (draw.mesh >= g_meshes.size()) continue;
+        Mesh& mesh = g_meshes[draw.mesh];
+        if (mesh.indices.empty()) continue;
+        if (!mesh.uploaded) upload(mesh);
+        if (j != first && frameDraw.material.textured) bindTexture(frameDraw.material);
+        // Back-face culling as the frame builder's screen-area test: screen y points down, so a negative screen
+        // area is counter-clockwise in GL's window space.
+        const Cull cull = static_cast<Cull>(draw.cull);
+        const int wanted = cull == Cull::None ? -1 : (cull == Cull::NegativeArea ? GL_CW : GL_CCW);
+        if (wanted != cullState) {
+            if (wanted < 0) {
+                glDisable(GL_CULL_FACE);
+            } else {
+                if (cullState < 0) glEnable(GL_CULL_FACE), glCullFace(GL_BACK);
+                glFrontFace((GLenum)wanted);
+            }
+            cullState = wanted;
+        }
+        glUniform1i(g_program.draw, frameDraw.gpu);
+        p_drawElementsBaseVertex(GL_TRIANGLES, (GLsizei)mesh.indices.size(), GL_UNSIGNED_INT,
+                                 (void*)(uintptr_t)(mesh.firstIndex * 4u), (GLint)mesh.baseVertex);
+        ++g_stats.draws;
+        g_stats.vertices += mesh.vertices.size();
     }
-    glBindVertexArray(mesh.vao);
-    glDrawElements(GL_TRIANGLES, (GLsizei)mesh.indices.size(), GL_UNSIGNED_INT, nullptr);
-    if (cull != Cull::None) glDisable(GL_CULL_FACE);
+    if (cullState >= 0) glDisable(GL_CULL_FACE);
     glBindVertexArray((GLuint)vertexArray);
     glUseProgram((GLuint)rendererProgram);
-    ++g_stats.draws;
-    g_stats.vertices += mesh.vertices.size();
+    return last;
 }
 
 }  // namespace vs2::render

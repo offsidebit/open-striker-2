@@ -10,6 +10,7 @@
 // See docs/13-gpu-transform.md.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "frame.h"
@@ -33,15 +34,21 @@ struct GpuVertex {
 uint32_t gpu_mesh_for(uint32_t address, const std::vector<GpuVertex>& vertices,
                       const std::vector<uint32_t>& stripLengths);
 
-// Draws `frame.gpuDraws[draw.gpu]` with the GL state the renderer has set for the material (depth, blend, stencil,
-// texture, sampler, and the uniforms of its program, which are copied to the transform program when the material
-// or pass changed, or for the frame's first GPU draw). Restores the program and the vertex array it found.
-void gpu_models_draw(const Frame& frame, const Draw& draw);
+// Draws `frame.draws[first]` and the GPU draws after it with the same material in its pass: one program bind and
+// one vertex array, each draw only sets a draw index into the frame's per-draw table. Returns the index of the last
+// one drawn. Uses the GL state the renderer has set for the material (depth, blend, stencil, texture, sampler, and
+// the uniforms of its program, copied to the transform program when the material or pass changed, or for the
+// frame's first GPU run). Restores the program and the vertex array it found.
+// `bindTexture` binds a draw's texture and sampler through the renderer's own state cache: a run continues across
+// draws that differ only in texture, filtering and wrap.
+size_t gpu_models_draw_run(const Frame& frame, size_t first, const std::function<void(const Material&)>& bindTexture);
+// Uploads the frame's per-draw data (matrices, lighting) once, before its first GPU draw.
+void gpu_models_begin_frame(const Frame& frame);
 
 // VS2_GPU_STATS=1 at exit: blocks drawn, meshes cached, vertices drawn on the GPU, and the blocks and vertices the
 // model drawer handed to this path (each frame, drawn or not).
 struct GpuModelStats {
-    uint64_t draws = 0, meshes = 0, rebuilt = 0, vertices = 0, blocksTaken = 0, verticesTaken = 0;
+    uint64_t runs = 0, uniformCopies = 0, draws = 0, meshes = 0, rebuilt = 0, vertices = 0, blocksTaken = 0, verticesTaken = 0;
 };
 GpuModelStats& gpu_model_stats();
 
