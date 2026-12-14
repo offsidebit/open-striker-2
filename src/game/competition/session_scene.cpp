@@ -223,14 +223,16 @@ int32_t session_slots_reset(ContextPointer context) {
 }
 
 // State 7, sub-state 2 (scene_bracket_select_slot_jump @0C0989BE): once the slot record's first byte is 1 it is
-// cleared and the scene moves on; until then match_select_slot(4) (a tail call).
-int32_t session_slots_wait(ContextPointer context) {
+// cleared and the scene moves on; until then match_select_slot(4) (a tail call). Only the handler table 0C134680
+// reaches it, and its dispatcher ignores r0, so nothing is returned.
+void session_slots_wait(ContextPointer context) {
     const uint32_t slots = load<uint32_t>(kSlotRecordPointer);
     if (load<int8_t>(slots) == 1) {
         store<uint8_t>(slots, 0);
-        return advance_substate(context, 1);
+        advance_substate(context, 1);
+        return;
     }
-    return tail_call_game<int32_t>(kSelectSlot, 4u);
+    tail_call_game(kSelectSlot, 4u);
 }
 
 // State 8, sub-state 1 (scene_match_intro_release_tail @0C0996EE): resets the screen's layers, loads the session

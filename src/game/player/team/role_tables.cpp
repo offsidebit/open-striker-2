@@ -35,7 +35,7 @@ constexpr uint32_t kRoleNumbers = 0x10;  // a role's player number is 16 bytes a
 // bytes +0x7D, +0x7F, +0x80 and +0x81 (with a few swaps for shapes 3/4), the numbers are cleared, and the roles are
 // filled in a fixed priority order: each takes the nearest member not yet placed, comparing the formation positions
 // of role and member (player_table_byte_as_float, kinds 0 and 1, column 3). The member's AI latches the role (+0x13)
-// and its number (low byte of AI +0x04) goes to every role whose byte is that member's index.
+// and its number (low byte of AI +0x04) goes to every role whose byte is that role's code.
 //
 // The original keeps its working arrays in one stack frame and a long priority list runs into the next array; the
 // arrays are therefore kept in the game's stack at the original offsets.
@@ -240,10 +240,11 @@ void team_build_role_tables(uint32_t team, ContextPointer context) {
         }
         store<uint8_t>(frame[kPlaced] + static_cast<uint32_t>(int32_t{chosen}), 1);
         const uint32_t ai = member_ai(static_cast<uint32_t>(int32_t{chosen}));
-        store<uint8_t>(ai + kAiLatchedRole, load<uint8_t>(priority + static_cast<uint32_t>(int32_t{k})));
+        const int8_t code = load<int8_t>(priority + static_cast<uint32_t>(int32_t{k}));
+        store<int8_t>(ai + kAiLatchedRole, code);
         for (const RoleGroup& group : kRoleGroups) {
             for (uint32_t j = 0; j < group.count; ++j) {
-                if (load<int8_t>(team + group.codes + j) != chosen) continue;
+                if (load<int8_t>(team + group.codes + j) != code) continue;
                 store<uint8_t>(team + group.codes + kRoleNumbers + j,
                                static_cast<uint8_t>(load<uint32_t>(ai + kAiNumber)));
             }
