@@ -103,15 +103,15 @@ void pvr_start_render() {
         // Sorting appends the reordered translucent triangles; the context's frame is put back afterwards, since
         // the game may render the same context again.
         const size_t vertices = frame->vertices.size();
-        std::vector<render::Draw> draws;
+        static std::vector<render::Draw> draws;   // the unsorted draws while sorted ones are drawn (storage reused)
         if (frame->setup.sortTranslucent) {
-            draws = frame->draws;
+            draws.assign(frame->draws.begin(), frame->draws.end());
             render::sort_translucent(*frame);
         }
         if (render::g_drawEnabled) render::draw_frame(*frame);
         if (frame->setup.sortTranslucent) {
             frame->vertices.resize(vertices);
-            frame->draws = std::move(draws);
+            frame->draws.swap(draws);
         }
     }
     g_renderUs +=

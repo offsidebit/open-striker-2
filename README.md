@@ -13,6 +13,11 @@ Controls: arrows = D-pad, Z/X = A/B, A/S = X/Y, Enter = Start, Q/W = triggers,
 F11 = fullscreen, Tab = unthrottled, Esc = quit (gamepads work through SDL).
 Options: `--widescreen`, `--msaa N`, `--no-vsync`, `--original` (see `build/vs2 --help`).
 
+`build/vs2-launcher` (needs FreeType and fontconfig to build) is a window for all of that: pick the disc, the
+image options and the controls, then press Play. Each Dreamcast control can be bound to a key, a mouse button and
+a controller button or axis. The settings live in `~/.local/share/vs2-native/config.ini`; the game reads the
+controls from that file whether or not it was started from the launcher.
+
 ## Source layout
 
 ```

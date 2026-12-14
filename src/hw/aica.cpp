@@ -630,8 +630,14 @@ public:
     }
     // Lets the thread start on what has been submitted.
     void wake() {
+        std::atomic_thread_fence(std::memory_order_seq_cst);   // pairs with the fence in run(): no lost wake-up
+        if (!sleeping_.load(std::memory_order_relaxed)) return;   // it is working: it sees the new jobs itself
         std::lock_guard<std::mutex> lock(mutex_);
         work_.notify_one();
+    }
+    // Wakes it only once a batch has queued up: one wake-up per batch instead of one per hardware step.
+    void wake_if_backlog(uint64_t jobs) {
+        if (produced_.load(std::memory_order_relaxed) - consumed_.load(std::memory_order_acquire) >= jobs) wake();
     }
     bool idle() const { return consumed_.load(std::memory_order_acquire) == produced_.load(std::memory_order_acquire); }
     void drain() {
@@ -660,7 +666,10 @@ private:
         for (;;) {
             {
                 std::unique_lock<std::mutex> lock(mutex_);
+                sleeping_.store(true, std::memory_order_relaxed);
+                std::atomic_thread_fence(std::memory_order_seq_cst);
                 work_.wait(lock, [this] { return stop_ || !idle(); });
+                sleeping_.store(false, std::memory_order_relaxed);
                 if (stop_ && idle()) return;
             }
             uint64_t done = consumed_.load(std::memory_order_relaxed);
@@ -678,6 +687,7 @@ private:
     std::condition_variable work_, done_;
     bool stop_ = false;
     std::atomic<uint64_t> produced_{0}, consumed_{0};
+    std::atomic<bool> sleeping_{false};
     DspJob jobs_[kJobs];
 };
 
@@ -999,7 +1009,7 @@ void aica_advance() {
         else
             mix_sample(job);
     }
-    if (g_dspThreaded) g_dspThread.wake();
+    if (g_dspThreaded) g_dspThread.wake_if_backlog(64);
     g_samplesDone = target;
     static uint64_t lastLog = 0;
     if (g_logLevel >= 1 && g_samplesDone - lastLog >= 44100 * 5) {

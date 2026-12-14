@@ -162,6 +162,25 @@ unsigned g_nextOpenRun = 0;
 OpenRun* g_lastOpen = nullptr;   // the one used last: nearly every parameter continues it
 uint32_t g_runCounter = 0;
 uint64_t g_listInits = 0;
+// Storage of applied runs, kept for the next ones: the game rebuilds its lists every frame, and a run that starts
+// with the capacity a run had before does not regrow (and copy) its vectors parameter by parameter.
+std::vector<NativeRun> g_spareRuns;
+
+// Takes the run out of the table, keeping its vectors' storage.
+std::unordered_map<uint32_t, NativeRun>::iterator erase_run(std::unordered_map<uint32_t, NativeRun>::iterator it) {
+    NativeRun& run = it->second;
+    if (g_spareRuns.size() < 256) {
+        run.kinds.clear();
+        run.headers.clear();
+        run.vertices.clear();
+        run.triangles.clear();
+        run.sprites.clear();
+        run.vertices64.clear();
+        run.blocks = 0;
+        g_spareRuns.push_back(std::move(run));
+    }
+    return g_runs.erase(it);
+}
 
 // The run a parameter at `address` continues, or a new one; `open` is the entry that tracks where it can grow.
 NativeRun& run_for(uint32_t address, OpenRun*& open) {
@@ -177,6 +196,10 @@ NativeRun& run_for(uint32_t address, OpenRun*& open) {
     // A new run: its marker takes the first block.
     const uint32_t id = ++g_runCounter;
     NativeRun& run = g_runs[id];
+    if (!g_spareRuns.empty()) {
+        run = std::move(g_spareRuns.back());   // empty vectors with storage; blocks 0
+        g_spareRuns.pop_back();
+    }
     run.generation = g_listInits;
     uint32_t marker[8] = {kMarkerMagic, id};
     std::memcpy(g_ram + (address & 0xFFFFFF), marker, sizeof marker);
@@ -374,7 +397,7 @@ uint32_t ta_dma_block(uint32_t address, const uint8_t* block) {
         }
         const uint32_t blocks = run.blocks;
         forget_run(&run);
-        g_runs.erase(it);
+        erase_run(it);
         ++g_nativeStats.runs;
         return blocks;
     }
@@ -387,7 +410,7 @@ void ta_list_init(uint32_t ispBase, uint32_t) {
         for (auto it = g_runs.begin(); it != g_runs.end();) {
             if (it->second.generation + 16 < g_listInits) {
                 forget_run(&it->second);
-                it = g_runs.erase(it);
+                it = erase_run(it);
             } else {
                 ++it;
             }

@@ -10,8 +10,11 @@ void sort_translucent(Frame& frame) {
         uint32_t first;  // index of its first vertex
         uint32_t draw;   // the draw it came from
     };
-    std::vector<Triangle> triangles;
-    std::vector<Draw> kept;
+    // Scratch kept between frames (drawing is single-threaded): sorting allocates nothing once warm.
+    static std::vector<Triangle> triangles;
+    static std::vector<Draw> kept, original;
+    triangles.clear();
+    kept.clear();
     for (uint32_t d = 0; d < frame.draws.size(); ++d) {
         const Draw& draw = frame.draws[d];
         if (draw.pass != Pass::Translucent) {
@@ -28,8 +31,9 @@ void sort_translucent(Frame& frame) {
                      [](const Triangle& a, const Triangle& b) { return a.depth < b.depth; });
 
     // The sorted triangles are appended as new vertices; consecutive ones with the same material share a draw.
-    const std::vector<Draw> original = frame.draws;
-    frame.draws = kept;
+    original.swap(frame.draws);
+    frame.draws.assign(kept.begin(), kept.end());
+    frame.vertices.reserve(frame.vertices.size() + triangles.size() * 3);
     for (const Triangle& t : triangles) {
         const Material& material = original[t.draw].material;
         if (frame.draws.empty() || frame.draws.back().pass != Pass::Translucent ||

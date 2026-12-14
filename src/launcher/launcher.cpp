@@ -1,0 +1,772 @@
+// The launcher: a small window to pick the disc image, the game's options and the controls (keyboard, mouse,
+// game controller), then it starts the game with them. Everything is kept in <data>/config.ini; the game reads
+// the controls from that file itself (src/platform/bindings.cpp) and takes the options on its command line.
+//
+// The window redraws only when something happens, so it costs nothing while it waits.
+#include <SDL2/SDL.h>
+#include <fontconfig/fontconfig.h>
+#include <ft2build.h>
+#include FT_FREETYPE_H
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "bindings.h"
+
+using namespace vs2;
+
+namespace {
+
+constexpr int kWidth = 960, kHeight = 720;
+
+struct Colour {
+    Uint8 r, g, b;
+};
+constexpr Colour kBackground{16, 20, 28}, kPanel{28, 34, 46}, kRowColour{34, 42, 58}, kSelected{46, 84, 150};
+constexpr Colour kText{232, 236, 244}, kDim{150, 160, 178}, kAccent{255, 200, 60}, kGo{44, 150, 84}, kError{240, 104, 104};
+
+SDL_Window* g_window = nullptr;
+SDL_Renderer* g_renderer = nullptr;
+FT_Library g_freetype = nullptr;
+
+// ---------------------------------------------------------------------------
+// Text: FreeType glyphs kept as textures.
+std::vector<uint32_t> code_points(const std::string& utf8) {
+    std::vector<uint32_t> out;
+    for (size_t i = 0; i < utf8.size();) {
+        const unsigned char c = (unsigned char)utf8[i];
+        int extra = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
+        uint32_t cp = extra == 3 ? c & 0x07 : extra == 2 ? c & 0x0F : extra == 1 ? c & 0x1F : c;
+        ++i;
+        for (; extra > 0 && i < utf8.size(); --extra, ++i) cp = (cp << 6) | ((unsigned char)utf8[i] & 0x3F);
+        out.push_back(cp);
+    }
+    return out;
+}
+
+class Font {
+public:
+    bool open(const std::string& path, int pixels) {
+        if (FT_New_Face(g_freetype, path.c_str(), 0, &face_) != 0) return false;
+        FT_Set_Pixel_Sizes(face_, 0, pixels);
+        ascent_ = (int)(face_->size->metrics.ascender >> 6);
+        height_ = (int)(face_->size->metrics.height >> 6);
+        return true;
+    }
+    int line_height() const { return height_; }
+    int width(const std::string& utf8) {
+        int w = 0;
+        for (uint32_t cp : code_points(utf8)) w += glyph(cp).advance;
+        return w;
+    }
+    // Draws with its top at y; returns the x after the text.
+    int draw(int x, int y, const std::string& utf8, Colour colour) {
+        for (uint32_t cp : code_points(utf8)) {
+            const Glyph& g = glyph(cp);
+            if (g.texture) {
+                SDL_SetTextureColorMod(g.texture, colour.r, colour.g, colour.b);
+                const SDL_Rect dst{x + g.left, y + ascent_ - g.top, g.w, g.h};
+                SDL_RenderCopy(g_renderer, g.texture, nullptr, &dst);
+            }
+            x += g.advance;
+        }
+        return x;
+    }
+
+private:
+    struct Glyph {
+        SDL_Texture* texture = nullptr;
+        int w = 0, h = 0, left = 0, top = 0, advance = 0;
+    };
+    const Glyph& glyph(uint32_t cp) {
+        const auto found = glyphs_.find(cp);
+        if (found != glyphs_.end()) return found->second;
+        Glyph g;
+        if (face_ && FT_Load_Char(face_, cp, FT_LOAD_RENDER) == 0) {
+            const FT_GlyphSlot slot = face_->glyph;
+            g.w = (int)slot->bitmap.width;
+            g.h = (int)slot->bitmap.rows;
+            g.left = slot->bitmap_left;
+            g.top = slot->bitmap_top;
+            g.advance = (int)(slot->advance.x >> 6);
+            if (g.w > 0 && g.h > 0) {
+                std::vector<Uint32> pixels((size_t)g.w * g.h);
+                for (int row = 0; row < g.h; ++row)
+                    for (int col = 0; col < g.w; ++col)
+                        pixels[(size_t)row * g.w + col] =
+                            0x00FFFFFFu | ((Uint32)slot->bitmap.buffer[row * slot->bitmap.pitch + col] << 24);
+                g.texture = SDL_CreateTexture(g_renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, g.w, g.h);
+                if (g.texture) {
+                    SDL_UpdateTexture(g.texture, nullptr, pixels.data(), g.w * 4);
+                    SDL_SetTextureBlendMode(g.texture, SDL_BLENDMODE_BLEND);
+                }
+            }
+        }
+        return glyphs_[cp] = g;
+    }
+    FT_Face face_ = nullptr;
+    std::map<uint32_t, Glyph> glyphs_;
+    int ascent_ = 0, height_ = 0;
+};
+
+std::string find_font(const char* pattern) {
+    std::string path;
+    FcPattern* wanted = FcNameParse((const FcChar8*)pattern);
+    if (!wanted) return path;
+    FcConfigSubstitute(nullptr, wanted, FcMatchPattern);
+    FcDefaultSubstitute(wanted);
+    FcResult result;
+    if (FcPattern* match = FcFontMatch(nullptr, wanted, &result)) {
+        FcChar8* file = nullptr;
+        if (FcPatternGetString(match, FC_FILE, 0, &file) == FcResultMatch) path = (const char*)file;
+        FcPatternDestroy(match);
+    }
+    FcPatternDestroy(wanted);
+    return path;
+}
+
+Font g_body, g_small, g_title;
+
+void fill(const SDL_Rect& r, Colour c) {
+    SDL_SetRenderDrawColor(g_renderer, c.r, c.g, c.b, 255);
+    SDL_RenderFillRect(g_renderer, &r);
+}
+void text_in(Font& font, const SDL_Rect& r, const std::string& s, Colour c, bool centred = false) {
+    const int x = centred ? r.x + (r.w - font.width(s)) / 2 : r.x + 10;
+    font.draw(x, r.y + (r.h - font.line_height()) / 2, s, c);
+}
+// A small arrow head pointing left (direction -1) or right (+1), centred in r.
+void arrow(const SDL_Rect& r, int direction, Colour c) {
+    const float cx = r.x + r.w / 2.0f, cy = r.y + r.h / 2.0f, s = 6.0f;
+    const SDL_Color colour{c.r, c.g, c.b, 255};
+    const SDL_Vertex v[3] = {{{cx + direction * s, cy}, colour, {0, 0}},
+                             {{cx - direction * s, cy - s}, colour, {0, 0}},
+                             {{cx - direction * s, cy + s}, colour, {0, 0}}};
+    SDL_RenderGeometry(g_renderer, nullptr, v, 3, nullptr, 0);
+}
+
+// ---------------------------------------------------------------------------
+// The options.
+struct Choice {
+    const char* value;
+    const char* text;
+};
+struct Option {
+    const char* key;
+    const char* label;
+    const char* hint;
+    std::vector<Choice> choices;
+    const char* fallback;
+};
+
+const std::vector<Choice> kOnOff = {{"0", "Off"}, {"1", "On"}};
+
+const std::vector<Option>& options() {
+    static const std::vector<Option> list = {
+        {"preset", "Preset", "Sets all the picture options below at once.",
+         {{"custom", "Custom"}, {"original", "Original (Dreamcast)"}, {"default", "Default"}, {"high", "High quality"}}, "default"},
+        {"widescreen", "Widescreen 16:9", "Wider field of view. Menus stay 4:3 in the center.", kOnOff, "1"},
+        {"hud_edges", "HUD at screen edges", "In widescreen, moves the scoreboard and tactics bars to the corners of the screen.", kOnOff, "0"},
+        {"fullscreen", "Fullscreen", "Starts in fullscreen. Press F11 to toggle while playing.", kOnOff, "0"},
+        {"scale", "Internal resolution", "Rendering resolution, as a multiple of 640x480.",
+         {{"1", "1x (480 lines)"}, {"2", "2x (960 lines)"}, {"3", "3x (1440 lines)"}, {"4", "4x (1920 lines)"}}, "2"},
+        {"native_res", "Match window resolution", "Always renders at the window's resolution (sharper, uses more GPU).", kOnOff, "0"},
+        {"msaa", "Anti-aliasing (MSAA)", "Smooths polygon edges. 4x roughly doubles GPU use.",
+         {{"1", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}}, "4"},
+        {"ssaa", "Supersampling", "Renders at a higher resolution and scales down. Cleaner picture, about 4x the GPU use.",
+         {{"1", "Off"}, {"2", "2x"}, {"3", "3x"}}, "1"},
+        {"aniso", "Anisotropic filtering", "Keeps textures sharp at an angle (pitch, advertising boards).", kOnOff, "1"},
+        {"tex_upscale", "Texture upscaling", "Enlarges each texture once, when it loads. 2x uses about 65 MB of video memory.",
+         {{"1", "Off"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}}, "1"},
+        {"alpha_coverage", "Smooth cutout edges", "Smooths the edges of the nets and the crowd (requires MSAA).", kOnOff, "0"},
+        {"alpha_mips", "Alpha mipmaps", "Prevents dark halos around distant cutout textures.", kOnOff, "0"},
+        {"vsync", "Vertical sync", "Syncs to the display (60 Hz). When off, a timer sets the pace.", kOnOff, "1"},
+        {"lang", "Game language", "Language of the in-game text.",
+         {{"0", "Japanese"}, {"1", "English"}, {"2", "German"}, {"3", "French"}, {"4", "Spanish"}, {"5", "Italian"}}, "1"},
+    };
+    return list;
+}
+
+bindings::Settings g_settings;
+bindings::Map g_map;
+
+std::string option_value(const Option& option) {
+    const auto it = g_settings.find(std::string("opt.") + option.key);
+    if (it != g_settings.end())
+        for (const Choice& choice : option.choices)
+            if (it->second == choice.value) return it->second;
+    return option.fallback;
+}
+std::string option_value(const char* key) {
+    for (const Option& option : options())
+        if (std::string(key) == option.key) return option_value(option);
+    return "";
+}
+int choice_index(const Option& option) {
+    const std::string value = option_value(option);
+    for (size_t i = 0; i < option.choices.size(); ++i)
+        if (value == option.choices[i].value) return (int)i;
+    return 0;
+}
+void set_option(const char* key, const char* value) { g_settings[std::string("opt.") + key] = value; }
+
+void apply_preset(const std::string& preset) {
+    struct Values {
+        const char *scale, *msaa, *ssaa, *aniso, *upscale, *coverage, *mips;
+    };
+    Values v{};
+    if (preset == "original")
+        v = {"1", "1", "1", "0", "1", "0", "0"};
+    else if (preset == "default")
+        v = {"2", "4", "1", "1", "1", "0", "0"};
+    else if (preset == "high")
+        v = {"2", "4", "2", "1", "2", "1", "1"};
+    else
+        return;
+    set_option("scale", v.scale);
+    set_option("msaa", v.msaa);
+    set_option("ssaa", v.ssaa);
+    set_option("aniso", v.aniso);
+    set_option("tex_upscale", v.upscale);
+    set_option("alpha_coverage", v.coverage);
+    set_option("alpha_mips", v.mips);
+    set_option("native_res", "0");
+    if (preset == "original") {
+        set_option("widescreen", "0");
+        set_option("hud_edges", "0");
+    }
+}
+
+void step_option(int index, int step) {
+    const Option& option = options()[index];
+    const int count = (int)option.choices.size();
+    const int next = ((choice_index(option) + step) % count + count) % count;
+    set_option(option.key, option.choices[next].value);
+    const std::string key = option.key;
+    if (key == "preset")
+        apply_preset(option.choices[next].value);
+    else if (key != "fullscreen" && key != "vsync" && key != "lang" && key != "widescreen" && key != "hud_edges")
+        set_option("preset", "custom");
+    bindings::save_settings(g_settings);
+}
+
+std::string game_path() {
+    const auto it = g_settings.find("game");
+    if (it != g_settings.end() && !it->second.empty()) return it->second;
+    char* base = SDL_GetBasePath();
+    const std::string path = std::string(base ? base : "./") + "vs2";
+    SDL_free(base);
+    return path;
+}
+
+std::vector<std::string> command_line() {
+    std::vector<std::string> args = {game_path()};
+    auto on = [](const char* key) { return option_value(key) == "1"; };
+    args.insert(args.end(), {"--scale", option_value("scale"), "--msaa", option_value("msaa")});
+    if (on("fullscreen")) args.push_back("--fullscreen");
+    if (!on("vsync")) args.push_back("--no-vsync");
+    if (on("widescreen")) {
+        args.push_back("--widescreen");
+        if (on("hud_edges")) args.push_back("--hud-edges");
+    }
+    if (!on("aniso")) args.push_back("--no-aniso");
+    if (option_value("ssaa") != "1") args.insert(args.end(), {"--ssaa", option_value("ssaa")});
+    if (on("alpha_coverage")) args.push_back("--alpha-coverage");
+    if (on("alpha_mips")) args.push_back("--alpha-mips");
+    if (option_value("tex_upscale") != "1") args.insert(args.end(), {"--tex-upscale", option_value("tex_upscale")});
+    if (on("native_res")) args.push_back("--native-res");
+    args.insert(args.end(), {"--lang", option_value("lang")});
+    args.push_back(g_settings["disc"]);
+    return args;
+}
+
+// ---------------------------------------------------------------------------
+// The controls.
+const char* const kControlLabels[bindings::kControlCount] = {"Up",    "Down",   "Left", "Right",   "A button",
+                                                              "B button", "X button", "Y button",  "Start",     "C button",
+                                                              "Z button", "L trigger", "R trigger"};
+const char* const kDeviceLabels[bindings::kDeviceCount] = {"Teclado", "Mouse", "Controle (joystick)"};
+
+std::string describe(const bindings::Source& source) {
+    switch (source.kind) {
+        case bindings::Source::kKey: return SDL_GetKeyName((SDL_Keycode)source.code);
+        case bindings::Source::kMouseButton:
+            switch (source.code) {
+                case SDL_BUTTON_LEFT: return "Left mouse button";
+                case SDL_BUTTON_MIDDLE: return "Middle mouse button";
+                case SDL_BUTTON_RIGHT: return "Right mouse button";
+            }
+            return "Mouse button " + std::to_string(source.code);
+        case bindings::Source::kPadButton:
+            switch (source.code) {
+                case SDL_CONTROLLER_BUTTON_A: return "A";
+                case SDL_CONTROLLER_BUTTON_B: return "B";
+                case SDL_CONTROLLER_BUTTON_X: return "X";
+                case SDL_CONTROLLER_BUTTON_Y: return "Y";
+                case SDL_CONTROLLER_BUTTON_BACK: return "Back / Select";
+                case SDL_CONTROLLER_BUTTON_GUIDE: return "Guide";
+                case SDL_CONTROLLER_BUTTON_START: return "Start";
+                case SDL_CONTROLLER_BUTTON_LEFTSTICK: return "Left stick click";
+                case SDL_CONTROLLER_BUTTON_RIGHTSTICK: return "Right stick click";
+                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return "LB / L1";
+                case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return "RB / R1";
+                case SDL_CONTROLLER_BUTTON_DPAD_UP: return "D-pad up";
+                case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return "D-pad down";
+                case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return "D-pad left";
+                case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return "D-pad right";
+            }
+            return "Button " + std::to_string(source.code);
+        case bindings::Source::kPadAxis: {
+            const bool negative = source.direction < 0;
+            switch (source.code) {
+                case SDL_CONTROLLER_AXIS_LEFTX: return negative ? "Left stick left" : "Left stick right";
+                case SDL_CONTROLLER_AXIS_LEFTY: return negative ? "Left stick up" : "Left stick down";
+                case SDL_CONTROLLER_AXIS_RIGHTX: return negative ? "Right stick left" : "Right stick right";
+                case SDL_CONTROLLER_AXIS_RIGHTY: return negative ? "Right stick up" : "Right stick down";
+                case SDL_CONTROLLER_AXIS_TRIGGERLEFT: return "Left trigger (LT / L2)";
+                case SDL_CONTROLLER_AXIS_TRIGGERRIGHT: return "Right trigger (RT / R2)";
+            }
+            return "Axis " + std::to_string(source.code);
+        }
+        case bindings::Source::kNone: break;
+    }
+    return "—";
+}
+
+void bind(int control, int device, const bindings::Source& source) {
+    if (source.kind != bindings::Source::kNone)   // one control per input on a device
+        for (int other = 0; other < bindings::kControlCount; ++other)
+            if (other != control && g_map.source[other][device] == source) g_map.source[other][device] = {};
+    g_map.source[control][device] = source;
+    bindings::to_settings(g_map, g_settings);
+    bindings::save_settings(g_settings);
+}
+
+// ---------------------------------------------------------------------------
+// The window's state.
+enum Tab { kOptionsTab, kControlsTab };
+enum Action { kNoAction, kSelectTab, kChooseDisc, kOptionRow, kOptionPrevious, kOptionNext, kPlay, kQuit, kCell, kDefaults };
+struct Region {
+    SDL_Rect rect;
+    Action action;
+    int argument;
+};
+
+int g_tab = kOptionsTab;
+int g_row = 0;                    // options tab: 0 the disc, 1.. the options
+int g_cellControl = 0, g_cellDevice = 0;
+bool g_capturing = false;         // waiting for the input to bind to the selected cell
+bool g_editingDisc = false;       // typing the disc path
+std::string g_message;            // the line above the buttons
+bool g_messageIsError = false;
+std::vector<Region> g_regions;
+std::vector<SDL_GameController*> g_pads;
+bool g_running = true;
+
+void say(const std::string& message, bool error = false) {
+    g_message = message;
+    g_messageIsError = error;
+}
+
+void region(const SDL_Rect& rect, Action action, int argument = 0) { g_regions.push_back({rect, action, argument}); }
+
+void draw_button(const SDL_Rect& r, const std::string& label, Colour colour, Action action, int argument = 0) {
+    fill(r, colour);
+    text_in(g_body, r, label, kText, true);
+    region(r, action, argument);
+}
+
+void draw_options() {
+    const int left = 40, width = kWidth - 80, rowHeight = 32, valueX = 470;
+    // the disc
+    SDL_Rect row{left, 122, width, rowHeight};
+    fill(row, g_row == 0 ? kSelected : kRowColour);
+    text_in(g_body, row, "Game disc (.cdi)", kText);
+    const std::string disc = g_settings["disc"];
+    SDL_Rect value{valueX, row.y, width - (valueX - left), rowHeight};
+    if (g_editingDisc) {
+        fill({value.x, value.y + 3, value.w - 6, value.h - 6}, kBackground);
+        text_in(g_small, value, disc + "|", kAccent);
+    } else {
+        std::string shown = disc.empty() ? "click to browse, or drop the file here" : disc;
+        while (g_small.width(shown) > value.w - 20 && shown.size() > 8) shown = "…" + shown.substr(shown.size() * 3 / 4 > 4 ? 5 : 1);
+        text_in(g_small, value, shown, disc.empty() ? kAccent : kDim);
+    }
+    region(row, kChooseDisc);
+    // the options
+    const std::vector<Option>& list = options();
+    for (size_t i = 0; i < list.size(); ++i) {
+        row = {left, 164 + (int)i * rowHeight, width, rowHeight - 2};
+        const bool selected = g_row == (int)i + 1;
+        fill(row, selected ? kSelected : kRowColour);
+        text_in(g_body, row, list[i].label, kText);
+        const SDL_Rect previous{valueX, row.y, 30, row.h}, next{left + width - 34, row.y, 30, row.h};
+        const SDL_Rect middle{previous.x + previous.w, row.y, next.x - previous.x - previous.w, row.h};
+        arrow(previous, -1, selected ? kAccent : kDim);
+        arrow(next, 1, selected ? kAccent : kDim);
+        text_in(g_body, middle, list[i].choices[choice_index(list[i])].text, selected ? kAccent : kText, true);
+        region(row, kOptionRow, (int)i);
+        region(previous, kOptionPrevious, (int)i);
+        region({middle.x, middle.y, middle.w + next.w, middle.h}, kOptionNext, (int)i);
+    }
+    const char* hint = g_row == 0 ? "An image of your Virtua Striker 2 disc (Dreamcast). Press Enter to browse for it."
+                                  : list[g_row - 1].hint;
+    g_small.draw(left + 10, 164 + (int)list.size() * rowHeight + 8, hint, kDim);
+}
+
+void draw_controls() {
+    const int left = 40, rowHeight = 32, labelWidth = 190, cellWidth = 226;
+    SDL_Rect header{left, 122, kWidth - 80, 26};
+    g_small.draw(left + 10, header.y + 4, "Dreamcast control", kDim);
+    for (int device = 0; device < bindings::kDeviceCount; ++device)
+        g_small.draw(left + labelWidth + device * (cellWidth + 4) + 10, header.y + 4, kDeviceLabels[device], kDim);
+    for (int control = 0; control < bindings::kControlCount; ++control) {
+        const int y = 150 + control * rowHeight;
+        fill({left, y, labelWidth - 4, rowHeight - 2}, kRowColour);
+        text_in(g_body, {left, y, labelWidth - 4, rowHeight - 2}, kControlLabels[control], kText);
+        for (int device = 0; device < bindings::kDeviceCount; ++device) {
+            const SDL_Rect cell{left + labelWidth + device * (cellWidth + 4), y, cellWidth, rowHeight - 2};
+            const bool selected = control == g_cellControl && device == g_cellDevice;
+            fill(cell, selected ? kSelected : kRowColour);
+            const bindings::Source& source = g_map.source[control][device];
+            if (selected && g_capturing)
+                text_in(g_small, cell, device == bindings::kKeyboard ? "press a key…"
+                                       : device == bindings::kMouse  ? "click a mouse button…"
+                                                                     : "press a button or move an axis…",
+                        kAccent);
+            else
+                text_in(g_small, cell, describe(source), source.kind == bindings::Source::kNone ? kDim : kText);
+            region(cell, kCell, control * bindings::kDeviceCount + device);
+        }
+    }
+    const int below = 150 + bindings::kControlCount * rowHeight + 8;
+    draw_button({left, below, 220, 30}, "Restore defaults", kPanel, kDefaults);
+    std::string pads = "Nenhum controle conectado";
+    if (!g_pads.empty()) {
+        const char* name = SDL_GameControllerName(g_pads[0]);
+        pads = std::string("Controle: ") + (name ? name : "desconhecido");
+    }
+    g_small.draw(left + 240, below + 7, pads, g_pads.empty() ? kDim : kText);
+    g_small.draw(left + 10, below + 40, "Enter ou clique: definir   ·   Delete ou clique direito: remover   ·   Esc: cancelar", kDim);
+    g_small.draw(left + 10, below + 60, "The left stick always moves the player. In the game: Esc quits, F11 toggles fullscreen.", kDim);
+}
+
+void draw() {
+    g_regions.clear();
+    SDL_SetRenderDrawColor(g_renderer, kBackground.r, kBackground.g, kBackground.b, 255);
+    SDL_RenderClear(g_renderer);
+    g_title.draw(40, 20, "Virtua Striker 2", kText);
+    g_small.draw(40 + g_title.width("Virtua Striker 2") + 16, 36, "native port", kDim);
+    const char* const tabs[2] = {"Options", "Controls"};
+    for (int tab = 0; tab < 2; ++tab) {
+        const SDL_Rect r{40 + tab * 164, 72, 160, 36};
+        fill(r, g_tab == tab ? kSelected : kPanel);
+        text_in(g_body, r, tabs[tab], g_tab == tab ? kText : kDim, true);
+        region(r, kSelectTab, tab);
+    }
+    g_small.draw(40 + 2 * 164 + 12, 82, "Press Tab to switch tabs", kDim);
+    if (g_tab == kOptionsTab)
+        draw_options();
+    else
+        draw_controls();
+    if (!g_message.empty()) g_small.draw(50, kHeight - 86, g_message, g_messageIsError ? kError : kAccent);
+    draw_button({40, kHeight - 60, 300, 44}, "Play  (F5)", kGo, kPlay);
+    draw_button({kWidth - 40 - 160, kHeight - 60, 160, 44}, "Quit", kPanel, kQuit);
+    SDL_RenderPresent(g_renderer);
+}
+
+// ---------------------------------------------------------------------------
+// Actions.
+// A desktop file chooser if the system has one; false when none could be run (the caller then lets the user type).
+bool file_dialog(std::string& path) {
+    for (const char* command : {"zenity --file-selection --title='Virtua Striker 2 disc' --file-filter='Disc image | *.cdi *.CDI' 2>/dev/null",
+                                "kdialog --getopenfilename . '*.cdi' 2>/dev/null"}) {
+        FILE* pipe = popen(command, "r");
+        if (!pipe) continue;
+        char line[4096] = "";
+        const bool got = std::fgets(line, sizeof line, pipe) != nullptr;
+        const int status = pclose(pipe);
+        if (WIFEXITED(status) && WEXITSTATUS(status) == 127) continue;   // not installed: try the next
+        if (got) {
+            path = line;
+            while (!path.empty() && (path.back() == '\n' || path.back() == '\r')) path.pop_back();
+        }
+        return true;   // a dialog ran (the user may have cancelled it)
+    }
+    return false;
+}
+
+void choose_disc() {
+    std::string path;
+    if (file_dialog(path)) {
+        if (!path.empty()) {
+            g_settings["disc"] = path;
+            bindings::save_settings(g_settings);
+            say("");
+        }
+    } else {
+        g_editingDisc = true;
+        SDL_StartTextInput();
+        say("Type or paste (Ctrl+V) the path to the .cdi file, then press Enter.");
+    }
+}
+
+void play() {
+    bindings::save_settings(g_settings);
+    const std::string disc = g_settings["disc"];
+    if (disc.empty() || access(disc.c_str(), R_OK) != 0) {
+        say(disc.empty() ? "Choose the game disc (.cdi) first." : "Could not read the disc: " + disc, true);
+        g_tab = kOptionsTab;
+        g_row = 0;
+        return;
+    }
+    const std::vector<std::string> args = command_line();
+    if (access(args[0].c_str(), X_OK) != 0) {
+        say("Could not find the game executable: " + args[0], true);
+        return;
+    }
+    for (SDL_GameController* pad : g_pads) SDL_GameControllerClose(pad);   // the game opens them itself
+    g_pads.clear();
+    SDL_HideWindow(g_window);
+    const pid_t child = fork();
+    if (child == 0) {
+        std::vector<char*> argv;
+        for (const std::string& a : args) argv.push_back(const_cast<char*>(a.c_str()));
+        argv.push_back(nullptr);
+        execv(argv[0], argv.data());
+        _exit(127);
+    }
+    int status = 0;
+    if (child > 0) waitpid(child, &status, 0);
+    SDL_ShowWindow(g_window);
+    SDL_RaiseWindow(g_window);
+    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    for (int i = 0; i < SDL_NumJoysticks(); ++i)
+        if (SDL_IsGameController(i))
+            if (SDL_GameController* pad = SDL_GameControllerOpen(i)) g_pads.push_back(pad);
+    if (child < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+        say("The game exited with an error. Run the launcher from a terminal to see the message.", true);
+    else
+        say("");
+}
+
+void act(const Region& hit, int button) {
+    switch (hit.action) {
+        case kSelectTab: g_tab = hit.argument; break;
+        case kChooseDisc:
+            g_row = 0;
+            choose_disc();
+            break;
+        case kOptionRow: g_row = hit.argument + 1; break;
+        case kOptionPrevious:
+            g_row = hit.argument + 1;
+            step_option(hit.argument, -1);
+            break;
+        case kOptionNext:
+            g_row = hit.argument + 1;
+            step_option(hit.argument, button == SDL_BUTTON_RIGHT ? -1 : 1);
+            break;
+        case kPlay: play(); break;
+        case kQuit: g_running = false; break;
+        case kCell:
+            g_cellControl = hit.argument / bindings::kDeviceCount;
+            g_cellDevice = hit.argument % bindings::kDeviceCount;
+            if (button == SDL_BUTTON_RIGHT)
+                bind(g_cellControl, g_cellDevice, {});
+            else
+                g_capturing = true;
+            break;
+        case kDefaults:
+            g_map = bindings::defaults();
+            bindings::to_settings(g_map, g_settings);
+            bindings::save_settings(g_settings);
+            say("Controls restored to the defaults.");
+            break;
+        case kNoAction: break;
+    }
+}
+
+void click(int x, int y, int button) {
+    const SDL_Point point{x, y};
+    // the last region drawn over a point wins (the arrows sit on top of their row)
+    for (auto it = g_regions.rbegin(); it != g_regions.rend(); ++it)
+        if (SDL_PointInRect(&point, &it->rect)) {
+            act(*it, button);
+            return;
+        }
+}
+
+// While a cell waits for its input: true when the event was used.
+bool capture(const SDL_Event& event) {
+    if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE) {
+        g_capturing = false;
+        return true;
+    }
+    bindings::Source source;
+    if (g_cellDevice == bindings::kKeyboard && event.type == SDL_KEYDOWN)
+        source = {bindings::Source::kKey, (int)event.key.keysym.sym, 1};
+    else if (g_cellDevice == bindings::kMouse && event.type == SDL_MOUSEBUTTONDOWN)
+        source = {bindings::Source::kMouseButton, (int)event.button.button, 1};
+    else if (g_cellDevice == bindings::kPad && event.type == SDL_CONTROLLERBUTTONDOWN)
+        source = {bindings::Source::kPadButton, (int)event.cbutton.button, 1};
+    else if (g_cellDevice == bindings::kPad && event.type == SDL_CONTROLLERAXISMOTION && std::abs((int)event.caxis.value) > 20000)
+        source = {bindings::Source::kPadAxis, (int)event.caxis.axis, event.caxis.value < 0 ? -1 : 1};
+    else
+        return event.type == SDL_KEYDOWN || event.type == SDL_MOUSEBUTTONDOWN;   // swallow the wrong device's input
+    bind(g_cellControl, g_cellDevice, source);
+    g_capturing = false;
+    return true;
+}
+
+// While the disc path is typed: true when the event was used.
+bool edit_disc(const SDL_Event& event) {
+    std::string& disc = g_settings["disc"];
+    if (event.type == SDL_TEXTINPUT) {
+        disc += event.text.text;
+        return true;
+    }
+    if (event.type != SDL_KEYDOWN) return false;
+    const SDL_Keycode key = event.key.keysym.sym;
+    if (key == SDLK_BACKSPACE) {
+        while (!disc.empty() && ((unsigned char)disc.back() & 0xC0) == 0x80) disc.pop_back();
+        if (!disc.empty()) disc.pop_back();
+    } else if (key == SDLK_v && (event.key.keysym.mod & KMOD_CTRL)) {
+        if (char* clip = SDL_GetClipboardText()) {
+            disc += clip;
+            SDL_free(clip);
+        }
+    } else if (key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_ESCAPE) {
+        g_editingDisc = false;
+        SDL_StopTextInput();
+        bindings::save_settings(g_settings);
+        say("");
+    }
+    return true;
+}
+
+void key_down(const SDL_KeyboardEvent& key) {
+    const SDL_Keycode k = key.keysym.sym;
+    if (k == SDLK_ESCAPE) {
+        g_running = false;
+    } else if (k == SDLK_F5) {
+        play();
+    } else if (k == SDLK_TAB) {
+        g_tab = g_tab == kOptionsTab ? kControlsTab : kOptionsTab;
+    } else if (g_tab == kOptionsTab) {
+        const int rows = (int)options().size() + 1;
+        if (k == SDLK_UP) g_row = (g_row + rows - 1) % rows;
+        if (k == SDLK_DOWN) g_row = (g_row + 1) % rows;
+        if (g_row > 0 && (k == SDLK_LEFT || k == SDLK_RIGHT)) step_option(g_row - 1, k == SDLK_LEFT ? -1 : 1);
+        if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) {
+            if (g_row == 0)
+                choose_disc();
+            else
+                step_option(g_row - 1, 1);
+        }
+    } else {
+        if (k == SDLK_UP) g_cellControl = (g_cellControl + bindings::kControlCount - 1) % bindings::kControlCount;
+        if (k == SDLK_DOWN) g_cellControl = (g_cellControl + 1) % bindings::kControlCount;
+        if (k == SDLK_LEFT) g_cellDevice = (g_cellDevice + bindings::kDeviceCount - 1) % bindings::kDeviceCount;
+        if (k == SDLK_RIGHT) g_cellDevice = (g_cellDevice + 1) % bindings::kDeviceCount;
+        if (k == SDLK_RETURN || k == SDLK_KP_ENTER) g_capturing = true;
+        if (k == SDLK_DELETE || k == SDLK_BACKSPACE) bind(g_cellControl, g_cellDevice, {});
+    }
+}
+
+void handle(const SDL_Event& event) {
+    if (event.type == SDL_QUIT) {
+        g_running = false;
+    } else if (event.type == SDL_CONTROLLERDEVICEADDED) {
+        if (SDL_GameController* pad = SDL_GameControllerOpen(event.cdevice.which)) g_pads.push_back(pad);
+    } else if (event.type == SDL_CONTROLLERDEVICEREMOVED) {
+        for (auto it = g_pads.begin(); it != g_pads.end(); ++it)
+            if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(*it)) == event.cdevice.which) {
+                SDL_GameControllerClose(*it);
+                g_pads.erase(it);
+                break;
+            }
+    } else if (event.type == SDL_DROPFILE) {
+        g_settings["disc"] = event.drop.file;
+        SDL_free(event.drop.file);
+        bindings::save_settings(g_settings);
+        say("");
+    } else if (g_capturing && capture(event)) {
+    } else if (g_editingDisc && edit_disc(event)) {
+    } else if (event.type == SDL_KEYDOWN) {
+        key_down(event.key);
+    } else if (event.type == SDL_MOUSEBUTTONDOWN) {
+        click(event.button.x, event.button.y, event.button.button);
+    } else if (event.type == SDL_MOUSEWHEEL && g_tab == kOptionsTab && g_row > 0 && event.wheel.y != 0) {
+        step_option(g_row - 1, event.wheel.y > 0 ? -1 : 1);
+    }
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    g_settings = bindings::load_settings();
+    g_map = bindings::from_settings(g_settings);
+    bool printCommand = false;   // --print-command: show the game's command line for the saved options and leave
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "--print-command")
+            printCommand = true;
+        else
+            g_settings["disc"] = argv[i];   // vs2-launcher <disc.cdi>
+    }
+    if (printCommand) {
+        for (const std::string& argument : command_line()) std::printf("'%s' ", argument.c_str());
+        std::printf("\n");
+        return 0;
+    }
+    // VS2_LAUNCHER_SHOT=<file.bmp> draws one frame into the file and leaves (VS2_LAUNCHER_TAB=1: the controls tab).
+    const char* shot = getenv("VS2_LAUNCHER_SHOT");
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
+        std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
+        return 1;
+    }
+    g_window = SDL_CreateWindow("Virtua Striker 2 - Launcher", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, kWidth, kHeight,
+                                SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    g_renderer = g_window ? SDL_CreateRenderer(g_window, -1, shot ? SDL_RENDERER_SOFTWARE : SDL_RENDERER_PRESENTVSYNC) : nullptr;
+    if (!g_renderer && g_window) g_renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_SOFTWARE);
+    if (!g_renderer) {
+        std::fprintf(stderr, "window: %s\n", SDL_GetError());
+        return 1;
+    }
+    SDL_RenderSetLogicalSize(g_renderer, kWidth, kHeight);   // mouse positions arrive in these units too
+    SDL_EventState(SDL_DROPFILE, SDL_ENABLE);
+    SDL_StopTextInput();
+    FcInit();
+    std::string regular = find_font("DejaVu Sans"), bold = find_font("DejaVu Sans:bold");
+    if (regular.empty()) regular = find_font("sans");
+    if (bold.empty()) bold = regular;
+    if (FT_Init_FreeType(&g_freetype) != 0 || !g_body.open(regular, 17) || !g_small.open(regular, 14) || !g_title.open(bold, 30)) {
+        std::fprintf(stderr, "launcher: no usable font (%s)\n", regular.c_str());
+        return 1;
+    }
+    if (shot) {
+        if (const char* tab = getenv("VS2_LAUNCHER_TAB")) g_tab = atoi(tab) ? kControlsTab : kOptionsTab;
+        draw();
+        SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(0, kWidth, kHeight, 32, SDL_PIXELFORMAT_ARGB8888);
+        SDL_RenderReadPixels(g_renderer, nullptr, SDL_PIXELFORMAT_ARGB8888, surface->pixels, surface->pitch);
+        const int failed = SDL_SaveBMP(surface, shot);
+        SDL_Quit();
+        return failed ? 1 : 0;
+    }
+    draw();
+    while (g_running) {
+        SDL_Event event;
+        if (!SDL_WaitEventTimeout(&event, 500)) continue;
+        do handle(event);
+        while (g_running && SDL_PollEvent(&event));
+        draw();
+    }
+    bindings::save_settings(g_settings);
+    SDL_Quit();
+    return 0;
+}

@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "bindings.h"
 #include "dc.h"
 #include "frontend.h"
 
@@ -51,7 +52,13 @@ void input_journal_keep(const std::string& tag) {
 
 namespace {
 SDL_GameController* g_pad = nullptr;
-uint32_t g_keyButtons = 0, g_padBtnBits = 0;
+uint32_t g_heldKeys = 0, g_heldMouse = 0;   // one bit per bindings::Control
+
+// The bindings of this session: the defaults, changed by what <data>/config.ini names (the launcher writes it).
+const bindings::Map& binding_map() {
+    static const bindings::Map map = bindings::from_settings(bindings::load_settings());
+    return map;
+}
 }  // namespace
 
 enum {
@@ -68,53 +75,40 @@ enum {
     B_X = 10,
     B_D = 11
 };
-static int key_bit(SDL_Keycode k) {
-    switch (k) {
-        case SDLK_UP: return B_UP;
-        case SDLK_DOWN: return B_DOWN;
-        case SDLK_LEFT: return B_LEFT;
-        case SDLK_RIGHT: return B_RIGHT;
-        case SDLK_z: return B_A;
-        case SDLK_x: return B_B;
-        case SDLK_a: return B_X;
-        case SDLK_s: return B_Y;
-        case SDLK_RETURN: return B_START;
-        case SDLK_c: return B_C;
-        case SDLK_d: return B_Z;
-    }
-    return -1;
-}
+// The Dreamcast button bit of each bindings::Control (the two triggers are analogue, not bits).
+static constexpr int kControlBit[bindings::kControlCount] = {B_UP, B_DOWN, B_LEFT, B_RIGHT, B_A, B_B, B_X,
+                                                             B_Y,  B_START, B_C,   B_Z,     -1,  -1};
 void input_update() {
     // Deterministic runs (VS2_FAST: benchmarks, the oracle, the rewrite checker)
     // take only scripted input: a controller left connected to the machine must
     // not leak into them.
     static const bool hostInput = getenv("VS2_FAST") == nullptr;
-    uint32_t pressed = hostInput ? (g_keyButtons | g_padBtnBits) : 0;
-    uint8_t lt = 0, rt = 0;
-    const Uint8* ks = SDL_GetKeyboardState(nullptr);
-    if (hostInput && ks[SDL_SCANCODE_Q]) lt = 255;
-    if (hostInput && ks[SDL_SCANCODE_W]) rt = 255;
+    uint32_t held = hostInput ? (g_heldKeys | g_heldMouse) : 0;   // bindings::Control bits
+    int analogue[2] = {0, 0};                                     // left and right trigger from a controller axis
     int ax = 0x80, ay = 0x80;
     if (g_pad && hostInput) {
-        auto btn = [&](SDL_GameControllerButton b, int bit) {
-            if (SDL_GameControllerGetButton(g_pad, b)) pressed |= 1u << bit;
-        };
-        btn(SDL_CONTROLLER_BUTTON_A, B_A);
-        btn(SDL_CONTROLLER_BUTTON_B, B_B);
-        btn(SDL_CONTROLLER_BUTTON_X, B_X);
-        btn(SDL_CONTROLLER_BUTTON_Y, B_Y);
-        btn(SDL_CONTROLLER_BUTTON_START, B_START);
-        btn(SDL_CONTROLLER_BUTTON_DPAD_UP, B_UP);
-        btn(SDL_CONTROLLER_BUTTON_DPAD_DOWN, B_DOWN);
-        btn(SDL_CONTROLLER_BUTTON_DPAD_LEFT, B_LEFT);
-        btn(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, B_RIGHT);
-        int l = SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT),
-            r = SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
-        if (l > 0) lt = (uint8_t)std::min(255, l / 128);
-        if (r > 0) rt = (uint8_t)std::min(255, r / 128);
+        const bindings::Map& map = binding_map();
+        for (int control = 0; control < bindings::kControlCount; ++control) {
+            const bindings::Source& source = map.source[control][bindings::kPad];
+            if (source.kind == bindings::Source::kPadButton) {
+                if (SDL_GameControllerGetButton(g_pad, (SDL_GameControllerButton)source.code)) held |= 1u << control;
+            } else if (source.kind == bindings::Source::kPadAxis) {
+                const int value = SDL_GameControllerGetAxis(g_pad, (SDL_GameControllerAxis)source.code) * source.direction;
+                if (control >= bindings::kLeftTrigger) {
+                    if (value > 0) analogue[control - bindings::kLeftTrigger] = std::min(255, value / 128);
+                } else if (value > 16000) {
+                    held |= 1u << control;
+                }
+            }
+        }
         ax = 0x80 + SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_LEFTX) / 256;
         ay = 0x80 + SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_LEFTY) / 256;
     }
+    uint32_t pressed = 0;
+    for (int control = 0; control < bindings::kLeftTrigger; ++control)
+        if (held & (1u << control)) pressed |= 1u << kControlBit[control];
+    const uint8_t lt = (held & (1u << bindings::kLeftTrigger)) ? 255 : (uint8_t)analogue[0];
+    const uint8_t rt = (held & (1u << bindings::kRightTrigger)) ? 255 : (uint8_t)analogue[1];
     // scripted input for automated tests: VS2_PRESS="frame:button,..."
     static std::vector<std::pair<uint64_t, int>> script;
     static bool parsed = false;
@@ -218,13 +212,22 @@ void input_update() {
 }
 
 void input_handle_event(const SDL_Event& ev) {
-    if (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) {
-        const int b = key_bit(ev.key.keysym.sym);
-        if (b >= 0) {
-            if (ev.type == SDL_KEYDOWN)
-                g_keyButtons |= 1u << b;
+    const bool key = ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP;
+    const bool mouse = ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_MOUSEBUTTONUP;
+    if (key || mouse) {
+        const bindings::Map& map = binding_map();
+        const int device = key ? bindings::kKeyboard : bindings::kMouse;
+        const bindings::Source::Kind kind = key ? bindings::Source::kKey : bindings::Source::kMouseButton;
+        const int code = key ? (int)ev.key.keysym.sym : (int)ev.button.button;
+        const bool down = ev.type == SDL_KEYDOWN || ev.type == SDL_MOUSEBUTTONDOWN;
+        uint32_t& held = key ? g_heldKeys : g_heldMouse;
+        for (int control = 0; control < bindings::kControlCount; ++control) {
+            const bindings::Source& source = map.source[control][device];
+            if (source.kind != kind || source.code != code) continue;
+            if (down)
+                held |= 1u << control;
             else
-                g_keyButtons &= ~(1u << b);
+                held &= ~(1u << control);
         }
     } else if (ev.type == SDL_CONTROLLERDEVICEADDED && !g_pad) {
         g_pad = SDL_GameControllerOpen(ev.cdevice.which);

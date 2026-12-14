@@ -41,7 +41,7 @@ endfunction()
 vs2_hw_library(vs2hw ON)
 vs2_hw_library(vs2hw_interp OFF)
 
-set(PLATFORM_SOURCES src/platform/main.cpp src/platform/input.cpp src/platform/diagnostics.cpp
+set(PLATFORM_SOURCES src/platform/main.cpp src/platform/input.cpp src/platform/bindings.cpp src/platform/diagnostics.cpp
                      src/platform/ta_decoder.cpp src/platform/pvr_render.cpp src/platform/texture_cache.cpp
                      src/platform/png.cpp src/render/frame.cpp src/render/frame_builder.cpp src/render/scene_state.cpp src/render/frame_hash.cpp src/render/gl_renderer.cpp
                      src/render/texture_uploads.cpp src/render/quality.cpp
@@ -90,3 +90,12 @@ add_executable(vs2tool
   tools/vs2tool/src/assets/pol.cpp tools/vs2tool/src/assets/dtpk.cpp tools/vs2tool/src/assets/tex.cpp)
 target_include_directories(vs2tool PRIVATE tools/vs2tool/include ${GEN})
 target_compile_options(vs2tool PRIVATE -Wall -Wextra)
+
+# The launcher: the disc, the options and the controls in a window, then it starts the game (vs2 next to it).
+pkg_check_modules(FREETYPE2 freetype2)
+pkg_check_modules(FONTCONFIG fontconfig)
+if(FREETYPE2_FOUND AND FONTCONFIG_FOUND)
+  add_executable(vs2-launcher src/launcher/launcher.cpp src/platform/bindings.cpp)
+  target_include_directories(vs2-launcher PRIVATE src/platform ${SDL2_INCLUDE_DIRS} ${FREETYPE2_INCLUDE_DIRS} ${FONTCONFIG_INCLUDE_DIRS})
+  target_link_libraries(vs2-launcher PRIVATE ${SDL2_LIBRARIES} ${FREETYPE2_LIBRARIES} ${FONTCONFIG_LIBRARIES})
+endif()
