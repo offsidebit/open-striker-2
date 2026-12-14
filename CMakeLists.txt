@@ -44,7 +44,7 @@ vs2_hw_library(vs2hw_interp OFF)
 set(PLATFORM_SOURCES src/platform/main.cpp src/platform/input.cpp src/platform/diagnostics.cpp
                      src/platform/ta_decoder.cpp src/platform/pvr_render.cpp src/platform/texture_cache.cpp
                      src/platform/png.cpp src/render/frame.cpp src/render/frame_builder.cpp src/render/scene_state.cpp src/render/frame_hash.cpp src/render/gl_renderer.cpp
-                     src/render/texture_uploads.cpp)
+                     src/render/texture_uploads.cpp src/render/quality.cpp)
 
 # ---------------------------------------------------------------------------
 # The game: statically recompiled SH-4 code, the native port layer and the

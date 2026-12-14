@@ -17,6 +17,7 @@
 #include <vector>
 #include "dc.h"
 #include "frontend.h"
+#include "quality.h"
 #include "renderer.h"
 
 namespace vs2gl {
@@ -216,6 +217,10 @@ static void usage(const char* a0) {
                  "  --widescreen      16:9 with a wider horizontal field of view (2D screens stay 4:3)\n"
                  "  --msaa N          anti-aliasing samples (default 4, 1 = off)\n"
                  "  --no-aniso        disable mipmaps/anisotropic texture filtering\n"
+                 "  --ssaa N          supersampling: draw at N x N the render size and filter down (default 1)\n"
+                 "  --alpha-coverage  anti-aliased edges on cut-out textures (crowd, nets; needs --msaa)\n"
+                 "  --alpha-mips      mipmaps that keep the colour of cut-out and translucent textures\n"
+                 "  --quality high    --ssaa 2 --msaa 4 --alpha-coverage --alpha-mips (+ anisotropic filtering)\n"
 
                  "  --native-res      always render at the window's resolution (sharper)\n"
                  "  --original        render like the Dreamcast (640x480, no AA, no aniso)\n"
@@ -247,6 +252,25 @@ int main(int argc, char** argv) {
             g_msaa = atoi(argv[++i]);
         else if (a == "--no-aniso")
             g_aniso = false;
+        else if (a == "--ssaa" && i + 1 < argc)
+            g_ssaa = std::clamp(atoi(argv[++i]), 1, 4);
+        else if (a == "--alpha-coverage")
+            g_alphaToCoverage = true;
+        else if (a == "--alpha-mips")
+            g_alphaMips = true;
+        else if (a == "--quality" && i + 1 < argc) {
+            const std::string level = argv[++i];
+            if (level == "high") {
+                g_ssaa = 2;
+                g_msaa = 4;
+                g_aniso = true;
+                g_alphaToCoverage = true;
+                g_alphaMips = true;
+            } else if (level != "default") {
+                std::fprintf(stderr, "--quality: 'high' or 'default'\n");
+                return 1;
+            }
+        }
         else if (a == "--native-res")
             g_nativeRes = true;
         else if (a == "--original") {

@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "quality.h"
 #include "renderer.h"
 
 using namespace vs2gl;
@@ -31,7 +32,11 @@ static GLuint g_prog = 0, g_vao = 0, g_vbo = 0, g_fbo = 0, g_fbTex = 0, g_fbDept
 // Multisampled render target (when g_msaa > 1), resolved into g_fbo.
 static GLuint g_msFbo = 0, g_msColor = 0, g_msDepth = 0;
 static int g_msSamples = 1;   // kept so render_resize can re-specify the MSAA storage
-static GLuint draw_fbo() { return g_msFbo ? g_msFbo : g_fbo; }
+// Where polygons are drawn: the multisampled target, else the supersampled one (--ssaa), else the frame itself.
+static GLuint draw_fbo() { return g_msFbo ? g_msFbo : supersample_framebuffer() ? supersample_framebuffer() : g_fbo; }
+// The size polygons are drawn at: the render size, times the supersampling factor.
+static int draw_w() { return g_renderW * g_ssaa; }
+static int draw_h() { return g_renderH * g_ssaa; }
 static GLint u_xoff, u_2dfix;
 static GLint u_fogTab, u_fogMode, u_fogDensity, u_fogColRam, u_fogColVert;
 static GLuint g_fogTex = 0;
@@ -94,6 +99,14 @@ void main(){
     else c = t * base;
     if (uOffset != 0) c.rgb += vOffs.rgb;
   }
+#ifdef ALPHA_COVERAGE
+  // uAlphaTest 2 (--alpha-coverage): the alpha, sharpened to a one-pixel ramp around the reference, is the coverage.
+  float coverage = -1.0;
+  if (uAlphaTest == 2) {
+    coverage = clamp((c.a - uAlphaRef) / max(fwidth(c.a), 1e-4) + 0.5, 0.0, 1.0);
+    if (coverage <= 0.0) discard;
+  } else
+#endif
   if (uAlphaTest != 0 && c.a < uAlphaRef) discard;
   if (uFogMode == 0) {
       float f = fog_table(vZ);
@@ -102,6 +115,9 @@ void main(){
   else if (uFogMode == 1) { c.rgb = mix(c.rgb, uFogColVert, vOffs.a); }
   else if (uFogMode == 3) { c = vec4(uFogColRam, fog_table(vZ)); }
   oColor = clamp(c, 0.0, 1.0);
+#ifdef ALPHA_COVERAGE
+  if (coverage >= 0.0) oColor.a = coverage;
+#endif
   gl_FragDepth = clamp(log2(max(vZ, 1e-12)) / 80.0 + 0.5, 0.0, 1.0);
 })";
 
@@ -123,7 +139,10 @@ static void init_samplers();
 void init() {
     g_prog = glCreateProgram();
     glAttachShader(g_prog, compile(GL_VERTEX_SHADER, kVS));
-    glAttachShader(g_prog, compile(GL_FRAGMENT_SHADER, kFS));
+    // --alpha-coverage compiles the shader's ALPHA_COVERAGE parts in (without it the source is unchanged).
+    std::string fragment = kFS;
+    if (g_alphaToCoverage) fragment.insert(fragment.find('\n') + 1, "#define ALPHA_COVERAGE\n");
+    glAttachShader(g_prog, compile(GL_FRAGMENT_SHADER, fragment.c_str()));
     glLinkProgram(g_prog);
     GLint ok;
     glGetProgramiv(g_prog, GL_LINK_STATUS, &ok);
@@ -181,11 +200,11 @@ void init() {
         glBindFramebuffer(GL_FRAMEBUFFER, g_msFbo);
         glGenRenderbuffers(1, &g_msColor);
         glBindRenderbuffer(GL_RENDERBUFFER, g_msColor);
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, g_renderW, g_renderH);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, draw_w(), draw_h());
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, g_msColor);
         glGenRenderbuffers(1, &g_msDepth);
         glBindRenderbuffer(GL_RENDERBUFFER, g_msDepth);
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH24_STENCIL8, g_renderW, g_renderH);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH24_STENCIL8, draw_w(), draw_h());
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, g_msDepth);
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             std::fprintf(stderr, "MSAA FBO incomplete, disabled\n");
@@ -194,6 +213,7 @@ void init() {
             std::fprintf(stderr, "renderer: %dx%d, %dx MSAA on %s\n", g_renderW, g_renderH, samples,
                          (const char*)glGetString(GL_RENDERER));
     }
+    supersample_init(draw_w(), draw_h());
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     init_samplers();
 }
@@ -213,10 +233,11 @@ void render_resize(int w, int h) {
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
     if (g_msFbo) {
         glBindRenderbuffer(GL_RENDERBUFFER, g_msColor);
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER, g_msSamples, GL_RGBA8, w, h);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, g_msSamples, GL_RGBA8, draw_w(), draw_h());
         glBindRenderbuffer(GL_RENDERBUFFER, g_msDepth);
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER, g_msSamples, GL_DEPTH24_STENCIL8, w, h);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, g_msSamples, GL_DEPTH24_STENCIL8, draw_w(), draw_h());
     }
+    supersample_resize(draw_w(), draw_h());
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
@@ -413,7 +434,7 @@ int sampler_wrap(Wrap w) { return w == Wrap::Clamp ? 0 : w == Wrap::Mirror ? 1 :
 
 void draw_frame(Frame& frame) {
     glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo());
-    glViewport(0, 0, g_renderW, g_renderH);
+    glViewport(0, 0, draw_w(), draw_h());
     apply_setup(frame.setup);
     glBindVertexArray(g_vao);
     glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
@@ -447,6 +468,9 @@ void draw_frame(Frame& frame) {
         if (pass == Pass::Translucent && !frame.shadowVolumes.empty())
             draw_shadows((GLint)volumesFirst, (GLsizei)frame.shadowVolumes.size(), (GLint)quadFirst);
         const bool translucent = pass == Pass::Translucent;
+        // --alpha-coverage: punch-through edges become MSAA coverage instead of a hard alpha test.
+        const bool alphaCoverage = pass == Pass::PunchThrough && g_alphaToCoverage && g_msFbo;
+        if (alphaCoverage) glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE);
         GlState st;   // starts "unknown": the first draw sets everything
         for (const Draw& draw : frame.draws) {
             if (draw.pass != pass || draw.count == 0) continue;
@@ -465,7 +489,7 @@ void draw_frame(Frame& frame) {
             st.uniform(2, u_useAlpha, m.useVertexAlpha ? 1 : 0);
             st.uniform(3, u_ignTexA, m.ignoreTextureAlpha ? 1 : 0);
             st.uniform(4, u_offset, m.offsetColour ? 1 : 0);
-            st.uniform(5, u_alphaTest, pass == Pass::PunchThrough ? 1 : 0);
+            st.uniform(5, u_alphaTest, pass == Pass::PunchThrough ? (alphaCoverage ? 2 : 1) : 0);
             st.uniform(6, u_fogMode, static_cast<int>(m.fog));
             st.alphaRef(frame.setup.alphaReference);
             if (m.textured) {
@@ -475,16 +499,19 @@ void draw_frame(Frame& frame) {
             glDrawArrays(GL_TRIANGLES, (GLint)draw.first, (GLsizei)draw.count);
             triangles += draw.count / 3;
         }
+        if (alphaCoverage) glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
     }
     glBindSampler(0, 0);
     glDisable(GL_BLEND);
     glDisable(GL_STENCIL_TEST);
     glDepthMask(GL_TRUE);
-    if (g_msFbo) {   // resolve MSAA
+    const GLuint supersampled = supersample_framebuffer();
+    if (g_msFbo) {   // resolve MSAA (into the supersampled target under --ssaa)
         glBindFramebuffer(GL_READ_FRAMEBUFFER, g_msFbo);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_fbo);
-        glBlitFramebuffer(0, 0, g_renderW, g_renderH, 0, 0, g_renderW, g_renderH, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, supersampled ? supersampled : g_fbo);
+        glBlitFramebuffer(0, 0, draw_w(), draw_h(), 0, 0, draw_w(), draw_h(), GL_COLOR_BUFFER_BIT, GL_NEAREST);
     }
+    if (supersampled) supersample_resolve(g_fbo, g_renderW, g_renderH);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     frame.vertices.resize(ownVertices);
     g_lastTriangles = triangles;

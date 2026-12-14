@@ -16,6 +16,7 @@
 #include "texture_cache.h"
 #include "texture_decode.h"
 #include "texture_uploads.h"
+#include "quality.h"
 
 using namespace vs2gl;
 
@@ -146,7 +147,15 @@ static void upload(GLuint& id, int& storedW, int& storedH, std::vector<uint32_t>
         glBindTexture(GL_TEXTURE_2D, id);
     }
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
-    if (g_aniso) glGenerateMipmap(GL_TEXTURE_2D);
+    if (g_aniso) {
+        if (g_alphaMips) {   // --alpha-mips: transparent texels do not darken the smaller levels
+            int levels = 1;
+            while ((std::max(w, h) >> levels) > 0) ++levels;
+            render::upload_alpha_weighted_mips(px, w, h, levels);
+        } else {
+            glGenerateMipmap(GL_TEXTURE_2D);
+        }
+    }
     storedW = w;
     storedH = h;
 }

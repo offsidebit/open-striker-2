@@ -52,7 +52,12 @@ bool disc_open(const std::string& path) {
             g_baseLow = base;
             g_haveLow = true;
         }
+        if (g_haveLow && g_haveHigh) break;   // both sessions found: the rest of the image needs no scan
     }
+    // The scan faulted in every page it read. Release them from this process (the file stays in the page cache only
+    // as long as the kernel wants) and read the image at random from now on: sectors are paged in as the game asks.
+    madvise(const_cast<uint8_t*>(g_disc), g_discSize, MADV_DONTNEED);
+    madvise(const_cast<uint8_t*>(g_disc), g_discSize, MADV_RANDOM);
     LOGI("disc: %s  low-density base=%#zx  high-density base=%#zx", path.c_str(), g_baseLow, g_baseHigh);
     return g_haveHigh;
 }
