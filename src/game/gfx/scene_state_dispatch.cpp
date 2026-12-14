@@ -25,6 +25,7 @@ void dispatch(ContextPointer context, uint32_t table, uint32_t field) {
 constexpr uint32_t kBracketHandlers = 0x0C134690;          // state 6: knockout bracket (bracket_screen_run)
 constexpr uint32_t kModelRingHandlers = 0x0C134648;        // state 9: model-ring selection (model_ring_select_step)
 constexpr uint32_t kMatchIntroHandlers = 0x0C134724;       // state 10: pre-match intro (match_intro_screen_step)
+constexpr uint32_t kMatchPostHandlers = 0x0C134714;        // after the match: fade, panels, card sync
 constexpr uint32_t kRatingScreenHandlers = 0x0C134734;     // state 11: rating screen (rating_screen_draw)
 constexpr uint32_t kSessionSlotHandlers = 0x0C134680;      // state 7: session slot screen (session_scene.cpp)
 constexpr uint32_t kSessionRoundHandlers = 0x0C1346CC;     // state 8: session round and match setup (session_scene.cpp)
@@ -34,6 +35,7 @@ constexpr uint32_t kSavedGoalsHandlers = 0x0C1351F8;  // phase 8: saved goals vi
 void dispatch_model_ring_select(ContextPointer context) { dispatch(context, kModelRingHandlers, kSubstateWord); }
 void dispatch_bracket(ContextPointer context) { dispatch(context, kBracketHandlers, kSubstateWord); }
 void dispatch_match_intro(ContextPointer context) { dispatch(context, kMatchIntroHandlers, kSubstateWord); }
+void dispatch_match_post(ContextPointer context) { dispatch(context, kMatchPostHandlers, kSubstateWord); }
 void dispatch_rating_screen(ContextPointer context) { dispatch(context, kRatingScreenHandlers, kSubstateWord); }
 void dispatch_saved_goals_step(ContextPointer context) { dispatch(context, kSavedGoalsHandlers, kPhaseStepWord); }
 void dispatch_session_slots(ContextPointer context) { dispatch(context, kSessionSlotHandlers, kSubstateWord); }
@@ -48,3 +50,4 @@ VS2_GAME_FUNCTION(0x0C09A604, scene_rating_screen_dispatch, game::gfx::dispatch_
 VS2_GAME_FUNCTION(0x0C0A7F7E, scene_saved_goals_step_dispatch, game::gfx::dispatch_saved_goals_step)
 VS2_GAME_FUNCTION(0x0C098984, scene_bracket_dispatch_table_jump, game::gfx::dispatch_session_slots)
 VS2_GAME_FUNCTION(0x0C0996D6, scene_match_intro_dispatch_table, game::gfx::dispatch_session_round)
+VS2_GAME_FUNCTION(0x0C09A17A, scene_match_post_table_jump, game::gfx::dispatch_match_post)

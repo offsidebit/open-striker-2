@@ -277,6 +277,45 @@ uint32_t rating_screen_release() {
     return tail_call_game<uint32_t>(kSetPhase, 7u);
 }
 
+// The scene after the match (handler table 0C134714). The last handler that runs here, the card sync, is the same
+// pattern as the rating screen's release.
+
+// scene_match_post_counter_bump (context in r14): advances the step. Returns the new counter.
+int32_t match_post_counter_bump(ContextPointer context) { return advance_step(context); }
+
+// scene_match_intro_fade_play (context in r14): resets the screen fade, loads sound 493 on channel 11, plays track
+// 41, updates the asset slot of the step record's mode (s16 +8: 1 and 12 -> 58, 3 -> 57, else 56), clears the
+// session's byte +13, sets its halfword +10 to 1500 and advances the step. Returns the new counter.
+int32_t match_post_fade_play(ContextPointer context) {
+    constexpr uint32_t kFadeReset = 0x0C08F618;   // screen_fade_reset()
+    constexpr uint32_t kSession = 0x0C2DA628;
+    call_game(kFadeReset);
+    call_game(kLoadSound, 493u, 11u, 4u);
+    call_game(kPlayTrack, 41u);
+    const int16_t mode = load<int16_t>(load<uint32_t>(context.address + kCtxRecord) + kStepMode);
+    const uint32_t slot = (mode == 1 || mode == 12) ? 58u : mode == 3 ? 57u : 56u;
+    call_game(kSlotUpdate, slot);
+    store<uint8_t>(load<uint32_t>(kSession) + 13, 0);
+    store<uint16_t>(load<uint32_t>(kSession) + 10, 1500);
+    return advance_step(context);
+}
+
+// scene_match_intro_vmu_sync: while the card sync is pending, runs a step of it (mode 2) and clears the flag when it
+// reports done; returns that result. Then: updates asset slot 25, sets the word 0C2DCEBC to 1 and goes to phase 7
+// (a tail call).
+uint32_t match_post_vmu_sync() {
+    constexpr uint32_t kCardSync = 0x0C11E920;   // vmu_card_sync_step(mode) -> non-zero when done
+    constexpr uint32_t kReturnFlag = 0x0C2DCEBC;
+    if (load<uint8_t>(kRatingPending) != 0) {
+        const uint32_t done = call_game<uint32_t>(kCardSync, 2u);
+        if (done != 0) store<uint8_t>(kRatingPending, 0);
+        return done;
+    }
+    call_game(kSlotUpdate, 25u);
+    store<uint32_t>(kReturnFlag, 1);
+    return tail_call_game<uint32_t>(kSetPhase, 7u);
+}
+
 }  // namespace vs2::game::competition
 
 VS2_GAME_FUNCTION(0x0C0988AC, scene_model_ring_reset_all, game::competition::model_ring_reset_all)
@@ -292,3 +331,6 @@ VS2_GAME_FUNCTION(0x0C09A612, scene_rating_screen_counter_bump, game::competitio
 VS2_GAME_FUNCTION(0x0C09A660, scene_rating_screen_fade_play, game::competition::rating_screen_fade_play)
 VS2_GAME_FUNCTION(0x0C09A6A6, scene_rating_screen_draw_step, game::competition::rating_screen_draw_step)
 VS2_GAME_FUNCTION(0x0C09A6DA, scene_rating_screen_release, game::competition::rating_screen_release)
+VS2_GAME_FUNCTION(0x0C09A188, scene_match_post_counter_bump, game::competition::match_post_counter_bump)
+VS2_GAME_FUNCTION(0x0C09A1D0, scene_match_intro_fade_play, game::competition::match_post_fade_play)
+VS2_GAME_FUNCTION(0x0C09A4D0, scene_match_intro_vmu_sync, game::competition::match_post_vmu_sync)
