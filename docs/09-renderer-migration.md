@@ -268,8 +268,8 @@ texture-id sub-drawers.
 ### Remaining
 
 1. The texture-id sub-drawers (0C03FB80 and 0C0406E0 with their stages): still generated code writing queue bytes.
-2. List framing: closing blocks, dummies, `region_array.cpp`, `ta_frame_lists.cpp` (see above); replicate their effect
-   on the decoder (list type, the dummy sprite) exactly, or re-baseline the frame hashes after a pixel check.
+2. ~~List framing~~: done 2026-12-14, see "List framing as values" below (`region_array.cpp` writes the region array
+   to texture memory, not TA parameters: it was never part of the byte path).
 3. Textures without VRAM decoding (stage 5, the frame state, is done: see below), then deleting the byte decoder and `hw/ta.cpp`'s parsing (the checker only needs the originals'
    bytes in the write log, not a decoder).
 4. Timing stage, then audio (`aica_advance` is the largest single cost: 22% of the profile), input, files.
@@ -295,12 +295,39 @@ patterns of vertices behind the plane, not isomorphic to the lit one), its trian
 any recorded session), the texture-id -2 sub-drawer 0C0406E0 (never reached), and the checker and
 `VS2_NO_NATIVE_SUBMIT`, which keep the generated sub-drawer so that the rewrite is compared with the original.
 
+### List framing as values (done 2026-12-14)
+
+Every framing block now reaches the decoder as a value, through the same three destinations as the other parameters
+(FIFO: applied at once; RAM list: part of a run; checker / `VS2_NO_NATIVE_SUBMIT`: bytes as before):
+
+| Producer | Blocks | Native form |
+|---|---|---|
+| `ta_queue_frame_lists` `close_list` | end of list of each RAM list | `ta_native_run_end_of_list` |
+| `ta_queue_frame_lists`, direct mode | empty direct list's header to the FIFO | `ta_native_header_direct` |
+| `pvr_flip_wait`, store-queue mode | end of the direct list | `ta_native_end_of_list_direct` |
+| `ta_list_flush_via_sq` | even lists: sprite header + two off-screen sprite vertices; odd lists: volume header + two triangles; user tile clip | `TaSprite` + `ta_native_*_sprite_vertex`; `TaHeader` + `TaTriangle`; `ta_native_*_user_clip` |
+| `gfx_begin_lines` | the line batch's polygon header (808C0002 / 828C0002) | `ta_native_*header*` (the flush call's interrupt safe point kept) |
+| `kmiCopyDummyGlobalData` | the list-start header (81/82/83000000), written once, sent with every frame | `ta_native_static_header` |
+
+New pieces in `hw/ta.cpp`: run kinds `SpriteVertex`, `EndOfList` (closes the strip, raises the list's end interrupt
+at the same point of the DMA as the byte did) and `Ignored` (user clip: takes its block, no effect); and *static
+headers*: a block marked "STAN" + id that the DMA applies every time it passes it and does not consume, dropped when
+the game overwrites the block (an overflow's `reset_list` still writes bytes there, and those are decoded). The
+retract sizes now come from one `blocks_of` (sprites 3 blocks, 64-byte vertices 2). `VS2_TA_STATS` also lists the
+byte-decoded blocks by control word, which names the producer.
+
+Scripted session (seed 77, 12,001 frames), blocks decoded from bytes: before 217,390 (by parameter type: end of
+list 47,320, user clip 49,528, polygon/volume headers 50,520 of which 35,562 list-start and 13,710 line headers, sprite
+headers 41,514, vertices and triangles 28,508), after **0**. 109,857 framing parameters and 35,490 list-start headers are
+applied as values. Frame hashes and audio identical in 16:9 and 4:3, and with `VS2_NO_NATIVE_SUBMIT=1`.
+
 ### What stays as a compatibility shim
 
-Per stage 6, generated code that still writes TA blocks runs through the byte path (`hw/ta.cpp` size tracking and the
-decoder's `block()`): the clipped vertex-colour stages above and the list framing (end-of-list, user clip, the dummy
-sprite header and padding, list-start dummies, the generated `pvr_flip_wait`): under 0.1% of the parameters of a
-session. Rewriting them removes the shim; it does not change what the renderer draws or how fast.
+The byte path (`hw/ta.cpp` size tracking and the decoder's `block()`) now serves only the rewrite checker,
+`VS2_NO_NATIVE_SUBMIT`, an overflowing list's `reset_list`, and the generated clip stage of the vertex-colour
+sub-drawer (0C040000 and helpers; not reached in the gate session, 3,542 calls in seed 7's 60,001 frames). Once that
+stage is rewritten the decoder's `block()` can go for the native build: the checker only needs the originals' bytes
+in the write log.
 
 Left outside the renderer: textures are still decoded from texture memory (cached; 0.8% of the profile).
 
@@ -310,10 +337,10 @@ The goal of the migration is a game that runs as a native program: no translatio
 abstraction between the game's code and the host. Speed follows from that, it is not the aim. What still stands
 between the game and the host, roughly from the most tractable to the most work:
 
-1. **Render submission shim** (done except for framing): the byte path of `hw/ta.cpp` and the decoder's `block()`
-   serve only the clipped texture-id triangle clipper that was never reached, list framing (end-of-list, user clip,
-   the closing dummy sprite, list-start dummies) and the generated `pvr_flip_wait`. Removing it means rewriting those
-   and `pvr_flip_wait` (241 SH-4 instructions, with the render-done wait: it belongs to the timing layer below).
+1. **Render submission shim** (done except for the sub-drawer clip stage): framing went native on 2026-12-14
+   (`pvr_flip_wait` was already rewritten); the byte path of `hw/ta.cpp` and the decoder's `block()` serve only the
+   generated clip stage 0C040000 of the vertex-colour sub-drawer, overflow resets, the checker and
+   `VS2_NO_NATIVE_SUBMIT`.
 2. **Textures** are decoded from emulated texture memory (twiddled, VQ, palettised) at draw time. Native: decode when
    the game loads a texture, keyed by the game's own texture id.
 3. **Sound**: the AICA register file, an ARM7 interpreter and the game's own sound-driver image (ARM code) run per

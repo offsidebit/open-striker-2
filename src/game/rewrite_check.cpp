@@ -363,9 +363,29 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc original, Rc
     if (diff.empty()) diff = first_write_difference(originalWrites, rewriteWrites);
     if (diff.empty()) return;
     ++stats.mismatches;
-    std::fprintf(stderr, "[rewrite] MISMATCH in %s (call %llu, r4=%08x r5=%08x r6=%08x r7=%08x): %s\n", name,
+    // Where the RAM differs overall (dead stack included): how many bytes, the first and the last.
+    size_t differing = 0, firstAt = 0, lastAt = 0;
+    for (size_t i = 0; i < expected.ram.size(); ++i) {
+        if (expected.ram[i] == g_ram[i]) continue;
+        if (differing++ == 0) firstAt = i;
+        lastAt = i;
+    }
+    std::fprintf(stderr, "[rewrite] MISMATCH in %s (call %llu, r4=%08x r5=%08x r6=%08x r7=%08x sp=%08x): %s"
+                 " [RAM differs in %zu bytes, %08zx..%08zx]\n", name,
                  (unsigned long long)stats.calls, before.cpu.r[4], before.cpu.r[5], before.cpu.r[6], before.cpu.r[7],
-                 diff.c_str());
+                 before.cpu.r[15], diff.c_str(), differing, 0x0C000000 + firstAt, 0x0C000000 + lastAt);
+    {   // TEMP DEBUG (checkfix): every differing byte with its offset from the entry sp
+        int shown = 0;
+        const size_t spAt = before.cpu.r[15] & 0xFFFFFF;
+        for (size_t i = 0; i < expected.ram.size() && shown < 96; ++i) {
+            if (expected.ram[i] == g_ram[i]) continue;
+            if (i < spAt && spAt - i <= 65536) continue;
+            std::fprintf(stderr, "[dbg] %08zx sp%+lld orig %02x rew %02x\n", 0x0C000000 + i,
+                         (long long)i - (long long)spAt, expected.ram[i], g_ram[i]);
+            ++shown;
+        }
+        std::fprintf(stderr, "[dbg] exit sp orig %08x rew %08x\n", expected.cpu.r[15], g_cpu.r[15]);
+    }
     if (g_mode == CheckMode::Abort) std::exit(3);
 }
 

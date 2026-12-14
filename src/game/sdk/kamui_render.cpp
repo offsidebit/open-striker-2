@@ -2,6 +2,7 @@
 // plane, and the dummy global parameters Kamui writes at the start of every display list.
 #include "abi.h"
 #include "guest.h"
+#include "ta.h"
 
 namespace vs2::game::sdk {
 
@@ -74,7 +75,13 @@ void kmi_copy_dummy_global_data(uint32_t slotCount) {
         if (load<uint32_t>(kSingleBuffer) != 0 && load<uint32_t>(kDirectList) == kDirectListBase + list) continue;
         for (uint32_t slot = 0; slot < slotCount; ++slot) {
             const uint32_t writePointer = load<uint32_t>(kSlotBlocks + kSlotBlockBytes * slot + 4 * list);
-            call_game(kCopyWords, writePointer, header, kHeaderBytes);
+            if (ta_native_enabled() && ta_ram_list(writePointer)) {
+                const TaHeader native{load<uint32_t>(header), load<uint32_t>(header + 4), load<uint32_t>(header + 8),
+                                      load<uint32_t>(header + 12), false, {}};
+                ta_native_static_header(ta_list_destination(writePointer), native);
+            } else {
+                call_game(kCopyWords, writePointer, header, kHeaderBytes);
+            }
             if (slot + 1 < slotCount) loop_back_edge(kLoopHeads[list]);
         }
         store<uint32_t>(kUsedWords + 4 * list, kHeaderWords);

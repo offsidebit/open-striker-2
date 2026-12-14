@@ -2,6 +2,7 @@
 // float-to-packed colour conversion the line and quad paths use.
 #include "abi.h"
 #include "guest.h"
+#include "ta.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -97,7 +98,22 @@ uint32_t gfx_begin_lines(uint32_t flags) {
     for (uint32_t i = 0; i < kHeaderWords; ++i) store<uint32_t>(queue + 4 * i, load<uint32_t>(header + 4 * i));
 
     GuestFrame frame(kFrameBytes);
-    call_game(kFlushStoreQueue, queue);
+    const uint32_t destination = ta_queue_destination(queue);
+    const bool fifo = ta_fifo_destination(destination);
+    const uint32_t control = load<uint32_t>(header);
+    const bool twoBlocks = (control & 0x40) ? ((control >> 4) & 3) == 2 : ((control >> 4) & 3) == 2 && (control & 4);
+    if (ta_native_enabled() && !twoBlocks && (fifo || ta_ram_destination(destination))) {
+        // The header as values; the flush call's only effect, its interrupt safe point, is kept.
+        const TaHeader native{control, load<uint32_t>(header + 4), load<uint32_t>(header + 8),
+                              load<uint32_t>(header + 12), false, {}};
+        if (fifo)
+            ta_native_header_direct(native);
+        else
+            ta_native_run_header(destination, native);
+        RC_CHECK(&g_cpu, kFlushStoreQueue);
+    } else {
+        call_game(kFlushStoreQueue, queue);
+    }
     return queue + kStoreQueueBytes;
 }
 

@@ -189,6 +189,13 @@ public:
 
     // A sprite as the game computed it (see TaSprite).
     void native_sprite(const TaSprite& s);
+    // Another vertex of the current sprite polygon: what a sprite vertex parameter makes of it.
+    void native_sprite_vertex(const TaSprite& s);
+    // The end of a list.
+    void native_end_of_list() {
+        builder.finish_strip();
+        list_ = -1;
+    }
     // A 64-byte vertex as the game computed it.
     void native_vertex64(const TaVertex64& v) {
         uint32_t words[16] = {v.stripEnd ? 0xFFFFFFFFu : 0xE0000000u,
@@ -394,6 +401,10 @@ void ContextDecoder::native_sprite(const TaSprite& s) {
     spriteOffset_ = s.offsetColour;
     header_.vtype = 15;
     builder.begin_polygon(polygon_of(header_, list_));
+    native_sprite_vertex(s);
+}
+
+void ContextDecoder::native_sprite_vertex(const TaSprite& s) {
     Vertex q[4];
     for (int i = 0; i < 3; ++i)
         q[i] = {s.x[i], s.y[i], s.depth[i], uv16f(s.uv[i] >> 16), uv16f(s.uv[i] & 0xFFFF), {}, {}};
@@ -457,6 +468,12 @@ void ta_stream_native_header(uint32_t key, const TaHeader& header) { context_for
 void ta_stream_native_vertex(uint32_t key, const TaVertex& vertex) { context_for(key).native_vertex(vertex); }
 
 void ta_stream_native_sprite(uint32_t key, const TaSprite& sprite) { context_for(key).native_sprite(sprite); }
+
+void ta_stream_native_sprite_vertex(uint32_t key, const TaSprite& sprite) {
+    context_for(key).native_sprite_vertex(sprite);
+}
+
+void ta_stream_native_end_of_list(uint32_t key) { context_for(key).native_end_of_list(); }
 
 render::Frame* ta_stream_frame(uint32_t key) {
     auto it = g_contexts.find(key);

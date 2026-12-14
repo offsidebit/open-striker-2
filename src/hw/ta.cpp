@@ -20,31 +20,49 @@ static bool need2nd = false;
 // Main RAM is reached through several mirrors (cached 0x8C.., uncached 0xAC..): lists are keyed by physical address.
 static constexpr uint32_t kPhysicalMask = 0x1FFFFFFF;
 
-// Coverage of the native submission path (VS2_TA_STATS=1 prints it at exit): how many sprites the game handed
-// over, and how many of the buffered ones were applied (the others were found overwritten and decoded as bytes).
+// Coverage of the native submission path (VS2_TA_STATS=1 prints it at exit): how many parameters of each kind the
+// game handed over as values, and every block that still reached the byte decoder (by parameter type and list, and
+// by parameter control word, which tells the producer apart).
 static struct NativeStats {
     uint64_t direct = 0, buffered = 0, applied = 0, stale = 0, vertices = 0, headers = 0, runs = 0, triangles = 0,
-             vertices64 = 0;
+             vertices64 = 0, framing = 0, staticHeaders = 0;
     uint64_t bytes[8][8] = {};   // blocks still decoded from bytes: [parameter type][list type, 7 = none yet]
+    std::unordered_map<uint32_t, uint64_t> words;   // the same blocks by parameter control word (not 64-byte halves)
     ~NativeStats() {
         if (std::getenv("VS2_TA_STATS"))
             std::fprintf(
                 stderr,
                 "[ta] native sprites: %llu direct, %llu buffered (%llu applied, %llu stale), %llu native "
-                "vertices, %llu native headers, %llu RAM runs, %llu volume triangles, %llu coloured 64-byte vertices\n",
+                "vertices, %llu native headers, %llu RAM runs, %llu volume triangles, %llu coloured 64-byte vertices, "
+                "%llu framing parameters, %llu list-start headers applied\n",
                 (unsigned long long)direct, (unsigned long long)buffered, (unsigned long long)applied,
                 (unsigned long long)stale, (unsigned long long)vertices, (unsigned long long)headers,
-                (unsigned long long)runs, (unsigned long long)triangles, (unsigned long long)vertices64);
+                (unsigned long long)runs, (unsigned long long)triangles, (unsigned long long)vertices64,
+                (unsigned long long)framing, (unsigned long long)staticHeaders);
         if (std::getenv("VS2_TA_STATS"))
             for (int t = 0; t < 8; ++t)
                 for (int l = 0; l < 8; ++l)
                     if (bytes[t][l])
                         std::fprintf(stderr, "[ta] decoded from bytes: parameter type %d, list %d: %llu blocks\n", t, l,
                                      (unsigned long long)bytes[t][l]);
+        if (std::getenv("VS2_TA_STATS"))
+            for (const auto& [word, count] : words)
+                std::fprintf(stderr, "[ta] decoded from bytes: control word %08X: %llu\n", word,
+                             (unsigned long long)count);
     }
 } g_nativeStats;
 
 static int vertex_size_for(uint32_t pcw);
+
+// What the end of a list does to the TA's tracking: the list's end-of-list interrupt, and the next header starts a
+// new list.
+static void end_of_list() {
+    if (listType >= 0) {
+        static const int bit[8] = {7, 8, 9, 10, 21, 21, 21, 21};
+        holly_raise_nrm(bit[listType & 7]);
+    }
+    listType = -1;
+}
 
 extern uint32_t g_qacr[2];
 extern std::vector<uint32_t>* g_hwWriteLog;
@@ -97,13 +115,32 @@ void ta_native_sprite_direct(const TaSprite& sprite) {
     ++g_nativeStats.direct;
 }
 
+void ta_native_sprite_vertex_direct(const TaSprite& sprite) {
+    if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+    ta_stream_native_sprite_vertex(g_key, sprite);
+    ++g_nativeStats.framing;
+}
+
+void ta_native_end_of_list_direct() {
+    if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+    ta_stream_native_end_of_list(g_key);
+    end_of_list();
+    ++g_nativeStats.framing;
+}
+
+void ta_native_user_clip_direct() {
+    if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+    need2nd = false;
+    ++g_nativeStats.framing;
+}
+
 // --- Runs of native parameters in RAM lists -------------------------------------------------------------------
 
 namespace {
 
 // A run keeps its parameters by kind, in the order they were submitted: `kinds` says which vector the next one comes
 // from, so a vertex costs its own 32 bytes and one byte of order, not a union of every parameter's size.
-enum class Kind : uint8_t { Header, Vertex, Triangle, Sprite, Vertex64 };
+enum class Kind : uint8_t { Header, Vertex, Triangle, Sprite, Vertex64, SpriteVertex, EndOfList, Ignored };
 struct NativeRun {
     uint32_t blocks = 0;
     uint64_t generation = 0;
@@ -111,7 +148,7 @@ struct NativeRun {
     std::vector<TaHeader> headers;
     std::vector<TaVertex> vertices;
     std::vector<TaTriangle> triangles;
-    std::vector<TaSprite> sprites;
+    std::vector<TaSprite> sprites;   // Sprite and SpriteVertex
     std::vector<TaVertex64> vertices64;
 };
 constexpr uint32_t kMarkerMagic = 0x4E415456;   // "NATV": the marker block's first word
@@ -148,10 +185,34 @@ NativeRun& run_for(uint32_t address, OpenRun*& open) {
     return run;
 }
 
+// The blocks the run's last parameter, of kind `tail`, takes.
+uint32_t blocks_of(const NativeRun& run, Kind tail) {
+    switch (tail) {
+        case Kind::Header: return run.headers.back().hasFace ? 2 : 1;
+        case Kind::Sprite: return kTaSpriteBlocks;
+        case Kind::Triangle:
+        case Kind::Vertex64:
+        case Kind::SpriteVertex: return 2;
+        case Kind::Vertex:
+        case Kind::EndOfList:
+        case Kind::Ignored: return 1;
+    }
+    return 1;
+}
+
 // A run leaves the table (applied, or too old): it can no longer grow.
 void forget_run(const NativeRun* run) {
     for (OpenRun& open : g_openRuns)
         if (open.run == run) open.run = nullptr;
+}
+
+// A parameter that carries no value (end of list, user tile clip).
+void append_mark(uint32_t address, Kind kind) {
+    OpenRun* open = nullptr;
+    NativeRun& run = run_for(address, open);
+    run.kinds.push_back(kind);
+    run.blocks += 1;
+    open->end = address + 32;
 }
 
 template <typename T>
@@ -191,6 +252,21 @@ void ta_native_run_triangle(uint32_t address, const TaTriangle& triangle) {
     ++g_nativeStats.triangles;
 }
 
+void ta_native_run_sprite_vertex(uint32_t address, const TaSprite& sprite) {
+    append(address & kPhysicalMask, Kind::SpriteVertex, &NativeRun::sprites, sprite, 2);
+    ++g_nativeStats.framing;
+}
+
+void ta_native_run_end_of_list(uint32_t address) {
+    append_mark(address & kPhysicalMask, Kind::EndOfList);
+    ++g_nativeStats.framing;
+}
+
+void ta_native_run_user_clip(uint32_t address) {
+    append_mark(address & kPhysicalMask, Kind::Ignored);
+    ++g_nativeStats.framing;
+}
+
 bool ta_native_run_retract(uint32_t address, uint32_t blocks) {
     address &= kPhysicalMask;
     for (OpenRun& open : g_openRuns) {
@@ -199,16 +275,17 @@ bool ta_native_run_retract(uint32_t address, uint32_t blocks) {
         uint32_t taken = 0;
         while (taken < blocks && run.kinds.size() > 1) {   // the first block is the marker's
             const Kind tail = run.kinds.back();
-            const uint32_t size = tail == Kind::Triangle                               ? 2
-                                  : tail == Kind::Header && run.headers.back().hasFace ? 2
-                                                                                       : 1;
+            const uint32_t size = blocks_of(run, tail);
             if (taken + size > blocks) return false;
             switch (tail) {
                 case Kind::Header: run.headers.pop_back(); break;
                 case Kind::Vertex: run.vertices.pop_back(); break;
                 case Kind::Triangle: run.triangles.pop_back(); break;
-                case Kind::Sprite: run.sprites.pop_back(); break;
+                case Kind::Sprite:
+                case Kind::SpriteVertex: run.sprites.pop_back(); break;
                 case Kind::Vertex64: run.vertices64.pop_back(); break;
+                case Kind::EndOfList:
+                case Kind::Ignored: break;
             }
             run.kinds.pop_back();
             taken += size;
@@ -221,9 +298,45 @@ bool ta_native_run_retract(uint32_t address, uint32_t blocks) {
     return false;
 }
 
-uint32_t ta_dma_block(uint32_t, const uint8_t* block) {
+// Headers the game writes once at the start of a RAM list and the DMA sends with every frame of that list: kept
+// until the game overwrites their block or places another one there.
+namespace {
+constexpr uint32_t kStaticMagic = 0x4E415453;   // "STAN": the block's first word
+struct StaticHeader {
+    uint32_t address;
+    TaHeader header;
+};
+std::unordered_map<uint32_t, StaticHeader> g_staticHeaders;   // by id
+std::unordered_map<uint32_t, uint32_t> g_staticAt;            // id by address
+uint32_t g_staticCounter = 0;
+}  // namespace
+
+void ta_native_static_header(uint32_t address, const TaHeader& header) {
+    address &= kPhysicalMask;
+    if (const auto it = g_staticAt.find(address); it != g_staticAt.end()) g_staticHeaders.erase(it->second);
+    const uint32_t id = ++g_staticCounter;
+    g_staticHeaders[id] = {address, header};
+    g_staticAt[address] = id;
+    uint32_t marker[8] = {kStaticMagic, id};
+    std::memcpy(g_ram + (address & 0xFFFFFF), marker, sizeof marker);
+    ++g_nativeStats.framing;
+}
+
+uint32_t ta_dma_block(uint32_t address, const uint8_t* block) {
     uint32_t words[2];
     std::memcpy(words, block, 8);
+    if (words[0] == kStaticMagic) {
+        const auto it = g_staticHeaders.find(words[1]);
+        if (it == g_staticHeaders.end() || it->second.address != (address & kPhysicalMask)) return 0;
+        if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+        const TaHeader& h = it->second.header;
+        if (listType < 0) listType = (h.control >> 24) & 7;
+        vertBytes = (listType == 1 || listType == 3) ? 64 : vertex_size_for(h.control);
+        need2nd = false;
+        ta_stream_native_header(g_key, h);
+        ++g_nativeStats.staticHeaders;
+        return h.hasFace ? 2 : 1;
+    }
     if (words[0] == kMarkerMagic) {
         const auto it = g_runs.find(words[1]);
         if (it == g_runs.end()) return 0;
@@ -232,7 +345,20 @@ uint32_t ta_dma_block(uint32_t, const uint8_t* block) {
         size_t header = 0, vertex = 0, triangle = 0, sprite = 0, vertex64 = 0;
         for (const Kind kind : run.kinds) {
             switch (kind) {
-                case Kind::Sprite: ta_stream_native_sprite(g_key, run.sprites[sprite++]); break;
+                case Kind::Sprite: {
+                    const TaSprite& s = run.sprites[sprite++];
+                    if (listType < 0) listType = (s.control >> 24) & 7;
+                    vertBytes = 64;
+                    need2nd = false;
+                    ta_stream_native_sprite(g_key, s);
+                    break;
+                }
+                case Kind::SpriteVertex: ta_stream_native_sprite_vertex(g_key, run.sprites[sprite++]); break;
+                case Kind::EndOfList:
+                    ta_stream_native_end_of_list(g_key);
+                    end_of_list();
+                    break;
+                case Kind::Ignored: break;
                 case Kind::Triangle: ta_stream_native_triangle(g_key, run.triangles[triangle++]); break;
                 case Kind::Vertex64: ta_stream_native_vertex64(g_key, run.vertices64[vertex64++]); break;
                 case Kind::Vertex: ta_stream_native_vertex(g_key, run.vertices[vertex++]); break;
@@ -311,13 +437,10 @@ void ta_write_block(const uint8_t* p) {
     }
     uint32_t pcw;
     std::memcpy(&pcw, p, 4);
+    ++g_nativeStats.words[pcw];
     switch (pcw >> 29) {
         case 0:                                   // end of list
-            if (listType >= 0) {
-                static const int bit[8] = {7, 8, 9, 10, 21, 21, 21, 21};
-                holly_raise_nrm(bit[listType & 7]);
-            }
-            listType = -1;
+            end_of_list();
             break;
         case 1:
         case 2: break;                    // user tile clip / object list set

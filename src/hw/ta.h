@@ -29,6 +29,18 @@ void ta_stream_native_sprite(uint32_t key, const TaSprite& sprite);
 void ta_native_sprite_direct(const TaSprite& sprite);
 // The sprite goes into a list built in RAM at `address` (see ta_native_run_header).
 void ta_native_run_sprite(uint32_t address, const TaSprite& sprite);
+// Another sprite vertex in the sprite polygon the last sprite opened (its header and colours stay): only the corners
+// and texture coordinates of `sprite` are used. Two blocks.
+void ta_stream_native_sprite_vertex(uint32_t key, const TaSprite& sprite);
+void ta_native_sprite_vertex_direct(const TaSprite& sprite);
+void ta_native_run_sprite_vertex(uint32_t address, const TaSprite& sprite);
+// List framing as values: the end of a list (closes the strip, starts a new list, raises the list's end interrupt)
+// and a user tile clip (the renderer ignores it; it only takes its block). One block each.
+void ta_stream_native_end_of_list(uint32_t key);
+void ta_native_end_of_list_direct();
+void ta_native_run_end_of_list(uint32_t address);
+void ta_native_user_clip_direct();
+void ta_native_run_user_clip(uint32_t address);
 // Called by the DMA before it sends the block `block` read from `address`. Returns how many blocks it covered when
 // they were native (applied here, nothing to send), else 0.
 uint32_t ta_dma_block(uint32_t address, const uint8_t* block);
@@ -45,6 +57,9 @@ inline uint32_t ta_list_destination(uint32_t listAddress) {
     return (((listAddress >> 24) & 0x1C) << 24) | (listAddress & 0x03FFFFE0);
 }
 void ta_native_run_header(uint32_t address, const TaHeader& header);
+// A header the game writes once at `address`, the start of a list in RAM, and sends with every frame of the list
+// (kmiCopyDummyGlobalData): the DMA applies it each time it passes the block, until the game overwrites it.
+void ta_native_static_header(uint32_t address, const TaHeader& header);
 void ta_native_run_vertex(uint32_t address, const TaVertex& vertex);
 
 // One vertex of a polygon as the model drawer computed it: the TA vertex parameter's words after the parameter

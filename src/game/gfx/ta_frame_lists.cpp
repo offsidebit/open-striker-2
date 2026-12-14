@@ -7,6 +7,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "ta.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -37,12 +38,17 @@ struct ListWords {
 };
 
 // Records how far the list was written (bytes from its start, rounded toward zero to whole words), writes the
-// end-of-list word at its write address and moves the address past that parameter.
+// end-of-list word at its write address and moves the address past that parameter. With native submission a list
+// built in RAM gets the end of list as a value instead (the DMA applies it where the word would have been).
 void close_list(uint32_t list, ListWords words) {
     const int32_t written =
         static_cast<int32_t>(load<uint32_t>(write_address_word(list)) - load<uint32_t>(words.source));
     store<uint32_t>(words.length, static_cast<uint32_t>(written / 4) << 2);
-    call_game(kCopyWords, load<uint32_t>(write_address_word(list)), kEndOfList, kWordBytes);
+    const uint32_t at = load<uint32_t>(write_address_word(list));
+    if (ta_native_enabled() && ta_ram_list(at))
+        ta_native_run_end_of_list(ta_list_destination(at));
+    else
+        call_game(kCopyWords, at, kEndOfList, kWordBytes);
     const uint32_t address = write_address_word(list);
     store<uint32_t>(address, load<uint32_t>(address) + kParameterBytes);
 }
@@ -167,7 +173,15 @@ int32_t ta_queue_frame_lists() {
             const uint32_t target = load<uint32_t>(write_address_word(load<uint32_t>(kDirectList)));
             const uint32_t queue = (target & kQueueAddressMask) | kStoreQueueArea;
             call_game(kCopyWords, queue, header, kParameterBytes);
-            mem_pref(queue);
+            const uint32_t destination = ta_queue_destination(queue);
+            if (ta_native_enabled() && ta_fifo_destination(destination)) {
+                // The header as values (the queue keeps its words, as after the original's flush).
+                const TaHeader native{load<uint32_t>(header), load<uint32_t>(header + 4), load<uint32_t>(header + 8),
+                                      load<uint32_t>(header + 12), false, {}};
+                ta_native_header_direct(native);
+            } else {
+                mem_pref(queue);
+            }
         }
     } else {
         call_game(kCheckDmaIdle);

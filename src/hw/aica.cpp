@@ -297,7 +297,7 @@ static void voice_step(int ch, int32_t& outL, int32_t& outR) {
 int32_t g_mixsFwd[16];   // the voices' effect sends of the sample being mixed (main thread)
 static int32_t g_dspIn[16];   // the DSP's copy of them (the DSP may run on its own thread)
 static int32_t* const g_mixs = g_dspIn;
-static int32_t g_efreg[16], g_temp[128], g_mems[32];
+static int32_t g_efreg[16], g_temp[129], g_in[64];   // g_temp[128] is a sink for steps that do not write
 static uint32_t g_dec = 0;
 
 static uint16_t dsp_pack(int32_t val) {
@@ -336,6 +336,10 @@ static inline int32_t sx24(int32_t v) { return (v << 8) >> 8; }
 struct DspOp {
     uint8_t step, TRA, TWT, TWA, XSEL, YSEL, IRA, IWT, IWA, TABLE, MWT, MRD, EWT, EWA;
     uint8_t ADRL, FRCL, SHIFT, YRL, NEGB, ZERO, BSEL, NOFL, MASA, ADREB, NXADR;
+    uint16_t kind;     // YSEL | SHIFT << 2 | needs-SHIFTED << 4 | FRCL << 5 | (MRD | MWT) << 6 | IWT << 7
+    int32_t mIwHit, mBsel, mNotZero, mNeg, mX, mYRL, mEwt;   // all-ones/zero selects
+    int32_t coef;      // YSEL==1: (int16)COEF >> 3, cached (the coefficient registers wait for the DSP when written)
+    uint32_t madr;     // MRD/MWT: MADRS register of MASA, cached
 };
 static DspOp g_dspOps[128];
 static int g_dspCount = 0;
@@ -373,77 +377,102 @@ static void dsp_decode() {
         o.MASA = (i3 >> 9) & 0x1F;
         o.ADREB = (i3 >> 8) & 1;
         o.NXADR = (i3 >> 7) & 1;
+        const int needS = o.TWT | o.EWT | o.MWT | o.ADRL | o.FRCL;   // SHIFTED is dead otherwise
+        o.kind = (uint16_t)(o.YSEL | o.SHIFT << 2 | needS << 4 | o.FRCL << 5 | (o.MRD | o.MWT) << 6 | o.IWT << 7);
+        o.mIwHit = -(int32_t)(o.IWT && o.IRA == o.IWA);
+        o.mBsel = -(int32_t)o.BSEL;
+        o.mNotZero = -(int32_t)!o.ZERO;
+        o.mNeg = -(int32_t)o.NEGB;
+        o.mX = -(int32_t)o.XSEL;
+        o.mYRL = -(int32_t)o.YRL;
+        o.mEwt = -(int32_t)o.EWT;
+        o.coef = (int16_t)reg16(0x3000 + step * 4) >> 3;
+        o.madr = reg16(0x3200 + o.MASA * 4);
     }
     g_dspDirty = false;
 }
 
+struct DspSt {
+    int32_t ACC, MEMVAL, FRC_REG, Y_REG;
+    uint32_t ADRS_REG;
+};
+
+// One step of the microprogram. The selects that decide the dependency chain (Y source, shift mode, whether FRC_REG
+// is loaded, whether sound RAM is touched) are template parameters, so each step runs a straight line of code; the
+// rest are all-ones/zero masks decoded in advance.
+template <int YS, int SH, int NS, int FR, int MEM, int IW>
+static inline __attribute__((always_inline)) void dsp_op(const DspOp& o, DspSt& s, uint32_t dec, uint32_t RBL,
+                                                          uint32_t RBP) {
+    const int32_t T = sx24(g_temp[(o.TRA + dec) & 0x7F]);
+    int32_t INPUTS = sx24(g_in[o.IRA]);
+    if (IW) {
+        g_in[o.IWA] = s.MEMVAL;
+        INPUTS = (s.MEMVAL & o.mIwHit) | (INPUTS & ~o.mIwHit);
+    }
+    int32_t B = (s.ACC & o.mBsel) | (T & ~o.mBsel);
+    B = (int32_t)((((uint32_t)B & (uint32_t)o.mNotZero) ^ (uint32_t)o.mNeg) - (uint32_t)o.mNeg);
+    const int32_t X = (INPUTS & o.mX) | (T & ~o.mX);
+    int32_t Y;
+    if (YS == 0) Y = s.FRC_REG;
+    else if (YS == 1) Y = o.coef;
+    else if (YS == 2) Y = (s.Y_REG >> 11) & 0x1FFF;
+    else Y = (s.Y_REG >> 4) & 0x0FFF;
+    s.Y_REG = (INPUTS & o.mYRL) | (s.Y_REG & ~o.mYRL);
+    int32_t SHIFTED = 0;
+    if (NS) {
+        if (SH == 0) SHIFTED = std::max<int32_t>(std::min<int32_t>(s.ACC, 0x7FFFFF), -0x800000);
+        else if (SH == 1) SHIFTED = std::max<int32_t>(std::min<int32_t>(s.ACC * 2, 0x7FFFFF), -0x800000);
+        else if (SH == 2) SHIFTED = sx24(s.ACC * 2);
+        else SHIFTED = sx24(s.ACC);
+    }
+    Y = (Y << 19) >> 19;
+    s.ACC = (int32_t)(((int64_t)X * (int64_t)Y) >> 12) + B;
+    if (NS) g_temp[o.TWT ? ((o.TWA + dec) & 0x7F) : 128] = SHIFTED;
+    if (FR) s.FRC_REG = SH == 3 ? (SHIFTED & 0xFFF) : ((SHIFTED >> 11) & 0x1FFF);
+    if (MEM) {
+        uint32_t ADDR = o.madr;
+        if (!o.TABLE) ADDR += dec;
+        if (o.ADREB) ADDR += s.ADRS_REG & 0xFFF;
+        if (o.NXADR) ADDR++;
+        ADDR &= o.TABLE ? 0xFFFFu : RBL - 1;
+        ADDR += RBP << 10;
+        uint8_t* m = g_aram + ((ADDR * 2) & 0x1FFFFE);
+        if (o.MRD) {
+            uint16_t w;
+            std::memcpy(&w, m, 2);
+            s.MEMVAL = o.NOFL ? (int32_t)(int16_t)w << 8 : dsp_unpack(w);
+        }
+        if (o.MWT) {
+            uint16_t w = o.NOFL ? (uint16_t)(SHIFTED >> 8) : dsp_pack(SHIFTED);
+            std::memcpy(m, &w, 2);
+        }
+    }
+    if (NS) {
+        const uint32_t adrv = SH == 3 ? (uint32_t)(SHIFTED >> 12) & 0xFFF : (uint32_t)(INPUTS >> 16);
+        s.ADRS_REG = o.ADRL ? adrv : s.ADRS_REG;
+        g_efreg[o.EWA] += (SHIFTED >> 8) & o.mEwt;
+    }
+}
+
+#define DSP_K(K) case K: dsp_op<(K) & 3, ((K) >> 2) & 3, ((K) >> 4) & 1, ((K) >> 5) & 1, ((K) >> 6) & 1, ((K) >> 7) & 1>(o, s, dec, RBL, RBP); break;
+#define DSP_K4(K) DSP_K(K) DSP_K(K + 1) DSP_K(K + 2) DSP_K(K + 3)
+#define DSP_K16(K) DSP_K4(K) DSP_K4(K + 4) DSP_K4(K + 8) DSP_K4(K + 12)
+#define DSP_K64(K) DSP_K16(K) DSP_K16(K + 16) DSP_K16(K + 32) DSP_K16(K + 48)
+
 static void dsp_step() {
     if (g_dspDirty) dsp_decode();
     std::memset(g_efreg, 0, sizeof g_efreg);
-    int32_t ACC = 0, SHIFTED = 0, X, Y, B, INPUTS = 0, MEMVAL = 0, FRC_REG = 0, Y_REG = 0;
-    uint32_t ADRS_REG = 0;
+    // g_in: 0..31 the MEMS registers (persist), 32..47 the voices' effect sends << 4, 48..63 zero
+    for (int i = 0; i < 16; ++i) g_in[32 + i] = g_mixs[i] << 4;
+    DspSt s{};
     const uint32_t rbr = reg16(0x2804);
     const uint32_t RBL = 8192u << ((rbr >> 13) & 3), RBP = rbr & 0xFFF;
+    const uint32_t dec = g_dec;
     for (int k = 0; k < g_dspCount; ++k) {
         const DspOp& o = g_dspOps[k];
-        if (o.IRA <= 0x1F)
-            INPUTS = g_mems[o.IRA];
-        else if (o.IRA <= 0x2F)
-            INPUTS = g_mixs[o.IRA - 0x20] << 4;
-        else
-            INPUTS = 0;
-        INPUTS = sx24(INPUTS);
-        if (o.IWT) {
-            g_mems[o.IWA] = MEMVAL;
-            if (o.IRA == o.IWA) INPUTS = MEMVAL;
+        switch (o.kind) {
+            DSP_K64(0) DSP_K64(64) DSP_K64(128) DSP_K64(192)
         }
-        if (!o.ZERO) {
-            B = o.BSEL ? ACC : sx24(g_temp[(o.TRA + g_dec) & 0x7F]);
-            if (o.NEGB) B = -B;
-        } else
-            B = 0;
-        X = o.XSEL ? INPUTS : sx24(g_temp[(o.TRA + g_dec) & 0x7F]);
-        if (o.YSEL == 0)
-            Y = FRC_REG;
-        else if (o.YSEL == 1)
-            Y = (int16_t)reg16(0x3000 + o.step * 4) >> 3;
-        else if (o.YSEL == 2)
-            Y = (Y_REG >> 11) & 0x1FFF;
-        else
-            Y = (Y_REG >> 4) & 0x0FFF;
-        if (o.YRL) Y_REG = INPUTS;
-        if (o.SHIFT == 0)
-            SHIFTED = std::max<int32_t>(std::min<int32_t>(ACC, 0x7FFFFF), -0x800000);
-        else if (o.SHIFT == 1)
-            SHIFTED = std::max<int32_t>(std::min<int32_t>(ACC * 2, 0x7FFFFF), -0x800000);
-        else if (o.SHIFT == 2)
-            SHIFTED = sx24(ACC * 2);
-        else
-            SHIFTED = sx24(ACC);
-        Y = (Y << 19) >> 19;
-        ACC = (int32_t)(((int64_t)X * (int64_t)Y) >> 12) + B;
-        if (o.TWT) g_temp[(o.TWA + g_dec) & 0x7F] = SHIFTED;
-        if (o.FRCL) FRC_REG = o.SHIFT == 3 ? (SHIFTED & 0xFFF) : ((SHIFTED >> 11) & 0x1FFF);
-        if (o.MRD || o.MWT) {
-            uint32_t ADDR = reg16(0x3200 + o.MASA * 4);
-            if (!o.TABLE) ADDR += g_dec;
-            if (o.ADREB) ADDR += ADRS_REG & 0xFFF;
-            if (o.NXADR) ADDR++;
-            ADDR &= o.TABLE ? 0xFFFFu : RBL - 1;
-            ADDR += RBP << 10;
-            uint8_t* m = g_aram + ((ADDR * 2) & 0x1FFFFE);
-            if (o.MRD) {
-                uint16_t w;
-                std::memcpy(&w, m, 2);
-                MEMVAL = o.NOFL ? (int32_t)(int16_t)w << 8 : dsp_unpack(w);
-            }
-            if (o.MWT) {
-                uint16_t w = o.NOFL ? (uint16_t)(SHIFTED >> 8) : dsp_pack(SHIFTED);
-                std::memcpy(m, &w, 2);
-            }
-        }
-        if (o.ADRL) ADRS_REG = o.SHIFT == 3 ? (SHIFTED >> 12) & 0xFFF : (uint32_t)(INPUTS >> 16);
-        if (o.EWT) g_efreg[o.EWA] += SHIFTED >> 8;
     }
     --g_dec;
 }
@@ -523,18 +552,35 @@ struct DspJob {
     float master;
 };
 
+// The effect outputs with a nonzero level, with their left/right gains; rebuilt when 0x2000..0x20FF is written.
+struct EffOut { int effect; float gL, gR; };
+static EffOut g_effOut[16];
+static int g_effCount = 0;
+static bool g_effDirty = true;
+static void eff_decode() {
+    g_effCount = 0;
+    for (int effect = 0; effect < 16; ++effect) {
+        const uint32_t e = reg16(0x2000 + effect * 4);
+        const int efsdl = (e >> 8) & 0xF, efpan = e & 0x1F;
+        if (!efsdl) continue;
+        const int att = (15 - efsdl) * 32, pa = (efpan & 0xF) * 32;
+        const int aL = att + ((efpan & 0x10) ? pa : 0), aR = att + ((efpan & 0x10) ? 0 : pa);
+        g_effOut[g_effCount++] = {effect, g_gain[aL], g_gain[aR]};
+    }
+    g_effDirty = false;
+}
+
 static void mix_sample(const DspJob& job) {
     std::memcpy(g_dspIn, job.sends, sizeof g_dspIn);
     dsp_step();
     int32_t l = job.l, r = job.r;
-    for (int effect = 0; effect < 16; ++effect) {   // the DSP's effect outputs, each with its own level and pan
-        const uint32_t e = reg16(0x2000 + effect * 4);
-        const int efsdl = (e >> 8) & 0xF, efpan = e & 0x1F;
-        if (!efsdl || !g_efreg[effect]) continue;
-        const int att = (15 - efsdl) * 32, pa = (efpan & 0xF) * 32;
-        const int aL = att + ((efpan & 0x10) ? pa : 0), aR = att + ((efpan & 0x10) ? 0 : pa);
-        l += (int32_t)(g_efreg[effect] * g_gain[aL]);
-        r += (int32_t)(g_efreg[effect] * g_gain[aR]);
+    if (g_effDirty) eff_decode();
+    for (int i = 0; i < g_effCount; ++i) {   // the DSP's effect outputs, each with its own level and pan
+        const EffOut& e = g_effOut[i];
+        const int32_t v = g_efreg[e.effect];
+        if (!v) continue;
+        l += (int32_t)(v * e.gL);
+        r += (int32_t)(v * e.gR);
     }
     push_sample((int32_t)(l * job.master * 0.5f), (int32_t)(r * job.master * 0.5f));
 }
@@ -822,7 +868,8 @@ void aica_reg_write(uint32_t off, uint32_t v, int size) {
         case 0x2D04: update_irqs(); return;   // INTClear
     }
     set16(ro, nv);
-    if (ro >= 0x3400 && ro < 0x3C00) g_dspDirty = true;   // DSP microprogram changed
+    if (ro >= 0x3000 && ro < 0x3C00) g_dspDirty = true;   // DSP microprogram, coefficients or address offsets changed
+    if (ro >= 0x2000 && ro < 0x2100) g_effDirty = true;   // effect output levels changed
     if (ro == 0x2804 || (ro >= 0x3400 && ro < 0x3C00)) refresh_ring_window();
 }
 

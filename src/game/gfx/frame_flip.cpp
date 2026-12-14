@@ -6,6 +6,7 @@
 // return addresses of the original's calls: src/port/idle.cpp lets time pass only for calls from those two sites.
 #include "abi.h"
 #include "guest.h"
+#include "ta.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -137,7 +138,10 @@ uint32_t pvr_flip_wait() {
                 store<uint32_t>(kQueueAddressControl0, 16);
                 store<uint32_t>(kQueueAddressControl1, 16);
                 call_game(kSqCopyWords, kStoreQueue, kFlipCommand, 4u);
-                mem_pref(kStoreQueue);
+                if (ta_native_enabled() && ta_fifo_destination(ta_queue_destination(kStoreQueue)))
+                    ta_native_end_of_list_direct();   // the direct list's end, as a value
+                else
+                    mem_pref(kStoreQueue);
                 call_game(kTaFlushPendingListsExcept, load<uint32_t>(kListParity));
             } else {
                 const uint32_t row = 16 * load<uint32_t>(kListParity);
