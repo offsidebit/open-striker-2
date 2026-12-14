@@ -256,6 +256,36 @@ void draw_models_26119_26120(uint32_t board, ContextPointer context) {
     digit(8);
 }
 
+// stadium_draw_models_26519(board) (context in r14): when the board is shown (word 0C2E4598 is 1) draws the board's
+// scrolled model 26519 (offset 0, not reversed) and model 26750; outside match mode 25 (the clock record's s16 +16)
+// also model 26752 and the two sides' team numbers (side 1 first when the clock record's word +84 is 1) at 0C1798AC
+// and 0C1798B8 with the digit models 0C179896, spaced 1.17 along z; the second number is a tail call.
+void draw_models_26519(uint32_t board, ContextPointer context) {
+    constexpr uint32_t kBoardShown = 0x0C2E4598;
+    constexpr uint32_t kScrolledModel = 26519, kSecondModel = 26750, kThirdModel = 26752;
+    constexpr uint32_t kLeftPosition = 0x0C1798AC, kRightPosition = 0x0C1798B8, kDigits = 0x0C179896;
+    constexpr int16_t kNoNumbersMode = 25;
+    constexpr float kSpacing = 0x1.2b851ep+0f;   // 1.17 (0x3F95C28F)
+    const auto mode = [&] { return load<int16_t>(load<uint32_t>(context.address + kCtxClock) + 16); };
+    uint32_t rightSide;
+    {
+        GuestFrame frame(16);  // saved r13, r12, fr15 and pr
+        if (load<uint32_t>(kBoardShown) != 1) return;
+        call_game(kDrawBoardModel, board, kScrolledModel, 0u, 0u);
+        call_game(kDrawSavedModel, kSecondModel);
+        if (mode() != kNoNumbersMode) call_game(kDrawSavedModel, kThirdModel);
+        const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
+        const uint32_t leftSide = sideOneFirst ? 1 : 0;
+        rightSide = sideOneFirst ? 0 : 1;
+        if (mode() == kNoNumbersMode) return;
+        math::require_single_moves("stadium_draw_models_26519 with FPSCR.SZ=1");
+        place_at(kLeftPosition);
+        call_game(kShowNumber, side_team_number(context, leftSide), 0u, 1u, kDigits, kSpacing);
+        place_at(kRightPosition);
+    }
+    tail_call_game(kShowNumber, side_team_number(context, rightSide), 0u, 1u, kDigits, kSpacing);
+}
+
 }  // namespace vs2::game::stadium
 
 VS2_GAME_FUNCTION(0x0C0FBAE0, stadium_board_draw_numbers_models_25635, game::stadium::draw_board_numbers_b)
@@ -264,3 +294,4 @@ VS2_GAME_FUNCTION(0x0C0FAF06, stadium_board_draw_numbers_models_25540, game::sta
 VS2_GAME_FUNCTION(0x0C0FC600, stadium_board_draw_team_numbers, game::stadium::draw_board_team_numbers)
 VS2_GAME_FUNCTION(0x0C0FBFF2, stadium_draw_models_26681_26692, game::stadium::draw_models_26681_26692)
 VS2_GAME_FUNCTION(0x0C0FC1D0, stadium_draw_models_26119_26120, game::stadium::draw_models_26119_26120)
+VS2_GAME_FUNCTION(0x0C0FC9BA, stadium_draw_models_26519, game::stadium::draw_models_26519)

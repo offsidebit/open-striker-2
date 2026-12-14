@@ -1,4 +1,5 @@
 // Scene steps of the model ring and the match intro.
+#include <cstring>
 #include "abi.h"
 
 namespace vs2::game::competition {
@@ -316,6 +317,96 @@ uint32_t match_post_vmu_sync() {
     return tail_call_game<uint32_t>(kSetPhase, 7u);
 }
 
+// scene_match_intro_panels (context in r14): the panel screen after the match. Clears the layer flags, places the
+// panel cells (layer 4) and draws sprite 17856 at (-8, -8) scaled (82, 62) with alpha = session byte +13 / 20. While
+// the session timer (s16 +10, counted down from 1500) has run less than 52 frames, twelve copies of sprite 19520 fly
+// in from the screen centre: four corners (x side -1/+1 by column parity, y side -1/+1 by row) times three trails
+// 6 frames apart, each at progress p = clamp((timer + trail - 1460) / 40, 0, 1), scale 1 + 5p, alpha 1, 2/3, 1/3;
+// sound 91 plays at 20 frames. After that sprite 19520 is drawn once at (172, 212). Then, with the fade (byte +13)
+// at 0: past 80 frames the pad button of the current option (the context's word +68, bit 2 or bit 17 by the option
+// byte +10 of the record at +12, or option 2 when the session's byte +2 is over 1) plays sound 289 and starts the
+// fade; otherwise the timer counts down and starts the fade when it goes negative. With the fade running it counts up;
+// past 21 the music fades out (cue 127), the stage's asset group (58, 57 or 56 by the step mode) is released, the
+// step advances and the card sync is flagged. The dispatcher ignores r0, so nothing is returned.
+void match_post_intro_panels(ContextPointer context) {
+    constexpr uint32_t kSession = 0x0C2DA628;
+    constexpr uint32_t kSessionCount = 2, kSessionTimer = 10, kSessionFade = 13;
+    constexpr uint32_t kClearFlagsAll = 0x0C122CC0;   // sprite_layer_clear_flags_all()
+    constexpr uint32_t kPlaceCells = 0x0C0ECB9C;      // hud_place_panel_cells(layer)
+    constexpr uint32_t kDrawAlpha = 0x0C0ECE54;       // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
+    constexpr uint32_t kDrawUnit = 0x0C0ED110;        // hud_draw_unit_sprite(asset, x, y, z)
+    constexpr uint32_t kPlaySe3 = 0x0C116052, kPlaySe2 = 0x0C11603E;
+    constexpr uint32_t kBackdrop = 17856, kPanel = 19520;
+    constexpr int32_t kTimerStart = 1500;
+    const auto bits = [](uint32_t word) {
+        float value;
+        std::memcpy(&value, &word, sizeof value);
+        return value;
+    };
+    const float backdropZ = bits(0x3B016EFE), panelZ = bits(0x3B026AA8);
+
+    const GuestFrame frame(56);   // r13..r8, fr15..fr12, pr and 12 bytes of locals
+    int32_t option = load<int8_t>(load<uint32_t>(context.address + 12) + 10);
+    if (load<int8_t>(load<uint32_t>(kSession) + kSessionCount) > 1) option = 2;
+    store<int32_t>(frame[8], option);
+    call_game(kClearFlagsAll);
+    call_game(kPlaceCells, 4u);
+    const float fade = static_cast<float>(load<int8_t>(load<uint32_t>(kSession) + kSessionFade)) / 20.0f;
+    call_game(kDrawAlpha, kBackdrop, -8.0f, -8.0f, 82.0f, 62.0f, backdropZ, fade);
+
+    const auto elapsed = [&] { return kTimerStart - load<int16_t>(load<uint32_t>(kSession) + kSessionTimer); };
+    if (elapsed() >= 52) {
+        call_game(kDrawUnit, kPanel, 172.0f, 212.0f, panelZ);
+    } else {
+        if (elapsed() == 20) call_game(kPlaySe3, 91u);
+        for (int32_t corner = 0; corner < 4; ++corner) {
+            const float rowSide = static_cast<float>(corner / 2 * 2 - 1);
+            const float columnSide = static_cast<float>((corner % 2 != 0 ? 1 : 0) * 2 - 1);
+            store<float>(frame[0], rowSide);
+            store<float>(frame[4], columnSide);
+            int32_t weight = 3;
+            for (int32_t trail = 0; trail < 18; trail += 6, --weight) {
+                const int32_t t = load<int16_t>(load<uint32_t>(kSession) + kSessionTimer) + trail - 1460;
+                float progress = static_cast<float>(t) / 40.0f;
+                const float alpha = static_cast<float>(weight) / 3.0f;
+                if (0.0f > progress) progress = 0.0f;
+                if (progress > 1.0f) progress = 1.0f;
+                const float scale = 5.0f * progress + 1.0f;
+                const float y = rowSide * progress * 480.0f - scale * 28.0f + 240.0f;
+                const float x = columnSide * progress * 640.0f - scale * 148.0f + 320.0f;
+                call_game(kDrawAlpha, kPanel, x, y, scale, scale, alpha * panelZ, alpha);
+            }
+        }
+    }
+
+    const uint32_t session = load<uint32_t>(kSession);
+    if (load<int8_t>(session + kSessionFade) == 0) {
+        bool pressed = false;
+        if (kTimerStart - load<int16_t>(session + kSessionTimer) > 80) {
+            const uint32_t next = static_cast<uint32_t>(load<int32_t>(frame[8]) + 1);
+            const uint32_t buttons = ((next & 1) << 2) | ((next & 2) << 17);
+            pressed = (load<uint32_t>(context.address + 68) & buttons) != 0;
+        }
+        bool startFade;
+        if (pressed) {
+            call_game(kPlaySe2, 289u);
+            startFade = true;
+        } else {
+            store<int16_t>(session + kSessionTimer, static_cast<int16_t>(load<int16_t>(session + kSessionTimer) - 1));
+            startFade = load<int16_t>(load<uint32_t>(kSession) + kSessionTimer) < 0;
+        }
+        if (startFade) store<uint8_t>(load<uint32_t>(kSession) + kSessionFade, 1);
+        return;
+    }
+    store<uint8_t>(session + kSessionFade, static_cast<uint8_t>(load<uint8_t>(session + kSessionFade) + 1));
+    if (load<int8_t>(load<uint32_t>(kSession) + kSessionFade) <= 21) return;
+    call_game(kCue, 127u);
+    const int16_t mode = load<int16_t>(load<uint32_t>(context.address + kCtxRecord) + kStepMode);
+    call_game(kReleaseGroup, (mode == 1 || mode == 12) ? 58u : mode == 3 ? 57u : 56u);
+    advance_step(context);
+    store<uint8_t>(kRatingPending, 1);
+}
+
 }  // namespace vs2::game::competition
 
 VS2_GAME_FUNCTION(0x0C0988AC, scene_model_ring_reset_all, game::competition::model_ring_reset_all)
@@ -334,3 +425,4 @@ VS2_GAME_FUNCTION(0x0C09A6DA, scene_rating_screen_release, game::competition::ra
 VS2_GAME_FUNCTION(0x0C09A188, scene_match_post_counter_bump, game::competition::match_post_counter_bump)
 VS2_GAME_FUNCTION(0x0C09A1D0, scene_match_intro_fade_play, game::competition::match_post_fade_play)
 VS2_GAME_FUNCTION(0x0C09A4D0, scene_match_intro_vmu_sync, game::competition::match_post_vmu_sync)
+VS2_GAME_FUNCTION(0x0C09A22E, scene_match_intro_panels, game::competition::match_post_intro_panels)
