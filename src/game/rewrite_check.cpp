@@ -137,14 +137,19 @@ bool should_check(const FunctionStats& s) {
 }
 
 // Stack below the caller's stack pointer: the original's own frame (saved
-// registers, locals). Dead once it returns, so not compared.
+// registers, locals). Dead once it returns, so not compared. Pieces that release
+// their caller's frame on exit also leave that frame dead (see first_difference).
 constexpr uint32_t kDeadStackBytes = 64 * 1024;
 
 // First difference between the original's result (`want`) and the live state
 // the rewrite left, or an empty string. `entrySp` is r15 at the call.
 std::string first_difference(const MachineState& want, uint32_t entrySp, ResultRegister result) {
     char buf[160];
-    const uint32_t deadEnd = entrySp & 0xFFFFFF, deadBegin = deadEnd - std::min(deadEnd, kDeadStackBytes);
+    // A piece that pops its caller's frame (exits with sp above the entry sp) leaves that frame dead too: the dead
+    // window runs up to the original's exit sp in that case. A rewrite that exits with another sp fails on r15.
+    const uint32_t exitSp = want.cpu.r[15];
+    const uint32_t deadEnd = (exitSp > entrySp ? exitSp : entrySp) & 0xFFFFFF;
+    const uint32_t deadBegin = (entrySp & 0xFFFFFF) - std::min(entrySp & 0xFFFFFF, kDeadStackBytes);
     // Index of the first differing byte of [from, to), found a block at a time with memcmp; `to` if none.
     const auto first_mismatch = [](const uint8_t* a, const uint8_t* b, size_t from, size_t to) {
         constexpr size_t kBlock = 4096;
@@ -374,18 +379,6 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc original, Rc
                  " [RAM differs in %zu bytes, %08zx..%08zx]\n", name,
                  (unsigned long long)stats.calls, before.cpu.r[4], before.cpu.r[5], before.cpu.r[6], before.cpu.r[7],
                  before.cpu.r[15], diff.c_str(), differing, 0x0C000000 + firstAt, 0x0C000000 + lastAt);
-    {   // TEMP DEBUG (checkfix): every differing byte with its offset from the entry sp
-        int shown = 0;
-        const size_t spAt = before.cpu.r[15] & 0xFFFFFF;
-        for (size_t i = 0; i < expected.ram.size() && shown < 96; ++i) {
-            if (expected.ram[i] == g_ram[i]) continue;
-            if (i < spAt && spAt - i <= 65536) continue;
-            std::fprintf(stderr, "[dbg] %08zx sp%+lld orig %02x rew %02x\n", 0x0C000000 + i,
-                         (long long)i - (long long)spAt, expected.ram[i], g_ram[i]);
-            ++shown;
-        }
-        std::fprintf(stderr, "[dbg] exit sp orig %08x rew %08x\n", expected.cpu.r[15], g_cpu.r[15]);
-    }
     if (g_mode == CheckMode::Abort) std::exit(3);
 }
 

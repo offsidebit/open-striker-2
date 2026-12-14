@@ -6,6 +6,7 @@
 // (tex_claim_free_slot); free blocks next to each other are merged when one is freed.
 #include "abi.h"
 #include "guest.h"
+#include "texture_uploads.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -362,6 +363,7 @@ void tex_move_through_buffer(uint32_t destination, uint32_t source, uint32_t siz
     constexpr uint32_t kFrameBytes = 2084;  // seven saved registers, pr, the buffer pointer and the buffer
     GuestFrame frame(kFrameBytes);
     const uint32_t buffer_pointer = frame[0], buffer = frame[4];
+    const uint32_t original_destination = destination, original_source = source, original_size = size;
     const auto write_back_buffer = [&] {
         uint32_t line = load<uint32_t>(buffer_pointer);
         for (uint32_t i = kCacheLines; i != 0; --i, line += kCacheLineBytes) call_game(kWritebackLine, line);
@@ -381,6 +383,8 @@ void tex_move_through_buffer(uint32_t destination, uint32_t source, uint32_t siz
     call_game(kCopyFromFrameBuffer, buffer, source, size);
     write_back_buffer();
     call_game(kDmaCopyBlock, destination, load<uint32_t>(buffer_pointer), size);
+    // The renderer's textures decoded at load move with their texels (render/texture_uploads.h).
+    render::texture_memory_moved(original_destination, original_source, original_size);
 }
 
 // Compacts a bank's texture memory. `free_head`/`free_tail` and `used_head` point to the bank's list words (the

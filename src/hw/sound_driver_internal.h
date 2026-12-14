@@ -19,6 +19,7 @@ namespace vs2::snd {
 // memory: sound RAM (below 0x800000) and the AICA registers (aica.cpp), at the width the original's instruction used
 }  // namespace vs2::snd
 namespace vs2 {
+bool aica_scu_pending();
 uint32_t aica_mem_rd32(uint32_t a);
 uint32_t aica_mem_rd16(uint32_t a);
 uint32_t aica_mem_rd8(uint32_t a);
@@ -27,17 +28,60 @@ void aica_mem_wr16(uint32_t a, uint16_t v);
 void aica_mem_wr8(uint32_t a, uint8_t v);
 }  // namespace vs2
 namespace vs2::snd {
-inline uint32_t rd8(uint32_t a) { return aica_mem_rd8(a); }
-inline uint32_t rd16(uint32_t a) { return aica_mem_rd16(a); }   // LDRH: low bit ignored
+}  // namespace vs2::snd
+namespace vs2 {
+extern uint8_t* g_aram;
+extern uint32_t g_aramWinBase, g_aramWinBytes;
+// Sound RAM outside the window the DSP thread works in needs no synchronisation: access it directly (what
+// aica_mem_* does after aica_aram_access finds nothing to wait for).
+inline bool aram_direct(uint32_t a) {
+    return a < 0x800000 && (((a & 0x1FFFFF) - g_aramWinBase) & 0x1FFFFF) >= g_aramWinBytes;
+}
+// True when [a, a + len) is sound RAM entirely outside the DSP window (so it may be read through g_aram directly).
+inline bool aram_span_direct(uint32_t a, uint32_t len) {
+    if (a + len > 0x200000) return false;
+    return g_aramWinBytes == 0 || ((g_aramWinBase - a) & 0x1FFFFF) >= len && ((a - g_aramWinBase) & 0x1FFFFF) >= g_aramWinBytes;
+}
+}  // namespace vs2
+namespace vs2::snd {
+inline uint32_t rd8(uint32_t a) { return aram_direct(a) ? g_aram[a & 0x1FFFFF] : aica_mem_rd8(a); }
+inline uint32_t rd16(uint32_t a) {   // LDRH: low bit ignored
+    if (aram_direct(a)) {
+        uint16_t v;
+        __builtin_memcpy(&v, g_aram + (a & 0x1FFFFE), 2);
+        return v;
+    }
+    return aica_mem_rd16(a);
+}
+inline uint32_t rd32w(uint32_t a) {   // aligned word
+    if (aram_direct(a)) {
+        uint32_t v;
+        __builtin_memcpy(&v, g_aram + (a & 0x1FFFFC), 4);
+        return v;
+    }
+    return aica_mem_rd32(a);
+}
 inline uint32_t rd32(uint32_t a) {   // LDR: an unaligned address rotates the word
-    const uint32_t v = aica_mem_rd32(a & ~3u), s = (a & 3) * 8;
+    const uint32_t v = rd32w(a & ~3u), s = (a & 3) * 8;
     return s ? (v >> s) | (v << (32 - s)) : v;
 }
 inline int32_t rds8(uint32_t a) { return (int8_t)rd8(a); }
 inline int32_t rds16(uint32_t a) { return (int16_t)rd16(a); }
-inline void wr8(uint32_t a, uint32_t v) { aica_mem_wr8(a, (uint8_t)v); }
-inline void wr16(uint32_t a, uint32_t v) { aica_mem_wr16(a, (uint16_t)v); }
-inline void wr32(uint32_t a, uint32_t v) { aica_mem_wr32(a, v); }   // STR: the low two address bits are ignored
+inline void wr8(uint32_t a, uint32_t v) {
+    if (aram_direct(a)) g_aram[a & 0x1FFFFF] = (uint8_t)v;
+    else aica_mem_wr8(a, (uint8_t)v);
+}
+inline void wr16(uint32_t a, uint32_t v) {
+    if (aram_direct(a)) {
+        const uint16_t w = (uint16_t)v;
+        __builtin_memcpy(g_aram + (a & 0x1FFFFE), &w, 2);
+    } else
+        aica_mem_wr16(a, (uint16_t)v);
+}
+inline void wr32(uint32_t a, uint32_t v) {
+    if (aram_direct(a)) __builtin_memcpy(g_aram + (a & 0x1FFFFC), &v, 4);
+    else aica_mem_wr32(a, v);
+}   // STR: the low two address bits are ignored
 
 // ---------------------------------------------------------------------------------------------------------------
 // fixed addresses (ANALYSIS section 2.1)

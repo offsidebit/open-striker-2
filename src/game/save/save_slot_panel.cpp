@@ -33,8 +33,8 @@ constexpr uint32_t kInfoSpriteLists = 0x0C1A06B8;   // word per slot: address of
 constexpr uint32_t kSpriteRects = 0x0C1A2A98;       // 6-byte sprite rectangles; byte +4 is the width in cells
 constexpr uint32_t kRectA = 22302;                  // offsets in kSpriteRects of rectangles read below
 constexpr uint32_t kRectB = 22320;
-constexpr uint32_t kRectC = 22354;
-constexpr uint32_t kRectD = 21850;
+constexpr uint32_t kRectC = 22350;                  // the original reads its width byte as offset 22354
+constexpr uint32_t kRectD = 21846;                  // the original reads its width byte as offset 21850
 constexpr uint32_t kRectBytes = 6, kRectWidth = 4;
 constexpr uint32_t kSpriteIdMask = 0xFFFFBFFF;      // clears the sprite id's flag bit 14
 

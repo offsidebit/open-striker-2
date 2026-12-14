@@ -8,6 +8,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "texture_uploads.h"
 
 namespace vs2::game::sdk {
 namespace {
@@ -171,6 +172,72 @@ int32_t kmi_copy_from_frame_buffer(uint32_t destination, uint32_t source, uint32
     return 1;
 }
 
+namespace {
+
+// A power-of-two side 8..1024 as the PVR's size code 0..7 (tex_size_to_code); -1 for any other.
+int size_code(uint32_t side) {
+    for (int code = 0; code < 8; ++code)
+        if (side == (8u << code)) return code;
+    return -1;
+}
+
+// A run of texels a load copies: `bytes` from guest address `texels` to texture memory at `vramOffset`.
+struct LoadRun {
+    uint32_t vramOffset, texels, bytes;
+};
+
+// Hands a loaded texture to the renderer, which decodes it now (render/texture_uploads.h): the polygon words that
+// will name it are those tex_slot_compute_regs builds from the surface (format +8, width +12, height +16, flags +24,
+// texture memory address +28), and its texels are the runs the load's DMA copies.
+void hand_texture_to_renderer(uint32_t surface, std::initializer_list<LoadRun> runs) {
+    constexpr uint32_t kFormat = 8, kWidth = 12, kHeight = 16, kFlags = 24, kAddress = 28;
+    constexpr uint32_t kFlagMipmap = 1, kFlagTwiddled = 4, kFlagVq = 8, kFlagStride = 16;
+    constexpr uint32_t kPixelFormatBits = 0x38000000;
+    constexpr uint32_t kRamBase = 0x0C000000, kPhysicalMask = 0x1FFFFFFF;
+    const int widthCode = size_code(load<uint32_t>(surface + kWidth));
+    const int heightCode = size_code(load<uint32_t>(surface + kHeight));
+    render::TexelRun hostRuns[2];
+    int count = 0;
+    for (const LoadRun& run : runs) {
+        const uint32_t physical = run.texels & kPhysicalMask;
+        if (count == 2 || physical < kRamBase || physical + run.bytes > kRamBase + kRamSize) count = -1;
+        if (count < 0) break;
+        hostRuns[count++] = {run.vramOffset, g_ram + (physical - kRamBase), run.bytes};
+    }
+    if (widthCode < 0 || heightCode < 0 || count <= 0) {
+        // Not something the store can take: the renderer decodes it from texture memory.
+        ++render::texture_upload_stats().rejected;
+        return;
+    }
+    const uint32_t flags = load<uint32_t>(surface + kFlags), address = load<uint32_t>(surface + kAddress);
+    uint32_t control = (flags & kFlagMipmap) << 31;
+    control |= (flags & kFlagVq) << 27;
+    control |= load<uint32_t>(surface + kFormat) & kPixelFormatBits;
+    control |= (~flags & kFlagTwiddled) << 24;
+    control |= (flags & kFlagStride) << 21;
+    control |= address >> 3;
+    render::texture_upload(control, static_cast<uint32_t>(widthCode << 3 | heightCode), hostRuns, count);
+}
+
+// The runs gfx_tex_load_dma_copy (0C04E0C0) copies for a small-VQ texture of `width` texels: the codebook part to
+// `address`, the index part from where that ends to 2048 bytes further on. Its tables are indexed by
+// tex_size_log2_code(width, width).
+void hand_small_vq_to_renderer(uint32_t surface, uint32_t address, uint32_t texels, uint32_t width, uint32_t flags) {
+    constexpr uint32_t kBytesPlain = 0x0C12B2B0, kBytesMipmapped = 0x0C12B2CC;
+    constexpr uint32_t kIndexBytesPlain = 0x0C12B398, kIndexBytesMipmapped = 0x0C12B3C4;
+    constexpr uint32_t kMipmapped = 1, kMipmapPadding = 10, kCodebookBytes = 2048, kUnknownSizeCode = 3;
+    uint32_t code = kUnknownSizeCode;
+    if (width >= 1 && width <= 1024 && (width & (width - 1)) == 0)
+        for (code = 0; (1u << code) < width;) ++code;
+    const bool mipmapped = (flags & kMipmapped) != 0;
+    const uint32_t first = load<uint32_t>((mipmapped ? kBytesMipmapped : kBytesPlain) + 4 * code);
+    const uint32_t second = load<uint32_t>((mipmapped ? kIndexBytesMipmapped : kIndexBytesPlain) + 4 * code) +
+                            (mipmapped ? kMipmapPadding : 0);
+    hand_texture_to_renderer(surface, {{address, texels, first}, {address + kCodebookBytes, texels + first, second}});
+}
+
+}  // namespace
+
 // kmLoadTexture: loads the texels at `texels` into the video memory of `surface`. Either option set to 1 is refused
 // with status 4 (the meaning of the two options is not established). Small-VQ textures go through 0C04E0C0;
 // twiddled mipmapped textures that are neither VQ nor palettized through tex_upload_block, which sends the mip levels;
@@ -188,14 +255,25 @@ int32_t km_load_texture(uint32_t surface, uint32_t texels, uint32_t optionA, uin
     const Surface target(surface);
     if (target.kind() == kSmallVq) {
         call_game(kLoadSmallVq, target.video_address(), texels, target.width(), target.flags());
+        hand_small_vq_to_renderer(surface, target.video_address(), texels, target.width(), target.flags());
         return 0;
     }
     const uint32_t flags = target.flags();
     if ((flags & kFlagTwiddled) != 0 && (flags & kFlagMipmapped) != 0 && (flags & kFlagVq) == 0 &&
         (flags & kFlagPalettized) == 0) {
         call_game(kUploadMipmaps, target.video_address(), texels, target.width());
+        // tex_upload_block: the levels go 4 bytes past the address, as many bytes as its table gives for the width
+        // (a side of 8..1024 has code log2(side)), plus 4.
+        constexpr uint32_t kMipmappedBytes = 0x0C12B340, kLevelsOffset = 4;
+        const int code = size_code(target.width());
+        if (code >= 0)
+            hand_texture_to_renderer(surface, {{target.video_address() + kLevelsOffset, texels,
+                                                load<uint32_t>(kMipmappedBytes + 4 * (code + 3)) + kLevelsOffset}});
+        else
+            hand_texture_to_renderer(surface, {});
     } else {
         call_game(kDmaCopy, target.video_address(), texels, target.bytes());
+        hand_texture_to_renderer(surface, {{target.video_address(), texels, target.bytes()}});
     }
     return 0;
 }

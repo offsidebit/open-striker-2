@@ -74,8 +74,16 @@ struct Voice {
     bool lpFlag = false;
     float lfoPhase = 0;
     uint32_t noise = 1;
+    // The channel's registers, decoded; rebuilt when one of them was written (g_regGen) since cfgGen.
+    uint32_t cfgGen = 0xFFFFFFFFu;
+    uint32_t r0 = 0, sa = 0, lsa = 0, lea = 0, lfo = 0, dl = 0;
+    int fmt = 0, imxl = 0, mixIdx = 0, disdl = 0, dipan = 0, sendOff = 0, baseOff = 0, attOff = 0;
+    uint64_t stepBase = 0;
+    double perSample[4] = {0, 0, 0, 0};   // envelope step per sample in each envelope state
 };
 static Voice g_v[64];
+static uint32_t g_regGen[64];      // bumped on every write to a channel's registers
+static uint64_t g_activeMask = 0;  // bit ch set while g_v[ch].active
 
 static const int kAdpcmScale[8] = {0x0E6, 0x0E6, 0x0E6, 0x0E6, 0x133, 0x199, 0x200, 0x266};
 static const double kAR[64] = {1e9,    1e9,    8100.0, 6900.0, 6000.0, 4800.0, 4000.0, 3400.0, 3000.0, 2400.0, 2000.0,
@@ -113,6 +121,7 @@ static int eff_rate(int ch, int rate) {
 static void key_on(int ch) {
     Voice& v = g_v[ch];
     v.active = true;
+    g_activeMask |= 1ull << ch;
     v.posfp = 0;
     v.cur = 0;
     v.sample = v.prev = 0;
@@ -147,10 +156,9 @@ static void kyonex() {
     }
 }
 
-static int32_t fetch(int ch, Voice& v, uint32_t pos) {
-    const uint32_t r0 = chreg(ch, 0);
-    const uint32_t sa = ((r0 & 0x7F) << 16) | chreg(ch, 4);
-    const int fmt = (r0 >> 7) & 3;
+static int32_t fetch(Voice& v, uint32_t pos) {
+    const uint32_t sa = v.sa;
+    const int fmt = v.fmt;
     if (fmt == 0) {
         int16_t s;
         std::memcpy(&s, g_aram + ((sa + pos * 2) & 0x1FFFFE), 2);
@@ -168,7 +176,7 @@ static int32_t fetch(int ch, Voice& v, uint32_t pos) {
         v.adq = v.adq * kAdpcmScale[d] / 256;
         v.adq = v.adq < 127 ? 127 : v.adq > 24576 ? 24576 : v.adq;
         ++v.cur;
-        const uint32_t lsa = chreg(ch, 8);
+        const uint32_t lsa = v.lsa;
         if (v.cur == lsa && !v.loopSaved) {
             v.loopq = v.adq;
             v.loopp = v.adp;
@@ -179,29 +187,52 @@ static int32_t fetch(int ch, Voice& v, uint32_t pos) {
 }
 
 extern int32_t g_mixsFwd[16];
+static const std::array<double, 64> kPerAR = [] {
+    std::array<double, 64> out{};
+    for (int i = 0; i < 64; ++i) out[i] = kAR[i] <= 0 ? 1024.0 : 1024.0 / (kAR[i] * 44.1);
+    return out;
+}();
+static const std::array<double, 64> kPerDR = [] {
+    std::array<double, 64> out{};
+    for (int i = 0; i < 64; ++i) out[i] = kDR[i] <= 0 ? 1024.0 : 1024.0 / (kDR[i] * 44.1);
+    return out;
+}();
+
+static void voice_decode(int ch, Voice& v) {
+    v.cfgGen = g_regGen[ch];
+    v.r0 = chreg(ch, 0);
+    v.fmt = (v.r0 >> 7) & 3;
+    v.sa = ((v.r0 & 0x7F) << 16) | chreg(ch, 4);
+    v.lsa = chreg(ch, 8);
+    v.lea = chreg(ch, 0xC);
+    const uint32_t rr = chreg(ch, 0x10), r14 = chreg(ch, 0x14);
+    v.perSample[0] = kPerAR[eff_rate(ch, rr & 0x1F)];
+    v.perSample[1] = kPerDR[eff_rate(ch, (rr >> 6) & 0x1F)];
+    v.perSample[2] = kPerDR[eff_rate(ch, (rr >> 11) & 0x1F)];
+    v.perSample[3] = kPerDR[eff_rate(ch, r14 & 0x1F)];
+    v.dl = ((r14 >> 5) & 0x1F) << 5;
+    const uint32_t pitch = chreg(ch, 0x18);
+    const int oct = (int)(((pitch >> 11) & 0xF) ^ 8) - 8;
+    v.stepBase = (uint64_t)(1024 + (pitch & 0x3FF)) << (oct + 8);
+    v.lfo = chreg(ch, 0x1C);
+    const uint32_t r24 = chreg(ch, 0x24), r28 = chreg(ch, 0x28), r20 = chreg(ch, 0x20);
+    v.disdl = (r24 >> 8) & 0xF;
+    v.dipan = r24 & 0x1F;
+    v.baseOff = ((r28 >> 8) & 0xFF) * 4;
+    v.imxl = (r20 >> 4) & 0xF;
+    v.mixIdx = r20 & 0xF;
+    v.sendOff = (15 - v.imxl) * 32;
+    v.attOff = (15 - v.disdl) * 32;
+}
+
 static void voice_step(int ch, int32_t& outL, int32_t& outR) {
     Voice& v = g_v[ch];
-    if (!v.active) return;
-    const uint32_t r0 = chreg(ch, 0);
-    const int fmt = (r0 >> 7) & 3;
-    const uint32_t lsa = chreg(ch, 8), lea = chreg(ch, 0xC);
+    if (v.cfgGen != g_regGen[ch]) voice_decode(ch, v);
+    const uint32_t r0 = v.r0;
+    const int fmt = v.fmt;
+    const uint32_t lsa = v.lsa, lea = v.lea;
     // envelope
-    const uint32_t rr = chreg(ch, 0x10), r14 = chreg(ch, 0x14);
-    // envelope step per sample, from the AR/DR time tables (precomputed)
-    static const auto perSampleTable = [](const double* t) {
-        std::array<double, 64> out{};
-        for (int i = 0; i < 64; ++i) out[i] = t[i] <= 0 ? 1024.0 : 1024.0 / (t[i] * 44.1);
-        return out;
-    };
-    static const std::array<double, 64> kPerAR = perSampleTable(kAR), kPerDR = perSampleTable(kDR);
-    double perSample;
-    switch (v.egState) {
-        case 0: perSample = kPerAR[eff_rate(ch, rr & 0x1F)]; break;
-        case 1: perSample = kPerDR[eff_rate(ch, (rr >> 6) & 0x1F)]; break;
-        case 2: perSample = kPerDR[eff_rate(ch, (rr >> 11) & 0x1F)]; break;
-        default: perSample = kPerDR[eff_rate(ch, r14 & 0x1F)]; break;
-    }
-    v.egFrac += perSample;
+    v.egFrac += v.perSample[v.egState];
     const int d = (int)v.egFrac;
     v.egFrac -= d;
     if (v.egState == 0) {
@@ -212,24 +243,22 @@ static void voice_step(int ch, int32_t& outL, int32_t& outR) {
         }
     } else {
         v.eg += d;
-        const int dl = ((r14 >> 5) & 0x1F) << 5;
-        if (v.egState == 1 && v.eg >= dl) v.egState = 2;
+        if (v.egState == 1 && v.eg >= (int)v.dl) v.egState = 2;
         if (v.eg >= 0x3FF) {
             v.eg = 0x3FF;
             if (v.egState == 3) {
                 v.active = false;
+                g_activeMask &= ~(1ull << ch);
                 return;
             }
         }
     }
     // sample + pitch
     const uint32_t pos = (uint32_t)(v.posfp >> 18);
-    int32_t s = fetch(ch, v, pos);
-    const uint32_t pitch = chreg(ch, 0x18);
-    const int oct = (int)(((pitch >> 11) & 0xF) ^ 8) - 8;
-    uint64_t step = (uint64_t)(1024 + (pitch & 0x3FF)) << (oct + 8);
+    int32_t s = fetch(v, pos);
+    uint64_t step = v.stepBase;
     // LFO
-    const uint32_t lfo = chreg(ch, 0x1C);
+    const uint32_t lfo = v.lfo;
     float lfoBi = 0, lfoUni = 0;
     if (lfo & 0xE7) {
         if (lfo & 0x8000) v.lfoPhase = 0;
@@ -267,23 +296,21 @@ static void voice_step(int ch, int32_t& outL, int32_t& outR) {
             }
         } else {
             v.active = false;
+            g_activeMask &= ~(1ull << ch);
             v.eg = 0x3FF;
             return;
         }
     }
     // levels
-    const uint32_t r24 = chreg(ch, 0x24), r28 = chreg(ch, 0x28);
-    const int disdl = (r24 >> 8) & 0xF, dipan = r24 & 0x1F;
-    const int base = v.eg + ((r28 >> 8) & 0xFF) * 4 + (int)lfoUni;
+    const int disdl = v.disdl, dipan = v.dipan;
+    const int base = v.eg + v.baseOff + (int)lfoUni;
     // effect send (DSP MIXS input, 20-bit)
-    const uint32_t r20 = chreg(ch, 0x20);
-    const int imxl = (r20 >> 4) & 0xF;
-    if (imxl) {
-        const int ea = base + (15 - imxl) * 32;
-        g_mixsFwd[r20 & 0xF] += (int32_t)(s * g_gain[ea < 0x1FFF ? ea : 0x1FFF]) << 4;
+    if (v.imxl) {
+        const int ea = base + v.sendOff;
+        g_mixsFwd[v.mixIdx] += (int32_t)(s * g_gain[ea < 0x1FFF ? ea : 0x1FFF]) << 4;
     }
     if (disdl == 0) return;
-    const int att = base + (15 - disdl) * 32;
+    const int att = base + v.attOff;
     const int panAtt = (dipan & 0xF) * 32;
     // DIPAN 0x01-0x0F leans left (right attenuated), 0x11-0x1F leans right.
     const int attL = att + ((dipan & 0x10) ? panAtt : 0);
@@ -669,6 +696,14 @@ static void dsp_sync() {
 // the DSP first). Sound RAM accesses by anything else that fall in it wait for the samples queued (the SH-4 loads
 // the effect's memory through here; the sound driver's own accesses elsewhere do not wait).
 static uint32_t g_ringBase = 0, g_ringBytes = 0;
+// What the sound driver's inline sound RAM accessors (sound_driver_internal.h) test: an access outside this window
+// goes straight to sound RAM; inside it, it takes aica_mem_* (which waits for the DSP). The window is empty while the
+// DSP is not on its own thread.
+uint32_t g_aramWinBase = 0, g_aramWinBytes = 0;
+static void aram_window_update() {
+    g_aramWinBase = g_ringBase;
+    g_aramWinBytes = g_dspThreaded ? g_ringBytes : 0;
+}
 
 static void refresh_ring_window() {
     const uint32_t rbr = reg16(0x2804);
@@ -680,6 +715,7 @@ static void refresh_ring_window() {
     }
     g_ringBase = (rbr & 0xFFFu) << 11;
     g_ringBytes = std::max(ring ? ringWords * 2 : 0u, table ? 0x20000u : 0u);
+    aram_window_update();
 }
 
 void aica_aram_access(uint32_t address) {
@@ -772,6 +808,9 @@ void aica_mem_wr8(uint32_t a, uint8_t v) {
     g_traceFromDriver = false;
 }
 
+// The sound driver's FIQ test: (SCIEB & SCIPD) != 0, what reading the two registers (0x80289C, 0x8028A0) gives.
+bool aica_scu_pending() { return (SCIEB & SCIPD) != 0; }
+
 uint32_t aica_reg_read(uint32_t off, int size) {
     uint32_t v;
     switch (off & ~3u) {
@@ -809,6 +848,7 @@ void aica_reg_write(uint32_t off, uint32_t v, int size) {
     else
         nv = (uint16_t)v;
     if (ro < 0x2000) {                 // voice registers
+        ++g_regGen[ro >> 7];
         if ((ro & 0x7F) == 0) {
             set16(ro, nv & 0x7FFF);
             if (nv & 0x8000) kyonex();
@@ -940,13 +980,14 @@ void aica_advance() {
     if (threaded && !g_dspThreaded) {
         g_dspThread.start();
         g_dspThreaded = true;
+        aram_window_update();
     }
     for (uint64_t i = 0; i < n; ++i) {
         ++g_traceSample;
         sample_tick();
         snd::step();
         int32_t l = 0, r = 0;
-        for (int ch = 0; ch < 64; ++ch) voice_step(ch, l, r);
+        for (uint64_t m = g_activeMask; m; m &= m - 1) voice_step(__builtin_ctzll(m), l, r);
         DspJob job;
         job.l = l;
         job.r = r;
@@ -982,6 +1023,7 @@ void aica_shutdown() {
     if (g_dspThreaded) {
         g_dspThread.stop();
         g_dspThreaded = false;
+        aram_window_update();
     }
     if (g_logLevel >= 1) {
         int mpro = 0, coef = 0, madrs = 0, efsdl = 0, isel = 0, filt = 0, lfo = 0;

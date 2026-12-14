@@ -69,7 +69,7 @@ double env_double(const char* name, double def) {
 const double kSamplesPerPass = env_double("VS2_SND_PASS", 44.0 / 4.516);
 const uint32_t kBootSamples = (uint32_t)env_double("VS2_SND_BOOT", 2060);
 
-bool fiq_pending() { return (rd32(kCommon + 0x9c) & rd32(kCommon + 0xa0)) != 0; }
+bool fiq_pending() { return aica_scu_pending(); }   // (SCIEB & SCIPD) != 0: kCommon + 0x9c, + 0xa0
 
 // ---------------------------------------------------------------------------------------------------------------
 // queues
@@ -615,18 +615,20 @@ void voice_monitor() {
 scan_requests:
     {
         uint32_t req = kMonitorReq + g8(0x112) * 0x60, next = 0;
+        const bool direct = aram_span_direct(kMonitorReq, kRing - kMonitorReq);
         for (;;) {
             req += 0x60;
             if (req == kRing) break;
-            if (rd8(req) & 0x80) {
+            if ((direct ? (uint32_t)g_aram[req] : rd8(req)) & 0x80) {
                 next = rd8(req + 0x18);
                 break;
             }
         }
         sg8(0x112, next);
     }
+    const bool directRecs = aram_span_direct(kVoices, 64 * 0x40);
     for (uint32_t ch = g8(0x111); ch < 64; ++ch) {
-        if (rd8(vrec(ch)) & 0x80) {
+        if ((directRecs ? (uint32_t)g_aram[vrec(ch)] : rd8(vrec(ch))) & 0x80) {
             sg8(0x111, ch);
             wr8(kCommon + 0x0d, ch);   // MSLC: the voice to look at in the next pass
             sg8(0x110, 2);
