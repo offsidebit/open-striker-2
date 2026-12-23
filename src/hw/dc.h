@@ -7,14 +7,13 @@
 
 namespace vs2 {
 
-constexpr uint32_t kRamSize = 16u << 20;
 constexpr uint32_t kVramSize = 8u << 20;
 constexpr uint32_t kAramSize = 2u << 20;
 constexpr uint64_t kCpuHz = 200000000ull;
 constexpr uint64_t kCyclesPerFrame = kCpuHz / 60;
 
-extern uint8_t* g_vram;     // 64-bit-path layout (what the PVR reads textures from)
-extern uint8_t* g_aram;
+extern uint8_t g_vram[kVramSize + kMemoryMargin];     // 64-bit-path layout (what the PVR reads textures from)
+extern uint8_t g_aram[kAramSize + kMemoryMargin];
 
 // logging ----------------------------------------------------------------
 extern int g_logLevel;      // 0 quiet, 1 info, 2 mmio, 3 trace

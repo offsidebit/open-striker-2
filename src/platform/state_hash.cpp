@@ -10,7 +10,6 @@
 #include "dc.h"
 
 namespace vs2 {
-extern uint8_t* g_ram;
 
 void state_hash_frame() {
     static const int every = [] {
@@ -19,7 +18,7 @@ void state_hash_frame() {
     }();
     static uint64_t renders = 0;
     const uint64_t render = renders++;
-    if (!every || render % every != 0 || !g_ram) return;
+    if (!every || render % every != 0) return;
     constexpr uint64_t kPrime = 1099511628211ull;
     uint64_t lane[4] = {1469598103934665603ull, 0x9E3779B97F4A7C15ull, 0xC2B2AE3D27D4EB4Full, 0x165667B19E3779F9ull};
     for (size_t i = 0; i < kRamSize; i += 32)

@@ -78,7 +78,9 @@ inline void set_fpscr(Sh4Ctx* c, uint32_t v) {
 }
 
 // ---- memory (implemented in mem.cpp) ----
-extern uint8_t* g_ram;          // 16 MB main RAM
+constexpr uint32_t kRamSize = 16u << 20;
+constexpr uint32_t kMemoryMargin = 64;   // so that a wide access at the very end stays inside the array
+extern uint8_t g_ram[kRamSize + kMemoryMargin];   // main RAM
 uint8_t mem_rd8_slow(uint32_t a);
 uint16_t mem_rd16_slow(uint32_t a);
 uint32_t mem_rd32_slow(uint32_t a);

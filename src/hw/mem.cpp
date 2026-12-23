@@ -9,9 +9,11 @@
 namespace vs2 {
 
 Sh4Ctx g_cpu;
-uint8_t* g_ram;
-uint8_t* g_vram;
-uint8_t* g_aram;
+// Arrays, not allocations: their addresses are constants, so an access loads no pointer first, and one at a fixed address
+// is a single instruction. Aligned for the kernel's 2 MB pages.
+alignas(2u << 20) uint8_t g_ram[kRamSize + kMemoryMargin];
+alignas(2u << 20) uint8_t g_vram[kVramSize + kMemoryMargin];
+alignas(2u << 20) uint8_t g_aram[kAramSize + kMemoryMargin];
 static uint8_t g_ocram[0x2000];
 int g_logLevel = 1;
 
@@ -530,9 +532,6 @@ void mem_init() {
         g_callLog = std::fopen("/dev/null", "w");   // enables the call hook
         std::atexit(call_count_dump);
     }
-    g_ram = (uint8_t*)std::calloc(1, kRamSize);
-    g_vram = (uint8_t*)std::calloc(1, kVramSize);
-    g_aram = (uint8_t*)std::calloc(1, kAramSize);
 }
 
 }  // namespace vs2

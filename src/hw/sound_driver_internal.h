@@ -30,7 +30,7 @@ void aica_mem_wr8(uint32_t a, uint8_t v);
 namespace vs2::snd {
 }  // namespace vs2::snd
 namespace vs2 {
-extern uint8_t* g_aram;
+extern uint8_t g_aram[];
 extern uint32_t g_aramWinBase, g_aramWinBytes;
 // Sound RAM outside the effects memory: access it directly (what
 // aica_mem_* does after aica_aram_access finds nothing to do).
