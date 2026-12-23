@@ -191,7 +191,6 @@ void draw_setting_row_entry(uint32_t /*unused*/, uint32_t column, uint32_t row, 
 namespace {
 void draw_setting_panel_rows(float y) {
     constexpr uint32_t kFramePanel = 17857, kFramePanelEdge = 17868;
-    constexpr uint32_t kDrawRowEntry = 0x0C0ECC18;  // hud_draw_setting_row_entry(unused, column, row, x, y, z)
     constexpr float kPanelDepth = 0x1.bd70a2p-1f;  // 0.87 (0x3F5EB851)
     constexpr float kBorder = 0x1.999998p+0f;  // 1.6 (0x3FCCCCCC)
     constexpr float kPanelX = 224.0f, kPanelYOffset = 8.0f, kPanelWidth = 192.0f, kPanelHeight = 48.0f;
@@ -204,8 +203,8 @@ void draw_setting_panel_rows(float y) {
               kPanelHeight, kAlpha, panelDepth);
     const float entriesY = y + kEntriesYOffset;
     const uint32_t firstRow = (load<uint16_t>(kFlags) & kSwitchOn) != 0 ? 1 : 0;
-    call_game(kDrawRowEntry, 0u, 0u, firstRow, kColumn0X, entriesY, layer_depth());
-    call_game(kDrawRowEntry, 0u, 1u, 1 - firstRow, kColumn1X, entriesY, layer_depth());
+    call::hud_draw_setting_row_entry(0u, 0u, firstRow, kColumn0X, entriesY, layer_depth());
+    call::hud_draw_setting_row_entry(0u, 1u, 1 - firstRow, kColumn1X, entriesY, layer_depth());
 }
 }  // namespace
 

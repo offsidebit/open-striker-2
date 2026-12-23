@@ -105,14 +105,13 @@ void reset_tables(uint32_t context, uint32_t second, uint32_t third) {
 // buffers (maple_init_context(send, 0xC000, receive)), takes the first snapshot of the ports and marks the driver
 // started (0C1B1F18 = 1). Restores the interrupt level and returns maple_init_context's result.
 uint32_t maple_set_context_init(uint32_t receive_buffer, uint32_t send_buffer) {
-    constexpr uint32_t kInitContext = 0x0C03D070;    // maple_init_context(send buffer, -, receive buffer)
     constexpr uint32_t kDriverStarted = 0x0C1B1F18;
     constexpr uint32_t kUnusedSize = 0xC000;         // set in the second argument register, never read
     GuestFrame frame(16);   // return address and three locals
     const uint32_t savedLevel = (get_sr(&g_cpu) >> kInterruptMaskShift) & 15;
     set_sr(&g_cpu, get_sr(&g_cpu) | kInterruptMaskBits);
     call::maple_init_state();
-    const uint32_t result = call_game<uint32_t>(kInitContext, send_buffer, kUnusedSize, receive_buffer);
+    const uint32_t result = call::maple_init_context(send_buffer, kUnusedSize, receive_buffer);
     call::maple_snapshot_ports();
     store<uint32_t>(kDriverStarted, 1);
     set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | savedLevel << kInterruptMaskShift);

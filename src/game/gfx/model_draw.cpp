@@ -20,9 +20,6 @@ constexpr uint32_t kFlagBasisValid = 0x2;
 constexpr uint32_t kModelMatrix = 0x0C361FBC;         // matrix the model is drawn relative to
 constexpr uint32_t kCameraBasisMatrix = 0x0C1AD5D0;   // matrix loaded for the draw setup
 
-// Library routines called from here.
-constexpr uint32_t kDrawBodyB = 0x0C02BCA0;
-
 // Entry for `index`, or 0 when the index is out of range or the entry is not a valid pointer.
 uint32_t model_entry(uint32_t index) {
     if (index >= kModelCount) return 0;
@@ -132,7 +129,7 @@ void model_begin_draw_fraction(uint32_t entry, float fraction) {
         call::gfx_mtx_push(0);
         call::math_mtx_multiply_paired(kCameraBasisMatrix);
     }
-    tail_call_game(kDrawBodyB, entry, fraction);
+    call::camera_unused_code_mode_dispatch_through_null_table_duplicate.tail(entry, fraction);
 }
 
 // Pushes the matrix and runs the register-load pass over the camera basis matrix.

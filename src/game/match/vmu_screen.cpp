@@ -8,6 +8,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -22,8 +23,6 @@ constexpr uint32_t kReplayFlag = 0x0C29E16E;       // s8, tested for screen 3
 constexpr uint32_t kByteDEBD = 0x0C35DEBD, kByteDEBB = 0x0C35DEBB, kByteDEBA = 0x0C35DEBA;
 constexpr uint32_t kByteDEC2 = 0x0C35DEC2, kByteDEC0 = 0x0C35DEC0;
 constexpr uint32_t kWordD8AC = 0x0C35D8AC, kWordD8B0 = 0x0C35D8B0;
-
-constexpr uint32_t kDrawScreen = 0x0C10BFF0;       // 0C10BFF0(context, screen)
 
 enum Screen : uint8_t {
     kScreenIdle = 0,
@@ -99,7 +98,7 @@ void vmu_select_screen(ContextPointer context, uint32_t phase, uint32_t subMode,
         }
     }
     // The original jumps to the drawer after popping its frame.
-    tail_call_game(kDrawScreen, context, static_cast<uint32_t>(load<uint8_t>(kScreen)));
+    call::match_pair_metric_fill.tail(static_cast<uint32_t>(load<uint8_t>(kScreen)));
 }
 
 }  // namespace vs2::game::match

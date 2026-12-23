@@ -8,18 +8,13 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "player/context.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kQueuePush = 0x0C10297A;     // player_event_queue_push(player, code)
-constexpr uint32_t kQueuePushEx = 0x0C102A20;   // player_event_queue_push_ex(player, code, word)
-constexpr uint32_t kQueuePushRev = 0x0C102AB6;  // player_event_queue_push_rev(player, code, x, z)
-constexpr uint32_t kDispatchFocus = 0x0C0B7D8E;  // team_dispatch_focus_decision(side)
-constexpr uint32_t kDispatchLatch = 0x0C0B8C1A;  // team_dispatch_side_routine_latch_676c(side)
-constexpr uint32_t kPushPendingActive = 0x0C0B7DDA;  // player_event_queue_push_step(side)
-constexpr uint32_t kPushPendingAll = 0x0C0B7EE8;     // player_event_queue_push_alt(side)
 constexpr uint32_t kTeamSteps[] = {
     0x0C101E40,  // team_update_action_targets(team)
     0x0C100848,  // team_update_codes(team)
@@ -29,9 +24,6 @@ constexpr uint32_t kTeamSteps[] = {
     0x0C100780,  // team_select_candidate(team)
     0x0C10140C,  // team_assign_attacker_marks(team)
 };
-constexpr uint32_t kAssignPairRoles = 0x0C1030B0;      // team_assign_pair_roles(record, side)
-constexpr uint32_t kAssignPairRolesLane = 0x0C10334A;  // team_assign_pair_roles_lane(record, side)
-constexpr uint32_t kBuildSupportChain = 0x0C104508;    // team_build_support_chain(record, side)
 
 constexpr uint32_t kFrameCounter = 0x0C29E19E;  // u16: frames of the match clock
 
@@ -75,12 +67,12 @@ uint32_t ai_of(const MatchContext& ctx, int32_t player) { return load<uint32_t>(
 
 // The body shared by the two pending-code passes: refreshes the AI record's pending code from the next one and
 // pushes it when there is one.
-void push_pending_code(uint32_t ai, ContextPointer context) {
+void push_pending_code(uint32_t ai) {
     if (load<uint32_t>(ai + kAiPendingEnabled) == 0) return;
     if (load<uint32_t>(ai + kAiNextCode) != load<uint32_t>(ai + kAiPendingCode))
         store<uint32_t>(ai + kAiPendingCode, load<uint32_t>(ai + kAiNextCode));
     if (load<uint32_t>(ai + kAiPendingCode) == 0) return;
-    call_game(kQueuePush, load<uint32_t>(ai + kAiPlayer), load<uint32_t>(ai + kAiPendingCode), context);
+    call::player_event_queue_push(load<uint32_t>(ai + kAiPlayer), load<uint32_t>(ai + kAiPendingCode));
 }
 
 }  // namespace
@@ -96,7 +88,7 @@ void push_pending_codes_active(uint32_t side, ContextPointer context) {
         const uint32_t player = ctx.player(number);
         const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
         if (((load<uint32_t>(player + kPlayerFlags) >> 9) & 1) != 0) continue;
-        push_pending_code(ai, context);
+        push_pending_code(ai);
     }
 }
 
@@ -107,30 +99,30 @@ void push_pending_codes_all(uint32_t side, ContextPointer context) {
     const uint32_t team = ctx.team(static_cast<int32_t>(side & 0xFF));
     for (int32_t number = load<int32_t>(team + kTeamFirst); number <= load<int32_t>(team + kTeamLast); ++number) {
         loop_back_edge(0x0C0B7F18);
-        push_pending_code(ai_of(ctx, number), context);
+        push_pending_code(ai_of(ctx, number));
     }
 }
 
 // player_dispatch_focus_decision_thunk @0C102C64: the focus decision of side `side`, then its pending codes.
-void dispatch_focus_then_push(int8_t side, ContextPointer context) {
+void dispatch_focus_then_push(int8_t side) {
     {
         const GuestFrame frame(8);  // pr and the side byte
         store<int8_t>(frame[0], side);
-        call_game(kDispatchFocus, static_cast<int32_t>(load<int8_t>(frame[0])), context);
+        call::team_dispatch_focus_decision(static_cast<int32_t>(load<int8_t>(frame[0])));
         side = load<int8_t>(frame[0]);
     }
-    tail_call_game(kPushPendingActive, static_cast<int32_t>(side), context);
+    call::player_event_queue_push_step.tail(static_cast<int32_t>(side));
 }
 
 // player_dispatch_side_latch_676_thunk @0C102C4E: the side routine latch of side `side`, then its pending codes.
-void dispatch_latch_then_push(int8_t side, ContextPointer context) {
+void dispatch_latch_then_push(int8_t side) {
     {
         const GuestFrame frame(8);  // pr and the side byte
         store<int8_t>(frame[0], side);
-        call_game(kDispatchLatch, static_cast<int32_t>(load<int8_t>(frame[0])), context);
+        call::team_dispatch_side_routine_latch_676c(static_cast<int32_t>(load<int8_t>(frame[0])));
         side = load<int8_t>(frame[0]);
     }
-    tail_call_game(kPushPendingAll, static_cast<int32_t>(side), context);
+    call::player_event_queue_push_alt.tail(static_cast<int32_t>(side));
 }
 
 // player_event_push_offsets_1130 @0C102C98: the clock- and control-driven codes of side `side`.
@@ -156,7 +148,7 @@ void push_clock_codes(uint32_t side, ContextPointer context) {
             const int32_t slot = load<int8_t>(ctx.player(number) + kPlayerSlot);
             const int32_t turn = game_mod(slot, 11);
             const int32_t past = static_cast<int32_t>(load<uint16_t>(kFrameCounter)) - static_cast<int32_t>(kFrameWindow);
-            if (!(turn * 10 >= past)) call_game(kQueuePush, number, 20, context);
+            if (!(turn * 10 >= past)) call::player_event_queue_push(number, 20);
         }
         return;
     }
@@ -164,7 +156,7 @@ void push_clock_codes(uint32_t side, ContextPointer context) {
         if (load<int32_t>(clock + kClockElapsed) >= kLateElapsed) return;
         for (int32_t number = load<int32_t>(team + kTeamFirst); number <= load<int32_t>(team + kTeamLast); ++number) {
             loop_back_edge(0x0C102D22);
-            call_game(kQueuePush, number, 20, context);
+            call::player_event_queue_push(number, 20);
         }
         return;
     }
@@ -175,17 +167,17 @@ void push_clock_codes(uint32_t side, ContextPointer context) {
     const uint8_t state = load<uint8_t>(context_word(context, kCtxControlRecord) + kControlState);
     if (state == 3) {
         frame.reset();
-        tail_call_game(kQueuePushEx, keyPlayer, 18, keyWord, context);
+        call::player_event_queue_push_ex.tail(keyPlayer, 18, keyWord);
         return;
     }
     if (state == 2) {
-        call_game(kQueuePushEx, keyPlayer, 18, keyWord, context);
+        call::player_event_queue_push_ex(keyPlayer, 18, keyWord);
         uint32_t control = context_word(context, kCtxControlRecord);
         if (load<int8_t>(control + kControlFirst) != kNone) {
             store<uint32_t>((*frame)[0], control);
             const int32_t marker = load<int8_t>(control + kControlMarker);
-            call_game(kQueuePushEx, static_cast<int32_t>(load<int8_t>(load<uint32_t>((*frame)[0]) + kControlFirst)), 18,
-                      marker, context);
+            call::player_event_queue_push_ex(
+                static_cast<int32_t>(load<int8_t>(load<uint32_t>((*frame)[0]) + kControlFirst)), 18, marker);
         }
         control = context_word(context, kCtxControlRecord);
         const int8_t second = load<int8_t>(control + kControlSecond);
@@ -199,11 +191,11 @@ void push_clock_codes(uint32_t side, ContextPointer context) {
         const float x = load<float>(ai + kAiPointX), z = load<float>(ai + kAiPointZ);
         const int32_t number = load<int8_t>((*frame)[0]);
         frame.reset();
-        tail_call_game(kQueuePushRev, number, 17, x, z, context);
+        call::player_event_queue_push_rev.tail(number, 17, x, z);
         return;
     }
     if (state == 4) {
-        call_game(kQueuePushEx, keyPlayer, 18, keyWord, context);
+        call::player_event_queue_push_ex(keyPlayer, 18, keyWord);
         for (int32_t number = load<int32_t>(team + kTeamSecond); number <= load<int32_t>(team + kTeamLast); ++number) {
             loop_back_edge(0x0C102E02);
             const int32_t slot = load<int8_t>(ctx.player(number) + kPlayerSlot);
@@ -211,7 +203,7 @@ void push_clock_codes(uint32_t side, ContextPointer context) {
                                                4 * static_cast<uint32_t>(slot));
             if (static_cast<uint32_t>(number) == keyPlayer) continue;
             if (code == 0 || code == 1 || code == 3) continue;
-            call_game(kQueuePush, number, 19, context);
+            call::player_event_queue_push(number, 19);
         }
     }
 }
@@ -238,7 +230,7 @@ void team_event_step(uint32_t side, ContextPointer context) {
         const uint32_t ai = ai_of(ctx, load<int32_t>(state + kStateFocus));
         const int32_t bias = load<int8_t>(ai + kAiTeamBias) + load<int8_t>(state + kStateFocusBias);
         const int32_t code = bias >= 2 ? 12 : 13;
-        call_game(kQueuePush, load<uint32_t>(context_word(context, kCtxState) + kStateFocus), code, context);
+        call::player_event_queue_push(load<uint32_t>(context_word(context, kCtxState) + kStateFocus), code);
         return;
     }
 
@@ -246,21 +238,21 @@ void team_event_step(uint32_t side, ContextPointer context) {
 
     const uint32_t code = load<uint32_t>(context_word(context, kCtxState) + kStateCode);
     if (code == 0 || code == 1 || code == 2 || code == 3) {
-        call_game(kAssignPairRoles, roles, side, context);
+        call::team_assign_pair_roles(roles, side);
     } else if (code == 6 || code == 7) {
-        call_game(kAssignPairRolesLane, roles, side, context);
+        call::team_assign_pair_roles_lane(roles, side);
     } else if (code == 10) {
         return;
     } else if (code == 5 || code == 4 || code == 8 || code == 9) {
         if (load<int8_t>(ctx.world() + kWorldLaneFlag) != 0)
-            call_game(kAssignPairRolesLane, roles, side, context);
+            call::team_assign_pair_roles_lane(roles, side);
         else
-            call_game(kAssignPairRoles, roles, side, context);
+            call::team_assign_pair_roles(roles, side);
     }
 
     if (load<int32_t>(team + kTeamMarked) != kNone) {
         if (load<uint8_t>(ai_of(ctx, load<int32_t>(team + kTeamMarked)) + kAiEventCode) == 0)
-            call_game(kQueuePush, load<uint32_t>(team + kTeamMarked), 3, context);
+            call::player_event_queue_push(load<uint32_t>(team + kTeamMarked), 3);
     }
 
     const uint32_t remembered = frame[4];
@@ -272,14 +264,14 @@ void team_event_step(uint32_t side, ContextPointer context) {
         if (player != kNone) {
             const uint8_t event = load<uint8_t>(ai_of(ctx, player) + kAiEventCode);
             if (event == 0)
-                call_game(kQueuePushEx, player, 10, load<uint32_t>(load<uint32_t>(frame[0])), context);
+                call::player_event_queue_push_ex(player, 10, load<uint32_t>(load<uint32_t>(frame[0])));
             else if (event != 10)
                 store<int32_t>(remembered + offset, player);
         }
         store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + 4);
     }
 
-    call_game(kBuildSupportChain, roles, side, context);
+    call::team_build_support_chain(roles, side);
 
     // The index lives in the frame word; it is stored before every test, the last one (3) included.
     const auto mark_player = [&](uint32_t slot) {
@@ -292,11 +284,11 @@ void team_event_step(uint32_t side, ContextPointer context) {
             loop_back_edge(0x0C10303C);
             if (load<int32_t>(remembered + 4 * role) == load<int32_t>(roles + 20 + slot)) {
                 store<int32_t>(team + kTeamRolePlayers + 4 * role, player);
-                call_game(kQueuePushEx, player, 10, load<uint32_t>(team + kTeamRoleWords + 4 * role), context);
+                call::player_event_queue_push_ex(player, 10, load<uint32_t>(team + kTeamRoleWords + 4 * role));
                 return;
             }
         }
-        if (event == 0) call_game(kQueuePushEx, player, 2, load<uint32_t>(roles + 20 + slot), context);
+        if (event == 0) call::player_event_queue_push_ex(player, 2, load<uint32_t>(roles + 20 + slot));
     };
     for (int32_t index = 0;; index = load<int32_t>(frame[0]) + 1) {
         store<int32_t>(frame[0], index);

@@ -20,6 +20,8 @@ int32_t set_callback_entry(uint32_t index, uint32_t function) {
     return 0;
 }
 
+}  // namespace
+
 // sdk_table_set_entry_8 / _9: entries 8 and 9 of the callback table.
 int32_t set_callback_entry_8(uint32_t function) { return set_callback_entry(8, function); }
 int32_t set_callback_entry_9(uint32_t function) { return set_callback_entry(9, function); }
@@ -36,7 +38,6 @@ int32_t set_callback_entry_0(uint32_t function, uint32_t argument) {
     return 0;
 }
 
-}  // namespace
 }  // namespace vs2::game::sdk
 
 VS2_GAME_FUNCTION(0x0C04A03E, sdk_table_set_entry_8, game::sdk::set_callback_entry_8)

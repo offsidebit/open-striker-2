@@ -57,18 +57,12 @@ uint32_t pose_record_init(uint32_t record) {
 
     {
         GuestFrame frame(kSavedBytes);
-        g_cpu.fr.f[3] = 1.0f;
         call::gfx_mtx_push(0u);
     }
 
     // Build the identity in the hardware matrix (the original loaded it with paired moves) and copy it to every pose
-    // slot; the matrix popped below restores the caller's own matrix. The first four float registers are left as the
-    // original left them.
+    // slot; the matrix popped below restores the caller's own matrix.
     gfx::vector_unit::load_identity();
-    g_cpu.fr.f[0] = 1.0f;
-    g_cpu.fr.f[1] = 0.0f;
-    g_cpu.fr.f[2] = 0.0f;
-    g_cpu.fr.f[3] = 1.0f;
     for (uint32_t slot = record + kRecordPoseMatrices; slot < record + kRecordPoseMatrixEnd; slot += kMatrixBytes) {
         gfx::vector_unit::store_matrix(slot);
     }

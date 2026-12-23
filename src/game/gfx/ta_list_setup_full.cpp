@@ -28,7 +28,6 @@ constexpr uint32_t kUsedWords = 0x0C20F404;          // words already used in ea
 constexpr uint32_t kSingleBuffer = 0x0C23A9A0;
 constexpr uint32_t kBufferBytes = 0x0C23AAB4;
 constexpr uint32_t kFrameBuffers = 0x0C20F3FC;
-constexpr uint32_t kListSizes = 0x0C23A6C8;
 constexpr uint32_t kSlotBlocks = 0x0C20F3A8;         // 5-word blocks, one per frame slot
 constexpr uint32_t kCurrentBlock = 0x0C20F3D0, kCurrentBlockCopy = 0x0C20F3E4;
 constexpr uint32_t kListCursors = 0x0C20F384;        // four words
@@ -40,8 +39,6 @@ constexpr uint32_t kGeometryFormat = 255;
 constexpr uint32_t kListHeaderWords = 16;            // taken off each non-empty list size
 constexpr uint32_t kLayoutExtra = 160;
 constexpr uint32_t kListTypes = 4;
-
-constexpr uint32_t kSetListOptions = 0x0C059686;     // ta_set_list_options(four sizes, [packed, 0])
 
 uint32_t block(uint32_t field) { return load<uint32_t>(kDisplayBlock + field); }
 void set_block(uint32_t field, uint32_t value) { store<uint32_t>(kDisplayBlock + field, value); }
@@ -133,8 +130,7 @@ uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaq
     store<uint32_t>(kBufferBytes, block(kBlockBufferBytes));
     {
         PushedWords options({0u, ~block(kBlockListFlags) & load<uint32_t>(frame[12])});
-        call_game(kSetListOptions, load<uint32_t>(kListSizes) >> 7, load<uint32_t>(kListSizes + 4) >> 7,
-                  load<uint32_t>(kListSizes + 8) >> 7, load<uint32_t>(kListSizes + 12) >> 7);
+        call::ta_set_list_options();
     }
 
     for (uint32_t i = 0; i < kListTypes; ++i) store<uint32_t>(kCurrentBlock + 4 * i, load<uint32_t>(kSlotBlocks + 4 * i));

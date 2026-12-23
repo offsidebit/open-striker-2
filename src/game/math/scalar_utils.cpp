@@ -6,7 +6,6 @@
 #include "guest.h"
 
 namespace vs2::game::math {
-namespace {}  // namespace
 
 // Sum of step * i for i = 1..count (0 when count <= 0), accumulated by repeated addition in 32 bits.
 int32_t sum_series(int32_t count, int32_t step) {

@@ -21,8 +21,6 @@
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kGridStep = 0x0C08104E;             // the team grid step(record): draws the grid
-
 constexpr uint32_t kModeRecordPointer = 0x0C2DA628;    // word: mode record; s8 +2
 
 // Match context.
@@ -165,7 +163,7 @@ void confirm_step(uint32_t record, uint32_t context, int32_t side) {
     const float shadowAlpha = fadeIn * kDialogAlpha;
     draw(kDialogShadow, 174.0f, 126.0f, 36.5f, 22.5f, kDialogDepth, shadowAlpha);
     draw(kFadeSprite, 176.0f, 128.0f, 36.0f, 22.0f, kDialogDepth, shadowAlpha);
-    call_game<void>(kGridStep, record);
+    call::team_select_grid_step(record);
 
     const uint32_t ports = static_cast<uint32_t>(side + 1);
     if ((load<uint32_t>(context + kContextPressed) & button_mask(ports, 4)) != 0 &&
@@ -236,12 +234,12 @@ int32_t team_select_screen_step(uint32_t record, ContextPointer context) {
     switch (byte_at(record, kState)) {
         case kEntering:
             if (call::team_select_setup_step(record) != 0) store<int8_t>(record + kState, kOpening);
-            call_game<void>(kGridStep, record);
+            call::team_select_grid_step(record);
             draw_legend(kShortLegend);
             return 0;
         case kOpening: {
             call::team_select_setup_step(record);
-            call_game<void>(kGridStep, record);
+            call::team_select_grid_step(record);
             const int8_t frames = static_cast<int8_t>(byte_at(record, kTransition) + 1);
             store<int8_t>(record + kTransition, frames);
             if (!(frames > kOpenFrames)) return 0;
@@ -252,7 +250,7 @@ int32_t team_select_screen_step(uint32_t record, ContextPointer context) {
         }
         case kClosing: {
             call::team_select_setup_step(record);
-            call_game<void>(kGridStep, record);
+            call::team_select_grid_step(record);
             const int8_t frames = static_cast<int8_t>(byte_at(record, kTransition) - 1);
             store<int8_t>(record + kTransition, frames);
             if (frames >= 1) return 0;
@@ -283,7 +281,7 @@ int32_t team_select_screen_step(uint32_t record, ContextPointer context) {
         case kConfirmNo: confirm_step(record, ctx, side); return 0;
         case kLeaving:
             draw_fade(record, kLeaveFadeDepth);
-            call_game<void>(kGridStep, record);
+            call::team_select_grid_step(record);
             if (!(byte_at(record, kTransition) >= kLeaveFrames)) {
                 store<uint8_t>(record + kTransition, static_cast<uint8_t>(byte_at(record, kTransition) + 1));
                 return 0;
@@ -707,7 +705,7 @@ void choose_input(uint32_t record, uint32_t context) {
 // jump to the grid step.
 void team_select_choose_step(uint32_t record, ContextPointer context) {
     choose_input(record, context.address);
-    tail_call_game<void>(kGridStep, record);
+    call::team_select_grid_step.tail(record);
 }
 
 }  // namespace vs2::game::competition

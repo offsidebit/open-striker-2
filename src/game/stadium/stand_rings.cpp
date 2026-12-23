@@ -60,7 +60,6 @@ uint16_t view_heading(ContextPointer context) {
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
     const float dz = load<float>(camera + kCameraTargetZ) - load<float>(camera + kCameraEyeZ);
     const float dx = load<float>(camera + kCameraTargetX) - load<float>(camera + kCameraEyeX);
-    g_cpu.fr.f[3] = load<float>(camera + kCameraEyeX);   // the original leaves the camera's x there at the call
     return static_cast<uint16_t>(static_cast<int16_t>(context_angle(context, dx, dz)) + kHeadingOffset);
 }
 

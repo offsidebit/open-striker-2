@@ -81,10 +81,14 @@ Shared building blocks, one copy each:
 
 * `src/game/<subsystem>/functions.h` - the functions of that subsystem the rest of the game calls, by name:
   `call::hud_hide_side_markers(slot)`, or `call::sprite_layer_alloc.tail(...)` for a tail jump. The arguments are
-  typed and the native function is called directly (`GameFunction` in `abi.h`); `tools/calls_check.py` checks the
-  headers against the bindings;
+  typed and the native function is called directly (`GameFunction` in `abi.h`): a plain C++ call, which leaves the
+  SH-4 registers alone except for the context (r14). A function that needs a value its original found in some register
+  takes it as a parameter. `tools/calls_check.py` checks the headers against the bindings, and a build with
+  `-DVS2_POISON_REGISTERS` fills the registers with garbage around every such call, so that code still reading one
+  shows up in the gate;
+* `src/game/last_float.h` - the one hidden value that could not become a parameter: the rate of the actions of kind 24;
 * `src/game/abi.h` - calling the game back by address (`call_game`, `tail_call_game`: function pointers in the game's
-  data, and calls whose hidden register inputs do not fit the callee's parameters),
+  data, and routines that work on the registers themselves),
   stack depth (`GuestFrame`, `PushedWords` for arguments beyond r4..r7), the
   match context (`ContextPointer`, r14, and `context_angle`, its direction
   routine at word +0) and the multiplications that leave

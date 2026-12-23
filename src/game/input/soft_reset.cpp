@@ -12,8 +12,6 @@
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kDeviceOpenFile = 0x0C021E78; // device function +0x30 (reads no argument) -> open file or 0
-
 // Port records: button masks.
 constexpr uint32_t kPortPressed = 12;           // bit 3: Start
 constexpr uint32_t kPortHeld = 20;
@@ -59,7 +57,7 @@ void check_soft_reset(ContextPointer context) {
 
         const uint32_t pressed = context.address + kContextPressed;
         store<uint32_t>(pressed, load<uint32_t>(pressed) & ~(kButtonStart << (kBitsPerPort * port)));
-        const uint32_t file = call_game<uint32_t>(kDeviceOpenFile);
+        const uint32_t file = call::gd_dev_call_30();
         if (file != 0) {
             call::gdfs_start_request_with_timer_and_wait(file);
             call::gdFsClose(file);

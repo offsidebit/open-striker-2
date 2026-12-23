@@ -11,6 +11,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "last_float.h"
 #include "libc/runtime.h"
 #include "player/action_word.h"
 #include "player/ai/functions.h"
@@ -216,7 +217,7 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
             if (!(frames > 0)) frames = 1;
             const float scale = static_cast<float>(wrap_add(contact, -1)) / static_cast<float>(frames);
             // The original computes the scale in the float argument register; the apply step's weight may read it.
-            g_cpu.fr.f[4] = scale;
+            set_last_float(scale);
             if (kMaxScale > scale) {
                 store<float>(controller + kControllerScale, scale);
                 const PushedWords applyArgs = choice_apply_args(0, 1);

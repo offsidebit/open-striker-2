@@ -4,6 +4,7 @@
 // meanings are not established beyond what the code shows; offsets are written out.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -46,8 +47,6 @@ constexpr int32_t kSpecialId = 506;
 
 constexpr uint32_t kMotionFlags = 0x0C12BF13;  // byte +3 of the 4-byte motion table entries
 constexpr uint8_t kMotionNoReposition = 0x40;
-constexpr uint32_t kNeighbourActive =
-    0x0C067F06;  // ai_group_has_ready_player(ai, player) -> 1 when a neighbour is active
 
 bool side_matches(int32_t value, int32_t side) { return value == kNone || value == side; }
 
@@ -102,7 +101,7 @@ int32_t should_reposition(uint32_t ai, uint32_t player, ContextPointer context) 
         const int32_t controllerSide = load<int32_t>(load<uint32_t>(ctx + kContextController) + kControllerSide);
         if (controllerSide == kNone || load<int32_t>(load<uint32_t>(ctx + kContextController) + kControllerSide) ==
                                            load<int8_t>(player + kPlayerSide)) {
-            if (call_game<int32_t>(kNeighbourActive, ai, player) != 1) checkMotion = false;
+            if (call::ai_group_has_ready_player(ai, player) != 1) checkMotion = false;
         }
     }
     if (checkMotion) {

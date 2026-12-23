@@ -13,6 +13,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "last_float.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "player/action_word.h"
@@ -22,11 +23,6 @@
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kFastBallCode = 0x0C05B7C2;      // ai_try_fast_ball_stage7(slot, player, category) -> 0 stops
-constexpr uint32_t kFirstOption = 0x0C05BB08;  // ai_option_code_by_distance_or_edge(slot, player, kind, category)
-constexpr uint32_t kTimeLeft = 0x0C0682A0;  // ai_time_left_for_entry(player, record, entry word, time)
-constexpr uint32_t kEntryTypeEligible = 0x0C06899A;  // ai_entry_type_eligible(player, object) -> 1
 
 // Match context (r14).
 constexpr uint32_t kContextWorld = 4, kContextMatch = 8, kContextKick = 16, kContextBall = 20;
@@ -101,8 +97,7 @@ bool is_header_object(uint32_t id) { return id == 278 || id == 280; }
 // stays set for the next frame) and 0 otherwise; the slot's entry word, replaced by the action variant while the
 // options are tried, is put back on those exits, and the ball record's word +272 is cleared on every exit.
 //
-// The apply step weighs some actions by whatever float its caller left in the first float argument register, so
-// every value the original leaves there between calls is mirrored into it.
+// The apply step weighs some actions by the last float worked with before it, so each one is noted (last_float.h).
 int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
     SavedCalleeSavedFloats savedFloats;
@@ -117,7 +112,6 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     const uint32_t action = frame[120];  // action word being resolved
     const uint32_t blocks = frame[124];  // option list and row list chosen by ai_select_action_blocks
     const uint32_t prepared = frame[132];  // the prepared pair (two signed bytes)
-    const auto set_float_argument = [](float value) { g_cpu.fr.f[4] = value; };
 
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     store<uint32_t>(frame[0], ai);
@@ -133,7 +127,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
 
     const uint32_t category = static_cast<uint32_t>(call::ai_classify_by_type(slot, player));
     const int8_t categoryByte = static_cast<int8_t>(category);
-    if (call_game<uint32_t>(kFastBallCode, slot, player, category) == 0) return finish(0);
+    if (call::ai_try_fast_ball_stage7(slot, player, category) == 0) return finish(0);
 
     const uint32_t savedEntry = load<uint32_t>(slot + kSlotEntry);
     int32_t stage = load<int8_t>(ai + kAiStage);
@@ -218,7 +212,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
 
     while (static_cast<uint8_t>(stage) != kStageNone) {
         uint8_t applied = 3;
-        set_float_argument(kFarAway);
+        set_last_float(kFarAway);
         float bestDistance = kFarAway;
         uint32_t bestRecord = 0;
         uint8_t bestCode = 0xFF;
@@ -242,8 +236,8 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         // The option ai_option_code_by_distance_or_edge prefers is tried first: it only needs to reach the ball's
         // track point within its row's tolerance and its own reach.
         store<uint8_t>(kindByte, static_cast<uint8_t>(stage));
-        const int8_t firstOption = static_cast<int8_t>(
-            call_game<uint32_t>(kFirstOption, slot, player, widen(load<int8_t>(kindByte)), widen(categoryByte)));
+        const int8_t firstOption = static_cast<int8_t>(call::ai_option_code_by_distance_or_edge(
+            slot, player, widen(load<int8_t>(kindByte)), widen(categoryByte)));
         const auto try_first_option = [&]() {
             if (static_cast<uint8_t>(firstOption) == kNoOption) return;
             const uint32_t entry = load<uint32_t>(optionCursor) + kOptionSize * widen(firstOption);
@@ -265,7 +259,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 PushedWords kindPointer{kindByte};
                 record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
                 store<int8_t>(slot + kSlotRequestedKind, savedRequest);
-                timeLeft = call_game<float>(kTimeLeft, player, record, load<uint32_t>(savedEntry),
+                timeLeft = call::ai_time_left_for_entry(player, record,
                                             load<float>(player + kPlayerActionTime));
                 PushedWords choice{widen(load<int8_t>(kindByte)), 0u, prepared};
                 call::ai_pipeline_resolve_action_word(slot, player, action, record);
@@ -287,10 +281,10 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
             const float tolerance = is_low_object(id)      ? kLowTolerance
                                     : is_header_object(id) ? kHeaderTolerance
                                                            : kDefaultTolerance;
-            set_float_argument(tolerance);
+            set_last_float(tolerance);
             if (std::fabs(row_height(object, row_of(object)) - load<float>(firstY)) > tolerance) return;
             const float dx = load<float>(firstX) - load<float>(player + kPlayerX);
-            set_float_argument(dx);
+            set_last_float(dx);
             const float reach = load<float>(entry);
             const float dz = load<float>(firstZ) - load<float>(player + kPlayerZ);
             const float dzSquared = dz * dz;
@@ -385,13 +379,13 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                     tolerance = kLowTolerance;
                 } else if (is_header_object(id)) {
                     tolerance = kHeaderTolerance;
-                } else if (call_game<int32_t>(kEntryTypeEligible, player, object) == 1) {
+                } else if (call::ai_entry_type_eligible(player, object) == 1) {
                     tolerance = load<float>(kHeightTolerances + 4 * load<uint32_t>(object + kObjectToleranceIndex)) +
                                 kEligibleExtra;
                 } else {
                     tolerance = load<float>(kHeightTolerances + 4 * load<uint32_t>(object + kObjectToleranceIndex));
                 }
-                set_float_argument(tolerance);
+                set_last_float(tolerance);
                 const uint8_t row = row_of(object);
                 const float passHeight = load<float>(passY);
                 if (std::fabs(row_height(object, row) - passHeight) > tolerance) {
@@ -407,7 +401,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 }
                 const bool noSharedLead = sharedLead == kNoLead;
                 const float distance = squared_distance(passX, passZ);
-                set_float_argument(distance);
+                set_last_float(distance);
                 if (noSharedLead) {
                     sharedLead = load<float>(object + kObjectLead);
                     leadSource = object;

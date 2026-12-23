@@ -35,9 +35,6 @@ constexpr uint32_t kSideKind = 8;        // side record: s8 kind (37: no team)
 constexpr uint32_t kStateFlag = 8, kStateStep = 20, kStateWord = 28, kStateTimer = 32;
 constexpr uint32_t kSlotDisplayMode = 208;
 
-// Callees.
-constexpr uint32_t kClearFlagsAll = 0x0C0E9070;      // sprite_layer_clear_flags_all_thunk
-
 constexpr uint32_t kCurrentSlot = 0x0C2DCEB8;        // word: index into the slot group table
 constexpr uint32_t kSlotGroups = 0x0C165254;         // u32 group per slot
 constexpr uint32_t kGoalIndex = 0x0C29E15A;          // byte: goal being replayed (1-based)
@@ -330,7 +327,7 @@ void wait_fade_reset(ContextPointer context) {
                     call::sprite_layer_clear_flag0_all(4u);
                 }
             } else if (t == 0) {
-                call_game(kClearFlagsAll);
+                call::sprite_layer_clear_flags_all_thunk();
                 if (!at_end()) {
                     call::match_set_state_bytes(0u, 0u, 0u, 0u);
                     const uint32_t record = goal_record(load<uint8_t>(kGoalIndex));
@@ -376,7 +373,7 @@ void wait_fade_step(ContextPointer context) {
             if (t == 200) {
                 fade(2, 20);
             } else if (t == 180) {
-                call_game(kClearFlagsAll);
+                call::sprite_layer_clear_flags_all_thunk();
                 call::hud_draw_stats_panels(5u);
                 fade(3, 20);
             }
@@ -401,7 +398,7 @@ void wait_screen_step(ContextPointer context) {
         store<uint32_t>(frame[0], savedMode);
         call::asset_wait_mode_set(static_cast<uint32_t>(-2));
         if (timer(context) == 320) {
-            call_game(kClearFlagsAll);
+            call::sprite_layer_clear_flags_all_thunk();
             call::hud_draw_stats_panels(6u);
             fade(3, 20);
         }
@@ -419,7 +416,6 @@ void wait_screen_step(ContextPointer context) {
 // plays sounds 282 and 283 and places frame 19131 centred, at 116 plays sound 114. When the timer runs out, calls the
 // panel slots hook (0, 41, 63, 45, 1) and steps on with timer 30.
 void sprite_slot_step(ContextPointer context) {
-    constexpr uint32_t kPanelSlotsHook = 0x0C116BE4;
     GuestFrame frame(4);  // pr
     call::match_anim_frame_wrapper();
     const uint32_t t = timer(context);
@@ -441,7 +437,7 @@ void sprite_slot_step(ContextPointer context) {
     if (timer_ran_out(context)) {
         {
             PushedWords pushed{1};
-            call_game(kPanelSlotsHook, 0u, 41u, 63u, 45u);
+            call::hud_panel_slots_hook_noop();
         }
         set_timer(context, 30);
         advance_step(context, 1);
@@ -455,12 +451,11 @@ void sprite_slot_step(ContextPointer context) {
 // those of the other side given part code 37 and set up, the sound queues reset, slot 2 selected, state +28 = 45,
 // the scene marked done and group 2 released.
 void release_handles_step(ContextPointer context) {
-    constexpr uint32_t kSceneStepHook = 0x0C116BB0;
     constexpr uint32_t kPlayerSide = 14, kPlayerParts = 16;
     constexpr uint8_t kNoTeamParts = 37;
     GuestFrame frame(32);  // r9-r13, pr and two local words
     store<uint32_t>(frame[0], 0);
-    call_game(kSceneStepHook, frame[0]);
+    call::match_scene_step_hook_noop();
     const uint32_t t = timer(context);
     if (t == 30) {
         call::gfx_set_slot_position(2u, 0u, 0u);
@@ -584,7 +579,6 @@ void next_goal_setup(ContextPointer context) {
 // +64 / +100 cleared, goal points 0, the next step, cue 8, sound 124 and the result bit of 0C2DB4B4 +48 (0x20 no
 // team, 0x40 active side won, 0x80 lost). Ends by jumping to the new step's handler.
 void event_track_and_panels(ContextPointer context) {
-    constexpr uint32_t kResetState = 0x0C0E5374;
     constexpr uint32_t kSteps = 0x0C13A1DC;
     constexpr uint32_t kCtxTrack = 4, kCtxTeams = 76;
     constexpr uint32_t kDisplayClockDone = 173, kDisplayClockFlag = 172, kDisplayClock = 168;
@@ -635,8 +629,7 @@ void event_track_and_panels(ContextPointer context) {
                 store<uint32_t>(player, 0);
             } else {
                 call::player_pose_record_init(player);
-                call_game(kResetState, load<uint32_t>(player + kPlayerTeam),
-                          static_cast<uint32_t>(load<int8_t>(player + kPlayerSlot)));
+                call::player_reset_state(load<uint32_t>(player + kPlayerTeam));
                 if (load<int32_t>(kTeamFocus) == -2 || load<int32_t>(kTeamFocus) == load<int8_t>(player + kPlayerSlot)) {
                     store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) & static_cast<uint32_t>(-161));
                     store<uint32_t>(player + kPlayerTeamCode, static_cast<uint32_t>(-2));

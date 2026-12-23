@@ -23,6 +23,7 @@ inline constexpr GameFunction<0x0C0E5B16, game::player::ai_event_begin> ai_event
 
 // events.cpp
 namespace vs2::game::player {
+uint32_t player_select_target_obj(uint32_t player, uint32_t /*unused*/, uint32_t record, ContextPointer context);
 void player_handle_team_event_latch(uint32_t record, uint32_t mode, ContextPointer context);
 void player_card_check(uint32_t record, ContextPointer context);
 void player_set_action_target(uint32_t record, uint32_t a, uint32_t b, uint32_t c, ContextPointer context);
@@ -31,6 +32,7 @@ void player_event_queue_push_rev(uint32_t player, uint32_t code, float valueA, f
 void player_queue_event9_if_needed(uint32_t team_slot, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0EE470, game::player::player_select_target_obj> player_select_target_obj{};
 inline constexpr GameFunction<0x0C0FD994, game::player::player_handle_team_event_latch> player_handle_team_event_latch{};
 inline constexpr GameFunction<0x0C0FDC32, game::player::player_card_check> player_card_check{};
 inline constexpr GameFunction<0x0C10224E, game::player::player_set_action_target> player_set_action_target{};
@@ -52,6 +54,8 @@ namespace vs2::game::player {
 int32_t player_vis_check_gate(uint32_t match);
 int32_t player_role_check_0x11(uint32_t player, ContextPointer context);
 int32_t player_check_match_owner(ContextPointer context);
+int32_t player_list_a_index_of_player(uint32_t playerIndex, ContextPointer context);
+int32_t player_list_b_index_of_player(uint32_t playerIndex, ContextPointer context);
 int32_t player_list_a_first_byte(uint32_t playerIndex, ContextPointer context);
 int32_t player_get_field78_inactive(uint32_t player, ContextPointer context);
 int32_t player_get_field78_active(uint32_t player, ContextPointer context);
@@ -64,6 +68,8 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0E12BC, game::player::player_vis_check_gate> player_vis_check_gate{};
 inline constexpr GameFunction<0x0C0E4B7C, game::player::player_role_check_0x11> player_role_check_0x11{};
 inline constexpr GameFunction<0x0C0E4BD8, game::player::player_check_match_owner> player_check_match_owner{};
+inline constexpr GameFunction<0x0C0E511E, game::player::player_list_a_index_of_player> player_list_a_index_of_player{};
+inline constexpr GameFunction<0x0C0E5198, game::player::player_list_b_index_of_player> player_list_b_index_of_player{};
 inline constexpr GameFunction<0x0C0E51EA, game::player::player_list_a_first_byte> player_list_a_first_byte{};
 inline constexpr GameFunction<0x0C0E52A4, game::player::player_get_field78_inactive> player_get_field78_inactive{};
 inline constexpr GameFunction<0x0C0E52C2, game::player::player_get_field78_active> player_get_field78_active{};
@@ -204,4 +210,14 @@ void action_support_point(uint32_t action, uint32_t player, ContextPointer conte
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0F32A8, game::player::action_assign_points> player_action_assign_points{};
 inline constexpr GameFunction<0x0C0F3774, game::player::action_support_point> player_action_support_point{};
+}  // namespace vs2::game::call
+
+// team_event_codes.cpp
+namespace vs2::game::player {
+void push_pending_codes_active(uint32_t side, ContextPointer context);
+void push_pending_codes_all(uint32_t side, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0B7DDA, game::player::push_pending_codes_active> player_event_queue_push_step{};
+inline constexpr GameFunction<0x0C0B7EE8, game::player::push_pending_codes_all> player_event_queue_push_alt{};
 }  // namespace vs2::game::call

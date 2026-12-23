@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -12,7 +13,6 @@ constexpr uint32_t kSlotTemplateCount = 26;
 constexpr uint32_t kTemplateBytes = 16;
 constexpr uint32_t kSlotsOffset = 0xADE4;         // first slot, relative to the work area
 constexpr uint32_t kSlotStride = 4096;
-constexpr uint32_t kAfterInit = 0x0C0DA320;       // takes the address of the last slot
 
 // Template layout.
 constexpr uint32_t kTemplateWord0 = 0;
@@ -30,7 +30,7 @@ constexpr uint32_t kSlotByte = 12;
 // Copies each template's two words and flag byte into its slot of the work area (4096 bytes apart), stores
 // the slot's address through the template's back pointer, then tail-calls the follow-up step with the
 // address of the last slot.
-uint32_t init_slot_table(ContextPointer work_area) {
+void init_slot_table(ContextPointer work_area) {
     uint32_t slot = work_area.address + kSlotsOffset;
     uint32_t source = kSlotTemplates;
     for (uint32_t i = 0; i < kSlotTemplateCount; ++i, source += kTemplateBytes, slot += kSlotStride) {
@@ -39,7 +39,7 @@ uint32_t init_slot_table(ContextPointer work_area) {
         store<uint8_t>(slot + kSlotByte, load<uint8_t>(source + kTemplateByte));
         store<uint32_t>(load<uint32_t>(source + kTemplateBackPointer), slot);
     }
-    return tail_call_game<uint32_t>(kAfterInit, slot - kSlotStride);
+    call::obj_reset_keep_header.tail(slot - kSlotStride);
 }
 
 }  // namespace vs2::game::engine

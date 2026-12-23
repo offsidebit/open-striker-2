@@ -340,7 +340,6 @@ void resume_check(ContextPointer context) {
     constexpr uint32_t kRestartFlag = 0x0C29E16E;      // s8
     constexpr uint32_t kFlag29e168 = 0x0C29E168;       // u8
     constexpr uint32_t kCueQuiet = 0x0C25B77C;         // u32
-    constexpr uint32_t kResumeNow = 0x0C0BF41C;        // match_call_action_code_1()
     constexpr uint32_t kModeRecord = 0x08, kModeWord = 112;
     constexpr uint32_t kMatchRecord = 0x0C, kMatchKind = 9;
     constexpr uint32_t kStateWord84 = 84, kOutcome = 14748;
@@ -361,7 +360,7 @@ void resume_check(ContextPointer context) {
         if (mode() != kSpecialMode && load<int8_t>(kRestartFlag) == 0 &&
             load<uint8_t>(load<uint32_t>(context.address + kMatchRecord) + kMatchKind) == kKindNormal) {
             const bool resume = load<uint32_t>(match_state(context) + kStateWord84) == 0 &&
-                                load<uint32_t>(kCueQuiet) == 0 && call_game<uint32_t>(kResumeNow) != 0;
+                                load<uint32_t>(kCueQuiet) == 0 && call::match_call_action_code_1() != 0;
             call::match_set_play_phase(resume ? 20 : 14);
             store<uint8_t>(kFlag29e168, 0);
         } else if (mode() == kSpecialMode) {
@@ -400,7 +399,6 @@ void set_mode(ContextPointer context, uint32_t mode) {
     constexpr uint32_t kScene = 6, kWord8 = 8, kFrames = 0x18;
     constexpr uint32_t kSavedScene = 0x0C25B764, kWord25b770 = 0x0C25B770;
     constexpr int16_t kKeepWord8A = 10, kKeepWord8B = 3, kReleaseMode = 7;
-    constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // sprite_layer_clear_flags_all_thunk()
     {
         GuestFrame frame(8);    // r13 and pr
         store<int16_t>(match_state(context) + kMode, static_cast<int16_t>(mode >= kModeCount ? 0 : mode));
@@ -417,7 +415,7 @@ void set_mode(ContextPointer context, uint32_t mode) {
         call::hud_reset_layer_offsets();
         call::hud_clear_layer_flags();
     }
-    tail_call_game(kThunk122cc0);
+    call::sprite_layer_clear_flags_all_thunk.tail();
 }
 
 // match_sequence_d_wait: the wait step of the sequence at 0C13A0D8. It waits for the active player's float at +1184 to

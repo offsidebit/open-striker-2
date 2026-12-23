@@ -2,14 +2,10 @@
 #include <cstdint>
 #include "abi.h"
 #include "guest.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kEnterStateFunction = refs::kEnterState;
-
-}  // namespace
 
 // Mode word (+0x4C of the context's +8 record): when the player's id byte (+0x0C) matches it, it is reset to -2 if
 // that id also equals the record's +0x3C, otherwise it takes the +0x3C value. `flag` of zero skips this. Always
@@ -50,7 +46,7 @@ uint32_t start_state_once(uint32_t player, uint32_t record, ContextPointer conte
         const int32_t index = load<int8_t>(record + 12);
         argument = load<uint32_t>(load<uint32_t>(context.address + 40) + 408 + 4 * static_cast<uint32_t>(index));
     }
-    call_game<void>(kEnterStateFunction, player, record, argument, code);
+    call::player_enter_state(player, record, argument, code);
     store<uint8_t>(player + 204, 1);
     return 1;
 }

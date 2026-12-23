@@ -8,15 +8,12 @@
 #include "player/events/functions.h"
 #include "player/fields.h"
 #include "player/functions.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 #include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-// Game routines called through the game's calling convention.
-constexpr uint32_t kMoveTo = 0x0C0C86E4;             // player_move_to(ai, mode, value, flag, x, z)
-constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;    // player_check_match_owner() -> 1 when it holds
 
 constexpr uint32_t kAiTeamByte = 0x0C;     // s8 in the AI record and the player
 constexpr uint32_t kAiState = 0x18, kAiPreviousState = 0x19;  // s8
@@ -138,7 +135,7 @@ int32_t player_run_event_action(uint32_t player, uint32_t number, ContextPointer
     const uint32_t x = frame[0], z = frame[4];
     call::player_receiver_lead_point(static_cast<int32_t>(load<int8_t>(player + kAiTeamByte)), number, x, z);
     const uint32_t value = call::player_ease_heading_to_point(player, kSideMode);
-    call_game<void>(kMoveTo, ai, kMoveMode, value, kMoveFlag, load<float>(x), load<float>(z));
+    call::player_move_to(ai, kMoveMode, value, kMoveFlag, load<float>(x), load<float>(z));
     return kMoved;
 }
 
@@ -160,7 +157,7 @@ int32_t player_act_timed_submit_list_a_steering(uint32_t player, uint32_t entry)
     call::player_ai_mark_player_on_cycle(player, number, kGateLimit, kGateWindow);
     call::player_receiver_lead_point(static_cast<int32_t>(load<int8_t>(player + kAiTeamByte)), number, x, z);
     const uint32_t value = call::player_ease_heading_to_point(player, kSideMode);
-    call_game<void>(kMoveTo, load<uint32_t>(frame[8]), kMoveMode, value, kMoveFlag, load<float>(x), load<float>(z));
+    call::player_move_to(load<uint32_t>(frame[8]), kMoveMode, value, kMoveFlag, load<float>(x), load<float>(z));
     return kMoved;
 }
 
@@ -182,7 +179,7 @@ int32_t player_can_act(uint32_t player, ContextPointer context) {
     if (load<uint8_t>(ai + kAiHeld) == 1) return 0;
     const GuestFrame frame(kFrameBytes);
     if (load<uint32_t>(load<uint32_t>(context.address + kContextMatch) + kMatchFree) != 1 &&
-        call_game<int32_t>(kCheckMatchOwner, player) != 1) {
+        call::player_check_match_owner() != 1) {
         return 0;
     }
     if (load<uint8_t>(ai + kAiPosture) != kPostureReady) return 0;
@@ -209,7 +206,7 @@ int32_t player_move_slot(uint32_t player, uint32_t entry) {
     const float x = load<float>(slot + kEntryX);
     const float z = load<float>(slot + kEntryZ);
     const uint32_t value = call::player_ease_heading_to_point(player, kSideMode);
-    call_game<void>(kMoveTo, ai, kMoveMode, value, kMoveFlag, x, z);
+    call::player_move_to(ai, kMoveMode, value, kMoveFlag, x, z);
     return kMoved;
 }
 

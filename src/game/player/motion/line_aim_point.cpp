@@ -13,7 +13,6 @@
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
-namespace {}  // namespace
 
 // player_compute_aim_point(record, &x, &z): `record` is an AI record (+0 the body record, +12 its team, +13 the
 // other team, +280 eleven floats indexed by the team's level).

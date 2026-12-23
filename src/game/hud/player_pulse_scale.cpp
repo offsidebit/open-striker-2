@@ -4,13 +4,12 @@
 // to 0.96 (at rest) whenever the player moved more than 0.1 since the last frame. A player whose state word (+8) is
 // below 2 is held at 0.905.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kDrawPlayerUnit = 0x0C0DC934;  // model_draw_player_unit_ctx(player, value, scale)
 
 constexpr uint32_t kSideScales = 0x0C2C033C;  // float per side
 constexpr uint32_t kSideScaleRates = 0x0C2C0344;  // float per side
@@ -19,7 +18,6 @@ constexpr uint32_t kSlowFrame = 0x0C2E45E2;  // u8: non-zero on the frames that 
 // The player.
 constexpr uint32_t kState = 8;  // u32
 constexpr uint32_t kPreviousX = 1136, kPreviousZ = 1144, kX = 1148, kZ = 1156;  // floats
-constexpr uint32_t kDrawValue = 14;  // s8, passed on to the drawer
 constexpr uint32_t kFirstActiveState = 2;
 
 constexpr float kHeldScale = 0x1.cf5c28p-1f;  // 0.905 (0x3F67AE14)
@@ -58,7 +56,7 @@ void draw_player_pulsing(uint32_t player, uint32_t side) {
             }
         }
     }
-    tail_call_game(kDrawPlayerUnit, player, static_cast<int32_t>(load<int8_t>(player + kDrawValue)),
+    call::model_draw_player_unit_ctx.tail(player,
                    load<float>(scale));
 }
 

@@ -11,8 +11,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kMoveTo = 0x0C0C86E4;          // player_move_to(ai, mode, heading, flag; x, z)
-
 constexpr uint32_t kPlayerAi = 3328;
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 
@@ -70,7 +68,7 @@ int32_t state6_or_chase_ball(uint32_t player, ContextPointer context) {
     const int32_t heading = static_cast<int32_t>(call::ai_turn_heading(player, kTurnMode));
 
     if (load<uint8_t>(ai + kAiHoldPoint) == 1) {
-        call_game(kMoveTo, ai, kModeDirect, heading, kMoveFlag, load<float>(ai + kAiPointX),
+        call::player_move_to(ai, kModeDirect, heading, kMoveFlag, load<float>(ai + kAiPointX),
                   load<float>(ai + kAiPointZ));
         return kDone;
     }
@@ -92,7 +90,7 @@ int32_t state6_or_chase_ball(uint32_t player, ContextPointer context) {
             return kDone;
         }
     }
-    call_game(kMoveTo, ai, kModeChase, heading, kMoveFlag, ballX, ballZ);
+    call::player_move_to(ai, kModeChase, heading, kMoveFlag, ballX, ballZ);
     return kDone;
 }
 

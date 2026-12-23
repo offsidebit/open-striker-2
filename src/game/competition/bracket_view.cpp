@@ -29,8 +29,6 @@
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kDrawPath = 0x0C088FB8;          // bracket_draw_path(round, cell, lit, layout, opacity)
-
 // The record.
 constexpr uint32_t kPlayedRound = 3, kShownRound = 4, kShownMatch = 1, kStep = 7;
 constexpr uint32_t kFirstRound = 12;                         // its 16 cells
@@ -120,7 +118,7 @@ uint32_t still_in(uint32_t frameBase, int32_t cell) { return frameBase + kStillI
 float to_float(uint32_t value) { return static_cast<float>(static_cast<int32_t>(value)); }
 
 void draw_path(int32_t round, int32_t cell, uint32_t lit, uint32_t layout, float opacity) {
-    call_game(kDrawPath, round, cell, lit, layout, opacity);
+    call::bracket_draw_path(round, cell, lit, layout, opacity);
 }
 
 void draw_sprite(int16_t asset, float x, float y, float scaleX, float depth, float alpha) {

@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "match/match_record.h"
 
@@ -28,7 +29,6 @@ int32_t play_contest(ContextPointer context, uint32_t owner, uint32_t a, uint32_
     constexpr uint32_t kStrengths = 0x0C17B228;        // float per entry
     constexpr uint32_t kListed = 0x0C19A2F4;           // s8[2]: entry codes
     constexpr uint32_t kListedCount = 2;
-    constexpr uint32_t kRandFloat = 0x0C10AA1C;        // rand_float_abs(): uses the context
     constexpr uint32_t kRules = 161;                   // u8 of the owner
     constexpr uint32_t kUpsetFlag = 164;               // word of the owner
     constexpr uint32_t kUpsetWinner = 18, kUpsetLoser = 12;
@@ -95,7 +95,7 @@ int32_t play_contest(ContextPointer context, uint32_t owner, uint32_t a, uint32_
     const float share = weak / (weak + strong);
     int8_t weakerWins = 0, strongerWins = 0;
     for (int32_t round = 1; round <= rounds; ++round) {
-        if (share > call_game<float>(kRandFloat, context)) {
+        if (share > call::rand_float_abs()) {
             ++weakerWins;
         } else {
             ++strongerWins;

@@ -10,8 +10,6 @@
 namespace vs2::game::sound {
 namespace {
 
-constexpr uint32_t kSoundCommand = 0x0C124A2C;       // sound_command(0x7000xxxx, argument)
-
 constexpr uint32_t kSeArgumentA = 0x0C2DB4E2;        // byte: argument of effect A
 constexpr uint32_t kSeArgumentB = 0x0C2DB4E3;        // byte: argument of effect B
 constexpr uint32_t kCommandSeA = 0x70000002;
@@ -49,21 +47,21 @@ uint32_t sign_extended_byte(uint32_t address) {
 
 // Requests the bank, then sends command 0x70000002 with the stored byte
 // (sign-extended, as the original loads it).
-uint32_t play_effect_a(uint32_t bank) {
+void play_effect_a(uint32_t bank) {
     {
         GuestFrame frame(4);  // pr
         call::sound_bank_request(bank);
     }
-    return tail_call_game<uint32_t>(kSoundCommand, kCommandSeA, sign_extended_byte(kSeArgumentA));
+    call::sound_command.tail(kCommandSeA, sign_extended_byte(kSeArgumentA));
 }
 
 // Requests the bank, then sends command 0x70000003 with the stored byte.
-uint32_t play_effect_b(uint32_t bank) {
+void play_effect_b(uint32_t bank) {
     {
         GuestFrame frame(4);  // pr
         call::sound_bank_request(bank);
     }
-    return tail_call_game<uint32_t>(kSoundCommand, kCommandSeB, sign_extended_byte(kSeArgumentB));
+    call::sound_command.tail(kCommandSeB, sign_extended_byte(kSeArgumentB));
 }
 
 // Counts the cue timer down one frame: at frame 36 plays effect B with
@@ -80,35 +78,35 @@ void voice_cue_tick() {
 }
 
 // Clears the cue timer, resets global command 0x10A4 and sends command 0x70000000.
-uint32_t cue_reset_main() {
+void cue_reset_main() {
     store<uint32_t>(kCueCountdown, 0);
     {
         GuestFrame frame(4);  // pr
         static_cast<uint32_t>(call::snd_global_command(0u, 4260u, 0u));
     }
-    return tail_call_game<uint32_t>(kSoundCommand, kCommandReset, 0u);
+    call::sound_command.tail(kCommandReset, 0u);
 }
 
 // Same with command 0x70000007.
-uint32_t cue_reset_7() {
+void cue_reset_7() {
     store<uint32_t>(kCueCountdown, 0);
     {
         GuestFrame frame(4);  // pr
         static_cast<uint32_t>(call::snd_global_command(0u, 4260u, 0u));
     }
-    return tail_call_game<uint32_t>(kSoundCommand, kCommandCue7, 0u);
+    call::sound_command.tail(kCommandCue7, 0u);
 }
 
 // Clears the cue timer and sends command 0x7000000C with `argument`.
-uint32_t cue_command_12(uint32_t argument) {
+void cue_command_12(uint32_t argument) {
     store<uint32_t>(kCueCountdown, 0);
-    return tail_call_game<uint32_t>(kSoundCommand, kCommandCue12, argument);
+    call::sound_command.tail(kCommandCue12, argument);
 }
 
 // Clears the cue timer and sends command 0x70000008.
-uint32_t cue_command_8() {
+void cue_command_8() {
     store<uint32_t>(kCueCountdown, 0);
-    return tail_call_game<uint32_t>(kSoundCommand, kCommandCue8, 0u);
+    call::sound_command.tail(kCommandCue8, 0u);
 }
 
 // Calls the sound object update 0x0C0ED614 with a small local record

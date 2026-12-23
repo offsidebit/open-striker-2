@@ -3,6 +3,7 @@
 // sequence (+472), which may start a new action through the action pipeline.
 #include "abi.h"
 #include "guest.h"
+#include "last_float.h"
 #include "player/ai/functions.h"
 #include "player/ball/functions.h"
 #include "player/context.h"
@@ -149,7 +150,7 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
     }
     // The original loads the tiny-square constant into the first float argument register here and keeps it there
     // through the (unused) partner distances below; the action pipeline may read it later.
-    g_cpu.fr.f[4] = kTinySquare;
+    set_last_float(kTinySquare);
     if (load<int32_t>(ai + kAiPartner) != kNone) {
         partner = ctx.player(load<int32_t>(ai + kAiPartner));
         partnerAnimId = load<int16_t>(partner + kPlayerAnim);

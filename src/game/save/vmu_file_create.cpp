@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "input/functions.h"
 #include "save/functions.h"
@@ -11,10 +12,6 @@
 
 namespace vs2::game::save {
 namespace {
-
-constexpr uint32_t kCheckDriveReady = 0x0C022ABC;  // thunk to vmu_slot_check_ready(drive) -> < 0 on error
-constexpr uint32_t kCheckName = 0x0C0363A2;        // vmu_noop_zero(drive, name): name check, always 0
-constexpr uint32_t kClaimHandle = 0x0C03636C;      // vmu_claim_name_slot() -> handle or 0
 
 constexpr int32_t kErrorNoDrive = -255;
 constexpr int32_t kErrorDriveNotReady = -253;
@@ -42,8 +39,8 @@ int32_t vmu_create_file(uint32_t drive, uint32_t name, uint32_t date_source, uin
     }
     if (call::io_port_can_start(drive) == 0) return kErrorNoDrive;
     if (drive_record(drive).mounted() == 0) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
-    if (call_game<int32_t>(kCheckName, drive, name) < 0) return kErrorDirectoryFull;
+    if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
+    if (call::vmu_noop_zero() < 0) return kErrorDirectoryFull;
 
     if (call::vmu_find_entry_by_name(drive, name, parsed) >= 0) {
         const int32_t status = call::vmu_delete_file(drive, name);
@@ -52,7 +49,7 @@ int32_t vmu_create_file(uint32_t drive, uint32_t name, uint32_t date_source, uin
     const int32_t entry = call::vmu_find_free_entry(drive);
     if (entry < 0) return kErrorDirectoryFull;
     call::vmu_slot_addr(drive, entry);  // (result unused)
-    const FileHandle handle(call_game<uint32_t>(kClaimHandle, drive));
+    const FileHandle handle(call::vmu_claim_name_slot());
     if (!handle) return kErrorNoHandle;
 
     handle.set_kind(0);

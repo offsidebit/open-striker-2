@@ -5,6 +5,7 @@
 #include "abi.h"
 #include "gfx/functions.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -15,10 +16,9 @@ constexpr uint32_t kWorldBall = 14488;     // world: pointer to the ball's curre
 
 }  // namespace
 
-// match_enter_presentation_thunk: a jump to match_menu_cursor_step with the registers as they are.
-uint32_t enter_presentation_thunk() {
-    constexpr uint32_t kMenuCursorStep = 0x0C110668;
-    return tail_call_game<uint32_t>(kMenuCursorStep);
+// match_enter_presentation_thunk: a jump to match_menu_cursor_step.
+void enter_presentation_thunk() {
+    call::match_menu_cursor_step.tail();
 }
 
 // match_draw_active_object_unit (object): loads the current matrix (the back bank) with the identity rotation and the

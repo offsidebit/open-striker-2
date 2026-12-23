@@ -6,6 +6,7 @@
 #include "math/fsca.h"
 #include "player/fields.h"
 #include "player/functions.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -18,7 +19,6 @@ namespace vs2::game::player {
 //  * player_move_to(ai, 2, ai +0x84, 1, stepped x, z) for a step, otherwise (ai, 1, ai +0x84, 1, x, z).
 int32_t player_move_or_random_step(uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 32;  // r11..r13, fr15, pr and three local words
-    constexpr uint32_t kMoveTo = 0x0C0C86E4;        // player_move_to(ai, mode, value, flag, x, z)
     constexpr uint32_t kPlayerSide = 0x0E;          // s8
     constexpr uint32_t kPlayerAi = 0xD00;
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
@@ -53,12 +53,12 @@ int32_t player_move_or_random_step(uint32_t player, ContextPointer context) {
             const math::SineCosine direction = math::fsca_sin_cos(load<uint32_t>(angleSlot) & 0xFFFF);
             const float offsetX = direction.sin * length;
             const float offsetZ = direction.cos * length;
-            call_game<void>(kMoveTo, ai, kModeStep, load<uint32_t>(ai + kAiMoveValue), kMoveFlag,
+            call::player_move_to(ai, kModeStep, load<uint32_t>(ai + kAiMoveValue), kMoveFlag,
                             load<float>(player + kPlayerX) + offsetX, load<float>(player + kPlayerZ) + offsetZ);
             return kActionCode;
         }
     }
-    call_game<void>(kMoveTo, ai, kModeStand, load<uint32_t>(ai + kAiMoveValue), kMoveFlag,
+    call::player_move_to(ai, kModeStand, load<uint32_t>(ai + kAiMoveValue), kMoveFlag,
                     load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
     return kActionCode;
 }

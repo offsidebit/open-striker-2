@@ -76,7 +76,6 @@ void menu_fade_out_step(ContextPointer context) {
 void menu_fade_out_begin(ContextPointer context) {
     constexpr uint32_t kCursor = 0x0C2DB4A0;            // two bytes
     constexpr uint32_t kDisplayFlag = 0x0C345FA4;       // byte
-    constexpr uint32_t kFadeStep = 0x0C0A78FA;          // menu_fade_out_step()
     {
         // Saved pr.
         GuestFrame frame(4);
@@ -90,7 +89,7 @@ void menu_fade_out_begin(ContextPointer context) {
         store<uint8_t>(kSavedSubstate, static_cast<uint8_t>(substate));
         advance_substate(context);
     }
-    tail_call_game(kFadeStep, context);
+    call::menu_fade_out_step.tail();
 }
 
 // menu_draw_main @0C0A6A40: draws the main menu: a bordered panel (centre sprite 17857, edges 17865) centred on the

@@ -94,14 +94,14 @@ void offset_point_by_angle(uint32_t object, uint32_t outX, uint32_t outY, float 
 // Tangent of half of a binary angle.
 float math_tan_half_angle(uint32_t angle) { return tan(static_cast<BinaryAngle>(angle >> 1)); }
 
-// Reads a 16-bit angle through the context object's first virtual method (result sign-extended from 16 bits) and
-// folds it into [-0x8000, 0x8000]: angles in the second quadrant are mirrored about 0x8000 and anything left
-// above 0xC000 wraps down by a full turn.
-int32_t math_read_angle_signed(ContextPointer object) {
+// Reads the 16-bit angle of (x, y) through the context object's first virtual method (result sign-extended
+// from 16 bits) and folds it into [-0x8000, 0x8000]: angles in the second quadrant are mirrored about 0x8000 and
+// anything left above 0xC000 wraps down by a full turn.
+int32_t math_read_angle_signed(ContextPointer object, float x, float y) {
     constexpr int32_t kQuarter = 0x4000, kThreeQuarters = 0xC000, kHalf = 0x8000, kThreeHalves = 0x18000;
     constexpr int32_t kTurn = 0x10000;
     GuestFrame frame(4);  // pr
-    int32_t angle = static_cast<int16_t>(call_game<int32_t>(load<uint32_t>(object.address), object));
+    int32_t angle = static_cast<int16_t>(call_game<int32_t>(load<uint32_t>(object.address), object, x, y));
     if (angle > kQuarter && !(angle >= kThreeQuarters)) angle = (angle > kHalf ? kThreeHalves : kHalf) - angle;
     if (angle > kThreeQuarters) angle -= kTurn;
     return angle;

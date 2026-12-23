@@ -10,9 +10,6 @@
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kReformat = 0x0C03F968;      // 0C03F968(0) -> 0 on success: run after a bad header
-constexpr uint32_t kSysInfo = 0x0C036F18;       // sys_bios_call_3() -> address of the system information block
-
 constexpr uint32_t kPartition = 2, kBlock = 5;
 constexpr int32_t kBadHeader = -8, kFailed = -1;
 constexpr uint32_t kBusy = 2, kDone = 1;
@@ -40,14 +37,14 @@ int32_t sync_flash_config(uint32_t mask, uint32_t work_buffer) {
     const uint32_t block = frame[0];
     const int32_t opened = call::flash_manager_open(kPartition, work_buffer);
     if (opened == kBadHeader) {
-        if (call_game<uint32_t>(kReformat, 0) != 0) return kFailed;
+        if (call::sys_cfg_flash_block_sync(0) != 0) return kFailed;
     } else if (opened != 0) {
         return kFailed;
     }
     if (static_cast<uint32_t>(call::fmMngRead(kBlock, block)) != 0) return kFailed;
     if (!finish_request()) return kFailed;
 
-    const uint32_t settings = call_game<uint32_t>(kSysInfo) + kSettingsOffset;
+    const uint32_t settings = call::sys_bios_call_3() + kSettingsOffset;
     if (mask == 0) {
         for (uint32_t i = 0; i < kSettingsBytes; ++i) store<uint8_t>(settings + i, load<uint8_t>(block + i));
         return 0;

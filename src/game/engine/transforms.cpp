@@ -17,9 +17,6 @@ constexpr uint32_t kDirectionOutOffset = 104;    // ... into here
 constexpr uint32_t kSecondInOffset = 52;         // second transform (0x0C028730) input ...
 constexpr uint32_t kSecondOutOffset = 92;        // ... and output
 
-constexpr uint32_t kTransformDirection = 0x0C028790;  // gfx_mtx_transform_dir(in, out)
-constexpr uint32_t kSecondTransform = 0x0C028730;     // (in, out); not identified
-
 // The pass leaves three words in the GBR-relative data area (the block the
 // global base register points at): two function addresses and a mode value.
 constexpr uint32_t kGbrHookA = 16;
@@ -42,10 +39,8 @@ void update_object_transforms() {
         uint32_t record = kRecords;
         for (int i = 0; i < kRecordCount; ++i, record += kRecordSize) {
             if (load<int32_t>(record) <= 0) continue;
-            call_game<void>(kTransformDirection, record + kDirectionInOffset, record + kDirectionOutOffset,
-                            ContextPointer{record});
-            call_game<void>(kSecondTransform, record + kSecondInOffset, record + kSecondOutOffset,
-                            ContextPointer{record});
+            call::gfx_mtx_transform_dir(record + kDirectionInOffset, record + kDirectionOutOffset);
+            call::gfx_mtx_transform_point_xyz(record + kSecondInOffset, record + kSecondOutOffset);
         }
         store<uint32_t>(g_cpu.gbr + kGbrHookA, kMultiHookA);
         store<uint32_t>(g_cpu.gbr + kGbrHookB, kMultiHookB);

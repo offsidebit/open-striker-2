@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "save/functions.h"
 
@@ -17,8 +18,6 @@ constexpr uint32_t kCurrentPorts = 0x0C1AB69C;      // ready-port mask of this f
 constexpr uint32_t kPendingConnect = 0x0C1AB6A0;    // connected ports whose handler waits for a free slot
 constexpr uint32_t kPendingDisconnect = 0x0C1AB6A4; // removed ports whose callback waits for a free slot
 
-constexpr uint32_t kPortTasksStep = 0x0C0328AA;     // thunk to 0c03f312: runs the port tasks for a frame
-constexpr uint32_t kSlotBusy = 0x0C023004;          // ta_check_idle: 0 when the port's slot is free
 constexpr uint32_t kBeginSlotOperation1 = 0x0C022A18;  // vmu_begin_operation_1(port)
 constexpr uint32_t kConnectHandler = 0x0C022A54;       // alternative "card connected" handler(port)
 constexpr int32_t kDisconnectEvent = 2;
@@ -38,14 +37,14 @@ void sys_peripheral_hotplug_poll() {
 
     GuestFrame frame(kFrameBytes);
     const uint32_t on_connect = load<uint32_t>(kUseSlotOperation) != 0 ? kBeginSlotOperation1 : kConnectHandler;
-    call_game(kPortTasksStep);
+    call::task_global_manager_tick_thunk();
 
     store<uint32_t>(kPreviousPorts, load<uint32_t>(kCurrentPorts));
     store<uint32_t>(kCurrentPorts, call::io_ports_ready_mask());
 
     uint32_t free_slots = 0;
     for (int32_t port = 0; port < kPortCount; ++port) {
-        if (call_game<int32_t>(kSlotBusy, port) == 0) free_slots |= 1u << port;
+        if (call::ta_check_idle(port) == 0) free_slots |= 1u << port;
     }
 
     // Ports that are ready now and were not before: a card was inserted.

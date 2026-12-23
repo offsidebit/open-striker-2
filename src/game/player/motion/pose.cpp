@@ -3,16 +3,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
-#include "player/player.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kCopyPoseAnimation = 0x0C0E0106;  // player_copy_pose_animation(player, flag)
-
-}  // namespace
-
 // Moves the player's two position floats (+1136, +1144) to the position of the linked player (the player-array entry
 // numbered by the team record's word +500) plus the heading vector of that player's 16-bit angle (+44, plus 0x4600)
 // scaled by 0.6. The angle as given is also stored, masked to 16 bits, into the player's own +44.
@@ -63,7 +58,7 @@ void player_lookup_pose_indices(uint32_t player, ContextPointer context) {
     if (load<int8_t>(player + kSide) == 0) {
         const uint32_t object = load<uint32_t>(ctx.object_array() + 4 * id);
         if (load<uint8_t>(object + kDescriptorType) != kDescriptorKind) return;
-        tail_call_game<void>(kCopyPoseAnimation, player, 0u);
+        call::player_copy_pose_animation.tail(player);
         return;
     }
     const SavedMacl savedMacl;

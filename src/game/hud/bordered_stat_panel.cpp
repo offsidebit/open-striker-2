@@ -19,8 +19,6 @@ namespace {
 
 constexpr float float_from_bits(uint32_t bits) { return __builtin_bit_cast(float, bits); }
 
-constexpr uint32_t kBorderedPanel = 0x0C0ED2E0;       // hud_draw_bordered_panel(asset, x, y, w, h, ..)
-constexpr uint32_t kSettingRow = 0x0C0ECC18;          // hud_draw_setting_row_entry(a, b, c, x, y, z)
 constexpr uint32_t kStatusPointer = 0x0C2DA628;       // word: address of the current screen's status record
 
 // Panel record fields.
@@ -52,8 +50,8 @@ void play_confirm() {
 void draw_setting_rows(bool phaseOne) {
     constexpr float kLeft = float_from_bits(0x43700000), kRight = float_from_bits(0x43AC0000);
     constexpr float kRowY = float_from_bits(0x43900000);
-    call_game(kSettingRow, 0u, 0u, phaseOne ? 1u : 0u, kLeft, kRowY, kZRows);
-    call_game(kSettingRow, 0u, 1u, phaseOne ? 0u : 1u, kRight, kRowY, kZRows);
+    call::hud_draw_setting_row_entry(0u, 0u, phaseOne ? 1u : 0u, kLeft, kRowY, kZRows);
+    call::hud_draw_setting_row_entry(0u, 1u, phaseOne ? 0u : 1u, kRight, kRowY, kZRows);
 }
 
 }  // namespace
@@ -69,7 +67,7 @@ uint32_t draw_bordered_stat_panel(ContextPointer context, uint32_t panel) {
     call::hud_draw_unit_sprite(20305u, float_from_bits(0x42A00000), kTopY, kZIntro);
     call::hud_draw_unit_sprite(20307u, float_from_bits(0x439C0000), kTopY, kZIntro);
     if (load<int8_t>(load<uint32_t>(kStatusPointer) + 2) > 1) side = 2;
-    static_cast<uint32_t>(call::side_controller_class(side));
+    call::side_controller_class(side);
 
     for (int32_t row = 0; row < kRowCount; ++row) {
         loop_back_edge(0x0C08BBC0);
@@ -99,7 +97,8 @@ uint32_t draw_bordered_stat_panel(ContextPointer context, uint32_t panel) {
     }
     if (current == kPanelFrame && call::hud_stat_panel_offset_check(panel) != 0) {
         constexpr float kTop = float_from_bits(0x43700000);   // 240
-        call_game(kBorderedPanel, kBorderAsset, float_from_bits(0x40800000), float_from_bits(0x42C00000),
+        call::hud_draw_bordered_panel(kBorderAsset, kBorderAsset, float_from_bits(0x40800000),
+                                      float_from_bits(0x42C00000),
                   float_from_bits(0x42F00000), float_from_bits(0x43E00000), kTop, float_from_bits(0x3F333333), kZPanel);
         constexpr float kIconY = float_from_bits(0x43280000);   // 168
         call::hud_draw_unit_sprite(20317u, float_from_bits(0x43080000), kIconY, kZIcons);

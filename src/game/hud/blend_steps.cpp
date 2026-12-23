@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 
@@ -23,10 +24,10 @@ uint32_t blend_word(uint32_t record, uint32_t from, uint32_t to) {
 
 // hud_word_diff_high_byte: the same for two bytes, as the high bytes of 16-bit values; returns the blended byte.
 uint32_t blend_byte(uint32_t record, uint32_t from, uint32_t to) {
-    constexpr uint32_t kBlendWord = 0x0C093750;   // hud_word_diff_packed(record, from, to), above
     GuestFrame frame(12);   // saved pr and 8 bytes of locals (the two bytes)
     const uint32_t blended =
-        call_game<uint32_t>(kBlendWord, record, static_cast<uint32_t>(from & 0xFF) << 8, static_cast<uint32_t>(to & 0xFF) << 8);
+        call::hud_word_diff_packed(record, static_cast<uint32_t>(from & 0xFF) << 8,
+                                   static_cast<uint32_t>(to & 0xFF) << 8);
     return (blended & 0xFFFF) >> 8;
 }
 

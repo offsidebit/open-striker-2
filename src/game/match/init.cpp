@@ -17,8 +17,6 @@
 namespace vs2::game::match {
 
 void init_match(ContextPointer context) {
-    constexpr uint32_t kNoop116C44 = 0x0C116C44;        // scene_fade_hook_noop(a, b, c)
-
     constexpr uint32_t kMatchState = 52;                // controller: pointer to the match state
     constexpr uint32_t kRecordPointer = 12, kBlockPointer = 92, kFlagPointer = 96;    // controller pointers
     constexpr uint32_t kRecordBlock = 18376, kSecondBlock = 20964;                     // offsets in the controller
@@ -27,7 +25,6 @@ void init_match(ContextPointer context) {
     constexpr uint32_t kNetObjectSize = 28, kNetCount = 4;
     constexpr int32_t kStartPhase = 4;
     constexpr int32_t kUnsetSide = -2, kFirstCountdown = -10;
-    constexpr uint32_t kNoopA = 12288, kNoopB = 768;
 
     game::SavedMacl macl;    // pushed on entry, popped on exit
     GuestFrame frame(36);    // r8..r13, pr, macl and the seed word
@@ -50,7 +47,7 @@ void init_match(ContextPointer context) {
     store<int32_t>(0x0C25B758, kFirstCountdown);
     call::hud_read_clock_word(frame[0]);
     call::rand_seed_mul(load<uint32_t>(frame[0]));
-    call_game(kNoop116C44, kNoopA, kNoopB, 0u);
+    call::scene_fade_hook_noop();
     call::gfx_set_slot_position(2, 0, 0);
     call::gfx_set_slot_position(3, 0, 0);
     call::util_init_six_slots();

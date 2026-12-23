@@ -92,6 +92,14 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B5226, game::player::ball_contact_anim_for_point> ball_contact_anim_for_point{};
 }  // namespace vs2::game::call
 
+// entry_aim.cpp
+namespace vs2::game::player {
+int32_t aim_entry_point(uint32_t record, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0B19A4, game::player::aim_entry_point> ball_aim_entry_point{};
+}  // namespace vs2::game::call
+
 // entry_boost.cpp
 namespace vs2::game::player {
 void boost_entry_speed(uint32_t record, uint32_t player, ContextPointer context);
@@ -156,12 +164,29 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0EFACA, game::player::focus_choose_heading> focus_choose_heading{};
 }  // namespace vs2::game::call
 
+// goal_frame_collision.cpp
+namespace vs2::game::ball {
+int32_t collide_goal_frame(uint32_t ball, float goalX, float postZ, ContextPointer context);
+}  // namespace vs2::game::ball
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0750AC, game::ball::collide_goal_frame> ball_collide_goal_frame{};
+}  // namespace vs2::game::call
+
 // goal_line_target.cpp
 namespace vs2::game::player {
 int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t outZ, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B3E90, game::player::goal_line_target> ball_goal_line_target{};
+}  // namespace vs2::game::call
+
+// goal_net.cpp
+namespace vs2::game::player {
+void step_goal_nets(ContextPointer context, uint32_t objectAddress, float goalLineX, float topDepth, float groundDepth,
+                    float postZ);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C073996, game::player::step_goal_nets> ball_step_goal_nets{};
 }  // namespace vs2::game::call
 
 // heading_window.cpp
@@ -223,9 +248,11 @@ inline constexpr GameFunction<0x0C0CA3CE, game::player::receiver_lead_point> pla
 // neighbours_action.cpp
 namespace vs2::game::player {
 void set_action_request_record(ContextPointer context);
+void request_neighbours_action(int8_t side, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B9726, game::player::set_action_request_record> ball_set_action_request_record{};
+inline constexpr GameFunction<0x0C0B9752, game::player::request_neighbours_action> ball_request_neighbours_action{};
 }  // namespace vs2::game::call
 
 // object_traits.cpp
@@ -318,11 +345,13 @@ namespace vs2::game::player {
 void player_request_action_with_bit(uint32_t owner, uint32_t second, uint32_t third, uint32_t fourth);
 int32_t player_request_table_action(uint32_t code, ContextPointer context);
 int32_t player_request_action_with_mates(uint32_t code, ContextPointer context);
+void player_request_pair_restart(uint32_t first_index, uint32_t second_index, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B5A7E, game::player::player_request_action_with_bit> player_request_action_with_bit{};
 inline constexpr GameFunction<0x0C0B5B98, game::player::player_request_table_action> player_request_table_action{};
 inline constexpr GameFunction<0x0C0B5C7A, game::player::player_request_action_with_mates> player_request_action_with_mates{};
+inline constexpr GameFunction<0x0C0B809C, game::player::player_request_pair_restart> player_request_pair_restart{};
 }  // namespace vs2::game::call
 
 // shot_aim.cpp

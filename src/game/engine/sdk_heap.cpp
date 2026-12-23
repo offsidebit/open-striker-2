@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -13,7 +14,6 @@ uint32_t heap_init(uint32_t base, uint32_t size) {
     constexpr uint32_t kHeapBase = 0x0C20F284, kHeapSize = 0x0C20F288, kHeapCursor = 0x0C20F28C;
     constexpr uint32_t kFreeList = 0x0C20F280;      // word: the free list's anchor block
     constexpr uint32_t kFreeAnchor = 0x0C20F260;    // anchor block: next (+0), length (+4)
-    constexpr uint32_t kFree = 0x0C0496F4;          // free(block data)
     constexpr uint32_t kAlignMask = 31, kHeaderBytes = 32, kUnitShift = 5;
     const uint32_t alignedBase = (base + kAlignMask) & ~kAlignMask;
     const uint32_t alignedSize = size & ~kAlignMask;
@@ -25,7 +25,7 @@ uint32_t heap_init(uint32_t base, uint32_t size) {
     store<uint32_t>(kFreeAnchor + 4, 0);
     const uint32_t block = load<uint32_t>(kHeapBase);
     store<uint32_t>(block + 4, alignedSize >> kUnitShift);
-    return tail_call_game<uint32_t>(kFree, block + kHeaderBytes);
+    return call::free.tail(block + kHeaderBytes);
 }
 
 }  // namespace vs2::game::engine

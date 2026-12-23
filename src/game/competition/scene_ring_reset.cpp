@@ -10,6 +10,7 @@
 #include "player/team/functions.h"
 #include "save/functions.h"
 #include "sound/functions.h"
+#include "stadium/functions.h"
 
 namespace vs2::game::competition {
 namespace {
@@ -20,10 +21,6 @@ constexpr uint32_t kCtxStep = 52;
 constexpr uint32_t kStepCounter = 14;            // s16 in the step record
 constexpr uint32_t kStepMode = 8;                // s16 in the step record
 
-constexpr uint32_t kReleaseGroup = 0x0C0EC45C;      // asset_group_release_all(group)
-constexpr uint32_t kSelectSlot = 0x0C09A972;        // match_select_slot(slot)
-constexpr uint32_t kSetPhase = 0x0C0A4A48;          // match_set_phase(phase)
-constexpr uint32_t kPlayTrack = 0x0C115FE4;         // snd_play_track(track)
 constexpr uint32_t kStage = 0x0C349F2A;             // u8: the current stage
 constexpr uint32_t kStageGroups = 0x0C1A191C;       // u8 per stage: its asset group
 constexpr uint32_t kMenuWord = 0x0C29DD20, kMenuFlag = 0x0C29DD24, kCursorRow = 0x0C2DB4A0;
@@ -46,9 +43,8 @@ int32_t advance_step(ContextPointer context) {
 // scene_model_ring_reset_all (context in r14): clears the sprite layers' flags, the six slots and the scene's asset
 // handles, reloads the fixed hud entry, updates asset slot 24, resets the option record, and advances the step.
 int32_t model_ring_reset_all(ContextPointer context) {
-    constexpr uint32_t kClearLayerFlags = 0x0C0E9070;   // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kSlotRing = 24;
-    call_game(kClearLayerFlags);
+    call::sprite_layer_clear_flags_all_thunk();
     call::util_init_six_slots();
     call::asset_release_scene_handles();
     call::hud_load_fixed_entry();
@@ -60,8 +56,7 @@ int32_t model_ring_reset_all(ContextPointer context) {
 // scene_model_ring_select_call (context in r14): one step of the ring selection on the option record; when it
 // reports a choice (non-zero) the scene step advances. Returns 0, or the new step counter.
 int32_t model_ring_select_call(ContextPointer context) {
-    constexpr uint32_t kSelectStep = 0x0C085090;   // model_ring_select_step(record) -> non-zero when chosen
-    if (call_game<uint32_t>(kSelectStep, load<uint32_t>(kOptionRecord)) == 0) return 0;
+    if (call::model_ring_select_step(load<uint32_t>(kOptionRecord)) == 0) return 0;
     return advance_step(context);
 }
 
@@ -70,11 +65,11 @@ int32_t model_ring_select_call(ContextPointer context) {
 //      saved settings, sets the step mode to 12 and selects slot 6 (a tail call).
 //   3: cue 127, resets the match variables, releases the stage's asset group, updates asset slot 25, phase 10,
 //      clears the menu state, loads sound 480 on channel 11 and plays track 28 (a tail call).
-//   anything else: returns it.
+//   anything else: nothing.
 // The common back-out of the VMU screens (result 3): cue 127, resets the match variables, releases the stage's asset
 // group, updates asset slot 25, phase 10, clears the menu state, loads sound 480 on channel 11 and plays track 28
 // (a tail call).
-static uint32_t back_out_to_menu() {
+static void back_out_to_menu() {
     call::snd_cue_cmd_12(127u);
     call::match_reset_vars(0u);
     release_stage_group();
@@ -86,22 +81,24 @@ static uint32_t back_out_to_menu() {
     store<uint8_t>(kCursorRow + 1, 0);
     store<uint16_t>(kMenuHalf, 0);
     call::snd_channel_load_sound(480u, 11u, 4u);
-    return tail_call_game<uint32_t>(kPlayTrack, 28u);
+    call::snd_play_track.tail(28u);
 }
 
-uint32_t match_intro_release(ContextPointer context) {
-    constexpr uint32_t kDecodeRow = 0x0C08BE68;         // hud_decode_signed_bitfield_row(row, bits)
+void match_intro_release(ContextPointer context) {
     constexpr uint32_t kSettingsRow = 0x0C2DB3D8, kSettingsBits = 0x0C2DB094;
     const uint32_t status = call::vmu_screen_frame(1u);
     if (status == 4) {
         release_stage_group();
         call::match_reset_vars(0u);
-        call_game(kDecodeRow, load<uint32_t>(kSettingsRow), load<uint32_t>(kSettingsBits));
+        call::hud_decode_signed_bitfield_row(load<uint32_t>(kSettingsRow), load<uint32_t>(kSettingsBits));
         store<uint16_t>(load<uint32_t>(context.address + kCtxRecord) + kStepMode, 12);
-        return tail_call_game<uint32_t>(kSelectSlot, 6u);
+        call::match_select_slot.tail(6u);
+        return;
     }
-    if (status == 3) return back_out_to_menu();
-    return status;
+    if (status == 3) {
+        back_out_to_menu();
+        return;
+    }
 }
 
 // scene_bracket_release_and_reset (context in r14): runs a step of the VMU file screen (mode 1) and acts on its result.
@@ -109,8 +106,8 @@ uint32_t match_intro_release(ContextPointer context) {
 //      record at 0C2DAFA0, clears the options' byte +10 when the session's byte +2 is above 1, and selects slot 8
 //      (a tail call).
 //   3: the back-out of back_out_to_menu.
-//   anything else: returns it.
-uint32_t bracket_release_and_reset(ContextPointer context) {
+//   anything else: nothing.
+void bracket_release_and_reset(ContextPointer context) {
     constexpr uint32_t kPackedSession = 0x0C2DAFA0, kSession = 0x0C2DA628;
     constexpr uint32_t kCtxOptions = 12, kOptionsByte = 10, kSessionCount = 2;
     const uint32_t status = call::vmu_file_screen_entry_step(1u);
@@ -120,10 +117,13 @@ uint32_t bracket_release_and_reset(ContextPointer context) {
         call::session_unpack(load<uint32_t>(kPackedSession));
         if (load<int8_t>(load<uint32_t>(kSession) + kSessionCount) > 1)
             store<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsByte, 0);
-        return tail_call_game<uint32_t>(kSelectSlot, 8u);
+        call::match_select_slot.tail(8u);
+        return;
     }
-    if (status == 3) return back_out_to_menu();
-    return status;
+    if (status == 3) {
+        back_out_to_menu();
+        return;
+    }
 }
 
 // scene_model_ring_release_slots (context in r14): releases the fixed hud entry and asset group 24, sets the
@@ -177,21 +177,19 @@ int32_t match_intro_step_counter(ContextPointer context) { return advance_step(c
 // scene_match_intro_pick_reward (context in r14): resets the screen fade, loads sound 484 on channel 11, plays track
 // 32, updates asset slot 22, clears the intro record's byte +7, picks the side's reward and advances the step.
 int32_t match_intro_pick_reward(ContextPointer context) {
-    constexpr uint32_t kPickReward = 0x0C0866A0;     // rating_screen_pick_reward(record)
     call::screen_fade_reset();
     call::snd_channel_load_sound(484u, 11u, 4u);
     call::snd_play_track(32u);
     call::asset_slot_update(22u);
     store<uint8_t>(load<uint32_t>(kIntroRecord) + 7, 0);
-    call_game(kPickReward, load<uint32_t>(kIntroRecord));
+    call::rating_screen_pick_reward(load<uint32_t>(kIntroRecord));
     return advance_step(context);
 }
 
 // scene_match_intro_screen_call (context in r14): one frame of the intro screen; when it reports the end (non-zero)
 // the step advances. Returns 0, or the new step counter.
 int32_t match_intro_screen_call(ContextPointer context) {
-    constexpr uint32_t kScreenStep = 0x0C085E68;     // match_intro_screen_step(record) -> non-zero when done
-    if (call_game<uint32_t>(kScreenStep, load<uint32_t>(kIntroRecord)) == 0) return 0;
+    if (call::match_intro_screen_step(load<uint32_t>(kIntroRecord)) == 0) return 0;
     return advance_step(context);
 }
 
@@ -200,7 +198,6 @@ int32_t match_intro_screen_call(ContextPointer context) {
 // (0 for a byte above 3), reads that record's state bytes, selects slot 2 and sets the step record's word +28 to 45.
 // The original's r0 is an incidental value of match_select_slot's tail callee; the scene dispatcher ignores it.
 void match_intro_start_pairs(ContextPointer context) {
-    constexpr uint32_t kShowBoard = 0x0C0FD0C8;      // stadium_show_board(record, board, flag)
     constexpr uint32_t kCtxPlayer = 32, kStepWord = 28, kStepValue = 45;
     GuestFrame frame(8);   // r13 and pr
     call::snd_cue_cmd_12(127u);
@@ -208,7 +205,7 @@ void match_intro_start_pairs(ContextPointer context) {
     call::competition_start_slot_pairs(load<uint32_t>(kIntroRecord));
     const uint8_t kind = load<uint8_t>(load<uint32_t>(kIntroRecord));
     const uint32_t board = kind <= 3 ? 4u - kind : 0u;
-    call_game(kShowBoard, load<uint32_t>(context.address + kCtxPlayer), board, 0u);
+    call::stadium_show_board(load<uint32_t>(context.address + kCtxPlayer), board, 0u);
     call::player_read_state_bytes(load<uint32_t>(context.address + kCtxPlayer));
     call::match_select_slot(2u);
     store<uint32_t>(load<uint32_t>(context.address + kCtxRecord) + kStepWord, kStepValue);
@@ -239,28 +236,28 @@ int32_t rating_screen_fade_play(ContextPointer context) {
 
 // scene_rating_screen_draw_step (context in r14): draws the rating screen; when it reports the end (non-zero) the
 // step advances, the card sync becomes pending and the screen's asset group is released (a tail call). Else 0.
-uint32_t rating_screen_draw_step(ContextPointer context) {
-    if (static_cast<uint32_t>(call::rating_screen_draw(load<uint32_t>(kIntroRecord))) == 0) return 0;
+void rating_screen_draw_step(ContextPointer context) {
+    if (static_cast<uint32_t>(call::rating_screen_draw(load<uint32_t>(kIntroRecord))) == 0) return;
     advance_step(context);
     store<uint8_t>(kRatingPending, 1);
-    return tail_call_game<uint32_t>(kReleaseGroup, rating_group());
+    call::asset_group_release_all.tail(rating_group());
 }
 
 // scene_rating_screen_release: while the card sync is pending, runs a step of it (mode 8) and clears the flag when
-// it reports done; returns that result. Then: releases the scene's asset handles, updates asset slot 25, releases
+// it reports done. Then: releases the scene's asset handles, updates asset slot 25, releases
 // sound channel 10, sets the word 0C2DCEBC to 1 and goes to phase 7 (a tail call).
-uint32_t rating_screen_release() {
+void rating_screen_release() {
     constexpr uint32_t kReturnFlag = 0x0C2DCEBC;
     if (load<uint8_t>(kRatingPending) != 0) {
         const uint32_t done = static_cast<uint32_t>(call::vmu_card_sync_step(8u));
         if (done != 0) store<uint8_t>(kRatingPending, 0);
-        return done;
+        return;
     }
     call::asset_release_scene_handles();
     call::asset_slot_update(25u);
     call::snd_channel_release(10u);
     store<uint32_t>(kReturnFlag, 1);
-    return tail_call_game<uint32_t>(kSetPhase, 7u);
+    call::match_set_phase.tail(7u);
 }
 
 // The scene after the match (handler table 0C134714). The last handler that runs here, the card sync, is the same
@@ -286,18 +283,18 @@ int32_t match_post_fade_play(ContextPointer context) {
 }
 
 // scene_match_intro_vmu_sync: while the card sync is pending, runs a step of it (mode 2) and clears the flag when it
-// reports done; returns that result. Then: updates asset slot 25, sets the word 0C2DCEBC to 1 and goes to phase 7
+// reports done. Then: updates asset slot 25, sets the word 0C2DCEBC to 1 and goes to phase 7
 // (a tail call).
-uint32_t match_post_vmu_sync() {
+void match_post_vmu_sync() {
     constexpr uint32_t kReturnFlag = 0x0C2DCEBC;
     if (load<uint8_t>(kRatingPending) != 0) {
         const uint32_t done = static_cast<uint32_t>(call::vmu_card_sync_step(2u));
         if (done != 0) store<uint8_t>(kRatingPending, 0);
-        return done;
+        return;
     }
     call::asset_slot_update(25u);
     store<uint32_t>(kReturnFlag, 1);
-    return tail_call_game<uint32_t>(kSetPhase, 7u);
+    call::match_set_phase.tail(7u);
 }
 
 // scene_match_intro_panels (context in r14): the panel screen after the match. Clears the layer flags, places the

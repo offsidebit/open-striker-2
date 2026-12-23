@@ -12,6 +12,8 @@ constexpr uint32_t kDisplayFlags = 0x0C23A660;
 constexpr uint32_t kFlag = 0x10;
 constexpr uint32_t kPvrCableMode = 0xA05F689C;   // read as a whole word
 
+}  // namespace
+
 // gfx_store_pair_or_global: stores both arguments; with a zero second argument sets the flag, otherwise sets it
 // for the cable modes 4, 5, 6 and 8 and clears it for every other mode. Returns 0.
 int32_t set_display_output(uint32_t first, uint32_t second) {
@@ -29,7 +31,6 @@ int32_t set_display_output(uint32_t first, uint32_t second) {
     return 0;
 }
 
-}  // namespace
 }  // namespace vs2::game::gfx
 
 VS2_GAME_FUNCTION(0x0C04B5C8, gfx_store_pair_or_global, game::gfx::set_display_output)

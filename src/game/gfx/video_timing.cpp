@@ -61,7 +61,6 @@ private:
 // (the SPG_STATUS scanline leaving 0, then returning to 0). It then writes the registers, the video output blanked;
 // FB_R_CTRL gets the pixel-clock divider bit 23 when 0C23A678 bit 0 is set, FB_R_SIZE 0.
 void pvr_set_video_timing() {
-    constexpr uint32_t kPvrWriteRegister = 0x0C0578EC;   // pvr_write_reg_thunk(offset, value)
     constexpr uint32_t kStartPixel = 0x0C23A6B4, kField1Start = 0x0C23A6B8, kField2Start = 0x0C23A6BC;
     constexpr uint32_t kOffsetX = 0x0C23A6AC, kOffsetY = 0x0C23A6B0;
     constexpr uint32_t kSpgControl = 0x0C23A93C, kSpgHblankInt = 0x0C23A940, kSpgVblankInt = 0x0C23A944;
@@ -116,7 +115,7 @@ void pvr_set_video_timing() {
             loop_back_edge(0x0C05A30E);
         }
     }
-    const auto write = [](uint32_t offset, uint32_t value) { call_game(kPvrWriteRegister, offset, value); };
+    const auto write = [](uint32_t offset, uint32_t value) { call::pvr_write_reg_thunk(offset, value); };
     write(kVoControlReg, load<uint32_t>(kVoControl) | kBlankVideo);
     write(kFbReadControl, (load<uint32_t>(kTimingChoice) & kPixelClockHalf) != 0 ? kVclkDivider : 0);
     write(kFbReadSize, 0);

@@ -10,8 +10,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kTypeEligible = 0x0C06899A;    // ai_entry_type_eligible(-, motion) -> 1 when eligible
-
 // AI record.
 constexpr uint32_t kAiMotion = 4;                 // word: the motion record
 constexpr uint32_t kAiSlotIndex = 210;            // u16: index into the context's table at +56
@@ -66,7 +64,7 @@ uint32_t build_entry_flag_word(uint32_t ai, uint32_t entry, ContextPointer conte
         }
     }
 
-    if (call_game<uint32_t>(kTypeEligible, entry, load<uint32_t>(ai + kAiMotion)) == 1) {
+    if (call::ai_entry_type_eligible(entry, load<uint32_t>(ai + kAiMotion)) == 1) {
         const uint32_t motion = load<uint32_t>(ai + kAiMotion);
         const bool classTwelve = load<uint32_t>(motion + kMotionClass) == kClassTwelve;
         store<uint32_t>(frame[4], classTwelve ? kMaskClassTwelve : kMaskOther);

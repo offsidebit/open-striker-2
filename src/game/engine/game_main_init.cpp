@@ -16,7 +16,6 @@ namespace vs2::game::engine {
 namespace {
 
 // Called functions.
-constexpr uint32_t kGfxApplyDefaultState = 0x0C025C90;
 constexpr uint32_t kSysSetCacheModeUncached = 0xAC02250C;          // called through the P2 mirror
 constexpr uint32_t kSysCacheInvalidateArraysUncached = 0xAC0225B4;
 constexpr uint32_t kGfxFlushFrame = 0x0C025980;
@@ -105,7 +104,7 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument) {
     call::gfx_set_flag_ctrl(1u);
     call::gfx_init_surfaces(kSurfaces, 64u);
     call::gfx_set_clear_color(0u);
-    call_game(kGfxApplyDefaultState, 0u, 0u, 0u);
+    call::gfx_apply_default_state(0u, 0u, 0u);
     call::tex_pool_reset();
     call::maple_tables_reset_masked(2u);
     call::task_reset_timers();
@@ -145,7 +144,7 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument) {
         }
         loop_back_edge(0x0C10D7CC);
         call::gfx_flush_frame();
-        cpu.r[13] = call_game<uint32_t>(kGdDevCall20Thunk, kDriveCommand);
+        cpu.r[13] = call::gd_dev_call_20_arg2_zero_thunk(kDriveCommand);
         if (cpu.r[13] == 0) break;
         cpu.r[10] += 1;
     }

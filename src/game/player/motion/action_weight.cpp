@@ -38,7 +38,7 @@ constexpr uint32_t kWorldFlag = 14680;          // s8 of the world
 }  // namespace
 
 // ai_action_weight @0C0E25F4: the weight of `action` for AI state record `record`. `previous` is returned unchanged
-// for an action of kind 24 outside phase 6 - the weight the caller had before.
+// for an action of kind 24 outside phase 6 (see last_float.h).
 float ai_action_weight(uint32_t record, uint32_t action, float previous, ContextPointer context) {
     constexpr uint32_t kSavedBytes = 24;  // four registers, fr15 and pr
     constexpr float kRangeScale = 0x1.b33332p-1f;       // 0.85 (0x3F599999)

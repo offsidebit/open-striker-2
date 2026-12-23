@@ -25,8 +25,6 @@ namespace vs2::game::player {
 using gfx::vector_unit::planar_length_squared;
 namespace {
 
-constexpr uint32_t kCopyContextPoint = 0x0C068958;  // ai_copy_context_point(&point, key, player, 0)
-
 // Saved r8..r13 (24), fr14, fr15, pr and macl (16), then 44 bytes of locals.
 constexpr uint32_t kFrameBytes = 24 + 16 + 44;
 constexpr uint32_t kEventZ = 0, kEventX = 4, kEventY = 8;   // the event read last
@@ -132,7 +130,7 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
             fromX = load<float>(player + kPlayerX);
             fromZ = load<float>(player + kPlayerZ);
         } else {
-            call_game(kCopyContextPoint, frame[kContextX], ai + kAiAction, player, 0u);
+            call::ai_copy_context_point(frame[kContextX], ai + kAiAction, player);
             fromX = load<float>(frame[kContextX]);
             fromZ = load<float>(frame[kContextZ]);
         }

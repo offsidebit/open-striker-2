@@ -32,10 +32,8 @@ void replay_note_init() {
     store<uint32_t>(kTouch, 1);
     store<int32_t>(kCommittedTime, -2);
     store<int32_t>(kTime, -2);
-    g_cpu.fr.f[3] = kInitialBallX;
-    store<float>(kBallX, g_cpu.fr.f[3]);
-    g_cpu.fr.f[3] = 0.0f;
-    store<float>(kBallZ, g_cpu.fr.f[3]);
+    store<float>(kBallX, kInitialBallX);
+    store<float>(kBallZ, 0.0f);
 }
 
 // replay_note_check_ball_limit @0C0D777E: while the note is idle looks at the float +8 of the ball object (behind the

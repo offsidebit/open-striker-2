@@ -18,7 +18,6 @@ namespace vs2::game::match {
 // with +24 = 16 when a best goal of the day is set (0C2E486C), otherwise phase 1 with +24 = 120. Ends by putting the
 // wait mode back (asset_wait_mode_set, a tail jump).
 void asset_wait_release_all(ContextPointer context) {
-    constexpr uint32_t kClearLayerFlags = 0x0C0E9070;
     constexpr uint32_t kChosenTeam = 0x0C2DCEB8, kTeamAssetSlots = 0x0C165254, kCardBusy = 0x0C345FA5;
     constexpr uint32_t kUndoRequest = 0x0C2DCEBC, kGoalOfTheDayBest = 0x0C2E486C, kClosed = 0x0C2E46F8;
     constexpr uint32_t kStateCountdown = 32;
@@ -33,7 +32,7 @@ void asset_wait_release_all(ContextPointer context) {
         waitMode = call::asset_wait_mode_get();
         call::asset_wait_mode_set(static_cast<uint32_t>(-2));
         if (load<uint32_t>(state() + kStateCountdown) == 320) {
-            call_game(kClearLayerFlags);
+            call::sprite_layer_clear_flags_all_thunk();
             call::hud_draw_stats_panels(7u);
             call::screen_fade_start(3u, 20u);
         }
@@ -60,7 +59,7 @@ void asset_wait_release_all(ContextPointer context) {
                     call::match_set_phase(1u);
                     store<uint32_t>(state() + 24, 120);
                 }
-                call_game(kClearLayerFlags);
+                call::sprite_layer_clear_flags_all_thunk();
             }
             store<uint32_t>(kClosed, 1);
         }

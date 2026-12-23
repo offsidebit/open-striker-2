@@ -24,8 +24,6 @@ namespace {
 constexpr uint32_t kCtxWorld = 4, kCtxPlayers = 8, kCtxOptions = 12, kCtxCamera = 28, kCtxStateBytes = 32;
 constexpr uint32_t kCtxState = 52, kCtxTeams = 76, kCtxObjects = 196;
 
-constexpr uint32_t kResetState = 0x0C0E5374;         // player_reset_state(slot record, team byte)
-
 constexpr uint32_t kLatchKinds = 0x0C17ADC0;         // u8 latch kind per team code (3-byte rows)
 constexpr uint32_t kFirstWords = 0x0C2C023C, kSecondWords = 0x0C2C0248;
 constexpr uint32_t kKickoffSide = 0x0C25B784;
@@ -40,7 +38,7 @@ constexpr uint32_t kSideBlocks = 36, kSideBlockBytes = 36, kNoTeam = 37;
 // Team record: player numbers from +4 to +44.
 constexpr uint32_t kTeamPlayers = 4, kTeamPlayersEnd = 48;
 // Player record.
-constexpr uint32_t kPlayerTeamByte = 12, kPlayerCode = 14, kPlayerPartsByte = 16, kPlayerKind = 17;
+constexpr uint32_t kPlayerCode = 14, kPlayerPartsByte = 16, kPlayerKind = 17;
 constexpr uint32_t kPlayerFlags = 24, kPlayerHeading = 44, kPlayerX = 1136, kPlayerY = 1140, kPlayerZ = 1144;
 constexpr uint32_t kPlayerPose = 1228, kPlayerSlotRecord = 3328;
 
@@ -82,8 +80,7 @@ void set_up_team(ContextPointer context, int32_t side) {
         const uint32_t record = player(context, load<uint32_t>(number));
         number += 4;
         call::player_pose_record_init(record);
-        call_game(kResetState, load<uint32_t>(record + kPlayerSlotRecord),
-                  static_cast<int32_t>(load<int8_t>(record + kPlayerTeamByte)));
+        call::player_reset_state(load<uint32_t>(record + kPlayerSlotRecord));
     }
 }
 

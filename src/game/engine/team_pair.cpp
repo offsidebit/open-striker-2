@@ -12,8 +12,6 @@
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kReadDate = 0x0C10A13A;   // engine_get_clock_year_month_day(&year, &month, &day), BCD
-
 // Pools of nine-team rows: one for the first quarter of the year (and years = 1 mod 4), one for Saturdays.
 constexpr uint32_t kSpringRows = 0x0C1350D2, kSpringRowCount = 6;
 constexpr uint32_t kSaturdayRows = 0x0C135108, kSaturdayRowCount = 3;
@@ -66,7 +64,7 @@ void clamp_team(uint32_t team_address) {
 void pick_team_pair(uint32_t first, uint32_t second, ContextPointer context) {
     GuestFrame frame(52);  // six saved registers, fr12, fr14, fr15, the return address and the date words
     const uint32_t year = frame[0], month = frame[4], day = frame[8];
-    call_game<uint32_t>(kReadDate, year, month, day);
+    call::engine_get_clock_year_month_day(year, month, day);
     const int32_t weekday =
         call::util_bcd_weekday(load<uint32_t>(year), load<uint32_t>(month), load<uint32_t>(day));
     const int32_t bcd_year = load<int32_t>(year);

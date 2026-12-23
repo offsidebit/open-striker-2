@@ -90,7 +90,6 @@ int32_t scan_block_table(uint32_t slot_address) {
 // header cannot be read, -8 for a bad header.
 int32_t flash_manager_open(int32_t partition, uint32_t buffer) {
     constexpr uint32_t kStatePointer = 0x0C18AB58, kState = 0x0C1C01F0;
-    constexpr uint32_t kFlashInfo = 0x0C03F350;       // bios_call_index0(partition, &{offset, size})
     constexpr uint32_t kHeaderSignature = 0x0C12A8F4; // "KATANA_FLASH____"
     constexpr uint32_t kSignatureBytes = 12;
     constexpr uint32_t kPartition = 0, kFormat = 2, kOffset = 4, kSize = 8, kBuffer = 12, kLastBlock = 20;
@@ -105,7 +104,7 @@ int32_t flash_manager_open(int32_t partition, uint32_t buffer) {
     const auto state = [] { return load<uint32_t>(kStatePointer); };   // re-read for every access, as the original
     store<uint32_t>(kStatePointer, kState);
     const uint32_t info = frame[4];
-    call_game(kFlashInfo, partition, info);
+    call::bios_call_index0(partition, info);
     store<int16_t>(state() + kPartition, static_cast<int16_t>(partition));
     store<uint32_t>(state() + kOffset, load<uint32_t>(info));
     store<uint32_t>(state() + kSize, load<uint32_t>(info + 4));

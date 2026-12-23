@@ -18,6 +18,7 @@
 #include "guest.h"
 #include "match/functions.h"
 #include "math/current_matrix.h"
+#include "math/functions.h"
 #include "math/heading.h"
 #include "player/ai/functions.h"
 #include "player/ball/functions.h"
@@ -28,9 +29,6 @@ namespace vs2::game::player {
 namespace {
 
 using math::heading_gap;
-
-constexpr uint32_t kReadAngleSigned = 0x0C10996E;   // math_read_angle_signed(x, y) -> angle folded to +-90 degrees
-constexpr uint32_t kActionChain = 0x0C06FAF4;       // ai_check_action_chain(record, player, chain, level)
 
 // Context words.
 constexpr uint32_t kCtxRing = 4, kCtxState = 8, kCtxOptions = 12, kCtxSubRecords = 20, kCtxTeams = 40;
@@ -44,7 +42,7 @@ constexpr uint32_t kRingOutFlag = 14680;            // s8
 constexpr uint32_t kRingPending = 15504;            // u8
 constexpr uint32_t kSampleHeading = 6, kSampleX = 8, kSampleZ = 16, kSampleSpeed = 20, kSampleClimb = 24;
 // The team block at context +40.
-constexpr uint32_t kTeamsFirst = 0, kTeamsSecond = 4, kTeamsMasks = 320, kTeamsChains = 408, kTeamsHeights = 672;
+constexpr uint32_t kTeamsFirst = 0, kTeamsSecond = 4, kTeamsMasks = 320, kTeamsHeights = 672;
 // The AI state record (context +8).
 constexpr uint32_t kStateMarked = 60, kStateKeeper = 188, kStateTaker = 204;   // s32 player indexes, -2 none
 constexpr uint32_t kStateFlags = 160;               // s32: bit 2 has a pending entry
@@ -331,7 +329,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
             pitch = 1024;
             if (kLowLiftMin > speed) speed = kLowLiftMin;
         } else {
-            pitch = call_game<uint32_t>(kReadAngleSigned, climb, speed);
+            pitch = static_cast<uint32_t>(call::math_read_angle_signed(climb, speed));
         }
         if (speed > kFlightMax) speed = kFlightMax;
         speed = guarded_sqrt(climb * climb + speed * speed);
@@ -382,9 +380,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
         if (kind == 4 || load<uint8_t>(load<uint32_t>(record + kRecordPlayers) + kMotionKind) == 3) {
             uint32_t level = pair == 2 ? 100 : 98;
             if (flightSpeed > kChainFaster) level -= 1;
-            const uint32_t chain = load<uint32_t>(load<uint32_t>(ctx + kCtxTeams) + kTeamsChains +
-                                                  4 * signed_index(load<int8_t>(player + kPlayerIndex)));
-            call_game(kActionChain, record, player, chain, level);
+            call::ai_check_action_chain(record, player);
         }
     }
 

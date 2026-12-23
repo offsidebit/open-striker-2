@@ -26,7 +26,6 @@ namespace {
 
 constexpr uint32_t kModeSettingA = 0x0C1130EE;    // match_mode_setting_column3() -> u8
 constexpr uint32_t kModeSettingC = 0x0C1131AE;    // match_mode_setting_column2() -> u8
-constexpr uint32_t kSetUpMatch = 0x0C0855FA;  // match_set_up_sides(first cell, second cell, swap flag, mode byte)
 
 constexpr uint32_t kStrengths = 0x0C17B228;  // float per team code
 constexpr uint32_t kCompetitionRecord = 0x0C2E4B74;  // u32: address of the competition record
@@ -301,7 +300,7 @@ void prepare_group_match(uint32_t record, ContextPointer context) {
 
     store<uint8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsByte11, 0);
     const uint32_t cells = record + kCells;
-    call_game<void>(kSetUpMatch, cells + static_cast<uint32_t>(kCellSize * firstCell),
+    call::match_set_up_sides(cells + static_cast<uint32_t>(kCellSize * firstCell),
                     cells + static_cast<uint32_t>(kCellSize * secondCell), record + kSidesSwapped,
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kMatchMode))));
     call::player_clear_listed_flags();

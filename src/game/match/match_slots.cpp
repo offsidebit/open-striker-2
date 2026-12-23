@@ -9,6 +9,7 @@
 
 #include "abi.h"
 #include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "match/functions.h"
 #include "match_record.h"
@@ -499,9 +500,6 @@ int32_t begin_side_turn(ContextPointer context, uint32_t side) {
 // are 0/1, the effect is sent when its +12 is 1, and the no-op hook runs for
 // state 18 with the hold word set.
 void update_slot_roles(ContextPointer context, uint32_t pad) {
-    constexpr uint32_t kSetEntryState = 0x0C0E0508;    // mode_set_entry_state(entry, state, sub-state)
-    constexpr uint32_t kSendEffect = 0x0C0E056A;       // effect_send_stub(entry, state, sub-state)
-    constexpr uint32_t kNoopHook = 0x0C116BC0;         // match_slot_role_hook_noop(state, entry, 1)
     constexpr uint32_t kRoleTable = 0x0C1359B2;        // s8 pairs per state code
     constexpr uint32_t kHeldButtons = 0x3C;            // controller: u32, 16 bits per pad
     constexpr uint32_t kChordButtons[] = {4, 1024, 512};
@@ -566,27 +564,26 @@ void update_slot_roles(ContextPointer context, uint32_t pad) {
         if (load<int8_t>(side(index) + kPreviousCode) != state) return true;
         return load<int8_t>(side(index) + kTransition) == 0 && load<int8_t>(side(index) + kTransitionSet) == 1;
     };
-    const auto sub_state = [&](uint32_t index) { return static_cast<int32_t>(load<int8_t>(side(index) + kSubState)); };
     if (state0 != kUnset) {
         if (state1 != kUnset) call::match_settle_slot_transitions(load<uint32_t>(frame[kFirst]));
         if (state0 != kUnset && entry_changed(0, state0)) {
-            call_game(kSetEntryState, 0, static_cast<int32_t>(state0), sub_state(0));
+            call::mode_set_entry_state(0, static_cast<int32_t>(state0));
         }
     }
     if (state1 != kUnset && entry_changed(1, state1)) {
-        call_game(kSetEntryState, 1, static_cast<int32_t>(state1), sub_state(1));
+        call::mode_set_entry_state(1, static_cast<int32_t>(state1));
     }
     if (state0 != kUnset && load<int8_t>(side(0) + kTransition) == 1) {
-        call_game(kSendEffect, 0, static_cast<int32_t>(state0), sub_state(0));
+        call::effect_send_stub();
     }
     if (state1 != kUnset && load<int8_t>(side(1) + kTransition) == 1) {
-        call_game(kSendEffect, 1, static_cast<int32_t>(state1), sub_state(1));
+        call::effect_send_stub();
     }
     if (state0 == kHoldState && load<int32_t>(side(0) + SlotRecord::kHold) == 1) {
-        call_game(kNoopHook, static_cast<int32_t>(state0), 0, 1);
+        call::match_slot_role_hook_noop();
     }
     if (state1 == kHoldState && load<int32_t>(side(1) + SlotRecord::kHold) == 1) {
-        call_game(kNoopHook, static_cast<int32_t>(state1), 1, 1);
+        call::match_slot_role_hook_noop();
     }
 }
 
@@ -738,9 +735,6 @@ int32_t close_side_session(ContextPointer context, uint32_t side) {
 // exactly 0 and 1 - and effect_send_stub when its +12 is 1. A side in state 18
 // whose word +32 is 1 also calls an empty hook.
 void slot_transition_apply(ContextPointer context, uint32_t side, uint32_t flag) {
-    constexpr uint32_t kSetEntryState = 0x0C0E0508;      // mode_set_entry_state(side, state, column)
-    constexpr uint32_t kEffectSend = 0x0C0E056A;         // effect_send_stub(side, state, column)
-    constexpr uint32_t kEmptyHook = 0x0C116BC0;          // match_slot_role_hook_noop(state, side, 1)
     constexpr uint32_t kNextCodes = 0x0C1359B2;          // s8 pairs per state code
     constexpr uint32_t kColumn = 0x07, kState = 0x08, kStateEcho = 0x09, kNextCode = 0x0A;
     constexpr uint32_t kTransition = 0x0C, kTransitionSet = 0x0D, kHoldWord = 0x20;
@@ -787,23 +781,21 @@ void slot_transition_apply(ContextPointer context, uint32_t side, uint32_t flag)
             (load<int8_t>(slot(which) + kTransition) != 0 || load<int8_t>(slot(which) + kTransitionSet) != 1)) {
             return;
         }
-        call_game(kSetEntryState, which, static_cast<uint32_t>(static_cast<int32_t>(state)),
-                  static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(slot(which) + kColumn))));
+        call::mode_set_entry_state(which, static_cast<uint32_t>(static_cast<int32_t>(state)));
     };
     notify_entry(0, state0);
     notify_entry(1, state1);
     const auto send_effect = [&](uint32_t which, int8_t state) {
         if (state == kNone || load<int8_t>(slot(which) + kTransition) != 1) return;
-        call_game(kEffectSend, which, static_cast<uint32_t>(static_cast<int32_t>(state)),
-                  static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(slot(which) + kColumn))));
+        call::effect_send_stub();
     };
     send_effect(0, state0);
     send_effect(1, state1);
     if (state0 == kHookState && load<int32_t>(slot(0) + kHoldWord) == 1) {
-        call_game(kEmptyHook, static_cast<uint32_t>(static_cast<int32_t>(state0)), 0u, 1u);
+        call::match_slot_role_hook_noop();
     }
     if (state1 == kHookState && load<int32_t>(slot(1) + kHoldWord) == 1) {
-        call_game(kEmptyHook, static_cast<uint32_t>(static_cast<int32_t>(state1)), 1u, 1u);
+        call::match_slot_role_hook_noop();
     }
 }
 

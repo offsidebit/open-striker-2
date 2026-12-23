@@ -131,7 +131,8 @@ int32_t vmu_shutdown_if_all_slots_idle() {
         }
     }
     loop_back_edge(kResetHotplug);
-    return tail_call_game<int32_t>(kResetHotplug);
+    call::vmu_reset_hotplug_state_and_stop_tasks.tail();
+    return 0;
 }
 
 }  // namespace vs2::game::save

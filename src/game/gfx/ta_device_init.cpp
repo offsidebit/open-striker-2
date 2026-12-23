@@ -57,8 +57,6 @@ constexpr uint32_t kListRecordWord4 = 0x0C18AC04;
 constexpr uint32_t kHwOptionTable = 0x0C12B4D0, kHwOptionKey = 0x0C12B4DC;
 constexpr uint32_t kLargeTextureLimit = 0x400000, kSmallTextureLimit = 0x200000;
 
-constexpr uint32_t kSetGeometry = 0x0C04AB40;      // ta_set_frame_geometry(format, custom, height), r14 lent
-
 constexpr int32_t kErrorTextureMemory = 3;
 
 // The original's frame: r8..r14, fr15, pr and 104 bytes of locals.
@@ -245,7 +243,7 @@ int32_t ta_init_device(uint32_t config) {
     store<uint32_t>(frame[kTargetValue], flag_bit(config, kFlagBit5) ^ 1);
     store<uint32_t>(frame[kCustom], flag_bit(config, kFlagCustomHeight));
     store<uint32_t>(kWordAA8C, flag_bit(config, kFlagBit20) ^ 1);
-    call_game(kSetGeometry, ContextPointer{config}, kGeometryFormat, load<uint32_t>(frame[kCustom]),
+    call::ta_set_frame_geometry(kGeometryFormat, load<uint32_t>(frame[kCustom]),
               load<uint32_t>(config + kConfigHeight));
     if (load<uint32_t>(config + kConfigFlags) & kFlagDirect)
         set_up_direct_lists(config, frame[0]);

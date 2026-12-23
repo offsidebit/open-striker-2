@@ -17,15 +17,13 @@
 #include "competition/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 
 namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
 constexpr uint32_t kSettingsSlots = 0x0C2DB4C9;   // 4 bytes per slot (0C2DB4B4 + 21)
-constexpr uint32_t kModeSettingC3 = 0x0C1130EE;   // match_mode_setting_column3() (context)
-constexpr uint32_t kPhaseStatCode = 0x0C113164;   // match_phase_stat_code() (context)
-constexpr uint32_t kModeSettingC2 = 0x0C1131AE;   // match_mode_setting_column2() (context)
 
 // The session record.
 constexpr uint32_t kTeamCount = 1, kPairCount = 10, kCells = 17, kRowBytes = 117, kCellBytes = 3;
@@ -156,10 +154,10 @@ void session_pack(uint32_t packed, ContextPointer context) {
     }
 
     const uint32_t settings = packed + kPackedSettings;
-    bitfield_store_u32(settings, kField3At0, call_game<uint32_t>(kModeSettingC3, context) & 0xFF);
+    bitfield_store_u32(settings, kField3At0, static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF);
     bitfield_store_u32(settings, kField3At3, load<uint8_t>(settings_slot(context.address)));
-    bitfield_store_u32(settings, kField6At6, call_game<uint32_t>(kPhaseStatCode, context) & 0xFF);
-    bitfield_store_u32(settings, kField6At12, call_game<uint32_t>(kModeSettingC2, context) & 0xFF);
+    bitfield_store_u32(settings, kField6At6, static_cast<uint32_t>(call::match_phase_stat_code()) & 0xFF);
+    bitfield_store_u32(settings, kField6At12, static_cast<uint32_t>(call::match_mode_setting_column2()) & 0xFF);
 
     int32_t index = 0;
     for (uint32_t byte = 0; byte < kPlayerFlagBytes; ++byte) {

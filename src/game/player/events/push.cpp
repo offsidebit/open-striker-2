@@ -9,8 +9,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;  // player_check_match_owner() -> 1 when it holds
-
 // Entry fields.
 constexpr uint32_t kEntryCode = 0x00;    // byte
 constexpr uint32_t kEntryPlayer = 0x04;  // word: player number
@@ -139,7 +137,7 @@ void player_queue_state_event(uint32_t player, int32_t mode, ContextPointer cont
     int32_t owner;
     {
         const GuestFrame frame(kFrameBytes);
-        owner = call_game<int32_t>(kCheckMatchOwner, player, static_cast<uint32_t>(mode));
+        owner = call::player_check_match_owner();
     }
     call::player_event_queue_push.tail(player, owner == 1 ? kEventOwner : kEventOther);
 }

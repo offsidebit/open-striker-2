@@ -81,7 +81,6 @@ void reset_match_vars(uint8_t full) {
 // globals around 0C2E4718, runs snd_queues_reset and clears 0C2C0244 and the
 // match state's first two bytes.
 void reset_kickoff_state(ContextPointer context) {
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;    // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kModeSetting = 0x0C1131AE;         // match_mode_setting_column2() -> u8 index
     constexpr uint32_t kPickEntry = 0x0C113164;           // match_phase_stat_code() -> u8 index
     constexpr uint32_t kSettingTable = 0x0C17B66C, kEntryTable = 0x0C17B620;    // s32 per index
@@ -102,7 +101,7 @@ void reset_kickoff_state(ContextPointer context) {
     };
     GuestFrame frame(12);    // r13, r8 and pr
     const MatchContext match(context);
-    call_game(kClearSpriteFlags);
+    call::sprite_layer_clear_flags_all_thunk();
     call::hud_reset_gauge_layers();
     apply(kFirstStores);
     store<int8_t>(0x0C25B785, MatchRecord(context).current_slot());
@@ -148,8 +147,6 @@ int32_t reset_state(ContextPointer context) {
     constexpr uint32_t kPaused = 0x0C2D82B0;          // s16
     constexpr uint32_t kSavedSubstate = 0x0C25B764;   // u8
     constexpr uint32_t kSideMarks = 0x0C2C0248;       // two s32 words
-    constexpr uint32_t kStopAllSounds = 0x0C115F5A;   // snd_send_stop_all()
-    constexpr uint32_t kReleaseSlotTable = 0x0C116AA2;   // slot_table_release(): ignores the two arguments
     constexpr uint32_t kWord4C = 0x4C, kTimer = 0x18, kSubstate = 0x06, kWord54 = 0x54;
     constexpr uint32_t kClearedHalfwords[] = {0x10, 0x14, 0x0A, 0x0E, 0x08};   // in the original's order
     constexpr uint32_t kLinkA = 0x5C, kLinkB = 0x60, kRecordA = 0x51E4, kRecordB = 0x51E8, kMatchRecord = 0x47C8;
@@ -157,7 +154,6 @@ int32_t reset_state(ContextPointer context) {
     constexpr int32_t kStartTimer = 1800;
     constexpr int16_t kStartSubstate = 6;
     constexpr uint32_t kLastChannel = 11, kStartSound = 507, kStartSoundChannel = 10, kStartSoundBank = 32;
-    constexpr uint32_t kSlotTableKindA = 0x7013, kSlotTableKindB = 0x7017;
     constexpr uint32_t kAssetSlots = 23, kAssetGroups = 63, kMenuAssetGroup = 13;
     const MatchContext match(context);
     const uint32_t controller = context.address;
@@ -167,7 +163,7 @@ int32_t reset_state(ContextPointer context) {
         store<uint8_t>(kResetRequest, 0);
         if (load<uint32_t>(match.match_state() + kWord4C) != 0) call::match_undo_setup();
         call::snd_cue_cmd_8();
-        call_game(kStopAllSounds);
+        call::snd_send_stop_all();
         call::snd_cue_cmd_12(kCueVolume);
         call::match_init_state_block();
         store<int16_t>(kPaused, 0);
@@ -180,9 +176,9 @@ int32_t reset_state(ContextPointer context) {
         store<uint32_t>(kSideMarks + 4, 0);
         for (uint32_t channel = kLastChannel; channel > 0; --channel) call::snd_channel_release(channel);
         call::snd_channel_load_sound(kStartSound, kStartSoundChannel, kStartSoundBank);
-        call_game(kReleaseSlotTable, 0, kSlotTableKindA);
-        call_game(kReleaseSlotTable, 1, kSlotTableKindA);
-        call_game(kReleaseSlotTable, 0, kSlotTableKindB);
+        call::slot_table_release();
+        call::slot_table_release();
+        call::slot_table_release();
         call::hud_reset_banners();
         for (uint32_t slot = 0; slot < kAssetSlots; ++slot) call::asset_release_slot(slot);
         for (uint32_t group = 0; group < kAssetGroups; ++group) call::asset_group_release_all(group);

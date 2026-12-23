@@ -14,8 +14,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kAimEntryPoint = 0x0C0B19A4;  // ball_aim_entry_point(record) -> 1 for a curved code-6 aim
-
 // Mode 1 saves r8..r13, pr and MACL; the other modes also keep one local word (the team record, later the clock).
 constexpr uint32_t kFrameSingle = 6 * 4 + 4 + 4;
 constexpr uint32_t kFrameGeneral = 6 * 4 + 4 + 4 + 4;
@@ -122,7 +120,7 @@ uint32_t run_entry(uint32_t record, uint32_t player, uint32_t entry, bool genera
     call::player_advance_motion(record, player);
     call::player_evaluate_motion(record, forced);
     if (load<uint32_t>(record + kRecordAimed) != 0) return 0;
-    return call_game<uint32_t>(kAimEntryPoint, record, player);
+    return static_cast<uint32_t>(call::ball_aim_entry_point(record));
 }
 
 // Whether the entry's target point gets limited: a target, no curved aim, and not entry kind 12.

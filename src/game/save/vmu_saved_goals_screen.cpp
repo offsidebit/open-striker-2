@@ -21,13 +21,6 @@
 namespace vs2::game::save {
 namespace {
 
-// Game functions.
-constexpr uint32_t kSlotSelectUpdate = 0x0C11C4F2;   // vmu_slot_select_update(mode), on the context
-constexpr uint32_t kDrawList = 0x0C11CF4E;           // vmu_screen_draw_list(), on the context
-constexpr uint32_t kSlotReady = 0x0C022A12;          // (slot) -> nonzero when the slot's device answers
-constexpr uint32_t kFileOpen = 0x0C122104;           // file_open_handle(slot, destination, name)
-constexpr uint32_t kShowGoalCaption = 0x0C11BF60;    // (caption), on the context
-
 // Screen state.
 constexpr uint32_t kFrameCounter = 0x0C349F38;   // word: frames since the screen opened
 constexpr uint32_t kReturnFlag = 0x0C349F27;     // byte: set when a replay handed back (the step then returns 2)
@@ -90,7 +83,6 @@ constexpr uint32_t kScreenPick = 10, kScreenReplay = 11, kScreenReplayEnd = 12;
 constexpr int32_t kResultReturned = 2;
 constexpr uint32_t kEitherPort = 2;
 constexpr uint32_t kSeConfirm = 289, kSeCancel = 290, kSeToggle = 297;
-constexpr uint32_t kListMode = 4;
 constexpr uint32_t kRowLabelBias = 13;
 
 // The backdrop and the curtain sprite (as in vmu_screen_transition_step, here fully opaque).
@@ -137,11 +129,11 @@ void copy_entry_name(uint32_t index) {
     set(kFileName + kFileNameBytes, 0);
 }
 
-int32_t choose_card(ContextPointer context) {
+int32_t choose_card() {
     draw_backdrop();
     set(kProbeMode, kModeIdle);
     call::vmu_mark_usable_slots(4u, 0u);
-    call_game(kSlotSelectUpdate, context, 4u);
+    call::vmu_slot_select_update(4u);
     if (load<int8_t>(kChoice) == 0) {
         if (pressed_a()) {
             set(kChoice, kRequestPick);
@@ -187,11 +179,11 @@ void build_list(const GuestFrame& frame) {
 }
 
 // The list itself: the cursor's file is read on A (B or an empty list leaves).
-void list_step(ContextPointer context) {
+void list_step() {
     set(kProbeMode, kModeIdle);
-    call_game(kDrawList, context, kListMode);
+    call::vmu_screen_draw_list();
     set(kRowLabel, static_cast<uint8_t>(load<int8_t>(kCursor) + kRowLabelBias));
-    if (call_game<int32_t>(kSlotReady, chosen_slot()) == 0) {
+    if (call::vmu_slot_responds_thunk(chosen_slot()) == 0) {
         set(kProbeMode, kModeCount);
         set(kPhase, kPhaseCards);
     }
@@ -215,11 +207,11 @@ void list_step(ContextPointer context) {
 // Message 9 while the file is read; once it is there, request 2 starts the replay with the file's goal type.
 void read_step(uint32_t messageSlot) {
     call::vmu_draw_panel(9u, messageSlot);
-    if (call_game<int32_t>(kSlotReady, chosen_slot()) == 0) {
+    if (call::vmu_slot_responds_thunk(chosen_slot()) == 0) {
         set(kProbeMode, kModeFailed);
         return;
     }
-    if (call_game<int32_t>(kFileOpen, chosen_slot(), kReplayFile, kFileName) == 0) return;
+    if (call::file_open_handle(chosen_slot(), kReplayFile) == 0) return;
     if (load<int8_t>(kBuildStatus) != 0) {
         set(kProbeMode, kModeFailed);
         return;
@@ -228,14 +220,14 @@ void read_step(uint32_t messageSlot) {
     store<uint32_t>(kGoalType, load<uint8_t>(kListGoalTypes + cursor()));
 }
 
-int32_t list_phase(ContextPointer context) {
+int32_t list_phase() {
     draw_backdrop();
     set(kListLoaded, 1);
     set_hud_flags(hud_flags() & kKeepOtherFlags);
     const uint32_t messageSlot = static_cast<uint32_t>(load<int8_t>(kScanIndex));
     switch (load<uint8_t>(kProbeMode)) {
         case kModeCount:
-        case kModeIdle: list_step(context); break;
+        case kModeIdle: list_step(); break;
         case kModeReading: read_step(messageSlot); break;
         case kModeFailed:
             call::vmu_draw_panel(15u, messageSlot);
@@ -300,7 +292,7 @@ int32_t replay_phase(ContextPointer context) {
     if (replay_position() >= 1) {
         const uint32_t offset = multiply_32(cursor() + kFirstCardRecord, kGoalRecordBytes);
         const uint32_t caption = static_cast<uint32_t>(load<int16_t>(kGoalRecords + kRecordCaption + offset));
-        call_game(kShowGoalCaption, context, caption & kRecordCaptionMask);
+        call::save_setup_goal_replay_slot(caption & kRecordCaptionMask);
     }
     if (load<uint32_t>(kReplayFrames) == 0) call::snd_channel_load_sound(kCrowdSound, kCrowdChannel, kCrowdFlags);
     const uint32_t frames = load<uint32_t>(kReplayFrames);
@@ -323,9 +315,9 @@ int32_t vmu_saved_goals_screen_step(ContextPointer context) {
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);
     if (load<int8_t>(kReturnFlag) != 0) result = kResultReturned;
     switch (load<uint8_t>(kPhase)) {
-        case kPhaseCards: return choose_card(context);
+        case kPhaseCards: return choose_card();
         case kPhaseListing: build_list(frame); return result;
-        case kPhaseList: return list_phase(context);
+        case kPhaseList: return list_phase();
         case kPhaseReplay: return replay_phase(context);
         default: return result;
     }

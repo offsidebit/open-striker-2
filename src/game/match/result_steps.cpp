@@ -95,7 +95,6 @@ void countdown_step(ContextPointer context) {
 // match_close_game_and_release_slot @0C0C4118: switches the sides, stores the bracket entry, closes the side's game,
 // releases the hud's and the stadium's assets and goes on to slot 5 with fresh player state.
 void close_game_step(ContextPointer context) {
-    constexpr uint32_t kStoreBracketEntry = 0x0C1096D0;  // competition_store_bracket_entry(record)
     constexpr uint32_t kCompetitionRecord = 0x0C2E4B74;  // word
     constexpr uint32_t kContextActionRecord = 28;        // word
     constexpr uint32_t kNextSlot = 5;
@@ -103,7 +102,7 @@ void close_game_step(ContextPointer context) {
         const GuestFrame frame(4);  // pr
         call::match_switch_sides();
         store<uint32_t>(match_state(context) + kStateSwitched, 0);
-        call_game(kStoreBracketEntry, load<uint32_t>(kCompetitionRecord));
+        call::competition_store_bracket_entry(load<uint32_t>(kCompetitionRecord));
         call::match_close_current_side_game(0u);
         call::asset_group_release_all(kHudAssetGroup);
         release_stadium_group();

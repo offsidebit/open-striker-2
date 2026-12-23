@@ -5,6 +5,7 @@
 // 32-byte descriptor is at *0C1B16EC. Palettised textures (formats 5 and 6) get a palette bank through the
 // 8-byte palette cache entries at *0C20E198, filled from the 12-byte palette records at *0C1BEFC0.
 #include "abi.h"
+#include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
 
@@ -155,7 +156,6 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
     constexpr uint32_t kLibraryData = 0x0C20E180;   // palette limit (s16 +4) and palette cache pointer (+24)
     constexpr uint32_t kPaletteLimit = 4, kPaletteCache = 24, kPaletteCacheBytes = 8;
     constexpr uint32_t kPalette4 = 5, kPalette8 = 6;
-    constexpr uint32_t kPartDone = 0x0C041150;          // util_noop(part)
     constexpr uint32_t kBankEntriesShift = 4;           // 16 palette entries per bank
     constexpr uint32_t kBlockColours = 16, kBlockShift = 4;
     const int32_t mode = stack_argument<int32_t>(0);
@@ -254,7 +254,7 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
                 set_palette_bank(part, static_cast<uint32_t>(bank));
             }
         }
-        call_game(kPartDone, part);
+        call::util_noop();
 
         next += load<uint32_t>(part + kPartExtraBytes);
         if (load<uint32_t>(next) == 0) {

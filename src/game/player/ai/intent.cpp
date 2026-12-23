@@ -3,6 +3,7 @@
 // established.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
 #include "player/player.h"
@@ -11,8 +12,6 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kTeamPointer = Player::kTeamPointer;
-constexpr uint32_t kEnterStateFunction = refs::kEnterState;
-constexpr uint32_t kPairGetFieldFunction = refs::kPairGetField;
 constexpr uint32_t kTimeOffset = 0x4A0;                   // float at +0x4A0 of a player
 constexpr uint32_t kDifferenceLimit = 0x1FFF;  // limit for a 16-bit difference (nothing else known)
 
@@ -127,13 +126,14 @@ uint32_t start_pair_state(uint32_t player, uint32_t other, ContextPointer contex
     if (load<int8_t>(team + 119) == 0) return 0;
     const uint32_t table = load<uint32_t>(context.address + 40);
     const uint32_t partnerKey = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(partner + 12)));
-    if (call_game<uint32_t>(kPairGetFieldFunction, table, partnerKey, 27u) == 0) return 0;
+    if (call::obj_pair_get_field(table, partnerKey, 27u) == 0) return 0;
     const uint32_t otherKey = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(other + 12)));
-    if (call_game<uint32_t>(kPairGetFieldFunction, load<uint32_t>(context.address + 40), otherKey, 27u) == 0) return 0;
+    if (call::obj_pair_get_field(load<uint32_t>(context.address + 40), otherKey,
+                                                       27u) == 0) return 0;
     store<uint8_t>(player + 134, 1);
     const uint32_t state = load<uint32_t>(load<uint32_t>(context.address + 40) + 408 +
                                           4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(partner + 12))));
-    call_game<void>(kEnterStateFunction, partnerTeam + 628, partner, state, 84u);
+    call::player_enter_state(partnerTeam + 628, partner, state, 84u);
     return 1;
 }
 

@@ -11,6 +11,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "last_float.h"
 #include "libc/runtime.h"
 #include "player/action_word.h"
 #include "player/ai/functions.h"
@@ -103,7 +104,7 @@ int32_t attempt_timed_contact_action(uint32_t player, uint32_t other, ContextPoi
     if (load<int8_t>(controller + kControllerTimed) != 0) {
         const uint32_t objects = load<uint32_t>(ctx + kContextObjects);
         const float contact = load<float>(load<uint32_t>(objects + 4 * action_index(action)) + kObjectContactFrame);
-        g_cpu.fr.f[4] = contact;
+        set_last_float(contact);
         if (frames > contact) {
             uint32_t plainRecord;
             {
@@ -130,7 +131,7 @@ int32_t attempt_timed_contact_action(uint32_t player, uint32_t other, ContextPoi
             if (!(frames > 0.0f)) frames = 1.0f;
             const float ratio = (contact - 1.0f) / frames * kScaleSteps;
             const float scale = static_cast<float>(static_cast<int32_t>(op_ftrc(ratio) + 1u)) / kScaleSteps;
-            g_cpu.fr.f[4] = scale;
+            set_last_float(scale);
             if (kMaxScale > scale) {
                 store<float>(controller + kControllerScale, scale);
             } else {

@@ -4,21 +4,20 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "input/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kShowUnsupported = 0x0C114058;   // () draws a bordered HUD panel
 constexpr int32_t kUnsupported = -2;
 
 }  // namespace
 
 // side_controller_class (0C085CD8): `side` 0 or 1 reads port 0 or 1; side 2 (both ports) reads port 0 and,
-// when that one is unsupported, port 1. Returns the class read; when it is the unsupported class, tail-calls
-// 0C114058, which draws a bordered HUD panel (presumably a notice about the controller), and returns its
-// result. Any other side value is returned as is.
-int32_t side_controller_class(int32_t side) {
+// when that one is unsupported, port 1. For the unsupported class it tail-calls 0C114058, which draws a bordered HUD
+// panel (presumably a notice about the controller). Any other side value does nothing.
+void side_controller_class(int32_t side) {
     uint32_t first, second;
     {
         // Saved r13, pr and the spilled side.
@@ -26,25 +25,19 @@ int32_t side_controller_class(int32_t side) {
         first = call::pad_port_get(0);
         second = call::pad_port_get(1);
     }
-    int32_t value;
     switch (side) {
         case 0:
-            value = load<int32_t>(first);
-            if (value != kUnsupported) return value;
+            if (load<int32_t>(first) != kUnsupported) return;
             break;
         case 1:
-            value = load<int32_t>(second);
-            if (value != kUnsupported) return value;
+            if (load<int32_t>(second) != kUnsupported) return;
             break;
         case 2:
-            value = load<int32_t>(first);
-            if (value != kUnsupported) return value;
-            value = load<int32_t>(second);
-            if (value != kUnsupported) return value;
+            if (load<int32_t>(first) != kUnsupported || load<int32_t>(second) != kUnsupported) return;
             break;
-        default: return side;
+        default: return;
     }
-    return tail_call_game<int32_t>(kShowUnsupported);
+    call::hud_draw_bordered_unit_panel.tail();
 }
 
 }  // namespace vs2::game::match

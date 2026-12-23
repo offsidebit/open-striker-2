@@ -11,7 +11,6 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kWriteHeader = 0x0C026150;     // ta_write_header_word(unused, param)
 constexpr uint32_t kHeaderUnused = 15;            // the first argument the header writer ignores
 constexpr uint32_t kAllLists = 15;
 
@@ -23,7 +22,7 @@ void open_list_window(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     constexpr uint32_t kOpenParam = 0;
     // Saved pr and 20 bytes of locals (the four values and the mask).
     GuestFrame frame(24);
-    call_game(kWriteHeader, kHeaderUnused, kOpenParam);
+    call::ta_write_header_word(kHeaderUnused, kOpenParam);
     PushedWords mask{kAllLists};
     call::ta_flush_lists_by_mask(a, b, c, d);
 }
@@ -31,7 +30,7 @@ void open_list_window(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
 // hud_close_list_window: closes the list window: the header word with parameter 2 (a tail call).
 void close_list_window() {
     constexpr uint32_t kCloseParam = 2;
-    tail_call_game(kWriteHeader, kHeaderUnused, kCloseParam);
+    call::ta_write_header_word.tail(kHeaderUnused, kCloseParam);
 }
 
 // hud_draw_list_header: the header of the list on grid row `row` (8 units a row, the row converted as an unsigned

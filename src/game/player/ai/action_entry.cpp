@@ -5,13 +5,13 @@
 // meanings beyond the code are not established.
 #include "abi.h"
 #include "guest.h"
+#include "last_float.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kEntryFactor = 0x0C0E25F4;         // ai_action_weight(ai record, object) -> float
 
 constexpr uint32_t kContextObjects = 56;              // word: object record per object id
 
@@ -117,7 +117,7 @@ void ai_start_action_entry(uint32_t record, uint32_t player, ContextPointer cont
     store<uint8_t>(record + kRecordMirror, mirrorByte);
     store<uint8_t>(record + kRecordFlag20, (load<int8_t>(object + kObjectFlags25) & 0x20) != 0 ? 1 : 0);
     store<uint8_t>(record + kRecordActive, 1);
-    store<float>(record + kRecordFactor, call_game<float>(kEntryFactor, load<uint32_t>(frame[0]), object));
+    store<float>(record + kRecordFactor, call::ai_action_weight(load<uint32_t>(frame[0]), object, last_float()));
     if (load<uint32_t>(load<uint32_t>(record + kRecordDescriptor)) == kDescriptorDoubled &&
         load<uint32_t>(object + kObjectKind) == kObjectKindDoubled) {
         store<float>(record + kRecordFactor, load<float>(record + kRecordFactor) * (1.0f + 1.0f));

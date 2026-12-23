@@ -35,10 +35,6 @@ constexpr uint32_t kHardwareKey = 0x6155404F;
 constexpr uint32_t kCmd1PortTable = 0x0C12A888;      // four words: the ports 0, 6, 12, 18 asked for device info
 constexpr uint32_t kCmd1PortCount = 4;
 
-constexpr uint32_t kInitState = 0x0C030A88;
-constexpr uint32_t kSnapshotPorts = 0x0C030A46;
-constexpr uint32_t kSendCmd10 = 0x0C03E9C8;
-constexpr uint32_t kReportError = 0x0C03D820;        // takes a message pointer on the stack
 constexpr uint32_t kBusyByteHolder = 0x0C052610;     // word: address of the byte used as a busy lock
 constexpr uint32_t kBusyMessage = 0x0C12A588;        // message handed to the fatal-error reporter
 constexpr uint32_t kGlobalA = 0x0C12A898, kGlobalB = 0x0C12A89C;
@@ -147,10 +143,10 @@ int32_t send_cmd10_checked(uint32_t port, uint32_t function, uint32_t count, uin
     store<uint32_t>(frame[4], callback);
     if (!take_busy_lock()) {
         PushedWords message{kBusyMessage};
-        call_game<void>(kReportError, port);
+        call::maple_device_entry_or_null();
         return kErrorBusy;
     }
-    const int32_t result = static_cast<int32_t>(call_game<uint32_t>(kSendCmd10, load<uint32_t>(frame[0]), function, count, callback));
+    const int32_t result = call::maple_cmd_send_cmd10(load<uint32_t>(frame[0]), function, count);
     if (result > 0) call::maple_cmd_common_prepare(load<uint32_t>(frame[0]), load<uint32_t>(frame[4]),
                                                    static_cast<uint32_t>(result));
     store<uint8_t>(load<uint32_t>(kBusyByteHolder), 0);
@@ -306,11 +302,11 @@ uint32_t start_driver_masked(uint32_t ports, uint32_t buffers, uint32_t sendBuff
     store<uint32_t>(frame[0], count);
     store<uint32_t>(frame[16], interrupt_mask());
     set_interrupt_mask(15);
-    call_game<uint32_t>(kInitState);
+    call::maple_init_state();
     const uint32_t result = call::maple_scan_all_ports(load<uint32_t>(frame[8]), load<uint32_t>(frame[12]),
                                                 load<uint32_t>(frame[4]), load<uint32_t>(frame[0]));
     store<uint32_t>(frame[0], result);
-    call_game<uint32_t>(kSnapshotPorts);
+    call::maple_snapshot_ports();
     store<uint32_t>(kReadyFlagWord, 1);
     set_interrupt_mask(load<uint32_t>(frame[16]) & 15);
     return load<uint32_t>(frame[0]);

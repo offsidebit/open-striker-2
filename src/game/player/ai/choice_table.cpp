@@ -2,13 +2,12 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRandomFunction = refs::kRandomAbs;   // rand_float_abs()
 
 constexpr uint32_t kContextControl = 8;    // word: record whose word +28 is the controlled side
 constexpr uint32_t kContextSides = 76;     // words: per-side records, indexed by the AI record's first byte
@@ -46,11 +45,11 @@ void pick_choice_table(uint32_t record, ContextPointer context) {
         return;
     }
     const bool first_side = load<int8_t>(record + kRecordSide) == 0;
-    const uint32_t pick = op_ftrc(call_game<float>(kRandomFunction) * kPickScale);
+    const uint32_t pick = op_ftrc(call::rand_float_abs() * kPickScale);
     uint32_t table = first_side ? kTablesFirstSide[3] : kTablesOtherSides[3];
     if (pick < 3) table = first_side ? kTablesFirstSide[pick] : kTablesOtherSides[pick];
 
-    const bool keep = kKeepChance > call_game<float>(kRandomFunction);
+    const bool keep = kKeepChance > call::rand_float_abs();
     if (!keep || !(load<int32_t>(load<uint32_t>(context.address + kContextState) + kStateCounter) > 0)) {
         store<int8_t>(record + kRecordMark, kRefused);
         return;
@@ -115,7 +114,7 @@ void pick_pass_code(uint32_t table_owner, uint32_t player, uint32_t result, Cont
         const uint32_t roles = load<uint32_t>(context.address + kContextRoles) + kRoleRows;
         const uint32_t role_row = roles + kRoleRowSize * static_cast<uint32_t>(slot);
         if (load<int8_t>(role_row + kRoleFlag) == 0 || (static_cast<uint32_t>(stored) & 0xFF) == kStoredSpecial) {
-            const uint32_t draw = op_ftrc(call_game<float>(kRandomFunction) * kRandomRange);
+            const uint32_t draw = op_ftrc(call::rand_float_abs() * kRandomRange);
             store<int8_t>(result, static_cast<int8_t>(draw + kCodeBase));
             store<int8_t>(result + 1, load<int8_t>(player + kPlayerSlot) != 0 ? 1 : 0);
         } else {

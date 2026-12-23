@@ -18,9 +18,6 @@
 namespace vs2::game::match {
 namespace {
 
-// Game functions called.
-constexpr uint32_t kReadKind4Frame = 0x0C0D19EC;      // replay_read_kind4_record(frame)
-
 // The capture ring (frame numbers, s32).
 constexpr uint32_t kWritePosition = 0x0C29E130;
 constexpr uint32_t kFrameLimit = 0x0C29E134;
@@ -203,7 +200,7 @@ private:
             call::replay_read_kind1_record(cursor, 0u);
             call::replay_read_player_frame(cursor, 0u);
             call::replay_read_kind3_record(cursor, 0u);
-            call_game(kReadKind4Frame, cursor, 0u);
+            call::replay_read_kind4_record(cursor);
         }
     }
 

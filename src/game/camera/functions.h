@@ -90,9 +90,11 @@ inline constexpr GameFunction<0x0C0DCC18, game::camera::build_ground_projection>
 // null_table_dispatch.cpp
 namespace vs2::game::camera {
 void dispatch_through_null_table(uint32_t modePointer);
+void dispatch_through_null_table_duplicate(uint32_t modePointer, float fraction);
 }  // namespace vs2::game::camera
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C02BC30, game::camera::dispatch_through_null_table> camera_unused_code_mode_dispatch_through_null_table{};
+inline constexpr GameFunction<0x0C02BCA0, game::camera::dispatch_through_null_table_duplicate> camera_unused_code_mode_dispatch_through_null_table_duplicate{};
 }  // namespace vs2::game::call
 
 // projection.cpp

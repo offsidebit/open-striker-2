@@ -113,17 +113,14 @@ uint32_t sprite_layer_find_free(int32_t layer) {
 }
 
 // Frees every in-use sprite of `layer` lying wholly inside the rectangle x0 <= x, y0 <= y, x + width <= x1,
-// y + height <= y1 (signed comparisons; y1 is the fifth argument, on the stack). Returns the sprite count read
-// last, 0 when the layer has no sprites, and leaves the result register untouched when `layer` is not a layer.
-int32_t sprite_layer_free_in_rect(int32_t layer, int32_t x0, int32_t y0, int32_t x1) {
+// y + height <= y1 (signed comparisons; y1 is the fifth argument, on the stack).
+void sprite_layer_free_in_rect(int32_t layer, int32_t x0, int32_t y0, int32_t x1) {
     const int32_t y1 = stack_argument<int32_t>(0);
-    const int32_t untouched = static_cast<int32_t>(g_cpu.r[0]);   // r0 as the caller left it, for the first exit
-    if (layer >= load<int32_t>(kSpriteLayerCount)) return untouched;
+    if (layer >= load<int32_t>(kSpriteLayerCount)) return;
     uint32_t record = layer_sprites(layer);
-    if (record == 0) return 0;
+    if (record == 0) return;
     mem_pref(record);   // cache prefetch of the first record (no effect on the emulated state)
-    int32_t count;
-    for (int32_t index = 0; index < (count = sprite_entry(layer).signed_count()); ++index) {
+    for (int32_t index = 0; index < sprite_entry(layer).signed_count(); ++index) {
         const SpriteSlot sprite(record);
         record += SpriteRecord92::kBytes;
         if ((sprite.flags() & kSpriteInUse) == 0) continue;
@@ -132,7 +129,6 @@ int32_t sprite_layer_free_in_rect(int32_t layer, int32_t x0, int32_t y0, int32_t
         if (x + sprite.width() > x1 || y + sprite.height() > y1) continue;
         sprite.set_flags(sprite.flags() & kClearInUse);
     }
-    return count;
 }
 
 // Shows asset frame `frame` at (x, y) on `layer`: any sprite already showing that frame there is freed first, then
@@ -188,7 +184,6 @@ uint32_t sprite_layer_alloc(int32_t layer, uint32_t x, uint32_t y, uint32_t fram
 // first pass uses the sprite list fetched for the entry test; the later passes fetch it again and do not test it.
 void sprite_layer_draw_with_offset(int32_t layer) {
     vector_unit::require_single_moves("sprite_layer_draw_with_offset entered with FPSCR.SZ=1");
-    constexpr uint32_t kWriteHeader = 0x0C026150;     // ta_write_header_word(unused, param)
     constexpr uint16_t kLayerEnabled = 0x0001, kLayerOverlayPasses = 0x0004;
     constexpr uint32_t kHeaderUnused = 15, kAllLists = 15;
     constexpr uint32_t kHeaderFirst = 0, kHeaderSecond = 2, kHeaderLast = 3;
@@ -265,13 +260,13 @@ void sprite_layer_draw_with_offset(int32_t layer) {
     draw_pass(firstSprites, [](uint32_t flags) { return (flags & kTopBits) == 0; });
     if ((record().flags() & kLayerOverlayPasses) == 0) return;
 
-    call_game(kWriteHeader, kHeaderUnused, kHeaderFirst);
+    call::ta_write_header_word(kHeaderUnused, kHeaderFirst);
     flush_layer_lists();
     draw_pass(layer_sprites(layer), [](uint32_t flags) { return (flags & kTopBit) != 0; });
-    call_game(kWriteHeader, kHeaderUnused, kHeaderSecond);
+    call::ta_write_header_word(kHeaderUnused, kHeaderSecond);
     flush_layer_lists();
     draw_pass(layer_sprites(layer), [](uint32_t flags) { return (flags & kTopBits) != 0; });
-    call_game(kWriteHeader, kHeaderUnused, kHeaderLast);
+    call::ta_write_header_word(kHeaderUnused, kHeaderLast);
     flush_lists(0, 0, kLastFlushC, kLastFlushD);
 }
 

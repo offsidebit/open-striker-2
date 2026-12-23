@@ -8,15 +8,9 @@
 #include "player/player.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kRefreshTail = 0x0C0BD572;  // 0C0BD572(record): int result, reached by a tail jump
-
-}  // namespace
-
 // Runs the frame update on the sub-record at +628 (with the player's first word as owner), then hands the sub-record
-// at +964 to 0C0BD572 as a tail call; its result is ours.
-int32_t player_refresh_slot_frame_update_pair(uint32_t player) {
+// at +964 to 0C0BD572 as a tail call.
+void player_refresh_slot_frame_update_pair(uint32_t player) {
     constexpr uint32_t kUpdateRecord = 628;   // 628 + player: record updated by player_frame_update
     constexpr uint32_t kTailRecord = 964;     // 964 + player: record handed to the tail callee
     constexpr uint32_t kSavedBytes = 8;       // the original had pushed one register and the return address
@@ -24,7 +18,7 @@ int32_t player_refresh_slot_frame_update_pair(uint32_t player) {
         const GuestFrame frame(kSavedBytes);
         call::player_frame_update(player + kUpdateRecord, load<uint32_t>(player));
     }
-    return tail_call_game<int32_t>(kRefreshTail, player + kTailRecord);
+    call::player_countdown_timers_12_and_2_fields.tail(player + kTailRecord);
 }
 
 // True when the team slot `player->team` (+0x0C) takes part in the current match mode. The mode is the 16-bit word at

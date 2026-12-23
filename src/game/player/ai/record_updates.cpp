@@ -5,6 +5,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "last_float.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -58,6 +59,7 @@ int32_t table_row_overlaps_masks(uint32_t index_address, ContextPointer context)
 // 1 when |scale_check| exceeds 3.66 and the slot record the index selects holds the code 2 in the byte its float +72
 // (times 33.37) selects against `value` (+60 when value is above it, +61 otherwise); 0 otherwise.
 int32_t slot_code_is_two(uint32_t index, float value, float scale_check, ContextPointer context) {
+    set_last_float(value);
     const float limit = game_float(0x406A3D70);
     if (!(std::fabs(scale_check) > limit)) return 0;
     const uint32_t record = load<uint32_t>(context.address + kContextRecordArray + index * 4);

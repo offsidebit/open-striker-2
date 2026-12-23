@@ -23,8 +23,6 @@ namespace {
 using namespace controller_fields;
 
 // Game functions called here, in call order.
-constexpr uint32_t kNoop116c44 = 0x0C116C44;            // scene_fade_hook_noop(a, b, c)
-constexpr uint32_t kThunk122cc0 = 0x0C0E9070;           // sprite_layer_clear_flags_all_thunk()
 constexpr uint32_t kResetMotionBlock = 0x0C095AC4;      // player_reset_motion_block(block)
 constexpr uint32_t kResetSelectionB = 0x0C104C20;       // match_reset_team_selection_second_queue(record)
 constexpr uint32_t kResetSelectionA = 0x0C1028D8;       // match_reset_team_selection_first_queue(record)
@@ -33,7 +31,6 @@ constexpr uint32_t kResetObjectPair = 0x0C07A842;       // object_pair_reset(rec
 constexpr uint32_t kClearSlotTable = 0x0C0AD6B0;        // util_clear_slot_table(table)
 constexpr uint32_t kInitActionState = 0x0C0F5714;       // player_init_action_state(record)
 constexpr uint32_t kResetStateRecord = 0x0C0F92F4;      // engine_reset_state_record(record)
-constexpr uint32_t kResetRecordBlock = 0x0C093E5A;      // match_reset_record_block()
 constexpr uint32_t kRecordInitWithSlots = 0x0C09A9F4;   // match_record_init_with_slots(record)
 constexpr uint32_t kResetStateFlagged = 0x0C0EF118;     // slot_reset_state_flagged(record)
 constexpr uint32_t kInitCompetition = 0x0C108648;       // team_init_competition_record(record)
@@ -121,8 +118,8 @@ void match_setup(ContextPointer context) {
     uint32_t goalRecord = 0;
     const int32_t mode = load<int16_t>(match_state() + kStateMode);
     if (mode != 2 || load<uint32_t>(kFadeKeepFlag) == 0) call::screen_fade_reset();
-    call_game(kNoop116c44, 12288, 768, 0);
-    call_game(kThunk122cc0);
+    call::scene_fade_hook_noop();
+    call::sprite_layer_clear_flags_all_thunk();
     call::gfx_set_slot_position(2, 0, 0);
     call::gfx_set_slot_position(3, 0, 0);
     call::hud_reset_gauge_layers();
@@ -184,7 +181,7 @@ void match_setup(ContextPointer context) {
     bind_and_reset(controller, kActionState, kActionStateBlock, kInitActionState);
     bind_and_reset(controller, kStateRecord, kStateRecordBlock, kResetStateRecord);
     store<uint32_t>(kRecordBlockPointer, kRecordBlock);
-    call_game(kResetRecordBlock);
+    call::match_reset_record_block(kRecordBlock);
     store<uint32_t>(kSlotRecordsA.pointer, kSlotRecordsA.record);
     call_game(kSlotRecordsA.reset, kSlotRecordsA.record);
     bind_and_reset(controller, kFlaggedState, kFlaggedStateBlock, kResetStateFlagged);

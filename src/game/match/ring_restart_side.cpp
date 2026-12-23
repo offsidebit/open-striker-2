@@ -43,14 +43,6 @@ void ring_restart_at_side_point(uint32_t record, uint32_t player, int32_t mode, 
     vu::load_matrix(probe + kProbeSlots + (side ? kProbeSideMatrix : kProbeOtherMatrix));
     const vu::Vec4 point = vu::transform({0.0f, 0.0f, side ? kPointDepth : -kPointDepth, 1.0f});
     vu::set_column(3, point);
-    g_cpu.fr.f[0] = 1.0f;
-    g_cpu.fr.f[1] = 0.0f;
-    g_cpu.fr.f[2] = 0.0f;
-    g_cpu.fr.f[3] = 1.0f;
-    g_cpu.fr.f[4] = point.x;
-    g_cpu.fr.f[5] = point.y;
-    g_cpu.fr.f[6] = point.z;
-    g_cpu.fr.f[7] = point.w;
 
     call::match_ring_begin_at_point(load<uint32_t>(context.address + kContextRing), point.x, point.y, point.z);
     call::match_event_clear(load<uint32_t>(context.address + kContextRing),

@@ -32,15 +32,13 @@ constexpr int16_t kMainMode = 3;
 // builds packets (2, 10) at 10. When the counter runs out the asset group 27
 // is released, slot index 2 chosen and the counter restarted at 45.
 void timed_scene_step(ContextPointer context) {
-    constexpr uint32_t kNoopFlag = 0x0C116BB0;         // match_scene_step_hook_noop(&flag)
     constexpr uint32_t kMeterValue = 0x0C2E4B74;
-    constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kCounter = 0x1C;
     constexpr int32_t kMeterFrames = 10, kRestart = 45;
     GuestFrame frame(8);    // pr and the flag
     const uint32_t flag = frame[0];
     store<uint32_t>(flag, 0);
-    call_game(kNoopFlag, flag);
+    call::match_scene_step_hook_noop();
     if (load<uint32_t>(flag) != 1) call::match_cache_slot_states();
     call::camera_reset_defaults();
     if (load<int32_t>(match_state(context) + kCounter) > kMeterFrames) {
@@ -51,7 +49,7 @@ void timed_scene_step(ContextPointer context) {
     const int32_t left = load<int32_t>(counter);
     store<int32_t>(counter, static_cast<int32_t>(static_cast<uint32_t>(left) - 1));
     if (left != 0) return;
-    call_game(kThunk122cc0);
+    call::sprite_layer_clear_flags_all_thunk();
     call::asset_group_release_all(27);
     call::match_select_slot(2);
     store<int32_t>(match_state(context) + kCounter, kRestart);
@@ -59,28 +57,18 @@ void timed_scene_step(ContextPointer context) {
 
 // match_raise_counter: in the main mode, raises the record's counter (+0x20) to
 // `value`. When the counter was zero (or the phase is 1) it plays effect 327
-// and always takes the value; otherwise only a larger value is taken. Its
-// result is what the original leaves in r0 - the mode word outside the main
-// mode, the effect's result after playing it, else the phase word - which
-// match_set_all_players_state passes on to its callers.
-int32_t raise_counter(ContextPointer context, uint32_t record, int32_t value) {
+// and always takes the value; otherwise only a larger value is taken.
+void raise_counter(ContextPointer context, uint32_t record, int32_t value) {
     constexpr uint32_t kCounter = 0x20, kPhase = 0x10;
     constexpr uint32_t kEffect = 327;
     GuestFrame frame(12);    // r13, pr and the value
-    const int32_t mode = load<int16_t>(match_state(context) + kStateMode);
-    if (mode != kMainMode) return mode;
-    int32_t result = mode;
-    if (load<uint32_t>(record + kCounter) != 0) {
-        result = load<int16_t>(match_state(context) + kPhase);
-        if (result != 1) {
-            if (load<int32_t>(record + kCounter) >= value) return result;
-            store<int32_t>(record + kCounter, value);
-            return result;
-        }
+    if (load<int16_t>(match_state(context) + kStateMode) != kMainMode) return;
+    if (load<uint32_t>(record + kCounter) != 0 && load<int16_t>(match_state(context) + kPhase) != 1) {
+        if (load<int32_t>(record + kCounter) < value) store<int32_t>(record + kCounter, value);
+        return;
     }
-    result = static_cast<int32_t>(call::snd_play_se_command_2(kEffect));
+    call::snd_play_se_command_2(kEffect);
     store<int32_t>(record + kCounter, value);
-    return result;
 }
 
 // match_reset_record_block: clears the record's first word after the position check and
@@ -194,9 +182,6 @@ void undo_match_setup(ContextPointer context) {
 // table 0C193040 gives for the byte at 0C2DB4B4, 1 and the stadium's) and
 // resets the HUD.
 void enter_title_scene(ContextPointer context) {
-    constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // sprite_layer_clear_flags_all_thunk()
-    constexpr uint32_t kNoop116c44 = 0x0C116C44;       // scene_fade_hook_noop(a, b, c)
-    constexpr uint32_t kNoop116be4 = 0x0C116BE4;       // hud_panel_slots_hook_noop(a, b, c, d, e (on the stack))
     constexpr uint32_t kSavedScene = 0x0C25B764;
     constexpr uint32_t kGroupTable = 0x0C193040, kGroupSelector = 0x0C2DB4B4;    // u16 per value; u8 value
     constexpr int16_t kTitleScene = 6;
@@ -209,14 +194,14 @@ void enter_title_scene(ContextPointer context) {
         store<int32_t>(match_state(context) + 0x18, kTitleFrames);
         call::screen_fade_reset();
         if (load<uint32_t>(match_state(context) + 76) != 0) call::match_undo_setup();
-        call_game(kThunk122cc0);
+        call::sprite_layer_clear_flags_all_thunk();
         call::gfx_set_slot_position(2, 0, 0);
         call::gfx_set_slot_position(3, 0, 0);
-        call_game(kNoop116c44, 12288, 768, 0);
+        call::scene_fade_hook_noop();
         {
             GuestFrame stackArgument(4);
             store<uint32_t>(stackArgument[0], 1);
-            call_game(kNoop116be4, 0, 8, 31, 20);
+            call::hud_panel_slots_hook_noop();
         }
         call::asset_release_slot(2);
         call::asset_group_release_all(0);

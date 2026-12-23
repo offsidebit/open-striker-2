@@ -20,6 +20,8 @@
 #include "match/functions.h"
 #include "match_record.h"
 #include "math/fsca.h"
+#include "math/functions.h"
+#include "player/functions.h"
 #include "sh4ctx.h"
 #include "sound/functions.h"
 
@@ -314,11 +316,9 @@ void push_queue_b(const EventRing& ring, uint32_t sequence) {
 // index is pushed on queue B.
 //
 // The heading comes from math_read_angle_signed, which calls the current
-// object's first method; the original hands it the velocity in fr4/fr5 (and
-// fr6), so the call passes the same values.
-void record_sample(ContextPointer context, uint32_t ringAddress) {
+// object's first method with the velocity.
+void record_sample(uint32_t ringAddress) {
     const SavedMacl savedMacl;
-    constexpr uint32_t kReadAngleSigned = 0x0C10996E;
     constexpr float kMinSquaredSpeed = 0x1.AD7F28p-24f;   // ~1e-7 (0x33D6BF94)
     constexpr float kFixedOne = 65536.0f;
     constexpr float kFramesPerSecond = 60.0f;
@@ -333,7 +333,7 @@ void record_sample(ContextPointer context, uint32_t ringAddress) {
     uint32_t angle;
     {
         GuestFrame frame(20);   // two saved registers, fr15, pr and macl
-        angle = call_game<uint32_t>(kReadAngleSigned, context, ring.velocity_x(), ring.velocity_z(), ring.velocity_x());
+        angle = static_cast<uint32_t>(call::math_read_angle_signed(ring.velocity_x(), ring.velocity_z()));
     }
     if (0.0f > ring.velocity_z()) speed = -speed;
 
@@ -403,7 +403,6 @@ void pick_target(uint32_t ringAddress) {
 // (match_ring_mark_drops). Finally the countdown at +0x0C clears both last indices when
 // it runs out.
 void ring_step(ContextPointer context, uint32_t ringAddress) {
-    constexpr uint32_t kResyncQueues = 0x0C071EB4;  // match_ring_mark_drops(context, ring)
     constexpr uint32_t kHeadRecord = 0x14, kHeadFlag = 0xAC;
     constexpr uint32_t kCountdown = 0x0C;
     constexpr float kHighThreshold = 0x1.333330p+0f;   // 1.2, stored as 0x3F999998
@@ -426,7 +425,7 @@ void ring_step(ContextPointer context, uint32_t ringAddress) {
         if (call::match_queue_b_lead(ringAddress, 0u, frame[0]) > 0) {
             store<uint8_t>(ring.first_high_flag_address(), kHighThreshold > load<float>(frame[0]) ? 0 : 1);
         }
-        call_game(kResyncQueues, context, ringAddress);
+        call::match_ring_mark_drops(ringAddress);
     }
 
     const int32_t bHead = ring.b_head();
@@ -453,10 +452,7 @@ void ring_step(ContextPointer context, uint32_t ringAddress) {
 // Otherwise the track is marked (match_ring_mark_track) and stepped. Then the current
 // and previous entry pointers follow the sequence, the events are handled
 // (match_ring_handle_events), the target is picked and the byte at +0 is copied to +1.
-void ring_frame(ContextPointer context, uint32_t ringAddress) {
-    constexpr uint32_t kRingStep = 0x0C072AF2;       // match_ring_step(context, ring)
-    constexpr uint32_t kMarkTrack = 0x0C072C90;      // match_ring_mark_track(context, ring)
-    constexpr uint32_t kHandleEvents = 0x0C072FAE;   // match_ring_handle_events(context, ring)
+void ring_frame(uint32_t ringAddress) {
     constexpr uint32_t kFrames = 0x38B8, kFrameByte = 0x38C4, kRemaining = 0x38BC;
     constexpr uint32_t kFlagCopy = 0x3959;
     constexpr uint32_t kMode = 0x14, kRestart = 0x18;
@@ -474,7 +470,7 @@ void ring_frame(ContextPointer context, uint32_t ringAddress) {
 
     if (load<int32_t>(ringAddress + kMode) == kModeReplay) {
         if (ring.sequence() < load<int32_t>(ring.end_address())) {
-            call_game(kRingStep, context, ringAddress);
+            call::match_ring_step(ringAddress);
             store<uint32_t>(ringAddress + kRemaining,
                             load<uint32_t>(ring.end_address()) - static_cast<uint32_t>(ring.sequence()));
         } else if (load<uint32_t>(ringAddress + kRestart) != 0) {
@@ -489,14 +485,14 @@ void ring_frame(ContextPointer context, uint32_t ringAddress) {
             if (load<int32_t>(ringAddress + kBHead) == 0) store<int32_t>(ringAddress + kBHead, kEmptyHead);
         }
     } else {
-        call_game(kMarkTrack, context, ringAddress);
-        call_game(kRingStep, context, ringAddress);
+        call::match_ring_mark_track(ringAddress);
+        call::match_ring_step(ringAddress);
     }
 
     const uint32_t sequence = static_cast<uint32_t>(ring.sequence());
     store<uint32_t>(ring.previous_pointer_address(), ring.slot(sequence - 1).address());
     store<uint32_t>(ring.current_pointer_address(), ring.slot(static_cast<uint32_t>(ring.sequence())).address());
-    call_game(kHandleEvents, context, ringAddress);
+    call::match_ring_handle_events(ringAddress);
     call::match_ring_pick_target(ringAddress);
     store<int8_t>(ringAddress + 1, load<int8_t>(ringAddress));
 }
@@ -509,8 +505,8 @@ void ring_frame(ContextPointer context, uint32_t ringAddress) {
 // one-shot at +0x398C), +2, or cleared by its third byte. A sound queued for
 // the current sequence (+0x3994) plays when the one-shot is pending - 252,
 // 250 or 280 by the word at +0x3C80 - and is then cleared to -2. Ends in
-// 0C0D777E.
-void handle_events(ContextPointer context, uint32_t ringAddress) {
+// replay_note_check_ball_limit.
+void handle_events(uint32_t ringAddress) {
     constexpr uint32_t kEvents = 0x39B4, kEventSize = 20, kEventCount = 0x3B08;
     constexpr uint32_t kEventSequence = 4, kEventKind = 0, kEventFlag = 1, kEventStep = 2;
     constexpr uint32_t kCurrentEvent = 0x3AF4;
@@ -518,7 +514,6 @@ void handle_events(ContextPointer context, uint32_t ringAddress) {
     constexpr uint32_t kOneShot = 0x398C;           // s8: 1 while a sound is pending
     constexpr uint32_t kQueuedSequence = 0x3994;    // -2: none
     constexpr uint32_t kQueuedSound = 0x3C80;
-    constexpr uint32_t kFinish = 0x0C0D777E;            // 0C0D777E(context)
     constexpr uint32_t kStepSound = 250;
     constexpr int16_t kFlagBonus = 128;
     const EventRing ring(ringAddress);
@@ -574,14 +569,13 @@ void handle_events(ContextPointer context, uint32_t ringAddress) {
         }
     }
     // The original jumps to the finishing routine after popping its frame.
-    tail_call_game(kFinish, context);
+    call::replay_note_check_ball_limit.tail();
 }
 
 // match_queue_a_push: appends `sequence` to queue A (the last index capped at
 // 7), marks the drops when the queue's head is 0 and records the tracked
 // object's two planar velocity components for the new last index.
-void queue_a_push(ContextPointer context, uint32_t ringAddress, uint32_t sequence) {
-    constexpr uint32_t kMarkDrops = 0x0C071EB4;    // match_ring_mark_drops(context, ring)
+void queue_a_push(uint32_t ringAddress, uint32_t sequence) {
     constexpr uint32_t kAEntries = 0x3908, kALast = 0x3928;
     const EventRing ring(ringAddress);
     const auto last = [&] { return load<int32_t>(ringAddress + kALast); };
@@ -590,7 +584,7 @@ void queue_a_push(ContextPointer context, uint32_t ringAddress, uint32_t sequenc
     store<uint32_t>(ringAddress + kAEntries + 4 * static_cast<uint32_t>(last()), sequence);
     store<int32_t>(ringAddress + kALast, last() + 1);
     if (last() > EventRing::kQueueLast) store<int32_t>(ringAddress + kALast, EventRing::kQueueLast);
-    if (ring.a_head() == 0) call_game(kMarkDrops, context, ringAddress);
+    if (ring.a_head() == 0) call::match_ring_mark_drops(ringAddress);
     if (last() > EventRing::kQueueLast) return;
     store<float>(ring.a_float1_address(last()), ring.velocity_x());
     store<float>(ring.a_float2_address(last()), ring.velocity_z());
@@ -599,9 +593,8 @@ void queue_a_push(ContextPointer context, uint32_t ringAddress, uint32_t sequenc
 // match_ring_mark_track: outside mode 15, either takes over a changed word
 // (+0x38A4 follows +0x38A0, with the byte at +0x38C4 set) or, when it did not
 // change, extends the track by 30 samples (match_queue_extend).
-void mark_track(ContextPointer context, uint32_t ringAddress) {
+void mark_track(uint32_t ringAddress) {
     constexpr uint32_t kMode = 0x14, kSource = 0x38A0, kCopy = 0x38A4, kChanged = 0x38C4;
-    constexpr uint32_t kExtendTrack = 0x0C072A3C;  // match_queue_extend(context, ring, samples)
     constexpr int32_t kModeReplay = 15;
     constexpr uint32_t kExtension = 30;
     if (load<int32_t>(ringAddress + kMode) == kModeReplay) return;
@@ -610,7 +603,7 @@ void mark_track(ContextPointer context, uint32_t ringAddress) {
         store<uint32_t>(ringAddress + kCopy, load<uint32_t>(ringAddress + kSource));
         return;
     }
-    call_game(kExtendTrack, context, ringAddress, kExtension);
+    call::match_queue_extend(ringAddress, kExtension);
 }
 
 // match_ring_reset_events: resets the event state of the ring record to a
@@ -687,8 +680,7 @@ void set_owner(uint32_t ringAddress, int32_t owner) {
 // sets the owner (match_ring_set_owner with `owner`), zeroes the tracked
 // velocities and the word at +0x4C, copies the zero velocity into queue A's
 // first slot and records the first sample. The state byte at +0 goes 1, then 2.
-void event_clear(ContextPointer context, uint32_t ringAddress, int32_t owner) {
-    constexpr uint32_t kRecordSample = 0x0C07280C;   // match_ring_record_sample(context, ring)
+void event_clear(uint32_t ringAddress, int32_t owner) {
     constexpr uint32_t kState = 0x00, kByte28 = 0x1C, kMode = 0x14, kRestart = 0x18;
     constexpr uint32_t kAEntries = 0x3908, kBEntries = 0x3930, kQueueBytes = 32;
     constexpr uint32_t kAHead = 0x392C, kALast = 0x3928, kBHead = 0x3954, kBLast = 0x3950;
@@ -725,17 +717,16 @@ void event_clear(ContextPointer context, uint32_t ringAddress, int32_t owner) {
     store<uint32_t>(ringAddress + kWord3C84, 0);
     store<uint8_t>(ringAddress + kState, 2);
     // The original jumps to the sample recorder after popping its frame.
-    tail_call_game(kRecordSample, context, ringAddress);
+    call::match_ring_record_sample.tail(ringAddress);
 }
 
 // match_ring_restart_samples: records a sample, copies the second ring slot
 // over the first (mem_copy_words_then_low_bytes, 28 bytes) and points the previous
 // and current entries at the first and the second.
-void restart_samples(ContextPointer context, uint32_t ringAddress) {
-    constexpr uint32_t kRecordSample = 0x0C07280C;   // match_ring_record_sample(context, ring)
+void restart_samples(uint32_t ringAddress) {
     const EventRing ring(ringAddress);
     GuestFrame frame(12);   // one saved register, pr and a local
-    call_game(kRecordSample, context, ringAddress);
+    call::match_ring_record_sample(ringAddress);
     const uint32_t first = ring.slot(0).address(), second = ring.slot(1).address();
     call::mem_copy_words_then_low_bytes(first, second, RingEntry::kSize);   // destination, source
     store<uint32_t>(ring.previous_pointer_address(), first);
@@ -774,9 +765,6 @@ void start_side(ContextPointer context, uint32_t ringAddress, uint32_t side) {
     constexpr uint32_t kTeamOwner = 0x318;
     constexpr uint32_t kOwner = 0x38A8, kEntryOwner = 0x38C0, kOwnerGroup = 0x38B4, kFrames = 0x38B8;
     constexpr uint32_t kPositionRecord = 0x18, kSourceWordPointer = 0x38;
-    constexpr uint32_t kBeginEvent = 0x0C070E30;     // match_begin_event_track(context, ring, x, height, z)
-    constexpr uint32_t kInsertEvent = 0x0C070FA8;    // match_ring_launch(context, ring, three words, three floats)
-    constexpr uint32_t kFinish = 0x0C0D7754;         // 0C0D7754()
     constexpr float kStartHeight = 0x1.D3458Cp-4f;   // 0.11408 (0x3DE9A2C6)
     {
         GuestFrame frame(16);   // one saved register, fr15, pr and a local
@@ -786,15 +774,15 @@ void start_side(ContextPointer context, uint32_t ringAddress, uint32_t side) {
         store<int32_t>(ringAddress + kOwnerGroup, -2);
         store<uint32_t>(ringAddress + kFrames, 0);
         const uint32_t position = load<uint32_t>(context.address + kPositionRecord);
-        call_game(kBeginEvent, context, ringAddress, load<float>(position + 28), kStartHeight,
+        call::match_begin_event_track(ringAddress, load<float>(position + 28), kStartHeight,
                   load<float>(position + 32));
-        call_game(kInsertEvent, context, ringAddress, load<uint32_t>(ringAddress + kOwner), 0u, 0u, 0.0f, 0.0f, 0.0f);
+        call::match_ring_launch(ringAddress, load<uint32_t>(ringAddress + kOwner), 0u, 0u, 0.0f, 0.0f, 0.0f);
         const uint32_t word = load<uint32_t>(load<uint32_t>(context.address + kSourceWordPointer));
         store<uint32_t>(ringAddress + 0x3C8C, word);
         store<uint32_t>(ringAddress + 0x3C88, word);
     }
     // The original jumps to the finishing routine after popping its frame.
-    tail_call_game(kFinish);
+    call::replay_note_init.tail();
 }
 
 // match_ring_launch: sets the tracked object off again. It clears the stop
@@ -811,8 +799,6 @@ void start_side(ContextPointer context, uint32_t ringAddress, uint32_t side) {
 // picked.
 void launch(ContextPointer context, uint32_t ringAddress, int32_t owner, uint32_t word, uint32_t angle, float speed,
             float spinA, float spinB) {
-    constexpr uint32_t kRecordSample = 0x0C07280C;   // match_ring_record_sample(context, ring)
-    constexpr uint32_t kQueueReset = 0x0C072BDC;     // match_queue_reset(context, ring)
     constexpr uint32_t kStateByte = 0x00, kMode = 0x14, kWord18 = 0x18, kStop = 0x1C;
     constexpr uint32_t kVelocityAcross = 0x50, kVelocityAlong = 0x54;   // floats: |cos| and sin parts
     constexpr uint32_t kSpinA = 0x44, kSpinB = 0x48, kWord4C = 0x4C;
@@ -863,7 +849,7 @@ void launch(ContextPointer context, uint32_t ringAddress, int32_t owner, uint32_
 
     const bool withPlayer = load<int32_t>(load<uint32_t>(context.address + kSideRecord) + kSidePlayer) != kNone;
     store<uint8_t>(ringAddress + kStateByte, withPlayer ? kStateWithPlayer : kStateMoving);
-    call_game(kRecordSample, context, ringAddress);
+    call::match_ring_record_sample(ringAddress);
     store<uint32_t>(ringAddress + kOldKindEntry, load<uint32_t>(ringAddress + kKindEntry));
     uint32_t kindEntry;
     if (owner != kNone) {
@@ -875,7 +861,7 @@ void launch(ContextPointer context, uint32_t ringAddress, int32_t owner, uint32_
     store<uint32_t>(ringAddress + kKindEntry, kindEntry);
     store<uint8_t>(ringAddress + kByte3C91, 0);
     call::match_clear_timers(ringAddress);
-    call_game(kQueueReset, context, ringAddress);
+    call::match_queue_reset(ringAddress);
     call::match_ring_pick_target(ringAddress);
 }
 
@@ -884,11 +870,7 @@ void launch(ContextPointer context, uint32_t ringAddress, int32_t owner, uint32_
 // on queue A when a stop came up, step the object, record a sample), stopping
 // early in mode 15. Returns 1, or 0 without doing anything when the track
 // would grow past 511 samples.
-int32_t queue_extend(ContextPointer context, uint32_t ringAddress, int32_t samples) {
-    constexpr uint32_t kExtendOnce = 0x0C072130;     // match_ring_update_object_velocity(context, ring)
-    constexpr uint32_t kQueueAPush = 0x0C07196A;     // match_queue_a_push(context, ring, sequence)
-    constexpr uint32_t kStepObject = 0x0C072D70;     // match_step_moving_object(context, object)
-    constexpr uint32_t kRecordSample = 0x0C07280C;   // match_ring_record_sample(context, ring)
+int32_t queue_extend(uint32_t ringAddress, int32_t samples) {
     constexpr uint32_t kMode = 0x14, kStop = 0x1C;
     constexpr int32_t kModeReplay = 15, kMaxLength = 511;
     const EventRing ring(ringAddress);
@@ -901,13 +883,13 @@ int32_t queue_extend(ContextPointer context, uint32_t ringAddress, int32_t sampl
     GuestFrame frame(20);
     for (uint32_t remaining = static_cast<uint32_t>(samples);
          load<int32_t>(ringAddress + kMode) != kModeReplay && remaining-- != 0;) {
-        call_game(kExtendOnce, context, ringAddress);
+        call::match_ring_update_object_velocity(ringAddress);
         if (load<int8_t>(ringAddress + kStop) != 0) {
-            call_game(kQueueAPush, context, ringAddress, load<uint32_t>(ring.end_address()));
+            call::match_queue_a_push(ringAddress, load<uint32_t>(ring.end_address()));
             store<uint8_t>(ringAddress + kStop, 0);
         }
-        call_game(kStepObject, context, ringAddress);
-        call_game(kRecordSample, context, ringAddress);
+        call::match_step_moving_object(ringAddress);
+        call::match_ring_record_sample(ringAddress);
     }
     return 1;
 }
@@ -919,12 +901,7 @@ int32_t queue_extend(ContextPointer context, uint32_t ringAddress, int32_t sampl
 // with queue B empty, steps the object and records a sample. A pending stop
 // is pushed afterwards; a track shorter than 60 samples is then extended to
 // 60 (match_queue_extend).
-void queue_reset(ContextPointer context, uint32_t ringAddress) {
-    constexpr uint32_t kExtendOnce = 0x0C072130;     // match_ring_update_object_velocity(context, ring)
-    constexpr uint32_t kQueueAPush = 0x0C07196A;     // match_queue_a_push(context, ring, sequence)
-    constexpr uint32_t kStepObject = 0x0C072D70;     // match_step_moving_object(context, object)
-    constexpr uint32_t kRecordSample = 0x0C07280C;   // match_ring_record_sample(context, ring)
-    constexpr uint32_t kExtendTrack = 0x0C072A3C;    // match_queue_extend(context, ring, samples)
+void queue_reset(uint32_t ringAddress) {
     constexpr uint32_t kMode = 0x14, kStop = 0x1C, kWord0C = 0x0C, kWord10 = 0x10, kWord3C84 = 0x3C84;
     constexpr uint32_t kBLast = 0x3950;
     constexpr int32_t kModeReplay = 15, kMaxEnd = 511, kMinSamples = 60;
@@ -932,7 +909,7 @@ void queue_reset(ContextPointer context, uint32_t ringAddress) {
     const auto end = [&] { return load<int32_t>(ring.end_address()); };
     const auto stop_requested = [&] { return load<int8_t>(ringAddress + kStop) != 0; };
     const auto push_end = [&] {
-        call_game(kQueueAPush, context, ringAddress, load<uint32_t>(ring.end_address()));
+        call::match_queue_a_push(ringAddress, load<uint32_t>(ring.end_address()));
         store<uint8_t>(ringAddress + kStop, 0);
     };
 
@@ -944,16 +921,16 @@ void queue_reset(ContextPointer context, uint32_t ringAddress) {
         store<uint32_t>(ringAddress + kWord10, 0);
         store<uint32_t>(ringAddress + kWord3C84, 0);
         while (load<int32_t>(ringAddress + kMode) != kModeReplay && !stop_requested() && !(end() > kMaxEnd)) {
-            call_game(kExtendOnce, context, ringAddress);
+            call::match_ring_update_object_velocity(ringAddress);
             if (stop_requested() && load<int32_t>(ringAddress + kBLast) < 1) push_end();
-            call_game(kStepObject, context, ringAddress);
-            call_game(kRecordSample, context, ringAddress);
+            call::match_step_moving_object(ringAddress);
+            call::match_ring_record_sample(ringAddress);
         }
         if (stop_requested()) push_end();
         if (load<int32_t>(ringAddress + kMode) == kModeReplay || end() >= kMinSamples) return;
     }
     // The original branches into the extension after popping its frame.
-    call_game(kExtendTrack, context, ringAddress, static_cast<uint32_t>(kMinSamples - end()));
+    call::match_queue_extend(ringAddress, static_cast<uint32_t>(kMinSamples - end()));
 }
 
 // match_begin_event_track: begins a new track at (x, y, z): resets all events, clears
@@ -963,10 +940,7 @@ void queue_reset(ContextPointer context, uint32_t ringAddress) {
 // samples, resets the goal net and the slots of the record at 0C2E1F50, and
 // ends in player_init_lane_entries_alias.
 void begin_track(ContextPointer context, uint32_t ringAddress, float x, float y, float z) {
-    constexpr uint32_t kRestartSamples = 0x0C072ABC; // match_ring_restart_samples(context, ring)
-    constexpr uint32_t kNoop = 0x0C116B84;           // match_event_track_hook_noop(0)
     constexpr uint32_t kSlotsPointer = 0x0C2E1F50;
-    constexpr uint32_t kFinish = 0x0C08EADC;         // player_init_lane_entries_alias()
     constexpr uint32_t kSideRecord = 0x08, kSideWord78 = 0x78, kSideWord6C = 0x6C;
     constexpr uint32_t kAEntries = 0x3908, kBEntries = 0x3930, kQueueBytes = 32;
     constexpr uint32_t kAHead = 0x392C, kALast = 0x3928, kBHead = 0x3954, kBLast = 0x3950;
@@ -991,13 +965,13 @@ void begin_track(ContextPointer context, uint32_t ringAddress, float x, float y,
         store<uint32_t>(ringAddress + kBLast, 0);
         store<uint8_t>(ringAddress + 0x3959, 0);
         store<uint8_t>(ring.first_high_flag_address(), 0);
-        call_game(kRestartSamples, context, ringAddress);
+        call::match_ring_restart_samples(ringAddress);
         call::goal_net_reset();
-        call_game(kNoop, 0u);
+        call::match_event_track_hook_noop();
         call::util_clear_slots(load<uint32_t>(kSlotsPointer));
     }
     // The original jumps to the finishing routine after popping its frame.
-    tail_call_game(kFinish);
+    call::player_init_lane_entries_alias.tail();
 }
 
 // match_event_log_init: starts the event log at (x, y, z): the first entry
@@ -1008,7 +982,6 @@ void begin_track(ContextPointer context, uint32_t ringAddress, float x, float y,
 // events reset; the two words at +0x3C88/+0x3C8C take the first word of the
 // context's +0x38 table.
 void event_log_init(ContextPointer context, uint32_t ringAddress, float x, float y, float z) {
-    constexpr uint32_t kRestartSamples = 0x0C072ABC; // match_ring_restart_samples(context, ring)
     constexpr uint32_t kAEntries = 0x3908, kBEntries = 0x3930, kQueueBytes = 32;
     constexpr uint32_t kAHead = 0x392C, kALast = 0x3928, kBHead = 0x3954, kBLast = 0x3950;
     constexpr uint32_t kFirstAEntry = 511;
@@ -1041,7 +1014,7 @@ void event_log_init(ContextPointer context, uint32_t ringAddress, float x, float
     store<uint8_t>(ringAddress + 0x3959, 0);
     store<uint8_t>(ring.first_high_flag_address(), 0);
     store<uint8_t>(ringAddress + 0x3C91, 0);
-    call_game(kRestartSamples, context, ringAddress);
+    call::match_ring_restart_samples(ringAddress);
     call::match_ring_reset_all(ringAddress);
     const uint32_t first = load<uint32_t>(load<uint32_t>(context.address + kTable));
     store<uint32_t>(ringAddress + 0x3C8C, first);

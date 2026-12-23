@@ -5,11 +5,10 @@
 #include "engine/functions.h"
 #include "guest.h"
 #include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kMoveTo = 0x0C0C86E4;       // player_move_to(ai, mode, heading, flag; x, z)
 
 constexpr uint32_t kPlayerAi = 3328;           // word: the player's AI record
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
@@ -30,7 +29,7 @@ uint32_t random_side_step(uint32_t player) {
     if (1.0f > call::rand_float_abs() * kChancesPerStep) {
         const float offset = -(call::rand_float_abs() * kStepSpread) + 2.0f;
         const int32_t heading = static_cast<int32_t>(call::ai_turn_heading(player, kTurnMode));
-        call_game(kMoveTo, load<uint32_t>(frame[0]), kMoveMode, heading, kMoveFlag,
+        call::player_move_to(load<uint32_t>(frame[0]), kMoveMode, heading, kMoveFlag,
                   load<float>(player + kPlayerX) + offset, load<float>(player + kPlayerZ));
     }
     return kDone;

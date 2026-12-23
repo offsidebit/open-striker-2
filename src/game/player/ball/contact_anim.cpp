@@ -6,11 +6,10 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kFindKey = 0x0C0ED7B2;       // player_anim_find_key_for_contact(ai + 628, player, descriptor, 0)
 
 constexpr uint32_t kAiRecord = 3328;            // player word
 constexpr uint32_t kAiKeys = 628;               // AI record: the key list handed to the key search
@@ -38,7 +37,7 @@ uint32_t ball_contact_anim_for_point(uint32_t player, uint32_t mirrorOut, float 
     const uint32_t ai = load<uint32_t>(load<uint32_t>(frame[kLocalFirst]) + kAiRecord);
     const uint32_t descriptor = load<uint32_t>(load<uint32_t>(context.address + kCtxObjectTable) + kTableDescriptor);
     const uint32_t key =
-        call_game<uint32_t>(kFindKey, ai + kAiKeys, load<uint32_t>(frame[kLocalFirst]), descriptor, 0u);
+        call::player_anim_find_key_for_contact(ai + kAiKeys, load<uint32_t>(frame[kLocalFirst]), descriptor);
     const uint32_t sectors = key + kKeySectors;
 
     const uint32_t world = ctx.world();

@@ -5,6 +5,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::match {
 
@@ -78,7 +79,6 @@ int32_t read_config_flag(uint32_t out) {
 // (0C023DCE, code - '0') - and -1 there selects language 1.
 int32_t read_language(uint32_t out) {
     constexpr uint32_t kLanguage = 0x8C00007D;              // s8
-    constexpr uint32_t kGetDefaultLanguage = 0x0C023E32;    // syCfgGetDefaultLanguage(out)
     constexpr int8_t kUnset = -1;
     constexpr int32_t kNoDefault = -1;
     constexpr int32_t kFallbackLanguage = 1;
@@ -93,7 +93,7 @@ int32_t read_language(uint32_t out) {
     }
     // The original still holds the raw byte in the second argument register here.
     const uint32_t answer = frame[0];
-    call_game(kGetDefaultLanguage, answer, static_cast<int32_t>(language));
+    call::syCfgGetDefaultLanguage(answer);
     if (load<int32_t>(answer) == kNoDefault) {
         store<int32_t>(out, kFallbackLanguage);
     } else {

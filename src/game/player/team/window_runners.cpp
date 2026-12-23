@@ -8,16 +8,11 @@
 #include "player/ball/functions.h"
 #include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/team/functions.h"
 #include "player/zones/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
-namespace {
-
-// Game routines called through the game's calling convention.
-constexpr uint32_t kTargetWindow = 0x0C103EA4;       // team_target_window(unused, team, &x0, &z0, x, z; &x1, &z1)
-
-}  // namespace
 
 // Sends team `teamIndex`'s runners into its target window (`unused` is handed on to team_target_window, which ignores
 // it). Only in restarts (match state codes 8 and 9), with the state's +0xD8 set, or in state 5 when the team holds its
@@ -88,7 +83,7 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
     int8_t windowFree;
     {
         const PushedWords secondEnd{window_z(1), window_x(1)};
-        windowFree = static_cast<int8_t>(call_game<int32_t>(kTargetWindow, unused,
+        windowFree = static_cast<int8_t>(call::team_target_window(unused,
                                                             static_cast<int32_t>(static_cast<int8_t>(teamIndex)),
                                                             window_x(0), window_z(0), ownerTargetX, ownerTargetZ));
     }

@@ -23,7 +23,6 @@ public:
 
 constexpr uint32_t kRtcFlags = 0x0C1AB6B4;  // bit 0: read the clock hardware directly, bit 1: use consensus read
 constexpr uint32_t kRtcLastSeconds = 0x0C1AB6B0;  // word: last clock value in seconds
-constexpr uint32_t kRtcReadConsensus = 0x0C023B48;
 constexpr uint32_t kDateOffsetWeekday = 7;
 constexpr uint32_t kDateOffsetMoonAge = 8;
 
@@ -98,7 +97,7 @@ void rtc_tick() {
         store<uint32_t>(kRtcLastSeconds, value);
     }
     if ((load<uint32_t>(kRtcFlags) & 2) != 0) {
-        const uint32_t value = call_game<uint32_t>(kRtcReadConsensus, 0u);
+        const uint32_t value = call::rtc_read_consensus();
         store<uint32_t>(kRtcLastSeconds, value);
     }
 }
@@ -126,7 +125,7 @@ uint32_t rtc_weekday_formula(uint32_t year, uint32_t month, uint32_t day) {
 uint32_t rtc_get_datetime(uint32_t date) {
     GuestFrame frame(12);  // saved r13, r14 and pr
     if ((load<uint32_t>(kRtcFlags) & 1) == 1) {
-        const uint32_t seconds = call_game<uint32_t>(kRtcReadConsensus, 0u);
+        const uint32_t seconds = call::rtc_read_consensus();
         call::rtc_seconds_to_date(seconds, date);
         store<uint32_t>(kRtcLastSeconds, seconds);
     } else {

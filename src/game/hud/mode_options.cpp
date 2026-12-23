@@ -39,7 +39,6 @@ int32_t option_prompt_shown(ContextPointer context) {
 // lower. Its opacity follows the match state's frame count over a 60-frame period (|frames % 60 - 30| / 50 + 0.4);
 // the draw is a tail call.
 void draw_option_marker(ContextPointer context) {
-    constexpr uint32_t kPromptShown = 0x0C0EBB76;  // hud_option_prompt_shown()
     constexpr int32_t kRow = 38, kRowWithOption2 = 41, kOption4Rows = 6;
     constexpr uint32_t kOption2 = 2, kOption4 = 4;
     constexpr uint32_t kPromptSprite = 18443, kPlainSprite = 18444;
@@ -56,7 +55,7 @@ void draw_option_marker(ContextPointer context) {
         int32_t row = kRow;
         if (call::player_mode_allowed_bits(kOption2) != 0) row = kRowWithOption2;
         if (call::player_mode_allowed_bits(kOption4) != 0) row += kOption4Rows;
-        const bool prompt = call_game<uint32_t>(kPromptShown, context) != 0;
+        const bool prompt = call::hud_option_prompt_shown() != 0;
         const int32_t frames = load<int32_t>(load<uint32_t>(context.address + kMatchState) + kStateFrames);
         const float phase = static_cast<float>(game_mod(frames, kPulsePeriod) - kPulseMiddle);
         if (prompt) {
@@ -79,8 +78,7 @@ void draw_option_marker(ContextPointer context) {
 // at x 27, 27 + the layout width of sprite 2189 and that plus 21 times the width of sprite 2190. Last, the
 // values of 0C2E65B4 (two 3-byte rows, capped at 99) at x 30 and 45: their first bytes on row 35 when option 2 is
 // allowed, and for option 4 their second and third bytes on the next two rows.
-void draw_options_panel(ContextPointer context) {
-    constexpr uint32_t kPromptShown = 0x0C0EBB76;  // hud_option_prompt_shown()
+void draw_options_panel() {
     constexpr uint32_t kOption2 = 2, kOption4 = 4;
     constexpr uint32_t kClearLeft = 0, kClearTop = 40, kClearRight = 80, kClearBottom = 60;
     constexpr uint32_t kLayer = 5, kTitleRow = 13;
@@ -113,7 +111,7 @@ void draw_options_panel(ContextPointer context) {
         PushedWords fourth{kClearBottom};
         call::sprite_layer_free_in_rect(3u, kClearLeft, kClearTop, kClearRight);
     }
-    if (call_game<uint32_t>(kPromptShown, context) != 0) {
+    if (call::hud_option_prompt_shown() != 0) {
         alloc(24, kTitleRow, 19455);
         alloc(34, kTitleRow, 19456);
         alloc(44, kTitleRow, 19457);

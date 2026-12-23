@@ -4,14 +4,13 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "match/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRandomFunction = refs::kRandomAbs;   // rand_float_abs()
 
 constexpr uint32_t kContextMatch = 4;      // word: match record (byte +14680 disables the check)
 constexpr uint32_t kContextControl = 8;    // word: record whose word +60 is the controlled side id
@@ -70,7 +69,7 @@ int32_t check_action_start(uint32_t record, uint32_t player, ContextPointer cont
     const uint32_t slot = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlot)));
     const uint32_t side = load<uint32_t>(context.address + kContextSides + 4 * slot);
     const uint32_t team = load<uint32_t>(player + Player::kTeamPointer);
-    const float roll = call_game<float>(kRandomFunction) * kRollScale;
+    const float roll = call::rand_float_abs() * kRollScale;
     int32_t score = static_cast<int32_t>(op_ftrc(roll));
     bool accept = false;
 

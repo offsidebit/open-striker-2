@@ -47,8 +47,6 @@ constexpr uint32_t kProfileHolder = 552;      // word
 constexpr uint32_t kProfileSlotB = 964;       // s8
 constexpr uint32_t kProfileSlotA = 965;       // s8
 
-constexpr uint32_t kPhaseCheck = 0x0C0630A0;         // ai_heading_between_posts(player, other, word)
-
 enum class Outcome { None, Start, Restart };
 
 bool slot_in_2_to_4(uint8_t value) { return value == 2 || value == 3 || value == 4; }
@@ -131,7 +129,7 @@ Outcome decide(uint32_t player, uint32_t other, uint32_t ctx) {
             if (!(code >= 44)) return Outcome::None;
             if (code > 58) return Outcome::None;
         }
-        if (call_game<int32_t>(kPhaseCheck, player, other, load<uint32_t>(player + kPlayerWord52)) == 1) {
+        if (call::ai_heading_between_posts(player, other, load<uint32_t>(player + kPlayerWord52)) == 1) {
             return Outcome::Start;
         }
         return Outcome::None;

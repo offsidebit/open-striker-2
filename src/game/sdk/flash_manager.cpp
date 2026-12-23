@@ -253,7 +253,6 @@ int32_t flash_partition_rewrite(uint32_t managerAddress) {
 // r6 are passed on as the caller left them - and moves to phase 2 (returns 1), or returns -3 when the BIOS returns
 // -1. Phase 2 writes the partition again (flash_partition_rewrite) and returns its result. Another phase gives -2.
 int32_t flash_write_step(uint32_t managerAddress) {
-    constexpr uint32_t kFlashBiosCall3 = 0x0C03F38C;    // engine_vector_b8_mode3(offset, r5, r6)
     constexpr int32_t kErrorFull = -10, kErrorBios = -3, kErrorPhase = -2, kStillRunning = 1;
     constexpr int32_t kBiosFailed = -1;
     GuestFrame frame(8);   // r14 and pr
@@ -266,7 +265,7 @@ int32_t flash_write_step(uint32_t managerAddress) {
         return kStillRunning;
     }
     case 1:
-        if (call_game<int32_t>(kFlashBiosCall3, manager.flash_offset()) == kBiosFailed) return kErrorBios;
+        if (call::engine_vector_b8_mode3(manager.flash_offset()) == kBiosFailed) return kErrorBios;
         manager.set_write_phase(2);
         return kStillRunning;
     case 2:

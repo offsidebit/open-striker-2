@@ -17,8 +17,6 @@ constexpr uint32_t kListHeads = 0x0C20F398;           // pointer to the display-
 constexpr uint32_t kHeadFlagBits = 0xFC000000, kHeadQueueBits = 0x03FFFFFF;
 constexpr uint32_t kUseCameraMatrix = 2, kSecondList = 1;
 
-constexpr uint32_t kWriteStrip = 0x0C02DAF0;          // ta_write_strip_vertex(destination, corners, value)
-
 // The frame of gfx_draw_line_ex: r14 and pr (8 bytes) over 48 bytes of locals - start and end arguments at +0 and
 // +4, the queue at +8, the transformed end at +12 and start at +28 (x, y, z, w), the colour at +44.
 constexpr uint32_t kFrameBytes = 56;
@@ -70,7 +68,7 @@ uint32_t gfx_draw_line(uint32_t start, uint32_t end, uint32_t colour) { return d
 // gfx_emit_wide_line_four_vertices: the four corners of the square of half side `half` around `point` (z kept),
 // in strip order (-,-), (+,-), (-,+), (+,+), written as a TA strip by ta_write_strip_vertex(destination, corners,
 // value). The corners are in the original's frame (r14, pr, 52 bytes: `value` at +0, the corners at +4).
-uint32_t gfx_emit_wide_line_four_vertices(uint32_t destination, uint32_t point, uint32_t value, float half) {
+void gfx_emit_wide_line_four_vertices(uint32_t destination, uint32_t point, uint32_t value, float half) {
     const GuestFrame frame(60);
     store<uint32_t>(frame[56], g_cpu.r[14]);
     store<uint32_t>(frame[52], g_cpu.pr);
@@ -86,7 +84,7 @@ uint32_t gfx_emit_wide_line_four_vertices(uint32_t destination, uint32_t point, 
     corner(1, true, false);
     corner(2, false, true);
     corner(3, true, true);
-    return call_game<uint32_t>(kWriteStrip, destination, corners, load<uint32_t>(frame[0]));
+    call::ta_write_strip_vertex(destination, corners, load<uint32_t>(frame[0]));
 }
 
 }  // namespace vs2::game::gfx

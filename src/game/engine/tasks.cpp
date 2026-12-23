@@ -19,7 +19,6 @@ constexpr uint32_t kGlobalTaskSlots = 8;
 
 constexpr uint32_t kMemSetBytes = 0x0C03CE68;        // memset(destination, value, count)
 constexpr uint32_t kTaskCreate = 0x0C0437B6;         // task_create(manager, entry, a, b)
-constexpr uint32_t kMemoryInit = 0x0C03CEA8;
 constexpr uint32_t kSetjmp = 0x0C044774;             // c_setjmp(buffer)
 constexpr uint32_t kTaskSleep = 0x0C0439EA;          // task_sleep(frames) (native: src/port/tasks.cpp)
 constexpr uint32_t kTaskManagerTick = 0x0C043A2C;    // task_manager_tick(manager) (native: src/port/tasks.cpp)
@@ -73,7 +72,7 @@ uint32_t boot_init_stage() {
         GuestFrame frame(kReturnAddressBytes);
         call::cb_table_init_masked();
     }
-    return tail_call_game<uint32_t>(kMemoryInit, 0u);
+    return call::engine_init_hw_tables.tail();
 }
 
 // Creates a task on the global task manager. The original spills its arguments to its frame first.

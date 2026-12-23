@@ -13,7 +13,6 @@ namespace {
 // input_button_4_free(pad) -> 1 when button bit 2 of `pad` (either pad for a number above 1) is pressed and not
 // blocked. It tests the control record that is the caller's current object (r14), which passes through unchanged.
 constexpr int32_t kPlainWaits = -2;
-constexpr uint32_t kStopAll = 0x0C115F5A;       // snd_send_stop_all()
 
 constexpr uint32_t kTrackSounds = 0x0C1A07A4;   // u32 per track: the sound holding it
 constexpr uint32_t kVoiceSounds = 0x0C1A00F4;   // u32 per voice from kFirstListedVoice on: the sound holding it
@@ -69,7 +68,7 @@ void play_voice_entry(int32_t index) {
         sound = load<uint32_t>(kVoiceSounds + 4 * static_cast<uint32_t>(index - kFirstListedVoice));
     }
     call::snd_channel_load_sound(sound, kChannel, kFlags);
-    call_game(kStopAll);
+    call::snd_send_stop_all();
     call::snd_play_se_command_3(index + kFirstVoice);
 }
 

@@ -12,6 +12,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "last_float.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "math/heading.h"
@@ -38,7 +39,6 @@ constexpr uint32_t kFaceSelected = 0x0C06D42A;         // ai_face_selected(playe
 constexpr uint32_t kBallActionType2 = 0x0C0AFEDA;      // ball_start_action_type2(ball, player, mode)
 constexpr uint32_t kBallActionWithTurn = 0x0C0B0094;   // ball_start_action_with_turn(ball, player, mode)
 constexpr uint32_t kBallActionTurned = 0x0C0B039C;     // ball_start_action_turned(ball, player, mode)
-constexpr uint32_t kActionWeight = 0x0C0E25F4;         // ai_action_weight(ai, entry) -> float
 constexpr uint32_t kSetTeamSpeeds = 0x0C0708A8;        // match_set_team_speeds(player)
 
 constexpr uint32_t kRestartToggle = 0x0C23ABC0;        // word: which of the two code-30 restarts ran last
@@ -433,7 +433,7 @@ void step_code4(const Step& s) {
     }
     if (load<int8_t>(s.record + kRecordRequest) != 0) return;
     if (load<int8_t>(s.record + kRecordRequested) != 0) return;
-    const float weight = call_game<float>(kActionWeight, s.ai, s.entry());
+    const float weight = call::ai_action_weight(s.ai, s.entry(), last_float());
     if (load<float>(s.player + kPlayerExtra) == weight) return;
     store<float>(s.player + kPlayerExtra, weight);
 }

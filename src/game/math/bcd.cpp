@@ -4,7 +4,6 @@
 #include "libc/runtime.h"
 
 namespace vs2::game::math {
-namespace {}  // namespace
 
 // The value of the packed decimal `bcd` (one decimal digit per nibble, lowest first). The original saves and
 // restores MACL around its digit multiplications, so the caller's MACL is kept.

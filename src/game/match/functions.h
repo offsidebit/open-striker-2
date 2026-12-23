@@ -13,6 +13,14 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0A4FE4, game::match::attract_interrupt_reset> match_attract_interrupt_reset{};
 }  // namespace vs2::game::call
 
+// ball_flight.cpp
+namespace vs2::game::match {
+void ring_update_object_velocity(uint32_t ring, ContextPointer context);
+}  // namespace vs2::game::match
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C072130, game::match::ring_update_object_velocity> match_ring_update_object_velocity{};
+}  // namespace vs2::game::call
+
 // ball_out_of_play.cpp
 namespace vs2::game::match {
 void ball_check_out_of_play(uint32_t ballAddress);
@@ -33,7 +41,7 @@ inline constexpr GameFunction<0x0C0735BC, game::match::ball_rebound_box> ball_re
 // ball_step.cpp
 namespace vs2::game::match {
 void step_moving_object(ContextPointer context, uint32_t objectAddress);
-void replay_snapshot(ContextPointer context, uint32_t objectAddress);
+void replay_snapshot(uint32_t objectAddress);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C072D70, game::match::step_moving_object> match_step_moving_object{};
@@ -101,11 +109,13 @@ namespace vs2::game::match {
 void anim_frame_players(ContextPointer context);
 uint32_t side_state_check(ContextPointer context);
 void next_goal_setup(ContextPointer context);
+void noop_hook();
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0C219A, game::match::anim_frame_players> match_anim_frame_wrapper{};
 inline constexpr GameFunction<0x0C0C22B4, game::match::side_state_check> match_side_state_check_stride36{};
 inline constexpr GameFunction<0x0C0C3480, game::match::next_goal_setup> match_group_release_slot_update{};
+inline constexpr GameFunction<0x0C116B60, game::match::noop_hook> match_noop_hook{};
 }  // namespace vs2::game::call
 
 // event_entry_init.cpp
@@ -124,11 +134,12 @@ void event_get_xz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32
 void event_get_xyz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32_t outY);
 void launch(ContextPointer context, uint32_t ringAddress, int32_t owner, uint32_t word, uint32_t angle, float speed,
             float spinA, float spinB);
-void event_clear(ContextPointer context, uint32_t ringAddress, int32_t owner);
+void event_clear(uint32_t ringAddress, int32_t owner);
 float queue_a_head_value1(uint32_t ringAddress);
 float queue_a_head_value2(uint32_t ringAddress);
 void set_owner(uint32_t ringAddress, int32_t owner);
-void ring_frame(ContextPointer context, uint32_t ringAddress);
+void ring_frame(uint32_t ringAddress);
+void queue_a_push(uint32_t ringAddress, uint32_t sequence);
 int32_t queue_a_peek(uint32_t ringAddress, int32_t offset);
 int32_t queue_a_lead(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outZ);
 int32_t queue_a_find(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outZ);
@@ -137,14 +148,18 @@ int32_t queue_b_lead(uint32_t ringAddress, int32_t offset, uint32_t outHeight);
 int32_t track_sample_at(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outY);
 void decay_timers(uint32_t ringAddress);
 void clear_timers(uint32_t ringAddress);
+void mark_drops(ContextPointer context, uint32_t ringAddress);
 void ring_advance(uint32_t ringAddress);
 void set_current_words(uint32_t ringAddress, uint32_t word0, uint32_t word1, uint32_t word2);
 int32_t time_since_previous(uint32_t ringAddress);
-void record_sample(ContextPointer context, uint32_t ringAddress);
+void record_sample(uint32_t ringAddress);
 void pick_target(uint32_t ringAddress);
-int32_t queue_extend(ContextPointer context, uint32_t ringAddress, int32_t samples);
-void restart_samples(ContextPointer context, uint32_t ringAddress);
-void handle_events(ContextPointer context, uint32_t ringAddress);
+int32_t queue_extend(uint32_t ringAddress, int32_t samples);
+void restart_samples(uint32_t ringAddress);
+void ring_step(ContextPointer context, uint32_t ringAddress);
+void queue_reset(uint32_t ringAddress);
+void mark_track(uint32_t ringAddress);
+void handle_events(uint32_t ringAddress);
 void start_side(ContextPointer context, uint32_t ringAddress, uint32_t side);
 void reset_all_events(uint32_t ringAddress);
 void reset_events(uint32_t ringAddress);
@@ -160,6 +175,7 @@ inline constexpr GameFunction<0x0C07122A, game::match::queue_a_head_value1> matc
 inline constexpr GameFunction<0x0C07124C, game::match::queue_a_head_value2> match_queue_a_head_value2{};
 inline constexpr GameFunction<0x0C07126E, game::match::set_owner> match_ring_set_owner{};
 inline constexpr GameFunction<0x0C071308, game::match::ring_frame> match_ring_frame{};
+inline constexpr GameFunction<0x0C07196A, game::match::queue_a_push> match_queue_a_push{};
 inline constexpr GameFunction<0x0C0719CE, game::match::queue_a_peek> match_queue_a_peek{};
 inline constexpr GameFunction<0x0C071A14, game::match::queue_a_lead> match_queue_a_lead{};
 inline constexpr GameFunction<0x0C071A70, game::match::queue_a_find> match_queue_a_find{};
@@ -168,6 +184,7 @@ inline constexpr GameFunction<0x0C071C10, game::match::queue_b_lead> match_queue
 inline constexpr GameFunction<0x0C071D50, game::match::track_sample_at> match_track_sample_at{};
 inline constexpr GameFunction<0x0C071E7C, game::match::decay_timers> match_decay_timers{};
 inline constexpr GameFunction<0x0C071E9C, game::match::clear_timers> match_clear_timers{};
+inline constexpr GameFunction<0x0C071EB4, game::match::mark_drops> match_ring_mark_drops{};
 inline constexpr GameFunction<0x0C071FAC, game::match::ring_advance> match_ring_advance{};
 inline constexpr GameFunction<0x0C071FFC, game::match::set_current_words> match_event_set_words{};
 inline constexpr GameFunction<0x0C072012, game::match::time_since_previous> match_event_time_delta{};
@@ -175,6 +192,9 @@ inline constexpr GameFunction<0x0C07280C, game::match::record_sample> match_ring
 inline constexpr GameFunction<0x0C07290C, game::match::pick_target> match_ring_pick_target{};
 inline constexpr GameFunction<0x0C072A3C, game::match::queue_extend> match_queue_extend{};
 inline constexpr GameFunction<0x0C072ABC, game::match::restart_samples> match_ring_restart_samples{};
+inline constexpr GameFunction<0x0C072AF2, game::match::ring_step> match_ring_step{};
+inline constexpr GameFunction<0x0C072BDC, game::match::queue_reset> match_queue_reset{};
+inline constexpr GameFunction<0x0C072C90, game::match::mark_track> match_ring_mark_track{};
 inline constexpr GameFunction<0x0C072FAE, game::match::handle_events> match_ring_handle_events{};
 inline constexpr GameFunction<0x0C07317A, game::match::start_side> match_start_event_side{};
 inline constexpr GameFunction<0x0C073450, game::match::reset_all_events> match_ring_reset_all{};
@@ -380,11 +400,12 @@ void countdown_sound(uint32_t record);
 void send_event_message(uint32_t record);
 void reset_message_record(uint32_t record);
 void dispatch_state(ContextPointer context);
-int32_t slot_timing_ready(ContextPointer context, uint32_t index);
-void init_both_slot_records(ContextPointer context);
+int32_t slot_timing_ready(uint32_t index);
+void init_both_slot_records();
 int32_t current_slot_flag_bit8(ContextPointer context);
 int32_t current_slot_flag_bit6(ContextPointer context);
 void set_play_phase(ContextPointer context, uint32_t phase);
+uint32_t call_action_code_1();
 void goal_net_reset();
 void team_stat_clear_all();
 void clear_layer_flags();
@@ -403,6 +424,7 @@ inline constexpr GameFunction<0x0C0ABC1E, game::match::init_both_slot_records> m
 inline constexpr GameFunction<0x0C0AD5D8, game::match::current_slot_flag_bit8> match_current_slot_flag_bit8{};
 inline constexpr GameFunction<0x0C0AD5F6, game::match::current_slot_flag_bit6> match_current_slot_flag_bit6{};
 inline constexpr GameFunction<0x0C0BD8FA, game::match::set_play_phase> match_set_play_phase{};
+inline constexpr GameFunction<0x0C0BF41C, game::match::call_action_code_1> match_call_action_code_1{};
 inline constexpr GameFunction<0x0C0CB07C, game::match::goal_net_reset> goal_net_reset{};
 inline constexpr GameFunction<0x0C0E8926, game::match::team_stat_clear_all> team_stat_clear_all{};
 inline constexpr GameFunction<0x0C0E8BD0, game::match::clear_layer_flags> hud_clear_layer_flags{};
@@ -437,6 +459,8 @@ int32_t position_outside_window(ContextPointer context, uint32_t world, uint32_t
 void add_score_situation(ContextPointer context, uint32_t team);
 void add_score_part(ContextPointer context, uint32_t team);
 void reset_player_side_blocks(ContextPointer context);
+void replay_restore_positions(ContextPointer context);
+void replay_reset_players(ContextPointer context);
 int32_t map_cell_flags_at(ContextPointer context, uint32_t team, uint32_t position);
 int32_t team_find_nearest_member(ContextPointer context, uint32_t team, uint32_t offset, float x, float z);
 int32_t team_find_nearest_excl1(ContextPointer context, uint32_t team, uint32_t first, uint32_t offset, float x,
@@ -457,6 +481,8 @@ inline constexpr GameFunction<0x0C072030, game::match::position_outside_window> 
 inline constexpr GameFunction<0x0C0944D0, game::match::add_score_situation> match_add_score_situation{};
 inline constexpr GameFunction<0x0C0945D6, game::match::add_score_part> match_add_score_part{};
 inline constexpr GameFunction<0x0C0B59EA, game::match::reset_player_side_blocks> match_reset_player_side_blocks{};
+inline constexpr GameFunction<0x0C0D18A4, game::match::replay_restore_positions> replay_restore_positions{};
+inline constexpr GameFunction<0x0C0D1AC2, game::match::replay_reset_players> replay_reset_players{};
 inline constexpr GameFunction<0x0C0E17F2, game::match::map_cell_flags_at> map_cell_flags_at{};
 inline constexpr GameFunction<0x0C0E1AA0, game::match::team_find_nearest_member> team_find_nearest_member{};
 inline constexpr GameFunction<0x0C0E1B1A, game::match::team_find_nearest_excl1> team_find_nearest_excl1{};
@@ -545,11 +571,13 @@ inline constexpr GameFunction<0x0C0E9B1A, game::match::second_side_won> match_se
 
 // match_small_steps.cpp
 namespace vs2::game::match {
+void finish_state_block(ContextPointer context);
 void copy_side_byte_to_slot(ContextPointer context);
 void draw_active_object_unit(uint32_t object, ContextPointer context);
 uint32_t alloc_sprite_layer(uint32_t layer, uint32_t x, uint32_t row, uint32_t column);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0ABCF4, game::match::finish_state_block> match_finish_state_block{};
 inline constexpr GameFunction<0x0C0C84FC, game::match::copy_side_byte_to_slot> match_copy_side_byte_to_slot{};
 inline constexpr GameFunction<0x0C0CBFAE, game::match::draw_active_object_unit> match_draw_active_object_unit{};
 inline constexpr GameFunction<0x0C109730, game::match::alloc_sprite_layer> match_alloc_sprite_layer{};
@@ -560,11 +588,13 @@ namespace vs2::game::match {
 void init_slot_and_clear_flags(uint32_t block, ContextPointer context);
 int32_t level_session_step(ContextPointer context);
 uint32_t init_menu_table(uint32_t entry, uint32_t value, uint32_t flag, ContextPointer context);
+void noop_hook_2();
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C084A88, game::match::init_slot_and_clear_flags> match_init_slot_and_clear_flags{};
 inline constexpr GameFunction<0x0C0AC19C, game::match::level_session_step> match_level_session_step{};
 inline constexpr GameFunction<0x0C0FEFCA, game::match::init_menu_table> match_init_menu_table{};
+inline constexpr GameFunction<0x0C116BE0, game::match::noop_hook_2> match_noop_hook_2{};
 }  // namespace vs2::game::call
 
 // match_state_checks.cpp
@@ -600,17 +630,21 @@ inline constexpr GameFunction<0x0C10DDBA, game::match::step_menu_cursor> menu_cu
 // menu_fade.cpp
 namespace vs2::game::match {
 void menu_draw_main(ContextPointer context);
+void menu_fade_out_step(ContextPointer context);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0A6A40, game::match::menu_draw_main> menu_draw_main{};
+inline constexpr GameFunction<0x0C0A78FA, game::match::menu_fade_out_step> menu_fade_out_step{};
 }  // namespace vs2::game::call
 
 // menu_steps.cpp
 namespace vs2::game::match {
 void menu_options_step(ContextPointer context);
+void menu_cursor_step(ContextPointer context);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C11050E, game::match::menu_options_step> match_menu_options_step{};
+inline constexpr GameFunction<0x0C110668, game::match::menu_cursor_step> match_menu_cursor_step{};
 }  // namespace vs2::game::call
 
 // option_handle_clear.cpp
@@ -677,6 +711,14 @@ inline constexpr GameFunction<0x0C0F4E38, game::match::pk_shootout_record_kick> 
 inline constexpr GameFunction<0x0C0F5058, game::match::pk_shootout_settle_result> pk_shootout_settle_result{};
 }  // namespace vs2::game::call
 
+// period_reset_steps.cpp
+namespace vs2::game::match {
+void start_level_reset(ContextPointer context, uint32_t record);
+}  // namespace vs2::game::match
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C093F68, game::match::start_level_reset> match_start_level_reset{};
+}  // namespace vs2::game::call
+
 // phase_codes.cpp
 namespace vs2::game::match {
 int32_t mode_setting_a(ContextPointer context);
@@ -707,6 +749,7 @@ inline constexpr GameFunction<0x0C08D21E, game::match::update_players_frame> mat
 namespace vs2::game::match {
 void side_pair(ContextPointer context, uint32_t value, uint32_t firstOut, uint32_t secondOut);
 void init_state_block(ContextPointer context);
+void update_side_rating(ContextPointer context, uint32_t sideArgument);
 float slot_ratio_16(ContextPointer context, uint32_t slotIndex);
 float slot_ratio_17(ContextPointer context, uint32_t slotIndex);
 int32_t active_side_ready(ContextPointer context);
@@ -715,6 +758,7 @@ void randomize_timer(ContextPointer context);
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0ABBA0, game::match::side_pair> match_side_pair{};
 inline constexpr GameFunction<0x0C0ABC8A, game::match::init_state_block> match_init_state_block{};
+inline constexpr GameFunction<0x0C0AC908, game::match::update_side_rating> match_update_side_rating{};
 inline constexpr GameFunction<0x0C0AD268, game::match::slot_ratio_16> match_slot_ratio_16{};
 inline constexpr GameFunction<0x0C0AD2AE, game::match::slot_ratio_17> match_slot_ratio_17{};
 inline constexpr GameFunction<0x0C0AD388, game::match::active_side_ready> match_active_side_ready{};
@@ -737,6 +781,7 @@ void replay_record_frame(ContextPointer context);
 uint32_t replay_record_address(uint32_t kind, int32_t frame);
 void replay_copy_goal_record(int32_t to, int32_t from);
 void replay_note_touch(ContextPointer context, uint32_t touch);
+void replay_commit_note(ContextPointer context);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0CDAF6, game::match::replay_reset> replay_reset{};
@@ -745,6 +790,7 @@ inline constexpr GameFunction<0x0C0CDBAC, game::match::replay_record_frame> repl
 inline constexpr GameFunction<0x0C0D1B8C, game::match::replay_record_address> replay_record_address{};
 inline constexpr GameFunction<0x0C0D1C1A, game::match::replay_copy_goal_record> replay_copy_goal_record{};
 inline constexpr GameFunction<0x0C0D77C4, game::match::replay_note_touch> replay_note_touch{};
+inline constexpr GameFunction<0x0C0D77DE, game::match::replay_commit_note> replay_commit_note{};
 }  // namespace vs2::game::call
 
 // replay_goal_record.cpp
@@ -753,6 +799,16 @@ void replay_build_goal_record(ContextPointer context);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0CE7A8, game::match::replay_build_goal_record> replay_build_goal_record{};
+}  // namespace vs2::game::call
+
+// replay_note.cpp
+namespace vs2::game::match {
+void replay_note_init();
+void replay_note_check_ball_limit(ContextPointer context);
+}  // namespace vs2::game::match
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0D7754, game::match::replay_note_init> replay_note_init{};
+inline constexpr GameFunction<0x0C0D777E, game::match::replay_note_check_ball_limit> replay_note_check_ball_limit{};
 }  // namespace vs2::game::call
 
 // replay_plain_goal_record.cpp
@@ -768,7 +824,7 @@ namespace vs2::game::match {
 uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, uint32_t index, uint32_t window);
 uint32_t replay_playback_step(ContextPointer context);
 void prepare_goal_replays(ContextPointer context);
-int32_t replay_goals_step(ContextPointer context);
+int32_t replay_goals_step();
 int32_t play_next_goal_record(int32_t first, ContextPointer context);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
@@ -790,11 +846,13 @@ inline constexpr GameFunction<0x0C0CDC92, game::match::replay_read_records_step>
 // replay_records.cpp
 namespace vs2::game::match {
 void replay_read_kind1_record(int32_t frame, int32_t fraction);
+void replay_restore_ball(ContextPointer context, uint32_t new_track);
 void replay_read_kind3_record(ContextPointer context, int32_t frame, int32_t fraction);
 uint32_t replay_read_kind4_record(ContextPointer context, int32_t frame);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0D09F8, game::match::replay_read_kind1_record> replay_read_kind1_record{};
+inline constexpr GameFunction<0x0C0D0BE0, game::match::replay_restore_ball> replay_restore_ball{};
 inline constexpr GameFunction<0x0C0D1696, game::match::replay_read_kind3_record> replay_read_kind3_record{};
 inline constexpr GameFunction<0x0C0D19EC, game::match::replay_read_kind4_record> replay_read_kind4_record{};
 }  // namespace vs2::game::call
@@ -852,9 +910,11 @@ inline constexpr GameFunction<0x0C0C6CC4, game::match::load_result_sound> snd_lo
 // ring_anchor.cpp
 namespace vs2::game::match {
 void restart_ring_weighted(ContextPointer context, uint32_t record, uint32_t object, float weight);
+int32_t blend_and_compare_slots(ContextPointer context, uint32_t /*unused*/, uint32_t object);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C067618, game::match::restart_ring_weighted> match_restart_ring_weighted{};
+inline constexpr GameFunction<0x0C067C40, game::match::blend_and_compare_slots> match_blend_and_compare_slots{};
 }  // namespace vs2::game::call
 
 // ring_begin.cpp
@@ -923,7 +983,7 @@ inline constexpr GameFunction<0x0C0A83FE, game::match::reset_requested_slots> ma
 
 // side_controller.cpp
 namespace vs2::game::match {
-int32_t side_controller_class(int32_t side);
+void side_controller_class(int32_t side);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C085CD8, game::match::side_controller_class> side_controller_class{};
@@ -931,9 +991,11 @@ inline constexpr GameFunction<0x0C085CD8, game::match::side_controller_class> si
 
 // side_input.cpp
 namespace vs2::game::match {
+void check_kickoff_press(ContextPointer context);
 int32_t check_side_buttons(ContextPointer context);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C09A794, game::match::check_kickoff_press> match_check_kickoff_press{};
 inline constexpr GameFunction<0x0C0A8462, game::match::check_side_buttons> match_check_side_buttons{};
 }  // namespace vs2::game::call
 
@@ -964,7 +1026,7 @@ inline constexpr GameFunction<0x0C1168AC, game::match::slot_table_insert_range> 
 // state_hooks.cpp
 namespace vs2::game::match {
 void reset_record(ContextPointer context, uint32_t record);
-int32_t raise_counter(ContextPointer context, uint32_t record, int32_t value);
+void raise_counter(ContextPointer context, uint32_t record, int32_t value);
 void pick_event_delay(uint32_t record);
 void undo_match_setup(ContextPointer context);
 void begin_pressed_team_events();
@@ -1008,9 +1070,11 @@ inline constexpr GameFunction<0x0C0BD6D4, game::match::match_switch_sides> match
 // table_setup.cpp
 namespace vs2::game::match {
 void match_draw_setup(uint32_t record, ContextPointer context);
+void slot_table_release();
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C07FAB4, game::match::match_draw_setup> match_shuffle_table_37{};
+inline constexpr GameFunction<0x0C116AA2, game::match::slot_table_release> slot_table_release{};
 }  // namespace vs2::game::call
 
 // team.cpp
@@ -1032,10 +1096,12 @@ inline constexpr GameFunction<0x0C108D46, game::match::play_bracket_round> compe
 // team_dispatch.cpp
 namespace vs2::game::match {
 void request_indexed_action(int32_t index, uint32_t owner);
+void pair_for_duel(uint32_t first, uint32_t second, ContextPointer context);
 void team_dispatch_by_mode(ContextPointer context, uint32_t selection, uint32_t side);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B7B92, game::match::request_indexed_action> ball_request_indexed_action{};
+inline constexpr GameFunction<0x0C0B7F66, game::match::pair_for_duel> match_pair_for_duel{};
 inline constexpr GameFunction<0x0C104F60, game::match::team_dispatch_by_mode> team_dispatch_by_mode{};
 }  // namespace vs2::game::call
 
@@ -1134,6 +1200,14 @@ void vmu_screen_dissolve(uint32_t block, uint32_t screen, uint32_t step, uint32_
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C10C73E, game::match::vmu_screen_dissolve> vmu_screen_dissolve{};
+}  // namespace vs2::game::call
+
+// vmu_match_screen.cpp
+namespace vs2::game::match {
+void vmu_match_screen(ContextPointer context, uint32_t screen);
+}  // namespace vs2::game::match
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C10BFF0, game::match::vmu_match_screen> match_pair_metric_fill{};
 }  // namespace vs2::game::call
 
 // vmu_score_digits.cpp

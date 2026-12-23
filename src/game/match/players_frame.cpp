@@ -10,15 +10,13 @@
 #include "hud/functions.h"
 #include "libc/runtime.h"
 #include "match_record.h"
+#include "player/functions.h"
 #include "player/team/functions.h"
 #include "player/view/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kRoleExtra = 0x0C0DC934;  // 0C0DC934(player, value, scale)
-constexpr uint32_t kRoleSprite = 0x0C0DC740;  // player_draw_role_marker(player, kind, index, a, b, c, d)
 
 constexpr uint32_t kWord2855C8 = 0x0C2855C8;  // u32 cleared each frame
 constexpr uint32_t kVisibilityFlag = 0x0C2C0250;  // u32 cleared each frame and before each refresh in mode 1
@@ -38,7 +36,6 @@ constexpr uint32_t kPlayerCount = 22;
 constexpr uint32_t kPlayersPerSide = 11;
 constexpr uint32_t kPlayerStride = 4096;  // the player records follow each other
 constexpr uint32_t kPlayerActive = 0;  // player: u32, 0 for an unused record
-constexpr uint32_t kPlayerValue15 = 15;  // player: s8 handed to 0C0DC934
 constexpr uint32_t kPlayerKind = 20;  // player: s8 kind (4 counts as 3)
 constexpr uint32_t kPlayerFlags83 = 83;  // player: s8, bit 2 defers the refresh
 constexpr uint32_t kPlayerPendingA = 3772, kPlayerPendingB = 3773;  // player: s8 refresh requests
@@ -144,9 +141,9 @@ void update_players_frame(ContextPointer context) {
                     load<int16_t>(match.match_state() + 16) == kStage9) {
                     scale = kScaleLarge;
                 }
-                call_game(kRoleExtra, keeper, static_cast<int32_t>(load<int8_t>(keeper + kPlayerValue15)), scale);
+                call::model_draw_player_unit_ctx(keeper, scale);
             } else if (partner == kRolePartner7) {
-                call_game(kRoleSprite, keeper, kRole7Kind, spriteIndex, kRole7A, 0.0f, kRole7C, kRole7D);
+                call::player_draw_role_marker(keeper, kRole7Kind, spriteIndex, kRole7A, 0.0f, kRole7C, kRole7D);
                 ++spriteIndex;
             }
         } else if (load<int32_t>(roleWord) == kRolePartner8) {
@@ -162,7 +159,8 @@ void update_players_frame(ContextPointer context) {
                 const uint32_t index = static_cast<uint32_t>(load<int8_t>(entry + 1)) + sideBase;
                 const uint32_t member = load<uint32_t>(firstPlayer + 4 * index);
                 if (load<uint32_t>(member + kPlayerActive) != 0) {
-                    call_game(kRoleSprite, member, load<uint32_t>(entry + 4), spriteIndex, load<float>(entry + 8), 0.0f,
+                    call::player_draw_role_marker(member, load<uint32_t>(entry + 4), spriteIndex,
+                                                  load<float>(entry + 8), 0.0f,
                               load<float>(entry + 12), 0.0f);
                     ++spriteIndex;
                 }

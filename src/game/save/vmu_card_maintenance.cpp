@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "input/functions.h"
 #include "libc/functions.h"
@@ -14,10 +15,8 @@
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kCheckDriveReady = 0x0C022ABC;    // thunk to vmu_slot_check_ready(drive) -> < 0 on error
 constexpr uint32_t kReadBlocks = 0x0C0325B8;         // vmu_entry_read_blocks(drive, block, buffer) -> status
 constexpr uint32_t kWriteBlocks = 0x0C03268C;        // vmu_entry_write_blocks(drive, block, buffer) -> status
-constexpr uint32_t kReadTableValue = 0x0C03627C;     // vmu_call_mode_handler(drive, block) -> table value
 
 // Words of the drive header besides the ones DriveHeader names.
 constexpr uint32_t kHeaderRootLocation = 8;   // block number of the root block
@@ -125,7 +124,7 @@ int32_t vmu_find_spare_fat_run(uint32_t drive) {
         int32_t checked = 0;
         while (checked < length) {
             const uint32_t block = static_cast<uint32_t>(found - checked);
-            if ((call_game<uint32_t>(kReadTableValue, drive, block) & 0xFFFF) != kFreeBlock) {
+            if ((call::vmu_call_mode_handler(drive, block) & 0xFFFF) != kFreeBlock) {
                 high = found - checked - 1;
                 break;
             }
@@ -161,7 +160,7 @@ int32_t vmu_rewrite_directory(uint32_t drive) {
     uint32_t block = first_block();
     for (int32_t i = 0; i < blocks;) {
         store<uint32_t>(scratch, block & 0xFFFF);
-        block = call_game<uint32_t>(kReadTableValue, drive, block & 0xFFFF);
+        block = call::vmu_call_mode_handler(drive, block & 0xFFFF);
         call::vmu_write_table_value(drive, load<uint32_t>(scratch), kFreeBlock);
         if ((block & 0xFFFF) == kTakenBlock || (block & 0xFFFF) == kFreeBlock) break;
         ++i;
@@ -323,7 +322,7 @@ int32_t vmu_defragment(uint32_t drive, uint32_t buffer) {
     store<int32_t>(frame[0], offset);
     const DriveRecord record(kDriveRecords + static_cast<uint32_t>(offset));
     if (!drive_usable(drive, record)) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
+    if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
     if (DriveHeader(record.header()).leading_limit() == 0) return kErrorRefused;
     if (call::vmu_slot_next_entry_checked(drive, frame[4]) == 0) return kErrorRefused;
     if (call::vmu_call_mode_handler_mask(drive) < 0) return kErrorRefused;
@@ -344,7 +343,7 @@ int32_t vmu_defragment(uint32_t drive, uint32_t buffer) {
             const uint32_t entry = call::vmu_clear_slot_flags(drive, from);
             call_game(write_handler(), entry, kEntryFirstBlockField, to);
         }
-        call::vmu_write_table_value(drive, to, call_game<uint32_t>(kReadTableValue, drive, from));
+        call::vmu_write_table_value(drive, to, call::vmu_call_mode_handler(drive, from));
         call::vmu_write_table_value(drive, from, kFreeBlock);
         loop_back_edge(0x0C035944);
     }

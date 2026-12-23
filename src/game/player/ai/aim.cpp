@@ -1,6 +1,7 @@
 // Aim and action-selection helpers of the player AI. Several read the caller's "current object" (r14) as a
 // ContextPointer, with its fields named by offset only.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "player/ai/functions.h"
 #include "player/player.h"
@@ -9,8 +10,6 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kTeamPointer = Player::kTeamPointer;
-constexpr uint32_t kScanZoneFunction = refs::kScanZone;
-constexpr uint32_t kRandomFunction = refs::kRandomAbs;
 constexpr uint32_t kObjectTypeOffset = 0x11;
 
 }  // namespace
@@ -98,7 +97,7 @@ int32_t roll_action(uint32_t progress, uint32_t player, uint32_t out, ContextPoi
     const uint32_t team = load<uint32_t>(player + kTeamPointer);
     if (load<uint8_t>(load<uint32_t>(context.address + 4) + 14680) == 0) return 0;
     if ((load<uint32_t>(team + 180) & 0x1C) != 0) return 0;
-    const float random = call_game<float>(kRandomFunction);
+    const float random = call::rand_float_abs();
     const int32_t threshold = 20 - 5 * static_cast<int32_t>(load<uint8_t>(progress));
     const int32_t roll = static_cast<int32_t>(op_ftrc(random * kScale) & 0xFF);
     if (!(roll > threshold)) return 0;
@@ -135,7 +134,7 @@ int32_t candidate_qualifies(uint32_t player, uint32_t other, uint32_t record, Co
     }
     const uint32_t table = load<uint32_t>(load<uint32_t>(context.address + 4) + 15496);
     if (load<uint8_t>(table + kObjectTypeOffset) == 49) {
-        if (call_game<int32_t>(kScanZoneFunction, other, other, record, kFar, kNear) == 1) return 0;
+        if (call::ai_scan_players_in_zone(other, kFar, kNear) == 1) return 0;
     }
     return load<float>(team + 252) > kThreshold ? 1 : 0;
 }

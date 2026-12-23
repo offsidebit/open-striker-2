@@ -13,8 +13,6 @@ namespace vs2::game::player {
 namespace {
 
 // Replay playback: the readers below unpack the recorded frame `frame` into the tables that follow them.
-constexpr uint32_t kReadKind4Record = 0x0C0D19EC;  // replay_read_kind4_record(frame, 0)
-
 constexpr uint32_t kCaptureMode = 0x0C29E168;      // s8: 5 while a replay plays
 constexpr uint32_t kReplayOffset = 0x0C29E128;     // s32: frame being played, relative to the write position
 constexpr uint32_t kWritePosition = 0x0C29E130;    // frame number of the write position
@@ -83,7 +81,7 @@ int32_t replay_action_target(uint32_t player, ContextPointer context) {
     const int32_t backStart = std::max(cursor - kBackFrames, kBackFloor);
 
     const auto frame_at = [&](int32_t offset) { return writePosition + static_cast<uint32_t>(offset); };
-    const auto read_state = [&](int32_t offset) { call_game(kReadKind4Record, frame_at(offset), 0); };
+    const auto read_state = [&](int32_t offset) { call::replay_read_kind4_record(frame_at(offset)); };
     const auto read_players = [&](int32_t offset) { call::replay_read_player_frame(frame_at(offset), 0); };
     const auto read_ball = [&](int32_t offset) { call::replay_read_kind1_record(frame_at(offset), 0); };
     // The tables are rewritten by every read, so they are looked up afresh each time.

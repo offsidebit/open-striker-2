@@ -2,6 +2,7 @@
 // indices, the cached entry pointers, and four cleared counter blocks.
 #include "abi.h"
 #include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
 
@@ -32,12 +33,11 @@ void object_pair_init(ContextPointer object, uint32_t pair, uint32_t first, uint
 
 // Resets `pair` to entries 0 and 1 of the context object's table, then clears its word blocks at +16 (22 bytes)
 // and +760 (280 bytes).
-void object_pair_reset(ContextPointer object, uint32_t pair) {
-    constexpr uint32_t kPairInit = 0x0C07A86A;    // object_pair_init above
+void object_pair_reset(uint32_t pair) {
     constexpr uint32_t kFirstBlockBytes = 22, kSecondBlockBytes = 280;
     {
         GuestFrame frame(8);   // saved r13 and pr
-        call_game(kPairInit, object, pair, 0u, 1u);
+        call::object_pair_init(pair, 0u, 1u);
         call::mem_fill_u32(ObjectPair(pair).block_0x10(), 0u, kFirstBlockBytes);
     }
     call::mem_fill_u32.tail(ObjectPair(pair).block_0x2f8(), 0u, kSecondBlockBytes);  // a tail call in the original

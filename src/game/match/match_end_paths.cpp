@@ -31,13 +31,9 @@ constexpr uint32_t kCtxMatchState = 52, kCtxTeams = 76, kCtxPlayers = 196;
 constexpr uint32_t kStateStep = 20, kStateTimer = 32;   // match state: s16 step, s32 timer
 constexpr uint32_t kOptionsSide = 10, kOptionsSides = 36, kSideSize = 36, kSideTeam = 8, kSideControlled = 24;
 constexpr uint32_t kTeamPlayers = 4, kTeamSize = 11;
-constexpr uint32_t kPlayerActive = 0, kPlayerTeamId = 16, kPlayerSlot = 12, kPlayerFlags = 24, kPlayerHeading = 44;
+constexpr uint32_t kPlayerActive = 0, kPlayerTeamId = 16, kPlayerFlags = 24, kPlayerHeading = 44;
 constexpr uint32_t kPlayerX = 1136, kPlayerY = 1140, kPlayerZ = 1144, kPlayerTeam = 3328;
 constexpr int8_t kNoTeam = 37;
-
-constexpr uint32_t kResetState = 0x0C0E5374;        // player_reset_state(team record, slot)
-constexpr uint32_t kSetAllPlayersState = 0x0C0926FE;// match_set_all_players_state()
-constexpr uint32_t kSlotTableRelease = 0x0C116AA2;  // slot_table_release(side, block)
 
 constexpr uint32_t kTeamCodes = 0x0C17ADC0;         // 3 bytes per team: the first is the event latch value
 constexpr uint32_t kSideWordsA = 0x0C2C023C, kSideWordsB = 0x0C2C0248;   // word per side
@@ -139,8 +135,7 @@ void rank_and_refresh_frame(ContextPointer context) {
             const uint32_t member = player(context, load<uint32_t>(cursor));
             cursor += 4;
             call::player_pose_record_init(member);
-            call_game(kResetState, load<uint32_t>(member + kPlayerTeam),
-                      static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(member + kPlayerSlot))));
+            call::player_reset_state(load<uint32_t>(member + kPlayerTeam));
             if (cursor >= teamRecord + 48) break;
             loop_back_edge(0x0C0C4AB6);
         }
@@ -297,8 +292,7 @@ void release_slots_and_panels(ContextPointer context) {
             const uint32_t member =
                 player(context, load<uint32_t>(teamRecord + kTeamPlayers + 4 * static_cast<uint32_t>(slot)));
             call::player_pose_record_init(member);
-            call_game(kResetState, load<uint32_t>(member + kPlayerTeam),
-                      static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(member + kPlayerSlot))));
+            call::player_reset_state(load<uint32_t>(member + kPlayerTeam));
             if (++index >= load<int32_t>(frame[0])) break;
             loop_back_edge(0x0C0C4E6A);
         }
@@ -311,7 +305,7 @@ void release_slots_and_panels(ContextPointer context) {
     store<float>(kScaleB + 4, 0.0f);
     store<float>(kScaleB, 0.0f);
     store<uint8_t>(kLineupByte, 0);
-    call_game(kSetAllPlayersState, kScaleB);
+    call::match_set_all_players_state();
     store<uint32_t>(kEventMask, 255);
     call::match_begin_event_track(load<uint32_t>(context.address + 4), kTrackX, kTrackY, 1.0f);
     call::team_rank_players_by_level(frame[kRanks], frame[kLevels]);
@@ -582,7 +576,7 @@ void release_slot_table_and_randomize(ContextPointer context) {
         store<uint8_t>(frame[0], static_cast<uint8_t>(load<int8_t>(options(context) + kOptionsSide) ^ 1));
         call::asset_group_release_all(45u);
         call::asset_group_release_all(load<uint32_t>(kSlotsByKind + 4 * load<uint32_t>(kSlotKind)));
-        call_game(kSlotTableRelease, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(frame[0]))), kBlock);
+        call::slot_table_release();
         call::hud_reset_banners();
         call::player_init_state_from_slot_record(load<uint32_t>(context.address + kCtxMotion));
         store<uint32_t>(kReturnFlag, 1);

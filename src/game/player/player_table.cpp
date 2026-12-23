@@ -63,17 +63,17 @@ void init_player_table() {
 }
 
 // match_set_all_players_state @0C0926FE: sets state 5 on every record (last to first); then, unless the match mode is 0, sends the
-// countdown message with 180 (mode 1) or 120 as its time. Returns the message's result, or 0.
-int32_t set_all_players_state(ContextPointer context) {
+// countdown message with 180 (mode 1) or 120 as its time.
+void set_all_players_state(ContextPointer context) {
     constexpr uint8_t kState = 5;
     constexpr int32_t kLongCountdown = 180, kShortCountdown = 120;
     for (uint32_t entry = kPointerTable + kPointerTableBytes - 4; entry >= kPointerTable; entry -= 4) {
         store<uint8_t>(load<uint32_t>(entry) + kRecordState, kState);
     }
-    if (load<int16_t>(match_record(context) + kMatchMode) == 0) return 0;
+    if (load<int16_t>(match_record(context) + kMatchMode) == 0) return;
     const int32_t mode = load<int16_t>(match_record(context) + kMatchMode);
     const uint32_t target = load<uint32_t>(kCountdownTarget);
-    return call::match_raise_counter.tail(target, mode == 1 ? kLongCountdown : kShortCountdown);
+    call::match_raise_counter.tail(target, mode == 1 ? kLongCountdown : kShortCountdown);
 }
 
 // match_select_slot @0C09A972: selects a slot in the match record (indices of 16 and above become 0), remembering the

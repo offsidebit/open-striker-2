@@ -13,8 +13,6 @@
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kDrawRowEntry = 0x0C0ECC18;      // hud_draw_setting_row_entry(unused, column, row, x, y, depth)
-
 constexpr uint32_t kLeftChosen = 0x0C349F21;  // s8: non-zero while the left choice is chosen
 
 // Sprite layout entries (gfx/sprite_layout.h): +4 width, +5 height, in cells.
@@ -69,9 +67,11 @@ void draw_choice_dialog() {
         const float choiceColumn = (-(choiceWidth * kDouble) + static_cast<float>(kRowCells)) / kDouble + kLeftShift;
 
         depth = layer_depth() * kHalf;
-        call_game(kDrawRowEntry, 0u, 0u, leftChosen ? 1u : 0u, choiceColumn * kCell, promptBase + kEntryDrop, depth);
+        call::hud_draw_setting_row_entry(0u, 0u, leftChosen ? 1u : 0u, choiceColumn * kCell, promptBase + kEntryDrop,
+                                         depth);
         depth = layer_depth() * kHalf;
-        call_game(kDrawRowEntry, 0u, 1u, leftChosen ? 0u : 1u, kCell * choiceColumn + (choiceWidth + kDouble) * kCell,
+        call::hud_draw_setting_row_entry(0u, 1u, leftChosen ? 0u : 1u,
+                                         kCell * choiceColumn + (choiceWidth + kDouble) * kCell,
                   promptBase + kEntryDrop, depth);
 
         depth = layer_depth() * kDimDepth;

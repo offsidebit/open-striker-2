@@ -11,8 +11,6 @@
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kAfterDevices = 0x0C112874;
-
 constexpr uint32_t kSaveBase = 0x0C2DB4B4;
 constexpr uint32_t kSaveSettings = 0x0C2DB4A0;     // three words cleared
 constexpr uint32_t kSelectedLanguage = 0x0C349F2A; // byte: index into the pack table
@@ -131,7 +129,7 @@ void init_devices() {
     const uint32_t pack = load<uint32_t>(kPackTable + 4 * load<uint8_t>(kSelectedLanguage));
     call::asset_group_release_entry(kGroupLanguage, pack);
     static_cast<uint32_t>(call::asset_load_lang_pack());
-    call_game<uint32_t>(kAfterDevices);
+    call::save_pack_settings_record();
 }
 
 }  // namespace vs2::game::engine

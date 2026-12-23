@@ -20,7 +20,6 @@ int32_t asset_slot_update(uint32_t group) {
     constexpr uint32_t kEntryIndex = 4, kEntryOffset = 8, kEntryExtra = 12, kEntryExtraData = 16;
     constexpr uint32_t kExtraHeaderA = 4, kExtraHeaderB = 8;
     constexpr uint32_t kBindBase = 0x0C2D8268;            // word passed to the loader and to every bind
-    constexpr uint32_t kUploadPalette = 0x0C114E7A;
     constexpr uint32_t kFrameBytes = 28 + 12;             // six saved registers, the return address and locals
     GuestFrame frame(kFrameBytes);
 
@@ -54,7 +53,7 @@ int32_t asset_slot_update(uint32_t group) {
         }
         if (load<uint32_t>(entry + kEntryExtra) != 0) {
             const uint32_t extra = load<uint32_t>(entry + kEntryExtra);
-            call_game<void>(kUploadPalette, load<uint32_t>(entry + kEntryExtraData) << 4,
+            call::pal_load_entries_clamped(load<uint32_t>(entry + kEntryExtraData) << 4,
                             load<uint32_t>(extra + kExtraHeaderA), load<uint32_t>(extra + kExtraHeaderB));
         }
     }

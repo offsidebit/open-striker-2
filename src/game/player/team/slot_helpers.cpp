@@ -4,9 +4,10 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/player.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -169,7 +170,7 @@ void player_read_state_bytes(uint32_t record, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 20;  // r13, pr and 12 bytes of locals
     constexpr uint32_t kOptionByteA = 44, kOptionByteB = 80;
     const GuestFrame frame(kFrameBytes);
-    call_game<void>(0x0C0F947E, frame[0], frame[4], frame[8], context);
+    call::player_pack_state_bytes(frame[0], frame[4], frame[8]);
     store<uint8_t>(record + 2, static_cast<uint8_t>(load<int8_t>(frame[0])));
     store<uint8_t>(record + 3, static_cast<uint8_t>(load<int8_t>(frame[4])));
     store<uint8_t>(record + 4, static_cast<uint8_t>(load<int8_t>(frame[8])));

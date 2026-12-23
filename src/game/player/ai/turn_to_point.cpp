@@ -10,6 +10,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "last_float.h"
 #include "match/functions.h"
 #include "math/functions.h"
 #include "player/action_word.h"
@@ -128,7 +129,7 @@ int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer cont
     store<float>(frame[kPosition + 4], playerZ);
     // The original leaves the player's z in the first float argument register; the action pipeline's callees read
     // whatever is there when the bearing is not computed below.
-    g_cpu.fr.f[4] = playerZ;
+    set_last_float(playerZ);
     call::vec_rotate2_angle(frame[kTurned], frame[kAnchor], facing);
     call::vec_add2(frame[kAnchorPoint], frame[kPosition], frame[kTurned]);
     store<float>(frame[kOffset], load<float>(frame[kPoint]) - load<float>(frame[kAnchorPoint]));

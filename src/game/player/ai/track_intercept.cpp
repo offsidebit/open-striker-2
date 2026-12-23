@@ -16,8 +16,6 @@ namespace vs2::game::player {
 using gfx::vector_unit::planar_length_squared;
 namespace {
 
-constexpr uint32_t kCopyContextPoint = 0x0C068958;       // ai_copy_context_point(out, record, player, 0)
-
 // The player: +3328 holds the motion record, +1136/+1144 the player's x/z, +13/+14 flags used to find the
 // animation key record in the context's table (+84, one word per key).
 constexpr uint32_t kPlayerMotion = 3328;
@@ -138,7 +136,7 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
         useLead = load<int8_t>(key + kKeyFlag) == 0;
     }
     if (useLead) {
-        call_game<void>(kCopyContextPoint, frame[kLocalContextPoint], action, player, 0u);
+        call::ai_copy_context_point(frame[kLocalContextPoint], action, player);
         playerX = load<float>(frame[kLocalContextPoint]);
         playerZ = load<float>(frame[kLocalContextPoint + 4]);
         lead += call::ai_steps_until_entry(action, player);

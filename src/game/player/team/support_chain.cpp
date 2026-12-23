@@ -5,15 +5,10 @@
 #include "math/functions.h"
 #include "player/fields.h"
 #include "player/motion/functions.h"
+#include "player/zones/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
-namespace {
-
-// Game routines called through the game's calling convention.
-constexpr uint32_t kTargetIsFree = 0x0C104AEE;    // player_distance_to_target(unused, player) -> 1 when free
-
-}  // namespace
 
 // Builds the support chain of the pair record `pair` (player numbers at +0 and +4) of team `teamIndex`, unless that
 // team is the controlled one or the chain is switched off.
@@ -111,7 +106,7 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
     }
     int32_t head = kNone;
     for (const uint8_t number : order) {
-        if (call_game<int32_t>(kTargetIsFree, pair, ctx.player(number)) == 1) {
+        if (call::player_distance_to_target(pair, ctx.player(number)) == 1) {
             head = number;
             break;
         }
@@ -188,7 +183,7 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
         }
         store<uint32_t>(pair + kPairLinks + link, static_cast<uint32_t>(next));
         store<uint32_t>(pair + kPairLinkFrom + link, static_cast<uint32_t>(head));
-        if (call_game<int32_t>(kTargetIsFree, pair, ctx.player(next)) != 1) return;
+        if (call::player_distance_to_target(pair, ctx.player(next)) != 1) return;
         head = next;
         link += 4;
     } while (cursor < rowEnd);

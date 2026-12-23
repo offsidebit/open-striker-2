@@ -16,7 +16,6 @@
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kStepMatchStart = 0x0C087A14;  // unnamed step entered by a jump: reads the shown slot pairs,
 // assigns the match sides and draws the bracket
 
 // The record.
@@ -80,8 +79,7 @@ bool button_4_confirmed(uint32_t side) {
 //     session's number of teams), counts the frame and, after 160 frames, moves to the next match (the next round
 //     after the round's last; round 3 is skipped when both its cells are marked); button 4 jumps to the played
 //     position.
-// The cells come from the pair tables of rounds 0..2 and of the final (round 4); a negative round reads the two
-// addresses bracket_screen_draw left in its scratch registers, as the original does, and round 3 draws nothing.
+// The cells come from the pair tables of rounds 0..2 and of the final (round 4); round 3 draws nothing.
 void step_bracket_screen(uint32_t record, ContextPointer context) {
     const GuestFrame frame(kStepFrameBytes);
     int32_t side = s8(load<uint32_t>(context.address + kControlRecord) + kControlSide);
@@ -89,8 +87,6 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
     const uint32_t pad = static_cast<uint32_t>(side);
     call::side_controller_class(pad);
     call::bracket_screen_draw(record);
-    // What bracket_screen_draw leaves in r4 and r5: the original's entry and slot when the round has no table.
-    uint32_t entry = g_cpu.r[4], slot = g_cpu.r[5];
 
     const bool atPlayedPosition =
         s8(record + kShownRound) == s8(record + kPlayedRound) && s8(record + kPlayedMatch) == s8(record + kShownMatch);
@@ -110,7 +106,9 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
         return;
     }
 
-    // The shown match's entry and the slot of the next round its winner moves to.
+    // The shown match's entry and the slot of the next round its winner moves to; not used for round 3, and no round
+    // is negative.
+    uint32_t entry = record, slot = record;
     const int32_t round = s8(record + kShownRound);
     if (round >= 0 && round < 3) {
         const int32_t match = s8(record + kShownMatch);
@@ -192,9 +190,7 @@ int32_t run_bracket_screen(uint32_t record) {
             return load<int16_t>(record + kFrame) > kScreenEnd ? 1 : 0;
         }
     }
-    // The step at 0C087A14 passes r7 on to read_slot_pairs without setting it: on this path it is what
-    // hud_place_panel_cells left there, so nothing between that call and this jump may write the integer registers.
-    return tail_call_game<int32_t>(kStepMatchStart, record);
+    return call::bracket_screen_select_panel.tail(record);
 }
 
 }  // namespace vs2::game::competition

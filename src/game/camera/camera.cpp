@@ -107,20 +107,16 @@ float focal_length() {
 // and 0C18A8E0, from the vectors at 0C1BED08+16 and 0C1BED08) and scales the
 // vector at 0C1BED08 to the length 436.5, then transposes the matrix back.
 void basis_update() {
-    constexpr uint32_t kTransformDirection = 0x0C028790, kScaleToLength = 0x0C02A100;
     constexpr uint32_t kBasis = 0x0C1BED08;
     constexpr uint32_t kOutputA = 0x0C18A8D0, kOutputB = 0x0C18A8E0;
     constexpr uint32_t kSecondVector = 16;
     constexpr float kBasisLength = 436.5f;
-    // The original keeps the basis address in its context register for the
-    // three middle calls (not for the transposes).
-    const ContextPointer basis{kBasis};
     {
         GuestFrame frame(8);    // saved r14 and pr
         call::gfx_mtx_transpose();
-        call_game(kTransformDirection, basis, kOutputA, kBasis + kSecondVector);
-        call_game(kTransformDirection, basis, kOutputB, kBasis);
-        call_game(kScaleToLength, basis, kBasis, kBasis, kBasisLength);
+        call::gfx_mtx_transform_dir(kOutputA, kBasis + kSecondVector);
+        call::gfx_mtx_transform_dir(kOutputB, kBasis);
+        call::vec_scale_to_len(kBasis, kBasis, kBasisLength);
     }
     call::gfx_mtx_transpose.tail();
 }

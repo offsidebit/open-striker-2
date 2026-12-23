@@ -5,13 +5,13 @@
 #include "guest.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kEventOffsetTable = 0x0C16E060;  // 8 bytes per action code: two floats
-constexpr uint32_t kOffsetFunction = 0x0C0F2A02;    // player_action_event_offset(record, code, &x, &y)
 constexpr uint32_t kTeamStoredX = 464, kTeamStoredY = 468, kTeamStoredX2 = 456, kTeamStoredY2 = 460;  // floats
 constexpr uint32_t kTeamLatch = 185;                // byte in a team record
 
@@ -73,12 +73,12 @@ void player_action_event_offset(uint32_t record, int32_t code, uint32_t outX, ui
 
 // Computes the event offset of an action for the record and stores it in the player's team record (+464/+468 and
 // +456/+460), together with a latch byte (+185: 1 for actions 1 and 3, 0 for 0, 2 and 4..6).
-void player_action_record_event(uint32_t record, uint32_t player, int32_t code, ContextPointer context) {
+void player_action_record_event(uint32_t record, uint32_t player, int32_t code) {
     constexpr uint32_t kFrameBytes = 20;  // r13, pr and 12 bytes of locals
     const GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[8], static_cast<uint32_t>(code));
     const uint32_t team = load<uint32_t>(player + Player::kTeamPointer);
-    call_game<void>(kOffsetFunction, record, static_cast<uint32_t>(code), frame[0], frame[4], context);
+    call::player_action_event_offset(record, static_cast<uint32_t>(code), frame[0], frame[4]);
     const int32_t stored = static_cast<int32_t>(load<uint32_t>(frame[8]));
     if (stored == 1 || stored == 3) {
         store<uint8_t>(team + kTeamLatch, 1);

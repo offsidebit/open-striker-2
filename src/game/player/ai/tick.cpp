@@ -20,7 +20,6 @@ namespace vs2::game::player {
 namespace {
 
 using layout::kCanMove;
-using layout::kMoveTo;
 using layout::kSetTargetPos;
 using layout::PlayerRecord;
 using layout::TeamRecord;
@@ -177,7 +176,7 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
             static_cast<int32_t>(load<uint32_t>(state + kStatePhase)) != kPhaseExcluded &&
             team.slot_0x308() != static_cast<uint32_t>(self.team_slot()) && load<uint32_t>(state + kStateHold) == 0 &&
             static_cast<int8_t>(static_cast<uint32_t>(call::ai_polar_candidate_scan(player, frame[kLocalX], frame[kLocalZ]))) != 0) {
-            call_game<void>(kMoveTo, ai, kModeMove, load<uint32_t>(ai + kAiValue), kTrackFlagArg,
+            call::player_move_to(ai, kModeMove, load<uint32_t>(ai + kAiValue), kTrackFlagArg,
                             load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
             store<uint8_t>(request, kRequestHandled);
         }
@@ -257,7 +256,7 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
     }
     // Kind 8 moves in mode 4 unless the request is 2; every other kind moves in mode 0.
     const uint32_t mode = kindValue == kKindRequest2 && load<uint8_t>(request) != 2 ? kModeMove : kModeSet;
-    call_game<void>(kMoveTo, ai, mode, load<uint32_t>(ai + kAiValue), kMoveFlagArg, load<float>(frame[kLocalX]),
+    call::player_move_to(ai, mode, load<uint32_t>(ai + kAiValue), kMoveFlagArg, load<float>(frame[kLocalX]),
                     load<float>(frame[kLocalZ]));
 }
 
@@ -265,11 +264,8 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
 // record +0x18, byte +10) is up the record's point +0x1D0/+0x1D4 is set directly in mode 1. A record flagged at +0xB9,
 // or a match state 1 in phase 6, moves to the point +0x1C8/+0x1CC; otherwise player_step_motion proposes the point,
 // and the team's slot +0x334 player moves there in mode 4, everyone else in mode 1. The "value" of each move is
-// player_ease_heading_to_point(player, 0); the move routine 0C0C873C takes a fifth, stacked argument, always 0. Returns the result of
-// the last call, which the original leaves in place.
-int32_t ai_request8_move_to_point(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kMoveToStacked =
-        0x0C0C873C;  // player_move_to_refined(ai, mode, value, flag, x, z; stacked word)
+// player_ease_heading_to_point(player, 0); the move routine 0C0C873C takes a fifth, stacked argument, always 0.
+void ai_request8_move_to_point(uint32_t player, ContextPointer context) {
     constexpr uint32_t kCtxFlagRecord = 0x18;      // match context word: record whose byte +10 is a flag
     constexpr uint32_t kFlagByte = 10;
     constexpr uint32_t kAiDirectX = 0x1D0, kAiDirectZ = 0x1D4;
@@ -294,8 +290,9 @@ int32_t ai_request8_move_to_point(uint32_t player, ContextPointer context) {
         store<float>(frame[kLocalZ], load<float>(ai + kAiDirectZ));
         store<float>(frame[kLocalX], load<float>(ai + kAiDirectX));
         const uint32_t value = call::player_ease_heading_to_point(player, 0u);
-        return call_game<int32_t>(kSetTargetPos, ai, kModeSet, value, load<float>(frame[kLocalX]),
+        call::player_set_target_pos(ai, kModeSet, value, load<float>(frame[kLocalX]),
                                   load<float>(frame[kLocalZ]));
+        return;
     }
 
     uint32_t mode = kModeMove;
@@ -319,7 +316,7 @@ int32_t ai_request8_move_to_point(uint32_t player, ContextPointer context) {
     }
     const GuestFrame stacked(kStackedArguments / 2);
     store<uint32_t>(stacked[0], 0);
-    return call_game<int32_t>(kMoveToStacked, ai, mode, value, 0u, load<float>(frame[kLocalX]),
+    call::player_move_to_refined(ai, mode, value, 0u, load<float>(frame[kLocalX]),
                               load<float>(frame[kLocalZ]));
 }
 

@@ -12,6 +12,7 @@
 // its callees and the task switch save them, so they are set here the same way. It has no frame of its own: every
 // routine is called at the task's entry stack pointer, below the words pushed for its stack arguments.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "save/functions.h"
 
@@ -22,7 +23,6 @@ constexpr uint32_t kRequests = 0x0C1B2550, kRequestShift = 7;  // one 128-byte r
 constexpr uint32_t kResults = 0x0C1B2530;                      // one result word per port
 constexpr int32_t kNoDrive = -255;  // result of a routine that found no usable drive
 
-constexpr uint32_t kTaskYield = 0x0C03F322;   // task_yield_thunk(): sleep one frame
 constexpr uint32_t kLoopHead = 0x0C032942;
 
 // The card routines the operation codes name (the original's jump table at 0C032968).
@@ -163,7 +163,7 @@ bool run_operation(const PortRequest& request, uint32_t operation, uint32_t& res
         const uint32_t operation = request.operation();
         uint32_t result = 0;
         if (!run_operation(request, operation, result)) {
-            call_game(kTaskYield);
+            call::task_yield_thunk();
         } else {
             cpu.r[12] = result;
             if (static_cast<int32_t>(result) == kNoDrive) call::vmu_slot_entry_flag_check(request.drive());

@@ -43,10 +43,9 @@ void tex_pool_init(uint32_t base, int32_t slots, int32_t entries) {
 // fixed template slot 0C1ABFE4, then computes that slot's texture registers (tex_slot_compute_regs).
 void tex_load_builtin() {
     constexpr uint32_t kBuiltin = 0x0C129CC8, kTemplateSlot = 0x0C1ABFE4;
-    constexpr uint32_t kAllocByFormat = 0x0C04D28C;     // tex_alloc_by_format(slot, width, height, format)
     {
         GuestFrame frame(8);   // saved register and pr
-        call_game(kAllocByFormat, kTemplateSlot, static_cast<int32_t>(load<int16_t>(kBuiltin)),
+        call::tex_alloc_by_format(kTemplateSlot, static_cast<int32_t>(load<int16_t>(kBuiltin)),
                   static_cast<int32_t>(load<int16_t>(kBuiltin + 2)), load<uint32_t>(kBuiltin + 4));
         call::kmLoadTexture(kTemplateSlot, load<uint32_t>(kBuiltin + 8), 0u, 0u);
     }

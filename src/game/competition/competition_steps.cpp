@@ -101,8 +101,7 @@ void release_match_assets() {
 //   teams are looked up by their id (second byte) among the 16 two-byte cells at +12; the last cell that matches
 //   wins and nothing is stored unless both teams are found; table at +80, swap byte +5.
 // Other modes store nothing.
-void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, uint32_t /*unused*/,
-                                    uint32_t roundFallback, ContextPointer context) {
+void store_competition_player_bytes(ContextPointer context) {
     constexpr int16_t kSessionMode = 3, kGroupMode = 1, kKnockoutMode = 2, kKnockoutMode12 = 12;
     constexpr uint32_t kSessionPairs = 4580, kSessionPairIndex = 10, kSessionTable = 6278, kSessionSwap = 12;
     constexpr uint32_t kGroupPairings = 0x0C192D14;  // s8 place pairs, two matches per matchday
@@ -132,10 +131,8 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
         copy_player_bytes(context, kGroupRecordPointer, kGroupSwap, kGroupTable, load<int8_t>(pairing) + groupBase,
                           load<int8_t>(pairing + 1) + groupBase);
     } else if (mode == kKnockoutMode || mode == kKnockoutMode12) {
-        // competition_read_slot_pairs reads its fourth argument only for a round byte outside 0..4; the original passes on the r7
-        // it was entered with.
-        call::competition_read_slot_pairs(load<uint32_t>(kKnockoutRecordPointer), frame[kFirstPair], frame[kSecondPair],
-                  roundFallback);
+        call::competition_read_slot_pairs(load<uint32_t>(kKnockoutRecordPointer), frame[kFirstPair],
+                                          frame[kSecondPair]);
         const uint32_t cells = load<uint32_t>(kKnockoutRecordPointer) + kKnockoutCells;
         int32_t firstTeam = kNotFound, secondTeam = kNotFound;
         for (int32_t cell = 0; cell < kKnockoutCellCount; ++cell) {
@@ -154,7 +151,6 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
 // continue in match_set_up_sides (a tail jump) with the addresses `record` + 6064, + 6066 and + 12 and the match record's
 // current slot (s8 +10, read before the re-initialisation).
 void start_competition_match(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kContinue = 0x0C0855FA;  // match_set_up_sides(a, b, cells, slot)
     constexpr uint32_t kRecordCurrentSlot = 0x0A;  // match record: s8
     constexpr uint32_t kRecordByte11 = 0x0B;  // match record: u8
     constexpr uint32_t kFirstWord = 6064, kSecondWord = 6066, kCells = 12;
@@ -168,7 +164,7 @@ void start_competition_match(uint32_t record, ContextPointer context) {
         store<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordByte11, 0);
         call::player_clear_listed_flags();
     }
-    tail_call_game(kContinue, record + kFirstWord, record + kSecondWord, record + kCells, slot);
+    call::match_set_up_sides.tail(record + kFirstWord, record + kSecondWord, record + kCells, slot);
 }
 
 // competition_store_bracket_entry: enters a result into the bracket of `record`: the low byte of its word +4 goes to

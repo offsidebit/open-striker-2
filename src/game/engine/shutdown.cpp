@@ -14,8 +14,6 @@
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kCurrentFile = 0x0C021E78;           // gd_dev_call_30(): the open file handle, 0 if none
-constexpr uint32_t kCloseDevice = 0x0C021DA6;           // gd_dev_call_14_and_clear_current()
 constexpr uint32_t kSetCacheMode = 0x0C02250C;          // sys_set_cache_mode(mode)
 constexpr uint32_t kUncachedMirror = 0xA0000000;        // P2
 
@@ -26,12 +24,12 @@ void shutdown_hardware() {
     constexpr uint32_t kFinalLevel = 14;
     {
         GuestFrame frame(8);   // saved r13 and pr
-        const uint32_t file = call_game<uint32_t>(kCurrentFile);
+        const uint32_t file = call::gd_dev_call_30();
         if (file != 0) {
             call::gdfs_start_request_with_timer_and_wait(file);
             call::gdFsClose(file);
         }
-        call_game(kCloseDevice);
+        call::gd_dev_call_14_and_clear_current();
         call::engine_gd_sys_call_thunk();
         call::option_clear_handle();
         call::rtc_clear_cached_seconds_and_tail_call();

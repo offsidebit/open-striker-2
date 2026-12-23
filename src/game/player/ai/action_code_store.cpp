@@ -32,8 +32,6 @@ int32_t pick_action_code_store_index(uint32_t /*unused*/, uint32_t player, uint3
     const uint32_t typeTable = load<uint32_t>(context.address + kContextTypeTable);
     const uint32_t entry = load<uint32_t>(typeTable + 4 * static_cast<uint32_t>(load<int16_t>(player + kPlayerId)));
     const uint32_t type = load<uint8_t>(entry + kTypeByte);
-    // The original calls the pickers with the type byte still in r0.
-    g_cpu.r[0] = type;
     const int32_t code =
         call_game<int32_t>(type == kAngleType ? kPickByAngle : kPickCode, player, load<uint32_t>(frame[0]));
     const uint32_t play = load<uint32_t>(context.address + kContextPlayBlock);

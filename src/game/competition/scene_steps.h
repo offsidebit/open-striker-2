@@ -11,6 +11,7 @@
 #include "match/controller_fields.h"
 #include "player/functions.h"
 #include "player/team/functions.h"
+#include "stadium/functions.h"
 
 namespace vs2::game::competition::scene_steps {
 
@@ -55,8 +56,7 @@ inline uint32_t team_select_asset_group(int32_t mode) { return mode == 1 ? 28u :
 
 // stadium_show_board(state record, board, choice): choice 0 picks one of the board's lines at random.
 inline void show_stadium_board(ContextPointer context, int32_t board, int32_t choice) {
-    constexpr uint32_t kShowBoard = 0x0C0FD0C8;
-    call_game(kShowBoard, state_record(context), static_cast<uint32_t>(board), static_cast<uint32_t>(choice));
+    call::stadium_show_board(state_record(context), static_cast<uint32_t>(board), static_cast<uint32_t>(choice));
 }
 
 // rand_float_abs() scaled to 0..100, as the originals multiply it.
@@ -65,10 +65,6 @@ inline float random_percent() {
 }
 
 // The callees the handlers share.
-constexpr uint32_t kClearLayerFlags = 0x0C122CC0;        // sprite_layer_clear_flags_all()
-constexpr uint32_t kClearLayerFlagsThunk = 0x0C0E9070;   // the same through its jump stub
-constexpr uint32_t kReleaseGroup = 0x0C0EC45C;           // asset_group_release_all(group)
-constexpr uint32_t kPlayTrack = 0x0C115FE4;              // snd_play_track(track)
 constexpr uint32_t kSelectSlot = 0x0C09A972;             // match_select_slot(slot)
 
 // Most match setups end the same way: the player state bytes, slot 2 and a 45-frame wait.

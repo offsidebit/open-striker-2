@@ -5,6 +5,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/functions.h"
+#include "save/functions.h"
 
 namespace vs2::game::engine {
 namespace {
@@ -20,11 +21,9 @@ uint32_t gd_call_5(uint32_t a, uint32_t b) {
     return call_game<uint32_t>(load<uint32_t>(kGdromVector), a, b, 0u, kSelector);
 }
 
-// engine_jump_via_8c0000e0: jumps to the routine in the BIOS vector word at 8C0000E0 with r4 = 1 (r5..r7 are the
-// caller's).
-uint32_t bios_vector_e0_call(uint32_t, uint32_t b, uint32_t c, uint32_t d) {
-    return call_game<uint32_t>(load<uint32_t>(kVectorE0), 1u, b, c, d);
-}
+// engine_jump_via_8c0000e0: jumps to the routine in the BIOS vector word at 8C0000E0 with its function number, 1
+// (back to the BIOS menu).
+uint32_t bios_vector_e0_call() { return call_game<uint32_t>(load<uint32_t>(kVectorE0), 1u); }
 
 // engine_clear_block_helper: math_divide_wide_core(1, 0, a, b, c) - the fifth argument pushed - from a frame that
 // keeps a, b and c as locals.
@@ -37,12 +36,10 @@ uint32_t call_wide_core_mode_1(uint32_t a, uint32_t b, uint32_t c) {
     return static_cast<uint32_t>(call::math_divide_wide_core(1u, 0u, a, b));
 }
 
-// engine_gd_sys_call_thunk_22eb2: calls vmu_begin_operation_7_with_name with the caller's arguments and returns its
-// result.
-uint32_t vmu_begin_operation_7_thunk(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
-    constexpr uint32_t kBeginOperation7 = 0x0C022EB2;   // vmu_begin_operation_7_with_name
+// engine_gd_sys_call_thunk_22eb2: calls vmu_begin_operation_7_with_name and returns its result.
+int32_t vmu_begin_operation_7_thunk(uint32_t slot, uint32_t name) {
     GuestFrame frame(4);   // saved pr
-    return call_game<uint32_t>(kBeginOperation7, a, b, c, d);
+    return call::vmu_begin_operation_7_with_name(slot, name);
 }
 
 // engine_empty_return.

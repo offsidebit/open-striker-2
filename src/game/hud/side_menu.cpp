@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -22,10 +23,6 @@
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kDrawCellIcon = 0x0C08C1FC;  // hud_draw_cell_icon(column, row, kind, animated) [pushed word]
-constexpr uint32_t kDrawIconStrip = 0x0C08C294;  // hud_draw_icon_strip(column, row, kind)
-constexpr uint32_t kDrawNumber = 0x0C08C302;  // hud_draw_cell_number(column, row, value): a number capped at 99
 
 constexpr float kCellSize = 8.0f;
 constexpr float kOne = 1.0f;
@@ -115,9 +112,9 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
             const uint32_t kind = static_cast<uint32_t>(secondKinds[2 * item + icon]);
             {
                 const PushedWords pushed{1};
-                call_game(kDrawCellIcon, context, iconColumn, iconRow, kind, selected ? 1u : 0u);
+                call::hud_draw_cell_icon(iconColumn, iconRow, kind, selected ? 1u : 0u);
             }
-            call_game(kDrawIconStrip, stripColumn, iconRow, kind, 1u);
+            call::hud_draw_icon_strip(stripColumn, iconRow, kind);
         }
 
         const float markY = static_cast<float>(static_cast<int32_t>(itemRow + 2)) * kCellSize;
@@ -132,7 +129,7 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
             call::hud_draw_sprite_alpha(kMarkNumbers, markX, markY, kOne, kOne, kIconDepth, kOne);
             uint32_t numberColumn = barColumn + 19;
             for (const uint32_t number : numbers) {
-                call_game(kDrawNumber, numberColumn, iconRow, number, 1u);
+                call::hud_draw_cell_number(numberColumn, iconRow, number);
                 numberColumn += 10;
             }
         }
@@ -176,8 +173,6 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
 // request, which a later frame resolves (back to the cursor's page, or to phase 1). The fade (sprite 17856 over
 // the screen, opacity frames / 18) runs for 30 frames.
 int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
-    constexpr uint32_t kOpeningTick = 0x0C08A298;  // screen_opening_phase_tick(record)
-    constexpr uint32_t kLowerRows = 0x0C089B88;  // group_table_draw(record, cells, row shift, column shift)
     constexpr uint32_t kSessionRecord = 0x0C2DA628;  // u32: a record whose byte +2 is a mode
     constexpr uint32_t kPageTitles = 0x0C12E5F4;  // s16 sprite ids per page
     constexpr uint32_t kCursorPage = 0, kCursorRow = 1, kShownPage = 3, kLeaveFlag = 5, kPageSlide = 6;
@@ -210,7 +205,7 @@ int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
     call::hud_place_panel_cells(4u);
     const int8_t phase = byte(kPhase);
     if (phase == kPhaseOpening) {
-        call_game(kOpeningTick, record);
+        call::screen_opening_phase_tick(record);
         return 0;
     }
     if (phase != kPhaseUpper && phase != kPhaseLower) return 0;
@@ -271,20 +266,20 @@ int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
         constexpr float kLowerLeft = 120.0f;
         call::gfx_set_draw_rect(kLowerLeft, 96.0f, 168.0f, 152.0f);
         if (byte(kPageSlide) == 0) {
-            call_game(kLowerRows, record, sx(cells), 0u, sx(4 * (kPanelSteps - byte(kPanelSlide))));
+            call::group_table_draw(record, sx(cells), 0u, sx(4 * (kPanelSteps - byte(kPanelSlide))));
             call::hud_draw_sprite_alpha(title(kPageTitles, page), kLowerLeft, lower_y(96.0f), kOne, kOne, kPanelDepth,
                       kOne);
         } else {
-            call_game(kLowerRows, record, sx(cells), sx(4 * byte(kPageSlide)), 0u);
+            call::group_table_draw(record, sx(cells), sx(4 * byte(kPageSlide)), 0u);
             call::gfx_draw_asset_clipped(title(kPageTitles, page), page_offset(byte(kPageSlide)) + kLowerLeft, 96.0f,
                       kPanelDepth, kOne);
             if (byte(kPageSlide) < 0) {
-                call_game(kLowerRows, record, sx(nextCells), sx(4 * (byte(kPageSlide) + kSlideStart)), 0u);
+                call::group_table_draw(record, sx(nextCells), sx(4 * (byte(kPageSlide) + kSlideStart)), 0u);
                 call::gfx_draw_asset_clipped(title(kPageTitles + 2, page),
                           page_offset(byte(kPageSlide) + kSlideStart) + kLowerLeft, 96.0f, kPanelDepth, kOne);
                 set_byte(kPageSlide, byte(kPageSlide) + 1);
             } else {
-                call_game(kLowerRows, record, sx(previousCells), sx(4 * (byte(kPageSlide) - kSlideStart)), 0u);
+                call::group_table_draw(record, sx(previousCells), sx(4 * (byte(kPageSlide) - kSlideStart)), 0u);
                 call::gfx_draw_asset_clipped(title(kPageTitles, page - 1),
                           page_offset(byte(kPageSlide) - kSlideStart) + kLowerLeft, 96.0f, kPanelDepth, kOne);
                 set_byte(kPageSlide, byte(kPageSlide) - 1);

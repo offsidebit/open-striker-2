@@ -37,7 +37,6 @@ constexpr uint32_t kMathAtan2Fixed = 0x0C05ABE0;
 constexpr uint32_t kGfxFlushAndFinish = 0x0C1259A0;
 constexpr uint32_t kRefreshPortSummaries = 0x0C1232F2;
 // The frame.
-constexpr uint32_t kTaWriteHeaderWord = 0x0C026150;
 constexpr uint32_t kDrawSpriteLayers = 0x0C122C7E;
 constexpr uint32_t kGfxFlushAndResetTimer = 0x0C122468;
 constexpr uint32_t kSoundLogDump = 0x0C1243F4;
@@ -116,7 +115,7 @@ void run_frame(Sh4Ctx& cpu) {
               static_cast<int32_t>(load<int16_t>(screen + 10)), static_cast<int32_t>(load<int16_t>(screen + 16)));
     call::gfx_reset_model_matrix_thunk();
     call::mem_pool_reset();
-    call_game(kTaWriteHeaderWord, kAllLists, 0u);
+    call::ta_write_header_word(kAllLists, 0u);
     {
         GuestFrame stackArgument(4);   // the fifth argument
         store<uint32_t>(stackArgument[0], kAllLists);

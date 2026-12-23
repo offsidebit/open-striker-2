@@ -16,8 +16,6 @@ constexpr uint32_t kSlotStatusBytes = 0x0C349F0E;// byte per slot: status copied
 constexpr uint32_t kSlotFlags = 0x0C349E30;      // byte: bit per slot that passed the file check
 constexpr uint32_t kSlotCount = 8;
 
-constexpr uint32_t kSlotReady = 0x0C022A12;      // (index) -> nonzero when the slot's device answers
-
 constexpr uint32_t kRecordPresent = 0;           // halfword: nonzero when a card is present
 constexpr uint32_t kRecordStatus = 58;           // byte, and halfword for the free-block count
 constexpr uint32_t kStatusBlocksShort = 0xFFFFFF05;  // -251: reported by the guarded call
@@ -30,7 +28,7 @@ constexpr uint8_t kResultPartial = 2;
 constexpr uint8_t kResultNotReady = 5;
 
 uint32_t slot_record(uint32_t index) { return call::vmu_get_slot_record(index); }
-uint32_t slot_ready(uint32_t index) { return call_game<uint32_t>(kSlotReady, index); }
+uint32_t slot_ready(uint32_t index) { return static_cast<uint32_t>(call::vmu_slot_responds_thunk(index)); }
 
 uint32_t current_index() { return load<uint8_t>(kScanIndex); }
 

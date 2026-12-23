@@ -20,7 +20,6 @@ namespace vs2::game::match {
 namespace {
 
 // Game functions called.
-constexpr uint32_t kReadKind4Frame = 0x0C0D19EC;      // replay_read_kind4_record(frame)
 // Loop heads, where the original's back-edges keep their safe points.
 constexpr uint32_t kTurnLoop = 0x0C0CDCC8;            // capture ring: one turn
 constexpr uint32_t kBlockLoop = 0x0C0CDD1C;           // capture ring: one block moved down
@@ -266,7 +265,7 @@ void replay_read_records_step(ContextPointer context) {
         call::replay_read_kind1_record(cursor, 0u);
         call::replay_read_player_frame(cursor, 0u);
         call::replay_read_kind3_record(cursor, 0u);
-        call_game(kReadKind4Frame, cursor, 0u);
+        call::replay_read_kind4_record(cursor);
         if (std::fabs(load<float>(kFrameBallX)) > kGoalLineX) {   // the ball is in a goal: the window ends
             mask_byte(kGoalRecord + kSideByte, 0xF3, load<float>(kFrameBallX) > 0.0f ? 0x00 : 0x04);
             break;

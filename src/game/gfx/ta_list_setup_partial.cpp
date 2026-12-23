@@ -25,11 +25,8 @@ constexpr uint32_t kRenderStartPending = 0x0C23A9D0, kListEndPending = 0x0C23A86
 constexpr int32_t kSlotFilling = 2;
 constexpr uint32_t kBufferBytes = 0x0C23AAB4;
 constexpr uint32_t kFrameBuffers = 0x0C20F3FC;
-constexpr uint32_t kListSizes = 0x0C23A6C8;          // four words, in 128-byte units after >> 7
 constexpr uint32_t kVideoMemoryEnd = 0x00200000;
 constexpr uint32_t kGeometryFormat = 255;
-
-constexpr uint32_t kSetListOptions = 0x0C059686;     // ta_set_list_options(four sizes, [packed, 0])
 
 uint32_t block(uint32_t field) { return load<uint32_t>(kDisplayBlock + field); }
 void set_block(uint32_t field, uint32_t value) { store<uint32_t>(kDisplayBlock + field, value); }
@@ -90,8 +87,7 @@ uint32_t gfx_ta_list_setup_partial(uint32_t config, uint32_t bufferBytes) {
     store<uint32_t>(kBufferBytes, block(kBlockBufferBytes));
     {
         PushedWords options({0u, packed & ~block(kBlockListFlags)});
-        call_game(kSetListOptions, load<uint32_t>(kListSizes) >> 7, load<uint32_t>(kListSizes + 4) >> 7,
-                  load<uint32_t>(kListSizes + 8) >> 7, load<uint32_t>(kListSizes + 12) >> 7);
+        call::ta_set_list_options();
     }
     store<uint32_t>(kListEndPending, 1u);
     return 0;

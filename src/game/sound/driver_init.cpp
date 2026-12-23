@@ -20,8 +20,6 @@ constexpr uint32_t kVoiceClearOffset = 4;          // bytes 4..10 of a record ar
 constexpr uint32_t kVoiceClearBytes = 7;
 constexpr uint32_t kDriverAssetHandle = 0x0C362544;
 
-constexpr uint32_t kFatalError = 0x0C10D9EC;       // (return address, code)
-
 constexpr uint32_t kDriverAssetId = 0x001D0000;
 constexpr int32_t kFreeVoice = -1;
 constexpr uint32_t kLoadFailedCode = 144;
@@ -37,7 +35,7 @@ constexpr uint32_t kSecondCommand = 0x000800A0;
 // Records the three parameters, frees every voice record, loads the driver asset (`load_argument`) and boots
 // the driver, then sends the two start-up voice commands (the second as a tail call). Failure of the load or
 // the boot ends in the fatal-error report with code 144 or 145.
-uint32_t sound_system_init(uint32_t parameter_c, uint32_t parameter_a, uint32_t parameter_b, uint32_t load_argument) {
+void sound_system_init(uint32_t parameter_c, uint32_t parameter_a, uint32_t parameter_b, uint32_t load_argument) {
     uint32_t failed_code = 0;
     uint32_t failed_address = 0;
     {
@@ -64,8 +62,11 @@ uint32_t sound_system_init(uint32_t parameter_c, uint32_t parameter_a, uint32_t 
             static_cast<uint32_t>(call::snd_voice_command(0u, kFirstCommand, 0u));
         }
     }
-    if (failed_code != 0) return tail_call_game<uint32_t>(kFatalError, failed_address, failed_code);
-    return static_cast<uint32_t>(call::snd_voice_command.tail(0u, kSecondCommand, 0u));
+    if (failed_code != 0) {
+        call::fatal_error.tail(failed_address, failed_code);
+        return;
+    }
+    call::snd_voice_command.tail(0u, kSecondCommand, 0u);
 }
 
 }  // namespace vs2::game::sound

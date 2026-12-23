@@ -24,8 +24,6 @@ constexpr uint32_t kCurrentBank = 4276;    // byte: 0 or 1, the bank being fille
 constexpr uint32_t kUnitKinds = 0x0C12A870;  // one byte per unit; the low five bits select the handler
 constexpr uint32_t kKindMask = 31;
 
-constexpr uint32_t kComputeEdgeFlags = 0x0C03E4AE;  // maple_recv_edge_flags(port, reply, unit state, data)
-
 // The per-unit state record (44 bytes); only the fields touched here are named.
 class UnitState : public GuestRecord {
 public:
@@ -124,7 +122,7 @@ int32_t maple_receive_unit(int32_t unit, int32_t port) {
         store<uint32_t>(argument[0], data);
         result = call::maple_update_unit_state(kind, port_info, reply, state.address());
     } else {
-        result = call_game<int32_t>(kComputeEdgeFlags, port, reply, state.address(), data);
+        result = call::maple_recv_edge_flags(port, reply, state.address(), data);
     }
 
     if (state.has_data()) state.set_data(completed_reply_word(unit_offset));

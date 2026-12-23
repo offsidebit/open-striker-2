@@ -2,15 +2,15 @@
 // pick of the first key.
 #include <cstdint>
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
 #include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kTypePriority = 0x0C0688BC;     // ai_type_priority(unused, record, mode) -> key count
 
 constexpr uint32_t kKeyTable = 4;    // word in an animation owner record: address of its key table
 
@@ -26,7 +26,7 @@ static uint32_t find_key(uint32_t passthrough, uint32_t player, uint32_t record,
     store<uint32_t>(frame[8], player);
     store<uint32_t>(frame[4], record);
     store<uint32_t>(cursor, load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4 * entry));
-    const int32_t count = call_game<int32_t>(kTypePriority, passthrough, load<uint32_t>(frame[4]), mode);
+    const int32_t count = call::ai_type_priority(passthrough, load<uint32_t>(frame[4]), mode);
     call::player_anim_advance_keys(load<uint32_t>(frame[8]), cursor, count);
     return load<uint32_t>(cursor);
 }
@@ -75,7 +75,7 @@ uint32_t player_anim_seek_entry1_mode1(uint32_t ai, uint32_t player, uint32_t re
     store<uint32_t>(frame[12], player);
     store<uint32_t>(frame[8], record);
     store<uint32_t>(cursor, load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4));
-    const uint32_t count = call_game<uint32_t>(kTypePriority, load<uint32_t>(frame[4]), load<uint32_t>(frame[8]), 1u);
+    const uint32_t count = call::ai_type_priority(load<uint32_t>(frame[4]), load<uint32_t>(frame[8]), 1u);
     const uint8_t action = load<uint8_t>(load<uint32_t>(frame[4]) + kAiAction);
     const uint32_t skipped = action == kActionOne ? 1u : action == kActionTwo ? 2u : 0u;
     store<uint32_t>(cursor, load<uint32_t>(cursor) + kKeySize * (skipped * count));
@@ -105,7 +105,7 @@ uint32_t player_anim_pick_random_first_or_next_two(uint32_t /*unused*/, uint32_t
     if (load<uint32_t>(load<uint32_t>(context.address + kContextObject) + kObjectBlock) != 0) return base;
     if (static_cast<int32_t>(load<uint32_t>(ai + kAiCounter)) <= kCounterMin) return base;
     const GuestFrame frame(kFrameBytes);
-    const uint32_t choice = op_ftrc(call_game<float>(refs::kRandomAbs, ai) * kChoices);
+    const uint32_t choice = op_ftrc(call::rand_float_abs() * kChoices);
     if (choice == 0) return base + kKeySize;
     if (choice == 1) return base + 2 * kKeySize;
     return base;

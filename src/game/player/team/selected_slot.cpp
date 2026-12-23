@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/context.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
 #include "player/functions.h"
 #include "player/player.h"
@@ -10,8 +11,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kInsertUnique = 0x0C10256C;     // player_list_insert_unique(team, player)
-constexpr uint32_t kQueue2Push = 0x0C104CD0;       // player_event_queue2_push(player, code)
 constexpr uint32_t kRoleTable = 0x0C192EC8;        // 44-byte rows, one per controller kind
 constexpr uint32_t kRoleRowSize = 44;
 constexpr uint32_t kCtxRoleMask = 0x3C;            // word: bit mask of the active roles
@@ -54,9 +53,9 @@ void player_enqueue_event9(uint32_t player, ContextPointer context) {
     {
         const GuestFrame frame(kFrameBytes);
         const uint32_t team = ctx.team(load<int8_t>(ctx.player(static_cast<int32_t>(player)) + kTeamByte));
-        call_game<void>(kInsertUnique, team, player, context);
+        call::player_list_insert_unique(team, player);
     }
-    tail_call_game<void>(kQueue2Push, player, kEventCode, context);
+    call::player_event_queue2_push.tail(player, kEventCode);
 }
 
 // Makes `slot` the active slot of a controller record when it lies within the record's range [+4, +44]: the old

@@ -11,6 +11,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -21,8 +22,6 @@
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kDrawThreeDigits = 0x0C0860E8;      // draw_three_digit_number(value, x, y)
 
 // The screen record.
 constexpr uint32_t kLastRow = 0, kTeam = 1, kFrame = 7, kMode = 8, kEarnedFlags = 12;
@@ -110,7 +109,7 @@ uint32_t sprite(uint32_t table, uint32_t index) {
 
 void draw_unit(uint32_t asset, float x, float y, float depth) { call::hud_draw_unit_sprite(asset, x, y, depth); }
 
-void draw_number(uint32_t value, float x, float y) { call_game(kDrawThreeDigits, value, x, y); }
+void draw_number(uint32_t value, float x, float y) { call::competition_draw_three_digit_number(value, x, y); }
 
 // The full-screen fade sprite at `opacity`.
 void draw_fade(float opacity) {

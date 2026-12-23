@@ -26,8 +26,6 @@ constexpr uint32_t kRandomSeed = 0x0C2CB0E8;        // cleared on a reset
 constexpr uint32_t kCrcTable = 0x0C23ABC4;          // 256 halfwords, built at run time
 constexpr uint32_t kCrcInitial = 0xFFFF;
 
-constexpr uint32_t kAfterReset = 0x0C10A224;        // tail-called at the end of a reset
-
 }  // namespace
 
 // CRC-16 of an image's 2216 data bytes, returned inverted (all 32 bits). As in the original, the data bytes
@@ -45,8 +43,8 @@ uint32_t image_crc(uint32_t image) {
 }
 
 // Clears the random seed and the save image, writes the magic and the defaults, then runs the post-reset
-// step (a tail jump in the original), returning its result.
-uint32_t image_reset() {
+// step (a tail jump in the original).
+void image_reset() {
     {
         constexpr uint32_t kSavedBytes = 8;
         GuestFrame frame(kSavedBytes);
@@ -56,7 +54,7 @@ uint32_t image_reset() {
         store<uint32_t>(image, kImageMagic);
         call::mem_copy_words_then_low_bytes(kStatsBlock + kDefaultsOffset, kDefaults, kDefaultsBytes);
     }
-    return tail_call_game<uint32_t>(kAfterReset);
+    call::engine_store_clock_record.tail();
 }
 
 // Bumps commit counter A, takes one from counter B (the commit adds it back) and commits; returns what the

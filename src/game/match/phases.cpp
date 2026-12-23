@@ -149,7 +149,6 @@ void attract_title_step(ContextPointer context) {
     constexpr uint32_t kCameraFlagDirty = 0x2, kCameraWord8 = 8;
     constexpr uint32_t kTitleLate = 0x0C25B774;        // u32 set below 120 frames
     constexpr uint32_t kSceneSaved = 0x0C25B764;       // u8
-    constexpr uint32_t kSceneDone = 0x0C0E9070;        // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kStateFrames = 0x18, kStateScene = 0x06;
     constexpr uint32_t kTitleSprite = 17856;
     constexpr int32_t kSetupFrame = 300, kLateFrame = 120, kFadeInEnd = 240, kFadeOutStart = 60;
@@ -183,7 +182,7 @@ void attract_title_step(ContextPointer context) {
         const int32_t left = load<int32_t>(state + kStateFrames) - 1;
         store<int32_t>(state + kStateFrames, left);
         if (left >= 0) return;
-        call_game(kSceneDone);
+        call::sprite_layer_clear_flags_all_thunk();
         store<int8_t>(kSceneSaved, static_cast<int8_t>(load<int16_t>(match_state(context) + kStateScene)));
         const uint32_t scene = match_state(context) + kStateScene;
         store<int16_t>(scene, static_cast<int16_t>(load<int16_t>(scene) + 1));

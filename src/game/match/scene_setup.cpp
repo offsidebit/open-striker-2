@@ -22,8 +22,6 @@ namespace {
 
 using namespace controller_fields;
 
-constexpr uint32_t kResetPlayerState = 0x0C0E5374;      // player_reset_state(slot record, value)
-
 // Match state fields.
 constexpr uint32_t kStateMode = 4, kStateMode8 = 8, kStateWord16 = 16, kStateCounter20 = 20, kStateSideValue = 32;
 constexpr uint32_t kStateContinued = 84;                // u32: 1 when the scene continues an earlier one
@@ -212,8 +210,7 @@ void scene_setup_teams_players(ContextPointer context) {
         for (uint32_t member = 1; member <= kSideMembers; ++member) {
             const uint32_t player = object(load<uint32_t>(side + 4 * member));
             call::player_pose_record_init(player);
-            call_game(kResetPlayerState, load<uint32_t>(player + kObjectSlotRecord),
-                      static_cast<int32_t>(load<int8_t>(player + 12)));
+            call::player_reset_state(load<uint32_t>(player + kObjectSlotRecord));
         }
     }
 

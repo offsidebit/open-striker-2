@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "competition/scene_steps.h"
 #include "engine/functions.h"
 #include "guest.h"
@@ -17,10 +18,6 @@ namespace vs2::game::competition {
 namespace {
 
 using namespace scene_steps;
-
-constexpr uint32_t kPlayUnattendedRounds = 0x0C086D2A;   // competition_play_unattended_rounds(record)
-constexpr uint32_t kRunBracketScreen = 0x0C087DA2;       // bracket_screen_run(record) -> 1 when done
-constexpr uint32_t kStartRoundMatch = 0x0C087E2C;        // competition_start_round_match(record)
 
 constexpr uint32_t kKnockoutRound = 3;     // s8: 0..4, 4 the final
 constexpr uint32_t kKnockoutTeam = 0;      // s8: index into kTeamBoardLines
@@ -48,19 +45,19 @@ void store_team_board_line(ContextPointer context, uint32_t team) {
 // Returns the new sub-state (what the original leaves in r0).
 int32_t reset_knockout_screen(ContextPointer context) {
     const GuestFrame frame(4);   // the saved return address
-    call_game(kClearLayerFlagsThunk);
+    call::sprite_layer_clear_flags_all_thunk();
     call::util_init_six_slots();
     call::asset_slot_update(knockout_asset_group(context));
     return advance_substate(context, 1);
 }
 
 // Sub-state 1: plays out the rounds no human takes part in, loads the round's commentary and music and plays its
-// track (by the round: 36 for the first two, 37, 38, and 39 for the final), then clears the record's +7/+8.
-// competition_play_unattended_rounds reads r7 and fr8 as they arrive here (its read_slot_pairs fallback and
-// match_resolve_contest's factor), and the original leaves both alone. Returns the new sub-state.
+// track (by the round: 36 for the first two, 37, 38, and 39 for the final), then clears the record's +7/+8. Returns
+// the new
+// sub-state.
 int32_t play_knockout_rounds(ContextPointer context) {
     const GuestFrame frame(20);   // r10..r13 and the return address
-    call_game(kPlayUnattendedRounds, knockout_record());
+    call::competition_play_unattended_rounds(knockout_record());
     struct RoundSounds {
         uint32_t soundA, soundB;   // for channels A and B
         int32_t track;
@@ -84,7 +81,7 @@ int32_t play_knockout_rounds(ContextPointer context) {
 // Sub-state 2: runs the bracket screen until it reports it is done. Returns 0 while it runs, then the new sub-state.
 int32_t run_knockout_screen(ContextPointer context) {
     const GuestFrame frame(4);
-    if (call_game<int32_t>(kRunBracketScreen, knockout_record()) == 0) return 0;
+    if (call::bracket_screen_run(knockout_record()) == 0) return 0;
     return advance_substate(context, 1);
 }
 
@@ -104,7 +101,7 @@ void start_knockout_round(ContextPointer context) {
         call::snd_channel_release(kChannelB);
         const uint32_t record = knockout_record();
         if (load<int8_t>(record + kKnockoutRound) <= kFinalRound) {
-            call_game(kStartRoundMatch, record);
+            call::competition_start_round_match(record);
             const uint32_t round_record = knockout_record();
             const int8_t round = load<int8_t>(round_record + kKnockoutRound);
             if (match_mode(context) == kModeSecondKnockout && load<int8_t>(session_record() + kSessionTeams) == 16) {

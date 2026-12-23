@@ -21,7 +21,6 @@ public:
 constexpr uint32_t kCounters = 0x0C1B1C98;
 constexpr uint32_t kExternalMode = 0x0C1B1F20;    // word: nonzero = the driver's own vblank work is suspended
 constexpr uint32_t kFrameCallback = 0x0C1B1CD0;   // word: callback(0, -1, vblank count, 0), or 0
-constexpr uint32_t kVblankService = 0x0C030C44;   // the driver's per-vblank work (still generated)
 constexpr int32_t kCallbackSecondArgument = -1;  // fixed by the driver; meaning unknown
 
 }  // namespace
@@ -33,7 +32,7 @@ void maple_vblank_handler() {
     const MapleCounters counters(kCounters);
     counters.set_vblanks(counters.vblanks() + 1);
     if (load<uint32_t>(kExternalMode) == 0) {
-        tail_call_game(kVblankService);
+        call::maple_poll_frame_state.tail();
         return;
     }
     counters.set_external_vblanks(counters.external_vblanks() + 1);

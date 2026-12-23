@@ -25,9 +25,6 @@ constexpr uint32_t kSlotRecordBytes = 60, kSlotRecordBlock = 40, kSlotRecordLoad
 constexpr uint32_t kBlocksLocked = 0x0C18A60C;        // nonzero: texture blocks are not released
 constexpr uint32_t kBlockReleaseEnabled = 0x0C1BEFC0;
 
-constexpr uint32_t kTexApplyDefaultAttr = 0x0C0255E0;   // tex_apply_default_attr(part)
-constexpr uint32_t kTexFreeSlot = 0x0C04D908;           // tex_free_slot(slot record): nonzero when freed
-
 // r8..r14 as the caller had them, put back when the rewrite returns (the original pops them).
 class CalleeSavedRegisters {
 public:
@@ -56,6 +53,8 @@ void store_saved_registers(const GuestFrame& frame, uint32_t bytes, bool withMac
 bool model_has_parts(uint32_t model) {
     return static_cast<int32_t>(load<uint32_t>(model)) >= 0 && load<uint32_t>(model + kPartsOffset) != 0;
 }
+
+}  // namespace
 
 // tex_apply_default_attr_slot (model, remap, useRemap): gives every part of a loaded model its texture slot's
 // attributes, or the defaults when it has no texture, keeping its attribute bits 21-26. With `remap` and
@@ -100,7 +99,7 @@ uint32_t apply_part_texture_attributes(uint32_t model, uint32_t remap, uint32_t 
         if (slot >= 0)
             call::tex_get_slot_attr(part, static_cast<uint32_t>(slot));
         else
-            call_game(kTexApplyDefaultAttr, part, static_cast<uint32_t>(slot));
+            call::tex_apply_default_attr(part);
         store<uint32_t>(part + kPartAttributes, load<uint32_t>(part + kPartAttributes) | load<uint32_t>(frame[8]));
         next += load<uint32_t>(part + kPartNextOffset);
         if (load<uint32_t>(next) == 0) break;
@@ -152,7 +151,7 @@ uint32_t release_part_textures(uint32_t model, uint32_t remap, uint32_t useRemap
                     const uint32_t recordOffset = multiply_32(kSlotRecordBytes, load<uint32_t>(frame[0]));
                     g_cpu.r[9] = recordOffset;
                     if (load<uint32_t>(load<uint32_t>(kTextureSlotRecords) + recordOffset + kSlotRecordBlock) == 0) {
-                        if (call_game<uint32_t>(kTexFreeSlot, load<uint32_t>(kTextureSlotRecords) + recordOffset) != 0)
+                        if (call::tex_free_slot(load<uint32_t>(kTextureSlotRecords) + recordOffset) != 0)
                             store<uint32_t>(frame[16], 1);
                     }
                     store<uint32_t>(load<uint32_t>(kTextureSlotRecords) + recordOffset + kSlotRecordLoaded, 0);
@@ -176,7 +175,6 @@ uint32_t release_part_textures(uint32_t model, uint32_t remap, uint32_t useRemap
     return load<uint32_t>(frame[16]);
 }
 
-}  // namespace
 }  // namespace vs2::game::gfx
 
 VS2_GAME_FUNCTION(0x0C03B560, tex_apply_default_attr_slot, game::gfx::apply_part_texture_attributes)

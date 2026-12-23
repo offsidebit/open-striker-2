@@ -12,8 +12,6 @@
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kPlayerResetFull = 0x0C0E537E;      // player_reset_full(team record, side)
-
 // Fields of the match context (r14).
 constexpr uint32_t kContextWorld = 4;
 constexpr uint32_t kContextTeams = 76;     // two words
@@ -23,7 +21,6 @@ constexpr uint32_t kTeamCount = 2, kPlayerCount = 22;
 // A team record lists the indices of its 11 players from +4.
 constexpr uint32_t kTeamPlayers = 4, kTeamPlayersEnd = 48;
 // Player records.
-constexpr uint32_t kPlayerSide = 12;          // s8
 constexpr uint32_t kPlayerAngle = 44;         // word
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;   // floats
 constexpr uint32_t kPlayerTeamRecord = 3328;  // word
@@ -51,8 +48,7 @@ void reset_players_for_restart(ContextPointer context) {
                 const uint32_t player = load<uint32_t>(ctx + kContextPlayers + 4 * load<uint32_t>(entry));
                 entry += 4;
                 call::player_pose_record_init(player);
-                call_game(kPlayerResetFull, load<uint32_t>(player + kPlayerTeamRecord),
-                          static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSide))));
+                call::player_reset_full(load<uint32_t>(player + kPlayerTeamRecord));
                 call::player_start_state_clip(player);
                 call::ai_event_mode1_setup(load<uint32_t>(player + kPlayerTeamRecord));
                 if (entry >= team + kTeamPlayersEnd) break;

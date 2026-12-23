@@ -5,13 +5,13 @@
 
 #include "abi.h"
 #include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kCheckIdle = 0x0C023004;       // ta_check_idle(slot) -> -1 while the slot is busy
 constexpr uint32_t kFileDescriptor = 0x0C349F48;
 constexpr uint32_t kBuildStatus = 0x0C349F1B;     // byte: status of the last block build
 constexpr uint32_t kReadMode = 2;                 // the word pushed for the begin call
@@ -41,7 +41,7 @@ int32_t read_file_head(uint32_t slot, uint32_t destination, uint32_t name) {
         result = call::vmu_begin_operation_14_with_name(slot, load<uint32_t>(frame[kNameLocal]), kFileDescriptor, 0u);
     }
     if (result != 0) return result;
-    while (call_game<int32_t>(kCheckIdle, slot) == kBusy) loop_back_edge(kIdleLoop);
+    while (call::ta_check_idle(slot) == kBusy) loop_back_edge(kIdleLoop);
     const uint32_t block = frame[kBlockLocal];
     const uint32_t status = static_cast<uint32_t>(call::vmu_build_block_crc(block, kFileDescriptor));
     store<uint8_t>(kBuildStatus, static_cast<uint8_t>(status));

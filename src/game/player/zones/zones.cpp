@@ -14,9 +14,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Game routines that this file calls through the game's calling convention.
-constexpr uint32_t kTryAction = 0x0C0BD030;
-
 constexpr uint32_t kPlayerModeBeyond = 0x3C, kPlayerModeWithin = 0x3D;  // mode bytes, see distance_band
 
 // The mode byte that goes with a comparison result: +0x3C when the value is beyond the limit, else +0x3D.
@@ -141,7 +138,7 @@ void player_refresh_slot_ai_mode(uint32_t player) {
     const int32_t priority = call::ai_target_in_window(player + kPriorityArg, object);
     if (priority != 1) return;
     const uint32_t resultAddress = load<uint32_t>(object + kRecordPointer) + kResultByte;
-    const int32_t action = call_game<int32_t>(kTryAction, player + kActionArg, object);
+    const int32_t action = call::player_choose_mode_e4(player + kActionArg, object);
     store<uint8_t>(resultAddress, static_cast<uint8_t>(action));
 }
 

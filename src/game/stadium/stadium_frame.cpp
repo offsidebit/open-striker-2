@@ -22,7 +22,6 @@ namespace vs2::game::stadium {
 namespace {
 
 // Game functions called from here.
-constexpr uint32_t kDrawObjectModels = 0x0C0F99DA;     // stadium_draw_object_models(stadium)
 constexpr uint32_t kMarkerFirstPair = 0x0C08C760;      // hud_marker_first_pair()
 constexpr uint32_t kMarkerThirdPair = 0x0C08C7D2;      // hud_marker_third_pair()
 
@@ -71,7 +70,7 @@ void frame_dispatch(ContextPointer context, uint32_t stadium, uint32_t full) {
     const auto kind = [&] { return load<uint8_t>(stadium); };
     const bool fullFrame = full == 1;
 
-    call_game(kDrawObjectModels, stadium, full);
+    call::stadium_draw_object_models(stadium);
     if (fullFrame) {
         call::hud_marker_third_pair();
         call::ai_update_all_slots();

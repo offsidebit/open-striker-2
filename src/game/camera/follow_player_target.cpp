@@ -68,7 +68,6 @@ void update_follow_target(uint32_t camera, ContextPointer context) {
             target_player_ground(camera, record);
             store<float>(camera + kCamTargetY, kRaisedHeight);
             store<uint32_t>(camera + kCamTargetZ, load<uint32_t>(record + kPlayerZ));
-            g_cpu.fr.f[4] = kRaisedHeight;   // left in fr4 at the tail call, as the original's fldi1 did
         }
     }
     call::player_update_movement.tail(camera);

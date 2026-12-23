@@ -21,8 +21,6 @@ namespace {
 
 using math::heading_gap;
 
-constexpr uint32_t kMoveTo = 0x0C0C86E4;           // player_move_to(ai, mode, value, boundsKind, x, z)
-
 // Player record.
 constexpr uint32_t kSlot = 12;                     // s8
 constexpr uint32_t kPositionX = 1136, kPositionZ = 1144;
@@ -97,7 +95,7 @@ int32_t player_act_walk_to_ai_point(uint32_t player, ContextPointer context) {
         aligned = aligned && heading_gap(direction, s16_at(ai + kHeading)) < kQuarterTurn;
         mode = aligned ? 0 : 4;
     }
-    call_game<void>(kMoveTo, ai, mode, value, 1u, x, z);
+    call::player_move_to(ai, mode, value, 1u, x, z);
     return state;
 }
 
@@ -215,7 +213,7 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
 
     const uint32_t action = call::ai_turn_heading(player, 0u);
     if (load<uint8_t>(ai + kHeldPoint) == 1) {
-        call_game<void>(kMoveTo, ai, 0u, action, 1u, x, z);
+        call::player_move_to(ai, 0u, action, 1u, x, z);
         return state;
     }
     const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
@@ -225,7 +223,7 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
     store<uint8_t>(ai + kKindCopy, kind);
     store<uint32_t>(ai + kPointWordCopy, load<uint32_t>(ai + kPointWord));
     if (load<uint32_t>(ctx.state() + kStatePhase) == kPhaseUnbounded) {
-        call_game<void>(kMoveTo, ai, 4u, action, 0u, x, z);
+        call::player_move_to(ai, 4u, action, 0u, x, z);
         return state;
     }
     if (kind < 8 && (!(kind > 5) || far_kinds_off())) {
@@ -240,7 +238,7 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
         call::player_move_to_refined(ai, 0u, action, 1u, x, z);
         return state;
     }
-    call_game<void>(kMoveTo, ai, 4u, action, 1u, x, z);
+    call::player_move_to(ai, 4u, action, 1u, x, z);
     return state;
 }
 

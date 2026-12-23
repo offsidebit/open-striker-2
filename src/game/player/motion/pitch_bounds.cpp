@@ -6,14 +6,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
 #include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kReboundBox = 0x0C0735BC;     // ball_rebound_box(object, kind, x, y, z)
 
 constexpr uint32_t kCtxWorld = 4;
 constexpr uint32_t kWorldLaneFlag = 14680;  // s8
@@ -122,7 +121,7 @@ void shift_players_within_limits(ContextPointer context) {
 
 // player_rebound_box_setup @0C075ED0: for an object outside the box 52.5 x 34 (+44, +52), the first z band of the
 // table 0C12C1C0 holding |z| gives a rebound box of kind 1 (60.5, 1.24, 100).
-void rebound_box_setup(uint32_t object, ContextPointer context) {
+void rebound_box_setup(uint32_t object) {
     constexpr uint32_t kBands = 0x0C12C1C0;  // two {low, high} float pairs
     constexpr float kHeight = 0x1.3d70a2p+0f;  // 1.24 (0x3F9EB851)
     if (52.5f > std::fabs(load<float>(object + 44)) && 34.0f > std::fabs(load<float>(object + 52))) return;
@@ -132,7 +131,7 @@ void rebound_box_setup(uint32_t object, ContextPointer context) {
         const uint32_t entry = kBands + 8 * static_cast<uint32_t>(band);
         if (!(load<float>(entry) > std::fabs(load<float>(object + 52))) &&
             !(std::fabs(load<float>(object + 52)) > load<float>(entry + 4))) {
-            call_game(kReboundBox, object, 1, 60.5f, kHeight, 100.0f, context);
+            call::ball_rebound_box(object, 1, 60.5f, kHeight, 100.0f);
             band = 2;
         }
         ++band;
@@ -146,7 +145,7 @@ void rebound_box_setup(uint32_t object, ContextPointer context) {
 // otherwise, coming over the far line (z and the previous z +40 not below -41.14), kind 1 at 1.4 when |x| is inside
 // one of the four bands of 0C12C180 and the height +48 is below 1.4, else kind 3 at 4.866 when below that. The box
 // is (61.25, height, 41.25).
-void rebound_box_wide_bounds(uint32_t object, ContextPointer context) {
+void rebound_box_wide_bounds(uint32_t object) {
     constexpr float kLineX = 0x1.eaaff4p+5f;    // 61.336 (0x427557FA)
     constexpr float kBoxX = 61.25f, kBoxZ = 41.25f;
     constexpr float kLowHeight = 1.65f;         // 0x3FD33333
@@ -158,9 +157,9 @@ void rebound_box_wide_bounds(uint32_t object, ContextPointer context) {
     if (52.5f > std::fabs(load<float>(object + 44)) && 34.0f > std::fabs(load<float>(object + 52))) return;
     if (std::fabs(load<float>(object + 44)) > kLineX && !(std::fabs(load<float>(object + 32)) > kLineX)) {
         if (kLowHeight > load<float>(object + 48))
-            tail_call_game(kReboundBox, object, 1, kBoxX, kLowHeight, kBoxZ, context);
+            call::ball_rebound_box.tail(object, 1, kBoxX, kLowHeight, kBoxZ);
         else
-            tail_call_game(kReboundBox, object, 2, kBoxX, kHighHeight, kBoxZ, context);
+            call::ball_rebound_box.tail(object, 2, kBoxX, kHighHeight, kBoxZ);
         return;
     }
     if (!(kFarLine > load<float>(object + 52))) return;
@@ -168,14 +167,14 @@ void rebound_box_wide_bounds(uint32_t object, ContextPointer context) {
     for (uint32_t entry = kBands; entry < kBandsEnd;) {
         if (std::fabs(load<float>(object + 44)) > load<float>(entry) &&
             load<float>(entry + 4) > std::fabs(load<float>(object + 44)) && kBandHeight > load<float>(object + 48)) {
-            tail_call_game(kReboundBox, object, 1, kBoxX, kBandHeight, kBoxZ, context);
+            call::ball_rebound_box.tail(object, 1, kBoxX, kBandHeight, kBoxZ);
             return;
         }
         entry += 8;
         if (entry >= kBandsEnd) break;
         loop_back_edge(0x0C0764C2);
     }
-    if (kTopHeight > load<float>(object + 48)) tail_call_game(kReboundBox, object, 3, kBoxX, kTopHeight, kBoxZ, context);
+    if (kTopHeight > load<float>(object + 48)) call::ball_rebound_box.tail(object, 3, kBoxX, kTopHeight, kBoxZ);
 }
 
 }  // namespace vs2::game::player

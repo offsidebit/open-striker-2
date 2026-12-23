@@ -20,7 +20,6 @@ constexpr uint32_t kNoSlots = 0xFFFFFFFF;
 constexpr uint32_t kReleaseFlagWord = 0x0C1A0918;  // cleared when the first record of mode 1 is released
 
 constexpr uint32_t kCommandResultWord = 0x0C362298;  // cleared before the stop-all command is sent
-constexpr uint32_t kSoundCommand = 0x0C124A2C;
 
 // Sound record fields.
 
@@ -93,11 +92,10 @@ void release_record_slots(uint32_t first, uint32_t second, uint32_t selector, ui
     }
 }
 
-// Sends the "stop everything" sound command with no argument (the remaining
-// argument registers are forwarded untouched).
-uint32_t send_stop_all_command(uint32_t, uint32_t, uint32_t c, uint32_t d) {
+// Sends the "stop everything" sound command.
+void send_stop_all_command() {
     store<uint32_t>(kCommandResultWord, 0);
-    return tail_call_game<uint32_t>(kSoundCommand, kStopAllCommand, 0u, c, d);
+    call::sound_command.tail(kStopAllCommand, 0);
 }
 
 // Selector 0 or 1 sends a voice command for channel set A or B with no

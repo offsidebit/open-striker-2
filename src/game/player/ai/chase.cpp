@@ -38,8 +38,6 @@ constexpr int32_t kChaseTimer = 25;
 constexpr float kAcrossLimit = 0x1.9F3332p+5f;  // game value 51.8999977
 constexpr float kZeroDistance = 0x1.AD7F28p-24f;  // game value 9.99999941e-08: below it the distance is 0
 
-constexpr uint32_t kChaseTarget = 0x0C068958;  // ai_copy_context_point(out x/z, zone record, other, 0)
-
 }  // namespace
 
 // One chase step. Returns the step's sub-state byte as it is left (1 becomes 2); fr0 keeps what the last callee
@@ -51,7 +49,7 @@ int32_t chase_step(uint32_t step) {
     const uint32_t zoneRecord = player + kPlayerZoneRecord;
     const bool targetAllowed = load<uint8_t>(load<uint32_t>(zoneRecord) + kZoneDescriptorKind) != kStateChase;
     if (targetAllowed && load<uint32_t>(step + kStepChasing) == 0) {
-        call_game<void>(kChaseTarget, frame[0], zoneRecord, other, 0u);
+        call::ai_copy_context_point(frame[0], zoneRecord, other);
         float x = load<float>(frame[0]);
         const float z = load<float>(frame[4]);
         int32_t mode = 1;

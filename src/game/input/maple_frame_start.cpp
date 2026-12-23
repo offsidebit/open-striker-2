@@ -12,7 +12,6 @@ namespace {
 
 constexpr uint32_t kBusyByteHolder = 0x0C052610;   // word: address of the byte used as a busy lock
 constexpr uint32_t kBusyMessage = 0x0C12A818;      // message handed to the fatal-error reporter
-constexpr uint32_t kReportError = 0x0C03D820;      // takes a message pointer on the stack
 constexpr uint32_t kTimeoutSetting =
     0x0C12A580;   // word: the bus time-out setting, scaled by 1000 / 20 for the register
 
@@ -63,9 +62,8 @@ uint32_t buffer(uint32_t index) { return load<uint32_t>(context() + kBuffers + 4
 // maple_begin_frame: when the driver is ready and no transfer runs, takes the bus lock, applies a changed time-out
 // (DMA disabled meanwhile), queues the ports' requested commands, points the DMA at the current command buffer and
 // starts it, then switches to the other buffer and reply bank and moves every active port's command to its
-// "previous" fields. Returns 0, -3 (not ready), -1 (transfer running) or -2 (lock taken: reported, with
-// `reporter_argument` - whatever the caller left in the first argument register - handed on).
-int32_t maple_begin_frame(uint32_t reporter_argument) {
+// "previous" fields. Returns 0, -3 (not ready), -1 (transfer running) or -2 (lock taken: reported).
+int32_t maple_begin_frame() {
     GuestFrame frame(20);  // four saved registers and the return address
     // The context's stop flag word doubles as the ready flag: 1 between frames, cleared once a frame is started.
     if (MapleContext::current().stop_flag() != 1) return kErrorNotReady;
@@ -76,7 +74,7 @@ int32_t maple_begin_frame(uint32_t reporter_argument) {
     store<uint8_t>(lock, previousLock | 0x80);
     if (previousLock != 0) {
         const PushedWords message{kBusyMessage};
-        call_game<void>(kReportError, reporter_argument);
+        call::maple_device_entry_or_null();
         return kErrorLocked;
     }
 

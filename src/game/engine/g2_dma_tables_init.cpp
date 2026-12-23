@@ -63,6 +63,8 @@ void clear_channel(uint32_t channel, uint32_t entryOffset) {
     store<uint32_t>(state() + kFirstChannel + entryOffset + 32, 0);
 }
 
+}  // namespace
+
 uint32_t init_g2_dma_tables() {
     constexpr uint32_t kFrameBytes = 36;  // r14..r8, pr, then the channel being set up
     const CalleeSavedRegisters calleeSaved;
@@ -117,7 +119,6 @@ uint32_t init_g2_dma_tables() {
     return 0;
 }
 
-}  // namespace
 }  // namespace vs2::game::engine
 
 VS2_GAME_FUNCTION(0x0C03CEA8, engine_init_hw_tables, game::engine::init_g2_dma_tables)

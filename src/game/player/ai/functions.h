@@ -37,6 +37,14 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0AE0EA, game::player::ai_build_action_candidates> ai_build_action_candidates{};
 }  // namespace vs2::game::call
 
+// action_chain.cpp
+namespace vs2::game::player {
+int32_t check_action_chain(uint32_t player, uint32_t partner, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C06FAF4, game::player::check_action_chain> ai_check_action_chain{};
+}  // namespace vs2::game::call
+
 // action_checks.cpp
 namespace vs2::game::player {
 int32_t action_pick_heading(uint32_t player, uint32_t other, ContextPointer context);
@@ -51,6 +59,14 @@ int32_t action_code_position_gate(uint32_t ai, uint32_t player, uint32_t fallbac
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C05C260, game::player::action_code_position_gate> ai_action_code_position_gate{};
+}  // namespace vs2::game::call
+
+// action_code_store.cpp
+namespace vs2::game::player {
+int32_t pick_action_code_store_index(uint32_t /*unused*/, uint32_t player, uint32_t other, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C065028, game::player::pick_action_code_store_index> ai_pick_action_code_store_index{};
 }  // namespace vs2::game::call
 
 // action_decide.cpp
@@ -199,12 +215,15 @@ inline constexpr GameFunction<0x0C0F1054, game::player::team_update_aim_point> t
 namespace vs2::game::player {
 float kind_height_difference(uint32_t holder, uint32_t player);
 void place_at_player_anchor(uint32_t player, uint32_t which, ContextPointer context);
+void place_at_turned_anchor(uint32_t /*unused*/, uint32_t objectIndex, uint32_t flags, uint32_t heading, float dx,
+                            float dz, ContextPointer context);
 void place_at_kind_anchor(uint32_t player, uint32_t objectIndex, uint32_t flags, uint32_t heading, float dx, float dz,
                           ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C068AFC, game::player::kind_height_difference> ai_kind_height_difference{};
 inline constexpr GameFunction<0x0C068B74, game::player::place_at_player_anchor> ai_place_at_player_anchor{};
+inline constexpr GameFunction<0x0C068CB8, game::player::place_at_turned_anchor> ai_place_at_turned_anchor{};
 inline constexpr GameFunction<0x0C068D30, game::player::place_at_kind_anchor> ai_place_at_kind_anchor{};
 }  // namespace vs2::game::call
 
@@ -222,6 +241,14 @@ void intercept_step(uint32_t record, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0A10E2, game::player::intercept_step> ai_intercept_step{};
+}  // namespace vs2::game::call
+
+// bounds.cpp
+namespace vs2::game::player {
+void bounds_by_type(uint32_t player, uint32_t /*unused*/, uint32_t bounds);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C067E10, game::player::bounds_by_type> ai_bounds_by_type{};
 }  // namespace vs2::game::call
 
 // candidate_gate.cpp
@@ -319,6 +346,14 @@ int32_t finish_class1_move(uint32_t move, uint32_t player, ContextPointer contex
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C06DA14, game::player::finish_class1_move> ai_finish_class1_move{};
+}  // namespace vs2::game::call
+
+// clear_action.cpp
+namespace vs2::game::player {
+int32_t target_ahead_of_ball(uint32_t /*step*/, uint32_t /*player*/, uint32_t target, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C07F7EA, game::player::target_ahead_of_ball> ai_target_ahead_of_ball{};
 }  // namespace vs2::game::call
 
 // clear_target_heading.cpp
@@ -472,6 +507,14 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C06F95A, game::player::check_facing> ai_check_facing{};
 }  // namespace vs2::game::call
 
+// fast_ball_stage.cpp
+namespace vs2::game::player {
+int32_t try_fast_ball_stage7(uint32_t /*slot: unused*/, uint32_t player, uint32_t flag, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C05B7C2, game::player::try_fast_ball_stage7> ai_try_fast_ball_stage7{};
+}  // namespace vs2::game::call
+
 // follow_cost.cpp
 namespace vs2::game::player {
 int32_t follow_candidate(uint32_t step, int32_t entries, uint32_t kind, uint32_t mode, ContextPointer context);
@@ -578,9 +621,11 @@ inline constexpr GameFunction<0x0C0F8660, game::player::player_reset_when_idle> 
 // goal_aim.cpp
 namespace vs2::game::player {
 int32_t heading_on_goal(uint32_t ai, uint32_t player, ContextPointer context);
+int32_t heading_between_posts(uint32_t /*unused*/, uint32_t player, uint32_t heading, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C062F7A, game::player::heading_on_goal> ai_heading_on_goal{};
+inline constexpr GameFunction<0x0C0630A0, game::player::heading_between_posts> ai_heading_between_posts{};
 }  // namespace vs2::game::call
 
 // goal_guard.cpp
@@ -717,6 +762,14 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C07DD00, game::player::fill_lane_action_record> ai_fill_lane_action_record{};
 }  // namespace vs2::game::call
 
+// lane_mate.cpp
+namespace vs2::game::player {
+int32_t find_lane_mate(uint32_t ai, uint32_t player, uint32_t /*unused*/, uint32_t lanes, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C07E326, game::player::find_lane_mate> ai_find_lane_mate{};
+}  // namespace vs2::game::call
+
 // lane_search.cpp
 namespace vs2::game::player {
 int32_t nearest_in_lane(ContextPointer context, int32_t side, int32_t firstOffset, float x0, float z0, float x1,
@@ -728,6 +781,7 @@ inline constexpr GameFunction<0x0C0E1936, game::player::nearest_in_lane> player_
 
 // leaf_checks.cpp
 namespace vs2::game::player {
+int32_t entry_type_eligible(uint32_t /*unused*/, uint32_t entry);
 int32_t record_in_play(uint32_t record, ContextPointer context);
 void clear_pending(uint32_t record, ContextPointer context);
 void clear_pending_unless(uint32_t record, uint32_t value, ContextPointer context);
@@ -737,6 +791,7 @@ float ball_offset_abs(uint32_t player, ContextPointer context);
 int32_t entry_code_blocked(uint32_t record, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C06899A, game::player::entry_type_eligible> ai_entry_type_eligible{};
 inline constexpr GameFunction<0x0C096C4C, game::player::record_in_play> ai_record_in_play{};
 inline constexpr GameFunction<0x0C096E72, game::player::clear_pending> ai_clear_pending{};
 inline constexpr GameFunction<0x0C096EA0, game::player::clear_pending_unless> ai_clear_pending_unless{};
@@ -795,12 +850,14 @@ uint32_t chase_allowed(uint32_t player, uint32_t other, uint32_t record, Context
 int32_t classify_by_type(uint32_t record, uint32_t second);
 void mark_contact(uint32_t player, uint32_t owner, uint32_t other, ContextPointer context);
 int32_t slot_from_id(uint32_t id);
+int32_t type_priority(uint32_t /*unused*/, uint32_t typeRecord, uint32_t side);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C05BC54, game::player::chase_allowed> ai_chase_allowed{};
 inline constexpr GameFunction<0x0C05D1B2, game::player::classify_by_type> ai_classify_by_type{};
 inline constexpr GameFunction<0x0C062812, game::player::mark_contact> ai_mark_contact{};
 inline constexpr GameFunction<0x0C0684F8, game::player::slot_from_id> player_slot_from_id{};
+inline constexpr GameFunction<0x0C0688BC, game::player::type_priority> ai_type_priority{};
 }  // namespace vs2::game::call
 
 // offset_blend.cpp
@@ -809,6 +866,15 @@ void blend_offset(uint32_t anchor, uint32_t placed, uint32_t reverse, ContextPoi
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C068DBA, game::player::blend_offset> ai_blend_offset{};
+}  // namespace vs2::game::call
+
+// option_code.cpp
+namespace vs2::game::player {
+int32_t option_code_by_distance_or_edge(uint32_t /*unused*/, uint32_t player, uint32_t kind, uint32_t mode,
+                                        ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C05BB08, game::player::option_code_by_distance_or_edge> ai_option_code_by_distance_or_edge{};
 }  // namespace vs2::game::call
 
 // option_gate.cpp
@@ -871,6 +937,14 @@ void pair_launch_posture_15_16(uint32_t record, uint32_t player, int32_t pair, C
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C06F3EA, game::player::pair_launch_posture_15_16> ai_pair_launch_posture_15_16{};
+}  // namespace vs2::game::call
+
+// pair_line_up.cpp
+namespace vs2::game::player {
+void pair_line_up(uint32_t firstNumber, uint32_t secondNumber, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0B8206, game::player::pair_line_up> player_pair_line_up{};
 }  // namespace vs2::game::call
 
 // pair_midpoints.cpp
@@ -1073,6 +1147,15 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0A2C86, game::player::ai_target_wins_race> ai_target_wins_race{};
 }  // namespace vs2::game::call
 
+// range_message.cpp
+namespace vs2::game::player {
+int32_t message_in_range(uint32_t /*unused*/, uint32_t player, uint32_t point, uint32_t message,
+                         ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C067B0E, game::player::message_in_range> ai_message_in_range{};
+}  // namespace vs2::game::call
+
 // rank_level.cpp
 namespace vs2::game::player {
 int32_t adjusted_rank(uint32_t player, ContextPointer context);
@@ -1147,6 +1230,7 @@ int32_t scan_players_in_zone(uint32_t object, float positionLimit, float playerL
 int32_t angle_gate(uint32_t player, uint32_t other, uint32_t record, uint32_t flag, ContextPointer context);
 int32_t start_gate(uint32_t player, uint32_t other, uint32_t candidate, ContextPointer context);
 int32_t pair_fields_present(uint32_t player, uint32_t other, ContextPointer context);
+int32_t group_has_ready_player(uint32_t /*unused*/, uint32_t other, ContextPointer context);
 void mark_target(uint32_t player, uint32_t other, ContextPointer context);
 int32_t limit_check_current(uint32_t outIndex, ContextPointer context);
 }  // namespace vs2::game::player
@@ -1155,6 +1239,7 @@ inline constexpr GameFunction<0x0C05C622, game::player::scan_players_in_zone> ai
 inline constexpr GameFunction<0x0C05D10C, game::player::angle_gate> ai_angle_gate{};
 inline constexpr GameFunction<0x0C0650A4, game::player::start_gate> ai_start_gate{};
 inline constexpr GameFunction<0x0C0654B0, game::player::pair_fields_present> ai_pair_fields_present{};
+inline constexpr GameFunction<0x0C067F06, game::player::group_has_ready_player> ai_group_has_ready_player{};
 inline constexpr GameFunction<0x0C06F740, game::player::mark_target> ai_mark_target{};
 inline constexpr GameFunction<0x0C06F850, game::player::limit_check_current> ai_get_current_target{};
 }  // namespace vs2::game::call
@@ -1211,6 +1296,14 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C07C004, game::player::side_angle> ai_side_angle{};
 }  // namespace vs2::game::call
 
+// side_point.cpp
+namespace vs2::game::player {
+void side_point(uint32_t out, uint32_t /*unused*/, uint32_t player, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C063534, game::player::side_point> ai_side_point{};
+}  // namespace vs2::game::call
+
 // situation.cpp
 namespace vs2::game::player {
 void update_situation_code(uint32_t address, ContextPointer context);
@@ -1233,6 +1326,7 @@ void add_table_score(uint32_t player, uint32_t row, uint32_t column, uint32_t su
 int32_t slot_is_active(uint32_t slot, ContextPointer context);
 int32_t slot_rank_phase(uint32_t index, ContextPointer context);
 int32_t match_owner_byte(ContextPointer context);
+float player_pair_distance(uint32_t value_address, ContextPointer context);
 int32_t find_player_index(uint32_t index, ContextPointer context);
 int32_t away_from_lines(uint32_t holder, ContextPointer context);
 int32_t is_active_chaser(uint32_t holder);
@@ -1242,6 +1336,7 @@ inline constexpr GameFunction<0x0C07E4C8, game::player::add_table_score> ai_add_
 inline constexpr GameFunction<0x0C07E844, game::player::slot_is_active> ai_slot_is_active{};
 inline constexpr GameFunction<0x0C07EF50, game::player::slot_rank_phase> ai_slot_rank_phase{};
 inline constexpr GameFunction<0x0C094F76, game::player::match_owner_byte> ai_match_owner_byte{};
+inline constexpr GameFunction<0x0C095248, game::player::player_pair_distance> ai_player_pair_distance{};
 inline constexpr GameFunction<0x0C09DF30, game::player::find_player_index> ai_active_slot_index{};
 inline constexpr GameFunction<0x0C0A1F58, game::player::away_from_lines> ai_ball_away_from_lines{};
 inline constexpr GameFunction<0x0C0A3F50, game::player::is_active_chaser> ai_is_active_chaser{};
@@ -1441,7 +1536,7 @@ inline constexpr GameFunction<0x0C07E58C, game::player::team_member_within_radiu
 namespace vs2::game::player {
 void ai_update_request(uint32_t request, uint32_t player, ContextPointer context);
 void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context);
-int32_t ai_request8_move_to_point(uint32_t player, ContextPointer context);
+void ai_request8_move_to_point(uint32_t player, ContextPointer context);
 void player_ai_tick(uint32_t ai, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -1473,6 +1568,14 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0BCA84, game::player::track_intercept_point> ai_track_intercept_point{};
+}  // namespace vs2::game::call
+
+// track_side.cpp
+namespace vs2::game::player {
+int32_t ai_track_side_test(uint32_t record, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C063210, game::player::ai_track_side_test> ai_track_side_test{};
 }  // namespace vs2::game::call
 
 // turn_gate.cpp

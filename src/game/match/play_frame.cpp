@@ -33,9 +33,6 @@ namespace vs2 { void input_journal_keep(const std::string& tag); }
 namespace vs2::game::match {
 namespace {
 
-// Game functions called from here.
-constexpr uint32_t kActionCode1 = 0x0C0BF41C;        // match_call_action_code_1()
-
 // Match globals.
 constexpr uint32_t kMatchEvent = 0x0C2E4720;         // u32: 0 in play, else the event
 constexpr uint32_t kEventTimer = 0x0C2E4724;         // u32
@@ -322,7 +319,7 @@ void play_phase_frame_step(ContextPointer context) {
                 // action code allows it, or when the request is 1, the mode setting has
                 // frames, the request flag is clear and the match record's bytes +50
                 // and +86 match (the flag is then raised). Otherwise play goes on.
-                bool end = request() == 0 && call_game<int32_t>(kActionCode1) != 0;
+                bool end = request() == 0 && call::match_call_action_code_1() != 0;
                 if (!end && static_cast<int32_t>(call::player_mode_allowed_bits(1u)) != 0) {
                     const uint32_t setting = static_cast<uint32_t>(call::match_mode_setting_column2()) & 0xFF;
                     if (load<uint32_t>(kModeFrames + 4 * setting) != 0 && request() == 1 &&

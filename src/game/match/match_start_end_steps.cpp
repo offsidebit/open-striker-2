@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -54,7 +55,6 @@ uint32_t init_menu_table(uint32_t entry, uint32_t value, uint32_t flag, ContextP
 // the listed players' flags, writes 112 to the block's bytes +6064 and +6066, then tail-jumps to match_set_up_sides
 // (block + 6064, block + 6066, block + 12, the options record's s8 +10).
 void init_slot_and_clear_flags(uint32_t block, ContextPointer context) {
-    constexpr uint32_t kSetUpSides = 0x0C0855FA;       // match_set_up_sides(first, second, swap flag, mode)
     constexpr uint32_t kFirstCell = 6064, kSecondCell = 6066, kSwapFlag = 12;
     constexpr uint32_t kOptionsCleared = 11, kOptionsMode = 10;
     constexpr uint8_t kCellValue = 112;
@@ -69,7 +69,7 @@ void init_slot_and_clear_flags(uint32_t block, ContextPointer context) {
         store<uint32_t>(frame[0], block + kFirstCell);   // the first argument goes through the local word
     }
     const int32_t mode = load<int8_t>(options_record(context) + kOptionsMode);
-    tail_call_game(kSetUpSides, block + kFirstCell, block + kSecondCell, block + kSwapFlag, mode);
+    call::match_set_up_sides.tail(block + kFirstCell, block + kSecondCell, block + kSwapFlag, mode);
 }
 
 // match_kickoff_pad_check: copies the first word of pad ports 0 and 1 to 0C25B73C / 0C25B740, translates the GD

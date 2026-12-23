@@ -4,12 +4,11 @@
 // the slot's animation record.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
-
-constexpr uint32_t kSlotRoleByte = 0x0C0952CC;     // player_slot_role_byte(slot) -> signed role byte
-constexpr uint32_t kSpecialClip = 0x0C0FEFCA;      // 0C0FEFCA(team record, style, 0) -> clip index
 
 constexpr uint32_t kRoleClipTables = 0x0C1651BC;   // word per role: base of its 14-byte clip rows
 constexpr uint32_t kClipRowBytes = 14, kClipAnimByte = 11;
@@ -43,8 +42,8 @@ constexpr Move kTailMoves[] = {
 };
 constexpr uint32_t kElements = 3, kTailSource = 12;
 
-uint32_t role_clip_table(ContextPointer context, uint32_t slot) {
-    const int32_t role = static_cast<int8_t>(call_game<uint32_t>(kSlotRoleByte, context, slot));
+uint32_t role_clip_table(uint32_t slot) {
+    const int32_t role = static_cast<int8_t>(static_cast<uint32_t>(call::player_slot_role_byte(slot)));
     return load<uint32_t>(kRoleClipTables + 4 * static_cast<uint32_t>(role));
 }
 
@@ -69,12 +68,12 @@ void player_load_slot_anim_sets(uint32_t slot, ContextPointer context) {
     store<uint32_t>(frame[12], multiply_32(slot, kStyles));
 
     for (uint32_t style = 0; style < kStyles; ++style) {
-        const uint32_t clip_table = role_clip_table(context, slot);
+        const uint32_t clip_table = role_clip_table(slot);
 
         uint32_t clip = style;
-        if (static_cast<int8_t>(call_game<uint32_t>(kSlotRoleByte, context, slot)) == kTeamKindSpecial) {
+        if (static_cast<int8_t>(static_cast<uint32_t>(call::player_slot_role_byte(slot))) == kTeamKindSpecial) {
             const uint32_t team = load<uint32_t>(context.address + kCtxTeams + (slot << 2));
-            clip = call_game<uint32_t>(kSpecialClip, context, team, style, 0u);
+            clip = call::match_init_menu_table(team, style, 0u);
         }
 
         int32_t clip_byte;

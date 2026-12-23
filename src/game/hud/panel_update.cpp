@@ -16,13 +16,7 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kHideSlotRect = 0x0C09AF72;     // hud_hide_slot_rect(unused, slot, layer)
-constexpr uint32_t kNoopWithStackArgument = 0x0C116BE4;    // hud_panel_slots_hook_noop(0, 41, 63, 45, [stack] 1)
 constexpr uint32_t kSlotCount = 2;
-constexpr uint32_t kResetPowerGauge = 0x0C08E41C;  // hud_reset_power_gauge(context)
-constexpr uint32_t kPlaceRecordSprite = 0x0C09C738;    // hud_place_record_sprite(sprite)
-constexpr uint32_t kDrawSpriteAt = 0x0C09C6FC;     // hud_alloc_blend_sprite(sprite)
-constexpr uint32_t kSetSpriteKind = 0x0C09C6DE;    // player_set_slot_state_word(sprite, value)
 
 // The panel's sprite records: three of 0x20 bytes per slot from +0x48; +0x0C
 // is a sprite's y.
@@ -62,7 +56,7 @@ void panel_redraw_slots(uint32_t panel_address) {
     panel.set_redraw_b(1);
     const int32_t layer = call::player_state_two_flag(panel.kind_counter_word());
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
-        call_game(kHideSlotRect, panel_address, slot, layer);
+        call::hud_hide_slot_rect(panel_address, slot, layer);
         call::hud_draw_side_slot(panel_address, slot, layer);
     }
 }
@@ -77,7 +71,7 @@ void panel_update_meter(uint32_t panel_address) {
     {
         GuestFrame push(4);
         store<uint32_t>(push[0], 1);
-        call_game(kNoopWithStackArgument, 0, 41, 63, 45);
+        call::hud_panel_slots_hook_noop();
     }
     if (panel.meter_counter_a() > 0 || panel.meter_counter_b() > 0) call::hud_panel_reset_meters(panel_address);
     if (!(panel.kind_counter() > 0)) return;
@@ -99,8 +93,8 @@ void panel_place_sprites(ContextPointer context, uint32_t panel_address) {
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         for (uint32_t index = 0; index < kSpritesPerSlot; ++index) {
             const uint32_t sprite = panel_sprite(panel_address, slot, index);
-            call_game(kSetSpriteKind, sprite, panel.kind_counter_word());
-            call_game(kPlaceRecordSprite, sprite, slot);
+            call::player_set_slot_state_word(sprite, panel.kind_counter_word());
+            call::hud_place_record_sprite(sprite);
             if (HudMatchState(match::MatchContext(context).match_state()).substate() == kSubstateHidden) continue;
             // Tests whose outcomes all continue at the same instruction, kept
             // as the original makes them (one read of the sub-state for both).
@@ -109,39 +103,38 @@ void panel_place_sprites(ContextPointer context, uint32_t panel_address) {
                 static_cast<void>(panel.kind_counter() > 0);
             }
             store<uint32_t>(sprite + kSpriteY, call::gd_status_second_word_get() + kSpriteRowY);
-            call_game(kDrawSpriteAt, sprite, slot);
+            call::hud_alloc_blend_sprite(sprite);
         }
     }
 }
 
 // hud_update_panel: the panel's per-frame update: the meter, the power gauge
 // reset, the slots' redraw and (as a tail call) the sprites' placement.
-void panel_update(ContextPointer context, uint32_t panel) {
-    constexpr uint32_t kPlaceSprites = 0x0C09AD32; // hud_panel_place_sprites(panel)
+void panel_update(uint32_t panel) {
     {
         GuestFrame frame(8);    // saved r13 and pr
         call::hud_panel_update_meter(panel);
-        call_game(kResetPowerGauge, context);
+        call::hud_reset_power_gauge();
         call::hud_panel_redraw_slots(panel);
     }
-    tail_call_game(kPlaceSprites, context, panel);
+    call::hud_panel_place_sprites.tail(panel);
 }
 
 // hud_panel_clear_slots: resets the power gauge and clears both slots' rectangles on
 // layers 0 and 2, then puts every panel sprite on row 53 below the screen
 // origin and places it.
-void panel_clear_slots(ContextPointer context, uint32_t panel) {
+void panel_clear_slots(uint32_t panel) {
     GuestFrame frame(28);    // saved r8..r13 and pr
-    call_game(kResetPowerGauge, context);
+    call::hud_reset_power_gauge();
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
-        call_game(kHideSlotRect, panel, slot, 0u);
-        call_game(kHideSlotRect, panel, slot, 2u);
+        call::hud_hide_slot_rect(panel, slot, 0u);
+        call::hud_hide_slot_rect(panel, slot, 2u);
     }
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         for (uint32_t index = 0; index < kSpritesPerSlot; ++index) {
             const uint32_t sprite = panel_sprite(panel, slot, index);
             store<uint32_t>(sprite + kSpriteY, call::gd_status_second_word_get() + kSpriteRowY);
-            call_game(kPlaceRecordSprite, sprite, slot);
+            call::hud_place_record_sprite(sprite);
         }
     }
 }
@@ -154,17 +147,15 @@ void panel_reset_meters(ContextPointer context, uint32_t panel_address) {
     constexpr int8_t kSlotStateFinished = 37;     // the state code tested (meaning not identified)
     constexpr uint32_t kSlotWord14 = 0x14, kSlotWordSet = 1;
     constexpr uint32_t kMeterCounters = 0x08, kMeterFloats = 0x20, kMeterWords = 0x108;
-    constexpr uint32_t kRectLeft = 12, kRectRight = 19, kRectStep = 30;
     // Saved r8..r13, fr15, pr and two locals.
     GuestFrame frame(40);
     for (uint32_t side = 0; side < kSlotCount; ++side) {
         const match::SlotRecord slot = match::MatchRecord(context).slot(side);
         if (slot.state() == kSlotStateFinished || load<uint32_t>(slot.address() + kSlotWord14) == kSlotWordSet) {
-            const uint32_t row = call::gd_status_second_word_get() + kSpriteRowY;
+            call::gd_status_second_word_get();
             {
                 const PushedWords pushed{1};
-                call_game(kNoopWithStackArgument, kRectLeft + kRectStep * side, row + 1, kRectRight + kRectStep * side,
-                          row + 3);
+                call::hud_panel_slots_hook_noop();
             }
             call::gfx_set_slot_position(2, 0, 0);
             call::sprite_layer_clear_flag0_all(2);
@@ -186,12 +177,10 @@ void panel_start(ContextPointer context, uint32_t panel_address) {
     constexpr uint32_t kStartKind = 52;
     constexpr int8_t kSlotStateFinished = 37;
     constexpr uint32_t kSlotWord14 = 0x14, kSlotWordSet = 1;
-    constexpr uint32_t kSlotStub = 0x0C116BF0;         // hud_panel_slot_hook_noop(state, value, flag): an empty stub
     constexpr uint32_t kTeamShown = 0x124, kTeamOrder = 0x121;
     // Three bytes per slot state; bytes 0 and 1 index the rank table below.
     constexpr uint32_t kStatePairs = 0x0C17ADBE, kPairBytes = 3;
     constexpr uint32_t kRanks = 0x0C17AD74;            // s8 per entry
-    constexpr int16_t kStubValueA[2] = {55, 61}, kStubValueB[2] = {58, 64};
     const auto special = [](const match::SlotRecord& slot) {
         return slot.state() == kSlotStateFinished || load<uint32_t>(slot.address() + kSlotWord14) == kSlotWordSet;
     };
@@ -205,14 +194,13 @@ void panel_start(ContextPointer context, uint32_t panel_address) {
     PanelRecord(panel_address).set_kind_counter(kStartKind);
     {
         const PushedWords pushed{0};
-        call_game(kNoopWithStackArgument, 0, 41, 63, 45);
+        call::hud_panel_slots_hook_noop();
     }
     // (At the top of each side the original also loads, and discards, a few team and slot fields.)
     for (uint32_t side = 0; side < kSlotCount; ++side) {
-        const int32_t valueA = kStubValueA[side], valueB = kStubValueB[side];
-        call_game(kSlotStub, static_cast<uint32_t>(call::match_get_slot_state(side)), valueA, 1);
-        call_game(kSlotStub, static_cast<uint32_t>(call::match_get_slot_state(side)), valueB, 0);
-        call_game(kHideSlotRect, panel_address, side, 0u);
+        call::hud_panel_slot_hook_noop();
+        call::hud_panel_slot_hook_noop();
+        call::hud_hide_slot_rect(panel_address, side, 0u);
         call::hud_draw_side_marker(panel_address, side, 2u);
         call::gfx_set_slot_position(2, 0, 0);
         call::gfx_set_slot_position(3, 0, 0);

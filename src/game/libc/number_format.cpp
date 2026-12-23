@@ -18,9 +18,6 @@
 namespace vs2::game::libc {
 namespace {
 
-constexpr uint32_t kShiftRightBy = 0x0C044C54;    // rsfts(number, bytes, bits)
-constexpr uint32_t kUnpack = 0x0C044D58;          // unpack(sign out, exponent out, mantissa out); the double in dr4
-
 constexpr uint32_t kTopBit = 0x80;
 
 uint32_t sign_extend_8(uint32_t value) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(value))); }
@@ -133,11 +130,11 @@ uint32_t lsft(uint32_t number, uint32_t bytes) {
     return carry != 0 ? 1 : 0;
 }
 
-// lsfts (number, bytes, bits): shifts the number `bits` (cut to 16 bits) left, at most 8; returns 1 when bits were
-// shifted out of the top. A shift of 8 does nothing and returns r0 as the caller left it, as the original does.
-uint32_t lsfts(uint32_t number, uint32_t bytes, uint32_t bits) {
+// lsfts (number, bytes, bits): shifts the number `bits` (cut to 16 bits) left, at most 8; A shift of 8 does
+// nothing.
+void lsfts(uint32_t number, uint32_t bytes, uint32_t bits) {
     const uint32_t back = sign_extend_16(8 - bits);   // the shift the bits leaving a byte need to enter the next
-    if (back == 0) return g_cpu.r[0];
+    if (back == 0) return;
     const uint32_t leaving = op_shad(0xFF, back);
     const uint32_t shift = sign_extend_16(bits);
     uint32_t carry = 0;
@@ -146,7 +143,6 @@ uint32_t lsfts(uint32_t number, uint32_t bytes, uint32_t bits) {
         store<uint8_t>(p, static_cast<uint8_t>(op_shld(byte, shift) | carry));
         carry = op_shld(byte & leaving & 0xFF, 0 - back);
     }
-    return (carry & 0xFF) != 0 ? 1 : 0;
 }
 
 // math_format_leaf_12 (bytes, count): 1 when the `count` bytes are all zero (or `count` <= 0), else 0.
@@ -351,8 +347,8 @@ uint32_t calcnpw(uint32_t exponent, uint32_t mantissa, int32_t power, uint32_t o
 // its (value, out, digits): the 8-byte integer `value` as `digits` decimal digits at `out` (NUL-terminated, leading
 // zeros), produced from the last digit backwards by comparing and subtracting the 8-byte powers of ten of the table at
 // 0C12AC68 (each digit as 8 + 4 + 2 + 1 times the power, the power halved between tries). Once the remainder reaches
-// zero the remaining digits are zeros. Returns what the original leaves in r0: the last callee's result.
-uint32_t its(uint32_t value, uint32_t out, int32_t digits) {
+// zero the remaining digits are zeros.
+void its(uint32_t value, uint32_t out, int32_t digits) {
     constexpr uint32_t kPowers = 0x0C12AC68;   // 8 bytes per power of ten
     constexpr int32_t kTries = 4;
     GuestFrame frame(76);   // r8..r14, pr and 44 bytes of locals
@@ -361,7 +357,7 @@ uint32_t its(uint32_t value, uint32_t out, int32_t digits) {
     uint32_t nonzero = 1;   // sub's last result
     uint32_t cursor = out + static_cast<uint32_t>(digits);
     store<uint8_t>(cursor, 0);
-    uint32_t result = call::memcpy(remainder, value, 8);
+    call::memcpy(remainder, value, 8);
     int32_t index = digits - 1;
     uint32_t entry = kPowers + static_cast<uint32_t>(index) * 8;
     int32_t place = index + 1;
@@ -369,30 +365,28 @@ uint32_t its(uint32_t value, uint32_t out, int32_t digits) {
         const int32_t skip = 8 - (game_div(place, 5) + 1) * 2;   // leading bytes the power does not use
         const int32_t length = 8 - skip;
         const uint32_t s = static_cast<uint32_t>(skip);
-        result = call::memcpy(power + s, entry + s, length);
+        call::memcpy(power + s, entry + s, length);
         uint32_t digit = 0;
         int32_t weight = 8;
         for (int32_t tries = 0;;) {
-            result = static_cast<uint32_t>(call::memcmp(remainder + s, power + s, length));
-            if (static_cast<int32_t>(result) >= 0) {
-                result = nonzero = static_cast<uint32_t>(call::sub(0, remainder + s, power + s, length));
+            if (call::memcmp(remainder + s, power + s, length) >= 0) {
+                nonzero = static_cast<uint32_t>(call::sub(0, remainder + s, power + s, length));
                 digit += static_cast<uint32_t>(weight);
             }
             weight = (weight + (weight < 0 ? 1 : 0)) >> 1;
             if (weight == 0) break;
-            result = call_game<uint32_t>(kShiftRightBy, power + s, length, 1);
+            call::rsfts(power + s, length, 1);
             if (++tries >= kTries) break;
         }
         store<uint8_t>(--cursor, static_cast<uint8_t>(digit + '0'));
         if (nonzero == 0) {
             while (--cursor >= out) store<uint8_t>(cursor, '0');
-            return result;
+            return;
         }
         --index;
         entry -= 8;
         --place;
     }
-    return result;
 }
 
 // math_format_decimal_core (digits, out, exponent out, sign out; the double in dr4): the decimal form of the double
@@ -427,7 +421,7 @@ int32_t format_decimal(int32_t digits, uint32_t out, uint32_t exponentOut, uint3
 
     load_double_registers(value);
     clear_precision_and_size();
-    call_game(kUnpack, signOut, binaryExponent, mantissa);
+    call::unpack(signOut, binaryExponent, mantissa, load<float>(value + 4), load<float>(value));
     if (load<int8_t>(signOut) == -1) store<uint8_t>(top, static_cast<uint8_t>(load<uint8_t>(top) & 0x7F));
     if (load<int16_t>(binaryExponent) == kSpecialExponent) {
         if (load<uint8_t>(value + 6) != kInfinityByte) return 2;

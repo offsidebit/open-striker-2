@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/ball/functions.h"
 #include "player/context.h"
@@ -17,9 +18,6 @@
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPlaceFromEntity = 0x0C06B488;      // player_place_from_entity(move, player, code, flags, x, y)
-constexpr uint32_t kReadAngleSigned = 0x0C10996E;      // math_read_angle_signed(x, y) -> folded angle
 
 constexpr uint32_t kSoundState = 0x0C2E208C;  // pointer to a sound state record (+12 mode, +16 value)
 constexpr uint32_t kSoundFlag = 0x0C2855CC;   // word: 1 suppresses the special sound of move 17
@@ -161,7 +159,7 @@ int32_t finish_class1_move(uint32_t move, uint32_t player, ContextPointer contex
     auto place = [&](uint32_t shifted, bool withBonus) {
         const float lift = load<float>(player + kPlayerLift);
         const float height = load<float>(player + kPlayerReach) + lift;
-        call_game<void>(kPlaceFromEntity, move, player, shifted, load<uint32_t>(player + kPlayerFlags) | 4,
+        call::player_place_from_entity(move, player, shifted, load<uint32_t>(player + kPlayerFlags) | 4,
                         withBonus ? height + kLiftBonus : height, lift);
     };
     auto claim_pair = [&] {
@@ -255,8 +253,8 @@ int32_t finish_class1_move(uint32_t move, uint32_t player, ContextPointer contex
                 // 11.81); the pitch is kept within 2048..10240 (an angle beyond is replaced by its negation if larger).
                 constexpr int32_t kPitchBase = 3072, kPitchMin = 2048, kPitchMax = 10240;
                 const uint32_t ballA = load<uint32_t>(world() + kWorldBall);
-                const int32_t angle = call_game<int32_t>(kReadAngleSigned, load<float>(ballA + kBallVelocityB),
-                                                         load<float>(ballA + kBallVelocityA));
+                const int32_t angle = call::math_read_angle_signed(load<float>(ballA + kBallVelocityB),
+                                                                   load<float>(ballA + kBallVelocityA));
                 int32_t pitch = kPitchBase - angle;
                 const uint32_t ballB = load<uint32_t>(world() + kWorldBall);
                 float speed =

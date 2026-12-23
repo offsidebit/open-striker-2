@@ -3,6 +3,7 @@
 //
 // All of it lives in fixed globals of the library; they are named below.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
 #include "sdk/functions.h"
@@ -121,7 +122,6 @@ void tex_slots_setup(uint32_t table, int32_t count) {
 // data for the header. Counts every call in kSlotCounterB. Returns 1 when the allocation failed, else 0.
 int32_t tex_load_slot(uint32_t header, uint32_t slot, uint32_t data) {
     constexpr uint32_t kFrameBytes = 24;   // r14, r13, pr, macl and two locals
-    constexpr uint32_t kAllocByFormat = 0x0C04D28C;   // tex_alloc_by_format(slot, format, kind, size): status
     constexpr uint32_t kSourceHook = 0x0C18A608;      // word: optional hook(header) -> replacement data or 0
     constexpr uint32_t kHeaderFormat = 0, kHeaderKind = 2, kHeaderSize = 4;
     SavedMacl savedMacl;   // the original pushes MACL around its multiplication
@@ -131,7 +131,7 @@ int32_t tex_load_slot(uint32_t header, uint32_t slot, uint32_t data) {
     store<uint32_t>(kSlotCounterB, load<uint32_t>(kSlotCounterB) + 1);
     const int16_t format = load<int16_t>(header + kHeaderFormat), kind = load<int16_t>(header + kHeaderKind);
     const uint32_t size = load<uint32_t>(header + kHeaderSize);
-    const uint32_t status = call_game<uint32_t>(kAllocByFormat, entry, format, kind, size);
+    const uint32_t status = call::tex_alloc_by_format(entry, format, kind, size);
     store<uint32_t>(entry + kSlotFieldA, status);
     if (status != 0) return 1;
 

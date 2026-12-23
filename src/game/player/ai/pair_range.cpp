@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "match/functions.h"
 #include "player/ai/functions.h"
@@ -10,8 +11,6 @@
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRandomFunction = refs::kRandomAbs;    // rand_float_abs()
 
 constexpr uint32_t kContextFlags = 4;  // word: record whose byte +14680 selects the nearest-player lookup
 constexpr uint32_t kContextPlayers = 196;  // words: player records indexed by the lookup result
@@ -47,7 +46,7 @@ int32_t pair_range_result(uint32_t player, uint32_t other, ContextPointer contex
 
     GuestFrame frame(28);  // four saved registers, saved fr15, the return address and the roll byte
     const uint32_t team = load<uint32_t>(other + kOtherTeam);
-    const float random = call_game<float>(kRandomFunction);
+    const float random = call::rand_float_abs();
     store<uint8_t>(frame[0], static_cast<uint8_t>(op_ftrc(random * kRollScale)));
 
     if ((static_cast<uint32_t>(call::ai_classify_by_type(team + kTeamClassify, other)) & 0xFF) != kCategoryOne) {

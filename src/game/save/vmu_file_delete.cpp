@@ -11,8 +11,6 @@
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kReadTableValue = 0x0C03627C;   // vmu_call_mode_handler(drive, block) -> next block
-
 // Fields of the parsed directory entry vmu_find_entry_by_name fills in.
 constexpr uint32_t kParsedFirstBlock = 12;  // word
 constexpr uint32_t kParsedSize = 40;        // word: size in blocks
@@ -41,7 +39,7 @@ int32_t vmu_check_chain_links(uint32_t drive, uint32_t name) {
     uint32_t block = load<uint32_t>(parsed + kParsedFirstBlock);
     if (static_cast<int32_t>(block) >= card_blocks()) return kErrorBrokenChain;
     for (int32_t link = 0; link < load<int32_t>(parsed + kParsedSize); ++link) {
-        const uint32_t next = call_game<uint32_t>(kReadTableValue, drive, block) & 0xFFFF;
+        const uint32_t next = call::vmu_call_mode_handler(drive, block) & 0xFFFF;
         if (link == load<int32_t>(parsed + kParsedSize) - 1) {
             if (next != kEndOfChain) return kErrorBrokenChain;
         } else if (next == block || next == kEndOfChain || next == kBadBlock || next == kFreeLink ||
@@ -65,7 +63,7 @@ int32_t vmu_delete_file(uint32_t drive, uint32_t name) {
     if (call::vmu_check_chain_links(drive, name) == 0) {
         uint32_t block = load<uint32_t>(parsed + kParsedFirstBlock);
         for (int32_t i = 0; i < load<int32_t>(parsed + kParsedSize); ++i) {
-            const uint32_t next = call_game<uint32_t>(kReadTableValue, drive, block) & 0xFFFF;
+            const uint32_t next = call::vmu_call_mode_handler(drive, block) & 0xFFFF;
             call::vmu_write_table_value(drive, block, kFreeBlock);
             block = next;
         }

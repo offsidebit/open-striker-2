@@ -17,7 +17,6 @@ namespace {
 
 constexpr uint32_t kBusyByteHolder = 0x0C052610;  // word: address of the byte used as a busy lock
 constexpr uint32_t kBusyMessage = 0x0C12A844;     // message handed to the fatal-error reporter
-constexpr uint32_t kReportError = 0x0C03D820;     // takes a message pointer on the stack
 
 constexpr uint32_t kCommandGetMediaInfo = 10;
 constexpr uint32_t kMediaInfoWordCount = 2;
@@ -52,9 +51,9 @@ uint32_t send_block_command(uint32_t port, uint32_t code, uint32_t function, uin
 }
 
 // Reports the busy lock as taken (the message goes on the stack); the caller then returns -2.
-void report_busy(uint32_t port) {
+void report_busy() {
     PushedWords message{kBusyMessage};
-    call_game<void>(kReportError, port);
+    call::maple_device_entry_or_null();
 }
 
 // Releases the lock taken by take_busy_lock.
@@ -89,7 +88,7 @@ int32_t get_media_info_locked(uint32_t port, uint32_t sub_port, uint32_t flags) 
     if (!take_busy_lock()) {
         GuestFrame argument(4);
         store<uint32_t>(argument[0], kBusyMessage);
-        call_game<void>(kReportError, port);
+        call::maple_device_entry_or_null();
         return kErrorBusy;
     }
     const uint32_t result = call::maple_cmd_send_cmd10(port, sub_port, flags);
@@ -135,7 +134,7 @@ int32_t block_read_locked(uint32_t port, uint32_t function, uint32_t partition, 
     const uint32_t block = stack_argument(0);
     GuestFrame frame(4);
     if (!take_busy_lock()) {
-        report_busy(port);
+        report_busy();
         return kErrorBusy;
     }
     PushedWords stackArguments{block};
@@ -148,7 +147,7 @@ int32_t block_write_locked(uint32_t port, uint32_t function, uint32_t partition,
     const uint32_t block = stack_argument(0), data = stack_argument(1), dataWords = stack_argument(2);
     GuestFrame frame(4);
     if (!take_busy_lock()) {
-        report_busy(port);
+        report_busy();
         return kErrorBusy;
     }
     PushedWords stackArguments{dataWords, data, block};
@@ -161,7 +160,7 @@ int32_t get_last_error_locked(uint32_t port, uint32_t function, uint32_t partiti
     const uint32_t block = stack_argument(0);
     GuestFrame frame(4);
     if (!take_busy_lock()) {
-        report_busy(port);
+        report_busy();
         return kErrorBusy;
     }
     PushedWords stackArguments{block};

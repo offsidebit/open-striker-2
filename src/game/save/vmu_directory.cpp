@@ -41,7 +41,6 @@ uint32_t entry_count(uint32_t record) { return DriveHeader(DriveRecord(record).h
 // header's block count is reached or the chain ends (0xFFFA). Returns 0, or the read's negative error.
 int32_t vmu_read_dir_blocks(uint32_t drive) {
     constexpr uint32_t kFrameBytes = 32;   // r8..r14 and pr
-    constexpr uint32_t kNextBlock = 0x0C03627C;   // vmu_call_mode_handler(drive, block) -> next block
     constexpr uint32_t kEndOfChain = 0xFFFA;
     GuestFrame frame(kFrameBytes);
     const DriveRecord record(drive_record(drive));
@@ -53,7 +52,7 @@ int32_t vmu_read_dir_blocks(uint32_t drive) {
     for (int32_t i = 0; i < blocks; ++i, buffer += kBlockBytes) {
         const int32_t result = call::vmu_entry_read_blocks(drive, block & 0xFFFF, buffer);
         if (result < 0) return result;
-        const uint32_t next = call_game<uint32_t>(kNextBlock, drive, block & 0xFFFF);
+        const uint32_t next = call::vmu_call_mode_handler(drive, block & 0xFFFF);
         if ((next & 0xFFFF) == kEndOfChain) return 0;
         block = next;
     }

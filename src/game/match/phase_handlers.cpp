@@ -99,12 +99,8 @@ constexpr uint32_t kGoalRecordSide = 10;             // goal record: halfword ho
 constexpr uint32_t kGoalSideField = 0x0402;          // bitfield: offset 4, width 2
 constexpr uint32_t kGoalOfDayBest = 0x0C2E486C;      // s16 best goal-of-the-day points
 constexpr uint32_t kPanelValue = 0x0C2E4974;         // u32 handed to the slot-rect and panel calls
-constexpr uint32_t kSlotRecordGoals = 14;            // slot record: u8 counter (the side's goals)
 // The window of the handler table that starts with match_goal_step.
 constexpr uint32_t kGoalSteps = 0x0C13A0F0;
-
-constexpr uint32_t kHideSlotRect = 0x0C09AF72;       // hud_hide_slot_rect(value, slot, flag)
-constexpr uint32_t kQueueStub = 0x0C0767F6;          // an empty routine (rts) called with three arguments
 
 uint32_t match_state(ContextPointer context) { return MatchContext(context).match_state(); }
 
@@ -360,7 +356,7 @@ void goal_step(ContextPointer context) {
         call::sprite_layer_clear_flag0_all(1u);
         call::sprite_layer_clear_flag0_all(5u);
         if (load<int16_t>(match_state(context) + kStateMode) == kMainMode) {
-            for (uint32_t slot = 0; slot < 2; ++slot) call_game(kHideSlotRect, load<uint32_t>(kPanelValue), slot, 0u);
+            for (uint32_t slot = 0; slot < 2; ++slot) call::hud_hide_slot_rect(load<uint32_t>(kPanelValue), slot, 0u);
             call::hud_panel_place_sprites(load<uint32_t>(kPanelValue));
         }
         call::hud_place_scaled_panels();
@@ -458,10 +454,7 @@ void goal_step(ContextPointer context) {
             for (int32_t round = 0; round < kQueueRounds; ++round) {
                 call::snd_queue_push_pattern_7351(recordSide(), 1u);
                 call::snd_queue_push_bytes(recordSide(), 10u, 0u);
-                const uint32_t matchRecord = load<uint32_t>(context.address + kContextMatchRecord);
-                const uint32_t side = recordSide();
-                const uint32_t goals = load<uint8_t>(MatchRecord(matchRecord).slot_at(side) + kSlotRecordGoals);
-                call_game(kQueueStub, recordSide(), 1u, goals);
+                call::snd_noop_return();
                 call::snd_queue_push_bytes(recordSide(), 10u, 0u);
             }
         }

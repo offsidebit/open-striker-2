@@ -11,8 +11,6 @@
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kParseDeviceInfo = 0x0C03E682;  // maple_parse_device_info(port, status, frame)
-
 // The port's unit masks: one bit per unit.
 constexpr uint32_t kMaskPresent = 0, kMaskAttached = 2, kMaskDetached = 3;
 
@@ -114,7 +112,7 @@ int32_t update_unit_state(uint32_t unit_bit, uint32_t masks, uint32_t port, uint
     }
     if (status.attached() != 0) {
         store<uint8_t>(port + kPortChanged, 0);
-        call_game<void>(kParseDeviceInfo, port, status.address(), frame);
+        call::maple_parse_device_info(port, status.address(), frame);
     }
     if (status.detached() != 0) {
         store<uint8_t>(port + kPortChanged, 0);

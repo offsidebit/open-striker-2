@@ -6,6 +6,7 @@
 #include "engine/functions.h"
 #include "guest.h"
 #include "match/match_record.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::hud {
 
@@ -15,7 +16,6 @@ namespace vs2::game::hud {
 // offset (0C192E80), y 53 below the screen origin (gd_status_second_word_get; 53 itself in the match state's
 // mode 11) - and finally clears the flag again.
 void panel_slot_state_update(ContextPointer context, uint32_t panel) {
-    constexpr uint32_t kSetStateWord = 0x0C09C6DE;     // player_set_slot_state_word(slot, word)
     constexpr uint32_t kSideColumns = 0x0C192E78;      // u32 per side
     constexpr uint32_t kSlotOffsets = 0x0C192E80;      // u32 per slot
     constexpr uint32_t kSlotShapes = 0x0C192EB4;       // three s16 per slot
@@ -35,7 +35,7 @@ void panel_slot_state_update(ContextPointer context, uint32_t panel) {
         store<uint32_t>(frame[4], kSideColumns + 4 * side);
         for (uint32_t slot = 0;;) {
             const uint32_t entry = panel + kSlots + kSideBytes * side + kSlotBytes * slot;
-            call_game(kSetStateWord, entry, load<uint32_t>(panel + kPanelStateWord));
+            call::player_set_slot_state_word(entry, load<uint32_t>(panel + kPanelStateWord));
             store<uint32_t>(entry + kSlotFlag, slot == kMiddleSlot ? 1 : 0);
             call::util_copy_short3(entry, kSlotShapes + 6 * slot);
             const uint32_t x = load<uint32_t>(kSlotOffsets + 4 * slot) + load<uint32_t>(load<uint32_t>(frame[4]));

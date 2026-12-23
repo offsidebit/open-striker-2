@@ -47,9 +47,6 @@ constexpr uint32_t kSlotTeam = 8;            // s8
 constexpr uint32_t kSlotGoals = 14;          // s8 (a counter capped at 99)
 constexpr uint32_t kSlotControlled = 24;     // s8, non-zero while a player controls the side
 
-// Game functions.
-constexpr uint32_t kStoreBracketEntry = 0x0C1096D0;   // competition_store_bracket_entry(competition)
-
 // Globals.
 constexpr uint32_t kStatsRow = 0x0C2E674C, kStatsFirst = 0x0C2E674D, kStatsSecond = 0x0C2E674E;   // u8 each
 constexpr uint32_t kFadeDelay = 0x0C2E1F88;              // screen fade block +4: s32 frames before the fade starts
@@ -287,7 +284,7 @@ void settle_win(ContextPointer context, uint8_t firstGoals, uint8_t secondGoals)
     const bool controlledWin =
         (controlled(record, 0) && firstGoals > secondGoals) || (controlled(record, 1) && firstGoals < secondGoals);
     if (!controlledWin) return move_on_undecided(context);
-    call_game(kStoreBracketEntry, load<uint32_t>(kCompetitionPointer));
+    call::competition_store_bracket_entry(load<uint32_t>(kCompetitionPointer));
     call::match_close_current_side_game(0);
     enter_win_phase(context);
 }

@@ -3,20 +3,13 @@
 #include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "save/functions.h"
 #include "sdk/functions.h"
 
 namespace vs2::game::gfx {
-namespace {
-
-constexpr uint32_t kPvrWriteReg = 0x0C058AC4;   // write a PVR register: (register offset, value)
-
-}  // namespace
-
-// Forwards to the PVR register writer with the same arguments.
-int32_t pvr_write_reg_thunk(uint32_t first, uint32_t second, uint32_t third, uint32_t fourth) {
-    return tail_call_game<int32_t>(kPvrWriteReg, first, second, third, fourth);
-}
+// Forwards to the PVR register writer.
+int32_t pvr_write_reg_thunk(uint32_t offset, uint32_t value) { return call::pvr_write_reg.tail(offset, value); }
 
 // Writes `value` to PVR register 0xB8 (184); always returns 0.
 int32_t pvr_set_reg_0xb8(uint32_t value) {
@@ -42,11 +35,10 @@ void gfx_set_reg_0xb0_packed_colour(uint32_t packed) {
     call::pvr_set_reg_0xb0();
 }
 
-// Applies the default state table with a far-clip distance of 100000; the integer arguments pass through.
-void gfx_apply_default_state(uint32_t first, uint32_t second, uint32_t third, uint32_t fourth) {
-    constexpr uint32_t kApplyStateTable = 0x0C026C10;
+// Sets the background plane from its corner colours at a far-clip distance of 100000.
+void gfx_apply_default_state(uint32_t topLeft, uint32_t topRight, uint32_t bottomLeft) {
     constexpr float kFarClip = 100000.0f;
-    tail_call_game(kApplyStateTable, first, second, third, fourth, kFarClip);
+    call::gfx_set_background_plane_with_corner_colours.tail(topLeft, topRight, bottomLeft, kFarClip);
 }
 
 // Stores the mode word and tells the texture module.
@@ -55,36 +47,33 @@ void gfx_set_palette_format(uint32_t mode) {
     call::pal_set_mode_from_table.tail(mode);
 }
 
-// Passes `second` on with the sign-extended low byte of `first` as the second argument.
-void effect_send_stub(uint32_t first, uint32_t second) {
-    constexpr uint32_t kSend = 0x0C116BE0;
-    tail_call_game(kSend, second, static_cast<int32_t>(static_cast<int8_t>(first)));
+// Runs an empty hook (the original hands it both of its arguments).
+void effect_send_stub() {
+    call::match_noop_hook_2.tail();
 }
 
 // -1 when the VMU slot's flag is set; otherwise the two wrappers below tail-call their card routine.
 // Reads the card's information block of `slot` into `argument` (0C0339FC: 32 bytes of volume data, the date, ...).
 int32_t vmu_read_card_info_unless_busy(uint32_t slot, uint32_t argument) {
-    constexpr uint32_t kTarget = 0x0C0339FC;
     {
         GuestFrame frame(12);  // pr and two local words: slot, argument
         store<uint32_t>(frame[0], slot);
         store<uint32_t>(frame[4], argument);
         if (call::vmu_get_slot_flag(slot) != 0) return -1;
     }
-    return tail_call_game<int32_t>(kTarget, slot, argument);
+    return call::vmu_slot_read_card_info.tail(slot, argument);
 }
 
 // Looks up the file named `argument` on the card of `slot` (0C03475A, through vmu_find_entry_by_name): 0 when it
 // exists, a negative card error otherwise.
 int32_t vmu_find_file_unless_busy(uint32_t slot, uint32_t argument) {
-    constexpr uint32_t kTarget = 0x0C03475A;
     {
         GuestFrame frame(12);  // pr and two local words: slot, argument
         store<uint32_t>(frame[0], slot);
         store<uint32_t>(frame[4], argument);
         if (call::vmu_get_slot_flag(slot) != 0) return -1;
     }
-    return tail_call_game<int32_t>(kTarget, slot, argument);
+    return call::vmu_slot_check_find_entry.tail(slot, argument);
 }
 
 // Uploads a texture block: the destination is moved past a 4-byte header and the length comes from the size
@@ -115,10 +104,10 @@ void tex_flush_sort_queues() {
 // Processes the block lists at 0C18AE1C and, if that reports nothing, the ones at 0C18AE30. Each list is a block of
 // head pointers: (+8, +12, +0, +4) go to the processing routine. Returns the first non-zero result, else 0.
 uint32_t tex_flush_sort_pair() {
-    constexpr uint32_t kFirstLists = 0x0C18AE1C, kSecondLists = 0x0C18AE30, kProcessList = 0x0C0567EC;
+    constexpr uint32_t kFirstLists = 0x0C18AE1C, kSecondLists = 0x0C18AE30;
     GuestFrame frame(8);  // saved r14 and pr
     auto process = [](uint32_t lists) {
-        return call_game<uint32_t>(kProcessList, lists + 8, lists + 12, lists, lists + 4);
+        return static_cast<uint32_t>(call::tex_bank_compact(lists + 8, lists + 12, lists, lists + 4));
     };
     const uint32_t result = process(kFirstLists);
     return result != 0 ? result : process(kSecondLists);

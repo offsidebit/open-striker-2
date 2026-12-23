@@ -17,24 +17,16 @@
 #include "hud/functions.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
+#include "player/team/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::hud {
 namespace {
 
 // Game functions called from here.
-constexpr uint32_t kResetPowerGauge = 0x0C08E41C;        // hud_reset_power_gauge(context)
-constexpr uint32_t kDrawSlotGauge = 0x0C09B01C;          // hud_draw_slot_gauge(context)
-constexpr uint32_t kDrawGaugeLayout = 0x0C09BFD4;        // hud_slide_panel_slots(context, panel)
-constexpr uint32_t kDrawBarLayout = 0x0C09C0AA;          // hud_draw_bar_layout(context, panel)
-constexpr uint32_t kHideSlotRect = 0x0C09AF72;           // hud_hide_slot_rect(unused, slot, layer)
-constexpr uint32_t kDrawSidePanels = 0x0C09B11C;         // hud_draw_side_panels(context, panel)
 constexpr uint32_t kDrawPlayerStatus = 0x0C09B1DC;       // hud_draw_side_status(context, panel, side, kind)
 constexpr uint32_t kDrawMarkerFlags = 0x0C09B4A8;        // hud_draw_side_marker(context, panel, side, kind)
 constexpr uint32_t kDrawPlayerSlot = 0x0C09B67C;         // hud_draw_side_slot(context, panel, side, kind)
-constexpr uint32_t kPanelKind = 0x0C09C7A0;              // player_state_two_flag(context, value): 2 or 0
-constexpr uint32_t kSetSpriteKind = 0x0C09C6DE;          // player_set_slot_state_word(sprite, value)
-constexpr uint32_t kDrawSpriteAt = 0x0C09C6FC;           // hud_alloc_blend_sprite(sprite)
 
 // Word added to the y coordinate of every HUD row (read through its getter
 // gd_status_second_word_get in the original, a plain load).
@@ -160,10 +152,10 @@ void draw_slot_gauge(ContextPointer context) {
         return load<uint8_t>(mate + kActionCode) == kActionA || load<uint8_t>(mate + kActionCode) == kActionB;
     };
     if (load<uint8_t>(link + kLinkMateAFlag) == 1 && in_action(mateA)) {
-        call_game(kResetPowerGauge, context);
+        call::hud_reset_power_gauge();
         return;
     }
-    if (in_action(mateB)) call_game(kResetPowerGauge, context);
+    if (in_action(mateB)) call::hud_reset_power_gauge();
 }
 
 // hud_draw_player_info: the in-play player HUD. Outside play (phase 3) or in
@@ -179,10 +171,10 @@ void draw_player_info(ContextPointer context, uint32_t panel) {
 
     {
         GuestFrame frame(8);   // one saved register and pr
-        call_game(kHideSlotRect, panel, 0u, 0u);
-        call_game(kHideSlotRect, panel, 0u, 2u);
-        call_game(kHideSlotRect, panel, 1u, 0u);
-        call_game(kHideSlotRect, panel, 1u, 2u);
+        call::hud_hide_slot_rect(panel, 0u, 0u);
+        call::hud_hide_slot_rect(panel, 0u, 2u);
+        call::hud_hide_slot_rect(panel, 1u, 0u);
+        call::hud_hide_slot_rect(panel, 1u, 2u);
         call::hud_draw_power_gauge(0.0f);
 
         if (load<int8_t>(kHudSwitch) != 0) {
@@ -196,19 +188,19 @@ void draw_player_info(ContextPointer context, uint32_t panel) {
                 case 19:
                 case 6:
                 case 10: break;
-                default: call_game(kDrawSlotGauge, context); break;
+                default: call::hud_draw_slot_gauge(); break;
             }
             const int16_t sub = substate(context);
             const bool skip = sub == 9 || sub == 16 || sub == 17 || sub == 14 || sub == 19;
             if (!skip) {
                 if (sub == 2 && load<int32_t>(panel + kPanelValue) > 0) {
-                    call_game(kDrawGaugeLayout, context, panel);
+                    call::hud_slide_panel_slots(panel);
                 } else {
-                    call_game(kDrawBarLayout, context, panel);
+                    call::hud_draw_bar_layout(panel);
                 }
             }
         } else {
-            if (substate(context) == 11) call_game(kResetPowerGauge, context);
+            if (substate(context) == 11) call::hud_reset_power_gauge();
             const int16_t sub = substate(context);
             bool draw = false;
             if (sub == 1) {
@@ -221,11 +213,11 @@ void draw_player_info(ContextPointer context, uint32_t panel) {
             } else if (sub == 11) {
                 draw = true;
             }
-            if (draw) call_game(kDrawBarLayout, context, panel);
+            if (draw) call::hud_draw_bar_layout(panel);
         }
     }
     // The original branches into the side-panel routine after popping its frame.
-    call_game(kDrawSidePanels, context, panel);
+    call::hud_draw_side_panels(panel);
 }
 
 // hud_draw_side_panels: draws both sides' player panels. The sub-state picks the
@@ -234,7 +226,7 @@ void draw_player_info(ContextPointer context, uint32_t panel) {
 // limit, the slot drawer otherwise. Each gets the side and the panel kind.
 void draw_side_panels(ContextPointer context, uint32_t panel) {
     GuestFrame frame(16);   // three saved registers and pr
-    const uint32_t kind = call_game<uint32_t>(kPanelKind, context, load<uint32_t>(panel + kPanelValue));
+    const uint32_t kind = call::player_state_two_flag(load<uint32_t>(panel + kPanelValue));
     for (int32_t side = 0; side < kSides; ++side) {
         uint32_t drawer;
         switch (substate(context)) {
@@ -285,7 +277,7 @@ void draw_bar_layout(ContextPointer context, uint32_t panel) {
     const SpriteRecord shared(frame[kSharedSprite]);
     // The original pushes the row offset around the call of the y getter.
     const uint32_t y = load<uint32_t>(kScreenOriginY) + kBarY;
-    call_game(kSetSpriteKind, context, shared.address(), load<uint32_t>(panel + kPanelValue));
+    call::player_set_slot_state_word(shared.address(), load<uint32_t>(panel + kPanelValue));
 
     for (int32_t side = 0; side < kSides; ++side) {
         const uint32_t sideTeam = team(context, side);
@@ -304,7 +296,7 @@ void draw_bar_layout(ContextPointer context, uint32_t panel) {
                                           0x20 * static_cast<uint32_t>(cell));
                 sprite.set_frame_index(load<int8_t>(sideTeam + kTeamCell181) == cell ? 1 : 0);
                 sprite.set_mode(0);
-                call_game(kDrawSpriteAt, sprite.address(), static_cast<uint32_t>(side));
+                call::hud_alloc_blend_sprite(sprite.address());
             }
             continue;
         }
@@ -323,7 +315,7 @@ void draw_bar_layout(ContextPointer context, uint32_t panel) {
                 frameIndex = 2;
             }
             shared.set_frame_index(frameIndex);
-            call_game(kDrawSpriteAt, shared.address(), static_cast<uint32_t>(side));
+            call::hud_alloc_blend_sprite(shared.address());
         }
     }
 }

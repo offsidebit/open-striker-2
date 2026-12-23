@@ -19,12 +19,6 @@ namespace {
 constexpr uint32_t kSlotUnits = 0x0C12A8D0;        // word per drive slot: the Maple unit it talks to
 constexpr uint32_t kWriteHook = 0x0C18AB50;        // word: optional hook giving a write's final answer (0: none)
 
-// Called functions.
-constexpr uint32_t kTaskYield = 0x0C03F322;        // task_yield_thunk(): sleep one frame
-constexpr uint32_t kCheckDevice = 0x0C0313D4;      // maple_device_entry_check_thunk(unit)
-constexpr uint32_t kAnswerArrived = 0x0C03111E;    // (unit, request id) -> nonzero once its answer is in
-constexpr uint32_t kCardRemoved = 0x0C0313CE;      // (unit) -> nonzero when the unit's device went away
-
 constexpr uint32_t kStorageFunction = 2;           // the Maple function code of a memory card
 constexpr uint32_t kPartition = 0;
 
@@ -71,12 +65,12 @@ constexpr uint32_t kMediaInfoFrameBytes = 48;      // r8..r14, the return addres
 constexpr uint32_t kReadFrameBytes = 44;           // r8..r14, the return address and three locals
 constexpr uint32_t kWriteFrameBytes = 64;          // r8..r14, the return address and eight locals
 
-void yield() { call_game(kTaskYield); }
+void yield() { call::task_yield_thunk(); }
 
-bool card_removed(uint32_t unit) { return call_game<uint32_t>(kCardRemoved, unit) != 0; }
+bool card_removed(uint32_t unit) { return call::maple_device_entry_byte12_get_thunk(unit) != 0; }
 
 void await_answer(uint32_t loopHead, uint32_t unit, int32_t request) {
-    while (call_game<uint32_t>(kAnswerArrived, unit, request) == 0) {
+    while (call::maple_device_entry_word32_equals_thunk(unit, request) == 0) {
         yield();
         loop_back_edge(loopHead);
     }
@@ -107,7 +101,7 @@ int32_t read_media_info(uint32_t slot, uint32_t header) {
         return kErrorNoDrive;
     }
 
-    call_game(kCheckDevice, unit);
+    call::maple_device_entry_check_thunk(unit);
     uint32_t info = 0;
     for (;;) {
         int32_t request;

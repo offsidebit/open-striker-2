@@ -17,8 +17,6 @@ constexpr uint32_t kPortInfoTable = 0x0C362338;        // 40-byte records, one p
 constexpr uint32_t kPortInfoStride = 40;
 constexpr uint32_t kBusyMessage = 0x0C12A818;          // string handed to the fatal-error reporter
 
-constexpr uint32_t kReportError = 0x0C03D820;          // takes a message pointer on the stack
-
 // Frame DMA kick-off.
 constexpr uint32_t kFrameCount = 0x0C1B1F2C;  // number of frames queued
 constexpr uint32_t kFrameCountCopy = 0x0C1B1F34;
@@ -110,7 +108,7 @@ int check_ready() {
     if (!take_lock()) {
         GuestFrame frame(8);  // pr and the pushed message
         store<uint32_t>(frame[0], kBusyMessage);
-        call_game<void>(kReportError, context.address());
+        call::maple_device_entry_or_null();
         return kErrorLockBusy;
     }
     return 0;
@@ -154,15 +152,21 @@ void dma_start_frame() {
     store<uint32_t>(kFrameCountCopy, load<uint32_t>(kFrameCount));
 }
 
-// Routes pad operation codes 0-9 to their handlers (all take the code in the
-// first argument); -1 for anything else.
-uint32_t pad_operation(uint32_t operation, uint32_t b, uint32_t c, uint32_t d) {
-    static constexpr uint32_t kHandlers[] = {
-        0x0C03D9C0, 0x0C03D952, 0x0C03D920, 0x0C03D966, 0x0C03D9A6,
-        0x0C03D93E, 0x0C03D992, 0x0C03D9DE, 0x0C03DA14, 0x0C03DA28,
-    };
-    if (operation >= sizeof kHandlers / sizeof kHandlers[0]) return static_cast<uint32_t>(-1);
-    return tail_call_game<uint32_t>(kHandlers[operation], operation, b, c, d);
+// The driver's state words by operation code 0-9; -1 for anything else.
+uint32_t pad_operation(uint32_t operation) {
+    switch (operation) {
+        case 0: return call::maple_ctx_load_10e4.tail();
+        case 1: return call::maple_ctx_load_10cc.tail();
+        case 2: return call::maple_ctx_load_10c0.tail();
+        case 3: return call::maple_ctx_load_10d0.tail();
+        case 4: return call::maple_ctx_load_10d8.tail();
+        case 5: return call::maple_ctx_load_10c4.tail();
+        case 6: return call::maple_ctx_load_10c8.tail();
+        case 7: return call::maple_ctx_load_10dc.tail();
+        case 8: return call::maple_get_status_word.tail();
+        case 9: return call::maple_ctx_load_0fbc.tail();
+        default: return static_cast<uint32_t>(-1);
+    }
 }
 
 }  // namespace vs2::game::input

@@ -6,13 +6,13 @@
 #include "guest.h"
 #include "match/functions.h"
 #include "player/ai/functions.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kRadiusTable = 0x0C12BAEC;            // rows of three floats per slot
-constexpr uint32_t kInitTailFunction = 0x0C0692C0;
 constexpr uint32_t kObjectTypeOffset = 0x11;
 
 constexpr uint32_t kIdOffset = 0x44;       // u16 id of the player's entry in the context's table (+0x38)
@@ -39,7 +39,7 @@ int32_t collision_radii(uint32_t player, uint32_t outFirst, uint32_t outSecond) 
 
 // Sets up a player record from the entry the source record's id (+0x44) selects in the context's table (+0x38):
 // stores the entry, its type-indexed table address, and the entry's type and subtype bytes, then initialises the
-// sub-record at +0x148. The tail call's result is not used by the callers seen.
+// sub-record at +0x148.
 void init_from_entry(uint32_t player, uint32_t source, ContextPointer context) {
     constexpr uint32_t kTypeTable = 0x0C12BF10;  // words indexed by the entry's type byte
     const int32_t id = load<int16_t>(source + kIdOffset);
@@ -51,7 +51,7 @@ void init_from_entry(uint32_t player, uint32_t source, ContextPointer context) {
     store<uint32_t>(player + 4, load<uint32_t>(load<uint32_t>(context.address + 56)));
     store<int8_t>(player + 138, load<int8_t>(load<uint32_t>(player) + kObjectTypeOffset));
     store<int8_t>(player + 137, load<int8_t>(load<uint32_t>(player) + 16));
-    tail_call_game<void>(kInitTailFunction, player + 328);
+    call::player_flag_test_table.tail(player + 328, source);
 }
 
 // Code 0..3 from a chain of tests on a player and a second one; meaning of the individual tests is not established.

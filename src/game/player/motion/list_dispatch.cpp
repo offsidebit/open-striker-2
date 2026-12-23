@@ -6,6 +6,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/events/functions.h"
 #include "player/motion/functions.h"
 
 namespace vs2::game::player {
@@ -135,11 +136,10 @@ int32_t dispatch_listed(uint32_t player, int32_t index, ContextPointer context, 
 
 // List a (player_list_a_index_of_player).
 int32_t act_submit_vel_dispatch(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kListIndex = 0x0C0E511E;   // player_list_a_index_of_player(number) -> index or -1
     int32_t index;
     {
         const GuestFrame frame(12);   // r13, r12 and pr
-        index = call_game<int32_t>(kListIndex, static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
+        index = call::player_list_a_index_of_player(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
     }
     return dispatch_listed(player, index, context, true, kListAEntries, kListAHandlers);
 }
@@ -150,12 +150,11 @@ int32_t act_submit_vel_dispatch_entry(uint32_t player, int32_t index) {
 // List b (player_list_b_index_of_player); the phase-6 placement also needs the player's number to differ from the
 // match state's word +124.
 int32_t action_submit_dispatch(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kListIndex = 0x0C0E5198;   // player_list_b_index_of_player(number) -> index or -1
     constexpr uint32_t kStateNumber = 124;
     int32_t index;
     {
         const GuestFrame frame(12);   // r13, r12 and pr
-        index = call_game<int32_t>(kListIndex, static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
+        index = call::player_list_b_index_of_player(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
     }
     const int32_t number = load<int8_t>(player + kPlayerNumber);
     const bool otherPlayer =

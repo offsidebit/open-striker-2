@@ -1,6 +1,7 @@
 // The background plane (the PVR's ISP background polygon) and the background mode word next to its colours.
 #include "abi.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -8,7 +9,6 @@ namespace {
 constexpr uint32_t kBackgroundMode = 0x0C18A618;      // two-bit mode word
 constexpr uint32_t kBackgroundColours = 0x0C18A61C;   // the three corner colours last set
 constexpr uint32_t kDisplayMode = 0x0C1BED44;         // int16 +4 width, +6 height; +10 non-zero: width doubled
-constexpr uint32_t kSetBackgroundPlane = 0x0C04B020;  // kmSetBackGroundPlane(vertices, 0, 32)
 
 // One background vertex as Kamui takes it: a parameter word, x, y, 1/w, and the colour at +16 and +24.
 constexpr uint32_t kVertexBytes = 32;
@@ -58,12 +58,9 @@ void gfx_set_background_plane_with_corner_colours(uint32_t topLeft, uint32_t top
     store<uint32_t>(frame[0], first);
     store<uint32_t>(frame[4], second);
     store<uint32_t>(frame[8], third);
-    // The original computes in fr3..fr5 and FPUL and calls with them so (the next task created records them).
+    // The original leaves its last conversion in FPUL, which the next task created records.
     g_cpu.fpul = static_cast<uint32_t>(height);
-    g_cpu.fr.f[3] = static_cast<float>(height);
-    g_cpu.fr.f[4] = inverseW;
-    g_cpu.fr.f[5] = 0.0f;
-    call_game(kSetBackgroundPlane, frame[0], 0u, kVertexBytes);
+    call::kmSetBackGroundPlane(frame[0], 0u);
 }
 
 }  // namespace vs2::game::gfx

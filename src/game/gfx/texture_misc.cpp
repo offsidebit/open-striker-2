@@ -51,12 +51,13 @@ uint32_t gfx_tex_bind_all(uint32_t table, uint32_t second) {
 
 // Releases every slot of the table; returns the OR of the per-slot results.
 uint32_t gfx_tex_release_all(uint32_t table, uint32_t second) {
-    constexpr uint32_t kReleaseSlot = 0x0C02C550;
     GuestFrame frame(24);  // pr and five local words: index, combined, slot, second, table
     store<uint32_t>(frame[16], table);
     store<uint32_t>(frame[12], second);
     return visit_slot_table(
-        frame, table, [&](uint32_t index) { return call_game<uint32_t>(kReleaseSlot, table, second, index, 0u); });
+        frame, table, [&](uint32_t index) {
+            return static_cast<uint32_t>(call::gfx_tex_release_slot(table, second, index, 0u));
+        });
 }
 
 // Queries every slot of the table; returns the OR of the per-slot attribute masks.
@@ -102,22 +103,22 @@ uint32_t tex_compute_data_size(uint32_t descriptor) {
 }
 
 // Frees the memory behind a descriptor: the special kind through its own routine, the others by block handle.
-void tex_free_slot(uint32_t descriptor) {
+// Returns 0, or 7 when it is not found.
+int32_t tex_free_slot(uint32_t descriptor) {
     GuestFrame frame(8);  // saved r14 and pr
     if ((load<uint32_t>(descriptor) & kKindMask) == kBlockKind)
-        call::tex_bank_release_slot_block(descriptor);
-    else
-        call::tex_free_block(load<uint32_t>(descriptor + kBlockHandle));
+        return call::tex_bank_release_slot_block(descriptor);
+    return call::tex_free_block(load<uint32_t>(descriptor + kBlockHandle));
 }
 
-// Builds the format descriptor and, when that yields nothing, allocates the texture block. A result of 3 (out of
+// Builds the descriptor of a texture (`type`: storage kind in bits 8-15, pixel format in bits 0-7) and, when that
+// yields nothing, allocates the texture block. A result of 3 (out of
 // memory) additionally reports the failure through the error handler. Returns the allocation result.
-uint32_t tex_alloc_by_format(uint32_t descriptor) {
-    constexpr uint32_t kComputeFormat = 0x0C04DAA8;
+uint32_t tex_alloc_by_format(uint32_t descriptor, uint32_t width, uint32_t height, uint32_t type) {
     constexpr uint32_t kOutOfMemory = 3;
     GuestFrame frame(12);  // saved r13, r14 and pr
-    const uint32_t format = call_game<uint32_t>(kComputeFormat, descriptor);
-    if (format != 0) return format;
+    const int32_t unsupported = call::tex_compute_format_descriptor(descriptor, width, height, type);
+    if (unsupported != 0) return static_cast<uint32_t>(unsupported);
     uint32_t result;
     if ((load<uint32_t>(descriptor) & kKindMask) == kBlockKind) {
         result = call::tex_fb_free_mem_query(descriptor);

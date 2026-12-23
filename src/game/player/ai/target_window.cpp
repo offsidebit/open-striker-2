@@ -4,6 +4,7 @@
 // player's float +1184 (start) and +1192 (length).
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -15,7 +16,6 @@ constexpr uint32_t kPlayerWindowLength = 1192;  // float
 constexpr uint32_t kProfileSide = 24;         // s8: selects the second threshold of codes 318..321
 constexpr uint32_t kAcceptBit = 10, kRejectBit = 11;
 
-constexpr uint32_t kTypePriority = 0x0C0688BC;  // ai_type_priority(unused, record, mode) -> priority
 constexpr int32_t kMinPriority = 2;
 
 constexpr int32_t kTypeTwoWindows = 10;       // tests the windows at 17 and 31
@@ -62,7 +62,7 @@ int32_t target_in_window(uint32_t record, uint32_t player) {
 
     const int32_t side = load<int8_t>(profile + kProfileSide);
     const uint32_t typeRecord = load<uint32_t>(record);
-    if (call_game<int32_t>(kTypePriority, record, typeRecord, side) < kMinPriority) return 0;
+    if (call::ai_type_priority(record, typeRecord, side) < kMinPriority) return 0;
 
     const float start = load<float>(player + kPlayerWindowStart);
     const float length = load<float>(player + kPlayerWindowLength);

@@ -4,7 +4,9 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -30,7 +32,6 @@ constexpr uint8_t kKindPaired = 2;
 int32_t side_tier_changed(ContextPointer context, uint32_t sideArgument) {
     constexpr uint32_t kHoldRecord = 0x0C2E4974;
     constexpr uint32_t kHoldCount = 4;
-    constexpr uint32_t kUpdateValue = 0x0C0AC908;   // match_update_side_rating(context, team index)
     constexpr int32_t kTier0From = 22, kTier1From = 8;
 
     const uint32_t team = MatchContext(context).team(sideArgument & 0xFF);
@@ -45,7 +46,7 @@ int32_t side_tier_changed(ContextPointer context, uint32_t sideArgument) {
 
     {
         GuestFrame frame(12);   // one saved register, pr and a local
-        call_game(kUpdateValue, context, static_cast<int32_t>(load<int8_t>(team + kTeamIndex)));
+        call::match_update_side_rating(static_cast<int32_t>(load<int8_t>(team + kTeamIndex)));
     }
     const auto value = [&] {
         const uint32_t index = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamIndex)));
@@ -71,7 +72,6 @@ int32_t side_tier_changed(ContextPointer context, uint32_t sideArgument) {
 //     at 0C2E48E0 has code 38 at +0x1E;
 //   * mode 2: slot 0 when the match phase is 1 and it qualifies.
 void pick_active_slot(ContextPointer context) {
-    constexpr uint32_t kGetFlagBit8 = 0x0C0ABB5C, kGetFlagBit6 = 0x0C0ABB74;
     constexpr uint32_t kStateWord8 = 0x08, kStatePhase = 0x04;
     constexpr uint32_t kActiveSlot = 0x23, kWantedState = 0x22, kRecordByte11 = 0x0B;
     constexpr uint32_t kCodeEntry = 0x0C2E48E0, kEntryCode = 0x1E;
@@ -82,8 +82,8 @@ void pick_active_slot(ContextPointer context) {
 
     const auto record = [&] { return MatchRecord(context); };
     const auto qualifies = [&](int32_t slot) {
-        if (call_game<uint32_t>(kGetFlagBit8, context, static_cast<uint32_t>(slot)) != 0) return true;
-        return call_game<uint32_t>(kGetFlagBit6, context, static_cast<uint32_t>(slot)) != 0;
+        if (call::player_get_flag_bit8(static_cast<uint32_t>(slot)) != 0) return true;
+        return call::player_get_flag_bit6(static_cast<uint32_t>(slot)) != 0;
     };
     const auto set_active = [&](int32_t slot) {
         store<uint8_t>(record().address() + kActiveSlot, static_cast<uint8_t>(slot));

@@ -327,7 +327,6 @@ void menu_panel_step(ContextPointer context) {
 // turn order in 0C1A08F0) starts the match turn and phase 3; button 2 (-1) goes back to step 7 of the state; else
 // draws the rows, the panel, the button hints and the title centred at y 32 (pages 5 and 6 add sprite 21069).
 void menu_cursor_step(ContextPointer context) {
-    constexpr uint32_t kRowsDraw = 0x0C10E144;       // hud_options_rows_draw(row); reads the port in r13
     constexpr uint32_t kRowCounts = 0x0C1A027C, kRowLists = 0x0C1A02A8, kTitles = 0x0C1A026E;
     constexpr uint32_t kOptionsRepeat2 = 0x0C345FA4, kPageCount = 0x0C1A08EC, kTurnOrder = 0x0C1A08F0;
     constexpr uint32_t kTeamRecord = 0x0C2DB3D8;
@@ -437,7 +436,7 @@ void menu_cursor_step(ContextPointer context) {
         return;
     }
 
-    call_game(kRowsDraw, load<int32_t>(frame[8]));   // reads the port in r13
+    call::hud_options_rows_draw();   // reads the port in r13
     cpu.fr.f[15] = -1.0f;
     call::hud_draw_sprite_alpha(17862, -1.0f, -1.0f, 81.0f, 61.0f, 0x1.057d14p-9f, 0x1.666666p-1f);
     cpu.r[11] = kDrawUnitSprite;

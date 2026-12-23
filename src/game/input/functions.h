@@ -95,12 +95,48 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C03DA3C, game::input::reset_ports_and_rings> maple_reset_ports_and_rings{};
 }  // namespace vs2::game::call
 
-// maple_device_entry.cpp
+// maple_context_words.cpp
 namespace vs2::game::input {
-uint32_t device_entry_byte12_get(uint32_t index);
+uint32_t context_word_10c0_high();
+uint32_t context_word_10cc();
+uint32_t context_word_10d0();
+uint32_t context_word_10c8();
+uint32_t context_word_10d8();
+uint32_t context_word_10e4();
+uint32_t context_word_10dc();
+uint32_t context_word_0fbc();
 }  // namespace vs2::game::input
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C03D920, game::input::context_word_10c0_high> maple_ctx_load_10c0{};
+inline constexpr GameFunction<0x0C03D952, game::input::context_word_10cc> maple_ctx_load_10cc{};
+inline constexpr GameFunction<0x0C03D966, game::input::context_word_10d0> maple_ctx_load_10d0{};
+inline constexpr GameFunction<0x0C03D992, game::input::context_word_10c8> maple_ctx_load_10c8{};
+inline constexpr GameFunction<0x0C03D9A6, game::input::context_word_10d8> maple_ctx_load_10d8{};
+inline constexpr GameFunction<0x0C03D9C0, game::input::context_word_10e4> maple_ctx_load_10e4{};
+inline constexpr GameFunction<0x0C03D9DE, game::input::context_word_10dc> maple_ctx_load_10dc{};
+inline constexpr GameFunction<0x0C03DA28, game::input::context_word_0fbc> maple_ctx_load_0fbc{};
+}  // namespace vs2::game::call
+
+// maple_device_entry.cpp
+namespace vs2::game::input {
+uint32_t device_entry_word32_equals(uint32_t index, uint32_t value);
+uint32_t device_entry_byte12_get(uint32_t index);
+uint32_t device_entry_byte13_set(uint32_t index);
+uint32_t context_byte_order_flag();
+}  // namespace vs2::game::input
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C03D8D0, game::input::device_entry_word32_equals> maple_device_entry_word32_equals{};
 inline constexpr GameFunction<0x0C03D8F4, game::input::device_entry_byte12_get> maple_device_entry_byte12_get{};
+inline constexpr GameFunction<0x0C03D904, game::input::device_entry_byte13_set> maple_device_entry_byte13_set{};
+inline constexpr GameFunction<0x0C03D93E, game::input::context_byte_order_flag> maple_ctx_load_10c4{};
+}  // namespace vs2::game::call
+
+// maple_device_info.cpp
+namespace vs2::game::input {
+int32_t parse_device_info(uint32_t record, uint32_t /*unused*/, uint32_t reply);
+}  // namespace vs2::game::input
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C03E682, game::input::parse_device_info> maple_parse_device_info{};
 }  // namespace vs2::game::call
 
 // maple_dispatch.cpp
@@ -147,6 +183,30 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C03D6DA, game::input::mpdrv_frame_recv_main> mpdrv_frame_recv_main{};
 }  // namespace vs2::game::call
 
+// maple_frame_start.cpp
+namespace vs2::game::input {
+int32_t maple_begin_frame();
+}  // namespace vs2::game::input
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C03D4B2, game::input::maple_begin_frame> maple_begin_frame{};
+}  // namespace vs2::game::call
+
+// maple_init.cpp
+namespace vs2::game::input {
+uint32_t maple_init_context(uint32_t send_buffer, uint32_t /*unused*/, uint32_t receive_buffer);
+}  // namespace vs2::game::input
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C03D070, game::input::maple_init_context> maple_init_context{};
+}  // namespace vs2::game::call
+
+// maple_poll.cpp
+namespace vs2::game::input {
+int32_t poll_frame_state();
+}  // namespace vs2::game::input
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C030C44, game::input::poll_frame_state> maple_poll_frame_state{};
+}  // namespace vs2::game::call
+
 // maple_port_release_scan.cpp
 namespace vs2::game::input {
 uint32_t maple_port_release_scan();
@@ -157,9 +217,11 @@ inline constexpr GameFunction<0x0C030E22, game::input::maple_port_release_scan> 
 
 // maple_receive.cpp
 namespace vs2::game::input {
+int edge_flags(uint32_t /*unused*/, uint32_t port, uint32_t status, uint32_t frame);
 int clear_port_info(uint32_t port);
 }  // namespace vs2::game::input
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C03E4AE, game::input::edge_flags> maple_recv_edge_flags{};
 inline constexpr GameFunction<0x0C03E7D8, game::input::clear_port_info> maple_port_clear_info{};
 }  // namespace vs2::game::call
 
@@ -230,6 +292,7 @@ namespace vs2::game::input {
 void pad_fill_status(uint32_t status_address);
 uint32_t pad_map_status_code(uint32_t, uint32_t, uint32_t record);
 uint32_t pad_slot_entry(uint32_t index);
+int decode_status_a(uint32_t frame_address);
 int read_status_word(uint32_t record_address, uint32_t source);
 void refresh_port_summaries();
 }  // namespace vs2::game::input
@@ -237,6 +300,7 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C031EC4, game::input::pad_fill_status> maple_fill_pad_status{};
 inline constexpr GameFunction<0x0C03210A, game::input::pad_map_status_code> maple_map_status_code{};
 inline constexpr GameFunction<0x0C032270, game::input::pad_slot_entry> pad_get_slot_entry{};
+inline constexpr GameFunction<0x0C03E40A, game::input::decode_status_a> maple_decode_attached_status{};
 inline constexpr GameFunction<0x0C03E450, game::input::read_status_word> maple_read_status_word{};
 inline constexpr GameFunction<0x0C1232F2, game::input::refresh_port_summaries> maple_refresh_port_summaries{};
 }  // namespace vs2::game::call
@@ -281,6 +345,14 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C032098, game::input::pad_status_button_bits> pad_parse_status_button_bits{};
 }  // namespace vs2::game::call
 
+// pad_status_scan.cpp
+namespace vs2::game::input {
+void map_status_codes_full();
+}  // namespace vs2::game::input
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C03213E, game::input::map_status_codes_full> maple_map_status_code_full{};
+}  // namespace vs2::game::call
+
 // port_info.cpp
 namespace vs2::game::input {
 int32_t read_port_info(uint32_t out_address, uint32_t request);
@@ -294,6 +366,7 @@ namespace vs2::game::input {
 void dma_start_frame();
 uint32_t touch_request_entry(uint32_t index);
 int port_read_info(uint32_t output_address, uint32_t port);
+uint32_t pad_operation(uint32_t operation);
 int check_ready();
 uint32_t send_command_9(uint32_t port, uint32_t argument);
 uint32_t send_command_1(uint32_t port);
@@ -305,6 +378,7 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C03096A, game::input::dma_start_frame> maple_dma_start_frame{};
 inline constexpr GameFunction<0x0C031102, game::input::touch_request_entry> maple_touch_request_entry{};
 inline constexpr GameFunction<0x0C031522, game::input::port_read_info> pad_read_port_info_from_kddevgetfd{};
+inline constexpr GameFunction<0x0C0316F2, game::input::pad_operation> pad_op_dispatch{};
 inline constexpr GameFunction<0x0C03D682, game::input::check_ready> maple_check_ready{};
 inline constexpr GameFunction<0x0C03E856, game::input::send_command_9> maple_cmd_send_cmd9{};
 inline constexpr GameFunction<0x0C03E8B8, game::input::send_command_1> maple_cmd_send_cmd1{};
@@ -335,6 +409,14 @@ void vibration_frame_step(ContextPointer ctx);
 }  // namespace vs2::game::input
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C116CFE, game::input::vibration_frame_step> vibration_frame_step{};
+}  // namespace vs2::game::call
+
+// vibration_info_callback.cpp
+namespace vs2::game::input {
+int32_t parse_vibration_reply(uint32_t reply, uint32_t status);
+}  // namespace vs2::game::input
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C03712C, game::input::parse_vibration_reply> vibration_parse_reply{};
 }  // namespace vs2::game::call
 
 // vibration_send.cpp

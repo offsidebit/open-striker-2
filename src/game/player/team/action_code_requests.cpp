@@ -67,7 +67,6 @@ void mark_request_pending(uint32_t ai) {
 // moved half a unit the other way (the direction turned by 32767) the partner's team request. Returns 1 when the
 // requests were made, else 0.
 int32_t try_request_action_30_31(uint32_t code, ContextPointer context) {
-    constexpr uint32_t kAllowed = 0x0C0BB574;   // 0C0BB574(side, code) -> non-zero when allowed
     constexpr uint32_t kFirstCode = 30, kSecondCode = 31;
     constexpr uint32_t kBit = 7, kRequestFlags = 354;
     constexpr int32_t kHalfTurn = 32767;   // added to the angle as the original does (not 32768)
@@ -90,7 +89,7 @@ int32_t try_request_action_30_31(uint32_t code, ContextPointer context) {
         return 0;
     }
     const uint32_t side = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(focus + kPlayerSide)));
-    if (call_game<uint32_t>(kAllowed, side, code) == 0) return 0;
+    if (call::team_action_30_31_step(side, code) == 0) return 0;
 
     const uint32_t partner = match.player(static_cast<int32_t>(load<uint32_t>(focusAi + kAiPartner)));
     const uint32_t partnerAi = ai_of(partner);
@@ -191,8 +190,6 @@ int32_t try_request_action_29(uint32_t code, ContextPointer context) {
 // +2 in z. Returns 1 when the requests were made, else 0.
 int32_t try_request_action_23(uint32_t code, ContextPointer context) {
     constexpr uint32_t kCode = 23;
-    constexpr uint32_t kAllowed = 0x0C0BB70C;    // 0C0BB70C(code) -> non-zero when allowed
-    constexpr uint32_t kMateRequest = 0x0C0B5AA8;   // 0C0B5AA8(code, player, x, z): a team request for a mate
     constexpr uint32_t kFocusTable = 0x0C138C50;
     constexpr uint32_t kFocusFlags = 290, kPendingCode = 100;
     constexpr uint32_t kAngleSide0 = 16384, kAngleOtherSide = 49152;
@@ -212,7 +209,7 @@ int32_t try_request_action_23(uint32_t code, ContextPointer context) {
     const uint32_t focusAi = ai_of(focus);
     if (code != kCode) return 0;
     call::team_action_request_23_step(code);
-    if (call_game<uint32_t>(kAllowed, code) == 0) return 0;
+    if (call::team_action_code_allowed(code) == 0) return 0;
 
     const uint32_t first = match.player(static_cast<int32_t>(load<uint32_t>(focusAi + kAiPartner)));
     const uint32_t second = match.player(static_cast<int32_t>(load<uint32_t>(focusAi + kAiSecond)));
@@ -239,8 +236,8 @@ int32_t try_request_action_23(uint32_t code, ContextPointer context) {
     store<uint32_t>(ai_of(second) + kAiPartner, load<uint32_t>(match.state() + kStateFocus));
     const uint32_t sideTeam = match.team(load<int8_t>(focus + kPlayerSide));
     x = x + -(load<float>(sideTeam + kTeamRequestX) * kMateShiftScale);
-    call_game(kMateRequest, kCode, first, x, z + kFirstMateZ);
-    call_game(kMateRequest, kCode, second, x, z + kSecondMateZ);
+    call::player_request_action_bit_step(kCode, first, x, z + kFirstMateZ);
+    call::player_request_action_bit_step(kCode, second, x, z + kSecondMateZ);
     return 1;
 }
 

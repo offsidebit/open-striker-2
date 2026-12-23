@@ -21,7 +21,6 @@ namespace {
 constexpr uint32_t kPositionX = 0x470, kPositionZ = 0x478;  // floats of a player
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kResetPlayerState = 0x0C0F5790;    // player_reset_action_slot_state(record, player, 0, ai)
 // The state-block routines (block, player[, value]).
 
 }  // namespace
@@ -257,7 +256,7 @@ void player_reset_when_idle(uint32_t record, ContextPointer context) {
     if (load<int8_t>(world + kWorldBlock) != 0) return;
     store<uint8_t>(ai + kAiActive, 0);
     store<uint8_t>(block + kBlockBusy, 0);
-    tail_call_game<void>(kResetPlayerState, record, player, 0u, ai);  // a tail jump in the original
+    call::player_reset_action_slot_state.tail(record, player);  // a tail jump in the original
 }
 
 // Whether the player may keep turning towards its AI heading: always for the controlled team (the state's +0xE0),

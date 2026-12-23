@@ -53,10 +53,7 @@ public:
 
 // Addresses of game functions and tables that several player rewrites use.
 namespace refs {
-constexpr uint32_t kEnterState = 0x0C07030E;  // player_enter_state(player, record, value, code)
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;  // rand_float_abs()
 constexpr uint32_t kRangeFlag = 0x0C067F9C;  // ai_type_range_flag(object, ...): non-zero when in range
-constexpr uint32_t kScanZone = 0x0C05C622;  // ai_scan_players_in_zone(object, object, record, fr4, fr5)
 constexpr uint32_t kPairGetField = 0x0C07A8E8;  // obj_pair_get_field(table, key, mask)
 constexpr uint32_t kEntryLookup = 0x0C0ED754;  // snd_object_update(a, b): returns an entry whose u16 at +4 is a time
 constexpr uint32_t kPairTable = 0x0C1929E0;  // 8-byte rows {first, second} of player slot indices

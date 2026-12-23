@@ -11,8 +11,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kFindLaneMate = 0x0C07E326;   // ai_find_lane_mate(ai, player, -, lanes) -> non-zero when found
-
 // The lane list ai_find_lane_mate walks: (lane, weight) byte pairs, ended by a lane of 200.
 constexpr uint32_t kLaneList = 0x0C2C0308;
 constexpr uint32_t kLaneListEnd = 0x0C2C0324;    // the 14 pairs cleared first
@@ -142,7 +140,7 @@ int32_t fill_lane_action_record(uint32_t ai, uint32_t player, uint32_t mode, uin
 
     const uint32_t laneSet = load<uint32_t>(kModeLaneSets + 4 * static_cast<uint32_t>(modeByte));
     const uint32_t signedMode = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(modeByte)));
-    if (call_game<int32_t>(kFindLaneMate, ai, player, signedMode, laneSet) == 0) return 0;
+    if (call::ai_find_lane_mate(ai, player, signedMode, laneSet) == 0) return 0;
     store<uint32_t>(ai + kAiAngleWord, load<uint32_t>(ai + kAiChosenAngle) & 0xFFFF);
     const PushedWords pushed{anySlot};   // pushed for the call; ai_table_row_value does not read it
     const int32_t value =

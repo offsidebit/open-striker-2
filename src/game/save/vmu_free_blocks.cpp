@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "input/functions.h"
 #include "save/functions.h"
@@ -10,8 +11,6 @@
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kCheckDriveReady = 0x0C022ABC;   // thunk to vmu_slot_check_ready(drive) -> < 0 on error
-constexpr uint32_t kReadTableValue = 0x0C03627C;    // vmu_call_mode_handler(drive, block) -> table value
 constexpr uint32_t kSkipFileStarts = 0x0C12A638;    // word: nonzero = don't count blocks a file starts at
 
 constexpr int32_t kModeLeadingRun = 1;
@@ -19,7 +18,7 @@ constexpr int32_t kErrorNoDrive = -255;
 constexpr int32_t kErrorDriveNotReady = -253;
 
 bool block_is_free(uint32_t drive, int32_t block) {
-    return (call_game<uint32_t>(kReadTableValue, drive, block) & 0xFFFF) == kFreeBlock;
+    return (call::vmu_call_mode_handler(drive, block) & 0xFFFF) == kFreeBlock;
 }
 
 }  // namespace
@@ -38,7 +37,7 @@ int32_t vmu_count_free_blocks(uint32_t drive, int32_t mode) {
     }
     if (call::io_port_can_start(drive) == 0) return kErrorNoDrive;
     if (DriveRecord(record).mounted() == 0) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
+    if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
 
     // The header pointer and the limits are re-read every iteration, as in the original.
     const auto header = [record] { return DriveHeader(DriveRecord(record).header()); };

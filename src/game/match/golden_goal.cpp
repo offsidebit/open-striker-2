@@ -60,11 +60,11 @@ uint8_t mode_setting_c() { return static_cast<uint8_t>(static_cast<uint32_t>(cal
 }  // namespace
 
 // match_check_golden_goal @0C0C7CC0: 1 when the match ends now, else 0. While paused it changes nothing and returns
-// its caller's r0 untouched, so the rewrite hands back the value the register held on entry.
+// 1: the original leaves its caller's r0 there, which in the one caller that looks at the result (0C0BF6A0) is a
+// field offset, 0x3C94.
 uint32_t check_golden_goal(ContextPointer context) {
-    const uint32_t entryResult = g_cpu.r[0];   // returned unchanged while paused
     GuestFrame frame(12);   // pr and two local words
-    if (load<int16_t>(kPaused) != 0) return entryResult;
+    if (load<int16_t>(kPaused) != 0) return 1;
     if (load<int16_t>(state_record(context) + kScene) != kSceneMatch) return 0;
 
     if (load<int8_t>(match_record(context) + kPhase) == kPhaseBanner) {

@@ -27,11 +27,6 @@ constexpr int32_t kWaitAnimate = -1;            // always animate with the defau
 constexpr int32_t kWaitPlain = -2;              // never animate
 constexpr uint32_t kLargeFileBytes = 0x7FC00;
 
-constexpr uint32_t kDeviceOpen = 0x0C021E32;       // gd_dev_call_3c: device open(name, 0) -> handle or 0
-constexpr uint32_t kDeviceCall30 = 0x0C021E78;     // device function +0x30 (reads no argument) -> handle or 0
-constexpr uint32_t kCacheInvalidate = 0x0C02264A;  // mem_cache_invalidate(address, blocks)
-constexpr uint32_t kFileClose = 0x0C021550;        // gdFsClose(handle)
-
 constexpr uint32_t kCacheLineShift = 5;            // 32-byte cache blocks
 constexpr uint32_t kCacheLineMask = ~31u;
 constexpr uint32_t kPurgeBlocks = 128;
@@ -63,7 +58,7 @@ uint32_t asset_load(int32_t id, uint32_t destination) {
 
     for (int32_t failures = 0;;) {
         uint32_t error;
-        const uint32_t handle = call_game<uint32_t>(kDeviceOpen, name, 0u);
+        const uint32_t handle = call::gd_dev_call_3c(name, 0u);
         if (handle == 0) {
             error = kErrorOpen;
         } else {
@@ -76,7 +71,7 @@ uint32_t asset_load(int32_t id, uint32_t destination) {
                                 kPurgeBlocks);
                 const uint32_t rounded = (load<uint32_t>(size_slot) + kSectorBytes - 1) & ~(kSectorBytes - 1);
                 store<uint32_t>(size_slot, rounded);
-                call_game<void>(kCacheInvalidate, destination, rounded >> kCacheLineShift);
+                call::mem_cache_invalidate(destination, rounded >> kCacheLineShift);
                 const uint32_t sectors = load<uint32_t>(size_slot) >> kSectorShift;
                 if (static_cast<uint32_t>(call::file_read_start_aligned(handle, sectors, destination)) != sectors) {
                     error = kErrorShortRead;
@@ -86,8 +81,8 @@ uint32_t asset_load(int32_t id, uint32_t destination) {
                     const uint32_t result = plain ? static_cast<uint32_t>(call::gdFsWaitCompleteReq(handle))
                                                   : static_cast<uint32_t>(call::asset_wait_with_loading_anim(handle, mode));
                     if (result == 0) {
-                        call_game<uint32_t>(kFileClose, handle);
-                        call_game<void>(kCacheInvalidate, destination, load<uint32_t>(size_slot) >> kCacheLineShift);
+                        call::gdFsClose(handle);
+                        call::mem_cache_invalidate(destination, load<uint32_t>(size_slot) >> kCacheLineShift);
                         return result;
                     }
                     error = kErrorWait;
@@ -97,10 +92,10 @@ uint32_t asset_load(int32_t id, uint32_t destination) {
 
         // Close whatever file the device still holds, then retry. (The original calls the device query with
         // stale argument registers; its target, device function +0x30 at 0C020D4A, reads none.)
-        const uint32_t pending = call_game<uint32_t>(kDeviceCall30);
+        const uint32_t pending = call::gd_dev_call_30();
         if (pending != 0) {
             static_cast<uint32_t>(call::gdfs_start_request_with_timer_and_wait(pending));
-            call_game<uint32_t>(kFileClose, pending);
+            call::gdFsClose(pending);
         }
         if (++failures > kQuietRetries) {
             call::fatal_error(pending != 0 ? kReturnAfterClose : kReturnAfterQuery, kFatalLoad);

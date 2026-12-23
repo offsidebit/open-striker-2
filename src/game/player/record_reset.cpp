@@ -124,7 +124,7 @@ void player_bind_slot_record(uint32_t record, uint32_t side, uint32_t index, Con
         store<uint8_t>(record + kClearA, 0);
         store<uint16_t>(record + kHalf, 0);
     }
-    tail_call_game<void>(0x0C0E5374, record, index);
+    call::player_reset_state.tail(record);
 }
 
 }  // namespace vs2::game::player

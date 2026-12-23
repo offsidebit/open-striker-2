@@ -16,7 +16,6 @@ constexpr uint32_t kStoreQueueBase = 0xE0000000, kStoreQueueOffsetMask = 0x03FFF
 constexpr uint32_t kFullBlockBytes = 64, kQueueBytes = 32;
 constexpr uint32_t kStripOwnerWord = 0x0C20F38C;  // word kmSetVertex stores its third argument in
 
-constexpr uint32_t kResetTaState = 0x0C05150E;    // ta_reset_state()
 constexpr uint32_t kFramebufferControl = 0x0C23A924, kDisplayControl = 0x0C23A960, kFrameCounter = 0x0C23A9CC;
 constexpr uint32_t kStopFlag = 0x0C23A904;
 constexpr uint32_t kRegisterFramebuffer = 68, kRegisterDisplay = 232;
@@ -145,7 +144,7 @@ uint32_t km_stop_display_frame_buffer() {
         static_cast<uint32_t>(call::pvr_write_reg(kRegisterDisplay, load<uint32_t>(kDisplayControl) | kDisplayBit));
     };
     write_registers();
-    call_game<uint32_t>(kResetTaState);
+    call::ta_reset_state();
     static_cast<uint32_t>(call::pvr_soft_reset_ta_core());
     write_registers();
     const uint32_t counter = load<uint32_t>(kFrameCounter);

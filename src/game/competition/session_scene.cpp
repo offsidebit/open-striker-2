@@ -24,8 +24,6 @@ namespace {
 
 using namespace scene_steps;
 
-constexpr uint32_t kResetMatchVars = 0x0C11904C;        // match_reset_vars(keep)
-
 // The slot record of state 7 and the pointer the slot screen reads it through.
 constexpr uint32_t kSlotRecord = 0x0C2DA62C;
 constexpr uint32_t kSlotRecordPointer = 0x0C2DAFA0;
@@ -241,13 +239,13 @@ void session_slots_wait(ContextPointer context) {
 // music (sound 484 on channel 11, track 32) and asset group 44, plays out the unattended pairings and ranks the
 // table, clears the record's bytes +0, +13, +4 and +5; then match_select_slot(14) once every pairing is played,
 // else the next sub-state; last match_reset_vars(0) (a tail call). MACL is saved and restored.
-int32_t session_round_begin(ContextPointer context) {
+void session_round_begin(ContextPointer context) {
     constexpr uint32_t kSessionSound = 484, kSessionChannel = 11, kSoundFlags = 4, kSessionTrack = 32;
     constexpr uint32_t kSessionAssets = 44, kSessionOverSlot = 14;
     {
         const GuestFrame frame(12);   // r13, pr and MACL
         const SavedMacl savedMacl;
-        call_game(kClearLayerFlagsThunk);
+        call::sprite_layer_clear_flags_all_thunk();
         call::util_init_six_slots();
         call::snd_channel_load_sound(kSessionSound, kSessionChannel, kSoundFlags);
         call::snd_play_track(kSessionTrack);
@@ -262,7 +260,7 @@ int32_t session_round_begin(ContextPointer context) {
         else
             advance_substate(context, 1);
     }
-    return tail_call_game<int32_t>(kResetMatchVars, 0u);
+    call::match_reset_vars.tail(0u);
 }
 
 // State 8, sub-state 2 (scene_match_setup_release @0C09977A): runs the match setup screen; when it is done

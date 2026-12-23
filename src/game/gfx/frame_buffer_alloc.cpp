@@ -42,7 +42,6 @@ int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height
     constexpr uint32_t kCustomFlag = 0x0C23A690;
     constexpr uint32_t kCurrentFormat = 0x0C23A680;
     constexpr uint32_t kPixelCodes = 0x0C12B234, kPixelCodeWords = 6;
-    constexpr uint32_t kSetGeometry = 0x0C04AB40;   // ta_set_frame_geometry(format, custom, height), r14 lent
     constexpr uint32_t kUseCurrentFormat = 255;
     constexpr uint32_t kTaInitialised = 0x80000000;
     constexpr uint32_t kErrorNotInitialised = 512;
@@ -70,7 +69,7 @@ int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height
 
     // The original has `surface` in its r14 here, which the geometry routine saves.
     if (load<uint32_t>(kDisplayBlock + kGeometryRequest) != 0) {
-        call_game(kSetGeometry, ContextPointer{surface}, kUseCurrentFormat, custom, height);
+        call::ta_set_frame_geometry(kUseCurrentFormat, custom, height);
     }
     if (static_cast<uint32_t>(call::ta_get_init_state()) != kTaInitialised) {
         call::gfx_or_global_flags(kErrorNotInitialised);

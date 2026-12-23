@@ -5,11 +5,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kReadAngleSigned = 0x0C10996E;  // math_read_angle_signed(x, z) -> angle folded to +-90 degrees
 
 // Fields of the match context (r14).
 constexpr uint32_t kContextWorld = 4;              // word: world block
@@ -71,7 +70,7 @@ void ball_action_set_launch_vector(uint32_t action, uint32_t player, ContextPoin
 
     const float base_squared = velocity_x * velocity_x + velocity_z * velocity_z;
     float base_speed = kTinySquared > base_squared ? 0.0f : std::sqrt(base_squared);
-    const int32_t ball_angle = call_game<int32_t>(kReadAngleSigned, velocity_x, velocity_z);
+    const int32_t ball_angle = call::math_read_angle_signed(velocity_x, velocity_z);
     store<uint32_t>(frame[4], static_cast<uint32_t>(ball_angle));
 
     const uint32_t world_again = load<uint32_t>(context.address + kContextWorld);
@@ -122,7 +121,7 @@ void ball_action_set_launch_vector(uint32_t action, uint32_t player, ContextPoin
         lift = lift - 1.0f;
     }
     store<uint32_t>(action + kActionTurn, static_cast<uint32_t>(turn));
-    const int32_t launch_angle = call_game<int32_t>(kReadAngleSigned, launch_x, launch_z);
+    const int32_t launch_angle = call::math_read_angle_signed(launch_x, launch_z);
     const float launch_squared = launch_x * launch_x + launch_z * launch_z;
     store<uint32_t>(action + kActionAngle, static_cast<uint32_t>(launch_angle));
     const float speed = kTinySquared > launch_squared ? 0.0f : std::sqrt(launch_squared);

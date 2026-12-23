@@ -4,15 +4,15 @@
 // (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "last_float.h"
 #include "libc/runtime.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kEvaluate = 0x0C0E25F4;         // ai_action_weight(ai, entry) -> float
 
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextState = 8;       // word: match state record
@@ -110,7 +110,8 @@ void record_state_change(uint32_t record, uint32_t player, ContextPointer contex
     store<float>(player + kPlayerScaleA, 1.0f);
     store<uint8_t>(record + kRecordCount, 0);
     for (const uint32_t offset : kResetBytes) store<uint8_t>(record + offset, 0);
-    store<float>(player + kPlayerEvaluation, call_game<float>(kEvaluate, ai, load<uint32_t>(record + kRecordEntry)));
+    store<float>(player + kPlayerEvaluation,
+                 call::ai_action_weight(ai, load<uint32_t>(record + kRecordEntry), last_float()));
 
     switch (load<uint8_t>(record + kRecordKind)) {
         case 10:

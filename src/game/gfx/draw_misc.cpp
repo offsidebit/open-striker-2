@@ -9,6 +9,7 @@
 #include "gfx/records.h"
 #include "guest.h"
 #include "math/functions.h"
+#include "save/functions.h"
 #include "sdk/functions.h"
 #include "ta.h"
 
@@ -74,10 +75,9 @@ void gfx_mtx_translate_neg(uint32_t vector) {
 // Copies 16 words from `source` to `destination`. A null destination loads the matrix from the source instead
 // (nothing when both are null); a null source stores the matrix into the destination.
 void gfx_mtx_copy16(uint32_t destination, uint32_t source) {
-    constexpr uint32_t kLoadMatrix = 0x0C029060;
     constexpr uint32_t kWords = 16;
     if (destination == 0) {
-        if (source != 0) call_game(kLoadMatrix, source);
+        if (source != 0) call::gfx_mtx_load_current(source);
         return;
     }
     if (source == 0) {
@@ -145,10 +145,9 @@ void gfx_set_color_u8x3(int32_t red, int32_t green, int32_t blue) {
 }
 
 // 0 when the VMU/TA slot flag is clear, else -1.
-int32_t ta_check_idle() {
+int32_t ta_check_idle(uint32_t slot) {
     GuestFrame frame(4);  // pr
-    constexpr uint32_t kSlotFlag = 0x0C032C38;
-    return call_game<int32_t>(kSlotFlag) == 0 ? 0 : -1;
+    return call::vmu_get_slot_flag(slot) == 0 ? 0 : -1;
 }
 
 // Writes a strip of four 32-byte TA vertices at `destination`; each takes three coordinate words from `source`
@@ -374,7 +373,6 @@ void effect_draw_model(uint32_t effect) {
 void gfx_apply_dirty_render_state() {
     GuestFrame frame(8);  // saved r13 and pr
     constexpr uint32_t kDirtyFog = 0x01, kDirtyDefaults = 0x02, kDirtyPalette = 0x80;
-    constexpr uint32_t kApplyDefaults = 0x0C025C90;
     constexpr uint32_t kOpaqueAlpha = 0xFF000000;
     auto clear = [](uint32_t bit) { render_state.set_flags(render_state.flags() & ~bit); };
     if (render_state.flags() & kDirtyFog) {
@@ -386,7 +384,7 @@ void gfx_apply_dirty_render_state() {
     }
     if (render_state.flags() & kDirtyDefaults) {
         const uint32_t table = render_state.default_table();
-        call_game(kApplyDefaults, table, table, table);
+        call::gfx_apply_default_state(table, table, table);
         clear(kDirtyDefaults);
     }
     if (render_state.flags() & kDirtyPalette) {
@@ -400,7 +398,7 @@ void gfx_apply_dirty_render_state() {
 void gfx_compose_view_matrices() {
     constexpr uint32_t kViewBuffer = 0x0C1AD650;
     constexpr uint32_t kScreenMatrix = 0x0C1AD538;
-    constexpr uint32_t kBufferB = 0x0C1AD5D0, kBufferC = 0x0C1AD610, kLoadMatrix = 0x0C0290D0;
+    constexpr uint32_t kBufferB = 0x0C1AD5D0, kBufferC = 0x0C1AD610;
     {
         GuestFrame frame(12);  // saved r13, r14 and pr
         call::gfx_mtx_store_current_xd(kViewBuffer);
@@ -409,7 +407,7 @@ void gfx_compose_view_matrices() {
         call::gfx_mtx_store_current_xd(kBufferB);
         call::gfx_mtx_store_current_xd(kBufferC);
     }
-    tail_call_game(kLoadMatrix, kViewBuffer);
+    call::gfx_mtx_load_current_xd.tail(kViewBuffer);
 }
 
 // Stores three integers at +32..+40 of the layer's record and the same values divided by 31 as floats at

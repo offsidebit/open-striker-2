@@ -55,8 +55,6 @@ uint16_t view_heading(ContextPointer context, int32_t offset) {
     const uint32_t camera = load<uint32_t>(context.address + kCamera);
     const float dz = load<float>(camera + kCameraTarget + 8) - load<float>(camera + kCameraPosition + 8);
     const float dx = load<float>(camera + kCameraTarget) - load<float>(camera + kCameraPosition);
-    // The original leaves the camera's x in fr3 at the call.
-    g_cpu.fr.f[3] = load<float>(camera + kCameraPosition);
     const int32_t angle = context_angle(context.address, dx, dz);
     return static_cast<uint16_t>(static_cast<int16_t>(angle) + offset);
 }
@@ -155,7 +153,6 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
     constexpr int32_t kHeadingOffset = 51200;
     constexpr uint32_t kCameraMode = 176;  // camera record: u8
     constexpr uint32_t kModeRows = 0x0C17198C;  // s16[16] per stadium mode
-    constexpr uint32_t kMiddleSectionsInView = 0x0C0FB700;  // stadium_board_draw_timer_numbers()
     constexpr uint32_t kSectionModels = 0x0C1719EC;  // 20 (model, section word) pairs
     constexpr int32_t kLayer1Extras[] = {25782, 25789, 25794, 25801};
     constexpr int32_t kLayer2Extras[] = {25828, 25835, 25840, 25847};
@@ -194,7 +191,7 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
     constexpr uint32_t kMiddleSections[] = {kLayerWords + 7, kLayerWords + 8, 2 * kLayerWords + 7, 2 * kLayerWords + 8};
     for (const uint32_t middle : kMiddleSections) {
         if (flag_set(middle)) {
-            call_game(kMiddleSectionsInView);
+            call::stadium_board_draw_timer_numbers();
             break;
         }
     }
@@ -206,7 +203,6 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
 // stadium_board_draw_numbers_models_25635 when section 11 or 12 is in view, and the 20 models of the table at 0C1725B4.
 void draw_section_row(ContextPointer context, uint32_t object) {
     constexpr int32_t kHeadingOffset = 18432;
-    constexpr uint32_t kMiddleSectionsInView = 0x0C0FBAE0;  // stadium_board_draw_numbers_models_25635()
     constexpr uint32_t kSections = 35;
     constexpr uint32_t kAngles = 0x0C16E9C4, kSpheres = 0x0C17243C;
     constexpr uint32_t kModels = 0x0C1724C8, kModelsMode2 = 0x0C17250E;
@@ -233,7 +229,7 @@ void draw_section_row(ContextPointer context, uint32_t object) {
         if (flag_set(section)) draw_model(load<int16_t>(models + 2 * section));
     }
 
-    if (flag_set(11) || flag_set(12)) call_game(kMiddleSectionsInView);
+    if (flag_set(11) || flag_set(12)) call::stadium_board_draw_numbers_models_25635();
     draw_section_models(kSectionModels, 20, false);
 }
 

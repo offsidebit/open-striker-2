@@ -68,8 +68,6 @@ constexpr uint32_t kScriptPhaseNOther = 0x0C12CFE8;
 constexpr uint32_t kRelativeScriptA = 0x0C12D138, kRelativeScriptB = 0x0C12D150;
 constexpr uint32_t kRelativeScriptC = 0x0C12D168, kRelativeScriptD = 0x0C12D180;
 
-constexpr uint32_t kAdvanceCursor = 0x0C07F36C;     // ai_advance_step_cursor(step): advance the cursor
-
 uint32_t current_entry(uint32_t step) {
     const int32_t cursor = load<int8_t>(step + kStepCursor);
     return load<uint32_t>(step + kStepScript) + kEntrySize * cursor;
@@ -138,13 +136,13 @@ void step_follow_cues(uint32_t step, uint32_t player, ContextPointer context) {
                         load<uint32_t>(load<uint32_t>(ownerRecord + kPlayerTeam) + kTeamCategoryKey);
                     const uint8_t cue = load<uint8_t>(current_entry(step));
                     if (cue == 1) {
-                        call_game<void>(kAdvanceCursor, step, player);
+                        call::ai_advance_step_cursor(step);
                     } else if (cue == 2) {
-                        if (load<uint8_t>(entity + kEntityCue) == 1) call_game<void>(kAdvanceCursor, step, player);
+                        if (load<uint8_t>(entity + kEntityCue) == 1) call::ai_advance_step_cursor(step);
                     } else if (cue == 3) {
-                        if (load<uint8_t>(entity + kEntityCue) == 2) call_game<void>(kAdvanceCursor, step, player);
+                        if (load<uint8_t>(entity + kEntityCue) == 2) call::ai_advance_step_cursor(step);
                     } else if (cue == 4) {
-                        if (load<uint8_t>(entity + kEntityCue) == 3) call_game<void>(kAdvanceCursor, step, player);
+                        if (load<uint8_t>(entity + kEntityCue) == 3) call::ai_advance_step_cursor(step);
                     }
                 }
             }

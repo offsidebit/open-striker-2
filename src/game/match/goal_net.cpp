@@ -27,8 +27,6 @@ constexpr uint32_t kNetHitMask = 0x0C2DDFE0;         // u8: kind bits of the net
 constexpr uint32_t kNetCount = 4;
 constexpr uint32_t kNetsActive = 0x0C29E120;         // u32: nonzero while the nets animate
 
-constexpr uint32_t kNetNoopA = 0x0C116C5C;           // goal_net_update_hook_b_noop(net + 20)
-
 constexpr float kGoalLineX = 0x1.A4E9A2p+5f;         // 52.614 (0x425274D1)
 constexpr float kPostZ = 0x1.D47AE0p+1f;             // 3.66 as the game stores it (0x406A3D70)
 constexpr float kCrossbarHeight = 0x1.3851EAp+1f;    // 2.44 as the game stores it (0x401C28F5)
@@ -145,7 +143,7 @@ void goal_net_update(ContextPointer context) {
     if (load<int32_t>(load<uint32_t>(context.address + 4) + kWorldGoalSide) != kNoGoal) {
         store<int8_t>(kNetHitMask, static_cast<int8_t>(load<int8_t>(kNetHitMask) | kinds));
     }
-    for (uint32_t i = 0; i < kNetCount; ++i) call_game(kNetNoopA, net_at(i) + 20);
+    for (uint32_t i = 0; i < kNetCount; ++i) call::goal_net_update_hook_b_noop();
     if (load<int16_t>(load<uint32_t>(context.address + 0x34) + 0x04) != kReplayMode8) call::goal_net_check_entry();
     call::goal_net_update_hook_a_noop();
 }

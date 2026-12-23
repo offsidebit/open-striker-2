@@ -18,9 +18,6 @@ namespace {
 
 constexpr uint32_t kPlayerTeamByte = 0x0C;  // s8: index into the match context's team array
 
-// Game routines called through the game's calling convention.
-constexpr uint32_t kAxisValue = 0x0C0C9A04;    // player_get_axis_value(player) -> axis rule
-
 }  // namespace
 
 // One motion step of the player: the step counter starts from the team's +0x2B0 and is adjusted by the zone rule
@@ -41,7 +38,7 @@ void player_step_motion(uint32_t player, uint32_t outX, uint32_t outZ, ContextPo
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeamByte));
     store<uint8_t>(counter, load<uint8_t>(team + kTeamStepCounter));
 
-    const int8_t rule = static_cast<int8_t>(call_game<int32_t>(kAxisValue, player, outX, outZ));
+    const int8_t rule = static_cast<int8_t>(call::player_get_axis_value(player));
     const auto move = [&]() { call::player_move_axis(player, static_cast<int32_t>(load<int8_t>(counter)), x, z); };
     if (rule == kRuleZone) {
         call::ai_step_zone_counter(player, counter);

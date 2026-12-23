@@ -6,14 +6,10 @@
 #include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::camera {
 namespace {
-
-constexpr uint32_t kSelectMatrixStack = 0x0C029370;   // camera_select_matrix_stack(stack)
-constexpr uint32_t kMatrixTranspose = 0x0C029F00;     // gfx_mtx_transpose() (the current matrix)
-constexpr uint32_t kTransformDirection = 0x0C028790;  // gfx_mtx_transform_dir(v, out)
-constexpr uint32_t kScaleToLength = 0x0C02A100;       // vec_scale_to_len(out, v; length)
 
 constexpr uint32_t kViewOffset = 0x0C1BED08;          // vec3, and a second vec3 at +16
 constexpr uint32_t kSecondVector = 16;
@@ -33,22 +29,21 @@ constexpr float kOffsetLength = 436.5f;               // 0x43DA4000
 // FPSCR.SZ = 0.
 void compute_view_offset() {
     gfx::vector_unit::require_single_moves("camera_compute_view_offset_436_5");
-    const ContextPointer offset{kViewOffset};
     GuestFrame frame(16);   // saved r14, r13, r12 and pr
     call::camera_select_matrix_stack(kStackTwo);
     call::gfx_mtx_transpose();
-    call_game(kTransformDirection, offset, kDirectionA, kViewOffset);
-    call_game(kMatrixTranspose, offset);
-    call_game(kSelectMatrixStack, offset, kStackOne);
-    call_game(kMatrixTranspose, offset);
-    call_game(kTransformDirection, offset, kDirectionB, kViewOffset + kSecondVector);
+    call::gfx_mtx_transform_dir(kDirectionA, kViewOffset);
+    call::gfx_mtx_transpose();
+    call::camera_select_matrix_stack(kStackOne);
+    call::gfx_mtx_transpose();
+    call::gfx_mtx_transform_dir(kDirectionB, kViewOffset + kSecondVector);
     for (uint32_t component = 0; component < 12; component += 4) {
         store<float>(kViewOffset + component,
                      load<float>(kViewOffset + component) + load<float>(kDirectionB + component));
     }
-    call_game(kTransformDirection, offset, kViewOffset, kViewOffset);
-    call_game(kScaleToLength, offset, kViewOffset, kViewOffset, kOffsetLength);
-    call_game(kMatrixTranspose, offset);
+    call::gfx_mtx_transform_dir(kViewOffset, kViewOffset);
+    call::vec_scale_to_len(kViewOffset, kViewOffset, kOffsetLength);
+    call::gfx_mtx_transpose();
 }
 
 }  // namespace vs2::game::camera

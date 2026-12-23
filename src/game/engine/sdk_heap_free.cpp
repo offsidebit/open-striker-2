@@ -13,6 +13,8 @@ constexpr uint32_t kNext = 0, kUnits = 4;
 
 uint32_t block_end(uint32_t block) { return block + (load<uint32_t>(block + kUnits) << kUnitShift); }
 
+}  // namespace
+
 // free(data): with interrupts masked, links the block whose data starts at `data` back into the free list after
 // the free block `p` that precedes it (or, at the wrap-around point, after the highest one), merging it with its
 // neighbours when they touch. A null pointer only masks and unmasks. Returns the status register it restores (the
@@ -54,7 +56,6 @@ uint32_t heap_free(uint32_t data) {
     return set_interrupt_mask(savedMask);
 }
 
-}  // namespace
 }  // namespace vs2::game::engine
 
 VS2_GAME_FUNCTION(0x0C0496F4, free, game::engine::heap_free)

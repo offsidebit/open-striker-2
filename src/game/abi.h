@@ -18,6 +18,7 @@
 #pragma once
 #include <cstddef>
 #include <initializer_list>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include "rc_runtime.h"
@@ -423,9 +424,9 @@ inline void dispatch_rewrite(Sh4Ctx* c, uint32_t address, const char* name) {
 // typed arguments and result. The functions.h of each part of the game lists its own. A `ContextPointer` parameter is
 // not an argument: the callee gets the caller's context.
 //
-// The call keeps what the game's calling convention makes visible: the argument and result registers, which code that
-// has not been rewritten by type may still read, and the safe point every function starts with. When an interrupt is
-// waiting there, or a checker wants to see the call, it goes through the address.
+// The call is a plain C++ call: nothing passes through the SH-4 registers, except the context (r14). It keeps the safe
+// point every function starts with: when an interrupt is waiting there, or a checker wants to see the call, it goes
+// through the address (call_game). Built with VS2_POISON_REGISTERS, the registers hold garbage around every call.
 template <uint32_t Address, auto Fn>
 struct GameFunction;
 template <uint32_t Address, typename R, typename... P, R (*Fn)(P...)>
@@ -436,14 +437,7 @@ struct GameFunction<Address, Fn> {
     R operator()(A... args) const {
         static_assert(matches<A...>(), "arguments of another number or kind (integer / float) than the parameters");
         if (__builtin_expect(!runs_directly(), 0)) return call_game<R>(Address, args...);
-        Sh4Ctx* const c = &g_cpu;
-        const uint32_t returnAddress = c->pr, context = c->r[14];
-        abi::set_arguments<A...>(c, std::index_sequence_for<A...>{}, args...);
-        c->pr = 0xFFFFFFF2u;   // as call_game
-        abi::invoke(Fn, c, std::index_sequence_for<P...>{});
-        c->pr = returnAddress;
-        c->r[14] = context;
-        return result(c);
+        return direct(std::index_sequence_for<P...>{}, std::tuple<A...>(args...));
     }
 
     // As the last thing a function does: the callee returns to the caller's caller (see tail_call_game).
@@ -451,25 +445,53 @@ struct GameFunction<Address, Fn> {
     R tail(A... args) const {
         static_assert(matches<A...>(), "arguments of another number or kind (integer / float) than the parameters");
         if (__builtin_expect(!runs_directly(), 0)) return tail_call_game<R>(Address, args...);
-        Sh4Ctx* const c = &g_cpu;
-        const uint32_t context = c->r[14];
-        abi::set_arguments<A...>(c, std::index_sequence_for<A...>{}, args...);
-        abi::invoke(Fn, c, std::index_sequence_for<P...>{});
-        c->r[14] = context;
-        return result(c);
+        return direct(std::index_sequence_for<P...>{}, std::tuple<A...>(args...));
     }
 
 private:
+#ifdef VS2_POISON_REGISTERS
+    // A build that finds code still reading arguments or results through the registers: they hold garbage around
+    // every direct call.
+    struct Poison {
+        Poison() {
+            for (int i = 0; i < 8; ++i) g_cpu.r[i] = 0xDEAD0000u + i;
+            for (int i = 0; i < 12; ++i) g_cpu.fr.u[i] = 0x7F7F0000u + i;
+        }
+    };
+#endif
     static bool runs_directly() {
         return g_rewritesRunDirectly && !(g_cpu.pendingIrq | (g_cpu.cycles >= g_rcNextEvent));
     }
-    static R result(const Sh4Ctx* c) {
-        if constexpr (std::is_void_v<R>)
-            return;
-        else if constexpr (abi::kFloatArg<R>)
-            return c->fr.f[0];
-        else
-            return static_cast<R>(c->r[0]);
+    template <size_t... W, typename... A>
+    static R direct(std::index_sequence<W...>, const std::tuple<A...>& given) {
+#ifdef VS2_POISON_REGISTERS
+        const Poison before;
+        if constexpr (std::is_void_v<R>) {
+            Fn(parameter<W>(given)...);
+            const Poison after;
+        } else {
+            const R value = Fn(parameter<W>(given)...);
+            const Poison after;
+            return value;
+        }
+#else
+        return Fn(parameter<W>(given)...);
+#endif
+    }
+    template <size_t W, typename... A>
+    static auto parameter(const std::tuple<A...>& given) {
+        using T = std::tuple_element_t<W, std::tuple<P...>>;
+        if constexpr (std::is_same_v<T, ContextPointer>) {
+            return ContextPointer{g_cpu.r[14]};
+        } else {
+            constexpr bool context[] = {std::is_same_v<P, ContextPointer>..., false};
+            constexpr size_t index = [](const bool* skip) {
+                size_t n = 0;
+                for (size_t k = 0; k < W; ++k) n += !skip[k];
+                return n;
+            }(context);
+            return static_cast<T>(std::get<index>(given));
+        }
     }
     template <typename... A>
     static constexpr bool matches() {

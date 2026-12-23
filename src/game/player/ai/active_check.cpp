@@ -115,7 +115,6 @@ int32_t eligibility_test(uint32_t slot, uint32_t player, uint32_t flag_in, Conte
     constexpr uint32_t kSlotKind = 137;
     constexpr uint32_t kSlotPhase = 197;
     constexpr uint32_t kWorldEntry = 15496;
-    constexpr uint32_t kPhaseFunction = 0x0C0630A0;
     GuestFrame frame(20);   // r10-r13 and pr
     const uint32_t profile = load<uint32_t>(player + kPlayerProfile);
     const uint32_t flag = flag_in & 0xFF;
@@ -176,7 +175,8 @@ int32_t eligibility_test(uint32_t slot, uint32_t player, uint32_t flag_in, Conte
     if (phase_check) {
         const uint32_t phase = load<uint8_t>(slot + kSlotPhase);
         if (phase == 3) {
-            if (call_game<uint32_t>(kPhaseFunction, slot, player, load<uint32_t>(slot + 52)) == 1) return 0;
+            if (call::ai_heading_between_posts(slot, player,
+                                                                     load<uint32_t>(slot + 52)) == 1) return 0;
             store<uint8_t>(slot + kSlotPhase, 0);
         } else if (phase != 0) {
             return 0;

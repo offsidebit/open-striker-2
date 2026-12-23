@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "input/functions.h"
 #include "records.h"
@@ -57,9 +58,6 @@ constexpr uint32_t kLineMask = 1023;
 constexpr uint32_t kMapleDmaAddress = 0xA05F8040;
 constexpr uint32_t kMapleControl = 0xA05F80E8;
 constexpr uint32_t kMapleControlStart = 0x8;
-
-constexpr uint32_t kRequestDone =
-    0x0C03111E;      // maple_device_entry_word32_equals_thunk(port, argument) -> nonzero when done
 
 constexpr int32_t kNotReadyBusy = -2;
 constexpr uint32_t kErrorCallbackKind = 2;
@@ -119,7 +117,7 @@ int32_t service_poll() {
         for (uint32_t i = 0; i < kRequestSlots; ++i) {
             const RequestSlot slot(kRequestTable + i * kRequestSlotSize);
             if (slot.callback() == 0) continue;
-            if (call_game<uint32_t>(kRequestDone, slot.port(), slot.argument()) == 0) continue;
+            if (call::maple_device_entry_word32_equals_thunk(slot.port(), slot.argument()) == 0) continue;
             const uint32_t callback = slot.callback();
             store<uint32_t>(frame[0], callback);
             slot.set_callback(0);

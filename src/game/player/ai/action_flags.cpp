@@ -4,12 +4,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kBlendCompare = 0x0C067C40;  // match_blend_and_compare_slots(slot block, player) -> u8
 
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextState = 8;       // word: match state record; its word +176 is a player number
@@ -50,7 +49,7 @@ void ai_action_flags(uint32_t record, uint32_t player, uint32_t flags, ContextPo
     const auto set = [&](uint32_t bit) { store<uint32_t>(flags, load<uint32_t>(flags) | bit); };
     const auto blend_holds = [&]() {
         const uint32_t block = Player(player).team() + kAiSlotBlock;
-        return static_cast<uint8_t>(call_game<uint32_t>(kBlendCompare, block, player)) != 0;
+        return static_cast<uint8_t>(static_cast<uint32_t>(call::match_blend_and_compare_slots(block, player))) != 0;
     };
     const auto team_is = [&](int8_t team) { return load<int8_t>(player + kPlayerTeamIndex) == team; };
 

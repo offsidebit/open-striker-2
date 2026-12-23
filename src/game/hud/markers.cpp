@@ -19,14 +19,10 @@ constexpr uint32_t kOrigin = 0x50;               // float: reference position
 constexpr uint32_t kColorMask = 0x90;            // word: RGB bits for gfx_set_color_mask3
 constexpr uint32_t kMarkerOffset = 0x0C2E1F98;   // float subtracted from every marker coordinate
 
-constexpr uint32_t kSetBlendPair = 0x0C114A1C;   // gfx_set_blend_pair_clamped(a, b)
-constexpr uint32_t kSetColorMask = 0x0C114BB2;   // gfx_set_color_mask3(mask)
-constexpr uint32_t kFlushState = 0x0C114502;     // gfx_flush_dirty_state()
-
 // The colour mask from the entry.
 void set_marker_mask(ContextPointer context) {
     const uint32_t entry = load<uint32_t>(context.address + kEntryPointer);
-    call_game(kSetColorMask, context, load<uint32_t>(entry + kColorMask));
+    call::gfx_set_color_mask3(load<uint32_t>(entry + kColorMask));
 }
 
 // Marker with both coordinates relative to the origin and the offset.
@@ -38,11 +34,11 @@ void draw_relative_marker(ContextPointer context, uint32_t firstField, uint32_t 
         const float offset = load<float>(kMarkerOffset);
         const float first = (load<float>(entry + firstField) - origin) - offset;
         const float second = (load<float>(entry + secondField) - origin) - offset;
-        call_game(kSetBlendPair, context, first, second);
+        call::gfx_set_blend_pair_clamped(first, second);
         set_marker_mask(context);
     }
     // The flush is the original's tail jump, made after it pops its frame.
-    call_game(kFlushState, context);
+    call::gfx_flush_dirty_state();
 }
 
 }  // namespace
@@ -56,11 +52,11 @@ void draw_marker_a(ContextPointer context) {
         const uint32_t entry = load<uint32_t>(context.address + kEntryPointer);
         const float span = load<float>(entry + kSecond) - load<float>(entry + kOrigin);
         const float second = span - load<float>(kMarkerOffset);
-        call_game(kSetBlendPair, context, load<float>(entry + kFirst), second);
+        call::gfx_set_blend_pair_clamped(load<float>(entry + kFirst), second);
         set_marker_mask(context);
     }
     // The flush is the original's tail jump, made after it pops its frame.
-    call_game(kFlushState, context);
+    call::gfx_flush_dirty_state();
 }
 
 // hud_marker_second_pair: marker from the floats at +0x74 and +0x84.

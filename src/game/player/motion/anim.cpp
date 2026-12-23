@@ -2,6 +2,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
 #include "player/functions.h"
@@ -81,13 +82,12 @@ uint32_t player_anim_ptr_actions_62_127(uint32_t player, uint32_t /*unused*/, ui
 uint32_t player_anim_seek_entry4_by_class(uint32_t player, uint32_t stepped, uint32_t owner) {
     constexpr uint32_t kFrameBytes = 24;  // pr, macl and 16 bytes of locals
     constexpr uint32_t kOwnerAnims = 4, kEntryOffset = 16;
-    constexpr uint32_t kTypePriority = 0x0C0688BC;
     const GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[4], player);
     store<uint32_t>(frame[12], stepped);
     store<uint32_t>(frame[8], owner);
     store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(owner + kOwnerAnims) + kEntryOffset));
-    const uint32_t count = call_game<uint32_t>(kTypePriority, load<uint32_t>(frame[4]), load<uint32_t>(frame[8]), 4u);
+    const uint32_t count = call::ai_type_priority(load<uint32_t>(frame[4]), load<uint32_t>(frame[8]), 4u);
     const uint32_t action = load<uint8_t>(load<uint32_t>(frame[4]) + kActionCode);
     uint32_t classes;
     if (action == 23 || action == 91 || action == 24 || action == 80) {
@@ -111,12 +111,11 @@ uint32_t player_anim_seek_entry4_by_class(uint32_t player, uint32_t stepped, uin
 uint32_t player_anim_key_1(uint32_t passthrough, uint32_t player, uint32_t record) {
     constexpr uint32_t kFrameBytes = 16;  // pr and 12 bytes of locals
     constexpr uint32_t kKeyTable = 4, kEntry = 1, kMode = 1;
-    constexpr uint32_t kTypePriority = 0x0C0688BC;
     const GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[8], player);
     store<uint32_t>(frame[4], record);
     store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4 * kEntry));
-    const int32_t count = call_game<int32_t>(kTypePriority, passthrough, load<uint32_t>(frame[4]), kMode);
+    const int32_t count = call::ai_type_priority(passthrough, load<uint32_t>(frame[4]), kMode);
     call::player_anim_advance_keys(load<uint32_t>(frame[8]), frame[0], count);
     return load<uint32_t>(frame[0]);
 }

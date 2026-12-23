@@ -9,6 +9,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "last_float.h"
+#include "match/functions.h"
 #include "math/fsca.h"
 #include "player/action_word.h"
 #include "player/ai/functions.h"
@@ -16,8 +18,6 @@
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kBlendCompare = 0x0C067C40;      // match_blend_and_compare_slots(record, player) -> u8
 
 constexpr uint32_t kPresetPlain = 0x0C12BAE6;       // action word used when the blend comparison fails
 constexpr uint32_t kPresetBlended = 0x0C12BAE8;     // action word used when it holds
@@ -130,14 +130,14 @@ int32_t try_partner_action(uint32_t record, uint32_t player, ContextPointer cont
     store<float>(frame[kCosine], load<float>(frame[kCosine]) * length);
     const float lateral = std::fabs(load<float>(frame[kSine]));
     // The original leaves this value in the first float argument register, where the apply step's callees find it.
-    g_cpu.fr.f[4] = lateral;
+    set_last_float(lateral);
     if (lateral > kMaxLateral) return 0;
     if (load<float>(frame[kCosine]) + 1.0f > kMaxForward) return 0;
     if (magnitude_u16(bearing) > kMaxBearing) return 0;
 
     const uint8_t side = bearing >= 0 ? kSidePositive : kSideNegative;
     store<uint8_t>(frame[kOffsetSide], side);
-    const uint32_t blended = call_game<uint8_t>(kBlendCompare, record, player);
+    const uint32_t blended = static_cast<uint8_t>(call::match_blend_and_compare_slots(record, player));
     store<uint32_t>(frame[kBlendResult], blended);
     const auto side_is = [&](uint8_t wanted) { return load<uint8_t>(frame[kOffsetSide]) == wanted; };
     const bool proceed = (blended == 1 && side_is(kSideNegative)) ||

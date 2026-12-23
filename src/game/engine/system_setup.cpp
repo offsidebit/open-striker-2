@@ -17,7 +17,6 @@ constexpr uint32_t kCacheControlRegister = 0xFF00001C;
 constexpr uint32_t kCacheEnableBit = 0x800;
 constexpr uint32_t kCacheSecondBit = 0x8;
 
-constexpr uint32_t kSetInterruptMask = 0x0C051F08;
 constexpr uint32_t kGdSendCommand = 40;           // command code of the 0x28 request
 constexpr uint32_t kUncachedMirror = 0xA0000000;
 
@@ -45,8 +44,6 @@ constexpr uint32_t kDriveNoError = 0;
 constexpr uint32_t kTimerCounterA = 0x0C3622FC;
 constexpr uint32_t kTimerCounterB = 0x0C362300;
 
-constexpr uint32_t kHookInstaller = 0x0C0229FA;    // thunk: registers the handler passed in the first argument
-constexpr uint32_t kSecondHookInstaller = 0x0C022A00;
 constexpr uint32_t kFirstHandler = 0x0C122356;
 constexpr uint32_t kSecondHandler = 0x0C1223CA;
 
@@ -57,7 +54,7 @@ constexpr uint32_t kSecondHandler = 0x0C1223CA;
 void cpu_write_ccr(uint32_t value) {
     GuestFrame frame(8);
     store<uint32_t>(frame[0], value);
-    call_game<uint32_t>(kSetInterruptMask, value);
+    call::cpu_invalidate_operand_cache();
     const uint32_t first = (load<uint32_t>(frame[0]) & ~kCacheEnableBit) | kCacheEnableBit;
     store<uint32_t>(kCacheControlRegister, first);
     const uint32_t second = (load<uint32_t>(kCacheControlRegister) & ~kCacheSecondBit) | kCacheSecondBit;
@@ -77,10 +74,10 @@ void hardware_init() {
     tail_call_game<void>(kTimerInit);
 }
 
-// 1 unless the TA reports the busy state (-1).
-uint32_t ta_is_not_busy() {
+// 1 unless the slot reports the busy state (-1).
+uint32_t slot_is_not_busy(uint32_t slot) {
     GuestFrame frame(8);
-    const int32_t state = static_cast<int32_t>(static_cast<uint32_t>(call::ta_check_idle()));
+    const int32_t state = call::ta_check_idle(slot);
     return state == kTaBusy ? 0u : 1u;
 }
 
@@ -146,9 +143,9 @@ void reset_timers() {
 void install_timer_hooks() {
     {
         GuestFrame frame(4);
-        call_game<void>(kHookInstaller, kFirstHandler);
+        call::vmu_slot_hook_set_all_thunk(kFirstHandler);
     }
-    tail_call_game<void>(kSecondHookInstaller, kSecondHandler);
+    call::vmu_slot_second_hook_set_all_thunk.tail(kSecondHandler);
 }
 
 // Reads the clock into a local date record and returns the year (16 bits)
@@ -175,7 +172,7 @@ uint32_t ta_guarded_pair(uint32_t first, uint32_t second) {
 
 VS2_GAME_FUNCTION(0x0C051814, cpu_write_ccr, game::engine::cpu_write_ccr)
 VS2_GAME_FUNCTION(0x0C04993C, sys_hardware_init, game::engine::hardware_init)
-VS2_GAME_FUNCTION(0x0C1222A4, file_is_open, game::engine::ta_is_not_busy)
+VS2_GAME_FUNCTION(0x0C1222A4, file_is_open, game::engine::slot_is_not_busy)
 VS2_GAME_FUNCTION(0x0C12249C, gd_map_error_code, game::engine::map_drive_status_to_error)
 VS2_GAME_FUNCTION(0x0C03248E, sys_combined_drive_status, game::engine::combined_drive_status)
 VS2_GAME_FUNCTION(0x0C03032E, gd_send_cmd_0x28, game::engine::gd_send_command_28)

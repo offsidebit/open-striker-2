@@ -21,8 +21,6 @@ constexpr uint32_t kEnableA = kMeter + 0x00, kEnableB = kMeter + 0x04;    // wor
 constexpr uint32_t kStep = kMeter + 0x08;                                 // u8
 constexpr uint32_t kLevel = kMeter + 0x0B;                                // s8
 
-constexpr uint32_t kUpdateLevelMeter = 0x0C0CD810;  // hud_update_level_meter(), below
-
 // The meter's row: 17, or 20 in the match state's mode 9 (s16 at +0x12).
 uint32_t meter_row(ContextPointer context) {
     constexpr int16_t kLowRowMode = 9;
@@ -75,7 +73,7 @@ void refresh_level_meter(ContextPointer context) {
     uint32_t row;
     {
         GuestFrame frame(8);    // saved r13 and pr
-        call_game(kUpdateLevelMeter, context);
+        call::hud_update_level_meter();
         call::hud_level_meter_sound_cue();
         row = meter_row(context);
     }
@@ -89,7 +87,7 @@ void show_level_meter(ContextPointer context) {
     uint32_t row;
     {
         GuestFrame frame(8);    // saved r13 and pr
-        call_game(kUpdateLevelMeter, context);
+        call::hud_update_level_meter();
         row = meter_row(context);
     }
     call::hud_clear_level_meter.tail(meter_column(), row,

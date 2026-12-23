@@ -15,7 +15,7 @@ inline constexpr GameFunction<0x0C0DBC1E, game::player::player_act_walk_to_ai_po
 
 // action.cpp
 namespace vs2::game::player {
-void player_action_record_event(uint32_t record, uint32_t player, int32_t code, ContextPointer context);
+void player_action_record_event(uint32_t record, uint32_t player, int32_t code);
 void player_action_event_offset(uint32_t record, int32_t code, uint32_t outX, uint32_t outZ, ContextPointer context);
 float player_speed_factor(uint32_t player);
 int32_t player_angle_inside_arc(uint32_t record, uint32_t angle, float side, float degrees);
@@ -83,6 +83,22 @@ void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPoin
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0EF36A, game::player::set_action_start_points> player_set_action_start_points{};
+}  // namespace vs2::game::call
+
+// action_weight.cpp
+namespace vs2::game::player {
+float ai_action_weight(uint32_t record, uint32_t action, float previous, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0E25F4, game::player::ai_action_weight> ai_action_weight{};
+}  // namespace vs2::game::call
+
+// anim.cpp
+namespace vs2::game::player {
+uint32_t player_anim_key_for_action(uint32_t player, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0EE6B2, game::player::player_anim_key_for_action> player_anim_key_for_action{};
 }  // namespace vs2::game::call
 
 // anim_set.cpp
@@ -266,6 +282,14 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C06AE04, game::player::motion_marker_frame> motion_marker_frame{};
 }  // namespace vs2::game::call
 
+// mode_choice.cpp
+namespace vs2::game::player {
+int32_t player_choose_mode_e4(uint32_t /*unused*/, uint32_t player, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0BD030, game::player::player_choose_mode_e4> player_choose_mode_e4{};
+}  // namespace vs2::game::call
+
 // motion.cpp
 namespace vs2::game::player {
 void player_count_kick_frames(uint32_t player, ContextPointer context);
@@ -273,6 +297,7 @@ int32_t player_anim_is_kick(uint32_t player);
 int32_t player_can_move(uint32_t player, ContextPointer context);
 int32_t player_anim_check(uint32_t flag, uint32_t record, ContextPointer context);
 void player_set_target_pos(uint32_t player, uint32_t force, uint32_t value, float x, float z);
+void player_set_speed(uint32_t player, uint32_t mode, uint32_t index, ContextPointer context);
 float player_move_axis(uint32_t player, uint32_t axis, uint32_t valueOut, uint32_t stepOut, ContextPointer context);
 float player_step_axis(uint32_t player, uint32_t axis, ContextPointer context);
 float player_clamp_offset(uint32_t player, float x, float y, ContextPointer context);
@@ -289,6 +314,7 @@ inline constexpr GameFunction<0x0C0BC3BC, game::player::player_anim_is_kick> pla
 inline constexpr GameFunction<0x0C0BC5A0, game::player::player_can_move> player_can_move{};
 inline constexpr GameFunction<0x0C0BCE64, game::player::player_anim_check> player_anim_check{};
 inline constexpr GameFunction<0x0C0C869C, game::player::player_set_target_pos> player_set_target_pos{};
+inline constexpr GameFunction<0x0C0C9388, game::player::player_set_speed> player_set_speed{};
 inline constexpr GameFunction<0x0C0C984A, game::player::player_move_axis> player_move_axis{};
 inline constexpr GameFunction<0x0C0C9896, game::player::player_step_axis> player_step_axis{};
 inline constexpr GameFunction<0x0C0C9992, game::player::player_clamp_offset> player_clamp_offset{};
@@ -312,9 +338,11 @@ inline constexpr GameFunction<0x0C079CB4, game::player::ease_motion_offsets> pla
 namespace vs2::game::player {
 void spawn_motion_particles(uint32_t player, float x, float height, float z, float prevX, float prevHeight, float prevZ,
                             float scale);
+void step_feet_and_particles(ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C09560E, game::player::spawn_motion_particles> player_spawn_motion_particles{};
+inline constexpr GameFunction<0x0C0959B8, game::player::step_feet_and_particles> player_step_feet_and_particles{};
 }  // namespace vs2::game::call
 
 // partner_point.cpp
@@ -505,12 +533,14 @@ inline constexpr GameFunction<0x0C0F263C, game::player::player_set_step_target> 
 
 // submit.cpp
 namespace vs2::game::player {
+void player_move_to(uint32_t player, uint32_t mode, uint32_t value, uint32_t boundsKind, float x, float z);
 void player_move_to_refined(uint32_t player, uint32_t mode, uint32_t value, uint32_t boundsKind, float x, float z);
 int32_t player_check_slot(uint32_t player);
 void player_act_submit_record_point(uint32_t player, ContextPointer context);
 int32_t player_act_walk_if_mate_near(uint32_t player, float x, float z, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0C86E4, game::player::player_move_to> player_move_to{};
 inline constexpr GameFunction<0x0C0C873C, game::player::player_move_to_refined> player_move_to_refined{};
 inline constexpr GameFunction<0x0C0DBBBA, game::player::player_check_slot> player_check_slot{};
 inline constexpr GameFunction<0x0C0DE87A, game::player::player_act_submit_record_point> player_act_submit_record_point{};

@@ -31,8 +31,6 @@ constexpr uint32_t kSlotKindForward = 60;  // signed byte of a slot record: kind
 constexpr uint32_t kSlotKindBackward = 61; // signed byte of a slot record: kind within it
 constexpr int8_t kKindBlocked = 3;
 
-constexpr uint32_t kTargetAhead = 0x0C07F7EA;   // ai_target_ahead_of_ball(step, player, target)
-
 }  // namespace
 
 // ai_target_ahead_of_ball: whether the target (word at `target`) lies on the far side of the ball in z: the threshold is
@@ -125,7 +123,7 @@ int32_t clear_action(uint32_t step, uint32_t player, ContextPointer context) {
     const uint32_t target = call::team_nearest_in_cone(player, int32_t{load<int8_t>(player + kPlayerSlot)},
                                                 heading, nearLimit, far, offset);
     if (target != 0) {
-        const bool ahead = call_game<int32_t>(kTargetAhead, step, player, target) != 0;
+        const bool ahead = call::ai_target_ahead_of_ball(step, player, target) != 0;
         store<uint8_t>(step + kStepPhase, ahead ? 3 : 4);
         store<uint32_t>(step + kStepHeading, heading);
         store<int8_t>(step + kStepTimer, -2);

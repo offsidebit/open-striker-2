@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "match_record.h"
 #include "save/functions.h"
 
@@ -50,21 +51,16 @@ void startup_begin_card_check(ContextPointer context) {
 // step's timer is set, releases the loaded language's asset group and - if the settings now name another language
 // - its pack entry (group 46) and loads the new language pack; then clears the sprite flags, runs the fade hook,
 // sets phase 1 with a 120-frame timer and continues into match_reset_vars(0). Any other report leaves the step
-// as it is; the result is the screen's report, or match_reset_vars'.
-uint32_t startup_card_screen_step(ContextPointer context) {
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;  // sprite_layer_clear_flags_all_thunk()
-    constexpr uint32_t kFadeHook = 0x0C116C44;          // scene_fade_hook_noop(a, b, c): an empty stub
-    constexpr uint32_t kSetPhase = 0x0C0A4A48;          // match_set_phase(phase), on the context
-    constexpr uint32_t kResetVars = 0x0C11904C;         // match_reset_vars(clear)
+// as it is.
+void startup_card_screen_step(ContextPointer context) {
     constexpr uint32_t kLanguagePackGroup = 46;
-    constexpr uint32_t kFadeA = 12288, kFadeB = 768;
     constexpr uint32_t kCardScreenDone = 3;
     constexpr uint32_t kNextPhase = 1;
     constexpr int32_t kNextTimer = 120;
     {
         GuestFrame frame(8);   // saved r13 and pr
         const uint32_t report = static_cast<uint32_t>(call::vmu_screen_step());
-        if (report != kCardScreenDone) return report;
+        if (report != kCardScreenDone) return;
 
         if (load<int32_t>(match_state(context) + kStepTimer) != 0) {
             store<int32_t>(match_state(context) + kStepTimer, 1);
@@ -75,12 +71,12 @@ uint32_t startup_card_screen_step(ContextPointer context) {
                 call::asset_load_lang_pack();
             }
         }
-        call_game(kClearSpriteFlags);
-        call_game(kFadeHook, kFadeA, kFadeB, 0u);
-        call_game(kSetPhase, context, kNextPhase);
+        call::sprite_layer_clear_flags_all_thunk();
+        call::scene_fade_hook_noop();
+        call::match_set_phase(kNextPhase);
         store<int32_t>(match_state(context) + kStepTimer, kNextTimer);
     }
-    return tail_call_game<uint32_t>(kResetVars, 0u);
+    call::match_reset_vars.tail(0u);
 }
 
 }  // namespace vs2::game::match

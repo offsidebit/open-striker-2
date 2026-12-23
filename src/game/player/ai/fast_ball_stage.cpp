@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "last_float.h"
 #include "player/ai/functions.h"
 
 namespace vs2::game::player {
@@ -44,17 +45,8 @@ constexpr float kRatingLimit = 10.0f;
 constexpr float kFastBallSpeed = 0x1.bc71c4p+1f;  // game value 3.47222185 (0x405E38E2): 12.5 km/h
 constexpr int32_t kHeadingTolerance = 4095;  // 1/16 turn: the ball must head at least this far off the AI's
 
-// The original keeps these comparisons in fr2..fr4 and leaves them there; the caller goes on into the action
-// pipeline, which reads fr4 (ai_pipeline_apply_action's kind-24 weight), so every write is mirrored where it
-// happens. The loads are bit copies (fmov.s), like the original's.
-void load_fr(int index, uint32_t address) { g_cpu.fr.u[index] = load<uint32_t>(address); }
-void set_fr(int index, float value) { g_cpu.fr.f[index] = value; }
-
 // fcmp/gt: false when either side is NaN.
-bool rating_below_limit(uint32_t ai) {
-    load_fr(3, ai + kAiRating);
-    return g_cpu.fr.f[4] > g_cpu.fr.f[3];
-}
+bool rating_below_limit(uint32_t ai) { return kRatingLimit > load<float>(ai + kAiRating); }
 
 }  // namespace
 
@@ -79,7 +71,7 @@ int32_t try_fast_ball_stage7(uint32_t /*slot: unused*/, uint32_t player, uint32_
         if (load<int8_t>(controller + kControllerByte19) != 0) return 0;
     }
 
-    set_fr(4, kRatingLimit);
+    set_last_float(kRatingLimit);
     if (!rating_below_limit(ai)) return 0;
     if (load<int32_t>(load<uint32_t>(context.address + kCtxMatch) + kMatchState) != kStatePlayRunning) return 0;
     if (static_cast<uint8_t>(flag) == 0) return 0;
@@ -107,9 +99,7 @@ int32_t try_fast_ball_stage7(uint32_t /*slot: unused*/, uint32_t player, uint32_
     const uint8_t stage = load<uint8_t>(ai + kAiStage);
     if (stage == kStageFastBall || stage == kStageNone || load<int32_t>(ai + kAiWord28) < 0) {
         const uint32_t ball = load<uint32_t>(world() + kWorldBall);
-        set_fr(3, kFastBallSpeed);
-        load_fr(2, ball + kBallSpeed);
-        if (g_cpu.fr.f[3] > g_cpu.fr.f[2]) return 0;
+        if (kFastBallSpeed > load<float>(ball + kBallSpeed)) return 0;
         if (load<uint8_t>(ai + kAiStage) != kStageFastBall) store<uint8_t>(ai + kAiStage, kStageFastBall);
     }
     return 1;

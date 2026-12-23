@@ -30,15 +30,13 @@ uint32_t manager() { return load<uint32_t>(kManagerPointer); }
 }  // namespace
 
 // Reformats the partition with format `format` (0 or 1). Returns 0 or the block-table scan's error; -11 without a
-// manager, -6 for another format, -3 when the erase fails, -2 when the header write fails. The BIOS erase call is
-// made with the second and third argument registers as they came in (`passedB`, `passedC`).
-int32_t flash_manager_format(uint32_t format, uint32_t passedB, uint32_t passedC) {
+// manager, -6 for another format, -3 when the erase fails, -2 when the header write fails.
+int32_t flash_manager_format(uint32_t format) {
     constexpr int32_t kErrorNoManager = -11, kErrorFormat = -6, kErrorErase = -3, kErrorWrite = -2;
     GuestFrame frame(16);   // r14, r13, r12 and pr
     if (manager() == 0) return kErrorNoManager;
     if (format != 0 && format != 1) return kErrorFormat;
-    if (call::engine_vector_b8_mode3(load<uint32_t>(manager() + kFlashOffset), passedB,
-                                     passedC) != 0) return kErrorErase;
+    if (call::engine_vector_b8_mode3(load<uint32_t>(manager() + kFlashOffset)) != 0) return kErrorErase;
     const uint32_t record = manager() + kRecord;
     call_game(kCopyBytes, kSignature, record, kSignatureBytes);
     store<uint16_t>(manager() + kFormat, static_cast<uint16_t>(format));

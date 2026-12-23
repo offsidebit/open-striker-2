@@ -22,8 +22,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kCopyPoseAnimation = 0x0C0E0106; // player_copy_pose_animation(player, 0)
-
 // Saved r8..r13 (24), fr15, pr and macl (12), then the two words math_offset_point_by_angle writes.
 constexpr uint32_t kFrameBytes = 24 + 12 + 8;
 constexpr uint32_t kLocalX = 0, kLocalZ = 4;
@@ -207,7 +205,7 @@ void reset_and_reenter(uint32_t record, uint32_t player, uint32_t action, Contex
     store<int16_t>(record + kRecordTurn, turnOption ? kSideTurn : 0);
 
     if (load<uint8_t>(action + kActionKind) == kActionKindPose) {
-        call_game(kCopyPoseAnimation, player, 0u);
+        call::player_copy_pose_animation(player);
         store<uint8_t>(record + kRecordPoseCopied, 1);
     }
     call::player_set_action_slot(record, 8u);

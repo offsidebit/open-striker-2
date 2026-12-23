@@ -180,7 +180,6 @@ void draw_sprite_row(uint32_t sprites, float x, float y, float alpha) {
 // goal side is nonzero) cleared 34 frames in; at timer 10 that side's
 // number is drawn again (a tail call).
 void draw_side_scores(ContextPointer context) {
-    constexpr uint32_t kDrawNumber = 0x0C0EAB2C;  // hud_draw_centred_number(value, x, y)
     constexpr uint32_t kNumberEntry = 0x0C1A7118;  // layout entry of a number
     constexpr uint32_t kNumberX = 40, kTopY = 22, kBottomY = 38;
     constexpr uint32_t kBlinkMask = 0x3F, kHideFrame = 34;
@@ -207,17 +206,17 @@ void draw_side_scores(ContextPointer context) {
         const uint32_t now = static_cast<uint32_t>(timer());
         const uint32_t cycle = static_cast<int32_t>(now) >= 0 ? (now & kBlinkMask) : 0u - ((0u - now) & kBlinkMask);
         if (cycle == 0) {
-            call_game(kDrawNumber, first, kNumberX, kTopY);
-            call_game(kDrawNumber, second, kNumberX, kBottomY);
+            call::hud_draw_centred_number(first, kNumberX, kTopY);
+            call::hud_draw_centred_number(second, kNumberX, kBottomY);
         } else if (cycle == kHideFrame) {
             hide_rect(0, x0, y0, x1, y1);
         }
         if (timer() != kRedrawFrame) return;
     }
     if (goal_side() == 0) {
-        tail_call_game(kDrawNumber, first, kNumberX, kTopY);
+        call::hud_draw_centred_number.tail(first, kNumberX, kTopY);
     } else {
-        tail_call_game(kDrawNumber, second, kNumberX, kBottomY);
+        call::hud_draw_centred_number.tail(second, kNumberX, kBottomY);
     }
 }
 
@@ -226,7 +225,6 @@ void draw_side_scores(ContextPointer context) {
 // frame count rounded up to whole seconds, at least 0, modulo 60 - as a
 // two-digit number through hud_draw_number_row.
 void draw_countdown_seconds(ContextPointer context) {
-    constexpr uint32_t kDrawNumber = 0x0C0E8BF2;  // hud_draw_number_row(a, value, digits, b, [stack] x, y, frame, ...)
     constexpr uint32_t kBannerEntry = 0x0C1A9C7A;
     constexpr uint32_t kCentreX = 64, kTop = 3, kDigits = 2, kNumberFrame = 21243;
     constexpr int32_t kFramesPerSecond = 60;
@@ -244,7 +242,7 @@ void draw_countdown_seconds(ContextPointer context) {
     store<uint32_t>(numberPush[0], kCentreX);
     store<uint32_t>(numberPush[4], kTop);
     store<uint32_t>(numberPush[8], kNumberFrame);
-    call_game(kDrawNumber, 1, game_mod(seconds, kFramesPerSecond), kDigits, 0);
+    call::hud_draw_number_row(1, game_mod(seconds, kFramesPerSecond), kDigits, 0);
 }
 
 // hud_draw_minute_marker: in match mode 3, once a whole minute of `frames` has passed
@@ -254,7 +252,6 @@ void draw_countdown_seconds(ContextPointer context) {
 // comes from the layout widths of entries +12156 and +18384 (mirrored for
 // side 1), the y position from the screen origin and the marker's height.
 void draw_minute_marker(ContextPointer context, uint32_t side, int32_t frames) {
-    constexpr uint32_t kDrawNumber = 0x0C0E8BF2;  // hud_draw_number_row(a, value, digits, b, [stack] x, y, frame, ...)
     constexpr uint32_t kTextEntry = kSpriteLayouts + 12156, kMarkerEntry = kSpriteLayouts + 18384;
     constexpr uint32_t kMarkerFrame = 19448, kNumberFrame = 19406, kDigits = 2;
     constexpr int16_t kModeTimed = 3;
@@ -296,7 +293,7 @@ void draw_minute_marker(ContextPointer context, uint32_t side, int32_t frames) {
     store<int32_t>(numberPush[0], x + centred_half(LayoutEntry(kMarkerEntry).width()));
     store<int32_t>(numberPush[4], load<int8_t>(frame[0]) + 1);
     store<uint32_t>(numberPush[8], kNumberFrame);
-    call_game(kDrawNumber, 1, game_mod(load<int32_t>(frame[8]), kFramesPerMinute), kDigits, 0);
+    call::hud_draw_number_row(1, game_mod(load<int32_t>(frame[8]), kFramesPerMinute), kDigits, 0);
 }
 
 // hud_draw_team_panels: hides the rectangle (63, 7)-(79, 19) on sprite
@@ -546,7 +543,6 @@ void clear_corner_box() {
 // the origin (the last as a tail call).
 void reset_gauge_layers(ContextPointer context) {
     constexpr int16_t kModeWithStrip = 9;
-    constexpr uint32_t kNoop = 0x0C116BE4;  // hud_panel_slots_hook_noop (empty stub)
     {
         GuestFrame frame(4);  // saved pr
         if (HudMatchState(match::MatchContext(context).match_state()).strip_mode() == kModeWithStrip) {
@@ -555,7 +551,7 @@ void reset_gauge_layers(ContextPointer context) {
         {
             GuestFrame stackArgument(4);
             store<uint32_t>(stackArgument[0], 1u);
-            call_game(kNoop, 44u, 6u, 60u, 30u);
+            call::hud_panel_slots_hook_noop();
         }
         call::gfx_set_slot_position(5u, 0u, 0u);
         call::gfx_set_slot_position(2u, 0u, 0u);
@@ -753,8 +749,6 @@ void clear_player_card(ContextPointer context) {
 // bytes +50 and +86 as numbers at (40, 22) and (40, 38) (the second a tail
 // call).
 void draw_team_header(ContextPointer context) {
-    constexpr uint32_t kDrawTeamRows = 0x0C0E97CA;  // hud_draw_side_rows(x, first y, second y)
-    constexpr uint32_t kDrawNumber = 0x0C0EAB2C;  // hud_draw_centred_number(value, x, y)
     constexpr uint32_t kBoxEntry = 0x0C1A599C;
     constexpr uint32_t kRowsY = 14, kSecondRowsY = 30, kNumberX = 40, kFirstY = 22, kSecondY = 38;
     const uint32_t record = match::MatchRecord(context).address();
@@ -762,11 +756,11 @@ void draw_team_header(ContextPointer context) {
     const int8_t second = ScoreBytes(record).second();
     {
         GuestFrame frame(16);  // saved pr and 12 bytes of locals
-        call_game(kDrawTeamRows, context, static_cast<uint32_t>(centred(LayoutEntry(kBoxEntry).width())), kRowsY,
+        call::hud_draw_side_rows(static_cast<uint32_t>(centred(LayoutEntry(kBoxEntry).width())), kRowsY,
                   kSecondRowsY);
-        call_game(kDrawNumber, static_cast<uint32_t>(static_cast<uint8_t>(first)), kNumberX, kFirstY);
+        call::hud_draw_centred_number(static_cast<uint32_t>(static_cast<uint8_t>(first)), kNumberX, kFirstY);
     }
-    tail_call_game(kDrawNumber, static_cast<uint32_t>(static_cast<uint8_t>(second)), kNumberX, kSecondY);
+    call::hud_draw_centred_number.tail(static_cast<uint32_t>(static_cast<uint8_t>(second)), kNumberX, kSecondY);
 }
 
 // hud_place_panel_four_cells: fills panel layer 4 with the panel cells (hud_place_panel_cells) and

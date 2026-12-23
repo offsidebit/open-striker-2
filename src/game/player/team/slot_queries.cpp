@@ -204,12 +204,11 @@ void update_airborne_flags(uint32_t record) {
 // Records the pair index of a player pair (+88 and its complement bit at +104), the word at +4 and a selection at +80
 // taken from the pair's own slot (+8 + 4*index) or, when the pair test fails, from the context's slot table.
 void set_pair_index(uint32_t pair, uint32_t value, uint32_t index, uint32_t argument, ContextPointer context) {
-    constexpr uint32_t kPairTestFunction = 0x0C096AA2;
     GuestFrame frame(20);   // r11-r13, pr and one local
     store<uint32_t>(pair + 4, value);
     store<uint32_t>(pair + 88, index);
     store<uint32_t>(pair + 104, (index + 1) & 1);
-    const uint32_t found = call_game<uint32_t>(kPairTestFunction, pair, index, argument, argument);
+    const uint32_t found = call::ai_choose_slot_target(pair, index, argument);
     uint32_t chosen;
     if (found == 0) {
         const uint32_t slot = load<uint32_t>(context.address + kContextSlotPair + index * 4);

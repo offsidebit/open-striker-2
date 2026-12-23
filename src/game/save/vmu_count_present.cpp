@@ -15,8 +15,6 @@ constexpr uint32_t kScanIndex = 0x0C349F25;   // byte: slot being examined (the 
 constexpr uint32_t kSlotCount = 8;
 constexpr uint32_t kScanLoopHead = 0x0C11D84E;
 
-constexpr uint32_t kSlotResponds = 0x0C022A12;    // vmu_slot_responds_thunk(slot) -> nonzero when the card answers
-
 constexpr uint32_t kRecordReady = 0;        // u16 of the slot record: nonzero once the card service filled it in
 constexpr uint32_t kRecordFreeBlocks = 58;  // u16 of the slot record
 constexpr int32_t kFileAbsent = -251;
@@ -51,7 +49,7 @@ int32_t count_present(uint32_t name, uint32_t blocks, uint32_t status) {
     for (;;) {
         const uint32_t record = call::vmu_get_slot_record(static_cast<uint32_t>(scan_index()));
         bool examined = true;
-        if (call_game<int32_t>(kSlotResponds, static_cast<uint32_t>(scan_index())) == 0) {
+        if (call::vmu_slot_responds_thunk(static_cast<uint32_t>(scan_index())) == 0) {
             note_outcome(status, kNoCard);
         } else if (load<int16_t>(record + kRecordReady) == 0) {
             examined = false;   // not filled in yet: the same slot again

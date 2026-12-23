@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "input/functions.h"
 #include "save/functions.h"
@@ -11,9 +12,6 @@
 
 namespace vs2::game::save {
 namespace {
-
-constexpr uint32_t kCheckDriveReady = 0x0C022ABC;    // thunk to vmu_slot_check_ready(drive) -> < 0 on error
-constexpr uint32_t kCheckName = 0x0C0363A2;          // vmu_noop_zero(drive, name): name check, always 0
 
 // Fields of the parsed directory entry vmu_find_entry_by_name / vmu_parse_entry fill in (44 bytes).
 constexpr uint32_t kParsedType = 4;           // word
@@ -67,8 +65,8 @@ int32_t vmu_delete_file_checked(uint32_t drive, uint32_t name) {
         record.set_steps_done(1);
         record.set_steps_total(kind_steps(record, 24));
         if (!drive_usable(drive, record)) return kErrorNoDrive;
-        if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
-        if (call_game<int32_t>(kCheckName, drive, load<uint32_t>(frame[0])) < 0) return kErrorNameRefused;
+        if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
+        if (call::vmu_noop_zero() < 0) return kErrorNameRefused;
         int32_t status = call::vmu_delete_file(drive, load<uint32_t>(frame[0]));
         if (status < 0) return status;
         status = call::vmu_write_dir_blocks(drive);
@@ -88,11 +86,11 @@ int32_t vmu_delete_file_range(uint32_t drive, uint32_t names, int32_t count) {
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, 64));
     if (!drive_usable(drive, record)) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
+    if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
 
     uint32_t name = load<uint32_t>(frame[0]);
     for (int32_t i = 0; i < count;) {
-        if (call_game<int32_t>(kCheckName, drive, load<uint32_t>(name)) < 0) return kErrorSomeNotDeleted;
+        if (call::vmu_noop_zero() < 0) return kErrorSomeNotDeleted;
         ++i;
         name += 4;
         if (i < count) loop_back_edge(0x0C034ED2);
@@ -123,8 +121,8 @@ int32_t vmu_rename_file(uint32_t drive, uint32_t old_name, uint32_t new_name) {
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, 28));
     if (!drive_usable(drive, record)) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
-    if (call_game<int32_t>(kCheckName, drive, load<uint32_t>(frame[4])) < 0) return kErrorNameRefused;
+    if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
+    if (call::vmu_noop_zero() < 0) return kErrorNameRefused;
     const int32_t index = call::vmu_find_entry_by_name(drive, load<uint32_t>(frame[4]), frame[12]);
     if (index < 0) return kErrorFileNotFound;
     if (call::vmu_find_entry_by_name(drive, load<uint32_t>(frame[0]), frame[12]) >= 0) return kErrorNameTaken;
@@ -152,8 +150,8 @@ int32_t vmu_set_file_attributes(uint32_t drive, uint32_t name, uint32_t header_o
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, 36));
     if (!drive_usable(drive, record)) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
-    if (call_game<int32_t>(kCheckName, drive, load<uint32_t>(frame[0])) < 0) return kErrorNameRefused;
+    if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
+    if (call::vmu_noop_zero() < 0) return kErrorNameRefused;
     const int32_t index = call::vmu_find_entry_by_name(drive, load<uint32_t>(frame[0]), frame[16]);
     if (index < 0) return kErrorFileNotFound;
     const uint32_t entry = call::vmu_slot_addr(drive, index);
@@ -177,7 +175,7 @@ int32_t vmu_get_file_info(uint32_t drive, uint32_t name, uint32_t info) {
     const DriveRecord record = drive_record(drive, frame[8]);
     store<uint32_t>(frame[0], record.address());
     if (!drive_usable(drive, record)) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
+    if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
     const uint32_t parsed = frame[12];
     if (call::vmu_find_entry_by_name(drive, load<uint32_t>(frame[4]), parsed) < 0) return kErrorFileNotFound;
     const uint32_t header = DriveRecord(load<uint32_t>(frame[0])).header();
@@ -239,7 +237,7 @@ int32_t vmu_get_game_file_name(uint32_t drive, uint32_t name_out) {
     }
     if (call::io_port_can_start(drive) == 0) return kErrorNoDrive;
     if (record().mounted() == 0) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
+    if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
     const uint32_t parsed = frame[0];
     if (call::vmu_parse_entry_fields(drive, parsed) < 0) return kErrorFileNotFound;
     for (uint32_t i = 0; i < kNameBytes; ++i) {

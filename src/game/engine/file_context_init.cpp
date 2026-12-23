@@ -49,8 +49,8 @@ int32_t file_ctx_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue,
         if (current != 0 && load<int16_t>(current + kInstalled) == 1) return 0;
         if (load<uint32_t>(frame[0]) & kAlignmentMask) return kErrorUnaligned;
         const uint32_t handlers = call::util_get_ptr_table();
-        // Handler entry 0 (gd_bios_call_3_ret1, into the GD BIOS) gets the server pointer the original still has in
-        // r4 and the caller's r5..r7.
+        // Handler entry 0 (gd_bios_call_3_ret1, into the GD BIOS) takes no arguments; the original still
+        // has the server pointer in r4.
         call_game(load<uint32_t>(handlers), current);
 
         store<uint32_t>(frame[8], (get_sr(&g_cpu) >> kInterruptMaskShift) & 15);

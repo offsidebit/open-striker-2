@@ -15,9 +15,6 @@
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kAssignMatchSides = 0x0C085898;  // competition_assign_match_sides(first cell, second cell)
-constexpr uint32_t kDrawSelectionPanel = 0x0C08796C;  // competition_draw_selection_panel(step)
-
 // The record.
 constexpr uint32_t kRound = 3, kButtonNotAlone = 6, kFrame = 8;
 constexpr int32_t kThirdPlaceRound = 3;
@@ -108,13 +105,13 @@ void hold_panel(uint32_t record, uint32_t side, const GuestFrame& frame, Context
                 load<float>(frame[kTitleAlpha]));
     draw_backdrop(kBackdropAlpha);
     draw_side_rows(kRowsX);
-    call_game(kDrawSelectionPanel, 0);
+    call::competition_draw_selection_panel(0);
 }
 
 // Frames 0..19: the panel and the marker slide in, 32 units a frame, while the backdrop fades in.
 void slide_in(uint32_t record) {
     draw_side_rows(kRowsSlideStep * static_cast<uint32_t>(kHoldStart - frame_counter(record)) + kRowsX);
-    call_game(kDrawSelectionPanel, kHoldStart - frame_counter(record));
+    call::competition_draw_selection_panel(kHoldStart - frame_counter(record));
     draw_backdrop(static_cast<float>(frame_counter(record)) / kFadeFrames);
     const float x = kSlideStep * static_cast<float>(kHoldStart - frame_counter(record)) + kMarkerX;
     draw_sprite(kMarkerSprite, x, kSpriteY, 1.0f, 1.0f, kSpriteDepth, 1.0f);
@@ -123,7 +120,7 @@ void slide_in(uint32_t record) {
 // Frames 81..100: the panel and the round title slide out while the backdrop's opacity keeps rising.
 void slide_out(uint32_t record) {
     draw_side_rows(kRowsSlideStep * static_cast<uint32_t>(kSlideOutEnd - frame_counter(record)) + kRowsX);
-    call_game(kDrawSelectionPanel, kSlideOutEnd - frame_counter(record));
+    call::competition_draw_selection_panel(kSlideOutEnd - frame_counter(record));
     draw_backdrop(static_cast<float>(frame_counter(record) - kBackdropFadeOutStart) / kFadeFrames);
     const bool opening = opening_round(record);
     const uint32_t title = round_title(record, opening);
@@ -133,21 +130,19 @@ void slide_out(uint32_t record) {
 
 }  // namespace
 
-// bracket_screen_select_panel @0C087A14(record, _, _, fallbackSecond): one frame of the match panel (see above). It
-// reads the teams of the match being played (competition_read_slot_pairs, which gets the caller's r7: on the jump
-// from bracket_screen_run that is what hud_place_panel_cells left there), gives them their sides
+// bracket_screen_select_panel @0C087A14(record): one frame of the match panel (see above). It
+// reads the teams of the match being played (competition_read_slot_pairs), gives them their sides
 // (competition_assign_match_sides) and draws the bracket before the panel. Returns 1 once the frame counter has
 // passed 100, else 0.
-int32_t bracket_match_panel_step(uint32_t record, uint32_t /*unused*/, uint32_t /*unused*/, uint32_t fallbackSecond,
-                                 ContextPointer context) {
+int32_t bracket_match_panel_step(uint32_t record, ContextPointer context) {
     const SavedCalleeSavedFloats savedFloats;  // the original saves and restores fr12..fr15
     const GuestFrame frame(kFrameBytes);
     int32_t side = s8(load<uint32_t>(context.address + kControlRecord) + kControlSide);
-    call::competition_read_slot_pairs(record, frame[kFirstPair], frame[kSecondPair], fallbackSecond);
+    call::competition_read_slot_pairs(record, frame[kFirstPair], frame[kSecondPair]);
     if (s8(load<uint32_t>(kSessionRecordPointer) + kSessionMode) > kSharedMode) side = kSharedSide;
     const uint32_t pad = static_cast<uint32_t>(side);
     call::side_controller_class(pad);
-    call_game(kAssignMatchSides, frame[kFirstPair], frame[kSecondPair]);
+    call::competition_assign_match_sides(frame[kFirstPair], frame[kSecondPair]);
     call::bracket_screen_draw(record);
     if (frame_counter(record) == kSoundFrame) {
         call::snd_play_se_command_3(load<uint32_t>(kRoundSounds + round_entry(record, opening_round(record), 4)));

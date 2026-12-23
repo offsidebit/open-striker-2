@@ -3,18 +3,13 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
 #include "player/functions.h"
 #include "player/player.h"
 #include "player/team/functions.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kTypePriority = 0x0C0688BC;  // ai_type_priority(player, owner, selector)
-
-}  // namespace
-
 // Chooses the player's action byte (+0xC7) from its situation, then returns the animation key of the owner's first
 // entry advanced by 60 bytes for every (key class x key count): the class follows the chosen action (0 for the idle
 // actions, 1/2 for the actions 26..31 which are also rewritten to 3/2, 4/5 for 7 and 10, 6 or 3 for 5 and 8 depending
@@ -37,7 +32,7 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
     store<uint32_t>(frame[4], owner);
     store<uint8_t>(frame[12], static_cast<uint8_t>(mode_arg));
     store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(owner + kOwnerAnims)));
-    const uint32_t count = call_game<uint32_t>(kTypePriority, player, load<uint32_t>(frame[4]), 0u);
+    const uint32_t count = call::ai_type_priority(player, load<uint32_t>(frame[4]), 0u);
     const uint32_t team = load<uint32_t>(match + kMatchTeam);
 
     const auto set_action = [&](uint8_t action) { store<uint8_t>(player + kPlayerAction, action); };
@@ -167,7 +162,7 @@ uint32_t player_select_action_key_entry3(uint32_t player, uint32_t record, uint3
     const GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[4], owner);
     store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(owner + kOwnerAnims) + kEntryOffset));
-    const uint32_t count = call_game<uint32_t>(kTypePriority, player, load<uint32_t>(frame[4]), kSelector);
+    const uint32_t count = call::ai_type_priority(player, load<uint32_t>(frame[4]), kSelector);
     const auto advance_by = [&](uint32_t key_class) {
         store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize * (key_class * count));
     };
@@ -265,7 +260,7 @@ uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t 
     const GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[4], owner);
     store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(owner + kOwnerAnims) + kEntryOffset));
-    const uint32_t count = call_game<uint32_t>(kTypePriority, player, load<uint32_t>(frame[4]), kSelector);
+    const uint32_t count = call::ai_type_priority(player, load<uint32_t>(frame[4]), kSelector);
     const uint32_t world = load<uint32_t>(context.address + kCtxWorld);
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
 
@@ -386,7 +381,7 @@ uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32
     const int32_t id = load<int32_t>(player + kPlayerObject);
     const uint8_t attach = load<uint8_t>(player + kPlayerAttach);
     const uint8_t objectType = load<uint8_t>(object + kObjectType);
-    const uint32_t count = call_game<uint32_t>(kTypePriority, player, owner, 0u);
+    const uint32_t count = call::ai_type_priority(player, owner, 0u);
     const uint32_t mode = mode_arg & 0xFF;
 
     const auto set_action = [&](uint8_t action) { store<uint8_t>(player + kPlayerAction, action); };

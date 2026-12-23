@@ -5,6 +5,7 @@
 // and the heading moves by the rate, or snaps to the wanted heading when the remaining gap is within one step.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -18,7 +19,6 @@ constexpr uint32_t kPlayerFlags = 24;         // word: bit 1 reverses the entity
 constexpr uint32_t kPlayerHeading = 44;       // word
 constexpr uint32_t kPlayerTurning = 13;       // s8
 
-constexpr uint32_t kBoundsByType = 0x0C067E10;  // ai_bounds_by_type(ai, player, out bounds)
 constexpr uint32_t kTripleSame = 16, kTripleOpposite = 28;  // frame offsets of the two triples
 constexpr uint32_t kTripleStep = 4, kTripleDivisor = 8;
 
@@ -39,7 +39,7 @@ void turn_toward(uint32_t ai, uint32_t player) {
     GuestFrame frame(64);  // four saved registers, the return address, MACL and ten local words
     const int32_t gap = static_cast<int16_t>(load<int16_t>(ai + kAiWanted) - load<uint32_t>(player + kPlayerHeading));
     const int32_t gapSign = gap >= 0 ? 1 : -1;
-    call_game<void>(kBoundsByType, ai, player, frame[kTripleSame]);
+    call::ai_bounds_by_type(ai, player, frame[kTripleSame]);
 
     // Pick the turn direction: from the entity's speed when it is fast, else toward the wanted heading.
     if (load<int8_t>(player + kPlayerTurning) == 0 || load<int8_t>(ai + kAiDirection) == 0) {

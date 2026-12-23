@@ -13,11 +13,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kReadAngleSigned = 0x0C10996E;   // math_read_angle_signed(a, b): context angle of (a, b), folded
 
 // Ring record.
 constexpr uint32_t kRingSequence = 0x04, kRingEnd = 0x08;   // s32
@@ -83,7 +82,7 @@ void set_state_bits(ContextPointer context, uint32_t bits) {
     store<uint32_t>(ring + kRingState, load<uint32_t>(ring + kRingState) | bits);
 }
 
-int32_t read_angle(float a, float b) { return call_game<int32_t>(kReadAngleSigned, a, b); }
+int32_t read_angle(float a, float b) { return call::math_read_angle_signed(a, b); }
 
 // heading (low half, signed) + turn, kept as a 16-bit value in its word.
 void turn_heading(uint32_t ring, int32_t turn) {

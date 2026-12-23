@@ -20,10 +20,12 @@ inline constexpr GameFunction<0x0C0A1EC0, game::player::step_side_mismatch> ai_s
 // contact.cpp
 namespace vs2::game::player {
 int32_t player_find_contact_slot(uint32_t record, ContextPointer context);
+int32_t player_distance_to_target(uint32_t /*unused*/, uint32_t player, ContextPointer context);
 int32_t player_compare_slot_angle(uint32_t record, uint32_t slot, uint32_t index, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C1025B4, game::player::player_find_contact_slot> player_find_contact_slot{};
+inline constexpr GameFunction<0x0C104AEE, game::player::player_distance_to_target> player_distance_to_target{};
 inline constexpr GameFunction<0x0C107100, game::player::player_compare_slot_angle> player_compare_slot_angle{};
 }  // namespace vs2::game::call
 

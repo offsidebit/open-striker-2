@@ -5,13 +5,12 @@
 // wins +0, draws +2, goals for +4 and against +6), and one box per opponent with the pairing's outcome sprite.
 // Everything is placed in units from (8 * column, 8 * row); the shift arguments slide the panel.
 #include "abi.h"
+#include "competition/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kPairingOutcome = 0x0C089AD4;   // tournament_pairing_outcome(record, group, first, second)
 
 constexpr uint32_t kCells = 15, kCellBytes = 2, kTeamCode = 1;
 constexpr uint32_t kStandings = 256, kStandingBytes = 8;
@@ -155,7 +154,7 @@ void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t
             }
             float dx = kOutcomeDx, dy = kOutcomeDy;
             const int8_t outcome = static_cast<int8_t>(
-                call_game<uint32_t>(kPairingOutcome, record, u(group), u(team_at(position)), u(team_at(opponent))));
+                call::tournament_pairing_outcome(record, u(group), u(team_at(position)), u(team_at(opponent))));
             uint32_t outcomeSprite;
             if (outcome >= 1 && outcome <= 3) {
                 outcomeSprite = kOutcomeSprites[outcome];

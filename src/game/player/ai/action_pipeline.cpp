@@ -71,7 +71,6 @@ void set_mode_bits(uint32_t action, uint8_t bits) {
 // is the match record's player (or the AI record is linked, +22 == 1 with +208 set), the modes other than 1, 4, 5,
 // 9, 10 and 11 just report zone 0 with the flag set.
 void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint32_t mode, ContextPointer context) {
-    constexpr uint32_t kSidePoint = 0x0C063534;        // ai_side_point(out x/z, slot, player)
     constexpr uint32_t kContextWorld = 4, kContextKick = 16, kContextPlayers = 196;
     constexpr uint32_t kMatchWord204 = 204;
     constexpr uint32_t kKickState = 0, kKickSide = 16, kKickTargetX = 32, kKickTargetZ = 36;
@@ -168,7 +167,7 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
         }
         case 11: {
             const uint32_t point = frame[20];
-            call_game(kSidePoint, point, slot, player);
+            call::ai_side_point(point, slot, player);
             const float dz = load<float>(point + 4) - load<float>(player + kPlayerZ);
             const float dx = load<float>(point) - load<float>(player + kPlayerX);
             cell_towards(dx, dz);
@@ -281,7 +280,6 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
     constexpr uint32_t kKickTargetX = 32, kKickTargetZ = 36, kKickWord84 = 84, kKickActive = 92;
     constexpr uint32_t kControlAngleA = 60, kControlAngleB = 62;   // signed half-words
     constexpr uint32_t kWorldBall = 14488;      // word: ball record, signed half-word +6 a heading
-    constexpr uint32_t kBlendCompare = 0x0C067C40;  // match_blend_and_compare_slots(slot, player) -> u8
     constexpr float kGoalLineX = 52.375f;
     constexpr float kPostZ = 0x1.E47AE0p+1f;        // game value 3.78499985
     constexpr float kClampZ = 0x1.D47AE0p+1f;       // game value 3.65999985
@@ -374,7 +372,7 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
         const uint32_t angle = angle_to(goalX - load<float>(player + kPlayerX), dz);
         return signed16(angle - load<uint32_t>(player + kPlayerHeading)) >= 0 ? 1 : 0;
     }
-    if (kind == 5) return call_game<uint8_t>(kBlendCompare, slot, player) != 0 ? 1 : 0;
+    if (kind == 5) return static_cast<uint8_t>(call::match_blend_and_compare_slots(slot, player)) != 0 ? 1 : 0;
     if (kind == 4) {
         const uint32_t ai = load<uint32_t>(player + kPlayerAi);
         if (id == 263) {

@@ -9,8 +9,10 @@
 #include "gfx/functions.h"
 #include "guest.h"
 #include "match_record.h"
+#include "player/motion/functions.h"
 #include "sh4ctx.h"
 #include "sound/functions.h"
+#include "stadium/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -42,8 +44,6 @@ void update_stadium_objects(ContextPointer context) {
     constexpr uint32_t kStateRunning = 0x4C;         // word of the match state
     constexpr uint32_t kModePointer = 0x20;          // context word: points at the stadium mode byte
     constexpr uint32_t kBallFlag = 0x6C;             // context word
-    constexpr uint32_t kBallTick = 0x0C0959B8;       // player_step_feet_and_particles(context)
-    constexpr uint32_t kObjectUpdate = 0x0C091D94;   // stadium_object_update(context, object)
     constexpr uint32_t kObjects = 0x0C2E42A8;        // table of object pointers
     constexpr uint32_t kGroupCounts = 0x0C17AA7E;    // s8 per mode from 4: number of groups of three
     constexpr uint32_t kFlagSource = 0x0C2E4718, kFlagCopy = 0x0C2E4719;
@@ -55,7 +55,7 @@ void update_stadium_objects(ContextPointer context) {
 
     if (load<uint32_t>(context.address + kModePointer) != 0) {
         GuestFrame frame(32);   // six saved registers, pr and the loop counter
-        if (load<uint32_t>(context.address + kBallFlag) != 0) call_game(kBallTick, context);
+        if (load<uint32_t>(context.address + kBallFlag) != 0) call::player_step_feet_and_particles();
         const uint8_t mode = load<uint8_t>(load<uint32_t>(context.address + kModePointer));
         int32_t count;
         switch (mode) {
@@ -66,7 +66,7 @@ void update_stadium_objects(ContextPointer context) {
             default: count = kGroupSize * load<int8_t>(kGroupCounts + mode - 4); break;
         }
         for (int32_t i = 0; i < count; ++i) {
-            call_game(kObjectUpdate, context, load<uint32_t>(kObjects + 4 * static_cast<uint32_t>(i)));
+            call::stadium_object_update(load<uint32_t>(kObjects + 4 * static_cast<uint32_t>(i)));
         }
     }
     store<int8_t>(kFlagCopy, load<int8_t>(kFlagSource));

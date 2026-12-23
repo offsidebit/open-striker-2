@@ -33,8 +33,7 @@ void gfx_set_clear_color(uint32_t rgb) {
 
 // Forwards `first` to 0C049CFE with a zero second argument.
 void gfx_forward_reset(uint32_t first) {
-    constexpr uint32_t kTarget = 0x0C049CFE;
-    tail_call_game(kTarget, first, 0u);
+    call::engine_table_entry_set_call.tail(first, 0u);
 }
 
 // Latency model 0x20: recorded in the pending configuration (and its "changed" bit set), or applied now.
@@ -87,8 +86,7 @@ void gfx_viewport_setup(uint32_t first, uint32_t second, uint32_t third, uint32_
 // Registers one of two callback routines with 0C04A03E: the first for a zero argument, else the second.
 void gfx_set_fn_pair(uint32_t selector) {
     constexpr uint32_t kCallbackForZero = 0x0C026AE0, kCallbackOtherwise = 0x0C026B70;
-    constexpr uint32_t kRegister = 0x0C04A03E;
-    tail_call_game(kRegister, selector == 0 ? kCallbackForZero : kCallbackOtherwise);
+    call::sdk_table_set_entry_8.tail(selector == 0 ? kCallbackForZero : kCallbackOtherwise);
 }
 
 // kmUseAnotherModifier(1).
@@ -98,8 +96,7 @@ void gfx_use_second_modifier() {
 
 // Forwards both arguments to 0C04B5C8.
 void gfx_configure_render_hook(uint32_t first, uint32_t second) {
-    constexpr uint32_t kTarget = 0x0C04B5C8;
-    tail_call_game(kTarget, first, second);
+    call::gfx_store_pair_or_global.tail(first, second);
 }
 
 // Default control words of the polygon setup block, packed by 0C027C30; the last two words are reset.
@@ -222,7 +219,6 @@ void gfx_init_tables() {
     constexpr int32_t kTableEntries = 257;
     constexpr uint32_t kTexture = 0x0C1AC488, kTextureSource = 0x0C18A788;
     constexpr uint32_t kTextureFormat = 8, kTextureTexels = 1024, kTextureFlags = 2306;
-    constexpr uint32_t kAllocTexture = 0x0C04D28C;   // tex_alloc_by_format(texture, format, texels, flags)
     constexpr uint32_t kFrameBytes = 8;              // saved pr and the float's stack copy
     // Fields of the state block whose meaning is not established, in the original's order.
     store<uint32_t>(0x0C1AC418, 0);
@@ -242,7 +238,7 @@ void gfx_init_tables() {
         store<float>(frame[0], static_cast<float>(i) * load<float>(kStep));
         store<int16_t>(kTable + 2 * static_cast<uint32_t>(i), load<int16_t>(frame[2]));
     }
-    call_game(kAllocTexture, kTexture, kTextureFormat, kTextureTexels, kTextureFlags);
+    call::tex_alloc_by_format(kTexture, kTextureFormat, kTextureTexels, kTextureFlags);
     call::kmLoadTexture(kTexture, load<uint32_t>(kTextureSource), 0u, 0u);
     call::gfx_init_regs();
 }

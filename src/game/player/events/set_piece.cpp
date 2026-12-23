@@ -110,7 +110,6 @@ void player_set_piece_points(uint32_t piece, uint32_t player, ContextPointer con
 void player_set_piece_setup(uint32_t piece, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 56;  // six registers, fr13..fr15, the return address and four local words
     constexpr uint32_t kLocalPosX = 0, kLocalTeamOffset = 4, kLocalPosZ = 8, kLocalPosY = 12;
-    constexpr uint32_t kFollowUpA = 0x0C0F1BFC, kFollowUpB = 0x0C0F518A;
     // Event record fields beyond those above.
     constexpr uint32_t kPieceTeamRecord = 0;          // word: the team record
     constexpr uint32_t kPieceState = 10;             // byte
@@ -183,8 +182,8 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
     }
     call::player_sync_from_input(piece);
     store<int32_t>(team + kSecondTaker, load<int8_t>(piece + kPieceTaker));
-    call_game<void>(kFollowUpA, piece);
-    call_game<void>(kFollowUpB, piece);
+    call::set_piece_clear_spot_area(piece);
+    call::team_update_player_float_pairs(piece);
 }
 
 // Points of a second set-piece kind: as player_set_piece_points for the first named player; the second one stands
@@ -284,7 +283,6 @@ float clamp_between(float value, float low, float high) {
 void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 44;  // six registers, the return address and four local words
     constexpr uint32_t kLocalPosX = 0, kLocalTeamOffset = 4, kLocalPosZ = 8, kLocalPosY = 12;
-    constexpr uint32_t kFollowUpA = 0x0C0F205E, kFollowUpB = 0x0C0F1BFC;
     constexpr uint32_t kPieceTeamRecord = 0;
     constexpr uint32_t kPieceState = 10;             // byte
     constexpr uint32_t kPieceByte11 = 11, kPiecePlayerA = 12, kPiecePlayerB = 13, kPiecePlayerC = 14;
@@ -346,8 +344,8 @@ void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) 
     store<uint8_t>(piece + kPiecePlayerC,
                    static_cast<uint8_t>(static_cast<uint32_t>(call::player_action_find_target(piece))));
     for_every_player();
-    call_game<void>(kFollowUpA, piece);
-    call_game<void>(kFollowUpB, piece);
+    call::player_pair_nearest_players(piece);
+    call::set_piece_clear_spot_area(piece);
     call::team_update_player_float_pairs(piece);
 }
 

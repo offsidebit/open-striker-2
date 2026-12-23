@@ -46,8 +46,6 @@ constexpr uint32_t kTargetStateArg = 40;       // word passed to player_enter_st
 constexpr uint32_t kMatchWords = 120;          // three words in the match record: +120, +124, +128
 constexpr uint32_t kFlagsWord = 276;
 
-constexpr uint32_t kMotionIndex = 0x0C065028;      // ai_pick_action_code_store_index(player, partner, target)
-
 }  // namespace
 
 // ai_pass_block_check @0C06FFE8: returns 1 when the block was carried out, else 0.
@@ -116,7 +114,7 @@ int32_t pass_block_check(uint32_t player, uint32_t partner, ContextPointer conte
         }
     }
 
-    const uint32_t motion = call_game<uint32_t>(kMotionIndex, player, partner, target);
+    const uint32_t motion = call::ai_pick_action_code_store_index(player, partner, target);
     const uint32_t stateValue = load<uint32_t>(target + kTargetStateArg);
     const uint32_t code = static_cast<int8_t>(motion) == kNoMotion ? kDefaultCode : motion;
     call::player_enter_state(targetProfile + kProfileStateRecord, target, stateValue, code);

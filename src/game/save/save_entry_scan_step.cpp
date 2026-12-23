@@ -4,13 +4,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kSlotResponds = 0x0C022A12;    // vmu_slot_responds_thunk(slot) -> nonzero when the slot answers
 constexpr uint32_t kFoundCount = 0x0C349F23;      // byte: number of save files found
 constexpr uint32_t kSlotMask = 0x0C349F26;        // byte: one bit per slot
 constexpr uint32_t kRecords = 0x0C349E36;         // 16-byte directory records read by the scan
@@ -30,7 +30,7 @@ int32_t save_entry_scan_step(uint32_t slotArgument) {
 
     for (;;) {
         store<uint32_t>(frame[4], call::vmu_get_slot_record(slot));
-        if (call_game<uint32_t>(kSlotResponds, slot) == 0) return -1;
+        if (call::vmu_slot_responds_thunk(slot) == 0) return -1;
         store<uint8_t>(kFoundCount, 0);
         if (load<int16_t>(load<uint32_t>(frame[4])) != 0) break;
         loop_back_edge(0x0C11DB40);

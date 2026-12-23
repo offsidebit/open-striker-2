@@ -7,6 +7,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "last_float.h"
 #include "player/ai/functions.h"
 #include "player/events/functions.h"
 #include "player/player.h"
@@ -101,7 +102,7 @@ int32_t type_range_flag(uint32_t player, ContextPointer context) {
     const float distance = record.float_0x4a0();
     // The original loads the distance into the first float argument register on every path and leaves it there:
     // callers further up the AI pipeline pass that register on (ai_action_weight returns it as a weight).
-    g_cpu.fr.f[4] = distance;
+    set_last_float(distance);
 
     if (load<int8_t>(ai + kAiNeverInRange) == 1) return 0;
     if (kind == kKindZoneLimit) return call::ai_zone_limit_reached(player, frame[kLocalZoneOut]);

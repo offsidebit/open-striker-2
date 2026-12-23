@@ -33,8 +33,6 @@ constexpr uint32_t kIspBase = 24, kIspLimit = 28;
 constexpr uint32_t kRegionEntryBytes = 24, kQuadPassHeader = 68, kLeadingDummyBytes = 24;
 constexpr uint32_t kListAlignment = 32, kObjectAlignment = 128, kIspLimitMargin = 256;
 
-constexpr uint32_t kBuildRegionArray = 0x0C058F60;    // ta_build_region_array(width, height, 0, 1, [parity, order])
-
 uint32_t buffer_field(uint32_t parity, uint32_t field) { return kBuffers + kParityBytes * parity + field; }
 uint32_t get(uint32_t parity, uint32_t field) { return load<uint32_t>(buffer_field(parity, field)); }
 void set(uint32_t parity, uint32_t field, uint32_t value) { store<uint32_t>(buffer_field(parity, field), value); }
@@ -97,9 +95,9 @@ void set_list_options() {
     for (uint32_t parity = 0; parity < kParities; ++parity) lay_out_buffer(parity, objectBytes);
 
     PushedWords firstParity{order, 0};
-    call_game(kBuildRegionArray, load<uint32_t>(kTilesX), load<uint32_t>(kTilesY), 0, 1);
+    call::ta_build_region_array(load<uint32_t>(kTilesX), load<uint32_t>(kTilesY), 0);
     PushedWords secondParity{order, 1};
-    call_game(kBuildRegionArray, load<uint32_t>(kTilesX), load<uint32_t>(kTilesY), 0, 1);
+    call::ta_build_region_array(load<uint32_t>(kTilesX), load<uint32_t>(kTilesY), 0);
 }
 
 }  // namespace vs2::game::gfx

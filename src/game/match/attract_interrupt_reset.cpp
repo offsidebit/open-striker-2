@@ -13,9 +13,6 @@
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kSndStopAll = 0x0C115F5A;             // snd_send_stop_all()
-constexpr uint32_t kSpriteClearFlags = 0x0C0E9070;       // sprite_layer_clear_flags_all_thunk (forwards r4..r7)
-
 constexpr uint32_t kCtxClock = 52;
 // Clock record.
 constexpr uint32_t kClockState = 4, kClockWord6 = 6, kClockWord8 = 8;  // s16
@@ -57,7 +54,7 @@ int32_t attract_interrupt_reset(ContextPointer context) {
         store<uint32_t>(kFadeBlock + 8, 0);
         store<uint32_t>(kFadeBlock, load<uint32_t>(kFadeBlock) | kFadeFlagBit);
         call::sprite_layer_free_at_position(kTitleLayer, kTitleX, kTitleY, kTitleFrame);
-        call_game<void>(kSndStopAll);
+        call::snd_send_stop_all();
         call::snd_cue_cmd_12(kCueValue);
         call::snd_play_se_command_2(kEffectA);
         call::snd_play_se_command_2(kEffectB);
@@ -68,7 +65,7 @@ int32_t attract_interrupt_reset(ContextPointer context) {
     const int16_t phase = load<int16_t>(clock() + kClockPhase);
     if (load<uint32_t>(kDemoRunning) == 0 || (phase == 0 && load<int16_t>(clock() + kClockSub) == 0) ||
         (load<int16_t>(clock() + kClockPhase) == kPhase12 && load<int16_t>(clock() + kClockSub) == 0)) {
-        call_game<void>(kSpriteClearFlags);  // the thunk forwards r4..r7, still the caller's here
+        call::sprite_layer_clear_flags_all_thunk();  // the thunk forwards r4..r7, still the caller's here
     }
     const int32_t timer = load<int32_t>(clock() + kClockTimer);
     if (timer == kTimerFadeOut) call::screen_fade_start(kFadeMode, kFadeFrames);

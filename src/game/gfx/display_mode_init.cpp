@@ -8,6 +8,7 @@
 #include "abi.h"
 #include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -39,8 +40,6 @@ constexpr uint32_t kResetWordC = 0x0C1BED50, kResetWordD = 0x0C1BED34;
 constexpr uint32_t kResetFloats = 0x0C1BED64, kResetWords = 0x0C1BED54;
 constexpr float kCullValue = 0x1.999998p-3f;         // 0.2f (0x3E4CCCCC), for pvr_set_reg_0x78 (FPU_CULL_VAL)
 
-constexpr uint32_t kDmaResetChannel2 = 0x0C025930;
-constexpr uint32_t kSdkTableSetEntry9 = 0x0C04A058;
 constexpr uint32_t kGfxStoreGlobalWordInField4 = 0x0C025920;
 
 // The compiler kept a branch on a register that is always 0 here: the doubled-height viewport is never taken.
@@ -73,7 +72,7 @@ uint32_t init_display_mode(uint32_t mode, uint32_t flags, uint32_t tileCount) {
     store<uint32_t>(kNewBusRevision,
                     static_cast<int32_t>(load<uint32_t>(kBusRevision)) >= kRevisionThreshold ? 1 : 0);
     cpu.gbr = kLibraryData;
-    call_game(kDmaResetChannel2, kNewBusRevision);   // r4 as the original leaves it
+    call::dma_reset_ch2();   // r4 as the original leaves it
 
     store<uint16_t>(kDisplayMode + 8, 0);
     store<uint16_t>(kDisplayMode + 10, 0);
@@ -84,7 +83,7 @@ uint32_t init_display_mode(uint32_t mode, uint32_t flags, uint32_t tileCount) {
     store<uint32_t>(kClipMode, load<uint32_t>(kClipModes + 4 * (flags & kFlagClipModeBits)));
     store<uint32_t>(frame[0], entryOffset);
     call::gfx_init_kamui_mode(load<uint32_t>(kModeTable + entryOffset));
-    if (load<uint32_t>(kStretchEnabled) == 1) call_game(kSdkTableSetEntry9, kGfxStoreGlobalWordInField4, 0u);
+    if (load<uint32_t>(kStretchEnabled) == 1) call::sdk_table_set_entry_9(kGfxStoreGlobalWordInField4);
 
     const uint32_t entry = load<uint32_t>(frame[0]) + kModeTable;
     const int32_t wide = load<int16_t>(kDisplayMode + 8), doubled = load<int16_t>(kDisplayMode + 10);

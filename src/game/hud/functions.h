@@ -143,6 +143,14 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0EA27E, game::hud::draw_card_frame> hud_draw_card_frame{};
 }  // namespace vs2::game::call
 
+// cell_blink_draw.cpp
+namespace vs2::game::hud {
+void cell_blink_draw(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t layerArgument);
+}  // namespace vs2::game::hud
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C09BD68, game::hud::cell_blink_draw> hud_cell_blink_draw{};
+}  // namespace vs2::game::call
+
 // cell_blink_phase.cpp
 namespace vs2::game::hud {
 uint32_t cell_blink_phase(uint32_t state);
@@ -306,8 +314,9 @@ inline constexpr GameFunction<0x0C083708, game::hud::record_head_to_head_outcome
 // hud_calls.cpp
 namespace vs2::game::hud {
 void show_player_banner_pair(ContextPointer context);
-void reset_banners(ContextPointer context);
-void draw_team_scores(ContextPointer context);
+void reset_banners();
+void place_record_sprite(uint32_t record);
+void draw_team_scores();
 void place_default_sprite();
 int32_t entry_needs_display(ContextPointer context, uint32_t entry, uint32_t side);
 void release_slot_a();
@@ -318,12 +327,15 @@ void banner_load_a(uint32_t index);
 void banner_load_b(uint32_t banner, uint32_t dataA, uint32_t dataB);
 void banner_load_pair(uint32_t first, uint32_t second);
 void load_assets();
+void load_banner_set(uint32_t set, ContextPointer context);
+void banner_release_all();
 void load_fixed_entry();
 void release_fixed_entry();
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C09A99C, game::hud::show_player_banner_pair> hud_show_player_banner_pair{};
 inline constexpr GameFunction<0x0C09A9AA, game::hud::reset_banners> hud_reset_banners{};
+inline constexpr GameFunction<0x0C09C738, game::hud::place_record_sprite> hud_place_record_sprite{};
 inline constexpr GameFunction<0x0C0AD314, game::hud::draw_team_scores> hud_draw_team_scores{};
 inline constexpr GameFunction<0x0C0EADE2, game::hud::place_default_sprite> hud_place_default_sprite{};
 inline constexpr GameFunction<0x0C1082DC, game::hud::entry_needs_display> hud_entry_needs_display{};
@@ -335,6 +347,8 @@ inline constexpr GameFunction<0x0C1161E4, game::hud::banner_load_a> hud_banner_l
 inline constexpr GameFunction<0x0C11624A, game::hud::banner_load_b> hud_banner_load_slots_0x94_0x98{};
 inline constexpr GameFunction<0x0C116620, game::hud::banner_load_pair> hud_banner_load_pair{};
 inline constexpr GameFunction<0x0C1166B8, game::hud::load_assets> hud_load_assets{};
+inline constexpr GameFunction<0x0C1168E8, game::hud::load_banner_set> hud_load_banner_set{};
+inline constexpr GameFunction<0x0C11696C, game::hud::banner_release_all> hud_banner_release_all{};
 inline constexpr GameFunction<0x0C11697E, game::hud::load_fixed_entry> hud_load_fixed_entry{};
 inline constexpr GameFunction<0x0C1169E0, game::hud::release_fixed_entry> hud_release_fixed_entry{};
 }  // namespace vs2::game::call
@@ -385,10 +399,12 @@ inline constexpr GameFunction<0x0C10E06E, game::hud::draw_kind_sprite_21826> hud
 
 // level_meter.cpp
 namespace vs2::game::hud {
+void update_level_meter(ContextPointer context);
 void refresh_level_meter(ContextPointer context);
 void show_level_meter(ContextPointer context);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0CD810, game::hud::update_level_meter> hud_update_level_meter{};
 inline constexpr GameFunction<0x0C0CD8D8, game::hud::refresh_level_meter> hud_refresh_level_meter{};
 inline constexpr GameFunction<0x0C0CD92E, game::hud::show_level_meter> hud_show_level_meter{};
 }  // namespace vs2::game::call
@@ -444,11 +460,13 @@ namespace vs2::game::hud {
 void draw_marker_a(ContextPointer context);
 void draw_marker_b(ContextPointer context);
 void draw_marker_c(ContextPointer context);
+uint32_t draw_sprite_at(uint32_t record);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C08C760, game::hud::draw_marker_a> hud_marker_first_pair{};
 inline constexpr GameFunction<0x0C08C792, game::hud::draw_marker_b> hud_marker_second_pair{};
 inline constexpr GameFunction<0x0C08C7D2, game::hud::draw_marker_c> hud_marker_third_pair{};
+inline constexpr GameFunction<0x0C09C6FC, game::hud::draw_sprite_at> hud_alloc_blend_sprite{};
 }  // namespace vs2::game::call
 
 // match_info.cpp
@@ -503,10 +521,12 @@ inline constexpr GameFunction<0x0C110ADC, game::hud::match_draw_meter_sprites> m
 
 // mode_options.cpp
 namespace vs2::game::hud {
-void draw_options_panel(ContextPointer context);
+int32_t option_prompt_shown(ContextPointer context);
+void draw_options_panel();
 void draw_option_marker(ContextPointer context);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0EBB76, game::hud::option_prompt_shown> hud_option_prompt_shown{};
 inline constexpr GameFunction<0x0C0EBBB4, game::hud::draw_options_panel> hud_draw_options_panel{};
 inline constexpr GameFunction<0x0C0EBDD8, game::hud::draw_option_marker> hud_draw_option_marker{};
 }  // namespace vs2::game::call
@@ -574,15 +594,25 @@ inline constexpr GameFunction<0x0C0FA66E, game::hud::show_number_2d> hud_show_nu
 // number_text.cpp
 namespace vs2::game::hud {
 int32_t draw_number_row(uint32_t options, int32_t value, uint32_t digits, uint32_t layerArgument);
+void draw_centred_number(int32_t value, uint32_t x, uint32_t y);
 void place_text_sprite(uint32_t x, uint32_t y, uint32_t code, uint32_t layer);
 void draw_capped_count(uint32_t x, uint32_t y, uint32_t value, uint32_t b);
 void draw_short_value(uint32_t x, uint32_t y, uint32_t value, uint32_t b);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0E8BF2, game::hud::draw_number_row> hud_draw_number_row{};
+inline constexpr GameFunction<0x0C0EAB2C, game::hud::draw_centred_number> hud_draw_centred_number{};
 inline constexpr GameFunction<0x0C0EB5E0, game::hud::place_text_sprite> hud_place_text_sprite{};
 inline constexpr GameFunction<0x0C0EBE7A, game::hud::draw_capped_count> hud_draw_capped_count{};
 inline constexpr GameFunction<0x0C0EBEE4, game::hud::draw_short_value> hud_draw_short_value{};
+}  // namespace vs2::game::call
+
+// options_rows_entry.cpp
+namespace vs2::game::hud {
+void options_rows_draw(ContextPointer context);
+}  // namespace vs2::game::hud
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C10E144, game::hud::options_rows_draw> hud_options_rows_draw{};
 }  // namespace vs2::game::call
 
 // overlay_update.cpp
@@ -612,15 +642,17 @@ inline constexpr GameFunction<0x0C09AC76, game::hud::panel_slot_state_update> hu
 // panel_sparkles.cpp
 namespace vs2::game::hud {
 void panel_random_sparkle(uint32_t, uint32_t side_word, uint32_t key_word, uint32_t first_word, ContextPointer context);
+uint32_t panel_sparkle_spawn(uint32_t panel, uint32_t side_word, ContextPointer context);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C09C2DC, game::hud::panel_random_sparkle> hud_panel_random_sparkle{};
+inline constexpr GameFunction<0x0C09C424, game::hud::panel_sparkle_spawn> hud_panel_sparkle_spawn{};
 }  // namespace vs2::game::call
 
 // panel_update.cpp
 namespace vs2::game::hud {
-void panel_clear_slots(ContextPointer context, uint32_t panel);
-void panel_update(ContextPointer context, uint32_t panel);
+void panel_clear_slots(uint32_t panel);
+void panel_update(uint32_t panel);
 void panel_update_meter(uint32_t panel_address);
 void panel_place_sprites(ContextPointer context, uint32_t panel_address);
 void panel_start(ContextPointer context, uint32_t panel_address);
@@ -648,10 +680,18 @@ inline constexpr GameFunction<0x0C0FCEA8, game::hud::upload_card_palettes> hud_u
 // player_panels.cpp
 namespace vs2::game::hud {
 void draw_player_info(ContextPointer context, uint32_t panel);
+void hide_slot_rect(uint32_t /*unused*/, uint32_t slotArgument, uint32_t layerArgument);
+void draw_slot_gauge(ContextPointer context);
+void draw_side_panels(ContextPointer context, uint32_t panel);
+void draw_bar_layout(ContextPointer context, uint32_t panel);
 int32_t cell_blink_on();
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C09AB54, game::hud::draw_player_info> hud_draw_player_info{};
+inline constexpr GameFunction<0x0C09AF72, game::hud::hide_slot_rect> hud_hide_slot_rect{};
+inline constexpr GameFunction<0x0C09B01C, game::hud::draw_slot_gauge> hud_draw_slot_gauge{};
+inline constexpr GameFunction<0x0C09B11C, game::hud::draw_side_panels> hud_draw_side_panels{};
+inline constexpr GameFunction<0x0C09C0AA, game::hud::draw_bar_layout> hud_draw_bar_layout{};
 inline constexpr GameFunction<0x0C09C1F0, game::hud::cell_blink_on> hud_cell_blink_on{};
 }  // namespace vs2::game::call
 
@@ -758,11 +798,13 @@ inline constexpr GameFunction<0x0C084358, game::hud::draw_opponent_row> hud_draw
 
 // setting_panel.cpp
 namespace vs2::game::hud {
+void draw_setting_row_entry(uint32_t /*unused*/, uint32_t column, uint32_t row, float x, float y, float z);
 void draw_setting_panel_frame(ContextPointer context);
 int32_t setting_panel_input(ContextPointer context, uint32_t player);
 void setting_panel_draw(ContextPointer context);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0ECC18, game::hud::draw_setting_row_entry> hud_draw_setting_row_entry{};
 inline constexpr GameFunction<0x0C1133CC, game::hud::draw_setting_panel_frame> hud_draw_setting_panel_frame{};
 inline constexpr GameFunction<0x0C11368C, game::hud::setting_panel_input> hud_setting_panel_input{};
 inline constexpr GameFunction<0x0C1137E4, game::hud::setting_panel_draw> hud_setting_panel_draw{};
@@ -789,9 +831,14 @@ inline constexpr GameFunction<0x0C0EADFA, game::hud::draw_side_count> hud_draw_s
 // side_drawers.cpp
 namespace vs2::game::hud {
 void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t kindArgument);
+void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t layerArgument,
+                            uint32_t firstArgument);
+void slide_panel_slots(ContextPointer context, uint32_t panel);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C09B67C, game::hud::draw_side_slot> hud_draw_side_slot{};
+inline constexpr GameFunction<0x0C09B8F2, game::hud::draw_slot_cell_sprites> hud_draw_slot_cell_sprites{};
+inline constexpr GameFunction<0x0C09BFD4, game::hud::slide_panel_slots> hud_slide_panel_slots{};
 }  // namespace vs2::game::call
 
 // side_markers.cpp
@@ -905,12 +952,16 @@ inline constexpr GameFunction<0x0C0ED2E0, game::hud::draw_bordered_panel> hud_dr
 
 // sprite_layer_cells.cpp
 namespace vs2::game::hud {
+void cell_position_stub();
+void cell_position_stub();
 void free_layer_cell(uint32_t slot);
 void free_slot_cell(uint32_t slot);
 void show_layer_cell(uint32_t slot, uint32_t show);
 void show_slot_cell(uint32_t slot, uint32_t show);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C08C54C, game::hud::cell_position_stub> hud_sprite_noop_return_layer{};
+inline constexpr GameFunction<0x0C08C550, game::hud::cell_position_stub> hud_sprite_noop_return_slot{};
 inline constexpr GameFunction<0x0C08C554, game::hud::free_layer_cell> hud_sprite_layer_free_rect{};
 inline constexpr GameFunction<0x0C08C58A, game::hud::free_slot_cell> hud_sprite_layer_free_rect_slot{};
 inline constexpr GameFunction<0x0C08C646, game::hud::show_layer_cell> hud_sprite_layer_alloc_slot{};
@@ -927,12 +978,14 @@ inline constexpr GameFunction<0x0C08F3F4, game::hud::hud_draw_sprite_rows> hud_d
 
 // stat_panel_rows.cpp
 namespace vs2::game::hud {
+void decode_signed_bitfield_row(ContextPointer context, uint32_t /*unused (r4)*/, uint32_t record);
 uint32_t stat_panel_marks_differ(uint32_t record);
 void fill_asset_info_fields(uint32_t asset, float x, float y, float scaleX, float scaleY, float z, float alpha);
 void fill_asset_info_band(uint32_t asset, float x, float y, float scaleX, float scaleY, float z, float alpha,
                           float first, float last);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C08BE68, game::hud::decode_signed_bitfield_row> hud_decode_signed_bitfield_row{};
 inline constexpr GameFunction<0x0C08BFA4, game::hud::stat_panel_marks_differ> hud_stat_panel_offset_check{};
 inline constexpr GameFunction<0x0C0ECEE0, game::hud::fill_asset_info_fields> hud_fill_asset_info_fields{};
 inline constexpr GameFunction<0x0C0ECF84, game::hud::fill_asset_info_band> hud_fill_asset_info_fields_pair{};
@@ -968,7 +1021,7 @@ inline constexpr GameFunction<0x0C0EBF4A, game::hud::draw_side_panel> hud_draw_s
 
 // table_corners_alloc.cpp
 namespace vs2::game::hud {
-void table_corners_alloc(ContextPointer context);
+void table_corners_alloc();
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0A5E08, game::hud::table_corners_alloc> hud_table_corners_alloc{};

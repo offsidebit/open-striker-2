@@ -10,6 +10,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "match/match_record.h"
+#include "sound/functions.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -54,15 +55,13 @@ void place_record_sprite(uint32_t record) {
 
 // hud_reset_banners: resets the HUD banners: releases them all (for the object at
 // +0x20 of the context), then releases both sets of sound channels.
-void reset_banners(ContextPointer context) {
-    constexpr uint32_t kBannerReleaseAll = 0x0C11696C, kReleaseSlots = 0x0C115CA8;
-    constexpr uint32_t kBannerOwner = 0x20;
+void reset_banners() {
     {
         GuestFrame frame(4);    // saved pr
-        call_game(kBannerReleaseAll, context, load<uint32_t>(context.address + kBannerOwner));
-        call_game(kReleaseSlots, context, 0u);
+        call::hud_banner_release_all();
+        call::snd_release_slots(0u);
     }
-    tail_call_game(kReleaseSlots, context, 1u);
+    call::snd_release_slots.tail(1u);
 }
 
 // hud_release_banner_slot_0x90: when the entry at +0x90 of the HUD asset block is set,
@@ -321,37 +320,22 @@ void load_banner_set(uint32_t set, ContextPointer context) {
 // hud_show_player_banner_pair: shows the player banner for the object at +0x20 of the
 // context (hud_load_banner_set), then runs 0C115908 as a tail call.
 void show_player_banner_pair(ContextPointer context) {
-    constexpr uint32_t kLoadBannerSet = 0x0C1168E8, kAfterBanner = 0x0C115908;
     constexpr uint32_t kBannerOwner = 0x20;
     {
         GuestFrame frame(4);    // saved pr
-        call_game(kLoadBannerSet, context, load<uint32_t>(context.address + kBannerOwner));
+        call::hud_load_banner_set(load<uint32_t>(context.address + kBannerOwner));
     }
-    tail_call_game(kAfterBanner, context);
+    call::match_release_snd_slots.tail();
 }
 
-// hud_draw_team_scores: passes the match record's bytes +50 and +86, split
-// into tens and units, to the empty stub 0C116C28 (at 6 and 52, two digits);
-// the second call is a tail call.
-void draw_team_scores(ContextPointer context) {
-    constexpr uint32_t kScoreStub = 0x0C116C28;    // hud_team_score_digits_hook_noop(x, digits, tens, units)
-    constexpr int32_t kBase = 10;
-    constexpr uint32_t kDigits = 2, kFirstX = 6, kSecondX = 52;
-    const auto score = [&](uint32_t offset) {
-        return static_cast<int32_t>(static_cast<uint8_t>(load<int8_t>(match::MatchRecord(context).address() + offset)));
-    };
-    int32_t tens, units;
+// hud_draw_team_scores: hands the two teams' scores (the match record's bytes +50 and +86, as two digits each) to the
+// empty stub 0C116C28; the second call is a tail call.
+void draw_team_scores() {
     {
         GuestFrame frame(16);    // saved r13, pr and 8 bytes of locals
-        const int32_t first = score(50);
-        units = game_mod(first, kBase);
-        tens = game_div(first, kBase);
-        call_game(kScoreStub, kFirstX, kDigits, tens, units);
-        const int32_t second = score(86);
-        units = game_mod(second, kBase);
-        tens = game_div(second, kBase);
+        call::hud_team_score_digits_hook_noop();
     }
-    tail_call_game(kScoreStub, kSecondX, kDigits, tens, units);
+    call::hud_team_score_digits_hook_noop.tail();
 }
 
 namespace {

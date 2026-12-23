@@ -16,10 +16,6 @@
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kClearLayerFlagsThunk = 0x0C0E9070;  // sprite_layer_clear_flags_all_thunk()
-constexpr uint32_t kSceneStepHook = 0x0C116BB0;         // match_scene_step_hook_noop(local)
-constexpr uint32_t kNoopHook = 0x0C116B60;              // match_noop_hook(side)
-
 // Fields of the match context (r14).
 constexpr uint32_t kContextRecord = 12, kContextClassRecord = 32, kContextDisplay = 36;
 // Fields of the match state.
@@ -82,7 +78,7 @@ void scene_play_setup(ContextPointer context) {
         case 45: {
             const int32_t kind = state_s16(context, kStateKind);
             if (kind != 5 && kind != 8) call::hud_display_reset(load<uint32_t>(context.address + kContextDisplay));
-            call_game(kClearLayerFlagsThunk);
+            call::sprite_layer_clear_flags_all_thunk();
             if (state_s16(context, kStateKind) != 2 || load<uint32_t>(kSlotSwapFlag) == 0) call::util_init_six_slots();
             const uint32_t classes = class_record(context);
             call::player_set_mode_from_code(classes,
@@ -96,7 +92,7 @@ void scene_play_setup(ContextPointer context) {
             store<int32_t>(kSelectedSides + 4, kNone);
             break;
         }
-        case 44: call_game(kSceneStepHook, frame[kHookLocal]); break;
+        case 44: call::match_scene_step_hook_noop(); break;
         case 15:
             call::asset_release_scene_handles();
             if (!pause) break;
@@ -115,7 +111,7 @@ void scene_play_setup(ContextPointer context) {
         case 2:
             if (load<uint32_t>(frame[kHookLocal]) != 0) break;
             if (load<uint8_t>(match_record(context) + kRecordKind) != 4) break;
-            call_game(kNoopHook, static_cast<uint32_t>(load<int8_t>(match_record(context) + kRecordPair)) ^ 1);
+            call::match_noop_hook();
             break;
         default: break;
     }

@@ -46,18 +46,18 @@ void copy_cell(uint32_t destination, uint32_t source) {
 
 }  // namespace
 
-// competition_store_match_winner @0C086BE2(record, result, _, fallbackSecond): reads the teams of the record's match
-// (competition_read_slot_pairs, which gets the caller's fourth argument) and copies the cell of the winner - the
+// competition_store_match_winner @0C086BE2(record, result): reads the teams of the record's match
+// (competition_read_slot_pairs) and copies the cell of the winner - the
 // first team for result 0, the second for result 1 - to where the round sends it: the next round's table for the
 // first round (+44), the quarter-finals (+60) and the semi-finals (+68, whose loser - the other team, (result + 1) %
 // 2 - also goes to the third-place cells at +74), the third-place winner's cell (+78) for round 3 and the champion's
 // (+72) for the final. Any other round writes the cell over the record's own first two bytes.
-void store_match_winner(uint32_t record, uint32_t result, uint32_t /*unused*/, uint32_t fallbackSecond) {
+void store_match_winner(uint32_t record, uint32_t result) {
     const GuestFrame frame(kFrameBytes);
     store<uint8_t>(frame[kResult], static_cast<uint8_t>(result));
-    call::competition_read_slot_pairs(record, frame_pair(frame, 0), frame_pair(frame, 1), fallbackSecond);
+    call::competition_read_slot_pairs(record, frame_pair(frame, 0), frame_pair(frame, 1));
 
-    uint32_t destination = record;  // what competition_read_slot_pairs leaves in r4 for a round without a table
+    uint32_t destination = record;
     switch (s8(record + kRound)) {
         case kFirstRound: destination = next_round_cell(record, kQuarterFinalCells, s8(record + kMatch)); break;
         case kQuarterFinals: destination = next_round_cell(record, kSemiFinalCells, s8(record + kMatch)); break;

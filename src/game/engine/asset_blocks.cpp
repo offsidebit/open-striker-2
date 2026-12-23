@@ -20,9 +20,6 @@ constexpr uint32_t kSubEntryBytes = 16;
 constexpr uint32_t kSubEntryOffsetField = 8;
 constexpr uint32_t kBadBlockCode = 153;
 
-constexpr uint32_t kBindBlock = 0x0C123B22;       // (block, offset)
-constexpr uint32_t kFatalError = 0x0C10D9EC;      // (return address, code)
-
 // Adds `delta` (or subtracts, with a negative one) to the offset field of every sub-entry record.
 void shift_sub_entries(const AssetBlock& block, uint32_t sub_entries, uint32_t delta) {
     for (uint32_t i = 0; i < block.sub_entry_count(); ++i) {
@@ -86,15 +83,15 @@ uint32_t relocate_asset_block(uint32_t block_address) {
 }
 
 // Releases the entries of a relocated texture-set block: binds its bank, then frees each table entry (chained
-// ones through their own routine). A block of another type ends in the fatal-error report (a tail jump that
-// passes this function's own return address). Returns 0.
-uint32_t release_asset_entries(uint32_t block_address) {
+// ones through their own routine). A block of another type ends in the fatal-error report.
+void release_asset_entries(uint32_t block_address) {
     const AssetBlock block(block_address);
-    if (!(block.flags() & kRelocatedFlag)) return 0;
+    if (!(block.flags() & kRelocatedFlag)) return;
     if ((block.flags() & kTypeMask) != kTypeTextureSet) {
-        return tail_call_game<uint32_t>(kFatalError, g_cpu.pr, kBadBlockCode);
+        call::fatal_error.tail(block_address, kBadBlockCode);
+        return;
     }
-    if ((block.bank() | block.sub_bank()) == 0) return 0;
+    if ((block.bank() | block.sub_bank()) == 0) return;
 
     GuestFrame frame(32);  // saved r8..r14 and pr
     const uint32_t table = block.table();
@@ -108,7 +105,6 @@ uint32_t release_asset_entries(uint32_t block_address) {
             call::gfx_walk_command_tree(load<uint32_t>(entry), load<uint32_t>(entry + 4), load<uint32_t>(entry + 8));
         }
     }
-    return 0;
 }
 
 // Relocates the block if needed, then binds a block that has no bank yet to bank `bank` and applies `offset`
@@ -129,7 +125,7 @@ uint32_t bind_asset_block(uint32_t block_address, uint32_t offset, uint32_t bank
     const uint32_t sub_entries = block.sub_entries();
     store<uint16_t>(block.bank_address(), static_cast<uint16_t>(static_cast<int16_t>(load<uint16_t>(frame[0]))));
     call::tex_set_active_bank(block.bank());
-    call_game<uint32_t>(kBindBlock, block_address, offset);
+    call::engine_asset_relocate_children(block_address, offset);
     for (uint32_t i = 0; i < block.entry_count(); ++i) {
         const uint32_t slot = load<uint32_t>(frame[4]) + 4 * i;
         if (load<uint32_t>(load<uint32_t>(slot) + 4) & kEntryTaggedFlag) {

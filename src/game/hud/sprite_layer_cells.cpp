@@ -45,7 +45,7 @@ void show_layer_cell(uint32_t slot, uint32_t show) {
     GuestFrame frame(20);   // saved pr and 16 bytes of locals: x, y, slot, show
     store<uint32_t>(frame[8], slot);
     store<uint32_t>(frame[12], show);
-    call_game(kLayerCellPosition, slot, frame[0], frame[4]);
+    call::hud_sprite_noop_return_layer();
     call::hud_sprite_layer_free_rect(load<uint32_t>(frame[8]));
     if (load<uint32_t>(frame[12]) != 0)
         call::sprite_layer_alloc(0u, load<uint32_t>(frame[0]), load<uint32_t>(frame[4]), kLayerFrame);
@@ -57,7 +57,7 @@ void show_slot_cell(uint32_t slot, uint32_t show) {
     GuestFrame frame(20);   // saved pr and 16 bytes of locals: x, y, slot, show
     store<uint32_t>(frame[8], slot);
     store<uint32_t>(frame[12], show);
-    call_game(kSlotCellPosition, slot, frame[0], frame[4]);
+    call::hud_sprite_noop_return_slot();
     if (load<uint32_t>(frame[12]) == 0) {
         call::hud_sprite_layer_free_rect_slot(load<uint32_t>(frame[8]));
     } else {

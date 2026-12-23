@@ -3,13 +3,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "input/functions.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kUnitPresentStub = 0x0C024120;   // vibration_unit_present_stub(unit): jumps to it
 constexpr uint32_t kVibrationFunction = 0x100;
 constexpr int32_t kNotVibrationUnit = -2, kSendFailed = -1;
 
@@ -69,7 +69,7 @@ int32_t vibration_start(uint32_t unit, uint32_t parameters) {
         GuestFrame frame(12);   // pr, then the two arguments, read back for the tail call
         store<uint32_t>(frame[0], unit);
         store<uint32_t>(frame[4], parameters);
-        present = call_game<int32_t>(kUnitPresentStub, unit);
+        present = call::vibration_unit_present_stub(unit);
         unit = load<uint32_t>(frame[0]);
         parameters = load<uint32_t>(frame[4]);
     }

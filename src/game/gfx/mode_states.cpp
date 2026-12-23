@@ -53,10 +53,7 @@ void advance_substate(ContextPointer context) {
 
 void set_timer(ContextPointer context, int32_t frames) { ModeState(ModeContext(context).state()).set_timer(frames); }
 
-constexpr uint32_t kAfterHandler = 0x0C0767FA;     // common routine run after every sub-state handler
 constexpr uint32_t kHudRecordPointer = 0x0C2E4B74;
-constexpr uint32_t kFade = 0x0C116C44;             // scene_fade_hook_noop(a, b, c): an empty stub
-constexpr uint32_t kFadeA = 0x3000, kFadeB = 0x300;
 
 }  // namespace
 
@@ -69,7 +66,7 @@ void mode_substate_dispatch(ContextPointer context) {
         const int32_t substate = ModeState(ModeContext(context).state()).substate();
         call_game(load<uint32_t>(kHandlers + 4 * static_cast<uint32_t>(substate)), context);
     }
-    tail_call_game(kAfterHandler, context);
+    call::snd_queue_push_record_fields.tail();
 }
 
 // Sub-state 0: hides slots 2 and 3, refreshes the team statistics; at timer 10 reloads the screen's assets (with
@@ -77,7 +74,6 @@ void mode_substate_dispatch(ContextPointer context) {
 // out: sets 0C2855CC when the shown entry (or, in mode 1, either of the two entries) has flag 0x40, updates the
 // HUD, plays the announcement 110-114 chosen by the setup's byte +11, waits 300 frames and advances.
 void mode_substate_announce(ContextPointer context) {
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;                   // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kHighlight = 0x0C2855CC;
     constexpr int32_t kReloadAt = 10, kSlideThreshold = 8;
     constexpr int32_t kEngineWordWhileLoading = -2;
@@ -95,7 +91,7 @@ void mode_substate_announce(ContextPointer context) {
         if (state.timer() == kReloadAt) {
             store<uint32_t>(frame[0], call::asset_wait_mode_get());
             call::asset_wait_mode_set(kEngineWordWhileLoading);
-            call_game(kClearSpriteFlags);
+            call::sprite_layer_clear_flags_all_thunk();
             call::util_init_six_slots();
             call::asset_slot_update(kAssetEntry);
             call::asset_wait_mode_set(load<uint32_t>(frame[0]));
@@ -133,17 +129,16 @@ void mode_substate_announce(ContextPointer context) {
 // than 1, also runs the fade stub and the team flag check. When the timer runs out: clears the digit row, waits 45
 // frames and advances.
 void mode_substate_digit_row(ContextPointer context) {
-    constexpr uint32_t kQueryFlag = 0x0C116BB0;  // match_scene_step_hook_noop(&flag): an empty stub
     constexpr uint32_t kDigitValue = 0x0C2CB0E8;
     constexpr int32_t kFlagSkip = 1, kWaitFrames = 45;
     GuestFrame frame(12);  // saved register, pr and the flag
     const uint32_t flag = frame[0];
     store<uint32_t>(flag, 0);
     call::camera_reset_defaults();
-    call_game(kQueryFlag, flag);
+    call::match_scene_step_hook_noop();
     call::hud_draw_state_row(load<uint32_t>(kHudRecordPointer), load<uint32_t>(kDigitValue));
     if (load<int32_t>(flag) != kFlagSkip) {
-        call_game(kFade, kFadeA, kFadeB, 0);
+        call::scene_fade_hook_noop();
         call::hud_meter_select_step(load<uint32_t>(kHudRecordPointer));
     }
     if (!timer_expired(context)) return;
@@ -188,7 +183,7 @@ void mode_substate_player_list(ContextPointer context) {
         call::match_begin_side_turn(shown);
         call::sprite_layer_clear_flag0_all(kSpriteLayer);
         call::asset_group_release_all(kAssetGroup);
-        call_game(kFade, kFadeA, kFadeB, 0);
+        call::scene_fade_hook_noop();
         call::asset_slot_update(kAssetEntry);
         for (int32_t channel = kChannels; channel > 0; --channel) call::snd_channel_release(channel);
         call::snd_channel_load_sound(kAssignA[0], kAssignA[1], kAssignA[2]);
@@ -207,16 +202,12 @@ void mode_substate_player_list(ContextPointer context) {
 // hooks 0C116BCC and 0C116BC0 about it - the second also whether the state is 18 with the entry's word +32 set.
 // Returns `state` (the original leaves it in the result register).
 uint32_t mode_set_entry_state(ContextPointer context, uint32_t entry, uint32_t state) {
-    constexpr uint32_t kHookBefore = 0x0C116BCC,
-                       kHookAfter = 0x0C116BC0;  // mode_entry_state_before_hook_noop / _0c116bc0
-    constexpr uint32_t kEntries = 36, kEntryBytes = 36, kEntryState = 9, kEntryWord = 32;
-    constexpr uint32_t kStateWatched = 18;
+    constexpr uint32_t kEntries = 36, kEntryBytes = 36, kEntryState = 9;
     const auto entry_address = [&] { return ModeContext(context).setup() + kEntries + (entry & 0xFF) * kEntryBytes; };
     {
         GuestFrame frame(16);  // three saved registers and pr
-        call_game(kHookBefore, state, entry);
-        const bool watched = (state & 0xFF) == kStateWatched && load<uint32_t>(entry_address() + kEntryWord) != 0;
-        call_game(kHookAfter, state, entry, static_cast<uint32_t>(watched));
+        call::mode_entry_state_before_hook_noop();
+        call::match_slot_role_hook_noop();
     }
     store<uint8_t>(entry_address() + kEntryState, static_cast<uint8_t>(state));
     return state;
@@ -225,14 +216,11 @@ uint32_t mode_set_entry_state(ContextPointer context, uint32_t entry, uint32_t s
 // Reloads asset group 13 (with the engine word 0C1AA854 set to -2 meanwhile), sets the graphics pair to (8, 8),
 // runs the (empty) hooks 0C116BB4 and 0C116BBC - the latter for 1 unless the statistics byte 0C2DB4B5 is set, and
 // for 2 - clears the sprite flags and continues into match_set_phase(0).
-void mode_reset_to_phase_0(ContextPointer context) {
+void mode_reset_to_phase_0() {
     constexpr int32_t kEngineWordWhileLoading = -2;
     constexpr uint32_t kAssetGroup = 13;
     constexpr uint32_t kPairValue = 8;  // gfx_set_pair(a, b)
-    constexpr uint32_t kHookB = 0x0C116BBC;
     constexpr uint32_t kStatsFlag = 0x0C2DB4B5;
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;  // sprite_layer_clear_flags_all_thunk()
-    constexpr uint32_t kSetPhase = 0x0C0A4A48;  // match_set_phase(phase), on the context
     // The original switches on a constant 1 here; its case 0 is kept for the record.
     constexpr int32_t kVariant = 1;
     {
@@ -244,14 +232,14 @@ void mode_reset_to_phase_0(ContextPointer context) {
         call::gfx_set_pair(kPairValue, kPairValue);
         call::mode_reset_to_phase_0_hook_a_noop();
         if (kVariant == 0) {
-            if (load<uint8_t>(kStatsFlag) == 0) call_game(kHookB, 0u);
+            if (load<uint8_t>(kStatsFlag) == 0) call::mode_reset_to_phase_0_hook_b_noop();
         } else {
-            if (load<uint8_t>(kStatsFlag) == 0) call_game(kHookB, 1u);
-            call_game(kHookB, 2u);
+            if (load<uint8_t>(kStatsFlag) == 0) call::mode_reset_to_phase_0_hook_b_noop();
+            call::mode_reset_to_phase_0_hook_b_noop();
         }
-        call_game(kClearSpriteFlags);
+        call::sprite_layer_clear_flags_all_thunk();
     }
-    tail_call_game(kSetPhase, context, 0u);
+    call::match_set_phase.tail(0u);
 }
 
 // Jump stubs of the menu scene's sub-state table (0C1351C8, entries 8, 9 and 10) into the screen handlers.
@@ -270,19 +258,17 @@ void jump_to_option_panel() {
 // reloads the scene's assets (group 26); at timer 10 it resets HUD slot 4. When the timer runs out it advances the
 // sub-state and ends with the slot initialisation as a tail call.
 void mode_scene_reset_slots(ContextPointer context) {
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;  // sprite_layer_clear_flags_all_thunk()
     constexpr int32_t kReloadAt = 16, kHudAt = 10;
-    constexpr uint32_t kSceneFadeA = 12288, kSceneFadeB = 3840;
     constexpr uint32_t kAssetEntry = 26;
     {
         GuestFrame frame(4);   // pr
         const int32_t step = ModeState(ModeContext(context).state()).timer();
         if (step == kReloadAt) {
             call::util_init_six_slots();
-            call_game(kClearSpriteFlags);
+            call::sprite_layer_clear_flags_all_thunk();
             call::gfx_set_slot_position(2, 0, 0);
             call::gfx_set_slot_position(3, 0, 0);
-            call_game(kFade, kSceneFadeA, kSceneFadeB, 0);
+            call::scene_fade_hook_noop();
             call::asset_slot_update(kAssetEntry);
         } else if (step == kHudAt) {
             call::hud_reset_slot_4();
@@ -353,13 +339,11 @@ void mode_name_entry_setup(ContextPointer context) {
 // the state's +8 both zero, selects slot 1 (timer 20), otherwise stores the mode value and the player state bytes
 // of the context's +32, selects slot 2 (timer 45).
 void mode_slot_release_and_save(ContextPointer context) {
-    constexpr uint32_t kStepHook = 0x0C116BB0;          // match_scene_step_hook_noop(&flag)
-    constexpr uint32_t kSceneFadeA = 12288, kSceneFadeB = 768;
     constexpr uint32_t kAssetGroup = 26, kRecordWord = 32, kSetupFlag = 8;
     constexpr int32_t kTimerSaved = 20, kTimerIdle = 45;
     GuestFrame frame(8);   // pr and the flag word
     store<uint32_t>(frame[0], 0);
-    call_game(kStepHook, frame[0]);
+    call::match_scene_step_hook_noop();
     if (load<int32_t>(frame[0]) != 1) call::match_cache_slot_states();
     if (!timer_expired(context)) return;
     call::sprite_layer_clear_flag0_all(1);
@@ -367,7 +351,7 @@ void mode_slot_release_and_save(ContextPointer context) {
     call::save_update_record(0);
     call::save_update_record(1);
     call::asset_group_release_all(kAssetGroup);
-    call_game(kFade, kSceneFadeA, kSceneFadeB, 0);
+    call::scene_fade_hook_noop();
     if (load<int8_t>(ModeContext(context).setup() + kSetupFlag) == 0 &&
         ModeState(ModeContext(context).state()).flag() == 0) {
         call::match_select_slot(1);
@@ -428,7 +412,7 @@ void mode_after_handler_push_sound_bytes(ContextPointer context) {
             }
         }
         if (noop) {
-            call_game(kNoopHelper, 0u, 1u, static_cast<uint32_t>(shownByte));
+            call::snd_noop_return();
             target = kNoopHelper, a = 1, b = 1, c = static_cast<uint32_t>(shownByte);
         }
     }

@@ -51,8 +51,6 @@ constexpr uint32_t kEffectMode = 0x0C2E6506;        // u8: how the effect entrie
 constexpr uint8_t kEffectsOn = 3;
 constexpr uint8_t kNoTeam = 255, kNoSide = 255;
 
-constexpr uint32_t kSetPhase = 0x0C0A4A48;          // match_set_phase(phase), on the context
-
 uint32_t setup_record(ContextPointer context) { return load<uint32_t>(context.address + kContextSetup); }
 
 // The goal record being viewed (the index is read again each time, as the original does).
@@ -179,7 +177,7 @@ void saved_goals_leave(ContextPointer context) {
         GuestFrame frame(4);   // saved pr
         call::asset_slot_update(kAssetEntry);
         store<int32_t>(MatchContext(context).match_state() + kStepTimer, 0);
-        call_game(kSetPhase, context, kModeSelectPhase);
+        call::match_set_phase(kModeSelectPhase);
     }
     store<int16_t>(MatchContext(context).match_state() + kReturnMode, kSavedGoalsMode);
 }

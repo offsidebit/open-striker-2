@@ -14,8 +14,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kMessageInRange = 0x0C067B0E;     // ai_message_in_range(record, player, point, message)
-
 constexpr uint32_t kPairPoses = 0x0C192768;          // word per pair number: the pose probed for it
 constexpr uint32_t kPairAnchors = 0x0C192724;        // word per pair number: anchor index in the placed record
 
@@ -232,7 +230,7 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
             load<uint8_t>(record + kRecordByte197) != kKindKeepLatch &&
             call::match_track_pos(load<uint32_t>(ctx + kContextWorld),
                                load<uint32_t>(record + kRecordCandidate), trackX, frame[kLocalTrackZ]) == 1 &&
-            call_game<int32_t>(kMessageInRange, record, player, trackX, record + kRecordMessage) == 1;
+            call::ai_message_in_range(record, player, trackX, record + kRecordMessage) == 1;
         if (release) {
             store<uint8_t>(record + kRecordByte114, 0);
             store<uint8_t>(record + kRecordActive, 0);

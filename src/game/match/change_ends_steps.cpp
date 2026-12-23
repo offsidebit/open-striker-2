@@ -19,9 +19,6 @@
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kPanelSlotsHook = 0x0C116BE4;      // hud_panel_slots_hook_noop(56, 6, 60, 30, [stack] 0)
-constexpr uint32_t kClearLayerFlagsThunk = 0x0C0E9070;  // sprite_layer_clear_flags_all_thunk()
-
 constexpr uint32_t kSideToggle = 0x0C25B780;          // word: switch sides as well
 constexpr uint32_t kResumePanel = 0x0C2E4974;         // word
 constexpr uint32_t kStatsBytes = 0x0C2E674C;          // three u8
@@ -93,7 +90,7 @@ void switch_sides_messages(ContextPointer context) {
         if (load<int16_t>(match_state(context) + kStatePreviousPhase) == 9 &&
             load<int8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsStatsPanel) != 0) {
             const PushedWords hookArgument{0u};
-            call_game(kPanelSlotsHook, 56u, 6u, 60u, 30u);
+            call::hud_panel_slots_hook_noop();
             const PushedWords panelArguments{10u, 62u};
             call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
                       static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 1)),
@@ -211,7 +208,7 @@ void team_stats_options_panels(ContextPointer context) {
             }
             const uint32_t request = match_state(context) + kStateSwitchRequest;
             store<uint32_t>(request, load<uint32_t>(request) ^ 1);
-            call_game(kClearLayerFlagsThunk);
+            call::sprite_layer_clear_flags_all_thunk();
             call::snd_cue_cmd_12(127u);
         }
         call::hud_draw_power_gauge(0.0f);

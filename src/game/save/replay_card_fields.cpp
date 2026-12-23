@@ -219,7 +219,6 @@ uint32_t unpack_positions(uint32_t card, uint32_t replay, uint32_t previous) {
 }
 
 namespace {
-constexpr uint32_t kReplayUnpackFromSave = 0x0C118098; // replay_unpack_from_save(replay, card image)
 constexpr uint32_t kReplay = 0x0C25B790;               // the goal replay record
 constexpr uint32_t kReplayFile = 0x0C345FB0;           // the file image written to / read from the card
 constexpr uint32_t kGoalRecord = 0x0C29E1A0;           // goal record 0, its first 120 bytes head the file
@@ -245,12 +244,12 @@ uint32_t pack_replay_file() {
 }
 
 // match_replay_unpack_for_load @0C119024: the reverse: the file image into a card image on the stack, that into the
-// goal replay; returns what replay_unpack_from_save returned.
-uint32_t unpack_replay_file() {
+// goal replay.
+void unpack_replay_file() {
     GuestFrame frame(4 + kCardImageBytes);   // pr and the card image
     const uint32_t image = frame[0];
     call::replay_file_unpack(image, kReplayFile);
-    return call_game<uint32_t>(kReplayUnpackFromSave, kReplay, image);
+    call::replay_unpack_from_save(kReplay, image);
 }
 
 }  // namespace vs2::game::save

@@ -4,11 +4,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kPlaceFromEntity = 0x0C06B488;   // player_place_from_entity(move, player, code, flags, x, y)
 constexpr uint32_t kMoveCode = 52;                  // word of the move: its low 16 bits are copied to the player
 constexpr uint32_t kPlayerFlags = 24;               // word
 constexpr uint32_t kPlayerMoveCode = 44;            // word
@@ -37,7 +37,7 @@ int32_t place_on_animation(uint32_t move, uint32_t player) {
     }
     if (!(threshold > load<float>(player + kPlayerReach))) {
         store<uint32_t>(player + kPlayerMoveCode, load<uint32_t>(move + kMoveCode) & 0xFFFF);
-        call_game(kPlaceFromEntity, move, player, kPlacementCode, flags, first, 1.0f);
+        call::player_place_from_entity(move, player, kPlacementCode, flags, first, 1.0f);
     }
     return 1;
 }

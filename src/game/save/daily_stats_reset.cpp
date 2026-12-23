@@ -24,6 +24,8 @@ void clear_four_halfwords(uint32_t address) {
     store<uint16_t>(address + 0, 0);
 }
 
+}  // namespace
+
 // engine_store_clock_record: reads today's date, resets the default ranks and both counter tables, and stores the
 // date stamp. The original keeps the two rank-byte cursors and the block in r11..r13 across the clock call.
 void reset_daily_stats() {
@@ -70,7 +72,6 @@ void reset_daily_stats() {
     store<uint32_t>(kStatsBlock + kDateStamp, stamp);
 }
 
-}  // namespace
 }  // namespace vs2::game::save
 
 VS2_GAME_FUNCTION(0x0C10A224, engine_store_clock_record, game::save::reset_daily_stats)

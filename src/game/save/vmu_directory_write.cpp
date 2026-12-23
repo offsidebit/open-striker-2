@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "input/functions.h"
 #include "save/functions.h"
@@ -10,9 +11,6 @@
 
 namespace vs2::game::save {
 namespace {
-
-constexpr uint32_t kReadTableValue = 0x0C03627C;    // vmu_call_mode_handler(drive, block) -> next block
-constexpr uint32_t kCheckDriveReady = 0x0C022ABC;   // thunk to vmu_slot_check_ready(drive) -> < 0 on error
 
 constexpr int32_t kOk = 0;
 constexpr int32_t kErrorNoDrive = -255;
@@ -52,7 +50,7 @@ int32_t vmu_write_dir_blocks(uint32_t drive_index) {
     for (int32_t index = 0; index < load<int32_t>(blockCountWord); ++index) {
         const uint32_t dirty = drive.directory_dirty(static_cast<uint32_t>(index));
         if (load<int8_t>(dirty) == 0) {
-            const uint32_t next = call_game<uint32_t>(kReadTableValue, drive_index, block);
+            const uint32_t next = call::vmu_call_mode_handler(drive_index, block);
             previous = block;
             block = next & 0xFFFF;
             continue;
@@ -62,7 +60,7 @@ int32_t vmu_write_dir_blocks(uint32_t drive_index) {
             const uint32_t buffer = drive.directory() + load<uint32_t>(blockOffsetWord);
             const int32_t status = call::vmu_entry_write_blocks(drive_index, block, buffer);
             if (status == kOk) {
-                const uint32_t next = call_game<uint32_t>(kReadTableValue, drive_index, block);
+                const uint32_t next = call::vmu_call_mode_handler(drive_index, block);
                 previous = block;
                 store<uint8_t>(dirty, 0);
                 block = next & 0xFFFF;
@@ -71,7 +69,7 @@ int32_t vmu_write_dir_blocks(uint32_t drive_index) {
             if (status == kErrorNoDrive) return status;
 
             store<uint32_t>(replacedWord, 1);
-            const uint32_t next = call_game<uint32_t>(kReadTableValue, drive_index, block) & 0xFFFF;
+            const uint32_t next = call::vmu_call_mode_handler(drive_index, block) & 0xFFFF;
             call::vmu_write_table_value(drive_index, block, kUnusableBlock);
             const int32_t replacement = call::vmu_slot_entry_wrap(drive_index, kFreeBlock);
             if (replacement < 0) return kErrorNoFreeBlock;
@@ -141,7 +139,7 @@ int32_t vmu_write_dir_entry(uint32_t handle_address, uint32_t restart_progress) 
             call::vmu_slot_entry_flag_check(handle.drive());
             return;
         }
-        if (call_game<int32_t>(kCheckDriveReady, handle.drive()) < 0) return;
+        if (call::vmu_slot_check_ready_thunk(handle.drive()) < 0) return;
         const uint32_t drive = handle.drive();
         if (handle.mode() == 0) return;
 

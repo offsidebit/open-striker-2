@@ -20,7 +20,6 @@ namespace {
 uint32_t mode_record(ContextPointer context) { return load<uint32_t>(context.address + 0x20); }
 uint32_t display_record(ContextPointer context) { return load<uint32_t>(context.address + 0x24); }
 
-constexpr uint32_t kFadeStub = 0x0C116C44;          // scene_fade_hook_noop(a, b, c): an empty stub
 constexpr uint32_t kHandlers = 0x0C1345E0;          // sub-state handlers, indexed by the sub-state
 constexpr uint32_t kSubstate = 0x0E;                // s16 in the match state
 
@@ -31,14 +30,13 @@ constexpr uint32_t kSubstate = 0x0E;                // s16 in the match state
 // other side's slot (1 - current), refreshes the player state bytes and resets the sound queues; then
 // advances the sub-state and runs the new sub-state's handler at once (a tail call through the table).
 void mode_substate_prepare(ContextPointer context) {
-    constexpr uint32_t kFadeA = 0x3000, kFadeB = 0xF00;
     const MatchContext match(context);
     {
         // Saved pr.
         GuestFrame frame(4);
         call::gfx_set_slot_position(2, 0, 0);
         call::gfx_set_slot_position(3, 0, 0);
-        call_game(kFadeStub, kFadeA, kFadeB, 0);
+        call::scene_fade_hook_noop();
         call::engine_state_store_mode_value(mode_record(context));
         call::util_clear_state_word(display_record(context));
         call::match_update_slot_roles(MatchRecord(context).current_slot() == 0 ? 1u : 0u);

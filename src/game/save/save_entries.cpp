@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "input/functions.h"
 #include "save/functions.h"
@@ -34,8 +35,6 @@ constexpr uint32_t kMaskEntryBytes = 10;
 constexpr uint32_t kBitTable = 0x0C1A06CC;        // halfwords OR-ed into the entries
 constexpr uint32_t kCopiedEntries = 0x0C361F18;
 
-constexpr uint32_t kApplyMasks = 0x0C11553C;      // (port, a, b, c, d on the stack)
-
 constexpr uint32_t kDefaultState = 2047;          // port state word value that selects the first layout
 constexpr uint32_t kBitTableCount = 4;
 constexpr uint32_t kHalfwordsPerEntry = 5;
@@ -63,7 +62,7 @@ uint32_t save_init_slot_entry(uint32_t port) {
 // Rebuilds the five-halfword mask entry of `port` from its saved assignment bytes (the first four select
 // entries to OR the bit table into; two more pairs depend on the port state) and reports it to the mask
 // handler. Returns that handler's result.
-uint32_t save_update_record(uint32_t port) {
+void save_update_record(uint32_t port) {
     GuestFrame frame(28);  // five saved registers, the return address and the spilled entry address
     const uint32_t state = call::pad_port_get(port);
     store<uint32_t>(frame[0], state);
@@ -90,10 +89,7 @@ uint32_t save_update_record(uint32_t port) {
 
     GuestFrame argument(4);  // the fifth argument of the handler
     store<uint32_t>(argument[0], MaskEntry(entry).half(3));
-    // The handler leaves r0 alone, so the original returns the last value it loaded into r0: the second
-    // halfword of the entry, sign-extended.
-    g_cpu.r[0] = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(MaskEntry(entry).half(1))));
-    return call_game<uint32_t>(kApplyMasks, port, MaskEntry(entry).half(0), MaskEntry(entry).half(1),
+    call::util_store_row_shifted4(port, MaskEntry(entry).half(0), MaskEntry(entry).half(1),
                                MaskEntry(entry).half(2));
 }
 

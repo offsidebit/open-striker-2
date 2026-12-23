@@ -9,6 +9,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "last_float.h"
 #include "match/functions.h"
 #include "player/ai/functions.h"
 #include "sh4ctx.h"
@@ -181,8 +182,8 @@ int32_t option_gate(ContextPointer context, uint32_t slot, uint32_t player, uint
         }
     }
 
-    // The original leaves the range limit in fr4, which later stages of its callers read.
-    g_cpu.fr.f[4] = kRangeLimit;
+    // Later stages of the callers may weigh an action by it.
+    set_last_float(kRangeLimit);
     const auto focus_ai = [&]() {
         const uint32_t focus = load<uint32_t>(team(kPlayerOtherTeamSlot) + kTeamFocus);
         return load<uint32_t>(context_word(kContextPlayers + 4 * focus) + kPlayerAi);

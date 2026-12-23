@@ -14,6 +14,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "last_float.h"
 #include "player/functions.h"
 #include "player/motion/functions.h"
 #include "sh4ctx.h"
@@ -156,7 +157,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
     // The same animation once more: the turn is spread over the whole entry.
     if (load<uint16_t>(slot + kSlotAnimation) == animation && flag_bit(8) == 1) {
         const float frames = static_cast<float>(call::ratio_round_up(load<float>(entry() + kEntryLength) - load<float>(entry() + kEntryStart), stepLength));
-        g_cpu.fr.f[4] = frames;   // the original leaves the frame count in the first float argument register
+        set_last_float(frames);
         if (frames == 0.0f) {
             clear();
             return;
@@ -313,7 +314,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
             const int32_t id = load<int32_t>(entry() + kEntryId);
             if (id == 550) {
                 const float covered550 = load<float>(player + kPlayerDistance);
-                g_cpu.fr.f[4] = covered550;   // left in the first float argument register, as the original does
+                set_last_float(covered550);
                 if (load<float>(entry() + kEntryStart) > covered550) return;
                 if (!(load<float>(entry() + kEntryLength) > covered550)) return;
                 set_turn(signed16(static_cast<uint32_t>(load<int16_t>(ai + kAiHeading204)) - heading()));
@@ -350,7 +351,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
         case 81: {
             // Over the frames left to the entry's end.
             const float endFrames = static_cast<float>(call::ratio_round_up(load<float>(entry() + kEntryEnd) - load<float>(player + kPlayerDistance), stepLength));
-            g_cpu.fr.f[4] = endFrames;   // left in the first float argument register, as the original does
+            set_last_float(endFrames);   // left in the first float argument register, as the original does
             if (endFrames == 0.0f) {
                 clear();
                 return;

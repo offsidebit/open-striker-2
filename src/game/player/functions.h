@@ -39,6 +39,14 @@ inline constexpr GameFunction<0x0C0F23BA, game::player::player_clamp_angle_idx> 
 inline constexpr GameFunction<0x0C1024AC, game::player::player_angle_near_class> player_angle_near_class{};
 }  // namespace vs2::game::call
 
+// anim_key_lookup.cpp
+namespace vs2::game::player {
+uint32_t player_anim_find_key(uint32_t passthrough, uint32_t player, uint32_t record);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0ED7B2, game::player::player_anim_find_key> player_anim_find_key_for_contact{};
+}  // namespace vs2::game::call
+
 // anim_state_dispatch.cpp
 namespace vs2::game::player {
 void anim_state_dispatch(uint32_t record, uint32_t player, ContextPointer context);
@@ -58,7 +66,7 @@ inline constexpr GameFunction<0x0C0CA338, game::player::anim_step_helper> player
 // cell_lookups.cpp
 namespace vs2::game::player {
 int32_t player_zone_value_rel(uint32_t record, uint32_t coordinate);
-int32_t player_zone_pair_rel(uint32_t record, uint32_t coordinate, uint32_t outA, uint32_t outB);
+void player_zone_pair_rel(uint32_t record, uint32_t coordinate, uint32_t outA, uint32_t outB);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0E6E88, game::player::player_zone_value_rel> player_zone_value_rel{};
@@ -91,22 +99,30 @@ inline constexpr GameFunction<0x0C09CAE4, game::player::controller_stat_step> pl
 
 // current_target.cpp
 namespace vs2::game::player {
+int32_t keep_current_target(ContextPointer context);
 void player_set_target_if_free(uint32_t ai, uint32_t candidate);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0C8084, game::player::keep_current_target> player_keep_current_target{};
 inline constexpr GameFunction<0x0C0E4C18, game::player::player_set_target_if_free> player_set_target_if_free{};
 }  // namespace vs2::game::call
 
 // field_steps.cpp
 namespace vs2::game::player {
 void lookup_map_cell_value(uint32_t a, uint32_t b, uint32_t out);
+void entity_reach_values(uint32_t out, uint32_t player, ContextPointer context);
+void count_down_timers(uint32_t record);
 void reset_list_cursors();
 void copy_pass_fields(uint32_t from, uint32_t to);
+void shift_slots_888_to_900(uint32_t record);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C062430, game::player::lookup_map_cell_value> player_lookup_map_cell_value{};
+inline constexpr GameFunction<0x0C0692C0, game::player::entity_reach_values> player_flag_test_table{};
+inline constexpr GameFunction<0x0C0BD572, game::player::count_down_timers> player_countdown_timers_12_and_2_fields{};
 inline constexpr GameFunction<0x0C0E0620, game::player::reset_list_cursors> player_reset_list_cursors{};
 inline constexpr GameFunction<0x0C0E70CE, game::player::copy_pass_fields> player_copy_pass_fields_if_free{};
+inline constexpr GameFunction<0x0C102544, game::player::shift_slots_888_to_900> player_clear_bytes_888_900{};
 }  // namespace vs2::game::call
 
 // frame_update.cpp
@@ -163,10 +179,14 @@ inline constexpr GameFunction<0x0C0F58BA, game::player::ai_record_set_depth> ai_
 namespace vs2::game::player {
 void rank_words_descending(uint32_t values, uint32_t ranks, uint32_t count);
 int32_t clear_listed_flags(ContextPointer context);
+void player_event_queue_clear();
+void player_event_queue2_clear();
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C084988, game::player::rank_words_descending> rank_words_descending{};
 inline constexpr GameFunction<0x0C085A70, game::player::clear_listed_flags> player_clear_listed_flags{};
+inline constexpr GameFunction<0x0C102962, game::player::player_event_queue_clear> player_event_queue_clear{};
+inline constexpr GameFunction<0x0C104CB8, game::player::player_event_queue2_clear> player_event_queue2_clear{};
 }  // namespace vs2::game::call
 
 // masks.cpp
@@ -207,6 +227,14 @@ inline constexpr GameFunction<0x0C0A206C, game::player::in_side_rectangle> playe
 inline constexpr GameFunction<0x0C0A487A, game::player::in_corner_zone> player_in_corner_zone{};
 }  // namespace vs2::game::call
 
+// placement.cpp
+namespace vs2::game::player {
+void place_player(uint32_t first, uint32_t entity, uint32_t anim, uint32_t flags, float animFrame, float rate);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C06B488, game::player::place_player> player_place_from_entity{};
+}  // namespace vs2::game::call
+
 // player_separation.cpp
 namespace vs2::game::player {
 void push_apart_part_midpoints(uint32_t pairs, ContextPointer context);
@@ -222,7 +250,7 @@ namespace vs2::game::player {
 void init_ai_slots_thunk();
 void reset_all_players();
 void init_player_table();
-int32_t set_all_players_state(ContextPointer context);
+void set_all_players_state(ContextPointer context);
 void set_match_slot(uint32_t slot, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -270,9 +298,13 @@ inline constexpr GameFunction<0x0C0DAE46, game::player::set_pair_0x494> player_s
 // record_reset.cpp
 namespace vs2::game::player {
 void player_bind_slot_record(uint32_t record, uint32_t side, uint32_t index, ContextPointer context);
+void player_reset_state(uint32_t record);
+void player_reset_full(uint32_t record);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0E52E4, game::player::player_bind_slot_record> player_bind_slot_record{};
+inline constexpr GameFunction<0x0C0E5374, game::player::player_reset_state> player_reset_state{};
+inline constexpr GameFunction<0x0C0E537E, game::player::player_reset_full> player_reset_full{};
 }  // namespace vs2::game::call
 
 // record_resets.cpp
@@ -315,7 +347,7 @@ inline constexpr GameFunction<0x0C10413A, game::player::player_store_pair> playe
 namespace vs2::game::player {
 int32_t reset_slot_request(uint32_t slot, ContextPointer context);
 int32_t slot_in_match_mode(uint32_t player, ContextPointer context);
-int32_t player_refresh_slot_frame_update_pair(uint32_t player);
+void player_refresh_slot_frame_update_pair(uint32_t player);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0CD2C0, game::player::reset_slot_request> player_reset_slot_request{};
@@ -347,6 +379,15 @@ inline constexpr GameFunction<0x0C0E4C66, game::player::flags_bit10_without_bit1
 inline constexpr GameFunction<0x0C0E75AC, game::player::clear_pass_state> player_clear_pass_state{};
 inline constexpr GameFunction<0x0C0FFB1E, game::player::clear_flags_0x2d0> player_clear_flags_0x2d0{};
 inline constexpr GameFunction<0x0C0FFF7C, game::player::reset_state_600> player_reset_state_600{};
+}  // namespace vs2::game::call
+
+// role_marker.cpp
+namespace vs2::game::player {
+void draw_role_marker(uint32_t player, uint32_t model, uint32_t index, float offsetX, float /*unused*/, float offsetZ,
+                      float growth);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0DC740, game::player::draw_role_marker> player_draw_role_marker{};
 }  // namespace vs2::game::call
 
 // side_rating.cpp
@@ -529,11 +570,13 @@ inline constexpr GameFunction<0x0C0F5422, game::player::player_sync_pos_vec> pla
 // tables.cpp
 namespace vs2::game::player {
 float table_byte_as_float(uint32_t kind, uint32_t row, uint32_t column);
+void copy_pose_animation(uint32_t player, ContextPointer context);
 void start_state_clip(uint32_t player, ContextPointer context);
 void set_speed_by_distance(uint32_t record, uint32_t player, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0C96EA, game::player::table_byte_as_float> player_table_byte_as_float{};
+inline constexpr GameFunction<0x0C0E0106, game::player::copy_pose_animation> player_copy_pose_animation{};
 inline constexpr GameFunction<0x0C0E0234, game::player::start_state_clip> player_start_state_clip{};
 inline constexpr GameFunction<0x0C0F742C, game::player::set_speed_by_distance> player_set_speed_by_distance{};
 }  // namespace vs2::game::call

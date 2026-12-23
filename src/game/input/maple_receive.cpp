@@ -27,9 +27,6 @@ constexpr uint32_t kPortNameOffset = 20;  // 31 characters and a terminating zer
 constexpr uint32_t kPortNameLength = 31;
 constexpr uint32_t kPortInfoWords = 30;
 
-constexpr uint32_t kDecodeStatus = 0x0C03E40A;     // (status, frame)
-constexpr uint32_t kBlockCopy = 0x0C03E682;        // maple_recv_block_copy(port, status, frame)
-
 }  // namespace
 
 // Reads the frame's status into `status`, derives the pressed/released bits from the current and previous
@@ -40,7 +37,7 @@ int edge_flags(uint32_t /*unused*/, uint32_t port, uint32_t status, uint32_t fra
     constexpr uint32_t kSavedBytes = 16;
     GuestFrame stack(kSavedBytes);
     call::maple_read_status_word(status, frame);
-    call_game<void>(kDecodeStatus, status, frame);
+    call::maple_decode_attached_status(status);
 
     int8_t current = load<int8_t>(status + kStatusCurrent);
     store<int8_t>(status + kStatusPressed,
@@ -60,7 +57,7 @@ int edge_flags(uint32_t /*unused*/, uint32_t port, uint32_t status, uint32_t fra
     // The original also loads the released byte here and discards it.
     if (load<int8_t>(status + kStatusPressed) != 0) {
         store<uint8_t>(port + kPortChanged, 1);
-        call_game<void>(kBlockCopy, port, status, frame);
+        call::maple_parse_device_info(port, status, frame);
     }
     if (load<int8_t>(status + kStatusReleased) != 0) call::maple_port_clear_info(port);
     return 0;

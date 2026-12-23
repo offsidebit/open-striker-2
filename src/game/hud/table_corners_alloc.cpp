@@ -5,13 +5,13 @@
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 
 // Allocates the two corner sprites on layer 2 at x 5: frame 21015 at row 52 below the screen origin less the byte
 // 0C1A9727, frame 21014 at row 52 below the screen origin; then continues into hud_table_draw_corners(0).
-void table_corners_alloc(ContextPointer context) {
-    constexpr uint32_t kDrawCorners = 0x0C0CC788;     // hud_table_draw_corners(mode), on the context
+void table_corners_alloc() {
     constexpr uint32_t kCornerHeight = 0x0C1A9722 + 5;   // u8 (the original reads it at +5 of 0C1A9722)
     constexpr uint32_t kLayer = 2, kColumn = 5, kRowOffset = 52;
     constexpr uint32_t kUpperFrame = 21015, kLowerFrame = 21014;
@@ -22,7 +22,7 @@ void table_corners_alloc(ContextPointer context) {
         const uint32_t lower = call::gd_status_second_word_get() + kRowOffset;
         call::sprite_layer_alloc(kLayer, kColumn, lower, kLowerFrame);
     }
-    tail_call_game(kDrawCorners, context, 0u);
+    call::hud_table_draw_corners.tail(0u);
 }
 
 }  // namespace vs2::game::hud

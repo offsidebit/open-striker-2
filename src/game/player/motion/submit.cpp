@@ -17,7 +17,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kMoveTo = 0x0C0C86E4;
 // player_ai_mark_default_on_cycle(player, period, window): writes 25 into the record's marked player in the window of a
 // tick cycle of `period` (staggered per player).
 constexpr uint32_t kMarkPeriod = 90, kMarkWindow = 30;
@@ -58,9 +57,8 @@ int32_t switch_state(uint32_t player, uint32_t index) {
 
 // Moves the player towards (x, z): the collision routine (0C0C8F74) may adjust the point in place; when it reports a
 // change and the mode is not 0 and the player's byte +0x3C4 is not 2, the mode becomes 4. The point is then handed to
-// the target setter.
-void player_move_to(uint32_t player, uint32_t mode, uint32_t value, float x, float z) {
-    constexpr uint32_t kResolveCollision = 0x0C0C8F74;
+// the target setter. `boundsKind` is as in player_move_to_refined.
+void player_move_to(uint32_t player, uint32_t mode, uint32_t value, uint32_t boundsKind, float x, float z) {
     constexpr uint32_t kSkipByte = 0x3C4;
     constexpr uint8_t kSkipValue = 2;
     constexpr uint32_t kModeAdjusted = 4;
@@ -68,7 +66,7 @@ void player_move_to(uint32_t player, uint32_t mode, uint32_t value, float x, flo
     store<float>(frame[4], z);
     store<float>(frame[8], x);
     store<uint32_t>(frame[0], value);
-    const int8_t changed = static_cast<int8_t>(call_game<int32_t>(kResolveCollision, player, frame[8], frame[4]));
+    const int8_t changed = static_cast<int8_t>(call::player_limit_target_point(player, frame[8], frame[4], boundsKind));
     if (changed != 0 && static_cast<int8_t>(mode) != 0 && load<uint8_t>(player + kSkipByte) != kSkipValue) {
         mode = kModeAdjusted;
     }
@@ -231,7 +229,7 @@ int32_t player_act_table_submit(uint32_t player, uint32_t slot) {
     const float z = load<float>(entry + kSlotZ);
     const uint32_t record = action_record(player);
     const uint32_t action = call::ai_turn_heading(player, 0u);
-    call_game<void>(kMoveTo, record, 4u, action, 0u, x, z);
+    call::player_move_to(record, 4u, action, 0u, x, z);
     return kSubmitted;
 }
 
@@ -243,7 +241,7 @@ int32_t player_act_submit_slot_point_then_mark(uint32_t player, uint32_t slot) {
     const float x = load<float>(entry + kSlotX);
     const float z = load<float>(entry + kSlotZ);
     const uint32_t action = call::ai_turn_heading(player, 0u);
-    call_game<void>(kMoveTo, record, 4u, action, 0u, x, z);
+    call::player_move_to(record, 4u, action, 0u, x, z);
     store<uint32_t>(record + kMarkedPlayer, kMarkDefault);
     return kSubmitted;
 }
@@ -386,7 +384,7 @@ int32_t player_act_submit_partner_point(uint32_t player, uint32_t slot, ContextP
     const PushedWords partnerFlag{1};
     call::player_partner_point(player, partner, frame[kLocalX], frame[kLocalZ]);
     const uint32_t value = call::player_ease_heading_to_point(player, 1u);
-    call_game<void>(kMoveTo, record, 4u, value, kBoundsKind, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+    call::player_move_to(record, 4u, value, kBoundsKind, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
     store<uint32_t>(record + kMarkedPlayer, load<uint32_t>(ctx.state() + kStateActionState));
     return kSubmitted;
 }
@@ -425,7 +423,7 @@ int32_t player_act_walk_if_mate_near(uint32_t player, float x, float z, ContextP
     const float mateToPoint = planar_distance(load<float>(mate + kPositionX) - x, load<float>(mate + kPositionZ) - z);
     if (mateToPoint > ownToPoint) {
         const uint32_t action = call::ai_turn_heading(player, 1u);
-        call_game<void>(kMoveTo, ai, 4u, action, 1u, x, z);
+        call::player_move_to(ai, 4u, action, 1u, x, z);
     } else {
         const PushedWords refineKind{kRefineKind};
         const uint32_t action = call::ai_turn_heading(player, 1u);
@@ -528,11 +526,11 @@ int32_t player_act_slot_submit_after_delay(uint32_t player, uint32_t slot, Conte
     const float z = load<float>(entry + kSlotZ);
     store<int32_t>(record + kMarkedPlayer, kMarkDefault);
     if (load<int32_t>(ctx.state() + kStateCounter) < kCounterReady) {
-        call_game<void>(kMoveTo, record, 4u, load<uint32_t>(record + kRecordValue), 0u,
+        call::player_move_to(record, 4u, load<uint32_t>(record + kRecordValue), 0u,
                         load<float>(player + kPositionX), load<float>(player + kPositionZ));
     } else if (static_cast<int8_t>(call::player_act_walk_if_mate_near(player, x, z)) == 0) {
         const uint32_t action = call::ai_turn_heading(player, 2u);
-        call_game<void>(kMoveTo, record, 4u, action, 0u, x, z);
+        call::player_move_to(record, 4u, action, 0u, x, z);
     }
     return kSubmitted;
 }
@@ -595,7 +593,7 @@ int32_t player_act_approach_partner(uint32_t player, uint32_t slot, ContextPoint
     const uint32_t mode =
         load<float>(record + kRecordReachA) > kReachLimit && load<float>(record + kRecordReachB) > kReachLimit ? 1 : 4;
     const uint32_t value = call::player_ease_heading_to_point(player, 0u);
-    call_game<void>(kMoveTo, record, mode, value, kBoundsKind, load<float>(frame[kLocalX]),
+    call::player_move_to(record, mode, value, kBoundsKind, load<float>(frame[kLocalX]),
                     load<float>(frame[kLocalZ]));
     return kSubmitted;
 }

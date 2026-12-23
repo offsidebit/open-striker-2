@@ -5,6 +5,14 @@
 
 #include "abi.h"
 
+// board.cpp
+namespace vs2::game::stadium {
+void show_board(uint32_t /*unused*/, uint32_t board, uint32_t choice, ContextPointer context);
+}  // namespace vs2::game::stadium
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0FD0C8, game::stadium::show_board> stadium_show_board{};
+}  // namespace vs2::game::call
+
 // board_model.cpp
 namespace vs2::game::stadium {
 void draw_scrolled_model(uint32_t board, uint32_t model, uint32_t reversed, uint32_t offset);
@@ -16,9 +24,21 @@ inline constexpr GameFunction<0x0C0FCD9C, game::stadium::draw_scrolled_model> st
 // board_numbers.cpp
 namespace vs2::game::stadium {
 void draw_board_numbers_a(ContextPointer context);
+void draw_board_timer_numbers(ContextPointer context);
+void draw_board_numbers_b(ContextPointer context);
 }  // namespace vs2::game::stadium
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0FAF06, game::stadium::draw_board_numbers_a> stadium_board_draw_numbers_models_25540{};
+inline constexpr GameFunction<0x0C0FB700, game::stadium::draw_board_timer_numbers> stadium_board_draw_timer_numbers{};
+inline constexpr GameFunction<0x0C0FBAE0, game::stadium::draw_board_numbers_b> stadium_board_draw_numbers_models_25635{};
+}  // namespace vs2::game::call
+
+// corner_flag.cpp
+namespace vs2::game::stadium {
+void corner_flag_bounce(ContextPointer context, uint32_t objectAddress, float poleX, float poleZ);
+}  // namespace vs2::game::stadium
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C074C94, game::stadium::corner_flag_bounce> stadium_corner_flag_bounce{};
 }  // namespace vs2::game::call
 
 // frame_update.cpp
@@ -53,14 +73,24 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0F9EAC, game::stadium::draw_section_marker_lines> stadium_draw_section_marker_lines{};
 }  // namespace vs2::game::call
 
+// object_models.cpp
+namespace vs2::game::stadium {
+void draw_object_models(uint32_t object, ContextPointer context);
+}  // namespace vs2::game::stadium
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0F99DA, game::stadium::draw_object_models> stadium_draw_object_models{};
+}  // namespace vs2::game::call
+
 // object_motion.cpp
 namespace vs2::game::stadium {
 void stadium_object_restart(uint32_t object, uint32_t period);
 void stadium_object_step(uint32_t object, float amplitude, ContextPointer context);
+void stadium_object_update(uint32_t object, ContextPointer context);
 }  // namespace vs2::game::stadium
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C091C94, game::stadium::stadium_object_restart> stadium_object_restart{};
 inline constexpr GameFunction<0x0C091CF8, game::stadium::stadium_object_step> stadium_object_step{};
+inline constexpr GameFunction<0x0C091D94, game::stadium::stadium_object_update> stadium_object_update{};
 }  // namespace vs2::game::call
 
 // object_trios.cpp

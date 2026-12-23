@@ -2,6 +2,7 @@
 // angular distances involved. The caller's "current object" (r14) is a ContextPointer whose fields are named by
 // offset because what that record is has not been established.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "player/ai/functions.h"
 #include "player/player.h"
@@ -9,7 +10,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kRandomFunction = refs::kRandomAbs;    // rand_float_abs()
 constexpr uint32_t kRoleWeightTable = 0x0C12C24C;        // one byte per role value
 
 constexpr uint32_t kContextCandidates = 100;  // four words: candidate records
@@ -90,7 +90,7 @@ int32_t target_weight(uint32_t subject, uint32_t target, uint32_t angle, Context
 
     const uint32_t role = load<uint8_t>(subject + kSubjectRole);
     const float role_weight = static_cast<float>(static_cast<int32_t>(load<uint8_t>(kRoleWeightTable + role)));
-    const float roll = role_weight * call_game<float>(kRandomFunction);
+    const float roll = role_weight * call::rand_float_abs();
     return static_cast<int32_t>(static_cast<uint32_t>(bonus) + op_ftrc(roll));
 }
 

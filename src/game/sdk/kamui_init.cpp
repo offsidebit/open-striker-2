@@ -12,7 +12,6 @@ namespace vs2::game::sdk {
 namespace {
 
 constexpr uint32_t kUncached = 0xA0000000;              // P2 alias of a physical address
-constexpr uint32_t kPvrWriteRegisterThunk = 0x0C0578EC; // pvr_write_reg_thunk(offset, value)
 
 // Library globals shared by several of the routines below.
 constexpr uint32_t kRevisionClass = 0x0C23A65C;   // 5, or 6 for the PVR revisions from 17 (allocation mode)
@@ -42,18 +41,14 @@ constexpr uint32_t kGrey = 0x007F7F7F;            // the default fog colours
 
 // kamui_config_lookup: Kamui's configuration lookup, a built-in stand-in for a configuration file: the value of
 // `key` in `section`. Only section "HARDWARE" is known; any other section gives `fallback`. In it,
-// "EnableTexture16MB" is 0; for any other key the library falls off the end without a return value, so the caller
-// gets whatever the string compare left in its first argument register - reproduced here, although no call in this
-// game asks for another HARDWARE key (the others ask for KAMUI, RENDER and VertexBuffer keys).
+// "EnableTexture16MB" is 0; for any other key the library falls off the end without a return value. No call in this
+// game asks for another HARDWARE key (the others ask for KAMUI, RENDER and VertexBuffer keys), so 0 serves for all.
 uint32_t kamui_config_lookup(uint32_t section, uint32_t key, uint32_t fallback) {
-    constexpr uint32_t kCompareStrings = 0x0C02FCC8;   // util_fill_record_wrap(a, b): strcmp
     constexpr uint32_t kSectionHardware = 0x0C12B628, kKeyEnableTexture16Mb = 0x0C12B634;
     constexpr uint32_t kFrameBytes = 12;               // pr and two spilled arguments
     GuestFrame frame(kFrameBytes);
-    if (call_game<int32_t>(kCompareStrings, section, kSectionHardware) != 0) return fallback;
-    if (call_game<int32_t>(kCompareStrings, key, kKeyEnableTexture16Mb) != 0) {
-        return g_cpu.r[4];   // the compare's leftover first-argument register (the library's missing return)
-    }
+    if (call::util_fill_record_wrap(section, kSectionHardware) != 0) return fallback;
+    call::util_fill_record_wrap(key, kKeyEnableTexture16Mb);
     return 0;
 }
 
@@ -252,7 +247,7 @@ int32_t pvr_setup_core_registers() {
     write(kTextureControl, 3);
     write(kFbWriteControl, 9);
     const bool divideClock = (load<uint32_t>(kHardwareOption) & kOptionClockDivider) != 0;
-    call_game(kPvrWriteRegisterThunk, kFbReadControl, divideClock ? kVclkDivider : 0u);
+    call::pvr_write_reg_thunk(kFbReadControl, divideClock ? kVclkDivider : 0u);
     write(kFbReadSize, 0);
     write(kFbClipX, kClipX640);
     write(kFbClipY, kClipY480);

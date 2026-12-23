@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "last_float.h"
 
 namespace vs2::game::math {
 namespace {
@@ -69,6 +70,7 @@ float tan(BinaryAngle angle) {
 }
 
 int32_t atan2(float y, float x) {
+    set_last_float(y);
     const float ay = std::fabs(y), ax = std::fabs(x);
     int32_t angle;
     if (ay > ax) {

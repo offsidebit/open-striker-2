@@ -11,8 +11,6 @@
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kPadOpDispatch = 0x0C0316F2;      // pad_op_dispatch(op) -> handler result
-
 constexpr uint32_t kOpQueryLayout = 5;               // the operation asked before reading the capabilities
 constexpr int32_t kLayoutEncoded = 1;                // op 5's answer when the word must be re-encoded
 constexpr uint32_t kDeviceAttached = 1;              // bit 0 of the device record's first word
@@ -42,7 +40,7 @@ void pad_query_controller(uint32_t status_address, uint32_t device_address) {
     }
 
     uint32_t capabilities;
-    if (call_game<int32_t>(kPadOpDispatch, kOpQueryLayout) == kLayoutEncoded) {
+    if (static_cast<int32_t>(call::pad_op_dispatch(kOpQueryLayout)) == kLayoutEncoded) {
         capabilities = call::pad_parse_status_button_bits(load<uint32_t>(infoWord));
     } else {
         capabilities = load<uint32_t>(infoWord);

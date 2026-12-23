@@ -130,7 +130,6 @@ void pvr_start_render() {
     constexpr int32_t kListsDone = 3, kRendering = 4;
     constexpr uint32_t kRenderBusy = 0x0C23A864;
     constexpr uint32_t kDummyPending = 0x0C23A81C, kDummyParityMask = 3;
-    constexpr uint32_t kBuildRegionArray = 0x0C058F60;  // ta_build_region_array(width, height, 0, 1, [parity, order])
     constexpr uint32_t kDummyArgA = 0x0C23AAB8, kDummyArgB = 0x0C23AABC, kDummyFlagSource = 0x0C23A6C4;
     constexpr uint32_t kResetFlags = 0x0C23A660, kResetCore = 0x10, kSoftResetCore = 2;
     constexpr uint32_t kBackgroundDepthShadow = kBackgroundTag - 4, kDepthMask = 0xFFFFFFF0;
@@ -152,7 +151,7 @@ void pvr_start_render() {
                 GuestFrame arguments(8);
                 store<uint32_t>(arguments[0], parity);
                 store<uint32_t>(arguments[4], ~load<uint32_t>(kDummyFlagSource) & 1);
-                call_game(kBuildRegionArray, load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0, 1);
+                call::ta_build_region_array(load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0);
             }
             const uint32_t done = ~load<uint32_t>(frame[0]);
             store<uint32_t>(kDummyPending, done & load<uint32_t>(kDummyPending) & kDummyParityMask);

@@ -10,7 +10,6 @@
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kAllocBlock = 0x0C055DF2;   // (0, bytes, address out, 8192) -> 0 on success
 constexpr int32_t kAlignment = 32;
 constexpr int32_t kAllocFlags = 8192;
 constexpr uint32_t kSecondBank = 4;              // the second bank's half starts one word in
@@ -25,7 +24,7 @@ int32_t tex_alloc_bank_pair(int32_t size, uint32_t first, uint32_t second) {
     const int32_t remainder = size % kAlignment;  // negative for a negative size, as in the original
     uint32_t rounded = static_cast<uint32_t>(size);
     if (remainder != 0) rounded += static_cast<uint32_t>(kAlignment - remainder);
-    const int32_t status = call_game<int32_t>(kAllocBlock, 0, rounded << 1, first, kAllocFlags);
+    const int32_t status = call::tex_bank_alloc_kind_block(0, rounded << 1, first, kAllocFlags);
     if (status == 0) {
         const uint32_t block = load<uint32_t>(first);
         store<uint32_t>(first, call::tex_encode_addr(block));

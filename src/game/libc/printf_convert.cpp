@@ -23,7 +23,6 @@
 namespace vs2::game::libc {
 namespace {
 
-constexpr uint32_t kFormatDecimal = 0x0C0443EC;   // math_format_decimal_core(digits, packed, &exponent, &sign) on dr4
 constexpr uint32_t kZeroDouble = 0x0C043D28;      // literal word 0, loaded into both halves of dr2
 
 constexpr uint32_t kSignificantDigits = 17;
@@ -125,8 +124,8 @@ void printf_convert_float(uint32_t argumentPointer, uint32_t out, int32_t conver
         store<uint8_t>(digits + 1, 0);
     } else {
         set_single_precision();
-        const int32_t special = call_game<int32_t>(kFormatDecimal, kSignificantDigits, frame[kPacked],
-                                                   frame[kExponent], frame[kSignByte]);
+        const int32_t special = call::math_format_decimal_core(kSignificantDigits, frame[kPacked], frame[kExponent],
+                                                                   frame[kSignByte], g_cpu.fr.f[4], g_cpu.fr.f[5]);
         if (special != 0) {
             store<uint8_t>(cursor, 0);
             if (field(spec, kPrecision) > field(spec, kWidth))

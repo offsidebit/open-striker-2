@@ -57,7 +57,6 @@ int32_t kmi_fb_alloc(int32_t size, uint32_t surface) {
     constexpr uint32_t kPairSize = 0x0C18AE4C, kPairBlock = 0x0C18AE48;
     constexpr uint32_t kOtherHalf = 4;
     constexpr uint32_t kBankSizeWord = 16;           // in each bank's list record
-    constexpr uint32_t kAllocKindBlock = 0x0C055DF2;   // tex_bank_alloc_kind_block(bank, bytes, surface, kind)
     constexpr uint32_t kFrameBufferKind = 8;
     constexpr uint32_t kFrameBytes = 24;               // r10-r14 and pr
     GuestFrame frame(kFrameBytes);
@@ -81,7 +80,7 @@ int32_t kmi_fb_alloc(int32_t size, uint32_t surface) {
         const uint32_t second = load<uint32_t>(kBankLists + kBankListsBytes + kBankSizeWord);
         bank = first >= second ? 0 : 1;
     }
-    const int32_t status = call_game<int32_t>(kAllocKindBlock, bank, rounded << 1, surface, kFrameBufferKind);
+    const int32_t status = call::tex_bank_alloc_kind_block(bank, rounded << 1, surface, kFrameBufferKind);
     if (status != 0) return status;
     store<uint32_t>(kPairSize, rounded);
     store<uint32_t>(kPairBlock, target.video_address());

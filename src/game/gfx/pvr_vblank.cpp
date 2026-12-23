@@ -67,8 +67,6 @@ public:
     }
 };
 
-constexpr uint32_t kBuildRegionArray = 0x0C058F60;   // ta_build_region_array(width, height, 0, 1, [parity, order])
-
 uint32_t slot_state(uint32_t slot) { return kSlotStates + 4 * slot; }
 
 void reset_pipeline(uint32_t bits) {
@@ -128,9 +126,9 @@ void watch_render(const Watchdog& watchdog, uint32_t slot) {
         {
             // The first parity's words stay pushed during the second call, as in the original.
             PushedWords evenParity{~load<uint32_t>(kDummyFlagSource) & 1, 0};
-            call_game(kBuildRegionArray, load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0, 1);
+            call::ta_build_region_array(load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0);
             PushedWords oddParity{~load<uint32_t>(kDummyFlagSource) & 1, 1};
-            call_game(kBuildRegionArray, load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0, 1);
+            call::ta_build_region_array(load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0);
         }
         store<int32_t>(slot_state(slot), kRendered);
         store<uint32_t>(kRenderBusy, 0);

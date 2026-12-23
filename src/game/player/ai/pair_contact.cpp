@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "last_float.h"
 #include "match/functions.h"
 #include "math/functions.h"
 #include "player/ai/functions.h"
@@ -17,8 +18,6 @@
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kEntryTypeEligible = 0x0C06899A;   // ai_entry_type_eligible(player, object) -> 1 when eligible
 
 constexpr uint32_t kPairTolerance = 0x0C192958;       // float per pair number
 constexpr uint32_t kFixedReachTolerance = 0x0C192960;  // float: tolerance of objects with a fixed reach point
@@ -57,8 +56,6 @@ constexpr float kWindow = 0x1.333332p-2f;             // 0.29999998 (0x3E999999)
 constexpr float kWideWindow = 0x1.333332p-1f;         // 0.59999996 (0x3F199999)
 constexpr float kNarrowWindow = 0x1.333332p-3f;       // 0.14999999 (0x3E199999)
 
-constexpr uint32_t kPlaceAtTurnedAnchor = 0x0C068CB8; // (player, objectIndex, flags, heading, dx, dz; useAnchorA)
-
 constexpr uint32_t kPairNumberMap = 0x0C192AF0;       // word per pair number: the pair number of mapped options
 constexpr uint32_t kContextObjects = 56;              // word: table of object records per object index
 constexpr uint32_t kContextPlaced = 296;              // word: the placed record (a point at +1136..+1144)
@@ -91,8 +88,6 @@ constexpr uint32_t kPlanFrom = 0, kPlanTo = 4;        // words: point addresses
 constexpr uint32_t kPlanSteps = 8;                    // word
 constexpr uint32_t kPlanOwnShare = 0x14;              // float
 constexpr uint32_t kPlanOptionShare = 0x24;           // float
-
-constexpr uint32_t kMessageInRange = 0x0C067B0E;  // ai_message_in_range(stateRecord, player, point, option) -> 1/0
 
 constexpr uint32_t kContextState = 8;  // word: match state record
 constexpr uint32_t kContextTeams = 76;  // team record per team slot
@@ -212,7 +207,7 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
                     load<int8_t>(load<uint32_t>(savedAi) + kAiExclusive) == 1;
     if (!excluded) {
         excluded = call::ai_side_relation_check(stateRecord, player) == 1 &&
-                   call_game<int32_t>(kMessageInRange, stateRecord, player, track, option) == 1;
+                   call::ai_message_in_range(stateRecord, player, track, option) == 1;
     }
     if (excluded) {
         store<uint8_t>(candidate + kCandidateUsable, 0);
@@ -417,7 +412,7 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
         const uint32_t useAnchorA = load<uint8_t>(optionObject + kObjectMode) == kObjectModeFixed ? 0 : 1;
         {
             PushedWords pushed{useAnchorA};
-            call_game<void>(kPlaceAtTurnedAnchor, player, optionIndex, load<uint32_t>(frame[kLocalFlags]), heading,
+            call::ai_place_at_turned_anchor(player, optionIndex, load<uint32_t>(frame[kLocalFlags]), heading,
                             load<float>(placed + kPlacedX), load<float>(placed + kPlacedZ));
         }
         store<float>(frame[kLocalPoint], load<float>(placed + kPlacedX));
@@ -479,6 +474,7 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
 // else the pair's, doubled twice for ids 401..412 or against a side that does not own the ball.
 int32_t ai_contact_height_ok(uint32_t player, uint32_t object, uint32_t other, uint32_t pair, float height,
                              ContextPointer context) {
+    set_last_float(height);
     const uint32_t candidate = stack_argument<uint32_t>(0);
     // Three saved registers, a saved float, the return address and the pair number kept at +0.
     GuestFrame frame(24);
@@ -491,7 +487,7 @@ int32_t ai_contact_height_ok(uint32_t player, uint32_t object, uint32_t other, u
         return height > kLowKindHeight ? 0 : 1;
     }
 
-    if (call_game<int32_t>(kEntryTypeEligible, player, object) == 1) {
+    if (call::ai_entry_type_eligible(player, object) == 1) {
         const uint32_t reachIndex = static_cast<uint32_t>(load<int8_t>(player + kPlayerReachIndex));
         float offset = height - reach_height(object, reachIndex);
         const uint8_t kind = load<uint8_t>(object + kObjectKind);

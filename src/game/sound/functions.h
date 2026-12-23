@@ -65,12 +65,12 @@ int global_command(uint32_t channel, uint32_t code, uint32_t value);
 void delayed_effect_tick();
 uint32_t object_update(uint32_t object, uint32_t second);
 void voice_cue_tick();
-uint32_t cue_command_8();
-uint32_t cue_reset_7();
-uint32_t cue_command_12(uint32_t argument);
-uint32_t cue_reset_main();
-uint32_t play_effect_a(uint32_t bank);
-uint32_t play_effect_b(uint32_t bank);
+void cue_command_8();
+void cue_reset_7();
+void cue_command_12(uint32_t argument);
+void cue_reset_main();
+void play_effect_a(uint32_t bank);
+void play_effect_b(uint32_t bank);
 }  // namespace vs2::game::sound
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C02E956, game::sound::voice_command> snd_voice_command{};
@@ -89,7 +89,7 @@ inline constexpr GameFunction<0x0C116052, game::sound::play_effect_b> snd_play_s
 
 // driver_init.cpp
 namespace vs2::game::sound {
-uint32_t sound_system_init(uint32_t parameter_c, uint32_t parameter_a, uint32_t parameter_b, uint32_t load_argument);
+void sound_system_init(uint32_t parameter_c, uint32_t parameter_a, uint32_t parameter_b, uint32_t load_argument);
 }  // namespace vs2::game::sound
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C1242D8, game::sound::sound_system_init> sound_system_init{};
@@ -115,11 +115,13 @@ inline constexpr GameFunction<0x0C115CA8, game::sound::release_side_records> snd
 namespace vs2::game::sound {
 void register_record_slots(uint32_t first, uint32_t second, uint32_t selector, uint32_t mode);
 void release_record_slots(uint32_t first, uint32_t second, uint32_t selector, uint32_t mode);
+void send_stop_all_command();
 uint32_t send_voice_set_command(uint32_t selector);
 }  // namespace vs2::game::sound
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C115D8A, game::sound::register_record_slots> snd_slots_register{};
 inline constexpr GameFunction<0x0C115E44, game::sound::release_record_slots> snd_slots_release{};
+inline constexpr GameFunction<0x0C115F5A, game::sound::send_stop_all_command> snd_send_stop_all{};
 inline constexpr GameFunction<0x0C12436C, game::sound::send_voice_set_command> snd_send_voice_set{};
 }  // namespace vs2::game::call
 
@@ -153,6 +155,14 @@ inline constexpr GameFunction<0x0C02E060, game::sound::aica_range_command> snd_a
 inline constexpr GameFunction<0x0C02E320, game::sound::driver_boot> snd_driver_boot{};
 inline constexpr GameFunction<0x0C02E4B0, game::sound::slot_upload> snd_slot_upload{};
 inline constexpr GameFunction<0x0C02E82C, game::sound::slot_unload> snd_slot_unload{};
+}  // namespace vs2::game::call
+
+// team_voice_records.cpp
+namespace vs2::game::sound {
+void reload_team_voice_records(ContextPointer context);
+}  // namespace vs2::game::sound
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C115908, game::sound::reload_team_voice_records> match_release_snd_slots{};
 }  // namespace vs2::game::call
 
 // time_cues.cpp

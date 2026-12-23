@@ -24,10 +24,6 @@ namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kDrawTimerDigits = 0x0C11D226;  // save_draw_timer_digits(mode)
-constexpr uint32_t kSlotResponds = 0x0C022A12;  // vmu_slot_responds_thunk(slot) -> non-zero when it answers
-constexpr uint32_t kFileSystemCall = 0x0C1222BC;  // engine_gd_sys_call_thunk_22eb2(slot, name) -> non-zero: failed
-constexpr uint32_t kFileIsOpen = 0x0C1222A4;  // file_is_open(slot)
 // vmu_build_file_header(slot, file, 1, bytes, [stack] status, pad, clock, grade) -> non-zero: failed
 
 // State of the screen.
@@ -298,10 +294,10 @@ void Screen::choose_file() {
             static_cast<int32_t>(load<int8_t>(kListBlocks + signed_index(signed_byte(kFileCursor)))));
     }
     const uint32_t room = load<uint16_t>(record + kSlotRecordFreeBlocks) + fileBlocks;
-    call_game(kDrawTimerDigits, 3u);
+    call::save_draw_timer_digits();
     set(kFreeBlocksShown, byte(record + kSlotRecordFreeBlocks));
     set(kEnoughRoom, room >= load<uint32_t>(kBlocksNeeded) ? 1 : 0);
-    if (call_game<uint32_t>(kSlotResponds, static_cast<uint32_t>(byte(kScanIndex))) == 0) {
+    if (call::vmu_slot_responds_thunk(static_cast<uint32_t>(byte(kScanIndex))) == 0) {
         set(kQuestion, 0);
         store<uint16_t>(kRetries, 0);
         set(kPhase, 2);
@@ -347,7 +343,7 @@ void Screen::choose_file() {
         set(kActiveSlot, byte(kScanIndex));
         copy_file_name(signed_byte(kFileCursor));
         // The original keeps the call's result as its own until the sound below, then clears it again.
-        if (call_game<uint32_t>(kFileSystemCall, static_cast<uint32_t>(byte(kScanIndex)), kFileName) != 0) {
+        if (call::engine_gd_sys_call_thunk_22eb2(static_cast<uint32_t>(byte(kScanIndex)), kFileName) != 0) {
             set(kMode, 10);
         }
         play(kSeConfirm);
@@ -367,7 +363,7 @@ void Screen::choose_file() {
 // is idle a card that stopped answering closes it with answer 2, a closed file with answer 1.
 void Screen::wait_for_delete() {
     constexpr uint32_t kMessageDeleting = 11;
-    call_game(kDrawTimerDigits, 3u);
+    call::save_draw_timer_digits();
     const int32_t answer = draw_panel(kMessageDeleting, slot_argument(kScanIndex));
     if (answer == 1) {
         const uint32_t record = call::vmu_get_slot_record(static_cast<uint32_t>(byte(kScanIndex)));
@@ -386,12 +382,12 @@ void Screen::wait_for_delete() {
         return;
     }
     if (answer != 0) return;
-    if (call_game<uint32_t>(kSlotResponds, static_cast<uint32_t>(byte(kScanIndex))) == 0) {
+    if (call::vmu_slot_responds_thunk(static_cast<uint32_t>(byte(kScanIndex))) == 0) {
         set(kPanelAnswer, 2);
         set(kPanelTimer, kPanelClosing);
         return;
     }
-    if (call_game<uint32_t>(kFileIsOpen, static_cast<uint32_t>(byte(kScanIndex))) == 0) return;
+    if (call::file_is_open(static_cast<uint32_t>(byte(kScanIndex))) == 0) return;
     set(kPanelAnswer, 1);
     set(kPanelTimer, kPanelClosing);
 }
@@ -400,7 +396,7 @@ void Screen::wait_for_delete() {
 void Screen::deleted_short_of_room() {
     constexpr uint32_t kMessageShort = 8;
     draw_panel(kMessageShort, slot_argument(kScanIndex));
-    call_game(kDrawTimerDigits, 3u);
+    call::save_draw_timer_digits();
     if (!confirm() && !cancel()) return;
     set(kPhase, 3);
     set(kMode, 6);
@@ -469,12 +465,12 @@ void Screen::wait_for_write() {
     const uint32_t record = call::vmu_get_slot_record(static_cast<uint32_t>(byte(kScanIndex)));
     store<int8_t>(kSlotFreeBlocks + byte(kScanIndex), load<int8_t>(record + kSlotRecordFreeBlocks));
     store<uint16_t>(kRetries, static_cast<uint16_t>(load<uint16_t>(kRetries) + 1));
-    if (call_game<uint32_t>(kSlotResponds, static_cast<uint32_t>(byte(kScanIndex))) == 0) {
+    if (call::vmu_slot_responds_thunk(static_cast<uint32_t>(byte(kScanIndex))) == 0) {
         set(kPanelAnswer, 2);
         set(kPanelTimer, kPanelClosing);
         return;
     }
-    if (call_game<uint32_t>(kFileIsOpen, static_cast<uint32_t>(byte(kScanIndex))) == 0) return;
+    if (call::file_is_open(static_cast<uint32_t>(byte(kScanIndex))) == 0) return;
     set(kPanelAnswer, 1);
     set(kPanelTimer, kPanelClosing);
 }
@@ -496,7 +492,7 @@ void Screen::written() {
     constexpr uint32_t kMessageSaved = 7;
     store<uint16_t>(kRetries, 0);
     draw_panel(kMessageSaved, slot_argument(kScanIndex));
-    call_game(kDrawTimerDigits, 3u);
+    call::save_draw_timer_digits();
     set(kMode, 12);
     if (!confirm() && !cancel()) return;
     play_answer();
@@ -547,7 +543,7 @@ int32_t save_goal_replay_step(ContextPointer context) {
             }
             break;
         case 1:
-            call_game(kDrawTimerDigits, 3u);
+            call::save_draw_timer_digits();
             switch (byte(kMode)) {
                 case 0:
                 case 1:

@@ -4,17 +4,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/functions.h"
 #include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kAnimStep = 0x0C0CA338;       // player_anim_step_helper(ai, out x, out z)
-constexpr uint32_t kMarkDefault = 0x0C0E3894;    // player_ai_mark_default_on_cycle(player, period, phase)
-constexpr uint32_t kTurnHeading = 0x0C0E3622;    // ai_turn_heading(player, mode) -> heading
-constexpr uint32_t kMoveTo = 0x0C0C86E4;         // player_move_to(ai, kind, heading, flag, x, z)
 
 constexpr uint32_t kDefaultPoints = 0x0C2C0350;  // 20-byte entries: x +12, z +16
 constexpr uint32_t kPlayerTeam = 14;             // s8
@@ -32,15 +29,15 @@ constexpr int32_t kSubmitted = 7;
 
 // player_move_to_default_cycle @0C0DF09E: marks the default cycle (90, 30), turns the heading and moves the AI to the
 // default point of slot `slot` (table 0C2C0350).
-int32_t move_to_default_cycle(uint32_t player, uint32_t slot, ContextPointer context) {
+int32_t move_to_default_cycle(uint32_t player, uint32_t slot) {
     // r13, fr14, fr15, pr and one local (the AI record).
     const GuestFrame frame(20);
     store<uint32_t>(frame[0], load<uint32_t>(player + Player::kTeamPointer));
     const uint32_t point = kDefaultPoints + 20 * (slot & 0xFF);
     const float x = load<float>(point + 12), z = load<float>(point + 16);
-    call_game(kMarkDefault, player, 90, 30, context);
-    const uint32_t heading = call_game<uint32_t>(kTurnHeading, player, 0, context);
-    call_game(kMoveTo, load<uint32_t>(frame[0]), 4, heading, 1, x, z, context);
+    call::player_ai_mark_default_on_cycle(player, 90, 30);
+    const uint32_t heading = call::ai_turn_heading(player, 0);
+    call::player_move_to(load<uint32_t>(frame[0]), 4, heading, 1, x, z);
     return kSubmitted;
 }
 
@@ -72,7 +69,7 @@ int32_t set_target_from_anim_step(uint32_t player, ContextPointer context) {
     const MatchContext ctx(context);
     store<uint32_t>(frame[8], ctx.team(load<int8_t>(player + kPlayerTeam)));
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
-    call_game(kAnimStep, ai, frame[0], frame[4], context);
+    call::player_anim_step_helper(ai, frame[0], frame[4]);
     const uint32_t word = load<uint32_t>(load<uint32_t>(frame[8]) + kTeamWord92);
     call::player_set_target_pos(ai, 1, word, load<float>(frame[0]), load<float>(frame[4]));
     return kSubmitted;

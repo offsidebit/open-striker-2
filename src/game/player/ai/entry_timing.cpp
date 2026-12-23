@@ -5,13 +5,9 @@
 #include "player/ai/entry_refs.h"
 #include "player/motion/functions.h"
 #include "player/player.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kEntryLookupFunction = refs::kEntryLookup;
-
-}  // namespace
 
 // Time left (in the entry's u16 time units, as float) of the entry the lookup finds for the two arguments, relative to
 // `now`; 1.0 if the range check of the first argument passes, 0.0 if the entry is not in the future.
@@ -28,7 +24,7 @@ float time_left(uint32_t object, uint32_t key, float now) {
 int32_t steps_until_entry(uint32_t object, uint32_t key) {
     GuestFrame frame(12);  // saved r13 and pr, one local
     if (call_game<int32_t>(kRangeFlagFunction, key, key) == 1) return 1;
-    const uint32_t entry = call_game<uint32_t>(kEntryLookupFunction, object, key);
+    const uint32_t entry = call::snd_object_update(object, key);
     const float time = static_cast<float>(load<uint16_t>(entry + 4));
     const float ratio = (time - load<float>(key + 1184)) / load<float>(key + 1192);
     return static_cast<int32_t>(op_ftrc(ratio));
@@ -38,7 +34,7 @@ int32_t steps_until_entry(uint32_t object, uint32_t key) {
 // results are not used (the second is made with the entry's u16 time and may have side effects).
 void store_context_pair(uint32_t out, uint32_t a, uint32_t b, ContextPointer context) {
     GuestFrame frame(20);  // saved r13 and pr, three locals
-    const uint32_t entry = call_game<uint32_t>(kEntryLookupFunction, a, b);
+    const uint32_t entry = call::snd_object_update(a, b);
     const uint32_t record = load<uint32_t>(context.address + 296);  // read between the two calls, as the original
     call::player_probe_advance(b, static_cast<float>(load<uint16_t>(entry + 4)));
     const float second = load<float>(record + 1144);

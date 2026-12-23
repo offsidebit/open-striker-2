@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
@@ -56,7 +57,6 @@ uint32_t advance_step(ContextPointer context) {
 // +10 (stored at 0C2DCEB8, looked up in 0C165254) is loaded; at 13 the scaled panels are placed. When the timer had
 // run out the step ends with a fade of kind 3 over 20 frames (a tail call).
 void shootout_intro_step(ContextPointer context) {
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;  // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kGroupIndex = 0x0C2DCEB8;  // u32
     constexpr uint32_t kGroupTable = 0x0C165254;  // u32 asset group per index
     constexpr uint32_t kRecordByte9 = 9, kAssetGroupByte = 10;
@@ -73,7 +73,7 @@ void shootout_intro_step(ContextPointer context) {
                 call::screen_fade_start(kFadeIn, kFadeInFrames);
                 break;
             case kModeFrame: {
-                call_game(kClearSpriteFlags);
+                call::sprite_layer_clear_flags_all_thunk();
                 const uint32_t record = load<uint32_t>(context.address + kContextSoundRecord);
                 call::player_set_mode_from_code(record, static_cast<int32_t>(load<int8_t>(record)));
                 const uint32_t groupRecord = load<uint32_t>(context.address + kContextSoundRecord);
@@ -378,7 +378,6 @@ void shootout_after_kick_step(ContextPointer context) {
 // competition_read_slot_pairs, for a round byte outside 0..4), which the original passes on unchanged from its caller; it is left
 // untouched here too.
 void report_shootout_result(ContextPointer context) {
-    constexpr uint32_t kKnockoutResult = 0x0C087FA0;  // 0C087FA0(record, result)
     constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
     constexpr uint32_t kKnockoutRecordPointer = 0x0C2DB094;
     constexpr uint32_t kResultNote = 0x0C25B785;  // u8
@@ -397,7 +396,7 @@ void report_shootout_result(ContextPointer context) {
     if (mode == kSessionMode) {
         call::hud_copy_record_halfwords_pair(load<uint32_t>(kSessionRecordPointer), result);
     } else if (mode == kKnockoutMode || mode == kKnockoutMode12) {
-        call_game(kKnockoutResult, load<uint32_t>(kKnockoutRecordPointer), result);
+        call::competition_slot_pair_step_flag5_arg(load<uint32_t>(kKnockoutRecordPointer), result);
     }
     if (static_cast<uint8_t>(result) == 1) store<uint8_t>(kResultNote, 0);
     if (static_cast<uint8_t>(result) == 2) store<uint8_t>(kResultNote, 1);

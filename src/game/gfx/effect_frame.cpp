@@ -39,7 +39,6 @@ constexpr float kMinDirectionSquared = 0x1.47ae14p-7f;  // game value 0.00999999
 constexpr float kMinSquaredLength = 0x1.ad7f28p-24f;    // game value 9.99999941e-08 (0x33D6BF94)
 
 // Draw.
-constexpr uint32_t kDrawAnimatedSlot = 0x0C092E9C;  // effect_slot_draw_animated(slot, index)
 constexpr uint32_t kFrameStep = 0x0C29E120;      // s32: frame step in 1/256 frames
 constexpr uint32_t kFrameRemainder = 0x0C29E12C; // s32
 constexpr uint32_t kSlowFrame = 0x0C2E45E2;      // u8: 1 when this frame completes a whole frame
@@ -131,7 +130,7 @@ void effect_frame_draw_all(ContextPointer context) {
         const uint32_t record = load<uint32_t>(kSlotRecords) + kRecordSize * slot;
         const uint32_t section = load<uint8_t>(record + kSlotSection);
         if (load<int32_t>(kSectionInView + 4 * section) == 1) {
-            call_game(kDrawAnimatedSlot, load<uint32_t>(kSlotPointers + 4 * slot), slot);
+            call::effect_slot_draw_animated(load<uint32_t>(kSlotPointers + 4 * slot));
         }
     }
 

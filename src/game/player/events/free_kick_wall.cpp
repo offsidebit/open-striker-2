@@ -12,11 +12,10 @@
 #include "math/functions.h"
 #include "player/functions.h"
 #include "player/motion/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kReassignBlocked = 0x0C0F54A6;  // team_reassign_blocked_slots(scan, team, count, players*)
 
 // The formation tables of the wall: 13 rows of 9 role bytes each, one table per side flag of the team (see
 // kTeamSideFlag). Bytes 0 and 1 are the roles of a two-player wall, bytes 3, 2, 4, 5 and 6 those of the five spots
@@ -212,7 +211,7 @@ uint32_t move_role_to_point(const Wall& wall, int32_t point, uint32_t row, uint3
 }
 
 void reassign_blocked(const Wall& wall, int32_t count) {
-    call_game<void>(kReassignBlocked, wall.scan, static_cast<int32_t>(load<int8_t>(wall.team + kTeamIndex)), count,
+    call::team_reassign_blocked_slots(wall.scan, static_cast<int32_t>(load<int8_t>(wall.team + kTeamIndex)), count,
                     wall.local(kLocalWallPlayers));
 }
 

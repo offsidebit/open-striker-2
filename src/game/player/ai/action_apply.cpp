@@ -11,23 +11,23 @@
 //
 // Returns the state byte +117 (sign-extended); callers compare it with 1 ("applied").
 //
-// The weight of objects that are not of kind 20 comes from ai_action_weight, which on some paths reads the float
-// argument register this stage was entered with: the stage never writes it before that call, and later writes are
-// mirrored where the original makes them.
+// The weight of objects that are not of kind 20 comes from ai_action_weight, which for actions of kind 24
+// gives the last float worked with before this stage (last_float.h).
 #include <cstdint>
 
 #include "abi.h"
 #include "guest.h"
+#include "last_float.h"
 #include "libc/runtime.h"
 #include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
+#include "player/motion/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kActionWeight = 0x0C0E25F4;     // ai_action_weight(ai, object) -> float
 constexpr uint32_t kTestContact = 0x0C065E8C;      // ai_test_option_contact(player, record, s0, offset) + 2 words
 constexpr uint32_t kTargetMove = 0x0C0661C8;       // ai_evaluate_target_move(player, record, s0, offset) + 2 words
 
@@ -160,7 +160,7 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
                      ? load<float>(object + kObjectWeight) * load<float>(controller + kControllerScale)
                      : load<float>(object + kObjectWeight);
     } else {
-        weight = call_game<float>(kActionWeight, ai, object);
+        weight = call::ai_action_weight(ai, object, last_float());
     }
     store<float>(candidate + Candidate::kWeight, weight);
 
@@ -260,7 +260,7 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
                                     ? load<float>(load<uint32_t>(slot + kSlotEntry) + kEntryReach)
                                     : static_cast<float>(static_cast<int32_t>(load<uint16_t>(record + kRecordReach)));
             call::player_set_value_4a4_clear_flag_100(player, reach);
-            const float entryWeight = call_game<float>(kActionWeight, ai, load<uint32_t>(slot + kSlotEntry));
+            const float entryWeight = call::ai_action_weight(ai, load<uint32_t>(slot + kSlotEntry), reach);
             const float end = load<float>(player + kPlayerDistance) + entryWeight;
             if (!(load<float>(player + kPlayerLength) > end)) store<uint8_t>(slot + kSlotReachSet, 1);
         }
@@ -287,9 +287,8 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
             if (turn) {
                 const float pointB = load<float>(slot + kSlotPointB);
                 const float pointA = load<float>(slot + kSlotPointA);
-                // The original leaves both points in the first float argument registers.
-                g_cpu.fr.f[4] = pointB;
-                g_cpu.fr.f[5] = pointA;
+                // This is the last float the state step below may weigh its action by.
+                set_last_float(pointB);
                 store<float>(slot + kSlotDirection, pointA);
                 store<float>(slot + kSlotDirection + 4, pointB);
                 store<float>(slot + kSlotDirection + 8, kDirectionDown);

@@ -23,8 +23,6 @@
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kResetPlayer = 0x0C0E537E;           // player_reset_full(ai, slot)
-
 // Controller records.
 constexpr uint32_t kContextWorld = 0x04, kContextRecord8 = 0x08, kContextRecord10 = 0x10;
 constexpr uint32_t kContextRecord14 = 0x14, kContextSides = 0x18, kContextRecord1C = 0x1C;
@@ -35,7 +33,6 @@ constexpr uint32_t kSidesFirst = 8, kSidesSecond = 9;   // u8 team indices of th
 constexpr uint32_t kSidesFocusPlayer = 796;             // word of the sides record's first record
 constexpr uint32_t kTeamPlayers = 4, kTeamPlayersEnd = 48;   // eleven player numbers
 constexpr uint32_t kTeamWord120 = 120;
-constexpr uint32_t kPlayerSlot = 12;                    // s8
 constexpr uint32_t kStateMode = 0x04, kStateSubstate = 0x10, kStateWord12 = 0x12;
 
 constexpr int16_t kModeReacting = 3;
@@ -76,8 +73,7 @@ void setup_restart(ContextPointer context) {
                 for (uint32_t entry = teamRecord + kTeamPlayers; entry < teamRecord + kTeamPlayersEnd; entry += 4) {
                     const uint32_t player = match.player(load<uint32_t>(entry));
                     call::player_pose_record_init(player);
-                    call_game(kResetPlayer, load<uint32_t>(player + 0xD00),
-                              static_cast<int32_t>(load<int8_t>(player + kPlayerSlot)));
+                    call::player_reset_full(load<uint32_t>(player + 0xD00));
                 }
             }
         }

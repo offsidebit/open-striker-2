@@ -11,17 +11,18 @@ namespace {
 
 constexpr uint32_t kUnitRecords = 0x0C1BAC78;     // 28-byte records per port
 constexpr uint32_t kRecordBytes = 28;
-constexpr uint32_t kParseReply = 0x0C03712C;      // engine_scale_clamp_byte
 constexpr uint32_t kCallback = 0x0C037238;
 constexpr uint32_t kVibrationFunction = 0x100;
 constexpr uint32_t kReplyLengthWords = 8;
+
+}  // namespace
 
 // engine_scale_clamp_byte(_, _, reply, status; stack: out, nibble): decodes a vibration reply. `status` points at the
 // reply's function word (bit 0x100 must be set) and byte +4 of `reply` holds the length (8); the payload is the
 // block at reply+8 (+8 bytes). Writes the payload's high nibble through the sixth argument when it is not 0 and 8
 // bytes to the fifth: two 2-bit fields, four flag bytes and the two final bytes by the mode in the low nibble.
 // Returns 0, or -2 when the reply is not a vibration reply.
-int32_t parse_vibration_reply(uint32_t, uint32_t, uint32_t reply, uint32_t status) {
+int32_t parse_vibration_reply(uint32_t reply, uint32_t status) {
     const uint32_t out = stack_argument(0), nibble = stack_argument(1);
     if ((load<uint32_t>(status) & kVibrationFunction) == 0 || load<uint8_t>(reply + 4) != kReplyLengthWords) return -2;
     const uint32_t data = load<uint32_t>(reply + 8) + 8;
@@ -61,7 +62,7 @@ void vibration_reply_complete(uint32_t port, uint32_t, uint32_t reply, uint32_t 
     if (callback != 0) {
         {
             PushedWords pushed{frame[0], frame[4]};
-            parsed = call_game<uint32_t>(kParseReply, port, 0u, reply, status);
+            parsed = static_cast<uint32_t>(call::vibration_parse_reply(reply, status));
         }
         call_game<uint32_t>(callback, load<uint32_t>(frame[0]), parsed, frame[4], load<uint32_t>(record + 8));
     }
@@ -73,7 +74,6 @@ void vibration_reply_complete(uint32_t port, uint32_t, uint32_t reply, uint32_t 
     }
 }
 
-}  // namespace
 }  // namespace vs2::game::input
 
 VS2_GAME_FUNCTION(0x0C03712C, vibration_parse_reply, game::input::parse_vibration_reply)

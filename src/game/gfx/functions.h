@@ -50,9 +50,11 @@ inline constexpr GameFunction<0x0C0ED414, game::gfx::draw_asset_clipped> gfx_dra
 // background_plane.cpp
 namespace vs2::game::gfx {
 void gfx_set_two_bit_mode_word_1_maps_to_0(uint32_t mode);
+void gfx_set_background_plane_with_corner_colours(uint32_t topLeft, uint32_t topRight, uint32_t bottomLeft, float w);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C026130, game::gfx::gfx_set_two_bit_mode_word_1_maps_to_0> gfx_set_two_bit_mode_word_1_maps_to_0{};
+inline constexpr GameFunction<0x0C026C10, game::gfx::gfx_set_background_plane_with_corner_colours> gfx_set_background_plane_with_corner_colours{};
 }  // namespace vs2::game::call
 
 // bitmap_blit.cpp
@@ -130,6 +132,14 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C025F80, game::gfx::init_display_mode> gfx_init_mode{};
 }  // namespace vs2::game::call
 
+// display_output_flags.cpp
+namespace vs2::game::gfx {
+int32_t set_display_output(uint32_t first, uint32_t second);
+}  // namespace vs2::game::gfx
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C04B5C8, game::gfx::set_display_output> gfx_store_pair_or_global{};
+}  // namespace vs2::game::call
+
 // display_setup.cpp
 namespace vs2::game::gfx {
 void gfx_set_clear_color(uint32_t rgb);
@@ -182,7 +192,7 @@ inline constexpr GameFunction<0x0C059980, game::gfx::display_params_to_shadows> 
 
 // draw_misc.cpp
 namespace vs2::game::gfx {
-int32_t ta_check_idle();
+int32_t ta_check_idle(uint32_t slot);
 void pal_flush();
 void gfx_flush_frame();
 void gfx_store_entry(uint32_t index, float first, float second, float third);
@@ -191,6 +201,7 @@ void gfx_draw_lines_default();
 void gfx_mtx_translate_neg(uint32_t vector);
 void gfx_compose_view_matrices();
 int32_t gfx_clip_line_near(uint32_t a, uint32_t b);
+void ta_write_strip_vertex(uint32_t destination, uint32_t source, uint32_t valueAddress);
 void ta_emit_line_seg_whole(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b);
 void ta_emit_line_seg_last_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b);
 void ta_emit_line_seg_middle_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a,
@@ -225,6 +236,7 @@ inline constexpr GameFunction<0x0C0294E0, game::gfx::gfx_draw_lines_default> gfx
 inline constexpr GameFunction<0x0C029F40, game::gfx::gfx_mtx_translate_neg> gfx_mtx_translate_neg{};
 inline constexpr GameFunction<0x0C02B490, game::gfx::gfx_compose_view_matrices> gfx_compose_view_matrices{};
 inline constexpr GameFunction<0x0C02DA80, game::gfx::gfx_clip_line_near> gfx_clip_line_near{};
+inline constexpr GameFunction<0x0C02DAF0, game::gfx::ta_write_strip_vertex> ta_write_strip_vertex{};
 inline constexpr GameFunction<0x0C02DB70, game::gfx::ta_emit_line_seg_whole> ta_emit_line_seg_whole{};
 inline constexpr GameFunction<0x0C02DC00, game::gfx::ta_emit_line_seg_last_piece> ta_emit_line_seg_last_piece{};
 inline constexpr GameFunction<0x0C02DC80, game::gfx::ta_emit_line_seg_middle_piece> ta_emit_line_seg_middle_piece{};
@@ -277,20 +289,24 @@ inline constexpr GameFunction<0x0C090F90, game::gfx::effect_loose_piece_step> ef
 // effect_records.cpp
 namespace vs2::game::gfx {
 void effect_record_init();
+int32_t effect_record_reset(uint32_t record);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0CBE74, game::gfx::effect_record_init> effect_record_init{};
+inline constexpr GameFunction<0x0C0CBE90, game::gfx::effect_record_reset> effect_record_reset{};
 }  // namespace vs2::game::call
 
 // effect_slots.cpp
 namespace vs2::game::gfx {
 void effect_slot_init_record(uint32_t record, uint32_t index);
 void effect_setup_slot_from_table(uint32_t record, int32_t index, ContextPointer context);
+void effect_slot_draw_animated(uint32_t record);
 void effect_draw_particle_pool();
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C092AD2, game::gfx::effect_slot_init_record> effect_slot_init_record{};
 inline constexpr GameFunction<0x0C092B64, game::gfx::effect_setup_slot_from_table> effect_setup_slot_from_table{};
+inline constexpr GameFunction<0x0C092E9C, game::gfx::effect_slot_draw_animated> effect_slot_draw_animated{};
 inline constexpr GameFunction<0x0C0959C8, game::gfx::effect_draw_particle_pool> effect_draw_particle_pool{};
 }  // namespace vs2::game::call
 
@@ -329,10 +345,12 @@ inline constexpr GameFunction<0x0C04A960, game::gfx::ta_alloc_frame_buffer> ta_a
 // frame_buffer_free.cpp
 namespace vs2::game::gfx {
 uint32_t gfx_forward_global_strip_context_to_submit();
+uint32_t gfx_free_frame_buffers();
 uint32_t kmiFBfreeEx(uint32_t first, uint32_t second);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C026C00, game::gfx::gfx_forward_global_strip_context_to_submit> gfx_forward_global_strip_context_to_submit{};
+inline constexpr GameFunction<0x0C050392, game::gfx::gfx_free_frame_buffers> gfx_kmi_fb_free_if_set{};
 inline constexpr GameFunction<0x0C0553C0, game::gfx::kmiFBfreeEx> kmiFBfreeEx{};
 }  // namespace vs2::game::call
 
@@ -386,23 +404,29 @@ inline constexpr GameFunction<0x0C1142D8, game::gfx::gfx_state_init> gfx_state_i
 namespace vs2::game::gfx {
 int32_t vmu_read_card_info_unless_busy(uint32_t slot, uint32_t argument);
 int32_t vmu_find_file_unless_busy(uint32_t slot, uint32_t argument);
+void gfx_apply_default_state(uint32_t topLeft, uint32_t topRight, uint32_t bottomLeft);
 void gfx_set_reg_0xb0_packed_colour(uint32_t packed);
 void gfx_flush_ae38(uint32_t value);
 int32_t pvr_set_reg_0xb8(uint32_t value);
 void tex_flush_sort_queues();
 void tex_upload_block(uint32_t destination, uint32_t source, uint32_t sizeCode);
 uint32_t tex_flush_sort_pair();
+int32_t pvr_write_reg_thunk(uint32_t offset, uint32_t value);
+void effect_send_stub();
 void gfx_set_palette_format(uint32_t mode);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C022B7C, game::gfx::vmu_read_card_info_unless_busy> vmu_read_card_info_unless_busy{};
 inline constexpr GameFunction<0x0C022FA4, game::gfx::vmu_find_file_unless_busy> vmu_find_file_unless_busy{};
+inline constexpr GameFunction<0x0C025C90, game::gfx::gfx_apply_default_state> gfx_apply_default_state{};
 inline constexpr GameFunction<0x0C028100, game::gfx::gfx_set_reg_0xb0_packed_colour> gfx_set_reg_0xb0_packed_colour{};
 inline constexpr GameFunction<0x0C028140, game::gfx::gfx_flush_ae38> gfx_flush_ae38{};
 inline constexpr GameFunction<0x0C04AE38, game::gfx::pvr_set_reg_0xb8> pvr_set_reg_0xb8{};
 inline constexpr GameFunction<0x0C04DA94, game::gfx::tex_flush_sort_queues> tex_flush_sort_queues{};
 inline constexpr GameFunction<0x0C04E040, game::gfx::tex_upload_block> tex_upload_block{};
 inline constexpr GameFunction<0x0C0557EE, game::gfx::tex_flush_sort_pair> tex_flush_sort_pair{};
+inline constexpr GameFunction<0x0C0578EC, game::gfx::pvr_write_reg_thunk> pvr_write_reg_thunk{};
+inline constexpr GameFunction<0x0C0E056A, game::gfx::effect_send_stub> effect_send_stub{};
 inline constexpr GameFunction<0x0C114E72, game::gfx::gfx_set_palette_format> gfx_set_mode{};
 }  // namespace vs2::game::call
 
@@ -477,7 +501,7 @@ inline constexpr GameFunction<0x0C02D3A0, game::gfx::gfx_draw_line_list_default>
 // line_single_draw.cpp
 namespace vs2::game::gfx {
 uint32_t gfx_draw_line(uint32_t start, uint32_t end, uint32_t colour);
-uint32_t gfx_emit_wide_line_four_vertices(uint32_t destination, uint32_t point, uint32_t value, float half);
+void gfx_emit_wide_line_four_vertices(uint32_t destination, uint32_t point, uint32_t value, float half);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C02D360, game::gfx::gfx_draw_line> gfx_draw_line{};
@@ -541,9 +565,11 @@ inline constexpr GameFunction<0x0C1144D2, game::gfx::gfx_reset_model_matrix> gfx
 // matrix_load.cpp
 namespace vs2::game::gfx {
 void gfx_mtx_load_current(uint32_t source);
+void gfx_mtx_load_current(uint32_t source);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C029060, game::gfx::gfx_mtx_load_current> gfx_mtx_load_current{};
+inline constexpr GameFunction<0x0C0290D0, game::gfx::gfx_mtx_load_current> gfx_mtx_load_current_xd{};
 }  // namespace vs2::game::call
 
 // matrix_register_ops.cpp
@@ -587,9 +613,11 @@ inline constexpr GameFunction<0x0C08A0F6, game::gfx::hud_draw_menu_page> hud_dra
 // mode_states.cpp
 namespace vs2::game::gfx {
 void mode_after_handler_push_sound_bytes(ContextPointer context);
+uint32_t mode_set_entry_state(ContextPointer context, uint32_t entry, uint32_t state);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0767FA, game::gfx::mode_after_handler_push_sound_bytes> snd_queue_push_record_fields{};
+inline constexpr GameFunction<0x0C0E0508, game::gfx::mode_set_entry_state> mode_set_entry_state{};
 }  // namespace vs2::game::call
 
 // model_draw.cpp
@@ -652,6 +680,16 @@ inline constexpr GameFunction<0x0C0AAE9C, game::gfx::model_part_mtx_heading_pitc
 inline constexpr GameFunction<0x0C0AAFBC, game::gfx::model_part_mtx_heading> model_part_mtx_heading{};
 }  // namespace vs2::game::call
 
+// model_part_textures.cpp
+namespace vs2::game::gfx {
+uint32_t apply_part_texture_attributes(uint32_t model, uint32_t remap, uint32_t useRemap);
+uint32_t release_part_textures(uint32_t model, uint32_t remap, uint32_t useRemap);
+}  // namespace vs2::game::gfx
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C03B560, game::gfx::apply_part_texture_attributes> tex_apply_default_attr_slot{};
+inline constexpr GameFunction<0x0C03B650, game::gfx::release_part_textures> tex_free_slot_index_range{};
+}  // namespace vs2::game::call
+
 // model_tree_draw.cpp
 namespace vs2::game::gfx {
 void model_draw_index_block(uint32_t root, float fraction);
@@ -680,11 +718,13 @@ inline constexpr GameFunction<0x0C03B860, game::gfx::model_emit_modifier_volume>
 
 // object_motion.cpp
 namespace vs2::game::gfx {
+void obj_update_motion(ContextPointer context, uint32_t object_address);
 void obj_motion_limit_vertical(uint32_t object_address);
 void obj_motion_limit_side(ContextPointer context, uint32_t object_address);
 void obj_motion_limit_back(ContextPointer context, uint32_t object_address);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C07452C, game::gfx::obj_update_motion> obj_update_motion{};
 inline constexpr GameFunction<0x0C0746DA, game::gfx::obj_motion_limit_vertical> goal_net_limit_roof{};
 inline constexpr GameFunction<0x0C07481E, game::gfx::obj_motion_limit_side> goal_net_limit_side{};
 inline constexpr GameFunction<0x0C074A82, game::gfx::obj_motion_limit_back> goal_net_limit_back{};
@@ -745,12 +785,18 @@ inline constexpr GameFunction<0x0C0DD5A8, game::gfx::model_draw_players_small_lo
 
 // player_models.cpp
 namespace vs2::game::gfx {
+void model_draw_player_unit_ctx(uint32_t player, float scale);
 void model_draw_ground_shadow(uint32_t player, int32_t layer, uint32_t orientation);
+void model_draw_indexed_set6(uint32_t player, uint32_t /*unused*/, uint32_t view);
+void model_draw_indexed_set10(uint32_t player, uint32_t /*unused*/, uint32_t view);
 void model_draw_players_full_set(uint32_t player, ContextPointer context);
 void model_draw_players_deferred_refresh(uint32_t player, ContextPointer context);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0DC934, game::gfx::model_draw_player_unit_ctx> model_draw_player_unit_ctx{};
 inline constexpr GameFunction<0x0C0DCDC4, game::gfx::model_draw_ground_shadow> model_draw_ground_shadow{};
+inline constexpr GameFunction<0x0C0DCF24, game::gfx::model_draw_indexed_set6> model_draw_indexed_set6{};
+inline constexpr GameFunction<0x0C0DCFA0, game::gfx::model_draw_indexed_set10> model_draw_indexed_set10{};
 inline constexpr GameFunction<0x0C0DD6AC, game::gfx::model_draw_players_full_set> model_draw_players_full_set{};
 inline constexpr GameFunction<0x0C0DDACC, game::gfx::model_draw_players_deferred_refresh> model_draw_players_deferred_refresh{};
 }  // namespace vs2::game::call
@@ -841,6 +887,14 @@ int32_t pvr_soft_reset_ta_core();
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C057160, game::gfx::pvr_soft_reset_ta_core> pvr_soft_reset_ta_core{};
+}  // namespace vs2::game::call
+
+// region_array.cpp
+namespace vs2::game::gfx {
+void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex);
+}  // namespace vs2::game::gfx
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C058F60, game::gfx::ta_build_region_array> ta_build_region_array{};
 }  // namespace vs2::game::call
 
 // render_colour.cpp
@@ -972,7 +1026,7 @@ uint32_t sprite_layer_find_free(int32_t layer);
 uint32_t sprite_layer_alloc(int32_t layer, uint32_t x, uint32_t y, uint32_t frame);
 int32_t sprite_layer_free_at_position(int32_t layer, uint32_t x, uint32_t y, uint32_t frame);
 void sprite_layer_draw_with_offset(int32_t layer);
-int32_t sprite_layer_free_in_rect(int32_t layer, int32_t x0, int32_t y0, int32_t x1);
+void sprite_layer_free_in_rect(int32_t layer, int32_t x0, int32_t y0, int32_t x1);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C122530, game::gfx::sprite_layer_init> sprite_layer_init{};
@@ -1265,19 +1319,23 @@ namespace vs2::game::gfx {
 void tex_slot_clear(int32_t index);
 int32_t tex_banks_reset();
 int32_t tex_free_block(uint32_t address);
+int32_t tex_bank_alloc_kind_block(uint32_t bank_index, int32_t size, uint32_t owner, uint32_t kind);
 int32_t tex_bank_alloc_block(uint32_t bank_index, int32_t size, uint32_t owner);
 int32_t tex_bank_free_block(uint32_t bank_index, uint32_t block_address);
 void tex_move_through_buffer(uint32_t destination, uint32_t source, uint32_t size);
 void tex_block_list_sort(uint32_t head, uint32_t tail);
+int32_t tex_bank_compact(uint32_t free_head, uint32_t free_tail, uint32_t used_head, uint32_t /*used_tail*/);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C025500, game::gfx::tex_slot_clear> tex_slot_clear{};
 inline constexpr GameFunction<0x0C054B20, game::gfx::tex_banks_reset> tex_banks_reset{};
 inline constexpr GameFunction<0x0C0552FA, game::gfx::tex_free_block> tex_free_block{};
+inline constexpr GameFunction<0x0C055DF2, game::gfx::tex_bank_alloc_kind_block> tex_bank_alloc_kind_block{};
 inline constexpr GameFunction<0x0C055FCA, game::gfx::tex_bank_alloc_block> tex_bank_alloc_block{};
 inline constexpr GameFunction<0x0C05641C, game::gfx::tex_bank_free_block> tex_bank_free_block{};
 inline constexpr GameFunction<0x0C05664A, game::gfx::tex_move_through_buffer> tex_move_through_buffer{};
 inline constexpr GameFunction<0x0C056740, game::gfx::tex_block_list_sort> tex_block_list_sort{};
+inline constexpr GameFunction<0x0C0567EC, game::gfx::tex_bank_compact> tex_bank_compact{};
 }  // namespace vs2::game::call
 
 // texture_commands.cpp
@@ -1302,11 +1360,13 @@ inline constexpr GameFunction<0x0C0589D2, game::gfx::call_event_callback> tex_in
 
 // texture_format.cpp
 namespace vs2::game::gfx {
+int32_t tex_compute_format_descriptor(uint32_t descriptor, uint32_t width, uint32_t height, uint32_t type);
 uint32_t tex_size_twiddled(uint32_t descriptor);
 uint32_t tex_size_vq(uint32_t descriptor);
 uint32_t tex_size_palettized(uint32_t descriptor);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C04DAA8, game::gfx::tex_compute_format_descriptor> tex_compute_format_descriptor{};
 inline constexpr GameFunction<0x0C04DE80, game::gfx::tex_size_twiddled> tex_size_twiddled{};
 inline constexpr GameFunction<0x0C04DED4, game::gfx::tex_size_vq> tex_size_vq{};
 inline constexpr GameFunction<0x0C04DF32, game::gfx::tex_size_palettized> tex_size_palettized{};
@@ -1340,7 +1400,8 @@ void tex_refresh_all();
 uint32_t gfx_tex_bind_all(uint32_t table, uint32_t second);
 uint32_t gfx_tex_query_all(uint32_t table);
 uint32_t gfx_tex_release_all(uint32_t table, uint32_t second);
-void tex_free_slot(uint32_t descriptor);
+uint32_t tex_alloc_by_format(uint32_t descriptor, uint32_t width, uint32_t height, uint32_t type);
+int32_t tex_free_slot(uint32_t descriptor);
 uint32_t tex_compute_data_size(uint32_t descriptor);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
@@ -1348,6 +1409,7 @@ inline constexpr GameFunction<0x0C025320, game::gfx::tex_refresh_all> tex_refres
 inline constexpr GameFunction<0x0C02C308, game::gfx::gfx_tex_bind_all> gfx_tex_bind_all{};
 inline constexpr GameFunction<0x0C02C474, game::gfx::gfx_tex_query_all> gfx_tex_query_all{};
 inline constexpr GameFunction<0x0C02C756, game::gfx::gfx_tex_release_all> gfx_tex_release_all{};
+inline constexpr GameFunction<0x0C04D28C, game::gfx::tex_alloc_by_format> tex_alloc_by_format{};
 inline constexpr GameFunction<0x0C04D908, game::gfx::tex_free_slot> tex_free_slot{};
 inline constexpr GameFunction<0x0C04DE26, game::gfx::tex_compute_data_size> tex_compute_data_size{};
 }  // namespace vs2::game::call
@@ -1384,6 +1446,14 @@ void tex_load_builtin();
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C024FD0, game::gfx::tex_pool_init> tex_pool_init{};
 inline constexpr GameFunction<0x0C0255B0, game::gfx::tex_load_builtin> tex_load_builtin{};
+}  // namespace vs2::game::call
+
+// texture_release.cpp
+namespace vs2::game::gfx {
+int32_t gfx_tex_release_slot(uint32_t table, uint32_t /*unused*/, uint32_t index, int32_t mode);
+}  // namespace vs2::game::gfx
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C02C550, game::gfx::gfx_tex_release_slot> gfx_tex_release_slot{};
 }  // namespace vs2::game::call
 
 // texture_reload.cpp
@@ -1432,6 +1502,8 @@ inline constexpr GameFunction<0x0C04E0C0, game::gfx::gfx_tex_load_dma_copy> gfx_
 
 // tile_accelerator.cpp
 namespace vs2::game::gfx {
+void dma_reset_ch2();
+void ta_write_header_word(uint32_t /*unused*/, uint32_t param);
 int32_t sb_g2apro_set(uint32_t first, uint32_t second);
 int32_t ta_set_clip_rect(int32_t x0, int32_t y0, int32_t x1, int32_t y1);
 int32_t ta_set_tile_count_minus1(int32_t count);
@@ -1443,6 +1515,8 @@ int32_t ta_classify_polygon_type(uint32_t ispBits);
 int32_t ta_init_default_state();
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
+inline constexpr GameFunction<0x0C025930, game::gfx::dma_reset_ch2> dma_reset_ch2{};
+inline constexpr GameFunction<0x0C026150, game::gfx::ta_write_header_word> ta_write_header_word{};
 inline constexpr GameFunction<0x0C0436C8, game::gfx::sb_g2apro_set> sb_g2apro_set{};
 inline constexpr GameFunction<0x0C04B082, game::gfx::ta_set_clip_rect> ta_set_clip_rect{};
 inline constexpr GameFunction<0x0C04B386, game::gfx::ta_set_tile_count_minus1> ta_set_tile_count_minus1{};

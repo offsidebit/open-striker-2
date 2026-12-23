@@ -9,11 +9,10 @@
 #include "player/ai/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kProbeAdvance = 0x0C068308;  // player_probe_advance_to_anim_limit(probe, player, angle, limit, x, z)
 
 constexpr uint32_t kCtxActionRecord = 28;   // pointer: byte +204 is the current action code
 constexpr uint32_t kActionCode = 204;
@@ -77,7 +76,7 @@ void pose_step_anim_limit(uint32_t player, ContextPointer context) {
     float x = depth * 53.0f;
     const float z = kBaseZ + (side == 0 ? kTeam0Z : kTeam1Z);
     x = kDepthStep * depth + x;
-    call_game(kProbeAdvance, load<uint32_t>(frame[0]) + kAiProbe, player, kNoLimit, kLimit, x, z, context);
+    call::player_probe_advance_to_anim_limit(load<uint32_t>(frame[0]) + kAiProbe, player, kNoLimit, kLimit, x, z);
     if (load<float>(player + kPlayerAnimTime) > kLimit) {
         store<float>(player + kPlayerX, x);
         store<float>(player + kPlayerZ, z);
@@ -110,8 +109,8 @@ void pose_step_bounded(uint32_t player, ContextPointer context) {
     scaled_sin_cos(static_cast<uint16_t>(angle), kBack, frame[0], frame[4]);
     x = x + load<float>(frame[0]);
     z = z + load<float>(frame[4]);
-    call_game(kProbeAdvance, load<uint32_t>(frame[8]) + kAiProbe, player, static_cast<int32_t>(angle),
-              load<float>(player + kPlayerAnimLimit), x, z, context);
+    call::player_probe_advance_to_anim_limit(load<uint32_t>(frame[8]) + kAiProbe, player, static_cast<int32_t>(angle),
+              load<float>(player + kPlayerAnimLimit), x, z);
 }
 
 // player_pose_step_advance @0C0BBAF2 (kPoseStepE): faces the AI partner +500 and, while the animation (+1184) is
@@ -160,7 +159,7 @@ void pose_step_advance(uint32_t player, ContextPointer context) {
             z = kSide * (kSide * load<float>(partner + kPlayerZ) + load<float>(player + kPlayerZ) * kMain) +
                 load<float>(frame[4]);
         }
-        call_game(kProbeAdvance, ai + kAiProbe, player, static_cast<int32_t>(angle), 30.0f, x, z, context);
+        call::player_probe_advance_to_anim_limit(ai + kAiProbe, player, static_cast<int32_t>(angle), 30.0f, x, z);
         return;
     }
     store<uint32_t>(player + kPlayerHeading, load<uint32_t>(frame[8]));
@@ -221,8 +220,9 @@ void pose_step_code(uint32_t player, ContextPointer context) {
                 static_cast<uint16_t>(turn >= 0 ? static_cast<uint32_t>(turn) : 0u - static_cast<uint32_t>(turn));
             const uint32_t offset =
                 ((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0 ? 0u - magnitude : magnitude;
-            call_game(kProbeAdvance, probe, player, static_cast<int32_t>(static_cast<uint32_t>(heading) + offset),
-                      65.0f, x, z, context);
+            call::player_probe_advance_to_anim_limit(probe, player,
+                                                     static_cast<int32_t>(static_cast<uint32_t>(heading) + offset),
+                      65.0f, x, z);
             const float stepX = load<float>(focus + kPlayerX) - load<float>(focus + kPlayerPrevX);
             store<float>(player + kPlayerX, load<float>(player + kPlayerX) + stepX);
             const float stepZ = load<float>(focus + kPlayerZ) - load<float>(focus + kPlayerPrevZ);
@@ -239,7 +239,7 @@ void pose_step_code(uint32_t player, ContextPointer context) {
         constexpr float kLimit = 60.0f;
         const uint16_t id = static_cast<uint16_t>(load<uint32_t>(pose));
         if (id != 627 && id != 635) {
-            call_game(kProbeAdvance, probe, player, 0, kLimit, 0.0f, 0.0f, context);
+            call::player_probe_advance_to_anim_limit(probe, player, 0, kLimit, 0.0f, 0.0f);
             return;
         }
         const float back = static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)) == load<int32_t>(frame[8])
@@ -253,7 +253,7 @@ void pose_step_code(uint32_t player, ContextPointer context) {
         scaled_sin_cos(static_cast<uint16_t>(angle), -back, frame[4], frame[0]);
         const float x = load<float>(focus + kPlayerX) + load<float>(frame[4]);
         const float z = load<float>(focus + kPlayerZ) + load<float>(frame[0]);
-        call_game(kProbeAdvance, probe, player, static_cast<int32_t>(angle), kLimit, x, z, context);
+        call::player_probe_advance_to_anim_limit(probe, player, static_cast<int32_t>(angle), kLimit, x, z);
         return;
     }
 
@@ -269,7 +269,7 @@ void pose_step_code(uint32_t player, ContextPointer context) {
         x = x + (-(load<float>(team + kTeamDepth) * kDepthScale) + load<float>(frame[4]));
         const float back = (load<int8_t>(player + kPlayerTeam) == 0 ? kTeam0Back : kTurnBack) - load<float>(frame[0]);
         z = z - back;
-        call_game(kProbeAdvance, probe, player, heading, load<float>(pose + 96), x, z, context);
+        call::player_probe_advance_to_anim_limit(probe, player, heading, load<float>(pose + 96), x, z);
         return;
     }
     if (load<int32_t>(pose) != 33) return;
@@ -281,7 +281,7 @@ void pose_step_code(uint32_t player, ContextPointer context) {
         store<float>(player + kPlayerZ, z);
         store<uint32_t>(player + kPlayerHeading, facing);
     } else {
-        call_game(kProbeAdvance, probe, player, heading, kLimit, x, z, context);
+        call::player_probe_advance_to_anim_limit(probe, player, heading, kLimit, x, z);
     }
     store<float>(player + kPlayerBlend, kSettledBlend);
 }

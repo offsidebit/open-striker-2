@@ -13,6 +13,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "last_float.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "math/fsca.h"
@@ -21,8 +22,6 @@
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kCopyContextPoint = 0x0C068958; // ai_copy_context_point(out point, slot, player, 0)
 
 // Match context (r14).
 constexpr uint32_t kContextAngle = 0;             // word: the angle function, (dx, dz) -> binary angle
@@ -63,8 +62,7 @@ uint32_t widen(int8_t value) { return static_cast<uint32_t>(static_cast<int32_t>
 // ai_action_decider_first @0C063790 (see the file comment). Returns 1 when an action was applied, else 0 with the
 // slot's action code put back (except when the situation does not apply at all).
 //
-// The apply step weighs some actions by whatever float its caller left in the first float argument register, so
-// every value the original leaves there between calls is mirrored into it.
+// The apply step weighs some actions by the last float worked with before it, so each one is noted (last_float.h).
 int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
     GuestFrame frame(120);   // r8-r13, pr and 92 bytes of locals
@@ -75,7 +73,6 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     const uint32_t trackPoint = frame[76];     // x, z of the ball on the match track
     const uint32_t prepared = frame[84];       // the prepared pair: cell value and flag
     const uint32_t action = frame[88];
-    const auto set_float_argument = [](float value) { g_cpu.fr.f[4] = value; };
 
     store<uint8_t>(kindByte, 0);
     const int8_t savedCode = load<int8_t>(slot + kSlotActionCode);
@@ -89,7 +86,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
         return 0;
     };
 
-    set_float_argument(0.0f);
+    set_last_float(0.0f);
     store<float>(trackPoint, 0.0f);
     store<float>(trackPoint + 4, 0.0f);
     uint32_t frames = 6;
@@ -99,7 +96,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     }
     if (static_cast<uint32_t>(call::match_track_point(load<uint32_t>(ctx + kContextWorld), frames, trackPoint)) == 0)
         return give_up();
-    call_game(kCopyContextPoint, contextPoint, slot, player, 0u);
+    call::ai_copy_context_point(contextPoint, slot, player);
 
     // The ball point seen from the context point and from the team partner (by the player's byte +15).
     store<float>(ballDirection + kDirectionX, load<float>(trackPoint) - load<float>(contextPoint));
@@ -111,7 +108,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     store<float>(partnerDirection + kDirectionX, load<float>(trackPoint) - load<float>(partner + kPlayerX));
     store<float>(partnerDirection + kDirectionZ, load<float>(trackPoint + 4) - load<float>(partner + kPlayerZ));
     store<float>(partnerDirection + kDirectionFlag, -1.0f);
-    set_float_argument(1.0f);
+    set_last_float(1.0f);
 
     const uint32_t entryCell = load<uint32_t>(load<uint32_t>(slot + kSlotEntry) + kEntryCell);
     const uint32_t cell = ((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) == 0 ? entryCell : 0u - entryCell;
@@ -171,7 +168,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
             const float squared = x * x + z * z;
             distance = kMinSquare > squared ? 0.0f : std::sqrt(x * x + z * z);
         }
-        set_float_argument(distance);
+        set_last_float(distance);
         const float side = math::fsca_sin_cos(static_cast<uint32_t>(offHeading) & 0xFFFF).sin * distance;
         if (side > 0.375f)
             neighbour += 2;

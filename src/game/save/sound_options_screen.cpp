@@ -31,9 +31,6 @@
 namespace vs2::game::save {
 namespace {
 
-// Game functions.
-constexpr uint32_t kStopAll = 0x0C115F5A;          // snd_send_stop_all()
-
 // Screen state.
 constexpr uint32_t kCursor = 0x0C2DB4A0;           // s8: the selected row
 constexpr uint32_t kTrackEntry = kCursor + 4;      // s32
@@ -261,7 +258,7 @@ uint32_t close_screen(ContextPointer context) {
 
 // Stops every sound and starts the closing fade (the fade timer is cleared by the caller).
 void start_closing(uint32_t cue) {
-    call_game(kStopAll);
+    call::snd_send_stop_all();
     call::snd_cue_cmd_8();
     call::snd_cue_cmd_12(cue);
 }

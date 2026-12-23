@@ -33,16 +33,14 @@ void wait_for_vblank() {
 // 0C23A6C8 (in 128-byte units, the word 0C23A6C4 and 0 on the stack), marks 0C23A904 and waits for another V-blank.
 // Returns 0.
 int32_t gfx_init_frame_display_params(uint32_t dither, uint32_t antiAlias) {
-    constexpr uint32_t kSetListOptions = 0x0C059686;      // ta_set_list_options(four sizes, [word, 0])
     constexpr uint32_t kDefaults = 0x0C12B21C;            // six words copied into the frame (never read back)
     constexpr uint32_t kDisplayMode = 0x0C23A67C, kPixelFormat = 0x0C23A680;
     constexpr uint32_t kDitherOn = 0x0C23A684, kAntiAliasOn = 0x0C23A688;
     constexpr uint32_t kConfigFbCtrl = 0x0C23A924, kConfigE8 = 0x0C23A960;
-    constexpr uint32_t kListSizes = 0x0C23A6C8, kListWord = 0x0C23A6C4, kApplied = 0x0C23A904;
+    constexpr uint32_t kListWord = 0x0C23A6C4, kApplied = 0x0C23A904;
     constexpr uint32_t kFbCtrlRegister = 0x44, kRegisterE8 = 0xE8;
     constexpr uint32_t kModeFixed640x480 = 1, kProgressive = 0x01, kInterlacedBits = 0x2C;
     constexpr uint32_t kWideScreen = 0x10, kFullFrames = 0x20;
-    constexpr uint32_t kListSizeShift = 7;
     constexpr uint32_t kFrameBytes = 48;   // r12..r14, pr and 32 bytes of locals
     constexpr uint32_t kDefaultWords = 6;
     GuestFrame frame(kFrameBytes);
@@ -77,9 +75,7 @@ int32_t gfx_init_frame_display_params(uint32_t dither, uint32_t antiAlias) {
         call::pvr_write_reg(kFbCtrlRegister, load<uint32_t>(kConfigFbCtrl));
         call::pvr_soft_reset_ta_core();
         PushedWords listArguments({0u, load<uint32_t>(kListWord)});   // sixth and fifth arguments
-        call_game(kSetListOptions, load<uint32_t>(kListSizes) >> kListSizeShift,
-                  load<uint32_t>(kListSizes + 4) >> kListSizeShift, load<uint32_t>(kListSizes + 8) >> kListSizeShift,
-                  load<uint32_t>(kListSizes + 12) >> kListSizeShift);
+        call::ta_set_list_options();
     }
     store<uint32_t>(kApplied, 1);
     wait_vblank_change(load<uint32_t>(kVblankCount), 0x0C04A692);

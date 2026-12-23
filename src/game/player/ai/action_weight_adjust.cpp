@@ -3,12 +3,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "last_float.h"
 #include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kActionWeight = 0x0C0E25F4;      // ai_action_weight(ai, slot entry) -> float
 
 constexpr uint32_t kPlayerSlotIndex = 68;           // s16: index into the context's slot table (+56)
 constexpr uint32_t kPlayerAi = 3328;
@@ -32,12 +32,12 @@ int32_t action_weight_adjust(uint32_t player, float distance, ContextPointer con
     const uint32_t slot = load<uint32_t>(load<uint32_t>(context.address + kContextSlotTable) + 4 * index);
     if (distance > kFarDistance) {
         const float steps = distance / kFarStep;
-        g_cpu.fr.f[4] = steps;
+        set_last_float(steps);
         return kBaseWeight + static_cast<int32_t>(op_ftrc(steps)) * kWeightPerStep + kFarBonus;
     }
     int32_t weight = kBaseWeight;
     if (load<uint8_t>(slot + kSlotKind) == kKindZone && static_cast<uint32_t>(call::ai_zone_limit_reached(player, frame[0])) == 0) {
-        const float actionWeight = call_game<float>(kActionWeight, load<uint32_t>(player + kPlayerAi), slot);
+        const float actionWeight = call::ai_action_weight(load<uint32_t>(player + kPlayerAi), slot, 0.0f);
         weight += static_cast<int32_t>(op_ftrc(load<float>(frame[0]) / actionWeight));
     }
     return weight;

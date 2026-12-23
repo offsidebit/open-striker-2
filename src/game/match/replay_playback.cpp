@@ -37,11 +37,6 @@ constexpr uint32_t kGoalPoints = 0x0C2E4878;         // s32
 constexpr uint32_t kGoalRecord = 0x0C29E1A0;         // the goal record; halfword +12 holds the points field
 constexpr uint32_t kPointsField = 0x040C;            // bitfield: offset 4, width 12
 
-constexpr uint32_t kRestoreBall = 0x0C0D0BE0;        // replay_restore_ball(0, frame)
-constexpr uint32_t kRestorePositions = 0x0C0D18A4;   // replay_restore_positions(0, frame)
-constexpr uint32_t kReadKind4 = 0x0C0D19EC;          // replay_read_kind4_record(frame, fraction)
-constexpr uint32_t kResetPlayers = 0x0C0D1AC2;       // replay_reset_players(0, frame)
-
 constexpr uint32_t kPlayerTable = 196;               // context: the 22 player record pointers
 constexpr uint32_t kPlayerBytes = 88;                // 22 words
 constexpr uint32_t kPositionX = 1136, kPositionY = 1140, kPositionZ = 1144;
@@ -77,13 +72,13 @@ uint32_t replay_playback_step(ContextPointer context) {
     if (load<int32_t>(kReadPosition) < load<int32_t>(kFrameLimit)) {
         call::match_ring_advance(load<uint32_t>(context.address + 4));
         call::replay_read_kind1_record(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
-        call_game(kRestoreBall, 0u, load<uint32_t>(kReadPosition));
+        call::replay_restore_ball(0u);
         call::replay_read_player_frame(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
         call::match_replay_apply_players(0u, load<uint32_t>(kReadPosition));
         call::replay_read_kind3_record(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
-        call_game(kRestorePositions, 0u, load<uint32_t>(kReadPosition));
-        call_game(kReadKind4, load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
-        call_game(kResetPlayers, 0u, load<uint32_t>(kReadPosition));
+        call::replay_restore_positions();
+        call::replay_read_kind4_record(load<uint32_t>(kReadPosition));
+        call::replay_reset_players();
         // Advance by rate / 256 frames, keeping the fraction.
         const int32_t rate = load<int32_t>(kRate);
         store<int32_t>(kAppliedRate, rate);
@@ -262,12 +257,12 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
     call::replay_read_kind1_record(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
     call::replay_read_player_frame(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
     call::replay_read_kind3_record(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
-    call_game(kReadKind4, load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
+    call::replay_read_kind4_record(load<uint32_t>(kReadPosition));
     if (load<uint32_t>(frame[0]) != 0) {
-        call_game(kRestoreBall, 1u, load<uint32_t>(kReadPosition));
+        call::replay_restore_ball(1u);
         call::match_replay_apply_players(1u, load<uint32_t>(kReadPosition));
-        call_game(kRestorePositions, 1u, load<uint32_t>(kReadPosition));
-        call_game(kResetPlayers, 1u, load<uint32_t>(kReadPosition));
+        call::replay_restore_positions();
+        call::replay_reset_players();
     }
     store<int32_t>(load<uint32_t>(context.address + 4) + kWorldWord14752, kUnset);
 
@@ -304,11 +299,10 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
 // replay_goals_step: one frame of the goal replays after a match. Plays a frame (replay_playback_step); when that
 // playback has ended, counts the goal record index 0C29E15A on and answers what 0C0D0706 answers for the new
 // index (it looks for the next record to play); otherwise answers 0.
-int32_t replay_goals_step(ContextPointer context) {
-    constexpr uint32_t kPlaybackStep = 0x0C0D0380;      // replay_playback_step() -> non-zero once ended
+int32_t replay_goals_step() {
     constexpr uint32_t kRecordIndex = 0x0C29E15A;       // u8 index of the goal record being replayed
     GuestFrame frame(4);    // saved pr
-    if (call_game<uint32_t>(kPlaybackStep, context) == 0) return 0;
+    if (call::replay_playback_step() == 0) return 0;
     const uint8_t index = static_cast<uint8_t>(load<int8_t>(kRecordIndex) + 1);
     store<uint8_t>(kRecordIndex, index);
     return call::replay_play_next_goal_record(static_cast<uint32_t>(index));

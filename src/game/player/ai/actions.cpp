@@ -1,7 +1,9 @@
 // Per-frame AI actions that roll dice or switch a player's state. They read the caller's "current object" (r14) as a
 // ContextPointer; its fields are named by offset only because what that record is has not been established.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/functions.h"
 #include "player/player.h"
 #include "sound/functions.h"
 
@@ -9,8 +11,6 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kTeamPointer = Player::kTeamPointer;
-constexpr uint32_t kEnterStateFunction = refs::kEnterState;
-constexpr uint32_t kRandomFunction = refs::kRandomAbs;
 constexpr uint32_t kSoundEffectCode = 150;
 
 }  // namespace
@@ -33,21 +33,21 @@ int32_t roll_reaction(uint32_t player, uint32_t other, ContextPointer context) {
     if (static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(other + 12))) != load<uint32_t>(control + 60)) return 0;
     if ((flags & 0x80) != 0) {
         const int32_t limit = load<int32_t>(load<uint32_t>(context.address + 8) + 72);
-        const float random = call_game<float>(kRandomFunction);
+        const float random = call::rand_float_abs();
         const uint32_t roll = op_ftrc(random * kTwo);
         const int32_t threshold = static_cast<int32_t>(roll * 60u + 60u);
         if (!(limit > threshold)) return 0;
-        call_game<void>(kEnterStateFunction, player, other, load<uint32_t>(other + 40), 49u);
+        call::player_enter_state(player, other, load<uint32_t>(other + 40), 49u);
     } else {
         const uint32_t team = load<uint32_t>(other + kTeamPointer);
         if ((load<uint32_t>(team + 180) & 0xC) == 0) return 0;
         if (!(load<float>(load<uint32_t>(context.address + 8) + 208) > kLow)) return 0;
         if (!(kHigh > load<float>(load<uint32_t>(context.address + 8) + 208))) return 0;
-        const float first = call_game<float>(kRandomFunction);
+        const float first = call::rand_float_abs();
         if (op_ftrc(first * kRollScale) != 10) return 0;
-        const float second = call_game<float>(kRandomFunction);
+        const float second = call::rand_float_abs();
         const uint32_t code = op_ftrc(second * kTwo) == 0 ? 51u : 82u;
-        call_game<void>(kEnterStateFunction, player, other, load<uint32_t>(other + 40), code);
+        call::player_enter_state(player, other, load<uint32_t>(other + 40), code);
     }
     call::snd_play_se_command_3(kSoundEffectCode);
     return 1;

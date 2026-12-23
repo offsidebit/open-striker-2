@@ -1,6 +1,7 @@
 // Random re-roll of an AI player's status code: a score is built from table entries, the match's tuning value and a
 // float product of two player fields, clamped to 0..100 and compared with a 0..99 dice roll.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "player/ai/functions.h"
 #include "player/player.h"
@@ -8,7 +9,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kRandomFunction = refs::kRandomAbs;   // rand_float_abs()
 constexpr uint32_t kBandTable = 0x0C12C8F8;              // signed bytes: base score per (strength sum, band)
 
 constexpr uint32_t kContextProfiles = 76;  // four words: profile records (float +64 is the strength of the player)
@@ -44,7 +44,7 @@ int32_t roll_status(uint32_t player, uint32_t other, uint32_t status_address, Co
     const uint32_t score_address = frame[0];
     const uint32_t roll_address = frame[4];
 
-    const float random = call_game<float>(kRandomFunction);
+    const float random = call::rand_float_abs();
     store<uint8_t>(roll_address, static_cast<uint8_t>(op_ftrc(random * kRollScale)));
 
     const int32_t status = load<int8_t>(status_address);

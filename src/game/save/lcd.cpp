@@ -146,11 +146,11 @@ uint32_t slot_combined_byte(uint32_t slot) {
 
 // Calls the first handler of the mode block (offset 12) with the word at +36
 // of the 328-byte slot record and `value * 2`; other registers pass through.
-uint32_t call_mode_handler(uint32_t index, uint32_t value, uint32_t c, uint32_t d) {
+uint32_t call_mode_handler(uint32_t index, uint32_t value) {
     const uint32_t record =
         sign_extend_16(static_cast<uint32_t>(multiply_s16(index, kDriveRecordBytes))) + kDriveRecords;
     const uint32_t handler = load<uint32_t>(load<uint32_t>(kModeBlockPointer) + kReadHandlerOffset);
-    return tail_call_game<uint32_t>(handler, load<uint32_t>(record + kRecordArgumentOffset), value << 1, c, d);
+    return tail_call_game<uint32_t>(handler, load<uint32_t>(record + kRecordArgumentOffset), value << 1);
 }
 
 }  // namespace vs2::game::save

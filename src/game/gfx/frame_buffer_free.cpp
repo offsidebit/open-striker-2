@@ -10,12 +10,9 @@
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kFreeFrameBuffers = 0x0C050392;   // gfx_kmi_fb_free_if_set (below)
-
 constexpr uint32_t kFrameBuffers = 0x0C20F3FC;   // the two frame buffers (+0, +4)
 constexpr uint32_t kUsedWords = 0x0C20F404;      // words already used in each of the five lists
 constexpr uint32_t kListCount = 5;
-constexpr uint32_t kListContext = 0x0C1BAF20;    // the global strip context, passed along and not used
 
 }  // namespace
 
@@ -53,7 +50,7 @@ uint32_t gfx_free_frame_buffers() {
 
 // gfx_forward_global_strip_context_to_submit: a tail jump to gfx_kmi_fb_free_if_set with r4 = 0C1BAF20.
 uint32_t gfx_forward_global_strip_context_to_submit() {
-    return tail_call_game<uint32_t>(kFreeFrameBuffers, kListContext);
+    return call::gfx_kmi_fb_free_if_set.tail();
 }
 
 }  // namespace vs2::game::gfx

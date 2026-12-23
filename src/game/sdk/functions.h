@@ -21,6 +21,18 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C049B78, game::sdk::restore_default_callback> sdk_select_by_index_0_3{};
 }  // namespace vs2::game::call
 
+// callback_table_setters.cpp
+namespace vs2::game::sdk {
+int32_t set_callback_entry_0(uint32_t function, uint32_t argument);
+int32_t set_callback_entry_8(uint32_t function);
+int32_t set_callback_entry_9(uint32_t function);
+}  // namespace vs2::game::sdk
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C049CFE, game::sdk::set_callback_entry_0> engine_table_entry_set_call{};
+inline constexpr GameFunction<0x0C04A03E, game::sdk::set_callback_entry_8> sdk_table_set_entry_8{};
+inline constexpr GameFunction<0x0C04A058, game::sdk::set_callback_entry_9> sdk_table_set_entry_9{};
+}  // namespace vs2::game::call
+
 // flash_manager.cpp
 namespace vs2::game::sdk {
 int32_t flash_bitmap_build(int32_t used, uint32_t bitmap, uint32_t blocks);
@@ -41,6 +53,24 @@ inline constexpr GameFunction<0x0C03F804, game::sdk::flash_write_step> flash_blo
 inline constexpr GameFunction<0x0C03F9F4, game::sdk::fm_mng_read> fmMngRead{};
 inline constexpr GameFunction<0x0C03FA30, game::sdk::fm_mng_write> fmMngWrite{};
 inline constexpr GameFunction<0x0C03FA70, game::sdk::flash_manager_status_step> flash_manager_status_step{};
+}  // namespace vs2::game::call
+
+// flash_partition_format.cpp
+namespace vs2::game::sdk {
+int32_t flash_manager_format(uint32_t format);
+}  // namespace vs2::game::sdk
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C03F968, game::sdk::flash_manager_format> sys_cfg_flash_block_sync{};
+}  // namespace vs2::game::call
+
+// gd_device_forwarders.cpp
+namespace vs2::game::sdk {
+void device_shut_down();
+uint32_t device_open_request();
+}  // namespace vs2::game::sdk
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C021DA6, game::sdk::device_shut_down> gd_dev_call_14_and_clear_current{};
+inline constexpr GameFunction<0x0C021E78, game::sdk::device_open_request> gd_dev_call_30{};
 }  // namespace vs2::game::call
 
 // gdfs.cpp
@@ -64,9 +94,13 @@ inline constexpr GameFunction<0x0C020E1C, game::sdk::gdfs_start_command_14> gdfs
 // gdfs_device.cpp
 namespace vs2::game::sdk {
 uint32_t gdfs_device_status_word();
+uint32_t gd_select_default_device_and_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue, uint32_t node);
+uint32_t gd_current_device_change_directory(uint32_t path, uint32_t table);
 }  // namespace vs2::game::sdk
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C020DE4, game::sdk::gdfs_device_status_word> gdfs_device_get_status_word{};
+inline constexpr GameFunction<0x0C021D74, game::sdk::gd_select_default_device_and_init> gd_dev_select_default_and_call_0c{};
+inline constexpr GameFunction<0x0C021DDA, game::sdk::gd_current_device_change_directory> gd_dev_call_20{};
 }  // namespace vs2::game::call
 
 // gdfs_directory.cpp
@@ -199,11 +233,13 @@ inline constexpr GameFunction<0x0C04B8A0, game::sdk::kmi_set_opaque_dummy> kmiSe
 namespace vs2::game::sdk {
 int32_t km_set_fog_table(uint32_t table);
 int32_t km_set_vsync_callback(uint32_t callback, uint32_t argument);
+int32_t km_set_background_plane(uint32_t vertices, uint32_t vertexType);
 void kmi_copy_dummy_global_data(uint32_t slotCount);
 }  // namespace vs2::game::sdk
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C028150, game::sdk::km_set_fog_table> kmSetFogTable{};
 inline constexpr GameFunction<0x0C049D1A, game::sdk::km_set_vsync_callback> kmSetVSyncCallback{};
+inline constexpr GameFunction<0x0C04B020, game::sdk::km_set_background_plane> kmSetBackGroundPlane{};
 inline constexpr GameFunction<0x0C050DE0, game::sdk::kmi_copy_dummy_global_data> kmiCopyDummyGlobalData{};
 }  // namespace vs2::game::call
 
@@ -255,4 +291,12 @@ int32_t sy_cfg_set_sound_mode(uint32_t mode);
 }  // namespace vs2::game::sdk
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C023D20, game::sdk::sy_cfg_set_sound_mode> syCfgSetSoundMode{};
+}  // namespace vs2::game::call
+
+// system_config_language.cpp
+namespace vs2::game::sdk {
+int32_t sy_cfg_get_default_language(uint32_t out);
+}  // namespace vs2::game::sdk
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C023E32, game::sdk::sy_cfg_get_default_language> syCfgGetDefaultLanguage{};
 }  // namespace vs2::game::call

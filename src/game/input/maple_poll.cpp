@@ -36,8 +36,6 @@ constexpr uint32_t kVideoPosition = 0xA05F810C;     // SPG_STATUS: current scan 
 constexpr uint32_t kPositionMask = 1023;
 constexpr uint32_t kMapleErrorBits = 0xF00;
 
-constexpr uint32_t kBeginFrame = 0x0C03D4B2;        // maple_begin_frame: < 0 on error
-
 // r10..r14 as the caller had them, put back on return (the original pops them).
 class CalleeSavedRegisters {
 public:
@@ -60,6 +58,8 @@ void report_error(int32_t code, uint32_t detail) {
     const uint32_t callback = load<uint32_t>(kErrorCallback);
     call_game(callback, 1u, static_cast<uint32_t>(code), load<uint32_t>(kCounters + kDriverWord), detail);
 }
+
+}  // namespace
 
 // maple_poll_frame_state: nothing before the driver is started (returns 0). Otherwise records the frame number,
 // latches the sampled position when frames were queued, restarts a pending DMA, and then either - after Maple bus
@@ -106,7 +106,7 @@ int32_t poll_frame_state() {
         }
         store<uint32_t>(kMapleErrors, kMapleErrorBits);
         call::maple_service_poll();
-        result = call_game<int32_t>(kBeginFrame);
+        result = call::maple_begin_frame();
         g_cpu.r[12] = static_cast<uint32_t>(result);
         if (result >= 0)
             call::maple_snapshot_ports();
@@ -115,7 +115,7 @@ int32_t poll_frame_state() {
         return result;
     }
 
-    result = call_game<int32_t>(kBeginFrame);
+    result = call::maple_begin_frame();
     g_cpu.r[12] = static_cast<uint32_t>(result);
     if (result >= 0) {
         store<uint32_t>(kFrameInFlight, 0);
@@ -132,7 +132,6 @@ int32_t poll_frame_state() {
     return result;
 }
 
-}  // namespace
 }  // namespace vs2::game::input
 
 VS2_GAME_FUNCTION(0x0C030C44, maple_poll_frame_state, game::input::poll_frame_state)

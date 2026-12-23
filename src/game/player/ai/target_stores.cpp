@@ -46,7 +46,6 @@ int32_t apply_action_target(uint32_t player, ContextPointer context) {
         bitfield_store_u16(frame[0], 2565, bitfield_extract_s16(source, 2565));
         bitfield_store_u16(frame[0], 3841, static_cast<uint32_t>(load<int8_t>(source)) & 1);
         const PushedWords arguments{1, 0, 0, 1};
-        // fr4 is whatever the caller left in it: the original never sets it.
         call::ai_pipeline_apply_action(ai + kAiArea, player, kActionSource, frame[0]);
     }
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams +

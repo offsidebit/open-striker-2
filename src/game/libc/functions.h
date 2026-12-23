@@ -12,6 +12,7 @@ uint32_t copy_pow10_entry(uint32_t n, uint32_t dst);
 void rsfts(uint32_t bytes, int32_t count, uint32_t bits);
 int32_t sub(uint32_t allowNegative, uint32_t a, uint32_t b, uint32_t count);
 int32_t memcmp(uint32_t a, uint32_t b, uint32_t count);
+void unpack(uint32_t sign, uint32_t exponent, uint32_t mantissa, float high, float low);
 int32_t memcmp_alt(uint32_t a, uint32_t b, uint32_t count);
 void mult64(uint32_t exponent, uint32_t a, int32_t exponentAdd, uint32_t b);
 void put_word_big_endian(uint32_t dst, uint32_t word);
@@ -28,6 +29,7 @@ inline constexpr GameFunction<0x0C044C30, game::libc::copy_pow10_entry> math_for
 inline constexpr GameFunction<0x0C044C54, game::libc::rsfts> rsfts{};
 inline constexpr GameFunction<0x0C044CAC, game::libc::sub> sub{};
 inline constexpr GameFunction<0x0C044D24, game::libc::memcmp> memcmp{};
+inline constexpr GameFunction<0x0C044D58, game::libc::unpack> unpack{};
 inline constexpr GameFunction<0x0C044E60, game::libc::memcmp_alt> memcmp_alt{};
 inline constexpr GameFunction<0x0C045104, game::libc::mult64> mult64{};
 inline constexpr GameFunction<0x0C045174, game::libc::put_word_big_endian> math_unpack_leaf_13{};
@@ -50,10 +52,11 @@ inline constexpr GameFunction<0x0C03CE68, game::libc::memset> mem_set_bytes{};
 // number_format.cpp
 namespace vs2::game::libc {
 uint32_t printf_emit(uint32_t source, int32_t count, uint32_t stream);
-uint32_t its(uint32_t value, uint32_t out, int32_t digits);
+void its(uint32_t value, uint32_t out, int32_t digits);
+int32_t format_decimal(int32_t digits, uint32_t out, uint32_t exponentOut, uint32_t signOut, float high, float low);
 uint32_t bytes_all_zero(uint32_t bytes, int32_t count);
 uint32_t calcnpw(uint32_t exponent, uint32_t mantissa, int32_t power, uint32_t out);
-uint32_t lsfts(uint32_t number, uint32_t bytes, uint32_t bits);
+void lsfts(uint32_t number, uint32_t bytes, uint32_t bits);
 uint32_t divide_numbers(uint32_t exponent, uint32_t mantissa, uint32_t otherExponent, uint32_t other);
 uint32_t lsft(uint32_t number, uint32_t bytes);
 uint32_t power_of_ten(int32_t power, uint32_t exponentOut, uint32_t mantissaOut);
@@ -62,6 +65,7 @@ uint32_t round_number_at_bit(uint32_t number, int32_t bit);
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C043522, game::libc::printf_emit> math_copy_result_words{};
 inline constexpr GameFunction<0x0C0442BC, game::libc::its> its{};
+inline constexpr GameFunction<0x0C0443EC, game::libc::format_decimal> math_format_decimal_core{};
 inline constexpr GameFunction<0x0C0447DC, game::libc::bytes_all_zero> math_format_leaf_12{};
 inline constexpr GameFunction<0x0C0447FC, game::libc::calcnpw> calcnpw{};
 inline constexpr GameFunction<0x0C044BE4, game::libc::lsfts> lsfts{};

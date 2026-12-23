@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
@@ -15,8 +16,6 @@
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kAssignMatchSides = 0x0C085898;     // assign_match_sides(first cell, second cell)
 
 constexpr uint32_t kTitleX = 0x0C12DD54;               // s16 per mode: x of the mode title
 constexpr uint32_t kTitleSprite = 0x0C12DDAE;          // s16 per mode: sprite of the mode title
@@ -91,7 +90,7 @@ int32_t match_intro_screen_step(uint32_t screen, ContextPointer context) {
     store<uint8_t>(opponentCell, kMarkPlayer);
     const int32_t mode = load<int8_t>(screen + kScreenMode);
     store<uint8_t>(opponentCell + 1, load<uint8_t>(screen + kScreenModeTeams + static_cast<uint32_t>(mode)));
-    call_game<void>(kAssignMatchSides, cells, cells + 2);
+    call::competition_assign_match_sides(cells, cells + 2);
     call::sprite_layer_clear_flags_all();
     call::hud_place_panel_cells(kPanelLayer);
 

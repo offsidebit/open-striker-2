@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "input/functions.h"
 #include "save/functions.h"
@@ -9,9 +10,6 @@
 
 namespace vs2::game::save {
 namespace {
-
-constexpr uint32_t kCheckDriveReady = 0x0C022ABC;   // thunk to vmu_slot_check_ready(drive) -> < 0 on error
-constexpr uint32_t kReadTableValue = 0x0C03627C;    // vmu_call_mode_handler(drive, block) -> next block
 
 constexpr uint32_t kVerifiedWrite = 0x80000000;  // flags: write through vmu_write_file_verified
 
@@ -42,7 +40,7 @@ int32_t vmu_read_next_chain_block(uint32_t handle_address, uint32_t destination)
     }
     if (call::io_port_can_start(handle.drive()) == 0) return kErrorNoDrive;
     if (drive_record(handle.drive()).mounted() == 0) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckDriveReady, handle.drive()) < 0) return kErrorDriveNotReady;
+    if (call::vmu_slot_check_ready_thunk(handle.drive()) < 0) return kErrorDriveNotReady;
 
     const uint32_t drive = handle.drive();
     if (handle.block() == kTakenBlock) {
@@ -54,7 +52,7 @@ int32_t vmu_read_next_chain_block(uint32_t handle_address, uint32_t destination)
     const uint32_t block = handle.block();
     const int32_t status = call::vmu_entry_read_blocks(drive, block, load<uint32_t>(frame[0]));
     if (status < 0) return status;
-    handle.set_block(call_game<uint32_t>(kReadTableValue, drive, block) & 0xFFFF);
+    handle.set_block(call::vmu_call_mode_handler(drive, block) & 0xFFFF);
     const uint32_t left = handle.blocks_left() - 1;
     handle.set_blocks_left(left);
     return static_cast<int32_t>(left);
@@ -75,7 +73,7 @@ int32_t vmu_write_next_chain_block(uint32_t handle_address, uint32_t source) {
     }
     if (call::io_port_can_start(handle.drive()) == 0) return kErrorNoDrive;
     if (drive_record(handle.drive()).mounted() == 0) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckDriveReady, handle.drive()) < 0) return kErrorDriveNotReady;
+    if (call::vmu_slot_check_ready_thunk(handle.drive()) < 0) return kErrorDriveNotReady;
 
     const uint32_t drive = handle.drive();
     int32_t block = call::vmu_allocate_block(drive);

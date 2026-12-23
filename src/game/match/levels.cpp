@@ -10,6 +10,7 @@
 #include "match_record.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
+#include "player/team/functions.h"
 #include "sh4ctx.h"
 #include "sound/functions.h"
 
@@ -48,7 +49,6 @@ void step_levels(ContextPointer context, uint32_t record) {
     constexpr int32_t kEveryNthFrame = 10;
     constexpr uint32_t kLevel = 0x18;
     constexpr uint32_t kPairOwner = 0x0C2E208C;          // word: the record the distance is measured for
-    constexpr uint32_t kPairDistance = 0x0C095248;      // ai_player_pair_distance(context, owner): float
     constexpr float kDistanceOffset = -10.0f;
     constexpr int32_t kMaxLevel = 70;
 
@@ -58,7 +58,7 @@ void step_levels(ContextPointer context, uint32_t record) {
         if (game_mod(frames, kEveryNthFrame) == 0) {
             int32_t level = load<int32_t>(record + kLevel);
             const auto distance_level = [&] {
-                const float distance = call_game<float>(kPairDistance, context, load<uint32_t>(kPairOwner));
+                const float distance = call::ai_player_pair_distance(load<uint32_t>(kPairOwner));
                 return static_cast<int32_t>(op_ftrc(distance + kDistanceOffset));
             };
             int32_t target = 0;
@@ -98,7 +98,6 @@ void update_balance(ContextPointer context, uint32_t record) {
     constexpr uint32_t kCounterA = 0x0C, kCounterB = 0x10;
     constexpr uint32_t kTeamFlags = 0x2E4;
     constexpr uint32_t kFlagsStrong = 0x0C, kFlagsMedium = 0x10;
-    constexpr uint32_t kBallEndZone = 0x0C094F0A;   // ball_end_zone_code(context): 1, 0 or -2
     constexpr uint32_t kBalance = 0x0C2E2098;       // s16
     constexpr uint32_t kStateSubstate = 0x10;
     constexpr int32_t kModeSteady = 10;
@@ -109,7 +108,7 @@ void update_balance(ContextPointer context, uint32_t record) {
     int32_t zone;
     {
         GuestFrame frame(20);   // three saved registers, pr and a local
-        zone = call_game<int32_t>(kBallEndZone, context);
+        zone = call::ball_end_zone_code();
     }
     const auto substate = [&] { return load<int16_t>(MatchContext(context).match_state() + kStateSubstate); };
     const auto add_to_counter = [](uint32_t address) { store<uint32_t>(address, load<uint32_t>(address) + 1); };
@@ -563,7 +562,6 @@ void step_level_by_state(uint32_t record, ContextPointer context) {
     constexpr uint32_t kStateFrames = 0x2C;
     constexpr uint32_t kLevel = 0x18;
     constexpr uint32_t kPairOwner = 0x0C2E208C;          // word: the record the distance is measured for
-    constexpr uint32_t kPairDistance = 0x0C095248;      // ai_player_pair_distance(context, owner): float
     constexpr float kDistanceOffset = -10.0f;
     constexpr int32_t kMaxLevel = 70, kRaisedTarget = 60;
     int32_t level;
@@ -590,7 +588,7 @@ void step_level_by_state(uint32_t record, ContextPointer context) {
             default: {
                 period = 2;
                 const auto distance_level = [&] {
-                    const float distance = call_game<float>(kPairDistance, context, load<uint32_t>(kPairOwner));
+                    const float distance = call::ai_player_pair_distance(load<uint32_t>(kPairOwner));
                     return static_cast<int32_t>(op_ftrc(distance + kDistanceOffset));
                 };
                 target = 0;

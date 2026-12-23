@@ -9,6 +9,7 @@
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -43,16 +44,12 @@ constexpr uint32_t kTeamPair = 140;          // two words handed to team_stat_se
 // Game functions.
 constexpr uint32_t kSpriteAlloc = 0x0C122798;         // sprite_layer_alloc(layer, x, y, frame)
 constexpr uint32_t kSpriteFreeAt = 0x0C12287C;        // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kNoopWithStackArgument = 0x0C116BE4;   // hud_panel_slots_hook_noop(a, b, c, d, [e])
-constexpr uint32_t kNoop = 0x0C116C30;                // pk_shootout_result_hook_noop(a, b, c)
-constexpr uint32_t kStoreBracketEntry = 0x0C1096D0;   // competition_store_bracket_entry(competition)
 
 // Globals.
 constexpr uint32_t kStatsRow = 0x0C2E674C, kStatsFirst = 0x0C2E674D, kStatsSecond = 0x0C2E674E;   // u8 each
 constexpr uint32_t kLevelLabelSize = 0x0C1A70BE;     // frame entry: u8 +4 width, u8 +5 height
 constexpr uint32_t kTimerCopy = 0x0C2E4730;
 constexpr uint32_t kCompetitionPointer = 0x0C2E4B74;
-constexpr uint32_t kNextWindowEntry = 0x0C13A288;    // handed to the empty stub
 constexpr uint32_t kLastScorer = 0x0C2E4700;         // s32 (-2 for none)
 constexpr uint32_t kDecidingScorer = 0x0C2E46FC;
 constexpr uint32_t kPanelValue = 0x0C2E4974;
@@ -109,7 +106,7 @@ void report_result(ContextPointer context) {
         call::snd_play_se_command_3(kLevelJingle);
         {
             PushedWords fifth{0};
-            call_game(kNoopWithStackArgument, 56, 6, 60, 30);
+            call::hud_panel_slots_hook_noop();
         }
         if (match_mode(context) == 0) draw_team_stats(62, 10, 2);
         store<int32_t>(kTimerCopy, step_timer(context));
@@ -215,7 +212,7 @@ void settle_win(ContextPointer context) {
     }
     const uint32_t pair = flagged_record(context) + kTeamPair;
     call::team_stat_set_01(load<uint32_t>(pair), load<uint32_t>(pair + 4));
-    call_game(kStoreBracketEntry, load<uint32_t>(kCompetitionPointer));
+    call::competition_store_bracket_entry(load<uint32_t>(kCompetitionPointer));
     call::match_close_current_side_game(0);
     enter_win_phase(context);
 }
@@ -253,7 +250,7 @@ void shootout_result_step(ContextPointer context) {
                 settle_level(context);
             else
                 settle_win(context);
-            call_game(kNoop, 22, 2, kNextWindowEntry);
+            call::pk_shootout_result_hook_noop();
             keep_deciding_scorer(context);
         }
     }

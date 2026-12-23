@@ -146,7 +146,6 @@ int32_t scene_slot_rank(ContextPointer context) {
 // the team's asset slot. Every frame counts the countdown down; when it was 0 the sub-step goes up and the slot
 // counter rows are drawn.
 void scene_begin_events(ContextPointer context) {
-    constexpr uint32_t kClearLayerFlags = 0x0C0E9070;
     constexpr uint32_t kEventWord = 0x0C29E120, kPointCount = 0x0C2DCF18;
     constexpr uint32_t kChosenTeam = 0x0C2DCEB8, kTeamAssetSlots = 0x0C165254;
     constexpr float kTrackHeight = 0x1.d3458cp-4f;   // 0.11408 (0x3DE9A2C6)
@@ -163,7 +162,7 @@ void scene_begin_events(ContextPointer context) {
         call::screen_fade_reset();
         call::screen_fade_start(2u, 1u);
     } else if (countdown == 19) {
-        call_game(kClearLayerFlags);
+        call::sprite_layer_clear_flags_all_thunk();
         call::hud_reset_gauge_layers();
         call::asset_slot_update(11u);
         call::util_store_byte_if_changed(load<uint32_t>(context.address + 32), 2u);

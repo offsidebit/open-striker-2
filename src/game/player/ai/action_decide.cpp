@@ -13,8 +13,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kCopyContextPoint = 0x0C068958;  // ai_copy_context_point(out, block, player, 2)
-
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextWorld = 4;  // word: world record
 constexpr uint32_t kContextState = 8;  // word: match state record; its word +60 is a player number
@@ -58,7 +56,6 @@ int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, C
     constexpr int8_t kLocked = 1, kOutOfPlay = 1;
     constexpr uint8_t kKindExcluded = 30;
     constexpr float kTrackLead = 13.0f;
-    constexpr uint32_t kCopyMode = 2;
     constexpr int32_t kMaxAimOffset = 18431;
     constexpr uint8_t kArcOwner = 23, kArcDefault = 45;
 
@@ -116,7 +113,7 @@ int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, C
                                frame[4]) != 0) {
             if (!slot_two(load<float>(frame[0]), load<float>(frame[4]))) return 0;
         } else {
-            call_game<void>(kCopyContextPoint, frame[12], ai + kAiBlock, player, kCopyMode);
+            call::ai_copy_context_point(frame[12], ai + kAiBlock, player);
             if (!slot_two(load<float>(frame[12]), load<float>(frame[16]))) return 0;
         }
     }

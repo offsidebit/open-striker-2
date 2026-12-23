@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
 #include "save/functions.h"
@@ -67,9 +68,6 @@ constexpr uint32_t kTeamIds = 0x0C140BAC;                 // 37 words: the team 
 constexpr int32_t kTeams = 37;
 constexpr float kPercent = 100.0f;
 
-constexpr uint32_t kReadDate = 0x0C10A13A;     // engine_get_clock_year_month_day(&year, &month, &day)
-constexpr uint32_t kResetRanking = 0x0C10A224;  // 0C10A224: first-time set-up of the ranking tables
-
 }  // namespace
 
 // Once per clock day: ranks the 37 teams by 100 * (sum of their records' halfword +2) / (sum of +0 - +4) over the
@@ -78,11 +76,11 @@ constexpr uint32_t kResetRanking = 0x0C10A224;  // 0C10A224: first-time set-up o
 void update_daily_ranking() {
     GuestFrame frame(340);  // five saved registers, the return address, the date words and two 37-entry tables
     const uint32_t year = frame[4], month = frame[8], day = frame[12];
-    call_game<uint32_t>(kReadDate, year, month, day);
+    call::engine_get_clock_year_month_day(year, month, day);
     const uint32_t today = (load<uint32_t>(year) << 16) | (load<uint32_t>(month) << 8) | load<uint32_t>(day);
     const uint32_t last_update = load<uint32_t>(kRankingDate);
     if (last_update == 0) {
-        call_game<void>(kResetRanking);
+        call::engine_store_clock_record();
         call::save_copy_block_crc_tail();
         return;
     }

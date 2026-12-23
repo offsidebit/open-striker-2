@@ -11,11 +11,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "match/functions.h"
 #include "math/functions.h"
+#include "player/ball/functions.h"
 #include "sh4ctx.h"
 #include "sound/functions.h"
+#include "stadium/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -46,11 +49,6 @@ struct Snapshot {
 };
 constexpr uint32_t kSnapshot = 0x0C2C02D8;
 
-constexpr uint32_t kCollideBounds = 0x0C0750AC;  // ball_collide_goal_frame(context, object, x, z): non-zero on change
-constexpr uint32_t kStepMotion = 0x0C073996;  // ball_step_goal_nets(context, object, four bounds)
-constexpr uint32_t kCornerFlagBounce = 0x0C074C94;  // stadium_corner_flag_bounce(context, object, pole x, z)
-constexpr uint32_t kModeMotion = 0x0C07452C;  // obj_update_motion(context, object)
-
 // Per stadium mode (byte pointed at by the context's +0x20): the drawer of the
 // mode's model zone.
 constexpr uint32_t kModePointer = 0x20;
@@ -75,8 +73,7 @@ constexpr uint32_t kX = 0, kY = 1, kZ = 2;
 
 // match_step_moving_object: one step of the moving object (see the file comment). The
 // heading stored in the snapshot comes from the current object's first
-// method, given the planar vector in fr4/fr5 (as math_read_angle_signed
-// does).
+// method, given the planar vector (as math_read_angle_signed does).
 void step_moving_object(ContextPointer context, uint32_t objectAddress) {
     const MovingObject object(objectAddress);
     // Two saved registers, fr12..fr15, pr and 12 bytes of locals.
@@ -96,7 +93,7 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
     const float boundZ3 = positiveZ ? kBoundZ3 : -kBoundZ3;
 
     if (object.snapshot_sequence() == -2) {
-        changed = call_game<int32_t>(kCollideBounds, context, objectAddress, boundX1, boundZ1);
+        changed = call::ball_collide_goal_frame(objectAddress, boundX1, boundZ1);
     }
 
     if (swapped != 0 && changed != 0) {
@@ -120,8 +117,8 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
     }
 
     call::ball_check_out_of_play(objectAddress);
-    call_game(kStepMotion, context, objectAddress, boundX1, boundX2, boundX3, boundZ2);
-    call_game(kCornerFlagBounce, context, objectAddress, boundX4, boundZ3);
+    call::ball_step_goal_nets(objectAddress, boundX1, boundX2, boundX3, boundZ2);
+    call::stadium_corner_flag_bounce(objectAddress, boundX4, boundZ3);
 
     uint32_t drawer = 0;
     switch (load<uint8_t>(load<uint32_t>(context.address + kModePointer))) {
@@ -136,7 +133,7 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
     }
     if (drawer != 0) call_game(drawer, context, objectAddress);
 
-    if (object.motion_mode() != 0) call_game(kModeMotion, context, objectAddress);
+    if (object.motion_mode() != 0) call::obj_update_motion(objectAddress);
 
     for (uint32_t axis = kX; axis <= kZ; ++axis) {
         store<float>(object.previous_address(axis), object.current(axis));
@@ -148,10 +145,8 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
 // (match_ring_begin_at_point), inserts its words and planar values (match_ring_launch), restores
 // the word at +0x3C88 and commits the replay note. A set one-shot byte at
 // +0x398C is then cleared and sound effect 249 played.
-void replay_snapshot(ContextPointer context, uint32_t objectAddress) {
+void replay_snapshot(uint32_t objectAddress) {
     constexpr uint32_t kRingCounter = 0x04;
-    constexpr uint32_t kInsertEvent = 0x0C070FA8;  // match_ring_launch(context, object, three words, three floats)
-    constexpr uint32_t kCommitNote = 0x0C0D77DE;  // replay_commit_note(context)
     constexpr uint32_t kOneShot = 0x398C;  // s8
     constexpr uint32_t kRestoredWord = 0x3C88;
     constexpr uint32_t kEffect = 249;
@@ -164,12 +159,12 @@ void replay_snapshot(ContextPointer context, uint32_t objectAddress) {
         const auto snapshot_word = [](uint32_t offset) { return load<uint32_t>(kSnapshot + offset); };
         call::match_ring_begin_at_point(objectAddress, snapshot_float(Snapshot::kPosition),
                   snapshot_float(Snapshot::kPosition + 4), snapshot_float(Snapshot::kPosition + 8));
-        call_game(kInsertEvent, context, objectAddress, snapshot_word(Snapshot::kWord38a8),
+        call::match_ring_launch(objectAddress, snapshot_word(Snapshot::kWord38a8),
                   snapshot_word(Snapshot::kWord76), snapshot_word(Snapshot::kHeading),
                   snapshot_float(Snapshot::kPlanarLength), snapshot_float(Snapshot::kValue68),
                   snapshot_float(Snapshot::kValue72));
         store<uint32_t>(objectAddress + kRestoredWord, snapshot_word(Snapshot::kWord3c88));
-        call_game(kCommitNote, context);
+        call::replay_commit_note();
         if (load<int8_t>(objectAddress + kOneShot) != 1) return;
         store<int8_t>(objectAddress + kOneShot, 0);
     }

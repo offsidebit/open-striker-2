@@ -77,7 +77,6 @@ void model_draw_players_small_loop(uint32_t player, uint32_t marker, uint32_t sl
     constexpr uint32_t kShadowCount = 0x0C2C0250;  // shadows drawn this frame
     constexpr int32_t kShadowLimit = 16;
     constexpr uint32_t kMarkerMatrices = 0x0C2854C8, kMarkerMatrixShift = 6;
-    constexpr uint32_t kDrawSet10 = 0x0C0DCFA0, kDrawSet6 = 0x0C0DCF24;
     constexpr int32_t kNoZone = -1;
 
     uint32_t zone, matrix;
@@ -100,9 +99,9 @@ void model_draw_players_small_loop(uint32_t player, uint32_t marker, uint32_t sl
         slotByte = load<int8_t>(frame[0]);
     }
     if (slotByte == 0)
-        tail_call_game(kDrawSet10, player, zone, matrix);
+        call::model_draw_indexed_set10.tail(player, zone, matrix);
     else if (slotByte == 1)
-        tail_call_game(kDrawSet6, player, zone, matrix);
+        call::model_draw_indexed_set6.tail(player, zone, matrix);
     else
         call::model_draw_ground_shadow.tail(player, zone, matrix);
 }

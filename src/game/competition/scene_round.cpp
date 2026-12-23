@@ -37,10 +37,6 @@ using namespace scene_steps;
 constexpr uint32_t kIntroHandlers = 0x0C1346E0;          // state 13's handler table, by the sub-state
 constexpr uint32_t kResultHandlers = 0x0C1346F0;         // state 14's handler table, by the sub-state
 
-constexpr uint32_t kSlotTableRelease = 0x0C116AA2;       // slot_table_release(0, block)
-constexpr uint32_t kSetUpSides = 0x0C0855FA;             // match_set_up_sides(first cell, second cell, swap, mode)
-constexpr uint32_t kDecodeBitfieldRow = 0x0C08BE68;      // hud_decode_signed_bitfield_row(group record, knockout)
-
 constexpr uint32_t kSettingsFlags = 0x0C2DB4E4;          // u32: the merged settings field
 constexpr uint32_t kPendingRequest = 0x0C345FA6;         // u8: a memory-card request is outstanding
 constexpr uint32_t kSceneSwitch = 0x0C2DCEBC;            // u32: 1 ends the match scene
@@ -122,7 +118,7 @@ void set_up_bonus_match(ContextPointer context, uint32_t frame, uint32_t boardLi
     store<uint8_t>(frame + 5, load<int8_t>(knockout_record() + kWinnerTeam) == 0 ? 1 : 0);
     store<uint8_t>(load<uint32_t>(context.address + kContextMatchRecord) + kMatchRecordByte10, 0);
     store<uint8_t>(knockout_record() + kWinnerMark, 0);
-    call_game(kSetUpSides, knockout_record() + kWinnerMark, frame + 4, frame, 0u);
+    call::match_set_up_sides(knockout_record() + kWinnerMark, frame + 4, frame, 0u);
     store<uint32_t>(kSceneSwitch, 0);
     call::util_store_byte_if_changed(state_record(context), boardLine);
     call::player_read_state_bytes(state_record(context));
@@ -202,7 +198,7 @@ void cup_end_next(ContextPointer context) {
         return;
     }
     call::snd_channel_release(kChannelA);
-    call_game(kSlotTableRelease, 0u, kAssetBlock);
+    call::slot_table_release();
     if (load<int8_t>(knockout_record() + kWinnerMark) == kUnattended)
         leave_to_title();
     else
@@ -277,9 +273,9 @@ void session_end_next(ContextPointer context) {
         return;
     }
     call::snd_cue_cmd_12(127u);
-    call_game(kSlotTableRelease, 0u, kAssetBlock);
+    call::slot_table_release();
     call::snd_channel_release(kChannelA);
-    call_game(kClearLayerFlagsThunk);
+    call::sprite_layer_clear_flags_all_thunk();
     if (load<int8_t>(knockout_record() + kWinnerMark) != kUnattended &&
         load<int8_t>(session_record() + kSessionTeams) >= 8)
         set_up_bonus_match(context, frame[0], kSessionBonusBoardLine, kModeSessionBonus);
@@ -323,7 +319,7 @@ void group_stage_to_knockout(ContextPointer context) {
             if (result != 4 && result != 3) return;
         }
         const uint32_t knockout = knockout_record();
-        call_game(kDecodeBitfieldRow, group_record(), knockout);
+        call::hud_decode_signed_bitfield_row(group_record(), knockout);
         store<int16_t>(match_state(context) + kStateMode, kModeKnockout);
         if (resumed) {
             call::match_select_slot(kKnockoutSlot);

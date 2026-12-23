@@ -7,6 +7,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "last_float.h"
 #include "math/fsca.h"
 #include "player/ai/functions.h"
 
@@ -73,7 +74,7 @@ uint32_t point_heading(ContextPointer context, uint32_t plan, const GuestFrame& 
 // for its callers.
 void store_direction(uint32_t candidate, uint32_t heading, uint32_t lengthAddress) {
     const float length = load<float>(lengthAddress);
-    g_cpu.fr.f[4] = length;
+    set_last_float(length);
     const math::SineCosine unit = math::fsca_sin_cos(heading);
     store<float>(candidate + kCandidateDirX, unit.sin);
     store<float>(candidate + kCandidateDirZ, unit.cos);
@@ -114,7 +115,7 @@ int32_t pair_contact_test(uint32_t player, uint32_t plan, uint32_t candidate, Co
     store<float>(frame[kLocalDelta + 8], kRelativeW);
     // The original builds -1 from a 1.0 in the first float argument register; that 1.0 is what remains there if
     // the heading below is not computed.
-    g_cpu.fr.f[4] = 1.0f;
+    set_last_float(1.0f);
 
     // The third word of the difference is always -1, so the heading is always computed; the original still tests
     // it, and otherwise takes a frame word it never wrote.

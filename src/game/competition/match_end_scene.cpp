@@ -91,8 +91,6 @@ int32_t match_end_marker_panel(ContextPointer context) {
 // (the bracket's open cell against the cell of the session's round 16), as match mode 15, or releases the scene and
 // goes on to phase 7.
 void match_end_release_sides(ContextPointer context) {
-    constexpr uint32_t kReleaseTable = 0x0C116AA2;    // slot_table_release(0, block)
-    constexpr uint32_t kSetUpSides = 0x0C0855FA;      // match_set_up_sides(first cell, second cell, swap flag, mode)
     constexpr uint32_t kUndoRequest = 0x0C2DCEBC;     // word
     constexpr uint32_t kSessionRound = 1;             // s8 of the session record
     constexpr uint32_t kKnockoutByte73 = 73;          // s8 of the knockout record: the open cell's team
@@ -107,7 +105,7 @@ void match_end_release_sides(ContextPointer context) {
     }
     call::snd_cue_cmd_12(127u);
     call::snd_channel_release(10u);
-    call_game(kReleaseTable, 0u, 28695u);
+    call::slot_table_release();
     const uint32_t knockout = knockout_record();
     if (load<int8_t>(knockout + kKnockoutByte72) != kOpenCell &&
         load<int8_t>(session_record() + kSessionRound) == kFinalRound) {
@@ -115,7 +113,7 @@ void match_end_release_sides(ContextPointer context) {
         store<uint8_t>(frame[5], load<int8_t>(knockout + kKnockoutByte73) == 0 ? 1 : 0);
         store<uint8_t>(load<uint32_t>(context.address + kContextMatchRecord) + kRecordCurrentSlot, 0);
         store<uint8_t>(knockout_record() + kKnockoutByte72, 0);
-        call_game(kSetUpSides, knockout_record() + kKnockoutByte72, frame[4], frame[0], 0u);
+        call::match_set_up_sides(knockout_record() + kKnockoutByte72, frame[4], frame[0], 0u);
         store<uint32_t>(kUndoRequest, 0);
         call::util_store_byte_if_changed(state_record(context), 2u);
         call::player_read_state_bytes(state_record(context));

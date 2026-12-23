@@ -17,6 +17,7 @@
 #include "libc/runtime.h"
 #include "player/action_word.h"
 #include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/functions.h"
 #include "player/motion/functions.h"
 #include "player/team/functions.h"
@@ -400,8 +401,6 @@ int32_t attempt_code4_action(uint32_t player, uint32_t other) {
 // player_set_value_4a4_clear_flag_100, sets byte +42, stores the 16-bit difference of the player's +12 and `other`'s +44 words at +20, clears
 // the bytes +40/+41 and returns 1; otherwise it restores the code +199, clears +40 and returns 0.
 int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer context) {
-    constexpr uint32_t kAnimationKey = 0x0C0EE6B2;  // player_anim_key_for_action(player, other, word, 0)
-    constexpr uint32_t kTargetObject = 0x0C0EE470;  // player_select_target_obj(player, other, word, 0)
     constexpr uint32_t kPresetRecord = 0x0C12BE14;
     constexpr uint32_t kPresetWordSide = 0x0C12BAE0, kPresetWordPlain = 0x0C12BADE;
     constexpr uint32_t kCode = 197, kNextCode = 199;  // bytes of `player`
@@ -436,7 +435,7 @@ int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer
         case 92:
         case 96:
             call::ai_cell_value_for_difference(player, other, frame[kCheck]);
-            record = call_game<uint32_t>(kAnimationKey, player, other, load<uint32_t>(player), 0u);
+            record = call::player_anim_key_for_action(player);
             break;
         case 18:
         case 19:
@@ -449,7 +448,7 @@ int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer
         case 99:
         case 100:
             call::ai_cell_value_for_difference(player, other, frame[kCheck]);
-            record = call_game<uint32_t>(kTargetObject, player, other, load<uint32_t>(player), 0u);
+            record = call::player_select_target_obj(player, other, load<uint32_t>(player));
             break;
         case 90: {
             const uint32_t index =
@@ -601,7 +600,6 @@ done:
 // Returns 1 when an action was taken or a mode-0 team flag says so, after restoring the player's +199 code, +68
 // word and +117 count (to 3).
 int32_t attempt_general_action(uint32_t player, uint32_t other, uint32_t mode, ContextPointer context) {
-    constexpr uint32_t kTimerGate = 0x0C063210;  // ai_track_side_test(player, other)
     constexpr uint32_t kNextCode = 199, kLink = 68, kCount = 117;  // restored on the way out
     constexpr uint8_t kRestoredCount = 3;
     constexpr uint32_t kRecordFlags = 19, kRecordType = 18;  // bytes of the descriptor and +0 records
@@ -663,7 +661,7 @@ int32_t attempt_general_action(uint32_t player, uint32_t other, uint32_t mode, C
     if (load<uint8_t>(team + kTeamPhase) == kTeamPhaseValue) {
         const uint32_t timers = load<uint32_t>(load<uint32_t>(context.address + kContextTimers) + kTimerRecord);
         const bool early = kTimerLimit > load<float>(timers + kTimerValue);
-        if (early || call_game<int32_t>(kTimerGate, player, other) == 1) {
+        if (early || call::ai_track_side_test(player) == 1) {
             const bool ownSide = load<int32_t>(side_record() + kSideMode) == 1 &&
                                  load<uint32_t>(side_record() + kSideOwner) == byte_word(other + kOtherSide);
             if (!ownSide) {

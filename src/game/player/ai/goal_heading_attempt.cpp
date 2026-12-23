@@ -16,8 +16,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kBetweenPosts = 0x0C0630A0;  // ai_heading_between_posts(slot, player, heading) -> 1
-
 // Match context (r14).
 constexpr uint32_t kContextWorld = 4, kContextMatch = 8, kContextKick = 16, kContextBall = 20;
 constexpr uint32_t kContextObjects = 56, kContextTeams = 76, kContextControllers = 84;
@@ -182,7 +180,7 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
                 bool clear = false;
                 bool decided = false;
                 if (load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldFlag14680) == 0 && objectKind == 28 &&
-                    call_game<int32_t>(kBetweenPosts, slot, player, load<uint32_t>(player + kPlayerHeading)) == 0) {
+                    call::ai_heading_between_posts(slot, player, load<uint32_t>(player + kPlayerHeading)) == 0) {
                     clear = decided = true;
                 }
                 if (!decided && (id == 177 || id == 178) && call::ai_heading_on_goal(slot, player) == 0) {

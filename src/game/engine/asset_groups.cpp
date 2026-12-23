@@ -29,8 +29,6 @@ constexpr uint32_t kSlotStride = 12;
 
 constexpr uint32_t kBindBase = 0x0C2D8268;            // word: offset passed when binding entries
 
-constexpr uint32_t kConvertExtraData = 0x0C114E7A;    // (entry extra value * 16, header word A, header word B)
-
 constexpr uint32_t kBaseWord = 0x0C2B956C;            // word: aligned base of the loaded asset block
 constexpr uint32_t kBaseSource = 0x0C29EC89;
 constexpr uint32_t kBaseAlignMask = 0xFFFFFFE0;
@@ -121,7 +119,7 @@ int32_t load_group_entry(uint32_t group, uint32_t entry) {
     }
     if (load<uint32_t>(record + kEntryExtra) != 0) {
         const uint32_t extra = load<uint32_t>(record + kEntryExtra);
-        call_game<void>(kConvertExtraData, load<uint32_t>(record + kEntryExtraData) << 4,
+        call::pal_load_entries_clamped(load<uint32_t>(record + kEntryExtraData) << 4,
                         load<uint32_t>(extra + kExtraHeaderA), load<uint32_t>(extra + kExtraHeaderB));
     }
     return result;

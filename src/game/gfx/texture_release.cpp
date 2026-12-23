@@ -21,7 +21,6 @@ int32_t gfx_tex_release_slot(uint32_t table, uint32_t /*unused*/, uint32_t index
     constexpr uint32_t kSlots = 0x0C1BE578, kSlotBytes = 60, kSlotHandle = 40, kSlotLoaded = 44, kSlotOwner = 56;
     constexpr uint32_t kTextureIndices = 0x0C1B16DC, kDescriptors = 0x0C1B16EC, kDescriptorBytes = 32;
     constexpr uint32_t kDescriptorFormat = 12, kDescriptorPalette = 22;
-    constexpr uint32_t kFreeSlot = 0x0C04D908;        // tex_free_slot(slot) -> 0 on success
     constexpr uint32_t kLastError = 0x0C1B16D8, kFreeFailed = 2;
     constexpr uint32_t kKeepPalettes = 0x0C18A60C, kPalettesEnabled = 0x0C1BEFC0, kPaletteLimit = 0x0C20E184;
     constexpr uint32_t kPalette4 = 5, kPalette8 = 6;
@@ -40,7 +39,7 @@ int32_t gfx_tex_release_slot(uint32_t table, uint32_t /*unused*/, uint32_t index
     const uint32_t slot_index = load<uint32_t>(entry() + 4);
     const auto slot = [slot_index] { return multiply_32(kSlotBytes, slot_index) + load<uint32_t>(kSlots); };
     if (load<uint32_t>(slot() + kSlotHandle) == 0) {
-        const int32_t result = call_game<int32_t>(kFreeSlot, slot());
+        const int32_t result = call::tex_free_slot(slot());
         if (result != 0) {
             store<uint32_t>(kLastError, kFreeFailed);
             return result;

@@ -5,28 +5,19 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/ball/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
 #include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kCollectNeighbours = 0x0C0E1816;  // player_collect_team_neighbours(count, side, flag, x, z)
-constexpr uint32_t kNeighboursAction = 0x0C0B9752;   // ball_request_neighbours_action(side)
-constexpr uint32_t kSidesStatePair = 0x0C094848;     // match_sides_state_pair() -> non-zero
-constexpr uint32_t kPhaseStatCode = 0x0C113164;      // match_phase_stat_code() -> u8 code
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;          // rand_float_abs() -> [0, 1)
-constexpr uint32_t kRandomAction = 0x0C0B88F0;       // player_request_random_action(ai)
-constexpr uint32_t kPairForDuel = 0x0C0B7F66;        // match_pair_for_duel(player, partner)
-constexpr uint32_t kPairRestart = 0x0C0B809C;        // player_request_pair_restart(a, b)
-constexpr uint32_t kPairLineUp = 0x0C0B8206;         // player_pair_line_up(a, b)
-constexpr uint32_t kPairKindsMatch = 0x0C0BB7F8;     // player_pair_kinds_match(player) -> 1 when they match
-constexpr uint32_t kPairWithOpponent = 0x0C0BAE9A;   // player_pair_with_opponent(player) -> non-zero
 
 // Request tables.
 constexpr uint32_t kLastBallTable = 0x0C1398C0, kDefaultTable = 0x0C139720, kOwnTable = 0x0C138F30;
@@ -85,8 +76,9 @@ void decide_last_ball_player(uint32_t side, ContextPointer context) {
     const MatchContext ctx(context);
     store<uint8_t>(frame[0], static_cast<uint8_t>(side));
     const uint32_t focus = ctx.player(load<int32_t>(ctx.state() + kStateFocus));
-    call_game(kCollectNeighbours, 7, static_cast<int32_t>(load<int8_t>(frame[0])), 1, load<float>(focus + kPlayerX),
-              load<float>(focus + kPlayerZ), context);
+    call::player_collect_team_neighbours(7, static_cast<int32_t>(load<int8_t>(frame[0])), 1,
+                                         load<float>(focus + kPlayerX),
+              load<float>(focus + kPlayerZ));
     const uint32_t sideIndex = load<uint8_t>(frame[0]);
     for (uint32_t index = 0;;) {
         const uint32_t team = ctx.team(static_cast<int32_t>(sideIndex));
@@ -137,7 +129,7 @@ void own_option_decider(uint32_t side, ContextPointer context) {
     } else if (load<uint8_t>(context_word(context, kCtxOptions) + kOptionsMode) == 1 && lead >= -2 && !(lead > 0)) {
         level = 5;
     } else {
-        const uint32_t code = call_game<uint32_t>(kPhaseStatCode, context) & 0xFF;
+        const uint32_t code = static_cast<uint32_t>(call::match_phase_stat_code()) & 0xFF;
         const uint32_t threshold = load<uint32_t>(kStatThresholds + 4 * code);
         const uint32_t eighth = threshold >> 3, quarter = threshold >> 2, half = threshold >> 1;
         if (lead >= 1) {
@@ -164,13 +156,14 @@ void own_option_decider(uint32_t side, ContextPointer context) {
         }
     }
 
-    call_game(kCollectNeighbours, load<int32_t>(frame[kCount]), static_cast<int32_t>(load<int8_t>(frame[kSide])), 0,
-              load<float>(focus + kPlayerX), load<float>(focus + kPlayerZ), context);
+    call::player_collect_team_neighbours(load<int32_t>(frame[kCount]), static_cast<int32_t>(load<int8_t>(frame[kSide])),
+                                         0,
+              load<float>(focus + kPlayerX), load<float>(focus + kPlayerZ));
     store<int32_t>(frame[kBase], level / 2);
     const float span = static_cast<float>(level + 4);
     store<uint32_t>(frame[kTeamOffset], 4 * static_cast<uint32_t>(load<uint8_t>(frame[kSide])));
     const auto roll = [&] {
-        const float value = call_game<float>(kRandomAbs, context) * span;
+        const float value = call::rand_float_abs() * span;
         return load<int32_t>(frame[kBase]) + static_cast<int32_t>(op_ftrc(value));
     };
 
@@ -204,11 +197,11 @@ void own_option_decider(uint32_t side, ContextPointer context) {
 
     if (load<uint8_t>(context_word(context, 28) + kActionCode) == 1) return;
     if (load<uint8_t>(context_word(context, kCtxOptions) + kOptionsMode) == 2) return;
-    if (call_game<uint32_t>(kSidesStatePair, context) == 0) {
+    if (call::match_sides_state_pair() == 0) {
         if (lead >= 0) return;
         if (load<int32_t>(context_word(context, kCtxClockRecord) + kClockElapsed) >= 1200) return;
     }
-    call_game(kNeighboursAction, static_cast<int32_t>(load<int8_t>(frame[kSide])), context);
+    call::ball_request_neighbours_action(static_cast<int32_t>(load<int8_t>(frame[kSide])));
 }
 
 // player_own_option_decider_phase9 @0C0B7C16: in clock phase 9 the side's first player gets the last-ball request
@@ -278,7 +271,7 @@ void pair_request_step(uint32_t side, ContextPointer context) {
     store<uint32_t>(frame[12], world);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
     store<uint32_t>(frame[0], ball);
-    call_game(kCollectNeighbours, count, side, 0, load<float>(ball + 8), load<float>(ball + 16), context);
+    call::player_collect_team_neighbours(count, side, 0, load<float>(ball + 8), load<float>(ball + 16));
     store<uint32_t>(frame[0], kOptionsEntrySize * (side & 0xFF));
 
     int32_t remembered = kNone;
@@ -288,14 +281,14 @@ void pair_request_step(uint32_t side, ContextPointer context) {
         const int32_t number = load<int32_t>(team + kTeamPlayers + 4 * static_cast<uint32_t>(i));
         const uint32_t player = ctx.player(number);
         const uint32_t ai = ai_of(player);
-        const auto randomAction = [&] { call_game(kRandomAction, ai, context); };
-        const auto duel = [&] { call_game(kPairForDuel, number, load<uint32_t>(ai + kAiPartner), context); };
+        const auto randomAction = [&] { call::player_request_random_action(ai); };
+        const auto duel = [&] { call::match_pair_for_duel(number, load<uint32_t>(ai + kAiPartner)); };
         if (number == 0) {
             randomAction();
             continue;
         }
-        if (call_game<int32_t>(kPairKindsMatch, player, context) == 1 &&
-            call_game<uint32_t>(kPairWithOpponent, player, context) != 0) {
+        if (call::player_pair_kinds_match(player) == 1 &&
+            call::player_pair_with_opponent(player) != 0) {
             duel();
             continue;
         }
@@ -306,7 +299,7 @@ void pair_request_step(uint32_t side, ContextPointer context) {
             if (load<int8_t>(entries + load<uint32_t>(frame[0]) + kEntryKind) == 37 ||
                 load<int8_t>(entries + kOptionsEntrySize * signed_index(load<int8_t>(player + kPlayerOptionsEntry)) +
                              kEntryKind) == 37 ||
-                call_game<uint32_t>(kPairWithOpponent, player, context) == 0)
+                call::player_pair_with_opponent(player) == 0)
                 randomAction();
             else
                 duel();
@@ -316,12 +309,12 @@ void pair_request_step(uint32_t side, ContextPointer context) {
             if (remembered == kNone)
                 randomAction();
             else if (number == kNone)
-                call_game(kRandomAction, load<uint32_t>(static_cast<uint32_t>(remembered) + Player::kTeamPointer),
-                          context);
+                call::player_request_random_action(
+                    load<uint32_t>(static_cast<uint32_t>(remembered) + Player::kTeamPointer));
             else if (i == 5)
-                call_game(kPairRestart, remembered, number, context);
+                call::player_request_pair_restart(remembered, number);
             else
-                call_game(kPairLineUp, remembered, number, context);
+                call::player_pair_line_up(remembered, number);
         } else if ((load<uint8_t>(player + kPlayerFlags83) & 4) == 0) {
             randomAction();
         } else {

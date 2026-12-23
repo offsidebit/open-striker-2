@@ -21,13 +21,6 @@
 namespace vs2::game::save {
 namespace {
 
-// Game functions.
-constexpr uint32_t kGetSlotStatus = 0x0C11D764;      // vmu_get_slot_status(name, slot, &status, 0, blocks)
-constexpr uint32_t kResetBanners = 0x0C09A9AA;       // hud_reset_banners(), on the context
-constexpr uint32_t kSlotReady = 0x0C022A12;          // (slot) -> nonzero when the slot's device answers
-constexpr uint32_t kFileOpen = 0x0C122104;           // file_open_handle(slot, destination, name)
-constexpr uint32_t kFileIsOpen = 0x0C1222A4;         // file_is_open(slot)
-
 // Screen state (see vmu_screen.cpp).
 constexpr uint32_t kFrameCounter = 0x0C349F38;   // word: frames since the screen opened
 constexpr uint32_t kScreenDone = 0x0C349E31;     // byte: the end code, nonzero once the check is over
@@ -106,7 +99,7 @@ void load_side_assets() {
 }
 
 // The assets the caller had up are released.
-void release_caller_assets(ContextPointer context, uint8_t caller) {
+void release_caller_assets(uint8_t caller) {
     switch (caller) {
         case kCallerMainMenu:
             call::sprite_layer_clear_flags_all();
@@ -120,7 +113,7 @@ void release_caller_assets(ContextPointer context, uint8_t caller) {
         case kCallerMatchEnd:
             call::asset_group_release_all(kMatchEndGroup);
             call::asset_group_release_all(load<uint32_t>(kReleaseTable + (load<uint32_t>(kReleaseIndex) << 2)));
-            call_game(kResetBanners, context);
+            call::hud_reset_banners();
             break;
         default: break;
     }
@@ -138,13 +131,13 @@ int32_t notice(uint32_t message, uint32_t slot) {
 
 // Probe modes 0 and 6: checks the card for the file; when it is there, starts reading it. Either way the curtain is
 // lowered fully and starts lifting.
-void look_for_file(ContextPointer context, uint8_t caller) {
+void look_for_file(uint8_t caller) {
     set(kProbeMode, kModeIdle);
     {
         const PushedWords blocks{kRequiredBlocks};
-        call_game<int32_t>(kGetSlotStatus, kFileName, message_slot(), kSlotStatus, 0u);
+        call::vmu_get_slot_status(kFileName, message_slot(), kSlotStatus, 0u);
     }
-    release_caller_assets(context, caller);
+    release_caller_assets(caller);
     if (load<uint8_t>(kSlotStatus) == 0) {
         set(kProbeMode, kModeReading);
         set(kActiveSlot, copy_of(kFoundSlot));
@@ -195,11 +188,11 @@ int32_t merge_and_write_back(const GuestFrame& frame) {
 // Probe mode 3: once the card answers, opens the file into the save block. A damaged block goes to message 21; an
 // unchanged one ends the check; otherwise the merged file is written back. Returns the end code (0 to go on).
 int32_t read_file(const GuestFrame& frame) {
-    if (call_game<int32_t>(kSlotReady, found_slot()) == 0) {
+    if (call::vmu_slot_responds_thunk(found_slot()) == 0) {
         set(kProbeMode, kModeMessage13);
         return 0;
     }
-    if (call_game<int32_t>(kFileOpen, found_slot(), kSaveBlock, kFileName) == 0) return 0;
+    if (call::file_open_handle(found_slot(), kSaveBlock) == 0) return 0;
     set(kMessageSlot, copy_of(kFoundSlot));
     if (call::save_checksum_verify() == 0) {
         load_side_assets();
@@ -222,10 +215,10 @@ void writing_message(uint32_t slot) {
     } else if (answer == 2) {
         set(kProbeMode, kModeMessage13);
     } else if (answer == 0) {
-        if (call_game<int32_t>(kSlotReady, static_cast<uint32_t>(found)) == 0) {
+        if (call::vmu_slot_responds_thunk(static_cast<uint32_t>(found)) == 0) {
             set(kPanelTimer, kPanelClosing);
             set(kPanelAnswer, kAnswerFailed);
-        } else if (call_game<int32_t>(kFileIsOpen, found_slot()) != 0) {
+        } else if (call::file_is_open(found_slot()) != 0) {
             set(kPanelAnswer, kAnswerOk);
             set(kPanelTimer, kPanelClosing);
         }
@@ -233,10 +226,10 @@ void writing_message(uint32_t slot) {
     call::vmu_screen_transition_step(kScreenForTransition);
 }
 
-int32_t probe_step(const GuestFrame& frame, ContextPointer context, uint8_t caller, uint32_t slot) {
+int32_t probe_step(const GuestFrame& frame, uint8_t caller, uint32_t slot) {
     switch (load<uint8_t>(kProbeMode)) {
         case kModeCount:
-        case kModeIdle: look_for_file(context, caller); return 0;
+        case kModeIdle: look_for_file(caller); return 0;
         case kModeReading: return read_file(frame);
         case kModeWriting: writing_message(slot); return 0;
         case kModeMessage13: return notice(13, static_cast<uint32_t>(load<int8_t>(kFoundSlot)));
@@ -255,7 +248,7 @@ bool draws_tile_grid() {
 
 // One frame of the check for `caller` (its low byte). Returns 0 while it runs, the end code on the call after it
 // ended.
-int32_t vmu_card_sync_step(ContextPointer context, uint32_t callerArgument) {
+int32_t vmu_card_sync_step(uint32_t callerArgument) {
     GuestFrame frame(kFrameBytes);
     const uint8_t caller = static_cast<uint8_t>(callerArgument);
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);
@@ -271,11 +264,11 @@ int32_t vmu_card_sync_step(ContextPointer context, uint32_t callerArgument) {
     const uint32_t slot = message_slot();
     int32_t end = 0;
     if (static_cast<uint8_t>(slot) >= kSlotCount) {
-        release_caller_assets(context, caller);
+        release_caller_assets(caller);
         end = kEndedQuietly;
     } else {
         switch (load<uint8_t>(kPhase)) {
-            case kPhaseProbe: end = probe_step(frame, context, caller, slot); break;
+            case kPhaseProbe: end = probe_step(frame, caller, slot); break;
             case kPhaseMessage21:
                 set(kProbeMode, kModeMessage13);
                 end = notice(21, message_slot());

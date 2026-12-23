@@ -70,16 +70,12 @@ void substate_step_c(ContextPointer context) { run_button_step(context, kStepHan
 // redraws the controller's +36 record; then counts the timer down and, when it is no longer positive,
 // resets the event block and advances to the next sub-state (remembering the old one).
 void countdown_tick(ContextPointer context) {
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;   // sprite_layer_clear_flags_all_thunk()
-    constexpr uint32_t kNoopWithByte = 0x0C116C40;       // match_countdown_tick_hook_noop(value)
     constexpr uint32_t kAssetByIndex = 0x0C193040;       // u16 per index: the asset entry
     constexpr uint32_t kAssetIndex = 0x0C2DB4B4;         // u8
     constexpr uint32_t kDisplayRecord = 0x24;            // controller: record shown at timer 8
-    constexpr uint32_t kRecordByte = 2;                  // that record: u8
     constexpr int32_t kLoadTimer = 16, kRedrawTimer = 8;
     constexpr int32_t kSoundId = 507, kSoundChannel = 10, kSoundVolume = 32;
     constexpr int32_t kOverlayLeft = 2, kOverlayRight = 3;
-    constexpr uint32_t kNoopBias = 16;
 
     GuestFrame frame(4);    // pr
     call::gfx_set_slot_position(kOverlayLeft, 0, 0);
@@ -87,13 +83,12 @@ void countdown_tick(ContextPointer context) {
     const int32_t timer = load<int32_t>(load<uint32_t>(context.address + 0x34) + kTimer);
     if (timer == kLoadTimer) {
         call::snd_channel_load_sound(kSoundId, kSoundChannel, kSoundVolume);
-        call_game(kClearSpriteFlags);
+        call::sprite_layer_clear_flags_all_thunk();
         const uint32_t index = load<uint8_t>(kAssetIndex);
         call::asset_slot_update(static_cast<uint32_t>(load<uint16_t>(kAssetByIndex + 2 * index)));
     } else if (timer == kRedrawTimer) {
         call::hud_display_read_clock(load<uint32_t>(context.address + kDisplayRecord));
-        const uint32_t record = load<uint32_t>(context.address + kDisplayRecord);
-        call_game(kNoopWithByte, static_cast<uint32_t>(load<uint8_t>(record + kRecordByte)) + kNoopBias);
+        call::match_countdown_tick_hook_noop();
     }
     const uint32_t state = load<uint32_t>(context.address + 0x34);
     const int32_t remaining = load<int32_t>(state + kTimer) - 1;
@@ -145,7 +140,6 @@ void demo_match_start(ContextPointer context) {
 // released, the banners reset, both overlay slots put at the origin, the sub-state advanced (remembering this one),
 // the slot records and the event block reset and the match set to phase 2 with a 16-frame timer.
 void demo_match_step(ContextPointer context) {
-    constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;   // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kEndRequest = 0x0C25B770;         // u32
     constexpr uint32_t kMatchOver = 0x0C2DCEBC;          // u32
     constexpr uint32_t kPendingWord = 0x0C2E46F8;        // u32: when set, ending only clears it
@@ -168,7 +162,7 @@ void demo_match_step(ContextPointer context) {
         return;
     }
     if (load<uint32_t>(state() + kSetupDone) != 0) call::match_undo_setup();
-    call_game(kClearSpriteFlags);
+    call::sprite_layer_clear_flags_all_thunk();
     const uint32_t index = load<uint8_t>(kAssetIndex);
     call::asset_slot_update(static_cast<uint32_t>(load<uint16_t>(kAssetByIndex + 2 * index)));
     call::asset_group_release_all(load<uint32_t>(kGroupByIndex + 4 * load<uint32_t>(kGroupIndex)));

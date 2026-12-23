@@ -5,13 +5,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/ai/functions.h"
 #include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kBlendCompare = 0x0C067C40;    // match_blend_and_compare_slots(-, player) -> byte
 
 constexpr uint32_t kRecordPlayer = 0, kRecordAi = 4;
 constexpr uint32_t kPlayerSide = 14, kPlayerOtherSide = 15;  // s8: team indices
@@ -86,7 +85,7 @@ uint32_t find_clear_target_narrow(uint32_t record, uint32_t out, ContextPointer 
     const uint32_t direction = heading(context, x - load<float>(player + kPlayerX), z - load<float>(player + kPlayerZ));
     const int32_t difference = aim_difference(ai, direction);
     if ((difference < 0 ? -difference : difference) > kNarrowWindow) return 0;
-    const uint8_t above = static_cast<uint8_t>(call_game<uint32_t>(kBlendCompare, ai + kAiBlendSlots, player));
+    const uint8_t above = static_cast<uint8_t>(call::match_blend_and_compare_slots(ai + kAiBlendSlots, player));
     if (above == 1) {
         if (difference > kFineWindow) return 0;
     } else if (!(difference >= -kFineWindow)) {

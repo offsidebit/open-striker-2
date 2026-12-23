@@ -24,7 +24,6 @@ constexpr uint32_t kStepHandlers = 0x0C135198;
 constexpr uint32_t kRecordedStep = 0x0C25B764;
 constexpr uint32_t kStateStep = 6;        // s16 of the match state
 constexpr uint32_t kStateCountdown = 24;  // s32 of the match state
-constexpr uint32_t kClearLayerFlags = 0x0C0E9070;
 
 uint32_t state_of(ContextPointer context) { return MatchContext(context).match_state(); }
 
@@ -46,13 +45,13 @@ uint32_t step_handler(ContextPointer context) {
 // match_lineup_dispatch_step @0C0A5F54: match_dispatch_state and match_attract_interrupt_reset; when the latter gives
 // 1, runs the panel hook (0, 8, 31, 20, 1) while 0C2DCF1C is clear and clears 0C2DCF20.
 void lineup_dispatch_step() {
-    constexpr uint32_t kPanelSlotsHook = 0x0C116BE4, kSceneDone = 0x0C2DCF1C, kPanelRequest = 0x0C2DCF20;
+    constexpr uint32_t kSceneDone = 0x0C2DCF1C, kPanelRequest = 0x0C2DCF20;
     GuestFrame frame(4);   // saved pr
     call::match_dispatch_state();
     if (static_cast<uint32_t>(call::match_attract_interrupt_reset()) != 1) return;
     if (load<uint32_t>(kSceneDone) == 0) {
         PushedWords pushed{1u};
-        call_game(kPanelSlotsHook, 0u, 8u, 31u, 20u);
+        call::hud_panel_slots_hook_noop();
     }
     if (load<uint32_t>(kPanelRequest) != 0) store<uint32_t>(kPanelRequest, 0);
 }
@@ -106,7 +105,7 @@ void scene_slots_fade_vmu(ContextPointer context) {
     call::gfx_set_slot_position(2u, 0u, 0u);
     call::gfx_set_slot_position(3u, 0u, 0u);
     if (load<uint32_t>(state_of(context) + kStateCountdown) == 16) {
-        call_game(kClearLayerFlags);
+        call::sprite_layer_clear_flags_all_thunk();
         call::asset_slot_update(1u);
     }
     const uint32_t state = state_of(context);
@@ -162,7 +161,7 @@ void frame30_checkpoint_step(ContextPointer context) {
         }
         if (load<uint32_t>(kEndRequest) == 0 && load<uint32_t>(kUndoRequest) == 0) return;
         if (load<uint32_t>(state_of(context) + 76) != 0) call::match_undo_setup();
-        call_game(kClearLayerFlags);
+        call::sprite_layer_clear_flags_all_thunk();
         call::gfx_set_slot_position(2u, 0u, 0u);
         call::gfx_set_slot_position(3u, 0u, 0u);
         record_and_advance_step(context);

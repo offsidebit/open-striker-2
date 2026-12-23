@@ -14,8 +14,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kCollectNeighbours = 0x0C0E1816;   // player_collect_team_neighbours(count, side, flag, x, z)
-
 constexpr uint32_t kStateFocus = 176;
 constexpr uint32_t kOptionsEntries = 36, kOptionsEntrySize = 36;
 constexpr uint32_t kEntryKind = 8;   // s8: 37 is special
@@ -125,8 +123,8 @@ void request_table_action_step(uint32_t side, ContextPointer context) {
     store<float>(lastAi + kAiTargetZ, load<float>(focus + kPlayerZ) + -1.0f);
     store<uint32_t>(lastAi + kAiTargetHeading, heading());
     store<uint32_t>(lastAi + kAiBusy, load<uint32_t>(lastAi + kAiBusy) | kBusyBits);
-    call_game(kCollectNeighbours, load<int32_t>(frame[4]), side, 1, load<float>(focus + kPlayerX),
-              load<float>(focus + kPlayerZ), context);
+    call::player_collect_team_neighbours(load<int32_t>(frame[4]), side, 1, load<float>(focus + kPlayerX),
+              load<float>(focus + kPlayerZ));
 
     store<uint32_t>(frame[8], team + kTeamPlayers);
     int32_t left = 2;

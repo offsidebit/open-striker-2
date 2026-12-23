@@ -13,10 +13,7 @@
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kStorePlayerBytes = 0x0C084602;        // competition_store_player_bytes()
 constexpr uint32_t kSelectSlot = 0x0C09A972;              // match_select_slot(screen)
-constexpr uint32_t kSlotRecordScan = 0x0C087FEE;          // competition_slot_record_scan(record, cell, round)
-constexpr uint32_t kSlotIsUnassigned = 0x0C087FC4;        // competition_slot_is_unassigned(record)
 
 constexpr uint32_t kRecordBlock = 0x0C2E208C;             // word: the block match_reset_record_block resets
 constexpr uint32_t kCompetitionRecord = 0x0C2DB094;       // word: the knockout / league record
@@ -68,28 +65,28 @@ void release_assets_and_switch(ContextPointer context) {
     uint32_t screen;
     switch (match_mode(context)) {
         case 3:
-            call_game(kStorePlayerBytes);
+            call::competition_store_player_bytes();
             count_up_s16(load<uint32_t>(kSessionRecord) + 10);
             screen = kScreenSession;
             break;
         case 1:
-            call_game(kStorePlayerBytes);
+            call::competition_store_player_bytes();
             count_up_u8(load<uint32_t>(kVersusRecord) + 2);
             screen = kScreenVersus;
             break;
         case 2:
         case 12: {
-            call_game(kStorePlayerBytes);
+            call::competition_store_player_bytes();
             LentRegister record(12, kCompetitionRecord);
             call::competition_advance_match(load<uint32_t>(kCompetitionRecord));
             const uint32_t competition = load<uint32_t>(kCompetitionRecord);
             const uint32_t cell = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(competition)));
             const uint32_t round = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(competition + 3)));
-            if (call_game<int32_t>(kSlotRecordScan, competition, cell, round) != 0) {
+            if (call::competition_slot_record_scan(competition, cell, round) != 0) {
                 screen = kScreenCompetition;
                 break;
             }
-            if (call_game<int32_t>(kSlotIsUnassigned, load<uint32_t>(kCompetitionRecord)) != 0) {
+            if (call::competition_final_has_team(load<uint32_t>(kCompetitionRecord)) != 0) {
                 call::match_select_slot(match_mode(context) == 12 ? kScreenCupWon : kScreenLeagueWon);
             } else {
                 call::match_select_slot(kScreenCompetitionOver);
@@ -117,7 +114,7 @@ void release_store_and_select(ContextPointer context) {
         store<uint32_t>(timer, remaining);
         if (static_cast<int32_t>(remaining + 1) >= 1) return;
 
-        call_game(kStorePlayerBytes);
+        call::competition_store_player_bytes();
         call::snd_cue_cmd_8();
         call::snd_cue_reset_7();
         clear_selection(context);

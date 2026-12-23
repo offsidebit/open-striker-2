@@ -23,8 +23,6 @@ constexpr uint32_t kListEntries = 0x0C349E36;     // 16 bytes per listed file
 constexpr uint32_t kListTypes = 0x0C349ED6;       // filled by save_entry_scan
 constexpr uint32_t kConfigFileName = 0x0C17FD78;  // "VS2_DATA_CNF"
 
-constexpr uint32_t kSlotResponds = 0x0C022A12;    // vmu_slot_responds_thunk(slot) -> nonzero when the device answers
-
 constexpr uint32_t kRecordFilled = 0;  // halfword: 0 until the card service has filled the record
 constexpr uint32_t kRecordStatus = 58;  // byte: slot status; as a halfword, the card's free blocks
 
@@ -52,7 +50,7 @@ void mark_config_file_slots() {
     for (uint32_t slot = 0;;) {
         const uint32_t record = call::vmu_get_slot_record(slot);
         const uint32_t bit = slot_bit(slot);
-        if (call_game<uint32_t>(kSlotResponds, slot) == 0) {
+        if (call::vmu_slot_responds_thunk(slot) == 0) {
             clear_bits(kConfigFileSlots, bit);
             ++slot;
         } else if (load<int16_t>(record + kRecordFilled) != 0) {
@@ -82,7 +80,7 @@ void mark_usable_slots(uint8_t fileType, uint32_t minimumBlocks) {
         const uint32_t record = call::vmu_get_slot_record(scan_index());
         store<uint8_t>(kSlotStatusBytes + scan_index(), 0);
         bool advance = true;
-        if (call_game<uint32_t>(kSlotResponds, scan_index()) == 0) {
+        if (call::vmu_slot_responds_thunk(scan_index()) == 0) {
             clear_bits(kUsableSlots, slot_bit(scan_index()));
         } else {
             store<uint8_t>(kListedFiles, 0);

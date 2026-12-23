@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "input/functions.h"
 #include "save/functions.h"
@@ -12,7 +13,6 @@
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kCheckDriveReady = 0x0C022ABC;   // thunk to vmu_slot_check_ready(drive) -> < 0 on error
 constexpr uint32_t kBlockReadFlags = 0x0C1B53A8;    // a word per drive: set when a read reported "no data yet"
 
 constexpr int32_t kErrorNoDrive = -255;
@@ -39,7 +39,7 @@ int32_t check_drive(uint32_t drive, const DriveRecord& record) {
     }
     if (call::io_port_can_start(drive) == 0) return kErrorNoDrive;
     if (record.mounted() == 0) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
+    if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
     return 0;
 }
 

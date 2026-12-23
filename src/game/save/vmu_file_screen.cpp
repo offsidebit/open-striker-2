@@ -28,12 +28,6 @@
 namespace vs2::game::save {
 namespace {
 
-// Game functions.
-constexpr uint32_t kGetSlotStatus = 0x0C11D764;      // vmu_get_slot_status(name, slot, &status, flag; blocks)
-constexpr uint32_t kSlotReady = 0x0C022A12;          // (slot) -> nonzero when the slot's device answers
-constexpr uint32_t kFileOpen = 0x0C122104;  // file_open_handle(slot, destination, name) -> nonzero once read
-constexpr uint32_t kFileIsOpen = 0x0C1222A4;  // file_is_open(slot) -> nonzero once the transfer is over
-
 // Screen state.
 constexpr uint32_t kFrameCounter = 0x0C349F38;  // word: frames since the screen opened
 constexpr uint32_t kPhase = 0x0C349F24;  // byte: screen phase (Phase)
@@ -225,9 +219,9 @@ bool start_access(uint8_t mode) {
 // While the panel shows no answer: closes it with "failed" when the card in `slotAddress` no longer answers, and
 // with "ok" once file_is_open reports the transfer over.
 void close_panel_when_written(uint32_t slotAddress) {
-    if (call_game<int32_t>(kSlotReady, slot(slotAddress)) == 0) {
+    if (call::vmu_slot_responds_thunk(slot(slotAddress)) == 0) {
         close_panel(kAnswerFailed);
-    } else if (call_game<int32_t>(kFileIsOpen, slot(slotAddress)) != 0) {
+    } else if (call::file_is_open(slot(slotAddress)) != 0) {
         close_panel(kAnswerOk);
     }
 }
@@ -261,7 +255,7 @@ void look_for_file(const Operation& op) {
     set(kProbeMode, kModeIdle);
     {
         const PushedWords blocks{kRequiredBlocks};
-        call_game<int32_t>(kGetSlotStatus, kFileName, signed_slot(kMessageSlot), kSlotStatus, 0u);
+        call::vmu_get_slot_status(kFileName, signed_slot(kMessageSlot), kSlotStatus, 0u);
     }
     if (op.code == 1 && (load<uint8_t>(kSlotStatus) == 2 || load<uint8_t>(kSlotStatus) == 3)) {
         set(kSlotStatus, kStatusLoadFallback);
@@ -271,7 +265,7 @@ void look_for_file(const Operation& op) {
         return;
     }
     if (op.part() == Part::kSettings) {
-        if (call_game<int32_t>(kSlotReady, slot(kFoundSlot)) == 0) set(kPhase, kPhaseSlotSelect);
+        if (call::vmu_slot_responds_thunk(slot(kFoundSlot)) == 0) set(kPhase, kPhaseSlotSelect);
         if (op.code == 0) {
             set(kProbeMode, kModeOverwrite);
             set(kActiveSlot, copy_of(kFoundSlot));
@@ -363,11 +357,11 @@ void read_file(const Operation& op) {
         return;
     }
     if (answer != 0) return;
-    if (call_game<int32_t>(kSlotReady, slot(kFoundSlot)) == 0) {
+    if (call::vmu_slot_responds_thunk(slot(kFoundSlot)) == 0) {
         close_panel(kAnswerFailed);
         return;
     }
-    if (call_game<int32_t>(kFileOpen, slot(kFoundSlot), kSaveBlock, kFileName) != 0) close_panel(kAnswerOk);
+    if (call::file_open_handle(slot(kFoundSlot), kSaveBlock) != 0) close_panel(kAnswerOk);
 }
 
 // The current settings are packed over the block read from the card, keeping the OR of the two 12-bit fields and
@@ -410,11 +404,11 @@ void write_block(const GuestFrame& frame) {
 // show message 10 meanwhile.
 void write_file(const GuestFrame& frame, const Operation& op) {
     if (op.part() == Part::kSettings) draw_panel(10, signed_slot(kMessageSlot));
-    if (call_game<int32_t>(kSlotReady, slot(kFoundSlot)) == 0) {
+    if (call::vmu_slot_responds_thunk(slot(kFoundSlot)) == 0) {
         set(kProbeMode, kModeFailed);
         return;
     }
-    if (call_game<int32_t>(kFileOpen, slot(kFoundSlot), kSaveBlock, kFileName) == 0) return;
+    if (call::file_open_handle(slot(kFoundSlot), kSaveBlock) == 0) return;
     if (block_damaged()) {
         set(kPhase, kPhaseDamaged);
         return;
@@ -481,7 +475,7 @@ void create_file_question(ContextPointer context) {
     set(kProbeMode, kModeIdle);
     {
         const PushedWords blocks{kRequiredBlocks};
-        call_game<int32_t>(kGetSlotStatus, kFileName, signed_slot(kCursorSlot), kSlotStatus, 1u);
+        call::vmu_get_slot_status(kFileName, signed_slot(kCursorSlot), kSlotStatus, 1u);
     }
     const int32_t answer = draw_panel(1, signed_slot(kMessageSlot));
     if (answer == kAnswerOk) {
@@ -607,7 +601,7 @@ void choose_slot(const Operation& op) {
     if (cardThere) {
         {
             const PushedWords blocks{kRequiredBlocks};
-            call_game<int32_t>(kGetSlotStatus, kFileName, signed_slot(kCursorSlot), kSlotStatus, 0u);
+            call::vmu_get_slot_status(kFileName, signed_slot(kCursorSlot), kSlotStatus, 0u);
         }
         if (load<int8_t>(kSlotStatus) == static_cast<int8_t>(kStatusFound)) {
             set(kSlotChosen, 1);

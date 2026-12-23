@@ -14,8 +14,6 @@
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kReadTableValue = 0x0C03627C;   // vmu_call_mode_handler(drive, block) -> table value
-
 // The drive record of `drive`, through the library's 16-bit multiplication (left in MACL).
 DriveRecord drive_record(uint32_t drive) {
     const int16_t offset = static_cast<int16_t>(multiply_s16(drive, kDriveRecordBytes));
@@ -86,7 +84,7 @@ int32_t vmu_check_table_links(uint32_t drive) {
     const auto table_limit = [record] { return DriveHeader(record.header()).table_limit(); };
     for (int32_t block = 0; block < table_limit() + 1; ++block) {
         loop_back_edge(kLoopHead);   // the original enters the loop through its bound check, the back edge
-        const uint32_t value = call_game<uint32_t>(kReadTableValue, drive, static_cast<uint32_t>(block)) & 0xFFFF;
+        const uint32_t value = call::vmu_call_mode_handler(drive, static_cast<uint32_t>(block)) & 0xFFFF;
         if (value == kTakenBlock || value == kFreeBlock || value == kUnusableBlock) continue;
         const int32_t link = static_cast<int32_t>(value);
         if (block < block_count(record)) {
@@ -111,7 +109,7 @@ int32_t vmu_file_seek_blocks(uint32_t handleAddress, uint32_t count) {
     for (uint32_t step = 0; step < count;) {
         if (handle.block() == kTakenBlock) return handle.blocks_left() != 0 ? kMismatch : 0;
         if (handle.blocks_left() == 0) return kMismatch;
-        const uint32_t next = call_game<uint32_t>(kReadTableValue, drive, handle.block());
+        const uint32_t next = call::vmu_call_mode_handler(drive, handle.block());
         ++step;
         handle.set_block(next & 0xFFFF);
         handle.set_blocks_left(handle.blocks_left() - 1);

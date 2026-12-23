@@ -2,6 +2,7 @@
 // functions that clear flags and then switch state. Where r14 is read it is a ContextPointer whose fields are named by
 // offset only.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "match/functions.h"
 #include "player/functions.h"
@@ -11,7 +12,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kFlushDirtyStateFunction = 0x0C114502;  // gfx_flush_dirty_state
 constexpr uint32_t kTypeTraitTable = 0x0C12BF13;           // one byte per 4: low three bits are a trait code
 constexpr uint32_t kStateByte = 0xB0;                      // the player's state byte
 
@@ -27,7 +27,7 @@ uint32_t heading_word(ContextPointer context) {
 // Sets the player's state byte (+0xB0) and then flushes the dirty graphics state.
 void set_state(uint32_t player, uint32_t state) {
     store<uint8_t>(player + kStateByte, static_cast<uint8_t>(state));
-    tail_call_game<void>(kFlushDirtyStateFunction, player);
+    call::gfx_flush_dirty_state.tail();
 }
 
 // Clears the player's flag bytes (+0x5C..+0x66) and timers (+0x68..+0x9C), then the turn accumulators.

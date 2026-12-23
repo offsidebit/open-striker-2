@@ -25,10 +25,6 @@ namespace {
 
 using namespace scene_steps;
 
-constexpr uint32_t kTeamSelectStep = 0x0C08099C;        // team_select_screen_step(record) -> 0 while it runs
-constexpr uint32_t kDrawBracket = 0x0C0868B6;           // bracket_draw(record, cells, count)
-constexpr uint32_t kPickRandomEntries = 0x0C085D6C;     // competition_pick_random_entries(out, source)
-
 constexpr uint32_t kSessionStep = 0, kSessionByte1 = 1, kSessionSides = 2, kSessionCells = 6064;
 constexpr int8_t kStepTeamsChosen = 7;
 constexpr uint32_t kMatchRecordFlag10 = 10;              // u8 of the match record (context +12)
@@ -77,7 +73,7 @@ int32_t team_select_begin(ContextPointer context) { return advance_substate(cont
 // session record and sets its step (3) and selection bytes by the match mode. Returns the new sub-state.
 int32_t team_select_set_up(ContextPointer context) {
     const GuestFrame frame(8);   // r13 and the return address
-    call_game(kClearLayerFlagsThunk);
+    call::sprite_layer_clear_flags_all_thunk();
     call::util_init_six_slots();
     if (match_mode(context) == 1) {
         call::snd_channel_load_sound(500u, kChannelB, 4u);
@@ -127,7 +123,7 @@ void team_select_run_screen(ContextPointer context) {
         call::sprite_layer_clear_flags_all();
         call::hud_place_panel_cells(4u);
         place_title_sprites(match_mode(context));
-        if (call_game<int32_t>(kTeamSelectStep, session_record()) == 0) return;
+        if (call::team_select_screen_step(session_record()) == 0) return;
         if (load<int8_t>(session_record() + kSessionStep) != kStepTeamsChosen) {
             advance_substate(context, 1);
             return;
@@ -190,7 +186,7 @@ void team_select_start_match(ContextPointer context) {
                 slot = 8;
                 break;
             case 2:
-                call_game(kDrawBracket, knockout_record(), session + kSessionCells,
+                call::bracket_draw(knockout_record(), session + kSessionCells,
                           static_cast<int32_t>(load<int8_t>(session + kSessionByte1)));
                 slot = 6;
                 break;
@@ -208,7 +204,7 @@ void team_select_start_match(ContextPointer context) {
                 slot = 9;
                 break;
             case 4:
-                call_game(kPickRandomEntries, load<uint32_t>(kRandomPicksPointer), session);
+                call::competition_pick_random_entries(load<uint32_t>(kRandomPicksPointer), session);
                 slot = 10;
                 break;
             case 8:

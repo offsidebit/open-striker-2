@@ -2,14 +2,12 @@
 #include <cstdint>
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/fields.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kCellLookupValue = 0x0C0E16AA;  // map_cell_lookup_value(coordinate)
-constexpr uint32_t kCellLookupPair = 0x0C0E1684;   // map_cell_lookup_pair(coordinate, out_a, out_b)
 
 constexpr uint32_t kCellOrigin = 0x2C;  // word in the record: the origin the 16-bit cell coordinate is taken from
 
@@ -22,13 +20,13 @@ int32_t relative_coordinate(uint32_t record, uint32_t coordinate) {
 
 // map_cell_lookup_value at `coordinate` relative to the record's origin (+0x2C). A tail jump in the original.
 int32_t player_zone_value_rel(uint32_t record, uint32_t coordinate) {
-    return tail_call_game<int32_t>(kCellLookupValue, relative_coordinate(record, coordinate), coordinate);
+    return static_cast<int32_t>(call::map_cell_lookup_value.tail(relative_coordinate(record, coordinate)));
 }
 
 // map_cell_lookup_pair at `coordinate` relative to the record's origin, writing through the two pointers. A tail
-// jump in the original (which leaves the second pointer in the fourth argument register as well).
-int32_t player_zone_pair_rel(uint32_t record, uint32_t coordinate, uint32_t outA, uint32_t outB) {
-    return tail_call_game<int32_t>(kCellLookupPair, relative_coordinate(record, coordinate), outA, outB, outB);
+// jump in the original.
+void player_zone_pair_rel(uint32_t record, uint32_t coordinate, uint32_t outA, uint32_t outB) {
+    call::map_cell_lookup_pair.tail(relative_coordinate(record, coordinate), outA, outB);
 }
 
 }  // namespace vs2::game::player

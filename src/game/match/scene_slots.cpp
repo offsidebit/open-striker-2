@@ -19,8 +19,6 @@ constexpr uint32_t kSceneCountdown = 28;           // record +28: frames until t
 constexpr uint32_t kSceneCounter = 14;             // record +14: 16-bit counter
 constexpr uint32_t kCountdownStart = 20;
 
-constexpr uint32_t kFillRecord = 0x0C02FCC8;       // util_fill_record_wrap(record, source)
-
 constexpr uint32_t kSpriteLayerCount = 4;
 constexpr uint32_t kAssetGroup = 27;
 constexpr uint32_t kPhaseCode = 12;
@@ -107,7 +105,7 @@ uint32_t fill_slot_records(uint32_t slot) {
     store<uint32_t>(frame[0], slot);
     uint32_t found = 0;
     for (uint32_t index = 0;;) {
-        const uint32_t result = call_game<uint32_t>(kFillRecord, load<uint32_t>(frame[0]) + kSlotRecordOffset,
+        const uint32_t result = call::util_fill_record_wrap(load<uint32_t>(frame[0]) + kSlotRecordOffset,
                                                     kSlotRecordTable + (index << 2));
         ++index;
         if (result == 0) found = 1;

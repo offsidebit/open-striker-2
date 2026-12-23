@@ -29,6 +29,7 @@ int32_t atan_u16(float x);
 void offset_point_by_angle(uint32_t object, uint32_t outX, uint32_t outY, float x, float y, float distance);
 void polar_offset16(uint32_t angle, uint32_t outA, uint32_t outB, float baseA, float baseB, float radius);
 float math_tan_half_angle(uint32_t angle);
+int32_t math_read_angle_signed(ContextPointer object, float x, float y);
 void vec_rotate2_angle(uint32_t out, uint32_t in, uint32_t angle);
 }  // namespace vs2::game::math
 namespace vs2::game::call {
@@ -37,6 +38,7 @@ inline constexpr GameFunction<0x0C026FC0, game::math::atan_u16> math_atan_u16{};
 inline constexpr GameFunction<0x0C0A46E0, game::math::offset_point_by_angle> math_offset_point_by_angle{};
 inline constexpr GameFunction<0x0C0E4EF8, game::math::polar_offset16> math_polar_offset16{};
 inline constexpr GameFunction<0x0C0F9320, game::math::math_tan_half_angle> math_tan_half_angle{};
+inline constexpr GameFunction<0x0C10996E, game::math::math_read_angle_signed> math_read_angle_signed{};
 inline constexpr GameFunction<0x0C109EB0, game::math::vec_rotate2_angle> vec_rotate2_angle{};
 }  // namespace vs2::game::call
 
@@ -190,7 +192,9 @@ inline constexpr GameFunction<0x0C027970, game::math::tan> math_tan_u16{};
 // vector.cpp
 namespace vs2::game::math {
 float inverse_sqrt(float x);
+float scale_to_length(uint32_t out, uint32_t v, float newLength);
 }  // namespace vs2::game::math
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C027360, game::math::inverse_sqrt> math_inv_sqrt{};
+inline constexpr GameFunction<0x0C02A100, game::math::scale_to_length> vec_scale_to_len{};
 }  // namespace vs2::game::call

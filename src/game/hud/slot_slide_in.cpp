@@ -9,8 +9,6 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;   // gfx_set_slot_position(slot, x, y)
-
 // The match state the context keeps at +52.
 uint32_t match_state(ContextPointer context) { return load<uint32_t>(context.address + 52); }
 
@@ -45,10 +43,11 @@ void place_slot_for_mode(ContextPointer context) {
     }
     int32_t countdown = load<int32_t>(kCountdown);
     if (!(countdown >= start - 8) && countdown >= start - 40)
-        call_game(kSetSlotPosition, 3u, (static_cast<uint32_t>(start) - static_cast<uint32_t>(countdown) - 8) << 2, 0u);
+        call::gfx_set_slot_position(3u, (static_cast<uint32_t>(start) - static_cast<uint32_t>(countdown) - 8) << 2, 0u);
     countdown = load<int32_t>(kCountdown);
     if (!(countdown >= start - 16) && countdown >= start - 80)
-        call_game(kSetSlotPosition, 5u, (static_cast<uint32_t>(start) - static_cast<uint32_t>(countdown) - 16) << 2, 0u);
+        call::gfx_set_slot_position(5u, (static_cast<uint32_t>(start) - static_cast<uint32_t>(countdown) - 16) << 2,
+                                    0u);
     const uint32_t next = load<uint32_t>(kCountdown) - 1;
     store<uint32_t>(kCountdown, next);
     if (static_cast<int32_t>(next) < 0) store<int32_t>(kCountdown, 0);

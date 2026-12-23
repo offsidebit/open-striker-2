@@ -19,8 +19,6 @@ constexpr uint32_t kEntryBytes = 12;
 constexpr uint32_t kIdUses = 0, kIdSlot = 4;
 constexpr uint32_t kSlotKept = 40, kSlotBindings = 44, kSlotLoaded = 56;
 
-constexpr uint32_t kFreeSlot = 0x0C04D908;      // tex_free_slot(record) with r11 = -1
-
 constexpr uint32_t kNoSlot = 0xFFFFFFFF;
 
 uint32_t id_record(uint32_t id) { return load<uint32_t>(kIdRecords) + 8 * id; }
@@ -98,7 +96,7 @@ uint32_t release_block_slots(uint32_t block) {
                     if (load<uint32_t>(load<uint32_t>(kSlotRecords) + offset + kSlotKept) == 0) {
                         const LentRegister noSlot(11, kNoSlot);
                         const uint32_t failed =
-                            call_game<uint32_t>(kFreeSlot, load<uint32_t>(kSlotRecords) + offset);
+                            static_cast<uint32_t>(call::tex_free_slot(load<uint32_t>(kSlotRecords) + offset));
                         if (failed != 0) store<uint32_t>(frame[4], 1);
                     }
                     store<uint32_t>(load<uint32_t>(kSlotRecords) + offset + kSlotBindings, 0);

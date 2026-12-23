@@ -136,7 +136,6 @@ int32_t player_hold_line_step(uint32_t player, ContextPointer context) {
     bitfield_store_u16(frame[12], 3841, static_cast<uint32_t>(load<int8_t>(kBitSource)) & 1);
     {
         PushedWords arguments{1, 0, 0, 1};
-        // fr4 is whatever the caller left in it: the original never sets it on this path.
         call::ai_pipeline_apply_action(state + kStateArea, player, kActionSource, frame[12]);
     }
     call::player_set_target_pos(state, kForceMove, load<uint32_t>(player + kPlayerHeading),

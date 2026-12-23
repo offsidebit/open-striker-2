@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -19,12 +20,6 @@
 
 namespace vs2::game::save {
 namespace {
-
-// Game functions.
-constexpr uint32_t kSlotReady = 0x0C022A12;          // (slot) -> nonzero when the slot's device answers
-constexpr uint32_t kFileIsOpen = 0x0C1222A4;         // file_is_open(slot)
-constexpr uint32_t kFileOpen = 0x0C122104;           // file_open_handle(slot, destination, name)
-constexpr uint32_t kGetSlotStatus = 0x0C11D764;      // vmu_get_slot_status(name, slot, &status, 0, blocks)
 
 // Screen state.
 constexpr uint32_t kFrameCounter = 0x0C349F38;  // word: frames since the screen opened
@@ -132,9 +127,9 @@ void probe_phase() {
             } else if (answer == 2) {
                 set(kProbeMode, kModeMessage13);
             } else if (answer == 0) {
-                if (call_game<int32_t>(kSlotReady, static_cast<uint32_t>(byte(kScanIndex))) == 0) {
+                if (call::vmu_slot_responds_thunk(static_cast<uint32_t>(byte(kScanIndex))) == 0) {
                     answer_panel(2);
-                } else if (call_game<int32_t>(kFileIsOpen, static_cast<uint32_t>(byte(kScanIndex))) != 0) {
+                } else if (call::file_is_open(static_cast<uint32_t>(byte(kScanIndex))) != 0) {
                     answer_panel(1);
                 }
             }
@@ -152,10 +147,9 @@ void probe_phase() {
                 set(kProbeMode, kModeMessage12);
             } else if (answer == 0) {
                 const uint32_t slot = byte(kFoundSlot);
-                if (call_game<int32_t>(kSlotReady, slot) == 0) {
+                if (call::vmu_slot_responds_thunk(slot) == 0) {
                     answer_panel(2);
-                } else if (call_game<int32_t>(kFileOpen, static_cast<uint32_t>(byte(kFoundSlot)), kSaveBlock,
-                                              kFileName) != 0) {
+                } else if (call::file_open_handle(static_cast<uint32_t>(byte(kFoundSlot)), kSaveBlock) != 0) {
                     if (call::save_checksum_verify() != 0 && signed_byte(kBuildStatus) == 0) {
                         answer_panel(1);
                     } else {
@@ -182,7 +176,7 @@ void select_phase() {
         if (pressed_a()) {
             {
                 const PushedWords blocks{kRequiredBlocks};
-                call_game<int32_t>(kGetSlotStatus, kFileName, slot_argument(kCursorSlot), kSlotStatus, 0u);
+                call::vmu_get_slot_status(kFileName, slot_argument(kCursorSlot), kSlotStatus, 0u);
             }
             if (signed_byte(kCursorSlot) < static_cast<int8_t>(kSlotCount)) {
                 if (byte(kSlotStatus) == 0)

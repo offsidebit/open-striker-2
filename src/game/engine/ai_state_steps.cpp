@@ -9,6 +9,9 @@
 #include "guest.h"
 #include "match/functions.h"
 #include "math/heading.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 #include "player/team/functions.h"
 #include "player/zones/functions.h"
 
@@ -45,10 +48,6 @@ constexpr uint32_t kAiPointWord = 0x248;
 constexpr uint32_t kAiPointCode = 0x24C;    // byte
 constexpr uint32_t kAiSwitchResult = 0x3C4; // s8: returned when the state switch succeeds
 
-constexpr uint32_t kSetTargetIfFree = 0x0C0E4C18;  // player_set_target_if_free(ai, team slot)
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kMoveTo = 0x0C0C86E4;  // player_move_to(ai, mode, value, flag, x, z)
-
 constexpr int32_t kAiTimerReset = 25;
 constexpr int32_t kStateFlagged = 7, kStatePaired = 5, kStateDefault = 3;
 constexpr uint32_t kCodeLow = 5, kCodeHigh = 8;  // point code bands (see below)
@@ -71,9 +70,9 @@ int32_t pick_point_and_move(uint32_t player, ContextPointer context) {
     const uint32_t control = load<uint32_t>(context.address + kCtxControl);
     const uint32_t partner =
         load<uint32_t>(context.address + kCtxPlayers + 4 * load<uint32_t>(control + kControlPlayerIndex));
-    call_game<uint32_t>(kSetTargetIfFree, load<uint32_t>(partner + kPlayerAi),
+    call::player_set_target_if_free(load<uint32_t>(partner + kPlayerAi),
                         static_cast<int32_t>(load<int8_t>(player + kPlayerTeamSlot)));
-    call_game<uint32_t>(kPickTargetPoint, player);
+    call::player_ai_pick_target_point(player);
 
     const float point_x = load<float>(ai + kAiPointX);
     const float point_z = load<float>(ai + kAiPointZ);
@@ -123,7 +122,7 @@ int32_t pick_point_and_move(uint32_t player, ContextPointer context) {
             }
         }
     }
-    call_game<uint32_t>(kMoveTo, ai, mode, ease, kMoveFlag, point_x, point_z);
+    call::player_move_to(ai, mode, ease, kMoveFlag, point_x, point_z);
     return state;
 }
 

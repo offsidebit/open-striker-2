@@ -10,6 +10,8 @@
 #include "match/functions.h"
 #include "match_record.h"
 #include "math/fsca.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -318,8 +320,6 @@ void update_side_balances(ContextPointer context) {
 //   player_keep_current_target and then player_check_no_blocking_holder must hold.
 // Every other outcome falls back to: yes when the word 0C2E4728 is 10 and the event word is 3, 4, 5 or 6.
 int32_t check_play_situation(ContextPointer context) {
-    constexpr uint32_t kNoBlockingHolder = 0x0C0C8014;  // player_check_no_blocking_holder() -> 1
-    constexpr uint32_t kKeepTarget = 0x0C0C8084;  // player_keep_current_target() -> 1
     constexpr uint32_t kEvent = 0x0C2E4720;  // u32
     constexpr uint32_t kEventGate = 0x0C2E4728;  // u32
     constexpr uint32_t kCountdown = 0x0C2E46BC;  // s16
@@ -340,7 +340,6 @@ int32_t check_play_situation(ContextPointer context) {
     const auto world = [&] { return load<uint32_t>(context.address + kWorldPointer); };
     const auto record08 = [&] { return load<uint32_t>(context.address + kRecord08); };
     const auto record10 = [&] { return load<uint32_t>(context.address + kRecord10); };
-    const auto yes = [&](uint32_t check) { return call_game<int32_t>(check) == 1; };
 
     const uint32_t player = controller.player(load<uint32_t>(record08() + kPlayerIndex));
     const uint32_t linked = load<uint32_t>(player + kLinkedRecord);
@@ -357,11 +356,11 @@ int32_t check_play_situation(ContextPointer context) {
         }
         if (load<int8_t>(load<uint32_t>(context.address + kRecord18) + kRecord18Byte) == 0 &&
             load<uint32_t>(record08() + kWord98) == 0 && load<uint32_t>(world() + kWorldWord) == 0) {
-            return yes(kNoBlockingHolder);
+            return call::player_check_no_blocking_holder() == 1;
         }
         if (load<int32_t>(record08() + kWord48) > kWord48Limit) return true;
         if (kLeadLimit > std::fabs(load<float>(world() + kWorldLeadX))) {
-            return yes(kNoBlockingHolder) && yes(kKeepTarget);
+            return call::player_check_no_blocking_holder() == 1 && call::player_keep_current_target() == 1;
         }
         if (!(kSlowBall > load<float>(load<uint32_t>(world() + kWorldBall) + kBallSpeed))) return false;
         const bool leadNegative = 0.0f > load<float>(world() + kWorldLeadX);
@@ -370,7 +369,7 @@ int32_t check_play_situation(ContextPointer context) {
         const uint32_t heading = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(ball + kBallHeading)));
         const float across = math::fsca_sin_cos(heading).sin * speed;
         if (leadNegative ? !(across > 0.0f) : !(0.0f > across)) return false;
-        return yes(kKeepTarget) && yes(kNoBlockingHolder);
+        return call::player_keep_current_target() == 1 && call::player_check_no_blocking_holder() == 1;
     };
     if (decide()) return 1;
     if (load<int32_t>(kEventGate) != kGateOpen) return 0;

@@ -4,14 +4,13 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/ai/entry_refs.h"
+#include "player/ai/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kObjectTypeOffset = 0x11;  // byte in the record a player points to: object type code
-
-constexpr uint32_t kScanZoneFunction = refs::kScanZone;
 
 }  // namespace
 
@@ -97,7 +96,7 @@ uint32_t chase_allowed(uint32_t player, uint32_t other, uint32_t record, Context
     }
     const uint32_t table = load<uint32_t>(load<uint32_t>(context.address + 4) + 15496);
     if (load<uint8_t>(table + kObjectTypeOffset) == 49) {
-        if (call_game<int32_t>(kScanZoneFunction, other, other, record, kFar, kNear) == 1) return 0;
+        if (call::ai_scan_players_in_zone(other, kFar, kNear) == 1) return 0;
     }
     return 1;
 }

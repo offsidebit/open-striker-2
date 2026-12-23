@@ -22,9 +22,6 @@ namespace {
 
 using namespace scene_steps;
 
-constexpr uint32_t kAdvanceCursor = 0x0C08AD80;         // group_advance_cursor(record) -> 0 at the end
-constexpr uint32_t kPrepareMatch = 0x0C08AE74;          // group_prepare_match(record)
-
 constexpr uint32_t kGroupNext = 0;      // s8: group whose matches are next
 constexpr uint32_t kGroupRound = 1;     // s8: round, 0..2
 constexpr uint32_t kGroupMatch = 2;     // s8: match within the round
@@ -87,9 +84,9 @@ void group_stage_advance(ContextPointer context) {
             loop_back_edge(0x0C0992F4);
         }
         if (load<int8_t>(group_byte(kGroupRound)) < kRounds) {
-            if (load<int8_t>(group_byte(kGroupMatch)) == 0 || call_game<int32_t>(kAdvanceCursor, group_record()) == 0) {
+            if (load<int8_t>(group_byte(kGroupMatch)) == 0 || call::group_advance_cursor(group_record()) == 0) {
                 call::group_simulate_marked(group_record());
-                call_game(kAdvanceCursor, group_record());
+                call::group_advance_cursor(group_record());
             }
             if (load<int8_t>(group_byte(kGroupRound)) < kRounds) {
                 const uint32_t group = group_record();
@@ -151,7 +148,7 @@ void group_stage_side_menu(ContextPointer context) {
 // the first two rounds, then board 2 or 3 at random (20%), and ends the match setup as usual.
 void group_stage_prepare_match(ContextPointer context) {
     const GuestFrame frame(12);   // r12, r13 and the return address
-    call_game(kPrepareMatch, group_record());
+    call::group_prepare_match(group_record());
     if (load<int8_t>(group_byte(kGroupRound)) < 2)
         show_stadium_board(context, 4, load<int8_t>(group_byte(kGroupRound)) + 1);
     else

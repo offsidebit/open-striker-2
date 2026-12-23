@@ -16,9 +16,6 @@
 namespace vs2::game::save {
 namespace {
 
-// Game functions.
-constexpr uint32_t kScanSlotRecords = 0x0C11CF16;   // vmu_scan_slot_records(): its low byte widens the list
-
 // Game data.
 constexpr uint32_t kScreenBusy = 0x0C349E35;        // byte: nonzero while a card operation runs (no input, no blink)
 constexpr uint32_t kCursor = 0x0C349F22;            // s8: the cursor's goal index
@@ -85,7 +82,7 @@ uint32_t draw_goal_list(ContextPointer context) {
         const uint32_t free = signed_index(load<int8_t>(kSlotFreeBlocks + load<uint8_t>(kCardSlotIndex)));
         call::vmu_draw_block_meter(free, 62u, 16u, total - used);
     }
-    const uint32_t scanned = call_game<uint32_t>(kScanSlotRecords);
+    const uint32_t scanned = call::vmu_scan_slot_records();
     const bool cardChanged = static_cast<uint8_t>(scanned) != 0;
 
     // The pad moves the cursor (the context's button word, 16 bits per side).
