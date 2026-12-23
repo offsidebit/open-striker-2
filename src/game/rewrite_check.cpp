@@ -35,6 +35,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 #include "abi.h"
 
@@ -143,6 +144,38 @@ bool should_check(const FunctionStats& s) {
 // their caller's frame on exit also leave that frame dead (see first_difference). The arguments the caller left on
 // the stack belong to the function called, which may use them as variables: they are dead as well.
 constexpr uint32_t kDeadStackBytes = 64 * 1024;
+
+// What the rewrites run by the current outermost check noted as undefined (undefined_value): address (RAM, a store
+// queue or the TA's FIFO) and size.
+std::vector<std::pair<uint32_t, uint32_t>> g_undefined;
+
+// Makes `want` agree with the live state where the original's result has no defined value.
+// `wantWrites` and `gotWrites` are the hardware writes of both, laid out as first_write_difference describes.
+void leave_out_undefined(MachineState& want, std::vector<uint32_t>& wantWrites, const std::vector<uint32_t>& gotWrites) {
+    for (const auto& [address, bytes] : g_undefined)
+        for (uint32_t a = address; a < address + bytes; a += 4) {
+            if ((a & 0xFC000000u) == 0xE0000000u) {
+                want.storeQueues[(a >> 5) & 1][(a >> 2) & 7] = g_sq[(a >> 5) & 1][(a >> 2) & 7];
+            } else if (is_ram(a)) {
+                std::memcpy(&want.ram[a & 0xFFFFFF], g_ram + (a & 0xFFFFFF), 4);
+            }
+        }
+    // Blocks sent to the TA. Its FIFO has few addresses, so a block counts as the noted one only when the parameter
+    // control word (word 0) agrees as well.
+    constexpr uint32_t kBlockSize = 32;
+    for (size_t at = 0; at + 1 < wantWrites.size() && at + 1 < gotWrites.size();) {
+        if (wantWrites[at] != gotWrites[at] || wantWrites[at + 1] != gotWrites[at + 1]) return;
+        if (wantWrites[at + 1] != kBlockSize) {
+            at += 3;
+            continue;
+        }
+        if (wantWrites[at + 2] == gotWrites[at + 2])
+            for (const auto& [address, bytes] : g_undefined)
+                for (uint32_t word = 1; word < 8; ++word)
+                    if (wantWrites[at] + 4 * word - address < bytes) wantWrites[at + 2 + word] = gotWrites[at + 2 + word];
+        at += 10;
+    }
+}
 
 // First difference between the original's result (`want`) and the live state
 // the rewrite left, or an empty string. `entrySp` is r15 at the call, where `argumentBytes` of arguments start.
@@ -261,6 +294,8 @@ void print_summary() {
 }
 
 }  // namespace
+
+void note_undefined(uint32_t address, uint32_t bytes) { g_undefined.emplace_back(address, bytes); }
 
 static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name,
                                 ResultRegister result, uint32_t argumentBytes);
@@ -402,7 +437,10 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, con
     std::vector<uint32_t>& rewriteWrites = writeLogs[depth][1];
     std::vector<uint32_t>* const enclosingLog = g_hwWriteLog;
     const bool enclosingSuppressed = g_hwWritesSuppressed;
-    if (depth == 0) switchesAtOutermostCheck = g_taskSwitches;
+    if (depth == 0) {
+        switchesAtOutermostCheck = g_taskSwitches;
+        g_undefined.clear();
+    }
     before.capture();
     const uint64_t opaqueBefore = g_hwOpaqueAccesses;
 
@@ -444,6 +482,7 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, con
     g_traceHw = enclosingTrace;
     ++stats.checked;
 
+    leave_out_undefined(expected, originalWrites, rewriteWrites);
     std::string diff = first_difference(expected, before.cpu.r[15], argumentBytes, result);
     if (diff.empty()) diff = first_write_difference(originalWrites, rewriteWrites);
     if (diff.empty()) return;

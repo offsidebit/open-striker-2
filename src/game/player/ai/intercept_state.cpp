@@ -193,10 +193,11 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
             }
         } else if (mode == kEntryModePoint) {
             const float time = load<float>(record + kRecordTime);
-            bool keep = false;
+            bool keep = false, usable = false;
             if (!(load<float>(player + kPlayerFrame) > time)) {
-                keep = call::ai_point_target_test(player, localCandidate, time,
+                usable = call::ai_point_target_test(player, localCandidate, time,
                                           load<float>(player + kPlayerFrameRate)) == 1;
+                keep = usable;
                 if (!keep) {
                     const int32_t side = load<int8_t>(player + kPlayerSide);
                     keep = load<uint32_t>(load<uint32_t>(ctx + kContextSides) + kSidesKeep +
@@ -212,6 +213,11 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
                     store<uint32_t>(stored + offset, load<uint32_t>(localCandidate + offset));  // float bits
                 }
                 store<uint32_t>(stored + kCandidateLead, load<uint32_t>(localCandidate + kCandidateLead));
+                // The test writes neither the height nor the lead, and an entry kept although it failed takes over a
+                // candidate that nobody filled in.
+                undefined_value(stored + kCandidateHeight, 4);
+                undefined_value(stored + kCandidateLead, 4);
+                if (!usable) undefined_value(stored, kCandidateBytes);
             } else {
                 drop_candidate(kRecordActive);
             }

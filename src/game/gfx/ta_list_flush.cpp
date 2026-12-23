@@ -58,7 +58,7 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
     // lands (the TA FIFO or a list in RAM). The queue is still filled, so it holds what the original leaves there.
     using Submit = void (*)(uint32_t destination, bool fifo, uint32_t source);
     const bool native = ta_native_enabled();
-    // Sends `bytes` from `source` to the list's current position and advances its write pointer.
+    // Sends `bytes` from `source` to the list's current position and advances its write pointer. Returns the position.
     auto send = [&](uint32_t source, uint32_t bytes, Submit submit) {
         const uint32_t target = load<uint32_t>(load<uint32_t>(bank) + slot);
         const uint32_t areaBits = target >> 16 >> 8;
@@ -74,6 +74,7 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
             for (uint32_t offset = 0; offset < bytes; offset += kQueueBytes) mem_pref(queue + offset);
         const uint32_t pointer = load<uint32_t>(bank) + slot;
         store<uint32_t>(pointer, load<uint32_t>(pointer) + bytes);
+        return destination;
     };
 
     if (call::ta_list_remaining_words(list) != kEmptyListWords) {
@@ -125,12 +126,15 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
     store<uint32_t>(clip + 20, second);
     store<uint32_t>(clip + 24, third);
     store<uint32_t>(clip + 28, fourth);
-    send(clip, kQueueBytes, [](uint32_t destination, bool fifo, uint32_t) {
+    const uint32_t clipAt = send(clip, kQueueBytes, [](uint32_t destination, bool fifo, uint32_t) {
         if (fifo)
             ta_native_user_clip_direct();
         else
             ta_native_run_user_clip(destination);
     });
+    // The TA ignores words 1 to 3, and the original never sets them.
+    undefined_value(clipAt + 4, 12);
+    undefined_value(kStoreQueueArea | (clipAt & kQueueBytes) | 4, 12);
     return 0;
 }
 

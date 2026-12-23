@@ -445,6 +445,13 @@ void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name, 
 // through run_rewrite. It reads false until then, which takes the full path - always correct.
 extern bool g_rewritesRunDirectly;
 
+// Tells the checker that `bytes` at `address` (RAM, a store queue or the TA's FIFO) have no defined value: the original copied there
+// words of its stack that it never wrote. A check does not compare them.
+void note_undefined(uint32_t address, uint32_t bytes);
+inline void undefined_value(uint32_t address, uint32_t bytes) {
+    if (!g_rewritesRunDirectly) note_undefined(address, bytes);
+}
+
 // VS2_BALL_JUMP: which rewrites changed the watched guest bytes this frame (see rewrite_check.cpp).
 struct BallWatch {
     static constexpr uint32_t kMaxSize = 256, kMaxNotes = 64;
