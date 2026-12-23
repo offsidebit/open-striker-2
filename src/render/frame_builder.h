@@ -74,6 +74,7 @@ private:
     }
     // The draw the current polygon's triangles go to: the last one when the material is the same, or a new one.
     Draw& current_draw();
+    bool share_flat_colours(uint32_t count);
     void emit_flat_strip(uint32_t count);
     void emit_shared_strip(uint32_t count);
 

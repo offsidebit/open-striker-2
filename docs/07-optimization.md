@@ -63,6 +63,7 @@ Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):
 | game memory in static, 2 MB aligned arrays: constant addresses instead of a pointer load (2026-12-23) | `src/hw/mem.cpp`, `src/cpu/sh4ctx.h` | about −3% |
 | latest answers of the texture store in a small direct table (2026-12-23) | `src/render/texture_uploads.cpp` | about −1.5% |
 | model vertices computed in the display list that keeps them, instead of copied there; a run stores its order in groups, not one byte per vertex (2026-12-24) | `src/hw/ta.cpp`, `src/game/gfx/model_drawer.cpp` | −2.2% (process −2.6%) |
+| flat shaded strips of one colour (nine in ten) share their vertices like the Gouraud ones (2026-12-24) | `src/render/frame_builder.cpp` | −3.0% (process −3.2%) |
 
 **Real-time play** (60 fps, 16:9, 4x MSAA, 40 s from boot into a match):
 CPU time went from 16.8 s (42% of one core) to 9.2 s (23%), with identical
@@ -77,9 +78,30 @@ Tried, measured, reverted (each slower, so not kept):
 | frames built directly in memory the GPU reads (five or ten persistently mapped buffers with fences, 2026-12-23) | main thread +0.8% at 60 fps, −1.0% to +1.2% unthrottled; process +3% to +5%, although the copy it saves is 4% of the main thread's samples. Unthrottled, about half of the frames or more find no free buffer and are copied as before |
 | opaque draws of one material submitted together (`glMultiDrawElements`; 463 opaque draws, 105 materials per frame, 2026-12-23) | at 60 fps: main +2.7%, process −2.2% (same binary twice: within 0.4%); unthrottled: main +0.1%, process −5.2%. It also changes which of two surfaces at the same depth wins (single pixels in 3 of 30 screenshots) |
 | each voice mixed from a local copy of its state instead of the global one (2026-12-24) | +1.0% main and process, same binary twice +0.3%/+0.5%: no gain. A first run said −20%: the machine's load had dropped halfway, so its two halves disagreed (2.16 and 2.75 ms). Look at the halves and always include a control |
+| flat shading in the fragment shader (`flat` varyings), so that every flat shaded strip shares its vertices (2026-12-24) | unthrottled: main −2.3%; at 60 fps: −0.8% and −0.4% beyond the control, GPU +1%. Sharing only the strips of one colour needs no shader change and gains more |
 | driver threads off (`mesa_glthread=false`, `GALLIUM_THREAD=0`, 2026-12-23) | at 60 fps: no GL thread, main +7.3%, process −1.1%; neither thread, main +23%, process +3.4%: left at the driver's defaults |
 | branch-free DSP (selects instead of branches) | +2.6%: the branch predictor handles the fixed 88-step program well |
 | per-function specialization of the five model drawers (entry mode SZ=0 known: FPU registers in locals, mode branches resolved at compile time, generic copy behind a guard) | −1%, within noise: confirms the drawers are bound by their ~18 memory accesses per vertex, not by FPU emulation; not kept |
+
+## What the picture options cost (2026-12-24)
+
+On the Vega iGPU, 16:9, frames 4500 to 7500 of seed 77 unthrottled (`VS2_GPU_TIME=1`), in ms per frame of the
+16.7 available. The reference is the default preset, `--scale 2 --msaa 4`.
+
+| options | GPU | main thread |
+|---|---|---|
+| default preset | 2.30 | 2.38 |
+| without anisotropic filtering | 2.06 | 2.29 |
+| `--alpha-coverage` | 2.27 | 2.40 |
+| `--alpha-mips` | 2.31 | 2.41 |
+| `--tex-upscale 2` | 2.68 | 2.53 |
+| high preset (the three above) | 2.64 | 2.48 |
+| `--scale 1` | 1.17 | 1.60 |
+| `--scale 3` | 4.14 | 2.85 |
+| `--msaa 1` | 1.44 | 2.04 |
+| `--msaa 8` | 3.10 | 2.65 |
+
+No option of the high preset is heavy since supersampling left it.
 
 ## Smoothness (frame pacing)
 

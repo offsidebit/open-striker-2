@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 
 namespace vs2 {
@@ -115,7 +116,7 @@ void FrameBuilder::finish_strip() {
     // it is zeroed: the frame then does not depend on the queue's history.
     if (!polygon_.material.offsetColour && polygon_.material.fog != Fog::PerVertex)
         for (uint32_t i = 0; i < count; ++i) std::memset(frame_.vertices[stripFirst_ + i].offset, 0, 4);
-    if (polygon_.gouraud)
+    if (polygon_.gouraud || share_flat_colours(count))
         emit_shared_strip(count);
     else
         emit_flat_strip(count);
@@ -182,7 +183,20 @@ void FrameBuilder::emit_shared_strip(uint32_t count) {
     if (added == 0) vertices.resize(stripFirst_);
 }
 
-// Flat shading: each triangle has the colours of its last vertex, so none is shared.
+// Under flat shading a triangle has the colours of its last vertex. When those are the same all along the strip (nine
+// strips in ten), it is drawn like a Gouraud one, sharing its vertices: the first two take the same colours.
+bool FrameBuilder::share_flat_colours(uint32_t count) {
+    static_assert(offsetof(Vertex, offset) == offsetof(Vertex, base) + 4);
+    Vertex* strip = &frame_.vertices[stripFirst_];
+    const auto colours = [](Vertex& v) { return reinterpret_cast<uint8_t*>(&v) + offsetof(Vertex, base); };
+    for (uint32_t i = 3; i < count; ++i)
+        if (std::memcmp(colours(strip[i]), colours(strip[2]), 8) != 0) return false;
+    std::memcpy(colours(strip[0]), colours(strip[2]), 8);
+    std::memcpy(colours(strip[1]), colours(strip[2]), 8);
+    return true;
+}
+
+// Flat shading with colours that change along the strip: no vertex is shared.
 void FrameBuilder::emit_flat_strip(uint32_t count) {
     static std::vector<Vertex> strip;   // storage reused (frames are built on one thread)
     strip.assign(frame_.vertices.end() - count, frame_.vertices.end());
