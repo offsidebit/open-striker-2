@@ -73,6 +73,8 @@ Tried, measured, reverted (each slower, so not kept):
 | experiment | result |
 |---|---|
 | model vertices built and strips culled a block at a time (2026-12-23) | +2.4% main thread, +4% process: strips are short, about three to a block |
+| frames built directly in memory the GPU reads (five or ten persistently mapped buffers with fences, 2026-12-23) | main thread +0.8% at 60 fps, −1.0% to +1.2% unthrottled; process +3% to +5%, although the copy it saves is 4% of the main thread's samples. Unthrottled, about half of the frames or more find no free buffer and are copied as before |
+| driver threads off (`mesa_glthread=false`, `GALLIUM_THREAD=0`, 2026-12-23) | at 60 fps: no GL thread, main +7.3%, process −1.1%; neither thread, main +23%, process +3.4%: left at the driver's defaults |
 | branch-free DSP (selects instead of branches) | +2.6%: the branch predictor handles the fixed 88-step program well |
 | per-function specialization of the five model drawers (entry mode SZ=0 known: FPU registers in locals, mode branches resolved at compile time, generic copy behind a guard) | −1%, within noise: confirms the drawers are bound by their ~18 memory accesses per vertex, not by FPU emulation; not kept |
 
