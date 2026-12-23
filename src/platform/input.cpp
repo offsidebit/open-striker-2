@@ -1,13 +1,13 @@
-// Input: the host keyboard and game controllers mapped onto the Dreamcast pad,
-// plus the scripted input of automated runs (VS2_PRESS, VS2_RANDOM_INPUT).
+// Input: the host keyboard, mouse and joysticks mapped onto the two Dreamcast pads, plus the scripted input of
+// automated runs (VS2_PRESS, VS2_PRESS_P2, VS2_RANDOM_INPUT).
 #include <SDL2/SDL.h>
 
 #include <algorithm>
-#include <array>
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,12 +15,13 @@
 #include "bindings.h"
 #include "dc.h"
 #include "frontend.h"
+#include "joysticks.h"
 
 namespace vs2 {
 extern std::string g_vmuPath;
 namespace {
-// Input journal (always on, tiny): every change of the pad state is appended to
-// <data>/input_last.jnl as "frame buttons rt lt ax ay" (hex), after a first line "rtc <unix seconds>" with the
+// Input journal (always on, tiny): every change of a pad's state is appended to
+// <data>/input_last.jnl as "frame buttons rt lt ax ay" (hex; port B: "p2 frame connected buttons rt lt ax ay"), after a first line "rtc <unix seconds>" with the
 // RTC's base (the game reads the clock), and the VMU as it was at the start is kept as input_last.vmu. A rare
 // event (the ball teleport) can then be replayed from boot with VS2_REPLAY_INPUT=<file> VS2_VMU=<vmu copy> and
 // --widescreen when the session was played so. input_journal_keep(tag) copies both under another name.
@@ -29,7 +30,7 @@ std::string journal_dir() {
     return (x ? std::string(x) : std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share") + "/vs2-native";
 }
 FILE* g_journal = nullptr;
-uint32_t g_jState[5] = {~0u, 0, 0, 0, 0};
+PadState g_journalled[2] = {{false}, {false}};   // as last written; port A is always connected, so it is written at once
 }  // namespace
 
 void input_replay_setup() {
@@ -51,8 +52,7 @@ void input_journal_keep(const std::string& tag) {
 }
 
 namespace {
-SDL_GameController* g_pad = nullptr;
-uint32_t g_heldKeys = 0, g_heldMouse = 0;   // one bit per bindings::Control
+std::set<int> g_heldKeys, g_heldButtons;   // SDL_Keycode, mouse button
 
 // The bindings of this session: the defaults, changed by what <data>/config.ini names (the launcher writes it).
 const bindings::Map& binding_map() {
@@ -75,57 +75,77 @@ enum {
     B_X = 10,
     B_D = 11
 };
-// The Dreamcast button bit of each bindings::Control (the two triggers are analogue, not bits).
-static constexpr int kControlBit[bindings::kControlCount] = {B_UP, B_DOWN, B_LEFT, B_RIGHT, B_A, B_B, B_X,
-                                                             B_Y,  B_START, B_C,   B_Z,     -1,  -1};
+// The Dreamcast button bit of each digital bindings::Control (the triggers and the stick are analogue).
+static constexpr int kControlBit[bindings::kLeftTrigger] = {B_UP, B_DOWN, B_LEFT, B_RIGHT, B_A, B_B, B_X, B_Y, B_START, B_C, B_Z};
+
+// What the player's keyboard, mouse and joystick bindings say now. The pad counts as plugged in while anything that
+// could drive it is there: a bound key or mouse button, or one of the player's joysticks.
+static PadState host_pad(int player) {
+    using bindings::Source;
+    const bindings::Map& map = binding_map();
+    const joysticks::Joystick* joystick = joysticks::of_player(map, player);
+    PadState pad;
+    int amount[bindings::kControlCount] = {};   // 0..32768
+    for (int control = 0; control < bindings::kControlCount; ++control)
+        for (const Source& source : map.player[player].source[control]) {
+            int value = 0;
+            if (source.kind == Source::kKey || source.kind == Source::kMouseButton) {
+                pad.connected = true;
+                value = (source.kind == Source::kKey ? g_heldKeys : g_heldButtons).count(source.code) ? 32767 : 0;
+            } else if (source.kind != Source::kNone) {
+                if (joystick) pad.connected = true;
+                value = joysticks::value(source, joystick);
+            }
+            amount[control] = std::max(amount[control], value);
+        }
+    for (int control = 0; control < bindings::kLeftTrigger; ++control)
+        if (amount[control] > 16000) pad.buttons &= ~(1u << kControlBit[control]);
+    pad.trigger[0] = (uint8_t)std::min(255, amount[bindings::kRightTrigger] / 128);
+    pad.trigger[1] = (uint8_t)std::min(255, amount[bindings::kLeftTrigger] / 128);
+    auto stick = [&](int negative, int positive) {
+        return (uint8_t)std::clamp(0x80 + (amount[positive] - amount[negative]) / 256, 0, 255);
+    };
+    pad.axis[0] = stick(bindings::kStickLeft, bindings::kStickRight);
+    pad.axis[1] = stick(bindings::kStickUp, bindings::kStickDown);
+    return pad;
+}
+
+// Scripted presses for automated tests: "frame:button,...", each held for six frames.
+static std::vector<std::pair<uint64_t, int>> parse_presses(const char* text) {
+    std::vector<std::pair<uint64_t, int>> script;
+    for (const char* q = text; q && *q;) {
+        char* e;
+        const uint64_t frame = strtoull(q, &e, 10);
+        if (*e != ':') break;
+        const int button = (int)strtol(e + 1, &e, 10);
+        script.push_back({frame, button});
+        q = *e ? e + 1 : e;
+    }
+    return script;
+}
+static uint32_t scripted(const std::vector<std::pair<uint64_t, int>>& script) {
+    uint32_t pressed = 0;
+    for (const auto& [frame, button] : script)
+        if (g_frames >= frame && g_frames < frame + 6) pressed |= 1u << button;
+    return pressed;
+}
+
 void input_update() {
     // Deterministic runs (VS2_FAST: benchmarks, the oracle, the rewrite checker)
     // take only scripted input: a controller left connected to the machine must
     // not leak into them.
     static const bool hostInput = getenv("VS2_FAST") == nullptr;
-    uint32_t held = hostInput ? (g_heldKeys | g_heldMouse) : 0;   // bindings::Control bits
-    int analogue[2] = {0, 0};                                     // left and right trigger from a controller axis
-    int ax = 0x80, ay = 0x80;
-    if (g_pad && hostInput) {
-        const bindings::Map& map = binding_map();
-        for (int control = 0; control < bindings::kControlCount; ++control) {
-            const bindings::Source& source = map.source[control][bindings::kPad];
-            if (source.kind == bindings::Source::kPadButton) {
-                if (SDL_GameControllerGetButton(g_pad, (SDL_GameControllerButton)source.code)) held |= 1u << control;
-            } else if (source.kind == bindings::Source::kPadAxis) {
-                const int value = SDL_GameControllerGetAxis(g_pad, (SDL_GameControllerAxis)source.code) * source.direction;
-                if (control >= bindings::kLeftTrigger) {
-                    if (value > 0) analogue[control - bindings::kLeftTrigger] = std::min(255, value / 128);
-                } else if (value > 16000) {
-                    held |= 1u << control;
-                }
-            }
-        }
-        ax = 0x80 + SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_LEFTX) / 256;
-        ay = 0x80 + SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_LEFTY) / 256;
+    PadState pads[2];
+    if (hostInput)
+        for (int player = 0; player < 2; ++player) pads[player] = host_pad(player);
+    pads[0].connected = true;
+    // VS2_PRESS for port A, VS2_PRESS_P2 for port B (setting it plugs that pad in)
+    static const auto script = parse_presses(getenv("VS2_PRESS")), script2 = parse_presses(getenv("VS2_PRESS_P2"));
+    if (!script2.empty()) {
+        pads[1].connected = true;
+        pads[1].buttons &= ~scripted(script2);
     }
-    uint32_t pressed = 0;
-    for (int control = 0; control < bindings::kLeftTrigger; ++control)
-        if (held & (1u << control)) pressed |= 1u << kControlBit[control];
-    const uint8_t lt = (held & (1u << bindings::kLeftTrigger)) ? 255 : (uint8_t)analogue[0];
-    const uint8_t rt = (held & (1u << bindings::kRightTrigger)) ? 255 : (uint8_t)analogue[1];
-    // scripted input for automated tests: VS2_PRESS="frame:button,..."
-    static std::vector<std::pair<uint64_t, int>> script;
-    static bool parsed = false;
-    if (!parsed) {
-        parsed = true;
-        if (const char* s = getenv("VS2_PRESS"))
-            for (const char* q = s; *q;) {
-                char* e;
-                uint64_t f = strtoull(q, &e, 10);
-                if (*e != ':') break;
-                int b = (int)strtol(e + 1, &e, 10);
-                script.push_back({f, b});
-                q = *e ? e + 1 : e;
-            }
-    }
-    for (auto& [f, b] : script)
-        if (g_frames >= f && g_frames < f + 6) pressed |= 1u << b;
+    uint32_t pressed = scripted(script);
     pressed |= card_autopilot_buttons();
     // automated exploration (testing): deterministic pseudo-random button presses
     static const long rseed = getenv("VS2_RANDOM_INPUT") ? atol(getenv("VS2_RANDOM_INPUT")) : 0;
@@ -162,37 +182,34 @@ void input_update() {
     // Replay of a journal (VS2_REPLAY_INPUT) replaces every other source.
     static const char* replayPath = getenv("VS2_REPLAY_INPUT");
     if (replayPath) {
-        static std::vector<std::array<uint64_t, 6>> rec;
+        struct Change {
+            uint64_t frame;
+            int port;
+            PadState pad;
+        };
+        static std::vector<Change> changes;
         static size_t pos = 0;
         static bool loaded = false;
         if (!loaded) {
             loaded = true;
             if (FILE* f = std::fopen(replayPath, "r")) {
-                unsigned long long fr, b, r, l, x, y;
+                unsigned long long frame;
+                unsigned connected = 1, b, r, l, x, y;
                 char line[128];
-                while (std::fgets(line, sizeof line, f))
-                    if (std::sscanf(line, "%llx %llx %llx %llx %llx %llx", &fr, &b, &r, &l, &x, &y) == 6)
-                        rec.push_back({fr, b, r, l, x, y});   // the "rtc" line is read by input_replay_setup
+                while (std::fgets(line, sizeof line, f)) {   // the "rtc" line is read by input_replay_setup
+                    const int port = std::strncmp(line, "p2 ", 3) == 0 ? 1 : 0;
+                    if (port == 0 ? std::sscanf(line, "%llx %x %x %x %x %x", &frame, &b, &r, &l, &x, &y) == 6
+                                  : std::sscanf(line, "p2 %llx %x %x %x %x %x %x", &frame, &connected, &b, &r, &l, &x, &y) == 7)
+                        changes.push_back({frame, port, {port == 0 || connected, b, {(uint8_t)r, (uint8_t)l}, {(uint8_t)x, (uint8_t)y}}});
+                }
                 std::fclose(f);
             }
         }
-        static uint64_t cur[5] = {0xFFFF, 0, 0, 0x80, 0x80};
-        while (pos < rec.size() && rec[pos][0] <= g_frames) {
-            for (int i = 0; i < 5; ++i) cur[i] = rec[pos][i + 1];
-            ++pos;
-        }
-        g_padButtons = (uint32_t)cur[0];
-        g_padTrig[0] = (uint8_t)cur[1];
-        g_padTrig[1] = (uint8_t)cur[2];
-        g_padAxis[0] = (uint8_t)cur[3];
-        g_padAxis[1] = (uint8_t)cur[4];
+        for (; pos < changes.size() && changes[pos].frame <= g_frames; ++pos) g_pads[changes[pos].port] = changes[pos].pad;
         return;
     }
-    g_padButtons = ~pressed & 0xFFFF;
-    g_padTrig[0] = rt;
-    g_padTrig[1] = lt;
-    g_padAxis[0] = (uint8_t)std::clamp(ax, 0, 255);
-    g_padAxis[1] = (uint8_t)std::clamp(ay, 0, 255);
+    pads[0].buttons &= ~pressed;
+    for (int port = 0; port < 2; ++port) g_pads[port] = pads[port];
     if (hostInput) {   // deterministic (VS2_FAST) runs are scripted and need no journal
         if (!g_journal) {
             const std::string d = journal_dir();
@@ -202,35 +219,26 @@ void input_update() {
             g_journal = std::fopen((d + "/input_last.jnl").c_str(), "w");
             if (g_journal) std::fprintf(g_journal, "rtc %.6f\n", aica_rtc_base());
         }
-        const uint32_t now[5] = {g_padButtons, g_padTrig[0], g_padTrig[1], g_padAxis[0], g_padAxis[1]};
-        if (g_journal && std::memcmp(now, g_jState, sizeof now) != 0) {
-            std::memcpy(g_jState, now, sizeof now);
-            std::fprintf(g_journal, "%llx %x %x %x %x %x\n", (unsigned long long)g_frames, now[0], now[1], now[2], now[3], now[4]);
+        for (int port = 0; g_journal && port < 2; ++port) {
+            const PadState& pad = g_pads[port];
+            if (pad == g_journalled[port]) continue;
+            g_journalled[port] = pad;
+            if (port == 1) std::fprintf(g_journal, "p2 ");
+            std::fprintf(g_journal, "%llx ", (unsigned long long)g_frames);
+            if (port == 1) std::fprintf(g_journal, "%x ", pad.connected ? 1u : 0u);
+            std::fprintf(g_journal, "%x %x %x %x %x\n", pad.buttons, pad.trigger[0], pad.trigger[1], pad.axis[0], pad.axis[1]);
             std::fflush(g_journal);
         }
     }
 }
 
 void input_handle_event(const SDL_Event& ev) {
-    const bool key = ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP;
-    const bool mouse = ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_MOUSEBUTTONUP;
-    if (key || mouse) {
-        const bindings::Map& map = binding_map();
-        const int device = key ? bindings::kKeyboard : bindings::kMouse;
-        const bindings::Source::Kind kind = key ? bindings::Source::kKey : bindings::Source::kMouseButton;
-        const int code = key ? (int)ev.key.keysym.sym : (int)ev.button.button;
-        const bool down = ev.type == SDL_KEYDOWN || ev.type == SDL_MOUSEBUTTONDOWN;
-        uint32_t& held = key ? g_heldKeys : g_heldMouse;
-        for (int control = 0; control < bindings::kControlCount; ++control) {
-            const bindings::Source& source = map.source[control][device];
-            if (source.kind != kind || source.code != code) continue;
-            if (down)
-                held |= 1u << control;
-            else
-                held &= ~(1u << control);
-        }
-    } else if (ev.type == SDL_CONTROLLERDEVICEADDED && !g_pad) {
-        g_pad = SDL_GameControllerOpen(ev.cdevice.which);
+    switch (ev.type) {
+        case SDL_KEYDOWN: g_heldKeys.insert(ev.key.keysym.sym); break;
+        case SDL_KEYUP: g_heldKeys.erase(ev.key.keysym.sym); break;
+        case SDL_MOUSEBUTTONDOWN: g_heldButtons.insert(ev.button.button); break;
+        case SDL_MOUSEBUTTONUP: g_heldButtons.erase(ev.button.button); break;
+        default: joysticks::handle_event(ev);
     }
 }
 

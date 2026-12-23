@@ -128,8 +128,8 @@ void hw_idle() {
 }
 
 // ---------------------------------------------------------------------------
-// Maple (controller on port A only)
-uint32_t g_padButtons = 0xFFFF;
+// Maple: controllers on ports A and B (the game reads no others); the memory card is in A's
+PadState g_pads[2] = {{true}, {false}};
 extern uint64_t g_cardScanFrame;
 extern bool g_cardDone;
 extern uint64_t g_cardDoneFrame;
@@ -153,7 +153,6 @@ uint32_t card_autopilot_buttons() {
     if (ph >= 20 && ph < 24) return 1u << 6;   // Left
     return 0;
 }      // active-low DC button mask
-uint8_t g_padAxis[2] = {0x80, 0x80}, g_padTrig[2] = {0, 0};
 
 // --- VMU (port A, slot 1): storage + LCD + clock, backed by a 128 KB file ----
 static uint8_t g_vmu[128 * 1024];
@@ -366,7 +365,10 @@ void maple_dma(uint32_t table) {
                 std::fprintf(stderr, "[maple] port=%d unit=%02x cmd=%u len=%u w0=%08x w1=%08x\n", port, unit, cmd, len,
                              R32(a + 12), R32(a + 16));
             uint32_t o = recv;
-            if (port != 0 || (unit != 0x20 && unit != 0x01)) {
+            const bool present = port == 0 ? unit == 0x20 || unit == 0x01 : port == 1 && unit == 0x20 && g_pads[1].connected;
+            // The controller's own address: its port, the controller bit, and the units plugged into it.
+            const uint32_t self = port == 0 ? 0x21u : ((uint32_t)port << 6) | 0x20u;
+            if (!present) {
                 W32(o, 0xFFFFFFFF);
             } else if (unit == 0x01) {
                 if (g_callLog)
@@ -374,24 +376,25 @@ void maple_dma(uint32_t table) {
                                  (unsigned long long)g_frames);
                 vmu_command(cmd, src, a + 12, len, o);
             } else if (cmd == 1 || cmd == 2) {          // device request / all status
-                W32(o, 5u | (src << 8) | (0x21u << 16) | (28u << 24));
+                W32(o, 5u | (src << 8) | (self << 16) | (28u << 24));
                 o += 4;
                 maple_write_devinfo(o);
             } else if (cmd == 9) {                      // get condition
-                W32(o, 8u | (src << 8) | (0x21u << 16) | (3u << 24));
+                W32(o, 8u | (src << 8) | (self << 16) | (3u << 24));
                 o += 4;
                 W32(o, 0x01000000);
                 o += 4;
-                W32(o, (g_padButtons & 0xFFFF) | ((uint32_t)g_padTrig[0] << 16) | ((uint32_t)g_padTrig[1] << 24));
+                const PadState& pad = g_pads[port];
+                W32(o, (pad.buttons & 0xFFFF) | ((uint32_t)pad.trigger[0] << 16) | ((uint32_t)pad.trigger[1] << 24));
                 o += 4;
-                W32(o, g_padAxis[0] | (g_padAxis[1] << 8) | (0x80u << 16) | (0x80u << 24));
+                W32(o, pad.axis[0] | (pad.axis[1] << 8) | (0x80u << 16) | (0x80u << 24));
                 o += 4;
             } else if (cmd == 3 || cmd == 4) {          // reset / shutdown -> ack
-                W32(o, 7u | (src << 8) | (0x21u << 16));
+                W32(o, 7u | (src << 8) | (self << 16));
                 o += 4;
             } else {
                 note_unhandled("maple", cmd, frame, 4, true);
-                W32(o, 0xFE | (src << 8) | (0x21u << 16));   // function not supported
+                W32(o, 0xFE | (src << 8) | (self << 16));   // function not supported
             }
             a += 12 + len * 4;
         } else {

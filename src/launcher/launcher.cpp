@@ -1,5 +1,5 @@
 // The launcher: a small window to pick the disc image, the game's options and the controls (keyboard, mouse,
-// game controller), then it starts the game with them. Everything is kept in <data>/config.ini; the game reads
+// joysticks, for two players), then it starts the game with them. Everything is kept in <data>/config.ini; the game reads
 // the controls from that file itself (src/platform/bindings.cpp) and takes the options on its command line.
 //
 // The window redraws only when something happens, so it costs nothing while it waits.
@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "bindings.h"
+#include "joysticks.h"
 
 using namespace vs2;
 
@@ -226,7 +227,7 @@ void apply_preset(const std::string& preset) {
     else if (preset == "default")
         v = {"2", "4", "1", "1", "1", "0", "0"};
     else if (preset == "high")
-        v = {"2", "4", "2", "1", "2", "1", "1"};
+        v = {"2", "4", "1", "1", "2", "1", "1"};   // no supersampling: about 4x the GPU time
     else
         return;
     set_option("scale", v.scale);
@@ -290,11 +291,28 @@ std::vector<std::string> command_line() {
 // The controls.
 const char* const kControlLabels[bindings::kControlCount] = {"Up",    "Down",   "Left", "Right",   "A button",
                                                               "B button", "X button", "Y button",  "Start",     "C button",
-                                                              "Z button", "L trigger", "R trigger"};
-const char* const kDeviceLabels[bindings::kDeviceCount] = {"Teclado", "Mouse", "Controle (joystick)"};
+                                                              "Z button", "L trigger", "R trigger",
+                                                              "Analog stick up", "Analog stick down",
+                                                              "Analog stick left", "Analog stick right"};
+const char* const kSlotLabels[bindings::kSlotCount] = {"Primary", "Alternate 1", "Alternate 2"};
+
+// Which joystick a raw binding means: "Joystick 2", or that it is not connected.
+std::string joystick_label(const std::string& device) {
+    const joysticks::Joystick* j = joysticks::find(device);
+    return j ? "Joystick " + std::to_string(j->number) : "Not connected";
+}
 
 std::string describe(const bindings::Source& source) {
     switch (source.kind) {
+        case bindings::Source::kJoyButton: return joystick_label(source.device) + ": button " + std::to_string(source.code + 1);
+        case bindings::Source::kJoyAxis:
+            return joystick_label(source.device) + ": axis " + std::to_string(source.code + 1) + (source.direction < 0 ? " −" : " +");
+        case bindings::Source::kJoyHat:
+            return joystick_label(source.device) + ": D-pad " + (source.code ? std::to_string(source.code + 1) + " " : "") +
+                   (source.direction == SDL_HAT_UP     ? "up"
+                    : source.direction == SDL_HAT_DOWN ? "down"
+                    : source.direction == SDL_HAT_LEFT ? "left"
+                                                       : "right");
         case bindings::Source::kKey: return SDL_GetKeyName((SDL_Keycode)source.code);
         case bindings::Source::kMouseButton:
             switch (source.code) {
@@ -339,19 +357,27 @@ std::string describe(const bindings::Source& source) {
     return "—";
 }
 
-void bind(int control, int device, const bindings::Source& source) {
-    if (source.kind != bindings::Source::kNone)   // one control per input on a device
-        for (int other = 0; other < bindings::kControlCount; ++other)
-            if (other != control && g_map.source[other][device] == source) g_map.source[other][device] = {};
-    g_map.source[control][device] = source;
+int g_player = 0;   // whose controls the tab shows
+
+void save_bindings() {
     bindings::to_settings(g_map, g_settings);
     bindings::save_settings(g_settings);
+}
+
+void bind(int control, int slot, const bindings::Source& source) {
+    bindings::PlayerMap& player = g_map.player[g_player];
+    if (source.kind != bindings::Source::kNone)   // an input drives one control of the player
+        for (auto& slots : player.source)
+            for (bindings::Source& other : slots)
+                if (other == source) other = {};
+    player.source[control][slot] = source;
+    save_bindings();
 }
 
 // ---------------------------------------------------------------------------
 // The window's state.
 enum Tab { kOptionsTab, kControlsTab };
-enum Action { kNoAction, kSelectTab, kChooseDisc, kOptionRow, kOptionPrevious, kOptionNext, kPlay, kQuit, kCell, kDefaults };
+enum Action { kNoAction, kSelectTab, kChooseDisc, kOptionRow, kOptionPrevious, kOptionNext, kPlay, kQuit, kCell, kSelectPlayer, kDefaults };
 struct Region {
     SDL_Rect rect;
     Action action;
@@ -360,13 +386,13 @@ struct Region {
 
 int g_tab = kOptionsTab;
 int g_row = 0;                    // options tab: 0 the disc, 1.. the options
-int g_cellControl = 0, g_cellDevice = 0;
+int g_cellControl = 0, g_cellSlot = 0;
 bool g_capturing = false;         // waiting for the input to bind to the selected cell
 bool g_editingDisc = false;       // typing the disc path
 std::string g_message;            // the line above the buttons
 bool g_messageIsError = false;
 std::vector<Region> g_regions;
-std::vector<SDL_GameController*> g_pads;
+std::vector<std::vector<int>> g_axisRest;   // while capturing: every joystick's axes as they were at the start
 bool g_running = true;
 
 void say(const std::string& message, bool error = false) {
@@ -420,41 +446,50 @@ void draw_options() {
     g_small.draw(left + 10, 164 + (int)list.size() * rowHeight + 8, hint, kDim);
 }
 
+void start_capture() {
+    g_capturing = true;
+    g_axisRest.clear();
+    for (const joysticks::Joystick& j : joysticks::connected()) {
+        std::vector<int>& axes = g_axisRest.emplace_back();
+        for (int axis = 0; axis < SDL_JoystickNumAxes(j.joystick); ++axis) axes.push_back(SDL_JoystickGetAxis(j.joystick, axis));
+    }
+}
+
 void draw_controls() {
-    const int left = 40, rowHeight = 32, labelWidth = 190, cellWidth = 226;
-    SDL_Rect header{left, 122, kWidth - 80, 26};
-    g_small.draw(left + 10, header.y + 4, "Dreamcast control", kDim);
-    for (int device = 0; device < bindings::kDeviceCount; ++device)
-        g_small.draw(left + labelWidth + device * (cellWidth + 4) + 10, header.y + 4, kDeviceLabels[device], kDim);
+    const int left = 40, rowHeight = 25, labelWidth = 190, cellWidth = 226, top = 176;
+    const joysticks::Joystick* own = joysticks::of_player(g_map, g_player);
+    for (int player = 0; player < bindings::kPlayerCount; ++player) {
+        const SDL_Rect r{left + player * 134, 118, 130, 30};
+        fill(r, g_player == player ? kSelected : kPanel);
+        text_in(g_body, r, "Player " + std::to_string(player + 1), g_player == player ? kText : kDim, true);
+        region(r, kSelectPlayer, player);
+    }
+    g_small.draw(left + bindings::kPlayerCount * 134 + 12, 125,
+                 own ? "Joystick " + std::to_string(own->number) + ": " + own->name : "No joystick for this player",
+                 own ? kText : kDim);
+    g_small.draw(left + 10, top - 22, "Dreamcast control", kDim);
+    for (int slot = 0; slot < bindings::kSlotCount; ++slot)
+        g_small.draw(left + labelWidth + slot * (cellWidth + 4) + 10, top - 22, kSlotLabels[slot], kDim);
     for (int control = 0; control < bindings::kControlCount; ++control) {
-        const int y = 150 + control * rowHeight;
+        const int y = top + control * rowHeight;
         fill({left, y, labelWidth - 4, rowHeight - 2}, kRowColour);
-        text_in(g_body, {left, y, labelWidth - 4, rowHeight - 2}, kControlLabels[control], kText);
-        for (int device = 0; device < bindings::kDeviceCount; ++device) {
-            const SDL_Rect cell{left + labelWidth + device * (cellWidth + 4), y, cellWidth, rowHeight - 2};
-            const bool selected = control == g_cellControl && device == g_cellDevice;
+        text_in(g_small, {left, y, labelWidth - 4, rowHeight - 2}, kControlLabels[control], kText);
+        for (int slot = 0; slot < bindings::kSlotCount; ++slot) {
+            const SDL_Rect cell{left + labelWidth + slot * (cellWidth + 4), y, cellWidth, rowHeight - 2};
+            const bool selected = control == g_cellControl && slot == g_cellSlot;
             fill(cell, selected ? kSelected : kRowColour);
-            const bindings::Source& source = g_map.source[control][device];
+            const bindings::Source& source = g_map.player[g_player].source[control][slot];
             if (selected && g_capturing)
-                text_in(g_small, cell, device == bindings::kKeyboard ? "press a key…"
-                                       : device == bindings::kMouse  ? "click a mouse button…"
-                                                                     : "press a button or move an axis…",
-                        kAccent);
+                text_in(g_small, cell, "press any button…", kAccent);
             else
                 text_in(g_small, cell, describe(source), source.kind == bindings::Source::kNone ? kDim : kText);
-            region(cell, kCell, control * bindings::kDeviceCount + device);
+            region(cell, kCell, control * bindings::kSlotCount + slot);
         }
     }
-    const int below = 150 + bindings::kControlCount * rowHeight + 8;
-    draw_button({left, below, 220, 30}, "Restore defaults", kPanel, kDefaults);
-    std::string pads = "Nenhum controle conectado";
-    if (!g_pads.empty()) {
-        const char* name = SDL_GameControllerName(g_pads[0]);
-        pads = std::string("Controle: ") + (name ? name : "desconhecido");
-    }
-    g_small.draw(left + 240, below + 7, pads, g_pads.empty() ? kDim : kText);
-    g_small.draw(left + 10, below + 40, "Enter ou clique: definir   ·   Delete ou clique direito: remover   ·   Esc: cancelar", kDim);
-    g_small.draw(left + 10, below + 60, "The left stick always moves the player. In the game: Esc quits, F11 toggles fullscreen.", kDim);
+    const int below = top + bindings::kControlCount * rowHeight + 4;
+    g_small.draw(left + 10, below, "Click a cell, then press a key or mouse button, or any button, D-pad direction or axis on a joystick.", kDim);
+    g_small.draw(left + 10, below + 18, "Delete or right-click: clear   ·   Esc: cancel", kDim);
+    draw_button({360, kHeight - 60, 220, 44}, "Restore defaults", kPanel, kDefaults);
 }
 
 void draw() {
@@ -531,8 +566,7 @@ void play() {
         say("Could not find the game executable: " + args[0], true);
         return;
     }
-    for (SDL_GameController* pad : g_pads) SDL_GameControllerClose(pad);   // the game opens them itself
-    g_pads.clear();
+    joysticks::close_all();   // the game opens them itself
     SDL_HideWindow(g_window);
     const pid_t child = fork();
     if (child == 0) {
@@ -547,9 +581,7 @@ void play() {
     SDL_ShowWindow(g_window);
     SDL_RaiseWindow(g_window);
     SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
-    for (int i = 0; i < SDL_NumJoysticks(); ++i)
-        if (SDL_IsGameController(i))
-            if (SDL_GameController* pad = SDL_GameControllerOpen(i)) g_pads.push_back(pad);
+    joysticks::open_all();
     if (child < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
         say("The game exited with an error. Run the launcher from a terminal to see the message.", true);
     else
@@ -575,18 +607,18 @@ void act(const Region& hit, int button) {
         case kPlay: play(); break;
         case kQuit: g_running = false; break;
         case kCell:
-            g_cellControl = hit.argument / bindings::kDeviceCount;
-            g_cellDevice = hit.argument % bindings::kDeviceCount;
+            g_cellControl = hit.argument / bindings::kSlotCount;
+            g_cellSlot = hit.argument % bindings::kSlotCount;
             if (button == SDL_BUTTON_RIGHT)
-                bind(g_cellControl, g_cellDevice, {});
+                bind(g_cellControl, g_cellSlot, {});
             else
-                g_capturing = true;
+                start_capture();
             break;
+        case kSelectPlayer: g_player = hit.argument; break;
         case kDefaults:
-            g_map = bindings::defaults();
-            bindings::to_settings(g_map, g_settings);
-            bindings::save_settings(g_settings);
-            say("Controls restored to the defaults.");
+            g_map.player[g_player] = bindings::defaults(g_player);
+            save_bindings();
+            say("Controls for player " + std::to_string(g_player + 1) + " restored to the defaults.");
             break;
         case kNoAction: break;
     }
@@ -602,24 +634,44 @@ void click(int x, int y, int button) {
         }
 }
 
+// The input an event stands for, whatever the device; kNone when it is not one (a release, a small axis movement).
+bindings::Source pressed_input(const SDL_Event& event) {
+    using bindings::Source;
+    switch (event.type) {
+        case SDL_KEYDOWN: return event.key.repeat ? Source{} : Source{Source::kKey, (int)event.key.keysym.sym};
+        case SDL_MOUSEBUTTONDOWN: return {Source::kMouseButton, (int)event.button.button};
+        case SDL_JOYBUTTONDOWN:
+            if (const joysticks::Joystick* j = joysticks::find(event.jbutton.which))
+                return {Source::kJoyButton, (int)event.jbutton.button, 1, false, j->device};
+            break;
+        case SDL_JOYHATMOTION:
+            if (const joysticks::Joystick* j = joysticks::find(event.jhat.which))
+                for (int direction : {SDL_HAT_UP, SDL_HAT_DOWN, SDL_HAT_LEFT, SDL_HAT_RIGHT})
+                    if (event.jhat.value == direction) return {Source::kJoyHat, (int)event.jhat.hat, direction, false, j->device};
+            break;
+        case SDL_JOYAXISMOTION:
+            if (const joysticks::Joystick* j = joysticks::find(event.jaxis.which)) {
+                const size_t index = (size_t)(j - joysticks::connected().data());
+                if (index >= g_axisRest.size() || event.jaxis.axis >= g_axisRest[index].size()) break;
+                const int rest = g_axisRest[index][event.jaxis.axis], moved = event.jaxis.value - rest;
+                if (std::abs(moved) < 20000) break;
+                // an axis that rests at an end is a trigger: its whole travel counts
+                return {Source::kJoyAxis, (int)event.jaxis.axis, moved < 0 ? -1 : 1, std::abs(rest) > 24000, j->device};
+            }
+            break;
+    }
+    return {};
+}
+
 // While a cell waits for its input: true when the event was used.
 bool capture(const SDL_Event& event) {
     if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE) {
         g_capturing = false;
         return true;
     }
-    bindings::Source source;
-    if (g_cellDevice == bindings::kKeyboard && event.type == SDL_KEYDOWN)
-        source = {bindings::Source::kKey, (int)event.key.keysym.sym, 1};
-    else if (g_cellDevice == bindings::kMouse && event.type == SDL_MOUSEBUTTONDOWN)
-        source = {bindings::Source::kMouseButton, (int)event.button.button, 1};
-    else if (g_cellDevice == bindings::kPad && event.type == SDL_CONTROLLERBUTTONDOWN)
-        source = {bindings::Source::kPadButton, (int)event.cbutton.button, 1};
-    else if (g_cellDevice == bindings::kPad && event.type == SDL_CONTROLLERAXISMOTION && std::abs((int)event.caxis.value) > 20000)
-        source = {bindings::Source::kPadAxis, (int)event.caxis.axis, event.caxis.value < 0 ? -1 : 1};
-    else
-        return event.type == SDL_KEYDOWN || event.type == SDL_MOUSEBUTTONDOWN;   // swallow the wrong device's input
-    bind(g_cellControl, g_cellDevice, source);
+    const bindings::Source source = pressed_input(event);
+    if (source.kind == bindings::Source::kNone) return event.type == SDL_KEYDOWN;
+    bind(g_cellControl, g_cellSlot, source);
     g_capturing = false;
     return true;
 }
@@ -672,25 +724,19 @@ void key_down(const SDL_KeyboardEvent& key) {
     } else {
         if (k == SDLK_UP) g_cellControl = (g_cellControl + bindings::kControlCount - 1) % bindings::kControlCount;
         if (k == SDLK_DOWN) g_cellControl = (g_cellControl + 1) % bindings::kControlCount;
-        if (k == SDLK_LEFT) g_cellDevice = (g_cellDevice + bindings::kDeviceCount - 1) % bindings::kDeviceCount;
-        if (k == SDLK_RIGHT) g_cellDevice = (g_cellDevice + 1) % bindings::kDeviceCount;
-        if (k == SDLK_RETURN || k == SDLK_KP_ENTER) g_capturing = true;
-        if (k == SDLK_DELETE || k == SDLK_BACKSPACE) bind(g_cellControl, g_cellDevice, {});
+        if (k == SDLK_LEFT) g_cellSlot = (g_cellSlot + bindings::kSlotCount - 1) % bindings::kSlotCount;
+        if (k == SDLK_RIGHT) g_cellSlot = (g_cellSlot + 1) % bindings::kSlotCount;
+        if (k == SDLK_RETURN || k == SDLK_KP_ENTER) start_capture();
+        if (k == SDLK_1 || k == SDLK_2) g_player = k - SDLK_1;
+        if (k == SDLK_DELETE || k == SDLK_BACKSPACE) bind(g_cellControl, g_cellSlot, {});
     }
 }
 
 void handle(const SDL_Event& event) {
     if (event.type == SDL_QUIT) {
         g_running = false;
-    } else if (event.type == SDL_CONTROLLERDEVICEADDED) {
-        if (SDL_GameController* pad = SDL_GameControllerOpen(event.cdevice.which)) g_pads.push_back(pad);
-    } else if (event.type == SDL_CONTROLLERDEVICEREMOVED) {
-        for (auto it = g_pads.begin(); it != g_pads.end(); ++it)
-            if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(*it)) == event.cdevice.which) {
-                SDL_GameControllerClose(*it);
-                g_pads.erase(it);
-                break;
-            }
+    } else if (joysticks::handle_event(event)) {
+        g_capturing = false;   // the axes' rest positions no longer match the list
     } else if (event.type == SDL_DROPFILE) {
         g_settings["disc"] = event.drop.file;
         SDL_free(event.drop.file);
@@ -719,12 +765,15 @@ int main(int argc, char** argv) {
         else
             g_settings["disc"] = argv[i];   // vs2-launcher <disc.cdi>
     }
+    // Files saved while "high" still included supersampling.
+    if (option_value("preset") == "high") set_option("ssaa", "1");
     if (printCommand) {
         for (const std::string& argument : command_line()) std::printf("'%s' ", argument.c_str());
         std::printf("\n");
         return 0;
     }
-    // VS2_LAUNCHER_SHOT=<file.bmp> draws one frame into the file and leaves (VS2_LAUNCHER_TAB=1: the controls tab).
+    // VS2_LAUNCHER_SHOT=<file.bmp> draws one frame into the file and leaves (VS2_LAUNCHER_TAB=1: the controls tab,
+    // VS2_LAUNCHER_PLAYER=2: of player 2).
     const char* shot = getenv("VS2_LAUNCHER_SHOT");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
@@ -751,6 +800,8 @@ int main(int argc, char** argv) {
     }
     if (shot) {
         if (const char* tab = getenv("VS2_LAUNCHER_TAB")) g_tab = atoi(tab) ? kControlsTab : kOptionsTab;
+        if (const char* player = getenv("VS2_LAUNCHER_PLAYER")) g_player = std::clamp(atoi(player), 1, bindings::kPlayerCount) - 1;
+        joysticks::open_all();
         draw();
         SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(0, kWidth, kHeight, 32, SDL_PIXELFORMAT_ARGB8888);
         SDL_RenderReadPixels(g_renderer, nullptr, SDL_PIXELFORMAT_ARGB8888, surface->pixels, surface->pitch);

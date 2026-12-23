@@ -225,7 +225,7 @@ static void usage(const char* a0) {
                  "  --alpha-mips      mipmaps that keep the colour of cut-out and translucent textures\n"
                  "  --gpu-transform   (experimental) transform and light model meshes on the GPU\n"
                  "  --tex-upscale N   upscale every texture N times (2..4) once when it is loaded\n"
-                 "  --quality high    --ssaa 2 --msaa 4 --alpha-coverage --alpha-mips --tex-upscale 2 (+ anisotropic filtering)\n"
+                 "  --quality high    --msaa 4 --alpha-coverage --alpha-mips --tex-upscale 2 (+ anisotropic filtering)\n"
 
                  "  --native-res      always render at the window's resolution (sharper)\n"
                  "  --original        render like the Dreamcast (640x480, no AA, no aniso)\n"
@@ -271,8 +271,7 @@ int main(int argc, char** argv) {
             g_texUpscale = std::clamp(atoi(argv[++i]), 1, 4);
         else if (a == "--quality" && i + 1 < argc) {
             const std::string level = argv[++i];
-            if (level == "high") {
-                g_ssaa = 2;
+            if (level == "high") {   // supersampling is left out: about 4x the GPU time (--ssaa 2 adds it)
                 g_msaa = 4;
                 g_aniso = true;
                 g_alphaToCoverage = true;

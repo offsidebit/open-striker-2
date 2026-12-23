@@ -9,7 +9,8 @@
 //   --alpha-mips      mipmaps weighted by alpha: transparent texels no longer bleed their (often black) colour into
 //                     the smaller levels, so distant cut-out and translucent textures keep their colour.
 //   --tex-upscale N   textures upscaled N times once, in the background (texture_upscale.h).
-//   --quality high    all of the above with --ssaa 2, --msaa 4, --tex-upscale 2 and anisotropic filtering.
+//   --quality high    --msaa 4, --alpha-coverage, --alpha-mips, --tex-upscale 2 and anisotropic filtering. Not --ssaa,
+//                     which costs about 4x the GPU time.
 #pragma once
 #include <cstdint>
 #include <vector>

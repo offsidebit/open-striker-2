@@ -85,6 +85,18 @@ extern FILE* g_callLog;          // VS2_CALLLOG / VS2_CALLCOUNT
 extern uint64_t g_texUploads;    // VS2_FRAMETIMES counters
 extern uint64_t g_bench_gdReads;
 extern uint64_t g_renderUs;
+// The controllers on ports A and B, as the game's next poll reads them (holly.cpp). A is always plugged in.
+struct PadState {
+    bool connected = false;
+    uint32_t buttons = 0xFFFF;             // active-low Dreamcast button mask
+    uint8_t trigger[2] = {0, 0};           // right, left
+    uint8_t axis[2] = {0x80, 0x80};        // x, y; 0x80 is the centre
+    bool operator==(const PadState& o) const {
+        return connected == o.connected && buttons == o.buttons && trigger[0] == o.trigger[0] && trigger[1] == o.trigger[1] &&
+               axis[0] == o.axis[0] && axis[1] == o.axis[1];
+    }
+};
+extern PadState g_pads[2];
 extern uint64_t g_frames;
 extern bool g_widescreen;
 extern float g_wideVisW;

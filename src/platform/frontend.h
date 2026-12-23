@@ -9,15 +9,13 @@ union SDL_Event;
 
 namespace vs2 {
 
-// input.cpp: host keyboard and controllers, scripted test input -> the Dreamcast pad
+// input.cpp: host keyboard and joysticks, scripted test input -> the two Dreamcast pads
 void input_handle_event(const SDL_Event& event);
 void input_journal_keep(const std::string& tag);
 void input_replay_setup();   // before boot: the RTC base of a replayed journal (VS2_REPLAY_INPUT)   // copy input_last.jnl/.vmu to input_<tag>.*
-void input_update();   // once per frame, before the game reads the pad
+void input_update();   // once per frame, before the game reads the pads
 
-// hardware side of the pad (src/hw/holly.cpp)
-extern uint32_t g_padButtons;            // active-low Dreamcast button mask
-extern uint8_t g_padAxis[2], g_padTrig[2];
+// hardware side of the pads (src/hw/holly.cpp; the pads themselves are g_pads in dc.h)
 uint32_t card_autopilot_buttons();       // presses that answer the boot-time memory-card screens
 
 // diagnostics.cpp: VS2_BENCH, VS2_FRAMETIMES, VS2_PROFILE
