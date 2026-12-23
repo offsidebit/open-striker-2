@@ -18,6 +18,7 @@
 
 #include "dc.h"
 #include "frontend.h"
+#include "renderer.h"
 
 namespace vs2 {
 namespace {
@@ -106,7 +107,7 @@ void profiler_dump() {
         closedir(tasks);
     }
     const uint32_t n = std::min<uint32_t>(g_profileCount, (uint32_t)std::size(g_profile));
-    for (uint32_t i = 0; i < n; ++i) 
+    for (uint32_t i = 0; i < n; ++i)
         fprintf(f, "%lx %d %lx\n", (unsigned long)g_profile[i].pc, g_profile[i].thread, (unsigned long)g_profile[i].top);
     fclose(f);
 }
@@ -119,6 +120,7 @@ void bench_frame() {
             uint64_t from, to;
             timespec c0, t0;
             std::chrono::steady_clock::time_point w0;
+            double gpu0;
         };
         static std::vector<Win> wins = [b] {
             std::vector<Win> v;
@@ -135,6 +137,7 @@ void bench_frame() {
         }();
         for (Win& w : wins) {
             if (g_frames == w.from) {
+                w.gpu0 = render::g_gpuMs;
                 clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &w.c0);
                 clock_gettime(CLOCK_THREAD_CPUTIME_ID, &w.t0);
                 w.w0 = std::chrono::steady_clock::now();
@@ -147,10 +150,13 @@ void bench_frame() {
                 const double main = (t1.tv_sec - w.t0.tv_sec) * 1e3 + (t1.tv_nsec - w.t0.tv_nsec) / 1e6;
                 const double wall =
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - w.w0).count();
+                char gpu[32] = "";
+                if (render::g_gpuMs > 0)   // VS2_GPU_TIME
+                    std::snprintf(gpu, sizeof gpu, ", gpu %.3f", (render::g_gpuMs - w.gpu0) / (w.to - w.from));
                 std::fprintf(stderr,
-                             "[bench] frames %llu-%llu: main thread %.3f ms/frame, process cpu %.3f, wall %.3f\n",
+                             "[bench] frames %llu-%llu: main thread %.3f ms/frame, process cpu %.3f, wall %.3f%s\n",
                              (unsigned long long)w.from, (unsigned long long)w.to, main / (w.to - w.from),
-                             cpu / (w.to - w.from), wall / (w.to - w.from));
+                             cpu / (w.to - w.from), wall / (w.to - w.from), gpu);
             }
         }
     }

@@ -1,5 +1,6 @@
 // Opt-in rendering quality (see quality.h): the supersampled target and its downscale, alpha-weighted mipmaps.
 #include "quality.h"
+#include "renderer.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -58,7 +59,7 @@ void specify_storage(int w, int h) {
     glBindTexture(GL_TEXTURE_2D, g_ssColor);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glBindRenderbuffer(GL_RENDERBUFFER, g_ssDepth);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
+    glRenderbufferStorage(GL_RENDERBUFFER, g_depthFormat, w, h);
 }
 
 }  // namespace

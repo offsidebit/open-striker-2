@@ -1,5 +1,6 @@
 // --gpu-transform: cached model meshes and their transform program (see gpu_models.h, docs/13-gpu-transform.md).
 #include "gpu_models.h"
+#include "renderer.h"
 
 #include <SDL2/SDL.h>
 
@@ -130,6 +131,7 @@ uniform samplerBuffer uDraws;   // 8 texels per draw: matrix columns, light, fac
 uniform int uDraw;
 uniform vec2 uScale;
 uniform float uXOff;
+uniform float uDepthScale;
 out vec2 vUV;
 out vec4 vBase;
 out vec4 vOffs;
@@ -154,7 +156,7 @@ void main(){
   // From here as the renderer's vertex shader does it for a screen-space vertex (x, y, 1/w).
   float w = 1.0 / max(invW, 1e-9);
   vec2 ndc = vec2((screen.x + uXOff) * uScale.x - 1.0, 1.0 - screen.y * uScale.y);
-  gl_Position = vec4(ndc * w, 0.0, w);
+  gl_Position = vec4(ndc * w, uDepthScale, w);   // the renderer's vertex shader says why
   vUV = aUV;
   vZ = invW;
 })";
@@ -221,6 +223,9 @@ bool make_program(GLuint rendererProgram) {
         std::fprintf(stderr, "[gpu-transform] link: %s\n", log);
         return false;
     }
+    glUseProgram(p.id);
+    glUniform1f(glGetUniformLocation(p.id, "uDepthScale"), g_linearDepth ? 1.0f / 65536.0f : 0.0f);
+    glUseProgram(rendererProgram);
     p.draw = glGetUniformLocation(p.id, "uDraw");
     p.draws = glGetUniformLocation(p.id, "uDraws");
     GLint uniforms = 0;

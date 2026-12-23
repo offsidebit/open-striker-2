@@ -25,6 +25,7 @@
 namespace vs2gl {
 #define VS2_DEF(T, N) T N = nullptr;
 VS2_GL_FUNCS(VS2_DEF)
+VS2_GL_OPTIONAL(VS2_DEF)
 #undef VS2_DEF
 bool load(void* (*getProc)(const char*)) {
     bool ok = true;
@@ -35,6 +36,9 @@ bool load(void* (*getProc)(const char*)) {
         ok = false;                                   \
     }
     VS2_GL_FUNCS(VS2_LOAD)
+#undef VS2_LOAD
+#define VS2_LOAD(T, N) N = (T)getProc(#N);
+    VS2_GL_OPTIONAL(VS2_LOAD)
 #undef VS2_LOAD
     return ok;
 }

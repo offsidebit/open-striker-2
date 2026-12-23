@@ -169,6 +169,8 @@ Environment variables of `build/vs2` :
 | `VS2_WAV=file` | raw audio capture (s16 stereo 44.1 kHz) |
 | `VS2_PRESS="frame:bit,..."`, `VS2_PRESS_P2` (same, plugs in and drives port B), `VS2_RANDOM_INPUT=seed`, `VS2_RANDOM_POOL=...` | scripted input |
 | `VS2_BENCH=from:to,...` | CPU ms per frame over frame windows |
+| `VS2_GPU_TIME=1` | adds the GPU time per frame (a timer query) to the `VS2_BENCH` lines |
+| `VS2_SHADER_DEPTH=1` | depth written by the fragment shader as a logarithm, as on drivers without OpenGL 4.5, instead of by the rasteriser |
 | `VS2_FRAMETIMES=file` | per frame: interval, work, texture uploads, disc reads, render time |
 | `VS2_PROFILE=file`, `VS2_PROFILE_FROM=frame` | sampling profile, from that frame on (`tools/prof_report.py`: by thread, library and function; `tools/prof_hot.py`: by instruction) |
 | `VS2_CALLLOG=file` (`VS2_CALLLOG_FROM=frame`), `VS2_CALLCOUNT=file` | every call / calls per game function |

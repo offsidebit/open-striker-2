@@ -34,7 +34,14 @@ void render_resize(int w, int h);
 // the frame hashes are unaffected; only rasterisation is skipped.
 extern bool g_drawEnabled;
 
+// How depth is stored. With clip control (OpenGL 4.5) the vertex shader gives the rasteriser 1/w itself, linear on the
+// screen, in a floating-point buffer: hidden pixels are rejected before they are shaded. Without it the fragment
+// shader writes a logarithm of 1/w into 24 bits.
+extern bool g_linearDepth;
+extern GLenum g_depthFormat;   // renderbuffer format, with stencil
+
 // Diagnostics.
+extern double g_gpuMs;         // VS2_GPU_TIME: GPU time of the frames drawn so far
 extern uint64_t g_drawnFrames;
 extern uint32_t g_lastTriangles;
 

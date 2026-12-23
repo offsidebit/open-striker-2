@@ -38,8 +38,17 @@ namespace vs2gl {
                                                                     X(PFNGLRENDERBUFFERSTORAGEMULTISAMPLEPROC,        \
                                                                       glRenderbufferStorageMultisample)
 
+// Newer or optional functions: null when the driver has none.
+#define VS2_GL_OPTIONAL(X)                                                                                            \
+    X(PFNGLCLIPCONTROLPROC, glClipControl)                                                                            \
+    X(PFNGLGENQUERIESPROC, glGenQueries)                                                                              \
+    X(PFNGLBEGINQUERYPROC, glBeginQuery)                                                                              \
+    X(PFNGLENDQUERYPROC, glEndQuery)                                                                                  \
+    X(PFNGLGETQUERYOBJECTUI64VPROC, glGetQueryObjectui64v)
+
 #define VS2_DECL(T, N) extern T N;
 VS2_GL_FUNCS(VS2_DECL)
+VS2_GL_OPTIONAL(VS2_DECL)
 #undef VS2_DECL
 bool load(void* (*getProc)(const char*));
 }  // namespace vs2gl

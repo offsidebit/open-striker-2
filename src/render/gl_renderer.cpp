@@ -60,7 +60,11 @@ void main(){
   // full-screen 2D layer under --widescreen: stretch 0..640 across the frame
   float x = aOverlay > 0.5 ? 320.0 + (aPos.x - 320.0) / u2DFix.y : aPos.x;
   vec2 ndc = vec2((x + uXOff) * uScale.x - 1.0, 1.0 - aPos.y * uScale.y);
+#ifdef LINEAR_DEPTH
+  gl_Position = vec4(ndc * w, 1.0 / 65536.0, w);   // depth = 1/w / 65536, exactly linear on the screen
+#else
   gl_Position = vec4(ndc * w, 0.0, w);
+#endif
   vUV = aUV;
   vBase = aBase;
   vOffs = aOffs;
@@ -119,7 +123,9 @@ void main(){
 #ifdef ALPHA_COVERAGE
   if (coverage >= 0.0) oColor.a = coverage;
 #endif
+#ifndef LINEAR_DEPTH
   gl_FragDepth = clamp(log2(max(vZ, 1e-12)) / 80.0 + 0.5, 0.0, 1.0);
+#endif
 })";
 
 static GLuint compile(GLenum type, const char* src) {
@@ -136,14 +142,30 @@ static GLuint compile(GLenum type, const char* src) {
     return s;
 }
 
+bool g_linearDepth = false;
+GLenum g_depthFormat = GL_DEPTH24_STENCIL8;
+
 static void init_samplers();
 void init() {
+    GLint major = 0, minor = 0;
+    glGetIntegerv(GL_MAJOR_VERSION, &major);
+    glGetIntegerv(GL_MINOR_VERSION, &minor);
+    if (glClipControl && major * 10 + minor >= 45 && !getenv("VS2_SHADER_DEPTH")) {
+        g_linearDepth = true;
+        g_depthFormat = GL_DEPTH32F_STENCIL8;
+        glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
+        glEnable(GL_DEPTH_CLAMP);   // nothing is cut off at the depth range's ends
+    }
+    const auto with_defines = [](const char* source) {
+        std::string s = source;
+        const size_t at = s.find('\n') + 1;   // after #version
+        if (g_linearDepth) s.insert(at, "#define LINEAR_DEPTH\n");
+        if (g_alphaToCoverage) s.insert(at, "#define ALPHA_COVERAGE\n");   // --alpha-coverage
+        return s;
+    };
     g_prog = glCreateProgram();
-    glAttachShader(g_prog, compile(GL_VERTEX_SHADER, kVS));
-    // --alpha-coverage compiles the shader's ALPHA_COVERAGE parts in (without it the source is unchanged).
-    std::string fragment = kFS;
-    if (g_alphaToCoverage) fragment.insert(fragment.find('\n') + 1, "#define ALPHA_COVERAGE\n");
-    glAttachShader(g_prog, compile(GL_FRAGMENT_SHADER, fragment.c_str()));
+    glAttachShader(g_prog, compile(GL_VERTEX_SHADER, with_defines(kVS).c_str()));
+    glAttachShader(g_prog, compile(GL_FRAGMENT_SHADER, with_defines(kFS).c_str()));
     glLinkProgram(g_prog);
     GLint ok;
     glGetProgramiv(g_prog, GL_LINK_STATUS, &ok);
@@ -196,7 +218,7 @@ void init() {
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_fbTex, 0);
     glGenRenderbuffers(1, &g_fbDepth);
     glBindRenderbuffer(GL_RENDERBUFFER, g_fbDepth);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, g_renderW, g_renderH);
+    glRenderbufferStorage(GL_RENDERBUFFER, g_depthFormat, g_renderW, g_renderH);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, g_fbDepth);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) std::fprintf(stderr, "FBO incomplete\n");
     if (g_msaa > 1) {   // multisampled target, resolved into g_fbo after each frame
@@ -212,7 +234,7 @@ void init() {
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, g_msColor);
         glGenRenderbuffers(1, &g_msDepth);
         glBindRenderbuffer(GL_RENDERBUFFER, g_msDepth);
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH24_STENCIL8, draw_w(), draw_h());
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, g_depthFormat, draw_w(), draw_h());
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, g_msDepth);
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             std::fprintf(stderr, "MSAA FBO incomplete, disabled\n");
@@ -238,12 +260,12 @@ void render_resize(int w, int h) {
     glBindTexture(GL_TEXTURE_2D, g_fbTex);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glBindRenderbuffer(GL_RENDERBUFFER, g_fbDepth);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
+    glRenderbufferStorage(GL_RENDERBUFFER, g_depthFormat, w, h);
     if (g_msFbo) {
         glBindRenderbuffer(GL_RENDERBUFFER, g_msColor);
         glRenderbufferStorageMultisample(GL_RENDERBUFFER, g_msSamples, GL_RGBA8, draw_w(), draw_h());
         glBindRenderbuffer(GL_RENDERBUFFER, g_msDepth);
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER, g_msSamples, GL_DEPTH24_STENCIL8, draw_w(), draw_h());
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, g_msSamples, g_depthFormat, draw_w(), draw_h());
     }
     supersample_resize(draw_w(), draw_h());
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -365,6 +387,7 @@ struct GlState {
 };
 
 uint64_t g_drawnFrames = 0;
+double g_gpuMs = 0;
 uint32_t g_lastTriangles = 0;
 
 namespace {
@@ -442,9 +465,38 @@ void draw_shadows(GLint volumesFirst, GLsizei volumeVertices, GLint quadFirst) {
 // GL sampler wrap index: 0 clamp, 1 mirrored repeat, 2 repeat.
 int sampler_wrap(Wrap w) { return w == Wrap::Clamp ? 0 : w == Wrap::Mirror ? 1 : 2; }
 
+// VS2_GPU_TIME: a timer query around each frame, read a few frames later so that nothing waits for it.
+class GpuTimer {
+public:
+    void begin() {
+        if (!enabled_) return;
+        if (ids_[0] == 0) glGenQueries(kQueries, ids_);
+        const int slot = static_cast<int>(frame_ % kQueries);
+        if (frame_ >= kQueries) {
+            GLuint64 ns = 0;
+            glGetQueryObjectui64v(ids_[slot], GL_QUERY_RESULT, &ns);
+            g_gpuMs += static_cast<double>(ns) / 1e6;
+        }
+        glBeginQuery(GL_TIME_ELAPSED, ids_[slot]);
+    }
+    void end() {
+        if (!enabled_) return;
+        glEndQuery(GL_TIME_ELAPSED);
+        ++frame_;
+    }
+
+private:
+    static constexpr int kQueries = 8;
+    const bool enabled_ = getenv("VS2_GPU_TIME") && glGenQueries;
+    GLuint ids_[kQueries] = {};
+    uint64_t frame_ = 0;
+};
+
 }  // namespace
 
 void draw_frame(Frame& frame) {
+    static GpuTimer timer;
+    timer.begin();
     glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo());
     glViewport(0, 0, draw_w(), draw_h());
     apply_setup(frame.setup);
@@ -537,6 +589,7 @@ void draw_frame(Frame& frame) {
     }
     if (supersampled) supersample_resolve(g_fbo, g_renderW, g_renderH);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    timer.end();
     frame.vertices.resize(ownVertices);
     g_lastTriangles = triangles;
     ++g_drawnFrames;
