@@ -888,7 +888,7 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
     constexpr uint32_t kRamBytes = 0x1000000, kRamMask = kRamBytes - 1;
     static std::vector<const uint8_t*> records;   // the vertices' data (storage reused, here and below)
     static std::vector<uint32_t> lastOfStrip;     // positions of the vertices that end a strip
-    static std::vector<TaVertex> out;
+    static std::vector<TaVertex> elsewhere;       // the vertices, when they cannot be computed in their list
     records.clear();
     lastOfStrip.clear();
 
@@ -939,7 +939,10 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
 
     const Shading mode = shading();
     const size_t count = records.size();
-    if (out.size() < count) out.resize(count);
+    const uint32_t destination = ta_list_destination(listWrite_);
+    TaVertex* const inPlace = fifo_ ? nullptr : ta_native_run_vertex_space(destination, static_cast<uint32_t>(count));
+    if (!inPlace && elsewhere.size() < count) elsewhere.resize(count);
+    TaVertex* const out = inPlace ? inPlace : elsewhere.data();
     const float* const m = g_cpu.xf.f;
     // Row `row` of XMTRX times (x, y, z, 1).
     const auto row = [m](int r, __m128 x, __m128 y, __m128 z) {
@@ -1020,7 +1023,10 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
         }
     }
     cursor_ = cursor;
-    submit_vertices(out.data(), static_cast<uint32_t>(count));
+    if (inPlace)
+        ta_native_run_vertices_written(destination, static_cast<uint32_t>(count));
+    else
+        submit_vertices(out, static_cast<uint32_t>(count));
     listWrite_ += static_cast<uint32_t>(count) * kBlockBytes;
     queue_ += static_cast<uint32_t>(count) * kBlockBytes;
     return true;

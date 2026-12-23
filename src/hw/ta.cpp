@@ -1,5 +1,6 @@
 // Tile Accelerator FIFO: tracks parameter sizes (so list-end interrupts fire at the right place) and hands every
 // block to the frame decoder of the context the lists are being built in.
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -8,6 +9,7 @@
 #include "dc.h"
 #include "registers.h"
 #include "ta.h"
+#include "uninitialized_vector.h"
 
 namespace vs2 {
 
@@ -144,18 +146,29 @@ void ta_native_user_clip_direct() {
 
 namespace {
 
-// A run keeps its parameters by kind, in the order they were submitted: `kinds` says which vector the next one comes
-// from, so a vertex costs its own 32 bytes and one byte of order, not a union of every parameter's size.
+// A run keeps its parameters by kind, in the order they were submitted: `groups` says which vector the next ones come
+// from, and how many of them follow each other.
 enum class Kind : uint8_t { Header, Vertex, Triangle, Sprite, Vertex64, SpriteVertex, EndOfList, Ignored };
+struct Group {
+    Kind kind;
+    uint32_t count;
+};
 struct NativeRun {
     uint32_t blocks = 0;
     uint64_t generation = 0;
-    std::vector<Kind> kinds;
+    std::vector<Group> groups;
     std::vector<TaHeader> headers;
-    std::vector<TaVertex> vertices;
+    UninitializedVector<TaVertex> vertices;
     std::vector<TaTriangle> triangles;
     std::vector<TaSprite> sprites;   // Sprite and SpriteVertex
     std::vector<TaVertex64> vertices64;
+
+    void add(Kind kind, uint32_t count = 1) {
+        if (!groups.empty() && groups.back().kind == kind)
+            groups.back().count += count;
+        else
+            groups.push_back({kind, count});
+    }
 };
 constexpr uint32_t kMarkerMagic = 0x4E415456;   // "NATV": the marker block's first word
 std::unordered_map<uint32_t, NativeRun> g_runs;   // by id; the elements never move
@@ -176,7 +189,7 @@ std::vector<NativeRun> g_spareRuns;
 std::unordered_map<uint32_t, NativeRun>::iterator erase_run(std::unordered_map<uint32_t, NativeRun>::iterator it) {
     NativeRun& run = it->second;
     if (g_spareRuns.size() < 256) {
-        run.kinds.clear();
+        run.groups.clear();
         run.headers.clear();
         run.vertices.clear();
         run.triangles.clear();
@@ -239,16 +252,16 @@ void forget_run(const NativeRun* run) {
 void append_mark(uint32_t address, Kind kind) {
     OpenRun* open = nullptr;
     NativeRun& run = run_for(address, open);
-    run.kinds.push_back(kind);
+    run.add(kind);
     run.blocks += 1;
     open->end = address + 32;
 }
 
-template <typename T>
-void append(uint32_t address, Kind kind, std::vector<T> NativeRun::* list, const T& parameter, uint32_t blocks) {
+template <typename T, typename List>
+void append(uint32_t address, Kind kind, List NativeRun::* list, const T& parameter, uint32_t blocks) {
     OpenRun* open = nullptr;
     NativeRun& run = run_for(address, open);
-    run.kinds.push_back(kind);
+    run.add(kind);
     (run.*list).push_back(parameter);
     run.blocks += blocks;
     open->end = address + blocks * 32;
@@ -270,10 +283,27 @@ void ta_native_run_vertices(uint32_t address, const TaVertex* vertices, uint32_t
     address &= kPhysicalMask;
     OpenRun* open = nullptr;
     NativeRun& run = run_for(address, open);
-    run.kinds.insert(run.kinds.end(), count, Kind::Vertex);
+    run.add(Kind::Vertex, count);
     run.vertices.insert(run.vertices.end(), vertices, vertices + count);
     run.blocks += count;
     open->end = address + count * 32;
+    g_nativeStats.vertices += count;
+}
+
+TaVertex* ta_native_run_vertex_space(uint32_t address, uint32_t count) {
+    if (!g_lastOpen || !g_lastOpen->run || g_lastOpen->end != (address & kPhysicalMask)) return nullptr;
+    auto& vertices = g_lastOpen->run->vertices;
+    const size_t used = vertices.size();
+    if (vertices.capacity() < used + count) vertices.reserve(std::max(used + count, 2 * vertices.capacity()));
+    return vertices.data() + used;
+}
+
+void ta_native_run_vertices_written(uint32_t address, uint32_t count) {
+    NativeRun& run = *g_lastOpen->run;
+    run.add(Kind::Vertex, count);
+    run.vertices.resize(run.vertices.size() + count);   // leaves what was written there
+    run.blocks += count;
+    g_lastOpen->end = (address & kPhysicalMask) + count * 32;
     g_nativeStats.vertices += count;
 }
 
@@ -313,8 +343,8 @@ bool ta_native_run_retract(uint32_t address, uint32_t blocks) {
         if (!open.run || open.end != address) continue;
         NativeRun& run = *open.run;
         uint32_t taken = 0;
-        while (taken < blocks && run.kinds.size() > 1) {   // the first block is the marker's
-            const Kind tail = run.kinds.back();
+        while (taken < blocks && (run.groups.size() > 1 || run.groups.back().count > 1)) {   // the first block is the marker's
+            const Kind tail = run.groups.back().kind;
             const uint32_t size = blocks_of(run, tail);
             if (taken + size > blocks) return false;
             switch (tail) {
@@ -327,7 +357,7 @@ bool ta_native_run_retract(uint32_t address, uint32_t blocks) {
                 case Kind::EndOfList:
                 case Kind::Ignored: break;
             }
-            run.kinds.pop_back();
+            if (--run.groups.back().count == 0) run.groups.pop_back();
             taken += size;
         }
         if (taken != blocks) return false;
@@ -383,8 +413,13 @@ uint32_t ta_dma_block(uint32_t address, const uint8_t* block) {
         const NativeRun& run = it->second;
         if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
         size_t header = 0, vertex = 0, triangle = 0, sprite = 0, vertex64 = 0;
-        for (size_t i = 0; i < run.kinds.size(); ++i) {
-            switch (run.kinds[i]) {
+        for (const Group& group : run.groups) {
+            if (group.kind == Kind::Vertex) {
+                ta_stream_native_vertices(g_key, &run.vertices[vertex], group.count);
+                vertex += group.count;
+                continue;
+            }
+            for (uint32_t i = 0; i < group.count; ++i) switch (group.kind) {
                 case Kind::Sprite: {
                     const TaSprite& s = run.sprites[sprite++];
                     if (listType < 0) listType = (s.control >> 24) & 7;
@@ -401,14 +436,7 @@ uint32_t ta_dma_block(uint32_t address, const uint8_t* block) {
                 case Kind::Ignored: break;
                 case Kind::Triangle: ta_stream_native_triangle(g_key, run.triangles[triangle++]); break;
                 case Kind::Vertex64: ta_stream_native_vertex64(g_key, run.vertices64[vertex64++]); break;
-                case Kind::Vertex: {   // with the vertices that follow it
-                    const size_t first = i;
-                    while (i + 1 < run.kinds.size() && run.kinds[i + 1] == Kind::Vertex) ++i;
-                    const uint32_t count = static_cast<uint32_t>(i + 1 - first);
-                    ta_stream_native_vertices(g_key, &run.vertices[vertex], count);
-                    vertex += count;
-                    break;
-                }
+                case Kind::Vertex: break;   // above
                 case Kind::Header: {
                     const TaHeader& h = run.headers[header++];
                     if (listType < 0) listType = (h.control >> 24) & 7;

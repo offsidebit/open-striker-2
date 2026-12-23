@@ -62,6 +62,7 @@ Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):
 | the wait for the renderer jumps to the vertical blank instead of stepping through the scanlines: 501 steps per frame → 6 (2026-12-23) | `src/hw/holly.cpp`, `src/port/idle.cpp` | about −3.5% of the main thread |
 | game memory in static, 2 MB aligned arrays: constant addresses instead of a pointer load (2026-12-23) | `src/hw/mem.cpp`, `src/cpu/sh4ctx.h` | about −3% |
 | latest answers of the texture store in a small direct table (2026-12-23) | `src/render/texture_uploads.cpp` | about −1.5% |
+| model vertices computed in the display list that keeps them, instead of copied there; a run stores its order in groups, not one byte per vertex (2026-12-24) | `src/hw/ta.cpp`, `src/game/gfx/model_drawer.cpp` | −2.2% (process −2.6%) |
 
 **Real-time play** (60 fps, 16:9, 4x MSAA, 40 s from boot into a match):
 CPU time went from 16.8 s (42% of one core) to 9.2 s (23%), with identical

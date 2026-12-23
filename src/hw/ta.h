@@ -62,6 +62,10 @@ void ta_native_run_header(uint32_t address, const TaHeader& header);
 void ta_native_static_header(uint32_t address, const TaHeader& header);
 void ta_native_run_vertex(uint32_t address, const TaVertex& vertex);
 void ta_native_run_vertices(uint32_t address, const TaVertex* vertices, uint32_t count);   // consecutive blocks
+// Room for `count` vertices in the run that continues at `address`, to compute them in place; null when none does.
+// They join the run with ta_native_run_vertices_written; until then the run is unchanged.
+TaVertex* ta_native_run_vertex_space(uint32_t address, uint32_t count);
+void ta_native_run_vertices_written(uint32_t address, uint32_t count);
 
 // One vertex of a polygon as the model drawer computed it: the TA vertex parameter's words after the parameter
 // control word (x, y, 1/w, u, v and two colour words, whose meaning depends on the polygon header).
