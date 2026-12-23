@@ -37,11 +37,22 @@ A/B every step (`tools/bench.sh ab`), oracle and gate identical; keep a step onl
 whose address goes to other functions, or that were simply written that way. To turn a frame into C++ variables one has
 to know whether something reads a word of it that was never written. Test: a build whose `GuestFrame` fills its words
 with garbage. Both gates and nine of ten 25,000-frame sessions do not notice; the tenth (seed 1) differs in 175 frames
-from render 6304 on. Filling a single frame is enough for that, and there are three of them, all in the AI's choice of
-an action: `attempt_general_action` (player/motion/action_attempts.cpp), `try_partner_action`
-(player/ai/partner_action.cpp) and `select_and_run_action` (player/ai/option_search.cpp). One of them, or something they
-call, uses a word the others left there. Which one is still open: find it before these three are converted, because
-the game's behaviour depends on it.
+from render 6304 on.
+
+The reader is the action word of `select_and_run_action` (player/ai/option_search.cpp, frame offset 120).
+`ai_pipeline_resolve_action_word` fills such a word field by field: index, mode, side. For the action indices 196 and
+201 (the partner passes) it writes the index and the side but not the mode, so those five bits are whatever an earlier
+call left on the stack, and the apply step then uses them as the candidate's mode. That is a defect of the original game.
+Filling one word of an earlier frame at the same address (`attempt_general_action`, `try_partner_action`) is enough to
+change the session.
+
+Test: with the mode copied from the candidate in that branch, three 25,000-frame sessions (seeds 1, 51, 77) are
+identical with and without garbage in every frame. Compared with today's behaviour, seed 1 changes in the same number of
+frames, 175. So when that frame becomes C++ variables the mode needs a defined value, and copying the candidate's, as the
+other branches do, is the natural one; it is a deliberate change of behaviour, to be committed on its own.
+
+`ai_refresh_intercept` (player/ai/intercept_state.cpp) also copies words nobody wrote: a point-mode entry that is kept
+although `ai_point_target_test` failed takes over an unfilled candidate. Garbage there has not changed any frame so far.
 
 ## Checker findings on new seeds (2026-12-13)
 
