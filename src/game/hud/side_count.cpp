@@ -36,9 +36,8 @@ constexpr uint32_t kMaxShown = 99;
 // hud_draw_side_count @0C0EADFA: nothing for a zero count. The label is centred in an 80-pixel area (halved toward
 // zero), then shifted right by its width for side 1 or left by the number row's width for side 0. The number row goes
 // below it, and the word sprite follows the digit, two digit widths further right. The count lives in a halfword of the
-// frame (the original's local, clamped there for the plural case) and the digit layout address in the next word; the
-// three number-row arguments are pushed around the screen-origin query exactly as in the original. Returns the last
-// sprite_layer_alloc's result, or the zero count.
+// frame (the original's local, clamped there for the plural case) and the digit layout address in the next word.
+// Returns the last sprite_layer_alloc's result, or the zero count.
 uint32_t draw_side_count(ContextPointer context) {
     const uint32_t record = load<uint32_t>(context.address + 0x0C);
     const int32_t side = load<int8_t>(record + kRecordCurrentSide);
@@ -61,23 +60,14 @@ uint32_t draw_side_count(ContextPointer context) {
     const uint16_t shown = load<uint16_t>(frame[0]);
     const bool singular = shown == 1;
     if (!singular) store<uint16_t>(frame[0], shown > kMaxShown ? kMaxShown : shown);
-    {
-        GuestFrame arguments(12);  // frame, y, x: the number row's stack arguments
-        store<uint32_t>(arguments[8], kDigitFrame);
-        const uint32_t origin = call::gd_status_first_word_get();
-        store<uint32_t>(arguments[4], load<int8_t>(kRowLayout + kLayoutHeight) + origin + kRowGap);
-        store<uint32_t>(frame[4], kDigitLayout);
-        store<uint32_t>(arguments[0], load<int8_t>(kDigitLayout + kLayoutWidth) + static_cast<uint32_t>(x));
-        const uint32_t value = singular ? shown : load<uint16_t>(frame[0]);
-        call::hud_draw_number_row(0u, value, 3u, 0u);
-    }
+    const uint32_t digitsY = load<int8_t>(kRowLayout + kLayoutHeight) + call::gd_status_first_word_get() + kRowGap;
+    store<uint32_t>(frame[4], kDigitLayout);
+    const uint32_t digitsX = load<int8_t>(kDigitLayout + kLayoutWidth) + static_cast<uint32_t>(x);
+    const uint32_t value = singular ? shown : load<uint16_t>(frame[0]);
+    call::hud_draw_number_row(0u, value, 3u, 0u, digitsX, digitsY, kDigitFrame);
 
     const uint32_t rowHeight = load<uint8_t>(kRowLayout + kLayoutHeight);
-    uint32_t origin;
-    {
-        PushedWords pushed{rowHeight};
-        origin = call::gd_status_first_word_get();
-    }
+    const uint32_t origin = call::gd_status_first_word_get();
     const uint32_t digitWidth = load<uint8_t>(load<uint32_t>(frame[4]) + kLayoutWidth);
     store<uint32_t>(frame[0], digitWidth);
     const uint32_t wordX = static_cast<uint32_t>(x) + digitWidth + digitWidth + 1;

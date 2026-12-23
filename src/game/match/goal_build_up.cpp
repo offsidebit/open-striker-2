@@ -75,11 +75,11 @@ int32_t clamp_by_calls(Call call, int32_t maximum) {
 
 }  // namespace
 
-// goal_score_build_up @0C0D8D58: `shot` (the fifth argument, on the stack) is the shot's event, `scorer` and
+// goal_score_build_up @0C0D8D58: `shot` is the shot's event, `scorer` and
 // `assist` the scorer's and assistant's events (-2: none). The original's frame (six registers, fr12..fr15, pr,
 // MACL, 68 bytes) is kept; fr12..fr15 and MACL are restored on exit as it does.
-int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32_t scorer, ContextPointer context) {
-    const int32_t shot = stack_argument<int32_t>(0);
+int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32_t scorer, int32_t shot,
+                            ContextPointer context) {
     SavedMacl savedMacl;
     SavedCalleeSavedFloats savedFloats;
     if (scorer == kNone) return 0;

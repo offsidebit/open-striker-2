@@ -37,13 +37,13 @@ float clamp_as_game(float low, float high, Read read) {
 }  // namespace
 
 // team_target_window @0C103EA4: the two ends of team `teamIndex`'s (a byte) target window seen from (fromX, fromZ):
-// the first into (*outX0, *outZ0), the second into the two stack arguments (x, z). The window lies on the goal line
+// the first into (*outX0, *outZ0), the second into (*outX1, *outZ1). The window lies on the goal line
 // (the team's +76 times 51.875), at the world's aim z (clamped to +-3.285) plus and minus 3.285 lane widths, each end
 // moved by half the cosine of the direction from the reference point to it. In match states 8 and 9 a team whose
 // mode for its line is not 3 is not free: each end is then cut where the segment from (fromX, fromZ) to it crosses
 // the team's held line (x = +876, z from 34 to -34), when it does. Returns 1 when free, else 0.
 int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, uint32_t outX0, uint32_t outZ0, float fromX,
-                           float fromZ, ContextPointer context) {
+                           float fromZ, uint32_t outX1, uint32_t outZ1, ContextPointer context) {
     constexpr uint32_t kSavedBytes = 108;  // six registers, fr12..fr15, pr and 64 bytes of locals
     constexpr uint32_t kLocalWindowZ = 32, kLocalWindowX = 40;    // two floats each
     constexpr uint32_t kLocalClippedZ = 48, kLocalClippedX = 56;  // two floats each
@@ -55,8 +55,6 @@ int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, uint32_t out
     constexpr float kLineHalfWidth = 34.0f;
     constexpr int32_t kEnds = 2;
 
-    const uint32_t outX1 = stack_argument(0);
-    const uint32_t outZ1 = stack_argument(1);
     const GuestFrame frame(kSavedBytes);
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(static_cast<int32_t>(teamIndex & 0xFF));

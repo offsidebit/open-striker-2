@@ -6,8 +6,8 @@
 
 namespace vs2::game::gfx {
 
-// `opaque` .. `translucentModifier` and the fifth argument (on the stack, punch-through) are the lists' sizes in
-// words; the seventh argument (the sixth is not used) is the number of frame slots: 2, or 1 in single-buffer mode.
+// `opaque` .. `punchThrough` are the lists' sizes in words; `slots` is the number of frame slots: 2, or 1 in
+// single-buffer mode.
 // The sizes are recorded in bytes at 0C23AB20. Slot 0's lists start at the list memory address (0C23AA9C) rounded
 // up to 32 bytes; each list takes its size plus 23 words, rounded down to a multiple of 8 words, and a list of size
 // 0 gets a null address. In single-buffer mode the list whose number (32 + list) is in 0C23AA7C is not laid out but
@@ -16,7 +16,8 @@ namespace vs2::game::gfx {
 // The two slot base addresses are locals of the original's frame; it has room for two slots only, which is all its
 // callers ask for.
 int32_t ta_layout_list_blocks(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent,
-                              uint32_t translucentModifier) {
+                              uint32_t translucentModifier, uint32_t punchThrough, uint32_t /*unused*/,
+                              uint32_t slots) {
     constexpr uint32_t kListCount = 5, kMaxSlots = 2;
     constexpr uint32_t kListBytes = 0x0C23AB20;       // five u32: the lists' sizes in bytes
     constexpr uint32_t kListMemory = 0x0C23AA9C;      // u32: where slot 0's lists may start
@@ -29,8 +30,6 @@ int32_t ta_layout_list_blocks(uint32_t opaque, uint32_t opaqueModifier, uint32_t
     constexpr uint32_t kAlignMask = 31;               // slot bases are 32-byte aligned
     constexpr uint32_t kListPadding = 23, kListAlignWords = 8;
 
-    const uint32_t punchThrough = stack_argument<uint32_t>(0);
-    const uint32_t slots = stack_argument<uint32_t>(2);
     const uint32_t sizes[kListCount] = {opaque, opaqueModifier, translucent, translucentModifier, punchThrough};
 
     for (uint32_t list = 0; list < kListCount; ++list) store<uint32_t>(kListBytes + 4 * list, sizes[list] << 2);

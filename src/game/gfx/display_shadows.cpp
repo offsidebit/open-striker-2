@@ -1,8 +1,9 @@
-// Packing a display parameter block (passed by value on the stack) into the shadow words of the PVR's frame buffer
+// Packing a display parameter block (passed by value) into the shadow words of the PVR's frame buffer
 // and video registers, which ta_config_pvr_regs later writes to the hardware.
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -21,7 +22,7 @@ constexpr uint32_t kSpgControlShadow = 0x0C23A95C;   // SPG_CONTROL
 constexpr uint32_t kDisplayWidth = 0x0C23A69C, kDisplayHeight = 0x0C23A6A0;
 constexpr uint32_t kHeightReduction = 0x0C23A6B0;    // s32 lines taken off the read height when positive
 
-// Display parameter block: byte offsets of its words.
+// DisplayParameters: byte offsets of its words.
 constexpr uint32_t kWidth = 0, kHeight = 4, kModulus = 8, kSpgBit16 = 12, kSpgLow = 16;
 constexpr uint32_t kScaleLow = 20, kScaleHigh = 24, kSpgBit18 = 28;
 constexpr uint32_t kReadEnable = 32, kLineDouble = 40, kDither = 44, kPackMode = 48, kKValue = 52;
@@ -32,13 +33,11 @@ constexpr uint32_t kStripBuffer = 100, kStripSize = 104, kClockDivider = 108, kC
 
 constexpr uint32_t kClipMask = 2047, kSizeMask = 1023, kStrideMask = 511;
 
-uint32_t word(uint32_t offset) { return stack_argument(offset / 4); }
-
 }  // namespace
 
-// pvr_display_params_to_shadows: the block's words are taken from the caller's stack (the block starts at the first
-// stack argument). The read height is reduced by 0C23A6B0 when that is positive.
-void display_params_to_shadows() {
+// pvr_display_params_to_shadows. The read height is reduced by 0C23A6B0 when that is positive.
+void display_params_to_shadows(DisplayParameters parameters) {
+    const auto word = [&parameters](uint32_t offset) { return parameters.words[offset / 4]; };
     store<uint32_t>(kClipXShadow, (word(kClipXLow) & kClipMask) | (word(kClipXHigh) & kClipMask) << 16);
     store<uint32_t>(kClipYShadow, (word(kClipYLow) & kClipMask) | (word(kClipYHigh) & kClipMask) << 16);
     store<uint32_t>(kShadow918, (word(kField918A) & 15) | (word(kField918B) & 31) << 4 | (word(kField918C) & 15) << 9);
@@ -54,7 +53,7 @@ void display_params_to_shadows() {
     store<uint32_t>(kStrideShadow, word(kStride) & kStrideMask);
     store<uint32_t>(kWriteControlShadow, (word(kPackMode) & 7) | (word(kDither) & 1) << 3 |
                                              (word(kKValue) & 0xFF) << 8 | (word(kAlphaThreshold) & 0xFF) << 16);
-    const uint32_t chromaThreshold = stack_argument<uint8_t>(kChromaThreshold / 4);
+    const uint32_t chromaThreshold = word(kChromaThreshold) & 0xFF;
     store<uint32_t>(kReadControlShadow, (word(kReadEnable) & 1) | (word(kLineDouble) & 1) << 1 |
                                             (word(kDepth) & 3) << 2 | (word(kConcat) & 7) << 4 | chromaThreshold << 8 |
                                             (word(kStripSize) & 31) << 16 | (word(kStripBuffer) & 1) << 22 |

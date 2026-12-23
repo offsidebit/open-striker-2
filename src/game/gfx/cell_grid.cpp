@@ -7,23 +7,21 @@
 
 namespace vs2::game::gfx {
 
-// On the block of columns [left, right) and rows [top, bottom) of `grid` (all four bytes; `bottom` and the mode
-// byte are the fifth and sixth arguments, on the stack):
+// On the block of columns [left, right) and rows [top, bottom) of `grid` (all four bytes), by the mode byte:
 //   mode 1 or 3: clears the block and puts two cells of 15 at the middle column (left + right) / 2 of every row but
 //                the first and the last;
 //   mode 2:      mirrors the block's rows through a zeroed stack copy - cell `column` takes the old cell
 //                left + right - column, so the leftmost cell becomes 0 (its source would be `right`, which the copy
 //                never receives) and the old rightmost cell is dropped;
 //   other modes: nothing.
-void cell_grid_apply_block_mode(uint32_t grid, uint32_t leftArgument, uint32_t topArgument, uint32_t rightArgument) {
+void cell_grid_apply_block_mode(uint32_t grid, uint32_t leftArgument, uint32_t topArgument, uint32_t rightArgument,
+                                uint8_t bottom, uint8_t mode) {
     constexpr int32_t kRowBytes = 48;
     constexpr uint8_t kBarCell = 15;
     constexpr uint8_t kModeBar = 1, kModeMirror = 2, kModeBarToo = 3;
     // Six saved registers and pr, the top row (+0), the last row (+4) and the 1536-byte copy (+8).
     constexpr uint32_t kFrameBytes = 1572, kCopyOffset = 8;
 
-    const int32_t bottom = static_cast<uint8_t>(stack_argument<uint32_t>(0));
-    const uint8_t mode = static_cast<uint8_t>(stack_argument<uint32_t>(1));
     const int32_t left = static_cast<uint8_t>(leftArgument);
     const int32_t top = static_cast<uint8_t>(topArgument);
     const int32_t right = static_cast<uint8_t>(rightArgument);

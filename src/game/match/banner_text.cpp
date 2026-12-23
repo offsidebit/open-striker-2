@@ -22,29 +22,14 @@ constexpr uint32_t kStage = 0x0C35DEBD;        // u8: 0, 1, 2
 constexpr uint32_t kSavedGoalSide = 0x0C35DEBC; // s8 copy of the world's goal side, taken at the end of stage 0
 constexpr uint32_t kWorldGoalSide = 0x39A0;    // world record (controller +4)
 
-// Stack words of a block draw: two constants (presumably its size), a
-// horizontal shift, a zero, and a flag.
-constexpr int32_t kBlockWord0 = 48, kBlockWord1 = 32;
-constexpr int32_t kCellWord0 = 32, kCellArgument = 48;
+constexpr uint32_t kWidth = 48, kHeight = 32;   // of the display and of a block, in dots
 constexpr uint32_t kBlockPosition = 4608;      // stage 1 position (24 rows of 192)
 constexpr uint32_t kRowStride = 192;
 
-// Pushes the five stack words (left in place: a draw made inside `then` sees
-// them above its own, as in the original) and draws the block.
-template <typename Then>
-void draw_block(uint32_t position, int32_t shift, int32_t flag, Then then) {
-    GuestFrame arguments(20);
-    store<int32_t>(arguments[0], kBlockWord0);
-    store<int32_t>(arguments[4], kBlockWord1);
-    store<int32_t>(arguments[8], shift);
-    store<int32_t>(arguments[12], 0);
-    store<int32_t>(arguments[16], flag);
-    call::text_put_string_block(position, kTextBuffer, 0u, 0u);
-    then();
-}
-
-void draw_block(uint32_t position, int32_t shift = 0, int32_t flag = 0) {
-    draw_block(position, shift, flag, [] {});
+// Draws the whole block at `position`, `shift` dots to the right; `litOnly` leaves the display's dots where the
+// block's are dark.
+void draw_block(uint32_t position, int32_t shift = 0, int8_t litOnly = 0) {
+    call::text_put_string_block(position, kTextBuffer, 0u, 0u, kWidth, kHeight, shift, 0, litOnly);
 }
 
 }  // namespace
@@ -75,16 +60,13 @@ void animate_banner_text(ContextPointer context, uint32_t row, uint32_t stage_tw
             store<uint32_t>(frame[0], kTextBuffer);
             if (frame_count < kSlideFrames) {
                 const int32_t slide = static_cast<int32_t>(static_cast<uint32_t>(frame_count) * kSlideStep);
-                draw_block(kBlockPosition, kSlideStart - slide, 0, [] {
-                    const uint32_t again = load<uint32_t>(kFrame) * kSlideStep;
-                    draw_block(kBlockPosition, static_cast<int32_t>(again - kSlideStart), 1);
-                });
+                draw_block(kBlockPosition, kSlideStart - slide);
+                const uint32_t again = load<uint32_t>(kFrame) * kSlideStep;
+                draw_block(kBlockPosition, static_cast<int32_t>(again - kSlideStart), 1);
             } else if (frame_count < kHoldWithCellFrames) {
                 draw_block(kBlockPosition);
                 if ((load<uint32_t>(kFrame) & 1) != 0) {
-                    GuestFrame arguments(4);
-                    store<int32_t>(arguments[0], kCellWord0);
-                    call::bitmap_threshold_rect(kTextBuffer, 0u, 0u, kCellArgument);
+                    call::bitmap_threshold_rect(kTextBuffer, 0u, 0u, kWidth, kHeight);
                 }
             } else if (frame_count < kHoldFrames) {
                 draw_block(kBlockPosition);

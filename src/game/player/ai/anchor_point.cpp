@@ -93,11 +93,9 @@ void place_at_player_anchor(uint32_t player, uint32_t which, ContextPointer cont
 }
 
 // ai_place_at_turned_anchor: the record's (x, z) becomes the anchor (ax, az) turned by `heading` plus (dx, dz). The anchor is one
-// of the object's two pairs, chosen by the fifth (stack) argument's low byte - a word some callers do not push, so
-// the byte is whatever their frame holds there, exactly as in the original.
+// of the object's two pairs, chosen by `selector`: anchor A when it is 1, else B.
 void place_at_turned_anchor(uint32_t /*unused*/, uint32_t objectIndex, uint32_t flags, uint32_t heading, float dx,
-                            float dz, ContextPointer context) {
-    const uint32_t selector = stack_argument<uint32_t>(0) & 0xFF;
+                            float dz, uint8_t selector, ContextPointer context) {
     const uint32_t placed = load<uint32_t>(context.address + kContextPlaced);
     const uint32_t record = load<uint32_t>(load<uint32_t>(context.address + kContextObjects) + 4 * objectIndex);
     const uint32_t anchor = record + (selector == 1 ? kObjectAnchorA : kObjectAnchorB);

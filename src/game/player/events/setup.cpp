@@ -207,13 +207,9 @@ void ai_event_mode5_setup(uint32_t ai, ContextPointer context) {
             const uint32_t heading = static_cast<uint32_t>(call::player_clamp_angle_idx(event_record(context)));
             store<uint32_t>(player + kPlayerHeading, heading & 0xFFFF);
         } else {
-            uint32_t angle;
-            {
-                // The original keeps the two position pointers pushed across this call.
-                const PushedWords saved{player + kPlayerZ, player + kPlayerX};
-                angle = static_cast<uint32_t>(call::player_clamp_angle_idx(event_record(context))) & 0xFFFF;
-                store<uint32_t>(frame[0], event_record(context));
-            }
+            const uint32_t angle =
+                static_cast<uint32_t>(call::player_clamp_angle_idx(event_record(context))) & 0xFFFF;
+            store<uint32_t>(frame[0], event_record(context));
             place_at_event(ai, player, context, frame, angle, kMode5Radius);
         }
         finish(ai, player, kNotify);

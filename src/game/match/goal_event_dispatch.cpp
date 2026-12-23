@@ -54,22 +54,21 @@ int32_t random_entry(uint32_t record) {
 }
 
 // The first entry of a new chant: the original's clamp to 1..entries-1, evaluated as it was compiled (every operand
-// re-evaluated, so up to three random draws; the second draw runs with the bound pushed on the stack).
+// re-evaluated, so up to three random draws).
 int32_t first_entry(uint32_t record) {
-    // The bound is computed and pushed before the draw; the draw itself reloads the entry count.
+    // The bound is computed before the draw; the draw itself reloads the entry count.
     int32_t bound = 0;
-    const auto pushed_draw = [&]() {
+    const auto draw_after_bound = [&]() {
         bound = word(record, kEntries) - 1;
-        PushedWords pushed{static_cast<uint32_t>(bound)};
         return random_entry(record);
     };
     if (word(record, kEntries) - 1 >= 1) {
         if (1 > random_entry(record)) return 1;
-        const int32_t drawn = pushed_draw();
+        const int32_t drawn = draw_after_bound();
         if (bound < drawn) return word(record, kEntries) - 1;
         return random_entry(record);
     }
-    const int32_t drawn = pushed_draw();
+    const int32_t drawn = draw_after_bound();
     if (bound > drawn) return word(record, kEntries) - 1;
     if (1 >= random_entry(record)) return random_entry(record);
     return 1;
@@ -105,7 +104,6 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
         const uint32_t focus = load<uint32_t>(kFocus);
         const auto owner_is_side = [&]() {
             const int32_t owner = call::ai_match_owner_byte();
-            store<int32_t>(frame[0] - 4, owner);   // pushed while the side's team is looked up
             return owner == static_cast<int32_t>(load<int8_t>(side_team(context, record) + 1));
         };
         const auto held_by_leader = [&]() { return load<int32_t>(ctx(context, kCtxPlayers) + 88) == leader; };

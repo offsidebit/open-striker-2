@@ -32,7 +32,7 @@ inline constexpr GameFunction<0x0C0767A0, game::sound::queue_push_pattern_f6_e6>
 // command_ring.cpp
 namespace vs2::game::sound {
 void log_command(uint32_t command, uint32_t param);
-uint32_t log_command_full(uint32_t command, uint32_t argument, uint32_t paramA, uint32_t paramC);
+uint32_t log_command_full(uint32_t command, uint32_t argument, uint32_t paramA, uint32_t paramC, uint32_t paramB);
 void command_frame_tick();
 int channel_load_sound(uint32_t sound, uint32_t channel, uint32_t flags);
 void channel_release(uint32_t channel);

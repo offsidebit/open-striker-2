@@ -59,21 +59,13 @@ uint16_t view_heading(ContextPointer context, int32_t offset) {
     return static_cast<uint16_t>(static_cast<int16_t>(angle) + offset);
 }
 
-// The fixed parts drawn before the sections, then the field of view's tangent stored in the object. When
-// `pushObjectWord` is set the original keeps the address of that float pushed while it asks for it.
-void draw_fixed_parts_and_view(uint32_t object, bool pushObjectWord) {
+// The fixed parts drawn before the sections, then the field of view's tangent stored in the object.
+void draw_fixed_parts_and_view(uint32_t object) {
     call::stadium_draw_section_marker_lines();
     call::hud_marker_second_pair();
     call::stadium_draw_goals_if_visible();
     call::hud_marker_first_pair();
-    float tangent;
-    if (pushObjectWord) {
-        PushedWords pushed{object + kObjectViewTan};
-        tangent = call::math_tan_half_angle(call::gfx_get_mode_flags());
-    } else {
-        tangent = call::math_tan_half_angle(call::gfx_get_mode_flags());
-    }
-    store<float>(object + kObjectViewTan, tangent);
+    store<float>(object + kObjectViewTan, call::math_tan_half_angle(call::gfx_get_mode_flags()));
 }
 
 // Whether this frame re-tests section `index` (see the file comment).
@@ -85,14 +77,10 @@ bool heading_within(uint16_t heading, int16_t angle) {
     return static_cast<uint16_t>(static_cast<int16_t>(heading) - angle) < kViewSpan;
 }
 
-// The sphere test; the matrix block stays pushed while the focal length is asked for.
+// The sphere test.
 bool spheres_visible(uint32_t object, uint32_t spheres) {
     const uint32_t matrices = call::gfx_get_matrix_block();
-    float focal;
-    {
-        PushedWords pushed{matrices};
-        focal = call::camera_get_focal();
-    }
+    const float focal = call::camera_get_focal();
     return call::stadium_section_visible(spheres, matrices, load<float>(object + kObjectViewTan), focal) ==
            kInView;
 }
@@ -161,7 +149,7 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kStadiumRecord) + kStadiumMode);
     const uint32_t cameraMode = load<uint8_t>(load<uint32_t>(context.address + kCamera) + kCameraMode);
     call::hud_show_msg_64b3();
-    draw_fixed_parts_and_view(object, true);
+    draw_fixed_parts_and_view(object);
     const uint32_t parity = load<uint32_t>(match_state(context) + kStateParity) & 1;
     const uint32_t modeRow = kModeRows + 32 * stadiumMode;
     const bool twoLayers = cameraMode == 2 || cameraMode == 3;
@@ -210,7 +198,7 @@ void draw_section_row(ContextPointer context, uint32_t object) {
     const uint16_t heading = view_heading(context, kHeadingOffset);
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kStadiumRecord) + kStadiumMode);
     call::hud_show_msg_6449();
-    draw_fixed_parts_and_view(object, true);
+    draw_fixed_parts_and_view(object);
     const uint32_t parity = load<uint32_t>(match_state(context) + kStateParity) & 1;
     const uint32_t models = stadiumMode == kStadiumModeAlternate ? kModelsMode2 : kModels;
 
@@ -263,7 +251,7 @@ void draw_kind_sections(ContextPointer context, uint32_t object) {
     uint32_t pairs = load<uint32_t>((alternate ? kPairsByKindMode2 : kPairsByKind) + byKind);
     uint32_t fixed = load<uint32_t>((alternate ? kFixedByKindMode2 : kFixedByKind) + byKind);
     call::hud_show_object_message(object);
-    draw_fixed_parts_and_view(object, false);
+    draw_fixed_parts_and_view(object);
 
     for (int32_t index = 0; index < sections; ++index, spheres += 4, angles += 2, models += 2) {
         const uint32_t section = static_cast<uint32_t>(index);

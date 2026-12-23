@@ -34,20 +34,18 @@ constexpr uint32_t kBallState = 125;  // u8: 0..3 allow the kind-7 block
 }  // namespace
 
 // ai_select_action_blocks: writes the first (and, for kind 3, the second) parameter block for (mode, kind) into `blocks` and
-// returns a case number. Mode and kind are bytes of the fifth and sixth (stack) arguments, `code` the byte of the
-// seventh. The second block word is cleared first.
+// returns a case number. The second block word is cleared first.
 //  - mode 1: kind 1, 2, 3 give cases 3, 4, 5; kind 7 gives case 1 (block "kind 7 allowed") when the world's gate byte
 //    is 0, or the match side equals the player's side and the ball state is 0..3 - otherwise, and for any other kind,
 //    case 2 with the default block;
 //  - any other mode: kind 7, 1, 2, 3 give cases 6..9; any other kind writes nothing to `blocks`, stores `code` in
 //    the AI record and `value` at `out`, and returns 0.
-int32_t select_action_blocks(uint32_t out, uint32_t player, uint32_t value, uint32_t blocks, ContextPointer context) {
+int32_t select_action_blocks(uint32_t out, uint32_t player, uint32_t value, uint32_t blocks, uint8_t mode,
+                             uint8_t kind, uint8_t code, ContextPointer context) {
     constexpr uint32_t kModeOne = 1;
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t ballState = load<uint8_t>(load<uint32_t>(context.address + kContextBall) + kBallState);
     store<uint32_t>(blocks + 4, 0);
-    const uint32_t kind = stack_argument<uint32_t>(1) & 0xFF;
-    const uint32_t mode = stack_argument<uint32_t>(0) & 0xFF;
     if (mode == kModeOne) {
         switch (kind) {
             case 1: store<uint32_t>(blocks, kBlockMode1Kind1); return 3;
@@ -87,7 +85,7 @@ int32_t select_action_blocks(uint32_t out, uint32_t player, uint32_t value, uint
             store<uint32_t>(blocks + 4, kBlockKind3Second);
             return 9;
         default:
-            store<uint8_t>(ai + kAiStoredCode, static_cast<uint8_t>(stack_argument<uint32_t>(2)));
+            store<uint8_t>(ai + kAiStoredCode, code);
             store<uint32_t>(out, value);
             return 0;
     }

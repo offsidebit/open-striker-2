@@ -263,7 +263,8 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
 // heading, and take the side the point lies on. Kind 3 compares two half-words of the control record, kind 5 asks
 // the slot comparison, and ids no rule covers keep the candidate's side (flipped for a mirrored player). Returns
 // 0 or 1.
-int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, uint32_t record, ContextPointer context) {
+int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, uint32_t record, uint32_t mirroredSide,
+                             uint32_t candidate, ContextPointer context) {
     constexpr uint32_t kKindField = 0x1304;   // bits 19..22 of the object's word +24
     constexpr uint32_t kObjectFlags = 24;
     constexpr uint32_t kObjectTrackRate = 88, kObjectTrackLength = 116;   // floats
@@ -286,8 +287,6 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
     constexpr float kNegativeZero = -0.0f;          // the original adds it to both components
     constexpr uint32_t kQuarterTurn = 16384;
     const uint32_t ctx = context.address;
-    const uint32_t mirroredSide = stack_argument(0);
-    const uint32_t candidate = stack_argument(1);
     GuestFrame frame(72);   // r8, r10-r13, fr13-fr15, pr and 36 bytes of locals (the tracked point at +28)
 
     const auto angle_to = [&](float dx, float dz) {
@@ -409,21 +408,20 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
 }
 
 // ai_pipeline_resolve_action_word @0C0616AE: fills the action word at `action` from the candidate the record set
-// builds for `record` and the two choice bytes the caller passes by address on the stack (a kind, mirrored as
-// 10 - kind for kinds above 1, and a mode). The candidate's index is copied; its mode and side are copied, mirrored
+// builds for `record` and the two signed bytes at `choice` (a kind, mirrored as 10 - kind for kinds above 1, and a
+// mode). The candidate's index is copied; its mode and side are copied, mirrored
 // or chosen per index (4 and 5 pick fixed modes, 196 and 201 the side from the heading gap, objects of kind 23 and
 // ids 382..386 apply the index presets, the others ask kChooseSide). Some resulting indices are then specialised:
 // 66 and 351 become 360/361 and 362/363 by the heading gap, 196 and 201 the partner passes 907 and 908 under low
 // pressure, and 378..386 become 0 in phases 12 and 23.
 void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t action, uint32_t record,
-                                  ContextPointer context) {
+                                  uint32_t choice, ContextPointer context) {
     constexpr uint32_t kIndexMode4 = 4, kIndexMode5 = 5, kIndexPartnerA = 196, kIndexPartnerB = 201;
     constexpr uint32_t kKindPreset = 23;
     constexpr int32_t kFirstHighPreset = 382, kLastHighPreset = 386;
     constexpr uint32_t kMirroredMode = 2;
     constexpr uint8_t kModeBits2 = 0x04, kModeBits15 = 0x1E, kModeBits17 = 0x22;
     const uint32_t ctx = context.address;
-    const uint32_t choice = stack_argument(0);  // two signed bytes: kind and mode
     GuestFrame frame(36);   // r9-r13, pr and three local words: the record, the AI record and the candidate
     const uint32_t candidate = frame[8];
     store<uint32_t>(frame[0], record);
@@ -433,11 +431,7 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
 
     int32_t kind = load<int8_t>(choice);
     if (flip && kind != 0 && kind != 1) kind = 10 - kind;
-    {
-        PushedWords pushed{static_cast<uint32_t>(kind)};
-        call::util_bitfield_record_set(player, candidate, load<uint32_t>(frame[0]),
-                  static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(choice + 1))));
-    }
+    call::util_bitfield_record_set(player, candidate, load<uint32_t>(frame[0]), load<int8_t>(choice + 1), kind);
 
     const uint32_t index = bitfield_extract_s16(candidate, kActionIndexField);
     const uint32_t object = load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * index);
@@ -481,11 +475,8 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
         preset_side(kHighIndexPreset);
     } else {
         copy_mode();
-        uint32_t side;
-        {
-            PushedWords pushed{candidate, flip ? 1u : 0u};
-            side = static_cast<uint32_t>(call::ai_pipeline_choose_side(slot, player, object, load<uint32_t>(frame[0])));
-        }
+        const uint32_t side = static_cast<uint32_t>(
+            call::ai_pipeline_choose_side(slot, player, object, load<uint32_t>(frame[0]), flip ? 1u : 0u, candidate));
         bitfield_store_u16(action, kActionSideField, side);
     }
 

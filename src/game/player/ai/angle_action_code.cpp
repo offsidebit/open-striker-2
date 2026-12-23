@@ -85,8 +85,6 @@ int32_t pick_action_code_by_angle(uint32_t player, uint32_t other, ContextPointe
     if (claimedSlot != kNoSlot) {
         const uint32_t decision = load<uint32_t>(ctx + kCtxDecision) + kDecisionByte;
         if (refresh) {
-            // The byte's address stays pushed across the call.
-            const PushedWords saved{decision};
             store<uint8_t>(decision, static_cast<uint8_t>(call::ai_claim_decision(player, other)));
         } else {
             store<uint8_t>(decision, 0);

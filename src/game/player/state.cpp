@@ -124,17 +124,17 @@ void init_scaled_pair(uint32_t pair, uint32_t first) {
 }
 
 // Initialises a record of two scaled pairs: `first` and `second` at +0 and +4, a cleared word at +8 and the low
-// half of `tag` at +0xC, then the pairs at +0x10 and +0x20 through init_scaled_pair with the fifth and sixth
-// (stack) arguments as their first words. The second pair is set up by a tail call.
-void init_scaled_pair_record(uint32_t record, uint32_t first, uint32_t second, uint32_t tag) {
+// half of `tag` at +0xC, then the pairs at +0x10 and +0x20 through init_scaled_pair with `pairAFirst` and
+// `pairBFirst` as their first words. The second pair is set up by a tail call.
+void init_scaled_pair_record(uint32_t record, uint32_t first, uint32_t second, uint32_t tag,
+                             uint32_t pairAFirst, uint32_t pairBFirst) {
     constexpr uint32_t kPairA = 0x10, kPairB = 0x20;
     store<uint32_t>(record, first);
     store<uint32_t>(record + 4, second);
     store<uint32_t>(record + 8, 0);
     store<uint16_t>(record + 0xC, static_cast<uint16_t>(tag));
-    const uint32_t pairAFirst = stack_argument(0);
     call::player_init_scaled_pair(record + kPairA, pairAFirst);
-    call::player_init_scaled_pair.tail(record + kPairB, stack_argument(1));
+    call::player_init_scaled_pair.tail(record + kPairB, pairBFirst);
 }
 
 // Index 1..14 of a known id, 0 for any other id.

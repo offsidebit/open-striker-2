@@ -60,10 +60,8 @@ uint32_t big_endian_word(uint32_t address) {
 // the bank being filled), the frame header (code, unit address, port address, length) and the data - the argument
 // words byte-swapped unless the context says frames are byte-reversed, the extra words byte-swapped only then.
 // Returns the tag given to the command.
-uint32_t maple_send_command(uint32_t port, uint32_t code, uint32_t arguments, int32_t count) {
-    const uint32_t extra = stack_argument(0);
-    const int32_t extraCount = stack_argument<int32_t>(1);
-
+uint32_t maple_send_command(uint32_t port, uint32_t code, uint32_t arguments, int32_t count, uint32_t extra,
+                            int32_t extraCount) {
     const int32_t recordOffset = static_cast<int16_t>(multiply_s16(kPortRecordBytes, port));
     const auto record = [recordOffset] {
         return PortRecord(MapleContext::current().port_table() + static_cast<uint32_t>(recordOffset));
@@ -93,7 +91,6 @@ uint32_t maple_send_command(uint32_t port, uint32_t code, uint32_t arguments, in
     const uint32_t replyAddressWord = out + 4;
     out += 8;
     {
-        const PushedWords saved{replyAddressWord};
         const uint32_t bank = static_cast<uint32_t>(load<int8_t>(context() + kReplyBank) * kReplyBankBytes) & 0xFF;
         const uint32_t reply = load<uint32_t>(context() + kReplyBuffers + bank + 4 * port);
         const uint32_t physical = call::maple_mask_addr_28(reply);

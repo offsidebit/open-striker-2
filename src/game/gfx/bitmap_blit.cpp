@@ -17,16 +17,12 @@ constexpr uint8_t kSetPixel = 15;
 }  // namespace
 
 // text_put_string_block @0C10CA8C: expands the bitmap at `offset` and copies its rectangle (left, top) up to
-// (right, bottom) (exclusive; the first two stack bytes) to the screen with its corner at (screenX, screenY) (stack
-// words 2 and 3). With the fifth stack byte set only lit pixels are drawn, as 15; otherwise every pixel is copied.
+// (right, bottom) (exclusive) to the screen with its corner at (screenX, screenY). With `litOnly` set only lit pixels
+// are drawn, as 15; otherwise every pixel is copied.
 // Pixels left of the screen are skipped, a row stops at the right edge or above the screen, and the whole copy stops
 // at the first row below the screen.
-void put_string_block(uint32_t offset, uint32_t screen, uint32_t leftArgument, uint32_t topArgument) {
-    const int32_t right = stack_argument<uint8_t>(0);
-    const int32_t bottom = stack_argument<uint8_t>(1);
-    const int32_t screenX = stack_argument<int32_t>(2);
-    const int32_t screenY = stack_argument<int32_t>(3);
-    const bool litOnly = stack_argument<int8_t>(4) != 0;
+void put_string_block(uint32_t offset, uint32_t screen, uint32_t leftArgument, uint32_t topArgument,
+                      uint8_t right, uint8_t bottom, int32_t screenX, int32_t screenY, int8_t litOnly) {
     GuestFrame frame(1588);   // six registers, pr and 1560 bytes of locals (the bitmap from +24)
     const uint32_t image = frame[kImageInFrame];
     call::bitmap_expand_rows(offset, image);
@@ -43,7 +39,7 @@ void put_string_block(uint32_t offset, uint32_t screen, uint32_t leftArgument, u
             if (column >= kScreenWidth) break;
             if (row < 0) break;
             if (column < 0) continue;
-            if (!litOnly) {
+            if (litOnly == 0) {
                 store<uint8_t>(target, load<uint8_t>(source));
             } else if (load<int8_t>(source) != 0) {
                 store<uint8_t>(target, kSetPixel);

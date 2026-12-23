@@ -132,13 +132,7 @@ void draw_side_status(ContextPointer context, uint32_t panel, uint32_t sideArgum
     const uint32_t numberX = rowX + load<uint8_t>(kNumberXOffset) + kNumberXExtra;
     const uint32_t numberY = load<uint32_t>(kScreenOriginY) + kNumberY;
     const int32_t seconds = game_div(load<int32_t>(panel + kPanelTimer), kFramesPerSecond);
-    {
-        GuestFrame stackArguments(12);
-        store<uint32_t>(stackArguments[0], numberX);
-        store<uint32_t>(stackArguments[4], numberY);
-        store<uint32_t>(stackArguments[8], kNumberFrame);
-        call::hud_draw_number_row(1u, static_cast<uint32_t>(seconds), 1u, kind);
-    }
+    call::hud_draw_number_row(1u, static_cast<uint32_t>(seconds), 1u, kind, numberX, numberY, kNumberFrame);
 
     if (use_plain_cells(context, side, state)) {
         call::hud_panel_sparkle_spawn(panel, sideArgument);
@@ -158,13 +152,9 @@ void draw_side_status(ContextPointer context, uint32_t panel, uint32_t sideArgum
                          load<int32_t>(panel + kPanelValue) == kPanelValueHighlight);
         }
         if (highlight) {
-            GuestFrame stackArgument(4);
-            store<uint32_t>(stackArgument[0], 1 - flip);
-            call::hud_draw_marker_pair(side, shown, flip, other);
+            call::hud_draw_marker_pair(side, shown, flip, other, 1 - flip);
         } else if (state_timer_phase() >= kBlinkHalf) {
-            GuestFrame stackArgument(4);
-            store<uint32_t>(stackArgument[0], 1u);
-            call::hud_draw_marker_pair(side, shown, 1u, other);
+            call::hud_draw_marker_pair(side, shown, 1u, other, 1u);
         }
     }
 
@@ -208,12 +198,10 @@ void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgumen
     };
 
     // The paired cells get the pair entry picked by index A first and the
-    // other one as the stack argument (both sign-extended bytes).
+    // other one second.
     const auto draw_paired_cells = [&] {
-        GuestFrame stackArgument(4);
-        store<uint32_t>(stackArgument[0], static_cast<uint32_t>(static_cast<int32_t>(pairSecond)));
         call::hud_draw_slot_cell_sprites(panel, sideArgument, kindArgument,
-                  static_cast<uint32_t>(static_cast<int32_t>(pairFirst)));
+                                         static_cast<uint32_t>(static_cast<int32_t>(pairFirst)), pairSecond);
     };
 
     {
@@ -274,7 +262,7 @@ void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgumen
 }
 
 // hud_draw_slot_cell_sprites: the paired cell drawer. Draws the two players
-// of the side's state pair (`firstArgument` and the stack argument, player
+// of the side's state pair (`firstArgument` and `second`, player
 // indices) as two cells, each a player frame on `layer` with a marker frame
 // on `layer + 1` under it.
 //
@@ -295,8 +283,7 @@ void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgumen
 // 2 and 3 (a quarter of the screen origin plus 13 down); otherwise the layer
 // flags are cleared.
 void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t layerArgument,
-                            uint32_t firstArgument) {
-
+                            uint32_t firstArgument, uint8_t second) {
     // Frame tables.
     constexpr uint32_t kPlayerRows = 0x0C134758;  // u8 per player index: row of the player frame tables
     constexpr uint32_t kPlayerRowBytes = 6;  // s16 frames: +0 normal, +2 alternate
@@ -323,7 +310,6 @@ void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sid
     // Sprite flags (+0x34): bits 14-15 cleared, then bit 15 set.
     constexpr uint32_t kSpriteFlags = 0x34, kSpriteKeepMask = 0xFFFF3FFF, kSpriteFlag = 0x8000;
 
-    const uint32_t second = static_cast<uint8_t>(stack_argument<int8_t>(0));
     const uint32_t side = sideArgument & 0xFF;
     const uint32_t layer = layerArgument & 0xFF;
     const uint32_t team = load<uint32_t>(context.address + kTeams + 4 * side);
@@ -376,11 +362,10 @@ void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sid
     }
 
     if (load<int32_t>(panel + kPanelValue) > 0) {
-        // The first pushed word stays on the stack through the second call.
-        const PushedWords wordsA{static_cast<uint32_t>((load<int32_t>(kScreenOriginY) >> 2) + kLayerWordsY)};
-        call::sprite_layer_set_words(kLayerWordsLayerA, 0u, 0u, kLayerWordsC);
-        const PushedWords wordsB{static_cast<uint32_t>((load<int32_t>(kScreenOriginY) >> 2) + kLayerWordsY)};
-        call::sprite_layer_set_words(kLayerWordsLayerB, 0u, 0u, kLayerWordsC);
+        call::sprite_layer_set_words(kLayerWordsLayerA, 0u, 0u, kLayerWordsC,
+                                     static_cast<uint32_t>((load<int32_t>(kScreenOriginY) >> 2) + kLayerWordsY));
+        call::sprite_layer_set_words(kLayerWordsLayerB, 0u, 0u, kLayerWordsC,
+                                     static_cast<uint32_t>((load<int32_t>(kScreenOriginY) >> 2) + kLayerWordsY));
     } else {
         call::hud_clear_layer_flags();
     }
@@ -445,11 +430,7 @@ void slide_panel_slots(ContextPointer context, uint32_t panel) {
     store<float>(panel + kOffset24, 0.0f);
     call::hud_panel_redraw_slots(panel);
     call::hud_draw_bar_layout(panel);
-    {
-        GuestFrame stackArgument(4);
-        store<uint32_t>(stackArgument[0], 1u);
-        call::hud_panel_slots_hook_noop();
-    }
+    call::hud_panel_slots_hook_noop();
     call::sprite_layer_clear_flag0_all(kLayerA);
     call::gfx_set_slot_position(kLayerA, 0u, 0u);
     call::gfx_set_slot_position(kLayerB, 0u, 0u);

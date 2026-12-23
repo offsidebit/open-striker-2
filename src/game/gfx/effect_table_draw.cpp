@@ -148,32 +148,16 @@ void effect_drop_step(uint32_t effect, float x, float z) {
             for (uint32_t offset = 0; offset < kPointCount * kPointBytes; offset += kPointBytes) {
                 const uint32_t point = effect + kPoints + offset;
                 const uint32_t velocity = effect + kVelocities + offset;
-                float random;
-                {
-                    PushedWords pushed{point};
-                    random = call::rand_float_abs();
-                }
+                float random = call::rand_float_abs();
                 store<float>(point, random * kSpread + field(effect, kX) + kSpreadOffset);
-                {
-                    PushedWords pushed{point + 8};
-                    random = call::rand_float_abs();
-                }
+                random = call::rand_float_abs();
                 store<float>(point + 8, random * kSpread + field(effect, kZ) + kSpreadOffset);
                 store<float>(point + 4, 0.0f);
-                {
-                    PushedWords pushed{velocity};
-                    random = call::rand_float_abs();
-                }
+                random = call::rand_float_abs();
                 store<float>(velocity, random * kKick + kKickOffset);
-                {
-                    PushedWords pushed{velocity + 8};
-                    random = call::rand_float_abs();
-                }
+                random = call::rand_float_abs();
                 store<float>(velocity + 8, random * kKick + kKickOffset);
-                {
-                    PushedWords pushed{velocity + 4};
-                    random = call::rand_float_abs();
-                }
+                random = call::rand_float_abs();
                 store<float>(velocity + 4, random * kLift + kLift);
             }
             set_field(effect, kY, 0.0f);

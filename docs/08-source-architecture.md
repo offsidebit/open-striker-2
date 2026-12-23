@@ -89,7 +89,7 @@ Shared building blocks, one copy each:
 * `src/game/last_float.h` - the one hidden value that could not become a parameter: the rate of the actions of kind 24;
 * `src/game/abi.h` - calling the game back by address (`call_game`, `tail_call_game`: function pointers in the game's
   data, and routines that work on the registers themselves),
-  stack space for locals whose address a callee gets (`GuestFrame`) and for arguments beyond r4..r7 (`PushedWords`), the
+  stack space for locals whose address a callee gets (`GuestFrame`; arguments past the registers are ordinary parameters), the
   match context (`ContextPointer`, r14, and `context_angle`, its direction
   routine at word +0) and the multiplications that leave
   their product in MACL (`multiply_s16`, `multiply_u16`, `multiply_32`,
@@ -218,8 +218,8 @@ Rewritten so far:
   frame player, AI and ball code, match flow, event rings, replays, HUD
   panels, camera follow, texture and tile-accelerator management, sound
   command rings, memory-card directory, asset groups, maple input.
-  Non-leaf rewrites call game functions at the original's
-  stack depth (`GuestFrame`) and make tail jumps with `tail` so
+  Non-leaf rewrites called game functions at the original's
+  stack depth (`GuestFrame`, no longer needed since 2026-12-23) and make tail jumps with `tail` so
   callees see the original return address (task creation records it).
 
 Every round was validated by the differential check over full scripted

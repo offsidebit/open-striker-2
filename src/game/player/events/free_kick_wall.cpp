@@ -172,13 +172,9 @@ void measure_wall(const Wall& wall) {
     const int32_t toPost = context_angle(wall.context, toGoalX, -load<float>(wall.scan + kScanBallZ) + kPostZ);
     store<uint32_t>(wall.local(kLocalAngles), static_cast<uint16_t>(toPost));
     wall.store_local(kLocalCounter, wall.local(kLocalAngles + 4));
-    int32_t toOtherPost;
-    {
-        // The original keeps the address of its second angle word pushed during the call.
-        PushedWords pushed{wall.local(kLocalAngles + 4)};
-        const float toGoalX2 = load<float>(wall.team + kTeamGoalX) - load<float>(wall.scan + kScanBallX);
-        toOtherPost = context_angle(wall.context, toGoalX2, -load<float>(wall.scan + kScanBallZ) + kNegativePostZ);
-    }
+    const float toGoalX2 = load<float>(wall.team + kTeamGoalX) - load<float>(wall.scan + kScanBallX);
+    const int32_t toOtherPost =
+        context_angle(wall.context, toGoalX2, -load<float>(wall.scan + kScanBallZ) + kNegativePostZ);
     store<uint32_t>(wall.local(kLocalAngles + 4), static_cast<uint16_t>(toOtherPost));
 
     const int32_t spread = static_cast<int16_t>(wall.load_local(kLocalAngles + 4) - wall.load_local(kLocalAngles));
@@ -242,10 +238,7 @@ int32_t build_two_player_wall(const Wall& wall, uint32_t row) {
     } while (offset < 4 * kTwoPlayerWall);
 
     wall.store_local(kLocalCounter, wall.local(kLocalWallPlayers));
-    {
-        PushedWords pushed{wall.local(kLocalWallPlayers)};  // kept across the call by the original
-        wall.store_local(kLocalWallPlayers, move_role_to_point(wall, 0, row, kRowTwoPlayerWall));
-    }
+    wall.store_local(kLocalWallPlayers, move_role_to_point(wall, 0, row, kRowTwoPlayerWall));
     wall.store_local(kLocalWallPlayers + 4, move_role_to_point(wall, 1, row, kRowTwoPlayerWall + 1));
     reassign_blocked(wall, static_cast<int32_t>(kTwoPlayerWall));
 
@@ -325,11 +318,7 @@ int32_t build_wide_wall(const Wall& wall, uint32_t row, bool flagSet) {
         if (load<int8_t>(wall.local(kLocalSpotUsed) + spot) == 0) continue;
         const uint32_t entry = wall.local(kLocalWallPlayers) + 4 * static_cast<uint32_t>(count);
         store<uint8_t>(wall.local(kLocalSpotUsed) + spot, static_cast<uint8_t>(count));
-        uint32_t player;
-        {
-            PushedWords pushed{entry};  // the original keeps the list entry's address pushed across the call
-            player = move_role_to_point(wall, static_cast<int32_t>(spot), row, kRowWideWall[spot]);
-        }
+        const uint32_t player = move_role_to_point(wall, static_cast<int32_t>(spot), row, kRowWideWall[spot]);
         ++count;
         store<uint32_t>(entry, player);
     }

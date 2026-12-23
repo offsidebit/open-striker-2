@@ -58,10 +58,7 @@ void draw_results_page(uint32_t page, int32_t frame) {
     gfx::vector_unit::require_single_moves("hud_draw_results_page entered with FPSCR.SZ=1");
 
     {
-        {
-            const PushedWords pushed{7};
-            call::sprite_layer_set_words(kGridLayer, 0u, 4u, 10u);
-        }
+        call::sprite_layer_set_words(kGridLayer, 0u, 4u, 10u, 7);
         switch (frame) {
             case 60: break;
             case 120:

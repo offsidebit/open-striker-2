@@ -138,11 +138,11 @@ uint32_t file_path_table_lookup(uint32_t buffer, uint32_t sector, int32_t table_
 }
 
 // file_path_table_load_entry: file_path_table_lookup with the first component given apart - the NUL-terminated
-// `first` (the fifth argument, on the stack) is matched in the root, and `path` + 1 holds the components below it.
+// `first` is matched in the root, and `path` + 1 holds the components below it.
 // Returns the directory's first sector (gdFsGetLE4 of the record's extent), or 0 when it is not found or a read
 // fails.
-uint32_t file_path_table_lookup_from(uint32_t buffer, uint32_t sector, int32_t table_size, uint32_t path) {
-    const uint32_t first = stack_argument(0);
+uint32_t file_path_table_lookup_from(uint32_t buffer, uint32_t sector, int32_t table_size, uint32_t path,
+                                     uint32_t first) {
     GuestFrame frame(72);  // seven saved registers, pr and ten locals
     const uint32_t parent_copy = frame[12];  // the parent number is copied out: it may be unaligned
     uint32_t first_length = 0;

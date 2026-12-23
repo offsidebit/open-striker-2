@@ -74,16 +74,16 @@ void player_move_to(uint32_t player, uint32_t mode, uint32_t value, uint32_t bou
 }
 
 // The same walk with the point refinement (0C0C87A4) instead of the plain target setter. `boundsKind` selects the field
-// limits the collision routine applies (it reads it as a byte; 2 allows the wider limits), the fifth argument, a byte
-// on the stack, is the refinement kind.
-void player_move_to_refined(uint32_t player, uint32_t mode, uint32_t value, uint32_t boundsKind, float x, float z) {
+// limits the collision routine applies (it reads it as a byte; 2 allows the wider limits), `refineKind` is the
+// refinement kind.
+void player_move_to_refined(uint32_t player, uint32_t mode, uint32_t value, uint32_t boundsKind, float x, float z,
+                            int8_t refineKind) {
     constexpr uint32_t kSkipByte = 0x3C4;
     constexpr uint8_t kSkipValue = 2;
     constexpr uint32_t kModeAdjusted = 4;
     constexpr uint32_t kSavedBytes = 12;  // two registers and the return address
     constexpr uint32_t kLocalBytes = 12;  // value, z, x
     constexpr uint32_t kLocalValue = 0, kLocalZ = 4, kLocalX = 8;
-    const int32_t refineKind = stack_argument<int8_t>(0);
     const GuestFrame frame(kSavedBytes + kLocalBytes);
     store<float>(frame[kLocalX], x);
     store<float>(frame[kLocalZ], z);
@@ -309,16 +309,9 @@ void player_act_submit_record_point(uint32_t player, ContextPointer context) {
     } else {
         call::player_step_motion(record, frame[kLocalX], frame[kLocalZ]);
     }
-    // Two zero words are pushed before the action is chosen; the lower one is popped as the bounds kind, the upper
-    // one stays as the refinement kind.
-    const PushedWords refineKind{0};
-    uint32_t action;
-    {
-        const PushedWords boundsKind{0};
-        action = call::ai_turn_heading(player, 0u);
-    }
+    const uint32_t action = call::ai_turn_heading(player, 0u);
     call::player_move_to_refined(record, kModeOne, action, 0u, load<float>(frame[kLocalX]),
-                    load<float>(frame[kLocalZ]));
+                                 load<float>(frame[kLocalZ]), 0);
 }
 
 // In the window of the 90-tick cycle the record's marked player is set to 25; the record is then walked, mode 4, to the
@@ -331,9 +324,9 @@ int32_t player_act_aim_submit(uint32_t player) {
     const uint32_t record = action_record(player);
     call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
     call::player_compute_aim_point(record, frame[kLocalX], frame[kLocalZ]);
-    const PushedWords refineKind{kRefineKind};
     const uint32_t action = call::ai_turn_heading(player, 1u);
-    call::player_move_to_refined(record, 4u, action, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+    call::player_move_to_refined(record, 4u, action, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]),
+                                 kRefineKind);
     return kSubmitted;
 }
 
@@ -349,14 +342,8 @@ int32_t player_act_slot_submit_checked(uint32_t player, uint32_t slot) {
     const float z = load<float>(entry + kSlotZ);
     call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
     if (static_cast<int8_t>(call::player_act_walk_if_mate_near(player, x, z)) == 0) {
-        // As in player_act_submit_record_point: the lower of two pushed zeros is popped as the bounds kind.
-        const PushedWords refineKind{0};
-        uint32_t action;
-        {
-            const PushedWords boundsKind{0};
-            action = call::ai_turn_heading(player, 1u);
-        }
-        call::player_move_to_refined(load<uint32_t>(frame[kLocalRecord]), 4u, action, 0u, x, z);
+        const uint32_t action = call::ai_turn_heading(player, 1u);
+        call::player_move_to_refined(load<uint32_t>(frame[kLocalRecord]), 4u, action, 0u, x, z, 0);
     }
     return kSubmitted;
 }
@@ -376,9 +363,7 @@ int32_t player_act_submit_partner_point(uint32_t player, uint32_t slot, ContextP
     const uint32_t record = action_record(player);
     const uint32_t entry = kListBEntries + (slot & 0xFF) * kSlotSize;
     const uint32_t partner = ctx.player(load<int32_t>(entry + kEntryPartner));
-    // 0C0DBE40 takes a fifth argument, a byte flag on the stack; it stays pushed until the function returns.
-    const PushedWords partnerFlag{1};
-    call::player_partner_point(player, partner, frame[kLocalX], frame[kLocalZ]);
+    call::player_partner_point(player, partner, frame[kLocalX], frame[kLocalZ], 1);
     const uint32_t value = call::player_ease_heading_to_point(player, 1u);
     call::player_move_to(record, 4u, value, kBoundsKind, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
     store<uint32_t>(record + kMarkedPlayer, load<uint32_t>(ctx.state() + kStateActionState));
@@ -419,9 +404,8 @@ int32_t player_act_walk_if_mate_near(uint32_t player, float x, float z, ContextP
         const uint32_t action = call::ai_turn_heading(player, 1u);
         call::player_move_to(ai, 4u, action, 1u, x, z);
     } else {
-        const PushedWords refineKind{kRefineKind};
         const uint32_t action = call::ai_turn_heading(player, 1u);
-        call::player_move_to_refined(ai, 0u, action, 0u, x, z);
+        call::player_move_to_refined(ai, 0u, action, 0u, x, z, kRefineKind);
     }
     return 1;
 }
@@ -435,10 +419,9 @@ int32_t player_act_aim_submit_then_mark(uint32_t player) {
     const GuestFrame frame(kSavedBytes + kLocalBytes);
     const uint32_t record = action_record(player);
     call::player_compute_aim_point(record, frame[kLocalX], frame[kLocalZ]);
-    // The refinement kind stays pushed until the function returns, so the cycle mark runs with it on the stack too.
-    const PushedWords refineKind{kRefineKind};
     const uint32_t action = call::ai_turn_heading(player, 1u);
-    call::player_move_to_refined(record, 4u, action, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+    call::player_move_to_refined(record, 4u, action, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]),
+                                 kRefineKind);
     call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
     return kSubmitted;
 }
@@ -473,8 +456,8 @@ int32_t player_act_apply_preset_and_hold(uint32_t player, ContextPointer context
         !(match_timer() >= kTimerBelow)) {
         store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kHoldFlags);
         copy_action_word(frame[kLocalAction], kPresetActionWord);
-        const PushedWords applyWords{1, 0, 0, 1};
-        call::ai_pipeline_apply_action(record + kRecordApplyTarget, player, kPresetRecord, frame[kLocalAction]);
+        call::ai_pipeline_apply_action(record + kRecordApplyTarget, player, kPresetRecord, frame[kLocalAction], 1, 0, 0,
+                                       1);
     }
     set_target(record, kHoldMode, load<uint32_t>(player + kPlayerValue), load<float>(player + kPositionX),
                load<float>(player + kPositionZ));
@@ -495,9 +478,8 @@ int32_t player_act_slot_submit_refined(uint32_t player, uint32_t slot) {
     const float z = load<float>(entry + kSlotZ);
     call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
     if (static_cast<int8_t>(call::player_act_walk_if_mate_near(player, x, z)) == 0) {
-        const PushedWords refineKind{kRefineKind};
         const uint32_t action = call::ai_turn_heading(player, 1u);
-        call::player_move_to_refined(load<uint32_t>(frame[kLocalRecord]), kMoveMode, action, 0u, x, z);
+        call::player_move_to_refined(load<uint32_t>(frame[kLocalRecord]), kMoveMode, action, 0u, x, z, kRefineKind);
     }
     return kSubmitted;
 }

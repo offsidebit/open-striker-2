@@ -233,11 +233,10 @@ void collect_pair_midpoints(uint32_t player) {
 // the copy at +0x2F8, else the second table when it equals both +4 and the copy at +0x384. The (x, z) entry for
 // `pair` is written to `outX` and to the fifth (stack) argument and 1 is returned; 0 when no table matches or the
 // entry holds the 1000.0 "none" mark.
-int32_t cached_pair_midpoint(uint32_t record, uint32_t key, uint32_t pair, uint32_t outX) {
+int32_t cached_pair_midpoint(uint32_t record, uint32_t key, uint32_t pair, uint32_t outX, uint32_t outZ) {
     constexpr float kNone = 1000.0f;
     constexpr uint32_t kFirstKey = 0, kFirstCopy = 760, kFirstTable = 764;
     constexpr uint32_t kSecondKey = 4, kSecondCopy = 900, kSecondTable = 904;
-    const uint32_t outZ = stack_argument(0);
     uint32_t table;
     if (load<uint32_t>(record + kFirstKey) == key && load<uint32_t>(record + kFirstCopy) == key) {
         table = kFirstTable;

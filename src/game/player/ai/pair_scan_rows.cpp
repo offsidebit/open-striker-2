@@ -56,14 +56,8 @@ void pair_scan_team_rows(uint32_t pair, ContextPointer context) {
             const float apartX = load<float>(first + kPlayerX) - load<float>(second + kPlayerX);
             if (!(kNearSquared > planar_length_squared(apartZ, apartX))) continue;
 
-            {
-                PushedWords pushed{frame[kFirstZ]};
-                if (call::ai_pair_midpoint3(first, 0u, frame[kFirstX], frame[kFirstY]) == 0) continue;
-            }
-            {
-                PushedWords pushed{frame[kSecondZ]};
-                if (call::ai_pair_midpoint3(second, 0u, frame[kSecondX], frame[kSecondY]) == 0) continue;
-            }
+            if (call::ai_pair_midpoint3(first, 0u, frame[kFirstX], frame[kFirstY], frame[kFirstZ]) == 0) continue;
+            if (call::ai_pair_midpoint3(second, 0u, frame[kSecondX], frame[kSecondY], frame[kSecondZ]) == 0) continue;
 
             const float dx = load<float>(frame[kFirstX]) - load<float>(frame[kSecondX]);
             const float dz = load<float>(frame[kFirstZ]) - load<float>(frame[kSecondZ]);

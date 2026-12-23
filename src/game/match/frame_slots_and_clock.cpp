@@ -327,11 +327,7 @@ void frame_slots_and_clock(ContextPointer context) {
         }
         if (load<int8_t>(kPairs) != 0) {
             const uint32_t second = static_cast<uint32_t>(call::player_find_contact_slot(ctx(context, kCtxTeams + 4)));
-            uint32_t first;
-            {
-                PushedWords pushed{second};
-                first = static_cast<uint32_t>(call::player_find_contact_slot(ctx(context, kCtxTeams)));
-            }
+            const uint32_t first = static_cast<uint32_t>(call::player_find_contact_slot(ctx(context, kCtxTeams)));
             call::object_pair_init(ctx(context, kCtxPairRecord), first, second);
             call::ai_pair_step_a_separation_scan(ctx(context, kCtxPairRecord));
         }

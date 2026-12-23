@@ -113,9 +113,8 @@ uint32_t sprite_layer_find_free(int32_t layer) {
 }
 
 // Frees every in-use sprite of `layer` lying wholly inside the rectangle x0 <= x, y0 <= y, x + width <= x1,
-// y + height <= y1 (signed comparisons; y1 is the fifth argument, on the stack).
-void sprite_layer_free_in_rect(int32_t layer, int32_t x0, int32_t y0, int32_t x1) {
-    const int32_t y1 = stack_argument<int32_t>(0);
+// y + height <= y1 (signed comparisons).
+void sprite_layer_free_in_rect(int32_t layer, int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
     if (layer >= load<int32_t>(kSpriteLayerCount)) return;
     uint32_t record = layer_sprites(layer);
     if (record == 0) return;
@@ -245,8 +244,7 @@ void sprite_layer_draw_with_offset(int32_t layer) {
         }
     };
     const auto flush_lists = [](uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
-        const PushedWords mask{kAllLists};
-        call::ta_flush_lists_by_mask(a, b, c, d);
+        call::ta_flush_lists_by_mask(a, b, c, d, kAllLists);
     };
     const auto flush_layer_lists = [&] {
         flush_lists(record().list_word(0), record().list_word(1), record().list_word(2), record().list_word(3));

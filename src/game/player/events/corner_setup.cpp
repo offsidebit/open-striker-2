@@ -86,12 +86,7 @@ void set_piece_setup_corner(uint32_t event, ContextPointer context) {
     store<uint32_t>(event + kEventWord76, 0);
     store<float>(event + kEventDistance, kStartDistance);
     store<uint8_t>(event + kEventChoiceA, static_cast<uint8_t>(op_ftrc(call::rand_float_abs() * 3.0f)));
-    float shuffle;
-    {
-        // The original keeps the choice's address pushed across the second roll.
-        const PushedWords saved{event + kEventChoiceA};
-        shuffle = call::rand_float_abs();
-    }
+    const float shuffle = call::rand_float_abs();
     const int32_t step = op_ftrc(shuffle * 2.0f) != 0 ? -1 : 1;
     store<int8_t>(event + kEventChoiceA, static_cast<int8_t>(load<int8_t>(event + kEventChoiceA) + step));
     if (load<int8_t>(event + kEventChoiceA) == 3)

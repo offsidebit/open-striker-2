@@ -106,13 +106,10 @@ void player_scan_nearest_two_sides(uint32_t record, float reach, ContextPointer 
     const uint32_t positive = static_cast<uint16_t>(call_game<int32_t>(
         headingFunction, load<float>(frame[kPositiveX]) - playerX, load<float>(frame[kPositiveZ]) - playerZ));
     store<uint32_t>(record + kRecordHeadingPositive, positive);
-    {
-        PushedWords pushed{record + kRecordHeadingNegative};
-        const uint32_t negative = static_cast<uint16_t>(call_game<int32_t>(load<uint32_t>(context.address),
-                                                                           load<float>(frame[kNegativeX]) - playerX,
-                                                                           load<float>(frame[kNegativeZ]) - playerZ));
-        store<uint32_t>(record + kRecordHeadingNegative, negative);
-    }
+    const uint32_t negative = static_cast<uint16_t>(call_game<int32_t>(load<uint32_t>(context.address),
+                                                                       load<float>(frame[kNegativeX]) - playerX,
+                                                                       load<float>(frame[kNegativeZ]) - playerZ));
+    store<uint32_t>(record + kRecordHeadingNegative, negative);
 }
 
 }  // namespace vs2::game::player

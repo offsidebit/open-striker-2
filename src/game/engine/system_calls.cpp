@@ -179,8 +179,7 @@ uint32_t release_part_textures(uint32_t model) {
 }
 
 // Runs the block parser repeatedly until it leaves a zero cursor; returns the
-// OR of all results. The parser gets (a, b, cursor, &cursor) and a zero fifth
-// argument on the stack.
+// OR of all results. The parser gets (a, b, cursor, &cursor, 0).
 uint32_t parse_blocks(uint32_t a, uint32_t b) {
     GuestFrame frame(24);  // saved r13, r14 and pr, and three local words: a at +8, b at +4, the cursor at +0
     store<uint32_t>(frame[8], a);
@@ -188,9 +187,8 @@ uint32_t parse_blocks(uint32_t a, uint32_t b) {
     store<uint32_t>(frame[0], 0);
     uint32_t result = 0;
     do {
-        PushedWords pushed{0};
-        result |= static_cast<uint32_t>(call::tex_load_part_textures(load<uint32_t>(frame[8]), load<uint32_t>(frame[4]),
-                                      load<uint32_t>(frame[0]), frame[0]));
+        result |= static_cast<uint32_t>(call::tex_load_part_textures(
+            load<uint32_t>(frame[8]), load<uint32_t>(frame[4]), load<uint32_t>(frame[0]), frame[0], 0));
     } while (load<uint32_t>(frame[0]) != 0);
     return result;
 }

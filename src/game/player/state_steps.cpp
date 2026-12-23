@@ -133,13 +133,8 @@ void step_player_state(uint32_t ai, uint32_t player, ContextPointer context) {
     call::ai_start_move_probe_target(player, descriptor());
     call::ai_mark_pass_candidates(player, load<uint32_t>(descriptor() + kDescriptorAnimation), 1u);
     const float head1 = call::match_queue_a_head_value1(context_word(context, kContextEvents));
-    float head2;
-    {
-        GuestFrame pushed(4);  // the first head value stays pushed during the second call
-        store<float>(pushed[0], head1);
-        head2 = call::match_queue_a_head_value2(context_word(context, kContextEvents));
-        store<uint32_t>(frame[0], descriptor());
-    }
+    const float head2 = call::match_queue_a_head_value2(context_word(context, kContextEvents));
+    store<uint32_t>(frame[0], descriptor());
     const uint32_t moveDescriptor = load<uint32_t>(frame[0]);
     call::match_ring_launch(context_word(context, kContextEvents), sign_extended_byte(player + kSide), target,
                     load<uint32_t>(moveDescriptor + kDescriptorB), load<float>(moveDescriptor + kDescriptorX), head2,

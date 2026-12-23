@@ -116,11 +116,7 @@ void run_frame(Sh4Ctx& cpu) {
     call::gfx_reset_model_matrix_thunk();
     call::mem_pool_reset();
     call::ta_write_header_word(kAllLists, 0u);
-    {
-        GuestFrame stackArgument(4);   // the fifth argument
-        store<uint32_t>(stackArgument[0], kAllLists);
-        call::ta_flush_lists_by_mask(0u, 0u, 20u, kAllLists);
-    }
+    call::ta_flush_lists_by_mask(0u, 0u, 20u, kAllLists, kAllLists);
     call::pad_merge_port_states();
     call::match_state_dispatch();
     call::screen_fade_step();

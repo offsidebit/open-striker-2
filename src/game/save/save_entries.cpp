@@ -87,10 +87,8 @@ void save_update_record(uint32_t port) {
         (static_cast<uint32_t>(static_cast<int32_t>(PortSaveBytes(block).assignment(first + 1))) << 1);
     store<uint16_t>(second_slot, load<uint16_t>(second_slot) | load<uint16_t>(kBitTable + 10));
 
-    GuestFrame argument(4);  // the fifth argument of the handler
-    store<uint32_t>(argument[0], MaskEntry(entry).half(3));
-    call::util_store_row_shifted4(port, MaskEntry(entry).half(0), MaskEntry(entry).half(1),
-                               MaskEntry(entry).half(2));
+    call::util_store_row_shifted4(port, MaskEntry(entry).half(0), MaskEntry(entry).half(1), MaskEntry(entry).half(2),
+                                  MaskEntry(entry).half(3));
 }
 
 }  // namespace vs2::game::save

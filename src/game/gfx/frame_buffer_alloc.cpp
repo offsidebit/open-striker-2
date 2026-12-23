@@ -26,14 +26,14 @@ public:
 
 // Records the request (`surface`, `second`, `height`) in the display block's two-entry ring (0C20F31C + 28, 16-byte
 // entries, the entry index at 0C18AB6C toggling between them) together with `custom` (also kept at +24 and in
-// 0C23A690) and the fifth argument `clear` (on the stack); sets the frame geometry first when the display block
+// 0C23A690) and `clear`; sets the frame geometry first when the display block
 // asks for it (+84). When the tile accelerator is not in its initialised state (ta_get_init_state other than
 // 0x80000000) it records error bit 512 in that state word and returns 0. Otherwise kmiFBalloc allocates the
 // display block's frame area (+96) for `surface`; on failure its result is returned. On success the descriptor
 // is filled (allocated, the format's pixel code from the six-word table at 0C12B234, the current format 0C23A680,
 // the frame width and height, whether the height is custom) and, with `clear` = 1, its video memory is zeroed in
 // 2560-byte chunks from a zeroed stack buffer. Returns 0.
-int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height, uint32_t custom) {
+int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height, uint32_t custom, uint32_t clear) {
     constexpr uint32_t kDisplayBlock = FrameGeometry::kAddress;
     constexpr uint32_t kCustomCopy = 24, kRing = 28, kRingEntryBytes = 16;
     constexpr uint32_t kGeometryRequest = 84;     // u32 of the display block: non-zero: set the geometry first
@@ -49,7 +49,6 @@ int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height
     // table copied to the stack (+4) and the clearing buffer (+28).
     constexpr uint32_t kFrameBytes = 2612, kTableOffset = 4, kBufferOffset = 28, kChunkBytes = 2560;
 
-    const uint32_t clear = stack_argument<uint32_t>(0);
     const FrameBufferSurface descriptor(surface);
     const FrameGeometry geometry(kDisplayBlock);
     GuestFrame frame(kFrameBytes);

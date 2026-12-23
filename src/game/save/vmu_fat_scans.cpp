@@ -116,14 +116,13 @@ int32_t vmu_file_seek_blocks(uint32_t handleAddress, uint32_t count) {
 }
 
 // Writes `count` blocks from `source` (512 bytes each) to blocks `first`, `first` + 1, ... of the game file `name`
-// on `drive` (`count` is the fifth argument, on the caller's stack), after checking the file and its block chain;
+// on `drive`, after checking the file and its block chain;
 // the drive's progress (+48/+52) is set to 1 of `count` first. Returns 0, the first negative result of the
 // checks or writes, -245 when the file is not a game file, -256 when the blocks do not lie within the file.
-int32_t vmu_write_game_file_blocks(uint32_t drive, uint32_t name, uint32_t source, uint32_t first) {
+int32_t vmu_write_game_file_blocks(uint32_t drive, uint32_t name, uint32_t source, uint32_t first, uint32_t count) {
     constexpr uint32_t kInfoSize = 4, kInfoIsGame = 6;  // of the information record: u16 blocks, u8 game file
     constexpr int32_t kErrorNotGame = -245, kErrorRange = -256;
     constexpr uint32_t kLoopHead = 0x0C036E28;
-    const uint32_t count = stack_argument(0);
     GuestFrame frame(56);   // r9..r14, pr, the name and the 18-byte information record
     const uint32_t info = frame[4];
     store<uint32_t>(frame[0], name);

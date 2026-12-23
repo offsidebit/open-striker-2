@@ -204,7 +204,6 @@ void team_build_role_tables(uint32_t team, ContextPointer context) {
 
     // Formation positions of the listed roles.
     const auto position = [&](uint32_t kind, int32_t row, uint32_t destination) {
-        const PushedWords savedDestination{destination};
         const float value = call::player_table_byte_as_float(kind, row, kPositionColumn);
         store<float>(destination, value);
     };

@@ -133,10 +133,7 @@ int32_t notice(uint32_t message, uint32_t slot) {
 // lowered fully and starts lifting.
 void look_for_file(uint8_t caller) {
     set(kProbeMode, kModeIdle);
-    {
-        const PushedWords blocks{kRequiredBlocks};
-        call::vmu_get_slot_status(kFileName, message_slot(), kSlotStatus, 0u);
-    }
+    call::vmu_get_slot_status(kFileName, message_slot(), kSlotStatus, 0u, kRequiredBlocks);
     release_caller_assets(caller);
     if (load<uint8_t>(kSlotStatus) == 0) {
         set(kProbeMode, kModeReading);
@@ -174,11 +171,8 @@ int32_t merge_and_write_back(const GuestFrame& frame) {
 
     call::rtc_read_fields(frame[kStampSlot]);
     call::save_checksum_compute();
-    int32_t result;
-    {
-        const PushedWords pushed{kIconOffset, frame[kStampSlot], kFileName, kFileComment};
-        result = call::vmu_build_file_header(found_slot(), kSaveBlock, kFileKind, kSaveBlockBytes);
-    }
+    const int32_t result = call::vmu_build_file_header(found_slot(), kSaveBlock, kFileKind, kSaveBlockBytes,
+                                                       kFileComment, kFileName, frame[kStampSlot], kIconOffset);
     set(kProbeMode, kModeWriting);
     if (result != 0) set(kProbeMode, kModeMessage13);
     call::asset_wait_mode_set(load<uint32_t>(frame[kSavedEngineWord]));

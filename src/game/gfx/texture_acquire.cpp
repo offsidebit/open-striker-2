@@ -140,7 +140,7 @@ int32_t tex_slot_acquire_ref(uint32_t table, uint32_t palettes, uint32_t index, 
 // descriptor words come from the slot (or the defaults); palettised parts get their palette bank as in
 // tex_slot_acquire_ref, from the palette number at +60. After a part that loaded a texture the walk stops and
 // *`resume` receives the next part, to continue from there; at the end of the chain *`resume` is 0.
-int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, uint32_t resume) {
+int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, uint32_t resume, int32_t mode) {
     constexpr uint32_t kModelFlags = 0, kModelParts = 24;
     constexpr uint32_t kPartHeader = 0, kPartWord4 = 4, kPartTexture = 32, kPartPalette = 60, kPartExtraBytes = 76;
     constexpr uint32_t kPartBytes = 80;
@@ -155,7 +155,6 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
     constexpr uint32_t kPalette4 = 5, kPalette8 = 6;
     constexpr uint32_t kBankEntriesShift = 4;           // 16 palette entries per bank
     constexpr uint32_t kBlockColours = 16, kBlockShift = 4;
-    const int32_t mode = stack_argument<int32_t>(0);
     const SavedMacl savedMacl;
 
     bool loadedOne = false;
@@ -177,9 +176,8 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
             if (mode == 1) reference = load<uint32_t>(entry + kEntryReference);
             const uint32_t referenceOffset = (reference + load<uint32_t>(kReferenceBase)) * kReferenceBytes;
             if (load<uint32_t>(load<uint32_t>(kReferences) + referenceOffset) == 0) {
-                // The slot field is located before the allocation runs and kept pushed across it.
+                // The slot field is located before the allocation runs.
                 const uint32_t slotField = load<uint32_t>(kReferences) + referenceOffset + 4;
-                const PushedWords pushed{slotField};
                 store<uint32_t>(slotField, static_cast<uint32_t>(call::tex_alloc_index()));
             }
             const uint32_t uses = load<uint32_t>(kReferences) + referenceOffset;

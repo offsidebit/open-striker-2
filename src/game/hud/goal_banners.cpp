@@ -20,16 +20,11 @@ uint32_t banner_column() {
     return static_cast<uint32_t>(((margin + (0 > margin ? 1 : 0)) >> 1) + 1);
 }
 
-// Clears the banner and prints `text` five rows below the screen word; the text address is kept on the stack across
-// the getter call, and the print is a tail call.
+// Clears the banner and prints `text` five rows below the screen word. The print is a tail call.
 void show_banner_text(uint32_t text) {
     constexpr uint32_t kTop = 5;
-    uint32_t y;
-    {
-        call::hud_draw_banner_frame();
-        PushedWords savedText{text};
-        y = call::gd_status_first_word_get() + kTop;
-    }
+    call::hud_draw_banner_frame();
+    const uint32_t y = call::gd_status_first_word_get() + kTop;
     call::text_print_at.tail(0u, banner_column(), y, text);
 }
 

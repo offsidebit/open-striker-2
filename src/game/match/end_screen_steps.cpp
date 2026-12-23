@@ -190,8 +190,7 @@ void team_stats_step(ContextPointer context) {
             if (timer(context) == kPanelTime) {
                 const uint32_t rowA = bitfield_extract_u32(kGoalSevenRecord + kGoalBits, kFieldA);
                 const uint32_t rowB = bitfield_extract_u32(kGoalSevenRecord + kGoalBits, kFieldB);
-                PushedWords pushed{10, 62};
-                call::hud_draw_team_stats_panel(0u, rowA, rowB, 0u);
+                call::hud_draw_team_stats_panel(0u, rowA, rowB, 0u, 62, 10);
             }
             if (timer(context) == kSoundTime) {
                 const uint32_t opts = options(context);
@@ -433,10 +432,7 @@ void sprite_slot_step(ContextPointer context) {
         call::snd_play_se_command_3(114u);
     }
     if (timer_ran_out(context)) {
-        {
-            PushedWords pushed{1};
-            call::hud_panel_slots_hook_noop();
-        }
+        call::hud_panel_slots_hook_noop();
         set_timer(context, 30);
         advance_step(context, 1);
     }
@@ -531,14 +527,12 @@ void next_goal_setup(ContextPointer context) {
             store<uint8_t>(player + kPlayerParts, static_cast<uint8_t>(bitfield_extract_u32(record + kGoalBits, kFieldB)));
             if (load<int8_t>(options(context) + kOptionsTeamB) != kNoTeam) {
                 const uint32_t flag = load<uint32_t>(frame[4]);
-                store<uint32_t>(frame[0] - 4, flag);  // pushed across the extract
                 store<uint32_t>(flag, bitfield_extract_u32(record + kGoalBits, kFlagFieldB) & 1);
             }
         } else {
             store<uint8_t>(player + kPlayerParts, static_cast<uint8_t>(bitfield_extract_u32(record + kGoalBits, kFieldA)));
             if (load<int8_t>(options(context) + kOptionsTeamA) != kNoTeam) {
                 const uint32_t flag = load<uint32_t>(frame[0]);
-                store<uint32_t>(frame[0] - 4, flag);  // pushed across the extract
                 store<uint32_t>(flag, bitfield_extract_u32(record + kGoalBits, kFlagFieldA) & 1);
             }
         }
@@ -548,7 +542,6 @@ void next_goal_setup(ContextPointer context) {
         loop_back_edge(0x0C0C3528);
     }
     const uint32_t flagA = bitfield_extract_u32(record + kGoalBits, kFlagFieldA);
-    store<uint32_t>(frame[0] - 4, flagA);  // pushed across the extract
     const uint32_t flagB = bitfield_extract_u32(record + kGoalBits, kFlagFieldB);
     if (((flagB | flagA) & 2) == 2) store<uint32_t>(kFlagBoth, 1);
     call::match_apply_side_setting_bits(record, 1u);

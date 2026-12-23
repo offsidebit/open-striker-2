@@ -240,16 +240,10 @@ void follow_view_matrix_tail(uint32_t self, ContextPointer context) {
         store<uint32_t>(frame[0], world);
         const uint32_t object = load<uint32_t>(world + kWorldObject);
         store<uint32_t>(frame[4], object);
-        // The two coordinates and the matrix are pushed around the calls and popped as the arguments.
-        const PushedWords point({load<uint32_t>(object + kObjectZ), load<uint32_t>(load<uint32_t>(frame[4]) + kObjectX)});
-        {
-            const uint32_t viewMatrix = call::gfx_get_view_matrix();
-            const PushedWords pushedMatrix({viewMatrix});
-            focal = call::camera_get_focal();
-            matrix = load<uint32_t>(pushedMatrix[0]);
-        }
-        x = load<float>(point[0]);
-        z = load<float>(point[4]);
+        z = load<float>(object + kObjectZ);
+        x = load<float>(load<uint32_t>(frame[4]) + kObjectX);
+        matrix = call::gfx_get_view_matrix();
+        focal = call::camera_get_focal();
     }
     constexpr float kScale = 2.0f;  // fldi1 + fadd
     call::hud_project_point_marker.tail(context_word(context, kCtxMarkers), 7, matrix, kScale, focal, x, 0.0f, z,

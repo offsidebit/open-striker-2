@@ -114,8 +114,8 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
     if (!found) return 0;
 
     const auto read_event = [&](int32_t at) {
-        const PushedWords pushed{frame[kEventZ]};
-        call::match_event_get_xyz(ctx.world(), static_cast<uint32_t>(at), frame[kEventX], frame[kEventY]);
+        call::match_event_get_xyz(ctx.world(), static_cast<uint32_t>(at), frame[kEventX], frame[kEventY],
+                                  frame[kEventZ]);
     };
     const auto raised = [&] { return load<float>(frame[kEventY]) > kRaisedHeight; };
     read_event(index);

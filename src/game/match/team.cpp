@@ -213,26 +213,17 @@ void stat_record_goal_time(ContextPointer context, uint32_t side) {
                 if (optionAllowed() && extraTime()) add(slot(), seconds);
                 break;
             case 2: {
-                uint32_t listed;
-                {
-                    // The slot's address stays pushed while the time is worked out.
-                    const PushedWords pushed{slot()};
-                    const auto withMode = [&]() {
-                        return game_udiv(modeFrames() + frames - load<uint32_t>(state() + kStateUsedFrames),
-                                         kFramesPerSecond);
-                    };
-                    call::match_mode_setting_column2();
-                    // Over the cap the first result is replaced; otherwise the time is computed again.
-                    listed = withMode() > kMaxSeconds ? kMaxSeconds : withMode();
-                }
+                const auto withMode = [&]() {
+                    return game_udiv(modeFrames() + frames - load<uint32_t>(state() + kStateUsedFrames),
+                                     kFramesPerSecond);
+                };
+                call::match_mode_setting_column2();
+                // Over the cap the first result is replaced; otherwise the time is computed again.
+                const uint32_t listed = withMode() > kMaxSeconds ? kMaxSeconds : withMode();
                 store<uint16_t>(slot(), static_cast<uint16_t>(listed));
                 if (optionAllowed()) add(slot(), seconds);
                 if (load<uint32_t>(kExtraTimeFlag) == 1 && extraTime()) {
-                    int32_t modeSeconds;
-                    {
-                        const PushedWords pushed{slot()};
-                        modeSeconds = game_div(static_cast<int32_t>(modeFrames()), kFramesPerSecond);
-                    }
+                    const int32_t modeSeconds = game_div(static_cast<int32_t>(modeFrames()), kFramesPerSecond);
                     add(slot(), static_cast<uint32_t>(modeSeconds));
                 }
                 break;
@@ -273,13 +264,9 @@ void play_bracket_round(ContextPointer context, uint32_t recordAddress) {
         const uint32_t result = recordAddress + group.singles + static_cast<uint32_t>(i);
         const uint32_t pair = recordAddress + group.pairs + 2 * static_cast<uint32_t>(i);
         if (load<int8_t>(result) == kUndecided) {
-            uint32_t winner;
-            {
-                // The result's address stays pushed across the contest.
-                const PushedWords pushed{result};
-                winner = static_cast<uint32_t>(call::match_resolve_contest(recordAddress, static_cast<int32_t>(load<int8_t>(pair)),
-                                             static_cast<int32_t>(load<int8_t>(pair + 1))));
-            }
+            const uint32_t winner = static_cast<uint32_t>(
+                call::match_resolve_contest(recordAddress, static_cast<int32_t>(load<int8_t>(pair)),
+                                            static_cast<int32_t>(load<int8_t>(pair + 1))));
             store<uint8_t>(result, static_cast<uint8_t>(winner));
         }
         const int8_t loser = load<int8_t>(result) == 0 ? load<int8_t>(pair + 1) : load<int8_t>(pair);

@@ -10,7 +10,7 @@
 namespace vs2::game::player {
 namespace {
 
-// (player, table, angle, value, x, z) with two stack words; returns a code.
+// The prediction helper's tables.
 constexpr uint32_t kTableFar = 0x0C1637D8, kTableMiddle = 0x0C1637C4, kTableNear = 0x0C1637B0;
 constexpr int32_t kNoChoice = 9;
 
@@ -40,12 +40,10 @@ constexpr int32_t kQuarterTurn = 16383;
 
 }  // namespace
 
-// The fifth argument (a stack word) and the fourth (`passed`) go to the prediction helper as its two stack
-// arguments; `angle` (as a 16-bit value) and `value` become its third and fourth register arguments, (x, z) its
-// floats.
+// `angle` (as a 16-bit value) and `value` go to the prediction helper as its third and fourth arguments, (x, z) as
+// its floats, `passed` and `fifth` as its last two.
 int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t value, uint32_t passed, float x, float z,
-                             ContextPointer context) {
-    const uint32_t fifth = stack_argument<uint32_t>(0);
+                             uint32_t fifth, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 44;  // three registers, fr14, fr15, the return address and five local words
     constexpr uint32_t kLocalPassed = 0, kLocalAngle = 4, kLocalValue = 8, kLocalWorld = 12, kLocalBall = 16;
     const GuestFrame frame(kFrameBytes);
@@ -94,9 +92,9 @@ int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t value, ui
         }
     }
 
-    const PushedWords stackArguments{fifth, load<uint32_t>(frame[kLocalPassed])};
     return call::ai_choose_drop_point(player, table, static_cast<int32_t>(load<int16_t>(frame[kLocalAngle])),
-                              load<uint32_t>(frame[kLocalValue]), x, z);
+                                      load<uint32_t>(frame[kLocalValue]), x, z, load<uint32_t>(frame[kLocalPassed]),
+                                      fifth);
 }
 
 }  // namespace vs2::game::player

@@ -66,12 +66,9 @@ int32_t follow_track_sample_try(uint32_t step, ContextPointer context) {
         const uint32_t table = sideSelected ? kTableForSide730 : kTableDefault;
         const uint32_t entry = table + kEntrySize * candidate;
         const uint32_t track = load<uint32_t>(context.address + kContextTrack);
-        {
-            PushedWords pushed{frame[kSampleZ]};
-            if (call::match_track_sample_at(track, load<uint16_t>(entry + kEntryIndex), frame[kSampleX],
-                                   frame[kSampleY]) == 0) {
-                continue;
-            }
+        if (call::match_track_sample_at(track, load<uint16_t>(entry + kEntryIndex), frame[kSampleX], frame[kSampleY],
+                                        frame[kSampleZ]) == 0) {
+            continue;
         }
         if (!(kLowLimit > load<float>(frame[kSampleY]))) continue;
 

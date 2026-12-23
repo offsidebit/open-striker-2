@@ -53,8 +53,7 @@ constexpr uint32_t kDefaultColour = 0xFFFFFFFF;
 void set_colour(uint32_t colour) { call::gfx_set_register_block_head_word(colour); }
 
 void print(uint32_t text) {
-    PushedWords pushed{text};
-    call::gfx_fetch_state_block_and_apply_registers();
+    call::gfx_fetch_state_block_and_apply_registers(PrintfWords{text});
 }
 
 // The text after a record's numbers.
@@ -64,8 +63,7 @@ void print_note(uint32_t record) {
         const uint32_t names = load<uint32_t>(kSoundNamesPointer);
         if (names == 0) return;
         const uint32_t name = load<uint32_t>(names + 4 * load<uint32_t>(record + kCommand));
-        PushedWords pushed{name, kNameFormat};
-        call::gfx_fetch_state_block_and_apply_registers();
+        call::gfx_fetch_state_block_and_apply_registers(PrintfWords{kNameFormat, {name}});
         return;
     }
     if (load<int32_t>(record + kCommand) >= kLogLoad) {
@@ -101,16 +99,12 @@ void log_ring_dump() {
             set_colour(kind == kKindA8 ? kYellow : kind == kKindA9 ? kGreen : kRed);
         }
         if (load<int16_t>(record + kParamB) != 0) set_colour(kRed);
-        {
-            PushedWords pushed{load<uint16_t>(record + kParamB),
-                               load<uint16_t>(record + kFrame),
-                               load<uint16_t>(record + kParamC),
-                               load<uint16_t>(record + kParamA),
-                               load<uint32_t>(record + kArgument) & kArgumentMask,
-                               static_cast<uint16_t>(load<uint32_t>(record + kCommand)),
-                               kRowFormat};
-            call::gfx_fetch_state_block_and_apply_registers();
-        }
+        call::gfx_fetch_state_block_and_apply_registers(
+            PrintfWords{kRowFormat,
+                        {static_cast<uint16_t>(load<uint32_t>(record + kCommand)),
+                         load<uint32_t>(record + kArgument) & kArgumentMask, load<uint16_t>(record + kParamA),
+                         load<uint16_t>(record + kParamC), load<uint16_t>(record + kFrame),
+                         load<uint16_t>(record + kParamB)}});
         print_note(record);
     }
     set_colour(kDefaultColour);

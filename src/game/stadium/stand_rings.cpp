@@ -62,18 +62,13 @@ uint16_t view_heading(ContextPointer context) {
 }
 
 // The section test: its word is cleared first, then set when the heading lies within the section's span (the
-// angles repeat every 30 sections) and its spheres pass the view test; the matrix block stays pushed while the
-// focal length is asked for.
+// angles repeat every 30 sections) and its spheres pass the view test.
 void test_section(uint32_t object, uint16_t heading, uint32_t section) {
     set_flag(section, 0);
     const int16_t angle = load<int16_t>(kSectionAngles + 2 * game_mod(static_cast<int32_t>(section), kAngleCount));
     if (static_cast<uint16_t>(static_cast<int16_t>(heading) - angle) >= kViewSpan) return;
     const uint32_t matrices = call::gfx_get_matrix_block();
-    float focal;
-    {
-        PushedWords pushed{matrices};
-        focal = call::camera_get_focal();
-    }
+    const float focal = call::camera_get_focal();
     const uint32_t spheres = load<uint32_t>(kSectionSpheres + 4 * section);
     if (call::stadium_section_visible(spheres, matrices, load<float>(object + kObjectViewTan), focal) == kInView)
         set_flag(section, kInView);
@@ -107,11 +102,7 @@ void draw_visible_sections_b(uint32_t object, ContextPointer context) {
     call::hud_marker_second_pair();
     call::stadium_draw_goals_if_visible();
     call::hud_marker_first_pair();
-    float tangent;
-    {
-        PushedWords pushed{object + kObjectViewTan};
-        tangent = call::math_tan_half_angle(call::gfx_get_mode_flags());
-    }
+    const float tangent = call::math_tan_half_angle(call::gfx_get_mode_flags());
     store<float>(object + kObjectViewTan, tangent);
 
     const uint32_t parity = load<uint32_t>(load<uint32_t>(context.address + kCtxState) + kStateParity) & 1;

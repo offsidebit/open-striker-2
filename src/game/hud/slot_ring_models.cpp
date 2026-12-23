@@ -134,12 +134,7 @@ void draw_slot_and_ring_models(float focal, ContextPointer context) {
     // depth, all scaled down by about 1e5.
     gfx::vector_unit::load_identity();
     const float depth = -focal / kDepthScale;
-    uint32_t screenWord;
-    {
-        GuestFrame pushed(4);   // the original keeps the depth pushed across the call
-        store<float>(pushed[0], depth);
-        screenWord = call::gd_status_second_word_get();
-    }
+    const uint32_t screenWord = call::gd_status_second_word_get();
     g_cpu.fpul = screenWord;
     const float row = -(static_cast<float>(static_cast<int32_t>(screenWord)) * kScreenStep) + kScreenTop;
     gfx::vector_unit::translate(0.0f, row / kDepthScale, depth);

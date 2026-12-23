@@ -225,15 +225,13 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
         return state;
     }
     if (kind < 8 && (!(kind > 5) || far_kinds_off())) {
-        const PushedWords refineKind{kRefineKind};
-        call::player_move_to_refined(ai, 4u, action, 1u, x, z);
+        call::player_move_to_refined(ai, 4u, action, 1u, x, z, kRefineKind);
         return state;
     }
     if (load<uint32_t>(ctx.state() + kStatePhase) == kPhasePlay &&
         heading_gap(direction, s16_at(load<uint32_t>(ctx.world() + kWorldBallNow) + kSampleHeading)) < kQuarterTurn &&
         heading_gap(direction, s16_at(ai + kHeading)) < kQuarterTurn) {
-        const PushedWords refineKind{kRefineKind};
-        call::player_move_to_refined(ai, 0u, action, 1u, x, z);
+        call::player_move_to_refined(ai, 0u, action, 1u, x, z, kRefineKind);
         return state;
     }
     call::player_move_to(ai, 4u, action, 1u, x, z);

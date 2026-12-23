@@ -93,11 +93,7 @@ int32_t decode_subcode_q(uint32_t block, uint32_t position) {
     store<uint32_t>(position + 12, bcd_at(record + 5));
     store<uint32_t>(frame[0], record);
     const uint32_t control = signed_byte(record) << 24;
-    uint32_t frames;
-    {
-        PushedWords pushed{control};
-        frames = call::engine_index_from_three_bytes(record + 7);
-    }
+    const uint32_t frames = call::engine_index_from_three_bytes(record + 7);
     store<uint32_t>(position + 16, frames | control);
     store<uint32_t>(position + 20, bcd_at(record + 2));
     return 0;

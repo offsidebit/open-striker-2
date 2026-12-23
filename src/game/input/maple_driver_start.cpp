@@ -126,10 +126,9 @@ uint32_t prepare_command_record(uint32_t port, uint32_t callback, uint32_t count
     return 0;
 }
 
-// maple_send_command_0xfc @0C03EB50: command 0xFC with no argument block and two zero words on the stack.
+// maple_send_command_0xfc @0C03EB50: command 0xFC with no argument blocks.
 uint32_t send_command_0xfc(uint32_t port) {
-    PushedWords stackArguments{0, 0};
-    return call::maple_send_command(port, 0xFCu, 0u, 0u);
+    return call::maple_send_command(port, 0xFCu, 0u, 0u, 0, 0);
 }
 
 // maple_cmd_send_cmd10_checked @0C031A30(port, function, count, callback): the GET_MEDIA_INFO sender under the busy
@@ -141,8 +140,7 @@ int32_t send_cmd10_checked(uint32_t port, uint32_t function, uint32_t count, uin
     store<uint32_t>(frame[0], port);
     store<uint32_t>(frame[4], callback);
     if (!take_busy_lock()) {
-        PushedWords message{kBusyMessage};
-        call::maple_device_entry_or_null();
+        call::maple_device_entry_or_null(PrintfWords{kBusyMessage});
         return kErrorBusy;
     }
     const int32_t result = call::maple_cmd_send_cmd10(load<uint32_t>(frame[0]), function, count);

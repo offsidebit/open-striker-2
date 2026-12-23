@@ -128,40 +128,34 @@ void event_get_xz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32
     store<float>(outZ, load<float>(entry.z_address()));
 }
 
-// match_event_get_xyz: x, y and z of the entry with sequence number `sequence`; the address for z is the fifth
-// argument. Each coordinate is stored before the next one is read.
-void event_get_xyz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32_t outY) {
+// match_event_get_xyz: x, y and z of the entry with sequence number `sequence`. Each coordinate is stored before
+// the next one is read.
+void event_get_xyz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32_t outY, uint32_t outZ) {
     const RingEntry entry = EventRing(ringAddress).slot(sequence);
     store<float>(outX, load<float>(entry.x_address()));
     store<float>(outY, load<float>(entry.y_address()));
-    const float z = load<float>(entry.z_address());
-    store<float>(stack_argument(0), z);
+    store<float>(outZ, load<float>(entry.z_address()));
 }
 
 // match_track_sample_at: the position of the sample `offset` entries past the ring's counter (x, y and z through
-// the two pointers and the fifth argument). When that sample lies beyond the track's end, the track is first run
+// the three pointers). When that sample lies beyond the track's end, the track is first run
 // forward by the missing samples (match_queue_extend, not in mode 15) and the end sample is read instead. Returns
 // 1, or 0 when the extension failed and the ring is still not in mode 15 afterwards.
-int32_t track_sample_at(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outY) {
+int32_t track_sample_at(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outY, uint32_t outZ) {
     constexpr uint32_t kMode = 0x14;
     constexpr int32_t kModeReplay = 15;
-    const uint32_t outZ = stack_argument(0);
     const EventRing ring(ringAddress);
     const auto track_end = [&] { return load<int32_t>(ring.end_address()); };
     const auto in_replay_mode = [&] { return load<int32_t>(ringAddress + kMode) == kModeReplay; };
 
     const int32_t wanted = wrap_add(ring.sequence(), offset);
     if (!(wanted > track_end())) {
-        PushedWords pushed{outZ};
-        call::match_event_get_xyz(ringAddress, static_cast<uint32_t>(wanted), outX, outY);
+        call::match_event_get_xyz(ringAddress, static_cast<uint32_t>(wanted), outX, outY, outZ);
         return 1;
     }
     int32_t extended = 1;
     if (!in_replay_mode()) extended = call::match_queue_extend(ringAddress, wrap_sub(wanted, track_end()));
-    {
-        PushedWords pushed{outZ};
-        call::match_event_get_xyz(ringAddress, static_cast<uint32_t>(track_end()), outX, outY);
-    }
+    call::match_event_get_xyz(ringAddress, static_cast<uint32_t>(track_end()), outX, outY, outZ);
     // The mode is read again: the extension may have ended in mode 15.
     if (in_replay_mode()) return 1;
     return extended != 0 ? 1 : 0;
@@ -326,8 +320,7 @@ void record_sample(uint32_t ringAddress) {
     const float sum = ring.velocity_z() * ring.velocity_z() + squaredX;
     float speed = kMinSquaredSpeed > sum ? 0.0f : std::sqrt(sum);
 
-    uint32_t angle;
-    angle = static_cast<uint32_t>(call::math_read_angle_signed(ring.velocity_x(), ring.velocity_z()));
+    const uint32_t angle = static_cast<uint32_t>(call::math_read_angle_signed(ring.velocity_x(), ring.velocity_z()));
     if (0.0f > ring.velocity_z()) speed = -speed;
 
     store<uint32_t>(ring.word_60_address(), load<uint16_t>(ring.halfword_76_address()));
@@ -1033,9 +1026,7 @@ void mark_drops(ContextPointer context, uint32_t ringAddress) {
                 }
             }
             if (!found) continue;
-            GuestFrame pushed(4);   // the fifth argument
-            store<uint32_t>(pushed[0], record + 8);
-            call::match_event_get_xyz(ringAddress, static_cast<uint32_t>(sequence), record, record + 4);
+            call::match_event_get_xyz(ringAddress, static_cast<uint32_t>(sequence), record, record + 4, record + 8);
             store<int32_t>(record + kRecordSequence, sequence);
         }
     }

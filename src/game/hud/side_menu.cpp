@@ -55,7 +55,8 @@ float selection_pulse(ContextPointer context, int32_t phase = 0) {
 // Below the items come the row's frame (sprites 18827, 18826 stretched 14 wide, 18828 and 18777) and the row's
 // label (the s16 table 0C12E5E8: entry `row`, or entry `row + 3` pulsing while the cursor's page and row are
 // on it).
-void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBase, uint32_t row, uint32_t column) {
+void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBase, uint32_t row, uint32_t column,
+                        uint32_t topRow) {
     constexpr uint32_t kRowCells = 0x0C192BD8;  // s8 cell offsets, four per row
     constexpr uint32_t kRowLabels = 0x0C12E5E8;  // s16 sprite ids: labels, then the selected labels
     constexpr uint32_t kCells = 15, kEntries = 111;
@@ -67,7 +68,6 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
     constexpr int32_t kMarkPlain = 18979, kMarkNumbers = 18954;
     constexpr int32_t kFrameTop = 18827, kFrameMiddle = 18826, kFrameRight = 18828, kFrameBottom = 18777;
     constexpr float kFrameMiddleWidth = 14.0f, kFrameRightOffset = 120.0f;
-    const uint32_t topRow = stack_argument<uint32_t>(0);
 
     const SavedMacl savedMacl;  // the original saves MACL on entry and restores it on exit
     const auto cursor = [record](uint32_t field) { return static_cast<int32_t>(load<int8_t>(record + field)); };
@@ -100,19 +100,13 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
             barFrame = kBarSelected;
             barAlpha = selection_pulse(context);
         }
-        {
-            const PushedWords pushed{1, selected ? 1u : 0u};
-            call::hud_draw_framed_bar(barColumn, itemRow, kBarWidth, barFrame, barAlpha);
-        }
+        call::hud_draw_framed_bar(barColumn, itemRow, kBarWidth, barFrame, barAlpha, selected ? 1u : 0u);
 
         const uint32_t iconRow = itemRow + 1;
         uint32_t iconColumn = barColumn + 1, stripColumn = barColumn + 7;
         for (uint32_t icon = 0; icon < kIconsPerItem; ++icon, stripColumn += 27, iconColumn += 43) {
             const uint32_t kind = static_cast<uint32_t>(secondKinds[2 * item + icon]);
-            {
-                const PushedWords pushed{1};
-                call::hud_draw_cell_icon(iconColumn, iconRow, kind, selected ? 1u : 0u);
-            }
+            call::hud_draw_cell_icon(iconColumn, iconRow, kind, selected ? 1u : 0u);
             call::hud_draw_icon_strip(stripColumn, iconRow, kind);
         }
 

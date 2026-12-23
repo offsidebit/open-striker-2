@@ -198,8 +198,7 @@ void store_projected(uint32_t player, float distance, uint32_t out) {
 }  // namespace
 
 int32_t project_action_points(uint32_t ai, uint32_t target, uint32_t level, uint32_t actingOut,
-                              ContextPointer context) {
-    const uint32_t targetOut = stack_argument<uint32_t>(0);  // the fifth argument: the target's point
+                              uint32_t targetOut, ContextPointer context) {
     const int32_t levelIndex = static_cast<uint8_t>(level);
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     const uint32_t action = load<uint32_t>(ai + kAiAction);

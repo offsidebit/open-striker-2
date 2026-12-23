@@ -19,8 +19,8 @@ constexpr uint32_t kPlayerAi = 3328;
 
 // Sets the player's flags word +24 bits 0x50 and - unless his action id (s16 +68) is 615 (with the kind byte +13 at
 // 0 or 4) or 618 (other kinds) - builds the packed action word from the bit source 0C1411B8 (kinds 0 and 4) or
-// 0C1411BC in a local halfword and applies it (ai_pipeline_apply_action on the AI record's +628 area, with the
-// pushed words 1, 0, 0, 1). Then the AI record gets the target: mode 1, the player's heading +44, x = the team line
+// 0C1411BC in a local halfword and applies it (ai_pipeline_apply_action on the AI record's +628 area, with
+// 1, 0, 0, 1). Then the AI record gets the target: mode 1, the player's heading +44, x = the team line
 // (+76) times 10, z = -34. Returns 7, as the original leaves in r0.
 int32_t apply_action_target(uint32_t player, ContextPointer context) {
     constexpr uint32_t kActionSource = 0x0C12BE14;
@@ -45,8 +45,7 @@ int32_t apply_action_target(uint32_t player, ContextPointer context) {
         bitfield_store_u16(frame[0], 10, bitfield_extract_s16(source, 10));
         bitfield_store_u16(frame[0], 2565, bitfield_extract_s16(source, 2565));
         bitfield_store_u16(frame[0], 3841, static_cast<uint32_t>(load<int8_t>(source)) & 1);
-        const PushedWords arguments{1, 0, 0, 1};
-        call::ai_pipeline_apply_action(ai + kAiArea, player, kActionSource, frame[0]);
+        call::ai_pipeline_apply_action(ai + kAiArea, player, kActionSource, frame[0], 1, 0, 0, 1);
     }
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams +
                                          4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerTeam))));

@@ -54,7 +54,6 @@ bool update_request(uint32_t request, uint32_t player, uint32_t ai, TeamRecord t
     constexpr int8_t kModeHold = 1;
     constexpr uint32_t kModeHoldTarget = 1, kModeTarget = 3;
     constexpr uint32_t kHoldValue = 0x7FFF;
-    constexpr uint32_t kPushedFloat = 4;            // the first result, pushed across the second call
 
     const PlayerRecord self(player);
     const MatchContext ctx(context);
@@ -67,12 +66,7 @@ bool update_request(uint32_t request, uint32_t player, uint32_t ai, TeamRecord t
 
     if (load<int8_t>(ai + kAiHoldMode) == kModeHold) {
         const float z = call::player_count_offset(player);
-        float x;
-        {
-            const GuestFrame pushed(kPushedFloat);
-            store<float>(pushed[0], z);
-            x = call::player_slot_mean_extent(player);
-        }
+        const float x = call::player_slot_mean_extent(player);
         call::player_set_target_pos(ai, kModeHoldTarget, kHoldValue, x, z);
         store<uint8_t>(ai + kAiRequest, kRequestHandled);
         return false;
@@ -262,7 +256,7 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
 // record +0x18, byte +10) is up the record's point +0x1D0/+0x1D4 is set directly in mode 1. A record flagged at +0xB9,
 // or a match state 1 in phase 6, moves to the point +0x1C8/+0x1CC; otherwise player_step_motion proposes the point,
 // and the team's slot +0x334 player moves there in mode 4, everyone else in mode 1. The "value" of each move is
-// player_ease_heading_to_point(player, 0); the move routine 0C0C873C takes a fifth, stacked argument, always 0.
+// player_ease_heading_to_point(player, 0); the move routine 0C0C873C takes a fifth argument, always 0.
 void ai_request8_move_to_point(uint32_t player, ContextPointer context) {
     constexpr uint32_t kCtxFlagRecord = 0x18;      // match context word: record whose byte +10 is a flag
     constexpr uint32_t kFlagByte = 10;
@@ -276,7 +270,6 @@ void ai_request8_move_to_point(uint32_t player, ContextPointer context) {
     constexpr uint32_t kSavedBytes = 16;           // three registers and the return address
     constexpr uint32_t kLocalBytes = 12;           // the point and the team record
     constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalTeam = 8;
-    constexpr uint32_t kStackedArguments = 8;      // two zero words pushed; the second is the move's fifth argument
 
     const PlayerRecord self(player);
     const MatchContext ctx(context);
@@ -305,17 +298,8 @@ void ai_request8_move_to_point(uint32_t player, ContextPointer context) {
         }
     }
 
-    uint32_t value;
-    {
-        const GuestFrame pushed(kStackedArguments);
-        store<uint32_t>(pushed[0], 0);
-        store<uint32_t>(pushed[4], 0);
-        value = call::player_ease_heading_to_point(player, 0u);
-    }
-    const GuestFrame stacked(kStackedArguments / 2);
-    store<uint32_t>(stacked[0], 0);
-    call::player_move_to_refined(ai, mode, value, 0u, load<float>(frame[kLocalX]),
-                              load<float>(frame[kLocalZ]));
+    const uint32_t value = call::player_ease_heading_to_point(player, 0u);
+    call::player_move_to_refined(ai, mode, value, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]), 0);
 }
 
 // The per-frame AI tick of one AI record (0C0E66DC): latches the previous state, refreshes the gate byte +0x16, runs

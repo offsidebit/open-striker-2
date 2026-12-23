@@ -43,10 +43,9 @@ int32_t gdfs_change_directory_by_path(uint32_t path, uint32_t table) {
     if (first == '/' || first == '\\') {
         uint32_t found;
         if (load<int16_t>(record) == kPathTableMode) {
-            const PushedWords recordWord{record + 8};
             found = call::file_path_table_load_entry(context + kLoadStateFromPath,
-                                        load<uint32_t>(context + kContextPathA), load<uint32_t>(context + kContextPathB),
-                                        path);
+                                                     load<uint32_t>(context + kContextPathA),
+                                                     load<uint32_t>(context + kContextPathB), path, record + 8);
         } else {
             found = call::file_path_table_lookup(context + kLoadStateFromPath,
                                         load<uint32_t>(context + kContextPathA), load<uint32_t>(context + kContextPathB),

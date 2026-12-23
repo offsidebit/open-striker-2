@@ -4,7 +4,7 @@
 //
 // Takes the AI slot record (`slot`), the player record (`player`), the prepared pair (`prepared`, its first byte a
 // zone kind) and the option entry (`entry`: u16 window at +4, kind byte +6, u16 window at +8); the option's row
-// (a float at +0) is the stack argument. Field meanings beyond what the tests show are not established; offsets are
+// (a float at +0) comes last. Field meanings beyond what the tests show are not established; offsets are
 // written out.
 #include <cmath>
 
@@ -66,9 +66,8 @@ using math::heading_gap;
 
 // ai_candidate_gate_by_kind @0C05BCD8 (see the file comment): 1 when the option may be tried, 0 when not; for
 // requested kind 3 the result of the zone or code check the AI record's kind selects.
-int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared, uint32_t entry,
+int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared, uint32_t entry, uint32_t row,
                                ContextPointer context) {
-    const uint32_t row = stack_argument(0);
     const uint32_t ctx = context.address;
     const auto team_of = [&](uint32_t teamSlot) {
         return load<uint32_t>(ctx + kContextTeams + 4 * static_cast<uint32_t>(widen(load<int8_t>(player + teamSlot))));

@@ -301,11 +301,7 @@ void draw_projected_slot_models(uint32_t slot, uint32_t view, float focal, Conte
     const uint32_t markerRow = kMarkerModels + kMarkerRowSize * style;
 
     GuestFrame frame(kSavedBytes);
-    int32_t markerModel;
-    {
-        PushedWords kept{markerRow};    // the original keeps the row address pushed across the call
-        markerModel = model_for_state(markerRow, slot_state(slot));
-    }
+    int32_t markerModel = model_for_state(markerRow, slot_state(slot));
 
     Placement p;
     const int16_t placeStep = step();

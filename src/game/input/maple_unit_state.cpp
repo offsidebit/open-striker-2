@@ -49,9 +49,8 @@ constexpr uint32_t kPortChanged = 16;              // byte of the port record
 // A present unit waiting for its device information gets connected by the reply (code 5) or, after more retries
 // than the context allows, gives up (mode 0xFF); a detach request ends in mode 0xFF too. A connected unit's frame is
 // byte-swapped when the context asks for it; then the port's device information is parsed (attached) or cleared
-// (detached). The fifth argument, on the stack, is the received frame. Returns 0.
-int32_t update_unit_state(uint32_t unit_bit, uint32_t masks, uint32_t port, uint32_t status_address) {
-    const uint32_t frame = stack_argument(0);
+// (detached). `frame` is the received frame. Returns 0.
+int32_t update_unit_state(uint32_t unit_bit, uint32_t masks, uint32_t port, uint32_t status_address, uint32_t frame) {
     GuestFrame stack(28);  // five saved registers, the return address and the spilled unit bit
     store<uint8_t>(stack[0], static_cast<uint8_t>(unit_bit));
     const UnitStatus status(status_address);

@@ -108,17 +108,10 @@ int32_t gdfs_init_mount_disc_and_load_root_directory() {
                                                       context() + kContextLoadState)) != 0)
         return done(kErrorRead);
     if (static_cast<uint32_t>(call::gd_check_cd001_sig(context() + kContextLoadState)) == 0) return done(kErrorFormat);
-    {
-        const PushedWords address{context() + kContextRootSector};
-        const uint32_t sector = call::gdFsGetLE4(context() + kContextLoadState + kRootSectorField);
-        store<uint32_t>(context() + kContextRootSector, sector);
-    }
+    const uint32_t sector = call::gdFsGetLE4(context() + kContextLoadState + kRootSectorField);
+    store<uint32_t>(context() + kContextRootSector, sector);
     store<uint32_t>(context() + kContextRootSector, load<uint32_t>(context() + kContextRootSector) + kSectorOffset);
-    {
-        const PushedWords address{context() + kContextRootSize};
-        store<uint32_t>(context() + kContextRootSize,
-                        call::gdFsGetLE4(context() + kContextLoadState + kRootSizeField));
-    }
+    store<uint32_t>(context() + kContextRootSize, call::gdFsGetLE4(context() + kContextLoadState + kRootSizeField));
 
     // The boot header's title, as the path table's first record.
     store<uint32_t>(kPathTablePointer, kPathTableRecord);
@@ -147,7 +140,7 @@ int32_t gdfs_init_mount_disc_and_load_root_directory() {
     const uint32_t directorySize = call::gdFsGetLE4(context() + kContextLoadState + kDirectorySizeField);
     store<uint32_t>(load<uint32_t>(context() + kContextTable) + 8, 0);
     int32_t result = call::file_load_directory(context() + kContextLoadState, directorySector,
-                                        load<uint32_t>(context() + kContextTable), directorySize);
+                                               load<uint32_t>(context() + kContextTable), directorySize);
     if (result == kErrorTableFull) return done(result);
     if (result != 0) return done(kErrorRead);
     if (load<uint32_t>(load<uint32_t>(context() + kContextTable)) == 0) return done(kErrorFormat);
@@ -155,11 +148,12 @@ int32_t gdfs_init_mount_disc_and_load_root_directory() {
     // A path table of kind 1 also names a directory to load.
     const uint32_t record = load<uint32_t>(kPathTablePointer);
     if (load<int16_t>(record) == 1) {
-        if (static_cast<uint32_t>(call::gdfs_find_dir_entry_in_root(record + 8,
-                                                                    frame[20])) != 0) return done(kErrorRead);
-        const uint32_t sector = load<uint32_t>(frame[20]);
-        store<uint32_t>(load<uint32_t>(kPathTablePointer) + 4, sector);
-        result = call::file_load_directory(context() + kContextLoadState, sector,
+        if (static_cast<uint32_t>(call::gdfs_find_dir_entry_in_root(record + 8, frame[20])) != 0) {
+            return done(kErrorRead);
+        }
+        const uint32_t entrySector = load<uint32_t>(frame[20]);
+        store<uint32_t>(load<uint32_t>(kPathTablePointer) + 4, entrySector);
+        result = call::file_load_directory(context() + kContextLoadState, entrySector,
                                            load<uint32_t>(context() + kContextTable), 1u);
         if (result == kErrorTableFull) return done(result);
         if (result != 0) return done(kErrorRead);

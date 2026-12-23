@@ -89,11 +89,8 @@ int32_t update_side_rating(uint32_t side, ContextPointer context) {
         } else if (halved >= 3) {
             bonus = -2;
         }
-        // The partial sum and the first score stay pushed across the score calls, as the original keeps them.
         const uint32_t partial = static_cast<uint32_t>(static_cast<int8_t>(ratioTerm) + bonus);
-        const PushedWords keepPartial{partial};
         const uint32_t scoreA = static_cast<uint32_t>(call::player_side_rating_score_side0());
-        const PushedWords keepScore{scoreA};
         const uint32_t scoreB = static_cast<uint32_t>(call::player_side_rating_score_side1());
         step = partial + static_cast<uint32_t>(halve(static_cast<int32_t>(scoreB + scoreA)));
     }

@@ -194,17 +194,17 @@ void name_entry_setup(uint32_t table, ContextPointer context) {
 }
 
 // hud_name_entry_code_flags @0C1079C0: passes a code flag (`bits`, plus bit 3) between the slots of `side` and of the
-// other side (the fifth argument). Only in the match record's modes 0 and 1. A side "has the code" when `enabled`
+// other side (`other`). Only in the match record's modes 0 and 1. A side "has the code" when `enabled`
 // is 1 and its character is the code 38. In mode 0 such a side's slot takes the flag first. Then, in both modes, if
 // it has the code and the other side presses its +4 pad mask, both slots take the flag; otherwise, once the other
 // side's flag word holds `bits` and this side presses its own mask, this side's slot takes the flag and the other
 // side's character becomes 38. The flag words are replaced, not ORed; every word is read again where the original
 // reads it again.
-void code_flags(uint32_t table, uint32_t enabled, uint32_t bits, uint32_t side, ContextPointer context) {
+void code_flags(uint32_t table, uint32_t enabled, uint32_t bits, uint32_t side, uint32_t otherSide,
+                ContextPointer context) {
     constexpr uint32_t kMatchRecord = 0x0C, kMatchMode = 0x08;
     constexpr uint8_t kModeFirst = 0, kModeSecond = 1;
     constexpr uint32_t kFlagBit3 = 0x8;
-    const uint32_t otherSide = stack_argument(0);
     const uint32_t flags = bits | kFlagBit3;
     const auto match_record = [&] { return load<uint32_t>(context.address + kMatchRecord); };
     const auto slot_flags = [&](uint32_t s) { return match_record() + 0x24 + 0x24 * s + kSlotFlags; };
@@ -237,8 +237,8 @@ void code_flags(uint32_t table, uint32_t enabled, uint32_t bits, uint32_t side, 
 // with table word +4 set the slot's hold state is checked (sound 310 while held); the character 38 with the side's +4
 // mask pressed sets table word +8 and clears +16. A slot in state 37 draws its side flag at random (0 or 1); the slot's
 // flag bit 3 is set when the side's button-sequence counter is past 11 (or, in state 3, still below 12). Then the
-// two code flags are passed between the sides (bits 256 enabled by word +16, 64 by word +8, the other side pushed as
-// the fifth argument twice, the second push on top of the first), bit 6 of the flags raises 0C2855CC, the three
+// two code flags are passed between the sides (bits 256 enabled by word +16, 64 by word +8),
+// bit 6 of the flags raises 0C2855CC, the three
 // sound patterns are queued and 0C107A9A plays the confirmation sound (a tail jump). MACL is saved up to that jump,
 // as in the original.
 void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
@@ -274,11 +274,7 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
         call::hud_draw_marker_by_slot(shown, side);
         if (load<int8_t>(slot() + kSlotState) == kStateFlagDraw) {
             const uint32_t flag = kSideFlags + 4 * side;
-            float random;
-            {
-                PushedWords pushed{flag};
-                random = call::rand_float_abs();
-            }
+            const float random = call::rand_float_abs();
             store<uint32_t>(flag, op_ftrc(random * kFlagRange));
         }
         const int8_t state = load<int8_t>(slot() + kSlotState);
@@ -288,12 +284,8 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
             const uint32_t flags = slot() + kSlotFlags;
             store<uint32_t>(flags, load<uint32_t>(flags) | kFlagBit3);
         }
-        {
-            PushedWords first{otherSide};
-            call::hud_name_entry_code_flags(table, load<uint32_t>(table + kTableEnableC), kCodeBitsA, side);
-            PushedWords second{otherSide};
-            call::hud_name_entry_code_flags(table, load<uint32_t>(table + kTableEnableB), kCodeBitsB, side);
-        }
+        call::hud_name_entry_code_flags(table, load<uint32_t>(table + kTableEnableC), kCodeBitsA, side, otherSide);
+        call::hud_name_entry_code_flags(table, load<uint32_t>(table + kTableEnableB), kCodeBitsB, side, otherSide);
         if ((load<uint32_t>(slot() + kSlotFlags) & kFlagBit6) != 0) store<uint32_t>(kWord2855CC, 1);
         call::snd_queue_push_pattern_f6_e6(side, 1u);
         call::snd_queue_push_pattern_7351(side, 2u);
@@ -308,8 +300,7 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
 // code sequences (two more when that word is zero), its entry update when it holds confirm (otherwise its stack flag is
 // cleared), the button sequence, and draws its character, name tag and label. The enabled extra cells get
 // their marks, the title shows when both sides take part, and when both flags are still set the match state's word +28
-// is cleared. The pointers pushed around two of the cursor calls and the flag words mirror the original's stack; MACL
-// is saved across the function, as in the original.
+// is cleared. MACL is saved across the function, as in the original.
 void name_entry_frame(uint32_t table, ContextPointer context) {
     constexpr int32_t kHudWidth = 80;
     SavedMacl macl;  // pushed on entry, popped on exit
@@ -325,7 +316,6 @@ void name_entry_frame(uint32_t table, ContextPointer context) {
         const uint32_t record = slot(side);
         if (load<int8_t>(record + kSlotState) != kStateEntering || load<int8_t>(record + kSlotActive) == 0) continue;
         call::hud_draw_entry_character(table, 0u, static_cast<int32_t>(load<int8_t>(character(side))), side);
-        PushedWords pushed{character(side)};
         store<uint8_t>(character(side), move_cursor(side, 1));
     }
 
@@ -337,7 +327,6 @@ void name_entry_frame(uint32_t table, ContextPointer context) {
         }
         if (const uint32_t record = slot(0);
             load<int8_t>(record + kSlotActive) != 0 && load<int8_t>(record + kSlotState) == kStateEntering) {
-            PushedWords pushed{character(0)};
             store<uint8_t>(character(0), move_cursor(0, 0));
         }
     }
@@ -408,10 +397,7 @@ void name_entry_auto_side(uint32_t table, ContextPointer context) {
         }
         if (load<int16_t>(match::MatchContext(context).match_state() + kStateWord8) == 0) continue;
         if (side == 0 && load<int8_t>(slot(1) + kSlotActive) != 0) {
-            {
-                PushedWords pushed{45u};
-                call::sprite_layer_free_in_rect(0u, 37u, 36u, 48u);
-            }
+            call::sprite_layer_free_in_rect(0u, 37u, 36u, 48u, 45u);
             call::match_set_slot_value(1u, static_cast<int32_t>(load<int8_t>(table + kTableCharacters + 1)));
             call::hud_draw_marker_by_slot(static_cast<int32_t>(load<int8_t>(table + kTableCharacters + 1)), 1u);
             call::hud_play_se_command_pair(table, side);

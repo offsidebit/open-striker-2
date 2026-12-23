@@ -7,7 +7,7 @@
 
 // anim_key_dispatch.cpp
 namespace vs2::game::engine {
-uint32_t dispatch_anim_kind(uint32_t first, uint32_t second, uint32_t owner, uint32_t fourth);
+uint32_t dispatch_anim_kind(uint32_t first, uint32_t second, uint32_t owner, uint32_t fourth, uint32_t state);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0ED614, game::engine::dispatch_anim_kind> anim_key_dispatch{};
@@ -131,7 +131,8 @@ inline constexpr GameFunction<0x0C093090, game::engine::bcd_time_scale> bcd_time
 
 // bitfield_record.cpp
 namespace vs2::game::engine {
-void set_action_word(uint32_t source, uint32_t action, uint32_t table, uint32_t side, ContextPointer context);
+void set_action_word(uint32_t source, uint32_t action, uint32_t table, uint32_t side, uint8_t index,
+                     ContextPointer context);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C062BC0, game::engine::set_action_word> util_bitfield_record_set{};
@@ -211,7 +212,8 @@ inline constexpr GameFunction<0x0C0305F2, game::engine::find_directory_entry> fi
 namespace vs2::game::engine {
 int32_t file_load_directory(uint32_t buffer, uint32_t sector, uint32_t table_address, int32_t size);
 uint32_t file_path_table_lookup(uint32_t buffer, uint32_t sector, int32_t table_size, uint32_t path);
-uint32_t file_path_table_lookup_from(uint32_t buffer, uint32_t sector, int32_t table_size, uint32_t path);
+uint32_t file_path_table_lookup_from(uint32_t buffer, uint32_t sector, int32_t table_size, uint32_t path,
+                                     uint32_t first);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C030522, game::engine::file_load_directory> file_load_directory{};
@@ -969,7 +971,7 @@ int clear_slots(uint32_t record);
 void clear_slot_word(uint32_t slot);
 void copy_words_counted(uint32_t destination, uint32_t source, uint32_t count);
 void copy_384_words(uint32_t source, uint32_t destination);
-void store_row_masks(uint32_t row, uint32_t second, uint32_t third, uint32_t fourth);
+void store_row_masks(uint32_t row, uint32_t second, uint32_t third, uint32_t fourth, uint32_t fifth);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C093CF2, game::engine::bcd_to_binary> util_bcd_to_int{};

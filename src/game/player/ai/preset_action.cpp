@@ -27,7 +27,7 @@ constexpr uint32_t kMatchFlags = 44;  // word: its two low bits must be clear
 }  // namespace
 
 // ai_apply_preset_after_action_479: when `other` has flag bit 7 at +83, player_test_flags_0x18 holds for it, its action in progress is
-// 479 and the match record's word +44 has its two low bits clear, applies the preset action (pushed words 1, 0, 0, 1)
+// 479 and the match record's word +44 has its two low bits clear, applies the preset action (with 1, 0, 0, 1)
 // and returns the apply step's result byte; otherwise returns 0.
 uint32_t apply_preset_after_action_479(uint32_t player, uint32_t other, ContextPointer context) {
     constexpr uint8_t kFlagBit = 0x80;
@@ -43,9 +43,8 @@ uint32_t apply_preset_after_action_479(uint32_t player, uint32_t other, ContextP
     }
     const uint32_t action = frame[kAction];
     copy_action_word(action, kPresetWord);
-    const PushedWords pushed{1u, 0u, 0u, 1u};
     return static_cast<uint8_t>(call::ai_pipeline_apply_action(load<uint32_t>(frame[kPlayerWord]), other, kPresetRecord,
-                                                               action));
+                                                               action, 1u, 0u, 0u, 1u));
 }
 
 }  // namespace vs2::game::player

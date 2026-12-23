@@ -192,11 +192,7 @@ void enter_title_scene(ContextPointer context) {
         call::gfx_set_slot_position(2, 0, 0);
         call::gfx_set_slot_position(3, 0, 0);
         call::scene_fade_hook_noop();
-        {
-            GuestFrame stackArgument(4);
-            store<uint32_t>(stackArgument[0], 1);
-            call::hud_panel_slots_hook_noop();
-        }
+        call::hud_panel_slots_hook_noop();
         call::asset_release_slot(2);
         call::asset_group_release_all(0);
         call::asset_release_slot(4);

@@ -39,7 +39,6 @@ constexpr uint32_t kWorldTick = 4;
 constexpr uint32_t kObjectContactFrame = 116;  // float: frame of contact
 
 constexpr uint8_t kKindPair = 8;  // initial kind byte
-constexpr uint32_t kResolveTag = 8;  // first pushed word of every resolve step
 constexpr uint32_t kModePlain = 0;
 constexpr uint32_t kKindTypeA = 1, kKindA = 5, kKindB = 6;
 constexpr uint32_t kRepeatFlagShift = 8;
@@ -51,7 +50,7 @@ constexpr float kMaxScale = 0x1.e66666p+0f;  // game value 1.89999998 (0x3FF3333
 constexpr uint32_t kFrameBytes = 48;
 constexpr uint32_t kKind = 0, kFixedChoice = 4, kChoice = 8, kAction = 12;
 
-// A sign-extended byte as a pushed word (`mov.b @(...),rN` followed by `mov.l rN,@-r15`).
+// A sign-extended byte as a word argument.
 uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
 
 }  // namespace
@@ -82,23 +81,15 @@ int32_t attempt_timed_contact_action(uint32_t player, uint32_t other, ContextPoi
     const uint32_t kind = load<uint8_t>(controller + kControllerKindType) == kKindTypeA ? kKindA : kKindB;
 
     const auto dispatch = [&](uint32_t mode) {
-        return call::anim_key_dispatch(player, other, load<uint32_t>(player), mode);
+        return call::anim_key_dispatch(player, other, load<uint32_t>(player), mode, frame[kKind]);
     };
-    const auto resolve = [&](uint32_t record) { call::ai_pipeline_resolve_action_word(player, other, action, record); };
-    const auto apply = [&](uint32_t record) { call::ai_pipeline_apply_action(player, other, record, action); };
-    // The apply step's usual stack arguments: the two choice bytes, then a mode and the wanted kind.
-    const auto choice_apply_args = [&](uint32_t wanted) {
-        return PushedWords{wanted, kModePlain, byte_word(frame[kChoice + 1]), byte_word(frame[kChoice])};
+    const auto resolve = [&](uint32_t record, uint32_t choice) {
+        call::ai_pipeline_resolve_action_word(player, other, action, record, choice);
     };
 
-    uint32_t record;
-    {
-        const PushedWords kindPointer{frame[kKind]};  // stays pushed for the cell lookup and the resolve step
-        record = dispatch(kind);
-        call::ai_zone_cell_pair_offset(other, frame[kChoice], 0u);
-        const PushedWords resolveArgs{kResolveTag, kind, frame[kChoice]};
-        resolve(record);
-    }
+    const uint32_t record = dispatch(kind);
+    call::ai_zone_cell_pair_offset(other, frame[kChoice], 0u);
+    resolve(record, frame[kChoice]);
 
     uint32_t wanted = 0;
     if (load<int8_t>(controller + kControllerTimed) != 0) {
@@ -106,23 +97,17 @@ int32_t attempt_timed_contact_action(uint32_t player, uint32_t other, ContextPoi
         const float contact = load<float>(load<uint32_t>(objects + 4 * action_index(action)) + kObjectContactFrame);
         set_last_float(contact);
         if (frames > contact) {
-            uint32_t plainRecord;
-            {
-                const PushedWords kindPointer{frame[kKind]};
-                plainRecord = dispatch(kModePlain);
-                store<uint8_t>(frame[kFixedChoice], 0);
-                store<uint8_t>(frame[kFixedChoice + 1], 1);
-                const PushedWords resolveArgs{kResolveTag, kModePlain, frame[kFixedChoice]};
-                resolve(plainRecord);
-            }
+            const uint32_t plainRecord = dispatch(kModePlain);
+            store<uint8_t>(frame[kFixedChoice], 0);
+            store<uint8_t>(frame[kFixedChoice + 1], 1);
+            resolve(plainRecord, frame[kFixedChoice]);
             // Skipped when `other` repeats the action already in progress.
             const bool repeatTest = ((load<uint32_t>(other + kOtherFlags) >> kRepeatFlagShift) & 1) != 0;
             if (repeatTest) {
                 const int32_t inProgress = load<int16_t>(other + kOtherActionIndex);
                 if (action_index(action) == static_cast<uint32_t>(inProgress)) return 1;
             }
-            const PushedWords applyArgs{1u, 0u, 2u, 0u};
-            apply(plainRecord);
+            call::ai_pipeline_apply_action(player, other, plainRecord, action, 0u, 2u, 0u, 1u);
             return 1;
         }
         wanted = 1;
@@ -142,8 +127,8 @@ int32_t attempt_timed_contact_action(uint32_t player, uint32_t other, ContextPoi
             }
         }
     }
-    const PushedWords applyArgs = choice_apply_args(wanted);
-    apply(record);
+    call::ai_pipeline_apply_action(player, other, record, action, byte_word(frame[kChoice]),
+                                   byte_word(frame[kChoice + 1]), kModePlain, wanted);
     return 1;
 }
 

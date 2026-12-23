@@ -215,11 +215,7 @@ void pick_aim(uint32_t record, uint32_t player, uint32_t team, ContextPointer co
     }
     if (load<uint32_t>(record + kRecordAimMode) == 0) {
         const uint32_t base = load<uint16_t>(team + kTeamLevel);
-        float random;
-        {
-            const PushedWords keptBase{base};  // the original keeps the base on the stack across the call
-            random = call::rand_float_abs();
-        }
+        const float random = call::rand_float_abs();
         const uint32_t spread = op_ftrc((random - 0.5f) * kRandomSpread) & 0xFFFF;
         store<uint32_t>(record + kRecordAimHeading, spread + base);
         store<uint32_t>(record + kRecordAimMode, 1);

@@ -164,12 +164,7 @@ int32_t player_act_press_holder(uint32_t player, ContextPointer context) {
     if (call::player_kind_flag_test(static_cast<int32_t>(load<int8_t>(holderAi + kAiKind)), kKindFlags) == 0) {
         return eventAction();
     }
-    float ownerValue;
-    {
-        // The two point addresses are pushed across the call.
-        const PushedWords saved{frame[kLocalZ], frame[kLocalX]};
-        ownerValue = call::player_owner_value(holder);
-    }
+    const float ownerValue = call::player_owner_value(holder);
     call::math_polar_offset16(load<uint32_t>(team + kTeamDirectionAngle), frame[kLocalX], frame[kLocalZ],
               load<float>(holder + kPlayerX), load<float>(holder + kPlayerZ), ownerValue);
     call::math_polar_offset16(load<uint32_t>(holderAi + kAiFacing), frame[kLocalX], frame[kLocalZ], pointX(), pointZ(),

@@ -41,7 +41,7 @@ constexpr uint32_t kBufferWord = 16;    // word: the address of the buffer below
 constexpr uint32_t kBuffer = 20;        // the converters' text buffer
 constexpr uint32_t kSpec = 148;
 constexpr uint32_t kStream = 192;
-constexpr uint32_t kVaListSlot = kFrameBytes;   // the caller's fifth argument
+constexpr uint32_t kVaListSlot = kFrameBytes;   // the address of the next argument: the pieces called below advance it
 
 // The conversion being formatted.
 class ConversionSpec : public GuestRecord {
@@ -111,12 +111,13 @@ bool is_unsigned_conversion(int32_t c) { return c == 'u' || c == 'X' || c == 'x'
 
 }  // namespace
 
-// math_divide_wide_core (mode, callback, target, format; va_list on the stack): mode 1 writes into the memory at
+// math_divide_wide_core: formats `format` with the words at `arguments`. Mode 1 writes into the memory at
 // `target`; otherwise `target` is a stream whose characters go through `callback`. Returns the number of characters
 // written, or -1 when the stream is unusable (the error word says why).
-int32_t printf_core(uint32_t mode, uint32_t callback, uint32_t target, uint32_t format) {
-    GuestFrame frame(kFrameBytes);
+int32_t printf_core(uint32_t mode, uint32_t callback, uint32_t target, uint32_t format, uint32_t arguments) {
+    GuestFrame frame(kFrameBytes + 4);
     const uint32_t vaList = frame[kVaListSlot];
+    store<uint32_t>(vaList, arguments);
     const ConversionSpec spec(frame[kSpec]);
     const uint32_t stream = frame[kStream];
     const uint32_t buffer = frame[kBuffer];

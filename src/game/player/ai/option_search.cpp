@@ -156,11 +156,9 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         return finish(0);
     }
 
-    uint8_t selector;
-    {
-        PushedWords blockArguments{widen(savedStage), static_cast<uint32_t>(stage), widen(categoryByte)};
-        selector = static_cast<uint8_t>(static_cast<uint32_t>(call::ai_select_action_blocks(slot, player, savedEntry, blocks)));
-    }
+    const uint8_t selector = static_cast<uint8_t>(static_cast<uint32_t>(
+        call::ai_select_action_blocks(slot, player, savedEntry, blocks, widen(categoryByte),
+                                      static_cast<uint32_t>(stage), widen(savedStage))));
     store<uint8_t>(selectorByte, selector);
     if (selector == 0) return finish(0);
     store<uint32_t>(optionCursor, load<uint32_t>(blocks));
@@ -200,8 +198,11 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     const auto frames = [&](float value,
                             float step) { return static_cast<uint32_t>(call::ratio_round_up(value, step)); };
     const auto sample_track = [&](uint32_t time, uint32_t x, uint32_t y, uint32_t z) {
-        PushedWords zOut{z};
-        call::match_track_sample_at(load<uint32_t>(ctx + kContextWorld), time, x, y);
+        call::match_track_sample_at(load<uint32_t>(ctx + kContextWorld), time, x, y, z);
+    };
+    const auto passes_gate = [&](uint32_t object, uint32_t passTime) {
+        return static_cast<uint32_t>(call::ai_option_gate(slot, player, object, action_side(),
+                                                          widen(load<int8_t>(selectorByte)), passTime)) != 0;
     };
     const auto squared_distance = [&](uint32_t x, uint32_t z) {
         const float dx = load<float>(x) - load<float>(player + kPlayerX);
@@ -245,37 +246,23 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
             const uint32_t row = rowCursor + kRowSize * widen(firstOption);
             request_stage_kind();
             prepare_if_requested();
-            uint32_t gate;
-            {
-                PushedWords rowArgument{row};
-                gate = static_cast<uint32_t>(call::ai_candidate_gate_by_kind(slot, player, prepared, entry));
-            }
+            const uint32_t gate =
+                static_cast<uint32_t>(call::ai_candidate_gate_by_kind(slot, player, prepared, entry, row));
             if (gate == 0) {
                 store<int8_t>(slot + kSlotRequestedKind, savedRequest);
                 return;
             }
-            uint32_t record, object, passTime, passes;
-            {
-                PushedWords kindPointer{kindByte};
-                record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
-                store<int8_t>(slot + kSlotRequestedKind, savedRequest);
-                timeLeft = call::ai_time_left_for_entry(player, record,
-                                            load<float>(player + kPlayerActionTime));
-                PushedWords choice{widen(load<int8_t>(kindByte)), 0u, prepared};
-                call::ai_pipeline_resolve_action_word(slot, player, action, record);
-                object = action_object();
-                const uint32_t waitFrames = frames(timeLeft, load<float>(player + kPlayerTimeStep));
-                uint32_t leadFrames;
-                {
-                    PushedWords savedWait{waitFrames};
-                    leadFrames =
-                        frames(load<float>(object + kObjectLead) - action_mode(), load<float>(object + kObjectStep));
-                }
-                passTime = leadFrames + waitFrames;
-                PushedWords passArguments{passTime, widen(load<int8_t>(selectorByte))};
-                passes = static_cast<uint32_t>(call::ai_option_gate(slot, player, object, action_side()));
-            }
-            if (passes == 0) return;
+            const uint32_t record =
+                call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, kindByte);
+            store<int8_t>(slot + kSlotRequestedKind, savedRequest);
+            timeLeft = call::ai_time_left_for_entry(player, record, load<float>(player + kPlayerActionTime));
+            call::ai_pipeline_resolve_action_word(slot, player, action, record, prepared);
+            const uint32_t object = action_object();
+            const uint32_t waitFrames = frames(timeLeft, load<float>(player + kPlayerTimeStep));
+            const uint32_t leadFrames =
+                frames(load<float>(object + kObjectLead) - action_mode(), load<float>(object + kObjectStep));
+            const uint32_t passTime = leadFrames + waitFrames;
+            if (!passes_gate(object, passTime)) return;
             sample_track(passTime, firstX, firstY, firstZ);
             const uint32_t id = load<uint32_t>(object + kObjectId);
             const float tolerance = is_low_object(id)      ? kLowTolerance
@@ -307,23 +294,16 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 store<int8_t>(slot + kSlotActionCode, load<int8_t>(entry + kOptionCode));
                 request_stage_kind();
                 prepare_if_requested();
-                uint32_t gate;
-                {
-                    PushedWords rowArgument{rowCursor};
-                    gate = static_cast<uint32_t>(call::ai_candidate_gate_by_kind(slot, player, prepared, load<uint32_t>(optionCursor)));
-                }
+                const uint32_t gate = static_cast<uint32_t>(call::ai_candidate_gate_by_kind(
+                    slot, player, prepared, load<uint32_t>(optionCursor), rowCursor));
                 if (gate == 0) {
                     store<int8_t>(slot + kSlotRequestedKind, savedRequest);
                     return;
                 }
-                uint32_t record;
-                {
-                    PushedWords kindPointer{kindByte};
-                    record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
-                    store<int8_t>(slot + kSlotRequestedKind, savedRequest);
-                    PushedWords choice{widen(load<int8_t>(kindByte)), 0u, prepared};
-                    call::ai_pipeline_resolve_action_word(slot, player, action, record);
-                }
+                const uint32_t record =
+                    call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, kindByte);
+                store<int8_t>(slot + kSlotRequestedKind, savedRequest);
+                call::ai_pipeline_resolve_action_word(slot, player, action, record, prepared);
                 const uint32_t object = action_object();
 
                 // The lead this option aims with: its own, or with the shared-lead selector the shared one when
@@ -334,15 +314,12 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                     const bool noSharedLead = sharedLead == kNoLead;
                     const uint32_t waitFrames = frames(timeLeft, load<float>(player + kPlayerTimeStep));
                     uint32_t leadFrames;
-                    {
-                        PushedWords savedWait{waitFrames};
-                        if (noSharedLead) {
-                            leadFrames = frames(load<float>(object + kObjectLead) - action_mode(),
-                                                load<float>(object + kObjectStep));
-                        } else {
-                            leadFrames = frames(sharedLead - load<float>(leadSource + kObjectLeadBias),
-                                                load<float>(leadSource + kObjectStep));
-                        }
+                    if (noSharedLead) {
+                        leadFrames = frames(load<float>(object + kObjectLead) - action_mode(),
+                                            load<float>(object + kObjectStep));
+                    } else {
+                        leadFrames = frames(sharedLead - load<float>(leadSource + kObjectLeadBias),
+                                            load<float>(leadSource + kObjectStep));
                     }
                     sample_track(waitFrames + leadFrames, passX, passY, passZ);
                     if (row_height(object, row) > load<float>(passY) || sharedLead == kNoLead) {
@@ -355,18 +332,9 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 }
 
                 const uint32_t waitFrames = frames(timeLeft, load<float>(player + kPlayerTimeStep));
-                uint32_t leadFrames;
-                {
-                    PushedWords savedWait{waitFrames};
-                    leadFrames = frames(optionLead - action_mode(), load<float>(object + kObjectStep));
-                }
+                const uint32_t leadFrames = frames(optionLead - action_mode(), load<float>(object + kObjectStep));
                 const uint32_t passTime = leadFrames + waitFrames;
-                uint32_t passes;
-                {
-                    PushedWords passArguments{passTime, widen(load<int8_t>(selectorByte))};
-                    passes = static_cast<uint32_t>(call::ai_option_gate(slot, player, object, action_side()));
-                }
-                if (passes == 0) return;
+                if (!passes_gate(object, passTime)) return;
                 sample_track(passTime, passX, passY, passZ);
                 const uint32_t world = load<uint32_t>(ctx + kContextWorld);
                 const uint32_t trackSlot = (load<uint32_t>(world + kWorldTrackHead) + passTime) & kTrackMask;
@@ -437,9 +405,9 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         if (bestRecord != 0) {
             store<int8_t>(slot + kSlotActionCode, static_cast<int8_t>(bestCode));
             prepare_if_requested();
-            PushedWords applyArguments{1u, widen(mode), widen(load<int8_t>(prepared + 1)),
-                                       widen(load<int8_t>(prepared))};
-            applied = static_cast<uint8_t>(static_cast<uint32_t>(call::ai_pipeline_apply_action(slot, player, bestRecord, bestAction)));
+            applied = static_cast<uint8_t>(static_cast<uint32_t>(
+                call::ai_pipeline_apply_action(slot, player, bestRecord, bestAction, widen(load<int8_t>(prepared)),
+                                               widen(load<int8_t>(prepared + 1)), widen(mode), 1u)));
             if (applied == kApplied) break;
         }
 

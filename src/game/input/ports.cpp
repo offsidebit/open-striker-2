@@ -105,29 +105,20 @@ int check_ready() {
         return kErrorDmaActive;
     }
     if (!take_lock()) {
-        GuestFrame frame(8);  // pr and the pushed message
-        store<uint32_t>(frame[0], kBusyMessage);
-        call::maple_device_entry_or_null();
+        call::maple_device_entry_or_null(PrintfWords{kBusyMessage});
         return kErrorLockBusy;
     }
     return 0;
 }
 
 // Sends Maple command 1 with no arguments; returns the sender's result.
-uint32_t send_command_1(uint32_t port) {
-    GuestFrame frame(12);  // pr and the two pushed zero words
-    store<uint32_t>(frame[0], 0);
-    store<uint32_t>(frame[4], 0);
-    return call::maple_send_command(port, 1u, 0u, 0u);
-}
+uint32_t send_command_1(uint32_t port) { return call::maple_send_command(port, 1u, 0u, 0, 0u, 0); }
 
 // Sends Maple command 9 with a single argument word (passed by pointer).
 uint32_t send_command_9(uint32_t port, uint32_t argument) {
-    GuestFrame frame(16);  // pr, the argument word and the two pushed zero words
-    store<uint32_t>(frame[0], 0);
-    store<uint32_t>(frame[4], 0);
-    store<uint32_t>(frame[8], argument);
-    return call::maple_send_command(port, 9u, frame[8], 1u);
+    GuestFrame frame(8);  // pr and the argument word
+    store<uint32_t>(frame[0], argument);
+    return call::maple_send_command(port, 9u, frame[0], 1, 0u, 0);
 }
 
 // Builds the command list header for the queued frames in the uncached view
@@ -143,11 +134,9 @@ void dma_start_frame() {
     const MapleContext context = MapleContext::current();
     MapleDmaState(context.dma_state()).set_command_buffer(buffer);
     MapleDmaState(context.dma_state()).set_enable(1);
-    GuestFrame frame(24);  // saved r13, r14 and pr, the word at +8 whose address is passed, two pushed zero words
-    store<uint32_t>(frame[0], 0);
-    store<uint32_t>(frame[4], 0);
-    store<uint32_t>(frame[8], 1);
-    call::maple_build_port_frames(last * 6, kStartDmaMode, frame[8], 1u);
+    GuestFrame frame(16);  // saved r13, r14 and pr, and the word whose address is passed
+    store<uint32_t>(frame[0], 1);
+    call::maple_build_port_frames(last * 6, kStartDmaMode, frame[0], 1, 0u, 0);
     store<uint32_t>(kFrameCountCopy, load<uint32_t>(kFrameCount));
 }
 

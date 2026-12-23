@@ -45,7 +45,7 @@ uint32_t big_endian_word(uint32_t bytes) {
 
 }  // namespace
 
-// maple_build_port_frames @0C03DF70: (port, command code, first argument block, its word count; on the stack: the
+// maple_build_port_frames @0C03DF70: (port, command code, first argument block, its word count, the
 // second block and its word count). When the ring is in use and the port's bits match the frame written last, the
 // ring is advanced first. The frame goes to the context's write pointer (moved past the previous frame): the
 // transfer descriptor (port bits << 16 | word count), the receive buffer of the port in the current bank (masked
@@ -53,9 +53,7 @@ uint32_t big_endian_word(uint32_t bytes) {
 // first block is copied as it is and the second assembled big-endian from its bytes, otherwise the header is
 // laid out the other way round, the first block byte-swapped and the second copied as it is. Records the frame's
 // size (words + 3) and adds its bytes to the running total. Returns 0.
-uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t count) {
-    const uint32_t data2 = stack_argument(0);
-    const int32_t count2 = stack_argument<int32_t>(1);
+uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t count, uint32_t data2, int32_t count2) {
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[kPortLocal], port);
     store<uint8_t>(frame[kCodeLocal], static_cast<uint8_t>(code));
@@ -82,7 +80,6 @@ uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t 
     store<uint32_t>(frame[kCountLocal], countByte);
     store<uint32_t>(out, (portIndex << 16) | countByte);
     {
-        const PushedWords receiveSlot{out + 4};
         const uint32_t ctx = context();
         const uint32_t bank = static_cast<uint8_t>(static_cast<uint32_t>(load<int8_t>(ctx + kReceiveBank)) * kReceiveBankBytes);
         const uint32_t buffer = load<uint32_t>(ctx + kReceiveBuffers + bank + (load<uint32_t>(frame[kPortLocal]) << 2));

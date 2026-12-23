@@ -92,13 +92,6 @@ ChannelRecord channel_record(uint32_t channel) { return ChannelRecord(kChannels 
 uint32_t sound_argument(uint32_t id) { return load<uint32_t>(load<uint32_t>(kArgumentTablePointer) + id * 4); }
 uint32_t last_frame_slot(uint32_t id) { return load<uint32_t>(kLastFrameTablePointer) + id * 4; }
 
-// The full logger, with its fifth argument (parameter B) pushed on the stack as the original does.
-uint32_t log_full(uint32_t command, uint32_t argument, uint32_t paramA, uint32_t paramC, uint32_t paramB) {
-    GuestFrame stackArgument(4);
-    store<uint32_t>(stackArgument[0], paramB);
-    return call::snd_log_command_3p(command, argument, paramA, paramC);
-}
-
 // A sound id may be sent when it has a table entry whose argument is a plain non-negative value, not all of
 // the excluded bits are set, and it has not been sent in this frame yet.
 bool sound_sendable(int32_t id) {
@@ -121,7 +114,7 @@ void broadcast(uint32_t value, uint32_t log_command, uint32_t code, uint32_t err
         if (entry.in_use() == 0) continue;
         if (entry.broadcasts() == 0) continue;
         errors |= static_cast<uint32_t>(call::snd_channel_command(channel, code, value));
-        log_full(log_command, code, value, channel, errors);
+        call::snd_log_command_3p(log_command, code, value, channel, errors);
     }
     if (errors != 0) call::fatal_error(error_site, error_code);
 }
@@ -129,7 +122,7 @@ void broadcast(uint32_t value, uint32_t log_command, uint32_t code, uint32_t err
 // Release step: voice command `code` for the channel, logged with the command's result.
 void stop_voice(uint32_t channel, uint32_t code) {
     const uint32_t result = static_cast<uint32_t>(call::snd_voice_command(channel, code, 0u));
-    log_full(0, code, 0, channel, result);
+    call::snd_log_command_3p(0, code, 0, channel, result);
 }
 
 }  // namespace
@@ -155,11 +148,10 @@ void log_command(uint32_t command, uint32_t param) {
     store<uint32_t>(kRingWriteIndex, (load<uint32_t>(kRingWriteIndex) + 1) & kRingIndexMask);
 }
 
-// The full logger: command `command` with parameters A, B (the stack argument) and C. Sound ids get their
+// The full logger: command `command` with parameters A, B and C. Sound ids get their
 // argument from the per-id table, driver commands log `argument`, anything in between logs -1. Returns
 // `paramC`, which is what the original leaves in its result register.
-uint32_t log_command_full(uint32_t command, uint32_t argument, uint32_t paramA, uint32_t paramC) {
-    const uint32_t paramB = stack_argument(0);
+uint32_t log_command_full(uint32_t command, uint32_t argument, uint32_t paramA, uint32_t paramC, uint32_t paramB) {
     record().set_command(command);
     record().set_frame(load<uint16_t>(kFrameCounter));
     const LogRecord entry = record();
@@ -186,11 +178,8 @@ void command_frame_tick() {
     if (load<int32_t>(kCommandsPeak) < count) store<int32_t>(kCommandsPeak, count);
     if (load<int32_t>(kCommandsPeak) > kCommandsWarnAbove) {
         call::gfx_update_viewport_from_window(kWarningColumn, kWarningRow);
-        GuestFrame arguments(12);
-        store<uint32_t>(arguments[8], load<uint32_t>(kCommandsThisFrame));
-        store<uint32_t>(arguments[4], load<uint32_t>(kCommandsPeak));
-        store<uint32_t>(arguments[0], kWarningFormat);
-        call::gfx_fetch_state_block_and_apply_registers();
+        call::gfx_fetch_state_block_and_apply_registers(
+            PrintfWords{kWarningFormat, {load<uint32_t>(kCommandsPeak), load<uint32_t>(kCommandsThisFrame)}});
     }
     store<uint32_t>(kCommandsThisFrame, 0);
 }
@@ -214,7 +203,7 @@ int channel_load_sound(uint32_t sound, uint32_t channel, uint32_t flags) {
     for (uint32_t i = 0; i < sizeof kChannelFlagBits / sizeof kChannelFlagBits[0]; ++i) {
         entry.set_flag_byte(i, (flags & kChannelFlagBits[i]) != 0 ? 1 : 0);
     }
-    log_full(kLogLoad | sound, 1, channel, channel, channel);
+    call::snd_log_command_3p(kLogLoad | sound, 1, channel, channel, channel);
     return 0;
 }
 
@@ -244,7 +233,7 @@ void channel_release(uint32_t channel) {
             for (uint32_t offset = 4; offset <= kChannelFlagsLast; ++offset) {
                 entry.clear_byte(offset);
             }
-            log_full(kLogLoad, 2, channel, channel, channel);
+            call::snd_log_command_3p(kLogLoad, 2, channel, channel, channel);
             return;
         }
     }
@@ -259,27 +248,25 @@ uint32_t send_global_10a4(uint32_t channel, uint32_t value) {
     store<uint32_t>(frame[0], channel);
     store<uint32_t>(frame[4], value);
     const uint32_t result = static_cast<uint32_t>(call::snd_global_command(channel, kGlobalCode, value));
-    return log_full(kLogGlobal10A4, kGlobalCode, value, channel, result);
+    return call::snd_log_command_3p(kLogGlobal10A4, kGlobalCode, value, channel, result);
 }
 
 // Sends sound `id` as global command 0xA4 (at most once per frame) and logs it; the log's parameter C is the
-// address of the stacked parameter B, as the original passes it. A failure ends in fatal_error.
+// address of a stack word that holds parameter B, as in the original. A failure ends in fatal_error.
 void sound_send_global(int32_t id) {
     constexpr uint32_t kSiteAfterLog = 0x0C124F9A;
     constexpr uint32_t kError = 150;
     const uint32_t slot = static_cast<uint32_t>(id);
+    if (!sound_sendable(id)) return;
+    const uint32_t result = static_cast<uint32_t>(call::snd_global_command(0u, kSoundGlobalCode, sound_argument(slot)));
     {
-        if (!sound_sendable(id)) return;
-        const uint32_t result = static_cast<uint32_t>(call::snd_global_command(0u, kSoundGlobalCode, sound_argument(slot)));
-        {
-            GuestFrame stackArgument(4);
-            store<uint32_t>(stackArgument[0], result);
-            call::snd_log_command_3p(kLogSoundGlobal, kSoundGlobalCode, sound_argument(slot), stackArgument[0]);
-        }
-        if (result == 0) {
-            mark_sent_this_frame(slot);
-            return;
-        }
+        GuestFrame word(4);
+        store<uint32_t>(word[0], result);
+        call::snd_log_command_3p(kLogSoundGlobal, kSoundGlobalCode, sound_argument(slot), word[0], result);
+    }
+    if (result == 0) {
+        mark_sent_this_frame(slot);
+        return;
     }
     call::fatal_error.tail(kSiteAfterLog, kError);  // a tail jump in the original
 }
@@ -298,7 +285,7 @@ void sound_send_channels(int32_t id) {
         if (entry.broadcasts() == 0) continue;
         errors |= static_cast<uint32_t>(call::snd_channel_command(channel, kSoundChannelCode,
                                                                   sound_argument(slot)));
-        log_full(kLogSoundChannels, kSoundChannelCode, sound_argument(slot), channel, errors);
+        call::snd_log_command_3p(kLogSoundChannels, kSoundChannelCode, sound_argument(slot), channel, errors);
     }
     if (errors == 0) {
         mark_sent_this_frame(slot);
@@ -337,7 +324,7 @@ constexpr uint32_t kCode02A0 = 0x2A0, kCode03A0 = 0x3A0, kCode09A0 = 0x9A0, kCod
 // Voice command `code` with `value` to `voice`, logged under `command` with `logged` and the command's result.
 void voice_command_logged(uint32_t command, uint32_t voice, uint32_t code, uint32_t value, uint32_t logged) {
     const uint32_t result = static_cast<uint32_t>(call::snd_voice_command(voice, code, value));
-    log_full(command, code, logged, voice, result);
+    call::snd_log_command_3p(command, code, logged, voice, result);
 }
 
 void voice_command_logged(uint32_t command, uint32_t voice, uint32_t code, uint32_t value) {
@@ -382,8 +369,8 @@ void sound_command(uint32_t command, int32_t value) {
                 if (channel.stop_voice_12() != 0) voice_command_logged(command, voice, kVoiceCode12, 0);
             }
             // Sent to voice 0 but logged with the loop's final voice number.
-            log_full(command, kVoiceCode4, 0, voices,
-                     static_cast<uint32_t>(call::snd_voice_command(0u, kVoiceCode4, 0u)));
+            call::snd_log_command_3p(command, kVoiceCode4, 0, voices,
+                                     static_cast<uint32_t>(call::snd_voice_command(0u, kVoiceCode4, 0u)));
             break;
         case 1:
         case 4:

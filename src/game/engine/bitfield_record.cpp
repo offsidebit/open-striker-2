@@ -49,14 +49,14 @@ bool mirrored(uint32_t action) { return (load<uint8_t>(action) & 1) != 0; }
 
 }  // namespace
 
-// util_bitfield_record_set: fills the action word at `action` from entry `index` (the fifth argument, a byte on the
-// stack; entry 0 when it is 9 or more) of side `side` (0 or nonzero) of `table`. For the actions 17, 18, 25 and 26 the
+// util_bitfield_record_set: fills the action word at `action` from entry `index` (entry 0 when it is 9 or
+// more) of side `side` (0 or nonzero) of `table`. For the actions 17, 18, 25 and 26 the
 // word is then taken from the neighbouring entry instead (side as passed, not reduced to 0/1). Finally a turning
 // action (404, 408 or 412) becomes the one before it when the angle between the facing (from the context) and the
 // target angle (from `source`) shifted by a quarter turn - to one side or, for 412 and mirrored words, the other -
 // is less than a third of a turn.
-void set_action_word(uint32_t source, uint32_t action, uint32_t table, uint32_t side, ContextPointer context) {
-    const uint32_t index = stack_argument<uint8_t>(0);
+void set_action_word(uint32_t source, uint32_t action, uint32_t table, uint32_t side, uint8_t index,
+                     ContextPointer context) {
     const uint32_t sideByte = side & 0xFF;
     const uint32_t sideIndex = sideByte != 0 ? 1 : 0;
 

@@ -50,13 +50,6 @@ int32_t centred_half(uint32_t value) {
     return (v + (0 > v ? 1 : 0)) >> 1;
 }
 
-// Hides layer `layer`'s sprites inside (x0, y0)-(x1, y1); y1 goes on the stack.
-void hide_rect(uint32_t layer, uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1) {
-    GuestFrame push(4);
-    store<uint32_t>(push[0], y1);
-    call::sprite_layer_free_in_rect(layer, x0, y0, x1);
-}
-
 }  // namespace
 
 // hud_draw_banner_frame: clears the banner rectangle, centred on the row,
@@ -69,14 +62,10 @@ void draw_banner_frame() {
     const uint32_t height = LayoutEntry(kBannerEntry).height();
     const uint32_t x0 = static_cast<uint32_t>(centred(width));
     const uint32_t x1 = x0 + width;
-    GuestFrame firstPush(4);
-    store<uint32_t>(firstPush[0], height + kBottomMargin);
-    call::sprite_layer_free_in_rect(0u, x0, kTop, x1);
+    call::sprite_layer_free_in_rect(0u, x0, kTop, x1, height + kBottomMargin);
     const uint32_t bottom = height + kBottomMargin + call::gd_status_first_word_get();
-    GuestFrame secondPush(4);
-    store<uint32_t>(secondPush[0], bottom);
     const uint32_t top = call::gd_status_first_word_get() + kTop;
-    call::sprite_layer_free_in_rect(0u, x0, top, x1);
+    call::sprite_layer_free_in_rect(0u, x0, top, x1, bottom);
 }
 
 // hud_draw_score_row: while bit 0x20 of the match state's +0x2C word is set, draws
@@ -89,8 +78,7 @@ void draw_score_row(ContextPointer context) {
     constexpr float kUnit = 8.0f, kBaseY = 412.0f;
     constexpr float kDepth = 0x1.0385C4p-9f;  // 0x3B01C2E2
     if ((HudMatchState(match::MatchContext(context).match_state()).display_flags() & kShowScoreRow) == 0) return;
-    float y;
-    y = kUnit * static_cast<float>(static_cast<int32_t>(call::gd_status_second_word_get())) + kBaseY;
+    const float y = kUnit * static_cast<float>(static_cast<int32_t>(call::gd_status_second_word_get())) + kBaseY;
     const float x = static_cast<float>(centred(LayoutEntry(kEntry).width())) * kUnit;
     call::hud_draw_unit_sprite.tail(kSprite, x, y, kDepth);
 }
@@ -103,7 +91,7 @@ void hide_meter_text(uint32_t slot) {
     const uint32_t x0 = slot * kSlotWidth + kSlotX;
     const uint32_t y0 = call::gd_status_second_word_get() + kTop;
     const uint32_t x1 = x0 + LayoutEntry(kTextEntry).width() + load<uint8_t>(kExtraWidth);
-    hide_rect(0, x0, y0, x1, y0 + LayoutEntry(kTextEntry).height());
+    call::sprite_layer_free_in_rect(0u, x0, y0, x1, y0 + LayoutEntry(kTextEntry).height());
 }
 
 // hud_reset_layer_offsets: resets the offset of sprite layers 0..5.
@@ -122,11 +110,11 @@ void hide_side_markers(uint32_t sideArgument) {
     GuestFrame frame(8);
     store<int32_t>(frame[0], side);
     const uint32_t upperX = side != 0 ? 47 : 26;
-    hide_rect(0, upperX, kUpperY, upperX + LayoutEntry(kUpperEntry).width(),
-              LayoutEntry(kUpperEntry).height() + kUpperY);
+    call::sprite_layer_free_in_rect(0u, upperX, kUpperY, upperX + LayoutEntry(kUpperEntry).width(),
+                                    LayoutEntry(kUpperEntry).height() + kUpperY);
     const uint32_t lowerX = side != 0 ? 46 : 25;
-    hide_rect(0, lowerX, kLowerY, lowerX + LayoutEntry(kLowerEntry).width(),
-              LayoutEntry(kLowerEntry).height() + kLowerY);
+    call::sprite_layer_free_in_rect(0u, lowerX, kLowerY, lowerX + LayoutEntry(kLowerEntry).width(),
+                                    LayoutEntry(kLowerEntry).height() + kLowerY);
 }
 
 // hud_hide_second_side_markers: the same for the second pair of side markers (layout
@@ -140,11 +128,12 @@ void hide_side_markers_b(uint32_t sideArgument) {
     GuestFrame frame(12);
     store<int32_t>(frame[0], side);
     const uint32_t upperX = side != 0 ? 55 : 4;
-    hide_rect(0, upperX, kUpperY, upperX + LayoutEntry(kUpperEntry).width() + load<uint8_t>(kUpperExtraWidth),
-              LayoutEntry(kUpperEntry).height() + kUpperY);
+    call::sprite_layer_free_in_rect(0u, upperX, kUpperY,
+                                    upperX + LayoutEntry(kUpperEntry).width() + load<uint8_t>(kUpperExtraWidth),
+                                    LayoutEntry(kUpperEntry).height() + kUpperY);
     const uint32_t lowerX = side != 0 ? 60 : 9;
-    hide_rect(0, lowerX, kLowerY, lowerX + LayoutEntry(kLowerEntry).width(),
-              LayoutEntry(kLowerEntry).height() + kLowerY);
+    call::sprite_layer_free_in_rect(0u, lowerX, kLowerY, lowerX + LayoutEntry(kLowerEntry).width(),
+                                    LayoutEntry(kLowerEntry).height() + kLowerY);
 }
 
 // hud_draw_sprite_row: draws the up to five sprites listed (s16, 0 = none) at
@@ -195,7 +184,7 @@ void draw_side_scores(ContextPointer context) {
             call::hud_draw_centred_number(first, kNumberX, kTopY);
             call::hud_draw_centred_number(second, kNumberX, kBottomY);
         } else if (cycle == kHideFrame) {
-            hide_rect(0, x0, y0, x1, y1);
+            call::sprite_layer_free_in_rect(0u, x0, y0, x1, y1);
         }
         if (timer() != kRedrawFrame) return;
     }
@@ -218,15 +207,9 @@ void draw_countdown_seconds(ContextPointer context) {
     int32_t seconds = game_div(wrapping_add(frames, kFramesPerSecond - 1), kFramesPerSecond);
     if (seconds < 0) seconds = 0;
     const uint32_t width = LayoutEntry(kBannerEntry).width();
-    // The rectangle's y1 stays pushed under the number's three stack words.
-    GuestFrame rectPush(4);
-    store<uint32_t>(rectPush[0], LayoutEntry(kBannerEntry).height() + kTop);
-    call::sprite_layer_free_in_rect(0u, kCentreX - width, kTop, width + kCentreX);
-    GuestFrame numberPush(12);
-    store<uint32_t>(numberPush[0], kCentreX);
-    store<uint32_t>(numberPush[4], kTop);
-    store<uint32_t>(numberPush[8], kNumberFrame);
-    call::hud_draw_number_row(1, game_mod(seconds, kFramesPerSecond), kDigits, 0);
+    call::sprite_layer_free_in_rect(0u, kCentreX - width, kTop, width + kCentreX,
+                                    LayoutEntry(kBannerEntry).height() + kTop);
+    call::hud_draw_number_row(1, game_mod(seconds, kFramesPerSecond), kDigits, 0, kCentreX, kTop, kNumberFrame);
 }
 
 // hud_draw_minute_marker: in match mode 3, once a whole minute of `frames` has passed
@@ -255,12 +238,7 @@ void draw_minute_marker(ContextPointer context, uint32_t side, int32_t frames) {
         x = centred_half(3 * textWidth) - markerHalf - 3 * signedWidth + 77;
     }
 
-    int32_t origin;
-    {
-        GuestFrame push(4);
-        store<int32_t>(push[0], -static_cast<int32_t>(LayoutEntry(kMarkerEntry).height_signed()));
-        origin = static_cast<int32_t>(call::gd_status_second_word_get());
-    }
+    const int32_t origin = static_cast<int32_t>(call::gd_status_second_word_get());
     const int32_t y = wrapping_add(wrapping_add(origin, -LayoutEntry(kMarkerEntry).height_signed()), 31);
     store<int8_t>(frame[0], static_cast<int8_t>(y));
     if (!(frames > 0)) return;
@@ -270,30 +248,19 @@ void draw_minute_marker(ContextPointer context, uint32_t side, int32_t frames) {
     const uint32_t markerX = static_cast<uint32_t>(x) & 0xFF;
     const uint32_t markerY = load<uint8_t>(frame[0]);
     call::sprite_layer_alloc(1u, markerX, markerY, kMarkerFrame);
-    GuestFrame rectPush(4);
-    store<uint32_t>(rectPush[0], markerY + LayoutEntry(kMarkerEntry).height());
-    call::sprite_layer_free_in_rect(0u, markerX, markerY, markerX + LayoutEntry(kMarkerEntry).width());
-    GuestFrame numberPush(12);
-    store<int32_t>(numberPush[0], x + centred_half(LayoutEntry(kMarkerEntry).width()));
-    store<int32_t>(numberPush[4], load<int8_t>(frame[0]) + 1);
-    store<uint32_t>(numberPush[8], kNumberFrame);
-    call::hud_draw_number_row(1, game_mod(load<int32_t>(frame[8]), kFramesPerMinute), kDigits, 0);
+    call::sprite_layer_free_in_rect(0u, markerX, markerY, markerX + LayoutEntry(kMarkerEntry).width(),
+                                    markerY + LayoutEntry(kMarkerEntry).height());
+    const int32_t numberX = x + centred_half(LayoutEntry(kMarkerEntry).width());
+    const int32_t numberY = load<int8_t>(frame[0]) + 1;
+    call::hud_draw_number_row(1, game_mod(load<int32_t>(frame[8]), kFramesPerMinute), kDigits, 0, numberX, numberY,
+                              kNumberFrame);
 }
 
 // hud_draw_team_panels: hides the rectangle (63, 7)-(79, 19) on sprite
-// layers 0, 1 and 2; each call's pushed y1 stays on the stack under the next
-// call's.
+// layers 0, 1 and 2.
 void draw_team_panels() {
     constexpr uint32_t kX0 = 63, kY0 = 7, kX1 = 79, kY1 = 19;
-    GuestFrame firstPush(4);
-    store<uint32_t>(firstPush[0], kY1);
-    call::sprite_layer_free_in_rect(0u, kX0, kY0, kX1);
-    GuestFrame secondPush(4);
-    store<uint32_t>(secondPush[0], kY1);
-    call::sprite_layer_free_in_rect(1u, kX0, kY0, kX1);
-    GuestFrame thirdPush(4);
-    store<uint32_t>(thirdPush[0], kY1);
-    call::sprite_layer_free_in_rect(2u, kX0, kY0, kX1);
+    for (uint32_t layer = 0; layer < 3; ++layer) call::sprite_layer_free_in_rect(layer, kX0, kY0, kX1, kY1);
 }
 
 // hud_show_golden_banner: clears the banner and shows the golden goal text
@@ -340,7 +307,7 @@ void draw_banner_box() {
     constexpr uint32_t kLeft = 39, kRight = 41;
     const uint32_t width = LayoutEntry(kBoxEntry).width();
     const uint32_t y = static_cast<uint32_t>(centred_on(kBannerHeight, load<uint8_t>(kCentredHeight)));
-    hide_rect(0, kLeft - width, y - 1, width + kRight, y + LayoutEntry(kBoxEntry).height());
+    call::sprite_layer_free_in_rect(0u, kLeft - width, y - 1, width + kRight, y + LayoutEntry(kBoxEntry).height());
 }
 
 // hud_tick_banner_seconds: once per whole second of `frames` (a multiple of 60), from
@@ -354,11 +321,8 @@ void tick_banner_seconds(int32_t frames) {
     const int32_t shown = game_div(frames, kFramesPerSecond) - 1;
     if (shown < 0) return;
     call::hud_draw_banner_box();
-    GuestFrame numberPush(12);
-    store<uint32_t>(numberPush[0], kNumberX);
-    store<int32_t>(numberPush[4], centred_on(kBannerHeight, LayoutEntry(kEntry).height()));
-    store<uint32_t>(numberPush[8], kNumberFrame);
-    call::hud_draw_number_row(1, shown, kDigits, 0);
+    call::hud_draw_number_row(1, shown, kDigits, 0, kNumberX, centred_on(kBannerHeight, LayoutEntry(kEntry).height()),
+                              kNumberFrame);
 }
 
 // hud_show_boxed_message_19376: draws the banner box and message frame 19376 in it (with the
@@ -375,8 +339,7 @@ void show_boxed_message_19376() {
 
 // hud_draw_score_line: draws the match record's bytes +50 and +86, each capped at 99,
 // as two-digit numbers (frame 19406) 5 below the screen word at 0C362304:
-// the first at x = 10, the second right-aligned at x = 83. Both getter calls
-// run with the number's frame word already pushed.
+// the first at x = 10, the second right-aligned at x = 83.
 void draw_score_line(ContextPointer context) {
     constexpr int32_t kMaxShown = 99;
     constexpr uint32_t kFirstByte = 50, kSecondByte = 86;
@@ -387,56 +350,36 @@ void draw_score_line(ContextPointer context) {
         const int32_t value = load<uint8_t>(match::MatchRecord(context).address() + offset);
         return value > kMaxShown ? kMaxShown : value;
     };
-    {
-        const int32_t value = capped(kFirstByte);
-        GuestFrame framePush(4);
-        store<uint32_t>(framePush[0], kNumberFrame);
-        const uint32_t y = call::gd_status_first_word_get() + kTop;
-        GuestFrame positionPush(8);
-        store<uint32_t>(positionPush[0], kFirstX);
-        store<uint32_t>(positionPush[4], y);
-        call::hud_draw_number_row(1, value, kDigits, 0);
-    }
-    const int32_t value = capped(kSecondByte);
-    GuestFrame framePush(4);
-    store<uint32_t>(framePush[0], kNumberFrame);
-    const uint32_t y = call::gd_status_first_word_get() + kTop;
-    GuestFrame positionPush(8);
-    store<uint32_t>(positionPush[4], y);
-    store<uint32_t>(positionPush[0], kSecondRight - LayoutEntry(kSecondEntry).width());
-    call::hud_draw_number_row(1, value, kDigits, 0);
+    const int32_t first = capped(kFirstByte);
+    const uint32_t firstY = call::gd_status_first_word_get() + kTop;
+    call::hud_draw_number_row(1, first, kDigits, 0, kFirstX, firstY, kNumberFrame);
+    const int32_t second = capped(kSecondByte);
+    const uint32_t secondY = call::gd_status_first_word_get() + kTop;
+    call::hud_draw_number_row(1, second, kDigits, 0, kSecondRight - LayoutEntry(kSecondEntry).width(), secondY,
+                              kNumberFrame);
 }
 
 // hud_clear_score_frame: clears the two score boxes: the left one (entry 0C1A716C)
 // either side of x = 10, the right one either side of x = 83 less the right
 // number's width (entry 0C1A726E); each from y = 5, then again moved down by
-// the screen word at 0C362304. Every pushed y1 stays on the stack until the
-// end.
+// the screen word at 0C362304.
 void draw_score_frame() {
     constexpr uint32_t kBoxEntry = 0x0C1A716C, kSecondEntry = 0x0C1A726E;
     constexpr uint32_t kTop = 5, kLeftCentre = 10, kRightCentre = 83;
     uint32_t bottom = LayoutEntry(kBoxEntry).height() + kTop;
     const uint32_t width = LayoutEntry(kBoxEntry).width();
     const uint32_t leftX0 = kLeftCentre - width, leftX1 = width + kLeftCentre;
-    GuestFrame push1(4);
-    store<uint32_t>(push1[0], bottom);
-    call::sprite_layer_free_in_rect(0u, leftX0, kTop, leftX1);
+    call::sprite_layer_free_in_rect(0u, leftX0, kTop, leftX1, bottom);
     const uint32_t lowerBottom = call::gd_status_first_word_get() + bottom;
-    GuestFrame push2(4);
-    store<uint32_t>(push2[0], lowerBottom);
-    call::sprite_layer_free_in_rect(0u, leftX0, call::gd_status_first_word_get() + kTop, leftX1);
+    call::sprite_layer_free_in_rect(0u, leftX0, call::gd_status_first_word_get() + kTop, leftX1, lowerBottom);
 
     const uint32_t secondWidth = LayoutEntry(kSecondEntry).width();
     const uint32_t boxWidth = LayoutEntry(kBoxEntry).width();
     const uint32_t rightX0 = -secondWidth - boxWidth + kRightCentre;
     const uint32_t rightX1 = boxWidth - secondWidth + kRightCentre;
-    GuestFrame push3(4);
-    store<uint32_t>(push3[0], bottom);
-    call::sprite_layer_free_in_rect(0u, rightX0, kTop, rightX1);
+    call::sprite_layer_free_in_rect(0u, rightX0, kTop, rightX1, bottom);
     bottom += call::gd_status_first_word_get();
-    GuestFrame push4(4);
-    store<uint32_t>(push4[0], bottom);
-    call::sprite_layer_free_in_rect(0u, rightX0, call::gd_status_first_word_get() + kTop, rightX1);
+    call::sprite_layer_free_in_rect(0u, rightX0, call::gd_status_first_word_get() + kTop, rightX1, bottom);
 }
 
 // hud_place_scaled_panels: sets the panel scale (0C2855D0) to 3, doubled when the mode
@@ -469,7 +412,7 @@ void place_scaled_panels() {
 
 // hud_clear_centred_box: clears, on sprite layers 0, 1 and 5, the rectangle of a box
 // as wide as frame 2006 centred on the row, from y = 14 down to 38 below the
-// height of frame 3008. The pushed y1 words stay on the stack until the end.
+// height of frame 3008.
 void clear_centred_box() {
     constexpr uint32_t kWidth = kSpriteLayouts + 12040;  // u8: width of frame 2006 (+4)
     constexpr uint32_t kHeight = kSpriteLayouts + 18053;  // u8: height of frame 3008 (+5)
@@ -477,47 +420,32 @@ void clear_centred_box() {
     const uint32_t width = load<uint8_t>(kWidth);
     const uint32_t x0 = static_cast<uint32_t>(centred(width));
     const uint32_t bottom = load<uint8_t>(kHeight) + kBottomMargin;
-    GuestFrame push1(4);
-    store<uint32_t>(push1[0], bottom);
-    call::sprite_layer_free_in_rect(0u, x0, kTop, x0 + width);
-    GuestFrame push2(4);
-    store<uint32_t>(push2[0], bottom);
-    call::sprite_layer_free_in_rect(1u, x0, kTop, x0 + width);
-    GuestFrame push3(4);
-    store<uint32_t>(push3[0], bottom);
-    call::sprite_layer_free_in_rect(5u, x0, kTop, x0 + width);
+    for (const uint32_t layer : {0u, 1u, 5u}) {
+        call::sprite_layer_free_in_rect(layer, x0, kTop, x0 + width, bottom);
+    }
 }
 
 // hud_clear_corner_box: clears, on layers 0 and 5, the rectangle from (20, 20) to the
-// size of the box at 0C1A599C (+20 across, +31 down); the first pushed y1
-// stays on the stack during the second call.
+// size of the box at 0C1A599C (+20 across, +31 down).
 void clear_corner_box() {
     constexpr uint32_t kEntry = 0x0C1A599C;
     constexpr uint32_t kLeft = 20, kTop = 20, kWidthExtra = 20, kHeightExtra = 31;
     const uint32_t x1 = LayoutEntry(kEntry).width() + kWidthExtra;
     const uint32_t y1 = LayoutEntry(kEntry).height() + kHeightExtra;
-    GuestFrame push1(4);
-    store<uint32_t>(push1[0], y1);
-    call::sprite_layer_free_in_rect(0u, kLeft, kTop, x1);
-    GuestFrame push2(4);
-    store<uint32_t>(push2[0], y1);
-    call::sprite_layer_free_in_rect(5u, kLeft, kTop, x1);
+    call::sprite_layer_free_in_rect(0u, kLeft, kTop, x1, y1);
+    call::sprite_layer_free_in_rect(5u, kLeft, kTop, x1, y1);
 }
 
 // hud_reset_gauge_layers: resets the gauge layers: in the match state's mode 9 (s16 at
 // +0x12) clears the strip (60, 8)-(60, 14) on layer 0, runs the empty stub
-// 0C116BE4 with its layout arguments, and puts layers 5, 2, 3 and 0 back at
+// 0C116BE4, and puts layers 5, 2, 3 and 0 back at
 // the origin (the last as a tail call).
 void reset_gauge_layers(ContextPointer context) {
     constexpr int16_t kModeWithStrip = 9;
     if (HudMatchState(match::MatchContext(context).match_state()).strip_mode() == kModeWithStrip) {
-        hide_rect(0, 60, 8, 60, 14);
+        call::sprite_layer_free_in_rect(0u, 60, 8, 60, 14);
     }
-    {
-        GuestFrame stackArgument(4);
-        store<uint32_t>(stackArgument[0], 1u);
-        call::hud_panel_slots_hook_noop();
-    }
+    call::hud_panel_slots_hook_noop();
     call::gfx_set_slot_position(5u, 0u, 0u);
     call::gfx_set_slot_position(2u, 0u, 0u);
     call::gfx_set_slot_position(3u, 0u, 0u);
@@ -537,19 +465,13 @@ void place_panel_cells(uint32_t layer) {
 }
 
 // hud_show_time_up: clears the banner and prints the "time up" text
-// (0C16D89C) centred on the row like the golden goal banner. The text
-// address is kept on the stack across the getter call.
+// (0C16D89C) centred on the row like the golden goal banner.
 void show_time_up() {
     constexpr uint32_t kText = 0x0C16D89C;
     constexpr uint32_t kBannerEntry = 0x0C1A7274;
     constexpr uint32_t kTop = 5;
-    uint32_t y;
-    {
-        call::hud_draw_banner_frame();
-        GuestFrame savedText(4);
-        store<uint32_t>(savedText[0], kText);
-        y = call::gd_status_first_word_get() + kTop;
-    }
+    call::hud_draw_banner_frame();
+    const uint32_t y = call::gd_status_first_word_get() + kTop;
     const uint32_t x = static_cast<uint32_t>(centred(LayoutEntry(kBannerEntry).width()) + 1);
     call::text_print_at.tail(0u, x, y, kText);
 }
@@ -559,13 +481,8 @@ void show_half_time() {
     constexpr uint32_t kText = 0x0C16D8A8;
     constexpr uint32_t kBannerEntry = 0x0C1A7274;
     constexpr uint32_t kTop = 5;
-    uint32_t y;
-    {
-        call::hud_draw_banner_frame();
-        GuestFrame savedText(4);
-        store<uint32_t>(savedText[0], kText);
-        y = call::gd_status_first_word_get() + kTop;
-    }
+    call::hud_draw_banner_frame();
+    const uint32_t y = call::gd_status_first_word_get() + kTop;
     const uint32_t x = static_cast<uint32_t>(centred(LayoutEntry(kBannerEntry).width()) + 1);
     call::text_print_at.tail(0u, x, y, kText);
 }
@@ -574,7 +491,7 @@ void show_half_time() {
 // sides' slots in use (byte +24 of the match record's slots 0 and 1) the text " P  WINS " (0C16D8B4) and, five columns
 // further right, the winner's number sprite (19407 or 19408 from 0C199796; the winner from match_second_side_won) - a
 // tail call; otherwise " YOU WIN " (0C16D8C0) when the winner's slot is in use, else "GAME SET! " (0C16D8CC), as
-// a tail call. Each text address is kept on the stack across the screen-word call.
+// a tail call.
 void show_result_banner(ContextPointer context) {
     constexpr uint32_t kPlayerWinsText = 0x0C16D8B4, kYouWinText = 0x0C16D8C0, kGameSetText = 0x0C16D8CC;
     constexpr uint32_t kWinnerSprites = 0x0C199796;  // s16 per side
@@ -585,11 +502,7 @@ void show_result_banner(ContextPointer context) {
     const auto slot_in_use = [&](uint32_t side) {
         return load<int8_t>(load<uint32_t>(context.address + kMatchRecord) + kSlots + kSlotSize * side + kSlotInUse);
     };
-    const auto text_row = [&](uint32_t text) {
-        GuestFrame savedText(4);
-        store<uint32_t>(savedText[0], text);
-        return call::gd_status_first_word_get() + kTop;
-    };
+    const auto text_row = [] { return call::gd_status_first_word_get() + kTop; };
     const auto text_column = [] { return static_cast<uint32_t>(centred(LayoutEntry(kBannerEntry).width()) + 1); };
     bool bothInUse;
     uint32_t text = 0, y, numberX = 0;
@@ -599,14 +512,14 @@ void show_result_banner(ContextPointer context) {
         call::hud_draw_banner_frame();
         bothInUse = slot_in_use(0) != 0 && slot_in_use(1) != 0;
         if (bothInUse) {
-            const uint32_t textY = text_row(kPlayerWinsText);
+            const uint32_t textY = text_row();
             call::text_print_at(0u, text_column(), textY, kPlayerWinsText);
             sprite = load<int16_t>(kWinnerSprites + 2 * winner);
             y = call::gd_status_first_word_get() + kTop;
             numberX = static_cast<uint32_t>(centred(LayoutEntry(kBannerEntry).width()) + kNumberColumns);
         } else {
             text = slot_in_use(winner) != 0 ? kYouWinText : kGameSetText;
-            y = text_row(text);
+            y = text_row();
         }
     }
     if (bothInUse) {
@@ -617,25 +530,22 @@ void show_result_banner(ContextPointer context) {
 }
 
 // hud_clear_banner_rows: clears the banner rows on layers 0 and 1: the full width (0..80) from 4 rows below the screen
-// word at 0C362304, as high as the banner entry 0C1A7274. The pushed y1 of the first clear stays on the stack for the
-// second.
+// word at 0C362304, as high as the banner entry 0C1A7274.
 void clear_banner_rows() {
     constexpr uint32_t kBannerEntry = 0x0C1A7274;
     constexpr uint32_t kTopOffset = 4;
     constexpr uint32_t kLeft = 0;
     const uint32_t top = call::gd_status_first_word_get() + kTopOffset;
     const uint32_t bottom = top + LayoutEntry(kBannerEntry).height();
-    PushedWords first{bottom};
-    call::sprite_layer_free_in_rect(0u, kLeft, top, static_cast<uint32_t>(kRowWidth));
-    PushedWords second{bottom};
-    call::sprite_layer_free_in_rect(1u, kLeft, top, static_cast<uint32_t>(kRowWidth));
+    call::sprite_layer_free_in_rect(0u, kLeft, top, static_cast<uint32_t>(kRowWidth), bottom);
+    call::sprite_layer_free_in_rect(1u, kLeft, top, static_cast<uint32_t>(kRowWidth), bottom);
 }
 
 // hud_clear_stat_boxes: clears the two stat boxes on layer 0: the left one from
 // (4, 33) - its size from layout entries 2039, 2041, 2043 and frame 3004 -
 // the right one ending at x = 76, each again moved down by the screen
 // origin. The layout bytes are read signed and the sums kept as bytes, as
-// the original does; every pushed y1 stays on the stack until the end.
+// the original does.
 void clear_stat_boxes() {
     constexpr uint32_t kEntry2039 = kSpriteLayouts + 12234, kEntry2043 = kSpriteLayouts + 12258;
     constexpr uint32_t kHeight3004 = kSpriteLayouts + 18029, kHeight2041 = kSpriteLayouts + 12251;
@@ -645,24 +555,16 @@ void clear_stat_boxes() {
         static_cast<uint8_t>(byte(kEntry2039 + 5) + byte(kHeight3004) + byte(kHeight2041) + kHeightExtra);
     const uint32_t width = static_cast<uint8_t>(2 * byte(kEntry2043 + 4) + byte(kEntry2039 + 4) + kWidthExtra);
 
-    GuestFrame push1(4);
-    store<uint32_t>(push1[0], height);
-    call::sprite_layer_free_in_rect(0u, kLeft, kTop, width);
+    call::sprite_layer_free_in_rect(0u, kLeft, kTop, width, height);
     const uint32_t lowerHeight = call::gd_status_second_word_get() + height;
-    GuestFrame push2(4);
-    store<uint32_t>(push2[0], lowerHeight);
-    call::sprite_layer_free_in_rect(0u, kLeft, call::gd_status_second_word_get() + kTop, width);
+    call::sprite_layer_free_in_rect(0u, kLeft, call::gd_status_second_word_get() + kTop, width, lowerHeight);
 
     // The right box spans the same widths leftwards from x = 76 (the
     // original recomputes its right edge as left + widths, i.e. 76).
     const uint32_t left = static_cast<uint8_t>(-2 * byte(kEntry2043 + 4) - byte(kEntry2039 + 4) + kRight);
-    GuestFrame push3(4);
-    store<uint32_t>(push3[0], height);
-    call::sprite_layer_free_in_rect(0u, left, kTop, kRight);
+    call::sprite_layer_free_in_rect(0u, left, kTop, kRight, height);
     const uint32_t lowerHeight2 = call::gd_status_second_word_get() + height;
-    GuestFrame push4(4);
-    store<uint32_t>(push4[0], lowerHeight2);
-    call::sprite_layer_free_in_rect(0u, left, call::gd_status_second_word_get() + kTop, kRight);
+    call::sprite_layer_free_in_rect(0u, left, call::gd_status_second_word_get() + kTop, kRight, lowerHeight2);
 }
 
 // hud_clear_player_card: in match phase 3, clears the player card rectangles on
@@ -683,20 +585,12 @@ void clear_player_card(ContextPointer context) {
     const int32_t raise = -static_cast<int32_t>(LayoutEntry(kEntry3064).height_signed());
     const uint32_t top = static_cast<uint8_t>(call::gd_status_second_word_get() + raise + kTopOffset);
     const uint32_t bottom = top + height;
-    const auto hide = [&](uint32_t layer, uint32_t x0, uint32_t x1, GuestFrame& push) {
-        store<uint32_t>(push[0], bottom);
-        call::sprite_layer_free_in_rect(layer, x0, top, x1);
-    };
-    GuestFrame push1(4);
-    hide(0, kLeft, width + kLeft, push1);
-    GuestFrame push2(4);
-    hide(1, kLeft, width + kLeft, push2);
+    call::sprite_layer_free_in_rect(0u, kLeft, top, width + kLeft, bottom);
+    call::sprite_layer_free_in_rect(1u, kLeft, top, width + kLeft, bottom);
     const uint32_t right =
         static_cast<uint8_t>(-3 * static_cast<int32_t>(LayoutEntry(kRightEntry).width_signed()) + kRightEdge);
-    GuestFrame push3(4);
-    hide(0, right, width + right, push3);
-    GuestFrame push4(4);
-    hide(1, right, width + right, push4);
+    call::sprite_layer_free_in_rect(0u, right, top, width + right, bottom);
+    call::sprite_layer_free_in_rect(1u, right, top, width + right, bottom);
 }
 
 // hud_draw_team_header: the team header: the rows of both teams (hud_draw_side_rows at the

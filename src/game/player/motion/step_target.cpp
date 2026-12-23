@@ -124,11 +124,9 @@ int32_t player_set_step_target(uint32_t record, uint32_t ai, float x, float z, C
             band(other, targetX > load<float>(other + kTeamDirectionZ) * load<float>(record + kRecordReach)) ==
                 kBandMarker &&
             band(other, targetX > load<float>(other + kTeamDirectionZ) * kAreaBand) == kBandMarker) {
-            // The two direction floats are kept on the stack across the random call, as the original does.
-            const PushedWords saved{load<uint32_t>(other + kTeamDirectionZ), load<uint32_t>(other + kTeamDirectionX)};
+            const float directionX = load<float>(other + kTeamDirectionX);
+            const float directionZ = load<float>(other + kTeamDirectionZ);
             const float random = call::rand_float_abs();
-            const float directionX = load<float>(saved[0]);
-            const float directionZ = load<float>(saved[4]);
             targetX = kAreaDepth * directionZ + directionX * random * 2.0f;
         }
     }

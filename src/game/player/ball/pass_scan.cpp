@@ -145,16 +145,14 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
         if (mateDistance > load<float>(ai + kFarDistance) * kReachMargin) continue;
         // The team-mate must face back along the play: his heading within 60 degrees of the reverse direction.
         if (heading_gap(s16_at(mateAi + kMateHeading) + kHalfTurn, s16_at(ai + kAngle)) >= kFacingTurn) continue;
-        const PushedWords best{frame[kLocalBest]};
         call::ball_pass_scan_evaluate_mate(ai, player, mate, frame[kLocalBestValue], slope,
-                                           load<float>(mateAi + kMateDistance),
-                        pointX, pointZ);
+                                           load<float>(mateAi + kMateDistance), pointX, pointZ, frame[kLocalBest]);
     }
 }
 
 // The candidate evaluator of ball_pass_scan: rates team-mate `mate` as the receiver of a pass from `player`, whose
 // ball AI record is `ai`; `distance` is the mate's AI distance, (x, z) the probe point, `slope` the value window's
-// slope. The best candidate so far is kept in two words of the caller: its turn (stack argument) and its value.
+// slope. The best candidate so far is kept in two words of the caller: its turn and its value.
 //  * The lead weight (+212) is 0.6 for entry codes 0 and 10, 0 for 12, else 0.3; the lead scale (+208) is the action
 //    descriptor's quadratic in the distance (+48, +52, +56).
 //  * Mates in an animation of kind 1 or 26 (or holding a kind-1 animation in their AI) get no lead (scale below 5)
@@ -176,7 +174,7 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
 //    off +196 plus the distance to P, plus a lerp of the turn to 20). The mate's number, the target and the distance
 //    then go into the current entry.
 void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, uint32_t bestValue, float slope,
-                                  float distance, float x, float z, ContextPointer context) {
+                                  float distance, float x, float z, uint32_t bestTurn, ContextPointer context) {
     constexpr uint32_t kProfileTable = 0x0C135AE4;    // action descriptors, 96 bytes each
     constexpr int32_t kProfileBytes = 96;
     constexpr uint32_t kFrameBytes = 124;  // r8-r13, fr12-fr15, pr, MACL and 76 bytes of locals
@@ -226,7 +224,6 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
     constexpr uint32_t kNudge = 1601, kNudgeBack = 63935;
     constexpr uint32_t kMinusHalf = 0xFFFF8001;  // -32767
 
-    const uint32_t bestTurn = stack_argument<uint32_t>(0);
     const SavedCalleeSavedFloats savedFloats;
     const SavedMacl savedMacl;
     const GuestFrame frame(kFrameBytes);

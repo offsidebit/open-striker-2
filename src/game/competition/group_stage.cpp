@@ -167,19 +167,10 @@ void simulate_match(uint32_t first, uint32_t second, uint32_t firstResult, uint3
         }
     }
 
-    // The squared strengths are kept pushed across the random draws, as the original does.
     const float firstSquare = firstStrength * firstStrength;
-    float firstChance;
-    {
-        const PushedWords pushed{float_bits(firstSquare)};
-        firstChance = firstSquare * random_float();
-    }
+    const float firstChance = firstSquare * random_float();
     const float secondSquare = secondStrength * secondStrength;
-    float secondChance;
-    {
-        const PushedWords pushed{float_bits(firstChance), float_bits(secondSquare)};
-        secondChance = secondSquare * random_float();
-    }
+    const float secondChance = secondSquare * random_float();
 
     if (firstChance > secondChance) {
         store<uint8_t>(firstResult + kOutcome, kOutcomeWin);

@@ -434,7 +434,8 @@ void clear_state_block(uint32_t block);
 void vec3_set_at_0x1c(uint32_t record, float x, float y, float z);
 void vec3_copy_to_0x1c(uint32_t record, uint32_t source);
 void init_scaled_pair(uint32_t pair, uint32_t first);
-void init_scaled_pair_record(uint32_t record, uint32_t first, uint32_t second, uint32_t tag);
+void init_scaled_pair_record(uint32_t record, uint32_t first, uint32_t second, uint32_t tag, uint32_t pairAFirst,
+                             uint32_t pairBFirst);
 int32_t index_from_id(int32_t id);
 bool special_id_in_range(uint32_t player);
 }  // namespace vs2::game::player

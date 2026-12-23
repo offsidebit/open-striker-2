@@ -76,10 +76,9 @@ int32_t pair_probed_headings_close(uint32_t player, uint32_t other, ContextPoint
         }
         return load<uint32_t>(frame[staleWord]);
     };
-    // The other's heading is kept on the stack while the player's is computed.
+    // The other's heading is computed first.
     const auto difference = [&] {
         const uint32_t theirHeading = heading(theirs, kStaleAfterOtherVector);
-        const PushedWords spilled{theirHeading};
         return static_cast<int16_t>(theirHeading - heading(own, kStaleAfterPlayerVector));
     };
     // The inlined absolute value evaluates the difference twice.

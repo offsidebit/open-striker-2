@@ -85,7 +85,7 @@ inline constexpr GameFunction<0x0C043B44, game::libc::printf_convert_float> math
 
 // printf_core.cpp
 namespace vs2::game::libc {
-int32_t printf_core(uint32_t mode, uint32_t callback, uint32_t target, uint32_t format);
+int32_t printf_core(uint32_t mode, uint32_t callback, uint32_t target, uint32_t format, uint32_t arguments);
 }  // namespace vs2::game::libc
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C042BD8, game::libc::printf_core> math_divide_wide_core{};

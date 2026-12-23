@@ -21,9 +21,8 @@ void set_three_rows(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     store<uint32_t>(frame[kLocalC], c);
     store<uint32_t>(frame[kLocalD], d);
     for (int32_t row = 0; row < kRowCount; ++row) {
-        const PushedWords pushed{load<uint32_t>(frame[kLocalD])};
         call::hud_draw_team_cell_row(load<uint32_t>(frame[kLocalA]), load<uint32_t>(frame[kLocalB]), row,
-                        load<uint32_t>(frame[kLocalC]));
+                                     load<uint32_t>(frame[kLocalC]), load<uint32_t>(frame[kLocalD]));
     }
 }
 

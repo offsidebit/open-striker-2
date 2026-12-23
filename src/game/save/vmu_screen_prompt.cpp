@@ -91,13 +91,7 @@ void vmu_screen_draw_prompt(uint32_t layout, uint32_t variant, ContextPointer co
     if ((layout & 0xFF) == 0) {
         const uint32_t kind = variant & 0xFF;
         if (kind == 0) {
-            float scale;
-            {
-                // The original has the pulse pushed on the stack while the first scale lookup runs.
-                GuestFrame pushed(4);
-                store<float>(pushed[0], pulse);
-                scale = call::sprite_layer_get_scale(0u);
-            }
+            const float scale = call::sprite_layer_get_scale(0u);
             call::hud_draw_sprite_alpha(kSpriteUpperLeftPulse, kLeft, kUpperY, kOne, kOne, scale * kPulseScale,
                             pulseAlpha());
             draw(kSpriteRightPulse, kRight, kUpperY, kPulseScale, pulseAlpha());

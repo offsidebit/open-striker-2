@@ -70,10 +70,9 @@ void update_present_bits() {
 // Writes the status of slot `slot` (a byte) for the file check argument `file` to out[0] and the slot number to
 // out[1]: 5 when the slot's device does not answer; nothing at all when no card is present; otherwise from the
 // guarded call's code: for -251, 3 unless `mayCreate` (a byte) is set and the free-block count (record +58)
-// reaches `blocksNeeded` (the stack argument), then 2 - the count is read and compared a second time and, should
+// reaches `blocksNeeded`, then 2 - the count is read and compared a second time and, should
 // that fall short, nothing is stored; any other nonzero code gives 4, zero gives 0.
-void get_slot_status(uint32_t file, uint32_t slot, uint32_t out, uint32_t mayCreate) {
-    const uint32_t blocksNeeded = stack_argument(0);
+void get_slot_status(uint32_t file, uint32_t slot, uint32_t out, uint32_t mayCreate, uint32_t blocksNeeded) {
     const uint32_t index = slot & 0xFF;
     const uint32_t record = slot_record(index);
     if (slot_ready(index) == 0) {

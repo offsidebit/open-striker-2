@@ -25,15 +25,9 @@ uint32_t gd_call_5(uint32_t a, uint32_t b) {
 // (back to the BIOS menu).
 uint32_t bios_vector_e0_call() { return call_game<uint32_t>(load<uint32_t>(kVectorE0), 1u); }
 
-// engine_clear_block_helper: math_divide_wide_core(1, 0, a, b, c) - the fifth argument pushed - from a frame that
-// keeps a, b and c as locals.
+// engine_clear_block_helper: math_divide_wide_core(1, 0, a, b, c).
 uint32_t call_wide_core_mode_1(uint32_t a, uint32_t b, uint32_t c) {
-    GuestFrame frame(16);   // saved pr and 12 bytes of locals
-    store<uint32_t>(frame[0], a);
-    store<uint32_t>(frame[4], b);
-    store<uint32_t>(frame[8], c);
-    PushedWords pushed{c};
-    return static_cast<uint32_t>(call::math_divide_wide_core(1u, 0u, a, b));
+    return static_cast<uint32_t>(call::math_divide_wide_core(1u, 0u, a, b, c));
 }
 
 // engine_gd_sys_call_thunk_22eb2: calls vmu_begin_operation_7_with_name and returns its result.

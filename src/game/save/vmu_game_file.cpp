@@ -176,10 +176,9 @@ int32_t vmu_read_file_blocks(uint32_t handle_address, uint32_t destination, int3
     return block_loop(handle_address, destination, count, kReadNextBlock, 0x0C034642);
 }
 
-// vmu_slot_next_entry_open: reads `count` blocks (the stack argument; 0 = up to the end of the file) of the file
+// vmu_slot_next_entry_open: reads `count` blocks (0 = up to the end of the file) of the file
 // `name` from its block `first` into `destination`, and closes it. Returns 0 or the first error.
-int32_t vmu_read_file_part(uint32_t drive, uint32_t name, uint32_t destination, uint32_t first) {
-    uint32_t count = stack_argument(0);
+int32_t vmu_read_file_part(uint32_t drive, uint32_t name, uint32_t destination, uint32_t first, uint32_t count) {
     GuestFrame frame(40);  // five saved registers, pr, the handle word and copies of the arguments
     store<uint32_t>(frame[8], name);
     store<uint32_t>(frame[12], destination);
@@ -211,15 +210,15 @@ int32_t vmu_read_file_part(uint32_t drive, uint32_t name, uint32_t destination, 
     return status;
 }
 
-// vmu_read_file_verify_compare: creates the game file `name` (date source and the handle's byte +1 are the two
-// stack arguments), writes its `blocks` blocks from `data`, then reopens it and compares every block read back
+// vmu_read_file_verify_compare: creates the game file `name` (with the date source and the handle's byte
+// +1), writes its `blocks` blocks from `data`, then reopens it and compares every block read back
 // (through the drive's 2 KB buffer at 0C1B53C8) with the data. The directory entry is written after the writes and
 // again at the end, also when a block fails. Returns 0, a negative error of the callees, or -240 when a block
 // differs.
-int32_t vmu_write_game_file_verified(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks) {
+int32_t vmu_write_game_file_verified(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks, uint32_t dateSource,
+                                     uint32_t handleByte) {
     constexpr uint32_t kReadBuffers = 0x0C1B53C8;
     constexpr uint32_t kReadBufferShift = 11;       // 2 KB per drive
-    const uint32_t dateSource = stack_argument(0), handleByte = stack_argument(1);
     GuestFrame frame(44);  // seven saved registers, pr, the handle word and copies of `name` and `data`
     store<uint32_t>(frame[4], name);
     store<uint32_t>(frame[8], data);
@@ -265,8 +264,8 @@ int32_t vmu_write_game_file_verified(uint32_t drive, uint32_t name, uint32_t dat
 // vmu_write_file_verified_dir: writes the game file `name` on `drive` from `blocks` blocks at `data` (stack
 // arguments: the date source and flags; flags bit 31 = read it back and compare, the low byte is the copy-protect
 // byte). There must be `blocks` free blocks (-252). Returns 0 or a negative error.
-int32_t vmu_write_game_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks) {
-    const uint32_t dateSource = stack_argument(0), flags = stack_argument(1);
+int32_t vmu_write_game_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks, uint32_t dateSource,
+                            uint32_t flags) {
     GuestFrame frame(36);  // five saved registers, pr, the handle word and copies of `name` and `data`
     store<uint32_t>(frame[8], name);
     store<uint32_t>(frame[4], data);
@@ -275,9 +274,8 @@ int32_t vmu_write_game_file(uint32_t drive, uint32_t name, uint32_t data, uint32
     if (free < 0) return free;
     if (static_cast<uint32_t>(free) < blocks) return kErrorNoSpace;
     if ((flags & kVerifiedWrite) != 0) {
-        const PushedWords pushed{flags, dateSource};
-        return call::vmu_read_file_verify_compare(drive, load<uint32_t>(frame[8]), load<uint32_t>(frame[4]),
-                                  blocks);
+        return call::vmu_read_file_verify_compare(drive, load<uint32_t>(frame[8]), load<uint32_t>(frame[4]), blocks,
+                                                  dateSource, flags);
     }
     int32_t status = call::vmu_slot_open_entry_checked(drive, load<uint32_t>(frame[8]), dateSource, handleWord);
     if (status < 0) return status;

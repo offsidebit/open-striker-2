@@ -48,13 +48,6 @@ float unsigned_to_float(uint32_t value) {
     return result;
 }
 
-// Calls player_set_part_values with its fifth argument pushed, as the original does.
-void set_slot(uint32_t player, uint32_t flags, int32_t a, int32_t b, float value, int32_t e) {
-    GuestFrame stackArgument(4);
-    store<int32_t>(stackArgument[0], e);
-    call::player_set_part_values(player, flags, a, b, value);
-}
-
 }  // namespace
 
 // match_replay_apply_slot: sets up player `index` for the recorded time `time`.
@@ -76,7 +69,7 @@ void apply_slot(ContextPointer context, uint32_t time, uint32_t index) {
     const uint32_t action = load<uint32_t>(load<uint32_t>(context.address + kAction) + 4 * actionIndex);
     const float recordedRate = load<float>(per_player(kActionRate, index));
     const float rate = recordedRate == 0.0f ? kDefaultRate : recordedRate;
-    set_slot(player, kResetFlags, 0, 0, 0.0f, 0);
+    call::player_set_part_values(player, kResetFlags, 0, 0, 0.0f, 0);
 
     if (load<uint8_t>(action + kActive) != 1) return;
     const uint32_t kind = load<uint32_t>(action + kKind);
@@ -112,7 +105,7 @@ void apply_slot(ContextPointer context, uint32_t time, uint32_t index) {
         last = static_cast<int32_t>(op_ftrc(load<float>(action + kLimit)));
     }
     const uint32_t flags = load<uint32_t>(action + kKind) == kKindA ? kFlagsA : kFlagsB;
-    set_slot(player, flags, first, whole, offset, last);
+    call::player_set_part_values(player, flags, first, whole, offset, last);
 }
 
 // match_replay_apply_players: pushes the frame's event words into the ring and re-applies

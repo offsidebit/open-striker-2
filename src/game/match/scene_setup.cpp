@@ -67,9 +67,7 @@ constexpr uint32_t kTeams = 2, kSideMembers = 11;
 }  // namespace
 
 // match_scene_setup_teams_players @0C0BE41E: every test of the match state, the match record and the globals is
-// re-read where the original re-reads it (game code runs in between). The original's frame (six registers, pr and
-// 24 bytes) is kept; it pushes one more word around rand_float_abs and around match_read_side_values, whose two
-// outputs land in that frame.
+// re-read where the original re-reads it (game code runs in between).
 void scene_setup_teams_players(ContextPointer context) {
     const uint32_t owner = context.address;
     const auto field = [owner](uint32_t offset) { return load<uint32_t>(owner + offset); };
@@ -157,7 +155,6 @@ void scene_setup_teams_players(ContextPointer context) {
         if (toss) {
             constexpr float kHalf = 0.5f;
             const uint32_t picked = field(kPlayBlock) + kPickedSide;
-            PushedWords pushed{picked};
             const float coin = call::rand_float_abs();
             store<uint32_t>(picked, coin > kHalf ? 1 : 0);
         }
@@ -350,8 +347,8 @@ void scene_setup_teams_players(ContextPointer context) {
     }
     {
         const uint32_t sideValue = state() + kStateSideValue;
-        PushedWords pushed{sideValue};
-        store<uint32_t>(sideValue, static_cast<uint32_t>(call::match_read_side_values(pushed[8], pushed[12])));
+        const GuestFrame values(8);  // the two side values, which only the call uses
+        store<uint32_t>(sideValue, static_cast<uint32_t>(call::match_read_side_values(values[0], values[4])));
     }
     {
         const uint32_t counter = state() + kStateCounter20;

@@ -37,7 +37,7 @@ void put_entry(uint32_t entry, uint32_t control, const Lists& lists) {
 }  // namespace
 
 // Builds the region array of buffer `parity` for a `width` x `height` tile frame and copies it to video memory, at
-// `arrayIndex` array lengths past the parity's region base. Two stack arguments: the parity, and the tile order
+// `arrayIndex` array lengths past the parity's region base. `tileOrder` is the tile order
 // (0: down each column, x = index / height; 1: along each row, x = index % width; any other value keeps the
 // first tile position for every entry - x from `arrayIndex`, y whatever the frame word held, as in the original).
 // The tile registers are programmed first unless 0C23A868 is set.
@@ -51,9 +51,8 @@ void put_entry(uint32_t entry, uint32_t control, const Lists& lists) {
 // four: the opaque, opaque modifier and punch-through lists; the dummy translucent object (built behind the
 // array); the translucent lists; an empty depth-keeping pass. Bit 0x80 of 0C23A660 puts a dummy object in front of
 // the array.
-void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex) {
-    const uint32_t parity = stack_argument(0);
-    const uint32_t tileOrder = stack_argument(1);
+void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex, uint32_t /*unused*/, uint32_t parity,
+                           uint32_t tileOrder) {
     constexpr uint32_t kColumnOrder = 0, kRowOrder = 1;
 
     constexpr uint32_t kTileRegistersHeld = 0x0C23A868;

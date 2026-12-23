@@ -145,8 +145,8 @@ uint32_t border_colour(uint32_t kind, uint32_t previous) {
     }
 }
 
-// Writes the colour in the slot at r14 to PVR register 0x40 (the border colour) - pvr_set_reg_0x40 takes it pushed
-// on the stack - and stops: the originals end in a branch to themselves, the interrupt safe point at `loopHead`.
+// Writes the colour in the slot at r14 to PVR register 0x40 (the border colour) - pvr_set_reg_0x40 takes it on
+// the stack - and stops: the originals end in a branch to themselves, the interrupt safe point at `loopHead`.
 [[noreturn]] void paint_border_and_hang(Sh4Ctx& cpu, uint32_t returnAddress, uint32_t loopHead) {
     constexpr uint32_t kSetRegister0x40 = 0x0C04AF56;
     const uint32_t colour = load<uint32_t>(cpu.r[14]);

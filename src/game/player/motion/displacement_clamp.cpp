@@ -48,10 +48,9 @@ void scale_displacement(uint32_t outX, uint32_t outY, uint32_t outZ, float facto
 
 }  // namespace
 
-// vec_clamp_length3 @0C07A590. `outZ` is the fifth integer argument, passed on the stack.
+// vec_clamp_length3 @0C07A590.
 void clamp_displacement(uint32_t player, uint32_t table, uint32_t outX, uint32_t outY, float limit, float dx, float dy,
-                        float dz) {
-    const uint32_t outZ = stack_argument(0);
+                        float dz, uint32_t outZ) {
     const float length = guarded_length(dz * dz + (dx * dx + dy * dy));
     if (!(length > limit)) {
         float factor = 0.0f;

@@ -18,17 +18,10 @@ bool configuration_pending() { return context_block.configuration_pending() == 1
 
 }  // namespace
 
-// Sets the background clear colour (opaque: alpha forced to 0xFF). The register-0x40 writer takes its argument on
-// the stack, so the packed colour is placed at the stack pointer the callee sees (and in the slot above it, the
-// original's local copy).
+// Sets the background clear colour (opaque: alpha forced to 0xFF).
 void gfx_set_clear_color(uint32_t rgb) {
     constexpr uint32_t kOpaque = 0xFF000000;
-    constexpr uint32_t kFrameBytes = 12;   // saved pr, the local copy and the pushed argument
-    const uint32_t color = rgb | kOpaque;
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[4], color);
-    store<uint32_t>(frame[0], color);
-    call::pvr_set_reg_0x40();
+    call::pvr_set_reg_0x40(StackWord{rgb | kOpaque});
 }
 
 // Forwards `first` to 0C049CFE with a zero second argument.

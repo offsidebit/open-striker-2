@@ -134,9 +134,7 @@ void team_queue_target_events(uint32_t side, ContextPointer context) {
     const float activeDz = load<float>(active + kPlayerZ) - load<float>(receiver + kPlayerZ);
     const uint32_t towardsActive = static_cast<uint16_t>(angleTo(activeDx, activeDz));
     for (uint32_t i = 0; i < kCandidates; ++i) {
-        // The turn's destination is pushed across the calls; the original evaluates the angle twice, once for the
-        // sign of the turn and once for its value.
-        const PushedWords saved{frame[kLocalTurns + 4 * i]};
+        // The original evaluates the angle twice, once for the sign of the turn and once for its value.
         const auto turn = [&] {
             const float dx = pointX[i] - load<float>(receiver + kPlayerX);
             const float dz = pointZ[i] - load<float>(receiver + kPlayerZ);
@@ -147,7 +145,7 @@ void team_queue_target_events(uint32_t side, ContextPointer context) {
             magnitude = turn();
         else
             magnitude = -turn();
-        store<uint32_t>(load<uint32_t>(saved[0]), static_cast<uint16_t>(magnitude));
+        store<uint32_t>(frame[kLocalTurns + 4 * i], static_cast<uint16_t>(magnitude));
     }
 
     const auto turnOf = [&](uint32_t i) { return load<int32_t>(frame[kLocalTurns + 4 * i]); };

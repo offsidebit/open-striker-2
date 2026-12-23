@@ -102,18 +102,12 @@ int32_t player_hold_line_step(uint32_t player, ContextPointer context) {
         const int32_t angle =
             static_cast<int16_t>(call_game<int32_t>(angle_routine, ahead - load<float>(player + kPlayerX), behind));
         const uint32_t heading = static_cast<uint32_t>(angle) & 0xFFFF;
-        {
-            PushedWords kind_pointer{frame[0]};  // the fifth argument of the next calls, and a word the original keeps
-            const uint32_t dispatched = call::anim_key_dispatch(area, player, load<uint32_t>(area), 2u);
-            store<uint32_t>(frame[4], dispatched);
-            store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagsSet);
-            const uint32_t zone = static_cast<uint32_t>(call::player_zone_value_rel(player, heading));
-            store<uint8_t>(frame[8], static_cast<uint8_t>(zone));
-            store<uint8_t>(frame[9], 0);
-            const uint32_t kind_word = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(frame[0])));
-            PushedWords arguments{kind_word, 2, frame[8]};
-            call::ai_pipeline_resolve_action_word(area, player, frame[12], load<uint32_t>(frame[4]));
-        }
+        store<uint32_t>(frame[4], call::anim_key_dispatch(area, player, load<uint32_t>(area), 2u, frame[0]));
+        store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagsSet);
+        const uint32_t zone = static_cast<uint32_t>(call::player_zone_value_rel(player, heading));
+        store<uint8_t>(frame[8], static_cast<uint8_t>(zone));
+        store<uint8_t>(frame[9], 0);
+        call::ai_pipeline_resolve_action_word(area, player, frame[12], load<uint32_t>(frame[4]), frame[8]);
         call::player_set_target_pos(state, kForceMove, heading, load<float>(player + kPlayerX),
                         load<float>(player + kPlayerZ));
         return kStateResult;
@@ -134,10 +128,7 @@ int32_t player_hold_line_step(uint32_t player, ContextPointer context) {
     bitfield_store_u16(frame[12], 10, bitfield_extract_s16(kBitSource, 10));
     bitfield_store_u16(frame[12], 2565, bitfield_extract_s16(kBitSource, 2565));
     bitfield_store_u16(frame[12], 3841, static_cast<uint32_t>(load<int8_t>(kBitSource)) & 1);
-    {
-        PushedWords arguments{1, 0, 0, 1};
-        call::ai_pipeline_apply_action(state + kStateArea, player, kActionSource, frame[12]);
-    }
+    call::ai_pipeline_apply_action(state + kStateArea, player, kActionSource, frame[12], 1, 0, 0, 1);
     call::player_set_target_pos(state, kForceMove, load<uint32_t>(player + kPlayerHeading),
                     team_line() * kLineFactor, kLineBehind);
     return kStateResult;

@@ -17,6 +17,7 @@
 // and written through R8/R16/R32/W8/W16/W32 like the original does.
 #pragma once
 #include <cstddef>
+#include <cstring>
 #include <initializer_list>
 #include <tuple>
 #include <type_traits>
@@ -34,17 +35,37 @@ struct ContextPointer {
     uint32_t address;
 };
 
+// Any other structure is passed by value on the stack, word by word, although argument registers may be free. The
+// smallest one: some functions take a single packed word that way.
+struct StackWord {
+    uint32_t value;
+};
+
+// The arguments of the functions with a variable number of them, which are all on the stack too: the text's format and
+// the values it prints. Values that the format does not mention are left out.
+struct PrintfWords {
+    uint32_t format;
+    uint32_t values[6] = {};
+};
+
 namespace abi {
 
 // SH-4 calling convention (Renesas / GCC): integer and pointer arguments in
 // r4..r7, single-precision float arguments in fr4..fr11, an integer result in
 // r0, a float result in fr0. Callee-saved: r8..r15, pr, fr12..fr15.
+//
+// Arguments past those registers, integers and floats together, are words on
+// the stack in the order of the parameters: the first of them is at @(0,r15)
+// when the callee is entered. A type smaller than a word is its low bytes.
 template <typename T>
 constexpr bool kFloatArg = std::is_floating_point_v<T>;
 template <typename T>
 constexpr int kArgClass = std::is_same_v<T, ContextPointer> ? 2
+                          : std::is_class_v<T>              ? 3
                           : kFloatArg<T>                    ? 1
                                                             : 0;
+template <typename T>
+constexpr size_t kArgWords = std::is_class_v<T> ? sizeof(T) / 4 : 1;
 
 // Register index of argument I: arguments of the same class before it.
 template <size_t I, typename... A>
@@ -55,16 +76,48 @@ constexpr size_t register_slot() {
     return n;
 }
 
+// Whether argument I does not fit in the registers of its class.
+template <size_t I, typename... A>
+constexpr bool on_stack() {
+    constexpr int argClass[] = {kArgClass<A>..., 0};
+    if (argClass[I] >= 2) return argClass[I] == 3;   // the context has its register, a structure never has one
+    return register_slot<I, A...>() >= (argClass[I] == 1 ? 8 : 4);
+}
+
+// Index of argument I among the words on the stack: how many words the arguments before it have there. With I = the
+// number of arguments, how many words the call has there.
+template <size_t I, typename... A>
+constexpr size_t stack_slot() {
+    if constexpr (I == 0)
+        return 0;
+    else
+        return stack_slot<I - 1, A...>() +
+               (on_stack<I - 1, A...>() ? kArgWords<std::tuple_element_t<I - 1, std::tuple<A...>>> : 0);
+}
+template <typename... A>
+constexpr uint32_t kStackBytes = 4 * static_cast<uint32_t>(stack_slot<sizeof...(A), A...>());
+
 template <typename T, size_t I, typename... A>
 T argument(const Sh4Ctx* c) {
     constexpr size_t slot = register_slot<I, A...>();
     if constexpr (std::is_same_v<T, ContextPointer>) {
         return ContextPointer{c->r[14]};
+    } else if constexpr (on_stack<I, A...>()) {
+        constexpr uint32_t offset = 4 * static_cast<uint32_t>(stack_slot<I, A...>());
+        if constexpr (std::is_class_v<T>) {
+            uint32_t words[kArgWords<T>];
+            for (uint32_t i = 0; i < kArgWords<T>; ++i) words[i] = load<uint32_t>(c->r[15] + offset + 4 * i);
+            T value;
+            std::memcpy(&value, words, sizeof value);
+            return value;
+        } else if constexpr (kFloatArg<T>) {
+            return load<float>(c->r[15] + offset);
+        } else {
+            return static_cast<T>(load<uint32_t>(c->r[15] + offset));
+        }
     } else if constexpr (kFloatArg<T>) {
-        static_assert(slot < 8, "more than 8 float arguments are passed on the stack");
         return c->fr.f[4 + slot];
     } else {
-        static_assert(slot < 4, "more than 4 integer arguments are passed on the stack");
         return static_cast<T>(c->r[4 + slot]);
     }
 }
@@ -85,23 +138,34 @@ void invoke(R (*fn)(A...), Sh4Ctx* c, std::index_sequence<I...>) {
     }
 }
 
-// Stores `value` as argument I of a call with parameter types A... .
+// Stores `value` as argument I of a call with parameter types A... . Room for the words on the stack is already made.
 template <size_t I, typename... A, typename T>
 void set_argument(Sh4Ctx* c, T value) {
     constexpr size_t slot = register_slot<I, A...>();
     if constexpr (std::is_same_v<T, ContextPointer>) {
         c->r[14] = value.address;
+    } else if constexpr (on_stack<I, A...>()) {
+        constexpr uint32_t offset = 4 * static_cast<uint32_t>(stack_slot<I, A...>());
+        if constexpr (std::is_class_v<T>) {
+            uint32_t words[kArgWords<T>];
+            std::memcpy(words, &value, sizeof value);
+            for (uint32_t i = 0; i < kArgWords<T>; ++i) store<uint32_t>(c->r[15] + offset + 4 * i, words[i]);
+        } else if constexpr (kFloatArg<T>) {
+            store<float>(c->r[15] + offset, value);
+        } else {
+            store<uint32_t>(c->r[15] + offset, static_cast<uint32_t>(value));
+        }
     } else if constexpr (kFloatArg<T>) {
-        static_assert(slot < 8, "more than 8 float arguments are passed on the stack");
         c->fr.f[4 + slot] = value;
     } else {
-        static_assert(slot < 4, "more than 4 integer arguments are passed on the stack");
         c->r[4 + slot] = static_cast<uint32_t>(value);
     }
 }
 
+// Puts the arguments of a call where the callee looks for them. The caller restores r15 after the call.
 template <typename... A, size_t... I>
 void set_arguments([[maybe_unused]] Sh4Ctx* c, std::index_sequence<I...>, A... args) {
+    c->r[15] -= kStackBytes<A...>;
     (set_argument<I, A...>(c, args), ...);
 }
 
@@ -114,11 +178,12 @@ R call_game(uint32_t address, A... args) {
     // A return address no game code uses: the callee's rts lands here.
     constexpr uint32_t kNativeCaller = 0xFFFFFFF2u;
     Sh4Ctx* c = &g_cpu;
-    const uint32_t returnAddress = c->pr, context = c->r[14];
+    const uint32_t returnAddress = c->pr, context = c->r[14], stack = c->r[15];
     abi::set_arguments<A...>(c, std::index_sequence_for<A...>{}, args...);
     c->pr = kNativeCaller;
     rc_call(c, address, kNativeCaller);
     c->pr = returnAddress;
+    c->r[15] = stack;
     c->r[14] = context;   // r14 is callee-saved; a ContextPointer argument only lends it
     if constexpr (std::is_void_v<R>)
         return;
@@ -177,9 +242,10 @@ int32_t context_angle(ContextPointer context, A a, B b) {
 template <typename R = void, typename... A>
 R tail_call_game(uint32_t address, A... args) {
     Sh4Ctx* c = &g_cpu;
-    const uint32_t context = c->r[14];
+    const uint32_t context = c->r[14], stack = c->r[15];
     abi::set_arguments<A...>(c, std::index_sequence_for<A...>{}, args...);
     rc_call(c, address, c->pr);
+    c->r[15] = stack;
     c->r[14] = context;
     if constexpr (std::is_void_v<R>)
         return;
@@ -196,11 +262,12 @@ R tail_call_game(uint32_t address, A... args) {
 template <typename R = void, typename... A>
 R call_game_returning_to(uint32_t returnAddress, uint32_t address, A... args) {
     Sh4Ctx* c = &g_cpu;
-    const uint32_t callerReturn = c->pr, context = c->r[14];
+    const uint32_t callerReturn = c->pr, context = c->r[14], stack = c->r[15];
     abi::set_arguments<A...>(c, std::index_sequence_for<A...>{}, args...);
     c->pr = returnAddress;
     rc_call(c, address, returnAddress);
     c->pr = callerReturn;
+    c->r[15] = stack;
     c->r[14] = context;
     if constexpr (std::is_void_v<R>)
         return;
@@ -253,31 +320,6 @@ public:
 
 private:
     uint32_t index_, saved_;
-};
-
-// The `index`-th argument a caller passed on the stack (0 = the fifth argument, at @(0,r15) on entry). Read it
-// before opening any GuestFrame: it is relative to the stack pointer the function was entered with.
-template <typename T = uint32_t>
-T stack_argument(uint32_t index) {
-    return load<T>(g_cpu.r[15] + 4 * index);
-}
-
-// Words pushed for a callee that takes arguments beyond r4..r7 (`mov.l rN,@-r15` right before the `jsr`), in push
-// order: the first one ends up highest, the last at @(0,r15) where the callee reads its fifth argument. Keep the
-// object alive for as long as the original kept the words pushed.
-class PushedWords {
-public:
-    PushedWords(std::initializer_list<uint32_t> words) : frame_(4 * static_cast<uint32_t>(words.size())) {
-        uint32_t offset = 4 * static_cast<uint32_t>(words.size());
-        for (const uint32_t word : words) {
-            offset -= 4;
-            store<uint32_t>(frame_[offset], word);
-        }
-    }
-    uint32_t operator[](uint32_t offset) const { return frame_[offset]; }
-
-private:
-    GuestFrame frame_;
 };
 
 // muls.w: signed 16 x 16 -> 32-bit product. Originals that multiply this way
@@ -385,8 +427,18 @@ constexpr ResultRegister result_register(R (*)(A...)) {
         return ResultRegister::R0;
 }
 
+// How many bytes of arguments a function's caller leaves on the stack for it.
+constexpr uint32_t argument_stack_bytes(void (*)(Sh4Ctx&)) { return 0; }
+constexpr uint32_t argument_stack_bytes(NeverReturns (*)(Sh4Ctx&)) { return 0; }
+constexpr uint32_t argument_stack_bytes(ExitsThroughPc (*)(Sh4Ctx&)) { return 0; }
+template <typename R, typename... A>
+constexpr uint32_t argument_stack_bytes(R (*)(A...)) {
+    return abi::kStackBytes<A...>;
+}
+
 // Runs a rewrite in place of its original (and, when checking, compares them).
-void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name, ResultRegister result);
+void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name, ResultRegister result,
+                 uint32_t argumentBytes);
 
 // Set during start-up (rewrite_check.cpp) when neither VS2_CHECK_REWRITES nor VS2_DISABLE_REWRITES asks for
 // anything: every rewrite then simply runs in place of its original, so the call does that inline instead of going
@@ -414,16 +466,17 @@ inline void dispatch_rewrite(Sh4Ctx* c, uint32_t address, const char* name) {
         call_native<native>(c);
         return;
     }
-    run_rewrite(c, address, call_native<native>, name, result_register(native));
+    run_rewrite(c, address, call_native<native>, name, result_register(native), argument_stack_bytes(native));
 }
 
 // A game function by name: `call::hud_draw_text(...)` runs the native function `Fn` that is bound to `Address`, with
 // typed arguments and result. The functions.h of each part of the game lists its own. A `ContextPointer` parameter is
 // not an argument: the callee gets the caller's context.
 //
-// The call is a plain C++ call: nothing passes through the SH-4 registers, except the context (r14). It keeps the safe
-// point every function starts with: when an interrupt is waiting there, or a checker wants to see the call, it goes
-// through the address (call_game). Built with VS2_POISON_REGISTERS, the registers hold garbage around every call.
+// The call is a plain C++ call: nothing passes through the SH-4 registers or its stack, except the context (r14). It
+// keeps the safe point every function starts with: when an interrupt is waiting there, or a checker wants to see the
+// call, it goes through the address (call_game). Built with VS2_POISON_REGISTERS, the registers hold garbage around
+// every call.
 template <uint32_t Address, auto Fn>
 struct GameFunction;
 template <uint32_t Address, typename R, typename... P, R (*Fn)(P...)>

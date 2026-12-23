@@ -25,14 +25,9 @@ void gfx_flush_ae38(uint32_t value) {
     call::pvr_set_reg_0xb8.tail(value);
 }
 
-// Hands a packed colour to the register-0xB0 writer, which takes it on the stack (its argument sits at the
-// caller's stack pointer on entry).
+// Hands a packed colour to the register-0xB0 writer.
 void gfx_set_reg_0xb0_packed_colour(uint32_t packed) {
-    constexpr uint32_t kFrameBytes = 12;   // saved r14 and pr, and one local word holding the colour
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], packed);
-    const PushedWords pushed{packed};
-    call::pvr_set_reg_0xb0();
+    call::pvr_set_reg_0xb0(StackWord{packed});
 }
 
 // Sets the background plane from its corner colours at a far-clip distance of 100000.

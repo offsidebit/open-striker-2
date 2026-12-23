@@ -67,16 +67,8 @@ void draw_side_marker(ContextPointer context, uint32_t level, uint32_t sideArgum
     if (!(load<int32_t>(level + 4) > kMinimumLevel)) return;
 
     const uint32_t layer = static_cast<uint8_t>(load<int8_t>(frame[0]));
-    {
-        const int32_t firstRowY = (origin_y() >> 2) + 13;
-        GuestFrame firstPush(4);
-        store<int32_t>(firstPush[0], firstRowY);
-        call::sprite_layer_set_words(layer, 0, 0, 19);
-        const int32_t rowY = (origin_y() >> 2) + 13;
-        GuestFrame secondPush(4);
-        store<int32_t>(secondPush[0], rowY);
-        call::sprite_layer_set_words(layer + 1, 0, 0, 19);
-    }
+    call::sprite_layer_set_words(layer, 0, 0, 19, (origin_y() >> 2) + 13);
+    call::sprite_layer_set_words(layer + 1, 0, 0, 19, (origin_y() >> 2) + 13);
     const uint32_t panelX = side * kPanelWidth;
     store<uint32_t>(frame[4], panelX + kPanelX);
     const uint32_t panelY = static_cast<uint32_t>(origin_y()) + kPanelY;
@@ -106,11 +98,10 @@ void draw_side_marker(ContextPointer context, uint32_t level, uint32_t sideArgum
 
 // hud_draw_marker_pair @0C09B3B4: two marker sprites side by side on layer 0 in the panel of `side` (x = 48 * side
 // + 4, y = screen origin + 55): marker `first` in its frame column `firstColumn`, then marker `second` in the
-// column given as the fifth argument, right of the first by the first frame's layout width byte. Returns the second
+// column `secondColumn`, right of the first by the first frame's layout width byte. Returns the second
 // sprite (the original ends in a jump to the allocator).
-uint32_t draw_marker_pair(uint32_t side, uint32_t first, uint32_t firstColumn, uint32_t second) {
+uint32_t draw_marker_pair(uint32_t side, uint32_t first, uint32_t firstColumn, uint32_t second, uint32_t secondColumn) {
     constexpr uint32_t kLayer = 0, kColumnBytes = 2, kLayoutEntry = 6, kLayoutWidth = 4;
-    const uint32_t secondColumn = stack_argument(0);
     const uint32_t x = kPanelWidth * side + kPanelX;
     uint32_t y;
     int32_t firstFrame;

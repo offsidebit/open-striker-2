@@ -13,7 +13,6 @@ constexpr uint32_t kPrevious = 0;                   // x, y, z floats: position 
 constexpr uint32_t kTarget = 48;                    // x, y, z floats: requested position
 constexpr uint32_t kClamped = 72;                   // x, y, z floats: the clamped displacement (+0x48, +0x4C, +0x50)
 constexpr uint32_t kClampTable = 0x0C12C1D0;        // parameter table handed to the clamp
-// its fifth integer argument (&z) is passed on the stack
 constexpr float kTinyLimit = 0x1.0c6f7ap-20f;  // game value 9.99999997e-07 (states 10, 16, 5, 9)
 constexpr float kNormalLimit = 0x1.47ae14p-2f;  // game value 0.319999993
 
@@ -40,12 +39,8 @@ void clamp_velocity(uint32_t player) {
     const uint32_t code = static_cast<uint8_t>(state);
     const bool tiny = code == 10 || code == 16 || code == 5 || code == 9;
     const float limit = tiny ? kTinyLimit : kNormalLimit;
-    {
-        GuestFrame frame(12);  // saved register, return address and the stack argument
-        store<uint32_t>(frame[0], player + kClamped + 8);
-        call::vec_clamp_length3(player, kClampTable, player + kClamped, player + kClamped + 4, limit, dx, dy,
-                        dz);
-    }
+    call::vec_clamp_length3(player, kClampTable, player + kClamped, player + kClamped + 4, limit, dx, dy, dz,
+                            player + kClamped + 8);
     store<float>(player + kPrevious, load<float>(player + kPrevious) + load<float>(player + kClamped));
     store<float>(player + kPrevious + 4, load<float>(player + kPrevious + 4) + load<float>(player + kClamped + 4));
     store<float>(player + kPrevious + 8, load<float>(player + kPrevious + 8) + load<float>(player + kClamped + 8));

@@ -63,7 +63,8 @@ inline constexpr GameFunction<0x0C0E77E4, game::player::update_action_latch> pla
 
 // action_projection.cpp
 namespace vs2::game::player {
-int32_t project_action_points(uint32_t ai, uint32_t target, uint32_t level, uint32_t actingOut, ContextPointer context);
+int32_t project_action_points(uint32_t ai, uint32_t target, uint32_t level, uint32_t actingOut, uint32_t targetOut,
+                              ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0E2988, game::player::project_action_points> ai_project_action_points{};
@@ -157,7 +158,7 @@ inline constexpr GameFunction<0x0C0FFE22, game::player::player_calc_motion_speed
 // displacement_clamp.cpp
 namespace vs2::game::player {
 void clamp_displacement(uint32_t player, uint32_t table, uint32_t outX, uint32_t outY, float limit, float dx, float dy,
-                        float dz);
+                        float dz, uint32_t outZ);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C07A590, game::player::clamp_displacement> vec_clamp_length3{};
@@ -347,7 +348,8 @@ inline constexpr GameFunction<0x0C0959B8, game::player::step_feet_and_particles>
 
 // partner_point.cpp
 namespace vs2::game::player {
-void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint32_t outZ, ContextPointer context);
+void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint32_t outZ, int8_t extended,
+                          ContextPointer context);
 int32_t player_choose_partner(uint32_t player, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -357,7 +359,8 @@ inline constexpr GameFunction<0x0C10415C, game::player::player_choose_partner> p
 
 // parts.cpp
 namespace vs2::game::player {
-void player_set_part_values(uint32_t record, uint32_t mask, uint32_t first, uint32_t second, float value);
+void player_set_part_values(uint32_t record, uint32_t mask, uint32_t first, uint32_t second, float value,
+                            uint16_t third);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0DAE1E, game::player::player_set_part_values> player_set_part_values{};
@@ -426,7 +429,8 @@ void player_probe_advance_unscaled(uint32_t source, uint32_t anim, uint32_t flag
                                    float endFrame, float x, float z);
 void player_probe_advance_masked(uint32_t player, uint32_t mask, float endFrame);
 void player_probe_run(uint32_t source, uint32_t anim, uint32_t flags, uint32_t mask, float startFrame, float endFrame,
-                      float x, float z, float scaleX, float scaleZ, ContextPointer context);
+                      float x, float z, float scaleX, float scaleZ, uint32_t heading, uint32_t advance,
+                      ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0DA884, game::player::player_probe_pose> player_probe_pose{};
@@ -534,7 +538,8 @@ inline constexpr GameFunction<0x0C0F263C, game::player::player_set_step_target> 
 // submit.cpp
 namespace vs2::game::player {
 void player_move_to(uint32_t player, uint32_t mode, uint32_t value, uint32_t boundsKind, float x, float z);
-void player_move_to_refined(uint32_t player, uint32_t mode, uint32_t value, uint32_t boundsKind, float x, float z);
+void player_move_to_refined(uint32_t player, uint32_t mode, uint32_t value, uint32_t boundsKind, float x, float z,
+                            int8_t refineKind);
 int32_t player_check_slot(uint32_t player);
 void player_act_submit_record_point(uint32_t player, ContextPointer context);
 int32_t player_act_walk_if_mate_near(uint32_t player, float x, float z, ContextPointer context);
@@ -592,8 +597,10 @@ inline constexpr GameFunction<0x0C0791DC, game::player::turn_class_from_heading_
 
 // turn_limits.cpp
 namespace vs2::game::player {
-void player_turn_limits(uint32_t player, uint32_t anim, uint32_t lowOut, uint32_t highOut, ContextPointer context);
-int32_t player_clamp_turn(uint32_t record, uint32_t value, int32_t low, int32_t high, ContextPointer context);
+void player_turn_limits(uint32_t player, uint32_t anim, uint32_t lowOut, uint32_t highOut, uint32_t side,
+                        uint32_t variant, ContextPointer context);
+int32_t player_clamp_turn(uint32_t record, uint32_t value, int32_t low, int32_t high, uint32_t side,
+                          ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0F7E9A, game::player::player_turn_limits> player_turn_limits{};

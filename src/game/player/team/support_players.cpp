@@ -153,12 +153,8 @@ void team_choose_support_players(uint32_t selection, uint32_t side, ContextPoint
     const float middleZ = load<float>(frame[kLocalWideWidth]) * 1.0f;
     if (stateMode() == 1 || ballModeAt(kAheadLine) == kModeTwo) {
         const float middleX = load<float>(team + kDirection) * kMiddleX;
-        int32_t third;
-        {
-            const PushedWords pushed{1, static_cast<uint32_t>(kNone)};
-            third = call::team_nearest_member_excluding(sideIndex, holderNumber, wideNumber, deepNumber, middleX,
-                                       middleZ);
-        }
+        const int32_t third = call::team_nearest_member_excluding(sideIndex, holderNumber, wideNumber, deepNumber,
+                                                                  middleX, middleZ, static_cast<uint32_t>(kNone), 1);
         const uint32_t thirdPlayer = ctx.player(third);
         const uint32_t thirdAi = load<uint32_t>(thirdPlayer + kPlayerAi);
         const float middleDistance = planar_distance(load<float>(thirdPlayer + kPlayerX) - middleX,

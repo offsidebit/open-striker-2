@@ -164,13 +164,9 @@ int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer cont
     store<uint32_t>(team + kTeamHeading, load<uint32_t>(team + kTeamHeading) + static_cast<uint32_t>(turn));
 
     store<uint8_t>(frame[kKind], load<uint8_t>(record + kRecordKindByte));
-    uint32_t value;
-    {
-        const PushedWords kindPointer{frame[kKind]};  // stays pushed for the next call
-        value = call::anim_key_dispatch(record, player, load<uint32_t>(record + kRecordDescriptor), 1u);
-        const PushedWords resolveArgs{byte_word(frame[kKind]), 1u, frame[kStepCount]};
-        call::ai_pipeline_resolve_action_word(record, player, frame[kAction], value);
-    }
+    const uint32_t value =
+        call::anim_key_dispatch(record, player, load<uint32_t>(record + kRecordDescriptor), 1u, frame[kKind]);
+    call::ai_pipeline_resolve_action_word(record, player, frame[kAction], value, frame[kStepCount]);
     store<uint8_t>(record + kRecordStepCount, load<uint8_t>(frame[kStepCount]));
     store<uint8_t>(record + kRecordByte82, load<uint8_t>(frame[kByte82]));
 
@@ -180,8 +176,8 @@ int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer cont
         call::ai_reset_on_state_entry(record, player, 0u);
         return 1;
     }
-    const PushedWords applyArgs{1u, 12u, byte_word(frame[kByte82]), byte_word(frame[kStepCount])};
-    call::ai_pipeline_apply_action(record, player, value, frame[kAction]);
+    call::ai_pipeline_apply_action(record, player, value, frame[kAction], byte_word(frame[kStepCount]),
+                                   byte_word(frame[kByte82]), 12u, 1u);
     return 1;
 }
 

@@ -60,7 +60,7 @@ inline constexpr GameFunction<0x0C0B9A3C, game::player::request_close_to_active>
 // approach.cpp
 namespace vs2::game::player {
 int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t value, uint32_t passed, float x, float z,
-                             ContextPointer context);
+                             uint32_t fifth, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0E21C0, game::player::ball_approach_choice> ball_approach_choice{};
@@ -291,7 +291,7 @@ inline constexpr GameFunction<0x0C0B599A, game::player::ball_pass_special_action
 namespace vs2::game::player {
 void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context);
 void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, uint32_t bestValue, float slope,
-                                  float distance, float x, float z, ContextPointer context);
+                                  float distance, float x, float z, uint32_t bestTurn, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B436E, game::player::ball_pass_scan> ball_pass_scan{};

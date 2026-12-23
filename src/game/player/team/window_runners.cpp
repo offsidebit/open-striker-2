@@ -80,13 +80,9 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
     call::player_ai_pick_target_point(owner);
     const float ownerTargetX = load<float>(ownerAi + kAiTargetX);
     const float ownerTargetZ = load<float>(ownerAi + kAiTargetZ);
-    int8_t windowFree;
-    {
-        const PushedWords secondEnd{window_z(1), window_x(1)};
-        windowFree = static_cast<int8_t>(call::team_target_window(unused,
-                                                            static_cast<int32_t>(static_cast<int8_t>(teamIndex)),
-                                                            window_x(0), window_z(0), ownerTargetX, ownerTargetZ));
-    }
+    const int8_t windowFree = static_cast<int8_t>(
+        call::team_target_window(unused, static_cast<int32_t>(static_cast<int8_t>(teamIndex)), window_x(0), window_z(0),
+                                 ownerTargetX, ownerTargetZ, window_x(1), window_z(1)));
 
     int32_t excluded[4] = {kNone, kNone, kNone, kNone};
     int32_t excludedCount = 0;
@@ -99,9 +95,9 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
     const uint32_t side = static_cast<uint8_t>(teamIndex);
     const auto nearest_to_end = [&](uint32_t end) {
         const uint32_t slot = frame[kRunners + 4 * end];
-        const PushedWords pushed{slot, 1, static_cast<uint32_t>(excluded[3])};
-        const int32_t number = call::team_nearest_member_excluding(side, excluded[0], excluded[1], excluded[2],
-                                                  load<float>(window_x(end)), load<float>(window_z(end)));
+        const int32_t number = call::team_nearest_member_excluding(
+            side, excluded[0], excluded[1], excluded[2], load<float>(window_x(end)), load<float>(window_z(end)),
+            excluded[3], 1);
         store<uint32_t>(slot, ctx.player(number));
     };
     const auto runner = [&](uint32_t end) { return load<uint32_t>(frame[kRunners + 4 * end]); };
@@ -157,16 +153,10 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
 
     const auto check_pairs = [&](uint32_t end) {
         const uint32_t runnerAi = load<uint32_t>(runner(end) + kPlayerAi);
-        {
-            const PushedWords result{runnerAi + kAiPairA};
-            store<uint8_t>(runnerAi + kAiPairA,
-                           static_cast<uint8_t>(call::player_pair_check_polar_and_intersection(runner(end), owner)));
-        }
-        {
-            const PushedWords result{runnerAi + kAiPairB};
-            store<uint8_t>(runnerAi + kAiPairB,
-                           static_cast<uint8_t>(call::player_pair_check_lerp_and_intersection(runner(end), owner)));
-        }
+        store<uint8_t>(runnerAi + kAiPairA,
+                       static_cast<uint8_t>(call::player_pair_check_polar_and_intersection(runner(end), owner)));
+        store<uint8_t>(runnerAi + kAiPairB,
+                       static_cast<uint8_t>(call::player_pair_check_lerp_and_intersection(runner(end), owner)));
         call::player_queue_state_event(number_of(end),
                         static_cast<int32_t>(load<int8_t>(ctx.world() + kWorldBallFlag)));
     };

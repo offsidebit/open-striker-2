@@ -124,19 +124,15 @@ int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer co
         }
     }
 
-    uint32_t value;
-    {
-        const PushedWords kindPointer{frame[kKindCopy]};  // stays pushed for the next call
-        value = call::anim_key_dispatch(record, player, load<uint32_t>(record + kRecordDescriptor), 0u);
-        const PushedWords resolveArgs{byte_word(record + kRecordKind), 0u, frame[kCell]};
-        call::ai_pipeline_resolve_action_word(record, player, frame[kAction], value);
-    }
+    const uint32_t value =
+        call::anim_key_dispatch(record, player, load<uint32_t>(record + kRecordDescriptor), 0u, frame[kKindCopy]);
+    call::ai_pipeline_resolve_action_word(record, player, frame[kAction], value, frame[kCell]);
     const uint32_t objects = load<uint32_t>(context.address + kContextObjects);
     const uint32_t object = load<uint32_t>(objects + 4 * action_index(frame[kAction]));
     const uint8_t objectKind = load<uint8_t>(object + kObjectKind);
     if (objectKind != kObjectKindA && objectKind != kObjectKindB) return 0;
-    const PushedWords applyArgs{0u, 1u, byte_word(frame[kCellHigh]), byte_word(frame[kCell])};
-    call::ai_pipeline_apply_action(record, player, value, frame[kAction]);
+    call::ai_pipeline_apply_action(record, player, value, frame[kAction], byte_word(frame[kCell]),
+                                   byte_word(frame[kCellHigh]), 1u, 0u);
     return 1;
 }
 

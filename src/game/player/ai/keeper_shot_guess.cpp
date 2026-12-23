@@ -116,9 +116,8 @@ int32_t random_third() {
 
 void read_event(ContextPointer context, uint32_t state, int32_t sequence) {
     store<int32_t>(state + kStateEvent, sequence);
-    const PushedWords pushed{state + kStateTargetZ};
     call::match_event_get_xyz(load<uint32_t>(context.address + kContextWorld), load<uint32_t>(state + kStateEvent),
-                    state + kStateTargetX, state + kStateTargetY);
+                              state + kStateTargetX, state + kStateTargetY, state + kStateTargetZ);
 }
 
 // The row of the guess: random, but with three or more shots counted the most frequent side (the integer share of

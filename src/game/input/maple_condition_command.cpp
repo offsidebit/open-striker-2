@@ -18,14 +18,14 @@ constexpr int32_t kErrorLockBusy = -2;
 }  // namespace
 
 // maple_wait_flag_clear @0C03EC44: (port, condition, a, b). Sends command 14 to `port` with one argument word,
-// `condition` (kept in a local), and `a` and `b` as the two stack words; returns what maple_send_command returns.
+// `condition` (kept in a local), and `a` and `b` as the last two arguments; returns what maple_send_command returns.
 uint32_t maple_send_condition(uint32_t port, uint32_t condition, uint32_t a, uint32_t b) {
     GuestFrame frame(16);   // pr and three locals: condition, a, b
     store<uint32_t>(frame[4], a);
     store<uint32_t>(frame[8], b);
     store<uint32_t>(frame[0], condition);
-    const PushedWords words{load<uint32_t>(frame[8]), load<uint32_t>(frame[4])};
-    return call::maple_send_command(port, kCommandSetCondition, frame[0], 1u);
+    return call::maple_send_command(port, kCommandSetCondition, frame[0], 1u, load<uint32_t>(frame[4]),
+                                    load<uint32_t>(frame[8]));
 }
 
 // maple_frame_wait_retry @0C03EC08: maple_send_condition under the driver's lock byte (test-and-set of bit 7,
@@ -35,8 +35,7 @@ uint32_t maple_send_condition_locked(uint32_t port, uint32_t condition, uint32_t
     const uint8_t previous = load<uint8_t>(lock);
     store<uint8_t>(lock, previous | 0x80);
     if (previous != 0) {
-        const PushedWords message{kLockMessage};
-        call::maple_device_entry_or_null();
+        call::maple_device_entry_or_null(PrintfWords{kLockMessage});
         return static_cast<uint32_t>(kErrorLockBusy);
     }
     const uint32_t result = call::maple_wait_flag_clear(port, condition, a, b);

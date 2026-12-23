@@ -103,10 +103,9 @@ int32_t vmu_write_next_chain_block(uint32_t handle_address, uint32_t source) {
 // them (the free blocks plus those of a same-named file it replaces), else -252 or the count's error. With bit 31 of
 // `flags` the verified writer does the work. Otherwise the file is created (its copy protection byte from `flags`),
 // the drive's progress restarts at 1 of the write's steps plus one per block, the blocks are written and the file is
-// closed - also after a failed block. Stack arguments: the date source, then the flags. Returns 0 or the error.
-int32_t vmu_write_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks) {
-    const uint32_t dateSource = stack_argument(0);
-    const uint32_t flags = stack_argument(1);
+// closed - also after a failed block. Returns 0 or the error.
+int32_t vmu_write_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks, uint32_t dateSource,
+                       uint32_t flags) {
     GuestFrame frame(32);  // five saved registers, the return address, the handle word and the spilled data address
     const uint32_t handleWord = frame[0];
     store<uint32_t>(frame[4], data);
@@ -118,8 +117,7 @@ int32_t vmu_write_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t bl
     if (static_cast<uint32_t>(room) < blocks) return kErrorNoSpace;
 
     if ((flags & kVerifiedWrite) != 0) {
-        const PushedWords pushed{flags, dateSource};
-        return call::vmu_write_file_verified(drive, name, load<uint32_t>(frame[4]), blocks);
+        return call::vmu_write_file_verified(drive, name, load<uint32_t>(frame[4]), blocks, dateSource, flags);
     }
 
     int32_t status = call::vmu_create_file(drive, name, dateSource, handleWord);

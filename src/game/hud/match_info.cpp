@@ -97,27 +97,18 @@ void draw_match_info(ContextPointer context) {
         place(kTitleLayer, kCapRightEdge - static_cast<int32_t>(layout(kTitleCap).width()), y, kTitleCap);
     }
 
-    // The sides' status sprites; the frame is kept on the stack across the screen-word call.
+    // The sides' status sprites.
     {
         const uint32_t sprite =
             static_cast<uint32_t>(load<int16_t>(kStatusSprites + 2 * static_cast<uint32_t>(firstState)));
-        uint32_t y;
-        {
-            PushedWords pushed{sprite};
-            y = screen_word() + kStatusY;
-        }
+        const uint32_t y = screen_word() + kStatusY;
         place(kPanelLayer, kFirstStatusX, y, sprite);
     }
     {
         const uint32_t sprite =
             static_cast<uint32_t>(load<int16_t>(kStatusSprites + 2 * static_cast<uint32_t>(secondState)));
-        uint32_t y;
-        int32_t x;
-        {
-            PushedWords pushed{sprite};
-            y = screen_word() + kStatusY;
-            x = kSecondStatusEdge - static_cast<int32_t>(layout(kTitleCap).width());
-        }
+        const uint32_t y = screen_word() + kStatusY;
+        const int32_t x = kSecondStatusEdge - static_cast<int32_t>(layout(kTitleCap).width());
         place(kPanelLayer, x, y, sprite);
     }
 
@@ -127,11 +118,7 @@ void draw_match_info(ContextPointer context) {
     // The level meter's tag under the title: left while the match record's current slot is 0, else right.
     if (meter_shown(context)) {
         const uint32_t capHeight = layout(kTitleCap).height();
-        uint32_t y;
-        {
-            PushedWords pushed{capHeight};
-            y = screen_word() + capHeight + kMeterGap;
-        }
+        const uint32_t y = screen_word() + capHeight + kMeterGap;
         const int32_t x = match::MatchRecord(context).current_slot() == 0
                               ? kMeterLeftX
                               : kMeterRightEdge - static_cast<int32_t>(layout(kMeterTag).width());
@@ -161,8 +148,8 @@ void draw_match_info(ContextPointer context) {
             for (const int32_t step : kDigitSteps) {
                 if (load<int32_t>(count) > step) x += static_cast<int32_t>(layout(kNumberFrame).width());
             }
-            PushedWords pushed{kNumberFrame, y, static_cast<uint32_t>(x)};
-            call::hud_draw_number_row(0u, load<uint32_t>(count) & 0xFFFF, kNumberDigits, kPanelLayer);
+            call::hud_draw_number_row(0u, load<uint32_t>(count) & 0xFFFF, kNumberDigits, kPanelLayer,
+                                      static_cast<uint32_t>(x), y, kNumberFrame);
         } else {
             for (int32_t n = 1; !(n > load<int32_t>(count)); ++n) {
                 const int32_t offset =
@@ -181,8 +168,7 @@ void draw_match_info(ContextPointer context) {
 // score in mode 8, sprite 17864 faded to half and stretched five by two times, with 17868 over it), `marks` mark
 // sprites (at most 10, 18401) at the positions of row `marks - 1` of the table at 0C16D560 (ten rows of ten x, y
 // word pairs), and the points (at most 999) as a three-digit number row, or three dashes when they are negative.
-// Every y is offset by the screen word, which the original reads again for each sprite; the words it pushes for the
-// number row are pushed around those reads as in the original.
+// Every y is offset by the screen word, which the original reads again for each sprite.
 void draw_goal_points_panel(int32_t points, int32_t marks, ContextPointer context) {
     constexpr uint32_t kStateCode = 4, kStateMode = 8, kStateStage = 16, kStateStep = 18;  // match state: s16
     constexpr int16_t kPointsState = 5, kPointsStage = 11, kPointsStep = 10, kClearMode = 8;
@@ -243,18 +229,13 @@ void draw_goal_points_panel(int32_t points, int32_t marks, ContextPointer contex
 
     if (points < 0) {
         for (int32_t x = kNumberX; x > kDashesEndX; --x) {
-            uint32_t origin;
-            {
-                PushedWords pushed{kDash};
-                origin = screen_word();
-            }
+            const uint32_t origin = screen_word();
             place(kNumberLayer, x, origin + kNumberY, kDash);
         }
     } else {
-        PushedWords frameWord{kDigit};
         const uint32_t y = screen_word() + kNumberY;
-        PushedWords coordinates{y, static_cast<uint32_t>(kNumberX)};
-        call::hud_draw_number_row(0u, static_cast<uint32_t>(points) & 0xFFFF, kNumberDigits, kNumberLayer);
+        call::hud_draw_number_row(0u, static_cast<uint32_t>(points) & 0xFFFF, kNumberDigits, kNumberLayer, kNumberX, y,
+                                  kDigit);
     }
 }
 

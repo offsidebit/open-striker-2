@@ -247,8 +247,8 @@ void copy_384_words(uint32_t source, uint32_t destination) {
 
 // Stores four masks into row `row` of the 44-byte table at 0C192EC8, each shifted left by 16 bits per row (the
 // shift count taken modulo 32, so rows 0 and 2 use the low halfword, rows 1 and 3 the high one): `third` at +8,
-// `fourth` at +12, `second` at +16 and the stack argument at +20, in that order.
-void store_row_masks(uint32_t row, uint32_t second, uint32_t third, uint32_t fourth) {
+// `fourth` at +12, `second` at +16 and `fifth` at +20, in that order.
+void store_row_masks(uint32_t row, uint32_t second, uint32_t third, uint32_t fourth, uint32_t fifth) {
     constexpr uint32_t kRows = 0x0C192EC8, kRowBytes = 44;
     constexpr uint32_t kShiftPerRow = 16;
     const uint32_t shift = row * kShiftPerRow;
@@ -256,7 +256,7 @@ void store_row_masks(uint32_t row, uint32_t second, uint32_t third, uint32_t fou
     store<uint32_t>(address + 8, logical_shift(third, shift));
     store<uint32_t>(address + 12, logical_shift(fourth, shift));
     store<uint32_t>(address + 16, logical_shift(second, shift));
-    store<uint32_t>(address + 20, logical_shift(stack_argument(0), shift));
+    store<uint32_t>(address + 20, logical_shift(fifth, shift));
 }
 
 }  // namespace vs2::game::engine

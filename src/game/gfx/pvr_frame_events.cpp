@@ -147,12 +147,8 @@ void pvr_start_render() {
         const uint32_t parity = slot & 1;
         store<uint32_t>(frame[0], parity + 1);
         if (load<uint32_t>(kDummyPending) & (parity + 1)) {
-            {
-                GuestFrame arguments(8);
-                store<uint32_t>(arguments[0], parity);
-                store<uint32_t>(arguments[4], ~load<uint32_t>(kDummyFlagSource) & 1);
-                call::ta_build_region_array(load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0);
-            }
+            call::ta_build_region_array(load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0u, 0u, parity,
+                                        ~load<uint32_t>(kDummyFlagSource) & 1);
             const uint32_t done = ~load<uint32_t>(frame[0]);
             store<uint32_t>(kDummyPending, done & load<uint32_t>(kDummyPending) & kDummyParityMask);
         }
@@ -201,7 +197,7 @@ void pvr_start_render() {
 int32_t ta_start_slot_lists() {
     constexpr int32_t kQueued = 1, kFilling = 2;
     constexpr uint32_t kTaFifo = 0x10000000, kSendBurst = 16;
-    // ta_dma_send_block(fifo, source, length, burst, [&status]): 256 on failure.
+    // ta_dma_send_block(fifo, source, length, burst, &status): 256 on failure.
     constexpr int32_t kSendFailed = 256;
     constexpr uint32_t kSoftResetTa = 1, kListInitStart = 0x80000000;
     constexpr uint32_t kListsSent = 0x0C23A9C4, kListWordA = 0x0C23A9C8, kListWordB = 0x0C23AB68;
@@ -213,9 +209,7 @@ int32_t ta_start_slot_lists() {
     GuestFrame frame(kFrameBytes);
     const uint32_t status = frame[0], parity_local = frame[4];
     const auto send = [status](uint32_t source, uint32_t length) {
-        GuestFrame arguments(4);
-        store<uint32_t>(arguments[0], status);
-        return call::ta_dma_send_block(kTaFifo, source, length, kSendBurst) != kSendFailed;
+        return call::ta_dma_send_block(kTaFifo, source, length, kSendBurst, status) != kSendFailed;
     };
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         if (load<int32_t>(slot_state_address(slot)) != kQueued) continue;

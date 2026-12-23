@@ -172,11 +172,8 @@ int32_t read_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
         for (;;) {
             loop_back_edge(0x0C03EF7C);
             if (card_removed(unit)) return kErrorRemoved;
-            int32_t request;
-            {
-                PushedWords block{load<uint32_t>(blockWord)};
-                request = static_cast<int32_t>(call::maple_block_read_and_poll(unit, kStorageFunction, kPartition, phase));
-            }
+            const int32_t request = static_cast<int32_t>(
+                call::maple_block_read_and_poll(unit, kStorageFunction, kPartition, phase, load<uint32_t>(blockWord)));
             if (request < 0) {
                 yield();
                 continue;
@@ -230,11 +227,9 @@ int32_t write_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
             loop_back_edge(0x0C03F0C4);
             if (card_removed(unit)) return kErrorRemoved;
             const int32_t words = game_div(load<int32_t>(phaseBytesWord), 4);
-            int32_t request;
-            {
-                PushedWords arguments{static_cast<uint32_t>(words), load<uint32_t>(cursorWord), firstBlock};
-                request = static_cast<int32_t>(call::maple_block_write_and_poll(unit, kStorageFunction, kPartition, phase));
-            }
+            int32_t request = static_cast<int32_t>(
+                call::maple_block_write_and_poll(unit, kStorageFunction, kPartition, phase, firstBlock,
+                                                 load<uint32_t>(cursorWord), static_cast<uint32_t>(words)));
             if (request < 0) {
                 yield();
                 continue;
@@ -253,11 +248,8 @@ int32_t write_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
 
     for (;;) {
         if (card_removed(unit)) return kErrorRemoved;
-        int32_t request;
-        {
-            PushedWords block{firstBlock};
-            request = static_cast<int32_t>(call::maple_get_last_error_and_poll(unit, kStorageFunction, kPartition, phase));
-        }
+        const int32_t request = static_cast<int32_t>(
+            call::maple_get_last_error_and_poll(unit, kStorageFunction, kPartition, phase, firstBlock));
         if (request < 0) {
             yield();
             loop_back_edge(0x0C03F14E);

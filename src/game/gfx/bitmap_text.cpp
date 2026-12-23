@@ -8,18 +8,17 @@
 namespace vs2::game::gfx {
 
 // Draws up to ten characters of `text` into the bitmap `buffer` (48 bytes a row) at column `x`, row `y`; each
-// character is an 8 x 9 pixel cell, 8 columns apart. The stack argument picks the font page ('A' is the first
+// character is an 8 x 9 pixel cell, 8 columns apart. The last argument picks the font page ('A' is the first
 // character of page 0, 'S' of page 1); that page of the font bitmap is first expanded to one byte per pixel on
 // the stack. A character's glyph number is its distance from the page's first character, and a character below it
 // ends the text. Glyphs sit six to a row of the font image, 11 pixel rows apart.
-void bitmap_draw_text(uint32_t buffer, uint32_t text, uint32_t x, uint32_t y) {
+void bitmap_draw_text(uint32_t buffer, uint32_t text, uint32_t x, uint32_t y, uint8_t second_page) {
     constexpr uint32_t kPageFirstChars = 0x0C17B61C;     // two bytes: the first character of each page
     constexpr uint32_t kFirstPageOffset = 5952, kSecondPageOffset = 6144;
     constexpr uint32_t kPageCharBytes = 2;
     constexpr uint32_t kFrameBytes = 1600;               // saved registers, pr, MACL and the locals below
     constexpr uint32_t kTableAt = 28, kImageAt = 32, kRowBytes = 48, kCellPitch = 8;
     constexpr int32_t kMaxChars = 10, kGlyphsPerRow = 6, kGlyphRowPitch = 11, kGlyphRows = 9, kGlyphWidth = 8;
-    const uint8_t second_page = stack_argument<uint8_t>(0);
     const SavedMacl saved_macl;
     GuestFrame frame(kFrameBytes);
     copy_bytes(frame[kTableAt], kPageFirstChars, kPageCharBytes);
@@ -44,13 +43,12 @@ void bitmap_draw_text(uint32_t buffer, uint32_t text, uint32_t x, uint32_t y) {
 
 // Recolours the rectangle [x0, x1) x [y0, y1) of the 48 x 32 bitmap `buffer`: every pixel byte becomes 15 when its
 // lowest bit is clear and 0 when it is set (the table at 0C17B61E holds 15, 0). Does nothing when a bound is out of
-// range (x1 above 48 or y1 above 32). `y1` is the stack argument.
-void bitmap_threshold_rect(uint32_t buffer, uint32_t x0, uint32_t y0, uint32_t x1) {
+// range (x1 above 48 or y1 above 32).
+void bitmap_threshold_rect(uint32_t buffer, uint32_t x0, uint32_t y0, uint32_t x1, uint8_t y1) {
     constexpr uint32_t kTable = 0x0C17B61E;          // two bytes: the value for a clear and for a set low bit
     constexpr uint32_t kTableBytes = 2;
     constexpr uint32_t kWidth = 48, kHeight = 32;
     constexpr uint32_t kFrameBytes = 28;             // five saved registers, pr and the two-byte table
-    const uint8_t y1 = stack_argument<uint8_t>(0);
     GuestFrame frame(kFrameBytes);
     copy_bytes(frame[0], kTable, kTableBytes);
     // The original also tests each bound with a signed compare of a zero-extended byte, which cannot fail.

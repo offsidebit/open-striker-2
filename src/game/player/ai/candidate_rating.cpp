@@ -60,12 +60,7 @@ int32_t candidate_rating(uint32_t player, uint32_t other, ContextPointer context
     // Locals: the other player's position (+0), the aim point (+8), their difference (+16, with -1 at +24).
     store<float>(frame[0], load<float>(other + kOtherX));
     store<float>(frame[4], load<float>(other + kOtherZ));
-    uint32_t entry;
-    {
-        GuestFrame saved(4);  // the original keeps the out pointer on the stack across this call
-        store<uint32_t>(saved[0], frame[8]);
-        entry = static_cast<uint32_t>(call::ai_steps_until_entry(player, other));
-    }
+    const uint32_t entry = static_cast<uint32_t>(call::ai_steps_until_entry(player, other));
     if (call::match_track_point(load<uint32_t>(ctx + kContextWorld), entry + 6, frame[8]) == 0) {
         store<float>(frame[8], load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallX));
         store<float>(frame[12], load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallZ));

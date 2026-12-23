@@ -196,12 +196,8 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
             heading_gap(heading, load<uint32_t>(player + kPlayerHeading)) < static_cast<uint32_t>(kQuarterTurnLess1)) {
             for (const uint32_t word : {kPart1Z, kPart1Y, kPart1X, kPart0Z, kPart0Y, kPart0X})
                 store<float>(frame[word], 0.0f);
-            {
-                PushedWords part0{frame[kPart0Z]};
-                call::ai_pair_midpoint3(player, 0u, frame[kPart0X], frame[kPart0Y]);
-                PushedWords part1{frame[kPart1Z]};
-                call::ai_pair_midpoint3(player, 1u, frame[kPart1X], frame[kPart1Y]);
-            }
+            call::ai_pair_midpoint3(player, 0u, frame[kPart0X], frame[kPart0Y], frame[kPart0Z]);
+            call::ai_pair_midpoint3(player, 1u, frame[kPart1X], frame[kPart1Y], frame[kPart1Z]);
             if (load<float>(frame[kPart1Y]) > load<float>(frame[kPart0Y])) {
                 const float dxParts = load<float>(frame[kPart0X]) - load<float>(frame[kPart1X]);
                 const float dzParts = load<float>(frame[kPart0Z]) - load<float>(frame[kPart1Z]);

@@ -104,9 +104,8 @@ void play_win_jingle(ContextPointer context) {
 
 // The team statistics panel of the bytes at 0C2E674C..0C2E674E at (x, y).
 void draw_team_stats(uint32_t x, uint32_t y) {
-    PushedWords position{y, x};
     call::hud_draw_team_stats_panel(load<uint8_t>(kStatsRow), load<uint8_t>(kStatsFirst), load<uint8_t>(kStatsSecond),
-                                    0);
+                                    0, x, y);
 }
 
 // Clears flag 0 of the sprite layers 0, 1, 2, 3 and 5.

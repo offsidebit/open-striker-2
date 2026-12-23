@@ -61,10 +61,9 @@ int32_t ta_reinitialise(uint32_t state) {
     store<uint32_t>(frame[0], state);
     uint32_t requests = 2;
     if (state == 1) {
-        PushedWords fifth{display_word(kSetupWords + 16)};
-        const uint32_t error =
-            call::gfx_ta_list_setup_full(display_word(kSetupWords), display_word(kSetupWords + 4),
-                                display_word(kSetupWords + 8), display_word(kSetupWords + 12));
+        const uint32_t error = call::gfx_ta_list_setup_full(
+            display_word(kSetupWords), display_word(kSetupWords + 4), display_word(kSetupWords + 8),
+            display_word(kSetupWords + 12), display_word(kSetupWords + 16));
         if (error != 0) return static_cast<int32_t>(error);
     }
     if (load<uint32_t>(frame[0]) == 2) {
@@ -75,10 +74,10 @@ int32_t ta_reinitialise(uint32_t state) {
     if (display_word(kFrameRequests) == display_word(kSecondFrameRequest)) requests = 1;
     for (uint32_t index = 0; index < requests; ++index) {
         const uint32_t request = kDisplayBlock + kFrameRequests + kFrameRequestBytes * index;
-        PushedWords clear{load<uint32_t>(request + 12)};
-        const uint32_t error =
-            static_cast<uint32_t>(call::ta_alloc_frame_buffer(load<uint32_t>(request), load<uint32_t>(request + 4),
-                                load<uint32_t>(request + 8), display_word(kCustomHeight)));
+        const uint32_t error = static_cast<uint32_t>(
+            call::ta_alloc_frame_buffer(load<uint32_t>(request), load<uint32_t>(request + 4),
+                                        load<uint32_t>(request + 8), display_word(kCustomHeight),
+                                        load<uint32_t>(request + 12)));
         if (error != 0) return static_cast<int32_t>(error);
     }
     const int32_t result = call::ta_bind_render_targets(display_word(kFirstTarget), display_word(kSecondTarget),

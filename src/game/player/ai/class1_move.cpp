@@ -423,12 +423,7 @@ int32_t finish_class1_move(uint32_t move, uint32_t player, ContextPointer contex
                 const uint32_t desc = descriptor();
                 const float z = load<float>(desc + kDescZ);
                 const float y = load<float>(desc + kDescY);
-                float factor;
-                {
-                    // The original keeps z and y pushed on the stack across the call.
-                    const PushedWords pushed{float_bits(z), float_bits(y)};
-                    factor = call::ai_action_factor(move, player);
-                }
+                const float factor = call::ai_action_factor(move, player);
                 launch(heading, load<uint32_t>(descriptor() + kDescPitch), factor, y, z);
             }
             // Sound 273 for a kind-9 player of the options' side (unless suppressed), else the move's.
@@ -507,12 +502,7 @@ int32_t finish_class1_move(uint32_t move, uint32_t player, ContextPointer contex
                             frame[kLocalAimSpeed]);
             probe();
             const float first = call::match_queue_a_head_value1(world());
-            float second;
-            {
-                // The original keeps the first value pushed on the stack across the second call.
-                const PushedWords pushed{float_bits(first)};
-                second = call::match_queue_a_head_value2(world());
-            }
+            const float second = call::match_queue_a_head_value2(world());
             launch(static_cast<uint16_t>(load<int16_t>(frame[kLocalAimHeading])),
                    static_cast<uint16_t>(load<int16_t>(frame[kLocalAimPitch])), load<float>(frame[kLocalAimSpeed]),
                    second, first);

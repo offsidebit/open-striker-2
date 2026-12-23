@@ -84,8 +84,8 @@ int32_t state6_or_chase_ball(uint32_t player, ContextPointer context) {
         const uint32_t ballObject = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBall);
         if (heading_gap(direction, load<int16_t>(ballObject + kBallHeading)) < kQuarterTurn &&
             heading_gap(direction, load<int16_t>(ai + kAiHeading)) < kQuarterTurn) {
-            PushedWords pushed{static_cast<uint32_t>(kRefinedKind)};
-            call::player_move_to_refined(ai, kModeDirect, heading, kMoveFlag, ballX, ballZ);
+            call::player_move_to_refined(ai, kModeDirect, heading, kMoveFlag, ballX, ballZ,
+                                         static_cast<uint32_t>(kRefinedKind));
             return kDone;
         }
     }

@@ -50,11 +50,10 @@ bool uses_half_lines() { return (flags() & kBit0) != 1 && (flags() & kSelectMask
 }  // namespace
 
 // pvr_build_display_params @0C059B20: `width` x `lines` pixels in pixel format `format` (0..5) with scan mode
-// `scan` (1 selects the two-field layout when the fixed-base bit is set); the fifth argument is a word stored at +44
+// `scan` (1 selects the two-field layout when the fixed-base bit is set); `formatWord` is stored at +44
 // for 16-bit formats, the sixth, when nonzero, selects the alternative timing set-up below. Returns 0.
-int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format, uint32_t scan) {
-    const uint32_t formatWord = stack_argument(0);
-    const uint32_t sixthArgument = stack_argument(1);
+int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format, uint32_t scan, uint32_t formatWord,
+                                 uint32_t sixthArgument) {
     const GuestFrame frame(kFrameBytes);
     const uint32_t block = frame[kBlockAt];
     auto set = [block](uint32_t offset, uint32_t value) { store<uint32_t>(block + offset, value); };
@@ -217,11 +216,9 @@ int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format,
     set(96, 0);
     set(92, static_cast<uint32_t>((uses_half_lines() ? halfLines : lines) - 1));
 
-    {
-        const GuestFrame arguments(kBlockBytes);
-        copy_words_unrolled(arguments[0], block, kBlockBytes);
-        call::pvr_display_params_to_shadows();
-    }
+    DisplayParameters parameters;
+    for (uint32_t offset = 0; offset < kBlockBytes; offset += 4) parameters.words[offset / 4] = get(offset);
+    call::pvr_display_params_to_shadows(parameters);
     store<uint32_t>(kClearA, 0);
     store<uint32_t>(kClearB, 0);
     return 0;

@@ -19,7 +19,6 @@ constexpr uint32_t kFrameBytes = 6 * 4 + 4 * 4 + 4 + 132;
 constexpr uint32_t kGapBZ = 0, kGapAZ = 4, kGapBX = 12, kGapAX = 16;
 constexpr uint32_t kSideBX = 28, kSideBZ = 32, kSideAX = 36, kSideAZ = 40;
 constexpr uint32_t kAheadX = 56, kAheadZ = 60;
-constexpr uint32_t kCandidates = 124;  // the slot the nearest-member result goes to (pushed across that call)
 
 // The match context (r14).
 constexpr uint32_t kCtxDirection = 0;  // word: the direction routine (dx, dz) -> 16-bit angle
@@ -140,11 +139,8 @@ int32_t defend_target_point(uint32_t record, uint32_t out, ContextPointer contex
                         load<float>(from + kBallX), load<float>(from + kBallZ), kAheadDistance);
     }
     int32_t candidates[2];
-    {
-        const PushedWords saved{frame[kCandidates]};
-        candidates[0] = call::team_find_nearest_member(int32_t{load<int8_t>(defender + kPlayerSide)}, int32_t{1},
-                                           load<float>(frame[kAheadX]), load<float>(frame[kAheadZ]));
-    }
+    candidates[0] = call::team_find_nearest_member(int32_t{load<int8_t>(defender + kPlayerSide)}, int32_t{1},
+                                                   load<float>(frame[kAheadX]), load<float>(frame[kAheadZ]));
     candidates[1] = call::team_find_nearest_excl1(int32_t{load<int8_t>(defender + kPlayerSide)}, candidates[0],
                                        int32_t{1}, load<float>(frame[kAheadX]), load<float>(frame[kAheadZ]));
 

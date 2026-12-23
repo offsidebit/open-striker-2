@@ -180,10 +180,9 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
     copy_word(frame[kLocalB], reference + kRefB);
     const float a = load<float>(frame[kLocalA]), b = load<float>(frame[kLocalB]);
 
-    // The approach helper (its fifth argument, the z output, goes on the stack); mode 9 falls back to the reference.
+    // The approach helper; mode 9 falls back to the reference.
     const auto approach = [&]() {
-        const PushedWords pushed{outZ};
-        return static_cast<uint32_t>(call::ball_approach_choice(player, heading, outWeight, outX, a, b));
+        return static_cast<uint32_t>(call::ball_approach_choice(player, heading, outWeight, outX, a, b, outZ));
     };
 
     uint32_t mode = kNoChoice;
@@ -251,8 +250,7 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
     store<uint32_t>(frame[kLocalTable], table);
 
     if (predict && static_cast<int8_t>(mode) == kNoLevel) {
-        const PushedWords pushed{outZ, outX};
-        mode = static_cast<uint32_t>(call::ai_choose_drop_point(player, table, heading, outWeight, a, b));
+        mode = static_cast<uint32_t>(call::ai_choose_drop_point(player, table, heading, outWeight, a, b, outX, outZ));
     }
 
     if (static_cast<int8_t>(mode) > 1) return mode;

@@ -109,8 +109,7 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
 
                 bool cached = false;
                 if (load<uint32_t>(frame[kCache]) != 0) {
-                    const PushedWords fifth{frame[kCachedZ]};
-                    cached = call::ai_cached_pair_midpoint(record, number, key, frame[kCachedX]) != 0;
+                    cached = call::ai_cached_pair_midpoint(record, number, key, frame[kCachedX], frame[kCachedZ]) != 0;
                 }
                 if (cached) {
                     if (load<float>(nearBall) > guarded_length(f(kCachedX) - ballX, f(kCachedZ) - ballZ) ||

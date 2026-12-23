@@ -239,11 +239,7 @@ void camera_hud_match_info(ContextPointer context) {
         if (static_cast<int32_t>(countdown(context)) > kGrowFrom)
             scale += static_cast<float>(static_cast<int32_t>(countdown(context) - kGrowFrom));
         const uint32_t view = call::gfx_get_view_matrix();
-        float focal;
-        {
-            PushedWords pushed{view};
-            focal = call::camera_get_focal();
-        }
+        const float focal = call::camera_get_focal();
         call::hud_project_point_marker(load<uint32_t>(context.address + 36), 7u, view, scale, focal,
                   load<float>(player + 1136), load<float>(player + 1140), load<float>(player + 1144), 255.0f);
     }

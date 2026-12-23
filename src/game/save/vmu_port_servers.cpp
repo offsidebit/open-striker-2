@@ -10,7 +10,7 @@
 // original keeps its constants in callee-saved registers for the whole run (r8 = vmu_slot_dispatch_read_blocks,
 // r9 = the result word, r10 = -255, r11 = the port, r12 = the last result, r13 = 0, r14 = the request record);
 // its callees and the task switch save them, so they are set here the same way. It has no frame of its own: every
-// routine is called at the task's entry stack pointer, below the words pushed for its stack arguments.
+// routine is called at the task's entry stack pointer.
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
@@ -26,7 +26,7 @@ constexpr int32_t kNoDrive = -255;  // result of a routine that found no usable 
 constexpr uint32_t kLoopHead = 0x0C032942;
 
 // The card routines the operation codes name (the original's jump table at 0C032968).
-constexpr uint32_t kWriteFile = 0x0C0367DE;                 // vmu_write_file(drive, name, p3, p4, [date, p6])
+constexpr uint32_t kWriteFile = 0x0C0367DE;                 // vmu_write_file(drive, name, p3, p4, date, p6)
 constexpr uint32_t kWriteFileVerified = 0x0C0369E4;         // vmu_write_file_verified_dir(same)
 constexpr uint32_t kDispatchReadBlocks = 0x0C033356;        // vmu_slot_dispatch_read_blocks(drive)
 
@@ -67,12 +67,11 @@ bool run_operation(const PortRequest& request, uint32_t operation, uint32_t& res
             set_drive();
             result = static_cast<uint32_t>(call::vmu_slot_dispatch(first));
             return true;
-        case 3: {
+        case 3:
             set_drive();
-            const PushedWords stack{request.parameter(5)};
-            result = static_cast<uint32_t>(call::vmu_slot_dir_scan_main(first, request.entry(), request.parameter(3), request.date()));
+            result = static_cast<uint32_t>(call::vmu_slot_dir_scan_main(first, request.entry(), request.parameter(3),
+                                                                        request.date(), request.parameter(5)));
             return true;
-        }
         case 4:
             set_handle_drive();
             result = static_cast<uint32_t>(call::vmu_write_dir_entry(first, request.parameter(2)));
@@ -108,21 +107,17 @@ bool run_operation(const PortRequest& request, uint32_t operation, uint32_t& res
                                                                request.parameter(4)));
             return true;
         case 12:
-        case 13: {
+        case 13:
             set_drive();
-            const PushedWords stack{request.parameter(6), request.date()};   // the date is the fifth argument
             result = call_game<uint32_t>(operation == 12 ? kWriteFile : kWriteFileVerified, first, request.name(),
-                                         request.parameter(3), request.parameter(4));
+                                         request.parameter(3), request.parameter(4), request.date(),
+                                         request.parameter(6));
             return true;
-        }
-        case 14: {
+        case 14:
             set_drive();
-            const PushedWords stack{request.parameter(5)};
-            result =
-                static_cast<uint32_t>(call::vmu_slot_next_entry_open(first, request.name(), request.parameter(3),
-                                                                     request.parameter(4)));
+            result = static_cast<uint32_t>(call::vmu_slot_next_entry_open(first, request.name(), request.parameter(3),
+                                                                          request.parameter(4), request.parameter(5)));
             return true;
-        }
         case 15:
             set_drive();
             result = static_cast<uint32_t>(call::vmu_entry_read_blocks_checked(first, request.parameter(2)));
@@ -139,13 +134,12 @@ bool run_operation(const PortRequest& request, uint32_t operation, uint32_t& res
             set_drive();
             result = static_cast<uint32_t>(call::vmu_slot_dispatch_read_blocks(first));
             return true;
-        case 20: {
+        case 20:
             set_drive();
-            const PushedWords stack{request.parameter(5)};
-            result = static_cast<uint32_t>(call::vmu_check_chain_write_entry(first, request.name(), request.parameter(3),
-                                         request.parameter(4)));
+            result = static_cast<uint32_t>(
+                call::vmu_check_chain_write_entry(first, request.name(), request.parameter(3), request.parameter(4),
+                                                  request.parameter(5)));
             return true;
-        }
         default: return false;
     }
 }

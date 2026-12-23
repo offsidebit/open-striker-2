@@ -355,10 +355,10 @@ void kmi_initialize_fog() {
 }
 
 // kmiInitializeHardware: brings up the PowerVR: core registers, the tile accelerator, the texture-memory layout
-// (gfx_init_hardware_config), the interrupt state (kamui_init_state) and fog; sets the vertex buffer size (1 MB)
-// and clears the tile counts and 0C23AAC0; then applies the packed list options (ta_set_list_options, which takes
-// them as its fifth argument on the stack, the sixth being 0). The library also loads the four parameter-area
-// starts of parity 0 (shifted right by 7) into the argument registers, but the callee never reads them.
+// (gfx_init_hardware_config), the interrupt state (kamui_init_state) and fog; sets the vertex buffer size (1 MB) and
+// clears the tile counts and 0C23AAC0; then applies the packed list options (ta_set_list_options). The library also
+// loads the four parameter-area starts of parity 0 (shifted right by 7) into the argument registers, but the callee
+// never reads them.
 void kmi_initialize_hardware() {
     constexpr uint32_t kBufferBytes = 0x0C23AAB4, kTilesX = 0x0C23AAB8, kTilesY = 0x0C23AABC;
     constexpr uint32_t kWordAAC0 = 0x0C23AAC0;
@@ -373,8 +373,7 @@ void kmi_initialize_hardware() {
     store<uint32_t>(kTilesX, 0);
     store<uint32_t>(kTilesY, 0);
     store<uint32_t>(kWordAAC0, 0);
-    PushedWords pushed{0u, load<uint32_t>(kOptionFlags)};
-    call::ta_set_list_options();
+    call::ta_set_list_options(StackWord{load<uint32_t>(kOptionFlags)});
 }
 
 }  // namespace vs2::game::sdk

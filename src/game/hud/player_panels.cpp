@@ -102,12 +102,8 @@ void hide_slot_rect(uint32_t /*unused*/, uint32_t slotArgument, uint32_t layerAr
         x0 + load<uint8_t>(kLayoutEntry + kEntryWidth) + load<uint8_t>(kExtraWidthA) + load<uint8_t>(kExtraWidthB);
     const uint32_t y1 = 2 * load<uint8_t>(kLayoutEntry + kEntryHalfHeight) + y0 + kRowExtraHeight;
 
-    GuestFrame firstPush(4);
-    store<uint32_t>(firstPush[0], y1);
-    call::sprite_layer_free_in_rect(layer, x0, y0, x1);
-    GuestFrame secondPush(4);
-    store<uint32_t>(secondPush[0], y1);
-    call::sprite_layer_free_in_rect(layer + 1, x0, y0, x1);
+    call::sprite_layer_free_in_rect(layer, x0, y0, x1, y1);
+    call::sprite_layer_free_in_rect(layer + 1, x0, y0, x1, y1);
 }
 
 // hud_draw_slot_gauge: while the gauge record (+0x10 of the context) is active (word
@@ -267,7 +263,6 @@ void draw_bar_layout(ContextPointer context, uint32_t panel) {
     // Seven saved registers and 44 bytes of locals.
     GuestFrame frame(72);
     const SpriteRecord shared(frame[kSharedSprite]);
-    // The original pushes the row offset around the call of the y getter.
     const uint32_t y = load<uint32_t>(kScreenOriginY) + kBarY;
     call::player_set_slot_state_word(shared.address(), load<uint32_t>(panel + kPanelValue));
 

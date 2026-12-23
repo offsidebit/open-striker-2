@@ -128,7 +128,6 @@ int32_t pick_rest_heading(uint32_t step, uint32_t player, ContextPointer context
                 store<uint32_t>(frame[kMate], candidate);
                 const uint32_t gapAddress = frame[kGaps + 2 * index];
                 store<uint32_t>(frame[pointerSlot], gapAddress);
-                const PushedWords pushed{gapAddress};
                 const float dz = load<float>(load<uint32_t>(frame[kMate]) + kPlayerZ) - load<float>(mate + kPlayerZ);
                 const float dx = load<float>(load<uint32_t>(frame[kMate]) + kPlayerX) - load<float>(mate + kPlayerX);
                 const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);

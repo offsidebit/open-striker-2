@@ -171,10 +171,7 @@ void select_phase() {
     refresh_slots();
     if (signed_byte(kChoice) == 0) {
         if (pressed_a()) {
-            {
-                const PushedWords blocks{kRequiredBlocks};
-                call::vmu_get_slot_status(kFileName, slot_argument(kCursorSlot), kSlotStatus, 0u);
-            }
+            call::vmu_get_slot_status(kFileName, slot_argument(kCursorSlot), kSlotStatus, 0u, kRequiredBlocks);
             if (signed_byte(kCursorSlot) < static_cast<int8_t>(kSlotCount)) {
                 if (byte(kSlotStatus) == 0)
                     set(kChoice, 3);

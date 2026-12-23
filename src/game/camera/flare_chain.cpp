@@ -8,8 +8,8 @@
 //
 // Register protocol. The original keeps its working values (30, 1e-7, the fade, the near point's z, the sprite
 // index) in fr12..fr15, saved on entry and restored on exit; here they are locals. Its callees take only the
-// arguments passed here (bank-aware liveness: the context angle routine fr4/fr5, math_sincos_angle r4..r7 and a
-// stack word, camera_project_point r4..r6/fr4..fr8, gfx_set_ctx_1 fr4, the model drawer r4 and XMTRX).
+// arguments passed here (bank-aware liveness: the context angle routine fr4/fr5, math_sincos_angle its five
+// arguments, camera_project_point r4..r6/fr4..fr8, gfx_set_ctx_1 fr4, the model drawer r4 and XMTRX).
 // camera_project_point multiplies through math_mtx_postmultiply, which copies the caller's fr12 to FPUL: after each
 // projection FPUL is set to the bits the original's fr12 held (1e-7 for the far point, the near point's z in the
 // loop). Every projection also leaves FPSCR.FR toggled, natively as in the original.
@@ -103,16 +103,6 @@ int32_t doubled_difference(float a, float b) {
     return angle;
 }
 
-// The context angle routine with one word kept pushed, as the original keeps a temporary on the stack across it.
-int32_t heading_with_pushed(ContextPointer context, uint32_t word) {
-    PushedWords pushed{word};
-    return camera_heading(context);
-}
-int32_t pitch_with_pushed(ContextPointer context, uint32_t word) {
-    PushedWords pushed{word};
-    return camera_pitch(context);
-}
-
 // The fade factor of clock mode 1 from the frame counter; false when the chain is hidden.
 bool counter_fade(float& fade) {
     const int32_t counter = load<uint16_t>(kFrameCounter);
@@ -137,18 +127,10 @@ bool counter_fade(float& fade) {
     return true;
 }
 
-// camera_project_point with the original's stack depth: the two output addresses (and then the view) stay pushed
-// while the view and, for the far point, the focal length are fetched.
+// camera_project_point with the current view and, for the far point, the camera's focal length.
 float project(uint32_t outX, uint32_t outY, Vec3 p, float focal, bool fetchFocal) {
-    uint32_t view;
-    {
-        PushedWords outputs{outY, outX};
-        view = call::gfx_get_view_matrix();
-        if (fetchFocal) {
-            PushedWords viewWord{view};
-            focal = call::camera_get_focal();
-        }
-    }
+    const uint32_t view = call::gfx_get_view_matrix();
+    if (fetchFocal) focal = call::camera_get_focal();
     return call::camera_project_point(view, outX, outY, p.x, p.y, p.z, 0.0f, focal);
 }
 
@@ -181,11 +163,8 @@ void draw_flare_chain(ContextPointer context) {
         farPitch = static_cast<uint32_t>(static_cast<int32_t>(load<uint16_t>(stadium + kStadiumPitch)) >> 1);
         farYaw = static_cast<uint16_t>(load<int16_t>(stadium + kStadiumYaw) + 32768);
     }
-    {
-        PushedWords forward{frame[kFarDirection + 8]};
-        call::math_sincos_angle(farPitch, static_cast<uint32_t>(static_cast<int16_t>(farYaw)), frame[kFarDirection],
-                  frame[kFarDirection + 4]);
-    }
+    call::math_sincos_angle(farPitch, static_cast<uint32_t>(static_cast<int16_t>(farYaw)), frame[kFarDirection],
+                            frame[kFarDirection + 4], frame[kFarDirection + 8]);
     const uint16_t negatedPitch = static_cast<uint16_t>(-static_cast<int32_t>(farPitch));
 
     if (camera_pitch(context) < 0) return;
@@ -235,19 +214,16 @@ void draw_flare_chain(ContextPointer context) {
 
     // The near direction: pitch and yaw doubled away from the camera's.
     const float pitchTurns = turns(negatedPitch);
-    const int32_t doubledPitch = doubled_difference(
-        pitchTurns, turns(static_cast<uint16_t>(pitch_with_pushed(context, float_bits(pitchTurns)))));
-    const int16_t nearPitch = static_cast<int16_t>(doubledPitch - pitch_with_pushed(context, doubledPitch));
+    const int32_t doubledPitch =
+        doubled_difference(pitchTurns, turns(static_cast<uint16_t>(camera_pitch(context))));
+    const int16_t nearPitch = static_cast<int16_t>(doubledPitch - camera_pitch(context));
     g_cpu.fpul = farYaw;
     const float yawTurns = -static_cast<float>(static_cast<int32_t>(farYaw)) / kTurn;
     const int32_t doubledYaw =
-        doubled_difference(yawTurns, turns(static_cast<uint16_t>(heading_with_pushed(context, float_bits(yawTurns)))));
-    const int32_t nearYaw = doubledYaw - heading_with_pushed(context, doubledYaw);
-    {
-        PushedWords forward{frame[kNearDirection + 8]};
-        call::math_sincos_angle(static_cast<uint32_t>(static_cast<int32_t>(nearPitch)), static_cast<uint32_t>(nearYaw),
-                  frame[kNearDirection], frame[kNearDirection + 4]);
-    }
+        doubled_difference(yawTurns, turns(static_cast<uint16_t>(camera_heading(context))));
+    const int32_t nearYaw = doubledYaw - camera_heading(context);
+    call::math_sincos_angle(static_cast<uint32_t>(static_cast<int32_t>(nearPitch)), static_cast<uint32_t>(nearYaw),
+                            frame[kNearDirection], frame[kNearDirection + 4], frame[kNearDirection + 8]);
 
     const Vec3 nearDirection = load_vec3(frame[kNearDirection]);
     cam = camera(context);

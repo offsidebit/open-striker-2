@@ -28,9 +28,9 @@ void wait_for_vblank() {
 // 0C23A688, 1 when the argument is not 0), works out the screen from the display mode (0C23A67C: 640 x 480 for
 // mode 1, else 640 or 320 wide by mode bit 0x10, 480 or 240 lines by bit 0x20, scan mode 1 when bit 0 is clear and
 // one of 0x2C is set), waits for a V-blank, builds the display parameters (pvr_build_display_params, the pixel format
-// 0C23A680 and the two flags on the stack), writes the PVR configuration registers (ta_config_pvr_regs, then 0x44 with
+// 0C23A680 and the two flags), writes the PVR configuration registers (ta_config_pvr_regs, then 0x44 with
 // its bit 0 cleared, 0xE8, 0x44 again), soft-resets the TA core, sets the list options from the four sizes at
-// 0C23A6C8 (in 128-byte units, the word 0C23A6C4 and 0 on the stack), marks 0C23A904 and waits for another V-blank.
+// 0C23A6C8 (in 128-byte units, the word 0C23A6C4 and 0), marks 0C23A904 and waits for another V-blank.
 // Returns 0.
 int32_t gfx_init_frame_display_params(uint32_t dither, uint32_t antiAlias) {
     constexpr uint32_t kDefaults = 0x0C12B21C;            // six words copied into the frame (never read back)
@@ -66,17 +66,13 @@ int32_t gfx_init_frame_display_params(uint32_t dither, uint32_t antiAlias) {
         lines = (display_mode() & kFullFrames) != 0 ? 480 : 240;
     }
     wait_vblank_change(load<uint32_t>(kVblankCount), 0x0C04A626);
-    {
-        PushedWords flags({antiAliasOn, ditherOn});   // sixth and fifth arguments, kept until after the list options
-        call::pvr_build_display_params(width, lines, load<uint32_t>(kPixelFormat), scan);
-        call::ta_config_pvr_regs();
-        call::pvr_write_reg(kFbCtrlRegister, load<uint32_t>(kConfigFbCtrl) & ~1u);
-        call::pvr_write_reg(kRegisterE8, load<uint32_t>(kConfigE8));
-        call::pvr_write_reg(kFbCtrlRegister, load<uint32_t>(kConfigFbCtrl));
-        call::pvr_soft_reset_ta_core();
-        PushedWords listArguments({0u, load<uint32_t>(kListWord)});   // sixth and fifth arguments
-        call::ta_set_list_options();
-    }
+    call::pvr_build_display_params(width, lines, load<uint32_t>(kPixelFormat), scan, ditherOn, antiAliasOn);
+    call::ta_config_pvr_regs();
+    call::pvr_write_reg(kFbCtrlRegister, load<uint32_t>(kConfigFbCtrl) & ~1u);
+    call::pvr_write_reg(kRegisterE8, load<uint32_t>(kConfigE8));
+    call::pvr_write_reg(kFbCtrlRegister, load<uint32_t>(kConfigFbCtrl));
+    call::pvr_soft_reset_ta_core();
+    call::ta_set_list_options(StackWord{load<uint32_t>(kListWord)});
     store<uint32_t>(kApplied, 1);
     wait_vblank_change(load<uint32_t>(kVblankCount), 0x0C04A692);
     return 0;

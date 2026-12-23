@@ -157,12 +157,7 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
     if (load<uint32_t>(team + kTeamFlag) == 1) {
         const uint8_t kind = load<uint8_t>(piece + kPieceKind);
         if (kind == 3 || kind == 4) {
-            float roll;
-            {
-                // The original keeps the direction's address pushed across the roll.
-                const PushedWords saved{piece + kDirection};
-                roll = call::rand_float_abs();
-            }
+            const float roll = call::rand_float_abs();
             const float turn = kTurnDegrees * (roll * 2.0f + -1.0f) * kDegree;
             const int32_t angle = load<int16_t>(piece + kDirection) + op_ftrc(turn);
             store<uint16_t>(piece + kDirection, static_cast<uint16_t>(angle));
@@ -222,12 +217,7 @@ void player_set_piece_points_second_kind(uint32_t piece, uint32_t player, Contex
             store<float>(ai + kHeldX, load<float>(frame[kLocalX]));
             store<float>(ai + kHeldZ, load<float>(frame[kLocalZ]));
         } else if (load<uint32_t>(team + kSecondTaker) == slot) {
-            uint32_t angle;
-            {
-                // The original keeps the two point addresses pushed across this call.
-                const PushedWords saved{frame[kLocalZ], frame[kLocalX]};
-                angle = static_cast<uint32_t>(call::player_clamp_angle_idx(piece)) & 0xFFFF;
-            }
+            const uint32_t angle = static_cast<uint32_t>(call::player_clamp_angle_idx(piece)) & 0xFFFF;
             point_along(angle, kSecondDistance);
             store<float>(ai + kDirectX, load<float>(frame[kLocalX]));
             store<float>(ai + kDirectZ, load<float>(frame[kLocalZ]));

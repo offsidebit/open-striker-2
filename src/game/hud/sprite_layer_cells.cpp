@@ -25,8 +25,8 @@ void free_cell_rect(uint32_t lookup, uint32_t slot) {
     const uint32_t layout = sprite_layout(kCellFrame);
     store<uint32_t>(frame[8], layout);
     const uint32_t x = load<uint32_t>(frame[0]), y = load<uint32_t>(frame[4]);
-    PushedWords pushed{load<uint8_t>(layout + 5) + y};
-    call::sprite_layer_free_in_rect(0u, x, y, x + load<uint8_t>(load<uint32_t>(frame[8]) + 4));
+    call::sprite_layer_free_in_rect(0u, x, y, x + load<uint8_t>(load<uint32_t>(frame[8]) + 4),
+                                    load<uint8_t>(layout + 5) + y);
 }
 
 }  // namespace

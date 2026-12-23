@@ -153,25 +153,15 @@ void set_up_buffered_lists(uint32_t config, uint32_t frame) {
     for (uint32_t list = 0; list < kListTypes; ++list) {
         store<uint32_t>(kDisplayBlock + kListSizes + 4 * list, size(list));
     }
-    {
-        PushedWords fifth{size(4)};
-        call::ta_build_list_mask(size(0), size(1), size(2), size(3));
-    }
+    call::ta_build_list_mask(size(0), size(1), size(2), size(3), size(4));
     constexpr uint32_t kRecordEnabledLists = 16;
     store<uint32_t>(load<uint32_t>(config + kConfigListRecord) + kRecordEnabledLists, load<uint32_t>(kEnabledLists));
     for (uint32_t list = 0; list < kListTypes; ++list) store<uint32_t>(kUsedWords + 4 * list, 0);
-    uint32_t options;
-    {
-        PushedWords stacked{0, size(4)};
-        options = call::ta_pack_list_options(size(0), size(1), size(2), size(3));
-    }
+    const uint32_t options = call::ta_pack_list_options(size(0), size(1), size(2), size(3), size(4), 0u);
     store<uint32_t>(frame + kOptions, options);
     call::ta_store_object_buffer_size(options);
     if (load<uint32_t>(kSingleBuffer) == 1) store<uint32_t>(frame + kSlotCount, 1);
-    {
-        PushedWords stacked{load<uint32_t>(frame + kSlotCount), 0, size(4)};
-        call::ta_layout_list_blocks(size(0), size(1), size(2), size(3));
-    }
+    call::ta_layout_list_blocks(size(0), size(1), size(2), size(3), size(4), 0u, load<uint32_t>(frame + kSlotCount));
 
     for (uint32_t word = 0; word < kListTypes; ++word) {
         store<uint32_t>(kCurrentBlock + 4 * word, load<uint32_t>(kSlotBlocks + 4 * word));
@@ -210,14 +200,8 @@ void set_up_direct_lists(uint32_t config, uint32_t frame) {
         store<uint32_t>(flags + 4 * list, load<uint32_t>(record + kRecordListFlags) & (1u << list));
     }
     const auto flag = [flags](uint32_t list) { return load<uint32_t>(flags + 4 * list); };
-    uint32_t options;
-    {
-        // The mask call's word stays pushed during the option packing, as in the original.
-        PushedWords fifthMask{flag(4)};
-        call::ta_build_list_mask(flag(0), flag(1), flag(2), flag(3));
-        PushedWords stacked{1, flag(4)};
-        options = call::ta_pack_list_options(flag(0), flag(1), flag(2), flag(3));
-    }
+    call::ta_build_list_mask(flag(0), flag(1), flag(2), flag(3), flag(4));
+    const uint32_t options = call::ta_pack_list_options(flag(0), flag(1), flag(2), flag(3), flag(4), 1u);
     store<uint32_t>(frame + kOptions, options);
     call::ta_store_object_buffer_size(options);
 }
@@ -268,10 +252,7 @@ int32_t ta_init_device(uint32_t config) {
     const uint32_t error = static_cast<uint32_t>(call::tex_alloc_bank_pair(textureBytes, frame[kBankFirst], frame[kBankSecond]));
     if (error != 0) return static_cast<int32_t>(error);
     store<uint32_t>(kBufferBytes, load<uint32_t>(display + kTextureBytes));
-    {
-        PushedWords stacked{0, ~load<uint32_t>(frame[kCustom]) & load<uint32_t>(frame[kOptions])};
-        call::ta_set_list_options();
-    }
+    call::ta_set_list_options(StackWord{~load<uint32_t>(frame[kCustom]) & load<uint32_t>(frame[kOptions])});
     if (load<uint32_t>(config + kConfigFlags) & kFlagDirect) store<uint32_t>(kListEndPending, 1);
 
     const auto listRecord = [config] { return load<uint32_t>(config + kConfigListRecord); };

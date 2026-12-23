@@ -25,12 +25,11 @@ constexpr uint32_t kSizeTableCopy = 0x0C12B4F0;   // four words the original cop
 
 }  // namespace
 
-// ta_build_list_mask: the five arguments (the fifth on the stack) are the block counts asked for each list type. In
-// single-buffer mode the list sent straight to the FIFO gets one more; the fifth count is written back into its
-// stack word. Sets the bit of every list type with a non-zero count in 0C23AAC4 and returns how many there are.
-int32_t build_list_mask(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent, uint32_t translucentModifier) {
-    // The fifth argument's stack word, which the original updates in place.
-    const uint32_t punchThroughSlot = g_cpu.r[15];
+// ta_build_list_mask: the arguments are the block counts asked for each list type. In single-buffer mode the list sent
+// straight to the FIFO gets one more. Sets the bit of every list type with a non-zero count in 0C23AAC4 and returns how
+// many there are.
+int32_t build_list_mask(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent, uint32_t translucentModifier,
+                        uint32_t punchThrough) {
     GuestFrame frame(40);   // r10..r14 and a table of five words
     const uint32_t extra = frame[0];
     for (uint32_t list = 0; list < kListTypes; ++list) store<uint32_t>(extra + 4 * list, 0);
@@ -43,8 +42,7 @@ int32_t build_list_mask(uint32_t opaque, uint32_t opaqueModifier, uint32_t trans
     const uint32_t counts[kListTypes] = {opaque + load<uint32_t>(extra), opaqueModifier + load<uint32_t>(extra + 4),
                                          translucent + load<uint32_t>(extra + 8),
                                          translucentModifier + load<uint32_t>(extra + 12),
-                                         load<uint32_t>(punchThroughSlot) + load<uint32_t>(extra + 16)};
-    store<uint32_t>(punchThroughSlot, counts[4]);
+                                         punchThrough + load<uint32_t>(extra + 16)};
     store<uint32_t>(kEnabledLists, 0);
     int32_t used = 0;
     for (uint32_t list = 0; list < kListTypes; ++list) {
@@ -55,17 +53,14 @@ int32_t build_list_mask(uint32_t opaque, uint32_t opaqueModifier, uint32_t trans
     return used;
 }
 
-// ta_pack_list_options: the block size codes for list types with the given demands (the punch-through one and a
-// size mode on the stack). The opaque modifier and translucent modifier lists get code 1 when used, punch-through
-// code 2. In size mode 1 the opaque and translucent lists get code 2; otherwise code 3, except that when both are
-// used the one asking for fewer blocks (the translucent one on a tie) gets code 2. In single-buffer mode the list
-// sent straight to the FIFO gets the largest code. Returns the low byte of the current option word with the codes
-// and the list direction bit; when multi-pass, 0C23AAC0 (four passes) is set when the opaque modifier,
-// translucent and punch-through lists all have a code.
-uint32_t pack_list_options(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent,
-                           uint32_t translucentModifier) {
-    const uint32_t punchThrough = stack_argument(0);
-    const uint32_t sizeMode = stack_argument(1);
+// ta_pack_list_options: the block size codes for list types with the given demands and a size mode. The opaque modifier
+// and translucent modifier lists get code 1 when used, punch-through code 2. In size mode 1 the opaque and translucent
+// lists get code 2; otherwise code 3, except that when both are used the one asking for fewer blocks (the translucent
+// one on a tie) gets code 2. In single-buffer mode the list sent straight to the FIFO gets the largest code. Returns
+// the low byte of the current option word with the codes and the list direction bit; when multi-pass, 0C23AAC0 (four
+// passes) is set when the opaque modifier, translucent and punch-through lists all have a code.
+uint32_t pack_list_options(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent, uint32_t translucentModifier,
+                           uint32_t punchThrough, uint32_t sizeMode) {
     GuestFrame frame(40);   // r9..r14 and the four-word table copy
     for (uint32_t i = 0; i < 4; ++i) store<uint32_t>(frame[4 * i], load<uint32_t>(kSizeTableCopy + 4 * i));
     const uint32_t current = load<uint32_t>(kListOptions) & 0xFF;

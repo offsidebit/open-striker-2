@@ -28,8 +28,8 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kTestContact = 0x0C065E8C;      // ai_test_option_contact(player, record, s0, offset) + 2 words
-constexpr uint32_t kTargetMove = 0x0C0661C8;       // ai_evaluate_target_move(player, record, s0, offset) + 2 words
+constexpr uint32_t kTestContact = 0x0C065E8C;      // ai_test_option_contact(player, record, s0, offset, ...)
+constexpr uint32_t kTargetMove = 0x0C0661C8;       // ai_evaluate_target_move(player, record, s0, offset, ...)
 
 // Match context (r14).
 constexpr uint32_t kContextWorld = 4;
@@ -80,7 +80,7 @@ constexpr uint32_t kSlotOffset = 20;             // word: the candidate's headin
 constexpr uint32_t kSlotReachSet = 42;           // byte
 constexpr uint32_t kSlotHeading = 56;            // word: player heading + offset, 16 bits
 constexpr uint32_t kSlotAiHeading = 60;
-constexpr uint32_t kSlotParameter = 64;          // word: chosen by the mode (stack argument 2)
+constexpr uint32_t kSlotParameter = 64;          // word: chosen by the mode
 constexpr uint32_t kSlotObjectIndex = 68;        // word: -1 once applied, the object index when refused
 constexpr uint32_t kSlotWorldWord = 72, kSlotAiWord552 = 76;
 constexpr uint32_t kSlotArgument0 = 80, kSlotAiCode = 81, kSlotArgument1 = 82, kSlotByte83 = 83;
@@ -117,14 +117,12 @@ constexpr float kDirectionDown = -1.0f;
 
 }  // namespace
 
-// ai_pipeline_apply_action: see the file comment. The four stack arguments are two bytes copied into the slot
-// (+80, +82; the first also goes to the tests), the mode (+86, choosing the slot's +64) and the wanted kind for
-// ai_action_allowed (non-zero runs the tests).
+// ai_pipeline_apply_action: see the file comment. `argument0` and `argument1` are two bytes copied into the
+// slot (+80, +82; the first also goes to the tests), `mode` goes to +86 (choosing the slot's +64) and `wanted` is the
+// wanted kind for ai_action_allowed (non-zero runs the tests).
 int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, uint32_t action,
+                              uint32_t argument0, uint32_t argument1, uint8_t mode, int32_t wanted,
                               ContextPointer context) {
-    const uint32_t argument0 = stack_argument(0), argument1 = stack_argument(1);
-    const uint32_t mode = stack_argument<uint8_t>(2);
-    const int32_t wanted = stack_argument<int32_t>(3);
     // r8-r13, fr15, pr and 28 bytes of locals (the candidate at +12).
     GuestFrame frame(60);
     const uint32_t ctx = context.address;
@@ -166,9 +164,8 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
 
     // The tests, for a wanted kind of at least 1.
     const auto test = [&](uint32_t address, uint32_t testOffset) {
-        PushedWords pushed{slot + kSlotBlock, candidate};
-        const int32_t state =
-            call_game<int32_t>(address, player, record, static_cast<uint32_t>(testArgument), testOffset);
+        const int32_t state = call_game<int32_t>(address, player, record, static_cast<uint32_t>(testArgument),
+                                                 testOffset, candidate, slot + kSlotBlock);
         store<uint8_t>(slot + kSlotState, static_cast<uint8_t>(state));
     };
     const auto target_move = [&]() {

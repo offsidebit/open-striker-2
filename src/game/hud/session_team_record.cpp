@@ -148,10 +148,8 @@ void draw_number_2_digits(int32_t value, float x, float y, float z) {
 
 // hud_draw_opponent_row (0C084358): one opponent's row of the team record, at row `row` of the page (three rows a
 // line, 192 pixels apart; lines 32 pixels apart from y 192): a frame, the opponent's name, the score ("for - against",
-// or two dashes when the result is 0 = not played yet) and the result's sprite. The result is the fifth argument, on
-// the stack.
-void draw_opponent_row(int32_t row, int32_t teamCode, int32_t goalsFor, int32_t goalsAgainst) {
-    const int32_t result = stack_argument<int32_t>(0);
+// or two dashes when the result is 0 = not played yet) and the result's sprite.
+void draw_opponent_row(int32_t row, int32_t teamCode, int32_t goalsFor, int32_t goalsAgainst, int32_t result) {
     constexpr uint32_t kFrameBytes = 36;   // r12, r13, fr13..fr15, pr and the three spilled arguments
     constexpr uint32_t kRowFrame = 19758, kDash = 19743;
     GuestFrame frame(kFrameBytes);
@@ -270,9 +268,9 @@ uint32_t session_team_record(uint32_t record, ContextPointer context) {
             const int32_t row = listed - kRowsPerLine * byte_at(record + kScroll);
             const uint32_t cell = cell_address(record, cursor_team(record), opponent);
             const int32_t opponent_code = team_code(record, opponent);
-            const PushedWords result{static_cast<uint32_t>(byte_at(cell + kResult))};
             call::hud_draw_opponent_row(row, opponent_code, static_cast<uint32_t>(load<uint8_t>(cell + kGoalsFor)),
-                      static_cast<uint32_t>(load<uint8_t>(cell + kGoalsAgainst)));
+                                        static_cast<uint32_t>(load<uint8_t>(cell + kGoalsAgainst)),
+                                        byte_at(cell + kResult));
         }
         ++listed;
         if (listed - kRowsPerLine * byte_at(record + kScroll) >= kRowsPerPage) opponent = byte_at(record + kTeams);

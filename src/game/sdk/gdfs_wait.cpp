@@ -17,7 +17,7 @@ public:
     int16_t error() const { return load<int16_t>(at(82)); }             // error code of a failed request
 };
 
-// The server context's device object (the fifth argument of file_ctx_init) and its server entry.
+// The server context's device object (the last argument of file_ctx_init) and its server entry.
 constexpr uint32_t kContextDevice = 60;
 constexpr uint32_t kDeviceServer = 72;   // gdfs_server_poll for the GD-ROM device
 

@@ -72,8 +72,7 @@ int32_t maple_begin_frame() {
     const uint8_t previousLock = load<uint8_t>(lock);
     store<uint8_t>(lock, previousLock | 0x80);
     if (previousLock != 0) {
-        const PushedWords message{kBusyMessage};
-        call::maple_device_entry_or_null();
+        call::maple_device_entry_or_null(PrintfWords{kBusyMessage});
         return kErrorLocked;
     }
 

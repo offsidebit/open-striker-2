@@ -260,10 +260,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
                 low = kTurnLimitMedium;
                 high = kTurnLimitNarrow;
             }
-            {
-                PushedWords pushed{side};
-                set_turn(static_cast<uint32_t>(call::player_clamp_turn(player, turn(), low, high)));
-            }
+            set_turn(static_cast<uint32_t>(call::player_clamp_turn(player, turn(), low, high, side)));
             turn_and_step();
             return;
         }
@@ -278,17 +275,11 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
             uint32_t base = entry_heading();
             const uint32_t kick = context_word(kContextKick);
             const uint32_t direction = direction_to(load<float>(kick + kKickX), load<float>(kick + kKickZ));
-            {
-                PushedWords pushed{0u, side};
-                call::player_turn_limits(player, entry(), frame[32], frame[36]);
-            }
+            call::player_turn_limits(player, entry(), frame[32], frame[36], side, 0u);
             if (static_cast<int32_t>(call::player_heading_within_goal_posts(player, base, frame[28], 0u)) == 0) base = load<uint32_t>(frame[28]);
             set_turn(signed16(direction - base));
-            {
-                PushedWords pushed{side};
-                set_turn(static_cast<uint32_t>(call::player_clamp_turn(player, turn(), load<uint32_t>(frame[32]),
-                                             load<uint32_t>(frame[36]))));
-            }
+            set_turn(static_cast<uint32_t>(call::player_clamp_turn(player, turn(), load<uint32_t>(frame[32]),
+                                                                   load<uint32_t>(frame[36]), side)));
             turn_and_step();
             return;
         }

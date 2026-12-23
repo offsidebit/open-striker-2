@@ -48,17 +48,14 @@ constexpr int16_t kClockExchange = 7;
 constexpr int32_t kDrawSpan = 36, kTeamCount = 37;  // drawn team = (other cell's code + rand % 36) % 37
 constexpr float kRandomWordScale = 2.0f;
 
-
 int32_t team_code(uint32_t cell) { return load<int8_t>(cell + kCellTeam); }
 bool marked(uint32_t cell) { return load<int8_t>(cell + kCellMark) == kMarkPlayer; }
 uint32_t signed_byte(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
 
 // The draw of a special code: the drawn team depends on the *other* cell's team code (as the original reads it).
-// The record address and that code stay pushed across the random call.
 void draw_team(uint32_t matchRecord, uint32_t otherCell) {
     const uint32_t target = load<uint32_t>(matchRecord) + kRecordDrawnTeam;
     const int32_t otherCode = team_code(otherCell);
-    const PushedWords pushed{target, static_cast<uint32_t>(otherCode)};
     const int32_t roll = static_cast<int32_t>(call::rand_next());
     const int32_t drawn = game_mod(
         static_cast<int32_t>(static_cast<uint32_t>(otherCode) + static_cast<uint32_t>(game_mod(roll, kDrawSpan))),
@@ -86,9 +83,8 @@ void set_up_side(uint32_t matchRecord, uint32_t slot, uint32_t cell, uint32_t ot
     }
 }
 
-// A random word: rand_float_abs() * 2 truncated, the word's address pushed across the call.
+// A random word: rand_float_abs() * 2 truncated.
 void draw_random_word(uint32_t address) {
-    const PushedWords pushed{address};
     const float roll = call::rand_float_abs();
     store<uint32_t>(address, op_ftrc(roll * kRandomWordScale));
 }

@@ -416,7 +416,7 @@ void Screen::delete_failed() {
 
 // Phase 1, modes 0, 1 and 6: message 10 and the write of the file: the clock, the scan step, the pad and status
 // pictures of the file's icon and the goal's grade by its points (below 100, 300, 600 or more) go into the header
-// (vmu_build_file_header, with four stack arguments). A failure shows message 16 (mode 9).
+// (vmu_build_file_header). A failure shows message 16 (mode 9).
 void Screen::start_write() {
     constexpr uint32_t kMessageWriting = 10;
     constexpr uint32_t kClock = 152, kPad = 176, kStatus = 188;  // frame buffers handed to the header
@@ -425,7 +425,8 @@ void Screen::start_write() {
     set(kMode, 4);
     set(kActiveSlot, byte(kScanIndex));
     call::rtc_read_fields(frame[kClock]);
-    const int8_t step = static_cast<int8_t>(static_cast<uint32_t>(call::save_entry_scan_step(slot_argument(kScanIndex))));
+    const int8_t step = static_cast<int8_t>(static_cast<uint32_t>(
+        call::save_entry_scan_step(slot_argument(kScanIndex))));
     if (byte(kQuestion) == 2) set(kFileCount, static_cast<uint8_t>(signed_byte(kFileCount) + 1));
     call::vmu_draw_scan_pad(frame[kPad], slot_argument(kScanIndex), static_cast<uint32_t>(static_cast<int32_t>(step)));
     const uint32_t b = load<uint32_t>(kCaptionTables + 4 * bitfield_extract_u32(kGoalRecord + kFields, kFieldA));
@@ -437,13 +438,10 @@ void Screen::start_write() {
     };
     int8_t grade = 0;
     while (grade < 3 && points() >= kGradeLimits[grade]) ++grade;
-    int32_t failed;
-    {
-        PushedWords arguments{static_cast<uint32_t>(static_cast<int32_t>(grade)), frame[kClock], frame[kPad],
-                              frame[kStatus]};
-        failed = call::vmu_build_file_header(static_cast<uint32_t>(byte(kScanIndex)), kReplayFile, 1u,
-                                    load<uint32_t>(kPackedBytes));
-    }
+    const int32_t failed =
+        call::vmu_build_file_header(static_cast<uint32_t>(byte(kScanIndex)), kReplayFile, 1u,
+                                    load<uint32_t>(kPackedBytes), frame[kStatus], frame[kPad], frame[kClock],
+                                    static_cast<uint32_t>(static_cast<int32_t>(grade)));
     if (failed != 0) set(kMode, 9);
     set(kChoice, 0);
 }

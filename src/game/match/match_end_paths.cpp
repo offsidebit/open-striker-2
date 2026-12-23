@@ -164,13 +164,7 @@ void rank_and_refresh_frame(ContextPointer context) {
         store<uint32_t>(member + kPlayerHeading, 0);
         store<float>(member + kPlayerY, 0.0f);
         const float rowValue = static_cast<float>(load<int32_t>(frame[0]));
-        float roll;
-        {
-            GuestFrame pushed(4);   // the row's float stays pushed during the call
-            store<float>(pushed[0], rowValue);
-            roll = call::rand_float_abs();
-        }
-        float x = roll * kSpread;
+        float x = call::rand_float_abs() * kSpread;
         x = kRowStep * rowValue + x;
         x = x + kRowBase;
         store<float>(member + kPlayerX, x);

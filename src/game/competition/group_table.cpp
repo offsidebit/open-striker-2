@@ -61,9 +61,8 @@ void draw_sprite(uint32_t asset, float x, float y, float depth) {
     call::hud_draw_sprite_alpha(asset, x, y, kOne, kOne, depth, kOne);
 }
 
-// The team icon at a cell; the original pushes a zero word for it.
+// The team icon at a cell.
 void draw_team_icon(int32_t column, int32_t row, int32_t team) {
-    const PushedWords pushed{0};
     call::hud_draw_cell_icon(u(column), u(row), u(team), 0u);
 }
 

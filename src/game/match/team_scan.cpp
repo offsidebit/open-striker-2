@@ -90,20 +90,18 @@ uint32_t team_nearest_in_cone(ContextPointer context, uint32_t asker, uint32_t t
 }
 
 // team_nearest_member_excluding: the index of the member of team `team` nearest to (x, z) - by squared distance on
-// the pitch, strictly below 1e6 and below every earlier one - from the team's +0x04 index plus the signed offset byte
-// (the sixth argument) to its last member (+0x2C). Skipped are the players whose linked record has the byte +0x0F
-// equal to 1, and the excluded indices: `first` and `second` always, `third` when it or the fifth argument
-// `fourth` is not -2, `fourth` when it is not -2 (the original has one loop for each of the three cases). Without a
+// the pitch, strictly below 1e6 and below every earlier one - from the team's +0x04 index plus the signed byte
+// `startOffset` to its last member (+0x2C). Skipped are the players whose linked record has the byte +0x0F
+// equal to 1, and the excluded indices: `first` and `second` always, `third` when it or `fourth`
+// is not -2, `fourth` when it is not -2 (the original has one loop for each of the three cases). Without a
 // candidate the team's last member is returned.
 int32_t team_nearest_member_excluding(ContextPointer context, uint32_t team, int32_t first, int32_t second,
-                                      int32_t third, float x, float z) {
+                                      int32_t third, float x, float z, int32_t fourth, int8_t startOffset) {
     constexpr uint32_t kStartMember = 0x04, kLinkedByte = 0x0F;
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
     constexpr int32_t kNone = -2;
     constexpr int8_t kSkipped = 1;
     constexpr float kFarAway = 1000000.0f;
-    const int32_t fourth = stack_argument<int32_t>(0);
-    const int32_t startOffset = stack_argument<int8_t>(1);
     const bool testThird = fourth != kNone || third != kNone;
     const bool testFourth = fourth != kNone;
 

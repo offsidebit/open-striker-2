@@ -8,14 +8,10 @@
 #include "player/motion/functions.h"
 
 namespace vs2::game::player {
-// ai_pair_step_b_shift_separate @0C07A918. The original keeps `pairs` on the stack across the first call and hands
-// the second callee the word it reads back from there.
+// ai_pair_step_b_shift_separate @0C07A918.
 void pair_step_shift_separate(uint32_t pairs) {
-    {
-        PushedWords saved{pairs};
-        call::ai_pair_push_apart_midpoints(pairs);
-        call::player_separate_overlapping(load<uint32_t>(saved[0]));
-    }
+    call::ai_pair_push_apart_midpoints(pairs);
+    call::player_separate_overlapping(pairs);
     call::player_shift_position_limits.tail();
 }
 

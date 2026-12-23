@@ -77,13 +77,7 @@ void draw_block_meter(uint32_t blocks, uint32_t column, uint32_t row, int16_t ne
     } else {
         const uint32_t phase = game_umod(load<uint32_t>(kScreenFrameCounter), kPulsePeriod);
         const float alpha = unsigned_to_float(phase) * kPulseStep;
-        float depth;
-        {
-            // The original keeps the alpha pushed on the stack across the depth lookup.
-            const PushedWords spilled{0};
-            store<float>(spilled[0], alpha);
-            depth = layer_depth(kInnerDepth);
-        }
+        const float depth = layer_depth(kInnerDepth);
         call::hud_draw_sprite_alpha(kSpriteBar, barX, barY, kBarCells, kUnitScale, depth, alpha);
     }
 
@@ -230,11 +224,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
                   letterDepth, kOpaque);
 
         // Device status icon: the expected device and not busy, or no device at all.
-        uint32_t state;
-        {
-            const PushedWords spilled{frame[40 + 4 * static_cast<uint32_t>(port)]};  // the original's local slot
-            state = call::pad_port_get(port);
-        }
+        const uint32_t state = call::pad_port_get(port);
         const float iconX = static_cast<float>(base + 8) * kCell;
         if (load<uint32_t>(state) == kDeviceWord && (load<uint32_t>(state + 4) & kDeviceBusy) == 0) {
             const float depth = layer_depth(kTitleDepth);
@@ -293,15 +283,8 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
     if (selected_slot() < kSlots && load<uint8_t>(kScreenPhase) != kPhaseNoCursor) {
         pulse += kPulseOffset;
         const float alpha = pulse * kPulseStep;
-        float depth;
-        int32_t slot;
-        {
-            // The original keeps the alpha pushed on the stack across the depth lookup.
-            const PushedWords spilled{0};
-            store<float>(spilled[0], alpha);
-            depth = layer_depth(kTitleDepth);
-            slot = selected_slot();
-        }
+        const float depth = layer_depth(kTitleDepth);
+        const int32_t slot = selected_slot();
         const int32_t row = static_cast<int32_t>(multiply_32(static_cast<uint32_t>(slot % kUnitsPerPort), kUnitRows));
         const int32_t base = (slot / kUnitsPerPort) * kPortColumns;
         call::hud_draw_sprite_alpha(20490, static_cast<float>(base + 10) * kCell, static_cast<float>(row + 25) * kCell,

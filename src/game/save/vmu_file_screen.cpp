@@ -253,10 +253,7 @@ void status_message(const Operation& op) {
 // choice (the mode is still set as above).
 void look_for_file(const Operation& op) {
     set(kProbeMode, kModeIdle);
-    {
-        const PushedWords blocks{kRequiredBlocks};
-        call::vmu_get_slot_status(kFileName, signed_slot(kMessageSlot), kSlotStatus, 0u);
-    }
+    call::vmu_get_slot_status(kFileName, signed_slot(kMessageSlot), kSlotStatus, 0u, kRequiredBlocks);
     if (op.code == 1 && (load<uint8_t>(kSlotStatus) == 2 || load<uint8_t>(kSlotStatus) == 3)) {
         set(kSlotStatus, kStatusLoadFallback);
     }
@@ -390,11 +387,8 @@ void ask_overwrite() {
 // Checksums the block and hands it to the card; probe mode 4 shows the writing message, 7 the failure notice.
 void write_block(const GuestFrame& frame) {
     call::save_checksum_compute();
-    int32_t refused;
-    {
-        const PushedWords pushed{kIconOffset, frame[kStampSlot], kFileName, kFileComment};
-        refused = call::vmu_build_file_header(slot(kFoundSlot), kSaveBlock, kFileKind, kSaveBlockBytes);
-    }
+    const int32_t refused = call::vmu_build_file_header(slot(kFoundSlot), kSaveBlock, kFileKind, kSaveBlockBytes,
+                                                        kFileComment, kFileName, frame[kStampSlot], kIconOffset);
     set(kProbeMode, kModeWriting);
     if (refused != 0) set(kProbeMode, kModeFailed);
 }
@@ -473,10 +467,7 @@ int32_t failure_notice(const Operation& op) {
 // "no", or answer 2, goes back to the card choice. While unanswered, A or B closes the panel.
 void create_file_question(ContextPointer context) {
     set(kProbeMode, kModeIdle);
-    {
-        const PushedWords blocks{kRequiredBlocks};
-        call::vmu_get_slot_status(kFileName, signed_slot(kCursorSlot), kSlotStatus, 1u);
-    }
+    call::vmu_get_slot_status(kFileName, signed_slot(kCursorSlot), kSlotStatus, 1u, kRequiredBlocks);
     const int32_t answer = draw_panel(1, signed_slot(kMessageSlot));
     if (answer == kAnswerOk) {
         if (load<int8_t>(kQuestionChoice) == 0) {
@@ -599,10 +590,7 @@ void choose_slot(const Operation& op) {
         load<int8_t>(kCursorSlot) < kSlotCount &&
         (static_cast<uint8_t>(op_shad(1u, signed_slot(kCursorSlot))) & load<uint8_t>(kPresentMask)) != 0;
     if (cardThere) {
-        {
-            const PushedWords blocks{kRequiredBlocks};
-            call::vmu_get_slot_status(kFileName, signed_slot(kCursorSlot), kSlotStatus, 0u);
-        }
+        call::vmu_get_slot_status(kFileName, signed_slot(kCursorSlot), kSlotStatus, 0u, kRequiredBlocks);
         if (load<int8_t>(kSlotStatus) == static_cast<int8_t>(kStatusFound)) {
             set(kSlotChosen, 1);
             set(kMessageSlot, copy_of(kCursorSlot));

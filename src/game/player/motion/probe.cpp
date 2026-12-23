@@ -13,8 +13,8 @@
 namespace vs2::game::player {
 namespace {
 
-// (source, anim, flags, mask, startFrame, endFrame, x, z, scaleX, scaleZ) with two stack words: the heading, then a
-// non-zero "advance" flag.
+// The probe takes (source, anim, flags, mask, startFrame, endFrame, x, z, scaleX, scaleZ, heading, advance), the last a
+// non-zero flag.
 
 // Fields of the player's animation record that are handed to the probe.
 constexpr uint32_t kAnimFlags = 0x18;     // word
@@ -36,10 +36,10 @@ void player_probe_pose(uint32_t player, uint32_t mask, float frame) {
     constexpr uint32_t kFrameBytes = 16;  // a register, fr15, the return address and the mask
     const GuestFrame guestFrame(kFrameBytes);
     store<uint32_t>(guestFrame[0], mask);
-    const PushedWords stackArguments{kHold, load<uint32_t>(player + kHeading)};
     call::player_probe_run(player, anim_id(player), load<uint32_t>(player + kAnimFlags), load<uint32_t>(guestFrame[0]),
-                    frame, frame, load<float>(player + kPositionX), load<float>(player + kPositionZ),
-                    load<float>(player + kScaleX), load<float>(player + kScaleZ));
+                           frame, frame, load<float>(player + kPositionX), load<float>(player + kPositionZ),
+                           load<float>(player + kScaleX), load<float>(player + kScaleZ),
+                           load<uint32_t>(player + kHeading), kHold);
 }
 
 // Plays the player's animation on the probe from the current frame to `endFrame`, moving it by the root motion; no
@@ -48,10 +48,10 @@ void player_probe_advance(uint32_t player, float endFrame) {
     constexpr uint32_t kFrameBytes = 12;  // a register, the return address and the end frame
     const GuestFrame guestFrame(kFrameBytes);
     store<float>(guestFrame[0], endFrame);
-    const PushedWords stackArguments{kAdvance, load<uint32_t>(player + kHeading)};
     call::player_probe_run(player, anim_id(player), load<uint32_t>(player + kAnimFlags), 0u,
-                    load<float>(player + kFrame), load<float>(guestFrame[0]), load<float>(player + kPositionX),
-                    load<float>(player + kPositionZ), load<float>(player + kScaleX), load<float>(player + kScaleZ));
+                           load<float>(player + kFrame), load<float>(guestFrame[0]), load<float>(player + kPositionX),
+                           load<float>(player + kPositionZ), load<float>(player + kScaleX),
+                           load<float>(player + kScaleZ), load<uint32_t>(player + kHeading), kAdvance);
 }
 
 // Advances the probe through an explicit animation: everything but the scales (1, 1) is the caller's, and the
@@ -61,8 +61,8 @@ void player_probe_advance_unscaled(uint32_t source, uint32_t anim, uint32_t flag
     constexpr uint32_t kFrameBytes = 12;  // fr15, the return address and the heading
     const GuestFrame guestFrame(kFrameBytes);
     store<uint32_t>(guestFrame[0], heading);
-    const PushedWords stackArguments{kAdvance, load<uint32_t>(guestFrame[0])};
-    call::player_probe_run(source, anim, flags, 0u, startFrame, endFrame, x, z, 1.0f, 1.0f);
+    call::player_probe_run(source, anim, flags, 0u, startFrame, endFrame, x, z, 1.0f, 1.0f,
+                           load<uint32_t>(guestFrame[0]), kAdvance);
 }
 
 // As player_probe_advance, copying the pose groups of `mask` first (and drawing the probe unless the mask is empty).
@@ -71,10 +71,10 @@ void player_probe_advance_masked(uint32_t player, uint32_t mask, float endFrame)
     const GuestFrame guestFrame(kFrameBytes);
     store<uint32_t>(guestFrame[0], mask);
     store<float>(guestFrame[4], endFrame);
-    const PushedWords stackArguments{kAdvance, load<uint32_t>(player + kHeading)};
     call::player_probe_run(player, anim_id(player), load<uint32_t>(player + kAnimFlags), load<uint32_t>(guestFrame[0]),
-                    load<float>(player + kFrame), load<float>(guestFrame[4]), load<float>(player + kPositionX),
-                    load<float>(player + kPositionZ), load<float>(player + kScaleX), load<float>(player + kScaleZ));
+                           load<float>(player + kFrame), load<float>(guestFrame[4]), load<float>(player + kPositionX),
+                           load<float>(player + kPositionZ), load<float>(player + kScaleX),
+                           load<float>(player + kScaleZ), load<uint32_t>(player + kHeading), kAdvance);
 }
 
 namespace {
@@ -129,9 +129,8 @@ void copy_pose_groups(uint32_t probe, uint32_t source, uint32_t mask, const Pose
 // top of the file. The upper pose groups are looked at only when the mask has a bit of kUpperGroups (the first of
 // them is that test itself), the lower ones only for a bit of kLowerGroups.
 void player_probe_run(uint32_t source, uint32_t anim, uint32_t flags, uint32_t mask, float startFrame, float endFrame,
-                      float x, float z, float scaleX, float scaleZ, ContextPointer context) {
-    const uint32_t heading = stack_argument<uint32_t>(0);
-    const uint32_t advance = stack_argument<uint32_t>(1);
+                      float x, float z, float scaleX, float scaleZ, uint32_t heading, uint32_t advance,
+                      ContextPointer context) {
     // The original saves and reloads its caller's fr12..fr15, but the model drawer it calls uses fr13 as scratch
     // without saving it; this puts the caller's values back on the way out.
     const SavedCalleeSavedFloats savedFloats;

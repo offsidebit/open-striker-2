@@ -27,7 +27,7 @@ constexpr uint32_t kEntryStatusByte = 2, kEntryCommandByte = 4, kEntryCommandSta
 
 // maple_map_status_code_full @0C03213E: for every port (while the enable word is non-zero) looks up its port entry
 // and request entry, remembers the request and the previous buttons in the pad record, maps the status code into the
-// code table (the shadow's address is also pushed as an extra word for the call). Every sixth port is then scanned:
+// code table. Every sixth port is then scanned:
 // by the request's flags the controller is queried and its status block parsed (flag 0x21), or the state step is run
 // (flag 0x40), or the pad status is reset to its defaults, when the entry's byte +2 is zero and its byte +4 is 8;
 // the pad's inverted buttons and the pressed / changed edge words follow. The other ports only record the request's
@@ -43,11 +43,7 @@ void map_status_codes_full() {
         store<uint32_t>(pad + kPadRequest, request);
         store<uint32_t>(pad + kPadPreviousButtons, load<uint32_t>(pad + kPadButtons));
         const uint32_t resultSlot = kResultCodes + (port << 2);
-        uint32_t code;
-        {
-            PushedWords pushed{resultSlot};
-            code = call::maple_map_status_code(pad, request, entry);
-        }
+        const uint32_t code = call::maple_map_status_code(pad, request, entry);
         store<uint32_t>(resultSlot, code);
         if (game_mod(static_cast<int32_t>(port), static_cast<int32_t>(kScanStep)) != 0) {
             store<uint32_t>(pad + kPadRequestStatus, request + kRequestStatusOffset);

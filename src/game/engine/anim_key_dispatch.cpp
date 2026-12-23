@@ -29,11 +29,10 @@ KindEntry kind_entry(uint32_t kind) {
 
 }  // namespace
 
-// snd_dispatch_kind: `state` (the stack argument) points at the kind byte. When the owner's selector for that kind
+// snd_dispatch_kind: `state` points at the kind byte. When the owner's selector for that kind
 // is 0 the kind falls back to 0; then the handler chosen by the (re-read) kind and its selector is called with the
 // other arguments unchanged, and its result returned.
-uint32_t dispatch_anim_kind(uint32_t first, uint32_t second, uint32_t owner, uint32_t fourth) {
-    const uint32_t state = stack_argument(0);
+uint32_t dispatch_anim_kind(uint32_t first, uint32_t second, uint32_t owner, uint32_t fourth, uint32_t state) {
     if (load<uint8_t>(owner + kind_entry(load<uint8_t>(state)).selectorOffset) == 0) store<uint8_t>(state, 0);
     const KindEntry entry = kind_entry(load<uint8_t>(state));
     const uint32_t handler = load<uint32_t>(entry.handlers + 4 * load<uint8_t>(owner + entry.selectorOffset));

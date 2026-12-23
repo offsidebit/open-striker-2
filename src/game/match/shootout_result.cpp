@@ -81,9 +81,8 @@ uint32_t team_argument(uint32_t record, uint32_t side) {
 bool controlled(uint32_t record, uint32_t side) { return load<int8_t>(slot(record, side) + kSlotControlled) != 0; }
 
 void draw_team_stats(uint32_t x, uint32_t y, uint32_t last) {
-    PushedWords position{y, x};
     call::hud_draw_team_stats_panel(load<uint8_t>(kStatsRow), load<uint8_t>(kStatsFirst), load<uint8_t>(kStatsSecond),
-                                    last);
+                                    last, x, y);
 }
 
 // The label (frame 19377) centred in an 80 x 60 grid (unit not established) on layer 0: placed or removed.
@@ -104,10 +103,7 @@ void report_result(ContextPointer context) {
         constexpr uint32_t kLevelJingle = 93;
         centred_label(kSpriteAlloc);
         call::snd_play_se_command_3(kLevelJingle);
-        {
-            PushedWords fifth{0};
-            call::hud_panel_slots_hook_noop();
-        }
+        call::hud_panel_slots_hook_noop();
         if (match_mode(context) == 0) draw_team_stats(62, 10, 2);
         store<int32_t>(kTimerCopy, step_timer(context));
     } else {

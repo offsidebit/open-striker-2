@@ -91,8 +91,7 @@ int32_t clamp_by_calls(Call call, int32_t maximum) {
 }  // namespace
 
 // goal_evaluate_score @0C0D7848: the original keeps its frame (six registers, fr12..fr15, pr, MACL and 80 bytes;
-// the checksum halfword at +44 is handed to the copy routine) and restores fr12..fr15 and MACL on exit. Every
-// call to goal_score_build_up pushes the shot as its fifth argument.
+// the checksum halfword at +44 is handed to the copy routine) and restores fr12..fr15 and MACL on exit.
 void goal_evaluate_score(ContextPointer context) {
     SavedMacl savedMacl;
     SavedCalleeSavedFloats savedFloats;
@@ -220,8 +219,7 @@ void goal_evaluate_score(ContextPointer context) {
 
     // Points by type.
     const auto build_up = [&](int32_t points) {
-        PushedWords pushed{static_cast<uint32_t>(shot)};
-        return call::goal_score_build_up(goal, points, assist, scorer);
+        return call::goal_score_build_up(goal, points, assist, scorer, static_cast<uint32_t>(shot));
     };
     const auto set_points = [](int32_t points) { store<int32_t>(kGoalPoints, points); };
     bool countsMomentum = true;

@@ -59,7 +59,8 @@ inline constexpr GameFunction<0x0C026C10, game::gfx::gfx_set_background_plane_wi
 
 // bitmap_blit.cpp
 namespace vs2::game::gfx {
-void put_string_block(uint32_t offset, uint32_t screen, uint32_t leftArgument, uint32_t topArgument);
+void put_string_block(uint32_t offset, uint32_t screen, uint32_t leftArgument, uint32_t topArgument, uint8_t right,
+                      uint8_t bottom, int32_t screenX, int32_t screenY, int8_t litOnly);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C10CA8C, game::gfx::put_string_block> text_put_string_block{};
@@ -77,8 +78,8 @@ inline constexpr GameFunction<0x0C10C6FC, game::gfx::bitmap_mirror_rows> bitmap_
 
 // bitmap_text.cpp
 namespace vs2::game::gfx {
-void bitmap_draw_text(uint32_t buffer, uint32_t text, uint32_t x, uint32_t y);
-void bitmap_threshold_rect(uint32_t buffer, uint32_t x0, uint32_t y0, uint32_t x1);
+void bitmap_draw_text(uint32_t buffer, uint32_t text, uint32_t x, uint32_t y, uint8_t second_page);
+void bitmap_threshold_rect(uint32_t buffer, uint32_t x0, uint32_t y0, uint32_t x1, uint8_t y1);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C10C5BA, game::gfx::bitmap_draw_text> bitmap_draw_text{};
@@ -87,7 +88,8 @@ inline constexpr GameFunction<0x0C10C890, game::gfx::bitmap_threshold_rect> bitm
 
 // cell_grid.cpp
 namespace vs2::game::gfx {
-void cell_grid_apply_block_mode(uint32_t grid, uint32_t leftArgument, uint32_t topArgument, uint32_t rightArgument);
+void cell_grid_apply_block_mode(uint32_t grid, uint32_t leftArgument, uint32_t topArgument, uint32_t rightArgument,
+                                uint8_t bottom, uint8_t mode);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C10C932, game::gfx::cell_grid_apply_block_mode> cell_grid_apply_block_mode{};
@@ -98,7 +100,7 @@ namespace vs2::game::gfx {
 uint32_t gfx_submit_glyph(uint32_t x, uint32_t y, uint32_t code, uint32_t queue);
 uint32_t gfx_print_text(uint32_t text);
 void gfx_text_locate(uint32_t column, uint32_t row);
-uint32_t gfx_debug_printf();
+uint32_t gfx_debug_printf(PrintfWords text);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C027CB0, game::gfx::gfx_submit_glyph> gfx_submit_sprite_quad_to_store_queue{};
@@ -118,7 +120,8 @@ inline constexpr GameFunction<0x0C04A21C, game::gfx::gfx_apply_display_config> g
 
 // display_mode.cpp
 namespace vs2::game::gfx {
-int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format, uint32_t scan);
+int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format, uint32_t scan, uint32_t formatWord,
+                                 uint32_t sixthArgument);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C059B20, game::gfx::pvr_build_display_params> pvr_build_display_params{};
@@ -184,7 +187,11 @@ inline constexpr GameFunction<0x0C04F71C, game::gfx::pvr_set_reg_0x74_sign> pvr_
 
 // display_shadows.cpp
 namespace vs2::game::gfx {
-void display_params_to_shadows();
+// The display parameter block (display_shadows.cpp names its words).
+struct DisplayParameters {
+    uint32_t words[29];
+};
+void display_params_to_shadows(DisplayParameters parameters);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C059980, game::gfx::display_params_to_shadows> pvr_display_params_to_shadows{};
@@ -336,7 +343,7 @@ inline constexpr GameFunction<0x0C114C50, game::gfx::update_fog_table> gfx_updat
 
 // frame_buffer_alloc.cpp
 namespace vs2::game::gfx {
-int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height, uint32_t custom);
+int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height, uint32_t custom, uint32_t clear);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C04A960, game::gfx::ta_alloc_frame_buffer> ta_alloc_frame_buffer{};
@@ -891,7 +898,8 @@ inline constexpr GameFunction<0x0C057160, game::gfx::pvr_soft_reset_ta_core> pvr
 
 // region_array.cpp
 namespace vs2::game::gfx {
-void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex);
+void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex, uint32_t, uint32_t parity,
+                           uint32_t tileOrder);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C058F60, game::gfx::ta_build_region_array> ta_build_region_array{};
@@ -1026,7 +1034,7 @@ uint32_t sprite_layer_find_free(int32_t layer);
 uint32_t sprite_layer_alloc(int32_t layer, uint32_t x, uint32_t y, uint32_t frame);
 int32_t sprite_layer_free_at_position(int32_t layer, uint32_t x, uint32_t y, uint32_t frame);
 void sprite_layer_draw_with_offset(int32_t layer);
-void sprite_layer_free_in_rect(int32_t layer, int32_t x0, int32_t y0, int32_t x1);
+void sprite_layer_free_in_rect(int32_t layer, int32_t x0, int32_t y0, int32_t x1, int32_t y1);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C122530, game::gfx::sprite_layer_init> sprite_layer_init{};
@@ -1048,10 +1056,10 @@ inline constexpr GameFunction<0x0C02D004, game::gfx::sprite_quad_corners> gfx_sp
 
 // stack_argument_setters.cpp
 namespace vs2::game::gfx {
-int32_t pvr_set_reg_0xb0();
-int32_t pvr_set_reg_0x40();
-uint32_t sprite_layer_alloc_flags(uint32_t layer, uint32_t x, uint32_t y, uint32_t frame);
-void sprite_layer_set_words(int32_t layer, uint32_t first, uint32_t second, uint32_t third);
+int32_t pvr_set_reg_0xb0(StackWord value);
+int32_t pvr_set_reg_0x40(StackWord value);
+uint32_t sprite_layer_alloc_flags(uint32_t layer, uint32_t x, uint32_t y, uint32_t frame, uint32_t flags);
+void sprite_layer_set_words(int32_t layer, uint32_t first, uint32_t second, uint32_t third, uint32_t fourth);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C04AD6E, game::gfx::pvr_set_reg_0xb0> pvr_set_reg_0xb0{};
@@ -1092,7 +1100,7 @@ inline constexpr GameFunction<0x0C0504E0, game::gfx::ta_init_device> ta_init_dev
 
 // ta_dma_queue.cpp
 namespace vs2::game::gfx {
-int32_t ta_dma_send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t options);
+int32_t ta_dma_send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t options, uint32_t entryOut);
 int32_t ta_dma_start_next();
 int32_t ta_dma_key_idle(uint32_t key);
 }  // namespace vs2::game::gfx
@@ -1128,8 +1136,9 @@ inline constexpr GameFunction<0x0C04C120, game::gfx::ta_queue_frame_lists> ta_qu
 
 // ta_list_flush.cpp
 namespace vs2::game::gfx {
-void ta_flush_lists_by_mask(uint32_t first, uint32_t second, uint32_t third, uint32_t fourth);
-int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32_t second);
+void ta_flush_lists_by_mask(uint32_t first, uint32_t second, uint32_t third, uint32_t fourth, int32_t mask);
+int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32_t second, uint32_t third,
+                             uint32_t fourth);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0260D0, game::gfx::ta_flush_lists_by_mask> ta_flush_lists_by_mask{};
@@ -1139,7 +1148,7 @@ inline constexpr GameFunction<0x0C0516AA, game::gfx::ta_list_flush_via_sq> ta_li
 // ta_list_layout.cpp
 namespace vs2::game::gfx {
 int32_t ta_layout_list_blocks(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent,
-                              uint32_t translucentModifier);
+                              uint32_t translucentModifier, uint32_t punchThrough, uint32_t /*unused*/, uint32_t slots);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C051058, game::gfx::ta_layout_list_blocks> ta_layout_list_blocks{};
@@ -1147,9 +1156,10 @@ inline constexpr GameFunction<0x0C051058, game::gfx::ta_layout_list_blocks> ta_l
 
 // ta_list_mask.cpp
 namespace vs2::game::gfx {
-int32_t build_list_mask(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent, uint32_t translucentModifier);
-uint32_t pack_list_options(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent,
-                           uint32_t translucentModifier);
+int32_t build_list_mask(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent, uint32_t translucentModifier,
+                        uint32_t punchThrough);
+uint32_t pack_list_options(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent, uint32_t translucentModifier,
+                           uint32_t punchThrough, uint32_t sizeMode);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C050AF0, game::gfx::build_list_mask> ta_build_list_mask{};
@@ -1158,7 +1168,7 @@ inline constexpr GameFunction<0x0C050C36, game::gfx::pack_list_options> ta_pack_
 
 // ta_list_options.cpp
 namespace vs2::game::gfx {
-void set_list_options();
+void set_list_options(StackWord packedOptions);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C059686, game::gfx::set_list_options> ta_set_list_options{};
@@ -1166,7 +1176,8 @@ inline constexpr GameFunction<0x0C059686, game::gfx::set_list_options> ta_set_li
 
 // ta_list_setup_full.cpp
 namespace vs2::game::gfx {
-uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent);
+uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent,
+                                uint32_t translucentModifier);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C04FCEE, game::gfx::gfx_ta_list_setup_full> gfx_ta_list_setup_full{};
@@ -1236,7 +1247,8 @@ inline constexpr GameFunction<0x0C0526F0, game::gfx::ta_vertex_append_uv> ta_ver
 
 // team_stats_panel.cpp
 namespace vs2::game::gfx {
-void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstCode, uint32_t secondCode, int32_t mode);
+void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstCode, uint32_t secondCode, int32_t mode,
+                           uint32_t x, uint32_t y);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0EB610, game::gfx::draw_team_stats_panel> hud_draw_team_stats_panel{};
@@ -1275,7 +1287,7 @@ inline constexpr GameFunction<0x0C0CCB08, game::gfx::text_clear_char> text_clear
 // texture_acquire.cpp
 namespace vs2::game::gfx {
 int32_t tex_slot_acquire_ref(uint32_t table, uint32_t palettes, uint32_t index, int32_t mode);
-int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, uint32_t resume);
+int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, uint32_t resume, int32_t mode);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C02BFCC, game::gfx::tex_slot_acquire_ref> tex_slot_acquire_ref{};
@@ -1376,7 +1388,8 @@ inline constexpr GameFunction<0x0C04DF32, game::gfx::tex_size_palettized> tex_si
 namespace vs2::game::gfx {
 int32_t tex_bank_release_slot_block(uint32_t descriptor);
 int32_t tex_bank_list_rebuild(uint32_t bank, int32_t size, uint32_t owner);
-int32_t tex_bank_list_remove_release(uint32_t bank, uint32_t address, int32_t size, uint32_t owner);
+int32_t tex_bank_list_remove_release(uint32_t bank, uint32_t address, int32_t size, uint32_t owner, uint32_t flag2,
+                                     uint32_t flag4);
 int32_t tex_bank_size_divide(uint32_t layout, uint32_t descriptor);
 uint32_t tex_bank_reset_entry();
 void tex_banks_reset_range(uint32_t group);
@@ -1531,7 +1544,8 @@ inline constexpr GameFunction<0x0C05270C, game::gfx::ta_init_default_state> ta_i
 // triangle_normal_offset.cpp
 namespace vs2::game::gfx {
 void triangle_normal_offsets(uint32_t plusX, uint32_t plusY, uint32_t plusZ, uint32_t minusX, float x0, float y0,
-                             float z0, float x1, float y1, float z1, float x2, float y2);
+                             float z0, float x1, float y1, float z1, float x2, float y2, float z2, float distance,
+                             uint32_t minusY, uint32_t minusZ);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0CC000, game::gfx::triangle_normal_offsets> gfx_triangle_normal_offsets{};

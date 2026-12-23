@@ -40,7 +40,7 @@ constexpr uint32_t kFlagMirror = 0x2, kFlagHold = 0x8;
 
 constexpr uint32_t kPartTable = 0x0C13A108, kPartRowSize = 12;  // floats
 constexpr uint32_t kPartMaskTeam0 = 0x08000000, kPartMaskTeam1 = 0x10000000;
-constexpr uint32_t kPartStackValue = 65535;
+constexpr uint32_t kPartThirdValue = 65535;
 
 // Class of a kind byte (0..37; anything else, negative kinds included, is class 3).
 constexpr uint8_t kKindClasses[38] = {0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 0, 0, 1, 2, 1, 0, 1, 0, 2,
@@ -128,14 +128,11 @@ void scene_line_up_players(ContextPointer context) {
                 const uint32_t rowAgain = frame[kRankedIds] + multiply_32(kRowBytes, static_cast<uint32_t>(team));
                 const uint32_t partner = slot == 10 ? ranked_player(context, rowAgain, static_cast<uint32_t>(slot))
                                                     : ranked_player(context, rowAgain, static_cast<uint32_t>(slot) + 1);
-                {
-                    const PushedWords pushed{kPartStackValue};
-                    const uint32_t mask = team == 0 ? kPartMaskTeam0 : kPartMaskTeam1;
-                    const uint32_t partRow = static_cast<uint32_t>(load<int8_t>(player + kPlayerPartRow));
-                    const uint32_t partColumn = static_cast<uint32_t>(load<int8_t>(partner + kPlayerPartRow));
-                    const uint32_t cell = kPartTable + kPartRowSize * partRow + 4 * partColumn;
-                    call::player_set_part_values(player, mask, int32_t{0}, int32_t{0}, load<float>(cell));
-                }
+                const uint32_t mask = team == 0 ? kPartMaskTeam0 : kPartMaskTeam1;
+                const uint32_t partRow = static_cast<uint32_t>(load<int8_t>(player + kPlayerPartRow));
+                const uint32_t partColumn = static_cast<uint32_t>(load<int8_t>(partner + kPlayerPartRow));
+                const uint32_t cell = kPartTable + kPartRowSize * partRow + 4 * partColumn;
+                call::player_set_part_values(player, mask, 0u, 0u, load<float>(cell), kPartThirdValue);
                 if ((team == 1 && slot == 10) || (team == 0 && slot == 0)) {
                     store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagMirror);
                 }

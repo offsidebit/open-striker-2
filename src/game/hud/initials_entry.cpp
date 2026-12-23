@@ -116,20 +116,18 @@ void draw_slot_counter_rows(uint32_t table) {
               sign_extended(load<uint8_t>(rank + 7)));
     uint32_t tens;
     {
-        PushedWords first{kNumberStyle, 17, 38};
-        call::hud_draw_number_row(0u, static_cast<uint32_t>(load<uint8_t>(table + kNewRank)) + 1, 2u, 0u);
-        PushedWords second{kNumberStyle, 17, 60};
-        call::hud_draw_number_row(0u, static_cast<uint32_t>(load<uint8_t>(rank + 4)), 2u, 0u);
+        call::hud_draw_number_row(0u, static_cast<uint32_t>(load<uint8_t>(table + kNewRank)) + 1, 2u, 0u, 38, 17,
+                                  kNumberStyle);
+        call::hud_draw_number_row(0u, static_cast<uint32_t>(load<uint8_t>(rank + 4)), 2u, 0u, 60, 17, kNumberStyle);
         const uint32_t net = load<uint8_t>(rank + 5);
         tens = static_cast<uint32_t>(game_div(static_cast<int32_t>(net), 10));
-        PushedWords third{kNumberStyle, 22, 38};
-        call::hud_draw_number_row(0u, net, 2u, 0u);
+        call::hud_draw_number_row(0u, net, 2u, 0u, 38, 22, kNumberStyle);
     }
     const uint32_t markerWidth = layout_byte(21264 + 4);
     const uint32_t markerX = tens != 0 ? 38 - markerWidth - markerWidth : 38 - markerWidth;
     call::sprite_layer_alloc(0u, markerX, 22u, 19880u);
-    PushedWords fourth{kNumberStyle, 22, 60};
-    call::hud_draw_number_row(0u, static_cast<uint32_t>(load<uint8_t>(rank + 4)) - load<uint8_t>(rank + 5), 2u, 0u);
+    call::hud_draw_number_row(0u, static_cast<uint32_t>(load<uint8_t>(rank + 4)) - load<uint8_t>(rank + 5), 2u, 0u, 60,
+                              22, kNumberStyle);
     const uint32_t teamSprite =
         static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kTeamLayouts + 2 * load<uint8_t>(rank + 6))));
     const uint32_t teamLayout = (teamSprite & 0xFFFF & 0xFFFFBFFF) * 6;
@@ -157,13 +155,12 @@ void draw_time_counter(int32_t time) {
     constexpr uint32_t kCounterLayout = 0x0C1A7B92;
     {
         const uint32_t width = load<uint8_t>(kCounterLayout + 4);
-        PushedWords bottom{static_cast<uint32_t>(load<uint8_t>(kCounterLayout + 5)) + 3};
-        call::sprite_layer_free_in_rect(0u, 65 - width, 3u, width + 65);
+        call::sprite_layer_free_in_rect(0u, 65 - width, 3u, width + 65,
+                                        static_cast<uint32_t>(load<uint8_t>(kCounterLayout + 5)) + 3);
     }
     if (time < 0) return;
     const int32_t minutes = game_div(time, 60);
-    PushedWords pushed{19839, 3, 65};
-    call::hud_draw_number_row(1u, static_cast<uint32_t>(game_mod(minutes, 60)), 2u, 0u);
+    call::hud_draw_number_row(1u, static_cast<uint32_t>(game_mod(minutes, 60)), 2u, 0u, 65, 3, 19839);
 }
 
 // match_slot_copy_dispatch @0C0AB404: completes the entry: an empty entry (+120 = 0) takes the slot's default
@@ -238,12 +235,11 @@ void slot_sprite_rebuild(uint32_t table, uint8_t visible) {
         const uint32_t x = multiply_32(load<uint32_t>(table + kColumn), width - 1) + 14;
         const uint32_t y = multiply_32(load<uint32_t>(table + kRow), height + 1) + 39;
         if (visible == 0) {
-            PushedWords cursorBottom{height + y};
-            call::sprite_layer_free_in_rect(0u, x, y, width + x);
+            call::sprite_layer_free_in_rect(0u, x, y, width + x, height + y);
             const uint32_t markerWidth = layout_byte(kMarkerLayout + 4);
             const uint32_t left = multiply_32(load<uint8_t>(table + kEnteredCount), markerWidth) + 39;
-            PushedWords markerBottom{layout_byte(kMarkerLayout + 5) + 32};
-            call::sprite_layer_free_in_rect(0u, left, 32u, markerWidth + left);
+            const uint32_t markerBottom = layout_byte(kMarkerLayout + 5) + 32;
+            call::sprite_layer_free_in_rect(0u, left, 32u, markerWidth + left, markerBottom);
             return;
         }
         call::sprite_layer_alloc(0u, x, y, 19809 + call::hud_slot_sprite_index_helper(table));
@@ -330,11 +326,8 @@ void slot_copy_default(uint32_t table) {
 // (hud_slot_sprite_alloc_rows at (39, 32), a tail jump).
 void slot_sprite_draw_by_flags(uint32_t table) {
     constexpr uint32_t kCharactersLayout = 0x0C1A7BCE;
-    {
-        PushedWords bottom{static_cast<uint32_t>(load<uint8_t>(kCharactersLayout + 5)) + 32};
-        call::sprite_layer_free_in_rect(0u, 39u, 32u,
-                  static_cast<uint32_t>(load<uint8_t>(kCharactersLayout + 4)) * 4 + 39);
-    }
+    call::sprite_layer_free_in_rect(0u, 39u, 32u, static_cast<uint32_t>(load<uint8_t>(kCharactersLayout + 4)) * 4 + 39,
+                                    static_cast<uint32_t>(load<uint8_t>(kCharactersLayout + 5)) + 32);
     call::hud_slot_sprite_alloc_rows.tail(39u, 32u, table + kEntered);
 }
 

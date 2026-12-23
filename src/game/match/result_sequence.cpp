@@ -60,8 +60,7 @@ void load_result_sound(uint32_t sound) {
     constexpr int32_t kHeldWord = -2;
     constexpr uint32_t kChannel = 11, kBank = 4, kFirstFreed = 10, kSecondFreed = 9;
     constexpr int32_t kNoRoom = 3;
-    uint32_t saved;
-    saved = call::asset_wait_mode_get();
+    const uint32_t saved = call::asset_wait_mode_get();
     call::asset_wait_mode_set(kHeldWord);
     if (call::snd_channel_load_sound(sound, kChannel, kBank) == kNoRoom) {
         call::snd_channel_release(kFirstFreed);
@@ -174,8 +173,7 @@ void result_table_step(ContextPointer context) {
             const uint32_t first = load<uint8_t>(kStatsFirst);
             const uint32_t second = load<uint8_t>(kStatsSecond);
             const uint32_t row = load<uint8_t>(kStatsRow);
-            PushedWords position{kStatsY, kStatsX};
-            call::hud_draw_team_stats_panel(row, first, second, 0);
+            call::hud_draw_team_stats_panel(row, first, second, 0, kStatsX, kStatsY);
         }
         call::hud_table_draw_corners(kCornersKind);
         for (uint32_t offset = 0; offset < kPlayersEnd; offset += 4) {

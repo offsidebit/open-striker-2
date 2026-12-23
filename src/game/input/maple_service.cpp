@@ -121,14 +121,8 @@ int32_t service_poll() {
             const uint32_t callback = slot.callback();
             store<uint32_t>(frame[0], callback);
             slot.set_callback(0);
-            uint32_t request, port_entry;
-            {
-                // The original keeps the callback, then the request entry, pushed across these two calls.
-                const PushedWords saved_callback{load<uint32_t>(frame[0])};
-                request = call::maple_touch_request_entry(slot.port());
-                const PushedWords saved_request{request};
-                port_entry = call::maple_get_port_entry(slot.port());
-            }
+            const uint32_t request = call::maple_touch_request_entry(slot.port());
+            const uint32_t port_entry = call::maple_get_port_entry(slot.port());
             call_game<uint32_t>(callback, slot.port(), slot.argument(), port_entry, request);
         }
         store<uint32_t>(MapleContext::current().address() + kCtxPollPending, 0);

@@ -49,7 +49,6 @@ void lineup_dispatch_step() {
     call::match_dispatch_state();
     if (static_cast<uint32_t>(call::match_attract_interrupt_reset()) != 1) return;
     if (load<uint32_t>(kSceneDone) == 0) {
-        PushedWords pushed{1u};
         call::hud_panel_slots_hook_noop();
     }
     if (load<uint32_t>(kPanelRequest) != 0) store<uint32_t>(kPanelRequest, 0);

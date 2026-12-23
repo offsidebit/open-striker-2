@@ -67,8 +67,8 @@ void draw_option_marker(ContextPointer context) {
     call::hud_draw_sprite_scaled.tail(sprite, kX, y, kDepth, opacity);
 }
 
-// hud_draw_options_panel: the options panel. Clears the area (0, 40)..(80, 60) of layers 0..3 (each pushed bottom stays
-// on the stack until all four are done), then on layer 5: the title (sprites 19455, 19456, 19457 at x 24, 34, 44 while
+// hud_draw_options_panel: the options panel. Clears the area (0, 40)..(80, 60) of layers 0..3,
+// then on layer 5: the title (sprites 19455, 19456, 19457 at x 24, 34, 44 while
 // the option-1 prompt applies, else 19513 and 19457 at x 27, 39; row 13); from row 34 the option rows - 18596 when
 // option 2 is allowed (and the rows below start at 37), then for option 4 sprites 18601 (moved 2 units right),
 // 18602 and 18598 one and three rows lower; then the column heads 18573, 18574 (scaled 21 times across) and 18575
@@ -96,16 +96,10 @@ void draw_options_panel() {
         const uint32_t value = load<uint8_t>(address);
         return value > kValueLargest ? kValueLargest : value;
     };
-    {
-        PushedWords first{kClearBottom};
-        call::sprite_layer_free_in_rect(0u, kClearLeft, kClearTop, kClearRight);
-        PushedWords second{kClearBottom};
-        call::sprite_layer_free_in_rect(1u, kClearLeft, kClearTop, kClearRight);
-        PushedWords third{kClearBottom};
-        call::sprite_layer_free_in_rect(2u, kClearLeft, kClearTop, kClearRight);
-        PushedWords fourth{kClearBottom};
-        call::sprite_layer_free_in_rect(3u, kClearLeft, kClearTop, kClearRight);
-    }
+    call::sprite_layer_free_in_rect(0u, kClearLeft, kClearTop, kClearRight, kClearBottom);
+    call::sprite_layer_free_in_rect(1u, kClearLeft, kClearTop, kClearRight, kClearBottom);
+    call::sprite_layer_free_in_rect(2u, kClearLeft, kClearTop, kClearRight, kClearBottom);
+    call::sprite_layer_free_in_rect(3u, kClearLeft, kClearTop, kClearRight, kClearBottom);
     if (call::hud_option_prompt_shown() != 0) {
         alloc(24, kTitleRow, 19455);
         alloc(34, kTitleRow, 19456);

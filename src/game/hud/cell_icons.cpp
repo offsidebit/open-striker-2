@@ -63,7 +63,7 @@ void draw_icon_strip(uint32_t column, uint32_t row, uint32_t kind) {
 // the middle piece stretched over the width - 2 cells between them (sprites 18839, 18840 and 18838 when the fifth
 // argument is non-zero, otherwise 18836, 18837 and 18835), then sprite `frame` over the same middle cells just
 // below the row (from y = 8 * (row + 1) - 1, 4.2 units high) with opacity `alpha`. The bar's depth is 0.00198.
-void draw_framed_bar(uint32_t column, uint32_t row, uint32_t width, uint32_t frame, float alpha) {
+void draw_framed_bar(uint32_t column, uint32_t row, uint32_t width, uint32_t frame, float alpha, uint32_t highlighted) {
     struct Pieces {
         int32_t left, right, middle;
     };
@@ -71,7 +71,6 @@ void draw_framed_bar(uint32_t column, uint32_t row, uint32_t width, uint32_t fra
     constexpr float kCellSize = 8.0f;
     constexpr float kStripHeight = 0x1.0cccccp+2f;    // 4.2 (0x40866666)
     constexpr float kBarDepth = 0x1.0385c4p-9f;       // 0.00198 as the game stores it (0x3B01C2E2)
-    const uint32_t highlighted = stack_argument(0);
 
     // Some positions convert the cell number times 8, others multiply after converting, as in the original.
     const float top = cell_units(row);

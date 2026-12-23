@@ -202,17 +202,16 @@ int32_t vmu_rewrite_directory(uint32_t drive) {
 // -127, any other -255), the media information is read again (-255) and checked (-125); the root block is rebuilt
 // with the volume `label` (32 bytes), the time stamp from `date_source`, the byte `icon` (+78) and the layout
 // words of the drive header; every block of the card is then written with zeros when the
-// stack argument asks for it (otherwise only the table is reset, and the progress counts a tenth of the steps),
+// last argument asks for it (otherwise only the table is reset, and the progress counts a tenth of the steps),
 // a block whose write fails with -192 being marked unusable; the directory is cleared and rewritten, the root,
 // FAT and directory blocks are marked in use, the FAT is written, and the root block is written once with its
 // first 16 bytes set to 0x55, then those bytes are cleared again. Ends by reading the system area anew and returns
 // that result.
-int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t date_source) {
+int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t date_source, uint32_t writeEveryBlock) {
     constexpr uint32_t kKindFormatSteps = 8;
     constexpr uint32_t kFormatBuffers = 0x0C1B9874;  // one 512-byte block per drive
     constexpr uint8_t kFormatMark = 85;              // 0x55: the first 16 bytes of the root block when it is written
     constexpr int32_t kErrorFormatWrite = -127, kErrorBadHeader = -125;
-    const uint32_t writeEveryBlock = stack_argument(0);
     GuestFrame frame(56);  // seven saved registers, pr and 24 bytes of locals
     const int32_t offset = static_cast<int16_t>(multiply_s16(kDriveRecordBytes, drive));
     store<uint32_t>(frame[8], label);

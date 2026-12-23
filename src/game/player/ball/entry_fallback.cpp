@@ -165,15 +165,10 @@ float reach_to_post(uint32_t record, uint32_t player, uint32_t team) {
 
 // Where the heading crosses the goal: with the lateral distance to the post (44.34 per unit) over the tangent of
 // the heading, inside the goal area's width (+-9.1) the area line counts, else the goal line; the distance along x
-// to it over the heading's (negated) sine. The lateral value stays on the stack across math_tan_u16, as in the
-// original.
+// to it over the heading's (negated) sine.
 float reach_across_goal(uint32_t record, uint32_t player, uint32_t team, uint32_t postIndex, float negatedSine) {
     const float lateral = post(team, postIndex) * kAreaLineX - load<float>(player + kPlayerX);
-    float tangent;
-    {
-        const PushedWords kept{float_bits(lateral)};
-        tangent = call::math_tan_u16(static_cast<uint32_t>(load<int16_t>(record + kRecordHeading)));
-    }
+    const float tangent = call::math_tan_u16(static_cast<uint32_t>(load<int16_t>(record + kRecordHeading)));
     const float z = lateral / tangent + load<float>(player + kPlayerZ);
     const float lineX = (kAreaHalfWidth > z && z > -kAreaHalfWidth) ? post(team, postIndex) * kAreaLineX
                                                                     : post(team, postIndex) * kGoalLineX;
@@ -511,13 +506,8 @@ void target_focus(uint32_t record, uint32_t player, ContextPointer context) {
         store<float>(entry + kEntryReach, load<float>(record + kRecordReachHigh));
         if (load<int8_t>(entry + kEntryTarget) != kNoPlayer) {
             const uint32_t mate = player_by_number(context, signed_index(load<int8_t>(entry + kEntryTarget)));
-            int32_t toward;
-            {
-                // The original pushes the two output addresses across the direction call.
-                const PushedWords kept{record + kRecordPointZ, record + kRecordPointX};
-                toward = context_angle(context, load<float>(frame[kLocalX]) - load<float>(mate + kPlayerX),
-                                       load<float>(frame[kLocalZ]) - load<float>(mate + kPlayerZ));
-            }
+            const int32_t toward = context_angle(context, load<float>(frame[kLocalX]) - load<float>(mate + kPlayerX),
+                                                 load<float>(frame[kLocalZ]) - load<float>(mate + kPlayerZ));
             call::math_polar_offset16(static_cast<uint32_t>(static_cast<uint16_t>(static_cast<int16_t>(toward))),
                       record + kRecordPointX, record + kRecordPointZ, load<float>(mate + kPlayerX),
                       load<float>(mate + kPlayerZ), kMarkRadius);

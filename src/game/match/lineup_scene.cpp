@@ -62,11 +62,7 @@ void place_player(uint32_t player, uint32_t index) {
     for (;;) {
         bool tooClose = false;
         const uint32_t depthAt = kPoints + 8 * load<uint32_t>(kPointCount) + 4;
-        float depth;
-        {
-            PushedWords pushed{depthAt};
-            depth = call::rand_float_abs();
-        }
+        const float depth = call::rand_float_abs();
         store<float>(depthAt, -((depth * 28.0f + 3.0f) * 1.0f));
         store<float>(kPoints + 8 * load<uint32_t>(kPointCount), leftHalf ? -3.0f : 3.0f);
         for (uint32_t other = 0; static_cast<int32_t>(other) < static_cast<int32_t>(load<uint32_t>(kPointCount));
@@ -170,11 +166,7 @@ void scene_begin_events(ContextPointer context) {
         call::player_reset_motion_turn_small(load<uint32_t>(context.address + 28));
         store<uint32_t>(kEventWord, 256);
         const float z = call::rand_float_abs() * 4.0f + -2.0f;
-        float x;
-        {
-            PushedWords pushed{float_bits(z)};
-            x = call::rand_float_abs() * 4.0f + -2.0f;
-        }
+        const float x = call::rand_float_abs() * 4.0f + -2.0f;
         call::match_begin_event_track(load<uint32_t>(context.address + 4), x, kTrackHeight, z);
         store<uint32_t>(kPointCount, 0);
         for (uint32_t index = 0; static_cast<int32_t>(index) < static_cast<int32_t>(kPlayers); ++index) {
@@ -183,11 +175,7 @@ void scene_begin_events(ContextPointer context) {
             bool placed = false;
             if (load<int8_t>(player + 14) == load<int8_t>(load<uint32_t>(context.address + 12) + 10)) {
                 const int32_t level = load<int8_t>(player + 13);
-                int32_t rank;
-                {
-                    PushedWords pushed{static_cast<uint32_t>(level)};
-                    rank = call::match_scene_byte_read_return();
-                }
+                const int32_t rank = call::match_scene_byte_read_return();
                 if (level >= 11 - rank) {
                     place_player(player, index);
                     placed = true;
@@ -260,8 +248,7 @@ void scene_close_banners(ContextPointer context) {
     }
     const uint32_t row = load<uint32_t>(kSceneRow);
     if (static_cast<int32_t>(load<uint32_t>(state_of(context) + kStateCountdown)) >= kDrawFrom) {
-        uint32_t hit;
-        hit = call::match_slot_draw_step(row, static_cast<uint32_t>(slot));
+        const uint32_t hit = call::match_slot_draw_step(row, static_cast<uint32_t>(slot));
         if (hit != 0) store<uint32_t>(state_of(context) + kStateCountdown, kDrawFrom);
         call::hud_draw_time_counter.tail(load<uint32_t>(state_of(context) + kStateCountdown) - 55);
         return;

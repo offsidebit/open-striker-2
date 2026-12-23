@@ -99,11 +99,7 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
     }
 
     call::ai_copy_context_point(frame[kOwn], profile + kProfileKey, player);
-    int32_t steps;
-    {
-        PushedWords saved{frame[kAim]};  // the original keeps the out pointer on the stack across this call
-        steps = call::ai_steps_until_entry(record, player);
-    }
+    const int32_t steps = call::ai_steps_until_entry(record, player);
     const uint32_t world = load<uint32_t>(ctx + kContextWorld);
     if (call::match_track_point(world, static_cast<uint32_t>(steps) + trackOffset, frame[kAim]) == 0) {
         store<float>(frame[kAim],
@@ -167,11 +163,7 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
     }
     if (load<uint8_t>(passEntry + kPassMode) != 1) return 0;
 
-    int32_t tactic;
-    {
-        PushedWords pushed{frame[kOwn]};  // fifth argument: the player's context point
-        tactic = call::ai_project_action_points(profile, target, 1u, frame[kAim]);
-    }
+    const int32_t tactic = call::ai_project_action_points(profile, target, 1u, frame[kAim], frame[kOwn]);
     if (tactic == 1) {
         // The tactical update rewrote both points. Their squared distance is compared with the pass's two radii;
         // the facing gap of the two players decides which comparison counts when the first does not settle it.

@@ -108,15 +108,11 @@ uint32_t lerp_heading(uint32_t from, uint32_t to, float total, float part) {
     return call::util_lerp_u16_by_ratio(static_cast<int32_t>(from), static_cast<int32_t>(to), total, part);
 }
 
-// Cuts the kick heading's offset from `base` to the turn [-low, high] of the action (player_clamp_turn takes the
-// mirror flag as a stack word) and stores base + the clamped offset.
+// Cuts the kick heading's offset from `base` to the turn [-low, high] of the action (by
+// player_clamp_turn) and stores base + the clamped offset.
 void clamp_kick_heading(uint32_t kick, uint32_t player, uint32_t base, uint32_t mirrored, int32_t low, int32_t high) {
     const uint32_t offset = static_cast<uint32_t>(static_cast<int16_t>(load<uint32_t>(kick + kKickHeading) - base));
-    int32_t clamped;
-    {
-        PushedWords side{mirrored};
-        clamped = call::player_clamp_turn(player, offset, low, high);
-    }
+    const int32_t clamped = call::player_clamp_turn(player, offset, low, high, mirrored);
     store<uint32_t>(kick + kKickHeading, base + static_cast<uint32_t>(clamped));
 }
 
@@ -220,13 +216,9 @@ void aim_turn(const GuestFrame& frame, ContextPointer context, uint32_t kick, ui
 // margin of the player's rating in degrees.
 void aim_limited(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32_t desc, uint32_t base,
                  uint32_t mirrored) {
-    {
-        PushedWords limitArguments{1, mirrored};  // the variant, then the side at @(0,r15)
-        call::player_turn_limits(player, desc, frame[kLocalLow], frame[kLocalHigh]);
-        // The words stay pushed while the turn is clamped.
-        clamp_kick_heading(kick, player, base, mirrored, static_cast<int32_t>(load<uint32_t>(frame[kLocalLow])),
-                           static_cast<int32_t>(load<uint32_t>(frame[kLocalHigh])));
-    }
+    call::player_turn_limits(player, desc, frame[kLocalLow], frame[kLocalHigh], mirrored, 1u);
+    clamp_kick_heading(kick, player, base, mirrored, static_cast<int32_t>(load<uint32_t>(frame[kLocalLow])),
+                       static_cast<int32_t>(load<uint32_t>(frame[kLocalHigh])));
     if (load<uint32_t>(desc + kDescKind) == kTurnableKind && load<uint32_t>(desc + kDescPitch) != 0) {
         if (!(static_cast<int32_t>(load<uint32_t>(desc + kDescTurn)) > kMinusQuarter)) return;
         if (std::fabs(load<float>(player + kPlayerX)) > kFarX && std::fabs(load<float>(player + kPlayerZ)) > kFarZ) {

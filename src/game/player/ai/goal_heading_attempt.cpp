@@ -90,19 +90,17 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
     uint8_t mode = kModeNone;
 
     const auto dispatch_and_resolve = [&]() {
-        PushedWords kindPointer{kindByte};
-        record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
-        PushedWords choice{static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kindByte))), 0u, prepared};
-        call::ai_pipeline_resolve_action_word(slot, player, action, record);
+        record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, kindByte);
+        call::ai_pipeline_resolve_action_word(slot, player, action, record, prepared);
     };
     const auto object_of_action = [&]() {
         return load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * action_index(action));
     };
     const auto apply = [&]() {
-        PushedWords words{1u, static_cast<uint32_t>(mode),
-                          static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(prepared + 1))),
-                          static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(prepared)))};
-        applied = static_cast<uint8_t>(call::ai_pipeline_apply_action(slot, player, record, action));
+        const uint32_t firstByte = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(prepared)));
+        const uint32_t secondByte = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(prepared + 1)));
+        applied = static_cast<uint8_t>(call::ai_pipeline_apply_action(
+            slot, player, record, action, firstByte, secondByte, static_cast<uint32_t>(mode), 1u));
     };
     const auto reset = [&]() { call::ai_reset_on_state_entry(slot, player, 0u); };
 

@@ -375,11 +375,12 @@ inline constexpr GameFunction<0x0C032EBC, game::save::vmsfs_init_work_mode> vmsf
 
 // vmu.cpp
 namespace vs2::game::save {
-int32_t init_slot(uint32_t index, uint32_t name, uint32_t third, uint32_t fourth);
+int32_t init_slot(uint32_t index, uint32_t name, uint32_t third, uint32_t fourth, uint32_t header, uint32_t last);
 uint32_t set_active_index(uint32_t index);
 uint32_t slot_flag(uint32_t index);
 void set_slot_operation(uint32_t index, uint32_t value);
-void set_slot_params(uint32_t index, uint32_t first, uint32_t second, uint32_t third);
+void set_slot_params(uint32_t index, uint32_t first, uint32_t second, uint32_t third, uint32_t fourth, uint32_t fifth,
+                     uint32_t sixth);
 uint32_t copy_slot_header(uint32_t index, uint32_t source);
 void set_mode_handlers(uint32_t mode);
 int32_t find_free_entry(uint32_t drive);
@@ -431,7 +432,7 @@ inline constexpr GameFunction<0x0C03629E, game::save::vmu_read_drive_blocks_disp
 
 // vmu_card_maintenance.cpp
 namespace vs2::game::save {
-int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t date_source);
+int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t date_source, uint32_t writeEveryBlock);
 int32_t vmu_find_spare_block(uint32_t drive, uint32_t value);
 int32_t vmu_find_table_value_downward(uint32_t drive, uint32_t value, int32_t low, int32_t high);
 int32_t vmu_defragment(uint32_t drive, uint32_t buffer);
@@ -540,7 +541,7 @@ int32_t vmu_last_free_block(uint32_t drive, int32_t lowest);
 uint32_t vmu_entry_by_first_block(uint32_t drive, uint32_t firstBlock);
 int32_t vmu_check_table_links(uint32_t drive);
 int32_t vmu_file_seek_blocks(uint32_t handleAddress, uint32_t count);
-int32_t vmu_write_game_file_blocks(uint32_t drive, uint32_t name, uint32_t source, uint32_t first);
+int32_t vmu_write_game_file_blocks(uint32_t drive, uint32_t name, uint32_t source, uint32_t first, uint32_t count);
 }  // namespace vs2::game::save
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C03571A, game::save::vmu_first_used_block> vmu_clear_slot_flags_mask65535{};
@@ -554,7 +555,8 @@ inline constexpr GameFunction<0x0C036DAA, game::save::vmu_write_game_file_blocks
 // vmu_file_create.cpp
 namespace vs2::game::save {
 int32_t vmu_create_file(uint32_t drive, uint32_t name, uint32_t date_source, uint32_t handle_out);
-int32_t vmu_write_file_verified(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks);
+int32_t vmu_write_file_verified(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks, uint32_t dateSource,
+                                uint32_t handleByte);
 }  // namespace vs2::game::save
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C033F7A, game::save::vmu_create_file> vmu_create_file{};
@@ -603,7 +605,8 @@ inline constexpr GameFunction<0x0C12213E, game::save::read_file_head> engine_vmu
 
 // vmu_file_header.cpp
 namespace vs2::game::save {
-int32_t vmu_build_file_header(uint32_t port, uint32_t data, uint32_t kind, uint32_t data_bytes);
+int32_t vmu_build_file_header(uint32_t port, uint32_t data, uint32_t kind, uint32_t data_bytes, uint32_t file_text,
+                              uint32_t name, uint32_t header, uint8_t icon_offset);
 }  // namespace vs2::game::save
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C1221C0, game::save::vmu_build_file_header> vmu_build_file_header{};
@@ -653,8 +656,9 @@ int32_t vmu_create_game_file(uint32_t drive, uint32_t name, uint32_t date_source
 int32_t vmu_write_file_blocks(uint32_t handle_address, uint32_t source, int32_t count);
 int32_t vmu_write_next_game_block(uint32_t handle_address, uint32_t source);
 int32_t vmu_read_file_blocks(uint32_t handle_address, uint32_t destination, int32_t count);
-int32_t vmu_write_game_file_verified(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks);
-int32_t vmu_read_file_part(uint32_t drive, uint32_t name, uint32_t destination, uint32_t first);
+int32_t vmu_write_game_file_verified(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks, uint32_t dateSource,
+                                     uint32_t handleByte);
+int32_t vmu_read_file_part(uint32_t drive, uint32_t name, uint32_t destination, uint32_t first, uint32_t count);
 }  // namespace vs2::game::save
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C033E12, game::save::vmu_create_game_file> vmu_slot_open_entry_checked{};
@@ -694,7 +698,7 @@ namespace vs2::game::save {
 int32_t vmu_begin_operation_7(uint32_t slot, uint32_t name);
 int32_t vmu_next_entry_unless_busy(uint32_t slot, uint32_t argument);
 int32_t vmu_begin_operation_11(uint32_t slot, uint32_t name, uint32_t a, uint32_t b);
-int32_t vmu_begin_operation_14(uint32_t slot, uint32_t name, uint32_t a, uint32_t b);
+int32_t vmu_begin_operation_14(uint32_t slot, uint32_t name, uint32_t a, uint32_t b, uint32_t c);
 }  // namespace vs2::game::save
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C022EB2, game::save::vmu_begin_operation_7> vmu_begin_operation_7_with_name{};
@@ -792,7 +796,7 @@ inline constexpr GameFunction<0x0C11DA0E, game::save::mark_usable_slots> vmu_mar
 // vmu_slots.cpp
 namespace vs2::game::save {
 void build_present_mask(uint32_t mask);
-void get_slot_status(uint32_t file, uint32_t slot, uint32_t out, uint32_t mayCreate);
+void get_slot_status(uint32_t file, uint32_t slot, uint32_t out, uint32_t mayCreate, uint32_t blocksNeeded);
 void update_present_bits();
 }  // namespace vs2::game::save
 namespace vs2::game::call {

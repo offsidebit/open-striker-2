@@ -61,7 +61,6 @@ void gfx_mtx_rotate_about_axis_sincos(uint32_t axis, float s, float c) {
     const float txy = tx * y, tyz = ty * z, txz = tx * z;
     const float xx = x * x, yy = y * y, zz = z * z;
 
-    const PushedWords saved({g_cpu.fr.u[15], g_cpu.fr.u[13], g_cpu.pr});
     const GuestFrame frame(kMatrixBytes);
     const auto put = [&](uint32_t offset, float value) { store<float>(frame[offset], value); };
     put(0, c * (1.0f - xx) + xx);
@@ -83,13 +82,8 @@ void gfx_mtx_rotate_about_axis_sincos(uint32_t axis, float s, float c) {
 // 0C029A00: the same rotation by the binary angle `angle` (math_cos_u16, math_sin_u16), entered with the axis in r4
 // and the angle in r5; runs into 0C029A20.
 void gfx_mtx_rotate_about_axis_u16(uint32_t axis, uint32_t angle) {
-    float s, c;
-    {
-        const PushedWords saved({g_cpu.pr, axis, angle});
-        c = math::cos(static_cast<math::BinaryAngle>(angle));
-        const PushedWords cosine({float_bits(c)});   // fmov.s fr0,@-r15
-        s = math::sin(static_cast<math::BinaryAngle>(angle));
-    }
+    const float c = math::cos(static_cast<math::BinaryAngle>(angle));
+    const float s = math::sin(static_cast<math::BinaryAngle>(angle));
     gfx_mtx_rotate_about_axis_sincos(axis, s, c);
 }
 
@@ -129,11 +123,8 @@ void gfx_mtx_rotate_z_sincos_second_form(float s, float c) {
 // 0C02BD20: pushes the camera basis matrix (making it current), multiplies the view matrix (the one at +8 of the
 // camera matrix stack 0C1AD320) on, and tail-jumps to gfx_draw_lines_default.
 void gfx_mtx_push_camera_basis_postmultiply_view() {
-    {
-        const PushedWords saved({g_cpu.pr});
-        push_matrix(kCameraBasisMatrix);
-        math::multiply_current_by(load<uint32_t>(kCameraMatrixStack + 8));
-    }
+    push_matrix(kCameraBasisMatrix);
+    math::multiply_current_by(load<uint32_t>(kCameraMatrixStack + 8));
     call::gfx_draw_lines_default.tail();
 }
 

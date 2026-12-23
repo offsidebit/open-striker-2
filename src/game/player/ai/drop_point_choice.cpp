@@ -57,8 +57,7 @@ constexpr uint32_t kFrameBytes = 112, kLocalDistances = 48;
 // in its four-slot local array; the game's point tables (0C163760..0C163838) list at most three first-list
 // entries, so it stays inside the array.
 int32_t choose_drop_point(uint32_t player, uint32_t row, uint32_t nowArg, uint32_t outSequence, float x, float z,
-                          ContextPointer context) {
-    const uint32_t outX = stack_argument(0), outZ = stack_argument(1);
+                          uint32_t outX, uint32_t outZ, ContextPointer context) {
     const SavedMacl savedMacl;    // the group products are muls.w / mulu.w; MACL is saved and restored
     GuestFrame frame(kFrameBytes);
     const uint32_t now = nowArg & 0xFFFF;

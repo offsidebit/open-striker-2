@@ -143,12 +143,8 @@ uint32_t pvr_flip_wait() {
                 const uint32_t source = kListSources + 4 * load<uint32_t>(kFillingSlot) + row;
                 const uint32_t size = kListSizes + 4 * load<uint32_t>(kFillingSlot) + row;
                 for (;;) {
-                    uint32_t result;
-                    {
-                        PushedWords localArea{frame[0]};
-                        result = static_cast<uint32_t>(call::ta_dma_send_block(kTaFifo, load<uint32_t>(source),
-                                                     load<uint32_t>(size) + 32, 16u));
-                    }
+                    const uint32_t result = static_cast<uint32_t>(call::ta_dma_send_block(
+                        kTaFifo, load<uint32_t>(source), load<uint32_t>(size) + 32, 16u, frame[0]));
                     if (result != kSendBlockFull) break;
                     loop_back_edge(0x0C04BD0E);
                 }

@@ -106,8 +106,7 @@ uint32_t object_update(uint32_t object, uint32_t second) {
     const uint32_t local = frame[0];
     store<uint8_t>(local + 4, load<uint8_t>(object + kObjectByteOffset));
     store<uint8_t>(local, 0);
-    const PushedWords pushed{local};  // fifth argument, on the stack: the address of the locals
-    const uint32_t result = call::anim_key_dispatch(object, second, load<uint32_t>(object), 0u);
+    const uint32_t result = call::anim_key_dispatch(object, second, load<uint32_t>(object), 0u, local);
     store<uint8_t>(object + kObjectByteOffset, load<uint8_t>(local + 4));
     return result;
 }
@@ -130,8 +129,7 @@ int global_command(uint32_t channel, uint32_t code, uint32_t value) {
     switch (code) {
         case 0xA4: {
             const uint32_t first = ((0x7F00 & value) << 8) + 0x70A4;
-            uint32_t result;
-            result = static_cast<uint32_t>(call::snd_queue_command(first));
+            const uint32_t result = static_cast<uint32_t>(call::snd_queue_command(first));
             if (result != 0) return static_cast<int>(result);
             word = ((kValueMask7 & value) << 16) + 0xA4;
             break;
@@ -152,8 +150,7 @@ int channel_command(uint32_t channel, uint32_t code, uint32_t value) {
     uint32_t word = channelBits + code;
     switch (code) {
         case 0xA5: {
-            int result;
-            result = call::snd_queue_command(((0x7F00 & value) << 8) + channelBits + 0x70A5);
+            const int result = call::snd_queue_command(((0x7F00 & value) << 8) + channelBits + 0x70A5);
             if (result != 0) return result;
             word = channelBits + value7 + 0xA5;
             break;

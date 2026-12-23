@@ -17,12 +17,11 @@ constexpr uint32_t kAllLists = 15;
 }  // namespace
 
 // hud_open_list_window: opens the list window (a, b, c, d) - the callers pass (0, 4, 39, 12): writes the header word
-// with parameter 0, then flushes the lists of mask 15 with the four values (the mask as the stacked fifth argument).
+// with parameter 0, then flushes the lists of mask 15 with the four values.
 void open_list_window(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     constexpr uint32_t kOpenParam = 0;
     call::ta_write_header_word(kHeaderUnused, kOpenParam);
-    PushedWords mask{kAllLists};
-    call::ta_flush_lists_by_mask(a, b, c, d);
+    call::ta_flush_lists_by_mask(a, b, c, d, kAllLists);
 }
 
 // hud_close_list_window: closes the list window: the header word with parameter 2 (a tail call).

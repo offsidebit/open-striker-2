@@ -131,7 +131,7 @@ namespace vs2::game::match {
 void event_log_init(ContextPointer context, uint32_t ringAddress, float x, float y, float z);
 void begin_track(ContextPointer context, uint32_t ringAddress, float x, float y, float z);
 void event_get_xz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32_t outZ);
-void event_get_xyz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32_t outY);
+void event_get_xyz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32_t outY, uint32_t outZ);
 void launch(ContextPointer context, uint32_t ringAddress, int32_t owner, uint32_t word, uint32_t angle, float speed,
             float spinA, float spinB);
 void event_clear(uint32_t ringAddress, int32_t owner);
@@ -145,7 +145,7 @@ int32_t queue_a_lead(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32
 int32_t queue_a_find(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outZ);
 int32_t queue_b_peek(uint32_t ringAddress, int32_t offset, uint32_t outHeight);
 int32_t queue_b_lead(uint32_t ringAddress, int32_t offset, uint32_t outHeight);
-int32_t track_sample_at(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outY);
+int32_t track_sample_at(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outY, uint32_t outZ);
 void decay_timers(uint32_t ringAddress);
 void clear_timers(uint32_t ringAddress);
 void mark_drops(ContextPointer context, uint32_t ringAddress);
@@ -243,7 +243,8 @@ inline constexpr GameFunction<0x0C0C85FA, game::match::set_state_bytes> match_se
 
 // goal_build_up.cpp
 namespace vs2::game::match {
-int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32_t scorer, ContextPointer context);
+int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32_t scorer, int32_t shot,
+                            ContextPointer context);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0D8D58, game::match::goal_score_build_up> goal_score_build_up{};
@@ -1158,7 +1159,7 @@ inline constexpr GameFunction<0x0C0FD7CE, game::match::reset_team_markers> team_
 // team_scan.cpp
 namespace vs2::game::match {
 int32_t team_nearest_member_excluding(ContextPointer context, uint32_t team, int32_t first, int32_t second,
-                                      int32_t third, float x, float z);
+                                      int32_t third, float x, float z, int32_t fourth, int8_t startOffset);
 int32_t team_any_in_cone(ContextPointer context, uint32_t asker, uint32_t team, uint32_t heading, float near_limit,
                          float far_limit, float max_offset);
 uint32_t team_nearest_in_cone(ContextPointer context, uint32_t asker, uint32_t team, uint32_t heading, float near_limit,

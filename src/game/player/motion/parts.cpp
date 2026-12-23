@@ -7,13 +7,13 @@
 
 namespace vs2::game::player {
 
-// Stores the part mask (+0x54), the three 16-bit values (+0x58, +0x5A, and the fifth argument, a stack word, at
+// Stores the part mask (+0x54), the three 16-bit values (+0x58, +0x5A and
 // +0x5C) and the float (+0x60), in that order.
-void player_set_part_values(uint32_t record, uint32_t mask, uint32_t first, uint32_t second, float value) {
+void player_set_part_values(uint32_t record, uint32_t mask, uint32_t first, uint32_t second, float value,
+                            uint16_t third) {
     constexpr uint32_t kMask = 0x54;
     constexpr uint32_t kFirst = 0x58, kSecond = 0x5A, kThird = 0x5C;  // 16-bit
     constexpr uint32_t kValue = 0x60;
-    const uint16_t third = stack_argument<uint16_t>(0);
     store<uint32_t>(record + kMask, mask);
     store<uint16_t>(record + kFirst, static_cast<uint16_t>(first));
     store<uint16_t>(record + kSecond, static_cast<uint16_t>(second));

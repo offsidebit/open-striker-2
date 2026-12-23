@@ -19,7 +19,7 @@ namespace {
 
 }  // namespace
 
-// The point (*outX, *outZ) for `player` with its partner `partner` (fifth argument: a byte flag on the stack that
+// The point (*outX, *outZ) for `player` with its partner `partner` (a byte flag that
 // selects the extended placement). While the match state's counter +0xB8 is at most 240 and its player +0x3C is set,
 // the point is simply 2 ahead of that player (x by the team's side scale). Otherwise it lies around a base point -
 // the ball owner's position, or its target point when the owner's mode for its aim is not 2 - at the owner distance
@@ -29,9 +29,8 @@ namespace {
 //   from the partner to the base point;
 // * with the flag set and the owner not ahead of both players (AI +0xFC against +0xF8), aims from the base point at
 //   the goal mouth (when it is in the probe cell) or at the team's slot point.
-void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint32_t outZ, ContextPointer context) {
-    const int8_t extended = stack_argument<int8_t>(0);
-
+void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint32_t outZ, int8_t extended,
+                          ContextPointer context) {
     // Player and AI records.
     constexpr uint32_t kPlayerSide = 0x0E;  // s8, index into MatchContext::team
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
@@ -216,19 +215,15 @@ int32_t player_choose_partner(uint32_t player, ContextPointer context) {
     const MatchContext ctx(context);
     const GuestFrame frame(kFrameBytes);
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerSide));
-    {
-        const PushedWords flag{0};
-        call::player_partner_point(player, player, frame[kPointX], frame[kPointZ]);
-    }
+    call::player_partner_point(player, player, frame[kPointX], frame[kPointZ], 0);
     const float pointX = load<float>(frame[kPointX]);
     const float pointZ = load<float>(frame[kPointZ]);
     const int32_t pointClass = call::player_classify_point(team, pointX, pointZ);
 
     const auto search = [&](int32_t first, int32_t second, int32_t third) {
-        const PushedWords pushed{1, static_cast<uint32_t>(third)};
         return call::team_nearest_member_excluding(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)),
-                                  static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)), first, second, pointX,
-                                  pointZ);
+                                                   static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)), first,
+                                                   second, pointX, pointZ, static_cast<uint32_t>(third), 1);
     };
     if (load<int32_t>(team + kTeamBlocked) == 1 || load<int32_t>(ctx.state() + kStateForce) == 1 ||
         (pointClass & kClassKeepOut) != 0) {

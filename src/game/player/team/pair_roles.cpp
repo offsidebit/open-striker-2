@@ -76,27 +76,17 @@ void team_assign_pair_roles(uint32_t output, uint32_t side, ContextPointer conte
     store<uint32_t>(frame[kLocalFirstSlot], frame[kLocalPair]);
     store<uint32_t>(frame[kLocalPair], player_at(load<uint32_t>(team + kTeamMarked)));
     store<uint32_t>(frame[kLocalSecondSlot], frame[kLocalPair + 4]);
-    {
-        // The second entry's address is pushed across the call and the partner is stored through it.
-        const PushedWords saved{frame[kLocalPair + 4]};
-        const uint32_t partner = static_cast<uint32_t>(call::player_choose_partner(member(0)));
-        store<uint32_t>(load<uint32_t>(saved[0]), player_at(partner));
-    }
+    const uint32_t partner = static_cast<uint32_t>(call::player_choose_partner(member(0)));
+    store<uint32_t>(frame[kLocalPair + 4], player_at(partner));
 
     store<uint32_t>(frame[kLocalCursor], frame[kLocalEligible]);
     for (uint32_t k = 0; k < 2; ++k) {
         store<uint32_t>(frame[kLocalAi + 4 * k], load<uint32_t>(member(k) + kPlayerAi));
-        // Each evaluation's destination is pushed across the call and stored through after it.
-        {
-            const PushedWords saved{load<uint32_t>(frame[kLocalAi + 4 * k]) + kAiEvaluationA};
-            const uint32_t value = static_cast<uint32_t>(call::player_pair_check_polar_and_intersection(member(k), holder));
-            store<uint8_t>(load<uint32_t>(saved[0]), static_cast<uint8_t>(value));
-        }
-        {
-            const PushedWords saved{load<uint32_t>(frame[kLocalAi + 4 * k]) + kAiEvaluationB};
-            const uint32_t value = static_cast<uint32_t>(call::player_pair_check_lerp_and_intersection(member(k), holder));
-            store<uint8_t>(load<uint32_t>(saved[0]), static_cast<uint8_t>(value));
-        }
+        const uint32_t evaluated = load<uint32_t>(frame[kLocalAi + 4 * k]);
+        const uint32_t polar = static_cast<uint32_t>(call::player_pair_check_polar_and_intersection(member(k), holder));
+        store<uint8_t>(evaluated + kAiEvaluationA, static_cast<uint8_t>(polar));
+        const uint32_t lerp = static_cast<uint32_t>(call::player_pair_check_lerp_and_intersection(member(k), holder));
+        store<uint8_t>(evaluated + kAiEvaluationB, static_cast<uint8_t>(lerp));
         bool canTake = false;
         if (load<int8_t>(load<uint32_t>(frame[kLocalAi + 4 * k]) + kAiEvaluationA) == 0) {
             const int32_t holderSideNow = load<int8_t>(holder + kPlayerSide);
@@ -195,16 +185,12 @@ void team_assign_pair_roles_lane(uint32_t output, uint32_t side, ContextPointer 
     const auto sideByte = [&frame] { return static_cast<int32_t>(load<int8_t>(frame[kLocalSide])); };
     const auto ballKind = [&] { return load<uint8_t>(load<uint32_t>(context.address + kCtxBall) + kBallKind); };
     const auto worldFlagSet = [&] { return load<int8_t>(ctx.world() + kWorldFlag) == 1; };
-    // Evaluates a player against the holder into its AI bytes +122/+123; each destination is pushed across the call.
+    // Evaluates a player against the holder into its AI bytes +122/+123.
     const auto evaluate = [](uint32_t player, uint32_t ai, uint32_t holder) {
-        {
-            const PushedWords saved{ai + kAiEvaluationA};
-            const uint32_t value = static_cast<uint32_t>(call::player_pair_check_polar_and_intersection(player, holder));
-            store<uint8_t>(load<uint32_t>(saved[0]), static_cast<uint8_t>(value));
-        }
-        const PushedWords saved{ai + kAiEvaluationB};
-        const uint32_t value = static_cast<uint32_t>(call::player_pair_check_lerp_and_intersection(player, holder));
-        store<uint8_t>(load<uint32_t>(saved[0]), static_cast<uint8_t>(value));
+        const uint32_t polar = static_cast<uint32_t>(call::player_pair_check_polar_and_intersection(player, holder));
+        store<uint8_t>(ai + kAiEvaluationA, static_cast<uint8_t>(polar));
+        const uint32_t lerp = static_cast<uint32_t>(call::player_pair_check_lerp_and_intersection(player, holder));
+        store<uint8_t>(ai + kAiEvaluationB, static_cast<uint8_t>(lerp));
     };
 
     store<uint32_t>(frame[kLocalOutput], output);

@@ -165,7 +165,7 @@ int32_t compute_level(int32_t level, int32_t side) {
     const int32_t scoreD = static_cast<int32_t>(kPivot > weighted ? op_ftrc((weighted + kBelowPivot) / kBelowScale)
                                                                   : op_ftrc(weighted / kPivot));
 
-    // The second score is read back as the low byte of its stack word.
+    // Only the low byte of the second score counts.
     const int32_t sum = static_cast<int8_t>(scoreB) + scoreA + scoreC + scoreD;
     store<int8_t>(kMeterRecord + kTermB, static_cast<int8_t>(sum));
     store<int8_t>(kMeterRecord + kTermA, static_cast<int8_t>(half_toward_zero(sumHalved)));

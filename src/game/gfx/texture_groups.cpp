@@ -244,9 +244,9 @@ int32_t tex_bank_list_rebuild(uint32_t bank, int32_t size, uint32_t owner) {
     }
     if (found == 0) return kNoMemory;
     if (choice == kAtBoundary) {
-        const PushedWords flags({1, 0});   // stack arguments: no 2 flag, the 4 flag
+        // Without the 2 flag, with the 4 flag.
         return call::tex_bank_list_remove_release(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[8]))),
-                                  boundary, size, load<uint32_t>(frame[4]));
+                                                  boundary, size, load<uint32_t>(frame[4]), 0u, 1u);
     }
 
     const uint16_t bankFlag = load<int16_t>(frame[8]) == 0 ? kFlagBank0 : kFlagOtherBank;
@@ -285,9 +285,9 @@ int32_t tex_bank_list_rebuild(uint32_t bank, int32_t size, uint32_t owner) {
 // block's address, the block the owner and the bank flag (0x800 for bank 0, else 0x1000), 2 when the first stack
 // argument is non-zero and 4 when the second is; the bank's free count drops. Returns 0, or 3 when no block covers
 // the range or no block record is left (a first record claimed for a three-way split is released again).
-int32_t tex_bank_list_remove_release(uint32_t bank, uint32_t address, int32_t size, uint32_t owner) {
+int32_t tex_bank_list_remove_release(uint32_t bank, uint32_t address, int32_t size, uint32_t owner, uint32_t flag2,
+                                     uint32_t flag4) {
     constexpr uint16_t kFlagBank0 = 0x800, kFlagOtherBank = 0x1000, kFlag2 = 0x2, kFlag4 = 0x4;
-    const uint32_t flag2 = stack_argument(0), flag4 = stack_argument(1);
     GuestFrame frame(48);   // r8-r14, pr and four local words
     store<int16_t>(frame[4], static_cast<int16_t>(bank));
     const int32_t end = static_cast<int32_t>(address + static_cast<uint32_t>(size));

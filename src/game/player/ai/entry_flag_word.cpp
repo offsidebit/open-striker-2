@@ -74,12 +74,9 @@ uint32_t build_entry_flag_word(uint32_t ai, uint32_t entry, ContextPointer conte
         if (marker > load<float>(load<uint32_t>(ai + kAiMotion) + kMotionMarkerLimit)) {
             marker = load<float>(load<uint32_t>(ai + kAiMotion) + kMotionMarkerLimit);
         }
-        {
-            PushedWords pushed{op_ftrc(marker)};
-            const uint32_t length = op_ftrc(load<float>(load<uint32_t>(ai + kAiMotion) + kMotionLength));
-            call::player_set_part_values(entry, load<uint32_t>(frame[4]), op_ftrc(end), length,
-                      load<float>(ai + kAiPartValue));
-        }
+        const uint32_t length = op_ftrc(load<float>(load<uint32_t>(ai + kAiMotion) + kMotionLength));
+        call::player_set_part_values(entry, load<uint32_t>(frame[4]), op_ftrc(end), length,
+                                     load<float>(ai + kAiPartValue), op_ftrc(marker));
         store<uint32_t>(flags, load<uint32_t>(flags) | kFlagPartsSet);
     }
 

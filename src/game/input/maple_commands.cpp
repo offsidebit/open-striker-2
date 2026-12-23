@@ -3,8 +3,7 @@
 // wrappers that run a pending service poll after the locked command.
 //
 // The block commands address the storage with the function word and a location word packing the partition (top
-// byte), the phase (next byte) and the block number (low halfword); their last arguments are passed on the stack,
-// as the sender's own data pointer and word count are.
+// byte), the phase (next byte) and the block number (low halfword).
 #include <cstdint>
 
 #include "abi.h"
@@ -38,23 +37,18 @@ uint32_t block_location(uint32_t partition, uint32_t phase, uint32_t block) {
     return partition << 24 | phase << 16 | block;
 }
 
-// Sends a block command whose two-word argument block (function, location) sits in the sender's frame; the data
-// pointer and word count of the sender's stack arguments are `data` / `dataWords`. The frame holds the saved
-// register, pr and the block.
+// Sends a block command whose two-word argument block (function, location) sits in the sender's frame; `data` and
+// `dataWords` are the data's address and word count.
 uint32_t send_block_command(uint32_t port, uint32_t code, uint32_t function, uint32_t location, uint32_t data,
                             uint32_t dataWords) {
     GuestFrame frame(16);
     store<uint32_t>(frame[0], function);
     store<uint32_t>(frame[4], location);
-    PushedWords stackArguments{dataWords, data};
-    return call::maple_send_command(port, code, frame[0], kBlockArgumentWords);
+    return call::maple_send_command(port, code, frame[0], kBlockArgumentWords, data, dataWords);
 }
 
-// Reports the busy lock as taken (the message goes on the stack); the caller then returns -2.
-void report_busy() {
-    PushedWords message{kBusyMessage};
-    call::maple_device_entry_or_null();
-}
+// Reports the busy lock as taken; the caller then returns -2.
+void report_busy() { call::maple_device_entry_or_null(PrintfWords{kBusyMessage}); }
 
 // Releases the lock taken by take_busy_lock.
 void release_busy_lock() { store<uint8_t>(load<uint32_t>(kBusyByteHolder), 0); }
@@ -73,21 +67,17 @@ uint32_t poll_if_pending(uint32_t frameWord, uint32_t result) {
 // GET_MEDIA_INFO sender: builds a two-word argument block (the sub-port
 // word, then the flag byte moved to the top byte) and sends command 10.
 uint32_t send_get_media_info(uint32_t port, uint32_t sub_port, uint32_t flags) {
-    GuestFrame frame(24);  // two zero stack words for the sender, then the 8-byte block
-    store<uint32_t>(frame[0], 0);
-    store<uint32_t>(frame[4], 0);
-    store<uint32_t>(frame[8], sub_port);
-    store<uint32_t>(frame[12], flags << 24);
-    return call::maple_send_command(port, kCommandGetMediaInfo, frame[8], kMediaInfoWordCount);
+    GuestFrame frame(16);
+    store<uint32_t>(frame[0], sub_port);
+    store<uint32_t>(frame[4], flags << 24);
+    return call::maple_send_command(port, kCommandGetMediaInfo, frame[0], kMediaInfoWordCount, 0u, 0u);
 }
 
 // Takes the busy lock around the media-info sender; -2 (after reporting) when
 // the lock was already taken. The lock is released afterwards.
 int32_t get_media_info_locked(uint32_t port, uint32_t sub_port, uint32_t flags) {
     if (!take_busy_lock()) {
-        GuestFrame argument(4);
-        store<uint32_t>(argument[0], kBusyMessage);
-        call::maple_device_entry_or_null();
+        report_busy();
         return kErrorBusy;
     }
     const uint32_t result = call::maple_cmd_send_cmd10(port, sub_port, flags);
@@ -107,95 +97,76 @@ uint32_t get_media_info_and_poll(uint32_t port, uint32_t sub_port, uint32_t flag
     return load<uint32_t>(frame[0]);
 }
 
-// BLOCK_READ sender: block `block` (the stack argument) of `partition` / `phase` of `function`'s storage.
-uint32_t send_block_read(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
-    const uint32_t block = stack_argument(0);
+// BLOCK_READ sender: block `block` of `partition` / `phase` of `function`'s storage.
+uint32_t send_block_read(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block) {
     return send_block_command(port, kCommandBlockRead, function, block_location(partition, phase, block), 0, 0);
 }
 
-// BLOCK_WRITE sender: as BLOCK_READ, with the data pointer and its word count as the second and third stack
-// arguments.
-uint32_t send_block_write(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
-    const uint32_t block = stack_argument(0), data = stack_argument(1), dataWords = stack_argument(2);
+// BLOCK_WRITE sender: as BLOCK_READ, with the data pointer and its word count.
+uint32_t send_block_write(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block,
+                          uint32_t data, uint32_t dataWords) {
     return send_block_command(port, kCommandBlockWrite, function, block_location(partition, phase, block), data,
                               dataWords);
 }
 
 // GET_LAST_ERROR sender, with the same location word as the block commands.
-uint32_t send_get_last_error(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
-    const uint32_t block = stack_argument(0);
+uint32_t send_get_last_error(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block) {
     return send_block_command(port, kCommandGetLastError, function, block_location(partition, phase, block), 0, 0);
 }
 
 // The busy-lock wrappers of the three senders: -2 (after reporting) when the lock was already taken, else the
-// sender's result, the stack arguments passed on in place.
-int32_t block_read_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
-    const uint32_t block = stack_argument(0);
+// sender's result.
+int32_t block_read_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block) {
     if (!take_busy_lock()) {
         report_busy();
         return kErrorBusy;
     }
-    PushedWords stackArguments{block};
-    const uint32_t result = call::maple_cmd_send_cmd11(port, function, partition, phase);
+    const uint32_t result = call::maple_cmd_send_cmd11(port, function, partition, phase, block);
     release_busy_lock();
     return static_cast<int32_t>(result);
 }
 
-int32_t block_write_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
-    const uint32_t block = stack_argument(0), data = stack_argument(1), dataWords = stack_argument(2);
+int32_t block_write_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block,
+                           uint32_t data, uint32_t dataWords) {
     if (!take_busy_lock()) {
         report_busy();
         return kErrorBusy;
     }
-    PushedWords stackArguments{dataWords, data, block};
-    const uint32_t result = call::maple_cmd_send_cmd12(port, function, partition, phase);
+    const uint32_t result = call::maple_cmd_send_cmd12(port, function, partition, phase, block, data, dataWords);
     release_busy_lock();
     return static_cast<int32_t>(result);
 }
 
-int32_t get_last_error_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
-    const uint32_t block = stack_argument(0);
+int32_t get_last_error_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block) {
     if (!take_busy_lock()) {
         report_busy();
         return kErrorBusy;
     }
-    PushedWords stackArguments{block};
-    const uint32_t result = call::maple_cmd_send_cmd13(port, function, partition, phase);
+    const uint32_t result = call::maple_cmd_send_cmd13(port, function, partition, phase, block);
     release_busy_lock();
     return static_cast<int32_t>(result);
 }
 
 // The locked block commands followed by a service poll when one is pending; each returns the command's result.
-uint32_t block_read_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
-    const uint32_t block = stack_argument(0);
+uint32_t block_read_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block) {
     GuestFrame frame(8);
-    uint32_t result;
-    {
-        PushedWords stackArguments{block};
-        result = static_cast<uint32_t>(call::maple_block_read_locked(port, function, partition, phase));
-    }
+    const uint32_t result = static_cast<uint32_t>(call::maple_block_read_locked(port, function, partition, phase,
+                                                                                block));
     return poll_if_pending(frame[0], result);
 }
 
-uint32_t block_write_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
-    const uint32_t block = stack_argument(0), data = stack_argument(1), dataWords = stack_argument(2);
+uint32_t block_write_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block,
+                              uint32_t data, uint32_t dataWords) {
     GuestFrame frame(8);
-    uint32_t result;
-    {
-        PushedWords stackArguments{dataWords, data, block};
-        result = static_cast<uint32_t>(call::maple_block_write_locked(port, function, partition, phase));
-    }
+    const uint32_t result = static_cast<uint32_t>(call::maple_block_write_locked(port, function, partition, phase,
+                                                                                 block, data, dataWords));
     return poll_if_pending(frame[0], result);
 }
 
-uint32_t get_last_error_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
-    const uint32_t block = stack_argument(0);
+uint32_t get_last_error_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block) {
     GuestFrame frame(8);
-    uint32_t result;
-    {
-        PushedWords stackArguments{block};
-        result = static_cast<uint32_t>(call::maple_get_last_error_locked(port, function, partition, phase));
-    }
+    const uint32_t result = static_cast<uint32_t>(call::maple_get_last_error_locked(port, function, partition, phase,
+                                                                                    block));
     return poll_if_pending(frame[0], result);
 }
 

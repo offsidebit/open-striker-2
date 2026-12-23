@@ -116,10 +116,7 @@ int32_t maple_receive_unit(int32_t unit, int32_t port) {
     const uint32_t kind = static_cast<uint32_t>(load<int8_t>(kUnitKinds + unit)) & kKindMask;
     int32_t result;
     if (kind != 0) {
-        // The handler takes a fifth argument, passed on the stack as the original pushes it.
-        GuestFrame argument(4);
-        store<uint32_t>(argument[0], data);
-        result = call::maple_update_unit_state(kind, port_info, reply, state.address());
+        result = call::maple_update_unit_state(kind, port_info, reply, state.address(), data);
     } else {
         result = call::maple_recv_edge_flags(port, reply, state.address(), data);
     }

@@ -123,12 +123,9 @@ void watch_render(const Watchdog& watchdog, uint32_t slot) {
         store<uint32_t>(kFbReadControl, load<uint32_t>(kFbReadControlShadow) & ~kDisplayEnable);
         reset_pipeline(kResetPipelineAndMemory);
         store<uint32_t>(kFbReadControl, load<uint32_t>(kFbReadControlShadow));
-        {
-            // The first parity's words stay pushed during the second call, as in the original.
-            PushedWords evenParity{~load<uint32_t>(kDummyFlagSource) & 1, 0};
-            call::ta_build_region_array(load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0);
-            PushedWords oddParity{~load<uint32_t>(kDummyFlagSource) & 1, 1};
-            call::ta_build_region_array(load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0);
+        for (uint32_t parity = 0; parity < 2; ++parity) {
+            call::ta_build_region_array(load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0u, 0u, parity,
+                                        ~load<uint32_t>(kDummyFlagSource) & 1);
         }
         store<int32_t>(slot_state(slot), kRendered);
         store<uint32_t>(kRenderBusy, 0);

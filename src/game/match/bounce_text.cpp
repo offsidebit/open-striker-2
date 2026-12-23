@@ -60,16 +60,8 @@ void bounce_text_step() {
     const uint32_t shown = load<uint32_t>(kShownFrame);
     const bool steady = load<int32_t>(kFrame) >= kLastFrame || (load<int32_t>(kFrame) & 1) != 0;
 
-    // Five stack arguments, the first (lowest) pushed last. Their meaning in
-    // text_put_string_block is not established; the values are the original's.
-    constexpr uint32_t kFirstSteady = 20, kFirstAlternate = 40, kSecond = 20;
-    GuestFrame arguments(20);
-    store<uint32_t>(arguments[0], steady ? kFirstSteady : kFirstAlternate);
-    store<uint32_t>(arguments[4], kSecond);
-    store<uint32_t>(arguments[8], shown);
-    store<uint32_t>(arguments[12], row);
-    store<uint32_t>(arguments[16], 0);
-    call::text_put_string_block(kString, kTextBuffer, steady ? 0u : 20u, 0u);
+    // The two halves of the text's image are the two phases of its flicker.
+    call::text_put_string_block(kString, kTextBuffer, steady ? 0u : 20u, 0u, steady ? 20u : 40u, 20u, shown, row, 0u);
 }
 
 // match_grow_text_step: the same text block growing in instead (callers use one or
@@ -97,14 +89,7 @@ void grow_text_step() {
     const uint32_t shown = load<uint32_t>(kShownFrame);
     const bool steady = next >= kGrowUntil || (load<uint32_t>(kFrame) & 2) != 0;
 
-    constexpr uint32_t kFirstSteady = 20, kFirstAlternate = 40, kSecond = 20;
-    GuestFrame arguments(20);
-    store<uint32_t>(arguments[0], steady ? kFirstSteady : kFirstAlternate);
-    store<uint32_t>(arguments[4], kSecond);
-    store<uint32_t>(arguments[8], shown);
-    store<uint32_t>(arguments[12], row);
-    store<uint32_t>(arguments[16], 0);
-    call::text_put_string_block(kString, kTextBuffer, steady ? 0u : 20u, 0u);
+    call::text_put_string_block(kString, kTextBuffer, steady ? 0u : 20u, 0u, steady ? 20u : 40u, 20u, shown, row, 0u);
 }
 
 namespace {
@@ -119,16 +104,13 @@ constexpr uint32_t kRowBytes = 48;                  // the block of one text row
 constexpr uint32_t kImageBytes = 192;               // one VMU LCD frame: 48 x 32 dots, one bit per dot
 constexpr uint32_t kPlainBlock = 1344;
 
-// Writes `string` into the text buffer with the five words the block takes on
-// the stack, in the order the original pushes them.
-void put_block(uint32_t string, uint32_t a, uint32_t b, uint32_t w0, uint32_t w1, uint32_t w2, uint32_t w3,
-               uint32_t w4) {
-    const PushedWords words{w0, w1, w2, w3, w4};
-    call::text_put_string_block(string, kTextBuffer, a, b);
+// Copies the rectangle (left, top) .. (right, bottom) of the image `string` into the text buffer at (x, y).
+void put_block(uint32_t string, uint32_t left, uint32_t top, uint32_t right, uint32_t bottom, uint32_t x, uint32_t y) {
+    call::text_put_string_block(string, kTextBuffer, left, top, right, bottom, x, y, 0u);
 }
 
 // A row of the screen's text: the whole-screen image number `row` of the text bank.
-void put_row(uint32_t row) { put_block(kImageBytes * row, 0, 0, 0, 0, 0, 32, 48); }
+void put_row(uint32_t row) { put_block(kImageBytes * row, 0, 0, 48, 32, 0, 0); }
 
 uint32_t screen_row(uint32_t screen) { return load<uint8_t>(kScreenRows + (screen & 0xFF)); }
 
@@ -137,24 +119,19 @@ uint32_t screen_row(uint32_t screen) { return load<uint8_t>(kScreenRows + (scree
 // second stage (`settleEarly`) or after the fourth.
 void open_block(uint32_t step, bool settleEarly) {
     if (step < 2) {
-        put_block(kString, 0, 0, 0, 12 - step, step, 20, 20);
+        put_block(kString, 0, 0, 20, 20, step, 12 - step);
     } else if (step < 4) {
-        put_block(kString, 0, 20, 0, 12 - 2 * step, 2 * step + 8, 32, 12);
+        put_block(kString, 0, 20, 12, 32, 2 * step + 8, 12 - 2 * step);
         if (settleEarly) store<uint8_t>(kSettled, 1);
     } else if (step < 6) {
-        put_block(kString, 12, 20, 0, 12 - 3 * step, 3 * step + 10, 30, 22);
+        put_block(kString, 12, 20, 22, 30, 3 * step + 10, 12 - 3 * step);
     } else if (step < 8) {
-        put_block(kString, 22, 20, 0, 2 * step - 12, 3 * step + 12, 28, 30);
+        put_block(kString, 22, 20, 30, 28, 3 * step + 12, 2 * step - 12);
         if (!settleEarly) store<uint8_t>(kSettled, 1);
     } else {
-        put_block(kString, 22, 20, 0, 4, 36, 28, 30);
+        put_block(kString, 22, 20, 30, 28, 36, 4);
     }
 }
-
-// The text buffer gets string blocks written with five words on the stack;
-// the timeline below leaves each set of words pushed while it writes the next
-// block, as the original does.
-void put_string(uint32_t string, uint32_t a, uint32_t b) { call::text_put_string_block(string, kTextBuffer, a, b); }
 
 // The scroll position of the timeline rows: the screen frames modulo 48.
 uint32_t scroll() {
@@ -163,14 +140,10 @@ uint32_t scroll() {
 
 // Both scrolling rows, for both halves of the scroll cycle.
 void put_scrolling_rows() {
-    const PushedWords first{0, 0, scroll(), 4, 48};
-    put_string(0, 0, 0);
-    const PushedWords second{0, 28, scroll(), 32, 48};
-    put_string(0, 0, 28);
-    const PushedWords third{0, 0, scroll() - kRowBytes, 4, 48};
-    put_string(0, 0, 0);
-    const PushedWords fourth{0, 28, scroll() - kRowBytes, 32, 48};
-    put_string(0, 0, 28);
+    put_block(0, 0, 0, 48, 4, scroll(), 0);
+    put_block(0, 0, 28, 48, 32, scroll(), 28);
+    put_block(0, 0, 0, 48, 4, scroll() - kRowBytes, 0);
+    put_block(0, 0, 28, 48, 32, scroll() - kRowBytes, 28);
 }
 
 }  // namespace
@@ -248,7 +221,7 @@ void vmu_text_effect_frame() {
             }
             put_row(row);
         } else if ((screen == 9 || screen == 3 || screen == 4) && load<int8_t>(kScreenShown) == 0) {
-            put_block(kPlainBlock, 0, 0, 0, 0, 0, 32, 48);
+            put_block(kPlainBlock, 0, 0, 48, 32, 0, 0);
         } else {
             // Screens 6, 9, 3 and 4.
             const int32_t counter = frames();
@@ -316,12 +289,9 @@ void vmu_timeline_frame() {
                 } else {
                     const uint32_t size = static_cast<uint32_t>(counter());
                     if (now() >= kCounterRestart) {
-                        const PushedWords first{0, 0, 0 - 4 * size, 10, 48};
-                        put_string(kOpenBlock, 0, 0);
-                        const PushedWords second{0, 10, 4 * static_cast<uint32_t>(counter()), 20, 48};
-                        put_string(kOpenBlock, 0, 10);
-                        const PushedWords third{0, 20, 0 - 4 * static_cast<uint32_t>(counter()), 32, 48};
-                        put_string(kOpenBlock, 0, 20);
+                        put_block(kOpenBlock, 0, 0, 48, 10, 0 - 4 * size, 0);
+                        put_block(kOpenBlock, 0, 10, 48, 20, 4 * static_cast<uint32_t>(counter()), 10);
+                        put_block(kOpenBlock, 0, 20, 48, 32, 0 - 4 * static_cast<uint32_t>(counter()), 20);
                     } else {
                         call::vmu_screen_dissolve(kOpenBlock, kTextBuffer, size, 0u);
                     }
@@ -335,8 +305,7 @@ void vmu_timeline_frame() {
             if (frames >= start && frames <= start + kEntryLast) {
                 const int32_t halfFrames = (frames - load<uint8_t>(entry)) / 2;
                 const uint32_t row = static_cast<uint32_t>(halfFrames) + load<uint8_t>(entry + 1);
-                const PushedWords words{0, 4, 0, 28, 48};
-                put_string(kRowBlockBytes * row, 0, 4);
+                put_block(kRowBlockBytes * row, 0, 4, 48, 28, 0, 4);
                 put_scrolling_rows();
                 const uint32_t current = kTimeline + 2 * load<uint8_t>(kTimelineEntry);
                 if (now() == load<uint8_t>(current) + kEntryLast) {
@@ -344,31 +313,22 @@ void vmu_timeline_frame() {
                 }
             } else if (frames < kScrollInEnd) {
                 const auto later = [&] { return static_cast<uint32_t>(now()); };
-                const PushedWords first{0, at - 4, static_cast<uint32_t>(game_mod(frames, 48)), 4, 48};
-                put_string(0, 0, 0);
-                const PushedWords second{0, 32 - later(), scroll(), 32, 48};
-                put_string(0, 0, 28);
-                const PushedWords third{0, later() - 4, scroll() - kRowBytes, 4, 48};
-                put_string(0, 0, 0);
-                const PushedWords fourth{0, 32 - later(), scroll() - kRowBytes, 32, 48};
-                put_string(0, 0, 28);
+                put_block(0, 0, 0, 48, 4, static_cast<uint32_t>(game_mod(frames, 48)), at - 4);
+                put_block(0, 0, 28, 48, 32, scroll(), 32 - later());
+                put_block(0, 0, 0, 48, 4, scroll() - kRowBytes, later() - 4);
+                put_block(0, 0, 28, 48, 32, scroll() - kRowBytes, 32 - later());
             } else if (frames > kScrollOutStart) {
                 const auto later = [&] { return static_cast<uint32_t>(now()); };
-                const PushedWords first{0, kScrollOutStart - at, static_cast<uint32_t>(game_mod(frames, 48)), 4, 48};
-                put_string(0, 0, 0);
-                const PushedWords second{0, later() - 240, scroll(), 32, 48};
-                put_string(0, 0, 28);
-                const PushedWords third{0, kScrollOutStart - later(), scroll() - kRowBytes, 4, 48};
-                put_string(0, 0, 0);
-                const PushedWords fourth{0, later() - 240, scroll() - kRowBytes, 32, 48};
-                put_string(0, 0, 28);
+                put_block(0, 0, 0, 48, 4, static_cast<uint32_t>(game_mod(frames, 48)), kScrollOutStart - at);
+                put_block(0, 0, 28, 48, 32, scroll(), later() - 240);
+                put_block(0, 0, 0, 48, 4, scroll() - kRowBytes, kScrollOutStart - later());
+                put_block(0, 0, 28, 48, 32, scroll() - kRowBytes, later() - 240);
             } else {
                 for (uint32_t row = 0; row < 4; ++row) {
-                    const PushedWords words{0, 4, kRowBytes * (row + 1) - static_cast<uint32_t>(now()), 28, 48};
-                    put_string(kRowBlockBytes * row, 0, 4);
+                    const uint32_t x = kRowBytes * (row + 1) - static_cast<uint32_t>(now());
+                    put_block(kRowBlockBytes * row, 0, 4, 48, 28, x, 4);
                 }
-                const PushedWords words{0, 4, 5 * kRowBytes - static_cast<uint32_t>(now()), 28, 39};
-                put_string(kRowBlockBytes * 4, 0, 4);
+                put_block(kRowBlockBytes * 4, 0, 4, 39, 28, 5 * kRowBytes - static_cast<uint32_t>(now()), 4);
                 put_scrolling_rows();
             }
         }

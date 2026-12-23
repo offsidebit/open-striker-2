@@ -62,25 +62,22 @@ int32_t through_byte(uint32_t value) { return static_cast<int8_t>(value); }
 void put_block(uint32_t bitmap, int32_t left, int32_t top, int32_t right, int32_t bottom, int32_t screenX,
                int32_t screenY) {
     constexpr uint32_t kLitOnly = 1;
-    const PushedWords stack{kLitOnly, static_cast<uint32_t>(screenY), static_cast<uint32_t>(screenX),
-                            static_cast<uint32_t>(bottom), static_cast<uint32_t>(right)};
-    call::text_put_string_block(bitmap, kTextBuffer, left, top);
+    call::text_put_string_block(bitmap, kTextBuffer, left, top, static_cast<uint32_t>(right),
+                                static_cast<uint32_t>(bottom), static_cast<uint32_t>(screenX),
+                                static_cast<uint32_t>(screenY), kLitOnly);
 }
 
 // The cell of digit `digit` (its sheet position computed with the game's unsigned division helpers, quotient
-// first), drawn at screenX. `then` runs with the block's stack words still pushed, as the original draws a second
-// digit above the first one's words.
-template <typename Then>
-void put_digit(const DigitSheet& sheet, uint32_t digit, int32_t screenX, Then then) {
+// first), drawn at screenX.
+void put_digit(const DigitSheet& sheet, uint32_t digit, int32_t screenX) {
     const uint32_t row = game_udiv(digit, kDigitColumns);
     const uint32_t column = game_umod(digit, kDigitColumns);
     const int32_t top = static_cast<int32_t>(row) * sheet.height;
     const int32_t left = static_cast<int32_t>(column) * sheet.width;
     constexpr uint32_t kLitOnly = 1;
-    const PushedWords stack{kLitOnly, static_cast<uint32_t>(sheet.screenY), static_cast<uint32_t>(screenX),
-                            static_cast<uint32_t>(top + sheet.height), static_cast<uint32_t>(left + sheet.width)};
-    call::text_put_string_block(sheet.bitmap, kTextBuffer, through_byte(left), through_byte(top));
-    then();
+    call::text_put_string_block(sheet.bitmap, kTextBuffer, through_byte(left), through_byte(top),
+                                static_cast<uint32_t>(left + sheet.width), static_cast<uint32_t>(top + sheet.height),
+                                static_cast<uint32_t>(screenX), static_cast<uint32_t>(sheet.screenY), kLitOnly);
 }
 
 void put_icon(int32_t icon, uint32_t side) {
@@ -103,8 +100,7 @@ void put_icon(int32_t icon, uint32_t side) {
 }
 
 void put_bar(uint32_t mode, int32_t left, int32_t right) {
-    const PushedWords stack{mode, static_cast<uint32_t>(kBarBottom)};
-    call::cell_grid_apply_block_mode(kTextBuffer, left, kBarTop, right);
+    call::cell_grid_apply_block_mode(kTextBuffer, left, kBarTop, right, static_cast<uint32_t>(kBarBottom), mode);
 }
 
 }  // namespace
@@ -114,7 +110,6 @@ void put_bar(uint32_t mode, int32_t left, int32_t right) {
 // sees the reduced value.
 void match_vmu_banner_digits(uint32_t frame, ContextPointer context) {
     const SavedMacl savedMacl;
-    const auto noop = [] {};
 
     for (uint32_t side = 0; side < kSides; ++side) {
         const int32_t sideX = static_cast<int32_t>(side);
@@ -133,24 +128,25 @@ void match_vmu_banner_digits(uint32_t frame, ContextPointer context) {
         const bool twoDigits = score >= 10;
         if (load<int8_t>(kScoringSide) != sideX) {
             if (twoDigits) {
-                put_digit(kSmallDigits, tens, 28 * sideX + 2,
-                          [&] { put_digit(kSmallDigits, units, 28 * sideX + 10, noop); });
+                put_digit(kSmallDigits, tens, 28 * sideX + 2);
+                put_digit(kSmallDigits, units, 28 * sideX + 10);
             } else {
-                put_digit(kSmallDigits, units, 26 * sideX + 7, noop);
+                put_digit(kSmallDigits, units, 26 * sideX + 7);
             }
             continue;
         }
 
         if (twoDigits) {
-            put_digit(kLargeDigits, tens, 30 * sideX, [&] { put_digit(kLargeDigits, units, 30 * sideX + 9, noop); });
+            put_digit(kLargeDigits, tens, 30 * sideX);
+            put_digit(kLargeDigits, units, 30 * sideX + 9);
             frame = game_umod(frame, 20);
             if (frame >= 12) continue;
             const uint32_t mode = frame & 3;
-            const PushedWords firstBar{mode, static_cast<uint32_t>(kBarBottom)};
-            call::cell_grid_apply_block_mode(kTextBuffer, 30 * sideX, kBarTop, 30 * sideX + 9);
+            call::cell_grid_apply_block_mode(kTextBuffer, 30 * sideX, kBarTop, 30 * sideX + 9,
+                                             static_cast<uint32_t>(kBarBottom), mode);
             put_bar(static_cast<uint32_t>(through_byte(mode)), through_byte(30 * side + 9), 30 * sideX + 18);
         } else {
-            put_digit(kLargeDigits, units, 28 * sideX + 5, noop);
+            put_digit(kLargeDigits, units, 28 * sideX + 5);
             frame &= 0xF;
             if (frame >= 8) continue;
             put_bar(frame & 3, 28 * sideX + 5, 28 * sideX + 14);

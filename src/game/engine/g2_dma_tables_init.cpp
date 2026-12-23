@@ -110,7 +110,6 @@ uint32_t init_g2_dma_tables() {
         const uint32_t channel = state() + kChannelOffsets[i];
         store<uint32_t>(frame[0], channel);
         const uint32_t handle = channel + kChannelHandle;
-        const PushedWords pushed{handle};
         const uint32_t result = call::irq_enable_source(kDmaEndEvents[i], kDmaEndHandler,
                                                     kInterruptPriority, load<uint32_t>(frame[0]));
         store<uint32_t>(handle, result);

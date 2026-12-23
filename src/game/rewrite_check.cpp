@@ -140,17 +140,19 @@ bool should_check(const FunctionStats& s) {
 
 // Stack below the caller's stack pointer: the original's own frame (saved
 // registers, locals). Dead once it returns, so not compared. Pieces that release
-// their caller's frame on exit also leave that frame dead (see first_difference).
+// their caller's frame on exit also leave that frame dead (see first_difference). The arguments the caller left on
+// the stack belong to the function called, which may use them as variables: they are dead as well.
 constexpr uint32_t kDeadStackBytes = 64 * 1024;
 
 // First difference between the original's result (`want`) and the live state
-// the rewrite left, or an empty string. `entrySp` is r15 at the call.
-std::string first_difference(const MachineState& want, uint32_t entrySp, ResultRegister result) {
+// the rewrite left, or an empty string. `entrySp` is r15 at the call, where `argumentBytes` of arguments start.
+std::string first_difference(const MachineState& want, uint32_t entrySp, uint32_t argumentBytes,
+                             ResultRegister result) {
     char buf[160];
     // A piece that pops its caller's frame (exits with sp above the entry sp) leaves that frame dead too: the dead
     // window runs up to the original's exit sp in that case. A rewrite that exits with another sp fails on r15.
     const uint32_t exitSp = want.cpu.r[15];
-    const uint32_t deadEnd = (exitSp > entrySp ? exitSp : entrySp) & 0xFFFFFF;
+    const uint32_t deadEnd = std::max(exitSp, entrySp + argumentBytes) & 0xFFFFFF;
     const uint32_t deadBegin = (entrySp & 0xFFFFFF) - std::min(entrySp & 0xFFFFFF, kDeadStackBytes);
     // Index of the first differing byte of [from, to), found a block at a time with memcmp; `to` if none.
     const auto first_mismatch = [](const uint8_t* a, const uint8_t* b, size_t from, size_t to) {
@@ -261,7 +263,7 @@ void print_summary() {
 }  // namespace
 
 static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name,
-                                ResultRegister result);
+                                ResultRegister result, uint32_t argumentBytes);
 
 // VS2_CHECK_CALLS=<file> (a development aid, with VS2_CHECK_REWRITES): checks functions that ordinary play hardly ever
 // reaches. Each line is
@@ -339,12 +341,12 @@ static void run_scripted_calls(const char* name, uint32_t address) {
 }
 
 void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name,
-                 ResultRegister result) {
-    if (g_ballWatch.size == 0) return run_rewrite_checked(c, address, rewrite, name, result);
+                 ResultRegister result, uint32_t argumentBytes) {
+    if (g_ballWatch.size == 0) return run_rewrite_checked(c, address, rewrite, name, result, argumentBytes);
     uint8_t before[BallWatch::kMaxSize];
     const uint32_t base = g_ballWatch.base, size = g_ballWatch.size;
     for (uint32_t i = 0; i < size; ++i) before[i] = load<uint8_t>(base + i);
-    run_rewrite_checked(c, address, rewrite, name, result);
+    run_rewrite_checked(c, address, rewrite, name, result, argumentBytes);
     if (g_ballWatch.base != base) return;
     for (uint32_t i = 0; i < size; ++i)
         if (load<uint8_t>(base + i) != before[i]) {
@@ -354,7 +356,7 @@ void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name,
 }
 
 static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name,
-                                ResultRegister result) {
+                                ResultRegister result, uint32_t argumentBytes) {
     // Every function starts with a safe point where a pending
     // interrupt is taken; keep it so the rewrite takes interrupts at the
     // same moment the original did.
@@ -442,7 +444,7 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, con
     g_traceHw = enclosingTrace;
     ++stats.checked;
 
-    std::string diff = first_difference(expected, before.cpu.r[15], result);
+    std::string diff = first_difference(expected, before.cpu.r[15], argumentBytes, result);
     if (diff.empty()) diff = first_write_difference(originalWrites, rewriteWrites);
     if (diff.empty()) return;
     ++stats.mismatches;

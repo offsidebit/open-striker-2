@@ -186,10 +186,7 @@ int32_t gfx_apply_display_config(uint32_t displayModeDefault, int32_t format, ui
         case 2: call::gfx_apply_video_timing(); break;
         default: result = 1; break;
     }
-    {
-        PushedWords pushed({antiAliasOn, ditherOn});  // sixth and fifth arguments
-        call::pvr_build_display_params(width, lines, format, scan);
-    }
+    call::pvr_build_display_params(width, lines, format, scan, ditherOn, antiAliasOn);
     call::ta_config_pvr_regs();
     return result;
 }

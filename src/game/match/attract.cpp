@@ -424,11 +424,7 @@ void scene_8_lineup(ContextPointer context) {
     call::match_scene_step_hook_noop();
     switch (scene_state(context).frames()) {
         case 16: {
-            {
-                GuestFrame stackArgument(4);
-                store<uint32_t>(stackArgument[0], 1);
-                call::hud_panel_slots_hook_noop();
-            }
+            call::hud_panel_slots_hook_noop();
             call::gfx_set_slot_position(2, 0, 0);
             call::gfx_set_slot_position(3, 0, 0);
             break;

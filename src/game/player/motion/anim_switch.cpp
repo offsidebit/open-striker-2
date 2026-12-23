@@ -57,12 +57,7 @@ void player_anim_switch(uint32_t record, uint32_t anim, uint32_t flags, float fr
     store<float>(guestFrame[kLocalBlend], rate * (1.0f - steps) + frame);
     const uint32_t rootOut = probe + kRootX;
     const auto evaluate_root = [&]() {
-        uint32_t value;
-        {
-            // The original keeps the output pointer pushed across this call.
-            const PushedWords saved{rootOut};
-            value = call::player_clamped_fixed_value(record);
-        }
+        const uint32_t value = call::player_clamped_fixed_value(record);
         call::anim_evaluate_pose(record, value, rootOut, kEvaluateMode);
     };
     const auto mirrored = [record]() { return (load<uint32_t>(record + kFlags) & kMirrorFlag) == kMirrorFlag; };

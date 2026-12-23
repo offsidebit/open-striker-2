@@ -454,17 +454,11 @@ void pk_shootout_draw_marks(uint32_t team, uint32_t index, uint32_t mark) {
         const int32_t labelX =
             (kRowWidth - fullRow) / 2 + fullRow - static_cast<int32_t>(load<uint8_t>(kLabelEntry + kWidth)) + kLeft;
         const uint32_t raise = 0u - load<uint8_t>(kLabelEntry + kHeight);
-        uint32_t labelY;
-        {
-            PushedWords savedRaise{raise};
-            labelY = call::gd_status_first_word_get() + raise + kTopOffset;
-        }
+        const uint32_t labelY = call::gd_status_first_word_get() + raise + kTopOffset;
         call::sprite_layer_alloc(kLayer, labelX, labelY, kLabelSprite);
     }
-    {
-        PushedWords bottom{static_cast<uint32_t>(y) + load<uint8_t>(kMarkEntry + kHeight)};
-        call::sprite_layer_free_in_rect(kLayer, x, y, x + static_cast<int32_t>(load<uint8_t>(kMarkEntry + kWidth)));
-    }
+    call::sprite_layer_free_in_rect(kLayer, x, y, x + static_cast<int32_t>(load<uint8_t>(kMarkEntry + kWidth)),
+                                    static_cast<uint32_t>(y) + load<uint8_t>(kMarkEntry + kHeight));
     uint32_t sprite;
     switch (markByte) {
         case 1: sprite = kScoredSprite; break;

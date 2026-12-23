@@ -48,17 +48,20 @@ inline constexpr GameFunction<0x0C03ECD0, game::input::set_dma_base> maple_set_d
 // maple_commands.cpp
 namespace vs2::game::input {
 uint32_t get_media_info_and_poll(uint32_t port, uint32_t sub_port, uint32_t flags);
-uint32_t block_read_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase);
-uint32_t block_write_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase);
-uint32_t get_last_error_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase);
+uint32_t block_read_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block);
+uint32_t block_write_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block,
+                              uint32_t data, uint32_t dataWords);
+uint32_t get_last_error_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block);
 int32_t get_media_info_locked(uint32_t port, uint32_t sub_port, uint32_t flags);
 uint32_t send_get_media_info(uint32_t port, uint32_t sub_port, uint32_t flags);
-int32_t block_read_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase);
-uint32_t send_block_read(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase);
-int32_t block_write_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase);
-uint32_t send_block_write(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase);
-int32_t get_last_error_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase);
-uint32_t send_get_last_error(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase);
+int32_t block_read_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block);
+uint32_t send_block_read(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block);
+int32_t block_write_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block,
+                           uint32_t data, uint32_t dataWords);
+uint32_t send_block_write(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block,
+                          uint32_t data, uint32_t dataWords);
+int32_t get_last_error_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block);
+uint32_t send_get_last_error(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block);
 }  // namespace vs2::game::input
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C03121A, game::input::get_media_info_and_poll> maple_cmd_getminfo_poll{};
@@ -169,7 +172,7 @@ inline constexpr GameFunction<0x0C03D77C, game::input::wait_for_hardware_idle> m
 
 // maple_frame_build.cpp
 namespace vs2::game::input {
-uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t count);
+uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t count, uint32_t data2, int32_t count2);
 }  // namespace vs2::game::input
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C03DF70, game::input::maple_build_frame> maple_build_port_frames{};
@@ -227,7 +230,7 @@ inline constexpr GameFunction<0x0C03E7D8, game::input::clear_port_info> maple_po
 
 // maple_report.cpp
 namespace vs2::game::input {
-void maple_report();
+void maple_report(PrintfWords message);
 }  // namespace vs2::game::input
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C03D820, game::input::maple_report> maple_device_entry_or_null{};
@@ -235,7 +238,8 @@ inline constexpr GameFunction<0x0C03D820, game::input::maple_report> maple_devic
 
 // maple_send.cpp
 namespace vs2::game::input {
-uint32_t maple_send_command(uint32_t port, uint32_t code, uint32_t arguments, int32_t count);
+uint32_t maple_send_command(uint32_t port, uint32_t code, uint32_t arguments, int32_t count, uint32_t extra,
+                            int32_t extraCount);
 }  // namespace vs2::game::input
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C03DCF8, game::input::maple_send_command> maple_send_command{};
@@ -281,7 +285,7 @@ inline constexpr GameFunction<0x0C03E304, game::input::maple_receive_unit> maple
 
 // maple_unit_state.cpp
 namespace vs2::game::input {
-int32_t update_unit_state(uint32_t unit_bit, uint32_t masks, uint32_t port, uint32_t status_address);
+int32_t update_unit_state(uint32_t unit_bit, uint32_t masks, uint32_t port, uint32_t status_address, uint32_t frame);
 }  // namespace vs2::game::input
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C03E550, game::input::update_unit_state> maple_update_unit_state{};
@@ -413,7 +417,8 @@ inline constexpr GameFunction<0x0C116CFE, game::input::vibration_frame_step> vib
 
 // vibration_info_callback.cpp
 namespace vs2::game::input {
-int32_t parse_vibration_reply(uint32_t reply, uint32_t status);
+int32_t parse_vibration_reply(uint32_t /*unused*/, uint32_t /*unused*/, uint32_t reply, uint32_t status, uint32_t out,
+                              uint32_t nibble);
 }  // namespace vs2::game::input
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C03712C, game::input::parse_vibration_reply> vibration_parse_reply{};

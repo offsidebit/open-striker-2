@@ -140,11 +140,7 @@ void draw_fireworks(GuestFrame& frame) {
         const uint32_t step = kRowSteps + kRowStepStride * row;
         for (int32_t shell = kShells - 1; shell >= 0; --shell) {
             if ((frame_counter() & 1) == 0) continue;
-            uint32_t view;
-            {
-                PushedWords saved{frame[kLocalScreenY], frame[kLocalScreenX]};
-                view = call::gfx_get_view_matrix();
-            }
+            const uint32_t view = call::gfx_get_view_matrix();
             g_cpu.fpul = static_cast<uint32_t>(shell);
             const float n = static_cast<float>(shell);
             const float z = n * load<float>(step + 4) + load<float>(start + 8);
@@ -203,11 +199,7 @@ void draw_main(ContextPointer context) {
     call::gfx_flush_dirty_state();
     for (uint32_t slot = 0; slot < 2; ++slot) {
         const uint32_t block = call::gfx_get_matrix_block();
-        float focal;
-        {
-            PushedWords saved{block};
-            focal = call::camera_get_focal();
-        }
+        const float focal = call::camera_get_focal();
         call::hud_draw_projected_slot_models(slot, block, focal);
     }
     call::hud_draw_slot_and_ring_models(call::camera_get_focal());

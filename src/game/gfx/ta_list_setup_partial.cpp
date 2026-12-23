@@ -68,13 +68,8 @@ uint32_t gfx_ta_list_setup_partial(uint32_t config, uint32_t bufferBytes) {
     store<uint32_t>(counts + 8, load<uint32_t>(config + kConfigFlags) & 4);
     store<uint32_t>(counts + 12, load<uint32_t>(config + kConfigFlags) & 8);
     const auto count = [counts](uint32_t i) { return load<uint32_t>(counts + 4 * i); };
-    uint32_t packed;
-    {
-        PushedWords fifth({0u});
-        call::ta_build_list_mask(count(0), count(1), count(2), count(3));
-        PushedWords options({1u, 0u});
-        packed = call::ta_pack_list_options(count(0), count(1), count(2), count(3));
-    }
+    call::ta_build_list_mask(count(0), count(1), count(2), count(3), 0u);
+    const uint32_t packed = call::ta_pack_list_options(count(0), count(1), count(2), count(3), 0u, 1u);
     call::ta_store_object_buffer_size(packed);
     set_block(kBlockBufferBytes, block(kBlockBufferBytes) >> 1);
     call::ta_set_frame_geometry(kGeometryFormat, block(kBlockListFlags), block(kBlockHeight));
@@ -85,10 +80,7 @@ uint32_t gfx_ta_list_setup_partial(uint32_t config, uint32_t bufferBytes) {
         static_cast<uint32_t>(call::tex_alloc_bank_pair(block(kBlockBufferBytes), kFrameBuffers, kFrameBuffers + 4));
     if (error != 0) return error;
     store<uint32_t>(kBufferBytes, block(kBlockBufferBytes));
-    {
-        PushedWords options({0u, packed & ~block(kBlockListFlags)});
-        call::ta_set_list_options();
-    }
+    call::ta_set_list_options(StackWord{packed & ~block(kBlockListFlags)});
     store<uint32_t>(kListEndPending, 1u);
     return 0;
 }

@@ -23,13 +23,9 @@ constexpr uint32_t kRequestCommand3 = 3;
 constexpr uint32_t kRequestCommand4 = 4;
 constexpr uint32_t kRequestGetCondition = 9;
 
-// Sends a command that carries no arguments (two zero stack words follow the
-// saved return address).
+// Sends a command that carries no arguments.
 uint32_t send_plain(uint32_t port, uint32_t code) {
-    GuestFrame frame(12);
-    store<uint32_t>(frame[0], 0);
-    store<uint32_t>(frame[4], 0);
-    return call::maple_send_command(port, code, 0u, 0u);
+    return call::maple_send_command(port, code, 0u, 0, 0u, 0);
 }
 
 }  // namespace

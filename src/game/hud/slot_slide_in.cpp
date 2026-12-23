@@ -53,8 +53,8 @@ void place_slot_for_mode(ContextPointer context) {
 }
 
 // hud_place_team_stats_slot: in mode 9 (the match state's s16 at +18) puts slots 2 and 3 at the origin; draws the
-// team statistics panel from the bytes at 0C2E674C..4E with that mode flag (2 in mode 9, else 0) and the stacked
-// arguments 62 and 10, and places sprite 17156 centred on the 80 x 60 screen by its layout entry (0C1A3CB0), as a
+// team statistics panel from the bytes at 0C2E674C..4E with that mode flag (2 in mode 9, else 0) at
+// (62, 10), and places sprite 17156 centred on the 80 x 60 screen by its layout entry (0C1A3CB0), as a
 // tail call.
 void place_team_stats_slot(ContextPointer context) {
     constexpr uint32_t kStatsBytes = 0x0C2E674C;           // three u8
@@ -70,12 +70,9 @@ void place_team_stats_slot(ContextPointer context) {
             call::gfx_set_slot_position(3u, 0u, 0u);
             mode = 2;
         }
-        {
-            PushedWords pushed{10u, 62u};
-            call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
-                      static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 1)),
-                      static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 2)), mode & 0xFF);
-        }
+        call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
+                                        static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 1)),
+                                        static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 2)), mode & 0xFF, 62u, 10u);
         store<uint32_t>(frame[0], kPanelLayout);
         y = static_cast<uint32_t>(centred_on(60, load<uint8_t>(kPanelLayout + 5)));
         x = static_cast<uint32_t>(centred_on(80, load<uint8_t>(load<uint32_t>(frame[0]) + 4)));

@@ -14,7 +14,7 @@ namespace {
 
 constexpr uint32_t kFileDescriptor = 0x0C349F48;
 constexpr uint32_t kBuildStatus = 0x0C349F1B;     // byte: status of the last block build
-constexpr uint32_t kReadMode = 2;                 // the word pushed for the begin call
+constexpr uint32_t kReadMode = 2;                 // the last argument of the begin call
 constexpr uint32_t kHeadBytes = 128;
 constexpr uint32_t kBlockPayloadOffset = 88;      // word of the built block: address of the payload
 constexpr int32_t kBusy = -1;
@@ -35,19 +35,15 @@ int32_t read_file_head(uint32_t slot, uint32_t destination, uint32_t name) {
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[kDestinationLocal], destination);
     store<uint32_t>(frame[kNameLocal], name);
-    int32_t result;
-    {
-        const PushedWords mode{kReadMode};
-        result = call::vmu_begin_operation_14_with_name(slot, load<uint32_t>(frame[kNameLocal]), kFileDescriptor, 0u);
-    }
+    const int32_t result = call::vmu_begin_operation_14_with_name(slot, load<uint32_t>(frame[kNameLocal]),
+                                                                  kFileDescriptor, 0u, kReadMode);
     if (result != 0) return result;
     while (call::ta_check_idle(slot) == kBusy) loop_back_edge(kIdleLoop);
     const uint32_t block = frame[kBlockLocal];
     const uint32_t status = static_cast<uint32_t>(call::vmu_build_block_crc(block, kFileDescriptor));
     store<uint8_t>(kBuildStatus, static_cast<uint8_t>(status));
     call::mem_copy_words_then_low_bytes(load<uint32_t>(frame[kDestinationLocal]),
-                                        load<uint32_t>(block + kBlockPayloadOffset),
-              kHeadBytes);
+                                        load<uint32_t>(block + kBlockPayloadOffset), kHeadBytes);
     return 0;
 }
 

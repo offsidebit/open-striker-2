@@ -142,9 +142,8 @@ int32_t start_save(const GuestFrame& frame, uint8_t phase, SaveSections sections
             break;
     }
     call::save_checksum_compute();
-    const PushedWords pushed{kIconOffset, frame[kStampSlot], kFileName, kFileComment};
     return call::vmu_build_file_header(static_cast<uint32_t>(load<uint8_t>(kScanIndex)), kSaveBlock, kFileKind,
-                              kSaveBlockBytes);
+                                       kSaveBlockBytes, kFileComment, kFileName, frame[kStampSlot], kIconOffset);
 }
 
 // A save started (nonzero `result`) moves the probe on to its "done" message.
@@ -337,11 +336,7 @@ int32_t vmu_screen_transition_step(uint32_t screen) {
     }
 
     const float alpha = static_cast<float>(static_cast<int32_t>(load<uint8_t>(kFadeTimer))) / kFadeDivisor;
-    float scale;
-    {
-        const PushedWords saved{float_bits(alpha)};   // the original keeps the alpha on the stack over this call
-        scale = call::sprite_layer_get_scale(kCurtainLayer);
-    }
+    const float scale = call::sprite_layer_get_scale(kCurtainLayer);
     call::hud_draw_sprite_alpha(kCurtainSprite, kCurtainX, kCurtainY, kCurtainWidth, kCurtainHeight,
               scale * kCurtainDepth, alpha);
     return result;

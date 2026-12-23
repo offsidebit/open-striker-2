@@ -70,12 +70,8 @@ void clear_setup_sides(ContextPointer context) {
 // the highlight flag.
 void take_side(ContextPointer context, uint8_t side, uint32_t sideBits, uint32_t teamBits) {
     store<uint8_t>(setup_record(context) + kSetupSide, side);
-    {
-        // The original keeps the team's destination pushed on the stack while it extracts the team.
-        const PushedWords destination{setup_record(context) + kSetupTeam};
-        const uint32_t team = bitfield_extract_u32(viewed_goal() + kGoalTeams, teamBits);
-        store<uint8_t>(load<uint32_t>(destination[0]), static_cast<uint8_t>(team));
-    }
+    const uint32_t team = bitfield_extract_u32(viewed_goal() + kGoalTeams, teamBits);
+    store<uint8_t>(setup_record(context) + kSetupTeam, static_cast<uint8_t>(team));
     if (side_bits(sideBits) & kSideHighlight) store<uint32_t>(kHighlight, 1);
 }
 

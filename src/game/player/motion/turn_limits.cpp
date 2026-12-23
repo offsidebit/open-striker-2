@@ -64,13 +64,12 @@ int32_t negate(int32_t value) { return static_cast<int32_t>(0u - static_cast<uin
 }  // namespace
 
 // Writes the turn limits of animation `anim` for the player: the limit to one side to *lowOut, to the other to
-// *highOut. The fifth argument (a stack word) is the side the animation is played on, the sixth a flag that selects
+// *highOut. The fifth argument is the side the animation is played on, the sixth a flag that selects
 // the variant of some codes (1 = the alternative limits). The default for unlisted codes is 45/10 degrees, widened to
 // 45/60 when the flag is set, the world allows wide turns and the team's byte for the player's half of the pitch says
 // so.
-void player_turn_limits(uint32_t player, uint32_t anim, uint32_t lowOut, uint32_t highOut, ContextPointer context) {
-    const uint32_t side = stack_argument<uint32_t>(0);
-    const uint32_t variant = stack_argument<uint32_t>(1);
+void player_turn_limits(uint32_t player, uint32_t anim, uint32_t lowOut, uint32_t highOut, uint32_t side,
+                        uint32_t variant, ContextPointer context) {
     const MatchContext ctx(context);
     const auto set = [lowOut, highOut](uint32_t low, uint32_t high) {
         store<uint32_t>(lowOut, low);
@@ -105,9 +104,9 @@ void player_turn_limits(uint32_t player, uint32_t anim, uint32_t lowOut, uint32_
 }
 
 // Clamps the 16-bit angle `value` of the record to its animation's turn limits: to [-low, high], or to [-high, low]
-// when the animation is mirrored for `side` (the fifth argument, a stack word). Returns the clamped value.
-int32_t player_clamp_turn(uint32_t record, uint32_t value, int32_t low, int32_t high, ContextPointer context) {
-    const uint32_t side = stack_argument<uint32_t>(0);
+// when the animation is mirrored for `side`. Returns the clamped value.
+int32_t player_clamp_turn(uint32_t record, uint32_t value, int32_t low, int32_t high, uint32_t side,
+                          ContextPointer context) {
     const int32_t id = load<int16_t>(record + kAnimId);
     const uint32_t anim = load<uint32_t>(context_word(context, kCtxObjects) + 4 * static_cast<uint32_t>(id));
     const int32_t angle = static_cast<int16_t>(value);

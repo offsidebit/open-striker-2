@@ -59,21 +59,15 @@ void enter_state_7(uint32_t player, ContextPointer context) {
     call::player_set_state.tail(player, 7u);
 }
 
-// State 6 entry: clear flags and set the state. The original keeps the player pushed across the clearing call.
+// State 6 entry: clear flags and set the state.
 void enter_state_6(uint32_t player) {
-    {
-        const PushedWords pushedPlayer{player};
-        call::player_clear_flags(player);
-    }
+    call::player_clear_flags(player);
     call::player_set_state.tail(player, 6u);
 }
 
-// State 8 entry: clear flags and set the state. The original keeps the player pushed across the clearing call.
+// State 8 entry: clear flags and set the state.
 void enter_state_8(uint32_t player) {
-    {
-        const PushedWords pushedPlayer{player};
-        call::player_clear_flags(player);
-    }
+    call::player_clear_flags(player);
     call::player_set_state.tail(player, 8u);
 }
 

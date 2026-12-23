@@ -1,4 +1,4 @@
-// Two more PVR register writers that take their values on the stack (the words at the caller's stack pointer; see
+// Two more PVR register writers whose values are words passed by value on the stack (see
 // stack_argument_setters.cpp for their siblings 0C04AD6E and 0C04AF56).
 #include <cstdint>
 
@@ -7,27 +7,19 @@
 #include "guest.h"
 
 namespace vs2::game::gfx {
-namespace {
 
-constexpr uint32_t kSavedPr = 4;                     // the frame: the saved pr
-
-}  // namespace
-
-// gfx_pvr_write_pair_regs: writes PVR register 0xBC with the first stack argument and 0xC0 with the second (read
-// after the first write, as the original does). Returns 0.
-int32_t pvr_write_stacked_pair() {
+// gfx_pvr_write_pair_regs: writes PVR register 0xBC with `first` and 0xC0 with `second`. Returns 0.
+int32_t pvr_write_stacked_pair(StackWord first, StackWord second) {
     constexpr uint32_t kFirst = 0xBC, kSecond = 0xC0;
-    GuestFrame frame(kSavedPr);
-    call::pvr_write_reg(kFirst, load<uint32_t>(frame[kSavedPr]));
-    call::pvr_write_reg(kSecond, load<uint32_t>(frame[kSavedPr + 4]));
+    call::pvr_write_reg(kFirst, first.value);
+    call::pvr_write_reg(kSecond, second.value);
     return 0;
 }
 
-// gfx_pvr_write_reg_const: writes PVR register 0xB4 with the stack argument. Returns 0.
-int32_t pvr_write_stacked_b4() {
+// gfx_pvr_write_reg_const: writes PVR register 0xB4 with `value`. Returns 0.
+int32_t pvr_write_stacked_b4(StackWord value) {
     constexpr uint32_t kRegister = 0xB4;
-    const uint32_t value = stack_argument(0);
-    call::pvr_write_reg(kRegister, value);
+    call::pvr_write_reg(kRegister, value.value);
     return 0;
 }
 

@@ -40,12 +40,11 @@ int32_t pair_midpoint(uint32_t player, uint32_t pairIndex, uint32_t outX, uint32
 }
 
 // The same pair-table lookup in three dimensions: (x, y, z) of the row's first slot, or the midpoint of both slots
-// when they differ; the third output pointer is the caller's fifth argument. Returns 0 (writing nothing) when the
+// when they differ. Returns 0 (writing nothing) when the
 // player's slot mask does not include the row's second slot.
-int32_t pair_midpoint3(uint32_t player, uint32_t pairIndex, uint32_t outX, uint32_t outY) {
+int32_t pair_midpoint3(uint32_t player, uint32_t pairIndex, uint32_t outX, uint32_t outY, uint32_t outZ) {
     constexpr float kHalf = 0.5f;
     constexpr uint32_t kSlotY = 0x34;
-    const uint32_t outZ = stack_argument(0);
     const uint32_t row = kPairTable + pairIndex * 8;
     const uint32_t second = load<uint32_t>(row + 4);
     if ((load<uint32_t>(kSlotMaskTable + second * 4) & load<uint32_t>(player + kPlayerSlotMask)) == 0) return 0;

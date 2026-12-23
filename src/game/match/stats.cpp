@@ -146,11 +146,9 @@ void record_session(ContextPointer context, uint32_t side) {
 }
 
 // team_stat_clear_one_team @0C0E8930: clears team `team`'s 80-byte block of the team statistics table (rows of 80
-// bytes, 0C2E65BC; gfx/team_stats_panel.cpp) with mem_fill_u32, a tail call. The original pushes the argument for a
-// moment: the word below the stack pointer keeps it.
+// bytes, 0C2E65BC; gfx/team_stats_panel.cpp) with mem_fill_u32, a tail call.
 void clear_team_stats(uint32_t team) {
     constexpr uint32_t kTeamStats = 0x0C2E65BC, kBlockBytes = 80;
-    store<uint32_t>(g_cpu.r[15] - 4, team);
     call::mem_fill_u32.tail(kTeamStats + (((team << 2) + team) << 4), 0u, kBlockBytes);
 }
 

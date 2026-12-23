@@ -67,11 +67,7 @@ void goal_replay_start_hud(ContextPointer context) {
             const float teamFloat = static_cast<float>(team);
             store<uint32_t>(player + kPlayerHeading, 0);
             store<float>(player + kPlayerY, 0.0f);
-            float spread;
-            {
-                PushedWords pushed{float_bits(teamFloat)};
-                spread = call::rand_float_abs() * 0x1.333332p-2f;
-            }
+            const float spread = call::rand_float_abs() * 0x1.333332p-2f;
             float x = 0x1.999998p+0f * teamFloat + spread;
             x += -0x1.e66664p-1f;
             store<float>(player + kPlayerX, x);

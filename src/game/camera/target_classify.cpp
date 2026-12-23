@@ -91,18 +91,11 @@ uint8_t classify_projection(float depth, float x, float y) {
     return kClassNearEdge;
 }
 
-// Projects the followed player's position and returns its class. The two output words are the frame's first two;
-// their addresses stay pushed while the view and the focal length are fetched, as in the original.
+// Projects the followed player's position and returns its class. The two output words are the frame's first two.
 uint8_t project_player(uint32_t frameBase, uint32_t player) {
     const uint32_t outX = frameBase, outY = frameBase + 4;
-    uint32_t view;
-    float focal;
-    {
-        PushedWords outputs{outY, outX};
-        view = call::gfx_get_view_matrix();
-        PushedWords viewWord{view};
-        focal = call::camera_get_focal();
-    }
+    const uint32_t view = call::gfx_get_view_matrix();
+    const float focal = call::camera_get_focal();
     const float x = load<float>(player + kPlayerPosition), y = load<float>(player + kPlayerPosition + 4);
     const float z = load<float>(player + kPlayerPosition + 8);
     const float depth = call::camera_project_point(view, outX, outY, x, y, z, 0.0f, focal);

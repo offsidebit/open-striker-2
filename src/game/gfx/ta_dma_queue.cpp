@@ -41,11 +41,10 @@ QueueEntry queue_entry(uint32_t bank, uint32_t index) {
 
 // Queues a transfer of `length` bytes from `source` to `destination` (TA FIFO or texture memory) in bank `options`
 // bit 3, with interrupts masked to level 14 meanwhile. Source and length are rounded up to 32 bytes; the entry gets
-// the next sequence number as its key, the options with the ready state, and its address goes to *`entryOut`
-// (fifth argument, on the stack). When no transfer is running the new entry is started at once, as
+// the next sequence number as its key, the options with the ready state, and its address goes to *`entryOut`.
+// When no transfer is running the new entry is started at once, as
 // ta_dma_start_next would. Returns 0, 256 when the bank's next entry is still in use, 259 for an empty transfer.
-int32_t ta_dma_send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t options) {
-    const uint32_t entryOut = stack_argument<uint32_t>(0);
+int32_t ta_dma_send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t options, uint32_t entryOut) {
     constexpr uint32_t kWriteCursors = 0x0C20F63C;   // next entry to fill, one word per bank
     constexpr uint32_t kSequence = 0x0C20F644;       // key of the next queued transfer
     constexpr uint32_t kOptionBank = 8, kBankShift = 3;

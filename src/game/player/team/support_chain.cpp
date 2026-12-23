@@ -132,7 +132,6 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
         const uint32_t mateAi = load<uint32_t>(mate + kPlayerAi);
         const auto turn = [&]() {
             const int32_t heading = load<int16_t>(mateAi + kAiHeading);
-            const PushedWords savedHeading{static_cast<uint32_t>(heading)};
             const float dz = load<float>(headZ) - load<float>(mate + kPlayerZ);
             const float dx = load<float>(headX) - load<float>(mate + kPlayerX);
             const int32_t direction = context_angle(context.address, dx, dz);

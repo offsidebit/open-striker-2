@@ -520,7 +520,7 @@ inline constexpr GameFunction<0x0C1010F0, game::player::player_search_target_slo
 // target_window.cpp
 namespace vs2::game::player {
 int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, uint32_t outX0, uint32_t outZ0, float fromX,
-                           float fromZ, ContextPointer context);
+                           float fromZ, uint32_t outX1, uint32_t outZ1, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C103EA4, game::player::team_target_window> team_target_window{};

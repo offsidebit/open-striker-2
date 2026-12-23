@@ -72,29 +72,25 @@ void set_slot_operation(uint32_t index, uint32_t value) {
     store<uint32_t>(slot_record(index) + kSlotOperationOffset, value);
 }
 
-// Stores six parameters into words +20 .. +40 of slot `index` (the last three are stack arguments), then sets the
-// slot's flag word to 1.
-void set_slot_params(uint32_t index, uint32_t first, uint32_t second, uint32_t third) {
+// Stores six parameters into words +20 .. +40 of slot `index`, then sets the slot's flag word to 1.
+void set_slot_params(uint32_t index, uint32_t first, uint32_t second, uint32_t third, uint32_t fourth,
+                     uint32_t fifth, uint32_t sixth) {
     constexpr uint32_t kParamsOffset = 20;
     const uint32_t record = slot_record(index);
-    const uint32_t params[6] = {first, second, third, stack_argument(0), stack_argument(1), stack_argument(2)};
+    const uint32_t params[6] = {first, second, third, fourth, fifth, sixth};
     for (uint32_t i = 0; i < 6; ++i) store<uint32_t>(record + kParamsOffset + 4 * i, params[i]);
     store<uint32_t>(record + kSlotFlagOffset, 1);
 }
 
 // Initialises slot `index` unless its flag word is already set (then returns -1): word B becomes 12, the six
-// parameters are `index`, `name`, `third`, `fourth` and the two stack arguments, the name is copied in and the
-// slot header is copied from the first stack argument. Returns 0.
-int32_t init_slot(uint32_t index, uint32_t name, uint32_t third, uint32_t fourth) {
+// parameters are `index`, `name`, `third`, `fourth`, `header` and `last`, the name is copied in and the slot
+// header is copied from `header`. Returns 0.
+int32_t init_slot(uint32_t index, uint32_t name, uint32_t third, uint32_t fourth, uint32_t header, uint32_t last) {
     constexpr uint32_t kWordB = 12;
     constexpr int32_t kAlreadySet = -1;
-    const uint32_t header = stack_argument(0), last = stack_argument(1);
     if (call::vmu_get_slot_flag(index) != 0) return kAlreadySet;
     call::vmu_set_slot_operation(index, kWordB);
-    {
-        PushedWords stackArguments{last, header, fourth};
-        call::vmu_set_slot_params(index, index, name, third);
-    }
+    call::vmu_set_slot_params(index, index, name, third, fourth, header, last);
     call::vmu_set_slot_name(index, name, name);
     call::vmu_copy_slot_header(index, header);
     return 0;
@@ -160,16 +156,11 @@ uint32_t drive_request_b(uint32_t drive) {
                                                                   load<uint32_t>(record + kDriveWord32)));
 }
 
-// Copies 8 header bytes from `source` into slot `index` at +108 (a tail jump into memcpy; the slot address
-// is spilled to a stack word first, as in the original).
+// Copies 8 header bytes from `source` into slot `index` at +108 (a tail jump into memcpy).
 uint32_t copy_slot_header(uint32_t index, uint32_t source) {
     constexpr uint32_t kHeaderOffset = 108;
     constexpr uint32_t kHeaderBytes = 8;
     const uint32_t slot = slot_record(index);
-    {
-        GuestFrame local(4);
-        store<uint32_t>(local[0], slot);
-    }
     return call::memcpy.tail(slot + kHeaderOffset, source, kHeaderBytes);
 }
 

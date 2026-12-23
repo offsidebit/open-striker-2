@@ -31,11 +31,8 @@ void step_toward_target_limited(uint32_t player, float limit) {
     const float dx = load<float>(player + kTarget) - load<float>(player + kPosition);
     const float dy = load<float>(player + kTarget + 4) - load<float>(player + kPosition + 4);
     const float dz = load<float>(player + kTarget + 8) - load<float>(player + kPosition + 8);
-    {
-        const PushedWords pushed{player + kClamped + 8};
-        call::vec_clamp_length3(player, kClampTable, player + kClamped, player + kClamped + 4, limit, dx, dy,
-                        dz);
-    }
+    call::vec_clamp_length3(player, kClampTable, player + kClamped, player + kClamped + 4, limit, dx, dy, dz,
+                            player + kClamped + 8);
     store<float>(player + kPosition, load<float>(player + kPosition) + load<float>(player + kClamped));
     store<float>(player + kPosition + 4, load<float>(player + kPosition + 4) + load<float>(player + kClamped + 4));
     store<float>(player + kPosition + 8, load<float>(player + kPosition + 8) + load<float>(player + kClamped + 8));

@@ -66,7 +66,7 @@ constexpr uint8_t kApplied = 1;
 constexpr uint32_t kFrameBytes = 64;
 constexpr uint32_t kKind = 0, kFixedChoice = 24, kChoice = 28, kAction = 32;
 
-// A sign-extended byte as a pushed word (`mov.b @(...),rN` followed by `mov.l rN,@-r15`).
+// A sign-extended byte as a word argument.
 uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
 
 // Integer arithmetic as the SH-4 does it: wrapping at 32 bits.
@@ -103,39 +103,29 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
         load<uint32_t>(ctx + kContextControllers + 4 * static_cast<uint32_t>(load<int8_t>(other + kOtherTeamSlot)));
 
     const auto dispatch = [&](uint32_t mode) {
-        return call::anim_key_dispatch(player, other, load<uint32_t>(player), mode);
+        return call::anim_key_dispatch(player, other, load<uint32_t>(player), mode, frame[kKind]);
     };
-    const auto resolve = [&](uint32_t record) { call::ai_pipeline_resolve_action_word(player, other, action, record); };
-    const auto apply = [&](uint32_t record) {
-        return static_cast<uint8_t>(static_cast<uint32_t>(call::ai_pipeline_apply_action(player, other, record, action)));
+    const auto resolve = [&](uint32_t record, uint32_t choice) {
+        call::ai_pipeline_resolve_action_word(player, other, action, record, choice);
     };
-    // The apply step's usual stack arguments: the two choice bytes, then a mode and the wanted kind.
-    const auto choice_apply_args = [&](uint32_t mode, uint32_t wanted) {
-        return PushedWords{wanted, mode, byte_word(frame[kChoice + 1]), byte_word(frame[kChoice])};
+    // Applies the action on the cell pair chosen, in mode 0.
+    const auto apply = [&](uint32_t record, uint32_t wanted) {
+        return static_cast<uint8_t>(static_cast<uint32_t>(
+            call::ai_pipeline_apply_action(player, other, record, action, byte_word(frame[kChoice]),
+                                           byte_word(frame[kChoice + 1]), 0u, wanted)));
     };
 
     if (load<uint8_t>(player + kPlayerState) == kStateAlwaysScheduled ||
         load<int8_t>(controller + kControllerScheduled) != 0) {
         if (load<int8_t>(controller + kControllerPass) == 0) return call::ai_attempt_pass_action(player, other);
         call::ai_zone_cell_pair_offset(other, frame[kChoice], 0u);
-        {
-            const PushedWords kindPointer{frame[kKind]};  // stays pushed for the resolve and apply steps
-            const uint32_t record = dispatch(kModeScheduled);
-            const PushedWords resolveArgs{8u, kModeScheduled, frame[kChoice]};
-            resolve(record);
-            const PushedWords applyArgs = choice_apply_args(0, 1);
-            if (!(apply(record) > kApplied)) return 1;
-        }
-        {
-            // This time the cell pair is looked up with the kind pointer already pushed.
-            const PushedWords kindPointer{frame[kKind]};
-            const uint32_t record = dispatch(kModeScheduled);
-            call::ai_zone_cell_pair_offset(other, frame[kChoice], 1u);
-            const PushedWords resolveArgs{8u, kModePlain, frame[kChoice]};
-            resolve(record);
-            const PushedWords applyArgs = choice_apply_args(0, 1);
-            apply(record);
-        }
+        const uint32_t record = dispatch(kModeScheduled);
+        resolve(record, frame[kChoice]);
+        if (!(apply(record, 1) > kApplied)) return 1;
+        const uint32_t secondRecord = dispatch(kModeScheduled);
+        call::ai_zone_cell_pair_offset(other, frame[kChoice], 1u);
+        resolve(secondRecord, frame[kChoice]);
+        apply(secondRecord, 1);
         return 1;
     }
 
@@ -145,23 +135,13 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
     const uint32_t kind = load<uint8_t>(controller + kControllerKindType) == kKindTypeA ? kKindA : kKindB;
 
     call::ai_zone_cell_pair(player, other, frame[kChoice]);
-    uint32_t pairRecord;  // record of the plain dispatch (mode 0)
-    uint32_t cellRecord;  // record of the dispatch with the controller's kind
-    uint32_t object;
-    int32_t lead;
-    {
-        const PushedWords kindPointer{frame[kKind]};
-        pairRecord = dispatch(kModePlain);
-        const PushedWords resolveArgs{8u, 0u, frame[kChoice]};
-        resolve(pairRecord);
-        object = object_of(context, action);
-        lead = static_cast<int32_t>(op_ftrc(load<float>(object + kObjectLead)));
-        call::ai_zone_cell_pair_offset(other, frame[kChoice], 0u);
-        const PushedWords kindPointer2{frame[kKind]};
-        cellRecord = dispatch(kind);
-        const PushedWords resolveArgs2{8u, kind, frame[kChoice]};
-        resolve(cellRecord);
-    }
+    const uint32_t pairRecord = dispatch(kModePlain);
+    resolve(pairRecord, frame[kChoice]);
+    const uint32_t object = object_of(context, action);
+    int32_t lead = static_cast<int32_t>(op_ftrc(load<float>(object + kObjectLead)));
+    call::ai_zone_cell_pair_offset(other, frame[kChoice], 0u);
+    uint32_t cellRecord = dispatch(kind);
+    resolve(cellRecord, frame[kChoice]);
 
     int32_t contact = static_cast<int32_t>(op_ftrc(load<float>(object_of(context, action) + kObjectContactFrame)));
     if (action_index(action) == kSpecialIndex) contact = kSpecialContactFrame;
@@ -172,18 +152,13 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
 
     // Re-dispatch with kind 6 for a kind-5 controller that is not busy.
     const auto redispatch_if_idle = [&] {
-        if (kind == kKindA && load<uint32_t>(controller + kControllerBusy) == 0) {
-            const PushedWords kindPointer{frame[kKind]};
-            cellRecord = dispatch(kModeRetry);
-        }
+        if (kind == kKindA && load<uint32_t>(controller + kControllerBusy) == 0) cellRecord = dispatch(kModeRetry);
     };
     // The fallback: a mode-6 resolve on the offset cell pair, applied without a wanted kind.
     const auto apply_retry = [&] {
         call::ai_zone_cell_pair_offset(other, frame[kChoice], 1u);
-        const PushedWords resolveArgs{8u, kModeRetry, frame[kChoice]};
-        resolve(cellRecord);
-        const PushedWords applyArgs = choice_apply_args(0, 0);
-        apply(cellRecord);
+        resolve(cellRecord, frame[kChoice]);
+        apply(cellRecord, 0);
         return 1;
     };
     // A late attempt is skipped when `other` repeats the action already in progress.
@@ -197,10 +172,7 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
     if (exactTiming && contact == frames) {
         // Exactly on time.
         store<uint8_t>(controller + kControllerTriggered, 1);
-        if (load<int8_t>(controller + kControllerMode) == 0) {
-            const PushedWords applyArgs = choice_apply_args(0, 1);
-            if (apply(cellRecord) == kApplied) return 1;
-        }
+        if (load<int8_t>(controller + kControllerMode) == 0 && apply(cellRecord, 1) == kApplied) return 1;
         redispatch_if_idle();
         return apply_retry();
     }
@@ -220,8 +192,7 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
             set_last_float(scale);
             if (kMaxScale > scale) {
                 store<float>(controller + kControllerScale, scale);
-                const PushedWords applyArgs = choice_apply_args(0, 1);
-                if (apply(cellRecord) == kApplied) {
+                if (apply(cellRecord, 1) == kApplied) {
                     applied = true;
                 } else {
                     store<float>(controller + kControllerScale, 1.0f);
@@ -236,26 +207,18 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
     if (frames >= wrap_add(contact, lead)) {
         // Late, within the window: the cell pair action of the plain dispatch.
         call::ai_zone_cell_pair(player, other, frame[kChoice]);
-        {
-            const PushedWords resolveArgs{8u, 0u, frame[kChoice]};
-            resolve(pairRecord);
-        }
+        resolve(pairRecord, frame[kChoice]);
         if (repeats_action()) return 1;
-        const PushedWords applyArgs = choice_apply_args(0, 1);
-        apply(pairRecord);
+        apply(pairRecord, 1);
         return 1;
     }
 
     // Late but before the object's lead runs out: the fixed choice pair (0, 1).
     store<uint8_t>(frame[kFixedChoice], 0);
     store<uint8_t>(frame[kFixedChoice + 1], 1);
-    {
-        const PushedWords resolveArgs{8u, 0u, frame[kFixedChoice]};
-        resolve(pairRecord);
-    }
+    resolve(pairRecord, frame[kFixedChoice]);
     if (repeats_action()) return 1;
-    const PushedWords applyArgs{1u, 0u, 2u, 0u};
-    apply(pairRecord);
+    call::ai_pipeline_apply_action(player, other, pairRecord, action, 0u, 2u, 0u, 1u);
     return 1;
 }
 

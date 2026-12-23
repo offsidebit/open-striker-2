@@ -196,27 +196,21 @@ void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float
         const float view_x = load<float>(frame[kView]);
         const float view_y = load<float>(frame[kView + 4]);
         const float view_z = load<float>(frame[kView + 8]);
-        {
-            // The last four arguments go on the stack: a float, `extra`, and the second point's y and z outputs.
-            GuestFrame arguments(16);
-            store<uint32_t>(arguments[8], frame[kSecondPoint + 4]);
-            store<uint32_t>(arguments[12], frame[kSecondPoint + 8]);
-            store<float>(arguments[4], extra);
-            if (step < kLeadSteps) {
-                store<float>(arguments[0], -load<float>(chain + 8));
-                const float head_y = load<float>(chain + 4);
-                const float head_x = load<float>(chain);
-                call::gfx_triangle_normal_offsets(frame[kFirstPoint], frame[kFirstPoint + 4], frame[kFirstPoint + 8],
-                          frame[kSecondPoint], 0.0f, 0.0f, 0.0f, view_x, view_y, view_z, -head_x, -head_y);
-            } else {
-                const uint32_t lag_offset = kPointSize * (step - kLeadSteps);
-                store<uint32_t>(arguments[0], load<uint32_t>(frame[kLagZ]));
-                store<uint32_t>(frame[kLagOffset], lag_offset);
-                const uint32_t point = chain + lag_offset;
-                call::gfx_triangle_normal_offsets(frame[kFirstPoint], frame[kFirstPoint + 4], frame[kFirstPoint + 8],
-                          frame[kSecondPoint], load<float>(point), load<float>(point + 4), load<float>(point + 8),
-                          view_x, view_y, view_z, lag_x, lag_y);
-            }
+        if (step < kLeadSteps) {
+            const float head_x = load<float>(chain), head_y = load<float>(chain + 4), head_z = load<float>(chain + 8);
+            call::gfx_triangle_normal_offsets(frame[kFirstPoint], frame[kFirstPoint + 4], frame[kFirstPoint + 8],
+                                              frame[kSecondPoint], 0.0f, 0.0f, 0.0f, view_x, view_y, view_z, -head_x,
+                                              -head_y, -head_z, extra, frame[kSecondPoint + 4],
+                                              frame[kSecondPoint + 8]);
+        } else {
+            const uint32_t lag_offset = kPointSize * (step - kLeadSteps);
+            store<uint32_t>(frame[kLagOffset], lag_offset);
+            const uint32_t point = chain + lag_offset;
+            call::gfx_triangle_normal_offsets(frame[kFirstPoint], frame[kFirstPoint + 4], frame[kFirstPoint + 8],
+                                              frame[kSecondPoint], load<float>(point), load<float>(point + 4),
+                                              load<float>(point + 8), view_x, view_y, view_z, lag_x, lag_y,
+                                              load<float>(frame[kLagZ]), extra, frame[kSecondPoint + 4],
+                                              frame[kSecondPoint + 8]);
         }
         if (step >= kLeadSteps) {
             // The point just used becomes the lagging one of the next step.

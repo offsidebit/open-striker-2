@@ -161,7 +161,7 @@ inline constexpr GameFunction<0x0C09BFB2, game::hud::cell_blink_phase> hud_cell_
 
 // cell_icons.cpp
 namespace vs2::game::hud {
-void draw_framed_bar(uint32_t column, uint32_t row, uint32_t width, uint32_t frame, float alpha);
+void draw_framed_bar(uint32_t column, uint32_t row, uint32_t width, uint32_t frame, float alpha, uint32_t highlighted);
 void draw_framed_box(uint32_t content, uint32_t style, float x, float y, float width, float alpha);
 void draw_cell_icon(ContextPointer context, uint32_t column, uint32_t row, uint32_t kind, uint32_t animated);
 void draw_icon_strip(uint32_t column, uint32_t row, uint32_t kind);
@@ -559,7 +559,8 @@ inline constexpr GameFunction<0x0C107966, game::hud::set_name_char> hud_set_name
 namespace vs2::game::hud {
 uint32_t draw_name_tag(uint32_t code, uint32_t sideArgument, ContextPointer context);
 void name_entry_setup(uint32_t table, ContextPointer context);
-void code_flags(uint32_t table, uint32_t enabled, uint32_t bits, uint32_t side, ContextPointer context);
+void code_flags(uint32_t table, uint32_t enabled, uint32_t bits, uint32_t side, uint32_t otherSide,
+                ContextPointer context);
 void entry_update(uint32_t table, uint32_t side, ContextPointer context);
 void name_entry_frame(uint32_t table, ContextPointer context);
 void name_entry_auto_side(uint32_t table, ContextPointer context);
@@ -593,7 +594,8 @@ inline constexpr GameFunction<0x0C0FA66E, game::hud::show_number_2d> hud_show_nu
 
 // number_text.cpp
 namespace vs2::game::hud {
-int32_t draw_number_row(uint32_t options, int32_t value, uint32_t digits, uint32_t layerArgument);
+int32_t draw_number_row(uint32_t options, int32_t value, uint32_t digits, uint32_t layerArgument, int8_t startX,
+                        uint8_t y, uint32_t frame);
 void draw_centred_number(int32_t value, uint32_t x, uint32_t y);
 void place_text_sprite(uint32_t x, uint32_t y, uint32_t code, uint32_t layer);
 void draw_capped_count(uint32_t x, uint32_t y, uint32_t value, uint32_t b);
@@ -641,7 +643,8 @@ inline constexpr GameFunction<0x0C09AC76, game::hud::panel_slot_state_update> hu
 
 // panel_sparkles.cpp
 namespace vs2::game::hud {
-void panel_random_sparkle(uint32_t, uint32_t side_word, uint32_t key_word, uint32_t first_word, ContextPointer context);
+void panel_random_sparkle(uint32_t, uint32_t side_word, uint32_t key_word, uint32_t first_word, uint8_t second,
+                          ContextPointer context);
 uint32_t panel_sparkle_spawn(uint32_t panel, uint32_t side_word, ContextPointer context);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
@@ -787,7 +790,7 @@ namespace vs2::game::hud {
 uint32_t session_team_record(uint32_t record, ContextPointer context);
 void draw_number_3_digits(int32_t value, float x, float y, float z);
 void draw_number_2_digits(int32_t value, float x, float y, float z);
-void draw_opponent_row(int32_t row, int32_t teamCode, int32_t goalsFor, int32_t goalsAgainst);
+void draw_opponent_row(int32_t row, int32_t teamCode, int32_t goalsFor, int32_t goalsAgainst, int32_t result);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C082F28, game::hud::session_team_record> hud_session_team_record{};
@@ -832,7 +835,7 @@ inline constexpr GameFunction<0x0C0EADFA, game::hud::draw_side_count> hud_draw_s
 namespace vs2::game::hud {
 void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t kindArgument);
 void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t layerArgument,
-                            uint32_t firstArgument);
+                            uint32_t firstArgument, uint8_t second);
 void slide_panel_slots(ContextPointer context, uint32_t panel);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
@@ -843,7 +846,7 @@ inline constexpr GameFunction<0x0C09BFD4, game::hud::slide_panel_slots> hud_slid
 
 // side_markers.cpp
 namespace vs2::game::hud {
-uint32_t draw_marker_pair(uint32_t side, uint32_t first, uint32_t firstColumn, uint32_t second);
+uint32_t draw_marker_pair(uint32_t side, uint32_t first, uint32_t firstColumn, uint32_t second, uint32_t secondColumn);
 void draw_side_marker(ContextPointer context, uint32_t level, uint32_t sideArgument, uint32_t layerArgument);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
@@ -853,7 +856,8 @@ inline constexpr GameFunction<0x0C09B4A8, game::hud::draw_side_marker> hud_draw_
 
 // side_menu.cpp
 namespace vs2::game::hud {
-void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBase, uint32_t row, uint32_t column);
+void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBase, uint32_t row, uint32_t column,
+                        uint32_t topRow);
 int32_t draw_side_menu_rows(ContextPointer context, uint32_t record);
 void rank_three_stat_columns(uint32_t record);
 }  // namespace vs2::game::hud

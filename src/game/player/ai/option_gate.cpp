@@ -75,11 +75,10 @@ int32_t player_byte(uint32_t player, uint32_t offset) { return load<int8_t>(play
 
 }  // namespace
 
-// ai_option_gate: see the file comment. `code` and `time` are the two stack arguments (the option's code and
-// the frame it would be played at, relative to the world's ring counter).
-int32_t option_gate(ContextPointer context, uint32_t slot, uint32_t player, uint32_t option, uint32_t side) {
-    const uint32_t code = stack_argument<uint8_t>(0);
-    const uint32_t time = stack_argument<uint32_t>(1);
+// ai_option_gate: see the file comment. `code` is the option's code and `time` the frame it would be played at,
+// relative to the world's ring counter.
+int32_t option_gate(ContextPointer context, uint32_t slot, uint32_t player, uint32_t option, uint32_t side,
+                    uint8_t code, uint32_t time) {
     SavedMacl savedMacl;
 
     const auto context_word = [&](uint32_t offset) { return load<uint32_t>(context.address + offset); };

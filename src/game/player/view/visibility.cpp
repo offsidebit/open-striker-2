@@ -139,16 +139,10 @@ void update_visibility(ContextPointer context, uint32_t player) {
 
     // Project the eye point; the screen coordinates land in two locals.
     const uint32_t screenXAddress = frame[8], screenYAddress = frame[12];
-    uint32_t view;
-    float focal;
-    {
-        const PushedWords outputs{screenYAddress, screenXAddress};
-        view = call::gfx_get_matrix_block();
-        const PushedWords savedView{view};
-        focal = call::camera_get_focal();
-    }
+    const uint32_t view = call::gfx_get_matrix_block();
+    const float focal = call::camera_get_focal();
     const float depth = call::camera_project_point(view, screenXAddress, screenYAddress, p.x(), kEyeHeight, p.z(),
-                                         kDepthOffset, focal);
+                                                   kDepthOffset, focal);
     const float screenX = load<float>(screenXAddress), screenY = load<float>(screenYAddress);
 
     if (load<int8_t>(squad + 15) == 1) {

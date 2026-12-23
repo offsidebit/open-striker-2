@@ -64,11 +64,7 @@ void panel_redraw_slots(uint32_t panel_address) {
 // and 3 and clears it and the two floats.
 void panel_update_meter(uint32_t panel_address) {
     const PanelRecord panel(panel_address);
-    {
-        GuestFrame push(4);
-        store<uint32_t>(push[0], 1);
-        call::hud_panel_slots_hook_noop();
-    }
+    call::hud_panel_slots_hook_noop();
     if (panel.meter_counter_a() > 0 || panel.meter_counter_b() > 0) call::hud_panel_reset_meters(panel_address);
     if (!(panel.kind_counter() > 0)) return;
     call::gfx_set_slot_position(2, 0, 0);
@@ -142,10 +138,7 @@ void panel_reset_meters(ContextPointer context, uint32_t panel_address) {
         const match::SlotRecord slot = match::MatchRecord(context).slot(side);
         if (slot.state() == kSlotStateFinished || load<uint32_t>(slot.address() + kSlotWord14) == kSlotWordSet) {
             call::gd_status_second_word_get();
-            {
-                const PushedWords pushed{1};
-                call::hud_panel_slots_hook_noop();
-            }
+            call::hud_panel_slots_hook_noop();
             call::gfx_set_slot_position(2, 0, 0);
             call::sprite_layer_clear_flag0_all(2);
             call::gfx_set_slot_position(3, 0, 0);
@@ -179,10 +172,7 @@ void panel_start(ContextPointer context, uint32_t panel_address) {
     call::hud_panel_reset_meters(panel_address);
     if (HudMatchState(match::MatchContext(context).match_state()).phase() != kPhaseShown) return;
     PanelRecord(panel_address).set_kind_counter(kStartKind);
-    {
-        const PushedWords pushed{0};
-        call::hud_panel_slots_hook_noop();
-    }
+    call::hud_panel_slots_hook_noop();
     // (At the top of each side the original also loads, and discards, a few team and slot fields.)
     for (uint32_t side = 0; side < kSlotCount; ++side) {
         call::hud_panel_slot_hook_noop();

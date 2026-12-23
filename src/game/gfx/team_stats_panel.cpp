@@ -90,13 +90,11 @@ uint32_t side_label(ContextPointer context, uint32_t code, uint32_t side) {
 
 }  // namespace
 
-// hud_draw_team_stats_panel: draws the panel for row `row` of the team statistics table at (x, y), the two stack arguments,
-// moved 32 units right in mode 2. `firstCode` / `secondCode` are the text codes labelling the two sides. The
-// title sprite is placed at the left edge, or ending at column 79 when the match record's current slot is not 0.
-void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstCode, uint32_t secondCode,
-                           int32_t mode) {
-    uint32_t x = stack_argument(0);
-    const uint32_t y = stack_argument(1);
+// hud_draw_team_stats_panel: draws the panel for row `row` of the team statistics table at (x, y), moved 32
+// units right in mode 2. `firstCode` / `secondCode` are the text codes labelling the two sides. The title sprite is
+// placed at the left edge, or ending at column 79 when the match record's current slot is not 0.
+void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstCode, uint32_t secondCode, int32_t mode,
+                           uint32_t x, uint32_t y) {
     if (mode == kShiftedMode) x += kShiftedModeOffset;
 
     const uint32_t titleY = static_cast<uint32_t>(height(kTitleSpacerFrame)) + kTitleGap;

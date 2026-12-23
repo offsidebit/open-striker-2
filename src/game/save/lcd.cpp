@@ -123,8 +123,8 @@ int lcd_blit(uint32_t slot, uint32_t first, uint32_t second) {
     const uint32_t index = load<uint8_t>(kLcdIndexTable + slot);
     const uint32_t record = sign_extend_16(static_cast<uint32_t>(multiply_s16(index, kLcdRecordSize))) + kLcdRecords;
     call::vmu_lcd_blit_mode(record, first, second, 0u);
-    const PushedWords pushed{kSlotCommandSize, record, 0u};
-    const int32_t result = static_cast<int32_t>(call::maple_block_write_and_poll(slot, kSlotCommandCode, 0u, 0u));
+    const int32_t result = static_cast<int32_t>(call::maple_block_write_and_poll(slot, kSlotCommandCode, 0u, 0u, 0u,
+                                                                                 record, kSlotCommandSize));
     return result >= 0 ? 0 : -1;
 }
 

@@ -1,7 +1,6 @@
 // A distance-based value relative to the match's owning player (the player whose number is the match state's +0x50).
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 
 #include "abi.h"
 #include "guest.h"
@@ -41,11 +40,7 @@ float player_owner_distance_value(uint32_t first, uint32_t second, ContextPointe
     if (load<int8_t>(first + kPlayerSlot) == load<int8_t>(second + kPlayerSlot) || secondDistance > firstDistance) {
         value = call::player_owner_value(owner);
     } else {
-        // Recomputed, and kept pushed across the call as the original does.
         const float distance = distance_between(second, owner);
-        uint32_t bits;
-        std::memcpy(&bits, &distance, sizeof bits);
-        const PushedWords saved{bits};
         value = distance + call::player_owner_value(owner);
     }
     return kMinimum > value ? kMinimum : value;

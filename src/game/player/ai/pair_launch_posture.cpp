@@ -109,12 +109,9 @@ void pair_launch_posture_15_16(uint32_t record, uint32_t player, int32_t pair, C
         const float time = load<float>(player + kPlayerAnimTime);
         bool fromMovement = true;
         if (is_near_or_far(pair) && !(time > load<float>(window)) && !(load<float>(window + 4) > time)) {
-            int32_t cached;
-            {
-                const PushedWords outZ{frame[kCachedZ]};
-                cached = call::ai_cached_pair_midpoint(load<uint32_t>(ctx + kCtxPairTable), slot(),
-                                            static_cast<uint32_t>(pair), frame[kCachedX]);
-            }
+            const int32_t cached =
+                call::ai_cached_pair_midpoint(load<uint32_t>(ctx + kCtxPairTable), slot(), static_cast<uint32_t>(pair),
+                                              frame[kCachedX], frame[kCachedZ]);
             if (cached != 0) {
                 // Head from the cached midpoint to this one, at the speed that covers the distance in a second.
                 const uint32_t angleRoutine = load<uint32_t>(ctx);

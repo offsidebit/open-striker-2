@@ -40,7 +40,7 @@ constexpr uint32_t kTeamKeyRedraw = 285;            // three bytes, one per key
 
 }  // namespace
 
-// hud_panel_random_sparkle (0C09C2DC): `first` and the stack argument `second` (bytes) are two keys; the one of
+// hud_panel_random_sparkle (0C09C2DC): `first` and `second` (bytes) are two keys; the one of
 // higher rank (`second` on a tie) becomes the high key, the other the low key. When the high key ranks below
 // `key`, it is replaced by a random key ranked above `key` (rank r + 1 + trunc((11 - r) * random)); otherwise,
 // when the low key ranks above `key`, the low key is replaced by a random key ranked below it (rank
@@ -48,9 +48,8 @@ constexpr uint32_t kTeamKeyRedraw = 285;            // three bytes, one per key
 // (upper case) or at rank 0 (lower case) - the original compares a rank with a key there. The three keys go to
 // the side's team record (+0x148..+0x14A) and its three flags +0x11D..+0x11F are set to 1. The first argument
 // (the panel) is not read.
-void panel_random_sparkle(uint32_t, uint32_t side_word, uint32_t key_word, uint32_t first_word,
+void panel_random_sparkle(uint32_t, uint32_t side_word, uint32_t key_word, uint32_t first_word, uint8_t second,
                           ContextPointer context) {
-    const uint8_t second = stack_argument<uint8_t>(0);
     const match::MatchContext controller(context);
     const uint32_t side = side_word & 0xFF;
     const uint32_t key = key_word & 0xFF;
@@ -108,7 +107,6 @@ uint32_t panel_sparkle_spawn(uint32_t panel, uint32_t side_word, ContextPointer 
         const uint32_t state = load<uint32_t>(counter);
         const auto slot_lit = [&] { return match::MatchRecord(context).slot(side).byte_18() == kSlotLit; };
         const auto random_frame = [&] {
-            const PushedWords pushed{frame_word};
             store<uint32_t>(frame_word, op_ftrc(call::rand_float_abs() * kFrameRange));
         };
         if (state == 0) {
@@ -148,8 +146,7 @@ uint32_t panel_sparkle_spawn(uint32_t panel, uint32_t side_word, ContextPointer 
                 uint32_t second = step + 7 + base;
                 if (static_cast<int32_t>(first) >= static_cast<int32_t>(kKeyCount)) first -= kKeyCount;
                 if (static_cast<int32_t>(second) >= static_cast<int32_t>(kKeyCount)) second -= kKeyCount;
-                const PushedWords pushed{second};
-                call::hud_panel_random_sparkle(panel, side_word, base, first);
+                call::hud_panel_random_sparkle(panel, side_word, base, first, second);
             }
             store<uint32_t>(counter, load<uint32_t>(counter) + 1);
         }

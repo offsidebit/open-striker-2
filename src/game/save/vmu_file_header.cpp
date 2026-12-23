@@ -50,12 +50,8 @@ public:
 // from the kind's tables (the icons starting `icon_offset` icons into them; kind 1 has one icon, the others three),
 // the file text is `file_text`, the data `data`/`data_bytes` - builds its image and sets up card port `port` to
 // write it under `name` with `header`. Returns vmu_init_slot's result.
-int32_t vmu_build_file_header(uint32_t port, uint32_t data, uint32_t kind, uint32_t data_bytes) {
-    const uint32_t file_text = stack_argument(0);
-    const uint32_t name = stack_argument(1);
-    const uint32_t header = stack_argument(2);
-    const uint32_t icon_offset = stack_argument<uint8_t>(3);
-
+int32_t vmu_build_file_header(uint32_t port, uint32_t data, uint32_t kind, uint32_t data_bytes, uint32_t file_text,
+                              uint32_t name, uint32_t header, uint8_t icon_offset) {
     GuestFrame frame(8 + 12 + kDescriptionBytes);  // saved register, return address, three spilled arguments
     store<uint32_t>(frame[0], port);
     store<uint32_t>(frame[4], data);
@@ -80,8 +76,7 @@ int32_t vmu_build_file_header(uint32_t port, uint32_t data, uint32_t kind, uint3
     const uint32_t blocks =
         static_cast<uint32_t>(call::util_block_count(static_cast<uint32_t>(description.icon_count()),
                             static_cast<uint32_t>(description.eyecatch_type()), description.data_size()));
-    const PushedWords pushed{kSlotFlags, header};
-    return call::vmu_init_slot(load<uint32_t>(frame[0]), name, kFileImage, blocks);
+    return call::vmu_init_slot(load<uint32_t>(frame[0]), name, kFileImage, blocks, header, kSlotFlags);
 }
 
 }  // namespace vs2::game::save

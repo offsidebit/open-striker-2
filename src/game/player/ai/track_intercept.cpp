@@ -190,12 +190,9 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
     }
 
     if (reachable) {
-        // Sample the entry found; the third output (z) is the fifth argument, passed on the stack.
-        {
-            PushedWords pushed{frame[kLocalPointZ]};
-            call::match_track_sample_at(track, static_cast<uint32_t>(index), frame[kLocalPointX],
-                            frame[kLocalSample]);
-        }
+        // Sample the entry found.
+        call::match_track_sample_at(track, static_cast<uint32_t>(index), frame[kLocalPointX], frame[kLocalSample],
+                                    frame[kLocalPointZ]);
         store<float>(out + kOutPointX, load<float>(frame[kLocalPointX]));
         store<float>(out + kOutPointA, load<float>(frame[kLocalSample]));
         store<float>(out + kOutPointZ, load<float>(frame[kLocalPointZ]));
@@ -232,10 +229,7 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
     // Nothing reachable: take the sample at the current end of the track and aim at it.
     const uint32_t current = load<uint32_t>(context.address + 4);
     const uint32_t remaining = load<uint32_t>(current + kTrackEnd) - load<uint32_t>(current + kTrackCounter);
-    {
-        PushedWords pushed{frame[kLocalPointZ]};
-        call::match_track_sample_at(current, remaining, frame[kLocalPointX], frame[kLocalSample]);
-    }
+    call::match_track_sample_at(current, remaining, frame[kLocalPointX], frame[kLocalSample], frame[kLocalPointZ]);
     const float x = load<float>(frame[kLocalPointX]);
     const float z = load<float>(frame[kLocalPointZ]);
     store<int16_t>(out + kOutSteps, static_cast<int16_t>(steps_to_point(playerX, playerZ, x, z, speed)));

@@ -1066,17 +1066,14 @@ Flow place_ball_apex(Shot& s) {
                 cam.set_y(load<float>(kReplayBallY));
                 cam.set_z(load<float>(kReplayBallZ));
             }
-            // The direction comes back in three frame words (side, up, forward), the last through a stack argument.
+            // The direction comes back in three frame words (side, up, forward).
             const uint32_t hud = hud_record(s.context);
             const int32_t yaw = load<int16_t>(hud + 6);
             int32_t pitch = load<uint16_t>(hud + 8);
             if (pitch < 0) pitch += 3;   // the original's rounding of a negative quotient; the halfword never is
             pitch >>= 2;
             const uint32_t side = s.frame[120], up = s.frame[116], forward = s.frame[112];
-            {
-                const PushedWords forwardArgument{forward};
-                call::math_sincos_angle(pitch, yaw, side, up);
-            }
+            call::math_sincos_angle(pitch, yaw, side, up, forward);
             const float back = (cam.y() + -1.0f) / load<float>(up);
             const float x = cam.x() - load<float>(side) * back;
             cam.set_x(x);
@@ -1341,11 +1338,7 @@ constexpr int32_t kRankRowOffset = 42;
 void rank_sprites(uint32_t call, uint32_t frames) {
     for (int column = 0; column < 3; ++column) {
         const int32_t frame = load<int16_t>(frames + 2 * column);
-        int32_t top;
-        {
-            const PushedWords savedFrame{static_cast<uint32_t>(frame)};
-            top = static_cast<int32_t>(call::gd_status_second_word_get());
-        }
+        const int32_t top = static_cast<int32_t>(call::gd_status_second_word_get());
         call_game(call, kSpriteLayer, kRankColumns[column], top + kRankRowOffset, frame);
     }
 }
@@ -1358,11 +1351,7 @@ uint32_t step_sprites(const Shot& s, uint32_t call) {
     for (int32_t i = 0; i < static_cast<int32_t>(count); ++i) {
         const int32_t frame = load<int16_t>(entry(3 * i + 1));
         const int32_t y = load<uint16_t>(entry(3 * i + 3));
-        int32_t top;
-        {
-            const PushedWords savedFrame{static_cast<uint32_t>(frame)};
-            top = static_cast<int32_t>(call::gd_status_second_word_get());
-        }
+        const int32_t top = static_cast<int32_t>(call::gd_status_second_word_get());
         call_game(call, kSpriteLayer, static_cast<int32_t>(load<uint16_t>(entry(3 * i + 2))), y + top, frame);
     }
     return count;
@@ -1424,11 +1413,7 @@ void present_result(Shot& s) {
     if (load<int16_t>(blink) == 0) return;
     const int32_t phase = game_mod(clock() - step_time(), kBlinkPeriod);
     const uint32_t call = phase < kBlinkOn ? kSpriteAlloc : kSpriteFree;
-    int32_t top;
-    {
-        const PushedWords savedFrame{static_cast<uint32_t>(kBlinkFrame)};
-        top = static_cast<int32_t>(call::gd_status_second_word_get());
-    }
+    const int32_t top = static_cast<int32_t>(call::gd_status_second_word_get());
     call_game(call, kSpriteLayer, load<uint16_t>(blink) + 1, top + kBlinkRowOffset, kBlinkFrame);
 }
 

@@ -35,8 +35,7 @@ uint32_t server() { return load<uint32_t>(kServerPointer); }
 // context unless one is already installed (s16 +56 == 1: returns 0). The device's handler entry 0 runs first; the
 // context is filled with all interrupts masked, and the mount routine follows as a tail call, whose result is
 // returned.
-int32_t file_ctx_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue, uint32_t node) {
-    const uint32_t fifth = stack_argument(0);
+int32_t file_ctx_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue, uint32_t node, uint32_t fifth) {
     {
         GuestFrame frame(40);   // r8, r12..r14, pr and five locals
         // The mount routine reads the block word at frame[0] from its own frame without writing it, so it is kept

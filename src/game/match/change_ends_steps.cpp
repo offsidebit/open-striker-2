@@ -89,12 +89,10 @@ void switch_sides_messages(ContextPointer context) {
 
         if (load<int16_t>(match_state(context) + kStatePreviousPhase) == 9 &&
             load<int8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsStatsPanel) != 0) {
-            const PushedWords hookArgument{0u};
             call::hud_panel_slots_hook_noop();
-            const PushedWords panelArguments{10u, 62u};
             call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
-                      static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 1)),
-                      static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 2)), 2u);
+                                            static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 1)),
+                                            static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 2)), 2u, 62u, 10u);
             store<uint32_t>(kSavedTimer, load<uint32_t>(match_state(context) + kStateTimer));
         }
     }
@@ -124,12 +122,9 @@ void team_stats_options_panels(ContextPointer context) {
             call::sprite_layer_clear_flag0_all(0u);
             call::sprite_layer_clear_flag0_all(1u);
             call::hud_clear_banner_rows();
-            {
-                const PushedWords panelArguments{18u, 38u};
-                call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
-                          static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 1)),
-                          static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 2)), 0u);
-            }
+            call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
+                                            static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 1)),
+                                            static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 2)), 0u, 38u, 18u);
             call::hud_draw_options_panel();
         }
         if (timer() == 200) {

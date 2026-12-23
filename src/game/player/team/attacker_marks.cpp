@@ -164,10 +164,9 @@ void team_assign_attacker_marks(uint32_t team, ContextPointer context) {
     store<int32_t>(team + kTeamFirstAttacker, call::team_find_nearest_excl2(otherIndex, excludedA, excludedB, 1,
                                                                  load<float>(team + kTeamPointX), firstZ));
     if (candidate == kNone) {
-        const PushedWords pushed{team + kTeamSecondAttacker, 1, static_cast<uint32_t>(kNone)};
-        const int32_t second =
-            call::team_nearest_member_excluding(otherIndex, excludedA, excludedB,
-                               load<int32_t>(team + kTeamFirstAttacker), load<float>(team + kTeamPointX), secondZ);
+        const int32_t second = call::team_nearest_member_excluding(
+            otherIndex, excludedA, excludedB, load<int32_t>(team + kTeamFirstAttacker), load<float>(team + kTeamPointX),
+            secondZ, kNone, 1);
         store<int32_t>(team + kTeamSecondAttacker, second);
     } else {
         store<int32_t>(team + kTeamSecondAttacker, candidate);

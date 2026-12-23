@@ -15,8 +15,8 @@ namespace vs2::game::hud {
 // as C takes it) of block `block`: y = 2 * line + 16 * block + 16, plus 72 when that is negative. The kind byte of
 // the entry (0C2DB6FA + index) is read before the range check, as in the original. With `shown` non-zero: the tens
 // digit at x 5 (only for numbers from 10), the units digit at x 7, the kind's sprite through `table` at x 9 and the
-// kind's listed sprite at x 11, each placed by sprite_layer_alloc_flags with the flag pushed as its fifth argument
-// (the pushes after the tens digit stay on the stack until the end). Otherwise: placeholders 20907, 20905 and 20903
+// kind's listed sprite at x 11, each placed by sprite_layer_alloc_flags with the flag.
+// Otherwise: placeholders 20907, 20905 and 20903
 // at x 5, then the units digit, the listed sprite and the kind's sprite, through sprite_layer_free_at_position.
 void draw_results_cell(uint32_t table, int32_t index, uint32_t shown, uint32_t block) {
     constexpr uint32_t kKinds = 0x0C2DB6FA;          // u8 per entry
@@ -48,16 +48,12 @@ void draw_results_cell(uint32_t table, int32_t index, uint32_t shown, uint32_t b
     if (shown != 0) {
         const int32_t tens = game_div(number, kBase) - 1;
         if (tens >= 0) {
-            PushedWords flags{kFlagged};
-            call::sprite_layer_alloc_flags(kLayer, kTensX, static_cast<uint32_t>(y),
-                      static_cast<int32_t>(load<int16_t>(kTensFrames + 2 * static_cast<uint32_t>(tens))));
+            const int32_t tensFrame = load<int16_t>(kTensFrames + 2 * static_cast<uint32_t>(tens));
+            call::sprite_layer_alloc_flags(kLayer, kTensX, static_cast<uint32_t>(y), tensFrame, kFlagged);
         }
-        PushedWords unitsFlags{kFlagged};
-        call::sprite_layer_alloc_flags(kLayer, kUnitsX, static_cast<uint32_t>(y), units_frame());
-        PushedWords kindFlags{kFlagged};
-        call::sprite_layer_alloc_flags(kLayer, kKindX, static_cast<uint32_t>(y), kind_frame());
-        PushedWords listedFlags{kFlagged};
-        call::sprite_layer_alloc_flags(kLayer, kListedX, static_cast<uint32_t>(y), listed_frame());
+        call::sprite_layer_alloc_flags(kLayer, kUnitsX, static_cast<uint32_t>(y), units_frame(), kFlagged);
+        call::sprite_layer_alloc_flags(kLayer, kKindX, static_cast<uint32_t>(y), kind_frame(), kFlagged);
+        call::sprite_layer_alloc_flags(kLayer, kListedX, static_cast<uint32_t>(y), listed_frame(), kFlagged);
         return;
     }
     for (const uint32_t placeholder : kPlaceholders) {

@@ -76,12 +76,11 @@ void lay_out_buffer(uint32_t parity, uint32_t objectBytes) {
 
 }  // namespace
 
-// ta_set_list_options: takes the packed option word on the stack (see the top of the file), stores it, unpacks it,
-// lays out both parities' buffers (the ISP parameter area is three quarters of a buffer) and builds the
-// translucent dummy object's region array for both parities, the first one's words staying pushed during the
-// second build as in the original.
-void set_list_options() {
-    const uint32_t options = stack_argument(0);
+// ta_set_list_options: stores the packed option word (see the top of the file), unpacks it, lays out both
+// parities' buffers (the ISP parameter area is three quarters of a buffer) and builds the translucent dummy object's
+// region array for both parities.
+void set_list_options(StackWord packedOptions) {
+    const uint32_t options = packedOptions.value;
     store<uint32_t>(kListOptions, options);
     const uint32_t order = (options & kSecondaryFlag) == 0 ? 1 : 0;
     store<uint32_t>(kDirection, (options & kDirectionBit) >> kDirectionShift);
@@ -93,10 +92,9 @@ void set_list_options() {
     const uint32_t objectBytes = call::ta_object_buffer_bytes(tiles);
     for (uint32_t parity = 0; parity < kParities; ++parity) lay_out_buffer(parity, objectBytes);
 
-    PushedWords firstParity{order, 0};
-    call::ta_build_region_array(load<uint32_t>(kTilesX), load<uint32_t>(kTilesY), 0);
-    PushedWords secondParity{order, 1};
-    call::ta_build_region_array(load<uint32_t>(kTilesX), load<uint32_t>(kTilesY), 0);
+    for (uint32_t parity = 0; parity < kParities; ++parity) {
+        call::ta_build_region_array(load<uint32_t>(kTilesX), load<uint32_t>(kTilesY), 0u, 0u, parity, order);
+    }
 }
 
 }  // namespace vs2::game::gfx

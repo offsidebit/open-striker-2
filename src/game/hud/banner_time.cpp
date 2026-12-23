@@ -41,16 +41,14 @@ void draw_banner_with_time(uint32_t layer, uint32_t seconds, uint32_t x, uint32_
         call::text_print_at(0u, column, y, kBannerText);
 
         column += 2 * width_byte(kMinutesWidth) + separator_width();
-        const PushedWords minutesRow{kDigitFrame, y, column};
-        call::hud_draw_number_row(kNumberOptions, game_udiv(load<uint32_t>(frame[4]), kSecondsPerMinute),
-                  kTwoDigits, layer);
+        call::hud_draw_number_row(kNumberOptions, game_udiv(load<uint32_t>(frame[4]), kSecondsPerMinute), kTwoDigits,
+                                  layer, column, y, kDigitFrame);
         column += separator_width();
         call::sprite_layer_alloc(layer, column, y & 0xFFFF, kSeparatorFrame);
 
         column += width_byte(kSecondsWidth) + separator_width();
-        const PushedWords secondsRow{kDigitFrame, y, column};
-        call::hud_draw_number_row(kNumberOptions, game_umod(load<uint32_t>(frame[4]), kSecondsPerMinute),
-                  kTwoDigits, layer);
+        call::hud_draw_number_row(kNumberOptions, game_umod(load<uint32_t>(frame[4]), kSecondsPerMinute), kTwoDigits,
+                                  layer, column, y, kDigitFrame);
         column += separator_width();
         text = load<uint32_t>(frame[0]);
     }

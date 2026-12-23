@@ -83,10 +83,9 @@ void pair_prepare_heading_distances(uint32_t pair, ContextPointer context) {
     const uint32_t headingA = step_heading(context, first);
     const uint32_t headingB = step_heading(context, second);
 
-    // ai_pair_midpoint3 of `player`'s `part` into the point at `point` (z pushed as its fifth argument).
+    // ai_pair_midpoint3 of `player`'s `part` into the point at `point`.
     const auto part_point = [&](uint32_t player, uint32_t part, uint32_t point) {
-        PushedWords pushed{frame[point + 8]};
-        return call::ai_pair_midpoint3(player, part, frame[point], frame[point + 4]) != 0;
+        return call::ai_pair_midpoint3(player, part, frame[point], frame[point + 4], frame[point + 8]) != 0;
     };
 
     for (int32_t groupA = 0; groupA < kGroupCount; ++groupA) {
@@ -125,10 +124,8 @@ void pair_prepare_heading_distances(uint32_t pair, ContextPointer context) {
 // ai_pair_step_a_separation_scan(pair): the body-part contacts of the excluded pair, the scan of all player pairs,
 // then the separation itself (a tail jump: it returns to this function's caller).
 void pair_step_a_separation_scan(uint32_t pair) {
-    {
-        call::ai_pair_prepare_heading_distances(pair);
-        call::ai_pair_scan_team_rows(pair);
-    }
+    call::ai_pair_prepare_heading_distances(pair);
+    call::ai_pair_scan_team_rows(pair);
     call::ai_pair_scan_mark_near_ball.tail(pair);
 }
 

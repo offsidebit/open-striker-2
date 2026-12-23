@@ -105,16 +105,13 @@ int32_t try_partner_action(uint32_t record, uint32_t player, ContextPointer cont
     // the arms for a non-negative value are kept.
     const uint32_t heading = load<uint32_t>(player + kPlayerHeading);
     uint32_t direction;
-    {
-        const PushedWords pushed{heading};
-        if (0.0f > load<float>(frame[kOffset + 8])) {
-            const float x = load<float>(frame[kOffset]) + kNegativeZero;
-            const float z = load<float>(frame[kOffset + 4]) + kNegativeZero;
-            const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
-            direction = static_cast<uint16_t>(static_cast<int16_t>(call_game<int32_t>(angleFunction, x, z)));
-        } else {
-            direction = load<uint32_t>(frame[kOffset + 12]);
-        }
+    if (0.0f > load<float>(frame[kOffset + 8])) {
+        const float x = load<float>(frame[kOffset]) + kNegativeZero;
+        const float z = load<float>(frame[kOffset + 4]) + kNegativeZero;
+        const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
+        direction = static_cast<uint16_t>(static_cast<int16_t>(call_game<int32_t>(angleFunction, x, z)));
+    } else {
+        direction = load<uint32_t>(frame[kOffset + 12]);
     }
     const int32_t bearing = static_cast<int16_t>(heading - direction);
     float length = load<float>(frame[kOffset + 8]);
@@ -148,11 +145,8 @@ int32_t try_partner_action(uint32_t record, uint32_t player, ContextPointer cont
     store<uint32_t>(frame[kOffsetSide], load<uint32_t>(player + kPlayerHeading));  // the heading, restored on failure
     copy_action_word(frame[kAction], load<uint32_t>(frame[kBlendResult]) == 0 ? kPresetPlain : kPresetBlended);
     store<uint32_t>(player + kPlayerHeading, load<uint32_t>(partner + kPlayerHeading) & 0xFFFF);
-    uint32_t applied;
-    {
-        const PushedWords pushed{1u, 0u, 0u, 1u};
-        applied = static_cast<uint8_t>(call::ai_pipeline_apply_action(record, player, timing, frame[kAction]));
-    }
+    const uint32_t applied = static_cast<uint8_t>(
+        call::ai_pipeline_apply_action(record, player, timing, frame[kAction], 1u, 0u, 0u, 1u));
     if (applied > 1) {
         store<uint32_t>(player + kPlayerHeading, load<uint32_t>(frame[kOffsetSide]) & 0xFFFF);
         return 0;

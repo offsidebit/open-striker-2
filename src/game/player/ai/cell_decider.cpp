@@ -122,15 +122,10 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
         }
         return load<uint32_t>(direction + kDirectionAngle);
     };
-    // The partner's angle less the ball's, as a signed half-word; the second angle is computed with the first
-    // one pushed on the stack.
+    // The partner's angle less the ball's, as a signed half-word.
     const auto angle_difference = [&]() {
         const uint32_t partnerAngle = angle_of(partnerDirection);
-        uint32_t ballAngle;
-        {
-            PushedWords savedAngle{partnerAngle};
-            ballAngle = angle_of(ballDirection);
-        }
+        const uint32_t ballAngle = angle_of(ballDirection);
         return static_cast<int32_t>(static_cast<int16_t>(partnerAngle - ballAngle));
     };
     // Both angles are computed again for the magnitude.
@@ -151,11 +146,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     int32_t neighbour = load<uint8_t>(prepared);
     store<uint8_t>(prepared + 1, 0);
     store<uint8_t>(slot + kSlotActionCode, kNextCode);
-    uint32_t record;
-    {
-        PushedWords kindPointer{kindByte};
-        record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
-    }
+    const uint32_t record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, kindByte);
     if (directionsAgree) {
         neighbour += turn >= 0 ? 3 : -3;
     } else {
@@ -194,8 +185,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     // more with the plain cell value. Returns the action's object index.
     const auto resolve = [&]() {
         const auto resolve_once = [&]() {
-            PushedWords choice{widen(load<int8_t>(kindByte)), 0u, prepared};
-            call::ai_pipeline_resolve_action_word(slot, player, action, record);
+            call::ai_pipeline_resolve_action_word(slot, player, action, record, prepared);
         };
         resolve_once();
         if (!directionsAgree && bitfield_extract_s16(action, kActionIndexField) == 0) {
@@ -205,8 +195,9 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
         return bitfield_extract_s16(action, kActionIndexField) & 0xFFFF;
     };
     const auto apply = [&](uint32_t mode) {
-        PushedWords applyArguments{mode, 0u, widen(load<int8_t>(prepared + 1)), widen(load<int8_t>(prepared))};
-        return static_cast<uint8_t>(static_cast<uint32_t>(call::ai_pipeline_apply_action(slot, player, record, action)));
+        return static_cast<uint8_t>(static_cast<uint32_t>(
+            call::ai_pipeline_apply_action(slot, player, record, action, widen(load<int8_t>(prepared)),
+                                           widen(load<int8_t>(prepared + 1)), 0u, mode)));
     };
     // The second apply (mode 2) after a refused first one: while the slot's word +272 is below 4, its code +137 is
     // 2, the entry's cell is 0 and the linked player faces away.

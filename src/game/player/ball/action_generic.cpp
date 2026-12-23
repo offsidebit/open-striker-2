@@ -185,13 +185,8 @@ void start_action_generic(uint32_t record, uint32_t player, uint32_t mode, Conte
         clock_mode() == kModeAlwaysA || clock_mode() == kModeAlwaysB;
     if (!allowed) return;
     const uint32_t destination = load<uint32_t>(context.address + kCtxState) + kStateSideCode;
-    uint8_t code;
-    {
-        // The original keeps the destination pushed across the call.
-        const PushedWords saved{destination};
-        code = static_cast<uint8_t>(call::ball_entry_side_code(int32_t{0}, int32_t{load<int8_t>(entry + kEntryTarget)},
-                                  int32_t{load<int8_t>(entry + kEntryActor)}));
-    }
+    const uint8_t code = static_cast<uint8_t>(call::ball_entry_side_code(
+        int32_t{0}, int32_t{load<int8_t>(entry + kEntryTarget)}, int32_t{load<int8_t>(entry + kEntryActor)}));
     store<uint32_t>(destination, code);
 }
 

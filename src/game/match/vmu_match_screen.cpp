@@ -35,41 +35,26 @@ constexpr uint32_t kFlagMasks = 0x0C192AAC;         // u32 per flag byte
 constexpr uint32_t kFlagLimits = 0x0C192958;        // float per flag byte
 constexpr uint32_t kTextA = 0x0C17B610, kTextB = 0x0C17B614;
 
-// The five stack words of a block draw: right 48, bottom 32, screen x and y 0, all pixels.
+// A block draw: right 48, bottom 32, screen x and y 0, all pixels.
 constexpr uint32_t kBlockRight = 48, kBlockBottom = 32;
 constexpr uint32_t kRowBytes = 192;                 // one picture row of the block bitmaps
 
-// A block draw with its five stack words, which stay pushed while `then` runs (as the original leaves them).
-template <typename Then>
-void put_block(uint32_t offset, Then then) {
-    const PushedWords words{0u, 0u, 0u, kBlockBottom, kBlockRight};
-    call::text_put_string_block(offset, kScreen, 0u, 0u);
-    then();
-}
 void put_block(uint32_t offset) {
-    put_block(offset, [] {});
+    call::text_put_string_block(offset, kScreen, 0u, 0u, kBlockRight, kBlockBottom, 0u, 0u, 0u);
 }
 
 void show(uint32_t port) { call::vmu_lcd_show_frame(kScreen, port); }
 
 // The warning picture: the block at the current row, the big sign, `text` at (`x`, 12) and three thresholded
-// rectangles, all with their stack words left pushed until the end as in the original.
+// rectangles.
 struct Rect {
     uint32_t x0, y0, x1, y1;
 };
 void draw_warning(uint32_t text, uint32_t x, const Rect (&rects)[3]) {
-    put_block(load<uint8_t>(kRowIndex) * kRowBytes, [&] {
-        const PushedWords sign{0u, 6u, 10u, 21u, 28u};
-        call::text_put_string_block(18240u, kScreen, 0u, 0u);
-        const PushedWords page{0u};
-        call::bitmap_draw_text(kScreen, text, x, 12u);
-        const PushedWords first{rects[0].y1};
-        call::bitmap_threshold_rect(kScreen, rects[0].x0, rects[0].y0, rects[0].x1);
-        const PushedWords second{rects[1].y1};
-        call::bitmap_threshold_rect(kScreen, rects[1].x0, rects[1].y0, rects[1].x1);
-        const PushedWords third{rects[2].y1};
-        call::bitmap_threshold_rect(kScreen, rects[2].x0, rects[2].y0, rects[2].x1);
-    });
+    put_block(load<uint8_t>(kRowIndex) * kRowBytes);
+    call::text_put_string_block(18240u, kScreen, 0u, 0u, 28u, 21u, 10u, 6u, 0u);
+    call::bitmap_draw_text(kScreen, text, x, 12u, 0u);
+    for (const Rect& rect : rects) call::bitmap_threshold_rect(kScreen, rect.x0, rect.y0, rect.x1, rect.y1);
 }
 
 }  // namespace

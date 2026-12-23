@@ -19,13 +19,13 @@ constexpr uint32_t kZoneRestricted = 113;  // s8: 1 asks ai_type_range_flag firs
 constexpr uint32_t kZoneResultX = 152, kZoneResultZ = 156;  // floats
 constexpr uint32_t kZonePointX = 160, kZonePointZ = 164;  // floats
 
-// Action entry (fifth argument).
+// Action entry.
 constexpr uint32_t kEntryObject = 2;  // u16: index into the context's object table
 constexpr uint32_t kEntryStart = 4;  // float: start time
 constexpr uint32_t kEntryStep = 8;  // float: time per step
 constexpr uint32_t kObjectTime = 116;  // float of the object
 
-// Result record (sixth argument).
+// Result record.
 constexpr uint32_t kResultWord = 0, kResultByte = 4;
 constexpr uint32_t kResultX = 8, kResultZ = 12, kResultY = 16, kResultTail = 20, kResultValue = 24;
 constexpr uint32_t kResultPointX = 40, kResultPointZ = 44;
@@ -40,10 +40,9 @@ constexpr uint8_t kResultMet = 1;
 // ai_evaluate_target_move: returns the evaluator's result (8 without evaluating when the zone is restricted and out of range;
 // the result record is then cleared). The zone's result point takes the record's x/z; a result of 1 also copies
 // the AI record's +552 word into the zone and the zone point into the record (+0x1C vector, +40/+44).
-int32_t evaluate_target_move(uint32_t player, uint32_t a, uint32_t /*unused*/, uint32_t b, ContextPointer context) {
+int32_t evaluate_target_move(uint32_t player, uint32_t a, uint32_t /*unused*/, uint32_t b, uint32_t entry,
+                             uint32_t result, ContextPointer context) {
     constexpr uint32_t kLocalB = 0, kLocalA = 4, kLocalObject = 8, kLocalPoint = 12;
-    const uint32_t entry = stack_argument(0);
-    const uint32_t result = stack_argument(1);
     GuestFrame frame(56);  // five saved registers, two saved floats, the return address and 24 bytes of locals
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t zone = ai + kAiZone;
@@ -72,11 +71,8 @@ int32_t evaluate_target_move(uint32_t player, uint32_t a, uint32_t /*unused*/, u
         store<float>(result + kResultValue, 0.0f);
         outcome = kResultRestricted;
     } else {
-        {
-            const PushedWords pushed{result, frame[kLocalPoint]};
-            outcome = call::ai_plan_pair_contact(player, load<uint32_t>(frame[kLocalA]),
-                                         load<uint32_t>(frame[kLocalB]), entry, time);
-        }
+        outcome = call::ai_plan_pair_contact(player, load<uint32_t>(frame[kLocalA]), load<uint32_t>(frame[kLocalB]),
+                                             entry, time, frame[kLocalPoint], result);
         store<float>(zone + kZoneResultX, load<float>(result + kResultX));
         store<float>(zone + kZoneResultZ, load<float>(result + kResultZ));
     }

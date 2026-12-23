@@ -21,10 +21,10 @@ constexpr uint32_t kFlagB = 0x0C1A08A9;
 constexpr uint32_t kDefaultState = 2047;           // port state word value that selects the first layout
 constexpr uint32_t kMaskArg1 = 4;
 constexpr uint32_t kMaskArg2 = 1024;
-constexpr uint32_t kMaskArgLayoutA = 512;          // third argument and stack word, depending on the layout
-constexpr uint32_t kMaskArgLayoutB = 2;
-constexpr uint32_t kMaskStackLayoutA = 256;
-constexpr uint32_t kMaskStackLayoutB = 512;
+constexpr uint32_t kMaskArg3LayoutA = 512;          // the last two arguments depend on the layout
+constexpr uint32_t kMaskArg3LayoutB = 2;
+constexpr uint32_t kMaskArg4LayoutA = 256;
+constexpr uint32_t kMaskArg4LayoutB = 512;
 
 constexpr uint32_t kLayoutBase = 21;               // six 4-byte entries from this offset of the save block
 constexpr uint32_t kLayoutEntries = 6;
@@ -81,11 +81,10 @@ void store_language_byte(uint32_t language) {
     }
 }
 
-// Reports the controller layout of port `port` to the mask handler (one stack argument).
+// Reports the controller layout of port `port` to the mask handler.
 void apply_masks(uint32_t port, bool default_layout) {
-    GuestFrame argument(4);
-    store<uint32_t>(argument[0], default_layout ? kMaskStackLayoutA : kMaskStackLayoutB);
-    call::util_store_row_shifted4(port, kMaskArg1, kMaskArg2, default_layout ? kMaskArgLayoutA : kMaskArgLayoutB);
+    call::util_store_row_shifted4(port, kMaskArg1, kMaskArg2, default_layout ? kMaskArg3LayoutA : kMaskArg3LayoutB,
+                                  default_layout ? kMaskArg4LayoutA : kMaskArg4LayoutB);
 }
 
 }  // namespace

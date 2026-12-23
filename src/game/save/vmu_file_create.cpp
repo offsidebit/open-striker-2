@@ -70,16 +70,16 @@ int32_t vmu_create_file(uint32_t drive, uint32_t name, uint32_t date_source, uin
     return 0;
 }
 
-// Creates the file `name` on `drive` (date source and the handle's byte +1 are the two stack arguments), writes
+// Creates the file `name` on `drive` (with the date source and the handle's byte +1), writes
 // `blocks` 512-byte blocks from `data`, then reopens the file and compares every block read back (through the
 // drive's 2 KB buffer at 0C1B53C8) with the data. The directory entry is written after the writes and again at the
 // end, also when a block fails. Returns 0, a negative error of the callees, or -240 when a block differs.
-int32_t vmu_write_file_verified(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks) {
+int32_t vmu_write_file_verified(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks, uint32_t dateSource,
+                                uint32_t handleByte) {
     constexpr uint32_t kReadBuffers = 0x0C1B53C8;
     constexpr uint32_t kReadBufferShift = 11;          // 2 KB per drive
     constexpr int32_t kErrorMismatch = -240;
 
-    const uint32_t dateSource = stack_argument(0), handleByte = stack_argument(1);
     GuestFrame frame(44);   // seven saved registers, pr, the handle word and copies of `name` and `data`
     const uint32_t handleWord = frame[0];
     const auto handle = [handleWord] { return load<uint32_t>(handleWord); };

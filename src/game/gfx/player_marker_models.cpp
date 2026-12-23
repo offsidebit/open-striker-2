@@ -24,7 +24,7 @@ constexpr uint32_t kPartContext = 1512;        // one float per part, for gfx_se
 // For a player drawn in this pass, the second bone matrix becomes the current matrix, its axes are scaled by the
 // second part's scale triple (x and y also multiplied by the two arguments, z as it is), then it is moved by
 // (0.07, 0, 0.21) in its own frame; the part's context value (+1516) goes to gfx_set_ctx_1 and model 28866 is drawn
-// (a tail call). The scale triple is pushed and popped around the scaling as in the original; FPUL ends holding the
+// (a tail call). FPUL ends holding the
 // matrix's last word from before the move.
 void model_draw_player_unit_ctx_compact(uint32_t player, float scaleX, float scaleY) {
     vector_unit::require_single_moves("model_draw_player_unit_ctx_compact entered with FPSCR.SZ=1");
@@ -45,12 +45,6 @@ void model_draw_player_unit_ctx_compact(uint32_t player, float scaleX, float sca
         const float z = load<float>(partScale + 8);
         const float x = load<float>(partScale) * load<float>(frame[0]);
         const float y = load<float>(partScale + 4) * load<float>(frame[4]);
-        {
-            GuestFrame pushed(12);   // the triple, pushed z first
-            store<float>(pushed[8], z);
-            store<float>(pushed[4], y);
-            store<float>(pushed[0], x);
-        }
         g_cpu.fpul = g_cpu.xf.u[15];
         vector_unit::scale_columns(x, y, z);
         vector_unit::translate(kOffsetX, 0.0f, kOffsetZ);

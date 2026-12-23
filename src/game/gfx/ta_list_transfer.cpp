@@ -17,11 +17,9 @@ namespace {
 constexpr int32_t kQueueBusy = 256;
 constexpr uint32_t kTaFifo = 0x10000000;
 
-// Sends one block; the queue entry's address is written to the word at `entryOut` (the fifth argument, pushed for
-// the call as the original does).
+// Sends one block; the queue entry's address is written to the word at `entryOut`.
 int32_t send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t burst, uint32_t entryOut) {
-    PushedWords pushed({entryOut});
-    return call::ta_dma_send_block(destination, source, length, burst);
+    return call::ta_dma_send_block(destination, source, length, burst, entryOut);
 }
 
 }  // namespace

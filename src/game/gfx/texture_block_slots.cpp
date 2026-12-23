@@ -45,9 +45,8 @@ uint32_t bind_block_slots(uint32_t block, uint32_t sources, uint32_t palettes) {
         const uint32_t id = load<uint32_t>(entry);
         const uint32_t index = load<uint32_t>(kIdBase) + id;
         if (load<uint32_t>(load<uint32_t>(kIdRecords) + 8 * index) == 0) {
-            const PushedWords pushed{id_record(index) + kIdSlot};
-            const uint32_t slotNumber = static_cast<uint32_t>(call::tex_alloc_index());
-            store<uint32_t>(load<uint32_t>(pushed[0]), slotNumber);
+            const uint32_t slotField = id_record(index) + kIdSlot;
+            store<uint32_t>(slotField, static_cast<uint32_t>(call::tex_alloc_index()));
         }
         const uint32_t uses = id_record(index) + kIdUses;
         store<uint32_t>(uses, load<uint32_t>(uses) + 1);

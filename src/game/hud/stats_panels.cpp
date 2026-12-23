@@ -229,7 +229,7 @@ uint32_t alloc_sprite_from_table(uint32_t x, uint32_t y, uint32_t index) {
 // hud_draw_side_panel (side, first, second): frees layer 0's sprites (through the layer-26 thunk), centres frame
 // 19133 at the top, places side's name sprite (the s16 at 0C199E50 + 2 * side) at row 3 and, beside it, the table
 // sprite of `second` (or `first` while the options' active side byte is set), then draws team statistics row `side`
-// with codes `second` and `first` (mode 0, stack words 62 and 10).
+// with codes `second` and `first` (mode 0) at (62, 10).
 void draw_side_panel(uint32_t side, uint32_t first, uint32_t second, ContextPointer context) {
     constexpr uint32_t kSideNames = 0x0C199E50;
     constexpr uint32_t kHeaderFrame = 2749;  // frame 19133
@@ -258,10 +258,9 @@ void draw_side_panel(uint32_t side, uint32_t first, uint32_t second, ContextPoin
     call::hud_alloc_sprite_from_table(static_cast<uint32_t>(rowX), static_cast<uint32_t>(rowY),
                                       static_cast<uint32_t>(code));
 
-    PushedWords pushed{10, 62};
     call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(frame[0])),
                                     static_cast<uint32_t>(load<uint8_t>(frame[8])),
-              static_cast<uint32_t>(load<uint8_t>(frame[4])), 0u);
+                                    static_cast<uint32_t>(load<uint8_t>(frame[4])), 0u, 62, 10);
 }
 
 }  // namespace vs2::game::hud

@@ -64,11 +64,10 @@ void add_count(uint32_t count, uint32_t amount) { store<uint32_t>(count, load<ui
 
 // ai_follow_base_cost: the fixed part of a follow cost. With `flag` set: a surcharge when the step's action code is late
 // (21 with sub-state 2, else 15 - nothing when the code is earlier), then 1.6308 / 17. Kind 1 adds 1.4506 / 19 when
-// `flag` is set and then 0.9 / 15; any other kind adds 1.5 / 13. The allowance pointer is the fifth argument.
-void follow_base_cost(uint32_t step, uint32_t flag, uint32_t kind, uint32_t count) {
+// `flag` is set and then 0.9 / 15; any other kind adds 1.5 / 13.
+void follow_base_cost(uint32_t step, uint32_t flag, uint32_t kind, uint32_t count, uint32_t allowance) {
     constexpr uint32_t kKindOne = 1;
     constexpr uint32_t kStep = 0, kFlag = 4, kKind = 8;
-    const uint32_t allowance = stack_argument(0);
     GuestFrame frame(24);  // two saved registers, the return address and the step, flag and kind locals
     store<uint32_t>(frame[kStep], step);
     store<uint32_t>(frame[kFlag], flag);
@@ -96,15 +95,11 @@ void follow_base_cost(uint32_t step, uint32_t flag, uint32_t kind, uint32_t coun
 // ai_follow_entry_cost: the cost of following `entries` track entries ahead. The base cost is flagged when `kind` is 0 or
 // `mode` is 1. Flagged, a non-zero count of entries adds 1.9824 + 2.084 per further entry to the allowance and
 // 15 + 17 per further entry to the count; unflagged, every entry adds 0.8 and 20. Finally kind 0 adds 1.5 / 13 and
-// any other kind 0.9 / 15. The count and allowance pointers are the fifth and sixth arguments.
-void follow_entry_cost(uint32_t step, int32_t entries, uint32_t kind, uint32_t mode) {
-    const uint32_t count = stack_argument(0);
-    const uint32_t allowance = stack_argument(1);
+// any other kind 0.9 / 15.
+void follow_entry_cost(uint32_t step, int32_t entries, uint32_t kind, uint32_t mode, uint32_t count,
+                       uint32_t allowance) {
     const uint32_t flag = (kind == 0 || mode == 1) ? 1 : 0;
-    {
-        const PushedWords pushed{allowance};
-        call::ai_follow_base_cost(step, flag, kind, count);
-    }
+    call::ai_follow_base_cost(step, flag, kind, count, allowance);
     if (flag == 0) {
         store<float>(allowance, kPlainEntryAllowance * static_cast<float>(entries) + load<float>(allowance));
         add_count(count, kPlainEntryCount * static_cast<uint32_t>(entries));
@@ -135,10 +130,7 @@ int32_t follow_candidate(uint32_t step, int32_t entries, uint32_t kind, uint32_t
     store<float>(frame[kAllowance], 0.0f);
     store<uint32_t>(frame[kCount], 0);
     store<uint32_t>(frame[kStep], step);
-    {
-        const PushedWords pushed{frame[kAllowance], frame[kCount]};
-        call::ai_follow_entry_cost(load<uint32_t>(frame[kStep]), entries, kind, mode);
-    }
+    call::ai_follow_entry_cost(load<uint32_t>(frame[kStep]), entries, kind, mode, frame[kCount], frame[kAllowance]);
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
     int32_t index = static_cast<int32_t>(load<uint32_t>(frame[kCount]) + load<uint32_t>(world + kWorldTrackBase));
     if (index > load<int32_t>(world + kWorldTrackLast)) index = 0;
@@ -169,10 +161,7 @@ int32_t follow_point_within_budget(uint32_t step, uint32_t flag, int32_t budget,
     const bool far = load<uint32_t>(frame[kFlag]) == 0 || distance > kNearDistance;
     store<uint32_t>(frame[kCount], 0);
     store<float>(frame[kAllowance], 0.0f);
-    {
-        const PushedWords pushed{frame[kAllowance]};
-        call::ai_follow_base_cost(step, far ? 1u : 0u, load<uint32_t>(frame[kFlag]), frame[kCount]);
-    }
+    call::ai_follow_base_cost(step, far ? 1u : 0u, load<uint32_t>(frame[kFlag]), frame[kCount], frame[kAllowance]);
     uint32_t left = load<uint32_t>(frame[kBudget]) - load<uint32_t>(frame[kCount]);
     if (far) {
         add_allowance(frame[kAllowance], kKindOneFlagAllowance);
@@ -204,9 +193,8 @@ void follow_refresh_target(uint32_t step, ContextPointer context) {
         index = load<int32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldTrackLast);
         store<uint32_t>(step + kStepTrackIndex, 0);
     }
-    const PushedWords pushed{step + kStepTargetZ};
     call::match_event_get_xyz(load<uint32_t>(context.address + kContextWorld), index, step + kStepTargetX,
-                    step + kStepTargetY);
+                              step + kStepTargetY, step + kStepTargetZ);
 }
 
 }  // namespace vs2::game::player

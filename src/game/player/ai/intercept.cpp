@@ -71,10 +71,7 @@ int32_t ai_intercept_test(uint32_t player, float time, uint32_t pair, uint32_t c
     const int32_t steps = call::ratio_round_up(time - load<float>(player + kPlayerWindow), rate);
     store<uint32_t>(world, load<uint32_t>(ctx + kContextWorld));
     if (load<int8_t>(load<uint32_t>(world)) == kWorldModeNoIntercept) return 0;
-    {
-        PushedWords pushed{trackZ};
-        if (call::match_track_sample_at(load<uint32_t>(world), steps, trackX, trackY) == 0) return 0;
-    }
+    if (call::match_track_sample_at(load<uint32_t>(world), steps, trackX, trackY, trackZ) == 0) return 0;
 
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t object = object_record(ctx, player);

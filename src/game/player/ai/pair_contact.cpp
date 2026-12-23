@@ -148,7 +148,7 @@ float reach_height(uint32_t object, uint32_t index) {
 
 }  // namespace
 
-// ai_test_option_contact @0C065E8C: tests the option (fifth argument) for `player` and fills the candidate (sixth argument).
+// ai_test_option_contact @0C065E8C: tests the option for `player` and fills the candidate.
 // The ball track is sampled where the option's object can make contact - the option's steps to the object's contact
 // frame plus the player's steps to its entry - and the option is then planned with ai_plan_pair_contact at the
 // option's own contact time. Results: 8 when the AI state record is active but out of range, 9 without a track
@@ -160,10 +160,8 @@ float reach_height(uint32_t object, uint32_t index) {
 // +44). For results 0 and 1 the state record notes the world's last touch, as long as an active record is still in
 // range.
 int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unused*/, uint32_t headingOffset,
-                               ContextPointer context) {
+                               uint32_t option, uint32_t candidate, ContextPointer context) {
     const uint32_t ctx = context.address;
-    const uint32_t option = stack_argument<uint32_t>(0);
-    const uint32_t candidate = stack_argument<uint32_t>(1);
     // Six saved registers, three saved floats, the return address and 40 bytes of locals: the entry (+0), the
     // heading offset (+4), the AI record (+8), a turned reach point (+12..+20) and the track point (+28..+36).
     GuestFrame frame(80);
@@ -182,8 +180,9 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
 
     const float timeLeft =
         call::ai_time_left_for_entry(player, load<uint32_t>(savedEntry), load<float>(player + kPlayerFrame));
-    const int32_t optionSteps = call::ratio_round_up(load<float>(object + kObjectContactFrame) - load<float>(option + kOptionStart),
-        load<float>(option + kOptionRate));
+    const int32_t optionSteps =
+        call::ratio_round_up(load<float>(object + kObjectContactFrame) - load<float>(option + kOptionStart),
+                             load<float>(option + kOptionRate));
     const int32_t ownSteps = call::ratio_round_up(timeLeft, step);
     const float steps = static_cast<float>(optionSteps) + static_cast<float>(ownSteps);
 
@@ -191,15 +190,12 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
         store<uint8_t>(candidate + kCandidateUsable, 0);
         return 8;
     }
-    {
-        PushedWords pushed{track + kPointZ};
-        const int32_t sampled =
-            call::match_track_sample_at(load<uint32_t>(ctx + kContextWorld), static_cast<int32_t>(op_ftrc(steps)),
-                               track + kPointX, track + kPointY);
-        if (sampled == 0) {
-            store<uint8_t>(candidate + kCandidateUsable, 0);
-            return 9;
-        }
+    const int32_t sampled =
+        call::match_track_sample_at(load<uint32_t>(ctx + kContextWorld), static_cast<int32_t>(op_ftrc(steps)),
+                                    track + kPointX, track + kPointY, track + kPointZ);
+    if (sampled == 0) {
+        store<uint8_t>(candidate + kCandidateUsable, 0);
+        return 9;
     }
 
     bool excluded = load<uint8_t>(load<uint32_t>(stateRecord + kRecordEntry) + kEntryMode) == kEntryModeExclusive &&
@@ -218,12 +214,8 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
     const int32_t contactSteps = call::ratio_round_up(load<float>(object + kObjectContactFrame) - start,
                                                     load<float>(option + kOptionRate));
     const float contactTime = load<float>(option + kOptionRate) * static_cast<float>(contactSteps) + start;
-    int32_t result;
-    {
-        PushedWords pushed{candidate, track};
-        result = call::ai_plan_pair_contact(player, load<uint32_t>(savedEntry),
-                                    load<uint32_t>(savedHeadingOffset), option, contactTime);
-    }
+    int32_t result = call::ai_plan_pair_contact(player, load<uint32_t>(savedEntry), load<uint32_t>(savedHeadingOffset),
+                                                option, contactTime, track, candidate);
 
     if ((result & 0xFF) == 1) {
         const int32_t holder = load<int32_t>(load<uint32_t>(ctx + kContextState) + kStateHolder);
@@ -283,16 +275,14 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
 // ai_plan_pair_contact @0C0662C6: plans a contact between `player` (its entry `entry`, time `time`) and an action option
 // and runs the pair contact test on the plan, returning its result (1 within reach, 3/4 not), or 0 when an object
 // index is out of range or a rate is not positive, 6 when neither side moves and 5 when the target point's height
-// (+4 of the fifth argument) does not suit the option's object. The context's placed record is moved one step
+// (+4 of `target`) does not suit the option's object. The context's placed record is moved one step
 // along the heading (contact more than a step away) or set from the player's position and second point, then put
 // at the option object's anchor. A plan record joining that point and the target, with the heading and both
 // objects, gets the step counts and the share of the distance each side covers, and goes to ai_pair_contact_test
-// with the candidate (sixth argument).
+// with the candidate.
 int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOffset, uint32_t option, float time,
-                             ContextPointer context) {
+                             uint32_t target, uint32_t candidate, ContextPointer context) {
     const uint32_t ctx = context.address;
-    const uint32_t target = stack_argument<uint32_t>(0);
-    const uint32_t candidate = stack_argument<uint32_t>(1);
     // Six saved registers, four saved floats, the return address and 112 bytes of locals (see kLocal*).
     GuestFrame frame(156);
 
@@ -347,13 +337,10 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
     store<float>(frame[kLocalTotalCover], load<float>(frame[kLocalOwnCover]) + optionCover);
     if (load<float>(frame[kLocalTotalCover]) == 0.0f) return 6;
 
-    {
-        PushedWords pushed{candidate};
-        const uint32_t pairNumberSaved = load<uint32_t>(frame[kLocalPairNumber]);
-        const int32_t heightOk = call::ai_contact_height_ok(player, optionObject, ownObject, pairNumberSaved,
-                                                    load<float>(target + kPointY));
-        if (heightOk == 0) return 5;
-    }
+    const uint32_t pairNumberSaved = load<uint32_t>(frame[kLocalPairNumber]);
+    const int32_t heightOk = call::ai_contact_height_ok(player, optionObject, ownObject, pairNumberSaved,
+                                                        load<float>(target + kPointY), candidate);
+    if (heightOk == 0) return 5;
 
     const uint32_t placed = load<uint32_t>(ctx + kContextPlaced);
     uint32_t flags = load<uint32_t>(player + kPlayerFlags);
@@ -410,11 +397,8 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
     const uint32_t optionIndex = load<uint16_t>(option + kOptionObjectIndex);
     if (load<uint32_t>(frame[kLocalPairNumber]) == 0) {
         const uint32_t useAnchorA = load<uint8_t>(optionObject + kObjectMode) == kObjectModeFixed ? 0 : 1;
-        {
-            PushedWords pushed{useAnchorA};
-            call::ai_place_at_turned_anchor(player, optionIndex, load<uint32_t>(frame[kLocalFlags]), heading,
-                            load<float>(placed + kPlacedX), load<float>(placed + kPlacedZ));
-        }
+        call::ai_place_at_turned_anchor(player, optionIndex, load<uint32_t>(frame[kLocalFlags]), heading,
+                                        load<float>(placed + kPlacedX), load<float>(placed + kPlacedZ), useAnchorA);
         store<float>(frame[kLocalPoint], load<float>(placed + kPlacedX));
         store<float>(frame[kLocalPoint + 4], 0.0f);
     } else {
@@ -426,10 +410,7 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
     store<float>(frame[kLocalPoint + 8], load<float>(placed + kPlacedZ));
 
     const uint32_t plan = frame[kLocalPlan];
-    {
-        PushedWords pushed{optionObject, ownObject};
-        call::player_init_scaled_pair_record(plan, frame[kLocalPoint], target, heading);
-    }
+    call::player_init_scaled_pair_record(plan, frame[kLocalPoint], target, heading, ownObject, optionObject);
     const uint32_t from = load<uint32_t>(plan + kPlanFrom);
     const uint32_t to = load<uint32_t>(plan + kPlanTo);
     const float dz = load<float>(from + kPointZ) - load<float>(to + kPointZ);
@@ -473,9 +454,8 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
 // Other objects only test the squared offset against a squared tolerance: the fixed one for fixed-reach objects,
 // else the pair's, doubled twice for ids 401..412 or against a side that does not own the ball.
 int32_t ai_contact_height_ok(uint32_t player, uint32_t object, uint32_t other, uint32_t pair, float height,
-                             ContextPointer context) {
+                             uint32_t candidate, ContextPointer context) {
     set_last_float(height);
-    const uint32_t candidate = stack_argument<uint32_t>(0);
     // Three saved registers, a saved float, the return address and the pair number kept at +0.
     GuestFrame frame(24);
     const uint32_t savedPair = frame[0];

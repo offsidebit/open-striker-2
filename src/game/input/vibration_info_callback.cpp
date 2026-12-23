@@ -17,13 +17,12 @@ constexpr uint32_t kReplyLengthWords = 8;
 
 }  // namespace
 
-// engine_scale_clamp_byte(_, _, reply, status; stack: out, nibble): decodes a vibration reply. `status` points at the
-// reply's function word (bit 0x100 must be set) and byte +4 of `reply` holds the length (8); the payload is the
-// block at reply+8 (+8 bytes). Writes the payload's high nibble through the sixth argument when it is not 0 and 8
-// bytes to the fifth: two 2-bit fields, four flag bytes and the two final bytes by the mode in the low nibble.
-// Returns 0, or -2 when the reply is not a vibration reply.
-int32_t parse_vibration_reply(uint32_t reply, uint32_t status) {
-    const uint32_t out = stack_argument(0), nibble = stack_argument(1);
+// vibration_parse_reply: decodes a vibration reply. `status` points at the reply's function word (bit 0x100 must be
+// set) and byte +4 of `reply` holds the length (8); the payload is the block at reply+8 (+8 bytes). Writes the
+// payload's high nibble at `nibble` when that is not 0 and 8 bytes at `out`: two 2-bit fields, four flag bytes and the
+// two final bytes by the mode in the low nibble. Returns 0, or -2 when the reply is not a vibration reply.
+int32_t parse_vibration_reply(uint32_t /*unused*/, uint32_t /*unused*/, uint32_t reply, uint32_t status, uint32_t out,
+                              uint32_t nibble) {
     if ((load<uint32_t>(status) & kVibrationFunction) == 0 || load<uint8_t>(reply + 4) != kReplyLengthWords) return -2;
     const uint32_t data = load<uint32_t>(reply + 8) + 8;
     if (nibble != 0) store<uint32_t>(nibble, (load<uint8_t>(data) >> 4) & 15);
@@ -60,10 +59,7 @@ void vibration_reply_complete(uint32_t port, uint32_t, uint32_t reply, uint32_t 
     uint32_t parsed = callerR12;   // without a callback the test below sees the caller's r12
     const uint32_t callback = load<uint32_t>(record + 16);
     if (callback != 0) {
-        {
-            PushedWords pushed{frame[0], frame[4]};
-            parsed = static_cast<uint32_t>(call::vibration_parse_reply(reply, status));
-        }
+        parsed = static_cast<uint32_t>(call::vibration_parse_reply(port, 0u, reply, status, frame[4], frame[0]));
         call_game<uint32_t>(callback, load<uint32_t>(frame[0]), parsed, frame[4], load<uint32_t>(record + 8));
     }
     if (parsed != 0) return;
