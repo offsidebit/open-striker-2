@@ -18,7 +18,7 @@ namespace vs2 {
 void pvr_wait_callback(Sh4Ctx* c) {
     // Only the two polls in the flip wait idle (return addresses after their
     // jsr); any other use of the empty callback stays a no-op.
-    if (c == &g_cpu && (c->pr == 0x0C04BD40 || c->pr == 0x0C04BD80)) hw_idle();
+    if (c == &g_cpu && (c->pr == 0x0C04BD40 || c->pr == 0x0C04BD80)) hw_idle(true);
     RC_CHECK(c, 0x0C04A0B0);   // the original is an empty function: its entry safe point, then its return
     c->pc = c->pr;
 }

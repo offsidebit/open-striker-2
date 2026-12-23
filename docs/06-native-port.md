@@ -91,8 +91,9 @@ Emulated time drives everything that happens "by itself" on the console:
 video interrupts, timers, DMA completion, the sound chip's sample clock.
 
 * **Synchronous model** (the game). Game code runs in zero emulated time. Time passes only
-  where the game waits: at idle points (`hw_idle()`: the render-done wait in
-  `src/port/idle.cpp`, the video-status poll, SLEEP, and the loops listed in
+  where the game waits: at idle points (`hw_idle()`, which goes to the next
+  scanline or scheduled event: the render-done wait in `src/port/idle.cpp`,
+  which only an interrupt ends and so goes on to the vertical blank, the video-status poll, SLEEP, and the loops listed in
   `src/cpu/original.cpp`) and by a fixed 64 cycles per access to
   hardware (anything outside main RAM), so polling loops progress.
   Interrupts are taken only inside a *window*, opened by an idle point or by

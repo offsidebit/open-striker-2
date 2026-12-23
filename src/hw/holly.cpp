@@ -111,13 +111,23 @@ void hw_advance(uint64_t) {
     aica_advance();
 }
 
-// The game is waiting for an interrupt and has nothing else to do: move time
-// forward to the next point where hardware state can change (the next scanline
-// or a scheduled completion event) instead of spinning through it.
-void hw_idle() {
+// The game is waiting and has nothing else to do: move time forward to the next
+// point where hardware state can change (the next scanline or a scheduled
+// completion event) instead of spinning through it. A wait that only an
+// interrupt ends (`interruptsOnly`) skips the scanlines that cannot raise one:
+// all but the vertical blank's start and end, unless a request is already
+// waiting or another device could make one.
+void hw_idle(bool interruptsOnly) {
     const uint64_t lpf = lines_per_frame();
     const uint64_t line = (g_cpu.cycles - frameStart) * lpf / kCyclesPerFrame;
-    uint64_t next = frameStart + ((line + 1) * kCyclesPerFrame + lpf - 1) / lpf;
+    uint64_t nextLine = line + 1;
+    uint32_t intevt;
+    if (interruptsOnly && !tmu_interrupts() && !aica_interrupts() && irq_pending_level(&intevt) == 0) {
+        nextLine = std::max(nextLine, lpf);
+        for (const uint64_t l : {PVR(reg::kPvrSpgVblankInt) & 0x3FF, (PVR(reg::kPvrSpgVblankInt) >> 16) & 0x3FF})
+            if (l > line) nextLine = std::min(nextLine, l);
+    }
+    uint64_t next = frameStart + (nextLine * kCyclesPerFrame + lpf - 1) / lpf;
     for (const Ev& e : g_events) next = std::min(next, e.at);
     if (next > g_cpu.cycles) g_cpu.cycles = next;
     hw_advance(0);

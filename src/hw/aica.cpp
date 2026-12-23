@@ -57,6 +57,9 @@ static void update_irqs() {
         holly_clear_ext(1);
 }
 
+// The one by request (bit 5) is left out: only the SH-4 asks for it, the sound driver never does.
+bool aica_interrupts() { return (MCIEB & ~0x20u) != 0; }
+
 // ---------------------------------------------------------------------------
 // voices
 struct Voice {
@@ -717,8 +720,10 @@ void aica_write(uint32_t a, uint32_t v, int size) {
 static uint64_t g_samplesDone = 0;
 void aica_advance() {
     static bool init = false;
+    static float masterGain[16];
     if (!init) {
         init = true;
+        for (int i = 0; i < 16; ++i) masterGain[i] = (float)std::pow(2.0, -(15 - i) * 32 / 64.0);
         for (int i = 0; i < 0x2000; ++i) g_gain[i] = (float)std::pow(2.0, -i / 64.0);
         if (const char* w = getenv("VS2_WAV")) g_wav = std::fopen(w, "wb");
         if (const char* t = getenv("VS2_AICA_TRACE")) g_aicaTrace = std::fopen(t, "w");
@@ -730,8 +735,7 @@ void aica_advance() {
         g_samplesDone = target - 4410;
         n = 4410;
     }  // never batch more than 100 ms
-    const int mvol = reg16(0x2800) & 0xF;
-    const float master = (float)std::pow(2.0, -(15 - mvol) * 32 / 64.0);
+    const float master = masterGain[reg16(0x2800) & 0xF];
     for (uint64_t i = 0; i < n; ++i) {
         ++g_traceSample;
         sample_tick();

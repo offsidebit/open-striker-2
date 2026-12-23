@@ -53,7 +53,8 @@ extern uint64_t g_texEpoch;          // bumped on any texture-memory or palette 
 // timing ---------------------------------------------------------------------
 void hw_advance(uint64_t cycles);  // run timers / scanline events up to cpu.cycles
 void tmu_update();
-void hw_idle();     // skip ahead to the next scanline / scheduled event
+bool tmu_interrupts();    // a running timer may raise one
+void hw_idle(bool interruptsOnly = false);   // skip ahead to the next scanline / scheduled event
 
 // subsystems -------------------------------------------------------------------
 uint32_t holly_read(uint32_t a, int size);
@@ -65,6 +66,7 @@ void ta_texture_write(uint32_t addr, const uint8_t* p, uint32_t len);
 uint32_t aica_read(uint32_t a, int size);
 double aica_rtc_base();   // Unix seconds of the RTC at cycle 0 (see aica.cpp)
 void aica_advance();
+bool aica_interrupts();   // the sound hardware may raise one on the SH-4
 void aica_aram_written(uint32_t address);  // before the game writes sound RAM
 void aica_aram_access(uint32_t address);   // before a sound RAM access: mixes the samples that wait if it is in the effects memory
 void aica_write(uint32_t a, uint32_t v, int size);

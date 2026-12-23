@@ -93,20 +93,21 @@ static uint32_t INTEVT = 0, EXPEVT = 0, TRA = 0;
 static uint32_t PCTRA = 0, PDTRA = 0;
 static uint32_t SAR[4], DAR[4], DMATCR[4], CHCR[4], DMAOR = 0;
 
-static int tmuDivider(uint32_t tcr) {
-    static const int d[8] = {4, 16, 64, 256, 1024, 1024, 1024, 1024};
-    return d[tcr & 7];
+// Timer counts per CPU cycle: the CPU runs at 200 MHz, the peripheral clock at 50 MHz, and the timer divides that again.
+static double tmuRate(uint32_t tcr) {
+    static const double rate[8] = {1 / 16.0,   1 / 64.0,   1 / 256.0,  1 / 1024.0,
+                                   1 / 4096.0, 1 / 4096.0, 1 / 4096.0, 1 / 4096.0};
+    return rate[tcr & 7];
 }
 void tmu_update() {
     uint64_t now = g_cpu.cycles;
     uint64_t dc = now - tmuLast;
     if (dc == 0) return;
     tmuLast = now;
-    // CPU 200 MHz, peripheral clock 50 MHz.
     for (int i = 0; i < 3; ++i) {
         if (!(TSTR & (1u << i))) continue;
         Tmu& t = tmu[i];
-        double ticks = (double)dc / 4.0 / tmuDivider(t.tcr) + t.frac;
+        double ticks = (double)dc * tmuRate(t.tcr) + t.frac;
         uint64_t whole = (uint64_t)ticks;
         t.frac = ticks - (double)whole;
         if (whole == 0) continue;
@@ -121,6 +122,12 @@ void tmu_update() {
         t.tcr |= 0x100;    // UNF
         if (t.tcr & 0x20) g_cpu.pendingIrq = 1;
     }
+}
+
+bool tmu_interrupts() {
+    for (int i = 0; i < 3; ++i)
+        if ((TSTR & (1u << i)) && (tmu[i].tcr & 0x20)) return true;
+    return false;
 }
 
 static uint32_t p4_read(uint32_t a, int size) {
