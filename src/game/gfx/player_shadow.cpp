@@ -11,14 +11,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kAimAtPoint = 0x0C0DCB08;         // camera_aim_at_point(light, x, z): zone 0..6, -1 when too far
-constexpr uint32_t kBuildGroundProjection = 0x0C0DCC18;  // mtx_build_ground_projection(height, x, z)
 constexpr uint32_t kDrawFullShadow = 0x0C0DCFA0;     // model_draw_indexed_set10(player, zone, matrix)
 constexpr uint32_t kDrawReducedShadow = 0x0C0DCF24;  // model_draw_indexed_set6(player, zone, matrix)
 constexpr uint32_t kDrawBlobShadow = 0x0C0DCDC4;     // model_draw_ground_shadow(player, zone, matrix)
@@ -192,11 +191,11 @@ int32_t draw_player_shadow(uint32_t player, uint32_t light, float x, float z, Co
         load<int32_t>(kShadowsThisFrame) >= kShadowsPerPass)
         return -1;
 
-    const int8_t zone = static_cast<int8_t>(call_game<int32_t>(kAimAtPoint, static_cast<int32_t>(lightIndex), x, z));
+    const int8_t zone = static_cast<int8_t>(call::camera_aim_at_point(static_cast<int32_t>(lightIndex), x, z));
     store<int8_t>(frame[2], zone);
     if (zone == -1) return -2;
     g_cpu.fpul = static_cast<uint32_t>(static_cast<int32_t>(zone));   // the original converts it through FPUL
-    call_game(kBuildGroundProjection, static_cast<float>(zone), x, z);
+    call::mtx_build_ground_projection(static_cast<float>(zone), x, z);
     const uint32_t matrix = kShadowMatrices + (static_cast<uint32_t>(static_cast<int32_t>(lightIndex)) << 6);
     vector_unit::store_matrix(matrix);
     store<int32_t>(kShadowsThisFrame, load<int32_t>(kShadowsThisFrame) + 1);

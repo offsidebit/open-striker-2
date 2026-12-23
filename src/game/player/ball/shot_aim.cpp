@@ -3,9 +3,14 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "math/fsca.h"
+#include "math/functions.h"
+#include "player/ball/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 
@@ -28,7 +33,6 @@ void shot_choose_aim(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kAiReach = 252;                        // float
     constexpr uint32_t kContextPlayers = 196;
     constexpr uint32_t kCloseAngles = 5461;
-    constexpr uint32_t kRandomAbs = 0x0C10AA1C;               // rand_float_abs() -> 0..1
     const float kHalfGoalWidth = float_from_bits(0x406A3D70);   // 3.66
     const float kAimInsidePost = float_from_bits(0x401C28F5);   // 2.44: the aim's distance from the centre
     const float kOutward = float_from_bits(0x3E999999);         // 0.3
@@ -105,17 +109,12 @@ void shot_choose_aim(uint32_t record, uint32_t player, ContextPointer context) {
     if (separation > kCloseAngles) {
         aim = firstGap >= secondGap ? firstAim : secondAim;
     } else {
-        aim = kHalf > call_game<float>(kRandomAbs) ? firstAim : secondAim;
+        aim = kHalf > call::rand_float_abs() ? firstAim : secondAim;
     }
     store<float>(record + kRecordAim, aim + spread);
 }
 
 namespace {
-
-constexpr uint32_t kClassifyPoseFlags = 0x0C0E16C0;  // player_classify_pose_flags(side, &limit) -> cell, 0 none
-constexpr uint32_t kCellLookupValue = 0x0C0E16AA;    // map_cell_lookup_value(coordinate) -> cell
-constexpr uint32_t kTanU16 = 0x0C027970;             // math_tan_u16(angle) -> tangent
-constexpr uint32_t kPostAimRoutine = 0x0C0F602E;     // shot_post_aim(player, kind, &aim) -> 1 when written
 
 constexpr uint32_t kAimPlayerTeam = 14;               // s8
 constexpr uint32_t kAimPlayerAi = 3328;
@@ -162,13 +161,13 @@ int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPoint
     const uint32_t team = ctx.team(load<int8_t>(player + kAimPlayerTeam));
     const uint32_t kindIndex = kind & 0xFF;
     const GuestFrame frame(kFrameBytes);
-    uint32_t cell = call_game<uint32_t>(kClassifyPoseFlags, static_cast<int32_t>(load<int8_t>(player + kAimPlayerTeam)),
-                                        frame[kLocalLimit]);
+    uint32_t cell = static_cast<uint32_t>(call::player_classify_pose_flags(static_cast<int32_t>(load<int8_t>(player + kAimPlayerTeam)),
+                                        frame[kLocalLimit]));
     if ((cell & 0xFF) == 0) return 0;
     if (kindIndex != kKindNoLookup) {
         const uint32_t relative =
             load<uint32_t>(frame[kLocalLimit]) - static_cast<uint32_t>(load<int16_t>(team + kAimTeamHeading));
-        cell = call_game<uint32_t>(kCellLookupValue, static_cast<int32_t>(static_cast<int16_t>(relative)));
+        cell = call::map_cell_lookup_value(static_cast<int32_t>(static_cast<int16_t>(relative)));
     }
     const uint32_t entry = (cell - 1) & 0xFF;  // cells 1..8 are entries 0..7
     const uint32_t mask = load<uint8_t>(kKindMasks + kindIndex);
@@ -307,7 +306,7 @@ void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
     const GuestFrame frame(kFrameBytes);
     store<float>(frame[kLocalAim], 0.0f);
     const auto post_aim = [&](uint32_t kind) {
-        return call_game<int32_t>(kPostAimRoutine, player, kind, frame[kLocalAim]) == 1;
+        return call::shot_post_aim(player, kind, frame[kLocalAim]) == 1;
     };
     const auto aim = [record] { return load<float>(record + kAimRecord); };
     const auto set_aim = [record](float value) { store<float>(record + kAimRecord, value); };
@@ -338,7 +337,7 @@ void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
     uint32_t angle = load<uint32_t>(target + kTargetAngle);
     if (load<int8_t>(ai + kAiMirror) != 0) angle = 0u - angle;
     angle = (angle + static_cast<uint32_t>(load<int16_t>(ai + kAiHeading))) & 0xFFFF;
-    const float slope = -call_game<float>(kTanU16, static_cast<int32_t>(static_cast<int16_t>(angle)));
+    const float slope = -call::math_tan_u16(static_cast<int32_t>(static_cast<int16_t>(angle)));
     if (slope == 0.0f) {
         const int32_t relative =
             static_cast<int16_t>(angle - static_cast<uint32_t>(load<int16_t>(team + kAimTeamHeading)));

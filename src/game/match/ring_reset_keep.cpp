@@ -2,16 +2,12 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
 #include "gfx/vector_unit.h"
+#include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kResetAll = 0x0C073450;        // match_ring_reset_all(ring)
-constexpr uint32_t kInitEntry = 0x0C072084;       // match_event_init_entry(ring; x, y, z)
-constexpr uint32_t kRestartSamples = 0x0C072ABC;  // match_ring_restart_samples(ring)
-constexpr uint32_t kGoalNetReset = 0x0C0CB07C;    // goal_net_reset()
 
 constexpr uint32_t kKeptWordA = 0x39A0;           // event words the reset sets to -2
 constexpr uint32_t kKeptWordB = 0x39A4;
@@ -31,15 +27,15 @@ void ring_reset_keep_event_words(uint32_t ring, float x, float y, float z) {
         store<float>(frame[8], z);
         const uint32_t keptA = load<uint32_t>(ring + kKeptWordA);
         const uint32_t keptB = load<uint32_t>(ring + kKeptWordB);
-        call_game(kResetAll, ring);
+        call::match_ring_reset_all(ring);
         for (int pass = 0; pass < 2; ++pass) {
             store<uint32_t>(ring + kKeptWordA, keptA);
             store<uint32_t>(ring + kKeptWordB, keptB);
         }
-        call_game(kInitEntry, ring, load<float>(frame[0]), load<float>(frame[4]), load<float>(frame[8]));
-        call_game(kRestartSamples, ring);
+        call::match_event_init_entry(ring, load<float>(frame[0]), load<float>(frame[4]), load<float>(frame[8]));
+        call::match_ring_restart_samples(ring);
     }
-    tail_call_game(kGoalNetReset);
+    call::goal_net_reset.tail();
 }
 
 }  // namespace vs2::game::match

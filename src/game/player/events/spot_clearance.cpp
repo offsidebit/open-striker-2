@@ -9,11 +9,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;   // math_polar_offset16(angle, &x, &z, x0, z0, radius)
 
 // Saved r8..r13 (24), fr12..fr15 (16) and pr (4), then 28 bytes of locals.
 constexpr uint32_t kFrameBytes = 24 + 16 + 4 + 28;
@@ -122,7 +121,7 @@ void set_piece_clear_spot_area(uint32_t event, ContextPointer context) {
                     const float awayX = load<float>(frame[kLocalX]) - load<float>(event + kEventSpotX);
                     const float awayZ = load<float>(frame[kLocalZ]) - load<float>(event + kEventSpotZ);
                     const int32_t heading = context_angle(context, awayX, awayZ);
-                    call_game(kPolarOffset16, static_cast<uint32_t>(static_cast<uint16_t>(heading)), frame[kLocalX],
+                    call::math_polar_offset16(static_cast<uint32_t>(static_cast<uint16_t>(heading)), frame[kLocalX],
                               frame[kLocalZ], load<float>(event + kEventSpotX), load<float>(event + kEventSpotZ),
                               kClearance);
                     store<float>(frame[kLocalX], clamp(load<float>(frame[kLocalX]), -kHalfLength, kHalfLength));

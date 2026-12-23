@@ -6,20 +6,17 @@
 // counter rows and the match context's team array, +0x04 and +0x2C are the first and last player numbers of the team.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/player.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Zone routines (first argument: the team record).
-constexpr uint32_t kDistanceBand = 0x0C1003FC;   // player_distance_band(team, distance) -> 0..3
-constexpr uint32_t kExtentBand = 0x0C100456;     // player_extent_band(team, distance) -> 0..3
-constexpr uint32_t kCombinedZone = 0x0C1004C0;   // player_combined_zone(team, x, z) -> 0..3
-constexpr uint32_t kClassifyPoint = 0x0C100564;  // player_classify_point(team, x, z) -> one flag bit
-constexpr uint32_t kClearCounters = 0x0C0FFB1E;  // player_clear_flags_0x2d0(team)
-constexpr uint32_t kSearchTarget = 0x0C1010F0;   // player_search_target_slot(team) -> slot
-constexpr uint32_t kIsSwitchCandidate = 0x0C0FF904;  // player_is_switch_candidate(byte*) -> 0/1
 
 constexpr uint32_t kTeamOwnRow = 0x00;      // s8: counter row of the team
 constexpr uint32_t kTeamOtherIndex = 0x01;  // s8: index of the opposing team in the match context
@@ -113,21 +110,22 @@ void team_update_player_zones(uint32_t team, ContextPointer context) {
     const MatchContext ctx(context);
     const uint32_t opponents = ctx.team(load<int8_t>(team + kTeamOtherIndex));
     const GuestFrame frame(kFrameBytes);
-    call_game<void>(kClearCounters, team);
+    call::player_clear_flags_0x2d0(team);
 
     for (int32_t number = static_cast<int32_t>(load<uint32_t>(team + kTeamFirstPlayer));
          number <= static_cast<int32_t>(load<uint32_t>(team + kTeamLastPlayer)); ++number) {
         const uint32_t player = ctx.player(number);
         const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
         if (load<int8_t>(ai + kAiInactive) == 1) continue;
-        store<uint32_t>(ai + kAiPointClass, call_game<uint32_t>(kClassifyPoint, team, load<float>(player + kPositionX),
-                                                                load<float>(player + kPositionZ)));
+        store<uint32_t>(ai + kAiPointClass,
+                        static_cast<uint32_t>(call::player_classify_point(team, load<float>(player + kPositionX),
+                                                                load<float>(player + kPositionZ))));
         store<uint8_t>(ai + kAiDistanceBand,
-                       static_cast<uint8_t>(call_game<int32_t>(kDistanceBand, team, load<float>(player + kPositionX))));
+                       static_cast<uint8_t>(call::player_distance_band(team, load<float>(player + kPositionX))));
         store<uint8_t>(ai + kAiExtentBand,
-                       static_cast<uint8_t>(call_game<int32_t>(kExtentBand, team, load<float>(player + kPositionX))));
+                       static_cast<uint8_t>(call::player_extent_band(team, load<float>(player + kPositionX))));
         store<uint8_t>(ai + kAiZone,
-                       static_cast<uint8_t>(call_game<int32_t>(kCombinedZone, team, load<float>(player + kPositionX),
+                       static_cast<uint8_t>(call::player_combined_zone(team, load<float>(player + kPositionX),
                                                                load<float>(player + kPositionZ))));
         const uint32_t row = team + kTeamCounters + kRowSize * static_cast<uint32_t>(load<int8_t>(team + kTeamOwnRow));
         count_band(row, load<int8_t>(ai + kAiDistanceBand));
@@ -140,7 +138,7 @@ void team_update_player_zones(uint32_t team, ContextPointer context) {
         if (load<int8_t>(ai + kAiInactive) == 1) continue;
         const uint32_t row =
             team + kTeamCounters + kRowSize * static_cast<uint32_t>(load<int8_t>(team + kTeamOtherIndex));
-        const int32_t band = call_game<int32_t>(kDistanceBand, team, load<float>(player + kPositionX));
+        const int32_t band = call::player_distance_band(team, load<float>(player + kPositionX));
         count_band(row, band);
     }
 }
@@ -157,28 +155,30 @@ void team_classify_ball_and_target(uint32_t team, ContextPointer context) {
     const auto ball = [&]() { return load<uint32_t>(ctx.world() + kWorldBall); };
 
     store<uint8_t>(team + kBallBands + 0,
-                   static_cast<uint8_t>(call_game<int32_t>(kDistanceBand, team, load<float>(ball() + kBallX))));
+                   static_cast<uint8_t>(call::player_distance_band(team, load<float>(ball() + kBallX))));
     store<uint8_t>(team + kBallBands + 1,
-                   static_cast<uint8_t>(call_game<int32_t>(kExtentBand, team, load<float>(ball() + kBallX))));
+                   static_cast<uint8_t>(call::player_extent_band(team, load<float>(ball() + kBallX))));
     uint32_t object = ball();
     store<uint8_t>(team + kBallBands + 2,
-                   static_cast<uint8_t>(call_game<int32_t>(kCombinedZone, team, load<float>(object + kBallX),
+                   static_cast<uint8_t>(call::player_combined_zone(team, load<float>(object + kBallX),
                                                            load<float>(object + kBallZ))));
     object = ball();
-    store<uint32_t>(team + kBallClass, call_game<uint32_t>(kClassifyPoint, team, load<float>(object + kBallX),
-                                                           load<float>(object + kBallZ)));
+    store<uint32_t>(team + kBallClass,
+                    static_cast<uint32_t>(call::player_classify_point(team, load<float>(object + kBallX),
+                                                           load<float>(object + kBallZ))));
 
-    store<uint8_t>(team + kTargetBands + 0, static_cast<uint8_t>(call_game<int32_t>(
-                                                kDistanceBand, team, load<float>(ctx.world() + kWorldTargetX))));
-    store<uint8_t>(team + kTargetBands + 1, static_cast<uint8_t>(call_game<int32_t>(
-                                                kExtentBand, team, load<float>(ctx.world() + kWorldTargetX))));
+    store<uint8_t>(team + kTargetBands + 0,
+                   static_cast<uint8_t>(call::player_distance_band(team, load<float>(ctx.world() + kWorldTargetX))));
+    store<uint8_t>(team + kTargetBands + 1,
+                   static_cast<uint8_t>(call::player_extent_band(team, load<float>(ctx.world() + kWorldTargetX))));
     uint32_t world = ctx.world();
     store<uint8_t>(team + kTargetBands + 2,
-                   static_cast<uint8_t>(call_game<int32_t>(kCombinedZone, team, load<float>(world + kWorldTargetX),
+                   static_cast<uint8_t>(call::player_combined_zone(team, load<float>(world + kWorldTargetX),
                                                            load<float>(world + kWorldTargetZ))));
     world = ctx.world();
-    store<uint32_t>(team + kTargetClass, call_game<uint32_t>(kClassifyPoint, team, load<float>(world + kWorldTargetX),
-                                                             load<float>(world + kWorldTargetZ)));
+    store<uint32_t>(team + kTargetClass,
+                    static_cast<uint32_t>(call::player_classify_point(team, load<float>(world + kWorldTargetX),
+                                                             load<float>(world + kWorldTargetZ))));
 }
 
 // Chooses the team's candidate player number (+0x334). With +0x7C clear it is the player of slot +0x180 (through the
@@ -250,12 +250,12 @@ void team_update_target_slot(uint32_t team, ContextPointer context) {
     if (load<uint32_t>(ctx.team(load<int8_t>(team + kTeamOtherIndex)) + kTeamGate) == 0) return drop();
     const GuestFrame frame(kFrameBytes);
     if (load<uint32_t>(team + kTarget) == kNoneWord) {
-        store<uint32_t>(team + kTarget, call_game<uint32_t>(kSearchTarget, team));
+        store<uint32_t>(team + kTarget, static_cast<uint32_t>(call::player_search_target_slot(team)));
         return;
     }
     if (load<uint32_t>(team + kTarget) == kNoneWord) return;
     const uint32_t slot = load<uint32_t>(team + kCurrentSlot);
-    if (call_game<int32_t>(kIsSwitchCandidate, team) == 1) return drop();
+    if (call::player_is_switch_candidate(team) == 1) return drop();
 
     const uint32_t ball = load<uint32_t>(ctx.world() + kWorldBall);
     const float ballLimit = load<float>(team + kTeamSlotScale + 4 * slot) * kBallScale;
@@ -279,7 +279,7 @@ void team_record_band_sample(uint32_t team, ContextPointer context) {
     const float ballX = load<float>(load<uint32_t>(ctx.world() + kWorldBall) + kBallX);
     const uint32_t other = ctx.team(load<int8_t>(team + kTeamOtherIndex));
     const GuestFrame frame(kFrameBytes);
-    store<uint8_t>(team + kSampleBand, static_cast<uint8_t>(call_game<int32_t>(kDistanceBand, other, ballX)));
+    store<uint8_t>(team + kSampleBand, static_cast<uint8_t>(call::player_distance_band(other, ballX)));
     store<uint32_t>(team + kSampleValid, 1);
 }
 

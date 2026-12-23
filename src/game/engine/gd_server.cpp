@@ -3,13 +3,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kServerPointer = 0x0C18A4F8;  // global holding the address of the server context
-constexpr uint32_t kRequestStepAddress = 0x0C020166;  // request state machine (still generated)
 constexpr uint32_t kBusy = 1;
 
 // The file system server context. Only the fields used here are named.
@@ -37,7 +38,7 @@ uint32_t gdfs_server_poll() {
         result = call_game<uint32_t>(load<uint32_t>(server().device() + kDevicePollHandler));
     }
     // The server pointer is read again: the device handler may have started a request.
-    if (server().current_request() != 0) return tail_call_game<uint32_t>(kRequestStepAddress);
+    if (server().current_request() != 0) return static_cast<uint32_t>(call::gdfs_request_state_machine_step.tail());
     return result;
 }
 
@@ -46,7 +47,7 @@ uint32_t gdfs_server_poll() {
 uint32_t gdfs_server_step(uint32_t context) {
     const uint32_t busy = GdServer(context).busy();
     if (busy == kBusy) return busy;
-    return tail_call_game<uint32_t>(0x0C020D1E);
+    return call::gdfs_server_poll.tail();
 }
 
 }  // namespace vs2::game::engine

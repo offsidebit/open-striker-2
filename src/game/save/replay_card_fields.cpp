@@ -13,6 +13,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::save {
@@ -218,10 +219,7 @@ uint32_t unpack_positions(uint32_t card, uint32_t replay, uint32_t previous) {
 }
 
 namespace {
-constexpr uint32_t kReplayPackForSave = 0x0C117894;    // replay_pack_for_save(replay, card image)
 constexpr uint32_t kReplayUnpackFromSave = 0x0C118098; // replay_unpack_from_save(replay, card image)
-constexpr uint32_t kPackFields = 0x0C1187D8;           // match_pack_fields_4164(card image, file) -> file size
-constexpr uint32_t kUnpackFields = 0x0C118E16;         // replay_file_unpack(card image, file)
 constexpr uint32_t kReplay = 0x0C25B790;               // the goal replay record
 constexpr uint32_t kReplayFile = 0x0C345FB0;           // the file image written to / read from the card
 constexpr uint32_t kGoalRecord = 0x0C29E1A0;           // goal record 0, its first 120 bytes head the file
@@ -235,8 +233,8 @@ constexpr uint32_t kCardImageBytes = 18308;            // the card image, a loca
 uint32_t pack_replay_file() {
     GuestFrame frame(8 + kCardImageBytes);   // r13, pr and the card image
     const uint32_t image = frame[0];
-    call_game(kReplayPackForSave, kReplay, image);
-    const uint32_t size = call_game<uint32_t>(kPackFields, image, kReplayFile);
+    call::replay_pack_for_save(kReplay, image);
+    const uint32_t size = call::replay_pack_card_file(image, kReplayFile);
     for (uint32_t offset = 0;;) {
         store<uint32_t>(kReplayFile + offset, load<uint32_t>(kGoalRecord + offset));
         offset += 4;
@@ -251,7 +249,7 @@ uint32_t pack_replay_file() {
 uint32_t unpack_replay_file() {
     GuestFrame frame(4 + kCardImageBytes);   // pr and the card image
     const uint32_t image = frame[0];
-    call_game(kUnpackFields, image, kReplayFile);
+    call::replay_file_unpack(image, kReplayFile);
     return call_game<uint32_t>(kReplayUnpackFromSave, kReplay, image);
 }
 

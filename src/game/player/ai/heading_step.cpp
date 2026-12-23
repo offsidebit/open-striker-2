@@ -1,16 +1,13 @@
 // The per-frame heading step of an AI-controlled player: depending on the AI record's state code the player's
 // heading (a 16-bit angle at player +44) is turned toward the wanted heading, held, or advanced by the stored rate.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kTurnToward = 0x0C067C74;     // ai_turn_toward(ai, player)
-constexpr uint32_t kScanRing =
-    0x0C064B00;       // ai_step_heading_to_track(player): angle step found by scanning the track ring
-constexpr uint32_t kRatioRoundUp = 0x0C109E6A;   // ratio_round_up(a, b): a / b in whole units, rounded up
 
 // Fields of the AI record (first parameter).
 constexpr uint32_t kAiTarget = 0;         // word: record whose words +0 is a state id and floats +120/+124 a window
@@ -91,7 +88,7 @@ void reset_step(uint32_t ai) {
 
 // Runs ai_turn_toward and records the heading change it produced.
 void turn_and_record(uint32_t ai, uint32_t player, uint32_t before) {
-    call_game<void>(kTurnToward, ai, player);
+    call::ai_turn_toward(ai, player);
     const uint32_t heading = load<uint32_t>(player + kPlayerHeading) & 0xFFFF;
     store<uint32_t>(ai + kAiHeading, heading);
     store<int32_t>(ai + kAiDelta, static_cast<int16_t>(heading - before));
@@ -128,11 +125,11 @@ void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
                                (code & 0xFFFF) == kCodeD || (code & 0xFFFF) == kCodeE;
     if (load<uint8_t>(ai + kAiState) == kStateCircle && circling_code && clock > kRingMin && kRingMax > clock) {
         // Circling: rate from how many whole units remain on the action; the heading follows the ring scan.
-        const int32_t units = call_game<int32_t>(kRatioRoundUp, clock + kRingBase, load<float>(player + kPlayerLength));
+        const int32_t units = call::ratio_round_up(clock + kRingBase, load<float>(player + kPlayerLength));
         const float ratio = static_cast<float>(units);
         store<uint32_t>(frame[0], load<uint32_t>(player + kPlayerHeading) & 0xFFFF);
-        store<uint32_t>(ai + kAiGoal, call_game<uint32_t>(kScanRing, player));
-        call_game<void>(kTurnToward, ai, player);
+        store<uint32_t>(ai + kAiGoal, call::ai_step_heading_to_track(player));
+        call::ai_turn_toward(ai, player);
         const uint32_t heading = load<uint32_t>(player + kPlayerHeading) & 0xFFFF;
         store<uint32_t>(ai + kAiHeading, heading);
         store<int32_t>(ai + kAiDelta, static_cast<int16_t>(heading - load<uint32_t>(frame[0])));
@@ -217,7 +214,7 @@ void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
             const uint32_t before = load<uint32_t>(player + kPlayerHeading) & 0xFFFF;
             store<uint32_t>(frame[0], before);
             store<uint32_t>(ai + kAiGoal, load<uint32_t>(team + kTeamLink));
-            call_game<void>(kTurnToward, ai, player);
+            call::ai_turn_toward(ai, player);
             store<uint32_t>(ai + kAiHeading, load<uint32_t>(player + kPlayerHeading) & 0xFFFF);
             store<uint32_t>(player + kPlayerHeading,
                             (load<uint32_t>(player + kPlayerHeading) +

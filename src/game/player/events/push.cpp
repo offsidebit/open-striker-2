@@ -2,16 +2,13 @@
 // 0x14-byte entry and marks the player's AI record with the event code.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kClampListB = 0x0C10296A;  // player_event_queue_clamp(count)
-constexpr uint32_t kClampListA = 0x0C104CC0;  // player_event_queue2_clamp(count)
-constexpr uint32_t kPushListB = 0x0C10297A;   // player_event_queue_push(player, code)
-constexpr uint32_t kInsertUnique = 0x0C10256C;  // player_list_insert_unique(team, player)
 constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;  // player_check_match_owner() -> 1 when it holds
 
 // Entry fields.
@@ -41,7 +38,7 @@ void finish_push(uint32_t list, uint32_t player, uint8_t code, ContextPointer co
 // Pushes (code, player) on list B.
 void player_event_queue_push(uint32_t player, uint32_t code, ContextPointer context) {
     const GuestFrame frame(kFrameSmall);
-    call_game<void>(kClampListB, static_cast<uint32_t>(load<uint8_t>(kEventListB)));
+    call::player_event_queue_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListB)));
     store<uint32_t>(next_entry(kEventListB) + kEntryPlayer, player);
     store<uint8_t>(next_entry(kEventListB) + kEntryCode, static_cast<uint8_t>(code));
     store<uint32_t>(next_entry(kEventListB) + kEntryWord, kNoneWord);
@@ -53,7 +50,7 @@ void player_event_queue_push(uint32_t player, uint32_t code, ContextPointer cont
 // Pushes (code, player, word) on list B.
 void player_event_queue_push_ex(uint32_t player, uint32_t code, uint32_t word, ContextPointer context) {
     const GuestFrame frame(kFrameLarge);
-    call_game<void>(kClampListB, static_cast<uint32_t>(load<uint8_t>(kEventListB)));
+    call::player_event_queue_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListB)));
     store<uint32_t>(next_entry(kEventListB) + kEntryPlayer, player);
     store<uint8_t>(next_entry(kEventListB) + kEntryCode, static_cast<uint8_t>(code));
     store<uint32_t>(next_entry(kEventListB) + kEntryWord, word);
@@ -65,7 +62,7 @@ void player_event_queue_push_ex(uint32_t player, uint32_t code, uint32_t word, C
 // Pushes (code, player) on list A. This one writes the unused word after the two floats.
 void player_event_queue2_push(uint32_t player, uint32_t code, ContextPointer context) {
     const GuestFrame frame(kFrameSmall);
-    call_game<void>(kClampListA, static_cast<uint32_t>(load<uint8_t>(kEventListA)));
+    call::player_event_queue2_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListA)));
     store<uint32_t>(next_entry(kEventListA) + kEntryPlayer, player);
     store<uint8_t>(next_entry(kEventListA) + kEntryCode, static_cast<uint8_t>(code));
     store<float>(next_entry(kEventListA) + kEntryValueA, 0.0f);
@@ -79,7 +76,7 @@ void player_event_queue2_push_values(uint32_t player, uint32_t code, float value
                                      ContextPointer context) {
     constexpr uint32_t kFrameBytes = 24;  // r13, pr and 16 bytes of locals
     const GuestFrame frame(kFrameBytes);
-    call_game<void>(kClampListA, static_cast<uint32_t>(load<uint8_t>(kEventListA)));
+    call::player_event_queue2_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListA)));
     store<uint32_t>(next_entry(kEventListA) + kEntryPlayer, player);
     store<uint8_t>(next_entry(kEventListA) + kEntryCode, static_cast<uint8_t>(code));
     store<uint32_t>(next_entry(kEventListA) + kEntryWord, kNoneWord);
@@ -91,7 +88,7 @@ void player_event_queue2_push_values(uint32_t player, uint32_t code, float value
 // Pushes (code, player, word) on list A.
 void player_event_queue2_push_ex(uint32_t player, uint32_t code, uint32_t word, ContextPointer context) {
     const GuestFrame frame(kFrameLarge);
-    call_game<void>(kClampListA, static_cast<uint32_t>(load<uint8_t>(kEventListA)));
+    call::player_event_queue2_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListA)));
     store<uint32_t>(next_entry(kEventListA) + kEntryPlayer, player);
     store<uint8_t>(next_entry(kEventListA) + kEntryCode, static_cast<uint8_t>(code));
     store<uint32_t>(next_entry(kEventListA) + kEntryWord, word);
@@ -130,13 +127,13 @@ void player_queue_state_event(uint32_t player, int32_t mode, ContextPointer cont
     if (mode == 1) {
         {
             const GuestFrame frame(kFrameBytes);
-            call_game<void>(kInsertUnique, ctx.team(load<int8_t>(record + kRecordTeam)), player);
+            call::player_list_insert_unique(ctx.team(load<int8_t>(record + kRecordTeam)), player);
         }
-        call_game<void>(kPushListB, player, kEventJoin);  // the pushes are tail jumps in the original
+        call::player_event_queue_push(player, kEventJoin);  // the pushes are tail jumps in the original
         return;
     }
     if (load<int8_t>(load<uint32_t>(record + Player::kTeamPointer) + kAiPending) == 1) {
-        call_game<void>(kPushListB, player, kEventPending);
+        call::player_event_queue_push(player, kEventPending);
         return;
     }
     int32_t owner;
@@ -144,7 +141,7 @@ void player_queue_state_event(uint32_t player, int32_t mode, ContextPointer cont
         const GuestFrame frame(kFrameBytes);
         owner = call_game<int32_t>(kCheckMatchOwner, player, static_cast<uint32_t>(mode));
     }
-    tail_call_game<void>(kPushListB, player, owner == 1 ? kEventOwner : kEventOther);
+    call::player_event_queue_push.tail(player, owner == 1 ? kEventOwner : kEventOther);
 }
 
 }  // namespace vs2::game::player

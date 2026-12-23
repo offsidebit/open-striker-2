@@ -4,14 +4,13 @@
 // combinations below holds.
 #include "abi.h"
 #include "guest.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kAxisValue = 0x0C0C9A04;     // player_get_axis_value(owner) -> byte
-constexpr uint32_t kCombinedZone = 0x0C1004C0;  // player_combined_zone(team, x, z) -> 0..3
-constexpr uint32_t kKindFlagTest = 0x0C10A056;  // player_kind_flag_test(code, flag) -> non-zero when set
 
 // Candidate record: three float/word arrays indexed by the entry.
 constexpr uint32_t kEntryX = 56, kEntryZ = 64;  // floats
@@ -61,14 +60,14 @@ int32_t pair_zone_check(uint32_t candidates, uint32_t first, uint32_t second, in
     const uint32_t team = ctx.team(load<int8_t>(first + kPlayerSide));
     const uint32_t secondOwner = load<uint32_t>(second + kPlayerOwner);
     const uint32_t firstOwner = load<uint32_t>(first + kPlayerOwner);
-    const uint8_t firstAxis = static_cast<uint8_t>(call_game<uint32_t>(kAxisValue, firstOwner));
-    const uint8_t secondAxis = static_cast<uint8_t>(call_game<uint32_t>(kAxisValue, secondOwner));
+    const uint8_t firstAxis = static_cast<uint8_t>(static_cast<uint32_t>(call::player_get_axis_value(firstOwner)));
+    const uint8_t secondAxis = static_cast<uint8_t>(static_cast<uint32_t>(call::player_get_axis_value(secondOwner)));
     const uint32_t offset = 4 * static_cast<uint32_t>(entry);
     const float x = load<float>(candidates + kEntryX + offset);
     const float z = load<float>(candidates + kEntryZ + offset);
     // The zone code travels through a stack byte, so the tests see it sign-extended.
-    const int32_t zone = static_cast<int8_t>(call_game<uint32_t>(kCombinedZone, team, x, z));
-    const auto zone_flag = [zone](int32_t flag) { return call_game<int32_t>(kKindFlagTest, zone, flag) != 0; };
+    const int32_t zone = static_cast<int8_t>(static_cast<uint32_t>(call::player_combined_zone(team, x, z)));
+    const auto zone_flag = [zone](int32_t flag) { return call::player_kind_flag_test(zone, flag) != 0; };
 
     if (firstAxis == 1 && secondAxis == 3 && zone_flag(12)) return 0;
     if (load<int8_t>(team + kPhase) == 2 && firstAxis == 3 && secondAxis == 3 &&

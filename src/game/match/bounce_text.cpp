@@ -10,15 +10,16 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "libc/runtime.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "libc/runtime.h"
+#include "match/functions.h"
 #include "math/fsca.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kPutStringBlock = 0x0C10CA8C;    // text_put_string_block(string, buffer, a, b, [stack] 5 words)
 constexpr uint32_t kFrame = 0x0C35D8B0;             // s32 animation frame
 constexpr uint32_t kTextBuffer = 0x0C35D8B4;
 constexpr uint32_t kSettled = 0x0C35DEC0;           // u8, 1 once the bounce is over
@@ -68,7 +69,7 @@ void bounce_text_step() {
     store<uint32_t>(arguments[8], shown);
     store<uint32_t>(arguments[12], row);
     store<uint32_t>(arguments[16], 0);
-    call_game(kPutStringBlock, kString, kTextBuffer, steady ? 0u : 20u, 0u);
+    call::text_put_string_block(kString, kTextBuffer, steady ? 0u : 20u, 0u);
 }
 
 // match_grow_text_step: the same text block growing in instead (callers use one or
@@ -104,14 +105,11 @@ void grow_text_step() {
     store<uint32_t>(arguments[8], shown);
     store<uint32_t>(arguments[12], row);
     store<uint32_t>(arguments[16], 0);
-    call_game(kPutStringBlock, kString, kTextBuffer, steady ? 0u : 20u, 0u);
+    call::text_put_string_block(kString, kTextBuffer, steady ? 0u : 20u, 0u);
 }
 
 namespace {
 
-constexpr uint32_t kMirrorRows = 0x0C10C6FC;        // bitmap_mirror_rows(buffer)
-constexpr uint32_t kBounceStep = 0x0C10B70A;        // match_bounce_text_step()
-constexpr uint32_t kGrowStep = 0x0C10B816;          // match_grow_text_step()
 constexpr uint32_t kScreen = 0x0C35DEB7;            // u8: the text screen shown
 constexpr uint32_t kScreenMode = 0x0C35DEC1;        // u8: bit 0 mirrors the rows; screen 15 also uses it as a mode
 constexpr uint32_t kScreenShown = 0x0C35DEC3;       // s8: 0 shows the plain block on screens 3, 4 and 9
@@ -127,7 +125,7 @@ constexpr uint32_t kPlainBlock = 1344;
 void put_block(uint32_t string, uint32_t a, uint32_t b, uint32_t w0, uint32_t w1, uint32_t w2, uint32_t w3,
                uint32_t w4) {
     const PushedWords words{w0, w1, w2, w3, w4};
-    call_game(kPutStringBlock, string, kTextBuffer, a, b);
+    call::text_put_string_block(string, kTextBuffer, a, b);
 }
 
 // A row of the screen's text: the whole-screen image number `row` of the text bank.
@@ -157,7 +155,7 @@ void open_block(uint32_t step, bool settleEarly) {
 // The text buffer gets string blocks written with five words on the stack;
 // the timeline below leaves each set of words pushed while it writes the next
 // block, as the original does.
-void put_string(uint32_t string, uint32_t a, uint32_t b) { call_game(kPutStringBlock, string, kTextBuffer, a, b); }
+void put_string(uint32_t string, uint32_t a, uint32_t b) { call::text_put_string_block(string, kTextBuffer, a, b); }
 
 // The scroll position of the timeline rows: the screen frames modulo 48.
 uint32_t scroll() {
@@ -202,21 +200,21 @@ void vmu_text_effect_frame() {
         const auto frames = [] { return load<int32_t>(kFrame); };
         const auto advance_frame = [] { store<int32_t>(kFrame, load<int32_t>(kFrame) + 1); };
         const auto mirror_if_set = [] {
-            if ((load<uint8_t>(kScreenMode) & 1) != 0) call_game(kMirrorRows, kTextBuffer);
+            if ((load<uint8_t>(kScreenMode) & 1) != 0) call::bitmap_mirror_rows(kTextBuffer);
         };
 
         if (screen == kBlockScreen) {
             switch (load<uint8_t>(kScreenMode)) {
                 case 0:
-                    call_game(kBounceStep);
-                    call_game(kMirrorRows, kTextBuffer);
+                    call::match_bounce_text_step();
+                    call::bitmap_mirror_rows(kTextBuffer);
                     break;
-                case 1: call_game(kBounceStep); break;
+                case 1: call::match_bounce_text_step(); break;
                 case 2:
-                    call_game(kGrowStep);
-                    call_game(kMirrorRows, kTextBuffer);
+                    call::match_grow_text_step();
+                    call::bitmap_mirror_rows(kTextBuffer);
                     break;
-                default: call_game(kGrowStep); break;
+                default: call::match_grow_text_step(); break;
             }
         } else if (screen == 0 || screen == 13 || screen == 14 ||
                    (screen != 6 && screen != 9 && screen != 3 && screen != 4)) {
@@ -287,7 +285,6 @@ void vmu_timeline_frame() {
     constexpr uint32_t kFrameBytes = 36;              // six saved registers, pr and two words of locals
     constexpr uint32_t kTimelineEntry = 0x0C35DEBA;   // u8: the current timeline entry
     constexpr uint32_t kTimeline = 0x0C17B5F8;        // two bytes per entry: start frame, first row
-    constexpr uint32_t kDrawBlock = 0x0C10C73E;       // vmu_screen_dissolve(block, buffer, size, flag)
     constexpr int32_t kRestart = 360, kClosingStart = 278, kGrowStart = 283, kOpenStart = 307;
     constexpr int32_t kCounterRestart = 346, kCounterHeld = 312, kEntryLast = 5;
     constexpr int32_t kScrollInEnd = 5, kScrollOutStart = 268;
@@ -310,10 +307,10 @@ void vmu_timeline_frame() {
             if (frames < kOpenStart) {
                 if (frames >= kGrowStart) {
                     if (shown < kGrowFrames) {
-                        call_game(kDrawBlock, kGrowBlock, kTextBuffer, static_cast<uint32_t>(shown), 0u);
+                        call::vmu_screen_dissolve(kGrowBlock, kTextBuffer, static_cast<uint32_t>(shown), 0u);
                     } else {
                         const uint32_t size = static_cast<uint32_t>(2 * kGrowFrames - shown);
-                        call_game(kDrawBlock, kGrowBlock, kTextBuffer, size, 1u);
+                        call::vmu_screen_dissolve(kGrowBlock, kTextBuffer, size, 1u);
                     }
                     advance_counter();
                 }
@@ -331,7 +328,7 @@ void vmu_timeline_frame() {
                         const PushedWords third{0, 20, 0 - 4 * static_cast<uint32_t>(counter()), 32, 48};
                         put_string(kOpenBlock, 0, 20);
                     } else {
-                        call_game(kDrawBlock, kOpenBlock, kTextBuffer, size, 0u);
+                        call::vmu_screen_dissolve(kOpenBlock, kTextBuffer, size, 0u);
                     }
                 }
                 advance_counter();

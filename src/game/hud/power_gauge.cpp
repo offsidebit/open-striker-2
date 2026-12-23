@@ -4,15 +4,15 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
-#include "hud/records.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
+#include "hud/functions.h"
+#include "hud/records.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;   // sprite_layer_alloc(layer, x, y, frame): sprite or 0
 constexpr uint32_t kScreenOriginY = 0x0C362308;      // read through gd_status_second_word_get
 
 constexpr uint32_t kRowA = kSpriteLayouts + 162;            // bytes +4 (width), +5 (height) of two layout rows
@@ -52,10 +52,10 @@ void draw_power_gauge(float level) {
         store<int8_t>(
             kGaugeY, static_cast<int8_t>(LayoutEntry(kRowB).height_signed() + LayoutEntry(kRowA).height_signed() + 32));
         const auto x = [] { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kGaugeX))); };
-        call_game(kSpriteLayerAlloc, 1u, x(), row_bottom(kRowA, kRowB) + 32, kFrameBack);
-        call_game(kSpriteLayerAlloc, 1u, x(), row_bottom(kRowA, kRowB) + 35, kFrameEdge);
+        call::sprite_layer_alloc(1u, x(), row_bottom(kRowA, kRowB) + 32, kFrameBack);
+        call::sprite_layer_alloc(1u, x(), row_bottom(kRowA, kRowB) + 35, kFrameEdge);
         const uint32_t barY = load<uint32_t>(kScreenOriginY) + static_cast<uint32_t>(load<int8_t>(kGaugeY));
-        const uint32_t bar = call_game<uint32_t>(kSpriteLayerAlloc, 0u, x() + 1, barY, kFrameBar);
+        const uint32_t bar = call::sprite_layer_alloc(0u, x() + 1, barY, kFrameBar);
         if (bar != 0) {
             constexpr float kPercent = 100.0f;
             const float scale = static_cast<float>(load<int16_t>(kGaugeLevel)) / kPercent;
@@ -67,13 +67,15 @@ void draw_power_gauge(float level) {
 
     // The resting gauges: one at x = 2 * width + 1, one at x = 75 - 3 * width.
     const uint32_t left = 2 * LayoutEntry(kRowGauge).width();
-    call_game(kFreeSpritesAt, 1u, left + 1, row_bottom(kRowA, kRowB) + 32, kFrameBack);
-    call_game(kFreeSpritesAt, 0u, 2 * LayoutEntry(kRowGauge).width() + 2, row_bottom(kRowA, kRowB) + 32, kFrameBar);
-    call_game(kFreeSpritesAt, 1u, 2 * LayoutEntry(kRowGauge).width() + 1, row_bottom(kRowA, kRowB) + 35, kFrameEdge);
+    call::sprite_layer_free_at_position(1u, left + 1, row_bottom(kRowA, kRowB) + 32, kFrameBack);
+    call::sprite_layer_free_at_position(0u, 2 * LayoutEntry(kRowGauge).width() + 2, row_bottom(kRowA, kRowB) + 32,
+                                        kFrameBar);
+    call::sprite_layer_free_at_position(1u, 2 * LayoutEntry(kRowGauge).width() + 1, row_bottom(kRowA, kRowB) + 35,
+                                        kFrameEdge);
     const auto right = [] { return 0u - 3 * LayoutEntry(kRowB).width(); };
-    call_game(kFreeSpritesAt, 1u, right() + 75, row_bottom(kRowA, kRowB) + 32, kFrameBack);
-    call_game(kFreeSpritesAt, 0u, right() + 76, row_bottom(kRowA, kRowB) + 32, kFrameBar);
-    call_game(kFreeSpritesAt, 1u, right() + 75, row_bottom(kRowA, kRowB) + 35, kFrameEdge);
+    call::sprite_layer_free_at_position(1u, right() + 75, row_bottom(kRowA, kRowB) + 32, kFrameBack);
+    call::sprite_layer_free_at_position(0u, right() + 76, row_bottom(kRowA, kRowB) + 32, kFrameBar);
+    call::sprite_layer_free_at_position(1u, right() + 75, row_bottom(kRowA, kRowB) + 35, kFrameEdge);
     if (load<int16_t>(kShowFrames) == 1) store<int16_t>(kShowFrames, 0);
 }
 
@@ -85,7 +87,6 @@ void set_gauge_value(int32_t owner, int32_t kind, uint32_t value, uint32_t frame
     constexpr uint32_t kOwner = kAlternate;          // s8: the gauge's owner (its byte doubles as the flag)
     constexpr uint32_t kKind = 0x0C2E46B4;           // s8
     constexpr uint32_t kFramesCopy = 0x0C2E46BA;     // s16
-    constexpr uint32_t kDrawPowerGauge = 0x0C08E608;
     GuestFrame frame(24);   // one saved register, pr and four locals
     if (load<int16_t>(kShowFrames) != 0) {
         if (owner == load<int8_t>(kOwner) && kind == load<int8_t>(kKind)) {
@@ -94,7 +95,7 @@ void set_gauge_value(int32_t owner, int32_t kind, uint32_t value, uint32_t frame
             return;
         }
         store<int16_t>(kShowFrames, 1);
-        call_game(kDrawPowerGauge, 0.0f);
+        call::hud_draw_power_gauge(0.0f);
     }
     store<int8_t>(kOwner, static_cast<int8_t>(owner));
     store<int8_t>(kKind, static_cast<int8_t>(kind));
@@ -122,16 +123,19 @@ void reset_power_gauge(ContextPointer context) {
     store<int8_t>(kAlternate, -1);
     if (load<int16_t>(state() + kStateSubstate) == 11) return;
 
-    call_game(kFreeSpritesAt, 1u, 2 * LayoutEntry(kRowGauge).width() + 1, row_bottom(kRowA, kRowB) + 32, kFrameBack);
-    call_game(kFreeSpritesAt, 0u, 2 * LayoutEntry(kRowGauge).width() + 2, row_bottom(kRowA, kRowB) + 32, kFrameBar);
-    call_game(kFreeSpritesAt, 1u, 2 * LayoutEntry(kRowGauge).width() + 1, row_bottom(kRowA, kRowB) + 35, kFrameEdge);
+    call::sprite_layer_free_at_position(1u, 2 * LayoutEntry(kRowGauge).width() + 1, row_bottom(kRowA, kRowB) + 32,
+                                        kFrameBack);
+    call::sprite_layer_free_at_position(0u, 2 * LayoutEntry(kRowGauge).width() + 2, row_bottom(kRowA, kRowB) + 32,
+                                        kFrameBar);
+    call::sprite_layer_free_at_position(1u, 2 * LayoutEntry(kRowGauge).width() + 1, row_bottom(kRowA, kRowB) + 35,
+                                        kFrameEdge);
     const auto bottom_without_origin = [] {
         return static_cast<uint32_t>(LayoutEntry(kRowA).height()) + LayoutEntry(kRowB).height();
     };
     const auto right = [] { return 0u - 3 * LayoutEntry(kRowB).width(); };
-    call_game(kFreeSpritesAt, 1u, right() + 75, bottom_without_origin() + 32, kFrameBack);
-    call_game(kFreeSpritesAt, 0u, right() + 76, bottom_without_origin() + 32, kFrameBar);
-    call_game(kFreeSpritesAt, 1u, right() + 75, row_bottom(kRowA, kRowB) + 35, kFrameEdge);
+    call::sprite_layer_free_at_position(1u, right() + 75, bottom_without_origin() + 32, kFrameBack);
+    call::sprite_layer_free_at_position(0u, right() + 76, bottom_without_origin() + 32, kFrameBar);
+    call::sprite_layer_free_at_position(1u, right() + 75, row_bottom(kRowA, kRowB) + 35, kFrameEdge);
 }
 
 }  // namespace vs2::game::hud

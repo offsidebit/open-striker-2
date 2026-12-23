@@ -14,6 +14,8 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "math/current_matrix.h"
@@ -22,13 +24,6 @@ namespace vs2::game::gfx {
 namespace {
 
 namespace vu = vector_unit;
-
-constexpr uint32_t kMatrixBlock = 0x0C11442C;     // gfx_get_matrix_block() -> 16 floats: the view matrix
-constexpr uint32_t kSetDrawScale = 0x0C02B420;    // gfx_set_ctx_1(scale)
-constexpr uint32_t kRandomFloat = 0x0C10AA1C;     // rand_float_abs() -> [0, 1], uses the context
-constexpr uint32_t kDrawModelUnit = 0x0C1145A6;   // model_draw_index_unit(model)
-constexpr uint32_t kDrawModelFast = 0x0C1146EE;   // model_draw_index_fast(model)
-constexpr uint32_t kDrawModelLerp = 0x0C1146F0;   // model_draw_index_lerp_fast(model, fraction)
 
 constexpr uint32_t kFrameStep = 0x0C29E120;    // s32: time of this tick in 1/256 frames
 constexpr uint32_t kMotionHold = 0x0C2D82B0;   // s16: non-zero holds every animation
@@ -60,7 +55,7 @@ void wrap_around(uint32_t effect, float x, float z) {
 // screen); the bottom row (+3, +7, +11) is the view matrix's. The original saves the translation column on its
 // stack and reloads it with the identity - a bit copy.
 void place_facing_screen(float x, float y, float z) {
-    vu::load_matrix(call_game<uint32_t>(kMatrixBlock));
+    vu::load_matrix(call::gfx_get_matrix_block());
     vu::translate(x, y, z);
     float* m = vu::xmtrx();
     m[0] = 1.0f, m[1] = 0.0f, m[2] = 0.0f;
@@ -110,7 +105,7 @@ void effect_drift_step(uint32_t effect, float x, float z) {
         wrap_around(effect, x, z);
     }
     place_facing_screen(field(effect, kX), field(effect, kY), field(effect, kZ));
-    call_game(kDrawModelFast, kModel);
+    call::model_draw_index_fast(kModel);
 }
 
 // effect_table_draw_particles @0C091464 (effect, x, z): a dropping effect with a burst. Its state (+1):
@@ -159,28 +154,28 @@ void effect_drop_step(uint32_t effect, float x, float z) {
                 float random;
                 {
                     PushedWords pushed{point};
-                    random = call_game<float>(kRandomFloat);
+                    random = call::rand_float_abs();
                 }
                 store<float>(point, random * kSpread + field(effect, kX) + kSpreadOffset);
                 {
                     PushedWords pushed{point + 8};
-                    random = call_game<float>(kRandomFloat);
+                    random = call::rand_float_abs();
                 }
                 store<float>(point + 8, random * kSpread + field(effect, kZ) + kSpreadOffset);
                 store<float>(point + 4, 0.0f);
                 {
                     PushedWords pushed{velocity};
-                    random = call_game<float>(kRandomFloat);
+                    random = call::rand_float_abs();
                 }
                 store<float>(velocity, random * kKick + kKickOffset);
                 {
                     PushedWords pushed{velocity + 8};
-                    random = call_game<float>(kRandomFloat);
+                    random = call::rand_float_abs();
                 }
                 store<float>(velocity + 8, random * kKick + kKickOffset);
                 {
                     PushedWords pushed{velocity + 4};
-                    random = call_game<float>(kRandomFloat);
+                    random = call::rand_float_abs();
                 }
                 store<float>(velocity + 4, random * kLift + kLift);
             }
@@ -197,8 +192,8 @@ void effect_drop_step(uint32_t effect, float x, float z) {
         place_facing_screen(field(effect, kX), field(effect, kY), field(effect, kZ));
         math::rotate_current_z(load<uint16_t>(effect + kSpinAngle));
         scale_matrix(kSize, kSize, kSize);
-        call_game(kSetDrawScale, kSize);
-        call_game(kDrawModelFast, kModel);
+        call::gfx_set_ctx_1(kSize);
+        call::model_draw_index_fast(kModel);
         // The trail, oldest first: each point drawn smaller and fainter the older it is, then moved one step back.
         for (int32_t i = kPointCount - 1; i >= 0; --i) {
             const uint32_t point = effect + kPoints + static_cast<uint32_t>(i) * kPointBytes;
@@ -207,8 +202,9 @@ void effect_drop_step(uint32_t effect, float x, float z) {
             const float shrink = static_cast<float>(i) / kTrailSteps;
             const float size = kSize - shrink;
             scale_matrix(size, size, 1.0f);
-            call_game(kSetDrawScale, kSize);
-            call_game(kDrawModelLerp, kModel, static_cast<float>(static_cast<int32_t>(kTrailSteps) - i) * kTrailFade);
+            call::gfx_set_ctx_1(kSize);
+            call::model_draw_index_lerp_fast(kModel,
+                                             static_cast<float>(static_cast<int32_t>(kTrailSteps) - i) * kTrailFade);
             if (i > 0) {
                 const uint32_t newer = point - kPointBytes;
                 store<float>(point, load<float>(newer));
@@ -231,8 +227,8 @@ void effect_drop_step(uint32_t effect, float x, float z) {
             const uint32_t velocity = effect + kVelocities + offset;
             place_facing_screen(load<float>(point), load<float>(point + 4), load<float>(point + 8));
             scale_matrix(kPieceSize, kPieceSize, 1.0f);
-            call_game(kSetDrawScale, kPieceSize);
-            call_game(kDrawModelLerp, kModel, field(effect, kSpeed));
+            call::gfx_set_ctx_1(kPieceSize);
+            call::model_draw_index_lerp_fast(kModel, field(effect, kSpeed));
             store<float>(point, frames * load<float>(velocity) + load<float>(point));
             store<float>(point + 4, frames * load<float>(velocity + 4) + load<float>(point + 4));
             store<float>(point + 8, frames * load<float>(velocity + 8) + load<float>(point + 8));
@@ -245,7 +241,7 @@ void effect_drop_step(uint32_t effect, float x, float z) {
         constexpr float kRestartSpeed = 0x1.47ae14p-5f;    // 0.04 (0x3D23D70A)
         constexpr float kRestartHeight = 7.0f;
         place_facing_screen(field(effect, kX), field(effect, kY), field(effect, kZ));
-        call_game(kDrawModelLerp, kModel, field(effect, kSpeed));
+        call::model_draw_index_lerp_fast(kModel, field(effect, kSpeed));
         set_field(effect, kY, frames * field(effect, kRise) + field(effect, kY));
         set_field(effect, kX, frames * kDriftPerFrame + field(effect, kX));
         g_cpu.fpul = float_bits(kSlowPerFrame);
@@ -255,7 +251,7 @@ void effect_drop_step(uint32_t effect, float x, float z) {
         const float fraction = field(effect, kSpeed) - shrink;
         set_field(effect, kSpeed, fraction);
         if (kShrinkPerFrame > fraction) {
-            const float random = call_game<float>(kRandomFloat);
+            const float random = call::rand_float_abs();
             set_field(effect, kSpeed, random * kRestartSpeed + kRestartSpeed);
             set_field(effect, kY, kRestartHeight);
             store<uint8_t>(effect + kState, kFalling);
@@ -290,7 +286,7 @@ void effect_draw_static(uint32_t index, uint32_t section, float x, float y, floa
     const uint8_t set = static_cast<uint8_t>(section);
     uint32_t model = load<uint16_t>(kModels + 2 * frameIndex);
     if (set >= kFirstSecondSet && set <= kLastSecondSet) model += kSecondSetOffset;
-    tail_call_game(kDrawModelUnit, model);
+    call::model_draw_index_unit.tail(model);
 }
 
 }  // namespace vs2::game::gfx

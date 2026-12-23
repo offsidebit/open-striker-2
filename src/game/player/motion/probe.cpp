@@ -4,16 +4,17 @@
 // frame to an end frame and moves the probe by the root motion between them (scaled per axis and turned by a
 // heading); the probe is drawn unless it advanced with an empty mask. These are its four callers' argument sets.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 // (source, anim, flags, mask, startFrame, endFrame, x, z, scaleX, scaleZ) with two stack words: the heading, then a
 // non-zero "advance" flag.
-constexpr uint32_t kProbe = 0x0C0DA9DC;
 
 // Fields of the player's animation record that are handed to the probe.
 constexpr uint32_t kAnimFlags = 0x18;     // word
@@ -36,7 +37,7 @@ void player_probe_pose(uint32_t player, uint32_t mask, float frame) {
     const GuestFrame guestFrame(kFrameBytes);
     store<uint32_t>(guestFrame[0], mask);
     const PushedWords stackArguments{kHold, load<uint32_t>(player + kHeading)};
-    call_game<void>(kProbe, player, anim_id(player), load<uint32_t>(player + kAnimFlags), load<uint32_t>(guestFrame[0]),
+    call::player_probe_run(player, anim_id(player), load<uint32_t>(player + kAnimFlags), load<uint32_t>(guestFrame[0]),
                     frame, frame, load<float>(player + kPositionX), load<float>(player + kPositionZ),
                     load<float>(player + kScaleX), load<float>(player + kScaleZ));
 }
@@ -48,7 +49,7 @@ void player_probe_advance(uint32_t player, float endFrame) {
     const GuestFrame guestFrame(kFrameBytes);
     store<float>(guestFrame[0], endFrame);
     const PushedWords stackArguments{kAdvance, load<uint32_t>(player + kHeading)};
-    call_game<void>(kProbe, player, anim_id(player), load<uint32_t>(player + kAnimFlags), 0u,
+    call::player_probe_run(player, anim_id(player), load<uint32_t>(player + kAnimFlags), 0u,
                     load<float>(player + kFrame), load<float>(guestFrame[0]), load<float>(player + kPositionX),
                     load<float>(player + kPositionZ), load<float>(player + kScaleX), load<float>(player + kScaleZ));
 }
@@ -61,7 +62,7 @@ void player_probe_advance_unscaled(uint32_t source, uint32_t anim, uint32_t flag
     const GuestFrame guestFrame(kFrameBytes);
     store<uint32_t>(guestFrame[0], heading);
     const PushedWords stackArguments{kAdvance, load<uint32_t>(guestFrame[0])};
-    call_game<void>(kProbe, source, anim, flags, 0u, startFrame, endFrame, x, z, 1.0f, 1.0f);
+    call::player_probe_run(source, anim, flags, 0u, startFrame, endFrame, x, z, 1.0f, 1.0f);
 }
 
 // As player_probe_advance, copying the pose groups of `mask` first (and drawing the probe unless the mask is empty).
@@ -71,17 +72,12 @@ void player_probe_advance_masked(uint32_t player, uint32_t mask, float endFrame)
     store<uint32_t>(guestFrame[0], mask);
     store<float>(guestFrame[4], endFrame);
     const PushedWords stackArguments{kAdvance, load<uint32_t>(player + kHeading)};
-    call_game<void>(kProbe, player, anim_id(player), load<uint32_t>(player + kAnimFlags), load<uint32_t>(guestFrame[0]),
+    call::player_probe_run(player, anim_id(player), load<uint32_t>(player + kAnimFlags), load<uint32_t>(guestFrame[0]),
                     load<float>(player + kFrame), load<float>(guestFrame[4]), load<float>(player + kPositionX),
                     load<float>(player + kPositionZ), load<float>(player + kScaleX), load<float>(player + kScaleZ));
 }
 
 namespace {
-
-constexpr uint32_t kAnimSet = 0x0C0DA4E0;       // player_anim_set(record, anim, flags, frame, rate)
-constexpr uint32_t kAnimSetFrame = 0x0C0DA85E;  // player_anim_set_frame(record, frame)
-constexpr uint32_t kSnapshotPose = 0x0C0A87B8;  // player_snapshot_pose(record, mode)
-constexpr uint32_t kDrawModel = 0x0C0AA052;     // model_draw_parts_by_flags(record)
 
 constexpr uint32_t kCtxProbe = 0x128;           // match context word: the probe record
 
@@ -163,9 +159,9 @@ void player_probe_run(uint32_t source, uint32_t anim, uint32_t flags, uint32_t m
         store<float>(probe + kVelocityX, 0.0f);
         store<float>(probe + kPositionX, x);
         store<float>(probe + kPositionZ, z);
-        call_game<void>(kAnimSet, probe, anim, probeFlags, startFrame, kRate);
-        call_game<void>(kSnapshotPose, probe, kSnapshotEnd);
-        call_game<void>(kDrawModel, probe);
+        call::player_anim_set(probe, anim, probeFlags, startFrame, kRate);
+        call::player_snapshot_pose(probe, kSnapshotEnd);
+        call::model_draw_parts_by_flags(probe);
         return;
     }
 
@@ -175,12 +171,12 @@ void player_probe_run(uint32_t source, uint32_t anim, uint32_t flags, uint32_t m
     store<float>(probe + kPositionX, 0.0f);
     store<float>(probe + kVelocityZ, 0.0f);
     store<float>(probe + kVelocityX, 0.0f);
-    call_game<void>(kAnimSet, probe, anim, probeFlags, startFrame, kRate);
-    call_game<void>(kSnapshotPose, probe, kSnapshotStart);
+    call::player_anim_set(probe, anim, probeFlags, startFrame, kRate);
+    call::player_snapshot_pose(probe, kSnapshotStart);
     const float startX = load<float>(probe + kRootX);
     const float startZ = load<float>(probe + kRootZ);
-    call_game<void>(kAnimSetFrame, probe, endFrame);
-    call_game<void>(kSnapshotPose, probe, kSnapshotEnd);
+    call::player_anim_set_frame(probe, endFrame);
+    call::player_snapshot_pose(probe, kSnapshotEnd);
 
     float dx = 0.0f, dz = 0.0f;
     if (startFrame > endFrame) {
@@ -198,7 +194,7 @@ void player_probe_run(uint32_t source, uint32_t anim, uint32_t flags, uint32_t m
     const float turnedZ = dzCos - dx * turn.sin;
     store<float>(probe + kPositionX, x + turnedX);
     store<float>(probe + kPositionZ, z + turnedZ);
-    if (mask != 0) call_game<void>(kDrawModel, probe);
+    if (mask != 0) call::model_draw_parts_by_flags(probe);
 }
 
 }  // namespace vs2::game::player

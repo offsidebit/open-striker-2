@@ -5,6 +5,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -29,10 +31,7 @@ constexpr uint32_t kSlotKindForward = 60;  // signed byte of a slot record: kind
 constexpr uint32_t kSlotKindBackward = 61; // signed byte of a slot record: kind within it
 constexpr int8_t kKindBlocked = 3;
 
-constexpr uint32_t kMotionFlag = 0x0C07EB04;    // player_check_motion_flag(player)
-constexpr uint32_t kNearestInCone = 0x0C0E4D5C; // team_nearest_in_cone(asker, slot, heading, near, far, offset)
 constexpr uint32_t kTargetAhead = 0x0C07F7EA;   // ai_target_ahead_of_ball(step, player, target)
-constexpr uint32_t kApply = 0x0C07DD00;         // ai_fill_lane_action_record(step, player, phase, flag)
 
 }  // namespace
 
@@ -83,7 +82,7 @@ int32_t clear_action(uint32_t step, uint32_t player, ContextPointer context) {
     if (load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldMatchFlag) == 1) return 0;
 
     GuestFrame frame(28);  // six saved registers (two floats) and the return address
-    if (call_game<int32_t>(kMotionFlag, player) == 0) return 0;
+    if (static_cast<int32_t>(call::player_check_motion_flag(player)) == 0) return 0;
 
     const uint8_t mode = load<uint8_t>(step + kStepMode);
     const float base = mode == 0 ? kBaseMode0 : mode == 1 ? kBaseMode1 : kBaseOther;
@@ -123,7 +122,7 @@ int32_t clear_action(uint32_t step, uint32_t player, ContextPointer context) {
     const float across = std::fabs((std::fabs(load<float>(player + kPlayerX)) + kCentreX) / kOffsetDivisor);
     const float offset = kTen * across + 1.0f;
 
-    const uint32_t target = call_game<uint32_t>(kNearestInCone, player, int32_t{load<int8_t>(player + kPlayerSlot)},
+    const uint32_t target = call::team_nearest_in_cone(player, int32_t{load<int8_t>(player + kPlayerSlot)},
                                                 heading, nearLimit, far, offset);
     if (target != 0) {
         const bool ahead = call_game<int32_t>(kTargetAhead, step, player, target) != 0;
@@ -133,7 +132,7 @@ int32_t clear_action(uint32_t step, uint32_t player, ContextPointer context) {
         return 1;
     }
     const int32_t phase = load<float>(player + kPlayerZ) > 0.0f ? 3 : 4;
-    return call_game<int32_t>(kApply, step, player, phase, 0) != 0 ? 1 : 0;
+    return call::ai_fill_lane_action_record(step, player, phase, 0) != 0 ? 1 : 0;
 }
 
 }  // namespace vs2::game::player

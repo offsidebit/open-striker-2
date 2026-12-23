@@ -14,6 +14,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -22,7 +23,6 @@ namespace {
 
 constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
 constexpr uint32_t kSettingsSlots = 0x0C2DB4C9;   // 4 bytes per slot (0C2DB4B4 + 21)
-constexpr uint32_t kBuildPairs = 0x0C081C50;      // build_league_pairs(session record) (hud_draw_box_clamped)
 constexpr uint32_t kModeSettingC3 = 0x0C1130EE;   // match_mode_setting_column3() (context)
 constexpr uint32_t kPhaseStatCode = 0x0C113164;   // match_phase_stat_code() (context)
 constexpr uint32_t kModeSettingC2 = 0x0C1131AE;   // match_mode_setting_column2() (context)
@@ -81,7 +81,7 @@ void session_unpack(uint32_t packed, ContextPointer context) {
         if (byte_at(session() + kMarks + offset) != kUnattended) ++attended;
     }
     store<uint8_t>(session() + 2, static_cast<uint8_t>(attended));
-    call_game(kBuildPairs, session());
+    call::hud_draw_box_clamped(session());
 
     for (int32_t pair = 0; pair < load<int16_t>(session() + kPairCount); ++pair) {
         const uint32_t teams = session() + kPairs + 2 * static_cast<uint32_t>(pair);

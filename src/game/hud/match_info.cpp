@@ -10,22 +10,19 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
-#include "hud/records.h"
-#include "match/match_record.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
+#include "hud/functions.h"
+#include "hud/records.h"
+#include "match/functions.h"
+#include "match/match_record.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kSpriteAlloc = 0x0C122798;       // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
-constexpr uint32_t kScreenWord = 0x0C122514;        // gd_status_first_word_get()
-constexpr uint32_t kDrawTeamPanels = 0x0C0E8E74;    // hud_draw_team_panels()
-constexpr uint32_t kDrawBannerFrame = 0x0C0E994C;   // hud_draw_banner_frame()
-constexpr uint32_t kClearScoreFrame = 0x0C0E9F58;   // hud_clear_score_frame()
-constexpr uint32_t kDrawScoreLine = 0x0C0E9EBC;     // hud_draw_score_line()
 // hud_draw_number_row(options, value, digits, layer, [stack] x, y, frame)
-constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;
 
 constexpr uint32_t kLayoutEntrySize = 6;
 constexpr uint32_t kLayoutIndexMask = 0xFFFFBFFF;   // the frame number without its 0x4000 flag
@@ -49,10 +46,10 @@ LayoutEntry layout(uint32_t frame) {
     return LayoutEntry(kSpriteLayouts + kLayoutEntrySize * (frame & kLayoutIndexMask));
 }
 
-uint32_t screen_word() { return call_game<uint32_t>(kScreenWord); }
+uint32_t screen_word() { return call::gd_status_first_word_get(); }
 
 uint32_t place(uint32_t layer, int32_t x, uint32_t y, uint32_t frame) {
-    return call_game<uint32_t>(kSpriteAlloc, layer, x, y, frame);
+    return call::sprite_layer_alloc(layer, x, y, frame);
 }
 
 // (kRowWidth - width) / 2, rounded toward zero as the original's addc/shar does.
@@ -85,11 +82,11 @@ void draw_match_info(ContextPointer context) {
     SavedMacl savedMacl;
     // Saved r8..r13, fr14, fr15, pr, macl and 28 bytes of locals.
     GuestFrame frame(68);
-    call_game(kDrawTeamPanels);
+    call::hud_draw_team_panels();
     const match::MatchRecord record(context);
     const int32_t firstState = record.slot(0).state();
     const int32_t secondState = record.slot(1).state();
-    call_game(kDrawBannerFrame);
+    call::hud_draw_banner_frame();
 
     // The title bar and its two caps.
     {
@@ -126,8 +123,8 @@ void draw_match_info(ContextPointer context) {
         place(kPanelLayer, x, y, sprite);
     }
 
-    call_game(kClearScoreFrame);
-    call_game(kDrawScoreLine);
+    call::hud_clear_score_frame();
+    call::hud_draw_score_line();
 
     // The level meter's tag under the title: left while the match record's current slot is 0, else right.
     if (meter_shown(context)) {
@@ -167,7 +164,7 @@ void draw_match_info(ContextPointer context) {
                 if (load<int32_t>(count) > step) x += static_cast<int32_t>(layout(kNumberFrame).width());
             }
             PushedWords pushed{kNumberFrame, y, static_cast<uint32_t>(x)};
-            call_game(kDrawNumberRow, 0u, load<uint32_t>(count) & 0xFFFF, kNumberDigits, kPanelLayer);
+            call::hud_draw_number_row(0u, load<uint32_t>(count) & 0xFFFF, kNumberDigits, kPanelLayer);
         } else {
             for (int32_t n = 1; !(n > load<int32_t>(count)); ++n) {
                 const int32_t offset =
@@ -189,7 +186,6 @@ void draw_match_info(ContextPointer context) {
 // Every y is offset by the screen word, which the original reads again for each sprite; the words it pushes for the
 // number row are pushed around those reads as in the original.
 void draw_goal_points_panel(int32_t points, int32_t marks, ContextPointer context) {
-    constexpr uint32_t kClearToScore = 0x0C0ACD7C;  // goal_is_clear_to_score() -> 0 / 1
     constexpr uint32_t kStateCode = 4, kStateMode = 8, kStateStage = 16, kStateStep = 18;  // match state: s16
     constexpr int16_t kPointsState = 5, kPointsStage = 11, kPointsStep = 10, kClearMode = 8;
     constexpr uint32_t kMarkPositions = 0x0C16D560, kMarkRowBytes = 80, kMarkPositionBytes = 8;
@@ -215,14 +211,14 @@ void draw_goal_points_panel(int32_t points, int32_t marks, ContextPointer contex
     const uint32_t state = match::MatchContext(context).match_state();
     if (load<int16_t>(state + kStateCode) != kPointsState &&
         (load<int16_t>(state + kStateStage) != kPointsStage || load<int16_t>(state + kStateStep) != kPointsStep)) {
-        tail_call_game(kDrawTeamPanels);
+        call::hud_draw_team_panels.tail();
         return;
     }
     // Saved r8..r13, fr15, pr and the mark position pointer.
     GuestFrame frame(36);
     if (marks > kMostMarks) marks = kMostMarks;
     if (points > kMostPoints) points = kMostPoints;
-    if (call_game<uint32_t>(kClearToScore) != 0 &&
+    if (static_cast<uint32_t>(call::goal_is_clear_to_score()) != 0 &&
         load<int16_t>(match::MatchContext(context).match_state() + kStateMode) == kClearMode) {
         const uint32_t title = place(kTitleLayer, kTitleX, screen_word() + kClearTitleY, kClearTitle);
         if (title != 0) {
@@ -262,7 +258,7 @@ void draw_goal_points_panel(int32_t points, int32_t marks, ContextPointer contex
         PushedWords frameWord{kDigit};
         const uint32_t y = screen_word() + kNumberY;
         PushedWords coordinates{y, static_cast<uint32_t>(kNumberX)};
-        call_game(kDrawNumberRow, 0u, static_cast<uint32_t>(points) & 0xFFFF, kNumberDigits, kNumberLayer);
+        call::hud_draw_number_row(0u, static_cast<uint32_t>(points) & 0xFFFF, kNumberDigits, kNumberLayer);
     }
 }
 

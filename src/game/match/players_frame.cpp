@@ -4,26 +4,21 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 #include "match_record.h"
+#include "player/team/functions.h"
+#include "player/view/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kCameraFraming = 0x0C0E0660;      // camera_update_framing()
-constexpr uint32_t kUpdateVisibility = 0x0C0E0AC8;   // player_update_visibility(player)
-constexpr uint32_t kRefreshNow = 0x0C0DDACC;  // model_draw_players_deferred_refresh(player): the immediate refresh
-constexpr uint32_t kRefreshDeferred =
-    0x0C0DD6AC;  // model_draw_players_full_set(player): the refresh of the ordered pass
-constexpr uint32_t kSlotRoleByte = 0x0C0952CC;  // player_slot_role_byte(side) -> s8 role
 constexpr uint32_t kRoleExtra = 0x0C0DC934;  // 0C0DC934(player, value, scale)
 constexpr uint32_t kRoleSprite = 0x0C0DC740;  // player_draw_role_marker(player, kind, index, a, b, c, d)
-constexpr uint32_t kRoleGroup = 0x0C08CE3E;  // 0C08CE3E(player, side)
-constexpr uint32_t kDisplayExtra = 0x0C0DCA44;  // 0C0DCA44(player, x, y)
-constexpr uint32_t kTeamAppearance = 0x0C095324;  // player_refresh_team_appearance()
-constexpr uint32_t kTeamExtras = 0x0C08CF2A;  // hud_draw_slot_models_scaled()
 
 constexpr uint32_t kWord2855C8 = 0x0C2855C8;  // u32 cleared each frame
 constexpr uint32_t kVisibilityFlag = 0x0C2C0250;  // u32 cleared each frame and before each refresh in mode 1
@@ -81,7 +76,7 @@ void update_players_frame(ContextPointer context) {
     store<uint32_t>(kVisibilityFlag, 0);
     store<uint32_t>(cursor, order);
     for (uint32_t word = 0; word < kOrderWords; ++word) store<int32_t>(order + 4 * word, -1);
-    call_game(kCameraFraming);
+    call::camera_update_framing();
 
     uint32_t player = load<uint32_t>(firstPlayer);
     store<uint32_t>(counter, 0);
@@ -96,11 +91,11 @@ void update_players_frame(ContextPointer context) {
                 const uint32_t slot = multiply_32(kPlayerCount, row) + load<uint32_t>(counter);
                 store<uint32_t>(order + 4 * slot, 1);
             } else {
-                call_game(kRefreshNow, player);
+                call::model_draw_players_deferred_refresh(player);
                 store<uint8_t>(player + kPlayerPendingA, 0);
                 store<uint8_t>(player + kPlayerPendingB, 0);
                 clear_in_mode_one();
-                call_game(kUpdateVisibility, player);
+                call::player_update_visibility(player);
             }
         }
         const int32_t next = load<int32_t>(counter) + 1;
@@ -115,9 +110,9 @@ void update_players_frame(ContextPointer context) {
         const uint32_t entry = load<uint32_t>(cursor);
         store<uint32_t>(cursor, entry + 4);
         if (load<int32_t>(entry) > 0) {
-            call_game(kRefreshDeferred, player);
+            call::model_draw_players_full_set(player);
             clear_in_mode_one();
-            call_game(kUpdateVisibility, player);
+            call::player_update_visibility(player);
         }
         player += kPlayerStride;
         if (game_mod(load<int32_t>(counter), kPlayerCount) == 1) player = load<uint32_t>(firstPlayer);
@@ -129,8 +124,8 @@ void update_players_frame(ContextPointer context) {
     if (load<int16_t>(kPauseWord) == 0) {
         store<int8_t>(kFrameTicker, static_cast<int8_t>(load<int8_t>(kFrameTicker) + 1));
     }
-    store<int32_t>(roles, static_cast<int8_t>(call_game<uint32_t>(kSlotRoleByte, 0u)));
-    store<int32_t>(roles + 4, static_cast<int8_t>(call_game<uint32_t>(kSlotRoleByte, 1u)));
+    store<int32_t>(roles, static_cast<int8_t>(static_cast<uint32_t>(call::player_slot_role_byte(0u))));
+    store<int32_t>(roles + 4, static_cast<int8_t>(static_cast<uint32_t>(call::player_slot_role_byte(1u))));
 
     // The extras of each side's role (sprite indices counted across both sides).
     uint32_t spriteIndex = 0;
@@ -157,7 +152,7 @@ void update_players_frame(ContextPointer context) {
         } else if (load<int32_t>(roleWord) == kRolePartner8) {
             const uint32_t member = load<uint32_t>(firstPlayer + 4 * (sideBase + 9));
             if (load<uint32_t>(member + kPlayerActive) == 0) continue;
-            call_game(kRoleGroup, member, side);
+            call::model_draw_player_pulsing(member, side);
         } else {
             const uint32_t group = load<int8_t>(kRoleTable + 2 * load<uint32_t>(roleWord) + 1);
             uint32_t entry = kRoleGroups + 16 * group;
@@ -180,12 +175,12 @@ void update_players_frame(ContextPointer context) {
 
     // The display's extra on the first player of a side (display bytes +3 / +2: 5 / 0 for side 0, 4 / 1 for 1).
     const auto display_extra = [&](uint32_t member, uint32_t side) {
-        const uint32_t role = call_game<uint32_t>(kSlotRoleByte, side);
+        const uint32_t role = static_cast<uint32_t>(call::player_slot_role_byte(side));
         const int8_t roleByte = static_cast<int8_t>(role);
         const int8_t shown = roleByte < 0 || roleByte > kLastRole ? 0 : roleByte;
         const uint32_t offsets = kDisplayOffsets + 8 * static_cast<uint32_t>(static_cast<int32_t>(shown));
         store<uint32_t>(counter, offsets);
-        call_game(kDisplayExtra, member, load<float>(offsets), load<float>(offsets + 4));
+        call::model_draw_player_unit_ctx_compact(member, load<float>(offsets), load<float>(offsets + 4));
     };
     const uint32_t display = load<uint32_t>(context.address + kDisplay);
     if (load<uint8_t>(display + 3) == 5 && load<int8_t>(display + 2) == 0) {
@@ -197,8 +192,8 @@ void update_players_frame(ContextPointer context) {
         if (load<uint32_t>(member + kPlayerActive) != 0) display_extra(member, 1);
     }
 
-    call_game(kTeamAppearance);
-    call_game(kTeamExtras);
+    call::player_refresh_team_appearance();
+    call::hud_draw_slot_models_scaled();
 }
 
 }  // namespace vs2::game::match

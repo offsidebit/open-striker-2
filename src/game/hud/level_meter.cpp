@@ -9,6 +9,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "hud/records.h"
 #include "match/match_record.h"
 
@@ -20,11 +21,7 @@ constexpr uint32_t kEnableA = kMeter + 0x00, kEnableB = kMeter + 0x04;    // wor
 constexpr uint32_t kStep = kMeter + 0x08;                                 // u8
 constexpr uint32_t kLevel = kMeter + 0x0B;                                // s8
 
-constexpr uint32_t kComputeLevel = 0x0C0CD5DE;     // hud_compute_meter_level(match byte +11, match byte +10)
 constexpr uint32_t kUpdateLevelMeter = 0x0C0CD810;  // hud_update_level_meter(), below
-constexpr uint32_t kMeterAux = 0x0C0CD86A;         // 0C0CD86A()
-constexpr uint32_t kPlaceMeter = 0x0C0CD96C;       // (x, y, step), through sprite_layer_alloc
-constexpr uint32_t kPlaceMeterB = 0x0C0CD9B2;      // (x, y, step), through sprite_layer_free_at_position
 
 // The meter's row: 17, or 20 in the match state's mode 9 (s16 at +0x12).
 uint32_t meter_row(ContextPointer context) {
@@ -55,8 +52,8 @@ void update_level_meter(ContextPointer context) {
     constexpr uint8_t kSpecialMatchByte = 6, kSpecialStep = 8, kSpecialStepShown = 9;
     GuestFrame frame(12);    // saved r13, pr and a local
     const uint32_t record = match::MatchRecord(context).address();
-    const uint32_t level = call_game<uint32_t>(kComputeLevel, static_cast<uint32_t>(load<uint8_t>(record + 11)),
-                                               static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + 10))));
+    const uint32_t level = static_cast<uint32_t>(call::hud_compute_meter_level(static_cast<uint32_t>(load<uint8_t>(record + 11)),
+                                               static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + 10)))));
     store<uint8_t>(kLevel, static_cast<uint8_t>(level));
     int32_t index = load<int8_t>(kLevel);
     if (index < 0) {
@@ -79,10 +76,11 @@ void refresh_level_meter(ContextPointer context) {
     {
         GuestFrame frame(8);    // saved r13 and pr
         call_game(kUpdateLevelMeter, context);
-        call_game(kMeterAux);
+        call::hud_level_meter_sound_cue();
         row = meter_row(context);
     }
-    tail_call_game(kPlaceMeter, meter_column(), row, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kStep))));
+    call::hud_refresh_level_meter_entry_plus_148_bytes.tail(meter_column(), row,
+                                                            static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kStep))));
 }
 
 // hud_show_level_meter: updates the meter and draws it with the second sprite entry
@@ -94,7 +92,8 @@ void show_level_meter(ContextPointer context) {
         call_game(kUpdateLevelMeter, context);
         row = meter_row(context);
     }
-    tail_call_game(kPlaceMeterB, meter_column(), row, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kStep))));
+    call::hud_clear_level_meter.tail(meter_column(), row,
+                                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kStep))));
 }
 
 }  // namespace vs2::game::hud

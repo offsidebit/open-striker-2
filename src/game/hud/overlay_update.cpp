@@ -5,8 +5,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -29,14 +33,6 @@ constexpr int32_t kStage2Phase = 11;
 constexpr int32_t kStage1Group = 10;
 constexpr uint32_t kSoundIdle = 297, kSoundOther = 289;   // effect played at the end
 
-constexpr uint32_t kReleaseGroup = 0x0C0EC45C;     // asset_group_release_all(group)
-constexpr uint32_t kResetBanners = 0x0C09A9AA;     // hud_reset_banners()
-constexpr uint32_t kRandomizeTimer = 0x0C0AD42A;   // match_randomize_timer()
-constexpr uint32_t kInitStateBlock = 0x0C0ABC8A;   // match_init_state_block()
-constexpr uint32_t kInitAfterRestart = 0x0C0ABD80; // match_begin_side_turn(value)
-constexpr uint32_t kSetPhase = 0x0C0A4A48;         // match_set_phase(phase)
-constexpr uint32_t kPrepareRestart = 0x0C0BD6D4;   // match_switch_sides()
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_command_2(effect)
 constexpr uint32_t kMatchSelector = 84;            // match state: s32
 
 }  // namespace
@@ -78,20 +74,20 @@ void overlay_update(ContextPointer context) {
                 toggle_and_beep();
             } else {
                 if (load<int32_t>(state() + kMatchSelector) == 1) {
-                    call_game(kPrepareRestart);
+                    call::match_switch_sides();
                     store<int32_t>(state() + kMatchSelector, 0);
                     store<int32_t>(kRequestFlag, 0);
                 }
                 const int32_t restartValue = load<int8_t>(load<uint32_t>(context.address + 12) + 10);
                 store<int32_t>(kBlock0248, 0);
                 store<int32_t>(kBlock0248 + 4, 0);
-                call_game(kResetBanners);
-                call_game(kReleaseGroup, static_cast<uint32_t>(kStage1Group));
-                call_game(kReleaseGroup, load<uint32_t>(kReleaseTable + 4 * load<uint32_t>(kReleaseIndex)));
-                call_game(kRandomizeTimer);
-                call_game(kInitStateBlock);
-                call_game(kInitAfterRestart, static_cast<uint32_t>(restartValue));
-                call_game(kSetPhase, static_cast<uint32_t>(kConfirmedPhase));
+                call::hud_reset_banners();
+                call::asset_group_release_all(static_cast<uint32_t>(kStage1Group));
+                call::asset_group_release_all(load<uint32_t>(kReleaseTable + 4 * load<uint32_t>(kReleaseIndex)));
+                call::match_randomize_timer();
+                call::match_init_state_block();
+                call::match_begin_side_turn(static_cast<uint32_t>(restartValue));
+                call::match_set_phase(static_cast<uint32_t>(kConfirmedPhase));
                 store<int16_t>(state() + 6, 0);
                 store<int16_t>(kOverlay + kButtons, 0);
                 store<uint8_t>(kOverlay + kStage, 0);
@@ -102,16 +98,16 @@ void overlay_update(ContextPointer context) {
             } else {
                 store<uint8_t>(kOverlay + kStage, 0);
                 store<int16_t>(kOverlay + kButtons, 0);
-                call_game(kResetBanners);
+                call::hud_reset_banners();
                 if (load<int16_t>(state() + 4) == kConfirmedPhase) store<uint8_t>(kFlag345FA5, 1);
-                call_game(kSetPhase, static_cast<uint32_t>(kStage2Phase));
+                call::match_set_phase(static_cast<uint32_t>(kStage2Phase));
             }
         } else {
             store<uint8_t>(kOverlay + kStage, 0);
             effect = kSoundOther;
         }
     }
-    tail_call_game(kPlaySoundEffect, effect);
+    call::snd_play_se_command_2.tail(effect);
 }
 
 }  // namespace vs2::game::hud

@@ -2,6 +2,7 @@
 // ContextPointer, with its fields named by offset only.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -10,7 +11,6 @@ namespace {
 constexpr uint32_t kTeamPointer = Player::kTeamPointer;
 constexpr uint32_t kScanZoneFunction = refs::kScanZone;
 constexpr uint32_t kRandomFunction = refs::kRandomAbs;
-constexpr uint32_t kSnapPrepareFunction = 0x0C07BE44;
 constexpr uint32_t kObjectTypeOffset = 0x11;
 
 }  // namespace
@@ -52,7 +52,7 @@ void pick_selector_table(uint32_t player, uint32_t mode, uint32_t outSelector, u
 void snap_heading(uint32_t player) {
     GuestFrame frame(12);  // saved r12, r13 and pr
     const uint32_t descriptor = load<uint32_t>(player);
-    call_game<void>(kSnapPrepareFunction, load<uint32_t>(player + 1064), descriptor);
+    call::ai_turn_gate(load<uint32_t>(player + 1064), descriptor);
     const uint32_t target = load<uint32_t>(player + 1064);
     const uint32_t angle = load<uint32_t>(target + 4);
     const uint32_t team = load<uint32_t>(descriptor + 3328);

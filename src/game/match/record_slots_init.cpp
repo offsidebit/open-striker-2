@@ -3,12 +3,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kResetPowerGauge = 0x0C08E41C;  // hud_reset_power_gauge(): reads only the context
-constexpr uint32_t kSetUpSlotEntries = 0x0C09AC76; // the slot-entry set-up the original runs on into (record)
 
 constexpr uint32_t kRecordKind = 0;                // word
 constexpr uint32_t kRecordKindValue = 210;
@@ -38,9 +36,9 @@ void record_init_with_slots(uint32_t record) {
         store<uint32_t>(record + 56, 1);
         store<uint32_t>(record + 68, 3);
         store<uint32_t>(record + 60, 3);
-        call_game(kResetPowerGauge);
+        call::hud_reset_power_gauge();
     }
-    tail_call_game(kSetUpSlotEntries, record);
+    call::hud_panel_slot_state_update.tail(record);
 }
 
 }  // namespace vs2::game::match

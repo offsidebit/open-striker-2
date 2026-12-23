@@ -13,16 +13,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
+#include "gfx/sprite_layout.h"
 #include "guest.h"
 #include "hud/records.h"
 #include "match/match_record.h"
-#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kSpriteAlloc = 0x0C122798;     // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
-constexpr uint32_t kScreenOriginY = 0x0C12251A;   // gd_status_second_word_get()
 constexpr uint32_t kColumnEntry = kSpriteLayouts + 12156;   // entry 2026 (frame 18410): a column's width
 constexpr uint32_t kRowEntry = kSpriteLayouts + 12192;      // entry 2032 (frame 18416): the top row's height
 constexpr uint32_t kInnerEntry =
@@ -42,7 +42,7 @@ struct CardPieces {
 constexpr CardPieces kFirstSet = {0, 0, 18757, 18756, 18413, 18419, 18410, 18408, 18411, 18417};
 constexpr CardPieces kSecondSet = {1, -1, 18756, 18757, 18419, 18413, 18407, 18405, 18417, 18411};
 
-void place(uint32_t x, uint32_t y, uint32_t sprite) { call_game<uint32_t>(kSpriteAlloc, 0u, x, y, sprite); }
+void place(uint32_t x, uint32_t y, uint32_t sprite) { call::sprite_layer_alloc(0u, x, y, sprite); }
 
 }  // namespace
 
@@ -68,7 +68,7 @@ void draw_card_frame(ContextPointer context, uint32_t sideArgument) {
         return static_cast<uint8_t>(kSecondRight - kColumns * width);
     };
     const uint32_t x0 = side == 0 ? kFirstX : second_x();
-    const uint32_t y0 = static_cast<uint8_t>(call_game<uint32_t>(kScreenOriginY) + kTop);
+    const uint32_t y0 = static_cast<uint8_t>(call::gd_status_second_word_get() + kTop);
     const auto side_state = [](uint32_t index) { return load<uint32_t>(kSideStates + 4 * index); };
     const uint32_t state = side_state(side);
     const bool firstSet = state == kNoState || (state == kStateMinusTwo && side_state(side ^ 1) == kNoState);

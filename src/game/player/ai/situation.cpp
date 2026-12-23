@@ -5,6 +5,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -43,8 +44,6 @@ constexpr int32_t kNoPlayer = -2;
 
 constexpr uint32_t kAlerts = 0x0C2CB0D0;  // one word per player number
 
-constexpr uint32_t kFindPlayer = 0x0C09DF30;  // ai_active_slot_index(number): -2 when not found
-
 uint32_t world(ContextPointer context) { return load<uint32_t>(context.address + kContextWorld); }
 
 // When the team's second player owns the action, the indexed sample is fast and the timer is above 58, raise the
@@ -68,8 +67,8 @@ void choose_code(const TeamAi& ai, uint32_t team, ContextPointer context) {
         ai.set_code(1);
         return;
     }
-    if (call_game<int32_t>(kFindPlayer, static_cast<int32_t>(load<int8_t>(team + kTeamFirst))) != kNoPlayer ||
-        call_game<int32_t>(kFindPlayer, static_cast<int32_t>(load<int8_t>(team + kTeamSecond))) != kNoPlayer) {
+    if (call::ai_active_slot_index(static_cast<int32_t>(load<int8_t>(team + kTeamFirst))) != kNoPlayer ||
+        call::ai_active_slot_index(static_cast<int32_t>(load<int8_t>(team + kTeamSecond))) != kNoPlayer) {
         ai.set_code(3);
         return;
     }

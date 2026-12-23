@@ -4,7 +4,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
+#include "match/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -47,18 +54,16 @@ uint32_t init_menu_table(uint32_t entry, uint32_t value, uint32_t flag, ContextP
 // the listed players' flags, writes 112 to the block's bytes +6064 and +6066, then tail-jumps to match_set_up_sides
 // (block + 6064, block + 6066, block + 12, the options record's s8 +10).
 void init_slot_and_clear_flags(uint32_t block, ContextPointer context) {
-    constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;   // match_init_slot_record(index)
-    constexpr uint32_t kClearListedFlags = 0x0C085A70; // player_clear_listed_flags()
     constexpr uint32_t kSetUpSides = 0x0C0855FA;       // match_set_up_sides(first, second, swap flag, mode)
     constexpr uint32_t kFirstCell = 6064, kSecondCell = 6066, kSwapFlag = 12;
     constexpr uint32_t kOptionsCleared = 11, kOptionsMode = 10;
     constexpr uint8_t kCellValue = 112;
     {
         GuestFrame frame(12);   // r13, pr and one local word
-        call_game(kInitSlotRecord, 0);
-        call_game(kInitSlotRecord, 1);
+        call::match_init_slot_record(0);
+        call::match_init_slot_record(1);
         store<uint8_t>(options_record(context) + kOptionsCleared, 0);
-        call_game(kClearListedFlags);
+        call::player_clear_listed_flags();
         store<uint8_t>(block + kFirstCell, kCellValue);
         store<uint8_t>(block + kSecondCell, kCellValue);
         store<uint32_t>(frame[0], block + kFirstCell);   // the first argument goes through the local word
@@ -71,17 +76,14 @@ void init_slot_and_clear_flags(uint32_t block, ContextPointer context) {
 // error, counts up the s16 at 0C29E19E in match mode 2, resets the kick-off state and counts up the match state's
 // s16 +14.
 void kickoff_pad_check(ContextPointer context) {
-    constexpr uint32_t kPadPortGet = 0x0C1233B4;     // pad_port_get(port)
-    constexpr uint32_t kGdErrorToStatus = 0x0C1224E4; // gd_error_to_status()
-    constexpr uint32_t kResetKickoff = 0x0C0BD924;   // match_reset_kickoff_state()
     constexpr uint32_t kPadWords = 0x0C25B73C, kModeTwoCount = 0x0C29E19E;
     constexpr uint32_t kStateMode = 4, kStateCount = 14;
     GuestFrame frame(8);   // r8 and pr
-    store<uint32_t>(kPadWords, load<uint32_t>(call_game<uint32_t>(kPadPortGet, 0)));
-    store<uint32_t>(kPadWords + 4, load<uint32_t>(call_game<uint32_t>(kPadPortGet, 1)));
-    call_game(kGdErrorToStatus);
+    store<uint32_t>(kPadWords, load<uint32_t>(call::pad_port_get(0)));
+    store<uint32_t>(kPadWords + 4, load<uint32_t>(call::pad_port_get(1)));
+    call::gd_error_to_status();
     if (load<int16_t>(match_state(context) + kStateMode) == 2) count_up_s16(kModeTwoCount);
-    call_game(kResetKickoff);
+    call::match_reset_kickoff_state();
     count_up_s16(match_state(context) + kStateCount);
 }
 
@@ -90,31 +92,24 @@ void kickoff_pad_check(ContextPointer context) {
 // shows "time up" when 0C25B77C is set and the state's +84 is 1 (else "half time"), puts the player record at
 // controller +28 into state 21, clears 0C2E4720..0C2E4728 and counts up the state's s16 +20.
 void init_stats_and_time_up(ContextPointer context) {
-    constexpr uint32_t kInitTeamStats = 0x0C0E8588;  // team_init_match_stats(team)
-    constexpr uint32_t kSetStateBytes = 0x0C0C85FA;  // match_set_state_bytes(a, b, c, d)
-    constexpr uint32_t kCueCommand8 = 0x0C115F4A;    // snd_cue_cmd_8()
-    constexpr uint32_t kPlayEffect = 0x0C11603E;     // snd_play_se_command_2(effect)
-    constexpr uint32_t kShowTimeUp = 0x0C0E9ABE;     // hud_show_time_up()
-    constexpr uint32_t kShowHalfTime = 0x0C0E9AEC;   // hud_show_half_time()
-    constexpr uint32_t kEnterState21 = 0x0C0B9F40;   // player_enter_state_21(player)
     constexpr uint32_t kOptionsTeam = 11, kCtxPlayer = 28;
     constexpr uint32_t kStateTimer = 32, kStateHalf = 84, kStateStep = 20;
     constexpr uint32_t kClearedHalf = 0x0C2E46BC, kClearedWord = 0x0C29DD20, kTimeUpFlag = 0x0C25B77C;
     constexpr uint32_t kClearedWords = 0x0C2E4720;
     constexpr int32_t kEffect = 309, kTimer = 490;
     GuestFrame frame(8);   // r13 and pr
-    call_game(kInitTeamStats, static_cast<uint32_t>(load<uint8_t>(options_record(context) + kOptionsTeam)));
-    call_game(kSetStateBytes, 1, 1, 1, 1);
-    call_game(kCueCommand8);
-    call_game(kPlayEffect, kEffect);
+    call::team_init_match_stats(static_cast<uint32_t>(load<uint8_t>(options_record(context) + kOptionsTeam)));
+    call::match_set_state_bytes(1, 1, 1, 1);
+    call::snd_cue_cmd_8();
+    call::snd_play_se_command_2(kEffect);
     store<uint16_t>(kClearedHalf, 0);
     store<int32_t>(match_state(context) + kStateTimer, kTimer);
     store<uint32_t>(kClearedWord, 0);
     if (load<uint32_t>(kTimeUpFlag) != 0 && load<uint32_t>(match_state(context) + kStateHalf) == 1)
-        call_game(kShowTimeUp);
+        call::hud_show_time_up();
     else
-        call_game(kShowHalfTime);
-    call_game(kEnterState21, load<uint32_t>(context.address + kCtxPlayer));
+        call::hud_show_half_time();
+    call::player_enter_state_21(load<uint32_t>(context.address + kCtxPlayer));
     store<uint32_t>(kClearedWords, 0);
     store<uint32_t>(kClearedWords + 4, 0);
     store<uint32_t>(kClearedWords + 8, 0);
@@ -125,22 +120,19 @@ void init_stats_and_time_up(ContextPointer context) {
 // both sides records the duration word (+36 of the side's 36-byte block) and the finished session. Returns the
 // options record's s8 +8.
 int32_t level_session_step(ContextPointer context) {
-    constexpr uint32_t kAddTotals = 0x0C076E0A;      // stat_add_totals(a, b)
-    constexpr uint32_t kRecordDuration = 0x0C076CB4; // stat_record_duration(frames)
-    constexpr uint32_t kRecordSession = 0x0C076CFE;  // stat_record_session(side)
     constexpr uint32_t kSideBlocks = 36, kSideBlockBytes = 36, kOptionsMode = 8;
     constexpr int32_t kSides = 2;
     GuestFrame frame(28);   // r9..r13, pr and one local word
     const uint32_t options = options_record(context);
     store<uint32_t>(frame[0], options);
-    call_game(kAddTotals, load<uint32_t>(load<uint32_t>(frame[0])), load<uint32_t>(options + 4));
+    call::stat_add_totals(load<uint32_t>(load<uint32_t>(frame[0])), load<uint32_t>(options + 4));
     const uint32_t cleared = options_record(context);
     store<uint32_t>(cleared + 4, 0);
     store<uint32_t>(cleared, 0);
     for (int32_t side = 0;;) {
         const uint32_t block = options_record(context) + kSideBlocks + kSideBlockBytes * static_cast<uint32_t>(side);
-        call_game(kRecordDuration, load<uint32_t>(block));
-        call_game(kRecordSession, side);
+        call::stat_record_duration(load<uint32_t>(block));
+        call::stat_record_session(side);
         ++side;
         if (side >= kSides) break;
         loop_back_edge(0x0C0AC1C8);

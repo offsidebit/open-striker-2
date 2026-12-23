@@ -17,6 +17,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
 
 namespace vs2::game::match {
@@ -183,7 +184,6 @@ void replay_record_frame(ContextPointer context) {
 // +10 decremented). Then 2304 words of capture data are copied when either record is one of 7..10, otherwise
 // 4800. MACL is saved and restored around the products, as the original does.
 void replay_copy_goal_record(int32_t to, int32_t from) {
-    constexpr uint32_t kRecordAddress = 0x0C0D1B8C;     // replay_record_address(kind, frame)
     constexpr uint32_t kGoalRecords = 0x0C29E1A0, kGoalRecordSize = 120;
     constexpr uint32_t kCaptureStarts = 0x0C29E170;     // u16 per goal record
     constexpr uint32_t kBallKind = 0;
@@ -206,14 +206,14 @@ void replay_copy_goal_record(int32_t to, int32_t from) {
     const uint32_t target = kGoalRecords + multiply_32(kGoalRecordSize, static_cast<uint32_t>(to));
     const uint32_t source = kGoalRecords + multiply_32(kGoalRecordSize, static_cast<uint32_t>(from));
     copy_words_unrolled(target, source, kGoalRecordSize);
-    uint32_t captureSource = call_game<uint32_t>(kRecordAddress, kBallKind, capture_start(from));
+    uint32_t captureSource = call::replay_record_address(kBallKind, capture_start(from));
     bool shortCopy = false;
     if (is_short(to)) {
         shortCopy = true;
         const int32_t start = load<uint16_t>(target + kFirstFrame);
         const uint32_t shift = static_cast<uint32_t>(start - kShortShift);
         if (start > kShortStart) {
-            captureSource = call_game<uint32_t>(kRecordAddress, kBallKind, capture_start(from) + shift);
+            captureSource = call::replay_record_address(kBallKind, capture_start(from) + shift);
             store<int16_t>(target + kHalf6, kShortHalf6);
             store<int16_t>(target + kFirstFrame, static_cast<int16_t>(kShortStart));
             store<int16_t>(
@@ -234,7 +234,7 @@ void replay_copy_goal_record(int32_t to, int32_t from) {
             }
         }
     }
-    const uint32_t captureTarget = call_game<uint32_t>(kRecordAddress, kBallKind, capture_start(to));
+    const uint32_t captureTarget = call::replay_record_address(kBallKind, capture_start(to));
     if (is_short(from)) shortCopy = true;
     const uint32_t words = shortCopy ? kShortWords : kLongWords;
     for (uint32_t word = 0; word < words; ++word) {

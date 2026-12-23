@@ -13,6 +13,7 @@
 // routine is called at the task's entry stack pointer, below the words pushed for its stack arguments.
 #include "abi.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
@@ -22,28 +23,12 @@ constexpr uint32_t kResults = 0x0C1B2530;                      // one result wor
 constexpr int32_t kNoDrive = -255;  // result of a routine that found no usable drive
 
 constexpr uint32_t kTaskYield = 0x0C03F322;   // task_yield_thunk(): sleep one frame
-constexpr uint32_t kFlagCheck = 0x0C0334D0;   // vmu_slot_entry_flag_check(drive), after a -255 result
 constexpr uint32_t kLoopHead = 0x0C032942;
 
 // The card routines the operation codes name (the original's jump table at 0C032968).
-constexpr uint32_t kSlotDispatch = 0x0C033256;              // vmu_slot_dispatch(drive)
-constexpr uint32_t kDirScan = 0x0C0335EE;                   // vmu_slot_dir_scan_main(drive, entry, p3, date, [p5])
-constexpr uint32_t kWriteDirEntry = 0x0C034184;             // vmu_write_dir_entry(handle, p2)
-constexpr uint32_t kReadNextChainBlock = 0x0C0345F2;        // vmu_read_next_chain_block_wrap(handle, p2, p3)
-constexpr uint32_t kWriteDirEntryChain = 0x0C034300;        // vmu_write_dir_entry_chain(handle, p2, p3)
-constexpr uint32_t kDeleteFile = 0x0C034D60;                // vmu_delete_file_checked(drive, name)
-constexpr uint32_t kFindEntryThenWrite = 0x0C034F66;        // vmu_find_entry_then_write(drive, name, second name)
-constexpr uint32_t kNextEntryLoop = 0x0C03589E;             // vmu_slot_next_entry_loop(drive, p2)
-constexpr uint32_t kFindEntryThenWriteBlock = 0x0C035298;   // vmu_find_entry_then_write_block(drive, name, p3, p4)
-constexpr uint32_t kReadFile = 0x0C03673A;                  // vmu_read_file(drive, name, p3, p4)
 constexpr uint32_t kWriteFile = 0x0C0367DE;                 // vmu_write_file(drive, name, p3, p4, [date, p6])
 constexpr uint32_t kWriteFileVerified = 0x0C0369E4;         // vmu_write_file_verified_dir(same)
-constexpr uint32_t kNextEntryOpen = 0x0C036C82;             // vmu_slot_next_entry_open(drive, name, p3, p4, [p5])
-constexpr uint32_t kReadBlocksChecked = 0x0C03663C;         // vmu_entry_read_blocks_checked(drive, p2)
-constexpr uint32_t kWriteBlocksChecked = 0x0C0366CA;        // vmu_entry_write_blocks_checked(drive, p2)
-constexpr uint32_t kDeleteFileRange = 0x0C034E44;           // vmu_delete_file_range(drive, p2, p3)
 constexpr uint32_t kDispatchReadBlocks = 0x0C033356;        // vmu_slot_dispatch_read_blocks(drive)
-constexpr uint32_t kCheckChainWriteEntry = 0x0C036DAA;      // vmu_check_chain_write_entry(drive, name, p3, p4, [p5])
 
 // A port's request record.
 class PortRequest : public GuestRecord {
@@ -80,46 +65,47 @@ bool run_operation(const PortRequest& request, uint32_t operation, uint32_t& res
     switch (operation) {
         case 1:
             set_drive();
-            result = call_game<uint32_t>(kSlotDispatch, first);
+            result = static_cast<uint32_t>(call::vmu_slot_dispatch(first));
             return true;
         case 3: {
             set_drive();
             const PushedWords stack{request.parameter(5)};
-            result = call_game<uint32_t>(kDirScan, first, request.entry(), request.parameter(3), request.date());
+            result = static_cast<uint32_t>(call::vmu_slot_dir_scan_main(first, request.entry(), request.parameter(3), request.date()));
             return true;
         }
         case 4:
             set_handle_drive();
-            result = call_game<uint32_t>(kWriteDirEntry, first, request.parameter(2));
+            result = static_cast<uint32_t>(call::vmu_write_dir_entry(first, request.parameter(2)));
             return true;
         case 5:
             set_handle_drive();
-            result = call_game<uint32_t>(kReadNextChainBlock, first, request.parameter(2), request.parameter(3));
+            result = static_cast<uint32_t>(call::vmu_read_next_chain_block_wrap(first, request.parameter(2), request.parameter(3)));
             return true;
         case 6:
             set_handle_drive();
-            result = call_game<uint32_t>(kWriteDirEntryChain, first, request.parameter(2), request.parameter(3));
+            result = static_cast<uint32_t>(call::vmu_write_dir_entry_chain(first, request.parameter(2), request.parameter(3)));
             return true;
         case 7:
             set_drive();
-            result = call_game<uint32_t>(kDeleteFile, first, request.name());
+            result = static_cast<uint32_t>(call::vmu_delete_file_checked(first, request.name()));
             return true;
         case 8:
             set_drive();
-            result = call_game<uint32_t>(kFindEntryThenWrite, first, request.name(), request.second_name());
+            result = static_cast<uint32_t>(call::vmu_find_entry_then_write(first, request.name(), request.second_name()));
             return true;
         case 9:
             set_drive();
-            result = call_game<uint32_t>(kNextEntryLoop, first, request.parameter(2));
+            result = static_cast<uint32_t>(call::vmu_slot_next_entry_loop(first, request.parameter(2)));
             return true;
         case 10:
             set_drive();
-            result = call_game<uint32_t>(kFindEntryThenWriteBlock, first, request.name(), request.parameter(3),
-                                         request.parameter(4));
+            result = static_cast<uint32_t>(call::vmu_find_entry_then_write_block(first, request.name(), request.parameter(3),
+                                         request.parameter(4)));
             return true;
         case 11:
             set_drive();
-            result = call_game<uint32_t>(kReadFile, first, request.name(), request.parameter(3), request.parameter(4));
+            result = static_cast<uint32_t>(call::vmu_read_file(first, request.name(), request.parameter(3),
+                                                               request.parameter(4)));
             return true;
         case 12:
         case 13: {
@@ -133,30 +119,31 @@ bool run_operation(const PortRequest& request, uint32_t operation, uint32_t& res
             set_drive();
             const PushedWords stack{request.parameter(5)};
             result =
-                call_game<uint32_t>(kNextEntryOpen, first, request.name(), request.parameter(3), request.parameter(4));
+                static_cast<uint32_t>(call::vmu_slot_next_entry_open(first, request.name(), request.parameter(3),
+                                                                     request.parameter(4)));
             return true;
         }
         case 15:
             set_drive();
-            result = call_game<uint32_t>(kReadBlocksChecked, first, request.parameter(2));
+            result = static_cast<uint32_t>(call::vmu_entry_read_blocks_checked(first, request.parameter(2)));
             return true;
         case 16:
             set_drive();
-            result = call_game<uint32_t>(kWriteBlocksChecked, first, request.parameter(2));
+            result = static_cast<uint32_t>(call::vmu_entry_write_blocks_checked(first, request.parameter(2)));
             return true;
         case 17:
             set_drive();
-            result = call_game<uint32_t>(kDeleteFileRange, first, request.parameter(2), request.parameter(3));
+            result = static_cast<uint32_t>(call::vmu_delete_file_range(first, request.parameter(2), request.parameter(3)));
             return true;
         case 18:
             set_drive();
-            result = call_game<uint32_t>(kDispatchReadBlocks, first);
+            result = static_cast<uint32_t>(call::vmu_slot_dispatch_read_blocks(first));
             return true;
         case 20: {
             set_drive();
             const PushedWords stack{request.parameter(5)};
-            result = call_game<uint32_t>(kCheckChainWriteEntry, first, request.name(), request.parameter(3),
-                                         request.parameter(4));
+            result = static_cast<uint32_t>(call::vmu_check_chain_write_entry(first, request.name(), request.parameter(3),
+                                         request.parameter(4)));
             return true;
         }
         default: return false;
@@ -179,7 +166,7 @@ bool run_operation(const PortRequest& request, uint32_t operation, uint32_t& res
             call_game(kTaskYield);
         } else {
             cpu.r[12] = result;
-            if (static_cast<int32_t>(result) == kNoDrive) call_game(kFlagCheck, request.drive());
+            if (static_cast<int32_t>(result) == kNoDrive) call::vmu_slot_entry_flag_check(request.drive());
             store<uint32_t>(resultWord, result);
             // The callback gets the operation word as it is now (read again after the routine, as the original
             // does), before the request is cleared.

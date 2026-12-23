@@ -5,14 +5,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ball/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kDistanceBand = 0x0C1003FC;     // player_distance_band(team, x) -> 0..3
-constexpr uint32_t kClassifyAction = 0x0C0B1D92;   // ball_classify_action(teamIndex, angle) -> u8
-constexpr uint32_t kAngleInsideArc = 0x0C102404;   // player_angle_inside_arc(team, angle, z, arc)
 
 // Ball AI record.
 constexpr uint32_t kAction = 136;                  // word: pointer to the current action descriptor
@@ -44,7 +43,7 @@ uint32_t team_index(uint32_t player) {
 }
 
 uint8_t classify(uint32_t player) {
-    return static_cast<uint8_t>(call_game<uint32_t>(kClassifyAction, team_index(player), load<uint32_t>(player + kAngle)));
+    return static_cast<uint8_t>(static_cast<uint32_t>(call::ball_classify_action(team_index(player), load<uint32_t>(player + kAngle))));
 }
 
 // The team's zone code on the player's side of the limit `scale` * the team's x scale.
@@ -84,7 +83,7 @@ void ball_pass_code13_update(uint32_t ai, uint32_t player, ContextPointer contex
     store<uint32_t>(frame[kLocalAi], load<uint32_t>(player + kAiRecord));
     const uint32_t team = ctx.team(load<int8_t>(player + kTeamIndex));
     store<uint8_t>(frame[kLocalBand],
-                   static_cast<uint8_t>(call_game<uint32_t>(kDistanceBand, team, load<float>(player + kPositionX))));
+                   static_cast<uint8_t>(static_cast<uint32_t>(call::player_distance_band(team, load<float>(player + kPositionX)))));
     const uint32_t action = ai + kAction;
 
     if (classify(player) == 0 && kNearZ > std::fabs(load<float>(player + kPositionZ))) {
@@ -94,8 +93,8 @@ void ball_pass_code13_update(uint32_t ai, uint32_t player, ContextPointer contex
             preset = load<uint32_t>(action) == kDescriptorA ? 2 : 3;
         } else if (load<uint32_t>(action) == kDescriptorA) {
             preset = 4;
-        } else if (call_game<uint32_t>(kAngleInsideArc, team, load<uint32_t>(player + kAngle),
-                                       load<float>(player + kPositionZ), kArc) == 0) {
+        } else if (static_cast<uint32_t>(call::player_angle_inside_arc(team, load<uint32_t>(player + kAngle),
+                                       load<float>(player + kPositionZ), kArc)) == 0) {
             preset = 7;
         } else if (kInsideZ > std::fabs(load<float>(player + kPositionZ))) {
             preset = 5;

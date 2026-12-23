@@ -4,6 +4,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -11,7 +12,6 @@ namespace {
 constexpr uint32_t kSlotBytes = 30;                // table: one byte per slot from +30
 constexpr uint32_t kFirstChars = 0x0C17AEE0;       // u32 per slot: the character
 constexpr uint32_t kAlternateChars = 0x0C17AEE8;   // u32 per slot: the character used when the pair collides
-constexpr uint32_t kPushBytes = 0x0C076600;        // snd_queue_push_bytes(queue, count, value)
 constexpr uint32_t kMaskBase = 0xFFFFFF85;         // -123: ORed with the slot * 16, then inverted
 
 }  // namespace
@@ -25,7 +25,7 @@ void set_name_char(uint32_t table, uint32_t slot) {
     if (load<int8_t>(table + kSlotBytes) == load<int8_t>(table + kSlotBytes + 1)) {
         store<uint8_t>(table + kSlotBytes + index, static_cast<uint8_t>(load<uint32_t>(kAlternateChars + 4 * index)));
     }
-    tail_call_game(kPushBytes, index, 1u, ~(kMaskBase | (slot << 4)));
+    call::snd_queue_push_bytes.tail(index, 1u, ~(kMaskBase | (slot << 4)));
 }
 
 }  // namespace vs2::game::hud

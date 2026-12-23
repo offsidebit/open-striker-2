@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -13,7 +14,6 @@ constexpr uint32_t kPresets = 0x0C129E50;          // 20-byte entries
 constexpr uint32_t kPresetBytes = 20;
 constexpr uint32_t kLastPreset = 0x0C1AC0FC;       // copy of the five words of the preset applied last
 constexpr uint32_t kChangeMask = 0x00600608;       // fields to re-pack (pvr_pack_polygon_header's mask at +0)
-constexpr uint32_t kPackHeader = 0x0C04EA00;       // pvr_pack_polygon_header(context) -> 0
 // Where each preset word goes in the context.
 constexpr uint32_t kTargets[5] = {8, 12, 32, 68, 64};
 
@@ -32,7 +32,7 @@ int32_t apply_polygon_preset(uint32_t preset) {
             store<uint32_t>(load<uint32_t>(kCurrentContext) + kTargets[i], load<uint32_t>(entry + 4 * i));
         for (uint32_t i = 0; i < 5; ++i) store<uint32_t>(kLastPreset + 4 * i, load<uint32_t>(entry + 4 * i));
     }
-    return tail_call_game<int32_t>(kPackHeader, load<uint32_t>(kCurrentContext));
+    return call::pvr_pack_polygon_header.tail(load<uint32_t>(kCurrentContext));
 }
 
 }  // namespace vs2::game::gfx

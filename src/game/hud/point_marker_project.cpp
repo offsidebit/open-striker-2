@@ -9,13 +9,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kProjectPoint = 0x0C10CE0C;   // camera_project_point(view, &x, &y, x, y, z, w, focal) -> depth
 
 constexpr uint32_t kFrameBytes = 80;             // r12, r13, fr12..fr15, pr and 52 bytes of locals
 constexpr uint32_t kScreenY = 0, kScreenX = 4;   // frame offsets the projection writes
@@ -49,7 +48,7 @@ void project_point_marker(ContextPointer context, uint32_t marker, uint32_t tag,
 
     g_cpu.fr.f[14] = 0.0f;   // fldi0 fr14, kept for the depth offset and the zero distance
     const float depth =
-        call_game<float>(kProjectPoint, view, frame[kScreenX], frame[kScreenY], x, y, z, 0.0f, focal);
+        call::camera_project_point(view, frame[kScreenX], frame[kScreenY], x, y, z, 0.0f, focal);
     store<uint32_t>(marker + kTag, tag);
     const float size = -(scale * depth);
     g_cpu.fpul = op_ftrc(size);

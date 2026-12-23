@@ -3,12 +3,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "sound/functions.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kPlaySeCommand2 = 0x0C11603E;   // snd_play_se_command_2(sound)
-constexpr uint32_t kPlaySeCommand3 = 0x0C116052;   // snd_play_se_command_3(sound)
 
 // The slot's 36-byte entry in the list at +36 of the context's +12 record.
 uint32_t slot_entry(ContextPointer context, uint32_t slot) {
@@ -56,12 +54,12 @@ void play_slot_sound_cue(uint32_t record, uint32_t slot, ContextPointer context)
             }
         }
         if (command3) {
-            call_game(kPlaySeCommand3, sound);
+            call::snd_play_se_command_3(sound);
             return;
         }
-        call_game(kPlaySeCommand2, kSoundE);
+        call::snd_play_se_command_2(kSoundE);
     }
-    tail_call_game(kPlaySeCommand2, kSoundF);
+    call::snd_play_se_command_2.tail(kSoundF);
 }
 
 }  // namespace vs2::game::hud

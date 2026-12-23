@@ -3,16 +3,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kReadStatusWord = 0x0C03E450;   // maple_read_status_word(status, frame)
-constexpr uint32_t kSwapWords = 0x0C05AB68;        // byte-swaps (address, word count) in place
 constexpr uint32_t kParseDeviceInfo = 0x0C03E682;  // maple_parse_device_info(port, status, frame)
-constexpr uint32_t kClearPortInfo = 0x0C03E7D8;    // maple_port_clear_info(port)
 
 // The port's unit masks: one bit per unit.
 constexpr uint32_t kMaskPresent = 0, kMaskAttached = 2, kMaskDetached = 3;
@@ -58,7 +57,7 @@ int32_t update_unit_state(uint32_t unit_bit, uint32_t masks, uint32_t port, uint
     GuestFrame stack(28);  // five saved registers, the return address and the spilled unit bit
     store<uint8_t>(stack[0], static_cast<uint8_t>(unit_bit));
     const UnitStatus status(status_address);
-    call_game<void>(kReadStatusWord, status.address(), frame);
+    call::maple_read_status_word(status.address(), frame);
     status.set_attached(0);
     status.set_detached(0);
 
@@ -110,7 +109,7 @@ int32_t update_unit_state(uint32_t unit_bit, uint32_t masks, uint32_t port, uint
         const int32_t word = load<int32_t>(frame);
         if (word != kFrameNone && word != kFrameEmpty) {
             // The frame's first byte is its length in words, not counting the header word.
-            call_game<void>(kSwapWords, frame, static_cast<uint32_t>(load<uint8_t>(frame)) + 1);
+            call::util_swap_bytes_loop(frame, static_cast<uint32_t>(load<uint8_t>(frame)) + 1);
         }
     }
     if (status.attached() != 0) {
@@ -119,7 +118,7 @@ int32_t update_unit_state(uint32_t unit_bit, uint32_t masks, uint32_t port, uint
     }
     if (status.detached() != 0) {
         store<uint8_t>(port + kPortChanged, 0);
-        call_game<void>(kClearPortInfo, port);
+        call::maple_port_clear_info(port);
     }
     return 0;
 }

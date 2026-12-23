@@ -6,14 +6,13 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;      // rand_float_abs() -> 0..1
-constexpr uint32_t kPairMidpoint = 0x0C07BD98;  // ai_pair_midpoint(player, row, &x, &z) -> 0 when the row is unusable
-constexpr uint32_t kAngleLimit = 0x0C102502;  // player_angle_within_limit(team, angle, s8) -> index
 
 // Saved r8..r13, fr14, fr15 and pr, plus 48 bytes of locals.
 constexpr uint32_t kFrameBytes = 6 * 4 + 2 * 4 + 4 + 48;
@@ -108,7 +107,7 @@ int32_t row_for_code(int32_t code) {
 int32_t base_heading(ContextPointer context, const GuestFrame& frame, uint32_t player, uint32_t ai, uint32_t team,
                      uint16_t state) {
     if (state == kStateMidpointA || state == kStateMidpointB) {
-        call_game<int32_t>(kPairMidpoint, player, int32_t{2}, frame[kMidpointX], frame[kMidpointZ]);
+        call::ai_pair_midpoint(player, int32_t{2}, frame[kMidpointX], frame[kMidpointZ]);
         const float dz = load<float>(frame[kMidpointZ]) - load<float>(player + kPlayerZ);
         const float dx = load<float>(frame[kMidpointX]) - load<float>(player + kPlayerX);
         return direction(context, dx, dz);
@@ -117,7 +116,7 @@ int32_t base_heading(ContextPointer context, const GuestFrame& frame, uint32_t p
         pair_angle_size(ai) >= kQuarterTurn || state == kStateBallA || state == kStateBallB || state == kStateBallC;
     if (!towardBall) {
         const int32_t row = row_for_code(static_cast<int32_t>(load<uint32_t>(ai + kAiRowCode)));
-        if (call_game<int32_t>(kPairMidpoint, player, row, frame[kMidpointX], frame[kMidpointZ]) != 0) {
+        if (call::ai_pair_midpoint(player, row, frame[kMidpointX], frame[kMidpointZ]) != 0) {
             const float mx = load<float>(frame[kMidpointX]), mz = load<float>(frame[kMidpointZ]);
             const float ahead = load<float>(team + kTeamSign) * (mx - load<float>(ball(context) + kBallX));
             const uint32_t from = ball(context);
@@ -162,7 +161,7 @@ void pair_launch_aim(uint32_t controller, uint32_t headingOut, uint32_t turnOut,
     // Near a goal line, with the pair record's angle a quarter turn or more away, the ball's own heading is kept
     // (always in states 754/755, else on a 0.6 roll); the turn allowance and the speed may grow from the ball's.
     if (pair_angle_size(ai) >= kQuarterTurn && kLineOuter > distanceFromCentre && distanceFromCentre > kLineInner &&
-        (state == kStateKeepA || state == kStateKeepB || kKeepChance > call_game<float>(kRandomAbs))) {
+        (state == kStateKeepA || state == kStateKeepB || kKeepChance > call::rand_float_abs())) {
         uint32_t from = ball(context);
         const int16_t ballHeading = load<int16_t>(from + kBallHeading);
         const int32_t turn =
@@ -220,7 +219,7 @@ void pair_launch_aim(uint32_t controller, uint32_t headingOut, uint32_t turnOut,
     if (size16(wrapped(load<int16_t>(team + kTeamHeading) - heading)) > kQuarterTurn) {
         const float lineX = load<float>(team + kTeamSign) * kFallbackLine;
         const int32_t index =
-            call_game<int32_t>(kAngleLimit, team, heading, int32_t{load<int8_t>(team + kTeamLimitCode)});
+            call::player_angle_within_limit(team, heading, int32_t{load<int8_t>(team + kTeamLimitCode)});
         const float lineZ = load<float>(team + kTeamLines + 4 * index) * kFallbackDepth;
         const float dz = lineZ - load<float>(player + kPlayerZ);
         const float dx = lineX - load<float>(player + kPlayerX);

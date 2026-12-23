@@ -4,40 +4,44 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/team/functions.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 
 // hud_clear_layer_flags: clears flag 4 of sprite layers 0..5.
 void clear_layer_flags() {
-    constexpr uint32_t kClearFlag4 = 0x0C122F0A;
     constexpr uint32_t kLayerCount = 6;
     GuestFrame frame(16);   // saved r11..r13 and pr
-    for (uint32_t layer = 0; layer < kLayerCount; ++layer) call_game(kClearFlag4, layer);
+    for (uint32_t layer = 0; layer < kLayerCount; ++layer) call::sprite_layer_clear_flag4(layer);
 }
 
 // match_notify_active_object: when the byte at +8 of the object at 0C2E1F50's pointer is 1,
 // hands that object to 0C0CBFAE.
 void notify_active_object() {
     constexpr uint32_t kObjectPointer = 0x0C2E1F50, kStateByte = 8, kActive = 1;
-    constexpr uint32_t kHandler = 0x0C0CBFAE;
     GuestFrame frame(8);    // saved pr and a local holding the pointer's address
     store<uint32_t>(frame[0], kObjectPointer);
     const uint32_t object = load<uint32_t>(kObjectPointer);
-    if (load<uint8_t>(object + kStateByte) == kActive) call_game(kHandler, load<uint32_t>(kObjectPointer));
+    if (load<uint8_t>(object + kStateByte) == kActive) call::match_draw_active_object_unit(load<uint32_t>(kObjectPointer));
 }
 
 // match_countdown_sound: counts down the word at +0x20 of a record (when it is not
 // zero) and plays sound effect 0x148 when it reaches zero.
 void countdown_sound(uint32_t record) {
-    constexpr uint32_t kCountdown = 0x20, kPlaySoundEffect = 0x0C11603E;
+    constexpr uint32_t kCountdown = 0x20;
     constexpr uint32_t kEffect = 0x148;
     if (load<uint32_t>(record + kCountdown) == 0) return;
     const uint32_t remaining = load<uint32_t>(record + kCountdown) - 1;
     store<uint32_t>(record + kCountdown, remaining);
-    if (remaining == 0) call_game(kPlaySoundEffect, kEffect);
+    if (remaining == 0) call::snd_play_se_command_2(kEffect);
 }
 
 // match_mode_jump_in_play: runs the handler of the current match phase (the
@@ -166,15 +170,15 @@ void mode_jump_sequence_e(ContextPointer context) { mode_jump_checked(context, k
 void mode_jump_sequence_d(ContextPointer context) { mode_jump_checked(context, kSequenceDSteps); }
 
 // match_call_action_code_1: calls 0C113202 with 1.
-void call_action_code_1() { tail_call_game(0x0C113202, 1u); }
+void call_action_code_1() { call::player_mode_allowed_bits.tail(1u); }
 
 // hud_reset_slot_4 / hud_reset_slot_4_alias: reset HUD slot 4 through 0C0ECB9C.
-void reset_hud_slot_4() { tail_call_game(0x0C0ECB9C, 4u); }
+void reset_hud_slot_4() { call::hud_place_panel_cells.tail(4u); }
 
 // team_stat_clear_all: zeroes the 400-byte team statistics table at 0C2E65BC.
 void team_stat_clear_all() {
-    constexpr uint32_t kMemFillWords = 0x0C10CD8E, kTeamStats = 0x0C2E65BC, kTableBytes = 400;
-    tail_call_game(kMemFillWords, kTeamStats, 0u, kTableBytes);
+    constexpr uint32_t kTeamStats = 0x0C2E65BC, kTableBytes = 400;
+    call::mem_fill_u32.tail(kTeamStats, 0u, kTableBytes);
 }
 
 // match_slot_timing_ready: whether the timing check (slot_timing_check) for threshold 9
@@ -232,10 +236,10 @@ void dispatch_state(ContextPointer context) {
 // match_reset_message_record: resets a small record (90 in two words, the rest cleared, -2
 // in the word at +0x18) after a call to 0C0948D8 with the word at 0C2E2060.
 void reset_message_record(uint32_t record) {
-    constexpr uint32_t kMessageSource = 0x0C2E2060, kSendMessage = 0x0C0948D8;
+    constexpr uint32_t kMessageSource = 0x0C2E2060;
     constexpr uint32_t kInitial = 90;
     GuestFrame frame(8);    // saved r13 and pr
-    call_game(kSendMessage, load<uint32_t>(kMessageSource));
+    call::match_send_event_message(load<uint32_t>(kMessageSource));
     store<uint32_t>(record + 12, kInitial);
     store<uint32_t>(record + 16, kInitial);
     store<uint32_t>(record + 20, 0);
@@ -278,10 +282,10 @@ void set_play_phase(ContextPointer context, uint32_t phase) {
 // goal_net_reset: updates the four goal-net animation slots (0C0CB01E for
 // each word of the table at 0C2DDFD0) and clears the two goal-net words.
 void goal_net_reset() {
-    constexpr uint32_t kSlotWords = 0x0C2DDFD0, kSlotCount = 4, kUpdateSlot = 0x0C0CB01E;
+    constexpr uint32_t kSlotWords = 0x0C2DDFD0, kSlotCount = 4;
     constexpr uint32_t kCleared = 0x0C2DDF48, kFlag = 0x0C2DDF50;
     GuestFrame frame(12);   // saved r12, r13 and pr
-    for (uint32_t i = 0; i < kSlotCount; ++i) call_game(kUpdateSlot, load<uint32_t>(kSlotWords + 4 * i));
+    for (uint32_t i = 0; i < kSlotCount; ++i) call::anim_slot_reset_points(load<uint32_t>(kSlotWords + 4 * i));
     store<uint32_t>(kFlag, 0);
     store<uint32_t>(kCleared, 0);
 }
@@ -291,25 +295,22 @@ void goal_net_reset() {
 // sound effect.
 void send_event_message(uint32_t record) {
     constexpr uint32_t kTable = 36, kIndex = 28, kEntrySize = 12, kMessageOffset = 8;
-    constexpr uint32_t kPlaySoundEffect = 0x0C11603E;
     const uint32_t entry = load<uint32_t>(record + kTable) + kEntrySize * load<uint32_t>(record + kIndex);
     const uint32_t message = load<uint32_t>(entry + kMessageOffset);
-    if (message != 0) call_game(kPlaySoundEffect, message);
+    if (message != 0) call::snd_play_se_command_2(message);
 }
 
 // match_mode_jump_timed_restart (phase 8, entry 4 of the mode table at 0C13A040): runs the current step of the window
 // at 0C13A0E0 (the s16 at +0x14 of the match state), then the golden-goal check and, as a tail call, 0C0767FA.
 void mode_jump_timed_restart(ContextPointer context) {
     constexpr uint32_t kHandlerTable = 0x0C13A0E0, kPhaseOffset = 0x14;
-    constexpr uint32_t kCheckGoldenGoal = 0x0C0C7CC0;   // match_check_golden_goal()
-    constexpr uint32_t kAfterHandler = 0x0C0767FA;
     {
         GuestFrame frame(4);    // saved pr
         const int32_t phase = load<int16_t>(MatchContext(context).match_state() + kPhaseOffset);
         call_game(load<uint32_t>(kHandlerTable + 4 * static_cast<uint32_t>(phase)));
-        call_game(kCheckGoldenGoal);
+        call::match_check_golden_goal();
     }
-    tail_call_game(kAfterHandler);
+    call::snd_queue_push_record_fields.tail();
 }
 
 namespace {
@@ -336,7 +337,7 @@ void mode_jump_penalty_shootout(ContextPointer context) {
         GuestFrame frame(4);    // saved pr
         call_game(phase_handler(context, kShootoutSteps));
     }
-    tail_call_game(kAfterHandler);
+    call::snd_queue_push_record_fields.tail();
 }
 
 // match_mode_jump_result (phase 15, entry 11 of the mode table at 0C13A040): the same with the window at 0C13A294.
@@ -345,7 +346,7 @@ void mode_jump_result(ContextPointer context) {
         GuestFrame frame(4);    // saved pr
         call_game(phase_handler(context, kResultSteps));
     }
-    tail_call_game(kAfterHandler);
+    call::snd_queue_push_record_fields.tail();
 }
 
 }  // namespace vs2::game::match

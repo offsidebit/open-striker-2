@@ -5,8 +5,10 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/fields.h"
+#include "match/functions.h"
 #include "math/heading.h"
+#include "player/fields.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -14,8 +16,6 @@ namespace {
 using math::heading_gap;
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kAngleNearClass = 0x0C1024AC;  // player_angle_near_class(team, angle, 4) -> 3 near a quarter turn
-constexpr uint32_t kCellLookupPair = 0x0C0E1684;  // map_cell_lookup_pair(angle, parameter, &angle)
 
 constexpr uint32_t kEntryBytes = 44;      // the candidate list holds one 44-byte entry per side
 constexpr uint32_t kEntryAimX = 12, kEntryAimZ = 16;  // floats
@@ -95,7 +95,7 @@ void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t paramete
     const uint32_t referenceGap = heading_gap(aim, towardsReference);
     int32_t first = 1, last = 4, best = 0;
     uint32_t gap;
-    if (call_game<int32_t>(kAngleNearClass, team, aim, 4) == 3) {
+    if (call::player_angle_near_class(team, aim, 4) == 3) {
         if (referenceGap < kTightTurn) {
             gap = kTightGap;
         } else if (referenceGap < kQuarterTurn) {
@@ -161,7 +161,7 @@ void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t paramete
     store<uint32_t>(frame[kLocalAngle], angle);
     const int16_t offAim = static_cast<int16_t>(load<uint32_t>(frame[kLocalAngle]) - aim);
     const int16_t lookup = static_cast<int16_t>(offAim + animTurn);
-    call_game(kCellLookupPair, static_cast<int32_t>(lookup), parameter, frame[kLocalAngle]);
+    call::map_cell_lookup_pair(static_cast<int32_t>(lookup), parameter, frame[kLocalAngle]);
     store<uint8_t>(parameter + kParameterFlag, 0);
 }
 

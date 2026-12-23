@@ -4,18 +4,13 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kSpriteAlloc = 0x0C122798;        // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
-constexpr uint32_t kFreeAtPosition = 0x0C12287C;     // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kFreeLayer26 = 0x0C0E8D92;        // sprite_layer_free_at_position_26_thunk(layer)
-constexpr uint32_t kAllocFromTable = 0x0C0EBF22;     // hud_alloc_sprite_from_table(x, y, index)
-constexpr uint32_t kTeamStatsPanel = 0x0C0EB610;     // hud_draw_team_stats_panel(row, code, code, mode, ...)
-constexpr uint32_t kNumberedPanel = 0x0C0EB1A0;      // hud_draw_numbered_panel(panel)
 
 constexpr uint32_t kCtxOptions = 12;                 // context: options block (+10 the active side byte)
 constexpr uint32_t kOptionsSide = 10;
@@ -25,7 +20,7 @@ uint32_t width_of(uint32_t frame) { return load<uint8_t>(sprite_layout(frame) + 
 uint32_t height_of(uint32_t frame) { return load<uint8_t>(sprite_layout(frame) + 5); }
 
 uint32_t alloc(uint32_t layer, int32_t x, int32_t y, uint32_t frame) {
-    return call_game<uint32_t>(kSpriteAlloc, layer, static_cast<uint32_t>(x), static_cast<uint32_t>(y), frame);
+    return call::sprite_layer_alloc(layer, static_cast<uint32_t>(x), static_cast<uint32_t>(y), frame);
 }
 
 // The panel sets of hud_draw_stats_panels; each is a separate routine the dispatcher branches back to.
@@ -52,7 +47,7 @@ void draw_numbered_list(uint32_t kind) {
     uint32_t panel = load<uint32_t>(kPanelLists + 4 * kind);
     while (load<uint32_t>(panel) != kListEnd) {
         loop_back_edge(0x0C0EB398);
-        call_game(kNumberedPanel, panel);
+        call::hud_draw_numbered_panel(panel);
         panel += kPanelBytes;
     }
 }
@@ -174,7 +169,7 @@ void draw_numbered_panel(uint32_t panel) {
         if (static_cast<uint16_t>(sprite) == kNoSprite) continue;
         const int32_t sx = static_cast<int32_t>(x);
         const int32_t column = (sx < 0 ? sx + 7 : sx) >> 3;
-        const uint32_t placed = call_game<uint32_t>(kSpriteAlloc, load<uint32_t>(panel + kPanelLayerWord),
+        const uint32_t placed = call::sprite_layer_alloc(load<uint32_t>(panel + kPanelLayerWord),
                                                     static_cast<uint32_t>(column), load<uint32_t>(frame[8]),
                                                     static_cast<uint32_t>(sprite));
         if (placed != 0) store<float>(placed + kSpriteX, static_cast<float>(sx));
@@ -217,7 +212,7 @@ void draw_stats_panels(uint32_t kind) {
 // original passes the byte through a stack slot below its caller's frame.
 void free_layer_26(uint32_t layer) {
     store<uint8_t>(g_cpu.r[15] - 4, static_cast<uint8_t>(layer));
-    tail_call_game(kFreeAtPosition, layer & 0xFF, 0u, 0u, 26u);
+    call::sprite_layer_free_at_position.tail(layer & 0xFF, 0u, 0u, 26u);
 }
 
 // hud_alloc_sprite_from_table (x, y, index): sprite_layer_alloc(0, x, y, frame) with all three as bytes and the frame
@@ -231,7 +226,7 @@ uint32_t alloc_sprite_from_table(uint32_t x, uint32_t y, uint32_t index) {
     store<uint8_t>(sp - 4, static_cast<uint8_t>(index));
     const uint32_t entry = static_cast<uint16_t>(static_cast<int8_t>(index));
     const int32_t sprite = load<int16_t>(kFrames + 2 * entry);
-    return tail_call_game<uint32_t>(kSpriteAlloc, 0u, x & 0xFF, y & 0xFF, static_cast<uint32_t>(sprite));
+    return call::sprite_layer_alloc.tail(0u, x & 0xFF, y & 0xFF, static_cast<uint32_t>(sprite));
 }
 
 // hud_draw_side_panel (side, first, second): frees layer 0's sprites (through the layer-26 thunk), centres frame
@@ -247,26 +242,28 @@ void draw_side_panel(uint32_t side, uint32_t first, uint32_t second, ContextPoin
     store<uint8_t>(frame[0], static_cast<uint8_t>(side));
     store<uint8_t>(frame[8], static_cast<uint8_t>(first));
     store<uint8_t>(frame[4], static_cast<uint8_t>(second));
-    call_game(kFreeLayer26, 0u);
+    call::sprite_layer_free_at_position_26_thunk(0u);
     const uint32_t header = sprite_layout(kHeaderFrame);
     store<uint32_t>(frame[12], header);
     const int32_t headerY = 56 - static_cast<int32_t>(load<uint8_t>(header + 5));
     const int32_t headerX = (80 - static_cast<int32_t>(load<uint8_t>(load<uint32_t>(frame[12]) + 4))) / 2;
-    call_game(kSpriteAlloc, 0u, static_cast<uint32_t>(headerX), static_cast<uint32_t>(headerY), 19133u);
+    call::sprite_layer_alloc(0u, static_cast<uint32_t>(headerX), static_cast<uint32_t>(headerY), 19133u);
 
     const uint32_t name = sprite_layout(kNameFrame);
     const int32_t nameFrame = load<int16_t>(kSideNames + 2 * static_cast<uint32_t>(load<uint8_t>(frame[0])));
-    call_game(kSpriteAlloc, 0u, static_cast<uint32_t>(77 - static_cast<int32_t>(load<uint8_t>(name + 4))), 3u,
+    call::sprite_layer_alloc(0u, static_cast<uint32_t>(77 - static_cast<int32_t>(load<uint8_t>(name + 4))), 3u,
               static_cast<uint32_t>(nameFrame));
 
     const bool sideSet = load<int8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsSide) != 0;
     const int32_t code = sideSet ? load<int8_t>(frame[8]) : load<int8_t>(frame[4]);
     const int32_t rowY = load<int8_t>(sprite_layout(kRowFrame) + 5) + 3;
     const int32_t rowX = 77 - load<int8_t>(name + 4);
-    call_game(kAllocFromTable, static_cast<uint32_t>(rowX), static_cast<uint32_t>(rowY), static_cast<uint32_t>(code));
+    call::hud_alloc_sprite_from_table(static_cast<uint32_t>(rowX), static_cast<uint32_t>(rowY),
+                                      static_cast<uint32_t>(code));
 
     PushedWords pushed{10, 62};
-    call_game(kTeamStatsPanel, static_cast<uint32_t>(load<uint8_t>(frame[0])), static_cast<uint32_t>(load<uint8_t>(frame[8])),
+    call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(frame[0])),
+                                    static_cast<uint32_t>(load<uint8_t>(frame[8])),
               static_cast<uint32_t>(load<uint8_t>(frame[4])), 0u);
 }
 

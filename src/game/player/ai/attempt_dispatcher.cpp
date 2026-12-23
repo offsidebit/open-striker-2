@@ -8,22 +8,15 @@
 // player's byte +14. Field meanings beyond what the tests show are not established; offsets are written out.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kActiveStateTest = 0x0C05E1E2;      // ai_active_state_test(slot, player) -> 1 when active
-constexpr uint32_t kResetOnStateEntry = 0x0C070378;    // ai_reset_on_state_entry(slot, player, flag)
-constexpr uint32_t kPerformRequested = 0x0C05E3D0;     // ai_perform_requested_action(slot, player)
-constexpr uint32_t kStartActionEntry = 0x0C05E624;     // ai_start_action_entry(slot, player)
-constexpr uint32_t kTargetCodeAtLeast71 = 0x0C09CB84;  // player_target_action_code_ge_71(side slot)
-constexpr uint32_t kAttemptPass = 0x0C060830;          // ai_attempt_pass_action(slot, player)
-constexpr uint32_t kAttemptLinked = 0x0C060920;        // attempt used when the side slot's byte +45 is set
-constexpr uint32_t kAttemptZoneCell = 0x0C060ADC;      // ai_attempt_zone_cell_action(slot, player)
 constexpr uint32_t kAttemptGeneral = 0x0C05EDB6;       // ai_attempt_general_action(slot, player, mode)
 constexpr uint32_t kAttemptBudgeted = 0x0C05E81A;      // ai_attempt_budgeted_action(slot, player, mode)
-constexpr uint32_t kAttemptGoalHeading = 0x0C05F1F6;   // ai_attempt_goal_heading_action(slot, player)
-constexpr uint32_t kTestFlags = 0x0C0E4C66;            // player_test_flags_0x18(player) -> 1 when set
 constexpr uint32_t kTryPartner = 0x0C05F8CC;           // ai_try_partner_action(slot, player)
 constexpr uint32_t kSelectAndRun = 0x0C05AC48;         // ai_select_and_run_action(slot, player)
 constexpr uint32_t kTryActions = 0x0C0636AC;           // ai_try_actions(slot, player): the three deciders
@@ -31,10 +24,8 @@ constexpr uint32_t kStartStateOnce = 0x0C060F44;       // ai_start_state_once(sl
 constexpr uint32_t kPhase2Preset = 0x0C06066C;         // ai_apply_phase2_preset_action(slot, player)
 constexpr uint32_t kAttemptType24 = 0x0C05F0CC;        // ai_attempt_type24_action(slot, player)
 constexpr uint32_t kPairedPresets = 0x0C060268;        // ai_apply_paired_presets(slot, player)
-constexpr uint32_t kPresetAfter479 = 0x0C060FC2;       // ai_apply_preset_after_action_479(slot, player)
 constexpr uint32_t kAttemptMark = 0x0C05FDC4;          // ai_attempt_mark_action(slot, player)
 constexpr uint32_t kTurnToPoint = 0x0C05FF6C;          // ai_step_turn_to_point(slot, player)
-constexpr uint32_t kSupportActions = 0x0C05FBF8;       // ai_attempt_support_actions(slot, player)
 
 // Match context (r14).
 constexpr uint32_t kContextPhaseRecord = 52;  // word: record whose signed half-word +16 is the match phase
@@ -101,7 +92,7 @@ uint32_t side_slot(uint32_t player, ContextPointer context) {
 }
 
 bool reset(uint32_t slot, uint32_t player) {
-    call_game(kResetOnStateEntry, slot, player, 0u);
+    call::ai_reset_on_state_entry(slot, player, 0u);
     return true;
 }
 
@@ -162,7 +153,7 @@ bool reset_linked_turn(uint32_t slot, uint32_t player) {
 int32_t opening_attempt(uint32_t slot, uint32_t player, uint32_t side) {
     if (load<int8_t>(player + kPlayerControlled) != 0) return 0;
     if (load<uint8_t>(load<uint32_t>(side + kSlotLinked) + kDescriptorKind) != 8) return 0;
-    if (call_game<int32_t>(kTargetCodeAtLeast71, side) == 0 && load<uint8_t>(slot + kSlotCode) != 1) return 0;
+    if (static_cast<int32_t>(call::player_target_action_code_ge_71(side)) == 0 && load<uint8_t>(slot + kSlotCode) != 1) return 0;
 
     if (load<uint8_t>(slot + kSlotLinkedFlag) == 1 && load<int8_t>(side + kSlotLinkedSide) == 0) {
         const uint8_t lastCode = load<uint8_t>(slot + kSlotLastCode);
@@ -175,9 +166,9 @@ int32_t opening_attempt(uint32_t slot, uint32_t player, uint32_t side) {
             pass = load<uint8_t>(slot + kSlotCode) < kFirstPlainCode && load<int16_t>(player + kPlayerStance) != 1;
         }
     }
-    if (pass) return call_game<int32_t>(kAttemptPass, slot, player);
-    if (load<int8_t>(side + kSlotUseLinked) != 0) return call_game<int32_t>(kAttemptLinked, slot, player);
-    return call_game<int32_t>(kAttemptZoneCell, slot, player);
+    if (pass) return call::ai_attempt_pass_action(slot, player);
+    if (load<int8_t>(side + kSlotUseLinked) != 0) return call::ai_attempt_timed_contact_action(slot, player);
+    return call::ai_attempt_zone_cell_action(slot, player);
 }
 
 bool attempt(uint32_t address, uint32_t slot, uint32_t player) {
@@ -188,14 +179,14 @@ bool attempt_mode(uint32_t address, uint32_t slot, uint32_t player, uint32_t mod
     return call_game<int32_t>(address, slot, player, mode) != 0;
 }
 
-bool flags_set(uint32_t player) { return call_game<int32_t>(kTestFlags, player) == 1; }
+bool flags_set(uint32_t player) { return static_cast<int32_t>(call::player_test_flags_0x18(player)) == 1; }
 
 }  // namespace
 
 void player_attempt_dispatcher(uint32_t slot, uint32_t player, ContextPointer context) {
     GuestFrame frame(32);  // r8-r13, pr and one local word
     const uint32_t profile = profile_of(player);
-    const bool active = call_game<int32_t>(kActiveStateTest, slot, player) == 1;
+    const bool active = call::ai_active_state_test(slot, player) == 1;
     if (load<int32_t>(profile + kProfileBusy) != 0 &&
         load<uint8_t>(load<uint32_t>(slot + kSlotDescriptor) + kDescriptorCode) < kFirstPlainCode) {
         return;
@@ -220,9 +211,9 @@ void player_attempt_dispatcher(uint32_t slot, uint32_t player, ContextPointer co
     }
 
     do {  // every way out of the attempts ends with the clean-up below
-        if (call_game<int32_t>(kPerformRequested, slot, player) != 0) break;
+        if (call::ai_perform_requested_action(slot, player) != 0) break;
         if (load<int8_t>(slot + kSlotEntryStart) == 1) {
-            call_game(kStartActionEntry, slot, player);
+            call::ai_start_action_entry(slot, player);
             break;
         }
 
@@ -233,11 +224,11 @@ void player_attempt_dispatcher(uint32_t slot, uint32_t player, ContextPointer co
             if (!active) break;
             if (opening_attempt(slot, player, side_slot(player, context)) == 0 &&
                 !attempt_mode(kAttemptGeneral, slot, player, 0)) {
-                call_game(kAttemptGoalHeading, slot, player);
+                call::ai_attempt_goal_heading_action(slot, player);
             }
             if (!flags_set(player)) break;
             if (attempt_mode(kAttemptGeneral, slot, player, 1)) break;
-            call_game(kSupportActions, slot, player);
+            call::ai_attempt_support_actions(slot, player);
             break;
         }
 
@@ -247,12 +238,12 @@ void player_attempt_dispatcher(uint32_t slot, uint32_t player, ContextPointer co
                     !attempt(kTryActions, slot, player) && !attempt(kStartStateOnce, slot, player) &&
                     !attempt_mode(kAttemptBudgeted, slot, player, 0) &&
                     !attempt_mode(kAttemptGeneral, slot, player, 0)) {
-                    call_game(kAttemptGoalHeading, slot, player);
+                    call::ai_attempt_goal_heading_action(slot, player);
                 }
             }
             if (!attempt(kPhase2Preset, slot, player) && !attempt(kAttemptType24, slot, player) &&
                 !attempt(kPairedPresets, slot, player)) {
-                call_game(kPresetAfter479, slot, player);
+                call::ai_apply_preset_after_action_479(slot, player);
             }
         }
 
@@ -263,7 +254,7 @@ void player_attempt_dispatcher(uint32_t slot, uint32_t player, ContextPointer co
         if (attempt(kTurnToPoint, slot, player)) break;
         if (attempt_mode(kAttemptBudgeted, slot, player, 1)) break;
         if (attempt_mode(kAttemptGeneral, slot, player, 1)) break;
-        call_game(kSupportActions, slot, player);
+        call::ai_attempt_support_actions(slot, player);
     } while (false);
 
     store<int32_t>(slot + kSlotRequest, kNoRequest);

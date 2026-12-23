@@ -4,14 +4,14 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 // ball_set_action_request(owner record, parameter block, parameter, code): records an action request for the ball.
-constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;
 
 constexpr uint32_t kPlayerOwner = 3328;     // word: owner record
 constexpr uint32_t kPlayerSide = 14;        // s8: index into the context's team table
@@ -63,9 +63,9 @@ void answer_handover(uint32_t player, ContextPointer context) {
     if (ownerState != 7 && ownerState != 6 && otherState != 7 && otherState != 6) return;
     {
         const GuestFrame frame(kSavedBytes);
-        call_game<void>(kSetActionRequest, owner, block, value, kRequestCode);
+        call::ball_set_action_request(owner, block, value, kRequestCode);
     }
-    tail_call_game<void>(kSetActionRequest, other, block, value, kRequestCode);
+    call::ball_set_action_request.tail(other, block, value, kRequestCode);
 }
 
 // While the match is in mode 10 (before frame 870) and the player is not on the active player's side, a non-active
@@ -109,7 +109,7 @@ void request_close_to_active(uint32_t player, ContextPointer context) {
 
     {
         const GuestFrame frame(kSavedBytes);
-        call_game<void>(kSetActionRequest, owner, kRequestBlock, kRequestParam, kRequestCode);
+        call::ball_set_action_request(owner, kRequestBlock, kRequestParam, kRequestCode);
     }
     const float offsetX = load<int8_t>(player + kPlayerSide) == 0 ? 5.0f : -5.0f;
     store<float>(owner + kOwnerPointX, load<float>(player + kPlayerValueX) + offsetX);

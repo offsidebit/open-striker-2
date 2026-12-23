@@ -6,6 +6,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "sound/functions.h"
 
 namespace vs2::game::sound {
 namespace {
@@ -23,10 +24,6 @@ constexpr ByteQueue kQueueB{0x0C302AC0};
 // Queue selectors: 0 = A, 1 = B, 2 = both.
 constexpr uint32_t kSelectA = 0, kSelectB = 1, kSelectBoth = 2;
 
-constexpr uint32_t kPushBytes = 0x0C076600;
-constexpr uint32_t kPatternA = 0x0C0766C0;
-constexpr uint32_t kPatternB = 0x0C07674A;
-
 // Appends `count` copies of `value`, dropping bytes while the queue is full and wrapping the write index.
 void push(const ByteQueue& queue, int32_t count, uint32_t value) {
     for (int32_t i = 0; i < count; ++i) {
@@ -39,7 +36,7 @@ void push(const ByteQueue& queue, int32_t count, uint32_t value) {
     }
 }
 
-void push_one(uint32_t select, uint32_t value) { call_game<void>(kPushBytes, select, 1u, value); }
+void push_one(uint32_t select, uint32_t value) { call::snd_queue_push_bytes(select, 1u, value); }
 
 // The pattern helpers keep two registers, the return address and the selector (a local) on the stack.
 constexpr uint32_t kPatternFrameBytes = 16;
@@ -89,9 +86,9 @@ void queues_reset() {
     constexpr int32_t kRepeats = 1;
     GuestFrame frame(kSavedBytes);
     for (int32_t i = 0; i < kRepeats; ++i) {
-        call_game<void>(kPatternA, kSelectBoth, 1u);
-        call_game<void>(kPatternB, kSelectBoth, 1u);
-        call_game<void>(kPushBytes, kSelectBoth, 1u, 14u);
+        call::snd_queue_push_pattern_7351(kSelectBoth, 1u);
+        call::snd_queue_push_pattern_22_6(kSelectBoth, 1u);
+        call::snd_queue_push_bytes(kSelectBoth, 1u, 14u);
     }
 }
 
@@ -102,9 +99,9 @@ void queue_push_rounds(int32_t rounds) {
     GuestFrame frame(kSavedBytes);
     if (rounds <= 0) return;
     for (int32_t round = 1;; ++round) {
-        call_game<void>(kPatternA, kSelectBoth, 1u);
-        call_game<void>(kPatternB, kSelectBoth, 1u);
-        call_game<void>(kPushBytes, kSelectBoth, 1u, 14u);
+        call::snd_queue_push_pattern_7351(kSelectBoth, 1u);
+        call::snd_queue_push_pattern_22_6(kSelectBoth, 1u);
+        call::snd_queue_push_bytes(kSelectBoth, 1u, 14u);
         if (round >= rounds) break;
         loop_back_edge(kLoopHead);
     }

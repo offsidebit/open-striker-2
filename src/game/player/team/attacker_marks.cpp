@@ -2,22 +2,19 @@
 // formation's roles 0..4 across the pitch) marks each of them.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kProbeCell = 0x0C100360;         // player_probe_cell(team, slot, x, z) -> 4 on a hit
-constexpr uint32_t kKindFlagTest = 0x0C10A056;      // player_kind_flag_test(kind, flags)
-constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;   // player_check_match_owner() -> non-zero in owner states
-constexpr uint32_t kFreeLane = 0x0C0E33BE;          // ai_point_is_free_lane(player, slot) -> 1 when free
-constexpr uint32_t kRoleAxisMeans = 0x0C101C9E;     // team_role_axis_means(team, &a, &b, &c)
-constexpr uint32_t kNearestExcl2 = 0x0C0E1BA8;      // team_find_nearest_excl2(team, first, second, offset, x, z)
-constexpr uint32_t kNearestExcluding = 0x0C0E1C2E;  // team_nearest_member_excluding(team, first, second, third,
-                                                    //   x, z; pushed: fourth, offset)
-constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;     // math_polar_offset16(angle, &a, &b, baseA, baseB, radius)
 
 }  // namespace
 
@@ -98,7 +95,7 @@ void team_assign_attacker_marks(uint32_t team, ContextPointer context) {
         ballX = load<float>(ctx.world() + kWorldBallX);
         ballZ = load<float>(ctx.world() + kWorldBallZ);
     }
-    const int32_t ballCell = call_game<int32_t>(kProbeCell, team, kProbeSlot, ballX, ballZ);
+    const int32_t ballCell = call::player_probe_cell(team, kProbeSlot, ballX, ballZ);
     const int8_t ballSlot = load<int8_t>(team + (ballX > 0.0f ? kTeamSlotAbove : kTeamSlotBelow));
     const float reach = load<float>(team + kTeamReach + 4 * static_cast<uint32_t>(static_cast<int32_t>(ballSlot)));
     const float nearDepth = reach * kNearScale;
@@ -107,24 +104,24 @@ void team_assign_attacker_marks(uint32_t team, ContextPointer context) {
     const auto same_ball_side = [&](float bound) {
         return load<int8_t>(team + (ballZ > bound ? kTeamSlotAbove : kTeamSlotBelow)) == ballSlot;
     };
-    const auto role_means = [&]() { call_game<void>(kRoleAxisMeans, team, meanA, meanB, meanC); };
+    const auto role_means = [&]() { call::team_role_axis_means(team, meanA, meanB, meanC); };
     const auto owner = [&]() { return ctx.player(load<int32_t>(ctx.state() + kStateOwner)); };
 
     float firstZ = 0.0f, secondZ;
     if (load<int8_t>(team + kTeamListFlag) == 0) {
         if (load<int8_t>(team) != load<int32_t>(ctx.state() + kStateControlledTeam)) return;
         if (load<int8_t>(team + kTeamKind) == kKindSpecial) return;
-        if (call_game<int32_t>(kKindFlagTest, static_cast<int32_t>(coverKind), 12) != 0) {
-            if (call_game<int32_t>(kCheckMatchOwner) == 0) return;
-            if (call_game<int32_t>(kFreeLane, owner(), 3) == 1) return;
+        if (call::player_kind_flag_test(static_cast<int32_t>(coverKind), 12) != 0) {
+            if (call::player_check_match_owner() == 0) return;
+            if (call::ai_point_is_free_lane(owner(), 3) == 1) return;
         }
         role_means();
         secondZ = same_ball_side(farDepth) ? farDepth : nearDepth;
     } else {
         if (coverKind == kKindSpecial) {
-            if (call_game<int32_t>(kCheckMatchOwner) == 0 && load<int8_t>(team + kTeamFlagsB) == 0) return;
-            if (call_game<int32_t>(kKindFlagTest, static_cast<int32_t>(load<int8_t>(team + kTeamKind)), 3) != 0 &&
-                call_game<int32_t>(kFreeLane, owner(), 12) == 0) {
+            if (call::player_check_match_owner() == 0 && load<int8_t>(team + kTeamFlagsB) == 0) return;
+            if (call::player_kind_flag_test(static_cast<int32_t>(load<int8_t>(team + kTeamKind)), 3) != 0 &&
+                call::ai_point_is_free_lane(owner(), 12) == 0) {
                 return;
             }
         }
@@ -164,12 +161,12 @@ void team_assign_attacker_marks(uint32_t team, ContextPointer context) {
         }
     }
 
-    store<int32_t>(team + kTeamFirstAttacker, call_game<int32_t>(kNearestExcl2, otherIndex, excludedA, excludedB, 1,
+    store<int32_t>(team + kTeamFirstAttacker, call::team_find_nearest_excl2(otherIndex, excludedA, excludedB, 1,
                                                                  load<float>(team + kTeamPointX), firstZ));
     if (candidate == kNone) {
         const PushedWords pushed{team + kTeamSecondAttacker, 1, static_cast<uint32_t>(kNone)};
         const int32_t second =
-            call_game<int32_t>(kNearestExcluding, otherIndex, excludedA, excludedB,
+            call::team_nearest_member_excluding(otherIndex, excludedA, excludedB,
                                load<int32_t>(team + kTeamFirstAttacker), load<float>(team + kTeamPointX), secondZ);
         store<int32_t>(team + kTeamSecondAttacker, second);
     } else {
@@ -223,7 +220,7 @@ void team_assign_attacker_marks(uint32_t team, ContextPointer context) {
         const uint32_t attacker = ctx.player(load<int32_t>(team + kTeamFirstAttacker));
         const uint32_t attackerAi = load<uint32_t>(attacker + kPlayerAi);
         const int32_t firstBand = band[0];
-        call_game<void>(kPolarOffset16, load<uint32_t>(attackerAi + kAiHeading), leadX, leadZ,
+        call::math_polar_offset16(load<uint32_t>(attackerAi + kAiHeading), leadX, leadZ,
                         load<float>(attacker + kPlayerX), load<float>(attacker + kPlayerZ), kLeadDistance);
         const auto lead_distance = [&](uint32_t player) {
             return planar_distance(load<float>(player + kPlayerX) - load<float>(leadX),

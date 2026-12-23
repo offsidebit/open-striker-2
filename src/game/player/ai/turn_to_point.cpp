@@ -8,22 +8,16 @@
 // by an eighth (8191) toward it, a step counter cycles through 1..8, and the turn animation is resolved and applied
 // through the action pipeline. Returns 1 when it did that, else 0.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
 #include "player/action_word.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRatioRoundUp = 0x0C109E6A;    // ratio_round_up(a, b): a / b in whole units, rounded up
-constexpr uint32_t kTrackPoint = 0x0C071E08;      // match_track_point(world, entry, out x/z)
-constexpr uint32_t kRotate2 = 0x0C109EB0;         // vec_rotate2_angle(out, in, angle)
-constexpr uint32_t kAdd2 = 0x0C109E9C;            // vec_add2(out, a, b)
-constexpr uint32_t kDispatchKind = 0x0C0ED614;  // anim_key_dispatch(record, player, descriptor, mode) + kind pointer
-constexpr uint32_t kResolveAction =
-    0x0C0616AE;  // ai_pipeline_resolve_action_word(record, player, action, value) + three pushed words
-constexpr uint32_t kResetOnStateEntry = 0x0C070378;  // ai_reset_on_state_entry(record, player, mode)
-constexpr uint32_t kApplyAction =
-    0x0C061078;  // ai_pipeline_apply_action(record, player, value, action) + four pushed words
 
 constexpr uint32_t kTrackSteps = 0x0C1A092C;  // words: per step id, a record whose u16 +0 is the step length
 
@@ -108,8 +102,8 @@ int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer cont
         const uint32_t step = load<uint32_t>(kTrackSteps + 4 * stepId);
         const float stepLength = static_cast<float>(static_cast<int32_t>(load<uint16_t>(step)));
         const float remaining = stepLength - load<float>(record + kRecordStepTime);
-        const uint32_t ahead = call_game<uint32_t>(kRatioRoundUp, remaining, load<float>(record + kRecordStepRate));
-        call_game<void>(kTrackPoint, load<uint32_t>(ctx + kContextWorld), ahead, frame[kPoint]);
+        const uint32_t ahead = static_cast<uint32_t>(call::ratio_round_up(remaining, load<float>(record + kRecordStepRate)));
+        call::match_track_point(load<uint32_t>(ctx + kContextWorld), ahead, frame[kPoint]);
     } else {
         return 0;
     }
@@ -135,8 +129,8 @@ int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer cont
     // The original leaves the player's z in the first float argument register; the action pipeline's callees read
     // whatever is there when the bearing is not computed below.
     g_cpu.fr.f[4] = playerZ;
-    call_game<void>(kRotate2, frame[kTurned], frame[kAnchor], facing);
-    call_game<void>(kAdd2, frame[kAnchorPoint], frame[kPosition], frame[kTurned]);
+    call::vec_rotate2_angle(frame[kTurned], frame[kAnchor], facing);
+    call::vec_add2(frame[kAnchorPoint], frame[kPosition], frame[kTurned]);
     store<float>(frame[kOffset], load<float>(frame[kPoint]) - load<float>(frame[kAnchorPoint]));
     store<float>(frame[kOffset + 4], load<float>(frame[kPoint + 4]) - load<float>(frame[kAnchorPoint + 4]));
     store<float>(frame[kOffset + 8], -1.0f);
@@ -172,9 +166,9 @@ int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer cont
     uint32_t value;
     {
         const PushedWords kindPointer{frame[kKind]};  // stays pushed for the next call
-        value = call_game<uint32_t>(kDispatchKind, record, player, load<uint32_t>(record + kRecordDescriptor), 1u);
+        value = call::anim_key_dispatch(record, player, load<uint32_t>(record + kRecordDescriptor), 1u);
         const PushedWords resolveArgs{byte_word(frame[kKind]), 1u, frame[kStepCount]};
-        call_game<void>(kResolveAction, record, player, frame[kAction], value);
+        call::ai_pipeline_resolve_action_word(record, player, frame[kAction], value);
     }
     store<uint8_t>(record + kRecordStepCount, load<uint8_t>(frame[kStepCount]));
     store<uint8_t>(record + kRecordByte82, load<uint8_t>(frame[kByte82]));
@@ -182,11 +176,11 @@ int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer cont
     const uint32_t current = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerAction)));
     if (action_index(frame[kAction]) == current &&
         (load<uint8_t>(load<uint32_t>(record + kRecordDescriptor) + kDescriptorFlags) & 0x20) != 0) {
-        call_game<void>(kResetOnStateEntry, record, player, 0u);
+        call::ai_reset_on_state_entry(record, player, 0u);
         return 1;
     }
     const PushedWords applyArgs{1u, 12u, byte_word(frame[kByte82]), byte_word(frame[kStepCount])};
-    call_game<void>(kApplyAction, record, player, value, frame[kAction]);
+    call::ai_pipeline_apply_action(record, player, value, frame[kAction]);
     return 1;
 }
 

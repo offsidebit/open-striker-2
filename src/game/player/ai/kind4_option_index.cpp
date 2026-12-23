@@ -9,13 +9,12 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 
 using gfx::vector_unit::planar_length_squared;
 namespace {
-
-constexpr uint32_t kCompareXSide = 0x0C064578;    // ai_compare_x_side(record, player): -1 or 1
 
 constexpr uint32_t kContextState = 4, kContextShared = 8, kContextObjects = 56, kContextTeams = 76;
 constexpr uint32_t kContextPlayers = 196;
@@ -55,7 +54,7 @@ int32_t kind4_best_option_index(uint32_t player, ContextPointer context) {
     int32_t compare;
     {
         GuestFrame frame(kSavedBytes);
-        compare = call_game<int32_t>(kCompareXSide, motion + kMotionAction, player);
+        compare = call::ai_compare_x_side(motion + kMotionAction, player);
     }
     const uint32_t flip = static_cast<int8_t>(compare) == 1 ? 0 : 1;
 

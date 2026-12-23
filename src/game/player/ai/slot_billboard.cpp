@@ -6,13 +6,13 @@
 // (gfx_mtx_transpose) works inside a bank swap too. So the drawer's only inputs are its model id and XMTRX, which
 // this function builds exactly as the original does; no front-bank float register has to be handed over.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "math/current_matrix.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kDrawModel = 0x0C1145A6;          // model_draw_index_unit(id)
 constexpr uint32_t kFrameModels = 0x0C12EBAC;        // s16[6]: the model id of each animation frame
 constexpr uint32_t kOuterBandFlag = 0x0C2E6532;      // u8: non-zero selects the outer heading band
 constexpr uint32_t kCtxCamera = 0x1C;                // context word: the camera record
@@ -69,7 +69,7 @@ void slot_draw_billboard_frame(uint32_t slot, ContextPointer context) {
     math::rotate_current_y(static_cast<uint32_t>(heading) + kHalfTurn);
 
     const uint32_t frameIndex = load<uint8_t>(slot + kSlotFrame);
-    call_game(kDrawModel, static_cast<uint32_t>(load<uint16_t>(kFrameModels + 2 * frameIndex)));
+    call::model_draw_index_unit(static_cast<uint32_t>(load<uint16_t>(kFrameModels + 2 * frameIndex)));
 
     store<uint8_t>(slot + kSlotFrame, static_cast<uint8_t>(load<uint8_t>(slot + kSlotFrame) + 1));
     if (load<uint8_t>(slot + kSlotFrame) >= kFrameCount) {

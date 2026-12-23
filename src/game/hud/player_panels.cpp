@@ -11,19 +11,18 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
+#include "gfx/sprite_layout.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
 #include "sh4ctx.h"
-#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
 
 // Game functions called from here.
-constexpr uint32_t kSpriteLayerHideRect = 0x0C122D4E;    // (layer, x0, y0, x1, [stack] y1)
-constexpr uint32_t kDrawPowerGauge = 0x0C08E608;         // hud_draw_power_gauge(float)
-constexpr uint32_t kSetGaugeValue = 0x0C08E58C;          // hud_set_gauge_value(player, kind, value, max)
 constexpr uint32_t kResetPowerGauge = 0x0C08E41C;        // hud_reset_power_gauge(context)
 constexpr uint32_t kDrawSlotGauge = 0x0C09B01C;          // hud_draw_slot_gauge(context)
 constexpr uint32_t kDrawGaugeLayout = 0x0C09BFD4;        // hud_slide_panel_slots(context, panel)
@@ -36,7 +35,6 @@ constexpr uint32_t kDrawPlayerSlot = 0x0C09B67C;         // hud_draw_side_slot(c
 constexpr uint32_t kPanelKind = 0x0C09C7A0;              // player_state_two_flag(context, value): 2 or 0
 constexpr uint32_t kSetSpriteKind = 0x0C09C6DE;          // player_set_slot_state_word(sprite, value)
 constexpr uint32_t kDrawSpriteAt = 0x0C09C6FC;           // hud_alloc_blend_sprite(sprite)
-constexpr uint32_t kCellBlinkTest = 0x0C09C1F0;          // hud_cell_blink_on(): 1 or 0
 
 // Word added to the y coordinate of every HUD row (read through its getter
 // gd_status_second_word_get in the original, a plain load).
@@ -117,10 +115,10 @@ void hide_slot_rect(uint32_t /*unused*/, uint32_t slotArgument, uint32_t layerAr
     GuestFrame frame(28);
     GuestFrame firstPush(4);
     store<uint32_t>(firstPush[0], y1);
-    call_game(kSpriteLayerHideRect, layer, x0, y0, x1);
+    call::sprite_layer_free_in_rect(layer, x0, y0, x1);
     GuestFrame secondPush(4);
     store<uint32_t>(secondPush[0], y1);
-    call_game(kSpriteLayerHideRect, layer + 1, x0, y0, x1);
+    call::sprite_layer_free_in_rect(layer + 1, x0, y0, x1);
 }
 
 // hud_draw_slot_gauge: while the gauge record (+0x10 of the context) is active (word
@@ -154,7 +152,7 @@ void draw_slot_gauge(ContextPointer context) {
     if (load<int8_t>(settings + kGaugeHidden) == 0) {
         const float amount = load<float>(load<uint32_t>(context.address + kGaugeRecord) + kGaugeAmount);
         GuestFrame frame(20);   // five saved registers
-        call_game(kSetGaugeValue, static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)), kGaugeKind,
+        call::hud_set_gauge_value(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)), kGaugeKind,
                   op_ftrc(amount), kGaugeMax);
     }
 
@@ -185,7 +183,7 @@ void draw_player_info(ContextPointer context, uint32_t panel) {
         call_game(kHideSlotRect, panel, 0u, 2u);
         call_game(kHideSlotRect, panel, 1u, 0u);
         call_game(kHideSlotRect, panel, 1u, 2u);
-        call_game(kDrawPowerGauge, 0.0f);
+        call::hud_draw_power_gauge(0.0f);
 
         if (load<int8_t>(kHudSwitch) != 0) {
             switch (substate(context)) {
@@ -318,7 +316,7 @@ void draw_bar_layout(ContextPointer context, uint32_t panel) {
             shared.set_frames(kCellFrames + 6 * index);
             uint32_t frameIndex = 0;
             if (cell == load<int8_t>(sideTeam + kTeamCell181)) {
-                if (cell == load<int8_t>(sideTeam + kTeamCell180) || call_game<int32_t>(kCellBlinkTest) != 0) {
+                if (cell == load<int8_t>(sideTeam + kTeamCell180) || call::hud_cell_blink_on() != 0) {
                     frameIndex = 1;
                 }
             } else if (cell == load<int8_t>(sideTeam + kTeamCell180)) {

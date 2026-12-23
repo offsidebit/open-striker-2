@@ -5,23 +5,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "save/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kPortIsReady = 0x0C03F238;       // io_port_is_ready(port)
-constexpr uint32_t kPortCanStart = 0x0C03F278;      // io_port_can_start(port)
-constexpr uint32_t kResetDrive = 0x0C0334D0;        // vmu_slot_entry_flag_check(drive): called when the port is not ready
 constexpr uint32_t kCheckDriveReady = 0x0C022ABC;   // thunk to vmu_slot_check_ready(drive) -> < 0 on error
-constexpr uint32_t kCountFreeBlocks = 0x0C033B16;   // vmu_count_free_blocks(drive, mode) -> count or error
-constexpr uint32_t kDecodeDate = 0x0C036522;        // rtc_decode_year(destination, source)
-constexpr uint32_t kFindEntryByName = 0x0C035DE4;   // vmu_find_entry_by_name(drive, name, entry out) -> < 0 when missing
-constexpr uint32_t kSlotAddress = 0x0C036324;       // vmu_slot_addr(drive, index) -> the directory entry's address
-constexpr uint32_t kRequestBlockRead = 0x0C035EC8;  // vmu_drive_request_block_read(drive)
-constexpr uint32_t kCheckSlotReady = 0x0C03551A;    // vmu_slot_check_ready(drive)
-constexpr uint32_t kReadDriveBlocks = 0x0C035F0C;   // vmu_read_drive_blocks(drive)
-constexpr uint32_t kReadDirBlocks = 0x0C035A1E;     // vmu_read_dir_blocks(drive)
 constexpr uint32_t kBlockReadFlags = 0x0C1B53A8;    // a word per drive: set when a read reported "no data yet"
 
 constexpr int32_t kErrorNoDrive = -255;
@@ -42,11 +33,11 @@ uint32_t record_offset(uint32_t drive) {
 // is mounted, and the card answers its ready check. 0 when the drive can be used.
 int32_t check_drive(uint32_t drive, const DriveRecord& record) {
     if (record.enabled() == 0) return kErrorNoDrive;
-    if (call_game<int32_t>(kPortIsReady, drive) == 0) {
-        call_game(kResetDrive, drive);
+    if (call::io_port_is_ready(drive) == 0) {
+        call::vmu_slot_entry_flag_check(drive);
         return kErrorNoDrive;
     }
-    if (call_game<int32_t>(kPortCanStart, drive) == 0) return kErrorNoDrive;
+    if (call::io_port_can_start(drive) == 0) return kErrorNoDrive;
     if (record.mounted() == 0) return kErrorNoDrive;
     if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
     return 0;
@@ -116,16 +107,17 @@ int32_t vmu_slot_read_card_info(uint32_t drive, uint32_t out) {
         loop_back_edge(0x0C033AA0);
         store<uint8_t>(frame[4] + i, load<uint8_t>(source++));
     }
-    call_game(kDecodeDate, out + kDateOffset, frame[4]);
+    call::rtc_decode_year(out + kDateOffset, frame[4]);
     const DriveHeader header(record.header());
     constexpr uint32_t kTableLimit = 32, kBlocks = 34, kFreeCopy = 36, kFree = 38, kLeadingLimit = 40, kLeadingFree = 42,
                        kWord44 = 44, kRootByte = 46, kHeaderWord44 = 44;
     store<uint16_t>(out + kTableLimit, static_cast<uint16_t>(header.table_limit() + 1));
     store<uint16_t>(out + kBlocks, static_cast<uint16_t>(header.block_count()));
-    store<uint16_t>(out + kFree, static_cast<uint16_t>(call_game<uint32_t>(kCountFreeBlocks, drive, 0u)));
+    store<uint16_t>(out + kFree, static_cast<uint16_t>(static_cast<uint32_t>(call::vmu_count_free_blocks(drive, 0u))));
     store<uint16_t>(out + kFreeCopy, load<int16_t>(out + kFree));
     store<uint16_t>(out + kLeadingLimit, static_cast<uint16_t>(header.leading_limit()));
-    store<uint16_t>(out + kLeadingFree, static_cast<uint16_t>(call_game<uint32_t>(kCountFreeBlocks, drive, 1u)));
+    store<uint16_t>(out + kLeadingFree,
+                    static_cast<uint16_t>(static_cast<uint32_t>(call::vmu_count_free_blocks(drive, 1u))));
     store<uint16_t>(out + kWord44, static_cast<uint16_t>(load<uint32_t>(record.header() + kHeaderWord44) + 1));
     store<uint16_t>(out + kRootByte, load<uint8_t>(record.root_block() + 78));
     return 0;
@@ -139,7 +131,7 @@ int32_t vmu_slot_check_find_entry(uint32_t drive, uint32_t name) {
     const DriveRecord record(kDriveRecords + record_offset(drive));
     const int32_t status = check_drive(drive, record);
     if (status != 0) return status;
-    return call_game<int32_t>(kFindEntryByName, drive, load<uint32_t>(frame[0]), frame[4]) >= 0 ? 0 : kErrorNoEntry;
+    return call::vmu_find_entry_by_name(drive, load<uint32_t>(frame[0]), frame[4]) >= 0 ? 0 : kErrorNoEntry;
 }
 
 // vmu_slot_first_file_name(drive, out) @0C03481C (formerly vmu_slot_addr_check_ready): restarts the file walk (the drive
@@ -155,7 +147,7 @@ int32_t vmu_slot_first_file_name(uint32_t drive, uint32_t out) {
     if (status != 0) return status;
     const uint32_t scanIndex = kDriveRecords + offset + kRecordScanIndex;
     store<uint32_t>(scanIndex, 0);
-    const uint32_t first = call_game<uint32_t>(kSlotAddress, drive, 0u);
+    const uint32_t first = call::vmu_slot_addr(drive, 0u);
     const Walk walk = find_file_entry(kDriveRecords + offset, first, 0, false, 0x0C034894);
     if (!walk.found) return kErrorNoEntry;
     copy_name(load<uint32_t>(frame[0]), walk.entry, 0x0C0348F8);
@@ -175,7 +167,7 @@ int32_t vmu_slot_next_file_name(uint32_t drive, uint32_t out) {
     const int32_t status = check_drive(drive, record);
     if (status != 0) return status;
     const uint32_t scanIndex = kDriveRecords + offset + kRecordScanIndex;
-    const uint32_t first = call_game<uint32_t>(kSlotAddress, drive, load<uint32_t>(scanIndex));
+    const uint32_t first = call::vmu_slot_addr(drive, load<uint32_t>(scanIndex));
     const Walk walk = find_file_entry(kDriveRecords + offset, first, load<uint32_t>(scanIndex), true, 0x0C034994);
     if (!walk.found) return kErrorNoEntry;
     copy_name(load<uint32_t>(frame[0]), walk.entry, 0x0C0349D0);
@@ -194,16 +186,16 @@ int32_t vmu_read_drive_blocks_dispatch(uint32_t drive) {
     int32_t status;
     store<uint32_t>(kBlockReadFlags + flagSlot, 0);
     if (load<int8_t>(record + kRecordLoaded[0]) == 0) {
-        status = call_game<int32_t>(kRequestBlockRead, drive);
+        status = static_cast<int32_t>(call::vmu_drive_request_block_read(drive));
         if (status < 0) return status;
     }
-    if (call_game<int32_t>(kCheckSlotReady, drive) < 0) return 0;
+    if (call::vmu_slot_check_ready(drive) < 0) return 0;
     if (load<int8_t>(record + kRecordLoaded[1]) == 0) {
-        status = call_game<int32_t>(kReadDriveBlocks, drive);
+        status = call::vmu_read_drive_blocks(drive);
         if (status < 0) goto failed;
     }
     if (load<int8_t>(record + kRecordLoaded[2]) == 0) {
-        status = call_game<int32_t>(kReadDirBlocks, drive);
+        status = call::vmu_read_dir_blocks(drive);
         if (status < 0) goto failed;
     }
     for (const uint32_t field : kRecordLoaded) store<uint8_t>(record + field, 1);

@@ -13,19 +13,19 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
-#include "libc/runtime.h"
-#include "match/match_record.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
+#include "hud/functions.h"
+#include "libc/runtime.h"
+#include "match/functions.h"
+#include "match/match_record.h"
 
 namespace vs2::game::hud {
 namespace {
 
 // Game functions called from here.
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;      // sprite_layer_alloc(layer, x, y, frame)
-constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;  // hud_draw_number_row(a, value, b, layer, [stack] x, y, frame)
-constexpr uint32_t kHideMeterText = 0x0C09B44C;  // hud_hide_meter_text(slot)
-constexpr uint32_t kDrawMeterBar = 0x0C09B3B4;  // hud_draw_marker_pair(side, a, column, b, [stack] column)
 constexpr uint32_t kDrawStatusCells = 0x0C09C424;  // (panel, side, mode)
 constexpr uint32_t kDrawCellsPlain = 0x0C09BD68;  // (panel, side, kind)
 constexpr uint32_t kDrawCellsPaired = 0x0C09B8F2;  // (panel, side, kind, first, [stack] second)
@@ -134,7 +134,7 @@ void draw_side_status(ContextPointer context, uint32_t panel, uint32_t sideArgum
     }
 
     const uint32_t rowX = kSideRowWidth * side;
-    call_game(kSpriteLayerAlloc, kind, rowX + kRowX, load<uint32_t>(kScreenOriginY) + kRowY, kTimerLayerFrame);
+    call::sprite_layer_alloc(kind, rowX + kRowX, load<uint32_t>(kScreenOriginY) + kRowY, kTimerLayerFrame);
     const uint32_t numberX = rowX + load<uint8_t>(kNumberXOffset) + kNumberXExtra;
     const uint32_t numberY = load<uint32_t>(kScreenOriginY) + kNumberY;
     const int32_t seconds = game_div(load<int32_t>(panel + kPanelTimer), kFramesPerSecond);
@@ -143,13 +143,13 @@ void draw_side_status(ContextPointer context, uint32_t panel, uint32_t sideArgum
         store<uint32_t>(stackArguments[0], numberX);
         store<uint32_t>(stackArguments[4], numberY);
         store<uint32_t>(stackArguments[8], kNumberFrame);
-        call_game(kDrawNumberRow, 1u, static_cast<uint32_t>(seconds), 1u, kind);
+        call::hud_draw_number_row(1u, static_cast<uint32_t>(seconds), 1u, kind);
     }
 
     if (use_plain_cells(context, side, state)) {
         call_game(kDrawStatusCells, context, panel, sideArgument, 2u);
     } else {
-        call_game(kHideMeterText, side);
+        call::hud_hide_meter_text(side);
         const uint32_t list = load<uint32_t>(context.address + kSideLists + 4 * side);
         const uint32_t mask = load<uint32_t>(kMaskTable + multiply_32(load<uint32_t>(list), kMaskEntryBytes));
         const auto state_timer_phase = [context] {
@@ -166,11 +166,11 @@ void draw_side_status(ContextPointer context, uint32_t panel, uint32_t sideArgum
         if (highlight) {
             GuestFrame stackArgument(4);
             store<uint32_t>(stackArgument[0], 1 - flip);
-            call_game(kDrawMeterBar, side, shown, flip, other);
+            call::hud_draw_marker_pair(side, shown, flip, other);
         } else if (state_timer_phase() >= kBlinkHalf) {
             GuestFrame stackArgument(4);
             store<uint32_t>(stackArgument[0], 1u);
-            call_game(kDrawMeterBar, side, shown, 1u, other);
+            call::hud_draw_marker_pair(side, shown, 1u, other);
         }
     }
 
@@ -305,8 +305,6 @@ void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgumen
 // flags are cleared.
 void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t layerArgument,
                             uint32_t firstArgument) {
-    constexpr uint32_t kGetSlotState = 0x0C0AC750;  // match_get_slot_state(side)
-    constexpr uint32_t kSetLayerWords = 0x0C122E6A;  // sprite_layer_set_words(layer, a, b, c, [stack] d)
     constexpr uint32_t kClearLayerFlags = 0x0C0E8BD0;  // hud_clear_layer_flags()
     constexpr uint32_t kFrameBytes = 84;  // six saved registers, pr and 56 bytes of locals
 
@@ -348,7 +346,7 @@ void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sid
 
     // The side goes in as a sign-extended byte; the state comes back as one.
     const uint32_t sideByte = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(side)));
-    const int32_t state = static_cast<int8_t>(call_game<uint32_t>(kGetSlotState, sideByte));
+    const int32_t state = static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(sideByte)));
     const uint32_t firstRow = kPlayerRowBytes * load<uint8_t>(kPlayerRows + (firstArgument & 0xFF));
     const uint32_t secondRow = kPlayerRowBytes * second;
 
@@ -392,16 +390,16 @@ void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sid
     if (load<int32_t>(panel + kPanelValue) > 0) {
         // The first pushed word stays on the stack through the second call.
         const PushedWords wordsA{static_cast<uint32_t>((load<int32_t>(kScreenOriginY) >> 2) + kLayerWordsY)};
-        call_game(kSetLayerWords, kLayerWordsLayerA, 0u, 0u, kLayerWordsC);
+        call::sprite_layer_set_words(kLayerWordsLayerA, 0u, 0u, kLayerWordsC);
         const PushedWords wordsB{static_cast<uint32_t>((load<int32_t>(kScreenOriginY) >> 2) + kLayerWordsY)};
-        call_game(kSetLayerWords, kLayerWordsLayerB, 0u, 0u, kLayerWordsC);
+        call::sprite_layer_set_words(kLayerWordsLayerB, 0u, 0u, kLayerWordsC);
     } else {
         call_game(kClearLayerFlags);
     }
 
     // Every placed sprite is flagged, as long as the drawing layer is not 0.
     const auto place = [&](uint32_t spriteLayer, uint32_t x, int16_t frameNumber) {
-        const uint32_t sprite = call_game<uint32_t>(kSpriteLayerAlloc, spriteLayer, x, cellsY,
+        const uint32_t sprite = call::sprite_layer_alloc(spriteLayer, x, cellsY,
                                                     static_cast<uint32_t>(static_cast<int32_t>(frameNumber)));
         if (layer != 0 && sprite != 0) {
             const uint32_t flags = load<uint32_t>(sprite + kSpriteFlags);
@@ -426,12 +424,9 @@ void slide_panel_slots(ContextPointer context, uint32_t panel) {
     constexpr int32_t kSlideFirst = 10, kSlideLast = 42, kSlideUpAbove = 26;
     constexpr float kSlideStep = 2.0f;
     constexpr uint32_t kLayerA = 2, kLayerB = 3;
-    constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;  // gfx_set_slot_position(layer, x, y)
     constexpr uint32_t kDrawBarLayout = 0x0C09C0AA;  // hud_draw_bar_layout(context, panel)
-    constexpr uint32_t kRedrawSlots = 0x0C09B0C4;  // hud_panel_redraw_slots(panel)
     constexpr uint32_t kNoop = 0x0C116BE4;  // hud_panel_slots_hook_noop (empty stub)
     constexpr uint32_t kClearLayerFlags = 0x0C122C3C;  // sprite_layer_clear_flag0_all(layer)
-    constexpr uint32_t kScreenOriginYGetter = 0x0C12251A;  // gd_status_second_word_get()
     constexpr int16_t kSubstate11 = 11, kSubstate2 = 2;
 
     GuestFrame frame(16);  // saved r12, r13, fr15 and pr
@@ -444,7 +439,7 @@ void slide_panel_slots(ContextPointer context, uint32_t panel) {
             load<int16_t>(match_state(context) + kStateSubstate) == kSubstate2) {
             static_cast<void>(load<int32_t>(panel + kPanelValue) > 0);
         }
-        static_cast<void>(call_game<uint32_t>(kScreenOriginYGetter));
+        static_cast<void>(call::gd_status_second_word_get());
         float offset;
         if (load<int32_t>(panel + kPanelValue) > kSlideUpAbove) {
             offset = load<float>(panel + kOffset) - kSlideStep;
@@ -454,8 +449,8 @@ void slide_panel_slots(ContextPointer context, uint32_t panel) {
         store<float>(panel + kOffset, offset);
         if (load<float>(panel + kOffset) > 0.0f) store<float>(panel + kOffset, 0.0f);
     }
-    call_game(kSetSlotPosition, kLayerA, 0u, op_ftrc(load<float>(panel + kOffset)));
-    call_game(kSetSlotPosition, kLayerB, 0u, op_ftrc(load<float>(panel + kOffset)));
+    call::gfx_set_slot_position(kLayerA, 0u, op_ftrc(load<float>(panel + kOffset)));
+    call::gfx_set_slot_position(kLayerB, 0u, op_ftrc(load<float>(panel + kOffset)));
     if (load<int32_t>(panel + kPanelValue) < kSlideUpAbove) call_game(kDrawBarLayout, context, panel);
 
     const int32_t remaining = load<int32_t>(panel + kPanelValue) - 1;
@@ -464,7 +459,7 @@ void slide_panel_slots(ContextPointer context, uint32_t panel) {
     store<int32_t>(panel + kPanelValue, 0);
     store<float>(panel + kOffset, 0.0f);
     store<float>(panel + kOffset24, 0.0f);
-    call_game(kRedrawSlots, panel);
+    call::hud_panel_redraw_slots(panel);
     call_game(kDrawBarLayout, context, panel);
     {
         GuestFrame stackArgument(4);
@@ -472,8 +467,8 @@ void slide_panel_slots(ContextPointer context, uint32_t panel) {
         call_game(kNoop, 0u, 41u, 63u, 45u);
     }
     call_game(kClearLayerFlags, kLayerA);
-    call_game(kSetSlotPosition, kLayerA, 0u, 0u);
-    call_game(kSetSlotPosition, kLayerB, 0u, 0u);
+    call::gfx_set_slot_position(kLayerA, 0u, 0u);
+    call::gfx_set_slot_position(kLayerB, 0u, 0u);
 }
 
 }  // namespace vs2::game::hud

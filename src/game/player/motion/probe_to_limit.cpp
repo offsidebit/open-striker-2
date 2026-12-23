@@ -3,8 +3,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "math/current_matrix.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -33,8 +35,6 @@ int32_t signed_halfword_magnitude(uint32_t value) {
 // frame is already past the limit, or no unit remains, the three words are cleared.
 void probe_advance_to_anim_limit(uint32_t probe, uint32_t player, uint32_t heading, float limit, float x, float z,
                                  ContextPointer context) {
-    constexpr uint32_t kProbeAdvance = 0x0C0DA91A;   // player_probe_advance(player, end frame)
-    constexpr uint32_t kRatioRoundUp = 0x0C109E6A;   // ratio_round_up(a, b) -> whole units
     constexpr uint32_t kCtxActionRecord = 28, kCtxProbe = 296;
     constexpr uint32_t kActionCode = 204;            // u8 of the context's +28 record (team_choose_action_code)
     constexpr uint32_t kSettingsHeadingOffset = 84, kSettingsLimit = 96, kSettingsCap = 124;
@@ -79,14 +79,14 @@ void probe_advance_to_anim_limit(uint32_t probe, uint32_t player, uint32_t headi
         } else {
             endFrame = load<float>(settings() + kSettingsLimit);
         }
-        call_game(kProbeAdvance, player, endFrame);
+        call::player_probe_advance(player, endFrame);
 
         const float probeX = load<float>(probeRecord + kPlayerX), probeZ = load<float>(probeRecord + kPlayerZ);
         store<float>(player + kPlayerX, load<float>(player + kPlayerX) + (x - probeX) / frames * step);
         store<float>(player + kPlayerZ, load<float>(player + kPlayerZ) + (z - probeZ) / frames * step);
 
         if (limit > load<float>(settings() + kSettingsCap)) limit = load<float>(settings() + kSettingsCap);
-        const int32_t count = call_game<int32_t>(kRatioRoundUp, (limit - startFrame) + 1.0f, step);
+        const int32_t count = call::ratio_round_up((limit - startFrame) + 1.0f, step);
         g_cpu.fpul = static_cast<uint32_t>(count);
         units = static_cast<float>(count);
         turn = units > 0.0f;

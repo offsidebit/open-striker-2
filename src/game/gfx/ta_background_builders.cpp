@@ -11,6 +11,7 @@
 // (0C23A80C). All return 0. Several original quirks (fields read from the first vertex for every vertex, a word
 // stored twice) are kept and marked where they happen.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -24,11 +25,6 @@ constexpr uint32_t kVertexX = 4, kVertexY = 8, kVertexZ = 12;
 constexpr uint32_t kVertexCount = 3;
 
 // ISP helpers (leaf routines; arguments in r4..r7, the next word index in r0).
-constexpr uint32_t kStoreOffsetWord = 0x0C0526A8;  // gfx_ta_store_isp_flag_word(isp, index, offset colour)
-constexpr uint32_t kStoreUv16 = 0x0C0526BC;        // gfx_ta_store_isp_flag_pair(isp, index, packed 16-bit u/v)
-constexpr uint32_t kStoreUv = 0x0C0526F0;          // gfx_ta_store_isp_flag_masked(isp, index, u, v)
-constexpr uint32_t kClassify = 0x0C05268A;         // ta_classify_polygon_type(isp word) -> type
-constexpr uint32_t kSetIspFlags = 0x0C052660;      // ta_set_isp_flags(type, a, b)
 
 constexpr float kColourScale = 255.0f;
 
@@ -67,14 +63,14 @@ public:
         emit(load<uint32_t>(vertex + kVertexY));
         emit(load<uint32_t>(vertex + kVertexZ));
     }
-    void emit_uv(uint32_t u, uint32_t v) { index_ = call_game<uint32_t>(kStoreUv, isp_, index_, u, v); }
-    void emit_uv16(uint32_t uv) { index_ = call_game<uint32_t>(kStoreUv16, isp_, index_, uv); }
-    void emit_offset_colour(uint32_t colour) { index_ = call_game<uint32_t>(kStoreOffsetWord, isp_, index_, colour); }
+    void emit_uv(uint32_t u, uint32_t v) { index_ = call::ta_vertex_append_uv(isp_, index_, u, v); }
+    void emit_uv16(uint32_t uv) { index_ = call::ta_vertex_append_packed_uv(isp_, index_, uv); }
+    void emit_offset_colour(uint32_t colour) { index_ = call::ta_vertex_append_offset(isp_, index_, colour); }
 
     // Length, ISP flags for the polygon type, background depth from the first vertex.
     int32_t finish(uint32_t firstVertex) {
         store<uint32_t>(kPolygonBytes, index_ * 4);
-        call_game(kSetIspFlags, call_game<uint32_t>(kClassify, isp_), 0u, 0u);
+        call::ta_set_isp_flags(static_cast<uint32_t>(call::ta_classify_polygon_type(isp_)), 0u, 0u);
         store<uint32_t>(kBackgroundDepth, load<uint32_t>(firstVertex + kVertexZ));
         return 0;
     }

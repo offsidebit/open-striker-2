@@ -2,15 +2,16 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kIsKick = 0x0C0BC3BC;         // player_anim_is_kick(player)
-constexpr uint32_t kTurningFast = 0x0C0E50C4;    // player_is_turning_fast(player): low byte 1 when fast
 constexpr uint32_t kPlayerTeamRecord = 3328;
 constexpr uint32_t kPlayerPositionX = 1136, kPlayerPositionZ = 1144;
 constexpr uint32_t kPlayerSlotIndex = 14;        // s8: index into the match context's slot-record table at +76
@@ -52,7 +53,7 @@ int32_t player_classify_contact(uint32_t player, ContextPointer context) {
         switch (load<uint8_t>(record + kRecordType)) {
             case 1:
             case 2: return 1;
-            case 7: return call_game<int32_t>(kIsKick, player) != 0 ? 2 : 1;
+            case 7: return call::player_anim_is_kick(player) != 0 ? 2 : 1;
             default: return 2;
         }
     }
@@ -60,12 +61,12 @@ int32_t player_classify_contact(uint32_t player, ContextPointer context) {
     if (in_range(kRangeB) != 2) return 0;
     if (static_cast<int32_t>(turn_size) >= kTurnLimit) return 0;
     if (load<float>(player + kPlayerPositionZ) > kSpeedBoundary) {
-        if (static_cast<int8_t>(call_game<int32_t>(kTurningFast, player)) == 0) return 0;
+        if (static_cast<int8_t>(static_cast<int32_t>(call::player_is_turning_fast(player))) == 0) return 0;
     }
     if (kSpeedBoundary > load<float>(player + kPlayerPositionZ)) {
-        if (static_cast<int8_t>(call_game<int32_t>(kTurningFast, player)) == 1) return 0;
+        if (static_cast<int8_t>(static_cast<int32_t>(call::player_is_turning_fast(player))) == 1) return 0;
     }
-    return call_game<int32_t>(kIsKick, player) != 0 ? 2 : 1;
+    return call::player_anim_is_kick(player) != 0 ? 2 : 1;
 }
 
 // Picks the stance byte (+205) of a player from its action byte (+204) and the other player's kind byte (+14): action
@@ -92,14 +93,14 @@ void player_choose_stance(uint32_t player, ContextPointer context) {
         set_stance(zero == zero_gives_three ? 3 : 4);
     };
     if (action == 4) {
-        const float roll = call_game<float>(refs::kRandomAbs);
+        const float roll = call::rand_float_abs();
         set_stance(kLikely > roll ? 2 : 1);
     } else if (action == 23 || action == 31 || action == 1 || action == 30) {
         set_stance(0);
     } else if (action == 29 || action == 8) {
         by_link(true);
     } else {
-        const float roll = call_game<float>(refs::kRandomAbs);
+        const float roll = call::rand_float_abs();
         if (kHalf > roll) {
             set_stance(0);
         } else {

@@ -8,23 +8,19 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
 #include "camera/replay_state.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "math/fsca.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::camera {
 namespace {
 
 namespace vu = gfx::vector_unit;
-
-constexpr uint32_t kSetPosition = 0x0C079B6A;       // player_set_position(camera, x, y, z)
-constexpr uint32_t kFollowBall = 0x0C0D2000;        // ball_follower_update(camera)
-constexpr uint32_t kClassifyTarget = 0x0C0794AE;    // camera_classify_target(camera); reads XMTRX
-constexpr uint32_t kSmoothFollow = 0x0C079968;      // camera_smooth_follow(camera, rate)
-constexpr uint32_t kStepTowardTarget = 0x0C079E64;  // player_step_toward_target_limited(camera, limit)
-constexpr uint32_t kUpdateMovement = 0x0C079F2C;    // player_update_movement(camera); reads XMTRX
 
 // Replay state.
 constexpr uint32_t kPlaybackRate = 0x0C29E120;   // s32: 0 while no replay plays; 4 in the slowest playback
@@ -97,10 +93,10 @@ uint32_t player_record(ContextPointer context, int32_t number) {
     return load<uint32_t>(context.address + kCtxPlayers + 4 * static_cast<uint32_t>(number));
 }
 
-void set_position(uint32_t camera, float x, float y, float z) { call_game<void>(kSetPosition, camera, x, y, z); }
+void set_position(uint32_t camera, float x, float y, float z) { call::player_set_position(camera, x, y, z); }
 
 Next follow_ball(uint32_t camera) {
-    call_game<void>(kFollowBall, camera);
+    call::ball_follower_update(camera);
     return Next::Follow;
 }
 
@@ -427,11 +423,11 @@ void replay_frame(uint32_t camera, ContextPointer context) {
     Next next = Next::Movement;
     if (rate != 0) next = place_camera(camera, context, rate);
     if (next == Next::Follow) {
-        call_game<void>(kClassifyTarget, camera);
-        call_game<void>(kSmoothFollow, camera, kFollowRate);
-        call_game<void>(kStepTowardTarget, camera, kStepLimit);
+        call::camera_classify_target(camera);
+        call::camera_smooth_follow(camera, kFollowRate);
+        call::player_step_toward_target_limited(camera, kStepLimit);
     }
-    if (next != Next::Done) call_game<void>(kUpdateMovement, camera);
+    if (next != Next::Done) call::player_update_movement(camera);
 }
 
 }  // namespace vs2::game::camera

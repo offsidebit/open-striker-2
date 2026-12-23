@@ -8,16 +8,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
+#include "gfx/sprite_layout.h"
 #include "guest.h"
 #include "libc/runtime.h"
-#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kScreenOriginY = 0x0C12251A;     // gd_status_second_word_get()
-constexpr uint32_t kLayerSetRow = 0x0C122E6A;       // sprite_layer_set_words(layer, a, b, c, [stack] y)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame): sprite or 0
 constexpr uint32_t kStateKeys = 0x0C17ADBE;         // 3 bytes per slot state
 constexpr uint32_t kKeyOrder = 0x0C17AD74;          // u8 rank per key
 constexpr uint32_t kMarkerFrames = 0x0C13479A;      // s16 frame, 4 bytes per marker index
@@ -36,7 +35,7 @@ void mark_sprite(uint32_t sprite) {
     store<uint32_t>(sprite + kSpriteFlags, load<uint32_t>(sprite + kSpriteFlags) | kFlag);
 }
 
-int32_t origin_y() { return call_game<int32_t>(kScreenOriginY); }
+int32_t origin_y() { return static_cast<int32_t>(call::gd_status_second_word_get()); }
 
 }  // namespace
 
@@ -72,16 +71,16 @@ void draw_side_marker(ContextPointer context, uint32_t level, uint32_t sideArgum
         const int32_t firstRowY = (origin_y() >> 2) + 13;
         GuestFrame firstPush(4);
         store<int32_t>(firstPush[0], firstRowY);
-        call_game(kLayerSetRow, layer, 0, 0, 19);
+        call::sprite_layer_set_words(layer, 0, 0, 19);
         const int32_t rowY = (origin_y() >> 2) + 13;
         GuestFrame secondPush(4);
         store<int32_t>(secondPush[0], rowY);
-        call_game(kLayerSetRow, layer + 1, 0, 0, 19);
+        call::sprite_layer_set_words(layer + 1, 0, 0, 19);
     }
     const uint32_t panelX = side * kPanelWidth;
     store<uint32_t>(frame[4], panelX + kPanelX);
     const uint32_t panelY = static_cast<uint32_t>(origin_y()) + kPanelY;
-    mark_sprite(call_game<uint32_t>(kSpriteLayerAlloc, layer, panelX + kPanelX, panelY, kPanelFrame));
+    mark_sprite(call::sprite_layer_alloc(layer, panelX + kPanelX, panelY, kPanelFrame));
 
     const uint32_t savedTeamByte = load<uint8_t>(frame[8]);
     uint32_t x;
@@ -102,7 +101,7 @@ void draw_side_marker(ContextPointer context, uint32_t level, uint32_t sideArgum
     x += kPanelX;
     const uint32_t markerY = kMarkerY + static_cast<uint32_t>(origin_y());
     mark_sprite(
-        call_game<uint32_t>(kSpriteLayerAlloc, static_cast<uint8_t>(load<int8_t>(frame[0])), x, markerY, markerFrame));
+        call::sprite_layer_alloc(static_cast<uint8_t>(load<int8_t>(frame[0])), x, markerY, markerFrame));
 }
 
 // hud_draw_marker_pair @0C09B3B4: two marker sprites side by side on layer 0 in the panel of `side` (x = 48 * side
@@ -120,12 +119,12 @@ uint32_t draw_marker_pair(uint32_t side, uint32_t first, uint32_t firstColumn, u
         GuestFrame frame(28);
         y = static_cast<uint32_t>(origin_y()) + kMarkerY;
         firstFrame = load<int16_t>(kMarkerFrames + 4 * first + kColumnBytes * firstColumn);
-        call_game(kSpriteLayerAlloc, kLayer, x, y, firstFrame);
+        call::sprite_layer_alloc(kLayer, x, y, firstFrame);
     }
     const uint32_t frameIndex = static_cast<uint16_t>(firstFrame) & kFrameIndexMask;
     const uint32_t width = load<uint8_t>(kSpriteLayouts + kLayoutEntry * frameIndex + kLayoutWidth);
     const int32_t secondFrame = load<int16_t>(kMarkerFrames + 4 * second + kColumnBytes * secondColumn);
-    return tail_call_game<uint32_t>(kSpriteLayerAlloc, kLayer, x + width, y, secondFrame);
+    return call::sprite_layer_alloc.tail(kLayer, x + width, y, secondFrame);
 }
 
 }  // namespace vs2::game::hud

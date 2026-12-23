@@ -18,29 +18,21 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "save/functions.h"
+#include "sdk/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kPlayEffect = 0x0C11603E;       // snd_play_se_command_2(effect)
-constexpr uint32_t kMenuCursorStep = 0x0C10DDBA;   // menu_cursor_vertical_step(pad select, count), on the context
-constexpr uint32_t kVoiceSet = 0x0C12436C;         // snd_send_voice_set(selector)
-constexpr uint32_t kSetSoundMode = 0x0C023D20;     // syCfgSetSoundMode(mode)
-constexpr uint32_t kSoundCommand = 0x0C124A2C;     // sound_command(command, argument)
-constexpr uint32_t kPlayEntry = 0x0C1124FE;        // save_sound_options_play_entry(index, kind, pad)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
-constexpr uint32_t kDrawOptionRows = 0x0C10DC08;   // hud_draw_option_rows()
-constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124; // hud_draw_sprite_scaled(asset, x, y, depth, alpha)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;   // hud_draw_unit_sprite(asset, x, y, depth)
-constexpr uint32_t kButtonBFree = 0x0C115842;      // input_button_2_free(pad select), on the context
-constexpr uint32_t kButtonAFree = 0x0C1157E0;      // input_button_4_free(pad select), on the context
 constexpr uint32_t kStopAll = 0x0C115F5A;          // snd_send_stop_all()
-constexpr uint32_t kCue8 = 0x0C115F4A;             // snd_cue_cmd_8()
-constexpr uint32_t kCue12 = 0x0C115F88;            // snd_cue_cmd_12(level)
-constexpr uint32_t kChannelRelease = 0x0C124834;   // snd_channel_release(channel)
 
 // Screen state.
 constexpr uint32_t kCursor = 0x0C2DB4A0;           // s8: the selected row
@@ -101,7 +93,7 @@ constexpr float kArrowLeftX = 408.0f, kArrowRightX = 504.0f;
 constexpr float kHundredsX = 440.0f, kTensX = 456.0f, kUnitsX = 472.0f;
 constexpr float kRowY[] = {152.0f, 184.0f, 216.0f, 248.0f, 280.0f, 312.0f};   // rows 1..6
 
-void play(uint32_t effect) { call_game(kPlayEffect, effect); }
+void play(uint32_t effect) { call::snd_play_se_command_2(effect); }
 
 int8_t cursor() { return load<int8_t>(kCursor); }
 
@@ -144,7 +136,7 @@ void step_entry(ContextPointer context, uint32_t entry, int32_t max, uint32_t ki
         store<int32_t>(entry, load<int32_t>(entry) - 1);
         play(kEffectStep);
     }
-    call_game(kPlayEntry, load<uint32_t>(entry), kind, kEitherPad);
+    call::save_sound_options_play_entry(load<uint32_t>(entry), kind, kEitherPad);
 }
 
 // The open screen's input: the auto-repeat timer, the held-frame count, the cursor, then the selected row.
@@ -161,15 +153,15 @@ void handle_input(ContextPointer context, int32_t& music, int32_t& effects, int3
         store<uint32_t>(kHeldFrames, load<uint32_t>(kHeldFrames) + 1);
     if ((load<uint32_t>(context.address + kCtxReleased) & kLeftOrRight) != 0) store<uint32_t>(kHeldFrames, 0);
 
-    call_game(kMenuCursorStep, kEitherPad, kRows);
+    call::menu_cursor_vertical_step(kEitherPad, kRows);
 
     switch (cursor()) {
         case kRowSoundMode: {
             if ((load<uint32_t>(context.address + kCtxPressed) & kLeftOrRight) == 0) break;
             store<uint8_t>(kSoundModeFlag, static_cast<uint8_t>(load<int8_t>(kSoundModeFlag) ^ 1));
             const uint32_t mode = load<int8_t>(kSoundModeFlag) == 1 ? 0u : 1u;
-            call_game(kVoiceSet, mode);
-            call_game(kSetSoundMode, mode);
+            call::snd_send_voice_set(mode);
+            call::syCfgSetSoundMode(mode);
             play(kEffectStep);
             break;
         }
@@ -177,12 +169,12 @@ void handle_input(ContextPointer context, int32_t& music, int32_t& effects, int3
             if (music < kVolumeMax && steps(context, kRight)) {
                 music += 1;
                 play(kEffectStep);
-                call_game(kSoundCommand, kMusicVolumeCommand, static_cast<uint32_t>(music));
+                call::sound_command(kMusicVolumeCommand, static_cast<uint32_t>(music));
             }
             if (music > 0 && steps(context, kLeft)) {
                 music -= 1;
                 play(kEffectStep);
-                call_game(kSoundCommand, kMusicVolumeCommand, static_cast<uint32_t>(music));
+                call::sound_command(kMusicVolumeCommand, static_cast<uint32_t>(music));
             }
             break;
         case kRowEffects: step_volume(context, effects); break;
@@ -196,14 +188,14 @@ void handle_input(ContextPointer context, int32_t& music, int32_t& effects, int3
 
 // A row's arrows: left while the value is above 0, right while it is below the row's maximum.
 void draw_arrows(int32_t value, int32_t max, float y, float alpha) {
-    if (value > 0) call_game(kDrawSpriteScaled, kArrowLeft, kArrowLeftX, y, kRowZ, alpha);
-    if (value < max) call_game(kDrawSpriteScaled, kArrowRight, kArrowRightX, y, kRowZ, alpha);
+    if (value > 0) call::hud_draw_sprite_scaled(kArrowLeft, kArrowLeftX, y, kRowZ, alpha);
+    if (value < max) call::hud_draw_sprite_scaled(kArrowRight, kArrowRightX, y, kRowZ, alpha);
 }
 
 void draw_digit(int32_t digit, float x, float y) {
     const uint32_t sprite = static_cast<uint32_t>(
         static_cast<int32_t>(load<int16_t>(kDigitSprites + (static_cast<uint32_t>(digit) << 1))));
-    call_game(kDrawUnitSprite, sprite, x, y, kRowZ);
+    call::hud_draw_unit_sprite(sprite, x, y, kRowZ);
 }
 
 // A value as three digits.
@@ -214,7 +206,7 @@ void draw_number(int32_t value, float y) {
 }
 
 void draw_rows(ContextPointer context, int32_t music, int32_t effects, int32_t voices) {
-    call_game(kDrawOptionRows);
+    call::hud_draw_option_rows();
 
     // Row 0: the two sound-mode choices; the selected row blinks on the active one.
     uint32_t first, second;
@@ -230,8 +222,8 @@ void draw_rows(ContextPointer context, int32_t music, int32_t effects, int32_t v
         second = kModeClearSecond;
         first = kModeClearFirst;
     }
-    call_game(kDrawSpriteScaled, first, kModeFirstX, kModeY, kRowZ, firstAlpha);
-    call_game(kDrawSpriteScaled, second, kModeSecondX, kModeY, kRowZ, secondAlpha);
+    call::hud_draw_sprite_scaled(first, kModeFirstX, kModeY, kRowZ, firstAlpha);
+    call::hud_draw_sprite_scaled(second, kModeSecondX, kModeY, kRowZ, secondAlpha);
 
     draw_arrows(music, kVolumeMax, kRowY[0], row_alpha(context, kRowMusic));
     draw_arrows(effects, kVolumeMax, kRowY[1], row_alpha(context, kRowEffects));
@@ -261,7 +253,7 @@ void draw_rows(ContextPointer context, int32_t music, int32_t effects, int32_t v
 uint32_t close_screen(ContextPointer context) {
     store<uint8_t>(kCursor, 2);
     store<uint16_t>(load<uint32_t>(context.address + kCtxScene) + kSceneAdvance, 1);
-    for (const uint32_t channel : kReleasedChannels) call_game(kChannelRelease, channel);
+    for (const uint32_t channel : kReleasedChannels) call::snd_channel_release(channel);
     store<uint8_t>(kPhase, 0);
     store<uint32_t>(kFadeTimer, 0);
     return kFadeTimer;
@@ -270,8 +262,8 @@ uint32_t close_screen(ContextPointer context) {
 // Stops every sound and starts the closing fade (the fade timer is cleared by the caller).
 void start_closing(uint32_t cue) {
     call_game(kStopAll);
-    call_game(kCue8);
-    call_game(kCue12, cue);
+    call::snd_cue_cmd_8();
+    call::snd_cue_cmd_12(cue);
 }
 
 }  // namespace
@@ -292,7 +284,7 @@ uint32_t sound_options_screen(ContextPointer context) {
         store<uint32_t>(kFadeTimer, fade + 1);
         const float progress = static_cast<float>(static_cast<int32_t>(fade));
         const float alpha = phase == 2 ? -(progress / kFadeFrames) + kOne : progress / kFadeFrames;
-        call_game(kDrawSpriteAlpha, kFadeSprite, -kOne, -kOne, 80.0f, 60.0f, kFadeZ, alpha);
+        call::hud_draw_sprite_alpha(kFadeSprite, -kOne, -kOne, 80.0f, 60.0f, kFadeZ, alpha);
         if (load<int32_t>(kFadeTimer) > kFadeLast) {
             if (load<int8_t>(kPhase) == 1) return close_screen(context);
             store<uint8_t>(kPhase, 0);
@@ -304,13 +296,13 @@ uint32_t sound_options_screen(ContextPointer context) {
     store<uint8_t>(kEffectVolume, static_cast<uint8_t>(effects));
     store<uint8_t>(kVoiceVolume, static_cast<uint8_t>(voices));
 
-    if (call_game<uint32_t>(kButtonBFree, kEitherPad) != 0) {
+    if (static_cast<uint32_t>(call::input_button_2_free(kEitherPad)) != 0) {
         start_closing(kCueCancel);
         play(kEffectCancel);
         store<uint8_t>(kPhase, 1);
         store<uint32_t>(kFadeTimer, 0);
     }
-    const uint32_t leave = call_game<uint32_t>(kButtonAFree, kEitherPad);
+    const uint32_t leave = static_cast<uint32_t>(call::input_button_4_free(kEitherPad));
     if (leave == 0) return leave;
     const int8_t row = cursor();
     if (row != kRowLeave) return static_cast<uint32_t>(static_cast<int32_t>(row));

@@ -6,11 +6,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 constexpr uint32_t kTeamRecords = 0x0C25AC20;       // 13 bytes a team; +12 = rank in its group
 constexpr uint32_t kTeamRecordBytes = 13, kRankField = 12;
 
@@ -97,7 +97,7 @@ void draw_group_standings(uint32_t record, int32_t group, int32_t progress, Cont
         y = y + 56.0f;
 
         const auto draw = [&](uint32_t asset, float at_x) {
-            call_game(kDrawSpriteAlpha, asset, at_x, y, one, one, kRowDepth, alpha);
+            call::hud_draw_sprite_alpha(asset, at_x, y, one, one, kRowDepth, alpha);
         };
         if (rank < kQualifiers) {
             draw(asset_at(kQualifiedNames, code), name_x);

@@ -4,15 +4,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kReadDate = 0x0C10A13A;   // engine_get_clock_year_month_day(&year, &month, &day), BCD
-constexpr uint32_t kDayOfWeek = 0x0C10A0A8;  // util_bcd_weekday(year, month, day) -> 0 = Sunday .. 6 = Saturday
-constexpr uint32_t kRandomFloat = 0x0C10AA1C;  // rand_float_abs(): [0, 1), from the context's generator
 
 // Pools of nine-team rows: one for the first quarter of the year (and years = 1 mod 4), one for Saturdays.
 constexpr uint32_t kSpringRows = 0x0C1350D2, kSpringRowCount = 6;
@@ -37,7 +37,7 @@ constexpr int32_t kFirstBonusTeam = 32;
 constexpr int32_t kLastTeam = 36;
 constexpr int32_t kFallbackTeam = 2;       // replaces a duplicate (or 0 when the first team already is 2)
 
-float random_unit() { return call_game<float>(kRandomFloat); }
+float random_unit() { return call::rand_float_abs(); }
 
 // Random index below `count`, truncated from `count` * random_unit().
 uint32_t random_below(float count) { return op_ftrc(random_unit() * count); }
@@ -68,7 +68,7 @@ void pick_team_pair(uint32_t first, uint32_t second, ContextPointer context) {
     const uint32_t year = frame[0], month = frame[4], day = frame[8];
     call_game<uint32_t>(kReadDate, year, month, day);
     const int32_t weekday =
-        call_game<int32_t>(kDayOfWeek, load<uint32_t>(year), load<uint32_t>(month), load<uint32_t>(day));
+        call::util_bcd_weekday(load<uint32_t>(year), load<uint32_t>(month), load<uint32_t>(day));
     const int32_t bcd_year = load<int32_t>(year);
     const int32_t decimal_year = game_div(bcd_year, 16) * 10 + (bcd_year & 0xF);
     store<int32_t>(year, decimal_year);

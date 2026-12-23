@@ -8,6 +8,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -41,10 +43,6 @@ constexpr uint32_t kLinkedHeading = 124;  // u16
 constexpr uint32_t kContextAngle = 0;     // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextTeams = 76;    // inline team pointers
 constexpr uint32_t kContextPlayers = 196; // inline player pointers
-
-constexpr uint32_t kNearestInCone = 0x0C0E4D5C;  // team_nearest_in_cone(asker, side, heading, near, far, band)
-constexpr uint32_t kNearestInLane =
-    0x0C0E1936;  // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
 
 constexpr float kHalfLength = 52.5f;
 constexpr float kMinWideZ = 0x1.419998p+4f;    // game value 20.0999985
@@ -95,7 +93,7 @@ int32_t check_wide_option(uint32_t step, uint32_t player, ContextPointer context
     const int32_t coneLimit = beyond ? kConeHeadingLimitFar : kConeHeadingLimitNear;
     const float levelOffset = -(static_cast<float>(load<uint8_t>(step + kStepLevel)) * kLevelScale) / kLevelDivisor;
     const float band = levelOffset + (beyond ? kBandFar : kBandNear);
-    const uint32_t linked = call_game<uint32_t>(kNearestInCone, player, side(player),
+    const uint32_t linked = call::team_nearest_in_cone(player, side(player),
                                                 load<uint32_t>(step + kStepHeading), kConeNear, far, band);
     if (linked != 0) {
         const uint32_t memberIndex = load<uint32_t>(linked + kLinkedIndex);
@@ -115,7 +113,7 @@ int32_t check_wide_option(uint32_t step, uint32_t player, ContextPointer context
 
     // The lane in front of the goal line, and an inward heading.
     const float direction = load<float>(team + kTeamDirection);
-    const int32_t nearest = call_game<int32_t>(kNearestInLane, side(player), 1, direction * kHalfLength, 0.0f,
+    const int32_t nearest = call::player_nearest_in_lane(side(player), 1, direction * kHalfLength, 0.0f,
                                                direction * kLaneEndX, 0.0f, 0.0f, kLaneFactor);
     const uint32_t aiHeading = load<uint16_t>(load<uint32_t>(frame[kAiLocal]) + kAiHeading);
     uint32_t inward;

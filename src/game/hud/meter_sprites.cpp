@@ -4,13 +4,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;    // hud_draw_unit_sprite(asset, x, y, z)
-constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;  // hud_draw_sprite_scaled(asset, x, y, z, alpha)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 
 struct Corner {
     uint32_t asset;
@@ -65,14 +62,14 @@ void match_draw_meter_sprites(uint32_t half, uint32_t labels) {
 
     // Centred: (80 - width) / 2 columns of 8 (C's division, rounding towards zero).
     const int32_t columns = (kScreenColumns - static_cast<int32_t>(load<uint8_t>(kHeaderWidth))) / 2;
-    call_game<void>(kDrawUnitSprite, kHeader, static_cast<float>(columns) * kColumnWidth, kHeaderY, kDepth);
+    call::hud_draw_unit_sprite(kHeader, static_cast<float>(columns) * kColumnWidth, kHeaderY, kDepth);
 
     float x = kLabelX;
     float y = kHalfHeight * static_cast<float>(static_cast<int32_t>(load<uint32_t>(frame[kLocalHalf]))) + kLabelY;
     for (int32_t i = 0;;) {
         const uint32_t table = load<uint32_t>(frame[kLocalLabels]) != 0 ? kLabelsB : kLabelsA;
         const uint32_t asset = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(table + 2 * i)));
-        call_game<void>(kDrawUnitSprite, asset, x, y, kDepth);
+        call::hud_draw_unit_sprite(asset, x, y, kDepth);
         if (i == 0) x = kLabelSecondX;
         else if (i == 1) y = y + kFirstGap;
         else y = y + kGap;
@@ -81,10 +78,10 @@ void match_draw_meter_sprites(uint32_t half, uint32_t labels) {
     }
 
     const Frame& f = kFrames[load<uint32_t>(frame[kLocalHalf]) != 0 ? 1 : 0];
-    for (const Corner& c : f.corners) call_game<void>(kDrawSpriteScaled, c.asset, c.x, c.y, kFrameDepth, kOne);
+    for (const Corner& c : f.corners) call::hud_draw_sprite_scaled(c.asset, c.x, c.y, kFrameDepth, kOne);
     for (const Edge& e : f.edges)
-        call_game<void>(kDrawSpriteAlpha, e.asset, e.x, e.y, e.width, e.height, kFrameDepth, kOne);
-    for (int i = 0; i < 4; ++i) call_game<void>(kDrawUnitSprite, kTopAssets[i], kTopX[i], kTopY, kDepth);
+        call::hud_draw_sprite_alpha(e.asset, e.x, e.y, e.width, e.height, kFrameDepth, kOne);
+    for (int i = 0; i < 4; ++i) call::hud_draw_unit_sprite(kTopAssets[i], kTopX[i], kTopY, kDepth);
 }
 
 }  // namespace vs2::game::hud

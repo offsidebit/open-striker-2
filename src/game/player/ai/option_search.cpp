@@ -11,33 +11,22 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "player/action_word.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kClassify = 0x0C05D1B2;          // ai_classify_by_type(slot, player): category in the low byte
 constexpr uint32_t kFastBallCode = 0x0C05B7C2;      // ai_try_fast_ball_stage7(slot, player, category) -> 0 stops
-constexpr uint32_t kActionVariant = 0x0C05CEFA;     // ai_action_variant(slot, player) -> entry for this attempt
-constexpr uint32_t kListGate = 0x0C0ADF18;          // ai_action_list_gate(ball, player, out) -> 1
-constexpr uint32_t kPrepareAction = 0x0C062004;     // ai_pipeline_prepare_action(slot, player, out, mode)
-constexpr uint32_t kActionVetoed = 0x0C0629B4;      // ai_action_vetoed(slot, player, prepared, mode) -> 0 vetoes
-constexpr uint32_t kSelectBlocks = 0x0C05B8DA;      // ai_select_action_blocks(slot, player, entry, out) + 3 words
 constexpr uint32_t kFirstOption = 0x0C05BB08;  // ai_option_code_by_distance_or_edge(slot, player, kind, category)
-constexpr uint32_t kCandidateGate = 0x0C05BCD8;  // ai_candidate_gate_by_kind(slot, player, prepared, entry) + row
-constexpr uint32_t kDispatchKind = 0x0C0ED614;  // anim_key_dispatch(slot, player, entry, 0) + kind pointer
 constexpr uint32_t kTimeLeft = 0x0C0682A0;  // ai_time_left_for_entry(player, record, entry word, time)
-constexpr uint32_t kResolveAction = 0x0C0616AE;  // ai_pipeline_resolve_action_word(slot, player, action, record)
-constexpr uint32_t kRatioRoundUp = 0x0C109E6A;  // ratio_round_up(value, step): frames, rounded up
-constexpr uint32_t kPassTarget = 0x0C05CAF4;  // ai_option_gate (tentatively the pass-target update) + 2 words
-constexpr uint32_t kTrackSample = 0x0C071D50;  // match_track_sample_at(world, time, x out, y out) + z out
 constexpr uint32_t kEntryTypeEligible = 0x0C06899A;  // ai_entry_type_eligible(player, object) -> 1
-constexpr uint32_t kClearStateFlags = 0x0C0F5824;  // player_clear_state_flags(kick record)
-constexpr uint32_t kApplyAction = 0x0C061078;  // ai_pipeline_apply_action(slot, player, record, action) + 4 words
-constexpr uint32_t kPickSelectorTable = 0x0C05D23A;  // ai_pick_selector_table(player, category, selector out, list out)
-constexpr uint32_t kResetActionSlot = 0x0C0F5790;  // player_reset_action_slot_state(kick record, player)
 
 // Match context (r14).
 constexpr uint32_t kContextWorld = 4, kContextMatch = 8, kContextKick = 16, kContextBall = 20;
@@ -142,20 +131,20 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     const uint8_t situation = load<uint8_t>(slot + kSlotSituation);
     if (!(situation == 0 || situation == 7 || situation == 1 || situation == 2 || situation == 3)) return finish(0);
 
-    const uint32_t category = call_game<uint32_t>(kClassify, slot, player);
+    const uint32_t category = static_cast<uint32_t>(call::ai_classify_by_type(slot, player));
     const int8_t categoryByte = static_cast<int8_t>(category);
     if (call_game<uint32_t>(kFastBallCode, slot, player, category) == 0) return finish(0);
 
     const uint32_t savedEntry = load<uint32_t>(slot + kSlotEntry);
     int32_t stage = load<int8_t>(ai + kAiStage);
-    store<uint32_t>(slot + kSlotEntry, call_game<uint32_t>(kActionVariant, slot, player));
+    store<uint32_t>(slot + kSlotEntry, call::ai_action_variant(slot, player));
 
     // The prepare mode: 7 when the team's partner may act on the action list (no prepare step then), 5 in stage 3,
     // 11 in stage 7 when the AI record's word +28 is 3, else 1.
     int8_t mode;
     const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * widen(load<int8_t>(player + kPlayerTeamSlot)));
     if (load<uint32_t>(team + kTeamPartner) == widen(load<int8_t>(player + kPlayerNumber)) &&
-        call_game<int32_t>(kListGate, load<uint32_t>(ctx + kContextBall), player, prepared) == 1) {
+        call::ai_action_list_gate(load<uint32_t>(ctx + kContextBall), player, prepared) == 1) {
         mode = 7;
     } else {
         const uint8_t stageByte = static_cast<uint8_t>(stage);
@@ -165,10 +154,10 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
             mode = 11;
         else
             mode = 1;
-        call_game(kPrepareAction, slot, player, prepared, widen(mode));
+        call::ai_pipeline_prepare_action(slot, player, prepared, widen(mode));
     }
     if (load<uint8_t>(slot + kSlotLinkedFlag) == 1 &&
-        call_game<uint32_t>(kActionVetoed, slot, player, prepared, widen(mode)) == 0) {
+        static_cast<uint32_t>(call::ai_action_vetoed(slot, player, prepared, widen(mode))) == 0) {
         store<uint32_t>(slot + kSlotEntry, savedEntry);
         return finish(0);
     }
@@ -176,7 +165,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     uint8_t selector;
     {
         PushedWords blockArguments{widen(savedStage), static_cast<uint32_t>(stage), widen(categoryByte)};
-        selector = static_cast<uint8_t>(call_game<uint32_t>(kSelectBlocks, slot, player, savedEntry, blocks));
+        selector = static_cast<uint8_t>(static_cast<uint32_t>(call::ai_select_action_blocks(slot, player, savedEntry, blocks)));
     }
     store<uint8_t>(selectorByte, selector);
     if (selector == 0) return finish(0);
@@ -189,7 +178,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     };
     const auto prepare_if_requested = [&]() {
         if (load<uint8_t>(slot + kSlotRequestedKind) == 3)
-            call_game(kPrepareAction, slot, player, prepared, widen(mode));
+            call::ai_pipeline_prepare_action(slot, player, prepared, widen(mode));
     };
     // The stage is the dispatch kind and the slot's requested kind while an option is tried, except that a retry
     // (stage 7) of category 2 dispatches kind 0.
@@ -214,10 +203,11 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         return (load<uint8_t>(object + kObjectRowSelect) & 1) == 1 ? load<uint8_t>(ai + kAiRow)
                                                                    : load<uint8_t>(player + kPlayerRow);
     };
-    const auto frames = [&](float value, float step) { return call_game<uint32_t>(kRatioRoundUp, value, step); };
+    const auto frames = [&](float value,
+                            float step) { return static_cast<uint32_t>(call::ratio_round_up(value, step)); };
     const auto sample_track = [&](uint32_t time, uint32_t x, uint32_t y, uint32_t z) {
         PushedWords zOut{z};
-        call_game(kTrackSample, load<uint32_t>(ctx + kContextWorld), time, x, y);
+        call::match_track_sample_at(load<uint32_t>(ctx + kContextWorld), time, x, y);
     };
     const auto squared_distance = [&](uint32_t x, uint32_t z) {
         const float dx = load<float>(x) - load<float>(player + kPlayerX);
@@ -244,7 +234,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                     continue;
                 }
                 stage = kStageRetry;
-                call_game(kPickSelectorTable, player, widen(categoryByte), selectorByte, optionCursor);
+                call::ai_pick_selector_table(player, widen(categoryByte), selectorByte, optionCursor);
                 continue;
             }
         }
@@ -264,7 +254,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
             uint32_t gate;
             {
                 PushedWords rowArgument{row};
-                gate = call_game<uint32_t>(kCandidateGate, slot, player, prepared, entry);
+                gate = static_cast<uint32_t>(call::ai_candidate_gate_by_kind(slot, player, prepared, entry));
             }
             if (gate == 0) {
                 store<int8_t>(slot + kSlotRequestedKind, savedRequest);
@@ -273,12 +263,12 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
             uint32_t record, object, passTime, passes;
             {
                 PushedWords kindPointer{kindByte};
-                record = call_game<uint32_t>(kDispatchKind, slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
+                record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
                 store<int8_t>(slot + kSlotRequestedKind, savedRequest);
                 timeLeft = call_game<float>(kTimeLeft, player, record, load<uint32_t>(savedEntry),
                                             load<float>(player + kPlayerActionTime));
                 PushedWords choice{widen(load<int8_t>(kindByte)), 0u, prepared};
-                call_game(kResolveAction, slot, player, action, record);
+                call::ai_pipeline_resolve_action_word(slot, player, action, record);
                 object = action_object();
                 const uint32_t waitFrames = frames(timeLeft, load<float>(player + kPlayerTimeStep));
                 uint32_t leadFrames;
@@ -289,7 +279,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 }
                 passTime = leadFrames + waitFrames;
                 PushedWords passArguments{passTime, widen(load<int8_t>(selectorByte))};
-                passes = call_game<uint32_t>(kPassTarget, slot, player, object, action_side());
+                passes = static_cast<uint32_t>(call::ai_option_gate(slot, player, object, action_side()));
             }
             if (passes == 0) return;
             sample_track(passTime, firstX, firstY, firstZ);
@@ -326,7 +316,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 uint32_t gate;
                 {
                     PushedWords rowArgument{rowCursor};
-                    gate = call_game<uint32_t>(kCandidateGate, slot, player, prepared, load<uint32_t>(optionCursor));
+                    gate = static_cast<uint32_t>(call::ai_candidate_gate_by_kind(slot, player, prepared, load<uint32_t>(optionCursor)));
                 }
                 if (gate == 0) {
                     store<int8_t>(slot + kSlotRequestedKind, savedRequest);
@@ -335,10 +325,10 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 uint32_t record;
                 {
                     PushedWords kindPointer{kindByte};
-                    record = call_game<uint32_t>(kDispatchKind, slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
+                    record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
                     store<int8_t>(slot + kSlotRequestedKind, savedRequest);
                     PushedWords choice{widen(load<int8_t>(kindByte)), 0u, prepared};
-                    call_game(kResolveAction, slot, player, action, record);
+                    call::ai_pipeline_resolve_action_word(slot, player, action, record);
                 }
                 const uint32_t object = action_object();
 
@@ -380,7 +370,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 uint32_t passes;
                 {
                     PushedWords passArguments{passTime, widen(load<int8_t>(selectorByte))};
-                    passes = call_game<uint32_t>(kPassTarget, slot, player, object, action_side());
+                    passes = static_cast<uint32_t>(call::ai_option_gate(slot, player, object, action_side()));
                 }
                 if (passes == 0) return;
                 sample_track(passTime, passX, passY, passZ);
@@ -446,7 +436,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 load<uint32_t>(kick + kKickSide) == widen(load<int8_t>(player + kPlayerNumber)) &&
                 load<uint8_t>(savedEntry + kEntryKindByte19) != 3) {
                 store<uint8_t>(ai + kAiByte214, 1);
-                call_game(kClearStateFlags, load<uint32_t>(ctx + kContextKick));
+                call::player_clear_state_flags(load<uint32_t>(ctx + kContextKick));
             }
         }
 
@@ -455,7 +445,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
             prepare_if_requested();
             PushedWords applyArguments{1u, widen(mode), widen(load<int8_t>(prepared + 1)),
                                        widen(load<int8_t>(prepared))};
-            applied = static_cast<uint8_t>(call_game<uint32_t>(kApplyAction, slot, player, bestRecord, bestAction));
+            applied = static_cast<uint8_t>(static_cast<uint32_t>(call::ai_pipeline_apply_action(slot, player, bestRecord, bestAction)));
             if (applied == kApplied) break;
         }
 
@@ -469,7 +459,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
             stage = kStageNone;
             break;
         }
-        if (static_cast<uint8_t>(stage) == 3) call_game(kPrepareAction, slot, player, prepared, 1u);
+        if (static_cast<uint8_t>(stage) == 3) call::ai_pipeline_prepare_action(slot, player, prepared, 1u);
         // An uncontrolled player whose entry has its flag +16 set arms his controller in stage 2 (and stops), else
         // disarms it and retries; any other player retries.
         if (load<int8_t>(player + kPlayerControlled) == 0 &&
@@ -486,7 +476,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         } else {
             stage = kStageRetry;
         }
-        call_game(kPickSelectorTable, player, widen(categoryByte), selectorByte, optionCursor);
+        call::ai_pick_selector_table(player, widen(categoryByte), selectorByte, optionCursor);
     }
 
     const auto restore_entry_and_finish = [&](int32_t result) {
@@ -523,8 +513,8 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         if (!(load<float>(load<uint32_t>(ctx + kContextKick) + kKickRemaining) == 0.0f)) return;
         if (load<uint8_t>(load<uint32_t>(slot + kSlotEntry) + kObjectKind) != 1) return;
         if (load<uint8_t>(linked + kObjectKind) != 17) return;
-        call_game(kClearStateFlags, load<uint32_t>(ctx + kContextKick));
-        call_game(kResetActionSlot, load<uint32_t>(ctx + kContextKick), player);
+        call::player_clear_state_flags(load<uint32_t>(ctx + kContextKick));
+        call::player_reset_action_slot_state(load<uint32_t>(ctx + kContextKick), player);
     };
     const uint8_t entryKind = load<uint8_t>(load<uint32_t>(slot + kSlotEntry) + kObjectKind);
     if (entryKind == 1 || entryKind == 26 || entryKind == 24 || entryKind == 23) {

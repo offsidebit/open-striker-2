@@ -7,6 +7,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -24,8 +25,6 @@ constexpr uint32_t kEntityZ = 0x478;          // entity position z (float)
 constexpr uint32_t kPlayerHeading = 0xCC;     // s16 heading of the steered player
 constexpr uint32_t kPlayerTargetDistance = 0x220;  // float: distance to the steering target
 constexpr uint32_t kPlayerTimer = 0x108;      // word: steering timer
-
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(player, mode, heading, x, z)
 
 }  // namespace
 
@@ -64,7 +63,7 @@ void steer_to_point(uint32_t request, int32_t mode, uint32_t heading, float x, f
 
     GuestFrame frame(16);  // three saved registers (one float), the return address, one local byte
     store<int8_t>(frame[0], static_cast<int8_t>(mode));  // the original keeps the mode byte in its frame
-    call_game<void>(kSetTargetPos, player, static_cast<int32_t>(static_cast<int8_t>(mode)), heading, x, z);
+    call::player_set_target_pos(player, static_cast<int32_t>(static_cast<int8_t>(mode)), heading, x, z);
     store<float>(player + kPlayerTargetDistance, distance);
     store<uint32_t>(player + kPlayerTimer, kSteerTime);
 }

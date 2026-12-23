@@ -4,12 +4,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kShotDistance = 0x0C0D8BB0;    // goal_shot_distance(record, index) -> fr0 (reads the context r14)
-constexpr uint32_t kLoadFrameState = 0x0C0D09F8;  // replay_read_kind1_record(frame, 0)
 constexpr uint32_t kFrameHeight = 0x0C29DD2C;     // float loaded per frame (the ball's height)
 
 constexpr uint32_t kEvents = 0x18, kEventSize = 12;
@@ -28,7 +27,7 @@ int32_t goal_event_above_shot_arc(uint32_t record, int32_t index) {
     GuestFrame frame(36);   // r8..r13, fr15, pr and a local (the event's address)
     const uint32_t event = record + kEvents + static_cast<uint32_t>(index) * kEventSize;
     store<uint32_t>(frame[0], event);
-    const float distance = call_game<float>(kShotDistance, record, index);
+    const float distance = call::goal_shot_distance(record, index);
     float scaled = distance;
     scaled /= kArcScale;
     float limit = scaled;
@@ -39,7 +38,7 @@ int32_t goal_event_above_shot_arc(uint32_t record, int32_t index) {
     for (int32_t current = load<int16_t>(load<uint32_t>(frame[0]) + kEventFrame); current < load<int16_t>(next);
          ++current) {
         loop_back_edge(kFrameLoop);
-        call_game(kLoadFrameState, current, 0);
+        call::replay_read_kind1_record(current, 0);
         if (load<float>(kFrameHeight) > limit) return 1;
     }
     return 0;

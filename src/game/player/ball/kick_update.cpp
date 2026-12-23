@@ -5,15 +5,12 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ball/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSetSpeedByDistance = 0x0C0F742C;  // player_set_speed_by_distance(record, player)
-constexpr uint32_t kKickUpdateA = 0x0C0F6358;         // player_kick_speed_by_object_kind(record, player)
-constexpr uint32_t kKickUpdateB = 0x0C0F67C8;         // player_kick_angle_by_skill_and_power(record, player)
-constexpr uint32_t kKickUpdateC = 0x0C0F6EF2;         // player_kick_curve_term_by_power(record, player)
 
 // Kick record fields.
 constexpr uint32_t kRecordTargetX = 32, kRecordTargetZ = 36;  // floats: the target point, when +92 is set
@@ -127,7 +124,7 @@ void kick_record_update(uint32_t record, uint32_t player, ContextPointer context
         store<float>(record + kRecordDistance, kMinSquared > squared ? 0.0f : std::sqrt(squared));
 
         if (is_kind_61_or_62(object) || load<uint32_t>(object + kObjectCode) == 159) {
-            call_game<void>(kSetSpeedByDistance, record, player);
+            call::player_set_speed_by_distance(record, player);
             const uint32_t ball = load<uint32_t>(context.address + kCtxBall);
             if (load<int8_t>(ball + kBallLatch) == -2) {
                 const uint32_t world = load<uint32_t>(context.address + kCtxWorld);
@@ -135,9 +132,9 @@ void kick_record_update(uint32_t record, uint32_t player, ContextPointer context
                 if (quotient == load<int8_t>(player + kPlayerSide)) store<uint32_t>(record + kRecordSideFlag, 1);
             }
         }
-        call_game<void>(kKickUpdateA, record, player);
-        call_game<void>(kKickUpdateB, record, player);
-        call_game<void>(kKickUpdateC, record, player);
+        call::player_kick_speed_by_object_kind(record, player);
+        call::player_kick_angle_by_skill_and_power(record, player);
+        call::player_kick_curve_term_by_power(record, player);
     }
     update_spin(ctx, record, player);
 }

@@ -2,25 +2,19 @@
 #include <cmath>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
-#include "player/player.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/player.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines that this file calls through the game's calling convention.
-constexpr uint32_t kDistanceBand = 0x0C1003FC;
-constexpr uint32_t kExtentBand = 0x0C100456;
-constexpr uint32_t kProbeCell = 0x0C100360;
-constexpr uint32_t kAngleToPoint = 0x0C1002D0;
-constexpr uint32_t kDistanceToPoint = 0x0C100308;
-constexpr uint32_t kSegmentHit = 0x0C109D76;
-constexpr uint32_t kAnimStep = 0x0C0DA72E;
-constexpr uint32_t kSnapshotPose = 0x0C0A87B8;
-constexpr uint32_t kDrawObject = 0x0C0AA052;
-constexpr uint32_t kResolveTarget = 0x0C0DE188;
-constexpr uint32_t kTargetPriority = 0x0C0686F4;
 constexpr uint32_t kTryAction = 0x0C0BD030;
 
 constexpr uint32_t kPlayerModeBeyond = 0x3C, kPlayerModeWithin = 0x3D;  // mode bytes, see distance_band
@@ -62,7 +56,7 @@ int32_t player_probe_cell(uint32_t player, uint32_t slot, float x, float z) {
     const float scaledA = reach * kScaleA;
     const float scaledEdge = edge * kScaleC;
     const float scaledB = reach * kScaleB;
-    const int32_t hit = call_game<int32_t>(kSegmentHit, x, z, x, scaledA, scaledEdge, scaledB, 0.0f, scaledA);
+    const int32_t hit = call::math_segment_hit_bool(x, z, x, scaledA, scaledEdge, scaledB, 0.0f, scaledA);
     return hit != 0 ? kHit : index;
 }
 
@@ -71,11 +65,11 @@ int32_t player_combined_zone(uint32_t player, float x, float z) {
     GuestFrame frame(28);  // saved r11..r13, fr14, fr15 and pr, one local
     constexpr int32_t kProbeSelectA = 2, kProbeSelectB = 3;
     constexpr int32_t kProbeHit = 4;
-    const int32_t bandA = call_game<int32_t>(kDistanceBand, player, x);
-    const int32_t bandB = call_game<int32_t>(kExtentBand, player, x);
+    const int32_t bandA = call::player_distance_band(player, x);
+    const int32_t bandB = call::player_extent_band(player, x);
     const int32_t average = (bandA + bandB) >> 1;
-    const int32_t probeA = call_game<int32_t>(kProbeCell, player, static_cast<uint32_t>(kProbeSelectA), x, z);
-    const int32_t probeB = call_game<int32_t>(kProbeCell, player, static_cast<uint32_t>(kProbeSelectB), x, z);
+    const int32_t probeA = call::player_probe_cell(player, static_cast<uint32_t>(kProbeSelectA), x, z);
+    const int32_t probeB = call::player_probe_cell(player, static_cast<uint32_t>(kProbeSelectB), x, z);
     switch (average) {
         case 0:
             if (bandB != 1) return average;
@@ -131,10 +125,10 @@ void player_sample_field_zones(uint32_t player, ContextPointer context) {
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeamIndex));
     const auto x = [&]() { return load<float>(object + 0x470); };
     const auto z = [&]() { return load<float>(object + 0x478); };
-    store<uint32_t>(player + kAngle3, call_game<uint32_t>(kAngleToPoint, team, 3u, x(), z()));
-    store<float>(player + kDistance3, call_game<float>(kDistanceToPoint, team, 3u, x(), z()));
-    store<uint32_t>(player + kAngle2, call_game<uint32_t>(kAngleToPoint, team, 2u, x(), z()));
-    store<float>(player + kDistance2, call_game<float>(kDistanceToPoint, team, 2u, x(), z()));
+    store<uint32_t>(player + kAngle3, static_cast<uint32_t>(call::player_angle_to_point(team, 3u, x(), z())));
+    store<float>(player + kDistance3, call::player_distance_to_point(team, 3u, x(), z()));
+    store<uint32_t>(player + kAngle2, static_cast<uint32_t>(call::player_angle_to_point(team, 2u, x(), z())));
+    store<float>(player + kDistance2, call::player_distance_to_point(team, 2u, x(), z()));
 }
 
 // Asks for a target priority of the player's object; when it is 1, lets the object's record try an action and stores
@@ -144,7 +138,7 @@ void player_refresh_slot_ai_mode(uint32_t player) {
     constexpr uint32_t kPriorityArg = 0x274, kActionArg = 0x3C4;
     constexpr uint32_t kRecordPointer = 0xD00, kResultByte = 0xE4;
     const uint32_t object = load<uint32_t>(player);
-    const int32_t priority = call_game<int32_t>(kTargetPriority, player + kPriorityArg, object);
+    const int32_t priority = call::ai_target_in_window(player + kPriorityArg, object);
     if (priority != 1) return;
     const uint32_t resultAddress = load<uint32_t>(object + kRecordPointer) + kResultByte;
     const int32_t action = call_game<int32_t>(kTryAction, player + kActionArg, object);
@@ -162,9 +156,9 @@ void player_anim_frame(uint32_t player) {
     constexpr uint32_t kClearMask = 0xFFFFEFFF, kHalfTurn = 0x8000;
     {
         const GuestFrame frame(8);  // saved r13 and pr
-        call_game<void>(kAnimStep, player);
-        call_game<void>(kSnapshotPose, player, 0u);
-        call_game<void>(kDrawObject, player);
+        call::player_anim_step(player);
+        call::player_snapshot_pose(player, 0u);
+        call::model_draw_parts_by_flags(player);
     }
     const uint32_t flags = load<uint32_t>(player + kFlags) & kClearMask;
     const uint32_t counter = load<uint32_t>(player + kCounter);
@@ -174,7 +168,7 @@ void player_anim_frame(uint32_t player) {
     {
         // The original pops that frame and enters the shared tail, which pushes r12, r13 and pr afresh.
         const GuestFrame frame(12);
-        call_game<void>(kResolveTarget, player);
+        call::player_resolve_target_position(player);
     }
     const uint32_t phase =
         static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(player + kSlotNumber)) + counter + kHalfTurn);

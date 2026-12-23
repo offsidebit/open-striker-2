@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 
@@ -16,7 +17,6 @@ namespace {
 
 using gfx::vector_unit::planar_length_squared;
 
-constexpr uint32_t kStepPoint = 0x0C0CB164;     // effect_fade_slot(net, index): gravity and floor for one point
 constexpr uint32_t kBallInNet = 0x0C2DDF50;     // u32: 0 no, 1 through the mouth, 2 from outside
 constexpr uint32_t kKindDescriptors = 0x0C1930A8;   // per kind: pointer to the point descriptor rows
 constexpr uint32_t kKindOrder = 0x0C1930B8;         // per kind: pointer to the point index list (bytes)
@@ -65,7 +65,7 @@ public:
     uint32_t point(uint32_t index) const { return load<uint32_t>(address_ + kNetPoints) + kPointSize * index; }
     uint32_t descriptors() const { return load<uint32_t>(kKindDescriptors + 4 * kind()); }
     uint32_t order() const { return load<uint32_t>(kKindOrder + 4 * kind()); }
-    void step_point(uint32_t index) const { call_game(kStepPoint, address_, index); }
+    void step_point(uint32_t index) const { call::effect_fade_slot(address_, index); }
     void mark_touched(uint32_t index) const {
         const uint32_t flags = point(index) + kPointFlags;
         store<uint32_t>(flags, load<uint32_t>(flags) | kTouchedByBall);

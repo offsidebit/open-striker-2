@@ -5,6 +5,7 @@
 // slot at 0C23A9B8/0C23A9C0). The two render-done waits call the wait callback (0C23A8C4, empty by default) with the
 // return addresses of the original's calls: src/port/idle.cpp lets time pass only for calls from those two sites.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "ta.h"
 
@@ -43,12 +44,6 @@ constexpr uint32_t kSoftResetRegister = 8;
 constexpr uint32_t kFbReadStart1 = 292, kFbReadStart2 = 300, kFbReadControl = 296, kFbReadSize = 304;
 constexpr uint32_t kFbReadStartOffset = 356, kSpgLoadRegister = 324, kSpgLoadValue = 0x80000000;
 constexpr uint32_t kRenderTimeoutEvent = 4;
-
-constexpr uint32_t kSqCopyWords = 0x0C058A3E;
-constexpr uint32_t kTaFlushPendingListsExcept = 0x0C04BAE0;
-constexpr uint32_t kTaDmaSendBlock = 0x0C0546A0;
-constexpr uint32_t kGfxIndirectDispatch = 0x0C0579E8;
-constexpr uint32_t kPvrWriteReg = 0x0C058AC4, kPvrReadReg = 0x0C058AF6;
 
 // The original's two calls of the wait callback, by the address after each call.
 constexpr uint32_t kFirstWaitReturn = 0x0C04BD40, kTimeoutWaitReturn = 0x0C04BD80;
@@ -92,15 +87,15 @@ bool wait_for_render(uint32_t returnAddress, uint32_t loopHead, Limit limit) {
 
 void write_display_registers(uint32_t parity) {
     const uint32_t row = kDisplayRegisters + 32 * parity;
-    call_game(kPvrWriteReg, kSoftResetRegister, 1u);
-    call_game(kPvrWriteReg, kSoftResetRegister, 0u);
-    call_game(kPvrWriteReg, kFbReadStart1, load<uint32_t>(row + 0));
-    call_game(kPvrWriteReg, kFbReadStart2, load<uint32_t>(row + 4));
-    call_game(kPvrWriteReg, kFbReadControl, load<uint32_t>(row + 12));
-    call_game(kPvrWriteReg, kFbReadSize, load<uint32_t>(row + 16));
-    call_game(kPvrWriteReg, kFbReadStartOffset, load<uint32_t>(row + 8));
-    call_game(kPvrWriteReg, kSpgLoadRegister, kSpgLoadValue);
-    call_game(kPvrReadReg, kSpgLoadRegister);
+    call::pvr_write_reg(kSoftResetRegister, 1u);
+    call::pvr_write_reg(kSoftResetRegister, 0u);
+    call::pvr_write_reg(kFbReadStart1, load<uint32_t>(row + 0));
+    call::pvr_write_reg(kFbReadStart2, load<uint32_t>(row + 4));
+    call::pvr_write_reg(kFbReadControl, load<uint32_t>(row + 12));
+    call::pvr_write_reg(kFbReadSize, load<uint32_t>(row + 16));
+    call::pvr_write_reg(kFbReadStartOffset, load<uint32_t>(row + 8));
+    call::pvr_write_reg(kSpgLoadRegister, kSpgLoadValue);
+    call::pvr_read_reg(kSpgLoadRegister);
 }
 
 }  // namespace
@@ -137,12 +132,12 @@ uint32_t pvr_flip_wait() {
             if (load<uint32_t>(kFlipOptions) & kStoreQueueFlip) {
                 store<uint32_t>(kQueueAddressControl0, 16);
                 store<uint32_t>(kQueueAddressControl1, 16);
-                call_game(kSqCopyWords, kStoreQueue, kFlipCommand, 4u);
+                call::sq_copy_words(kStoreQueue, kFlipCommand, 4u);
                 if (ta_native_enabled() && ta_fifo_destination(ta_queue_destination(kStoreQueue)))
                     ta_native_end_of_list_direct();   // the direct list's end, as a value
                 else
                     mem_pref(kStoreQueue);
-                call_game(kTaFlushPendingListsExcept, load<uint32_t>(kListParity));
+                call::ta_flush_pending_lists_except(load<uint32_t>(kListParity));
             } else {
                 const uint32_t row = 16 * load<uint32_t>(kListParity);
                 const uint32_t source = kListSources + 4 * load<uint32_t>(kFillingSlot) + row;
@@ -151,13 +146,13 @@ uint32_t pvr_flip_wait() {
                     uint32_t result;
                     {
                         PushedWords localArea{frame[0]};
-                        result = call_game<uint32_t>(kTaDmaSendBlock, kTaFifo, load<uint32_t>(source),
-                                                     load<uint32_t>(size) + 32, 16u);
+                        result = static_cast<uint32_t>(call::ta_dma_send_block(kTaFifo, load<uint32_t>(source),
+                                                     load<uint32_t>(size) + 32, 16u));
                     }
                     if (result != kSendBlockFull) break;
                     loop_back_edge(0x0C04BD0E);
                 }
-                call_game(kTaFlushPendingListsExcept, load<uint32_t>(kListParity));
+                call::ta_flush_pending_lists_except(load<uint32_t>(kListParity));
             }
         }
     }
@@ -171,7 +166,7 @@ uint32_t pvr_flip_wait() {
         store<uint32_t>(kRenderBusy, 0);
         store<uint32_t>(kWaitCount, 0);
         if (wait_for_render(kTimeoutWaitReturn, 0x0C04BD78, [] { return kTimeoutWaitLimit; }))
-            call_game(kGfxIndirectDispatch, kRenderTimeoutEvent);
+            call::gfx_indirect_dispatch_pointer(kRenderTimeoutEvent);
     }
 
     store<uint32_t>(kFillingSlot, load<uint32_t>(kFillingSlot) + 1);

@@ -2,17 +2,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "match/functions.h"
+#include "save/functions.h"
 
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kGetPortState = 0x0C1233B4;     // (port) -> address of the port's state word
-constexpr uint32_t kApplyMasks = 0x0C11553C;       // (port, 4, 1024, a, b on the stack)
-constexpr uint32_t kInitSlotEntry = 0x0C110E3C;    // (port) writes the default assignment of a port
-constexpr uint32_t kReadLanguage = 0x0C023DD4;     // (output word)
-constexpr uint32_t kReleaseGroupEntry = 0x0C0EC5A4;// (group, entry)
-constexpr uint32_t kLoadLanguagePack = 0x0C0ED594;
 constexpr uint32_t kAfterDevices = 0x0C112874;
 
 constexpr uint32_t kSaveBase = 0x0C2DB4B4;
@@ -89,7 +87,7 @@ void store_language_byte(uint32_t language) {
 void apply_masks(uint32_t port, bool default_layout) {
     GuestFrame argument(4);
     store<uint32_t>(argument[0], default_layout ? kMaskStackLayoutA : kMaskStackLayoutB);
-    call_game<void>(kApplyMasks, port, kMaskArg1, kMaskArg2, default_layout ? kMaskArgLayoutA : kMaskArgLayoutB);
+    call::util_store_row_shifted4(port, kMaskArg1, kMaskArg2, default_layout ? kMaskArgLayoutA : kMaskArgLayoutB);
 }
 
 }  // namespace
@@ -99,16 +97,16 @@ void apply_masks(uint32_t port, bool default_layout) {
 // and loads the language pack, then runs the closing step.
 void init_devices() {
     GuestFrame frame(28);  // five saved registers, the return address and the local word
-    const uint32_t first_state = call_game<uint32_t>(kGetPortState, 0u);
-    call_game<uint32_t>(kGetPortState, 1u);
+    const uint32_t first_state = call::pad_port_get(0u);
+    call::pad_port_get(1u);
     apply_masks(0, load<uint32_t>(first_state) == kDefaultState);
     apply_masks(1, load<uint32_t>(first_state) == kDefaultState);
 
     const SavedConfig config(kSaveBase);
     config.set_language_byte(1);
     config.set_flags(config.flags() | 1);
-    call_game<uint32_t>(kInitSlotEntry, 0u);
-    call_game<uint32_t>(kInitSlotEntry, 1u);
+    call::save_init_slot_entry(0u);
+    call::save_init_slot_entry(1u);
     config.set_byte_19(1);
     config.set_byte_18(2);
     config.set_word_48(0);
@@ -125,14 +123,14 @@ void init_devices() {
     for (const uint32_t offset : {45u, 46u, 47u}) config.set_stick_default(offset, kStickDefault);
     for (const uint32_t offset : {4u, 8u, 12u}) store<uint32_t>(kSaveSettings + offset, 0);
 
-    call_game<uint32_t>(kReadLanguage, frame[0]);
+    static_cast<uint32_t>(call::option_read_language(frame[0]));
     store_language_byte(load<uint32_t>(frame[0]));
 
     store<uint8_t>(kFlagA, 0);
     store<uint8_t>(kFlagB, 0);
     const uint32_t pack = load<uint32_t>(kPackTable + 4 * load<uint8_t>(kSelectedLanguage));
-    call_game<uint32_t>(kReleaseGroupEntry, kGroupLanguage, pack);
-    call_game<uint32_t>(kLoadLanguagePack);
+    call::asset_group_release_entry(kGroupLanguage, pack);
+    static_cast<uint32_t>(call::asset_load_lang_pack());
     call_game<uint32_t>(kAfterDevices);
 }
 

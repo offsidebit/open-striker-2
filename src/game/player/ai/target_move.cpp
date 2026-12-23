@@ -2,7 +2,10 @@
 // met (its start time plus whole steps until the object's time at +116) is handed to the evaluator ai_plan_pair_contact
 // together with the player's zone point. The zone record is the AI record's embedded record at +628.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -28,11 +31,6 @@ constexpr uint32_t kResultX = 8, kResultZ = 12, kResultY = 16, kResultTail = 20,
 constexpr uint32_t kResultPointX = 40, kResultPointZ = 44;
 
 constexpr uint32_t kContextObjects = 56;
-
-constexpr uint32_t kRatioRoundUp = 0x0C109E6A;  // ratio_round_up(a, b): whole steps of b in a, rounded up
-constexpr uint32_t kRangeFlag = 0x0C067F9C;  // ai_type_range_flag(player) -> non-zero when in range
-constexpr uint32_t kEvaluate = 0x0C0662C6;  // ai_plan_pair_contact(player, a, b, entry, time) + &point, result pushed
-constexpr uint32_t kCopyVec3 = 0x0C065820;  // vec3_copy_to_0x1c(record, source)
 
 constexpr int32_t kResultRestricted = 8;
 constexpr uint8_t kResultMet = 1;
@@ -60,11 +58,11 @@ int32_t evaluate_target_move(uint32_t player, uint32_t a, uint32_t /*unused*/, u
     store<uint32_t>(frame[kLocalObject], object);
     const float start = load<float>(entry + kEntryStart);
     const int32_t steps =
-        call_game<int32_t>(kRatioRoundUp, load<float>(object + kObjectTime) - start, load<float>(entry + kEntryStep));
+        call::ratio_round_up(load<float>(object + kObjectTime) - start, load<float>(entry + kEntryStep));
     const float time = load<float>(entry + kEntryStep) * static_cast<float>(steps) + start;
 
     int32_t outcome;
-    if (load<int8_t>(zone + kZoneRestricted) == 1 && call_game<int32_t>(kRangeFlag, player) == 0) {
+    if (load<int8_t>(zone + kZoneRestricted) == 1 && call::ai_type_range_flag(player) == 0) {
         store<float>(result + kResultY, 0.0f);
         store<float>(result + kResultZ, 0.0f);
         store<float>(result + kResultX, 0.0f);
@@ -76,7 +74,7 @@ int32_t evaluate_target_move(uint32_t player, uint32_t a, uint32_t /*unused*/, u
     } else {
         {
             const PushedWords pushed{result, frame[kLocalPoint]};
-            outcome = call_game<int32_t>(kEvaluate, player, load<uint32_t>(frame[kLocalA]),
+            outcome = call::ai_plan_pair_contact(player, load<uint32_t>(frame[kLocalA]),
                                          load<uint32_t>(frame[kLocalB]), entry, time);
         }
         store<float>(zone + kZoneResultX, load<float>(result + kResultX));
@@ -84,7 +82,7 @@ int32_t evaluate_target_move(uint32_t player, uint32_t a, uint32_t /*unused*/, u
     }
     if (static_cast<uint8_t>(outcome) == kResultMet) {
         store<uint32_t>(zone + kZoneValue, load<uint32_t>(ai + kAiZoneValue));
-        call_game<void>(kCopyVec3, result, frame[kLocalPoint]);
+        call::vec3_copy_to_0x1c(result, frame[kLocalPoint]);
         store<float>(result + kResultPointX, load<float>(frame[kLocalPoint]));
         store<float>(result + kResultPointZ, load<float>(frame[kLocalPoint + 8]));
     }

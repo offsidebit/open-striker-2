@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -99,7 +100,7 @@ bool latch_still_holds(uint32_t state) {
 // Whether the current animation key runs out within this frame: its frame count is more than the clock less one
 // frame's progress.
 bool key_ends_now(uint32_t state, uint32_t player) {
-    const uint32_t entry = call_game<uint32_t>(kEntryLookup, state + kStateKeyRecord, player);
+    const uint32_t entry = call::snd_object_update(state + kStateKeyRecord, player);
     const float remaining = load<float>(player + kPlayerActionClock) - load<float>(player + kPlayerActionRate);
     return static_cast<float>(static_cast<int32_t>(load<uint8_t>(entry + kKeyEntryFrames))) > remaining;
 }

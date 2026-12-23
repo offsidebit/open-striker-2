@@ -5,19 +5,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "save/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
 namespace {
-
-constexpr uint32_t kSlotAddress = 0x0C036324;       // (drive, entry index) -> address of directory entry
-constexpr uint32_t kReadBlock = 0x0C0325B8;         // (drive, block number, buffer) -> negative on error
-constexpr uint32_t kNameLength = 0x0C035D12;        // (name a, name b) -> nonzero when equal over 12 characters
-constexpr uint32_t kCopyEntryFields = 0x0C035D5C;
-constexpr uint32_t kFindTableValue = 0x0C036138;
-constexpr uint32_t kCheckBlockConflict = 0x0C0361D2;
-constexpr uint32_t kWriteTableValue = 0x0C036248;
 
 constexpr int32_t kNotFound = -1;
 
@@ -57,7 +51,7 @@ int32_t vmu_read_dir_blocks(uint32_t drive) {
     uint32_t buffer = record.directory();
     if (blocks <= 0) return 0;
     for (int32_t i = 0; i < blocks; ++i, buffer += kBlockBytes) {
-        const int32_t result = call_game<int32_t>(kReadBlock, drive, block & 0xFFFF, buffer);
+        const int32_t result = call::vmu_entry_read_blocks(drive, block & 0xFFFF, buffer);
         if (result < 0) return result;
         const uint32_t next = call_game<uint32_t>(kNextBlock, drive, block & 0xFFFF);
         if ((next & 0xFFFF) == kEndOfChain) return 0;
@@ -71,7 +65,6 @@ int32_t vmu_read_dir_blocks(uint32_t drive) {
 // the error; otherwise 0.
 int32_t vmu_write_fat_blocks(uint32_t drive) {
     constexpr uint32_t kFrameBytes = 32;   // r8..r14 and pr
-    constexpr uint32_t kWriteBlock = 0x0C03268C;   // vmu_entry_write_blocks(drive, block number, buffer)
     constexpr uint32_t kEndOfChain = 0xFFFA, kUnreadable = 0xFFFF;
     GuestFrame frame(kFrameBytes);
     const DriveRecord record(drive_record(drive));
@@ -80,13 +73,13 @@ int32_t vmu_write_fat_blocks(uint32_t drive) {
         const uint32_t offset = static_cast<uint32_t>(i);
         const uint32_t buffer = (offset << kBlockShift) + record.table();
         const int32_t result =
-            call_game<int32_t>(kWriteBlock, drive, DriveHeader(record.header()).fat_location() + offset, buffer);
+            call::vmu_entry_write_blocks(drive, DriveHeader(record.header()).fat_location() + offset, buffer);
         const uint32_t written = DriveHeader(record.header()).fat_location() + offset;
         if (result < 0) {
-            call_game(kWriteTableValue, drive, written, kUnreadable);
+            call::vmu_write_table_value(drive, written, kUnreadable);
             return result;
         }
-        call_game(kWriteTableValue, drive, written, kEndOfChain);
+        call::vmu_write_table_value(drive, written, kEndOfChain);
     }
     return 0;
 }
@@ -126,7 +119,7 @@ int32_t check_first_block_conflict(uint32_t drive, uint32_t value) {
     const uint32_t record = drive_record(drive);
     const uint32_t wanted = value & 0xFFFF;
     for (uint32_t index = 0; static_cast<int32_t>(index) < static_cast<int32_t>(entry_count(record)); ++index) {
-        const uint32_t entry = call_game<uint32_t>(kSlotAddress, drive, index);
+        const uint32_t entry = call::vmu_slot_addr(drive, index);
         const uint32_t type = load<uint8_t>(entry + kEntryType);
         if (type == kEntryTypeData || type == kEntryTypeGame) {
             const uint32_t first_block = call_game<uint32_t>(read_handler(), entry, kEntryFirstBlock) & 0xFFFF;
@@ -142,12 +135,12 @@ int32_t check_first_block_conflict(uint32_t drive, uint32_t value) {
 int32_t allocate_block(uint32_t drive) {
     GuestFrame frame(20);
     for (;;) {
-        const int32_t index = call_game<uint32_t>(kFindTableValue, drive, kFreeBlock);
+        const int32_t index = static_cast<uint32_t>(call::vmu_find_last_table_value(drive, kFreeBlock));
         if (index < 0) return -1;
-        if (static_cast<int32_t>(call_game<uint32_t>(kCheckBlockConflict, drive, static_cast<uint32_t>(index))) >= 0) {
+        if (static_cast<int32_t>(static_cast<uint32_t>(call::vmu_check_first_block_conflict(drive, static_cast<uint32_t>(index)))) >= 0) {
             return index;
         }
-        call_game<uint32_t>(kWriteTableValue, drive, static_cast<uint32_t>(index), kTakenBlock);
+        call::vmu_write_table_value(drive, static_cast<uint32_t>(index), kTakenBlock);
     }
 }
 
@@ -162,7 +155,7 @@ int32_t read_drive_blocks(uint32_t drive) {
         const uint32_t header = DriveRecord(record).header();
         const uint32_t block = DriveHeader(header).fat_location() + index;
         const uint32_t buffer = (index << kBlockShift) + DriveRecord(record).table();
-        const int32_t result = static_cast<int32_t>(call_game<uint32_t>(kReadBlock, drive, block, buffer));
+        const int32_t result = static_cast<int32_t>(static_cast<uint32_t>(call::vmu_entry_read_blocks(drive, block, buffer)));
         if (result < 0) return result;
     }
     return 0;
@@ -202,8 +195,8 @@ int32_t find_entry_by_name(uint32_t drive, uint32_t name, uint32_t parsed) {
     for (uint32_t index = 0; static_cast<int32_t>(index) < static_cast<int32_t>(entry_count(record)); ++index) {
         const uint32_t type = load<uint8_t>(entry + kEntryType);
         if (type == kEntryTypeData || type == kEntryTypeGame) {
-            if (call_game<uint32_t>(kNameLength, name, entry + kEntryName) != 0) {
-                call_game<void>(kCopyEntryFields, entry, parsed);
+            if (call::str_equal_len(name, entry + kEntryName) != 0) {
+                call::vmu_parse_entry(entry, parsed);
                 return static_cast<int32_t>(index);
             }
         }

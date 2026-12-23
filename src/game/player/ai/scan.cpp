@@ -5,6 +5,9 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -12,10 +15,6 @@ namespace {
 
 constexpr uint32_t kPlayerTable = 196;            // in the context: one pointer per player
 constexpr uint32_t kTypeTraitTable = 0x0C12BF13;  // one byte per 4 bytes; bit 0x10 is tested here
-constexpr uint32_t kRolePickFunction = 0x0C06511A;
-constexpr uint32_t kAngleCheckFunction =
-    0x0C0F85BC;  // player_heading_within_goal_posts(record, angle, out, 5): non-zero on success
-constexpr uint32_t kChaseTargetFunction = 0x0C06F7B6;
 
 uint32_t player_at(ContextPointer context, uint32_t index) {
     return load<uint32_t>(context.address + kPlayerTable + 4 * index);
@@ -104,7 +103,7 @@ void mark_target(uint32_t player, uint32_t other, ContextPointer context) {
     GuestFrame frame(12);  // saved pr and two locals; the index found below is at the first
     switch (load<uint8_t>(player + 138)) {
         case 2:
-        case 13: call_game<void>(kChaseTargetFunction, other); return;
+        case 13: call::ai_resolve_target(other); return;
         default: break;
     }
     if (limit_check_candidate(frame[0], context) == 0) return;
@@ -127,7 +126,7 @@ int32_t start_gate(uint32_t player, uint32_t other, uint32_t candidate, ContextP
     if (load<int32_t>(load<uint32_t>(context.address + 16) + 28) == candidateId) return 0;
     if (load<int8_t>(load<uint32_t>(context.address + 20) + 126) == candidateId) return 0;
     if (load<int8_t>(player + 203) == 0 && load<int8_t>(team + 119) == 1 && id != 512 && id != 513) {
-        return call_game<uint32_t>(kRolePickFunction, other, candidate);
+        return static_cast<uint32_t>(call::ai_pair_probed_headings_close(other, candidate));
     }
     return load<int8_t>(player + 203) == 0 ? 1 : 0;
 }
@@ -155,7 +154,7 @@ int32_t angle_gate(uint32_t player, uint32_t other, uint32_t record, uint32_t fl
         return std::fabs(load<float>(control + 36)) > kLimit ? 0 : 1;
     }
     GuestFrame frame(16);
-    return call_game<uint32_t>(kAngleCheckFunction, other, angle, frame[4], 5u) != 0 ? 1 : 0;
+    return call::player_heading_within_goal_posts(other, angle, frame[4], 5u) != 0 ? 1 : 0;
 }
 
 // Both pair-field checks must pass: with the context's +0x28 table, key = `other`'s byte +0x0C and mask 0x1FE00, and
@@ -167,9 +166,10 @@ int32_t pair_fields_present(uint32_t player, uint32_t other, ContextPointer cont
     const uint32_t secondMask = load<uint32_t>(Player(player).team() + 960) == 16 ? 0x0001E000u : 7680u;
     const uint32_t table = load<uint32_t>(context.address + 40);
     const uint32_t otherKey = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(other + 12)));
-    if (call_game<uint32_t>(refs::kPairGetField, table, otherKey, kFirstMask) == 0) return 0;
+    if (static_cast<uint32_t>(call::obj_pair_get_field(table, otherKey, kFirstMask)) == 0) return 0;
     const uint32_t playerKey = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + 12)));
-    if (call_game<uint32_t>(refs::kPairGetField, load<uint32_t>(context.address + 40), playerKey, secondMask) == 0) {
+    if (static_cast<uint32_t>(call::obj_pair_get_field(load<uint32_t>(context.address + 40), playerKey,
+                                                       secondMask)) == 0) {
         return 0;
     }
     return 1;

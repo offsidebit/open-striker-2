@@ -3,7 +3,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::engine {
 namespace {
@@ -16,11 +18,9 @@ constexpr uint32_t kPendingConnect = 0x0C1AB6A0;    // connected ports whose han
 constexpr uint32_t kPendingDisconnect = 0x0C1AB6A4; // removed ports whose callback waits for a free slot
 
 constexpr uint32_t kPortTasksStep = 0x0C0328AA;     // thunk to 0c03f312: runs the port tasks for a frame
-constexpr uint32_t kReadyPortsMask = 0x0C0331E8;    // io_ports_ready_mask
 constexpr uint32_t kSlotBusy = 0x0C023004;          // ta_check_idle: 0 when the port's slot is free
 constexpr uint32_t kBeginSlotOperation1 = 0x0C022A18;  // vmu_begin_operation_1(port)
 constexpr uint32_t kConnectHandler = 0x0C022A54;       // alternative "card connected" handler(port)
-constexpr uint32_t kExecCallback = 0x0C032B58;         // vmsfs_c_execcallback(port, event, 0)
 constexpr int32_t kDisconnectEvent = 2;
 
 constexpr int kPortCount = 8;
@@ -41,7 +41,7 @@ void sys_peripheral_hotplug_poll() {
     call_game(kPortTasksStep);
 
     store<uint32_t>(kPreviousPorts, load<uint32_t>(kCurrentPorts));
-    store<uint32_t>(kCurrentPorts, call_game<uint32_t>(kReadyPortsMask));
+    store<uint32_t>(kCurrentPorts, call::io_ports_ready_mask());
 
     uint32_t free_slots = 0;
     for (int32_t port = 0; port < kPortCount; ++port) {
@@ -76,14 +76,14 @@ void sys_peripheral_hotplug_poll() {
         const bool slot_free = (bit & free_slots) != 0;
         if (removed & bit) {
             if (slot_free) {
-                call_game(kExecCallback, port, kDisconnectEvent, 0);
+                call::vmsfs_c_execcallback(port, kDisconnectEvent, 0);
                 clear_bits(kPendingDisconnect, bit);
             } else {
                 set_bits(kPendingDisconnect, bit);
             }
         }
         if (slot_free && (load<uint32_t>(kPendingDisconnect) & bit)) {
-            call_game(kExecCallback, port, kDisconnectEvent, 0);
+            call::vmsfs_c_execcallback(port, kDisconnectEvent, 0);
             clear_bits(kPendingDisconnect, bit);
         }
     }
@@ -92,8 +92,6 @@ void sys_peripheral_hotplug_poll() {
 namespace {
 constexpr uint32_t kPeripheralWords = 0x0C1AB698;    // four words cleared at start-up (..0C1AB6A4)
 constexpr uint32_t kVmuPortTasksStart = 0x0C03276C;
-constexpr uint32_t kVmuInitHandlerTable = 0x0C032DC6;
-constexpr uint32_t kUtilStoreWordIdx = 0x0C031786;
 constexpr uint32_t kHotplugPoll = 0x0C0228D8;        // sys_peripheral_hotplug_poll
 constexpr uint32_t kFrameHookTable = 0x0C129AF0;     // word: the table the poll is registered in
 }  // namespace
@@ -121,10 +119,10 @@ uint32_t sys_peripheral_system_start(uint32_t a, uint32_t b, uint32_t slotOperat
     cpu.r[3] = kPeripheralWords + 12;
     cpu.r[2] = kVmuPortTasksStart;
     call_game_returning_to(0x0C0227C8, kVmuPortTasksStart, load<uint32_t>(frame[4]));
-    const uint32_t result = call_game<uint32_t>(kVmuInitHandlerTable, load<uint32_t>(frame[12]),
+    const uint32_t result = call::vmu_init_handler_table(load<uint32_t>(frame[12]),
                                                 load<uint32_t>(frame[4]), load<uint32_t>(frame[8]));
     LentRegister held(14, result);
-    call_game(kUtilStoreWordIdx, load<uint32_t>(kFrameHookTable), kHotplugPoll);
+    call::util_store_word_idx(load<uint32_t>(kFrameHookTable), kHotplugPoll);
     if (result == 0 && load<uint32_t>(frame[0]) != 0) call_game(load<uint32_t>(frame[0]));
     store<uint32_t>(kHotplugEnabled, 1);
     set_interrupt_mask(load<uint32_t>(frame[16]));

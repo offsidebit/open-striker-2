@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -15,7 +16,6 @@ namespace vs2::game::stadium {
 namespace {
 
 constexpr uint32_t kModelTable = 0x0C302CCC;    // u32 model address per model index
-constexpr uint32_t kDrawModel = 0x0C11462A;     // model_draw_index_saved_mtx(model index)
 
 // One 12-byte group of board quads.
 class QuadGroup : public GuestRecord {
@@ -96,7 +96,7 @@ void scroll_board_textures(uint32_t object) {
             vertex += kVertexStride;
             store_marked(vertex, second);
         }
-        if (load<uint8_t>(object + kKind) != kKindNotDrawn) call_game(kDrawModel, group.model());
+        if (load<uint8_t>(object + kKind) != kKindNotDrawn) call::model_draw_index_saved_mtx(group.model());
     }
 }
 

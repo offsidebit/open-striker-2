@@ -4,14 +4,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kGetScale = 0x0C122638;         // sprite_layer_get_scale(layer) -> float
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 
 constexpr uint32_t kFrameBytes = 44;  // three registers, fr12..fr15, pr and three local floats
 constexpr float kRowHeight = 8.0f;
@@ -30,8 +29,8 @@ float unsigned_to_float(uint32_t value) {
 
 // One sprite at depth `scale` * the layer 0 scale.
 void draw(uint32_t asset, float x, float y, float width, float height, float scale, float alpha) {
-    const float depth = call_game<float>(kGetScale, 0u) * scale;
-    call_game<void>(kDrawSpriteAlpha, asset, x, y, width, height, depth, alpha);
+    const float depth = call::sprite_layer_get_scale(0u) * scale;
+    call::hud_draw_sprite_alpha(asset, x, y, width, height, depth, alpha);
 }
 
 // The frame's three rows (assets: top left, middle, right; side left, right; bottom left, middle, right). The y of

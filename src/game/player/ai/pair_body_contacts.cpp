@@ -13,14 +13,10 @@
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPairMidpoint3 = 0x0C07BCC0;          // ai_pair_midpoint3(player, part, &x, &y, &z (stack))
-constexpr uint32_t kPrepareContacts = 0x0C07B0AA;        // ai_pair_prepare_heading_distances(pair)
-constexpr uint32_t kScanTeamRows = 0x0C07B71E;           // ai_pair_scan_team_rows(pair)
-constexpr uint32_t kSeparationStep = 0x0C07AB38;         // the separation proper (0C07AB38(pair))
 
 // Body tables: five groups, and the parts 0..16.
 constexpr uint32_t kGroupRadius = 0x0C1928B0;    // float[5]; group 0's radius is also the pair's near distance
@@ -90,7 +86,7 @@ void pair_prepare_heading_distances(uint32_t pair, ContextPointer context) {
     // ai_pair_midpoint3 of `player`'s `part` into the point at `point` (z pushed as its fifth argument).
     const auto part_point = [&](uint32_t player, uint32_t part, uint32_t point) {
         PushedWords pushed{frame[point + 8]};
-        return call_game<int32_t>(kPairMidpoint3, player, part, frame[point], frame[point + 4]) != 0;
+        return call::ai_pair_midpoint3(player, part, frame[point], frame[point + 4]) != 0;
     };
 
     for (int32_t groupA = 0; groupA < kGroupCount; ++groupA) {
@@ -132,10 +128,10 @@ void pair_step_a_separation_scan(uint32_t pair) {
     constexpr uint32_t kSavedBytes = 8;   // r13, pr
     {
         GuestFrame frame(kSavedBytes);
-        call_game(kPrepareContacts, pair);
-        call_game(kScanTeamRows, pair);
+        call::ai_pair_prepare_heading_distances(pair);
+        call::ai_pair_scan_team_rows(pair);
     }
-    tail_call_game(kSeparationStep, pair);
+    call::ai_pair_scan_mark_near_ball.tail(pair);
 }
 
 }  // namespace vs2::game::player

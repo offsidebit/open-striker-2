@@ -4,18 +4,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kHeadingWithinGoalPosts = 0x0C0F85BC;  // (player, heading, out, margin) -> 1 inside the posts
-constexpr uint32_t kLerpByRatio = 0x0C0F7D22;             // util_lerp_u16_by_ratio(a, b, total, part)
-constexpr uint32_t kMatchPlayerRating = 0x0C0F7D46;       // match_player_rating(player) -> -3..8
-constexpr uint32_t kTurnLimits = 0x0C0F7E9A;              // player_turn_limits(player, anim, low out, high out)
-constexpr uint32_t kClampTurn = 0x0C0F8110;               // player_clamp_turn(player, angle, low, high) -> angle
 
 // The kick record (first argument).
 constexpr uint32_t kKickAimX = 32, kKickAimZ = 36;  // floats: the point the kick aims at
@@ -103,11 +101,11 @@ bool targets_goal(uint32_t kick) {
 uint32_t abs16(int32_t value) { return static_cast<uint16_t>(value < 0 ? -value : value); }
 
 uint32_t within_goal_posts(uint32_t player, uint32_t heading, uint32_t out, uint32_t margin) {
-    return call_game<uint32_t>(kHeadingWithinGoalPosts, player, heading, out, margin);
+    return call::player_heading_within_goal_posts(player, heading, out, margin);
 }
 
 uint32_t lerp_heading(uint32_t from, uint32_t to, float total, float part) {
-    return call_game<uint32_t>(kLerpByRatio, static_cast<int32_t>(from), static_cast<int32_t>(to), total, part);
+    return call::util_lerp_u16_by_ratio(static_cast<int32_t>(from), static_cast<int32_t>(to), total, part);
 }
 
 // Cuts the kick heading's offset from `base` to the turn [-low, high] of the action (player_clamp_turn takes the
@@ -117,7 +115,7 @@ void clamp_kick_heading(uint32_t kick, uint32_t player, uint32_t base, uint32_t 
     int32_t clamped;
     {
         PushedWords side{mirrored};
-        clamped = call_game<int32_t>(kClampTurn, player, offset, low, high);
+        clamped = call::player_clamp_turn(player, offset, low, high);
     }
     store<uint32_t>(kick + kKickHeading, base + static_cast<uint32_t>(clamped));
 }
@@ -224,7 +222,7 @@ void aim_limited(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32
                  uint32_t mirrored) {
     {
         PushedWords limitArguments{1, mirrored};  // the variant, then the side at @(0,r15)
-        call_game<void>(kTurnLimits, player, desc, frame[kLocalLow], frame[kLocalHigh]);
+        call::player_turn_limits(player, desc, frame[kLocalLow], frame[kLocalHigh]);
         // The words stay pushed while the turn is clamped.
         clamp_kick_heading(kick, player, base, mirrored, static_cast<int32_t>(load<uint32_t>(frame[kLocalLow])),
                            static_cast<int32_t>(load<uint32_t>(frame[kLocalHigh])));
@@ -235,7 +233,7 @@ void aim_limited(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32
             return;
         }
     }
-    const int32_t rating = static_cast<int16_t>(call_game<int32_t>(kMatchPlayerRating, player));
+    const int32_t rating = static_cast<int16_t>(call::match_player_rating(player));
     const uint32_t heading = load<uint32_t>(kick + kKickHeading);
     const uint32_t margin = op_ftrc(static_cast<float>(rating) * kRatingToAngle);
     if (within_goal_posts(player, heading, frame[kLocalRatedHeading], margin) == 0) {
@@ -325,8 +323,6 @@ void kick_aim_heading(uint32_t kick, uint32_t player, ContextPointer context) {
 
 namespace {
 
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;  // rand_float_abs() -> 0..1
-
 // More of the kick record.
 constexpr uint32_t kKickPitch = 44;  // word: the kick's pitch (a signed 16-bit angle)
 constexpr uint32_t kKickDirection = 48;  // word: a heading compared with the team's forward heading
@@ -399,7 +395,7 @@ void adjust_flight(uint32_t kick, uint32_t player, uint32_t alternatePower) {
     float power = load<float>(kick + (alternate ? kKickAlternatePower : kKickPower));
     float ratio = (power - kPowerNeutral) / kPowerRange;
     if (!(kStrongPower > power) && !alternate) {
-        const float random = call_game<float>(kRandFloatAbs);
+        const float random = call::rand_float_abs();
         power = power + (random * kPowerJitter - kPowerJitterHalf);
         ratio = (power - kPowerNeutral) / kPowerRange;
     }

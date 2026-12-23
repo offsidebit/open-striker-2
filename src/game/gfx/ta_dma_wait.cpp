@@ -1,10 +1,10 @@
 // Waiting for a TA/texture DMA to complete: an idle loop (src/cpu/original.cpp), where emulated time passes.
 #include "abi.h"
+#include "gfx/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kTaDmaKeyIdle = 0x0C0549F8;   // ta_dma_key_idle(key): 1 once that key's DMA has completed
 constexpr uint32_t kWaitLoopHead = 0x0C054A86;
 
 }  // namespace
@@ -16,7 +16,7 @@ uint32_t ta_dma_wait_key_idle(uint32_t key) {
     store<uint32_t>(frame[4], g_cpu.pr);
     store<uint32_t>(frame[0], key);
     for (;;) {
-        if (call_game<uint32_t>(kTaDmaKeyIdle, load<uint32_t>(frame[0])) == 1) break;
+        if (static_cast<uint32_t>(call::ta_dma_key_idle(load<uint32_t>(frame[0]))) == 1) break;
         idle_back_edge(kWaitLoopHead);
     }
     return 1;

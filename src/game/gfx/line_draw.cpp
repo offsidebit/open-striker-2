@@ -1,6 +1,7 @@
 // Software-projected lines (pitch markings and debug lines): the start of a line batch, the clip loop, and the
 // float-to-packed colour conversion the line and quad paths use.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "ta.h"
 
@@ -112,7 +113,7 @@ uint32_t gfx_begin_lines(uint32_t flags) {
             ta_native_run_header(destination, native);
         RC_CHECK(&g_cpu, kFlushStoreQueue);
     } else {
-        call_game(kFlushStoreQueue, queue);
+        call::store_queue_flush(queue);
     }
     return queue + kStoreQueueBytes;
 }
@@ -121,26 +122,23 @@ uint32_t gfx_begin_lines(uint32_t flags) {
 // outside endpoint onto the crossed bound until both are inside (returns 1) or both lie beyond the same bound
 // (returns 0). The start point is clipped first.
 int32_t gfx_clip_line(uint32_t start, uint32_t end) {
-    constexpr uint32_t kOutcode = 0x0C02D7B0;            // gfx_line_outcode(point)
-    constexpr uint32_t kClipToVertical = 0x0C02D870;     // (start, end, point to move, bound x)
-    constexpr uint32_t kClipToHorizontal = 0x0C02D900;   // (start, end, point to move, bound y)
     constexpr uint32_t kFrameBytes = 32;                 // seven saved registers and pr
     GuestFrame frame(kFrameBytes);
     for (;;) {
-        const uint32_t startCode = call_game<uint32_t>(kOutcode, start);
-        const uint32_t endCode = call_game<uint32_t>(kOutcode, end);
+        const uint32_t startCode = static_cast<uint32_t>(call::gfx_line_outcode(start));
+        const uint32_t endCode = static_cast<uint32_t>(call::gfx_line_outcode(end));
         if (startCode & endCode) return 0;
         if (startCode == 0 && endCode == 0) return 1;
         const uint32_t code = startCode != 0 ? startCode : endCode;
         const uint32_t outside = startCode == 0 ? end : start;
         if (code & kOutLeft) {
-            call_game(kClipToVertical, start, end, outside, load<float>(kClipLeft));
+            call::gfx_clip_point_to_x_slope(start, end, outside, load<float>(kClipLeft));
         } else if (code & kOutRight) {
-            call_game(kClipToVertical, start, end, outside, load<float>(kClipRight));
+            call::gfx_clip_point_to_x_slope(start, end, outside, load<float>(kClipRight));
         } else if (code & kOutBottom) {
-            call_game(kClipToHorizontal, start, end, outside, load<float>(kClipBottom));
+            call::gfx_clip_point_to_y_slope(start, end, outside, load<float>(kClipBottom));
         } else if (code & kOutTop) {
-            call_game(kClipToHorizontal, start, end, outside, load<float>(kClipTop));
+            call::gfx_clip_point_to_y_slope(start, end, outside, load<float>(kClipTop));
         }
         // Any other code (the outcode never produces one) just retests, as the original does.
     }

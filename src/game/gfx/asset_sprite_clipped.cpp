@@ -4,17 +4,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
 namespace {
-
-constexpr uint32_t kAssetGetRect = 0x0C123F3C;      // (asset) -> the asset's rectangle record
-constexpr uint32_t kAssetInitInfo = 0x0C1240D8;     // (info): zeroes the draw record and sets its defaults
-constexpr uint32_t kAssetFillInfo = 0x0C124044;     // (asset rectangle, info)
-constexpr uint32_t kAssetInfoSetVec3 = 0x0C1240BE;  // (info, x, y, z): the draw position
-constexpr uint32_t kAssetInfoSetFields = 0x0C1240CC;  // (info, +40, +48, +52, float +44)
-constexpr uint32_t kDrawSprite = 0x0C02C858;        // (info)
 
 // The screen rectangle the sprites are clipped to (floats).
 constexpr uint32_t kClipLeft = 0x0C2E4A8C;
@@ -54,7 +49,7 @@ void draw_asset_clipped(uint32_t asset, float x, float y, float depth, float alp
     GuestFrame frame(kFrameBytes);
     store<float>(frame[kDepth], depth);
     store<float>(frame[kAlpha], alpha);
-    const uint32_t rect = call_game<uint32_t>(kAssetGetRect, asset);
+    const uint32_t rect = call::asset_get_rect(asset);
     const float cutLeft = cut_before(load<float>(kClipLeft), x);
     const float cutTop = cut_before(load<float>(kClipTop), y);
     // The original reads each extent twice (compare, then the cut); both reads see the same value.
@@ -63,10 +58,10 @@ void draw_asset_clipped(uint32_t asset, float x, float y, float depth, float alp
     if (0.0f > load<float>(frame[kAlpha])) store<float>(frame[kAlpha], 0.0f);
 
     const uint32_t info = frame[kInfo];
-    call_game<void>(kAssetInitInfo, info);
-    call_game<void>(kAssetFillInfo, rect, info);
-    call_game<void>(kAssetInfoSetVec3, info, x + cutLeft, y + cutTop, load<float>(frame[kDepth]));
-    call_game<void>(kAssetInfoSetFields, info, kFieldsFirst, kFieldsSecond, kFieldsThird, load<float>(frame[kAlpha]));
+    call::asset_init_info(info);
+    call::asset_fill_info(rect, info);
+    call::asset_info_set_vec3(info, x + cutLeft, y + cutTop, load<float>(frame[kDepth]));
+    call::asset_info_set_fields(info, kFieldsFirst, kFieldsSecond, kFieldsThird, load<float>(frame[kAlpha]));
 
     const float keptX = -((cutLeft + load<float>(frame[kCutRight])) / load<float>(rect + kRectWidth)) + 1.0f;
     store<float>(info + kInfoVisibleX, load<float>(info + kInfoVisibleX) * keptX);
@@ -82,7 +77,7 @@ void draw_asset_clipped(uint32_t asset, float x, float y, float depth, float alp
     store<float>(info + kInfoWindow + 8, right * scaleX);
     const float bottom = load<float>(rect + kRectY) + load<float>(rect + kRectHeight) - load<float>(frame[kCutBottom]);
     store<float>(info + kInfoWindow + 12, bottom * scaleY);
-    call_game<void>(kDrawSprite, info);
+    call::gfx_draw_sprite(info);
 }
 
 }  // namespace vs2::game::gfx

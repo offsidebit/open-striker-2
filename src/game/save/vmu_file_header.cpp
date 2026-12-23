@@ -3,17 +3,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
-
-constexpr uint32_t kFillWords = 0x0C10CD8E;        // mem_fill_u32(destination, value, bytes)
-constexpr uint32_t kCopyString = 0x0C02FCDC;       // vmu_header_copy_str(destination, source)
-constexpr uint32_t kCopyWords = 0x0C10CDD0;        // mem_copy_words_then_low_bytes(destination, source, bytes)
-constexpr uint32_t kMakeFileImage = 0x0C0233C0;    // vmu_make_backup_file_image(image, description) -> blocks
-constexpr uint32_t kBlockCount = 0x0C0235B8;       // util_block_count(icons, eye-catch type, data bytes)
-constexpr uint32_t kInitSlot = 0x0C023180;         // vmu_init_slot(port, name, image, blocks; header, flags)
 
 constexpr uint32_t kFileImage = 0x0C349F48;        // where the file image is built
 constexpr uint32_t kSlotFlags = 0x80000000;
@@ -66,11 +61,11 @@ int32_t vmu_build_file_header(uint32_t port, uint32_t data, uint32_t kind, uint3
     store<uint32_t>(frame[4], data);
     store<uint32_t>(frame[8], data_bytes);
     const FileDescription description(frame[12]);
-    call_game<void>(kFillWords, description.address(), 0u, kDescriptionBytes);
+    call::mem_fill_u32(description.address(), 0u, kDescriptionBytes);
 
-    call_game<uint32_t>(kCopyString, description.menu_text(), kMenuTexts + kind * kMenuTextBytes);
-    call_game<uint32_t>(kCopyString, description.file_text(), file_text);
-    call_game<uint32_t>(kCopyWords, description.game_name(), kGameNames + kind * kGameNameBytes, kGameNameBytes);
+    call::vmu_header_copy_str(description.menu_text(), kMenuTexts + kind * kMenuTextBytes);
+    call::vmu_header_copy_str(description.file_text(), file_text);
+    call::mem_copy_words_then_low_bytes(description.game_name(), kGameNames + kind * kGameNameBytes, kGameNameBytes);
     description.set_palette(kPalettes + (kind << kPaletteShift));
     const uint32_t firstIcon = static_cast<uint32_t>(load<int8_t>(kFirstIconByKind + kind)) + icon_offset;
     description.set_icons(kIconBitmaps + (firstIcon << kIconBitmapShift));
@@ -81,12 +76,12 @@ int32_t vmu_build_file_header(uint32_t port, uint32_t data, uint32_t kind, uint3
     description.set_data(load<uint32_t>(frame[4]));
     description.set_data_size(load<uint32_t>(frame[8]));
 
-    call_game<int32_t>(kMakeFileImage, kFileImage, description.address());
+    call::vmu_make_backup_file_image(kFileImage, description.address());
     const uint32_t blocks =
-        call_game<uint32_t>(kBlockCount, static_cast<uint32_t>(description.icon_count()),
-                            static_cast<uint32_t>(description.eyecatch_type()), description.data_size());
+        static_cast<uint32_t>(call::util_block_count(static_cast<uint32_t>(description.icon_count()),
+                            static_cast<uint32_t>(description.eyecatch_type()), description.data_size()));
     const PushedWords pushed{kSlotFlags, header};
-    return call_game<int32_t>(kInitSlot, load<uint32_t>(frame[0]), name, kFileImage, blocks);
+    return call::vmu_init_slot(load<uint32_t>(frame[0]), name, kFileImage, blocks);
 }
 
 }  // namespace vs2::game::save

@@ -4,17 +4,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kLayerScale = 0x0C122638;        // sprite_layer_get_scale(layer) -> float depth
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
 constexpr uint32_t kDrawRowEntry = 0x0C0ECC18;      // hud_draw_setting_row_entry(unused, column, row, x, y, depth)
-constexpr uint32_t kDrawPanel = 0x0C0ED2E0;  // hud_draw_bordered_panel(centre, edge, border, x, y, w, h, alpha, z)
-constexpr uint32_t kDrawChoiceDialog = 0x0C1191E4;  // save_draw_choice_dialog()
 
 constexpr uint32_t kLeftChosen = 0x0C349F21;  // s8: non-zero while the left choice is chosen
 
@@ -38,7 +37,7 @@ int32_t prompt_row() {
 // The prompt's left column: its width centred on the row, one cell left.
 int32_t prompt_column() { return (kRowCells - layout_byte(kPromptLayout, kLayoutWidth)) / 2 - 1; }
 
-float layer_depth() { return call_game<float>(kLayerScale, 0u); }
+float layer_depth() { return call::sprite_layer_get_scale(0u); }
 
 }  // namespace
 
@@ -76,10 +75,10 @@ void draw_choice_dialog() {
                   promptBase + kEntryDrop, depth);
 
         depth = layer_depth() * kDimDepth;
-        call_game(kDrawSpriteAlpha, kDim, kDimX, kDimY, kDimWidth, kDimHeight, depth, kHalf);
+        call::hud_draw_sprite_alpha(kDim, kDimX, kDimY, kDimWidth, kDimHeight, depth, kHalf);
 
         depth = layer_depth() * kHalf;
-        call_game(kDrawSpriteAlpha, kBar, kCell * static_cast<float>(prompt_column()) + kCell, promptBase + kCell,
+        call::hud_draw_sprite_alpha(kBar, kCell * static_cast<float>(prompt_column()) + kCell, promptBase + kCell,
                   static_cast<float>(promptWidth), 1.0f, depth, 1.0f);
 
         depth = layer_depth() * kPanelDepth;
@@ -89,7 +88,7 @@ void draw_choice_dialog() {
         panelX = static_cast<float>(prompt_column()) * kCell;
         panelY = static_cast<float>(prompt_row()) * kCell;
     }
-    tail_call_game(kDrawPanel, kPanelCentre, kPanelEdge, kPanelBorder, panelX, panelY, panelWidth, panelHeight,
+    call::hud_draw_bordered_panel.tail(kPanelCentre, kPanelEdge, kPanelBorder, panelX, panelY, panelWidth, panelHeight,
                    kPanelAlpha, depth);
 }
 
@@ -113,17 +112,17 @@ void draw_choice_buttons(uint32_t mode) {
     GuestFrame frame(32);  // r12, r13, fr12..fr15, pr and 4 bytes of locals
     const uint8_t which = static_cast<uint8_t>(mode);
     if (which == kDialogMode) {
-        call_game(kDrawChoiceDialog);
+        call::save_draw_choice_dialog();
         const float depth = layer_depth() * kPromptDepth;
         const float x = kCell * static_cast<float>(prompt_column()) + kCell;
         const float y = kCell * static_cast<float>(prompt_row()) + kCell;
-        call_game(kDrawSpriteAlpha, kPrompt, x, y, 1.0f, 1.0f, depth, 1.0f);
+        call::hud_draw_sprite_alpha(kPrompt, x, y, 1.0f, 1.0f, depth, 1.0f);
     } else if (which == kButtonsMode) {
         const float alpha =
             load<int8_t>(kFading) != 0 ? static_cast<float>(load<uint8_t>(kFadeLevel)) / kFadeSteps : 1.0f;
         const auto draw = [alpha](uint32_t asset, float x, float y, float factor) {
             const float depth = layer_depth() * factor;
-            call_game(kDrawSpriteAlpha, asset, x, y, 1.0f, 1.0f, depth, alpha);
+            call::hud_draw_sprite_alpha(asset, x, y, 1.0f, 1.0f, depth, alpha);
         };
         draw(kLeftLabel, kLeftLabelX, kLabelY, kButtonDepth);
         draw(kUpperFrame, kLeftFrameX, kLabelY, kButtonDepth);

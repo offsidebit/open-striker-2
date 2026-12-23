@@ -4,15 +4,15 @@
 #include <cmath>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "math/current_matrix.h"
 #include "player/context.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kDrawModel = 0x0C1145A6;    // model_draw_index_unit(id)
-constexpr uint32_t kPlaySound = 0x0C11603E;    // snd_play_se_command_2(id)
 constexpr uint32_t kTurnRate = 0x0C29E120;     // s32: frame rate scale; step = rate / 256
 constexpr uint32_t kReplayMode = 0x0C29E168;   // s8: 5 silences the launch sound
 constexpr uint32_t kSlotModel = 29045;
@@ -120,7 +120,7 @@ bool step_and_place(ContextPointer context, uint32_t slot) {
                 if (0.0f > velocity(slot, 1)) store<float>(slot + kVelocity + 4, -velocity(slot, 1));
                 g_cpu.fpul = 0x3DCCCCCC;    // the original moves the constant through FPUL
                 store<float>(slot + kVelocity + 4, velocity(slot, 1) - kLaunchLift);
-                if (load<int8_t>(kReplayMode) != 5) call_game(kPlaySound, kLaunchSound);
+                if (load<int8_t>(kReplayMode) != 5) call::snd_play_se_command_2(kLaunchSound);
                 advance_state();
                 break;
             }
@@ -186,7 +186,7 @@ bool step_and_place(ContextPointer context, uint32_t slot) {
 }  // namespace
 
 void slot_record_step(ContextPointer context, uint32_t slot) {
-    if (step_and_place(context, slot)) tail_call_game(kDrawModel, kSlotModel);
+    if (step_and_place(context, slot)) call::model_draw_index_unit.tail(kSlotModel);
 }
 
 }  // namespace vs2::game::player

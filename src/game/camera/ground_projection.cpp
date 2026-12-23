@@ -1,6 +1,7 @@
 // The matrix that flattens a model onto the ground along a slanted direction (planar shadows).
 #include "abi.h"
 #include "camera/aim_state.h"
+#include "gfx/functions.h"
 #include "math/current_matrix.h"
 #include "math/fsca.h"
 
@@ -14,7 +15,6 @@ namespace vs2::game::camera {
 // 1 / cos(elevation) - written as 1 / sin(16384 - elevation), as the original computes it - is also handed to
 // gfx_set_ctx_1.
 void build_ground_projection(float height, float x, float z) {
-    constexpr uint32_t kSetScale = 0x0C02B420;                            // gfx_set_ctx_1(scale)
     constexpr float kLiftBase = 0x1.47AE14p-5f;      // 0.04 (0x3D23D70A)
     constexpr float kLiftPerHeight = 0x1.47AE14p-8f; // 0.005 (0x3BA3D70A)
     constexpr uint32_t kQuarterTurn = 16384;
@@ -43,7 +43,7 @@ void build_ground_projection(float height, float x, float z) {
     g_cpu.fpul = angle;
     const float scaleForDraw = 1.0f / math::fsca_sin_cos(angle).sin;
     GuestFrame frame(48);    // saved r13, fr12..fr15, pr and 24 bytes of locals
-    call_game(kSetScale, scaleForDraw);
+    call::gfx_set_ctx_1(scaleForDraw);
 }
 
 }  // namespace vs2::game::camera

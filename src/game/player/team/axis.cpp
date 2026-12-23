@@ -2,11 +2,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kStepAxis = 0x0C0C9896;  // player_step_axis(owner, level) -> float
 
 // Team record fields.
 constexpr uint32_t kFixedRoles = 124;       // s8: 0 = roles come from the formation tables
@@ -44,7 +43,7 @@ void team_role_axis_means(uint32_t team, uint32_t outA, uint32_t outB, uint32_t 
         }
         const uint32_t player = load<uint32_t>(context.address + 0xC4 + 4 * index);  // MatchContext::player
         const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
-        return call_game<float>(kStepAxis, owner, static_cast<int32_t>(load<int8_t>(team + kLevel)));
+        return call::player_step_axis(owner, static_cast<int32_t>(load<int8_t>(team + kLevel)));
     };
     const float role0 = step(0);
     const float role1 = step(1);

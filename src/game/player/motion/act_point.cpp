@@ -5,20 +5,22 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "math/heading.h"
+#include "player/ai/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
-#include "math/heading.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 using math::heading_gap;
 
-constexpr uint32_t kSetTargetIfFree = 0x0C0E4C18;  // player_set_target_if_free(ai, slot)
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kPairCheck = 0x0C0E3D12;        // (player, owner) -> 1 = state 5
-constexpr uint32_t kTrySwitchState = 0x0C0E4A44;   // player_try_switch_state(ai, state) -> 1 = switched
-constexpr uint32_t kEaseHeading = 0x0C0E3584;      // player_ease_heading_to_point(player, step) -> value
 constexpr uint32_t kMoveTo = 0x0C0C86E4;           // player_move_to(ai, mode, value, boundsKind, x, z)
 
 // Player record.
@@ -59,9 +61,9 @@ int32_t player_act_walk_to_ai_point(uint32_t player, ContextPointer context) {
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kAiRecord);
     const uint32_t owner = ctx.player(static_cast<int32_t>(load<uint32_t>(ctx.state() + kStateOwner)));
-    call_game<void>(kSetTargetIfFree, load<uint32_t>(owner + kAiRecord),
+    call::player_set_target_if_free(load<uint32_t>(owner + kAiRecord),
                     static_cast<int32_t>(load<int8_t>(player + kSlot)));
-    call_game<void>(kPickTargetPoint, player);
+    call::player_ai_pick_target_point(player);
 
     const float x = load<float>(ai + kPointX);
     const float z = load<float>(ai + kPointZ);
@@ -73,11 +75,11 @@ int32_t player_act_walk_to_ai_point(uint32_t player, ContextPointer context) {
     if (!(kind > 5) && far_kinds_off()) {
         state = kStateFarKind;
     } else {
-        state = call_game<int32_t>(kPairCheck, player, owner) == 1 ? kStatePaired : kStateDefault;
+        state = call::player_pair_check_lerp_and_intersection(player, owner) == 1 ? kStatePaired : kStateDefault;
     }
-    if (call_game<int32_t>(kTrySwitchState, ai, state) == 1) return load<int8_t>(ai + kSwitchResult);
+    if (call::player_try_switch_state(ai, state) == 1) return load<int8_t>(ai + kSwitchResult);
 
-    const uint32_t value = call_game<uint32_t>(kEaseHeading, player, 0u);
+    const uint32_t value = call::player_ease_heading_to_point(player, 0u);
     uint32_t mode = 0;
     if (load<uint8_t>(ai + kHeldPoint) != 1) {
         const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
@@ -107,8 +109,6 @@ int32_t player_act_walk_to_ai_point(uint32_t player, ContextPointer context) {
 int32_t player_act_shadow_opponent(uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 28;  // four registers, the return address and the point
     constexpr uint32_t kLocalZ = 0, kLocalX = 4;
-    constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(ai, mode, value, x, z)
-    constexpr uint32_t kPolarOffset = 0x0C0E4EF8;   // math_polar_offset16(angle, &x, &z, x, z, radius)
     constexpr uint32_t kStateOpponent = 176;        // match state word: a player index
     constexpr uint32_t kController = 13;            // player s8
     constexpr uint32_t kTargetValue = 44;           // player word handed to the target setter
@@ -134,22 +134,22 @@ int32_t player_act_shadow_opponent(uint32_t player, ContextPointer context) {
     store<float>(frame[kLocalZ], load<float>(opponent + kPositionZ));
     const int32_t side = game_mod(load<int8_t>(player + kController), 3);
     const float radius = (static_cast<float>(side) + -1.0f) * kSideStep;
-    call_game<void>(kPolarOffset, (static_cast<uint32_t>(direction) + kQuarterTurnAngle) & 0xFFFF, frame[kLocalX],
+    call::math_polar_offset16((static_cast<uint32_t>(direction) + kQuarterTurnAngle) & 0xFFFF, frame[kLocalX],
                     frame[kLocalZ], load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]), radius);
     if (load<uint8_t>(context_word(context, kCtxOptions) + kOptionsSide) == 2) {
-        call_game<void>(kPolarOffset, (static_cast<uint32_t>(direction) + kHalfTurnAngle) & 0xFFFF, frame[kLocalX],
+        call::math_polar_offset16((static_cast<uint32_t>(direction) + kHalfTurnAngle) & 0xFFFF, frame[kLocalX],
                         frame[kLocalZ], load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]), kBehindStep);
     }
 
     const auto stay = [&]() {
-        call_game<void>(kSetTargetPos, ai, kModeOwnSpot, load<uint32_t>(player + kTargetValue),
+        call::player_set_target_pos(ai, kModeOwnSpot, load<uint32_t>(player + kTargetValue),
                         load<float>(player + kPositionX), load<float>(player + kPositionZ));
     };
     const int32_t anim = load<int16_t>(opponent + kAnimId);
     if (anim == 490 || anim == 483 || anim == 491 || anim == 487) {
         stay();
     } else {
-        call_game<void>(kSetTargetPos, ai, kModeBeside, load<uint32_t>(player + kTargetValue),
+        call::player_set_target_pos(ai, kModeBeside, load<uint32_t>(player + kTargetValue),
                         load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
     }
 
@@ -189,8 +189,6 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
     constexpr int32_t kStateFarKind = 7, kStatePaired = 5, kStateDefault = 3;
     constexpr uint32_t kOtherTeamIndex = 15;  // player s8
     constexpr uint32_t kTeamNamedPlayer = 776;  // team word: a player number
-    constexpr uint32_t kSelectAction = 0x0C0E3622;   // ai_turn_heading(player, index) -> action
-    constexpr uint32_t kMoveToRefined = 0x0C0C873C;  // player_move_to_refined(ai, mode, value, bounds, x, z) + kind
     constexpr uint32_t kPhaseUnbounded = 8;
     constexpr uint32_t kRefineKind = 2;
     const GuestFrame frame(kFrameBytes);
@@ -198,7 +196,7 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
     const uint32_t ai = load<uint32_t>(player + kAiRecord);
     const uint32_t otherTeam = ctx.team(load<int8_t>(player + kOtherTeamIndex));
     store<uint32_t>(frame[kLocalOther], ctx.player(static_cast<int32_t>(load<uint32_t>(otherTeam + kTeamNamedPlayer))));
-    call_game<void>(kPickTargetPoint, player);
+    call::player_ai_pick_target_point(player);
 
     const float x = load<float>(ai + kPointX);
     const float z = load<float>(ai + kPointZ);
@@ -211,11 +209,11 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
         state = kStateFarKind;
     } else {
         const uint32_t other = load<uint32_t>(frame[kLocalOther]);
-        state = call_game<int32_t>(kPairCheck, player, other) == 1 ? kStatePaired : kStateDefault;
+        state = call::player_pair_check_lerp_and_intersection(player, other) == 1 ? kStatePaired : kStateDefault;
     }
-    if (call_game<int32_t>(kTrySwitchState, ai, state) == 1) return load<int8_t>(ai + kSwitchResult);
+    if (call::player_try_switch_state(ai, state) == 1) return load<int8_t>(ai + kSwitchResult);
 
-    const uint32_t action = call_game<uint32_t>(kSelectAction, player, 0u);
+    const uint32_t action = call::ai_turn_heading(player, 0u);
     if (load<uint8_t>(ai + kHeldPoint) == 1) {
         call_game<void>(kMoveTo, ai, 0u, action, 1u, x, z);
         return state;
@@ -232,14 +230,14 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
     }
     if (kind < 8 && (!(kind > 5) || far_kinds_off())) {
         const PushedWords refineKind{kRefineKind};
-        call_game<void>(kMoveToRefined, ai, 4u, action, 1u, x, z);
+        call::player_move_to_refined(ai, 4u, action, 1u, x, z);
         return state;
     }
     if (load<uint32_t>(ctx.state() + kStatePhase) == kPhasePlay &&
         heading_gap(direction, s16_at(load<uint32_t>(ctx.world() + kWorldBallNow) + kSampleHeading)) < kQuarterTurn &&
         heading_gap(direction, s16_at(ai + kHeading)) < kQuarterTurn) {
         const PushedWords refineKind{kRefineKind};
-        call_game<void>(kMoveToRefined, ai, 0u, action, 1u, x, z);
+        call::player_move_to_refined(ai, 0u, action, 1u, x, z);
         return state;
     }
     call_game<void>(kMoveTo, ai, 4u, action, 1u, x, z);

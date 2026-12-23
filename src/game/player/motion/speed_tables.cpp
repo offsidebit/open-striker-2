@@ -4,12 +4,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kHoldZ =
-    0x0C0E5108;  // player_count_offset(player body) -> float: second coordinate of its hold point
 
 constexpr uint32_t kSpeedB0 = 0x118, kSpeedA0 = 0x144, kSpeedB1 = 0x170, kSpeedA1 = 0x19C;
 constexpr int32_t kSpeedEntries = 11;
@@ -49,7 +47,7 @@ void player_load_speed_tables(uint32_t player, uint32_t whichArgument, uint32_t 
     if (row == kRowTeamScaled) {
         const uint32_t team = MatchContext(context).team(load<int8_t>(player + kPlayerTeamIndex));
         const float scale = load<float>(team + kTeamScale);
-        const float speed = scale * call_game<float>(kHoldZ, load<uint32_t>(player));
+        const float speed = scale * call::player_count_offset(load<uint32_t>(player));
         if (!known) return;
         const uint32_t rowB = kLowerTables + kRowOfTeamScaled * kSpeedEntries;
         for (int32_t i = 0; i < kSpeedEntries; ++i) {

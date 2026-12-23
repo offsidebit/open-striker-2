@@ -3,14 +3,13 @@
 
 #include "abi.h"
 #include "engine/engine.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kStringLength = 0x0C035CF8;  // counts at most 12 characters
 constexpr uint32_t kCopyBytes = 0x0C03F440;     // (source, destination, count)
-constexpr uint32_t kCrc16 = 0x0C043B08;         // (byte count, data)
 
 // I/O request record fields.
 constexpr uint32_t kRequestError = 2;           // halfword: nonzero when the request failed
@@ -37,8 +36,8 @@ constexpr int32_t kResultRequestFailed = -6;
 // 12 characters) and the same characters up to that length.
 uint32_t strings_equal_limited(uint32_t first, uint32_t second) {
     GuestFrame frame(16);
-    const uint32_t length = call_game<uint32_t>(kStringLength, first);
-    if (call_game<uint32_t>(kStringLength, second) != length) return 0;
+    const uint32_t length = static_cast<uint32_t>(call::str_length(first));
+    if (static_cast<uint32_t>(call::str_length(second)) != length) return 0;
     if (static_cast<int32_t>(length) <= 0) return 1;
     uint32_t a = first;
     uint32_t b = second;
@@ -63,7 +62,7 @@ int32_t check_block_crc(uint32_t request) {
                            ((load<uint32_t>(request + kRequestBlockIndex) + 1) << kBlockSizeShift);
     call_game<void>(kCopyBytes, block + kPayloadOffset, load<uint32_t>(request + kRequestPayloadBuffer), kPayloadSize);
     if (load<uint16_t>(block) == kBlankMarker) return kResultOk;
-    const uint32_t crc = call_game<uint32_t>(kCrc16, kCrcCoveredBytes, block) & 0xFFFF;
+    const uint32_t crc = call::util_crc16_table(kCrcCoveredBytes, block) & 0xFFFF;
     return load<uint16_t>(block + kCrcOffset) == crc ? kResultOk : kResultBadCrc;
 }
 

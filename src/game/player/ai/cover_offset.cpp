@@ -9,14 +9,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kActiveSlotIndex = 0x0C09DF30;  // ai_active_slot_index(side) -> slot, -2 for none
-constexpr uint32_t kRangePoint = 0x0C0A2ED6;  // ai_guard_arc_point(actor, &x, &z)
-constexpr uint32_t kSteerToPoint = 0x0C0A408E;  // ai_steer_to_point(actor, mode, heading, x, z)
-constexpr uint32_t kSteerStep = 0x0C0A0EE4;  // ai_update_follow(actor) -> its result is passed on
 
 constexpr uint32_t kSideModes = 0x0C25B750;  // one word per side; 2 selects the near weights
 
@@ -63,12 +59,12 @@ int32_t ai_cover_offset_step(uint32_t actor, uint32_t source, ContextPointer con
     store<uint32_t>(sourceSlot, source);
     store<uint32_t>(recordSlot, load<uint32_t>(actor + kActorRecord));
     const uint32_t player = load<uint32_t>(actor + kActorPlayer);
-    if (load<uint32_t>(actor + kActorStarted) != 0) return call_game<int32_t>(kSteerStep, actor);
+    if (load<uint32_t>(actor + kActorStarted) != 0) return call::ai_update_follow(actor);
 
     const uint32_t otherIndex = load<uint32_t>(load<uint32_t>(sourceSlot) + kSourcePlayerIndex);
     const uint32_t other = load<uint32_t>(ctx + kContextPlayers + 4 * otherIndex);
     const int32_t side = load<int8_t>(player + kPlayerSide);
-    const float distance = call_game<int32_t>(kActiveSlotIndex, side) == kNoSlot ? kOffsetNoSlot : kOffsetWithSlot;
+    const float distance = call::ai_active_slot_index(side) == kNoSlot ? kOffsetNoSlot : kOffsetWithSlot;
     const math::SineCosine unit = math::fsca_sin_cos(load<uint32_t>(load<uint32_t>(sourceSlot) + kSourceDirection));
     store<float>(offsetX, unit.sin);
     store<float>(offsetZ, unit.cos);
@@ -83,7 +79,7 @@ int32_t ai_cover_offset_step(uint32_t actor, uint32_t source, ContextPointer con
     store<float>(actor + kActorPointX, clampedX);
     store<float>(actor + kActorPointZ, z);
 
-    call_game<void>(kRangePoint, actor, rangeX, rangeZ);
+    call::ai_guard_arc_point(actor, rangeX, rangeZ);
     const float dz = z - load<float>(rangeZ);
     const float dx = clampedX - load<float>(rangeX);
     const int16_t angle = static_cast<int16_t>(context_angle(ctx, dx, dz));
@@ -108,9 +104,9 @@ int32_t ai_cover_offset_step(uint32_t actor, uint32_t source, ContextPointer con
         const float halfZ = load<float>(rangeZ) * kHalf;
         targetZ = kHalf * targetZ + halfZ;
     }
-    call_game<void>(kSteerToPoint, actor, kSteerMode, heading, targetX, targetZ);
+    call::ai_steer_to_point(actor, kSteerMode, heading, targetX, targetZ);
     store<uint32_t>(actor + kActorStarted, 1);
-    call_game<void>(kSteerStep, actor);
+    call::ai_update_follow(actor);
 
     const int32_t latch = load<int8_t>(actor + kActorLatch);
     if (latch != 0) return latch;

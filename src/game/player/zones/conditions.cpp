@@ -5,6 +5,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -94,7 +95,6 @@ int32_t entry_code_fits_zone(uint32_t player, uint32_t other, ContextPointer con
 
 namespace {
 
-constexpr uint32_t kAnyInCone = 0x0C0E4C8A;  // team_any_in_cone(team, side, value, inner, outer, width)
 constexpr float kConeInner = 0.5f, kConeOuter = 3.0f, kConeWidth = 0.5f;
 
 // AI step records: +0 a record with side bytes at +12, +14 and +15; +4 the player; +140 a word compared with the world.
@@ -115,10 +115,10 @@ constexpr int32_t kQuarterTurn = 16383;
 int32_t cone_clear_both_sides(uint32_t step, uint32_t value) {
     GuestFrame frame(20);  // saved r13, two float registers, return address and one local word
     const uint32_t subject = load<uint32_t>(step + kStepSubject);
-    if (call_game<int32_t>(kAnyInCone, subject, static_cast<int32_t>(load<int8_t>(subject + kSubjectSideA)), value,
+    if (call::team_any_in_cone(subject, static_cast<int32_t>(load<int8_t>(subject + kSubjectSideA)), value,
                            kConeInner, kConeOuter, kConeWidth) != 0)
         return 0;
-    if (call_game<int32_t>(kAnyInCone, subject, static_cast<int32_t>(load<int8_t>(subject + kSubjectSideB)), value,
+    if (call::team_any_in_cone(subject, static_cast<int32_t>(load<int8_t>(subject + kSubjectSideB)), value,
                            kConeInner, kConeOuter, kConeWidth) != 0)
         return 0;
     return 1;

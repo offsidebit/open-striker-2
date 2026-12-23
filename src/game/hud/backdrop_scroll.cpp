@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -27,7 +28,6 @@ void backdrop_follow_camera(ContextPointer context) {
     constexpr uint32_t kPitchOffset = 0xFFFFF700;  // -2304
     constexpr int16_t kMaxY = 627;
     constexpr uint32_t kBackdropLayer = 4;
-    constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;  // gfx_set_slot_position(slot, x, y)
     constexpr float kEpsilon = 0x1.ad7f28p-24f;  // 1e-7: below it the square root is skipped
     constexpr float kPitchScale = 0x1.47ae14p-4f;  // 0.08
     uint32_t x;
@@ -67,7 +67,7 @@ void backdrop_follow_camera(ContextPointer context) {
     }
     if (static_cast<int16_t>(y) < 0) y = 0;
     if (static_cast<int16_t>(y) >= kMaxY) y = kMaxY;
-    tail_call_game<void>(kSetSlotPosition, kBackdropLayer, x, static_cast<uint32_t>(y));
+    call::gfx_set_slot_position.tail(kBackdropLayer, x, static_cast<uint32_t>(y));
 }
 
 }  // namespace vs2::game::hud

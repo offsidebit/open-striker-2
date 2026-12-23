@@ -4,7 +4,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sound/functions.h"
 
 namespace vs2::game::sound {
 
@@ -18,11 +20,6 @@ namespace vs2::game::sound {
 // +252 and the first word of all 22 players' records set to 1.
 void reload_team_voice_records(ContextPointer context) {
     constexpr uint32_t kAssets = 0x0C2D8198;
-    constexpr uint32_t kFreeEntry = 0x0C1238B2;      // asset_free_entry(record)
-    constexpr uint32_t kReleaseSlots = 0x0C115E44;   // snd_slots_release(first, second, selector, mode)
-    constexpr uint32_t kRegisterSlots = 0x0C115D8A;  // snd_slots_register(first, second, team, mode)
-    constexpr uint32_t kAssetLoad = 0x0C122F6C;      // asset_load(entry, buffer)
-    constexpr uint32_t kBindBlock = 0x0C1237C0;      // asset_bind_block(buffer, block, size)
     constexpr uint32_t kSharedMode = 0x0C1A0918;     // word: 1 when both sides have the same team
     constexpr uint32_t kHandles = 0x0C1A091C;        // four words: addresses of the records' handle words
     constexpr uint32_t kPendingWord = 0x0C2855CC;    // word: 1 = the second voice set
@@ -49,15 +46,15 @@ void reload_team_voice_records(ContextPointer context) {
     const uint32_t block = load<uint32_t>(kAssets + kLoadBlock);
     const uint32_t voiceA = load<uint32_t>(kAssets + kRecords + 8);
     const uint32_t voiceB = load<uint32_t>(kAssets + kRecords + 12);
-    if (chantA != 0) call_game(kFreeEntry, chantA);
-    if (chantB != 0) call_game(kFreeEntry, chantB);
-    if (voiceA != 0) call_game(kFreeEntry, voiceA);
-    if (voiceB != 0) call_game(kFreeEntry, voiceB);
+    if (chantA != 0) call::asset_free_entry(chantA);
+    if (chantB != 0) call::asset_free_entry(chantB);
+    if (voiceA != 0) call::asset_free_entry(voiceA);
+    if (voiceB != 0) call::asset_free_entry(voiceB);
     if ((voiceA & chantA) != 0) {
-        call_game(kReleaseSlots, chantA, voiceA, load<uint32_t>(kAssets + kTeams), 0u);
+        call::snd_slots_release(chantA, voiceA, load<uint32_t>(kAssets + kTeams), 0u);
     }
     if ((chantB & voiceB) != 0) {
-        call_game(kReleaseSlots, chantB, voiceB, load<uint32_t>(kAssets + kTeams + 4), load<uint32_t>(kSharedMode));
+        call::snd_slots_release(chantB, voiceB, load<uint32_t>(kAssets + kTeams + 4), load<uint32_t>(kSharedMode));
     }
     const uint32_t bufferChantA = load<uint32_t>(load<uint32_t>(kHandles));
     const uint32_t bufferChantB = load<uint32_t>(load<uint32_t>(kHandles + 4));
@@ -91,12 +88,12 @@ void reload_team_voice_records(ContextPointer context) {
     // One record: the base entry loaded into `buffer`, the variant into the load block, then both bound with the
     // record's size and the handle stored.
     const auto load_record = [&](uint32_t entry, uint32_t variant, uint32_t buffer, uint32_t index) {
-        if (load<uint32_t>(entry) != kNoEntry) call_game(kAssetLoad, load<uint32_t>(entry), buffer);
+        if (load<uint32_t>(entry) != kNoEntry) call::asset_load(load<uint32_t>(entry), buffer);
         const uint32_t second = entry + 4 + 4 * variant;
-        if (load<uint32_t>(second) != kNoEntry) call_game(kAssetLoad, load<uint32_t>(second), block);
+        if (load<uint32_t>(second) != kNoEntry) call::asset_load(load<uint32_t>(second), block);
         if (load<uint32_t>(entry) != kNoEntry) {
             const int16_t size = load<int16_t>(kAssets + kSizes + 2 * index);
-            call_game(kBindBlock, buffer, block, static_cast<uint32_t>(static_cast<int32_t>(size)));
+            call::asset_bind_block(buffer, block, static_cast<uint32_t>(static_cast<int32_t>(size)));
             store<uint32_t>(kAssets + kRecords + 4 * index, load<uint32_t>(load<uint32_t>(kHandles + 4 * index)));
         }
     };
@@ -106,8 +103,8 @@ void reload_team_voice_records(ContextPointer context) {
     load_record(kVoiceTable + rowA, variantVoiceA, bufferVoiceA, 2);
     load_record(kVoiceTable + rowB, variantVoiceB, bufferVoiceB, 3);
 
-    call_game(kRegisterSlots, bufferChantA, bufferVoiceA, static_cast<uint32_t>(teamA), 0u);
-    call_game(kRegisterSlots, bufferChantB, bufferVoiceB, static_cast<uint32_t>(teamB), mode);
+    call::snd_slots_register(bufferChantA, bufferVoiceA, static_cast<uint32_t>(teamA), 0u);
+    call::snd_slots_register(bufferChantB, bufferVoiceB, static_cast<uint32_t>(teamB), mode);
     store<uint32_t>(kAssets + kTeams, static_cast<uint32_t>(teamA));
     store<uint32_t>(kAssets + kTeams + 4, static_cast<uint32_t>(teamB));
     // A loop entered at its test: the safe point comes before every pass.

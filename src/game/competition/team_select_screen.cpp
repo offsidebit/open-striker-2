@@ -9,21 +9,19 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kEnterStep = 0x0C07FB38;            // team_select_setup_step(record): 1 when confirmed
-constexpr uint32_t kChooseStep = 0x0C08035C;           // team_select_choose_step(record)
 constexpr uint32_t kGridStep = 0x0C08104E;             // the team grid step(record): draws the grid
-constexpr uint32_t kShuffleTeams = 0x0C07FAB4;         // match_shuffle_table_37(record)
-constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
-constexpr uint32_t kButton2Free = 0x0C115842;          // input_button_2_free(side)
-constexpr uint32_t kButton4Free = 0x0C1157E0;          // input_button_4_free(side)
-constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_command_2(sound)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 
 constexpr uint32_t kModeRecordPointer = 0x0C2DA628;    // word: mode record; s8 +2
 
@@ -97,7 +95,7 @@ uint32_t cell(uint32_t record, int32_t entrant) { return record + kCells + 2 * s
 uint32_t taken_flag(uint32_t record, int32_t team) { return record + kTaken + static_cast<uint32_t>(team); }
 
 void draw(uint32_t sprite, float x, float y, float sx, float sy, float z, float alpha) {
-    call_game<void>(kDrawSpriteAlpha, sprite, x, y, sx, sy, z, alpha);
+    call::hud_draw_sprite_alpha(sprite, x, y, sx, sy, z, alpha);
 }
 
 template <std::size_t N>
@@ -150,13 +148,13 @@ void undo_last_choice(uint32_t record, uint32_t context) {
     give_back_last_choice(record, context);
     store<int8_t>(record + kState, kChoosing);
     store<int8_t>(record + kTransition, kChooseTransition);
-    call_game<void>(kPlaySound, kSoundBack);
+    call::snd_play_se_command_2(kSoundBack);
 }
 
 // The confirmation dialog (states 4 = yes highlighted, 5 = no): fades in over five frames, moves the highlight with
 // bit 4 / bit 5, backs out with button 2 (or button 4 on no) and confirms with button 4 on yes.
 void confirm_step(uint32_t record, uint32_t context, int32_t side) {
-    call_game<void>(kSideControllerClass, static_cast<uint32_t>(side));
+    call::side_controller_class(static_cast<uint32_t>(side));
     const int32_t frames = byte_at(record, kTransition);
     const float fadeIn = static_cast<float>(frames) / static_cast<float>(kFadeInFrames);
     if (!(frames >= kFadeInFrames)) {
@@ -173,26 +171,26 @@ void confirm_step(uint32_t record, uint32_t context, int32_t side) {
     if ((load<uint32_t>(context + kContextPressed) & button_mask(ports, 4)) != 0 &&
         byte_at(record, kState) == kConfirmNo) {
         store<int8_t>(record + kState, kConfirmYes);
-        call_game<void>(kPlaySound, kSoundMove);
+        call::snd_play_se_command_2(kSoundMove);
     }
     if ((load<uint32_t>(context + kContextPressed) & button_mask(ports, 5)) != 0 &&
         byte_at(record, kState) == kConfirmYes) {
         store<int8_t>(record + kState, kConfirmNo);
-        call_game<void>(kPlaySound, kSoundMove);
+        call::snd_play_se_command_2(kSoundMove);
     }
     const bool yes = byte_at(record, kState) == kConfirmYes;
     draw(yes ? 21611 : 21607, 248.0f, 160.0f, 1.0f, 1.0f, kLegendDepth, fadeIn);
     draw(yes ? 21606 : 21610, 264.0f, 240.0f, 1.0f, 1.0f, kLegendDepth, fadeIn);
 
-    if (call_game<int32_t>(kButton2Free, static_cast<uint32_t>(side)) != 0 ||
-        (call_game<int32_t>(kButton4Free, static_cast<uint32_t>(side)) != 0 && byte_at(record, kState) == kConfirmNo)) {
+    if (call::input_button_2_free(static_cast<uint32_t>(side)) != 0 ||
+        (call::input_button_4_free(static_cast<uint32_t>(side)) != 0 && byte_at(record, kState) == kConfirmNo)) {
         undo_last_choice(record, context);
         return;
     }
-    if (call_game<int32_t>(kButton4Free, static_cast<uint32_t>(side)) == 0) return;
+    if (call::input_button_4_free(static_cast<uint32_t>(side)) == 0) return;
     if (byte_at(record, kState) != kConfirmYes) return;
-    call_game<void>(kPlaySound, kSoundConfirmA);
-    call_game<void>(kPlaySound, kSoundConfirmB);
+    call::snd_play_se_command_2(kSoundConfirmA);
+    call::snd_play_se_command_2(kSoundConfirmB);
     store<int8_t>(record + kState, kLeaving);
 }
 
@@ -202,7 +200,7 @@ void confirm_step(uint32_t record, uint32_t context, int32_t side) {
 void fill_remaining_entrants(uint32_t record, uint32_t context) {
     int32_t last = byte_at(record, kEntrants);
     int32_t position = 0;
-    call_game<void>(kShuffleTeams, record);
+    call::match_shuffle_table_37(record);
     if (game_state(context) == kGameState2) last = kState2Entrants;
     for (int32_t entrant = byte_at(record, kChooser); entrant < last; ++entrant) {
         while (load<uint8_t>(taken_flag(record, load<int8_t>(record + kShuffled + static_cast<uint32_t>(position)))) !=
@@ -237,12 +235,12 @@ int32_t team_select_screen_step(uint32_t record, ContextPointer context) {
 
     switch (byte_at(record, kState)) {
         case kEntering:
-            if (call_game<int32_t>(kEnterStep, record) != 0) store<int8_t>(record + kState, kOpening);
+            if (call::team_select_setup_step(record) != 0) store<int8_t>(record + kState, kOpening);
             call_game<void>(kGridStep, record);
             draw_legend(kShortLegend);
             return 0;
         case kOpening: {
-            call_game<void>(kEnterStep, record);
+            call::team_select_setup_step(record);
             call_game<void>(kGridStep, record);
             const int8_t frames = static_cast<int8_t>(byte_at(record, kTransition) + 1);
             store<int8_t>(record + kTransition, frames);
@@ -253,7 +251,7 @@ int32_t team_select_screen_step(uint32_t record, ContextPointer context) {
             return 0;
         }
         case kClosing: {
-            call_game<void>(kEnterStep, record);
+            call::team_select_setup_step(record);
             call_game<void>(kGridStep, record);
             const int8_t frames = static_cast<int8_t>(byte_at(record, kTransition) - 1);
             store<int8_t>(record + kTransition, frames);
@@ -264,7 +262,7 @@ int32_t team_select_screen_step(uint32_t record, ContextPointer context) {
             return 0;
         }
         case kChoosing: {
-            call_game<void>(kChooseStep, record);
+            call::team_select_choose_step(record);
             const int16_t state = game_state(ctx);
             bool longLegend = false;
             if ((state == kGameState3 || state == kGameState2) &&
@@ -298,9 +296,6 @@ int32_t team_select_screen_step(uint32_t record, ContextPointer context) {
 
 namespace {
 
-constexpr uint32_t kPadPortGet = 0x0C1233B4;           // pad_port_get(port): the port's record, word -2 when empty
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;     // sprite_layer_alloc(layer, x, y, sprite)
-constexpr uint32_t kDrawNumber = 0x0C081B8A;           // hud_draw_number_alpha(x, y, value, alternate, alpha)
 constexpr uint32_t kRepeatCounter = 0x0C345FA4;        // s8: frames a direction has been held
 constexpr uint32_t kContextHeld = 60;                  // word: buttons held, 16 bits per port
 constexpr uint32_t kClockFrames = 44;                  // clock record word: frame counter
@@ -364,7 +359,7 @@ void set_byte(uint32_t record, uint32_t offset, int32_t value) {
 // between 1 and the entrant count (2 only with both pads in); in game state 3 the entrant count moves by one
 // between 3 (and above the player count) and the number of enabled teams; otherwise it steps between 4, 8 and 16.
 void setup_input(uint32_t record, uint32_t context, uint32_t ports, bool bothPads) {
-    const auto cursor = [&] { call_game<void>(kPlaySound, kSoundCursor); };
+    const auto cursor = [&] { call::snd_play_se_command_2(kSoundCursor); };
     if (byte_at(record, kSetupRow) == 1 || game_state(context) == kGameState1) {
         if (move_requested(context, ports, kButtonRight) &&
             !(byte_at(record, kFirstRandom) >= byte_at(record, kEntrants)) && bothPads) {
@@ -418,7 +413,7 @@ void draw_arrow(uint32_t context, uint32_t sprite, float x, float y, float fade)
 }
 
 void draw_number(uint32_t row, uint32_t record, uint32_t offset, float alpha) {
-    call_game<void>(kDrawNumber, kNumberColumn, row, static_cast<uint32_t>(byte_at(record, offset)), 0u, alpha);
+    call::hud_draw_number_alpha(kNumberColumn, row, static_cast<uint32_t>(byte_at(record, offset)), 0u, alpha);
 }
 
 // The two rows of game states 2 and 3: the entrant count and the player count, the selected row at full alpha.
@@ -461,7 +456,7 @@ void draw_count_rows(uint32_t record, uint32_t context, float fade, bool bothPad
 
 // The single row of the other game states: the player count, with its label as a layer sprite.
 void draw_players_row(uint32_t record, uint32_t context, float fade, bool bothPads) {
-    call_game<void>(kSpriteLayerAlloc, 1u, 26u, 19u, kPlayersLabel);
+    call::sprite_layer_alloc(1u, 26u, 19u, kPlayersLabel);
     if (byte_at(record, kFirstRandom) > 1) draw_arrow(context, kArrowLeft, kArrowLeftX, kPlayersOnlyRowY, fade);
     if (!(byte_at(record, kFirstRandom) >= byte_at(record, kEntrants)) && bothPads) {
         draw_arrow(context, kArrowRight, kArrowRightX, kPlayersOnlyRowY, fade);
@@ -483,10 +478,10 @@ int32_t team_select_setup_step(uint32_t record, ContextPointer context) {
     const int32_t side = load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide);
     const float fade =
         static_cast<float>(kSetupFadeFrames - byte_at(record, kTransition)) / static_cast<float>(kSetupFadeFrames);
-    const uint32_t port0 = call_game<uint32_t>(kPadPortGet, 0u);
-    const uint32_t port1 = call_game<uint32_t>(kPadPortGet, 1u);
+    const uint32_t port0 = call::pad_port_get(0u);
+    const uint32_t port1 = call::pad_port_get(1u);
     const bool bothPads = load<int32_t>(port0) != kNoPad && load<int32_t>(port1) != kNoPad;
-    call_game<void>(kSideControllerClass, static_cast<uint32_t>(side));
+    call::side_controller_class(static_cast<uint32_t>(side));
 
     const float shadowAlpha = fade * kShadowAlpha;
     draw(kDialogShadow, 174.0f, 126.0f, 36.5f, 22.5f, kDialogDepth, shadowAlpha);
@@ -504,7 +499,7 @@ int32_t team_select_setup_step(uint32_t record, ContextPointer context) {
             const uint32_t pressed = load<uint32_t>(ctx + kContextPressed);
             if ((pressed & button_mask(ports, kButtonUp)) != 0 || (pressed & button_mask(ports, kButtonDown)) != 0) {
                 set_byte(record, kSetupRow, (byte_at(record, kSetupRow) + 1) % 2);
-                call_game<void>(kPlaySound, kSoundCursor);
+                call::snd_play_se_command_2(kSoundCursor);
             }
         }
         draw_count_rows(record, ctx, fade, bothPads);
@@ -513,14 +508,14 @@ int32_t team_select_setup_step(uint32_t record, ContextPointer context) {
     }
 
     if (byte_at(record, kTransition) != 0) return 0;
-    if (call_game<int32_t>(kButton4Free, static_cast<uint32_t>(side)) != 0) {
-        call_game<void>(kPlaySound, kSoundConfirmB);
-        call_game<void>(kPlaySound, kSoundConfirmA);
+    if (call::input_button_4_free(static_cast<uint32_t>(side)) != 0) {
+        call::snd_play_se_command_2(kSoundConfirmB);
+        call::snd_play_se_command_2(kSoundConfirmA);
         return 1;
     }
-    if (call_game<int32_t>(kButton2Free, static_cast<uint32_t>(side)) != 0) {
+    if (call::input_button_2_free(static_cast<uint32_t>(side)) != 0) {
         store<int8_t>(record + kState, kDone);
-        call_game<void>(kPlaySound, kSoundBack);
+        call::snd_play_se_command_2(kSoundBack);
     }
     return 0;
 }
@@ -637,7 +632,7 @@ void skip_taken_teams(uint32_t record) {
 void choose_input(uint32_t record, uint32_t context) {
     const GuestFrame frame(kChooseFrameBytes);
     const int32_t side = controlling_side(record, context);
-    call_game<void>(kSideControllerClass, static_cast<uint32_t>(side));
+    call::side_controller_class(static_cast<uint32_t>(side));
     const uint32_t ports = static_cast<uint32_t>(side + 1);
     update_repeat_counter(context, ports);
     if (!chooser_left(record, context)) {
@@ -649,34 +644,34 @@ void choose_input(uint32_t record, uint32_t context) {
         const int32_t groups = byte_at(record, kGroupCount);
         set_byte(record, kCursorGroup, game_mod(byte_at(record, kCursorGroup) + groups - 1, groups));
         set_byte(record, kCursorItem, 0);
-        call_game<void>(kPlaySound, kSoundGroup);
+        call::snd_play_se_command_2(kSoundGroup);
     }
     if (move_requested(context, ports, kButtonRight)) {
         set_byte(record, kCursorGroup, game_mod(byte_at(record, kCursorGroup) + 1, byte_at(record, kGroupCount)));
         set_byte(record, kCursorItem, 0);
-        call_game<void>(kPlaySound, kSoundGroup);
+        call::snd_play_se_command_2(kSoundGroup);
     }
     if (move_requested(context, ports, kButtonUp)) {
         const int32_t items = group_size(record);
         set_byte(record, kCursorItem, game_mod(byte_at(record, kCursorItem) + items - 1, items));
-        call_game<void>(kPlaySound, kSoundItem);
+        call::snd_play_se_command_2(kSoundItem);
     }
     if (move_requested(context, ports, kButtonDown)) {
         set_byte(record, kCursorItem, game_mod(byte_at(record, kCursorItem) + 1, group_size(record)));
-        call_game<void>(kPlaySound, kSoundItem);
+        call::snd_play_se_command_2(kSoundItem);
     }
     // Start ends the choosing once the players have chosen (in game states 2 and 3), or for entrant 1 in state 7.
     if ((load<uint32_t>(context + kContextPressed) & button_mask(ports, kButtonStart)) != 0) {
         const bool inState2Or3 = game_state(context) == kGameState3 || game_state(context) == kGameState2;
         if ((inState2Or3 && byte_at(record, kChooser) >= byte_at(record, kFirstRandom)) ||
             (game_state(context) == kGameState7 && byte_at(record, kChooser) == 1)) {
-            call_game<void>(kPlaySound, kSoundConfirmA);
-            call_game<void>(kPlaySound, kSoundConfirmB);
+            call::snd_play_se_command_2(kSoundConfirmA);
+            call::snd_play_se_command_2(kSoundConfirmB);
             open_confirmation(record);
             return;
         }
     }
-    if (call_game<int32_t>(kButton2Free, static_cast<uint32_t>(side)) != 0) {
+    if (call::input_button_2_free(static_cast<uint32_t>(side)) != 0) {
         if (byte_at(record, kChooser) > 0) {
             give_back_last_choice(record, context);
         } else if (game_state(context) == kGameState3 || game_state(context) == kGameState1 ||
@@ -687,17 +682,17 @@ void choose_input(uint32_t record, uint32_t context) {
         } else {
             store<int8_t>(record + kState, kDone);
         }
-        call_game<void>(kPlaySound, kSoundBack);
+        call::snd_play_se_command_2(kSoundBack);
         return;
     }
-    if (call_game<int32_t>(kButton4Free, static_cast<uint32_t>(side)) == 0) return;
+    if (call::input_button_4_free(static_cast<uint32_t>(side)) == 0) return;
     if (cursor_team_free(record, context)) {
-        call_game<void>(kPlaySound, kSoundConfirmA);
-        call_game<void>(kPlaySound, kSoundConfirmB);
+        call::snd_play_se_command_2(kSoundConfirmA);
+        call::snd_play_se_command_2(kSoundConfirmB);
         take_cursor_team(record, context);
         if (chooser_left(record, context)) skip_taken_teams(record);
     } else {
-        call_game<void>(kPlaySound, kSoundRefused);
+        call::snd_play_se_command_2(kSoundRefused);
     }
     if (!chooser_left(record, context)) open_confirmation(record);
 }

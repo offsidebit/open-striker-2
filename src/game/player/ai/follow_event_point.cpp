@@ -11,24 +11,21 @@
 #include <cmath>
 
 #include "abi.h"
-#include "guest.h"
 #include "gfx/vector_unit.h"
+#include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 
 using gfx::vector_unit::planar_length_squared;
 namespace {
 
-constexpr uint32_t kEventXyz = 0x0C070F50;          // match_event_get_xyz(world, index, &x, &y, &z on the stack)
-constexpr uint32_t kEventXz = 0x0C070F2E;           // match_event_get_xz(world, index, &x, &z)
-constexpr uint32_t kInCornerZone = 0x0C0A487A;      // player_in_corner_zone(x, z) -> int
-constexpr uint32_t kActionCodeAtLeast71 = 0x0C09CB84;  // player_target_action_code_ge_71(step) -> int
 constexpr uint32_t kCopyContextPoint = 0x0C068958;  // ai_copy_context_point(&point, key, player, 0)
-constexpr uint32_t kOffsetByAngle = 0x0C0A46E0;     // math_offset_point_by_angle(step, &x, &z, x, z, distance)
-constexpr uint32_t kClassifyPoint = 0x0C100564;     // player_classify_point(team, x, z) -> flag bits
-constexpr uint32_t kRefreshTarget = 0x0C0A2E9A;     // ai_follow_refresh_target(step)
-constexpr uint32_t kStoreSpeedLevel = 0x0C0A2008;   // ai_store_speed_level(step)
 
 // Saved r8..r13 (24), fr14, fr15, pr and macl (16), then 44 bytes of locals.
 constexpr uint32_t kFrameBytes = 24 + 16 + 44;
@@ -97,10 +94,10 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
     int32_t index = planned();
     const uint32_t ball = load<uint32_t>(ctx.world() + kWorldBall);
     const bool inCornerZone =
-        call_game<int32_t>(kInCornerZone, load<float>(ball + kBallX), load<float>(ball + kBallZ)) != 0;
+        static_cast<int32_t>(call::player_in_corner_zone(load<float>(ball + kBallX), load<float>(ball + kBallZ))) != 0;
     bool found = false;
     if (inCornerZone) {
-        call_game(kEventXz, ctx.world(), static_cast<uint32_t>(index), frame[kEventX], frame[kEventZ]);
+        call::match_event_get_xz(ctx.world(), static_cast<uint32_t>(index), frame[kEventX], frame[kEventZ]);
         if (kCornerCentreBand > std::fabs(load<float>(frame[kEventZ]))) {
             index = planned() - kCornerStepBack;
             found = true;
@@ -120,7 +117,7 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
 
     const auto read_event = [&](int32_t at) {
         const PushedWords pushed{frame[kEventZ]};
-        call_game(kEventXyz, ctx.world(), static_cast<uint32_t>(at), frame[kEventX], frame[kEventY]);
+        call::match_event_get_xyz(ctx.world(), static_cast<uint32_t>(at), frame[kEventX], frame[kEventY]);
     };
     const auto raised = [&] { return load<float>(frame[kEventY]) > kRaisedHeight; };
     read_event(index);
@@ -130,7 +127,7 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
     } else {
         const uint32_t ai = load<uint32_t>(step + kStepAi);
         float fromX, fromZ;
-        if (call_game<int32_t>(kActionCodeAtLeast71, step) != 0 ||
+        if (static_cast<int32_t>(call::player_target_action_code_ge_71(step)) != 0 ||
             load<uint8_t>(load<uint32_t>(ai + kAiAction) + kActionKind) == kKindOwnPosition) {
             fromX = load<float>(player + kPlayerX);
             fromZ = load<float>(player + kPlayerZ);
@@ -139,7 +136,7 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
             fromX = load<float>(frame[kContextX]);
             fromZ = load<float>(frame[kContextZ]);
         }
-        call_game(kOffsetByAngle, step, frame[kAheadX], frame[kAheadZ], fromX, fromZ, kAheadDistance);
+        call::math_offset_point_by_angle(step, frame[kAheadX], frame[kAheadZ], fromX, fromZ, kAheadDistance);
         const auto distance_squared = [&] {
             const float dx = load<float>(frame[kAheadX]) - load<float>(frame[kEventX]);
             const float dz = load<float>(frame[kAheadZ]) - load<float>(frame[kEventZ]);
@@ -177,12 +174,13 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
 
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerSide));
     const uint32_t flags =
-        call_game<uint32_t>(kClassifyPoint, team, load<float>(frame[kEventX]), load<float>(frame[kEventZ]));
+        static_cast<uint32_t>(call::player_classify_point(team, load<float>(frame[kEventX]),
+                                                          load<float>(frame[kEventZ])));
     if ((flags & kClassifyFlags) == 0) return 0;
     if (std::fabs(load<float>(frame[kEventZ])) > kTargetCentreBand) return 0;
     store<int32_t>(step + kStepTarget, index);
-    call_game(kRefreshTarget, step);
-    call_game(kStoreSpeedLevel, step);
+    call::ai_follow_refresh_target(step);
+    call::ai_store_speed_level(step);
     return 1;
 }
 

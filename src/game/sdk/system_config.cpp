@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::sdk {
@@ -10,7 +11,6 @@ namespace {
 
 constexpr uint32_t kConfigHandle = 0x0C18A5B0;     // u32, set by option_set_handle; 0 before it
 constexpr uint32_t kSoundMode = 0x8C00007E;        // byte 6 of the settings (system information block +22)
-constexpr uint32_t kConfigSync = 0x0C03737C;       // sys_cfg_sync_flash_block5(mask, handle) -> -1 on failure
 constexpr uint32_t kSyncSoundModeByte = 1u << 1;   // mask bit 1: write settings byte 6 to flash
 constexpr int32_t kFailed = -1;
 
@@ -24,7 +24,7 @@ int32_t sy_cfg_set_sound_mode(uint32_t mode) {
     if (load<uint32_t>(kConfigHandle) == 0) return kFailed;
     if (mode != 0 && mode != 1) return kFailed;
     store<uint8_t>(kSoundMode, static_cast<uint8_t>(mode));
-    const int32_t result = call_game<int32_t>(kConfigSync, kSyncSoundModeByte, load<uint32_t>(kConfigHandle));
+    const int32_t result = call::sys_cfg_sync_flash_block5(kSyncSoundModeByte, load<uint32_t>(kConfigHandle));
     return result == kFailed ? kFailed : 0;
 }
 

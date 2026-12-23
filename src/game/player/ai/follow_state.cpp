@@ -6,11 +6,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kInSideRectangle = 0x0C0A206C;   // player_in_side_rectangle(x, z): non-zero when inside
 
 constexpr uint32_t kContextBoundary = 16;  // word: record whose floats +68 and +72 veto the angle test when positive
 
@@ -97,7 +97,8 @@ int32_t update_follow(uint32_t follow, ContextPointer context) {
         if (std::fabs(load<float>(actor + kPlayerX) + offset) > kEdge) away = false;
     }
 
-    if (away || (call_game<uint32_t>(kInSideRectangle, load<float>(actor + kPlayerX), load<float>(actor + kPlayerZ)) &
+    if (away || (static_cast<uint32_t>(call::player_in_side_rectangle(load<float>(actor + kPlayerX),
+                                                                      load<float>(actor + kPlayerZ))) &
                  0xFF) == 0) {
         store<int8_t>(follow + kFollowMode, 0);
     } else if (turning) {
@@ -126,7 +127,6 @@ int32_t finish_follow(uint32_t follow, ContextPointer context) {
     constexpr uint32_t kContextSides = 76;
     constexpr uint32_t kSideStoredAngle = 88;
     constexpr uint32_t kPlayerSlot = 14;
-    constexpr uint32_t kTargetPosition = 0x0C0C869C;  // player_set_target_pos(player, mode, code, x, z)
     constexpr uint32_t kTargetDistance = 544, kTargetState = 264;
     constexpr uint32_t kMode = 4;
     constexpr uint32_t kStateFinished = 25;
@@ -162,7 +162,7 @@ int32_t finish_follow(uint32_t follow, ContextPointer context) {
     const math::SineCosine direction = math::fsca_sin_cos(angle);
     const float behind_x = load<float>(follow + kGoalX) + direction.sin * kBehind;
     const float behind_z = load<float>(follow + kGoalZ) + direction.cos * kBehind;
-    call_game<void>(kTargetPosition, target, kMode, side_angle(), behind_x, behind_z);
+    call::player_set_target_pos(target, kMode, side_angle(), behind_x, behind_z);
 
     const float dx = load<float>(actor + kPlayerX) - behind_x;
     const float dz = load<float>(actor + kPlayerZ) - behind_z;

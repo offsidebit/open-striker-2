@@ -5,12 +5,11 @@
 // an even cell and upwards for an odd one.
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
 
 constexpr uint32_t kRoundBytes = 8;  // two piece-list pointers per round: even cells, odd cells
 constexpr uint32_t kPieceBytes = 20;
@@ -102,7 +101,7 @@ void draw_winner_path(int32_t round, int32_t cell, int32_t frame, uint32_t layou
                 if (oddCell) y = y + (full - height);
             }
         }
-        call_game(kDrawSpriteAlpha, kLitSprite, x, y, width / kLitDivisor, height / kLitDivisor, kLitDepth, kOpaque);
+        call::hud_draw_sprite_alpha(kLitSprite, x, y, width / kLitDivisor, height / kLitDivisor, kLitDepth, kOpaque);
         if (!complete) break;  // the pieces after the growing one are not drawn yet
         if (index + 1 < pieceCount) loop_back_edge(kPieceLoopHead);
     }

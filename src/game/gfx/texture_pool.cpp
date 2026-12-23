@@ -1,6 +1,7 @@
 // The texture slot pool: 60-byte slot records (handle at +40, loaded flag at +44, owner at +56), the index table
 // and the free bitmap.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
 
@@ -18,7 +19,6 @@ constexpr int32_t kNone = -1;
 // Frees every loaded slot that has no handle (tex_free_slot), then marks all slots empty (no handle, not loaded,
 // no owner) and clears the two pool counters.
 void tex_slots_flush() {
-    constexpr uint32_t kFreeSlot = 0x0C04D908;   // tex_free_slot(slot)
     constexpr uint32_t kCounterA = 0x0C1BED3C, kCounterB = 0x0C1BED34;
     constexpr uint32_t kFrameBytes = 24;         // saved r10-r14 and pr
     {
@@ -26,7 +26,7 @@ void tex_slots_flush() {
         uint32_t slot = load<uint32_t>(kSlotTable);
         for (int32_t i = 0; i < load<int32_t>(kSlotCount); ++i, slot += kSlotBytes) {
             if (load<uint32_t>(slot + kSlotLoaded) != 0 && load<uint32_t>(slot + kSlotHandle) == 0) {
-                call_game(kFreeSlot, slot);
+                call::tex_free_slot(slot);
             }
         }
     }
@@ -43,12 +43,11 @@ void tex_slots_flush() {
 // Flushes the slots, then (when the pool has entries) resets the 8-byte index entries - starting one entry before
 // the table, as the original's loop does - to (0, -1) and clears the bitmap words.
 void tex_pool_reset() {
-    constexpr uint32_t kFlush = 0x0C025530;          // tex_slots_flush above
     constexpr uint32_t kEntryCount = 0x0C18A600, kIndexTable = 0x0C1ABFDC, kIndexEntryBytes = 8;
     constexpr uint32_t kBitmapWords = 0x0C18A604, kBitmap = 0x0C1ABFE0;
     {
         GuestFrame frame(4);   // saved pr
-        call_game(kFlush);
+        call::tex_slots_flush();
     }
     if (load<int32_t>(kEntryCount) == 0) return;
     for (int32_t i = -1; i < load<int32_t>(kEntryCount); ++i) {
@@ -66,7 +65,6 @@ void tex_pool_reset() {
 // 27-29 of +12) and the two scale floats for the size codes in bits 0-2 and 3-5 of +8 (table at 0C12A240).
 void gfx_tex_header_init(uint32_t header, uint32_t slot) {
     constexpr uint32_t kControlWord = 0xA0000009, kSizeWord = 1216;
-    constexpr uint32_t kGetSlotAttributes = 0x0C025410;   // tex_get_slot_attr(header, slot)
     constexpr uint32_t kScaleTable = 0x0C12A240;
     constexpr uint32_t kFrameBytes = 16;                  // saved pr and three locals
     const TextureHeader record(header);
@@ -76,7 +74,7 @@ void gfx_tex_header_init(uint32_t header, uint32_t slot) {
     record.set_format_word(0);
     {
         GuestFrame frame(kFrameBytes);
-        call_game(kGetSlotAttributes, header, slot);
+        call::tex_get_slot_attr(header, slot);
     }
     const uint32_t format = (record.format_word() >> 27) & 7;
     record.set_alpha_flag(0);
@@ -115,7 +113,6 @@ void gfx_init_bitmap(uint32_t base, int32_t bits, int32_t entries) {
     constexpr uint32_t kCurrent = 0x0C1B16D8;
     constexpr uint32_t kIndexTable = 0x0C1B16DC, kEntryCount = 0x0C1B16E0, kBitCount = 0x0C1B16E4;
     constexpr uint32_t kBitmapPointer = 0x0C1B16E8, kDescriptors = 0x0C1B16EC;
-    constexpr uint32_t kSetScaleInverse = 0x0C02C7F6;   // gfx_set_scale_inv(width, height)
     constexpr float kWidth = 640.0f, kHeight = 480.0f;
     constexpr int32_t kBitsPerWord = 32;
     constexpr uint32_t kAlignMask = ~3u;
@@ -123,7 +120,7 @@ void gfx_init_bitmap(uint32_t base, int32_t bits, int32_t entries) {
     store<int32_t>(kCurrent, -1);
     {
         GuestFrame frame(kFrameBytes);
-        call_game(kSetScaleInverse, kWidth, kHeight);
+        call::gfx_set_scale_inv(kWidth, kHeight);
     }
     store<int32_t>(kEntryCount, entries);
     store<int32_t>(kBitCount, bits);

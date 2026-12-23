@@ -79,7 +79,12 @@ memory is accessed through `R8..R32` / `W8..W32` and typed helpers
 
 Shared building blocks, one copy each:
 
-* `src/game/abi.h` - calling the game back (`call_game`, `tail_call_game`),
+* `src/game/<subsystem>/functions.h` - the functions of that subsystem the rest of the game calls, by name:
+  `call::hud_hide_side_markers(slot)`, or `call::sprite_layer_alloc.tail(...)` for a tail jump. The arguments are
+  typed and the native function is called directly (`GameFunction` in `abi.h`); `tools/calls_check.py` checks the
+  headers against the bindings;
+* `src/game/abi.h` - calling the game back by address (`call_game`, `tail_call_game`: function pointers in the game's
+  data, and calls whose hidden register inputs do not fit the callee's parameters),
   stack depth (`GuestFrame`, `PushedWords` for arguments beyond r4..r7), the
   match context (`ContextPointer`, r14, and `context_angle`, its direction
   routine at word +0) and the multiplications that leave
@@ -209,8 +214,8 @@ Rewritten so far:
   frame player, AI and ball code, match flow, event rings, replays, HUD
   panels, camera follow, texture and tile-accelerator management, sound
   command rings, memory-card directory, asset groups, maple input.
-  Non-leaf rewrites call game functions with `call_game` at the original's
-  stack depth (`GuestFrame`) and make tail jumps with `tail_call_game` so
+  Non-leaf rewrites call game functions at the original's
+  stack depth (`GuestFrame`) and make tail jumps with `tail` so
   callees see the original return address (task creation records it).
 
 Every round was validated by the differential check over full scripted

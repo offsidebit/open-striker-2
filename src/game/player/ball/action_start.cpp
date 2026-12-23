@@ -5,16 +5,12 @@
 // predicted point) and the update of the record's heading.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSetActionState =
-    0x0C0AD808;   // ball_start_action_generic(record, player, mode): the generic action start
-constexpr uint32_t kAngleAbsDiff = 0x0C0F0FF4;     // player_angle_abs_diff(focus)
-constexpr uint32_t kTryPass = 0x0C0F1054;          // team_update_aim_point(focus)
-constexpr uint32_t kBeginRecord = 0x0C0B06EC;      // ai_begin_record_for_source(record, player)
-constexpr uint32_t kStorePredicted = 0x0C0B0C74;   // ball_store_predicted_pos(record, heading, t, x, z)
 
 constexpr uint32_t kCurveTable = 0x0C136564;       // the curve coefficients used by action type 2
 
@@ -88,16 +84,16 @@ void start_ball_action(uint32_t record, uint32_t player, uint32_t mode, ContextP
                             load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index)));
             store<uint32_t>(record + kRecordCurves, kCurveTable);
             store<uint8_t>(entry + kEntryKind, kKindAction);
-            call_game<void>(kAngleAbsDiff, load<uint32_t>(context.address + kContextFocus));
-            call_game<void>(kTryPass, load<uint32_t>(context.address + kContextFocus));
+            call::player_angle_abs_diff(load<uint32_t>(context.address + kContextFocus));
+            call::team_update_aim_point(load<uint32_t>(context.address + kContextFocus));
             store<int8_t>(entry + kEntrySideCode, load<int8_t>(load<uint32_t>(frame[0]) + kTeamSideCode));
             store<float>(entry + kEntryParameter, kParameter);
             store<uint32_t>(record + kRecordHeading, load<uint32_t>(player + kPlayerHeading));
-            if (load<uint8_t>(record + kRecordMode) == kModeBind) call_game<void>(kBeginRecord, record, player);
+            if (load<uint8_t>(record + kRecordMode) == kModeBind) call::ai_begin_record_for_source(record, player);
 
             const uint32_t focus = load<uint32_t>(context.address + kContextFocus);
             store<uint32_t>(frame[0], focus);
-            call_game<void>(kStorePredicted, record, load<uint32_t>(record + kRecordHeading),
+            call::ball_store_predicted_pos(record, load<uint32_t>(record + kRecordHeading),
                             load<float>(entry + kEntryParameter), load<float>(focus + kFocusX),
                             load<float>(focus + kFocusZ));
 
@@ -123,13 +119,11 @@ void start_ball_action(uint32_t record, uint32_t player, uint32_t mode, ContextP
             return;
         }
     }
-    tail_call_game<void>(kSetActionState, record, player, static_cast<uint32_t>(load<uint8_t>(record + kRecordMode)));
+    call::ball_start_action_generic.tail(record, player, static_cast<uint32_t>(load<uint8_t>(record + kRecordMode)));
 }
 
 namespace {
 
-constexpr uint32_t kRangeCheck = 0x0C0F1404;  // player_action_range_check(focus)
-constexpr uint32_t kPolarPoint = 0x0C0B0CE4;  // player_polar_point_around_world_ref(record, heading, t)
 constexpr uint32_t kCurveTableB = 0x0C135AE4;  // the curve coefficients of this variant
 constexpr uint32_t kContextObjects = 56;  // word: object record per object id
 constexpr uint32_t kObjectKind = 17;  // u8: kind 43 keeps the turned heading in mode 2
@@ -166,7 +160,7 @@ void start_ball_action_turned(uint32_t record, uint32_t player, uint32_t mode, C
             store<uint32_t>(frame[4], load<uint32_t>(load<uint32_t>(context.address + kContextObjects) +
                                                      4 * static_cast<uint32_t>(object_id)));
             store<uint32_t>(record + kRecordCurves, kCurveTableB);
-            call_game<void>(kRangeCheck, load<uint32_t>(context.address + kContextFocus));
+            call::player_action_range_check(load<uint32_t>(context.address + kContextFocus));
             store<uint8_t>(entry + kEntryKind, 0);
             store<int8_t>(entry + kEntrySideCode, load<int8_t>(load<uint32_t>(frame[0]) + kTeamSideCode));
             store<float>(entry + kEntryParameter, kParameter);
@@ -178,9 +172,9 @@ void start_ball_action_turned(uint32_t record, uint32_t player, uint32_t mode, C
             if (load<uint8_t>(record + kRecordMode) == kModeBind) {
                 if (load<uint8_t>(load<uint32_t>(frame[4]) + kObjectKind) != kKindKeepsTurn)
                     store<uint32_t>(record + kRecordHeading, load<uint32_t>(player + kPlayerHeading));
-                call_game<void>(kBeginRecord, record, player);
+                call::ai_begin_record_for_source(record, player);
             }
-            call_game<void>(kPolarPoint, record, load<uint32_t>(record + kRecordHeading),
+            call::player_polar_point_around_world_ref(record, load<uint32_t>(record + kRecordHeading),
                             load<float>(entry + kEntryParameter));
 
             const auto curves = [&]() { return load<uint32_t>(record + kRecordCurves); };
@@ -205,12 +199,11 @@ void start_ball_action_turned(uint32_t record, uint32_t player, uint32_t mode, C
             return;
         }
     }
-    tail_call_game<void>(kSetActionState, record, player, static_cast<uint32_t>(load<uint8_t>(record + kRecordMode)));
+    call::ball_start_action_generic.tail(record, player, static_cast<uint32_t>(load<uint8_t>(record + kRecordMode)));
 }
 
 namespace {
 
-constexpr uint32_t kShotAngle = 0x0C0AE7F8;  // ai_place_heading_target(record, player)
 constexpr uint32_t kContextAngle = 0;  // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextWorld = 4;  // word: world record, the ball record at +14488
 constexpr uint32_t kContextGoals = 84;  // one record per side; word +116 a heading
@@ -295,7 +288,7 @@ void ball_action_heading(uint32_t record, uint32_t player, ContextPointer contex
         return;
     }
     if (load<uint8_t>(object + kObjectKind) == kObjectKindShot) {
-        call_game<void>(kShotAngle, record, player);
+        call::ai_place_heading_target(record, player);
         aim_from_ball(kEntryPointB, frame[0], frame[8], frame[4]);
         return;
     }

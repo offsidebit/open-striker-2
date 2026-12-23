@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::save {
 namespace {
@@ -48,7 +49,6 @@ constexpr uint32_t kPaletteSizeTable = 0x0C18A598; // words indexed by palette k
 
 constexpr int32_t kErrorBadDescriptor = -223;
 constexpr int32_t kErrorBadCrc = -224;
-constexpr uint32_t kCalcCrc = 0x0C023758;  // buCalcCRC(data, length)
 
 void copy_field(uint32_t from, uint32_t to, uint32_t bytes) {
     for (uint32_t i = 0; i < bytes; ++i) {
@@ -102,7 +102,7 @@ int32_t build_block(uint32_t out, uint32_t descriptor_address) {
     // The CRC covers the whole descriptor and image with the CRC field itself cleared.
     const uint16_t stored_crc = source.crc();
     store<uint16_t>(source.crc_address(), 0);
-    const uint32_t crc = call_game<uint32_t>(kCalcCrc, descriptor_address, total);
+    const uint32_t crc = call::buCalcCRC(descriptor_address, total);
     store<uint16_t>(source.crc_address(), stored_crc);
     return static_cast<uint16_t>(crc) == stored_crc ? 0 : kErrorBadCrc;
 }

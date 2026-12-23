@@ -8,21 +8,15 @@
 // match_get_slot_state and gd_status_second_word_get - read none of them. XMTRX is built here exactly as the
 // original builds it.
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "hud/matrix_steps.h"
+#include "match/functions.h"
 #include "math/current_matrix.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kMtxPush = 0x0C0297D0;            // gfx_mtx_push(matrix or 0)
-constexpr uint32_t kMtxPop = 0x0C029780;             // gfx_mtx_pop(levels)
-constexpr uint32_t kSetDrawScale = 0x0C02B420;       // gfx_set_ctx_1(value)
-constexpr uint32_t kDrawModelFast = 0x0C1146EE;      // model_draw_index_fast(id)
-constexpr uint32_t kDrawModelLerpFast = 0x0C1146F0;  // model_draw_index_lerp_fast(id, fraction)
-constexpr uint32_t kFlushDirtyState = 0x0C114502;    // gfx_flush_dirty_state()
-constexpr uint32_t kSlotState = 0x0C0AC750;          // match_get_slot_state(slot)
-constexpr uint32_t kScreenWord = 0x0C12251A;         // gd_status_second_word_get()
 
 // Context words.
 constexpr uint32_t kCtxRing = 0x04, kCtxOptions = 0x0C, kCtxTeams = 0x4C, kCtxPlayers = 0xC4, kCtxClock = 0x34;
@@ -56,7 +50,7 @@ void draw_player_marker(ContextPointer context, uint32_t player) {
     const uint32_t ctx = context.address;
     const uint32_t state = load<uint32_t>(player + kPlayerState);
     const uint32_t slot = static_cast<uint32_t>(load<int8_t>(player + kPlayerSlot));
-    const uint32_t slotState = call_game<uint32_t>(kSlotState, slot);
+    const uint32_t slotState = static_cast<uint32_t>(call::match_get_slot_state(slot));
     if (load<int8_t>(state + kStateHidden) != 0) {
         const int32_t flags = load<int32_t>(load<uint32_t>(ctx + kCtxClock) + kClockFlags);
         if (flags % 2 != 0) return;   // blinks with the flags' low bit
@@ -81,14 +75,14 @@ void draw_player_marker(ContextPointer context, uint32_t player) {
                                                                          : 0x1.333332p+0f;  // 1.2
     }
 
-    call_game(kMtxPush, 0u);
+    call::gfx_mtx_push(0u);
     float drawScale = kNearScale;
     gfx::vector_unit::translate(load<float>(player + kPlayerScreenX), -load<float>(player + kPlayerScreenY), -depth);
     matrix_steps::scale_columns(size, size, 1.0f);
     if (size > 1.0f) drawScale = drawScale * size;
     if (marker != -1) {
-        call_game(kSetDrawScale, kNearScale);   // the unscaled factor, as the original passes it
-        call_game(kDrawModelFast, static_cast<uint32_t>(marker));
+        call::gfx_set_ctx_1(kNearScale);   // the unscaled factor, as the original passes it
+        call::model_draw_index_fast(static_cast<uint32_t>(marker));
     }
 
     constexpr float kRingSize = 0x1.4ccccc0p+1f;   // 2.6 (0x40266666)
@@ -97,27 +91,27 @@ void draw_player_marker(ContextPointer context, uint32_t player) {
     if (leader) {
         gfx::vector_unit::translate(0.0f, 0.0f, ringDepth);
         matrix_steps::scale_columns(kRingSize, kRingSize, 1.0f);
-        call_game(kSetDrawScale, ringScale);
-        call_game(kDrawModelFast, kRingModel);
+        call::gfx_set_ctx_1(ringScale);
+        call::model_draw_index_fast(kRingModel);
     } else if (load<int8_t>(player + kPlayerAltMarker) == 0) {
         // These rings lie turned by an eighth of a turn, with the view state flushed around them.
         constexpr uint32_t kEighthTurn = 8192;
-        call_game(kFlushDirtyState);
+        call::gfx_flush_dirty_state();
         gfx::vector_unit::translate(0.0f, 0.0f, ringDepth);
         math::rotate_current_z(kEighthTurn);
         matrix_steps::scale_columns(kRingSize, kRingSize, 1.0f);
-        call_game(kSetDrawScale, ringScale);
-        call_game(kDrawModelFast, kRingModel);
-        call_game(kFlushDirtyState);
+        call::gfx_set_ctx_1(ringScale);
+        call::model_draw_index_fast(kRingModel);
+        call::gfx_flush_dirty_state();
     } else {
         constexpr float kAltRingDepth = -0x1.999998p-3f;   // -0.2 (0xBE4CCCCC)
         constexpr float kAltRingSize = 0x1.999998p+1f;     // 3.2 (0x404CCCCC)
         gfx::vector_unit::translate(0.0f, 0.0f, kAltRingDepth);
         matrix_steps::scale_columns(kAltRingSize, kAltRingSize, 1.0f);
-        call_game(kSetDrawScale, drawScale * kAltRingSize);
-        call_game(kDrawModelFast, kRingModel);
+        call::gfx_set_ctx_1(drawScale * kAltRingSize);
+        call::model_draw_index_fast(kRingModel);
     }
-    call_game(kMtxPop, 1u);
+    call::gfx_mtx_pop(1u);
 }
 
 }  // namespace
@@ -147,30 +141,30 @@ void draw_slot_and_ring_models(float focal, ContextPointer context) {
     {
         GuestFrame pushed(4);   // the original keeps the depth pushed across the call
         store<float>(pushed[0], depth);
-        screenWord = call_game<uint32_t>(kScreenWord);
+        screenWord = call::gd_status_second_word_get();
     }
     g_cpu.fpul = screenWord;
     const float row = -(static_cast<float>(static_cast<int32_t>(screenWord)) * kScreenStep) + kScreenTop;
     gfx::vector_unit::translate(0.0f, row / kDepthScale, depth);
     matrix_steps::scale_columns(kFrameScaleX, kNearScale, kFrameScaleZ);
-    call_game(kMtxPush, 0u);
+    call::gfx_mtx_push(0u);
 
     for (uint32_t slot = 0; slot < kPlayerSlots; ++slot)
         draw_player_marker(context, load<uint32_t>(ctx + kCtxPlayers + 4 * slot));
-    call_game(kMtxPop, 1u);
+    call::gfx_mtx_pop(1u);
 
     // The screen frame.
     constexpr float kFrameDepth = -2.0f;
     constexpr float kEdgeScaleX = 0x1.f5c28ep-1f;   // 0.98 (0x3F7AE147)
     constexpr float kEdgeScaleY = 0x1.eb851ep-1f;   // 0.96 (0x3F75C28F)
     constexpr float kEdgeFraction = 0x1.666666p-2f; // 0.35 (0x3EB33333)
-    call_game(kMtxPush, 0u);
+    call::gfx_mtx_push(0u);
     gfx::vector_unit::translate(0.0f, 0.0f, kFrameDepth);
-    call_game(kSetDrawScale, kNearScale);
-    call_game(kDrawModelFast, kFrameModel);
+    call::gfx_set_ctx_1(kNearScale);
+    call::model_draw_index_fast(kFrameModel);
     matrix_steps::scale_columns(kEdgeScaleX, kEdgeScaleY, 1.0f);
-    call_game(kDrawModelLerpFast, kFrameEdgeModel, kEdgeFraction);
-    call_game(kMtxPop, 1u);
+    call::model_draw_index_lerp_fast(kFrameEdgeModel, kEdgeFraction);
+    call::gfx_mtx_pop(1u);
 
     // The event ring's current entry, on the ground plane (x, -z).
     constexpr float kEventRingDepth = -0x1.999998p-2f;  // -0.4 (0xBECCCCCC)
@@ -179,8 +173,8 @@ void draw_slot_and_ring_models(float focal, ContextPointer context) {
     const uint32_t entry = load<uint32_t>(load<uint32_t>(ctx + kCtxRing) + kRingEntry);
     gfx::vector_unit::translate(load<float>(entry + kEntryX), -load<float>(entry + kEntryZ), kEventRingDepth);
     matrix_steps::scale_columns(kEventRingSize, kEventRingSize, 1.0f);
-    call_game(kSetDrawScale, kEventRingScale);
-    call_game(kDrawModelFast, kEventRingModel);
+    call::gfx_set_ctx_1(kEventRingScale);
+    call::model_draw_index_fast(kEventRingModel);
 }
 
 }  // namespace vs2::game::hud

@@ -4,6 +4,7 @@
 // *0C1BE578 (handle at +40, loaded at +44, owner at +56); *0C1B16DC maps a reference to its 16-bit texture index,
 // whose 32-byte descriptor is at *0C1B16EC.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -21,9 +22,6 @@ int32_t gfx_tex_release_slot(uint32_t table, uint32_t /*unused*/, uint32_t index
     constexpr uint32_t kTextureIndices = 0x0C1B16DC, kDescriptors = 0x0C1B16EC, kDescriptorBytes = 32;
     constexpr uint32_t kDescriptorFormat = 12, kDescriptorPalette = 22;
     constexpr uint32_t kFreeSlot = 0x0C04D908;        // tex_free_slot(slot) -> 0 on success
-    constexpr uint32_t kFreeSlotBit = 0x0C0252B0;     // tex_free_index(slot)
-    constexpr uint32_t kFreeIndexBit = 0x0C02D32C;    // gfx_tex_free_index(index)
-    constexpr uint32_t kPaletteRelease = 0x0C025680;  // (palette index)
     constexpr uint32_t kLastError = 0x0C1B16D8, kFreeFailed = 2;
     constexpr uint32_t kKeepPalettes = 0x0C18A60C, kPalettesEnabled = 0x0C1BEFC0, kPaletteLimit = 0x0C20E184;
     constexpr uint32_t kPalette4 = 5, kPalette8 = 6;
@@ -51,8 +49,8 @@ int32_t gfx_tex_release_slot(uint32_t table, uint32_t /*unused*/, uint32_t index
     store<uint32_t>(slot() + kSlotLoaded, 0);
     store<int32_t>(slot() + kSlotOwner, -1);
     const int32_t texture = load<int16_t>(load<uint32_t>(kTextureIndices) + 2 * reference);
-    call_game(kFreeSlotBit, slot_index);
-    call_game(kFreeIndexBit, texture);
+    call::tex_free_index(slot_index);
+    call::gfx_tex_free_index(texture);
     store<int32_t>(load<uint32_t>(kReferences) + reference * kReferenceBytes + 4, -1);
     store<int16_t>(load<uint32_t>(kTextureIndices) + 2 * reference, -1);
     if (load<uint32_t>(kKeepPalettes) != 0) return 0;
@@ -63,7 +61,7 @@ int32_t gfx_tex_release_slot(uint32_t table, uint32_t /*unused*/, uint32_t index
     if (load<uint32_t>(kPalettesEnabled) == 0) return 0;
     if (format != kPalette4 && format != kPalette8) return 0;
     if (palette >= load<int16_t>(kPaletteLimit)) return 0;
-    call_game(kPaletteRelease, palette);
+    call::tex_free_entry_blocks(palette);
     return 0;
 }
 

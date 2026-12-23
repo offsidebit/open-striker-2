@@ -6,8 +6,10 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
+#include "guest.h"
+#include "hud/functions.h"
 #include "hud/matrix_steps.h"
 #include "libc/runtime.h"
 #include "math/fsca.h"
@@ -16,14 +18,6 @@ namespace vs2::game::hud {
 namespace {
 
 namespace vu = gfx::vector_unit;
-
-constexpr uint32_t kClearLayerFlags = 0x0C122CC0;   // sprite_layer_clear_flags_all()
-constexpr uint32_t kPlacePanelCells = 0x0C0ECB9C;   // hud_place_panel_cells(layer)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;    // hud_draw_unit_sprite(sprite, x, y, z)
-constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;  // hud_draw_sprite_scaled(sprite, x, y, z, alpha)
-constexpr uint32_t kSetDrawScale = 0x0C02B420;      // gfx_set_ctx_1(scale)
-constexpr uint32_t kDrawModel = 0x0C1145A6;         // model_draw_index_unit(model)
-constexpr uint32_t kDrawModelFaded = 0x0C1145A8;    // model_draw_index_lerp(model, fraction)
 
 // Per item kind: a 16-byte row of panel sprites (s16), the x of its title sprite (s16) and its model (s16).
 constexpr uint32_t kPanelSprites = 0x0C12DCA0;
@@ -53,7 +47,7 @@ constexpr float kImageFractionStep = 0x1.999998p-3f;    // the game's 0.2 (0x3E4
 constexpr int32_t kTurnSteps = 30;
 
 void draw_sprite(int16_t sprite, float x, float y, float depth) {
-    call_game<void>(kDrawUnitSprite, static_cast<uint32_t>(static_cast<int32_t>(sprite)), x, y, depth);
+    call::hud_draw_unit_sprite(static_cast<uint32_t>(static_cast<int32_t>(sprite)), x, y, depth);
 }
 
 // Pulses between 0.4 and 1.0 with the frame counter (period 60 frames).
@@ -72,7 +66,7 @@ int32_t ring_slot(uint32_t ring, int32_t index) {
 void place_item(uint32_t ring, int32_t index, int8_t turn) {
     vu::load_identity();
     matrix_steps::scale_columns(kModelScale, kModelScale, kModelScale);
-    call_game<void>(kSetDrawScale, kModelScale);
+    call::gfx_set_ctx_1(kModelScale);
     const int32_t count = load<int8_t>(ring + kRingCount);
     const int32_t place = game_div(index * 65535, count);
     const int32_t turnSteps = static_cast<int32_t>(multiply_32(kTurnSteps, static_cast<uint32_t>(count)));
@@ -96,12 +90,12 @@ void draw_model_ring(uint32_t ring, ContextPointer context) {
     const uint32_t frontKind = static_cast<uint32_t>(
         static_cast<int32_t>(load<int8_t>(ring + kRingKinds + static_cast<uint32_t>(load<int8_t>(ring + kRingFront)))));
     const uint32_t panel = kPanelSprites + kPanelSpritesRow * frontKind;
-    call_game<void>(kClearLayerFlags);
-    call_game<void>(kPlacePanelCells, 4u);
+    call::sprite_layer_clear_flags_all();
+    call::hud_place_panel_cells(4u);
     draw_sprite(20933, 0.0f, 32.0f, kSpriteDepth);
     draw_sprite(20932, 88.0f, 104.0f, kSpriteDepth);
-    call_game<void>(kDrawSpriteScaled, 20916u, 24.0f, 224.0f, kPanelDepth, pulse_alpha(context));
-    call_game<void>(kDrawSpriteScaled, 20917u, 592.0f, 224.0f, kPanelDepth, pulse_alpha(context));
+    call::hud_draw_sprite_scaled(20916u, 24.0f, 224.0f, kPanelDepth, pulse_alpha(context));
+    call::hud_draw_sprite_scaled(20917u, 592.0f, 224.0f, kPanelDepth, pulse_alpha(context));
     draw_sprite(20999, 552.0f, 416.0f, kSpriteDepth);
     draw_sprite(21000, 576.0f, 416.0f, kSpriteDepth);
     draw_sprite(20934, 80.0f, 368.0f, kSpriteDepth);
@@ -125,7 +119,7 @@ void draw_model_ring(uint32_t ring, ContextPointer context) {
             static_cast<int32_t>(load<int8_t>(ring + kRingKinds + static_cast<uint32_t>(ring_slot(ring, index)))));
         const uint32_t model = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kItemModels + 2 * kind)));
         place_item(ring, index, load<int8_t>(ring + kRingTurn));
-        call_game<void>(kDrawModel, model);
+        call::model_draw_index_unit(model);
 
         // The fading images: only the first two items and the last.
         for (int32_t image = 1; image < 3; ++image) {
@@ -133,7 +127,7 @@ void draw_model_ring(uint32_t ring, ContextPointer context) {
             const uint32_t earlierTurn = ring + kRingEarlierTurns + 3 * static_cast<uint32_t>(image);
             if (load<int8_t>(earlierTurn) == kNoImage || load<int8_t>(earlierTurn) == -kNoImage) continue;
             place_item(ring, index, load<int8_t>(earlierTurn));
-            call_game<void>(kDrawModelFaded, model,
+            call::model_draw_index_lerp(model,
                             kFirstImageFraction - static_cast<float>(image) * kImageFractionStep);
         }
     }

@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 
 namespace vs2::game::input {
 namespace {
@@ -11,7 +12,6 @@ namespace {
 constexpr uint32_t kUnitRecords = 0x0C1BAC78;     // 28-byte records per port
 constexpr uint32_t kRecordBytes = 28;
 constexpr uint32_t kParseReply = 0x0C03712C;      // engine_scale_clamp_byte
-constexpr uint32_t kSendCommand10 = 0x0C031A30;   // maple_cmd_send_cmd10_checked(port, 256, count, callback)
 constexpr uint32_t kCallback = 0x0C037238;
 constexpr uint32_t kVibrationFunction = 0x100;
 constexpr uint32_t kReplyLengthWords = 8;
@@ -69,7 +69,7 @@ void vibration_reply_complete(uint32_t port, uint32_t, uint32_t reply, uint32_t 
     const uint32_t retries = load<uint32_t>(record + 20);
     if (load<uint8_t>(record + 24) > retries) {
         store<uint32_t>(record + 20, retries + 1);
-        call_game<void>(kSendCommand10, port, 256u, retries + 1, kCallback);
+        call::maple_cmd_send_cmd10_checked(port, 256u, retries + 1, kCallback);
     }
 }
 

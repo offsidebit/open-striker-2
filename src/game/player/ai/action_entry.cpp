@@ -5,14 +5,13 @@
 // meanings beyond the code are not established.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kResetOnStateEntry = 0x0C070378;   // ai_reset_on_state_entry(record, player, 0)
 constexpr uint32_t kEntryFactor = 0x0C0E25F4;         // ai_action_weight(ai record, object) -> float
-constexpr uint32_t kReleaseModeFlag = 0x0C0702D4;     // ai_release_mode_flag(player, 1)
-constexpr uint32_t kMarkContact = 0x0C062812;         // ai_mark_contact(record, player, object)
 
 constexpr uint32_t kContextObjects = 56;              // word: object record per object id
 
@@ -68,7 +67,7 @@ void ai_start_action_entry(uint32_t record, uint32_t player, ContextPointer cont
     const uint32_t objectId = load<uint16_t>(entry + kEntryObjectId);
     const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kContextObjects) + 4 * objectId);
     store<uint32_t>(frame[0], load<uint32_t>(player + kPlayerAi));
-    call_game<void>(kResetOnStateEntry, record, player, 0);
+    call::ai_reset_on_state_entry(record, player, 0);
 
     switch (load<uint8_t>(entry + kEntryTurnMode)) {
         case 1: store<uint32_t>(record + kRecordTurn, 0); break;
@@ -135,8 +134,8 @@ void ai_start_action_entry(uint32_t record, uint32_t player, ContextPointer cont
             shift_value(record, kShift15);
         }
     }
-    call_game<void>(kReleaseModeFlag, player, 1);
-    call_game<void>(kMarkContact, record, player, object);
+    call::ai_release_mode_flag(player, 1);
+    call::ai_mark_contact(record, player, object);
     store<uint8_t>(record + kRecordLatch41, 0);
 }
 

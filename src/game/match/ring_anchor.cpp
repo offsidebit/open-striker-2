@@ -11,6 +11,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -26,12 +30,6 @@ constexpr uint32_t kSlotArray = 0x780;             // offset in a player: 64-byt
 constexpr uint32_t kSlotStride = 0x40;
 constexpr uint32_t kSlotA = 19, kSlotB = 18;
 
-constexpr uint32_t kCopyPosition = 0x0C109950;     // vec_copy_xyz_0x30(record, &x, &y, &z): copies +0x30..+0x38
-constexpr uint32_t kPushPosition = 0x0C070C16;  // match_ring_begin_at_point(ring, x, y, z): new ring entry at the point
-constexpr uint32_t kEventClear = 0x0C0711A0;  // match_event_clear(ring, owner)
-constexpr uint32_t kBlend = 0x0C0DA884;  // player_probe_pose(player, flags, value)
-constexpr uint32_t kPairOffset = 0x0C07BCC0;  // ai_pair_midpoint3(player, pair, &x, &y, &z (on the stack))
-
 constexpr float kHalf = 0.5f;
 
 uint32_t slot_address(uint32_t player, uint32_t slot) { return player + kSlotArray + kSlotStride * slot; }
@@ -39,8 +37,8 @@ uint32_t slot_address(uint32_t player, uint32_t slot) { return player + kSlotArr
 // The two slot positions, copied into locals of the original's frame the way it
 // did (A at +0, B at +12) through vec_copy_xyz_0x30.
 void copy_slot_positions(const GuestFrame& frame, uint32_t player) {
-    call_game(kCopyPosition, slot_address(player, kSlotA), frame[0], frame[4], frame[8]);
-    call_game(kCopyPosition, slot_address(player, kSlotB), frame[12], frame[16], frame[20]);
+    call::vec_copy_xyz_0x30(slot_address(player, kSlotA), frame[0], frame[4], frame[8]);
+    call::vec_copy_xyz_0x30(slot_address(player, kSlotB), frame[12], frame[16], frame[20]);
 }
 
 float local(const GuestFrame& frame, uint32_t offset) { return load<float>(frame[offset]); }
@@ -48,9 +46,9 @@ float local(const GuestFrame& frame, uint32_t offset) { return load<float>(frame
 // Pushes the point into the ring, clears the ring for the owner and marks the
 // first argument done.
 void push_and_finish(ContextPointer context, uint32_t record, uint32_t object, float x, float y, float z) {
-    call_game(kPushPosition, load<uint32_t>(context.address + kRing), x, y, z);
+    call::match_ring_begin_at_point(load<uint32_t>(context.address + kRing), x, y, z);
     const int32_t owner = load<int8_t>(object + kOwnerByte);
-    call_game(kEventClear, load<uint32_t>(context.address + kRing), owner);
+    call::match_event_clear(load<uint32_t>(context.address + kRing), owner);
     store<uint8_t>(record + kDoneFlag, 1);
 }
 
@@ -66,7 +64,7 @@ void restart_ring_weighted(ContextPointer context, uint32_t record, uint32_t obj
     constexpr uint32_t kPair = 1;
     GuestFrame frame(48);  // r13, r12, fr15, fr14, pr and 28 bytes of locals
     const uint32_t source = load<uint32_t>(context.address + kSourcePlayer);
-    call_game(kBlend, object, kBlendFlags, load<float>(object + kBlendSpeed));
+    call::player_probe_pose(object, kBlendFlags, load<float>(object + kBlendSpeed));
     copy_slot_positions(frame, source);
     float x = (local(frame, 0) + local(frame, 12)) * kHalf;
     float y = (local(frame, 4) + local(frame, 16)) * kHalf;
@@ -76,7 +74,7 @@ void restart_ring_weighted(ContextPointer context, uint32_t record, uint32_t obj
         {
             GuestFrame stackArgument(4);  // the fifth argument: where the z goes
             store<uint32_t>(stackArgument[0], frame[20]);
-            call_game(kPairOffset, object, kPair, frame[12], frame[16]);
+            call::ai_pair_midpoint3(object, kPair, frame[12], frame[16]);
         }
         const float targetX = (x + local(frame, 12)) * kHalf;
         const float targetY = (y + local(frame, 16)) * kHalf;
@@ -96,7 +94,7 @@ int32_t blend_and_compare_slots(ContextPointer context, uint32_t /*unused*/, uin
     constexpr uint32_t kSlotHigh = 21, kSlotLow = 20, kSecondFloat = 0x34;
     GuestFrame frame(12);  // pr and 8 bytes of locals
     const uint32_t source = load<uint32_t>(context.address + kSourcePlayer);
-    call_game(kBlend, object, kBlendFlags, load<float>(object + kBlendSpeed));
+    call::player_probe_pose(object, kBlendFlags, load<float>(object + kBlendSpeed));
     const float high = load<float>(slot_address(source, kSlotHigh) + kSecondFloat);
     const float low = load<float>(slot_address(source, kSlotLow) + kSecondFloat);
     return high > low ? 1 : 0;

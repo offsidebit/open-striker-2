@@ -1,6 +1,8 @@
 // The pitch marker model and its line list.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "math/current_matrix.h"
+#include "stadium/functions.h"
 
 namespace vs2::game::stadium {
 
@@ -9,8 +11,6 @@ namespace vs2::game::stadium {
 // record's mode word (+10) is 3, the routine at 0C0F9E36 follows as a tail call (it reloads the view matrix and draws
 // the line list 0C199F78).
 void draw_section_marker_lines(ContextPointer context) {
-    constexpr uint32_t kDrawModel = 0x0C1145A6;     // model_draw_index_unit(id)
-    constexpr uint32_t kDrawLines = 0x0C0F9E36;     // view matrix, line states 2.0 / 64.0, gfx_draw_line_list_mod
     constexpr uint32_t kCtxStadium = 32, kCtxClock = 52, kClockMode = 10;
     constexpr uint8_t kKindAlternate = 12;
     constexpr uint32_t kModelAlternate = 25952, kModelDefault = 28862;
@@ -24,10 +24,10 @@ void draw_section_marker_lines(ContextPointer context) {
     const uint8_t kind = load<uint8_t>(load<uint32_t>(context.address + kCtxStadium));
     {
         GuestFrame frame(8);    // saved fr15 and pr
-        call_game(kDrawModel, kind == kKindAlternate ? kModelAlternate : kModelDefault);
+        call::model_draw_index_unit(kind == kKindAlternate ? kModelAlternate : kModelDefault);
     }
     if (load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockMode) == kModeNoLines) return;
-    tail_call_game(kDrawLines);
+    call::stadium_draw_line_segments.tail();
 }
 
 }  // namespace vs2::game::stadium

@@ -8,6 +8,7 @@
 // The originals hold their cursors and constants in r8..r14 across their calls, and some callees read those
 // registers (tex_free_slot reads r11), so the rewrites keep them there the same way and restore them on return.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -24,11 +25,8 @@ constexpr uint32_t kSlotRecordBytes = 60, kSlotRecordBlock = 40, kSlotRecordLoad
 constexpr uint32_t kBlocksLocked = 0x0C18A60C;        // nonzero: texture blocks are not released
 constexpr uint32_t kBlockReleaseEnabled = 0x0C1BEFC0;
 
-constexpr uint32_t kTexGetSlotAttr = 0x0C025410;        // tex_get_slot_attr(part, slot)
 constexpr uint32_t kTexApplyDefaultAttr = 0x0C0255E0;   // tex_apply_default_attr(part)
 constexpr uint32_t kTexFreeSlot = 0x0C04D908;           // tex_free_slot(slot record): nonzero when freed
-constexpr uint32_t kTexFreeIndex = 0x0C0252B0;          // tex_free_index(slot)
-constexpr uint32_t kTexFreeEntryBlocks = 0x0C025680;    // tex_free_entry_blocks(entry)
 
 // r8..r14 as the caller had them, put back when the rewrite returns (the original pops them).
 class CalleeSavedRegisters {
@@ -100,7 +98,7 @@ uint32_t apply_part_texture_attributes(uint32_t model, uint32_t remap, uint32_t 
         g_cpu.r[13] = next;
         g_cpu.r[14] = part;
         if (slot >= 0)
-            call_game(kTexGetSlotAttr, part, static_cast<uint32_t>(slot));
+            call::tex_get_slot_attr(part, static_cast<uint32_t>(slot));
         else
             call_game(kTexApplyDefaultAttr, part, static_cast<uint32_t>(slot));
         store<uint32_t>(part + kPartAttributes, load<uint32_t>(part + kPartAttributes) | load<uint32_t>(frame[8]));
@@ -160,7 +158,7 @@ uint32_t release_part_textures(uint32_t model, uint32_t remap, uint32_t useRemap
                     store<uint32_t>(load<uint32_t>(kTextureSlotRecords) + recordOffset + kSlotRecordLoaded, 0);
                     store<uint32_t>(load<uint32_t>(kTextureSlotRecords) + recordOffset + kSlotRecordIndex,
                                     0xFFFFFFFFu);
-                    call_game(kTexFreeIndex, load<uint32_t>(frame[0]));
+                    call::tex_free_index(load<uint32_t>(frame[0]));
                     store<uint32_t>(load<uint32_t>(kTextureSlotTable) + entryOffset + 4, 0xFFFFFFFFu);
                 }
             }
@@ -168,7 +166,7 @@ uint32_t release_part_textures(uint32_t model, uint32_t remap, uint32_t useRemap
         if (load<uint32_t>(kBlocksLocked) == 0) {
             const uint32_t kind = (load<uint32_t>(part + kPartAttributes) >> 27) & 7;
             if (load<uint32_t>(kBlockReleaseEnabled) != 0 && (kind == 5 || kind == 6))
-                call_game(kTexFreeEntryBlocks, load<uint32_t>(part + kPartBlockEntry));
+                call::tex_free_entry_blocks(load<uint32_t>(part + kPartBlockEntry));
         }
         next += load<uint32_t>(part + kPartNextOffset);
         g_cpu.r[10] = next;

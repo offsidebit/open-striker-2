@@ -3,16 +3,16 @@
 // the target's kind and the match clock allow it.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kProbeCell = 0x0C100360;        // player_probe_cell(team, slot, x, z) -> 4 on a hit
-constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;  // player_check_match_owner() -> non-zero in owner states
-constexpr uint32_t kCellFlagsAt = 0x0C0E17F2;      // map_cell_flags_at(team index, angle) -> s8 cell kind
-constexpr uint32_t kFreeLane = 0x0C0E33BE;         // ai_point_is_free_lane(player, 1) -> 1 when free
 
 // Team record.
 constexpr uint32_t kTeamSide = 0, kTeamOtherSide = 1;  // s8: indices of the slot flag words
@@ -75,17 +75,16 @@ int32_t player_search_target_slot(uint32_t team, ContextPointer context) {
 
     const uint32_t world = ctx.world();
     const int32_t probe =
-        call_game<int32_t>(kProbeCell, team, kProbeSlot, load<float>(world + kWorldX), load<float>(world + kWorldZ));
+        call::player_probe_cell(team, kProbeSlot, load<float>(world + kWorldX), load<float>(world + kWorldZ));
     if (load<int32_t>(ctx.state() + kStateSide) != load<int8_t>(team + kTeamSide)) return kNone;
-    if (call_game<int32_t>(kCheckMatchOwner) == 0) return kNone;
+    if (call::player_check_match_owner() == 0) return kNone;
     if (load<int8_t>(team + kLevel) == 3) return kNone;
     if (load<int8_t>(team + kLevel) == 2 && load<int8_t>(team + kRiskMode) == 2) return kNone;
     if (load<int8_t>(team + kLevel) == 0 && (load<uint32_t>(team + kTeamFlags736) & 2) != 0) return kNone;
 
     const uint32_t active = ctx.player(load<int32_t>(team + kActiveSlot));
     const uint32_t activeAi = load<uint32_t>(active + kPlayerAi);
-    const int8_t cell = static_cast<int8_t>(call_game<int32_t>(
-        kCellFlagsAt, static_cast<int32_t>(load<int8_t>(active + kPlayerTeam)), load<uint32_t>(activeAi + kAiFacing)));
+    const int8_t cell = static_cast<int8_t>(call::map_cell_flags_at(static_cast<int32_t>(load<int8_t>(active + kPlayerTeam)), load<uint32_t>(activeAi + kAiFacing)));
     const bool positive = load<float>(ctx.world() + kWorldZ) > 0.0f;
     const uint32_t side = load<int8_t>(team + (positive ? kSideFlagPositive : kSideFlagNegative)) == 0 ? 0 : 1;
     const uint32_t otherSide = 1 - side;
@@ -93,7 +92,7 @@ int32_t player_search_target_slot(uint32_t team, ContextPointer context) {
     uint32_t chosen;
     switch (load<int8_t>(team + kLaneMode)) {
         case 0:
-            if (call_game<int32_t>(kFreeLane, active, 1) == 1) return kNone;
+            if (call::ai_point_is_free_lane(active, 1) == 1) return kNone;
             chosen = side;
             break;
         case 1:

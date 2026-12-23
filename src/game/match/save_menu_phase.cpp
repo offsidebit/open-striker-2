@@ -6,8 +6,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -15,14 +19,6 @@ namespace {
 constexpr uint32_t kPhaseSteps = 0x0C1351D0;    // handler per step
 constexpr uint32_t kPhaseFrames = 24;           // u32 of the match state
 constexpr uint32_t kPhaseStep = 6;              // s16 of the match state
-
-constexpr uint32_t kSetPhase = 0x0C0A4A48;           // match_set_phase(phase)
-constexpr uint32_t kSoundCue12 = 0x0C115F88;         // snd_cue_cmd_12(argument)
-constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;    // asset_slot_update(group)
-constexpr uint32_t kReleaseGroup = 0x0C0EC45C;       // asset_group_release_all(group)
-constexpr uint32_t kReleaseEntry = 0x0C0EC5A4;       // asset_group_release_entry(group, entry)
-constexpr uint32_t kLoadLanguagePack = 0x0C0ED594;   // asset_load_lang_pack()
-constexpr uint32_t kSaveMenuStep = 0x0C112670;       // save_menu_screen_step() -> 1 when the menu closes
 
 constexpr uint32_t kSettingsLanguage = 0x0C2DB4B4;   // s8: the language the settings hold
 constexpr uint32_t kLoadedLanguage = 0x0C349F2A;     // s8: the language whose assets are loaded
@@ -49,7 +45,7 @@ void save_menu_load_language(ContextPointer context) {
     {
         const GuestFrame frame(4);   // the saved return address
         store<uint8_t>(kLoadedLanguage, load<uint8_t>(kSettingsLanguage));
-        call_game(kAssetSlotUpdate, language_group(load<uint8_t>(kLoadedLanguage)));
+        call::asset_slot_update(language_group(load<uint8_t>(kLoadedLanguage)));
     }
     store<int16_t>(MatchContext(context).match_state() + kPhaseStep, 1);
     store<uint8_t>(kFlagByte, 1);
@@ -61,7 +57,7 @@ void save_menu_load_language(ContextPointer context) {
 int32_t save_menu_poll(ContextPointer context) {
     constexpr int16_t kReleaseStep = 2;
     const GuestFrame frame(4);   // the saved return address
-    const int32_t result = call_game<int32_t>(kSaveMenuStep);
+    const int32_t result = call::save_menu_screen_step();
     if (result != 1) return result;
     store<int16_t>(MatchContext(context).match_state() + kPhaseStep, kReleaseStep);
     return kReleaseStep;
@@ -75,14 +71,14 @@ void save_menu_release_assets(ContextPointer context) {
     (void)context;   // match_set_phase reads it from r14
     {
         const GuestFrame frame(8);   // r13 and pr
-        call_game(kSetPhase, kSaveMenuPhase);
-        call_game(kSoundCue12, kCueArgument);
-        call_game(kReleaseGroup, language_group(load<uint8_t>(kLoadedLanguage)));
+        call::match_set_phase(kSaveMenuPhase);
+        call::snd_cue_cmd_12(kCueArgument);
+        call::asset_group_release_all(language_group(load<uint8_t>(kLoadedLanguage)));
         if (load<int8_t>(kLoadedLanguage) == load<int8_t>(kSettingsLanguage)) return;
-        call_game(kReleaseEntry, kLanguageEntryGroup,
+        call::asset_group_release_entry(kLanguageEntryGroup,
                   load<uint32_t>(kLanguageEntries + 4 * static_cast<uint32_t>(load<uint8_t>(kLoadedLanguage))));
     }
-    tail_call_game(kLoadLanguagePack);
+    call::asset_load_lang_pack.tail();
 }
 
 }  // namespace vs2::game::match

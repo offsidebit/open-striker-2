@@ -13,27 +13,18 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "stadium/stadium_state.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "math/current_matrix.h"
+#include "math/functions.h"
+#include "stadium/functions.h"
 #include "stadium/heading_matrix.h"
+#include "stadium/stadium_state.h"
 
 namespace vs2::game::stadium {
 namespace {
-
-constexpr uint32_t kShowMessage6514 = 0x0C0F9F14;  // hud_show_msg_6514()
-constexpr uint32_t kDrawMarker = 0x0C0F9EAC;       // stadium_draw_section_marker_lines()
-constexpr uint32_t kMarkerSecondPair = 0x0C08C792; // hud_marker_second_pair()
-constexpr uint32_t kDrawGoals = 0x0C0F96A0;        // stadium_draw_goals_if_visible()
-constexpr uint32_t kMarkerFirstPair = 0x0C08C760;  // hud_marker_first_pair()
-constexpr uint32_t kModeFlags = 0x0C1147B0;        // gfx_get_mode_flags()
-constexpr uint32_t kTanHalfAngle = 0x0C0F9320;     // math_tan_half_angle(flags) -> float
-constexpr uint32_t kMatrixBlock = 0x0C11442C;      // gfx_get_matrix_block()
-constexpr uint32_t kFocal = 0x0C1147B6;            // camera_get_focal() -> float
-constexpr uint32_t kSectionVisible = 0x0C0F9336;   // stadium_section_visible(spheres, matrices, tan, focal)
-constexpr uint32_t kDrawModel = 0x0C1145A6;        // model_draw_index_unit(id): with the current matrix
-constexpr uint32_t kDrawSavedModel = 0x0C11462A;   // model_draw_index_saved_mtx(id)
-constexpr uint32_t kUpdateScoreboard = 0x0C0FA87A; // hud_update_scoreboard()
 
 constexpr uint32_t kSections = 8, kLayerWords = 8;
 constexpr uint32_t kLayerAngles[] = {0x0C16E908, 0x0C16E918};    // s16 per section
@@ -60,10 +51,10 @@ constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 20;   // r8..r13, pr and 20 bytes o
 void set_flag(uint32_t word, int32_t value) { section_flags("stadium_draw_visible_sections_25862").set(word, value); }
 bool flag_set(uint32_t word) { return section_flags("stadium_draw_visible_sections_25862").in_view(word); }
 
-void draw_saved(int16_t model) { call_game(kDrawSavedModel, static_cast<uint32_t>(static_cast<int32_t>(model))); }
+void draw_saved(int16_t model) { call::model_draw_index_saved_mtx(static_cast<uint32_t>(static_cast<int32_t>(model))); }
 void draw_rotated(int16_t model) {
     set_rotation_y(kHalfTurn);
-    call_game(kDrawModel, static_cast<uint32_t>(static_cast<int32_t>(model)));
+    call::model_draw_index_unit(static_cast<uint32_t>(static_cast<int32_t>(model)));
 }
 
 // The camera's heading (eye to target, through the context's angle routine) plus the stadium's offset, 16 bits.
@@ -80,14 +71,14 @@ void test_section(uint32_t object, uint16_t heading, uint32_t layer, uint32_t se
     const int16_t angle = load<int16_t>(kLayerAngles[layer] + 2 * section);
     bool inView = false;
     if (static_cast<uint16_t>(static_cast<int16_t>(heading) - angle) < kViewSpan) {
-        const uint32_t matrices = call_game<uint32_t>(kMatrixBlock);
+        const uint32_t matrices = call::gfx_get_matrix_block();
         float focal;
         {
             PushedWords pushed{matrices};
-            focal = call_game<float>(kFocal);
+            focal = call::camera_get_focal();
         }
         const float tangent = load<float>(object + kObjectViewTan);
-        inView = call_game<int32_t>(kSectionVisible, load<uint32_t>(kLayerSpheres[layer] + 4 * section), matrices,
+        inView = call::stadium_section_visible(load<uint32_t>(kLayerSpheres[layer] + 4 * section), matrices,
                                     tangent, focal) == kInView;
     }
     set_flag(kLayerWords * layer + section, inView ? 1 : 0);
@@ -119,15 +110,15 @@ void draw_visible_sections_a(uint32_t object, ContextPointer context) {
     const uint16_t heading = view_heading(context);
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kCtxStadium) + kStadiumMode);
 
-    call_game(kShowMessage6514);
-    call_game(kDrawMarker);
-    call_game(kMarkerSecondPair);
-    call_game(kDrawGoals);
-    call_game(kMarkerFirstPair);
+    call::hud_show_msg_6514();
+    call::stadium_draw_section_marker_lines();
+    call::hud_marker_second_pair();
+    call::stadium_draw_goals_if_visible();
+    call::hud_marker_first_pair();
     float tangent;
     {
         PushedWords pushed{object + kObjectViewTan};
-        tangent = call_game<float>(kTanHalfAngle, call_game<uint32_t>(kModeFlags));
+        tangent = call::math_tan_half_angle(call::gfx_get_mode_flags());
     }
     store<float>(object + kObjectViewTan, tangent);
 
@@ -169,10 +160,10 @@ void draw_visible_sections_a(uint32_t object, ContextPointer context) {
             draw_saved(model);
     }
 
-    if (flag_set(9) || flag_set(10)) call_game(kUpdateScoreboard);
+    if (flag_set(9) || flag_set(10)) call::hud_update_scoreboard();
     for (uint32_t i = 0; i < kExtraModelCount; ++i) {
         const uint32_t entry = kExtraModels + 8 * i;
-        if (flag_set(load<uint32_t>(entry + 4))) call_game(kDrawSavedModel, load<uint32_t>(entry));
+        if (flag_set(load<uint32_t>(entry + 4))) call::model_draw_index_saved_mtx(load<uint32_t>(entry));
     }
 }
 

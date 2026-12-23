@@ -1,16 +1,11 @@
 // The per-frame timer record of a player's contact state.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kCheckKickIdTable = 0x0C0F76DA;  // player_check_kick_id_table(record, player)
-
-}  // namespace
-
 // Advances the timer record `state` of `player`: counts the frame (+76), and while its flag (+4) is 1 decides from
 // the team's mode byte (+23) whether the charge float (+68) keeps running. Mode 2 tests the charge against fixed
 // limits or the one the match record gives (word +24, float +84) and against a tenth of the team's float +252; mode 1
@@ -79,7 +74,7 @@ void player_update_timer_state(uint32_t state, uint32_t player, ContextPointer c
         }
         store<uint32_t>(state + kStateFlag, keep ? 1 : 0);
     }
-    call_game<void>(kCheckKickIdTable, state, player);
+    call::player_check_kick_id_table(state, player);
     store<uint32_t>(state + kStateWait, kWaitFrames);
 }
 

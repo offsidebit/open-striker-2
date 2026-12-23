@@ -2,7 +2,9 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ball/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -13,8 +15,6 @@ namespace vs2::game::player {
 // gets the action at 0x0C1397B0 and its request bit is added to the global pending mask at 0x0C2E6774. The state
 // owner itself is left alone; every other mate gets one of five actions chosen by its id modulo 5.
 void ai_request_neighbour_actions(ContextPointer context) {
-    constexpr uint32_t kCollectNeighbours = 0x0C0E1816;  // (count, side, 0, x, z): fills the team's list at +240
-    constexpr uint32_t kRequestActionWithBit = 0x0C0B5A7E;  // (player team record, action, 0, 0)
     constexpr uint32_t kPendingMask = 0x0C2E6774;
     constexpr uint32_t kCtxState = 8, kCtxTeams = 76, kCtxPlayers = 196;
     constexpr uint32_t kStateOwner = 176;
@@ -35,7 +35,7 @@ void ai_request_neighbour_actions(ContextPointer context) {
     const uint32_t ownerTeam = load<uint32_t>(owner + kPlayerTeamRecord);
     const int32_t partner = static_cast<int32_t>(load<uint32_t>(ownerTeam + kTeamPartner));
     store<uint32_t>(frame[kCountSlot], kNeighbours);
-    call_game(kCollectNeighbours, kNeighbours, static_cast<uint32_t>(side), 0u, load<float>(owner + kPlayerX),
+    call::player_collect_team_neighbours(kNeighbours, static_cast<uint32_t>(side), 0u, load<float>(owner + kPlayerX),
               load<float>(owner + kPlayerZ));
     store<uint32_t>(frame[kOffsetSlot], 4 * load<uint8_t>(frame[kSideSlot]));
 
@@ -51,7 +51,7 @@ void ai_request_neighbour_actions(ContextPointer context) {
         const uint32_t team = load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[kOffsetSlot]));
         const int32_t first = load<int8_t>(team + kTeamFirstOfSide);
         if (mate == load<uint32_t>(team + kTeamFirstTable + 4 * static_cast<uint32_t>(first))) {
-            call_game(kRequestActionWithBit, mateTeam, kFirstAction, 0u, 0u);
+            call::player_request_action_with_bit(mateTeam, kFirstAction, 0u, 0u);
             store<uint32_t>(kPendingMask, load<uint32_t>(kPendingMask) | load<uint16_t>(mateTeam + kTeamRequestBit));
             continue;
         }
@@ -60,7 +60,7 @@ void ai_request_neighbour_actions(ContextPointer context) {
         const uint32_t action = choice >= 0 && choice < static_cast<int32_t>(kActionModulus)
                                     ? kActionTable[choice]
                                     : kActionTable[kActionModulus - 1];
-        call_game(kRequestActionWithBit, mateTeam, action, 0u, 0u);
+        call::player_request_action_with_bit(mateTeam, action, 0u, 0u);
     }
 }
 

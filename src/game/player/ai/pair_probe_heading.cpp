@@ -6,12 +6,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kProbePose = 0x0C0DA884;   // player_probe_pose(player, pose mask, time)
 
 constexpr uint32_t kPlayerSlot = 12;          // s8: key of the pair-field lookup
 constexpr uint32_t kPlayerAnimTime = 1184;    // float
@@ -41,7 +41,7 @@ struct Point {
 Point probed_displacement(uint32_t who, uint32_t probe, ContextPointer context) {
     const uint32_t pairTable = load<uint32_t>(context.address + kCtxPairTable);
     const uint32_t key = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(who + kPlayerSlot)));
-    const bool hasField = call_game<uint32_t>(refs::kPairGetField, pairTable, key, kPoseFieldMask) != 0;
+    const bool hasField = static_cast<uint32_t>(call::obj_pair_get_field(pairTable, key, kPoseFieldMask)) != 0;
     const uint32_t mask = hasField ? kMaskWithField : kMaskWithoutField;
     const uint32_t slotOffset = (hasField ? kSlotWithField : kSlotWithoutField) * refs::kSlotStride;
     const auto posed_point = [&] {
@@ -49,9 +49,9 @@ Point probed_displacement(uint32_t who, uint32_t probe, ContextPointer context) 
         return Point{load<float>(slot + kSlotX), load<float>(slot + kSlotZ)};
     };
 
-    call_game<void>(kProbePose, who, mask, load<float>(who + kPlayerAnimTime));
+    call::player_probe_pose(who, mask, load<float>(who + kPlayerAnimTime));
     const Point now = posed_point();
-    call_game<void>(kProbePose, who, mask, load<float>(who + kPlayerAnimTime) - load<float>(who + kPlayerAnimStep));
+    call::player_probe_pose(who, mask, load<float>(who + kPlayerAnimTime) - load<float>(who + kPlayerAnimStep));
     const Point before = posed_point();
     return Point{now.x - before.x, now.z - before.z};
 }

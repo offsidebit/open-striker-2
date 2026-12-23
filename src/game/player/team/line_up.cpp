@@ -5,16 +5,14 @@
 // pair (their byte +17, the next-ranked team-mate's) and a held animation (926 in slots 0 and 10, else 925;
 // team 0's slot 0 and team 1's slot 10 mirrored).
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRankPlayers = 0x0C0C13D8;    // team_rank_players_by_level(&ids, &scores)
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;      // rand_float_abs() -> 0..1
-constexpr uint32_t kSetAnimation = 0x0C0DA4E0;   // player_anim_set(player, anim, flags, rate, frame)
-constexpr uint32_t kSetPartValues = 0x0C0DAE1E;  // player_set_part_values(player, mask, a, b, value; c on the stack)
 
 // Saved r8..r13, fr12..fr15, pr and MACL, plus 184 bytes of locals (the ranked id lists among them).
 constexpr uint32_t kFrameBytes = 6 * 4 + 4 * 4 + 4 + 4 + 184;
@@ -82,7 +80,7 @@ void scene_line_up_players(ContextPointer context) {
     // The original saves MACL around its row multiplies (mul.l), and fr12..fr15 / r8..r13 as usual.
     const SavedMacl savedMacl;
     const GuestFrame frame(kFrameBytes);
-    call_game<void>(kRankPlayers, frame[kRankedIds], frame[kRankScores]);
+    call::team_rank_players_by_level(frame[kRankedIds], frame[kRankScores]);
 
     for (int32_t index = 0; index < kPlayers; ++index) {
         const int32_t team = game_div(index, kPlayersPerTeam);
@@ -98,7 +96,7 @@ void scene_line_up_players(ContextPointer context) {
         store<float>(player + kPlayerTimerValue, 0.0f);
         store<float>(player + kPlayerRangeA, kRangeA);
         store<float>(player + kPlayerRangeB, kRangeB);
-        const float roll = call_game<float>(kRandomAbs);
+        const float roll = call::rand_float_abs();
 
         const uint32_t kind = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerKind)));
         const uint8_t kindClass = kind < 38 ? kKindClasses[kind] : 3;
@@ -110,10 +108,10 @@ void scene_line_up_players(ContextPointer context) {
             store<float>(player + kPlayerX, x);
         } else {
             if (team == 0) x = -x;
-            x = call_game<float>(kRandomAbs) * kSpread + x;
+            x = call::rand_float_abs() * kSpread + x;
             store<float>(player + kPlayerX, x + kSpreadOffset);
         }
-        const float spreadZ = call_game<float>(kRandomAbs) * kSpread + kSpreadOffset;
+        const float spreadZ = call::rand_float_abs() * kSpread + kSpreadOffset;
         store<float>(player + kPlayerZ, -(spreadZ * 1.0f) + kLineZ);
 
         uint32_t anim;
@@ -136,19 +134,19 @@ void scene_line_up_players(ContextPointer context) {
                     const uint32_t partRow = static_cast<uint32_t>(load<int8_t>(player + kPlayerPartRow));
                     const uint32_t partColumn = static_cast<uint32_t>(load<int8_t>(partner + kPlayerPartRow));
                     const uint32_t cell = kPartTable + kPartRowSize * partRow + 4 * partColumn;
-                    call_game<void>(kSetPartValues, player, mask, int32_t{0}, int32_t{0}, load<float>(cell));
+                    call::player_set_part_values(player, mask, int32_t{0}, int32_t{0}, load<float>(cell));
                 }
                 if ((team == 1 && slot == 10) || (team == 0 && slot == 0)) {
                     store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagMirror);
                 }
                 const uint32_t endAnim = (slot == 0 || slot == 10) ? kAnimEnd : kAnimInner;
-                call_game<void>(kSetAnimation, player, endAnim, load<uint32_t>(player + kPlayerFlags) | kFlagHold, 1.0f,
+                call::player_anim_set(player, endAnim, load<uint32_t>(player + kPlayerFlags) | kFlagHold, 1.0f,
                                 kHoldFrame);
                 continue;
             }
             default: anim = pick(kAnimClass3, roll); break;
         }
-        call_game<void>(kSetAnimation, player, anim, load<uint32_t>(player + kPlayerFlags), 1.0f, 1.0f);
+        call::player_anim_set(player, anim, load<uint32_t>(player + kPlayerFlags), 1.0f, 1.0f);
     }
 }
 

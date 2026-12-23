@@ -3,17 +3,15 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "save/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kPortIsReady = 0x0C03F238;       // io_port_is_ready(port)
-constexpr uint32_t kResetDrive = 0x0C0334D0;        // (drive): called when the port is not ready
-constexpr uint32_t kPortCanStart = 0x0C03F278;      // io_port_can_start(port)
 constexpr uint32_t kCheckDriveReady = 0x0C022ABC;   // thunk to vmu_slot_check_ready(drive) -> < 0 on error
 constexpr uint32_t kReadTableValue = 0x0C03627C;    // vmu_call_mode_handler(drive, block) -> table value
-constexpr uint32_t kFirstBlockConflict = 0x0C0361D2;  // (drive, block) -> < 0 when a file starts there
 constexpr uint32_t kSkipFileStarts = 0x0C12A638;    // word: nonzero = don't count blocks a file starts at
 
 constexpr int32_t kModeLeadingRun = 1;
@@ -34,11 +32,11 @@ int32_t vmu_count_free_blocks(uint32_t drive, int32_t mode) {
     const int32_t record_offset = static_cast<int16_t>(multiply_s16(kDriveRecordBytes, drive));
     const uint32_t record = kDriveRecords + record_offset;
     if (DriveRecord(record).enabled() == 0) return kErrorNoDrive;
-    if (call_game<int32_t>(kPortIsReady, drive) == 0) {
-        call_game(kResetDrive, drive);
+    if (call::io_port_is_ready(drive) == 0) {
+        call::vmu_slot_entry_flag_check(drive);
         return kErrorNoDrive;
     }
-    if (call_game<int32_t>(kPortCanStart, drive) == 0) return kErrorNoDrive;
+    if (call::io_port_can_start(drive) == 0) return kErrorNoDrive;
     if (DriveRecord(record).mounted() == 0) return kErrorNoDrive;
     if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
 
@@ -49,7 +47,7 @@ int32_t vmu_count_free_blocks(uint32_t drive, int32_t mode) {
         while (count < header().leading_limit() && block_is_free(drive, count)) ++count;
     } else if (load<uint32_t>(kSkipFileStarts) != 0) {
         for (int32_t block = 0; block < static_cast<int32_t>(header().block_count()); ++block) {
-            if (block_is_free(drive, block) && call_game<int32_t>(kFirstBlockConflict, drive, block) >= 0) ++count;
+            if (block_is_free(drive, block) && call::vmu_check_first_block_conflict(drive, block) >= 0) ++count;
         }
     } else {
         for (int32_t block = 0; block < static_cast<int32_t>(header().block_count()); ++block) {

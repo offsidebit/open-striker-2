@@ -4,7 +4,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::sdk {
 namespace {
@@ -22,9 +24,6 @@ constexpr uint32_t kServerCurrentRequest = 28;
 constexpr uint32_t kServerHandlers = 12, kHandlerStop = 20;   // the device's handler table and its stop entry
 constexpr uint32_t kServerDevice = 60, kDeviceServer = 72;    // the device object and its server poll entry
 
-constexpr uint32_t kReadTimer = 0x0C031D1C;      // tmr_read_counter0() -> TCNT0
-constexpr uint32_t kCounterDelta = 0x0C031D32;   // tmr_read_counter0_diff(earlier, later) -> counts elapsed
-constexpr uint32_t kWaitComplete = 0x0C02144C;   // gdFsWaitCompleteReq(request)
 constexpr uint32_t kTimeoutCounts = 0x00EE6B28;  // the wait for the device to take the command
 constexpr uint32_t kSettleCounts = 1563;         // the pause before the stop is issued
 
@@ -60,15 +59,15 @@ int32_t gdfs_request_stop(uint32_t request) {
     }
     if (load<uint32_t>(load<uint32_t>(request + kFileSystem) + kServerCurrentRequest) != request) return kErrorNotServed;
 
-    const uint32_t start = call_game<uint32_t>(kReadTimer);
+    const uint32_t start = call::tmr_read_counter0();
     while (load<uint32_t>(request + kStarting) != 1) {
         loop_back_edge(kStartLoop);
         if (!is_busy(request)) {
             store<uint16_t>(request + kStatus, 0);
             return 0;
         }
-        const uint32_t now = call_game<uint32_t>(kReadTimer);
-        const uint32_t elapsed = call_game<uint32_t>(kCounterDelta, start, now);
+        const uint32_t now = call::tmr_read_counter0();
+        const uint32_t elapsed = call::tmr_read_counter0_diff(start, now);
         if (elapsed > kTimeoutCounts) return kErrorTimedOut;
         // The server poll reads no argument; it gets the registers the original leaves (the elapsed count and the
         // time-out).
@@ -76,10 +75,10 @@ int32_t gdfs_request_stop(uint32_t request) {
         call_game(load<uint32_t>(device + kDeviceServer), elapsed, kTimeoutCounts);
     }
 
-    const uint32_t settleStart = call_game<uint32_t>(kReadTimer);
+    const uint32_t settleStart = call::tmr_read_counter0();
     for (;;) {
-        const uint32_t now = call_game<uint32_t>(kReadTimer);
-        if (call_game<uint32_t>(kCounterDelta, settleStart, now) >= kSettleCounts) break;
+        const uint32_t now = call::tmr_read_counter0();
+        if (call::tmr_read_counter0_diff(settleStart, now) >= kSettleCounts) break;
         loop_back_edge(kSettleLoop);
     }
 
@@ -99,7 +98,7 @@ int32_t gdfs_request_stop(uint32_t request) {
               static_cast<uint32_t>(kErrorNotServed));
     store<uint16_t>(request + kFlag72, kStopIssued);
     restore_level(level);
-    return call_game<int32_t>(kWaitComplete, request);
+    return call::gdFsWaitCompleteReq(request);
 }
 
 }  // namespace vs2::game::sdk

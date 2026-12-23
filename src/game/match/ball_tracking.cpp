@@ -3,6 +3,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -20,8 +22,6 @@ uint32_t player_at(ContextPointer context, uint32_t index) {
 // member at +0x318 (when its team is the one of the +0x18 record) or the
 // member nearest that record's point the active slot (tail call).
 void update_ball_owner(ContextPointer context, uint32_t player) {
-    constexpr uint32_t kFindNearestMember = 0x0C0E1AA0;    // team_find_nearest_member(team, mode, x, z)
-    constexpr uint32_t kSetActiveSlot = 0x0C0FF79A;        // player_set_active_slot(player, slot)
     constexpr uint32_t kOtherTeam = 0xC0, kOwnerIndex = 0x318;
     constexpr uint32_t kMemberSlot = 0x0C;                 // s8 of a player record
     int32_t slot;
@@ -37,13 +37,13 @@ void update_ball_owner(ContextPointer context, uint32_t player) {
             store<int32_t>(load<uint32_t>(context.address + 8) + 0x50, load<int8_t>(member + kMemberSlot));
         } else {
             store<uint32_t>(frame[0], record18);
-            const int32_t index = call_game<int32_t>(kFindNearestMember, static_cast<int32_t>(load<int8_t>(player)), 1,
+            const int32_t index = call::team_find_nearest_member(static_cast<int32_t>(load<int8_t>(player)), 1,
                                                      load<float>(record18 + 28), load<float>(record18 + 32));
             member = player_at(context, static_cast<uint32_t>(index));
         }
         slot = load<int8_t>(member + kMemberSlot);
     }
-    tail_call_game(kSetActiveSlot, player, slot);
+    call::player_set_active_slot.tail(player, slot);
 }
 
 }  // namespace vs2::game::match

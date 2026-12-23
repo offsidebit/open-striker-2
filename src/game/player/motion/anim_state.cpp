@@ -3,26 +3,20 @@
 // sequence (+472), which may start a new action through the action pipeline.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
 #include "player/zones/planar.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kRequestWithMates = 0x0C0B5C7A;  // player_request_action_with_mates(code)
-constexpr uint32_t kAnswerHandover = 0x0C0B8372;    // player_answer_handover(player)
-constexpr uint32_t kAdvanceKeys = 0x0C0EF0CE;       // player_anim_advance_keys(player, &key, 0)
-constexpr uint32_t kSetAnimTime = 0x0C0DAE38;       // player_set_value_4a4_clear_flag_100(player, time)
-constexpr uint32_t kLookupPoseIndices = 0x0C0DFFE8;  // player_lookup_pose_indices(player)
-constexpr uint32_t kRequestCloseToActive = 0x0C0B9A3C;  // player_request_close_to_active(player)
-constexpr uint32_t kPlaySound = 0x0C116052;         // snd_play_se_command_3(effect)
-constexpr uint32_t kPairDistanceCheck = 0x0C0B8CA6;  // player_pair_distance_check(player, partner) -> non-zero
-constexpr uint32_t kModeAllowedBits = 0x0C113202;   // player_mode_allowed_bits(mode) -> bits
-constexpr uint32_t kApplyAction = 0x0C061078;       // ai_pipeline_apply_action(record, player, key, table;
-                                                    //   pushed: 1, 0, 0, 1)
-constexpr uint32_t kStepAnim = 0x0C0BB42C;          // player_step_anim(player)
 
 // Player record.
 constexpr uint32_t kPlayerNumber = 12;    // s8
@@ -130,22 +124,22 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
         const int16_t current = load<int16_t>(player + kPlayerAnim);
         if (current == kAnimHandoverA || current == kAnimHandoverB || current == kAnimHandoverC) {
             actionCode = 27;
-            call_game(kRequestWithMates, 27);
+            call::player_request_action_with_mates(27);
             store<uint8_t>(load<uint32_t>(context.address + kCtxActionRecord) + kActionCode, 27);
         }
     }
-    call_game(kAnswerHandover, player);
+    call::player_answer_handover(player);
     const uint32_t firstKey = actionCode == 29 ? kPresetKeys : load<uint32_t>(load<uint32_t>(animRecord + kAnimKeys));
     store<uint32_t>(frame[kLocalKey], firstKey);
-    call_game(kAdvanceKeys, player, frame[kLocalKey], 0);
+    call::player_anim_advance_keys(player, frame[kLocalKey], 0);
     if (load<uint32_t>(ai + kAiAnimFlags) == 0) return;
 
     if (load<int16_t>(player + kPlayerAnim) == kAnimHandoverA && isFocus()) {
-        call_game(kSetAnimTime, player, 76.0f);
+        call::player_set_value_4a4_clear_flag_100(player, 76.0f);
     } else if (load<int16_t>(player + kPlayerAnim) == kAnimTimed150 && actionCode == 5) {
-        call_game(kSetAnimTime, player, 150.0f);
+        call::player_set_value_4a4_clear_flag_100(player, 150.0f);
     }
-    call_game(kLookupPoseIndices, player);
+    call::player_lookup_pose_indices(player);
     if (actionCode == 25 && isFocus()) {
         store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) & ~kFlagClearedOnCode25);
     }
@@ -162,7 +156,7 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
     }
     if (focusPlayer() != kNone && load<int8_t>(player + kPlayerTeamCode) == load<int8_t>(focus + kOtherTeamCode) &&
         focusPlayer() != load<int32_t>(ai + kAiSecondPartner)) {
-        call_game(kRequestCloseToActive, player);
+        call::player_request_close_to_active(player);
     }
 
     const uint32_t ownAnim = static_cast<uint16_t>(anim);
@@ -170,10 +164,10 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
     const auto reached = [&] { return ((load<uint32_t>(player + kPlayerFlags) >> kFlagReachedShift) & 1) != 0; };
     const auto applyAction = [&](uint32_t table) {
         const PushedWords pushed{1, 0, 0, 1};
-        call_game(kApplyAction, ai + kAiPipeline, player, load<uint32_t>(frame[kLocalKey]), table);
+        call::ai_pipeline_apply_action(ai + kAiPipeline, player, load<uint32_t>(frame[kLocalKey]), table);
     };
     const auto setAnimTime = [&] {
-        call_game(kSetAnimTime, player, load<float>(player + kPlayerAnimTime));
+        call::player_set_value_4a4_clear_flag_100(player, load<float>(player + kPlayerAnimTime));
         store<uint8_t>(ai + kAiTimeSet, 1);
     };
     const auto placePlayer = [&] {
@@ -210,13 +204,13 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
             if (load<uint8_t>(kSoundLatch) == 1 && load<int16_t>(player + kPlayerAnim) == kAnimSoundA &&
                 load<float>(player + kPlayerAnimTime) > 86.0f) {
                 store<uint8_t>(kSoundLatch, 2);
-                call_game(kPlaySound, kEffectWhistle);
+                call::snd_play_se_command_3(kEffectWhistle);
             }
             if (!reached()) break;
             done = true;
             if ((load<int16_t>(player + kPlayerAnim) == kAnimSoundB && isFocus()) ||
                 load<int16_t>(player + kPlayerAnim) == kAnimSoundC) {
-                call_game(kPlaySound, kEffectWhistle);
+                call::snd_play_se_command_3(kEffectWhistle);
             }
             break;
         }
@@ -240,7 +234,7 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
         case 7:
             if (load<int32_t>(ai + kAiPartner) == kNone) break;
             store<uint32_t>(ai + kAiAnimFlags, load<uint32_t>(ai + kAiAnimFlags) & ~kAnimFlagPartnerReady);
-            if (call_game<int32_t>(kPairDistanceCheck, player, partner) != 0) done = true;
+            if (call::player_pair_distance_check(player, partner) != 0) done = true;
             break;
         case 8:
             if (currentActionCode() == 2 && 3.0f > load<float>(ai + kAiProgress)) {
@@ -255,11 +249,11 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
             break;
         case 10:
             if ((load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagPlaced) == 0) {
-                call_game(kStepAnim, player);
+                call::player_step_anim(player);
                 break;
             }
             placePlayer();
-            if (call_game<int32_t>(kModeAllowedBits, 1) != 0 && load<uint32_t>(clock() + kClockWord84) == 0) {
+            if (static_cast<int32_t>(call::player_mode_allowed_bits(1)) != 0 && load<uint32_t>(clock() + kClockWord84) == 0) {
                 chosenTable = kTablePlaced;
             } else {
                 const uint32_t options = load<uint32_t>(context.address + kCtxOptionsTable) + kOptionsEntries;
@@ -319,7 +313,7 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
         case 16:
             if (load<int16_t>(clock() + kClockTick) == 1) {
                 if ((load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagPlaced) == 0) {
-                    call_game(kStepAnim, player);
+                    call::player_step_anim(player);
                     // The original compares the masked flag with 1, which never holds.
                     const uint32_t placed = load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagPlaced;
                     if (placed == 1) done = true;
@@ -335,7 +329,7 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
                     break;
                 }
                 if ((load<uint32_t>(ai + kAiAnimFlags) & kAnimFlagPlaced) == 0) {
-                    call_game(kStepAnim, player);
+                    call::player_step_anim(player);
                     break;
                 }
                 placePlayer();

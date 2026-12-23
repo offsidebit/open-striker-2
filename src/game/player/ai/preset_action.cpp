@@ -4,15 +4,13 @@
 // through ai_pipeline_apply_action with the preset record at 0C12BE14.
 #include "abi.h"
 #include "guest.h"
-#include "player/action_word.h"
 #include "libc/runtime.h"
+#include "player/action_word.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kApplyAction =
-    0x0C061078;  // ai_pipeline_apply_action(player, other, record, action) + four pushed words
-constexpr uint32_t kTestFlags = 0x0C0E4C66;  // player_test_flags_0x18(record): 1 when bit 10 is set without 11
 
 constexpr uint32_t kPresetRecord = 0x0C12BE14;
 constexpr uint32_t kPresetWord = 0x0C12BAEA;
@@ -38,7 +36,7 @@ uint32_t apply_preset_after_action_479(uint32_t player, uint32_t other, ContextP
     GuestFrame frame(16);  // saved register, return address, the player word and the action word
     store<uint32_t>(frame[kPlayerWord], player);
     if ((load<uint8_t>(other + kOtherFlags) & kFlagBit) == 0) return 0;
-    if (call_game<int32_t>(kTestFlags, other) != 1) return 0;
+    if (static_cast<int32_t>(call::player_test_flags_0x18(other)) != 1) return 0;
     if (load<int16_t>(other + kOtherActionIndex) != kRequiredAction) return 0;
     if ((load<uint32_t>(load<uint32_t>(context.address + kContextMatch) + kMatchFlags) & kMatchFlagMask) != 0) {
         return 0;
@@ -46,7 +44,8 @@ uint32_t apply_preset_after_action_479(uint32_t player, uint32_t other, ContextP
     const uint32_t action = frame[kAction];
     copy_action_word(action, kPresetWord);
     const PushedWords pushed{1u, 0u, 0u, 1u};
-    return call_game<uint8_t>(kApplyAction, load<uint32_t>(frame[kPlayerWord]), other, kPresetRecord, action);
+    return static_cast<uint8_t>(call::ai_pipeline_apply_action(load<uint32_t>(frame[kPlayerWord]), other, kPresetRecord,
+                                                               action));
 }
 
 }  // namespace vs2::game::player

@@ -5,6 +5,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
@@ -57,16 +58,8 @@ constexpr uint32_t kMapleDmaAddress = 0xA05F8040;
 constexpr uint32_t kMapleControl = 0xA05F80E8;
 constexpr uint32_t kMapleControlStart = 0x8;
 
-constexpr uint32_t kCheckReady = 0x0C03D682;       // maple_check_ready() -> 0.. ready, -2 busy, other < 0 error
-constexpr uint32_t kFrameReceive = 0x0C03D6DA;     // mpdrv_frame_recv_main()
-constexpr uint32_t kSnapshotPorts = 0x0C030A46;    // maple_snapshot_ports()
-constexpr uint32_t kSetBusyFlag = 0x0C03D6C4;      // maple_set_busy_flag()
-constexpr uint32_t kStatusWord = 0x0C03DA14;       // maple_get_status_word()
-constexpr uint32_t kCountQueued = 0x0C030E22;      // 0C030E22() -> frames queued
 constexpr uint32_t kRequestDone =
     0x0C03111E;      // maple_device_entry_word32_equals_thunk(port, argument) -> nonzero when done
-constexpr uint32_t kTouchRequest = 0x0C031102;     // maple_touch_request_entry(port)
-constexpr uint32_t kPortEntry = 0x0C0310EE;        // maple_get_port_entry(port)
 
 constexpr int32_t kNotReadyBusy = -2;
 constexpr uint32_t kErrorCallbackKind = 2;
@@ -80,7 +73,7 @@ int32_t service_poll() {
     GuestFrame frame(36);  // seven saved registers, the return address and one local word
     const MapleCounters counters(kCounters);
     store<uint32_t>(kServiceActive, 1);
-    const int32_t ready = call_game<int32_t>(kCheckReady);
+    const int32_t ready = call::maple_check_ready();
     if (ready == kNotReadyBusy) {
         store<uint32_t>(MapleContext::current().address() + kCtxPollPending, 1);
         return ready;
@@ -92,7 +85,7 @@ int32_t service_poll() {
             call_game<uint32_t>(callback, kErrorCallbackKind, kErrorCallbackCode, counters.vblanks(), ready);
         }
     } else {
-        call_game<void>(kFrameReceive);
+        call::mpdrv_frame_recv_main();
 
         // Stamp the buffer with the video position: scan line + SPG_VBLANK's low bits * the buffer's factor
         // (an unsigned 16-bit multiply).
@@ -103,13 +96,13 @@ int32_t service_poll() {
             multiply_u16(vblank, static_cast<uint32_t>(static_cast<int32_t>(counters.stamp_factor(buffer))));
         store<uint16_t>(counters.stamp_address(buffer), static_cast<uint16_t>(line + product));
 
-        call_game<void>(kSnapshotPorts);
-        call_game<void>(kSetBusyFlag);
-        if (call_game<uint32_t>(kStatusWord) != 0) {
+        call::maple_snapshot_ports();
+        call::maple_set_busy_flag();
+        if (call::maple_get_status_word() != 0) {
             // The hook (never registered by the game: its setter 0C031780 has no callers) can veto the recount.
             const uint32_t hook = load<uint32_t>(kQueueHook);
             if (hook == 0 || call_game<uint32_t>(hook) != 0) {
-                store<uint32_t>(kFrameCount, call_game<uint32_t>(kCountQueued));
+                store<uint32_t>(kFrameCount, call::maple_port_touch_scan());
             }
             if (load<uint32_t>(MapleContext::current().address() + kCtxDmaAddress) != 0 &&
                 load<uint32_t>(kFrameCount) != 0) {
@@ -134,9 +127,9 @@ int32_t service_poll() {
             {
                 // The original keeps the callback, then the request entry, pushed across these two calls.
                 const PushedWords saved_callback{load<uint32_t>(frame[0])};
-                request = call_game<uint32_t>(kTouchRequest, slot.port());
+                request = call::maple_touch_request_entry(slot.port());
                 const PushedWords saved_request{request};
-                port_entry = call_game<uint32_t>(kPortEntry, slot.port());
+                port_entry = call::maple_get_port_entry(slot.port());
             }
             call_game<uint32_t>(callback, slot.port(), slot.argument(), port_entry, request);
         }

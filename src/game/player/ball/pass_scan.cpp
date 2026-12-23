@@ -6,24 +6,22 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/context.h"
 #include "libc/runtime.h"
-#include "player/fields.h"
-#include "player/zones/planar.h"
+#include "math/functions.h"
 #include "math/heading.h"
+#include "player/ball/functions.h"
+#include "player/context.h"
+#include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
+#include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
 using math::heading_gap;
-
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, &x, &z, x, z, radius)
-constexpr uint32_t kDistanceBand = 0x0C1003FC;     // player_distance_band(team, distance) -> 0..3
-constexpr uint32_t kIsPassive = 0x0C0B46E4;        // player_action_is_passive(code)
-constexpr uint32_t kAngleInsideArc = 0x0C102404;   // player_angle_inside_arc(team, angle, z, arc)
-constexpr uint32_t kEvaluate = 0x0C0B4704;         // (ai, player, mate, &bestValue, slope, distance, x, z), &best
-constexpr uint32_t kCode13Update = 0x0C0B5750;     // (ai, player)
-constexpr uint32_t kSpecialActionUpdate = 0x0C0B599A;  // (ai, player)
 
 // Ball AI record.
 constexpr uint32_t kEntryIndex = 132;     // u8: current 44-byte entry (entries start at the record)
@@ -93,7 +91,7 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
         if (kMinValue > load<float>(ai + kFarValue)) store<float>(ai + kFarValue, kMinValue);
     }
 
-    call_game<void>(kPolarOffset, load<uint32_t>(ai + kAngle), frame[kLocalX], frame[kLocalZ],
+    call::math_polar_offset16(load<uint32_t>(ai + kAngle), frame[kLocalX], frame[kLocalZ],
                     load<float>(player + kPositionX), load<float>(player + kPositionZ), load<float>(ai + kRadius));
     const float pointX = load<float>(frame[kLocalX]);
     const float pointZ = load<float>(frame[kLocalZ]);
@@ -101,10 +99,10 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
     float scale = 0.0f;
     bool scaled = false;
     if (load<int8_t>(context_word(context, kCtxControlRecord) + kEventState) == 0 &&
-        call_game<int32_t>(kDistanceBand, team, load<float>(entry + kEntryDistance)) == 3) {
+        call::player_distance_band(team, load<float>(entry + kEntryDistance)) == 3) {
         scale = kCloseScale;
         scaled = true;
-    } else if (call_game<int32_t>(kIsPassive, static_cast<uint32_t>(load<uint8_t>(entry + kEntryCode))) == 1 &&
+    } else if (static_cast<int32_t>(call::player_action_is_passive(static_cast<uint32_t>(load<uint8_t>(entry + kEntryCode)))) == 1 &&
                heading_gap(s16_at(ai + kAngle), s16_at(team + kTeamAngle92)) < kPassiveTurn) {
         scale = kPassiveScale;
         scaled = true;
@@ -121,17 +119,17 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
         scale_field(ai + kFarValue, factor);
         scale_field(ai + kNearValue, factor);
     } else if (load<uint8_t>(entry + kEntryCode) == kCode13) {
-        call_game<void>(kCode13Update, ai, player);
+        call::ball_pass_code13_update(ai, player);
     } else if (load<uint32_t>(ai + kAction) == kSpecialAction) {
-        call_game<void>(kSpecialActionUpdate, ai, player);
+        call::ball_pass_special_action_update(ai, player);
     }
 
     // Out wide and inside the team's arc, a close or middle distance band widens the near distance to 2.
     if (load<int8_t>(entry + kEntryCode) == 0 && std::fabs(load<float>(player + kPositionZ)) > kWideZ &&
-        call_game<int32_t>(kAngleInsideArc, team, load<uint32_t>(ai + kAngle), load<float>(player + kPositionZ),
+        call::player_angle_inside_arc(team, load<uint32_t>(ai + kAngle), load<float>(player + kPositionZ),
                            kArc) != 0) {
         const uint8_t band =
-            static_cast<uint8_t>(call_game<int32_t>(kDistanceBand, team, load<float>(entry + kEntryDistance)));
+            static_cast<uint8_t>(call::player_distance_band(team, load<float>(entry + kEntryDistance)));
         if (band == 3 || band == 2) store<float>(ai + kNearDistance, kWideNear);
     }
 
@@ -148,7 +146,8 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
         // The team-mate must face back along the play: his heading within 60 degrees of the reverse direction.
         if (heading_gap(s16_at(mateAi + kMateHeading) + kHalfTurn, s16_at(ai + kAngle)) >= kFacingTurn) continue;
         const PushedWords best{frame[kLocalBest]};
-        call_game<void>(kEvaluate, ai, player, mate, frame[kLocalBestValue], slope, load<float>(mateAi + kMateDistance),
+        call::ball_pass_scan_evaluate_mate(ai, player, mate, frame[kLocalBestValue], slope,
+                                           load<float>(mateAi + kMateDistance),
                         pointX, pointZ);
     }
 }
@@ -178,10 +177,6 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
 //    then go into the current entry.
 void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, uint32_t bestValue, float slope,
                                   float distance, float x, float z, ContextPointer context) {
-    constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;   // math_polar_offset16(angle, &a, &b, baseA, baseB, radius)
-    constexpr uint32_t kClassifyAction = 0x0C0B1D92;  // ball_classify_action(side, angle) -> class
-    constexpr uint32_t kAngleWithinLimit = 0x0C102502;  // player_angle_within_limit(team, angle, 4) -> u8
-    constexpr uint32_t kLerpFrac16 = 0x0C10A02A;      // math_lerp_frac16(fraction, from, to) -> float
     constexpr uint32_t kProfileTable = 0x0C135AE4;    // action descriptors, 96 bytes each
     constexpr int32_t kProfileBytes = 96;
     constexpr uint32_t kFrameBytes = 124;  // r8-r13, fr12-fr15, pr, MACL and 76 bytes of locals
@@ -285,7 +280,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
             }
         } else if (load<float>(ai + kLeadWeight) > kLeadMinimum &&
                    (kind == 2 || kind == 14 || kind == 13 || kind == 30) && (code == 0 || code == 10)) {
-            call_game(kPolarOffset16, mateAngle, frame[kLocalLeadX], frame[kLocalLeadZ], 0.0f, 0.0f, kLeadStep);
+            call::math_polar_offset16(mateAngle, frame[kLocalLeadX], frame[kLocalLeadZ], 0.0f, 0.0f, kLeadStep);
             store<float>(ai + kLeadWeight, kLeadAimed);
             if (kind == 14 || kind == 30) bonus = -6.0f;
         } else {
@@ -314,7 +309,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
                 } else {
                     store<float>(ai + kLeadWeight, kLeadOblique);
                 }
-                call_game(kPolarOffset16, quarter & 0xFFFF, frame[kLocalLeadX], frame[kLocalLeadZ], 0.0f, 0.0f,
+                call::math_polar_offset16(quarter & 0xFFFF, frame[kLocalLeadX], frame[kLocalLeadZ], 0.0f, 0.0f,
                           kLeadStep);
             }
         }
@@ -350,21 +345,21 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
     const uint8_t role = static_cast<uint8_t>(load<int8_t>(passerAi + kPasserRole));
     if (load<int8_t>(passerAi + kPasserReady) != 0 && load<int8_t>(entry + kEntryCode) == 0 &&
         (role == 3 || role == 2) &&
-        static_cast<uint8_t>(call_game<int32_t>(kClassifyAction, teamIndex, load<uint32_t>(ai + kAngle))) == 1 &&
+        static_cast<uint8_t>(call::ball_classify_action(teamIndex, load<uint32_t>(ai + kAngle))) == 1 &&
         kWingBand > std::fabs(load<float>(player + kPositionZ)) &&
-        call_game<int32_t>(kAngleInsideArc, team, load<uint32_t>(ai + kArcAngle), load<float>(player + kPositionZ),
+        call::player_angle_inside_arc(team, load<uint32_t>(ai + kArcAngle), load<float>(player + kPositionZ),
                            kArc) != 0 &&
         modeAt(team, load<float>(player + kPositionX), load<float>(team + kGoalLine) * kGoalLineScale) == 3 &&
         modeAt(team, load<float>(team + kTeamDepth), load<float>(team + kDirection) * kDepthScale) == 3) {
         const uint32_t nudge =
-            static_cast<uint8_t>(call_game<int32_t>(kAngleWithinLimit, team, load<uint32_t>(ai + kAngle), 4)) == 0
+            static_cast<uint8_t>(call::player_angle_within_limit(team, load<uint32_t>(ai + kAngle), 4)) == 0
                 ? kNudge
                 : kNudgeBack;
         store<uint32_t>(ai + kAngle, (load<int16_t>(ai + kAngle) + nudge) & 0xFFFF);
     }
 
     const uint32_t from = load<uint32_t>(ctx.world() + kWorldReference);
-    call_game(kPolarOffset16, load<uint32_t>(ai + kAngle), frame[kLocalPointX], frame[kLocalPointZ],
+    call::math_polar_offset16(load<uint32_t>(ai + kAngle), frame[kLocalPointX], frame[kLocalPointZ],
               load<float>(from + 8), load<float>(from + 16), distance);
     const float limit = (distance - load<float>(ai + kNearDistance)) * slope + load<float>(ai + kNearValue);
     const float pointX = load<float>(frame[kLocalPointX]), pointZ = load<float>(frame[kLocalPointZ]);
@@ -386,7 +381,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
         const float laneLine = load<float>(team + kLaneWidths + 4 * sideFlag) * kWingBand;
         const int8_t mateSide =
             load<int8_t>(team + (load<float>(mate + kPositionZ) > laneLine ? kSidePositive : kSideNegative));
-        if (mateSide == sideFlag && call_game<int32_t>(kAngleInsideArc, team, load<uint32_t>(ai + kAngle),
+        if (mateSide == sideFlag && call::player_angle_inside_arc(team, load<uint32_t>(ai + kAngle),
                                                        load<float>(player + kPositionZ), kArc) != 0) {
             const float edge = offIdeal > 0.0f ? load<float>(ai + kFarDistance) : load<float>(ai + kNearDistance);
             const float span = std::fabs(load<float>(ai + kIdealDistance) - edge);
@@ -409,7 +404,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
         store<int32_t>(bestTurn, turn);
         store<float>(bestValue, distance);
     } else {
-        const float turnValue = call_game<float>(kLerpFrac16, static_cast<int32_t>(turn), 0.0f, 20.0f);
+        const float turnValue = call::math_lerp_frac16(static_cast<int32_t>(turn), 0.0f, 20.0f);
         const float viaMate = std::fabs(offIdeal) + pointToMate + turnValue;
         const float viaTarget = std::fabs(offIdeal) + pointToTarget + turnValue;
         const float best = load<float>(bestValue);

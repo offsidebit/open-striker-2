@@ -7,6 +7,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "match_record.h"
 #include "math/fsca.h"
 #include "sh4ctx.h"
@@ -160,8 +161,6 @@ void counter_reset_check(ContextPointer context) {
 // 0C2C0248 (per side) and 0C2C0244 are set under further conditions. What
 // the event means in the game is not established.
 void late_lead_check(ContextPointer context) {
-    constexpr uint32_t kClearToScore = 0x0C0ACD7C;  // goal_is_clear_to_score() -> 1 when clear
-    constexpr uint32_t kPickEntry = 0x0C113164;  // match_phase_stat_code() -> u8 index
     constexpr uint32_t kSideFlags = 0x0C2C023C;  // s32 per side
     constexpr uint32_t kEntryTable = 0x0C17B620;  // s32 per index
     constexpr uint32_t kEvent = 0x0C2E4720, kEventTimer = 0x0C2E4724, kPreviousEvent = 0x0C2E472C;
@@ -185,7 +184,7 @@ void late_lead_check(ContextPointer context) {
     const MatchContext match(context);
     const int8_t current = MatchRecord(context).current_slot();
     const int8_t other = static_cast<int8_t>(1 - current);
-    if (call_game<int32_t>(kClearToScore) == 1) return;
+    if (call::goal_is_clear_to_score() == 1) return;
     const MatchRecord record(context);
     if (record.mode() != 0) return;
     if (!(load<int32_t>(match.match_state() + kClock) > kClockStart)) return;
@@ -200,7 +199,7 @@ void late_lead_check(ContextPointer context) {
     store<uint32_t>(frame[0], record.address());
     const int32_t lead = static_cast<int32_t>(record.slot(static_cast<uint32_t>(current)).counter()) -
                          static_cast<int32_t>(record.slot(static_cast<uint32_t>(other)).counter());
-    const uint8_t entry = static_cast<uint8_t>(call_game<uint32_t>(kPickEntry));
+    const uint8_t entry = static_cast<uint8_t>(static_cast<uint32_t>(call::match_phase_stat_code()));
     const int32_t half_entry = load<int32_t>(kEntryTable + 4 * entry) / 2;  // the original rounds toward zero
     const int32_t capped_lead = lead >= 0 ? (lead > kLeadCap ? kLeadCap : lead) : 0;
     const uint32_t threshold = static_cast<uint32_t>(half_entry) +
@@ -237,7 +236,6 @@ void late_lead_check(ContextPointer context) {
 // compared as the original does, unsigned on sign-extended counters - and
 // the clock is under 1200) or by the scorer's goals.
 void update_side_balances(ContextPointer context) {
-    constexpr uint32_t kPickEntry = 0x0C113164;  // match_phase_stat_code() -> u8 index
     constexpr uint32_t kEntryTable = 0x0C17B620;  // s32 per index
     constexpr uint32_t kLimitRows = 0x0C1353E8;  // s32 limits per step, one row per index
     constexpr uint32_t kLimitRowSize = 76;
@@ -262,7 +260,7 @@ void update_side_balances(ContextPointer context) {
 
     for (uint32_t side = 0; side < kSides; ++side) {
         const uint32_t other = (side + 1) & 1;
-        const uint32_t pick = call_game<uint32_t>(kPickEntry) & 0xFF;
+        const uint32_t pick = static_cast<uint32_t>(call::match_phase_stat_code()) & 0xFF;
         const int32_t entry = load<int32_t>(kEntryTable + 4 * pick);
         const uint32_t world = load<uint32_t>(context.address + 4);
         const int8_t goal_side = static_cast<int8_t>(load<uint32_t>(world + kWorldGoalSide));

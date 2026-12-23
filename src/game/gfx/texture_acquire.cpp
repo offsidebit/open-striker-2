@@ -5,6 +5,7 @@
 // 32-byte descriptor is at *0C1B16EC. Palettised textures (formats 5 and 6) get a palette bank through the
 // 8-byte palette cache entries at *0C20E198, filled from the 12-byte palette records at *0C1BEFC0.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -45,14 +46,6 @@ int32_t tex_slot_acquire_ref(uint32_t table, uint32_t palettes, uint32_t index, 
     constexpr uint32_t kKeepPalettes = 0x0C18A60C, kPaletteRecords = 0x0C1BEFC0, kPaletteLimit = 0x0C20E184;
     constexpr uint32_t kPaletteCache = 0x0C20E198, kPaletteRecordBytes = 12, kPaletteCacheBytes = 8;
     constexpr uint32_t kPalette4 = 5, kPalette8 = 6;
-    constexpr uint32_t kAllocSlot = 0x0C025230;         // tex_alloc_index() -> slot or -1
-    constexpr uint32_t kAllocTexture = 0x0C02D28E;      // tex_alloc_bitmap_bit() -> texture index or -1
-    constexpr uint32_t kLoadSlot = 0x0C024F50;          // tex_load_slot(entry, slot, argument)
-    constexpr uint32_t kClearSlot = 0x0C025500;         // tex_slot_clear(slot)
-    constexpr uint32_t kInitDescriptor = 0x0C02D1FA;    // gfx_tex_header_init(descriptor, slot)
-    constexpr uint32_t kAllocBank = 0x0C025750;         // (size code, colours) -> palette bank, negative on failure
-    constexpr uint32_t kReserveBank = 0x0C025810;       // (bank, colours)
-    constexpr uint32_t kCopyPalette = 0x0C028670;       // pal_copy_entries(first entry, source, colours)
     constexpr uint32_t kBankEntriesShift = 4;           // 16 palette entries per bank
     constexpr uint32_t kBlockColours = 16, kBlockShift = 4;
     constexpr uint32_t kFrameBytes = 84;                // saved r8, pr and MACL, and the locals
@@ -66,7 +59,7 @@ int32_t tex_slot_acquire_ref(uint32_t table, uint32_t palettes, uint32_t index, 
     const auto referenceEntry = [reference] { return load<uint32_t>(kReferences) + reference * kReferenceBytes; };
     if (load<uint32_t>(referenceEntry()) == 0) {
         const uint32_t slotField = referenceEntry() + 4;   // located before the allocation runs
-        store<uint32_t>(slotField, call_game<uint32_t>(kAllocSlot));
+        store<uint32_t>(slotField, static_cast<uint32_t>(call::tex_alloc_index()));
     }
     store<uint32_t>(referenceEntry(), load<uint32_t>(referenceEntry()) + 1);
     const uint32_t slotIndex = load<uint32_t>(referenceEntry() + 4);
@@ -74,7 +67,7 @@ int32_t tex_slot_acquire_ref(uint32_t table, uint32_t palettes, uint32_t index, 
 
     int32_t texture = load<int16_t>(load<uint32_t>(kTextureIndices) + 2 * reference);
     if (texture == kNoTexture) {
-        texture = call_game<int32_t>(kAllocTexture);
+        texture = call::tex_alloc_bitmap_bit();
         if (texture == kNoTexture) {
             store<uint32_t>(kLastError, kOutOfTextures);
             return kResultOutOfTextures;
@@ -84,13 +77,13 @@ int32_t tex_slot_acquire_ref(uint32_t table, uint32_t palettes, uint32_t index, 
 
     if (load<uint32_t>(slot + kSlotUses) == 0) {
         // The original also gathers the loader's result into a status word that it never returns.
-        call_game(kLoadSlot, entry, slotIndex, load<uint32_t>(entry + kEntryLoadArgument));
-        call_game(kClearSlot, slotIndex);
+        call::tex_load_slot(entry, slotIndex, load<uint32_t>(entry + kEntryLoadArgument));
+        call::tex_slot_clear(slotIndex);
         store<uint32_t>(slot + kSlotOwner, slotIndex);
     }
     store<uint32_t>(slot + kSlotUses, load<uint32_t>(slot + kSlotUses) + 1);
     const uint32_t textureOffset = static_cast<uint32_t>(texture) * kDescriptorBytes;
-    call_game(kInitDescriptor, load<uint32_t>(kDescriptors) + textureOffset, slotIndex);
+    call::gfx_tex_header_init(load<uint32_t>(kDescriptors) + textureOffset, slotIndex);
     if (palettes == 0) return 0;
 
     const int32_t palette = load<int32_t>(palettes + 4 * index);
@@ -124,12 +117,12 @@ int32_t tex_slot_acquire_ref(uint32_t table, uint32_t palettes, uint32_t index, 
         store<int16_t>(cached + 4, 1);
         store<int16_t>(cached + 6, static_cast<int16_t>(palette));
         const uint32_t colours = load<uint32_t>(record + 8);
-        bank = call_game<int32_t>(kAllocBank, static_cast<int32_t>(load<int16_t>(record + 2)), colours);
+        bank = call::tex_find_free_block_run(static_cast<int32_t>(load<int16_t>(record + 2)), colours);
         if (bank >= 0) {
             store<int16_t>(cached, static_cast<int16_t>(bank));
-            call_game(kReserveBank, bank, colours);
+            call::tex_mark_block_run_used(bank, colours);
             const uint32_t firstEntry = static_cast<uint32_t>(bank) << kBankEntriesShift;
-            call_game(kCopyPalette, firstEntry, load<uint32_t>(record + 4), colours);
+            call::pal_copy_entries(firstEntry, load<uint32_t>(record + 4), colours);
         } else {
             bank = 0;
         }
@@ -162,14 +155,6 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
     constexpr uint32_t kLibraryData = 0x0C20E180;   // palette limit (s16 +4) and palette cache pointer (+24)
     constexpr uint32_t kPaletteLimit = 4, kPaletteCache = 24, kPaletteCacheBytes = 8;
     constexpr uint32_t kPalette4 = 5, kPalette8 = 6;
-    constexpr uint32_t kAllocSlot = 0x0C025230;         // tex_alloc_index() -> slot or -1
-    constexpr uint32_t kLoadSlot = 0x0C024F50;          // tex_load_slot(entry, slot, argument): 1 on failure
-    constexpr uint32_t kClearSlot = 0x0C025500;         // tex_slot_clear(slot)
-    constexpr uint32_t kSlotAttributes = 0x0C025410;    // tex_get_slot_attr(descriptor, slot)
-    constexpr uint32_t kDefaultAttributes = 0x0C0255E0; // tex_apply_default_attr(descriptor)
-    constexpr uint32_t kAllocBank = 0x0C025750;         // (size code, colours) -> palette bank, negative on failure
-    constexpr uint32_t kReserveBank = 0x0C025810;       // (bank, colours)
-    constexpr uint32_t kCopyPalette = 0x0C028670;       // pal_copy_entries(first entry, source, colours)
     constexpr uint32_t kPartDone = 0x0C041150;          // util_noop(part)
     constexpr uint32_t kBankEntriesShift = 4;           // 16 palette entries per bank
     constexpr uint32_t kBlockColours = 16, kBlockShift = 4;
@@ -199,7 +184,7 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
                 // The slot field is located before the allocation runs and kept pushed across it.
                 const uint32_t slotField = load<uint32_t>(kReferences) + referenceOffset + 4;
                 const PushedWords pushed{slotField};
-                store<uint32_t>(slotField, call_game<uint32_t>(kAllocSlot));
+                store<uint32_t>(slotField, static_cast<uint32_t>(call::tex_alloc_index()));
             }
             const uint32_t uses = load<uint32_t>(kReferences) + referenceOffset;
             store<uint32_t>(uses, load<uint32_t>(uses) + 1);
@@ -210,8 +195,8 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
                 const uint32_t loadEntry = table + static_cast<uint32_t>(texture) * kTableEntryBytes;
                 loadedOne = true;
                 result |=
-                    call_game<int32_t>(kLoadSlot, loadEntry, slotIndex, load<uint32_t>(loadEntry + kEntryLoadArgument));
-                call_game(kClearSlot, slotIndex);
+                    call::tex_load_slot(loadEntry, slotIndex, load<uint32_t>(loadEntry + kEntryLoadArgument));
+                call::tex_slot_clear(slotIndex);
                 store<int32_t>(slot + kSlotOwner, slotIndex);
             }
             store<uint32_t>(slot + kSlotUses, load<uint32_t>(slot + kSlotUses) + 1);
@@ -223,9 +208,9 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
         const uint32_t header = load<uint32_t>(part + kPartHeader) & kClipModeMask;
         store<uint32_t>(part + kPartHeader, header | (load<uint32_t>(kClipMode) << 16 | kHeaderBits));
         if (slotIndex >= 0) {
-            call_game(kSlotAttributes, part, slotIndex);
+            call::tex_get_slot_attr(part, slotIndex);
         } else {
-            call_game(kDefaultAttributes, part);
+            call::tex_apply_default_attr(part);
         }
 
         const auto format = [part] { return (load<uint32_t>(part + kDescriptorFormat) >> kFormatShift) & kFormatMask; };
@@ -256,12 +241,12 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
                     store<int16_t>(cached + 4, 1);
                     store<int16_t>(cached + 6, static_cast<int16_t>(palette));
                     const uint32_t colours = load<uint32_t>(record + 8);
-                    bank = call_game<int32_t>(kAllocBank, static_cast<int32_t>(load<int16_t>(record + 2)), colours);
+                    bank = call::tex_find_free_block_run(static_cast<int32_t>(load<int16_t>(record + 2)), colours);
                     if (bank >= 0) {
                         store<int16_t>(cached, static_cast<int16_t>(bank));
-                        call_game(kReserveBank, bank, colours);
+                        call::tex_mark_block_run_used(bank, colours);
                         const uint32_t firstEntry = static_cast<uint32_t>(bank) << kBankEntriesShift;
-                        call_game(kCopyPalette, firstEntry, load<uint32_t>(record + 4), colours);
+                        call::pal_copy_entries(firstEntry, load<uint32_t>(record + 4), colours);
                     } else {
                         bank = 0;
                     }

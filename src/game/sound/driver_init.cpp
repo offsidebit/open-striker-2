@@ -2,7 +2,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sound/functions.h"
 
 namespace vs2::game::sound {
 namespace {
@@ -18,10 +20,6 @@ constexpr uint32_t kVoiceClearOffset = 4;          // bytes 4..10 of a record ar
 constexpr uint32_t kVoiceClearBytes = 7;
 constexpr uint32_t kDriverAssetHandle = 0x0C362544;
 
-constexpr uint32_t kResolveAsset = 0x0C122F5C;     // (id) -> asset entry
-constexpr uint32_t kLoadAsset = 0x0C122F6C;        // (argument, entry) -> 0 on success
-constexpr uint32_t kBootDriver = 0x0C02E320;       // (image, flag) -> 0 on success
-constexpr uint32_t kVoiceCommand = 0x0C02E956;     // (voice, command, parameter)
 constexpr uint32_t kFatalError = 0x0C10D9EC;       // (return address, code)
 
 constexpr uint32_t kDriverAssetId = 0x001D0000;
@@ -54,20 +52,20 @@ uint32_t sound_system_init(uint32_t parameter_c, uint32_t parameter_a, uint32_t 
             store<int32_t>(record, kFreeVoice);
             for (uint32_t i = 0; i < kVoiceClearBytes; ++i) store<uint8_t>(record + kVoiceClearOffset + i, 0);
         }
-        const uint32_t entry = call_game<uint32_t>(kResolveAsset, kDriverAssetId);
+        const uint32_t entry = call::engine_asset_area_start_for(kDriverAssetId);
         store<uint32_t>(kDriverAssetHandle, entry);
-        if (call_game<uint32_t>(kLoadAsset, load_argument, entry) != 0) {
+        if (call::asset_load(load_argument, entry) != 0) {
             failed_code = kLoadFailedCode;
             failed_address = kAfterLoadAsset;
-        } else if (call_game<uint32_t>(kBootDriver, load<uint32_t>(kDriverAssetHandle), 0u) != 0) {
+        } else if (static_cast<uint32_t>(call::snd_driver_boot(load<uint32_t>(kDriverAssetHandle), 0u)) != 0) {
             failed_code = kBootFailedCode;
             failed_address = kAfterBootDriver;
         } else {
-            call_game<uint32_t>(kVoiceCommand, 0u, kFirstCommand, 0u);
+            static_cast<uint32_t>(call::snd_voice_command(0u, kFirstCommand, 0u));
         }
     }
     if (failed_code != 0) return tail_call_game<uint32_t>(kFatalError, failed_address, failed_code);
-    return tail_call_game<uint32_t>(kVoiceCommand, 0u, kSecondCommand, 0u);
+    return static_cast<uint32_t>(call::snd_voice_command.tail(0u, kSecondCommand, 0u));
 }
 
 }  // namespace vs2::game::sound

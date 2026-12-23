@@ -3,13 +3,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kRingAdvance = 0x0C03DCB4;      // maple_ring_advance(filler words)
-constexpr uint32_t kPhysicalAddress = 0x0C03ECC6;  // maple_mask_addr_28(address)
 constexpr uint32_t kUnitAddresses = 0x0C12A870;    // byte per port: the Maple address of its unit
 
 // Driver context words.
@@ -82,7 +81,7 @@ uint32_t maple_send_command(uint32_t port, uint32_t code, uint32_t arguments, in
     if (load<int32_t>(ctx + kFillerWords) > 0 && load<int32_t>(ctx + kLastCommandWords) > 0) {
         const uint32_t previousDescriptor = load<uint32_t>(load<uint32_t>(ctx + kWritePosition));
         if (((previousDescriptor >> 16) & 3) == portBits) {
-            call_game<uint32_t>(kRingAdvance, load<uint32_t>(ctx + kFillerWords));
+            static_cast<uint32_t>(call::maple_ring_advance(load<uint32_t>(ctx + kFillerWords)));
         }
     }
 
@@ -98,7 +97,7 @@ uint32_t maple_send_command(uint32_t port, uint32_t code, uint32_t arguments, in
         const PushedWords saved{replyAddressWord};
         const uint32_t bank = static_cast<uint32_t>(load<int8_t>(context() + kReplyBank) * kReplyBankBytes) & 0xFF;
         const uint32_t reply = load<uint32_t>(context() + kReplyBuffers + bank + 4 * port);
-        const uint32_t physical = call_game<uint32_t>(kPhysicalAddress, reply);
+        const uint32_t physical = call::maple_mask_addr_28(reply);
         store<uint32_t>(replyAddressWord, physical);
     }
 

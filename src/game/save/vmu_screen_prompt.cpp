@@ -4,14 +4,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;    // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
-constexpr uint32_t kSpriteLayerGetScale = 0x0C122638;  // (layer) -> float
 constexpr uint32_t kScreenState = 52;                // u32 of the context: the screen's state record
 constexpr uint32_t kStateTimer = 44;                 // word of the state record: frame timer driving the pulse
 
@@ -44,12 +46,6 @@ constexpr uint32_t kFirstShown = 0x0C349F29;         // byte: first card of the 
 constexpr uint32_t kPadPressed = 68;                 // word of the context: pad bits tested for up and down
 constexpr uint32_t kUpMask = 0x00100010, kDownMask = 0x00200020;
 constexpr uint32_t kSeCursor = 292;
-constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_command_2(effect)
-constexpr uint32_t kListBegin = 0x0C11A9B8;          // (12)
-constexpr uint32_t kListWindow = 0x0C0ED0B2;         // (0, 4, 39, 12): called once per frame before the rows
-constexpr uint32_t kListRow = 0x0C11956A;            // (sprite 13 + row, row, 7 * row + 17, 0), once per card
-constexpr uint32_t kListEnd = 0x0C0ED0E2;            // no arguments, called after the rows
-constexpr uint32_t kListHighlight = 0x0C11A624;      // (7 * row + 17) for the selected row
 constexpr int32_t kWindowRows = 5;                   // rows visible at once
 constexpr int32_t kRowHeight = 7;
 constexpr int32_t kFirstRowY = 17;
@@ -62,8 +58,8 @@ constexpr float kArrowX = 40.0f, kArrowUpY = 104.0f, kArrowDownY = 408.0f;
 
 // Draws sprite `id` at (x, y), `size` times its natural size, with the layer-0 scale times `factor` as depth.
 void draw_sized(uint32_t id, float x, float y, float size, float factor, float alpha) {
-    const float scale = call_game<float>(kSpriteLayerGetScale, 0u);
-    call_game<void>(kDrawSpriteAlpha, id, x, y, size, size, scale * factor, alpha);
+    const float scale = call::sprite_layer_get_scale(0u);
+    call::hud_draw_sprite_alpha(id, x, y, size, size, scale * factor, alpha);
 }
 
 void draw(uint32_t id, float x, float y, float factor, float alpha) { draw_sized(id, x, y, kOne, factor, alpha); }
@@ -100,9 +96,9 @@ void vmu_screen_draw_prompt(uint32_t layout, uint32_t variant, ContextPointer co
                 // The original has the pulse pushed on the stack while the first scale lookup runs.
                 GuestFrame pushed(4);
                 store<float>(pushed[0], pulse);
-                scale = call_game<float>(kSpriteLayerGetScale, 0u);
+                scale = call::sprite_layer_get_scale(0u);
             }
-            call_game<void>(kDrawSpriteAlpha, kSpriteUpperLeftPulse, kLeft, kUpperY, kOne, kOne, scale * kPulseScale,
+            call::hud_draw_sprite_alpha(kSpriteUpperLeftPulse, kLeft, kUpperY, kOne, kOne, scale * kPulseScale,
                             pulseAlpha());
             draw(kSpriteRightPulse, kRight, kUpperY, kPulseScale, pulseAlpha());
             draw(kSpriteLowerLeftSteady, kLeft, kLowerY, kSteadyScale, kOne);
@@ -151,12 +147,12 @@ void vmu_screen_draw_list(ContextPointer context) {
 
     if ((load<uint32_t>(context.address + kPadPressed) & kUpMask) != 0 && load<int8_t>(kCursor) > 0) {
         store<uint8_t>(kCursor, static_cast<uint8_t>(load<int8_t>(kCursor) - 1));
-        call_game<void>(kPlaySe, kSeCursor);
+        call::snd_play_se_command_2(kSeCursor);
     }
     if ((load<uint32_t>(context.address + kPadPressed) & kDownMask) != 0 &&
         load<int8_t>(kCursor) < load<int8_t>(kCardCount) - 1) {
         store<uint8_t>(kCursor, static_cast<uint8_t>(load<int8_t>(kCursor) + 1));
-        call_game<void>(kPlaySe, kSeCursor);
+        call::snd_play_se_command_2(kSeCursor);
     }
 
     int32_t row;   // the cursor's row within the visible window
@@ -190,15 +186,15 @@ void vmu_screen_draw_list(ContextPointer context) {
         row = cursor;
     }
 
-    call_game<void>(kListBegin, 12u);
-    call_game<void>(kListWindow, 0u, 4u, 39u, 12u);
+    call::hud_draw_list_header(12u);
+    call::hud_open_list_window(0u, 4u, 39u, 12u);
     for (int32_t i = 0; i < load<int8_t>(kCardCount); ++i) {
-        call_game<void>(kListRow, static_cast<uint32_t>(i + kRowSpriteBase), static_cast<uint32_t>(i),
+        call::save_draw_goal_list_row(static_cast<uint32_t>(i + kRowSpriteBase), static_cast<uint32_t>(i),
                         static_cast<uint32_t>(i * kRowHeight + kFirstRowY), 0u);
     }
-    call_game<void>(kListEnd);
+    call::hud_close_list_window();
     if (load<int8_t>(kCardCount) != 0) {
-        call_game<void>(kListHighlight, static_cast<uint32_t>(static_cast<int8_t>(row) * kRowHeight + kFirstRowY));
+        call::match_draw_sprite_160(static_cast<uint32_t>(static_cast<int8_t>(row) * kRowHeight + kFirstRowY));
     }
     draw_bottom_row();
 }

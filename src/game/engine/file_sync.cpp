@@ -3,18 +3,17 @@
 
 #include "abi.h"
 #include "engine/engine.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kContextPointer = 0x0C18A4F8;   // global holding the address of the engine context
 constexpr uint32_t kContextRequest = 20;           // context word: address of the shared file request
-constexpr uint32_t kRequestSetup = 0x0C0214DE;     // (request, buffer, second, byte size) -> request or 0
 constexpr uint32_t kReadAligned = 0x0C0217E0;      // (request, buffer, size), size a multiple of 32
 constexpr uint32_t kReadUnaligned = 0x0C021708;    // (request, buffer, size)
-constexpr uint32_t kRequestFinish = 0x0C02144C;    // (request) -> final status
-constexpr uint32_t kReadSync = 0x0C02167A;
 
 constexpr uint32_t kSectorShift = 11;              // 2048-byte sectors
 constexpr uint32_t kAlignmentMask = 31;
@@ -31,9 +30,9 @@ constexpr int32_t kErrorTimeout = -21;
 int32_t read_sectors(uint32_t second, uint32_t count, uint32_t size_argument) {
     GuestFrame frame(16);
     const uint32_t request = load<uint32_t>(load<uint32_t>(kContextPointer) + kContextRequest);
-    const uint32_t prepared = call_game<uint32_t>(kRequestSetup, request, 0u, second, count << kSectorShift);
+    const uint32_t prepared = call::file_req_setup(request, 0u, second, count << kSectorShift);
     if (prepared == 0) return kErrorNoRequest;
-    return static_cast<int32_t>(call_game<uint32_t>(kReadSync, prepared, count, size_argument));
+    return static_cast<int32_t>(static_cast<uint32_t>(call::file_read_sync(prepared, count, size_argument)));
 }
 
 // Reads `size` bytes of the request into `buffer`, retrying the reader up
@@ -56,7 +55,7 @@ int32_t read_synchronously(uint32_t request, uint32_t buffer, uint32_t size) {
         ++attempts;  // (the original also idles for 50000 empty iterations here)
     }
     if (attempts == kMaxAttempts) return kErrorTimeout;
-    if (status >= 0) status = static_cast<int32_t>(call_game<uint32_t>(kRequestFinish, request));
+    if (status >= 0) status = static_cast<int32_t>(static_cast<uint32_t>(call::gdFsWaitCompleteReq(request)));
     return status;
 }
 

@@ -9,6 +9,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
@@ -17,12 +18,6 @@ namespace {
 constexpr uint32_t kBusyByteHolder = 0x0C052610;  // word: address of the byte used as a busy lock
 constexpr uint32_t kBusyMessage = 0x0C12A844;     // message handed to the fatal-error reporter
 constexpr uint32_t kReportError = 0x0C03D820;     // takes a message pointer on the stack
-constexpr uint32_t kSendCommand = 0x0C03DCF8;     // (port, code, argument pointer, count, two stack words)
-constexpr uint32_t kSendGetMediaInfo = 0x0C03E9C8;
-constexpr uint32_t kGetMediaInfoLocked = 0x0C03E99C;
-constexpr uint32_t kServicePoll = 0x0C030EEC;
-constexpr uint32_t kSendBlockRead = 0x0C03EA20, kSendBlockWrite = 0x0C03EA88, kSendGetLastError = 0x0C03EAEA;
-constexpr uint32_t kBlockReadLocked = 0x0C03E9EE, kBlockWriteLocked = 0x0C03EA4E, kGetLastErrorLocked = 0x0C03EAB8;
 
 constexpr uint32_t kCommandGetMediaInfo = 10;
 constexpr uint32_t kMediaInfoWordCount = 2;
@@ -53,7 +48,7 @@ uint32_t send_block_command(uint32_t port, uint32_t code, uint32_t function, uin
     store<uint32_t>(frame[0], function);
     store<uint32_t>(frame[4], location);
     PushedWords stackArguments{dataWords, data};
-    return call_game<uint32_t>(kSendCommand, port, code, frame[0], kBlockArgumentWords);
+    return call::maple_send_command(port, code, frame[0], kBlockArgumentWords);
 }
 
 // Reports the busy lock as taken (the message goes on the stack); the caller then returns -2.
@@ -69,7 +64,7 @@ void release_busy_lock() { store<uint8_t>(load<uint32_t>(kBusyByteHolder), 0); }
 uint32_t poll_if_pending(uint32_t frameWord, uint32_t result) {
     store<uint32_t>(frameWord, result);
     if (MapleContext::current().poll_pending() != 0) {
-        call_game<uint32_t>(kServicePoll);
+        static_cast<uint32_t>(call::maple_service_poll());
     }
     return load<uint32_t>(frameWord);
 }
@@ -84,7 +79,7 @@ uint32_t send_get_media_info(uint32_t port, uint32_t sub_port, uint32_t flags) {
     store<uint32_t>(frame[4], 0);
     store<uint32_t>(frame[8], sub_port);
     store<uint32_t>(frame[12], flags << 24);
-    return call_game<uint32_t>(kSendCommand, port, kCommandGetMediaInfo, frame[8], kMediaInfoWordCount);
+    return call::maple_send_command(port, kCommandGetMediaInfo, frame[8], kMediaInfoWordCount);
 }
 
 // Takes the busy lock around the media-info sender; -2 (after reporting) when
@@ -97,7 +92,7 @@ int32_t get_media_info_locked(uint32_t port, uint32_t sub_port, uint32_t flags) 
         call_game<void>(kReportError, port);
         return kErrorBusy;
     }
-    const uint32_t result = call_game<uint32_t>(kSendGetMediaInfo, port, sub_port, flags);
+    const uint32_t result = call::maple_cmd_send_cmd10(port, sub_port, flags);
     store<uint8_t>(load<uint32_t>(kBusyByteHolder), 0);
     return static_cast<int32_t>(result);
 }
@@ -106,10 +101,10 @@ int32_t get_media_info_locked(uint32_t port, uint32_t sub_port, uint32_t flags) 
 // returns the request's result.
 uint32_t get_media_info_and_poll(uint32_t port, uint32_t sub_port, uint32_t flags) {
     GuestFrame frame(8);
-    const uint32_t result = call_game<uint32_t>(kGetMediaInfoLocked, port, sub_port, flags);
+    const uint32_t result = static_cast<uint32_t>(call::mpdrv_set_getminfo(port, sub_port, flags));
     store<uint32_t>(frame[0], result);
     if (MapleContext::current().poll_pending() != 0) {
-        call_game<uint32_t>(kServicePoll);
+        static_cast<uint32_t>(call::maple_service_poll());
     }
     return load<uint32_t>(frame[0]);
 }
@@ -144,7 +139,7 @@ int32_t block_read_locked(uint32_t port, uint32_t function, uint32_t partition, 
         return kErrorBusy;
     }
     PushedWords stackArguments{block};
-    const uint32_t result = call_game<uint32_t>(kSendBlockRead, port, function, partition, phase);
+    const uint32_t result = call::maple_cmd_send_cmd11(port, function, partition, phase);
     release_busy_lock();
     return static_cast<int32_t>(result);
 }
@@ -157,7 +152,7 @@ int32_t block_write_locked(uint32_t port, uint32_t function, uint32_t partition,
         return kErrorBusy;
     }
     PushedWords stackArguments{dataWords, data, block};
-    const uint32_t result = call_game<uint32_t>(kSendBlockWrite, port, function, partition, phase);
+    const uint32_t result = call::maple_cmd_send_cmd12(port, function, partition, phase);
     release_busy_lock();
     return static_cast<int32_t>(result);
 }
@@ -170,7 +165,7 @@ int32_t get_last_error_locked(uint32_t port, uint32_t function, uint32_t partiti
         return kErrorBusy;
     }
     PushedWords stackArguments{block};
-    const uint32_t result = call_game<uint32_t>(kSendGetLastError, port, function, partition, phase);
+    const uint32_t result = call::maple_cmd_send_cmd13(port, function, partition, phase);
     release_busy_lock();
     return static_cast<int32_t>(result);
 }
@@ -182,7 +177,7 @@ uint32_t block_read_and_poll(uint32_t port, uint32_t function, uint32_t partitio
     uint32_t result;
     {
         PushedWords stackArguments{block};
-        result = call_game<uint32_t>(kBlockReadLocked, port, function, partition, phase);
+        result = static_cast<uint32_t>(call::maple_block_read_locked(port, function, partition, phase));
     }
     return poll_if_pending(frame[0], result);
 }
@@ -193,7 +188,7 @@ uint32_t block_write_and_poll(uint32_t port, uint32_t function, uint32_t partiti
     uint32_t result;
     {
         PushedWords stackArguments{dataWords, data, block};
-        result = call_game<uint32_t>(kBlockWriteLocked, port, function, partition, phase);
+        result = static_cast<uint32_t>(call::maple_block_write_locked(port, function, partition, phase));
     }
     return poll_if_pending(frame[0], result);
 }
@@ -204,7 +199,7 @@ uint32_t get_last_error_and_poll(uint32_t port, uint32_t function, uint32_t part
     uint32_t result;
     {
         PushedWords stackArguments{block};
-        result = call_game<uint32_t>(kGetLastErrorLocked, port, function, partition, phase);
+        result = static_cast<uint32_t>(call::maple_get_last_error_locked(port, function, partition, phase));
     }
     return poll_if_pending(frame[0], result);
 }

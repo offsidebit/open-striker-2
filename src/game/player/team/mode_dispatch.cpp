@@ -1,12 +1,11 @@
 // The per-frame team AI entry point: resets the team's selection and runs the handler of the current match mode.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kResetSelection = 0x0C1028D8;  // match_reset_team_selection_first_queue(selection)
 
 // The handlers of the match modes 0..3 (the match state's first word), each taking the team's side.
 constexpr uint32_t kModeHandlers[] = {
@@ -25,7 +24,7 @@ void player_dispatch_by_mode(uint32_t selection, uint32_t side, ContextPointer c
     const MatchContext ctx(context);
     {
         const GuestFrame frame(kFrameBytes);
-        call_game<void>(kResetSelection, selection);
+        call::match_reset_team_selection_first_queue(selection);
     }
     const uint32_t mode = load<uint32_t>(ctx.state());
     if (mode < sizeof kModeHandlers / sizeof kModeHandlers[0]) tail_call_game<void>(kModeHandlers[mode], side);

@@ -2,17 +2,18 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // --- reading a file's payload ---
 constexpr uint32_t kCheckIdle = 0x0C023004;       // (slot) -> -1 while the slot is busy
-constexpr uint32_t kBuildBlock = 0x0C02360C;      // (output block, descriptor) -> status
 constexpr uint32_t kFileDescriptor = 0x0C349F48;
 constexpr uint32_t kBuildStatus = 0x0C349F1B;     // byte: status of the last block build
-constexpr uint32_t kCopyWords = 0x0C10CDD0;       // (destination, source, bytes)
 constexpr uint32_t kLocalBytes = 100;           // the spilled destination word and the 96-byte block
 constexpr uint32_t kBlockPayloadOffset = 88;      // word: address of the payload; +92 holds its size
 constexpr int32_t kBusy = -1;
@@ -20,8 +21,6 @@ constexpr int32_t kBusy = -1;
 // --- slot commands ---
 constexpr uint32_t kSlotRecords = 0x0C34E548;     // 76-byte records
 constexpr uint32_t kSlotRecordBytes = 76;
-constexpr uint32_t kGuardedCall = 0x0C022B7C;     // (slot, argument block) -> 0 on success, -1 while flagged
-constexpr uint32_t kFillWords = 0x0C10CD8E;       // (destination, value, bytes)
 
 constexpr uint32_t kRecordState = 0;              // halfword
 constexpr uint32_t kRecordResult = 2;             // halfword
@@ -44,11 +43,11 @@ uint32_t read_file_payload(uint32_t slot, uint32_t destination) {
     store<uint32_t>(frame[0], destination);
     if (static_cast<int32_t>(call_game<uint32_t>(kCheckIdle, slot)) == kBusy) return 0;
     const uint32_t block = frame[4];
-    const uint8_t status = call_game<uint32_t>(kBuildBlock, block, kFileDescriptor);
+    const uint8_t status = static_cast<uint32_t>(call::vmu_build_block_crc(block, kFileDescriptor));
     store<uint8_t>(kBuildStatus, status);
     const uint32_t bytes = load<uint32_t>(block + kBlockPayloadOffset + 4);
     const uint32_t payload = load<uint32_t>(block + kBlockPayloadOffset);
-    call_game<uint32_t>(kCopyWords, load<uint32_t>(frame[0]), payload, bytes);
+    call::mem_copy_words_then_low_bytes(load<uint32_t>(frame[0]), payload, bytes);
     return 1;
 }
 
@@ -62,7 +61,7 @@ uint32_t slot_command(uint32_t slot, uint32_t command, uint32_t argument) {
     if (command == kCommandStart) {
         if (argument == 0) {
             store<uint16_t>(record + kRecordState, 1);
-            const uint32_t result = call_game<uint32_t>(kGuardedCall, slot, record + kRecordBlock);
+            const uint32_t result = static_cast<uint32_t>(call::vmu_read_card_info_unless_busy(slot, record + kRecordBlock));
             if (result == 0) store<uint16_t>(record + kRecordResult, 1);
             store<uint32_t>(record + kRecordArgument, 0);
         }
@@ -72,10 +71,10 @@ uint32_t slot_command(uint32_t slot, uint32_t command, uint32_t argument) {
         store<uint32_t>(record + kRecordCleared8, 0);
         store<uint32_t>(record + kRecordCleared12, 0);
         store<uint32_t>(record + kRecordFlag, 0);
-        call_game<void>(kFillWords, record + kRecordBlock, 0u, kRecordBlockBytes);
+        call::mem_fill_u32(record + kRecordBlock, 0u, kRecordBlockBytes);
     } else {
         store<uint32_t>(record + kRecordArgument, argument);
-        call_game<uint32_t>(kGuardedCall, slot, record + kRecordBlock);
+        static_cast<uint32_t>(call::vmu_read_card_info_unless_busy(slot, record + kRecordBlock));
     }
     store<uint32_t>(record + kRecordFlag, 0);
     return 0;

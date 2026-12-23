@@ -1,12 +1,11 @@
 // The team's 600-frame period counter and the per-period state it rolls over.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSideTierChanged = 0x0C0ACDF4;  // match_side_tier_changed(side) -> non-zero when changed
 
 // Team record fields.
 constexpr uint32_t kSide = 0;                 // s8
@@ -115,7 +114,7 @@ void player_tick_timer_600(uint32_t team, ContextPointer context) {
             store<uint32_t>(team + kTierChanged, 0);
         }
 
-        bool force = call_game<int32_t>(kSideTierChanged, static_cast<int32_t>(load<int8_t>(team + kSide))) != 0;
+        bool force = call::match_side_tier_changed(static_cast<int32_t>(load<int8_t>(team + kSide))) != 0;
         if (!force && load<uint8_t>(side_options(context, team) + 24) == 1) {
             const int32_t side = load<int8_t>(team + kSide);
             const uint32_t sideSlot = context.address + kCtxSideRecords + 4 * static_cast<uint32_t>(side);

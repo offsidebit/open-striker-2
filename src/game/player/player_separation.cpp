@@ -7,6 +7,8 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
@@ -34,9 +36,6 @@ constexpr uint32_t kPlayerZ = 1144;         // float
 constexpr uint32_t kPlayerWeight = 1168;    // float: share of the push is weight / (weight + other weight)
 constexpr uint32_t kCollidesBit = 14;
 
-constexpr uint32_t kShiftPosition = 0x0C0DADE4;  // player_shift_position(player, dx, dz)
-constexpr uint32_t kPairMidpoint3 = 0x0C07BCC0;  // ai_pair_midpoint3(player, part, &x, &y, &z (stack)) -> 0 if none
-
 bool collides(uint32_t player) {
     if (load<uint32_t>(player + kPlayerPresent) == 0) return false;
     return ((load<uint32_t>(player + kPlayerFlags) >> kCollidesBit) & 1) != 0;
@@ -54,7 +53,7 @@ void push(uint32_t player, uint32_t heading, float amount) {
     const math::SineCosine direction = math::fsca_sin_cos(heading);
     const float dx = direction.sin * amount;
     const float dz = direction.cos * amount;
-    call_game<void>(kShiftPosition, player, dx, dz);
+    call::player_shift_position(player, dx, dz);
 }
 
 }  // namespace
@@ -139,7 +138,7 @@ void push_apart_part_midpoints(uint32_t pairs, ContextPointer context) {
     constexpr uint32_t kBx = 8, kBy = 56, kBz = 12;
     const auto midpoint = [&](uint32_t player, int32_t part, uint32_t x, uint32_t y, uint32_t z) {
         PushedWords pushed{frame[z]};
-        return call_game<int32_t>(kPairMidpoint3, player, static_cast<uint32_t>(part), frame[x], frame[y]) != 0;
+        return call::ai_pair_midpoint3(player, static_cast<uint32_t>(part), frame[x], frame[y]) != 0;
     };
 
     const uint32_t slotA = load<uint32_t>(pairs + kPairExcludedA);

@@ -6,24 +6,16 @@
 // that direction (from the descriptor's heading offset) feeds the action pipeline, and the resolved action is
 // applied when its object has kind 15 or 16. Returns 1 when applied, else 0.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "player/action_word.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kCompareXSide = 0x0C064578;    // ai_compare_x_side(record, player): -1 or 1
-constexpr uint32_t kCandidateRating = 0x0C06465C; // ai_candidate_rating(record, player): 0, 1 or 2
-constexpr uint32_t kSelectTarget =
-    0x0C0641AE;    // ai_kind4_target_search(record, player, pass, out heading): 1 when found
-constexpr uint32_t kBestOption = 0x0C06492C;      // ai_kind4_best_option_index(player): index into kOptions
-constexpr uint32_t kMapCell = 0x0C0E16AA;         // map_cell_lookup_value(angle)
-constexpr uint32_t kDispatchKind = 0x0C0ED614;  // anim_key_dispatch(record, player, descriptor, mode) + kind pointer
-constexpr uint32_t kResolveAction =
-    0x0C0616AE;  // ai_pipeline_resolve_action_word(record, player, action, value) + three pushed words
-constexpr uint32_t kApplyAction =
-    0x0C061078;  // ai_pipeline_apply_action(record, player, value, action) + four pushed words
 
 constexpr uint32_t kOptions = 0x0C12BCB4;  // 4-byte options: sub-kind byte, then a u16 turn at +2
 
@@ -67,7 +59,7 @@ int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer co
     store<uint32_t>(frame[kTeam], load<uint32_t>(player + kPlayerTeam));
     store<uint8_t>(frame[kKindCopy], load<uint8_t>(record + kRecordKind));
     store<uint8_t>(frame[kSubKindCopy], load<uint8_t>(record + kRecordSubKind));
-    store<uint8_t>(frame[kSide], static_cast<uint8_t>(call_game<uint32_t>(kCompareXSide, record, player)));
+    store<uint8_t>(frame[kSide], static_cast<uint8_t>(static_cast<uint32_t>(call::ai_compare_x_side(record, player))));
     store<uint8_t>(frame[kCell], 1);
     store<uint8_t>(frame[kCellHigh], 0);
     if (load<uint8_t>(load<uint32_t>(frame[kTeam]) + kTeamMode) != kKind) {
@@ -76,7 +68,7 @@ int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer co
     }
     store<uint8_t>(record + kRecordKind, kKind);
 
-    const uint8_t rating = call_game<uint8_t>(kCandidateRating, record, player);
+    const uint8_t rating = static_cast<uint8_t>(call::ai_candidate_rating(record, player));
     int32_t direction = load<int32_t>(load<uint32_t>(record + kRecordDescriptor) + kDescriptorTurn);
     if (((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0) direction = -direction;
 
@@ -87,7 +79,8 @@ int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer co
     };
     const auto look_up_cell = [&](int32_t turn) {
         direction = static_cast<int16_t>(direction + turn);
-        store<uint8_t>(frame[kCell], call_game<uint8_t>(kMapCell, static_cast<uint32_t>(direction)));
+        store<uint8_t>(frame[kCell],
+                       static_cast<uint8_t>(call::map_cell_lookup_value(static_cast<uint32_t>(direction))));
     };
 
     if (rating != 0) {
@@ -101,7 +94,7 @@ int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer co
     } else {
         bool chosen = false;
         for (uint32_t pass = 1; pass <= 2 && !chosen; ++pass) {
-            if (call_game<int32_t>(kSelectTarget, record, player, pass, frame[kFound]) != 1) continue;
+            if (call::ai_kind4_target_search(record, player, pass, frame[kFound]) != 1) continue;
             store<uint8_t>(record + kRecordSubKind, kSubKindFound);
             const uint32_t found = load<uint32_t>(frame[kFound]);
             const int32_t gap = static_cast<int16_t>(found - load<uint32_t>(record + kRecordHeading));
@@ -118,31 +111,32 @@ int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer co
             look_up_cell(turn);
         }
         if (!chosen) {
-            if (call_game<int32_t>(kSelectTarget, record, player, 3u, frame[kFound]) != 1) {
+            if (call::ai_kind4_target_search(record, player, 3u, frame[kFound]) != 1) {
                 store<uint8_t>(record + kRecordKind, 0);
                 store<uint8_t>(record + kRecordSubKind, load<uint8_t>(frame[kSubKindCopy]));
                 return 0;
             }
-            const uint32_t option = kOptions + 4 * static_cast<uint32_t>(call_game<uint8_t>(kBestOption, player));
+            const uint32_t option = kOptions + 4 * static_cast<uint32_t>(static_cast<uint8_t>(call::ai_kind4_best_option_index(player)));
             store<uint8_t>(record + kRecordSubKind, load<uint8_t>(option));
             const int32_t turned = static_cast<int16_t>(direction + load<uint16_t>(option + 2));
-            store<uint8_t>(frame[kCell], call_game<uint8_t>(kMapCell, static_cast<uint32_t>(turned)));
+            store<uint8_t>(frame[kCell],
+                           static_cast<uint8_t>(call::map_cell_lookup_value(static_cast<uint32_t>(turned))));
         }
     }
 
     uint32_t value;
     {
         const PushedWords kindPointer{frame[kKindCopy]};  // stays pushed for the next call
-        value = call_game<uint32_t>(kDispatchKind, record, player, load<uint32_t>(record + kRecordDescriptor), 0u);
+        value = call::anim_key_dispatch(record, player, load<uint32_t>(record + kRecordDescriptor), 0u);
         const PushedWords resolveArgs{byte_word(record + kRecordKind), 0u, frame[kCell]};
-        call_game<void>(kResolveAction, record, player, frame[kAction], value);
+        call::ai_pipeline_resolve_action_word(record, player, frame[kAction], value);
     }
     const uint32_t objects = load<uint32_t>(context.address + kContextObjects);
     const uint32_t object = load<uint32_t>(objects + 4 * action_index(frame[kAction]));
     const uint8_t objectKind = load<uint8_t>(object + kObjectKind);
     if (objectKind != kObjectKindA && objectKind != kObjectKindB) return 0;
     const PushedWords applyArgs{0u, 1u, byte_word(frame[kCellHigh]), byte_word(frame[kCell])};
-    call_game<void>(kApplyAction, record, player, value, frame[kAction]);
+    call::ai_pipeline_apply_action(record, player, value, frame[kAction]);
     return 1;
 }
 

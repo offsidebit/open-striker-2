@@ -3,12 +3,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kSlotCombinedByte = 0x0C023F50;  // io_slot_combined_byte(port) -> orientation code
-constexpr uint32_t kLcdBlit = 0x0C023FBC;           // vmu_lcd_blit(port, image, mode)
 constexpr uint32_t kModeFlipped = 3;
 
 }  // namespace
@@ -22,13 +21,13 @@ uint32_t lcd_show_frame(uint32_t image, uint32_t portArgument) {
     store<uint32_t>(frame[0], image);
     store<uint8_t>(frame[8], static_cast<uint8_t>(port));
     store<uint32_t>(frame[4], port);
-    const uint32_t code = call_game<uint32_t>(kSlotCombinedByte, port);
+    const uint32_t code = call::io_slot_combined_byte(port);
     uint32_t mode = g_cpu.r[6];   // the callee's leftover, used for codes other than 0..3
     if (code == 0 || code == 2 || code == 3)
         mode = 0;
     else if (code == 1)
         mode = kModeFlipped;
-    return call_game<uint32_t>(kLcdBlit, load<uint32_t>(frame[4]), load<uint32_t>(frame[0]), mode);
+    return static_cast<uint32_t>(call::vmu_lcd_blit(load<uint32_t>(frame[4]), load<uint32_t>(frame[0]), mode));
 }
 
 }  // namespace vs2::game::save

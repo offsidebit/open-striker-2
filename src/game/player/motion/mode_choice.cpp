@@ -5,18 +5,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ball/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(owner) -> s8
-constexpr uint32_t kField78Active = 0x0C0E52C2;  // player_get_field78_active(owner) -> s8
-constexpr uint32_t kTraitSet = 0x0C0BD338;  // player_object_trait_set(player) -> 1 when set
-constexpr uint32_t kCanAct = 0x0C0BD282;  // player_can_act(player) -> 1 when it may act
-constexpr uint32_t kPairCheckB = 0x0C0E3D12;  // player_pair_check_lerp_and_intersection(player, opponent) -> 1
-constexpr uint32_t kPairCheckA = 0x0C0E3968;  // player_pair_check_polar_and_intersection(player, opponent) -> 1
-constexpr uint32_t kLerpFraction = 0x0C10A02A;  // math_lerp_frac16(fraction, from, to) -> float
 
 // Fields of the player.
 constexpr uint32_t kPlayerSlot = 12;  // s8
@@ -74,19 +70,19 @@ int32_t player_choose_mode_e4(uint32_t /*unused*/, uint32_t player, ContextPoint
     const uint32_t opponent = ctx.player(load<int32_t>(otherTeam + kTeamActiveSlot));
     const uint32_t opponentOwner = load<uint32_t>(opponent + kPlayerOwner);
     const int8_t currentMode = load<int8_t>(owner + kOwnerMode);
-    const int8_t inactiveField = static_cast<int8_t>(call_game<int32_t>(kField78Inactive, owner));
-    const int8_t activeField = static_cast<int8_t>(call_game<int32_t>(kField78Active, owner));
+    const int8_t inactiveField = static_cast<int8_t>(call::player_get_field78_inactive(owner));
+    const int8_t activeField = static_cast<int8_t>(call::player_get_field78_active(owner));
     const auto far_target = [&] { return load<float>(owner + kOwnerTargetDistance) > kFarTarget; };
     const auto by_distance = [&] { return far_target() ? kModeTwo : kModeOne; };
 
     if ((load<uint8_t>(player + kPlayerFlags83) & kPlayerFlagForce) != 0) return kModeOne;
-    if (call_game<int32_t>(kTraitSet, player) == 1) return kModeOne;
+    if (call::player_object_trait_set(player) == 1) return kModeOne;
     if (load<int32_t>(team + kTeamSlot816) == load<int8_t>(player + kPlayerSlot)) return currentMode;
     if (load<uint8_t>(owner + kOwnerUseOwnPoints) == 1) return currentMode;
     const uint8_t inactive = static_cast<uint8_t>(inactiveField);
     if (inactive == kField78Seven || inactive == kField78Eight) return currentMode;
     if (load<uint32_t>(action) == kActionCodeKept) return currentMode;
-    if (call_game<int32_t>(kCanAct, player) == 1) return kModeOne;
+    if (call::player_can_act(player) == 1) return kModeOne;
 
     if (load<int8_t>(player + kPlayerTeamPosition) == 0) return by_distance();
 
@@ -95,8 +91,8 @@ int32_t player_choose_mode_e4(uint32_t /*unused*/, uint32_t player, ContextPoint
         if (inactive == 0) return by_distance();
         if (load<int32_t>(team + kTeamActiveSlot) == load<int8_t>(player + kPlayerSlot) &&
             load<int8_t>(owner + kOwnerLatch208) != 0) {
-            if (call_game<int32_t>(kPairCheckB, player, opponent) == 1) return kModeOne;
-            if (call_game<int32_t>(kPairCheckA, player, opponent) == 1) return kModeOne;
+            if (call::player_pair_check_lerp_and_intersection(player, opponent) == 1) return kModeOne;
+            if (call::player_pair_check_polar_and_intersection(player, opponent) == 1) return kModeOne;
         }
         if (far_target()) return kModeTwo;
         return load<int8_t>(owner + kOwnerLatch208) != 0 ? kModeOne : currentMode;
@@ -115,8 +111,8 @@ int32_t player_choose_mode_e4(uint32_t /*unused*/, uint32_t player, ContextPoint
         const float dzSquared = dz * dz;
         const float squared = dx * dx + dzSquared;
         const float distance = kCoincidentSquared > squared ? 0.0f : std::sqrt(squared);
-        const float reach = call_game<float>(kLerpFraction, static_cast<uint32_t>(headingGap), kReachNear, kReachFar);
-        if (reach > distance && call_game<int32_t>(kPairCheckA, player, opponent) == 1) return kModeOne;
+        const float reach = call::math_lerp_frac16(static_cast<uint32_t>(headingGap), kReachNear, kReachFar);
+        if (reach > distance && call::player_pair_check_polar_and_intersection(player, opponent) == 1) return kModeOne;
     }
     return load<float>(opponentOwner + kOwnerValue252) > load<float>(owner + kOwnerValue248) ? kModeOne : kModeTwo;
 }

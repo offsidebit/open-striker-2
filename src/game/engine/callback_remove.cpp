@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -11,7 +12,6 @@ namespace {
 constexpr uint32_t kCallbackHeads = 0x0C1AA948;     // one head word per list
 constexpr uint32_t kCallbackFreeList = 0x0C1AA97C;  // word: first free node
 constexpr uint32_t kNext = 4, kHandle = 12;         // node fields (16-byte nodes)
-constexpr uint32_t kCallbackRemove = 0x0C02209C;    // util_cb_remove below
 
 constexpr int32_t kNoPriority = -1;   // the handle's priority half is 0: not a handle callback_add returns
 constexpr int32_t kNotFound = -2;
@@ -50,7 +50,7 @@ uint32_t callback_remove_masked(uint32_t handle) {
     store<uint32_t>(frame[4], g_cpu.pr);
     store<uint32_t>(frame[0], interrupt_mask());
     set_interrupt_mask(15);
-    call_game(kCallbackRemove, handle);
+    call::util_cb_remove(handle);
     return set_interrupt_mask(load<uint32_t>(frame[0]) & 15);
 }
 

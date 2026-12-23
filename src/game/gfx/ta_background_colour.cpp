@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -15,8 +16,6 @@ constexpr uint32_t kHeaderWords = 0x0C23A7FC;      // the three header words of 
 constexpr uint32_t kPolygon = 0x0C23A700;          // the background polygon block, one word per index
 constexpr uint32_t kPolygonBytes = 0x0C23A7F8;
 constexpr uint32_t kBackgroundDepth = 0x0C23A80C;  // ISP_BACKGND_D shadow: the first vertex's z
-constexpr uint32_t kClassify = 0x0C05268A;         // ta_classify_polygon_type(isp word) -> type
-constexpr uint32_t kSetIspFlags = 0x0C052660;      // ta_set_isp_flags(type, a, b)
 constexpr uint32_t kX = 4, kY = 8, kZ = 12;
 constexpr uint32_t kVertexCount = 3;
 // The original's frame: r14, r13 and pr, then the header's middle word (@0) and the three vertex pointers (@4..@12).
@@ -59,7 +58,7 @@ int32_t build_polygon(uint32_t vertices, uint32_t (*colour)(uint32_t)) {
         emit(colour(load<uint32_t>(slot)));
     }
     store<uint32_t>(kPolygonBytes, word << 2);
-    call_game(kSetIspFlags, call_game<uint32_t>(kClassify, isp_word), 0u, 0u);
+    call::ta_set_isp_flags(static_cast<uint32_t>(call::ta_classify_polygon_type(isp_word)), 0u, 0u);
     store<uint32_t>(kBackgroundDepth, load<uint32_t>(load<uint32_t>(vertex_pointers) + kZ));
     return 0;
 }

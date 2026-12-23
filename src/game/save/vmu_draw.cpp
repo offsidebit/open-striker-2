@@ -7,14 +7,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
-
-constexpr uint32_t kGetLayerScale = 0x0C122638;     // sprite_layer_get_scale(layer) -> depth of a sprite layer
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 
 constexpr uint32_t kScreenFrameCounter = 0x0C349F38;   // word: frames since the memory card screen opened
 constexpr uint32_t kDigitSprites = 0x0C17FC2E;         // halfword sprite ids of the digits 0..9
@@ -31,7 +33,7 @@ float unsigned_to_float(uint32_t value) {
     return result;
 }
 
-float layer_depth(float factor) { return call_game<float>(kGetLayerScale, 0) * factor; }
+float layer_depth(float factor) { return call::sprite_layer_get_scale(0) * factor; }
 
 }  // namespace
 
@@ -65,7 +67,7 @@ void draw_block_meter(uint32_t blocks, uint32_t column, uint32_t row, int16_t ne
     const float frameDepth = layer_depth(kFrameDepth);
     const float frameY = unsigned_to_float(row) * kCell;
     const float frameX = kCell * unsigned_to_float(column) + kHalfCell;
-    call_game(kDrawSpriteAlpha, kSpriteFrame, frameX, frameY, kUnitScale, kUnitScale, frameDepth, kOpaque);
+    call::hud_draw_sprite_alpha(kSpriteFrame, frameX, frameY, kUnitScale, kUnitScale, frameDepth, kOpaque);
 
     // The bar.
     const float barY = unsigned_to_float(row + 1) * kCell;
@@ -73,7 +75,7 @@ void draw_block_meter(uint32_t blocks, uint32_t column, uint32_t row, int16_t ne
     if (static_cast<int32_t>(count - static_cast<uint32_t>(static_cast<int32_t>(needed))) >= 0 ||
         needed == kNoRequirement) {
         const float depth = layer_depth(kInnerDepth);
-        call_game(kDrawSpriteAlpha, kSpriteBar, barX, barY, barWidth, kUnitScale, depth, kOpaque);
+        call::hud_draw_sprite_alpha(kSpriteBar, barX, barY, barWidth, kUnitScale, depth, kOpaque);
     } else {
         const uint32_t phase = game_umod(load<uint32_t>(kScreenFrameCounter), kPulsePeriod);
         const float alpha = unsigned_to_float(phase) * kPulseStep;
@@ -84,16 +86,16 @@ void draw_block_meter(uint32_t blocks, uint32_t column, uint32_t row, int16_t ne
             store<float>(spilled[0], alpha);
             depth = layer_depth(kInnerDepth);
         }
-        call_game(kDrawSpriteAlpha, kSpriteBar, barX, barY, kBarCells, kUnitScale, depth, alpha);
+        call::hud_draw_sprite_alpha(kSpriteBar, barX, barY, kBarCells, kUnitScale, depth, alpha);
     }
 
     // Label and trailing sprite of the number row.
     const float labelDepth = layer_depth(kInnerDepth);
     const float numberY = unsigned_to_float(row + 2) * kCell;
-    call_game(kDrawSpriteAlpha, kSpriteLabel, frameX, numberY, kUnitScale, kUnitScale, labelDepth, kOpaque);
+    call::hud_draw_sprite_alpha(kSpriteLabel, frameX, numberY, kUnitScale, kUnitScale, labelDepth, kOpaque);
     const float tailDepth = layer_depth(kInnerDepth);
     const float tailX = kCell * unsigned_to_float(column + kTailColumn) + kCell;
-    call_game(kDrawSpriteAlpha, kSpriteTail, tailX, numberY, kUnitScale, kUnitScale, tailDepth, kOpaque);
+    call::hud_draw_sprite_alpha(kSpriteTail, tailX, numberY, kUnitScale, kUnitScale, tailDepth, kOpaque);
 
     // Decimal digits. The tens dividend subtracts 100 * (hundreds & 0xFF) and the ones digit 100 * (hundreds & 0xFFFF)
     // (two 16-bit multiplies of different operands), both from the byte reloaded with different extensions.
@@ -111,7 +113,7 @@ void draw_block_meter(uint32_t blocks, uint32_t column, uint32_t row, int16_t ne
     const auto draw_digit = [&](uint32_t digit, uint32_t offset) {
         const float depth = layer_depth(kInnerDepth);
         const float x = kCell * unsigned_to_float(column + kNumberColumn + offset) + kHalfCell;
-        call_game(kDrawSpriteAlpha, digit_sprite(digit), x, numberY, kUnitScale, kUnitScale, depth, kOpaque);
+        call::hud_draw_sprite_alpha(digit_sprite(digit), x, numberY, kUnitScale, kUnitScale, depth, kOpaque);
     };
     const uint32_t hundredsDigit = static_cast<uint32_t>(hundreds) & 0xFF;
     const uint32_t tensDigit = static_cast<uint32_t>(tens) & 0xFF;
@@ -121,12 +123,6 @@ void draw_block_meter(uint32_t blocks, uint32_t column, uint32_t row, int16_t ne
 }
 
 namespace {
-
-constexpr uint32_t kSetPair = 0x0C027E40;  // gfx_set_pair(first, second)
-constexpr uint32_t kPortGet = 0x0C1233B4;  // pad_port_get(port) -> port state record
-constexpr uint32_t kBuildPresentMask = 0x0C11C48E;  // vmu_build_present_mask(byte *mask)
-constexpr uint32_t kDrawBlockMeter = 0x0C11AB6C;  // vmu_draw_block_meter(blocks, column, row, needed)
-constexpr uint32_t kPlaySe = 0x0C11603E;  // snd_play_se_command_2(sound)
 
 constexpr uint32_t kSelectedSlot = 0x0C349F20;  // signed byte: slot under the cursor (port * 2 + unit), >= 8 none
 constexpr uint32_t kScreenPhase = 0x0C349F24;  // byte: 9 hides the cursor and ignores input
@@ -173,11 +169,11 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
     const int32_t screenMode = static_cast<int32_t>(mode & 0xFF);
     uint8_t sides;
     uint8_t markedSlots = 0;
-    call_game(kSetPair, kPairArgument, kPairArgument);
+    call::gfx_set_pair(kPairArgument, kPairArgument);
     if (screenMode == kModeLoad) {
         sides = kBothSides;
         const float depth = layer_depth(kTitleDepth);
-        call_game(kDrawSpriteAlpha, 20519, 256.0f, 24.0f, kUnitScale, kUnitScale, depth, kOpaque);
+        call::hud_draw_sprite_alpha(20519, 256.0f, 24.0f, kUnitScale, kUnitScale, depth, kOpaque);
         markedSlots = static_cast<uint8_t>(load<int8_t>(kMarkedSlotsLoad));
     } else if (screenMode == kModeGoal) {
         const uint32_t goalSide = bitfield_extract_s16(kGoalRecord + kGoalSideField, kGoalSideBits);
@@ -185,7 +181,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
         const int32_t teamSide = load<int8_t>(team + kTeamSide);
         sides = static_cast<uint8_t>(goalSide ^ static_cast<uint32_t>(teamSide));
         const float depth = layer_depth(kTitleDepth);
-        call_game(kDrawSpriteAlpha, 20528, 136.0f, 32.0f, kUnitScale, kUnitScale, depth, kOpaque);
+        call::hud_draw_sprite_alpha(20528, 136.0f, 32.0f, kUnitScale, kUnitScale, depth, kOpaque);
     } else {
         sides = kBothSides;
         markedSlots = static_cast<uint8_t>(load<int8_t>(kMarkedSlotsOther));
@@ -218,41 +214,41 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
         for (int32_t i = 0; i < 3; ++i) columnX[i] = static_cast<float>(base + kBoxColumns[i]) * kCell;
         for (const BoxPiece& piece : kBoxPieces) {
             const float depth = layer_depth(kTitleDepth);
-            call_game(kDrawSpriteAlpha, piece.sprite, columnX[piece.column], piece.y, piece.scaleX, piece.scaleY, depth,
+            call::hud_draw_sprite_alpha(piece.sprite, columnX[piece.column], piece.y, piece.scaleX, piece.scaleY, depth,
                       kOpaque);
         }
         const float upperFillDepth = layer_depth(kUpperFillDepth);
-        call_game(kDrawSpriteAlpha, kSpriteFill, columnX[0], 80.0f, 15.0f, 13.0f, upperFillDepth, kFillAlpha);
+        call::hud_draw_sprite_alpha(kSpriteFill, columnX[0], 80.0f, 15.0f, 13.0f, upperFillDepth, kFillAlpha);
         const float lowerFillDepth = layer_depth(kLowerFillDepth);
-        call_game(kDrawSpriteAlpha, kSpriteFill, columnX[0], 192.0f, 15.0f, 27.0f, lowerFillDepth, kFillAlpha);
+        call::hud_draw_sprite_alpha(kSpriteFill, columnX[0], 192.0f, 15.0f, 27.0f, lowerFillDepth, kFillAlpha);
 
         // Port caption and letter.
         const float captionDepth = layer_depth(kLabelDepth);
-        call_game(kDrawSpriteAlpha, 20554, static_cast<float>(base + 10) * kCell, 128.0f, kUnitScale, kUnitScale,
+        call::hud_draw_sprite_alpha(20554, static_cast<float>(base + 10) * kCell, 128.0f, kUnitScale, kUnitScale,
                   captionDepth, kOpaque);
         const float letterDepth = layer_depth(kLabelDepth);
         const int32_t letter = load<int16_t>(kPortLabels + 2 * static_cast<uint32_t>(port));
-        call_game(kDrawSpriteAlpha, letter, static_cast<float>(base + 17) * kCell, 128.0f, kUnitScale, kUnitScale,
+        call::hud_draw_sprite_alpha(letter, static_cast<float>(base + 17) * kCell, 128.0f, kUnitScale, kUnitScale,
                   letterDepth, kOpaque);
 
         // Device status icon: the expected device and not busy, or no device at all.
         uint32_t state;
         {
             const PushedWords spilled{frame[40 + 4 * static_cast<uint32_t>(port)]};  // the original's local slot
-            state = call_game<uint32_t>(kPortGet, port);
+            state = call::pad_port_get(port);
         }
         const float iconX = static_cast<float>(base + 8) * kCell;
         if (load<uint32_t>(state) == kDeviceWord && (load<uint32_t>(state + 4) & kDeviceBusy) == 0) {
             const float depth = layer_depth(kTitleDepth);
-            call_game(kDrawSpriteAlpha, 20488, iconX, 88.0f, kUnitScale, kUnitScale, depth, kOpaque);
+            call::hud_draw_sprite_alpha(20488, iconX, 88.0f, kUnitScale, kUnitScale, depth, kOpaque);
         } else if (load<uint32_t>(state) == kNoDevice) {
             const float depth = layer_depth(kTitleDepth);
-            call_game(kDrawSpriteAlpha, 20489, iconX, 88.0f, kUnitScale, kUnitScale, depth, kOpaque);
+            call::hud_draw_sprite_alpha(20489, iconX, 88.0f, kUnitScale, kUnitScale, depth, kOpaque);
         }
     }
 
     // The eight slots, two units per port: unit 0 at row 30, unit 1 at row 44 of the port's column.
-    call_game(kBuildPresentMask, mask);
+    call::vmu_build_present_mask(mask);
     constexpr int32_t kSlots = 8, kUnitsPerPort = 2, kUnitRows = 14;
     constexpr float kSelectedDepth = 0.9f;
     for (int32_t slot = 0; slot < kSlots; ++slot) {
@@ -261,29 +257,29 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
         const int32_t unitRow = static_cast<int32_t>(multiply_32(static_cast<uint32_t>(unit), kUnitRows));
         const int32_t base = (slot / kUnitsPerPort) * kPortColumns;
         const float entryY = static_cast<float>(unitRow + 30) * kCell;
-        call_game(kDrawSpriteAlpha, 20566, static_cast<float>(base + 10) * kCell, entryY, kUnitScale, kUnitScale,
+        call::hud_draw_sprite_alpha(20566, static_cast<float>(base + 10) * kCell, entryY, kUnitScale, kUnitScale,
                   entryDepth, kOpaque);
         const float numberDepth = layer_depth(kLabelDepth);
         const int32_t number = load<int16_t>(kUnitLabels + 2 * static_cast<uint32_t>(unit));
-        call_game(kDrawSpriteAlpha, number, static_cast<float>(base + 17) * kCell, entryY, kUnitScale, kUnitScale,
+        call::hud_draw_sprite_alpha(number, static_cast<float>(base + 17) * kCell, entryY, kUnitScale, kUnitScale,
                   numberDepth, kOpaque);
         if ((load<uint8_t>(mask) & slot_bit(slot)) == 0) continue;
 
         const float slotDepth = layer_depth(kSelectedDepth);
         const int32_t slotRow = static_cast<int32_t>(multiply_32(static_cast<uint32_t>(unit), kUnitRows));
-        call_game(kDrawSpriteAlpha, 20490, static_cast<float>(base + 10) * kCell,
+        call::hud_draw_sprite_alpha(20490, static_cast<float>(base + 10) * kCell,
                   static_cast<float>(slotRow + 25) * kCell, kUnitScale, kUnitScale, slotDepth, kOpaque);
         if (screenMode != kModeGoal && (markedSlots & slot_bit(slot)) == 0) {
             const float markDepth = layer_depth(kLabelDepth);
             const int32_t markRow = static_cast<int32_t>(multiply_32(static_cast<uint32_t>(unit), kUnitRows));
-            call_game(kDrawSpriteAlpha, 20505, static_cast<float>(base + 10) * kCell,
+            call::hud_draw_sprite_alpha(20505, static_cast<float>(base + 10) * kCell,
                       static_cast<float>(markRow + 26) * kCell, kUnitScale, kUnitScale, markDepth, kOpaque);
         }
         if (screenMode != kModeLoad) {
             const int32_t meterRow = static_cast<int32_t>(multiply_32(static_cast<uint32_t>(unit), kUnitRows));
             const int32_t blocks = load<int8_t>(kSlotBlocks + static_cast<uint32_t>(slot));
             constexpr int32_t kNoRequirement = -99;
-            call_game(kDrawBlockMeter, blocks, base + 7, meterRow + 35, kNoRequirement);
+            call::vmu_draw_block_meter(blocks, base + 7, meterRow + 35, kNoRequirement);
         }
     }
 
@@ -310,7 +306,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
         }
         const int32_t row = static_cast<int32_t>(multiply_32(static_cast<uint32_t>(slot % kUnitsPerPort), kUnitRows));
         const int32_t base = (slot / kUnitsPerPort) * kPortColumns;
-        call_game(kDrawSpriteAlpha, 20490, static_cast<float>(base + 10) * kCell, static_cast<float>(row + 25) * kCell,
+        call::hud_draw_sprite_alpha(20490, static_cast<float>(base + 10) * kCell, static_cast<float>(row + 25) * kCell,
                   kUnitScale, kUnitScale, depth, alpha);
     }
 
@@ -322,7 +318,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
     } kFooter[] = {{20522, 432.0f}, {20523, 496.0f}, {20609, 456.0f}, {20569, 520.0f}};
     for (const auto& piece : kFooter) {
         const float depth = layer_depth(kTitleDepth);
-        call_game(kDrawSpriteAlpha, piece.sprite, piece.x, kFooterY, kUnitScale, kUnitScale, depth, kOpaque);
+        call::hud_draw_sprite_alpha(piece.sprite, piece.x, kFooterY, kUnitScale, kUnitScale, depth, kOpaque);
     }
 
     const auto present = [&](int32_t slot) { return (load<uint8_t>(mask) & slot_bit(slot)) != 0; };
@@ -350,7 +346,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
     // The sound compares the new (sign-extended) cursor with the old one zero-extended, as the original does.
     constexpr int32_t kMoveSound = 292;
     const auto sound_if_moved = [&](int8_t before) {
-        if (selected_slot() != static_cast<int32_t>(static_cast<uint8_t>(before))) call_game(kPlaySe, kMoveSound);
+        if (selected_slot() != static_cast<int32_t>(static_cast<uint8_t>(before))) call::snd_play_se_command_2(kMoveSound);
     };
 
     if (load<uint8_t>(kScreenPhase) != kPhaseNoCursor) {
@@ -435,8 +431,6 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
 
 namespace {
 
-constexpr uint32_t kPanelFinish = 0x0C11B152;  // 0C11B152(3): called after the panels of messages 1 and 20
-
 constexpr uint32_t kPanelMessage = 0x0C349E32;  // byte: message last shown by the panel
 constexpr uint32_t kPanelState = 0x0C349F19;  // signed byte: 0 idle, 1..3 answered, 5 closing
 constexpr uint32_t kPanelTimer = 0x0C349F1A;  // signed byte: fade timer (alpha = timer / 10 while not idle)
@@ -508,7 +502,7 @@ int32_t draw_message_panel(uint32_t message, uint32_t slot) {
     };
     for (const PanelPiece& piece : kPanel) {
         const float depth = layer_depth(piece.depthFactor);
-        call_game(kDrawSpriteAlpha, piece.sprite, piece.x, piece.y, piece.scaleX, piece.scaleY, depth, piece.alpha);
+        call::hud_draw_sprite_alpha(piece.sprite, piece.x, piece.y, piece.scaleX, piece.scaleY, depth, piece.alpha);
     }
 
     const float alpha = load<int8_t>(kPanelState) == 0
@@ -524,7 +518,7 @@ int32_t draw_message_panel(uint32_t message, uint32_t slot) {
 
     const auto draw_title = [&](int32_t sprite, float y) {
         const float depth = layer_depth(kTextDepth);
-        call_game(kDrawSpriteAlpha, sprite, kTitleX, y, kUnitScale, kUnitScale, depth, alpha);
+        call::hud_draw_sprite_alpha(sprite, kTitleX, y, kUnitScale, kUnitScale, depth, alpha);
     };
     // A value sprite at the layout's (column, row) pair `pair`, rows counted from `firstRow`.
     const auto value_x = [&](uint32_t pair) {
@@ -536,7 +530,7 @@ int32_t draw_message_panel(uint32_t message, uint32_t slot) {
     const auto draw_value = [&](uint32_t pair, int32_t firstRow, uint32_t spriteAddress) {
         const float depth = layer_depth(kTextDepth);
         const int32_t sprite = load<int16_t>(spriteAddress);
-        call_game(kDrawSpriteAlpha, sprite, value_x(pair), value_y(pair, firstRow), kUnitScale, kUnitScale, depth,
+        call::hud_draw_sprite_alpha(sprite, value_x(pair), value_y(pair, firstRow), kUnitScale, kUnitScale, depth,
                   alpha);
     };
     // The port letter and unit digit of the slot, at two consecutive pairs.
@@ -551,7 +545,7 @@ int32_t draw_message_panel(uint32_t message, uint32_t slot) {
             draw_title(17913, 168.0f);
             draw_value(12, 21, kPanelDigits + 2 * 1);
             draw_value(14, 21, kPanelDigits + 2 * 2);
-            call_game(kPanelFinish, kFinishArgument);
+            call::save_draw_choice_buttons(kFinishArgument);
             break;
         case 2:
             draw_title(17914, 208.0f);
@@ -604,13 +598,13 @@ int32_t draw_message_panel(uint32_t message, uint32_t slot) {
             draw_title(17905, 184.0f);
             const float tensDepth = layer_depth(kTextDepth);
             const uint32_t tens = game_udiv(load<uint32_t>(kPanelValue), kTen);
-            call_game(kDrawSpriteAlpha, static_cast<int32_t>(load<int16_t>(kPanelDigits + 2 * tens)), value_x(0),
+            call::hud_draw_sprite_alpha(static_cast<int32_t>(load<int16_t>(kPanelDigits + 2 * tens)), value_x(0),
                       value_y(0, kValueRow), kUnitScale, kUnitScale, tensDepth, alpha);
             const float onesDepth = layer_depth(kTextDepth);
             const uint32_t ones = game_umod(load<uint32_t>(kPanelValue), kTen);
-            call_game(kDrawSpriteAlpha, static_cast<int32_t>(load<int16_t>(kPanelDigits + 2 * ones)), value_x(2),
+            call::hud_draw_sprite_alpha(static_cast<int32_t>(load<int16_t>(kPanelDigits + 2 * ones)), value_x(2),
                       value_y(2, kValueRow), kUnitScale, kUnitScale, onesDepth, alpha);
-            call_game(kPanelFinish, kFinishArgument);
+            call::save_draw_choice_buttons(kFinishArgument);
             break;
         }
         case 21: draw_title(17912, 208.0f); break;

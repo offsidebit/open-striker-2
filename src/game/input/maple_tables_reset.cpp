@@ -3,11 +3,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kResetTables = 0x0C031D40;    // maple_reset_tables(context, buffer a, buffer b)
 constexpr uint32_t kResetArgument = 0x0C3623D8;  // word: the caller's argument, kept for later
 constexpr uint32_t kBufferA = 0x0C285CCB;        // both buffers rounded down to 32 bytes
 constexpr uint32_t kBufferB = 0x0C291CEA;
@@ -23,7 +23,7 @@ void tables_reset_masked(uint32_t argument) {
     const uint32_t masked = (get_sr(&g_cpu) & ~kInterruptMaskBits) | kImaskFourteen;
     store<uint32_t>(kResetArgument, argument);
     set_sr(&g_cpu, masked);
-    call_game(kResetTables, 0, kBufferA & kBufferAlignment, kBufferB & kBufferAlignment);
+    call::maple_reset_tables(0, kBufferA & kBufferAlignment, kBufferB & kBufferAlignment);
     set_sr(&g_cpu, get_sr(&g_cpu) & ~kInterruptMaskBits);
 }
 

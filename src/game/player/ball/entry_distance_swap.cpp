@@ -5,12 +5,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kBallEntryHeading = 0x0C0B140C;  // ball_entry_heading(record) -> heading
-constexpr uint32_t kBallDistance = 0x0C0B13A8;      // ball_dist_to_point(record) -> float
 
 // Action descriptors, by byte offset into the table.
 constexpr uint32_t kActionTable = 0x0C135AE4;
@@ -62,8 +61,8 @@ void entry_distance_action_swap(uint32_t record, ContextPointer context) {
 
     const uint32_t player = load<uint32_t>(context.address + kContextPlayers + 4 * load<int8_t>(entry + kEntryPlayer));
     store<uint32_t>(frame[0], load<uint32_t>(player + kPlayerAi));
-    store<uint32_t>(record + kHeading, call_game<uint32_t>(kBallEntryHeading, record));
-    store<float>(entry + kEntryDistance, call_game<float>(kBallDistance, record));
+    store<uint32_t>(record + kHeading, call::ball_entry_heading(record));
+    store<float>(entry + kEntryDistance, call::ball_dist_to_point(record));
 
     if (kCloseDistance > load<float>(entry + kEntryDistance) &&
         load<uint8_t>(load<uint32_t>(frame[0]) + kAiStance) == kStanceClose) {

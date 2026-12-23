@@ -6,19 +6,17 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
+#include "guest.h"
 #include "hud/matrix_steps.h"
 #include "math/fsca.h"
+#include "sound/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
 
 namespace vu = vector_unit;
-
-constexpr uint32_t kSetDrawScale = 0x0C02B420;   // gfx_set_ctx_1(scale)
-constexpr uint32_t kDrawModel = 0x0C1145A6;      // model_draw_index_unit(model) with XMTRX
-constexpr uint32_t kPlaySound = 0x0C11603E;      // snd_play_se_command_2(id)
 
 constexpr uint32_t kFrameStep = 0x0C29E120;      // s32: time of this tick in 1/256 frames
 constexpr uint32_t kMotionHold = 0x0C2D8198 + 280;   // s16: non-zero holds every animation
@@ -116,7 +114,7 @@ void maybe_kick(uint32_t piece, float tick, float ballX, float ballY, float ball
     store<uint16_t>(piece + kPieceAngle, 0);
     store<uint16_t>(piece + kPieceSpin,
                     static_cast<uint16_t>(load<uint8_t>(piece + kPieceKind) * kKickSpinPerKind + kKickSpinBase));
-    call_game<void>(kPlaySound, kKickSound);
+    call::snd_play_se_command_2(kKickSound);
 }
 
 // Steps the piece and sets XMTRX for drawing it; false when it is not drawn.
@@ -135,7 +133,7 @@ bool step(uint32_t piece, float ballX, float ballY, float ballZ, float otherX, f
         vu::rotate_z(spin.sin, spin.cos);
         vu::rotate_x(spin.sin, spin.cos);
         hud::matrix_steps::scale_columns(kDrawScale, kDrawScale, kDrawScale);
-        call_game<void>(kSetDrawScale, kDrawScale);
+        call::gfx_set_ctx_1(kDrawScale);
         return true;
     }
     if (state == kResting) {
@@ -155,7 +153,7 @@ void effect_loose_piece_step(uint32_t piece, float ballX, float ballY, float bal
     if (!step(piece, ballX, ballY, ballZ, otherX, otherZ)) return;
     const uint32_t model = static_cast<uint32_t>(static_cast<int32_t>(
         load<int16_t>(kPieceModels + 2 * static_cast<uint32_t>(load<uint8_t>(piece + kPieceKind)))));
-    tail_call_game<void>(kDrawModel, model);
+    call::model_draw_index_unit.tail(model);
 }
 
 }  // namespace vs2::game::gfx

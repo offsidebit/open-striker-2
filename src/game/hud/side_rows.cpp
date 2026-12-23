@@ -4,14 +4,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match/match_record.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kSpriteAlloc = 0x0C122798;    // sprite_layer_alloc(layer, x, y, frame): sprite or 0
 constexpr uint32_t kWidths = 0x0C1A2A9C;         // layout table +4: u8 width byte, 6 bytes per frame
 constexpr uint32_t kFrameIndexMask = 0xBFFF;
 
@@ -36,7 +38,6 @@ int32_t frame_at(uint32_t address) { return load<int16_t>(address); }
 // stepped through three frames by the match state's clock (+44 / 7 % 3), both 1 unit lower and moved 5 units
 // down (+8 of the sprite); other styles draw nothing.
 void draw_side_row(ContextPointer context, uint32_t x, uint32_t y, uint32_t side, uint32_t style) {
-    constexpr uint32_t kGetSlotState = 0x0C0AC750;    // match_get_slot_state(side)
     constexpr uint32_t kRecordSide = 35;              // match record: u8, 0xFF for none
     constexpr uint8_t kNoSide = 0xFF;
     constexpr uint32_t kAlternateWord = 0x0C2855CC;   // u32
@@ -65,10 +66,10 @@ void draw_side_row(ContextPointer context, uint32_t x, uint32_t y, uint32_t side
     const uint8_t recordSide = load<uint8_t>(record() + kRecordSide);
     if (recordSide != kNoSide && recordSide == (side & 0xFF)) {
         const bool alternate = load<uint32_t>(kAlternateWord) != 0;
-        call_game(kSpriteAlloc, kStripLayer, x, y, alternate ? kOwnFrameAlternate : kOwnFrame);
+        call::sprite_layer_alloc(kStripLayer, x, y, alternate ? kOwnFrameAlternate : kOwnFrame);
         code = alternate ? kOwnCodeAlternate : kOwnCode;
     } else {
-        const int32_t slotState = call_game<int32_t>(kGetSlotState, side);
+        const int32_t slotState = call::match_get_slot_state(side);
         const uint32_t slot = record() + 0x24 + 0x24 * (side & 0xFF);
         code = load<int8_t>(slot + kSlotState);
         uint8_t column;
@@ -82,32 +83,32 @@ void draw_side_row(ContextPointer context, uint32_t x, uint32_t y, uint32_t side
         const int16_t labelExtra = load<int16_t>(kRowLabelExtra + 2 * rowIndex);
         const uint32_t strip = kStripRows + 8 * rowIndex;
 
-        call_game(kSpriteAlloc, kStripLayer, x, y, frame_at(strip));
+        call::sprite_layer_alloc(kStripLayer, x, y, frame_at(strip));
         uint32_t pieceX = x + width_of(frame_at(strip));
         for (int32_t piece = kStripMiddleCount; piece != 0; --piece) {
-            call_game(kSpriteAlloc, kStripLayer, pieceX, y, frame_at(strip + 2));
+            call::sprite_layer_alloc(kStripLayer, pieceX, y, frame_at(strip + 2));
             pieceX += width_of(frame_at(strip + 2));
         }
-        call_game(kSpriteAlloc, kStripLayer, pieceX, y, frame_at(strip + 6));
+        call::sprite_layer_alloc(kStripLayer, pieceX, y, frame_at(strip + 6));
         pieceX += width_of(frame_at(strip + 6));
-        call_game(kSpriteAlloc, kStripLayer, pieceX, y, frame_at(strip + 4));
+        call::sprite_layer_alloc(kStripLayer, pieceX, y, frame_at(strip + 4));
 
         const uint32_t marks = kMarks + 8 * rowIndex;
-        call_game(kSpriteAlloc, kMarkLayer, x + kMarkX, lowY, frame_at(marks + 2 * column));
+        call::sprite_layer_alloc(kMarkLayer, x + kMarkX, lowY, frame_at(marks + 2 * column));
         if (column != kFreeColumn) {
             const uint32_t nextX = width_of(frame_at(marks + 2 * column)) + x + kMarkX;
-            call_game(kSpriteAlloc, kMarkLayer, nextX, lowY, frame_at(marks + 6));
+            call::sprite_layer_alloc(kMarkLayer, nextX, lowY, frame_at(marks + 6));
         }
         const uint32_t label = load<uint32_t>(kLabels + 4 * static_cast<uint32_t>(static_cast<int32_t>(code)));
-        call_game(kSpriteAlloc, kMarkLayer, x + kLabelX, lowY, label + static_cast<uint32_t>(labelExtra));
+        call::sprite_layer_alloc(kMarkLayer, x + kLabelX, lowY, label + static_cast<uint32_t>(labelExtra));
     }
 
     const uint32_t codeOffset = 2 * static_cast<uint32_t>(static_cast<int32_t>(code));
     uint32_t sprite;
     switch (style & 0xFF) {
-        case 0: call_game(kSpriteAlloc, kMarkLayer, x + kStatusX, lowY, frame_at(kStatusPlain + codeOffset)); return;
+        case 0: call::sprite_layer_alloc(kMarkLayer, x + kStatusX, lowY, frame_at(kStatusPlain + codeOffset)); return;
         case 1:
-            sprite = call_game<uint32_t>(kSpriteAlloc, kMarkLayer, x + kStatusX, y + kStatusRow,
+            sprite = call::sprite_layer_alloc(kMarkLayer, x + kStatusX, y + kStatusRow,
                                          frame_at(kStatusRaised + codeOffset));
             break;
         case 2: {
@@ -115,7 +116,7 @@ void draw_side_row(ContextPointer context, uint32_t x, uint32_t y, uint32_t side
                 game_mod(game_div(load<int32_t>(controller.match_state() + kStateClock), kClockStep), kStatusFrames);
             const uint32_t statusFrame =
                 static_cast<uint32_t>(frame_at(kStatusRaised + codeOffset)) + static_cast<uint32_t>(step) + 1;
-            sprite = call_game<uint32_t>(kSpriteAlloc, kMarkLayer, x + kStatusX, y + kStatusRow, statusFrame);
+            sprite = call::sprite_layer_alloc(kMarkLayer, x + kStatusX, y + kStatusRow, statusFrame);
             break;
         }
         default: return;
@@ -126,28 +127,26 @@ void draw_side_row(ContextPointer context, uint32_t x, uint32_t y, uint32_t side
 // hud_draw_side_rows @0C0E97CA: the rows of both sides at x in style 0: side 0 at `firstY`, side 1 at the low byte of
 // `secondY` (the second as a jump into hud_draw_side_row).
 void draw_side_rows(uint32_t x, uint32_t firstY, uint32_t secondY) {
-    constexpr uint32_t kDrawSideRow = 0x0C0E9556;     // hud_draw_side_row(x, y, side, style)
     constexpr uint32_t kFirstSide = 0, kSecondSide = 1, kStyle = 0;
     {
         // Saved pr and two locals.
         GuestFrame frame(12);
-        call_game(kDrawSideRow, x, firstY, kFirstSide, kStyle);
+        call::hud_draw_side_row(x, firstY, kFirstSide, kStyle);
     }
-    tail_call_game(kDrawSideRow, x, secondY & 0xFF, kSecondSide, kStyle);
+    call::hud_draw_side_row.tail(x, secondY & 0xFF, kSecondSide, kStyle);
 }
 
 // hud_draw_side_rows_styled: the same with a style: side 0 at `firstY`, side 1 at the low byte of `secondY`, both in
 // `style` (as a signed byte).
 void draw_side_rows_styled(uint32_t x, uint32_t firstY, uint32_t secondY, uint32_t style) {
-    constexpr uint32_t kDrawSideRow = 0x0C0E9556;     // hud_draw_side_row(x, y, side, style)
     constexpr uint32_t kFirstSide = 0, kSecondSide = 1;
     const int32_t rowStyle = static_cast<int8_t>(style);
     {
         // Saved pr and three locals.
         GuestFrame frame(16);
-        call_game(kDrawSideRow, x, firstY, kFirstSide, rowStyle);
+        call::hud_draw_side_row(x, firstY, kFirstSide, rowStyle);
     }
-    tail_call_game(kDrawSideRow, x, secondY & 0xFF, kSecondSide, rowStyle);
+    call::hud_draw_side_row.tail(x, secondY & 0xFF, kSecondSide, rowStyle);
 }
 
 }  // namespace vs2::game::hud

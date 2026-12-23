@@ -1,13 +1,15 @@
 // Thin graphics and texture wrappers: register writes, guarded entry points and small forwarding routines.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
+#include "save/functions.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
 
 constexpr uint32_t kPvrWriteReg = 0x0C058AC4;   // write a PVR register: (register offset, value)
-constexpr uint32_t kSlotFlag = 0x0C032C38;      // flag word of a VMU slot
 
 }  // namespace
 
@@ -21,25 +23,23 @@ int32_t pvr_set_reg_0xb8(uint32_t value) {
     constexpr uint32_t kRegister = 184;
     GuestFrame frame(8);  // pr and one local word holding the value
     store<uint32_t>(frame[0], value);
-    call_game<int32_t>(kPvrWriteReg, kRegister, value);
+    call::pvr_write_reg(kRegister, value);
     return 0;
 }
 
 // Forwards the word to the register-0xB8 writer.
 void gfx_flush_ae38(uint32_t value) {
-    constexpr uint32_t kSetRegister0xB8 = 0x0C04AE38;
-    tail_call_game(kSetRegister0xB8, value);
+    call::pvr_set_reg_0xb8.tail(value);
 }
 
 // Hands a packed colour to the register-0xB0 writer, which takes it on the stack (its argument sits at the
 // caller's stack pointer on entry).
 void gfx_set_reg_0xb0_packed_colour(uint32_t packed) {
-    constexpr uint32_t kSetRegister0xB0 = 0x0C04AD6E;
     constexpr uint32_t kFrameBytes = 12;   // saved r14 and pr, and one local word holding the colour
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], packed);
     const PushedWords pushed{packed};
-    call_game(kSetRegister0xB0);
+    call::pvr_set_reg_0xb0();
 }
 
 // Applies the default state table with a far-clip distance of 100000; the integer arguments pass through.
@@ -51,9 +51,8 @@ void gfx_apply_default_state(uint32_t first, uint32_t second, uint32_t third, ui
 
 // Stores the mode word and tells the texture module.
 void gfx_set_palette_format(uint32_t mode) {
-    constexpr uint32_t kNotifyMode = 0x0C0258B0;
     RenderState(RenderState::kAddress).set_palette_format(mode);   // the PVR palette RAM format
-    tail_call_game(kNotifyMode, mode);
+    call::pal_set_mode_from_table.tail(mode);
 }
 
 // Passes `second` on with the sign-extended low byte of `first` as the second argument.
@@ -70,7 +69,7 @@ int32_t vmu_read_card_info_unless_busy(uint32_t slot, uint32_t argument) {
         GuestFrame frame(12);  // pr and two local words: slot, argument
         store<uint32_t>(frame[0], slot);
         store<uint32_t>(frame[4], argument);
-        if (call_game<uint32_t>(kSlotFlag, slot) != 0) return -1;
+        if (call::vmu_get_slot_flag(slot) != 0) return -1;
     }
     return tail_call_game<int32_t>(kTarget, slot, argument);
 }
@@ -83,7 +82,7 @@ int32_t vmu_find_file_unless_busy(uint32_t slot, uint32_t argument) {
         GuestFrame frame(12);  // pr and two local words: slot, argument
         store<uint32_t>(frame[0], slot);
         store<uint32_t>(frame[4], argument);
-        if (call_game<uint32_t>(kSlotFlag, slot) != 0) return -1;
+        if (call::vmu_get_slot_flag(slot) != 0) return -1;
     }
     return tail_call_game<int32_t>(kTarget, slot, argument);
 }
@@ -92,26 +91,25 @@ int32_t vmu_find_file_unless_busy(uint32_t slot, uint32_t argument) {
 // table entry for the log2 code of `sizeCode`, plus 4.
 void tex_upload_block(uint32_t destination, uint32_t source, uint32_t sizeCode) {
     constexpr uint32_t kHeaderBytes = 4;
-    constexpr uint32_t kLog2Code = 0x0C04DD80, kSizeTable = 0x0C12B340, kDmaCopyBlock = 0x0C058B60;
+    constexpr uint32_t kSizeTable = 0x0C12B340;
     uint32_t code;
     {
         GuestFrame frame(16);  // pr and three local words: the size code, the source, the destination past the header
         store<uint32_t>(frame[0], sizeCode);
         store<uint32_t>(frame[8], source);
         store<uint32_t>(frame[4], destination + kHeaderBytes);
-        code = call_game<uint32_t>(kLog2Code, sizeCode, sizeCode);
+        code = static_cast<uint32_t>(call::tex_size_log2_code(sizeCode, sizeCode));
         store<uint32_t>(frame[0], code);
     }
     const uint32_t length = load<uint32_t>(kSizeTable + code * 4) + kHeaderBytes;
-    tail_call_game(kDmaCopyBlock, destination + kHeaderBytes, source, length);
+    call::ta_dma_copy_block.tail(destination + kHeaderBytes, source, length);
 }
 
 // Flushes the two frame-buffer sort queues.
 void tex_flush_sort_queues() {
-    constexpr uint32_t kSortQueue = 0x0C0557AE, kFlushPair = 0x0C0557EE;
     GuestFrame frame(4);  // pr
-    call_game(kSortQueue);
-    call_game(kFlushPair);
+    call::kmiFBSortQueue();
+    call::tex_flush_sort_pair();
 }
 
 // Processes the block lists at 0C18AE1C and, if that reports nothing, the ones at 0C18AE30. Each list is a block of

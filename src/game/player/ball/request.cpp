@@ -5,16 +5,13 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "math/fsca.h"
-#include "player/player.h"
+#include "player/ball/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;  // ball_set_action_request(owner, a, b, c)
-
-}  // namespace
-
 // Records an action request through ball_set_action_request and tags it: the next free request bit (a single bit
 // kept in a global, moved up by one on every use) is stored into the owner's halfword +508 and ORed into the pending
 // request mask.
@@ -24,7 +21,7 @@ void player_request_action_with_bit(uint32_t owner, uint32_t second, uint32_t th
     constexpr uint32_t kFrameBytes = 8;  // saved return address and one local word
     const GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], owner);
-    call_game<void>(kSetActionRequest, owner, second, third, fourth);
+    call::ball_set_action_request(owner, second, third, fourth);
     const uint32_t bit = load<uint32_t>(kNextBit);
     store<uint16_t>(load<uint32_t>(frame[0]) + kOwnerRequestBit, static_cast<uint16_t>(bit));
     store<uint32_t>(kPendingMask, load<uint32_t>(kPendingMask) | load<uint32_t>(kNextBit));
@@ -39,7 +36,6 @@ void player_request_action_with_bit(uint32_t owner, uint32_t second, uint32_t th
 int32_t player_request_table_action(uint32_t code, ContextPointer context) {
     constexpr uint32_t kCtxState = 8, kStateActive = 176, kPlayerTeam = 3328, kPlayerSlot = 14;
     constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144, kTeamFlags = 480;
-    constexpr uint32_t kSetPendingAction = 0x0C0B96DC, kRequestWithBit = 0x0C0B5A7E, kSlotAction = 0x0C0B97AA;
     constexpr uint32_t kFirstCode = 11, kCodeCount = 12, kSlotCode = 14, kBitSelector = 31, kPendingCode = 30;
     constexpr uint32_t kTeamBit = 2, kFrameBytes = 16;
     constexpr uint32_t kTables[kCodeCount] = {0x0C138B00, 0x0C138B30, 0x0C138B90, 0x0C138C20, 0x0C138C80, 0x0C139130,
@@ -52,12 +48,12 @@ int32_t player_request_table_action(uint32_t code, ContextPointer context) {
     const uint32_t player = ctx.player(static_cast<int32_t>(load<uint32_t>(state + kStateActive)));
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);
     if (code - kFirstCode >= kCodeCount) return 0;
-    call_game<void>(kRequestWithBit, team, kTables[code - kFirstCode], kBitSelector, 0u);
-    call_game<void>(kSetPendingAction, 0u, kPendingCode, load<float>(player + kPlayerX),
+    call::player_request_action_with_bit(team, kTables[code - kFirstCode], kBitSelector, 0u);
+    call::player_set_pending_action(0u, kPendingCode, load<float>(player + kPlayerX),
                     load<float>(player + kPlayerZ) + kBehind);
     store<uint32_t>(team + kTeamFlags, load<uint32_t>(team + kTeamFlags) | kTeamBit);
     if (load<uint32_t>(frame[0]) == kSlotCode) {
-        call_game<void>(kSlotAction, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlot))));
+        call::player_request_table_action_step(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlot))));
     }
     return 1;
 }
@@ -72,7 +68,6 @@ int32_t player_request_table_action(uint32_t code, ContextPointer context) {
 void player_request_pair_restart(uint32_t first_index, uint32_t second_index, ContextPointer context) {
     constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144, kPlayerTeam = 3328, kPlayerSide = 12;
     constexpr uint32_t kTeamPointX = 512, kTeamPointZ = 516, kTeamAngle = 520, kTeamFlags = 480, kTeamSide = 500;
-    constexpr uint32_t kRequest = 0x0C0B5A5A;
     constexpr uint32_t kTableEdgeA = 0x0C139DE0, kTableEdgeB = 0x0C139D10, kTableInA = 0x0C1396E0,
                        kTableInB = 0x0C139D50;
     constexpr uint32_t kParamEdge = 0, kParamIn = 14, kParamCount = 6;
@@ -96,12 +91,12 @@ void player_request_pair_restart(uint32_t first_index, uint32_t second_index, Co
     float x = load<float>(larger + kPlayerX) + kMargin;
     float z = load<float>(larger + kPlayerZ) + kMargin;
     if (std::fabs(x) > kEdge) {
-        call_game<void>(kRequest, larger_team, kTableEdgeA, kParamEdge, kParamCount);
-        call_game<void>(kRequest, smaller_team, kTableEdgeB, kParamEdge, kParamCount);
+        call::ball_set_action_request(larger_team, kTableEdgeA, kParamEdge, kParamCount);
+        call::ball_set_action_request(smaller_team, kTableEdgeB, kParamEdge, kParamCount);
         return;
     }
-    call_game<void>(kRequest, larger_team, kTableInA, kParamIn, kParamCount);
-    call_game<void>(kRequest, smaller_team, kTableInB, kParamIn, kParamCount);
+    call::ball_set_action_request(larger_team, kTableInA, kParamIn, kParamCount);
+    call::ball_set_action_request(smaller_team, kTableInB, kParamIn, kParamCount);
     store<float>(larger_team + kTeamPointX, x);
     store<float>(larger_team + kTeamPointZ, z);
     store<uint32_t>(larger_team + kTeamAngle, 0);
@@ -149,8 +144,6 @@ int32_t player_request_action_with_mates(uint32_t code, ContextPointer context) 
     constexpr int32_t kNumberCycle = 11, kSpecialNumber = 7;
     constexpr uint32_t kPlayerTeam = 3328, kPlayerNumber = 12, kPlayerSide = 14, kPlayerX = 1136, kPlayerZ = 1144;
     constexpr uint32_t kTeamNeighbours = 240;  // words in the team record: player indices
-    constexpr uint32_t kSetPendingAction = 0x0C0B96DC, kRequestWithBit = 0x0C0B5A7E;
-    constexpr uint32_t kCollectNeighbours = 0x0C0E1816;  // player_collect_team_neighbours(count, side, flag, x, z)
     constexpr uint32_t kCode24 = 24, kCode25 = 25, kCode26 = 26, kCode27 = 27, kCode28 = 28;
     constexpr uint32_t kTable24 = 0x0C138A60, kTable25And27 = 0x0C138AB0, kTable26 = 0x0C139590, kTable28 = 0x0C139E00;
     constexpr uint32_t kTableSpecial = 0x0C1395E0;
@@ -186,15 +179,15 @@ int32_t player_request_action_with_mates(uint32_t code, ContextPointer context) 
             table = kTableSpecial;
         }
     }
-    call_game<void>(kRequestWithBit, team, table, kRequestFirst, kRequestSecond);
-    call_game<void>(kSetPendingAction, 0u, kPendingCode, 0.0f, 0.0f);
-    call_game<void>(kCollectNeighbours, static_cast<uint32_t>(listed),
+    call::player_request_action_with_bit(team, table, kRequestFirst, kRequestSecond);
+    call::player_set_pending_action(0u, kPendingCode, 0.0f, 0.0f);
+    call::player_collect_team_neighbours(static_cast<uint32_t>(listed),
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSide))), 1u,
                     load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
     for (int32_t i = 1; i < listed; ++i) {
         const uint32_t ownTeam = ctx.team(load<int8_t>(player + kPlayerSide));
         const uint32_t mate = ctx.player(static_cast<int32_t>(load<uint32_t>(ownTeam + kTeamNeighbours + 4 * i)));
-        call_game<void>(kSetActionRequest, load<uint32_t>(mate + kPlayerTeam), kMateRequestA, kMateRequestB,
+        call::ball_set_action_request(load<uint32_t>(mate + kPlayerTeam), kMateRequestA, kMateRequestB,
                         kMateRequestC);
     }
     return 1;

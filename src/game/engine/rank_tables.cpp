@@ -4,6 +4,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "save/functions.h"
 
 namespace vs2::game::engine {
 
@@ -67,8 +69,6 @@ constexpr float kPercent = 100.0f;
 
 constexpr uint32_t kReadDate = 0x0C10A13A;     // engine_get_clock_year_month_day(&year, &month, &day)
 constexpr uint32_t kResetRanking = 0x0C10A224;  // 0C10A224: first-time set-up of the ranking tables
-constexpr uint32_t kBeforeUpdate = 0x0C10A6D8;  // 0C10A6D8
-constexpr uint32_t kAfterUpdate = 0x0C076B0C;   // 0C076B0C
 
 }  // namespace
 
@@ -83,12 +83,12 @@ void update_daily_ranking() {
     const uint32_t last_update = load<uint32_t>(kRankingDate);
     if (last_update == 0) {
         call_game<void>(kResetRanking);
-        call_game<void>(kAfterUpdate);
+        call::save_copy_block_crc_tail();
         return;
     }
     if (last_update == today) return;
 
-    call_game<void>(kBeforeUpdate);
+    call::hud_copy_blocks_148_620();
     for (uint32_t offset = 0; offset < kCategoryBytes; offset += 8) {
         const uint32_t record = kClearedResults + offset;
         store<uint16_t>(record + 6, 0);
@@ -131,7 +131,7 @@ void update_daily_ranking() {
         store<uint8_t>(kCurrentRanking + i, static_cast<uint8_t>(teams[i]));
     }
     store<uint32_t>(kRankingDate, today);
-    call_game<void>(kAfterUpdate);
+    call::save_copy_block_crc_tail();
 }
 
 }  // namespace vs2::game::engine

@@ -3,17 +3,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sound/functions.h"
 
 namespace vs2::game::sound {
 namespace {
 
-constexpr uint32_t kQueueCommand = 0x0C02EC34;       // snd_queue_command(word)
-constexpr uint32_t kGlobalCommand = 0x0C02EB68;      // snd_global_command(channel, code, value)
-constexpr uint32_t kBankRequest = 0x0C124964;        // sound_bank_request(bank)
 constexpr uint32_t kSoundCommand = 0x0C124A2C;       // sound_command(0x7000xxxx, argument)
-constexpr uint32_t kPlaySeA = 0x0C11603E;
-constexpr uint32_t kPlaySeB = 0x0C116052;
 
 constexpr uint32_t kSeArgumentA = 0x0C2DB4E2;        // byte: argument of effect A
 constexpr uint32_t kSeArgumentB = 0x0C2DB4E3;        // byte: argument of effect B
@@ -33,7 +30,6 @@ constexpr uint32_t kDelayCounter = 0x0C2E20A4;       // halfword: frames until t
 constexpr uint32_t kDelayedEffectIndex = 0x0C2E20A0; // word: index into kDelayedEffectTable
 constexpr uint32_t kDelayedEffectTable = 0x0C134568; // words: bank argument of the delayed effects
 
-constexpr uint32_t kObjectUpdate = 0x0C0ED614;       // takes a pointer to a small record as its fifth argument
 constexpr uint32_t kObjectByteOffset = 199;
 
 constexpr int32_t kBadCommand = -2;
@@ -56,7 +52,7 @@ uint32_t sign_extended_byte(uint32_t address) {
 uint32_t play_effect_a(uint32_t bank) {
     {
         GuestFrame frame(4);  // pr
-        call_game<void>(kBankRequest, bank);
+        call::sound_bank_request(bank);
     }
     return tail_call_game<uint32_t>(kSoundCommand, kCommandSeA, sign_extended_byte(kSeArgumentA));
 }
@@ -65,7 +61,7 @@ uint32_t play_effect_a(uint32_t bank) {
 uint32_t play_effect_b(uint32_t bank) {
     {
         GuestFrame frame(4);  // pr
-        call_game<void>(kBankRequest, bank);
+        call::sound_bank_request(bank);
     }
     return tail_call_game<uint32_t>(kSoundCommand, kCommandSeB, sign_extended_byte(kSeArgumentB));
 }
@@ -88,7 +84,7 @@ uint32_t cue_reset_main() {
     store<uint32_t>(kCueCountdown, 0);
     {
         GuestFrame frame(4);  // pr
-        call_game<uint32_t>(kGlobalCommand, 0u, 4260u, 0u);
+        static_cast<uint32_t>(call::snd_global_command(0u, 4260u, 0u));
     }
     return tail_call_game<uint32_t>(kSoundCommand, kCommandReset, 0u);
 }
@@ -98,7 +94,7 @@ uint32_t cue_reset_7() {
     store<uint32_t>(kCueCountdown, 0);
     {
         GuestFrame frame(4);  // pr
-        call_game<uint32_t>(kGlobalCommand, 0u, 4260u, 0u);
+        static_cast<uint32_t>(call::snd_global_command(0u, 4260u, 0u));
     }
     return tail_call_game<uint32_t>(kSoundCommand, kCommandCue7, 0u);
 }
@@ -125,7 +121,7 @@ uint32_t object_update(uint32_t object, uint32_t second) {
     store<uint8_t>(local + 4, load<uint8_t>(object + kObjectByteOffset));
     store<uint8_t>(local, 0);
     const PushedWords pushed{local};  // fifth argument, on the stack: the address of the locals
-    const uint32_t result = call_game<uint32_t>(kObjectUpdate, object, second, load<uint32_t>(object), 0u);
+    const uint32_t result = call::anim_key_dispatch(object, second, load<uint32_t>(object), 0u);
     store<uint8_t>(object + kObjectByteOffset, load<uint8_t>(local + 4));
     return result;
 }
@@ -151,7 +147,7 @@ int global_command(uint32_t channel, uint32_t code, uint32_t value) {
             uint32_t result;
             {
                 GuestFrame frame(12);  // saved r13, r14 and pr
-                result = call_game<uint32_t>(kQueueCommand, first);
+                result = static_cast<uint32_t>(call::snd_queue_command(first));
             }
             if (result != 0) return static_cast<int>(result);
             word = ((kValueMask7 & value) << 16) + 0xA4;
@@ -161,7 +157,7 @@ int global_command(uint32_t channel, uint32_t code, uint32_t value) {
         case 0x20A4: word += ((value + 64) & kValueMask7) << 16; break;
         default: return kBadCommand;
     }
-    return static_cast<int>(call_game<uint32_t>(kQueueCommand, word));
+    return static_cast<int>(static_cast<uint32_t>(call::snd_queue_command(word)));
 }
 
 // Encodes a channel command word (channel in bits 8-11, code in the low bits) and queues it; -2 for an
@@ -177,7 +173,7 @@ int channel_command(uint32_t channel, uint32_t code, uint32_t value) {
             int result;
             {
                 GuestFrame frame(kSavedBytes);
-                result = call_game<int>(kQueueCommand, ((0x7F00 & value) << 8) + channelBits + 0x70A5);
+                result = call::snd_queue_command(((0x7F00 & value) << 8) + channelBits + 0x70A5);
             }
             if (result != 0) return result;
             word = channelBits + value7 + 0xA5;
@@ -195,7 +191,7 @@ int channel_command(uint32_t channel, uint32_t code, uint32_t value) {
         case 0x50A5: word += (value & kChannelMask) << 16; break;
         default: return kBadCommand;
     }
-    return static_cast<int>(call_game<uint32_t>(kQueueCommand, word));
+    return static_cast<int>(static_cast<uint32_t>(call::snd_queue_command(word)));
 }
 
 // Encodes a per-voice command word (voice 0-11) and queues it; -2 for a bad
@@ -209,7 +205,7 @@ int voice_command(uint32_t voice, uint32_t code, uint32_t value) {
         uint32_t masked;
         switch (code) {
             case 672:
-            case 928: return static_cast<int>(call_game<uint32_t>(kQueueCommand, word));
+            case 928: return static_cast<int>(static_cast<uint32_t>(call::snd_queue_command(word)));
             case 416:
             case 1184:
             case 2464:
@@ -227,7 +223,7 @@ int voice_command(uint32_t voice, uint32_t code, uint32_t value) {
         }
         word += masked << 16;
     }
-    return static_cast<int>(call_game<uint32_t>(kQueueCommand, word));
+    return static_cast<int>(static_cast<uint32_t>(call::snd_queue_command(word)));
 }
 
 }  // namespace vs2::game::sound

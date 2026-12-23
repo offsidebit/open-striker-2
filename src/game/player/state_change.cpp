@@ -5,14 +5,14 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kUpdateRolePose = 0x0C0E68E0;   // player_ai_update_role_pose(ai, mode)
 constexpr uint32_t kEvaluate = 0x0C0E25F4;         // ai_action_weight(ai, entry) -> float
-constexpr uint32_t kTestFlags = 0x0C0E4C66;        // player_test_flags_0x18(player) -> 1 when set
 
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextState = 8;       // word: match state record
@@ -90,7 +90,7 @@ void record_state_change(uint32_t record, uint32_t player, ContextPointer contex
         store<uint32_t>(record + kRecordHeading, heading);
     }
     store<uint32_t>(record + kRecordTurn, 0);
-    call_game<void>(kUpdateRolePose, ai, 1u);
+    call::player_ai_update_role_pose(ai, 1u);
 
     if (load<int8_t>(record + kRecordLatched) == 1) store<uint8_t>(record + kRecordLatched, 0);
     if (load<int8_t>(record + kRecordLatch) == 1) {
@@ -123,7 +123,7 @@ void record_state_change(uint32_t record, uint32_t player, ContextPointer contex
         case 55:
         case 34:
         case 70:
-            if (call_game<int32_t>(kTestFlags, player) == 1) {
+            if (static_cast<int32_t>(call::player_test_flags_0x18(player)) == 1) {
                 store<uint8_t>(ai + kAiFlag, 0);
                 if (load<int8_t>(record + kRecordPair) == 1) store<uint8_t>(record + kRecordPair, 0);
                 store<uint8_t>(record + kRecordPair + 1, 0);

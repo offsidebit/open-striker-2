@@ -8,8 +8,10 @@
 
 #include "abi.h"
 #include "display.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -17,10 +19,6 @@ namespace {
 using vector_unit::require_single_moves;
 
 // Binary-angle math (1/65536 turn) of the math library.
-constexpr uint32_t kTan = 0x0C027970;    // math_tan_u16(angle) -> float
-constexpr uint32_t kAtan = 0x0C026FC0;   // math_atan_u16(value) -> angle
-constexpr uint32_t kCos = 0x0C027130;    // math_cos_u16(angle) -> float
-constexpr uint32_t kSin = 0x0C0276B0;    // math_sin_u16(angle) -> float
 
 // The screen window as the drawers use it (floats). Under the half-resolution display mode the coordinates are
 // stored doubled.
@@ -49,9 +47,6 @@ constexpr uint32_t kPlaneX = 0, kPlaneY = 4, kPlaneZ = 8, kPlaneW = 12;
 constexpr uint32_t kClipNear = 0x0C20E19C, kClipFar = 0x0C20E1A0, kClipInverseNear = 0x0C20E1A4;
 constexpr uint32_t kBlockNegatedNear = 0x0C1BED14, kBlockInverseNear = 0x0C1BED28;
 constexpr uint32_t kBlockNear = 0x0C1BED2C, kBlockFar = 0x0C1BED30;
-
-constexpr uint32_t kPostMultiply = 0x0C0293C0;     // math_mtx_postmultiply(matrix): current = current * matrix
-constexpr uint32_t kComposeView = 0x0C02B490;      // gfx_compose_view_matrices
 
 constexpr float kHalf = 0.5f;
 
@@ -101,24 +96,24 @@ void set_perspective(float aspect, float nearPlane, float farPlane, int32_t angl
     GuestFrame frame(kFrameBytes);
 
     const int32_t halfAngle = angle >> 1;
-    const float cotangent = 1.0f / call_game<float>(kTan, halfAngle);
+    const float cotangent = 1.0f / call::math_tan_u16(halfAngle);
 
     float secantX;
     if (!(load<float>(kCullWideningX) == 0.0f)) {
-        const float tangent = call_game<float>(kTan, halfAngle);
+        const float tangent = call::math_tan_u16(halfAngle);
         const float widened = tangent * (load<float>(kCullWideningX) + 1.0f);
-        secantX = 1.0f / call_game<float>(kCos, call_game<int32_t>(kAtan, widened));
+        secantX = 1.0f / call::math_cos_u16(call::math_atan_u16(widened));
     } else {
-        secantX = 1.0f / call_game<float>(kCos, halfAngle);
+        secantX = 1.0f / call::math_cos_u16(halfAngle);
     }
 
     const float scaleY = aspect * cotangent;
     float tangentY = 1.0f / scaleY;
     if (!(load<float>(kCullWideningY) == 0.0f)) {
-        const float tangent = call_game<float>(kTan, call_game<int32_t>(kAtan, tangentY));
+        const float tangent = call::math_tan_u16(call::math_atan_u16(tangentY));
         tangentY = tangent * (load<float>(kCullWideningY) + 1.0f);
     }
-    const float secantY = 1.0f / call_game<float>(kCos, call_game<int32_t>(kAtan, tangentY));
+    const float secantY = 1.0f / call::math_cos_u16(call::math_atan_u16(tangentY));
 
     store<float>(kCullWideningX, 0.0f);
     store<float>(kCullWideningY, 0.0f);
@@ -127,16 +122,16 @@ void set_perspective(float aspect, float nearPlane, float farPlane, int32_t angl
     update_edge_margins();
 
     // The vertical half-angle goes through a float and back (exact for a 16-bit angle).
-    const int32_t atanY = call_game<int32_t>(kAtan, call_game<float>(kTan, halfAngle) / aspect);
+    const int32_t atanY = call::math_atan_u16(call::math_tan_u16(halfAngle) / aspect);
     const int32_t halfAngleY = static_cast<int32_t>(op_ftrc(static_cast<float>(atanY)));
     const uint32_t left = kFrustumPlanes, right = left + kPlaneBytes;
     const uint32_t top = right + kPlaneBytes, bottom = top + kPlaneBytes;
-    const float cosX = call_game<float>(kCos, halfAngle);
-    const float sinX = call_game<float>(kSin, halfAngle);
+    const float cosX = call::math_cos_u16(halfAngle);
+    const float sinX = call::math_sin_u16(halfAngle);
     store_plane(left, cosX, 0.0f, sinX);
     store_plane(right, -cosX, 0.0f, sinX);
-    const float cosY = call_game<float>(kCos, halfAngleY);
-    const float sinY = call_game<float>(kSin, halfAngleY);
+    const float cosY = call::math_cos_u16(halfAngleY);
+    const float sinY = call::math_sin_u16(halfAngleY);
     store_plane(top, 0.0f, cosY, sinY);
     store_plane(bottom, 0.0f, -cosY, sinY);
     for (const uint32_t plane : {right, left, bottom, top}) store<float>(plane + kPlaneW, 0.0f);
@@ -169,8 +164,8 @@ void set_perspective(float aspect, float nearPlane, float farPlane, int32_t angl
     g_cpu.fr.f[13] = -nearPlane;
     g_cpu.fr.f[14] = 1.0f;
     g_cpu.fr.f[15] = 0.0f;
-    call_game(kPostMultiply, matrix);
-    call_game(kComposeView);
+    call::math_mtx_postmultiply(matrix);
+    call::gfx_compose_view_matrices();
 }
 
 // Sets the screen window (x0, y0, width, height): stores it as given and as the drawers use it (doubled under the
@@ -191,8 +186,7 @@ void set_viewport(float x0, float y0, float width, float height) {
     constexpr uint32_t kHalfResolution = 0x0C1BED4E;   // s16: non-zero when window coordinates are doubled
     constexpr int32_t kMaxDoubledHeight = 480;
     constexpr float kDoubling = 2.0f;
-    constexpr uint32_t kScreenMatrix = 0x0C02AF00, kScreenMatrixBuffer = 0x0C1AD538;   // gfx_screen_matrix(buffer)
-    constexpr uint32_t kSetClipRect = 0x0C04B082;      // ta_set_clip_rect(x0, y0, x1, y1)
+    constexpr uint32_t kScreenMatrixBuffer = 0x0C1AD538;   // gfx_screen_matrix(buffer)
     constexpr uint32_t kStretchEnabled = 0x0C1AC0F4;   // word: 1 = stretch the clip rectangle vertically
     constexpr uint32_t kStretchLevel = 0x0C18A614;     // word: selects the factor below
     constexpr uint32_t kClipMode = 0x0C1AC110;         // word: 4 = clip to the window's far edges inclusive
@@ -224,7 +218,7 @@ void set_viewport(float x0, float y0, float width, float height) {
     update_edge_margins();
     {
         GuestFrame frame(20);   // four saved floats and pr
-        call_game(kScreenMatrix, kScreenMatrixBuffer);
+        call::gfx_screen_matrix(kScreenMatrixBuffer);
     }
 
     // The clip rectangle, from the window as given (not doubled): negative edges become 0, edges at or beyond the
@@ -254,14 +248,14 @@ void set_viewport(float x0, float y0, float width, float height) {
         };
         const int32_t stretchedTop = stretched(top);
         if (clipMode == kInclusiveEdges) {
-            call_game(kSetClipRect, left, stretchedTop, right, stretched(bottom));
+            call::ta_set_clip_rect(left, stretchedTop, right, stretched(bottom));
         } else {
-            call_game(kSetClipRect, left, stretchedTop, lastColumn, stretched(lastRow));
+            call::ta_set_clip_rect(left, stretchedTop, lastColumn, stretched(lastRow));
         }
     } else if (clipMode == kInclusiveEdges) {
-        call_game(kSetClipRect, left, top, right, bottom);
+        call::ta_set_clip_rect(left, top, right, bottom);
     } else {
-        call_game(kSetClipRect, left, top, lastColumn, lastRow);
+        call::ta_set_clip_rect(left, top, lastColumn, lastRow);
     }
 }
 

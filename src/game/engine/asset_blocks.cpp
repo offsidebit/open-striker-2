@@ -3,6 +3,8 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "records.h"
 
@@ -18,15 +20,7 @@ constexpr uint32_t kSubEntryBytes = 16;
 constexpr uint32_t kSubEntryOffsetField = 8;
 constexpr uint32_t kBadBlockCode = 153;
 
-constexpr uint32_t kRelocateBlock = 0x0C123930;  // relocate_asset_block(block)
-constexpr uint32_t kSetActiveBank = 0x0C0250D0;   // (bank)
-constexpr uint32_t kChainResetScales = 0x0C123B00;// (block)
-constexpr uint32_t kRelocateEntry = 0x0C123A50;   // (pointer, base)
 constexpr uint32_t kBindBlock = 0x0C123B22;       // (block, offset)
-constexpr uint32_t kFreeChained = 0x0C03B630;     // (entry)
-constexpr uint32_t kFreeEntry = 0x0C03C960;       // (a, b, c) three words of the entry
-constexpr uint32_t kLoadEntry = 0x0C03C9C0;       // (word at +4 of the entry, sub-entries, offset)
-constexpr uint32_t kParseWrapped = 0x0C03B4D0;    // (entry, sub-entries)
 constexpr uint32_t kFatalError = 0x0C10D9EC;      // (return address, code)
 
 // Adds `delta` (or subtracts, with a negative one) to the offset field of every sub-entry record.
@@ -60,7 +54,7 @@ uint32_t relocate_asset_block(uint32_t block_address) {
             const uint32_t target = load<uint32_t>(slot) & ~kEntryTaggedFlag;
             store<uint32_t>(slot, target);
             store<uint32_t>(target + 4, load<uint32_t>(target + 4) | kEntryTaggedFlag);
-            call_game<void>(kChainResetScales, target);
+            call::asset_chain_reset_scales(target);
             continue;
         }
 
@@ -68,7 +62,7 @@ uint32_t relocate_asset_block(uint32_t block_address) {
         if (load<uint32_t>(entry) != 0 && load<uint32_t>(entry) < block_address) {
             const uint32_t relocated = load<uint32_t>(entry) + block_address;
             store<uint32_t>(entry, relocated);
-            call_game<void>(kRelocateEntry, relocated, block_address);
+            call::engine_recalc_scale_0_1(relocated, block_address);
         }
         if (load<uint32_t>(entry + 4) != 0 && load<uint32_t>(entry + 4) < block_address) {
             const uint32_t relocated = load<uint32_t>(entry + 4) + block_address;
@@ -104,14 +98,14 @@ uint32_t release_asset_entries(uint32_t block_address) {
 
     GuestFrame frame(32);  // saved r8..r14 and pr
     const uint32_t table = block.table();
-    call_game<void>(kSetActiveBank, block.bank());
+    call::tex_set_active_bank(block.bank());
     for (uint32_t i = 0; i < block.entry_count(); ++i) {
         const uint32_t slot = table + 4 * i;
         if (load<uint32_t>(load<uint32_t>(slot) + 4) & kEntryTaggedFlag) {
-            call_game<void>(kFreeChained, load<uint32_t>(slot));
+            call::gfx_apply_part_attributes(load<uint32_t>(slot));
         } else {
             const uint32_t entry = load<uint32_t>(slot);
-            call_game<void>(kFreeEntry, load<uint32_t>(entry), load<uint32_t>(entry + 4), load<uint32_t>(entry + 8));
+            call::gfx_walk_command_tree(load<uint32_t>(entry), load<uint32_t>(entry + 4), load<uint32_t>(entry + 8));
         }
     }
     return 0;
@@ -126,7 +120,7 @@ uint32_t bind_asset_block(uint32_t block_address, uint32_t offset, uint32_t bank
     GuestFrame frame(40);  // seven saved registers, the return address and two locals
     const AssetBlock block(block_address);
     store<uint16_t>(frame[0], static_cast<uint16_t>(bank));
-    const uint32_t status = call_game<uint32_t>(kRelocateBlock, block_address);
+    const uint32_t status = call::asset_relocate_block(block_address);
     if (status != 0 && status != kAlreadyRelocated) return status;
     if ((block.bank() | block.sub_bank()) != 0) return status;
 
@@ -134,19 +128,19 @@ uint32_t bind_asset_block(uint32_t block_address, uint32_t offset, uint32_t bank
     store<uint32_t>(frame[4], entries);
     const uint32_t sub_entries = block.sub_entries();
     store<uint16_t>(block.bank_address(), static_cast<uint16_t>(static_cast<int16_t>(load<uint16_t>(frame[0]))));
-    call_game<void>(kSetActiveBank, block.bank());
+    call::tex_set_active_bank(block.bank());
     call_game<uint32_t>(kBindBlock, block_address, offset);
     for (uint32_t i = 0; i < block.entry_count(); ++i) {
         const uint32_t slot = load<uint32_t>(frame[4]) + 4 * i;
         if (load<uint32_t>(load<uint32_t>(slot) + 4) & kEntryTaggedFlag) {
             shift_sub_entries(block, sub_entries, offset);
-            call_game<void>(kParseWrapped, load<uint32_t>(slot), sub_entries);
+            call::asset_parse_wrap_until_cursor_zero(load<uint32_t>(slot), sub_entries);
             shift_sub_entries(block, sub_entries, 0u - offset);
         } else {
             const uint32_t entry = load<uint32_t>(slot);
-            call_game<void>(kLoadEntry, load<uint32_t>(entry + 4), sub_entries, offset);
+            call::tex_bind_block_slots(load<uint32_t>(entry + 4), sub_entries, offset);
             const uint32_t again = load<uint32_t>(slot);
-            call_game<void>(kFreeEntry, load<uint32_t>(again), load<uint32_t>(again + 4), load<uint32_t>(again + 8));
+            call::gfx_walk_command_tree(load<uint32_t>(again), load<uint32_t>(again + 4), load<uint32_t>(again + 8));
         }
     }
     const int16_t first_bank = static_cast<int16_t>(load<uint16_t>(frame[0]));

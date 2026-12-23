@@ -2,15 +2,16 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
-#include "player/player.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;   // player_check_match_owner() -> 1 when it holds
-constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;  // ball_set_action_request(owner, table, a, b)
 constexpr uint32_t kPlayerPositionX = 1136, kPlayerPositionZ = 1144;
 constexpr uint32_t kPlayerTeamRecord = 3328;
 
@@ -28,7 +29,7 @@ int32_t player_check_no_blocking_holder(ContextPointer context) {
     constexpr int32_t kPlayers = 22;
     const GuestFrame frame(4);
     const MatchContext ctx(context);
-    if (call_game<int32_t>(kCheckMatchOwner) != 0) {
+    if (call::player_check_match_owner() != 0) {
         if (load<uint32_t>(ctx.world() + kWorldPending) != 0) return 0;
         if (load<int32_t>(ctx.world() + kWorldCount) >= kCountLimit) return 0;
     }
@@ -57,7 +58,7 @@ void player_request_random_action(uint32_t owner, ContextPointer context) {
         const GuestFrame frame(kFrameBytes);
         const uint32_t options = load<uint32_t>(context.address + kCtxOptionsWord);
         if (load<uint8_t>(options + kOptionsMode) == kModeSix) {
-            const float roll = call_game<float>(refs::kRandomAbs) * float_from_bits(kSixCases);
+            const float roll = call::rand_float_abs() * float_from_bits(kSixCases);
             switch (static_cast<int32_t>(op_ftrc(roll))) {
                 case 0: table = kTableC; break;
                 case 1: table = kTableD; break;
@@ -67,7 +68,7 @@ void player_request_random_action(uint32_t owner, ContextPointer context) {
                 default: table = kTableA; break;
             }
         } else {
-            const float roll = call_game<float>(refs::kRandomAbs) * float_from_bits(kFiveCases);
+            const float roll = call::rand_float_abs() * float_from_bits(kFiveCases);
             switch (static_cast<int32_t>(op_ftrc(roll))) {
                 case 0: table = kTableC; break;
                 case 1: table = kTableD; break;
@@ -78,7 +79,7 @@ void player_request_random_action(uint32_t owner, ContextPointer context) {
             }
         }
     }
-    tail_call_game<void>(kSetActionRequest, owner, table, 0u, 6u);
+    call::ball_set_action_request.tail(owner, table, 0u, 6u);
 }
 
 // True (1) when the distance between two players is not blocked by the situation of the match. The distance is
@@ -177,8 +178,6 @@ int32_t player_pair_with_opponent(uint32_t player, ContextPointer context) {
     constexpr uint32_t kTeamNearest = 256;                   // word of a team record: first listed player
     constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
     constexpr int32_t kListed = 5;
-    constexpr uint32_t kPairKindsMatch = 0x0C0BB7F8;    // player_pair_kinds_match(player)
-    constexpr uint32_t kCollectNearest = 0x0C0E1816;    // player_collect_team_neighbours(count, team, flag, x, z)
     const MatchContext ctx(context);
     const SavedMacl savedMacl;
     const GuestFrame frame(kFrameBytes);
@@ -196,7 +195,7 @@ int32_t player_pair_with_opponent(uint32_t player, ContextPointer context) {
     if (load<int32_t>(ai_of(load<int8_t>(player + kPlayerNumber)) + kPartner) != kNoPartner) return 0;
 
     int32_t partner = kNoPartner;
-    if (call_game<int32_t>(kPairKindsMatch, player) != 0) {
+    if (call::player_pair_kinds_match(player) != 0) {
         if (load<int8_t>(team_entry(kPlayerOwnTeam) + kEntryKind) == kKindNinth) {
             partner = multiply_s16(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerOtherTeam))),
                                    kTeamSize) +
@@ -219,7 +218,7 @@ int32_t player_pair_with_opponent(uint32_t player, ContextPointer context) {
         if ((gap >= 0 ? gap : -gap) > kMaxLevelGap) return 0;
         if (load<int8_t>(ctx.team(0) + kTeamBusyB) >= 1) return 0;
         if (load<int8_t>(ctx.team(1) + kTeamBusyB) >= 1) return 0;
-        call_game<void>(kCollectNearest, static_cast<uint32_t>(kListed),
+        call::player_collect_team_neighbours(static_cast<uint32_t>(kListed),
                         static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerOtherTeam))), 0u,
                         load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
         partner = load<int32_t>(ctx.team(load<int8_t>(player + kPlayerOtherTeam)) + kTeamNearest);

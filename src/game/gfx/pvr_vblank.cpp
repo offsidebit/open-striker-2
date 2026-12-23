@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -66,10 +67,6 @@ public:
     }
 };
 
-constexpr uint32_t kResetTaDma = 0x0C0545E2;         // 0C0545E2(): stops the TA DMA and resets the TA
-constexpr uint32_t kShowRenderedSlot = 0x0C057A70;   // pvr_show_rendered_slot()
-constexpr uint32_t kStartSlotLists = 0x0C057BA0;     // ta_start_slot_lists() -> 0 if a send fails
-constexpr uint32_t kStartRender = 0x0C057E4A;        // pvr_start_render()
 constexpr uint32_t kBuildRegionArray = 0x0C058F60;   // ta_build_region_array(width, height, 0, 1, [parity, order])
 
 uint32_t slot_state(uint32_t slot) { return kSlotStates + 4 * slot; }
@@ -112,7 +109,7 @@ void watch_list(const Watchdog& watchdog, uint32_t slot) {
     if (load<int32_t>(slot_state(slot)) != kListsFilling) return;
     if (!(watchdog.bump(Watchdog::kListTicks) > load<uint32_t>(kListTimeout))) return;
     watchdog.bump(Watchdog::kListAborts);
-    call_game(kResetTaDma);
+    call::sdk_vblank_clear_flags();
     store<int32_t>(slot_state(slot), kSlotFree);
     store<uint32_t>(kListEndPending, 0);
     watchdog.set(Watchdog::kListTicks, 0);
@@ -195,9 +192,9 @@ uint32_t vblank_in_handler() {
         watch_render(watchdog, slot);
     }
     if ((load<uint32_t>(kRenderBusy) | slotBusy) != 0) return 0;
-    call_game(kShowRenderedSlot);
-    if (call_game<uint32_t>(kStartSlotLists) == 0) return 1;
-    call_game(kStartRender);
+    call::pvr_show_rendered_slot();
+    if (static_cast<uint32_t>(call::ta_start_slot_lists()) == 0) return 1;
+    call::pvr_start_render();
     store<uint32_t>(kRenderStartPending, 0);
     return 0;
 }

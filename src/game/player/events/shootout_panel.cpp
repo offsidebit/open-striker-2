@@ -3,18 +3,16 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
-#include "gfx/vector_unit.h"
-#include "player/context.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
+#include "gfx/vector_unit.h"
+#include "guest.h"
+#include "match/functions.h"
+#include "player/context.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kModeSettingA = 0x0C1130EE;  // match_mode_setting_column3() -> the current match mode's setting
-constexpr uint32_t kScreenWord = 0x0C122514;  // gd_status_first_word_get() -> the panel's top
-constexpr uint32_t kSpriteAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
-constexpr uint32_t kDrawMarks = 0x0C0F4C46;  // pk_shootout_draw_marks(team, index, 0)
 
 constexpr uint32_t kKicksPerSetting = 0x0C16DC48;  // u32 per setting: kicks per team, 12345 for open-ended
 constexpr uint32_t kOpenEnded = 12345;
@@ -58,7 +56,7 @@ void shootout_draw_panel(ContextPointer context) {
     gfx::vector_unit::require_single_moves("pk_shootout_draw_panel entered with FPSCR.SZ=1");
     const SavedMacl savedMacl;
     const GuestFrame frame(kFrameBytes);
-    const uint32_t setting = call_game<uint32_t>(kModeSettingA) & 0xFF;
+    const uint32_t setting = static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF;
     const uint32_t perTeam = load<uint32_t>(kKicksPerSetting + 4 * setting);
     const int32_t kicks = perTeam == kOpenEnded ? kOpenEndedKicks : static_cast<int32_t>(perTeam);
     const int32_t markWidth = load<uint8_t>(kSpriteLayouts + kLayoutBytes * kMarkFrame + kLayoutWidth);
@@ -71,7 +69,7 @@ void shootout_draw_panel(ContextPointer context) {
         uint32_t x = load<uint32_t>(frame[kLocalLeft]);
         const uint32_t rowHeight = load<uint8_t>(load<uint32_t>(frame[kLocalRowLayout]) + kLayoutHeight);
         const uint32_t rowOffset = multiply_32(rowHeight, side);
-        const uint32_t y = rowOffset + call_game<uint32_t>(kScreenWord) + kTopMargin;
+        const uint32_t y = rowOffset + call::gd_status_first_word_get() + kTopMargin;
 
         int32_t code;
         const uint32_t options = context_word(context, kCtxOptions);
@@ -83,26 +81,26 @@ void shootout_draw_panel(ContextPointer context) {
         }
         const uint32_t nameEntry = kTeamNameFrames + 2 * static_cast<uint32_t>(code);
         store<uint32_t>(frame[kLocalNameEntry], nameEntry);
-        call_game<uint32_t>(kSpriteAlloc, kLayer, x, y, static_cast<uint32_t>(load<int16_t>(nameEntry)));
+        call::sprite_layer_alloc(kLayer, x, y, static_cast<uint32_t>(load<int16_t>(nameEntry)));
 
         const uint32_t nameFrame = load<uint16_t>(load<uint32_t>(frame[kLocalNameEntry])) & kFrameNumberMask;
         const uint32_t nameWidth = load<uint8_t>(kSpriteLayouts + kLayoutWidth + kLayoutBytes * nameFrame);
         const int32_t gap = kNameField - static_cast<int32_t>(nameWidth);
         x += nameWidth;
         if (gap > 0) {
-            const uint32_t filler = call_game<uint32_t>(kSpriteAlloc, kLayer, x, y, kFillerSprite);
+            const uint32_t filler = call::sprite_layer_alloc(kLayer, x, y, kFillerSprite);
             if (filler != 0) {
                 store<float>(filler + kSpriteScaleX, load<float>(filler + kSpriteScaleX) * static_cast<float>(gap));
             }
             const uint32_t fillerWidth = load<uint8_t>(load<uint32_t>(frame[kLocalFillerLayout]) + kLayoutWidth);
             x += multiply_32(static_cast<uint32_t>(gap), fillerWidth);
         }
-        if (gap >= 0) call_game<uint32_t>(kSpriteAlloc, kLayer, x, y, kEndSprite);
+        if (gap >= 0) call::sprite_layer_alloc(kLayer, x, y, kEndSprite);
     }
 
     for (int32_t index = 0; index < kicks; ++index) {
-        call_game<void>(kDrawMarks, 0, index, 0);
-        call_game<void>(kDrawMarks, 1, index, 0);
+        call::pk_shootout_draw_marks(0, index, 0);
+        call::pk_shootout_draw_marks(1, index, 0);
     }
 }
 

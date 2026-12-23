@@ -12,14 +12,13 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kPlayEffect = 0x0C11603E;       // snd_play_se_command_2(effect)
-constexpr uint32_t kInitSlotEntry = 0x0C110E3C;    // save_init_slot_entry(port)
-constexpr uint32_t kStoreStatBytes = 0x0C110D84;   // match_store_stat_bytes(port)
 
 // Screen state (see save_select_screen.cpp).
 constexpr uint32_t kEditing = 0x0C1A076C;          // bytes per port: nonzero while the assignment editor is open
@@ -65,7 +64,7 @@ uint32_t slot_entry_step(uint32_t port, uint32_t cursor, uint32_t otherCursor, C
         } else {
             store<uint8_t>(ownState, 0);
         }
-        call_game(kPlayEffect, kEffectBack);
+        call::snd_play_se_command_2(kEffectBack);
         return 2;
     }
 
@@ -74,25 +73,25 @@ uint32_t slot_entry_step(uint32_t port, uint32_t cursor, uint32_t otherCursor, C
         if (editing == 0) {
             const int8_t entry = static_cast<int8_t>(cursor);
             if (entry == static_cast<int8_t>(kEntryDefaults)) {
-                call_game(kInitSlotEntry, port);
-                call_game(kPlayEffect, kEffectEnter);
+                call::save_init_slot_entry(port);
+                call::snd_play_se_command_2(kEffectEnter);
                 return cursor;
             }
             if (entry == static_cast<int8_t>(kEntryEditor)) {
                 store<uint8_t>(kEditing + port, 1);
-                call_game(kPlayEffect, kEffectEnter);
+                call::snd_play_se_command_2(kEffectEnter);
                 return 0;
             }
             // Entry 2 (and any other): ready.
             if (other_follows()) store<uint8_t>(kPortState + otherPort, 1);
             store<uint8_t>(ownState, 1);
-            call_game(kPlayEffect, kEffectReady);
-            call_game(kPlayEffect, kEffectReadyNext);
+            call::snd_play_se_command_2(kEffectReady);
+            call::snd_play_se_command_2(kEffectReadyNext);
             return cursor;
         }
         // A in the editor: leave it and keep the edited assignments.
         store<uint8_t>(kEditing + port, 0);
-        call_game(kPlayEffect, kEffectEnter);
+        call::snd_play_se_command_2(kEffectEnter);
         const uint32_t row = port << 3;
         for (int32_t i = 0; i < static_cast<int32_t>(kAssignmentBytes); ++i) {
             loop_back_edge(kCopyLoop);   // the loop's test comes first, its safe point on every pass
@@ -107,13 +106,13 @@ uint32_t slot_entry_step(uint32_t port, uint32_t cursor, uint32_t otherCursor, C
     if (editing == 1) {
         // B in the editor: leave it and restore the stat bytes.
         store<uint8_t>(kEditing + port, 0);
-        call_game(kPlayEffect, kEffectBack);
-        call_game(kStoreStatBytes, port);
+        call::snd_play_se_command_2(kEffectBack);
+        call::match_store_stat_bytes(port);
         return 1;
     }
     if (other_follows()) store<uint8_t>(kPortState + otherPort, 1);
     store<uint8_t>(ownState, 1);
-    call_game(kPlayEffect, kEffectBack);
+    call::snd_play_se_command_2(kEffectBack);
     return 2;
 }
 

@@ -4,7 +4,9 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::input {
 namespace {
@@ -15,12 +17,7 @@ constexpr uint32_t kPortInfoTable = 0x0C362338;        // 40-byte records, one p
 constexpr uint32_t kPortInfoStride = 40;
 constexpr uint32_t kBusyMessage = 0x0C12A818;          // string handed to the fatal-error reporter
 
-constexpr uint32_t kGetPortEntry = 0x0C0310EE;         // maple_get_port_entry
-constexpr uint32_t kGetRequestEntry = 0x0C03D87A;      // maple_get_request_entry
 constexpr uint32_t kReportError = 0x0C03D820;          // takes a message pointer on the stack
-constexpr uint32_t kSendCommand = 0x0C03DCF8;  // maple_send_command(port, code, argument pointer, count, ...)
-constexpr uint32_t kDeviceGetData = 0x0C0313DA;  // kdDevGetFD(port, 4): pointer to the device info bytes
-constexpr uint32_t kTryClaimPort = 0x0C03D8F4;  // returns nonzero when the port cannot be used
 
 // Frame DMA kick-off.
 constexpr uint32_t kFrameCount = 0x0C1B1F2C;  // number of frames queued
@@ -31,7 +28,6 @@ constexpr uint32_t kBufferPhysicalMask = 0x1FFFFFE0;
 constexpr uint32_t kBufferHeader = 32;  // the command words start 32 bytes into the aligned buffer
 constexpr uint32_t kUncachedBase = 0xA0000000;
 constexpr uint32_t kDmaControlWord = 0x80000200;  // low half: constant; high half: frames - 1
-constexpr uint32_t kStartDma = 0x0C03DF70;
 constexpr uint32_t kStartDmaMode = 9;
 
 constexpr int kErrorStopped = -3;
@@ -51,7 +47,7 @@ bool take_lock() {
 // Calls maple_get_request_entry and returns its result.
 uint32_t touch_request_entry(uint32_t index) {
     GuestFrame frame(4);  // pr
-    return call_game<uint32_t>(kGetRequestEntry, index);
+    return call::maple_get_request_entry(index);
 }
 
 // True when the port slot's entry is valid (first byte nonzero) and the
@@ -59,9 +55,9 @@ uint32_t touch_request_entry(uint32_t index) {
 int port_is_ready(uint32_t slot) {
     const uint32_t port = load<uint32_t>(kPortIndexTable + 4 * slot);
     GuestFrame frame(12);  // saved r14, pr and a local word: the port entry
-    const uint32_t entry = call_game<uint32_t>(kGetPortEntry, port);
+    const uint32_t entry = call::maple_get_port_entry(port);
     store<uint32_t>(frame[0], entry);
-    const uint32_t request = call_game<uint32_t>(kGetRequestEntry, port);
+    const uint32_t request = call::maple_get_request_entry(port);
     if (load<int8_t>(entry) == 0) return 0;
     return (load<uint32_t>(request) & 2) != 0 ? 1 : 0;
 }
@@ -71,12 +67,12 @@ int port_is_ready(uint32_t slot) {
 int port_can_start(uint32_t slot) {
     const uint32_t port = load<uint32_t>(kPortIndexTable + 4 * slot);
     GuestFrame frame(16);  // saved r14, pr and two local words: the request entry (+0), the port entry (+4)
-    const uint32_t entry = call_game<uint32_t>(kGetPortEntry, port);
+    const uint32_t entry = call::maple_get_port_entry(port);
     store<uint32_t>(frame[4], entry);
-    const uint32_t request = call_game<uint32_t>(kGetRequestEntry, port);
+    const uint32_t request = call::maple_get_request_entry(port);
     store<uint32_t>(frame[0], request);
     if (load<int8_t>(entry) == 0) return 0;
-    if (call_game<uint32_t>(kTryClaimPort, port) != 0) return 0;
+    if (call::maple_device_entry_byte12_get(port) != 0) return 0;
     return (load<uint32_t>(request) & 2) != 0 ? 1 : 0;
 }
 
@@ -90,7 +86,7 @@ uint32_t port_info_record(uint32_t slot) { return slot * kPortInfoStride + kPort
 int port_read_info(uint32_t output_address, uint32_t port) {
     GuestFrame frame(12);  // saved r14, pr and a local word: the port
     store<uint32_t>(frame[0], port);
-    const uint32_t data_address = call_game<uint32_t>(kDeviceGetData, port, 4u);
+    const uint32_t data_address = call::kdDevGetFD(port, 4u);
     if (data_address == 0) return -1;
     const DeviceInfoRecord output(output_address);
     const DeviceInfoBytes data(data_address);
@@ -125,7 +121,7 @@ uint32_t send_command_1(uint32_t port) {
     GuestFrame frame(12);  // pr and the two pushed zero words
     store<uint32_t>(frame[0], 0);
     store<uint32_t>(frame[4], 0);
-    return call_game<uint32_t>(kSendCommand, port, 1u, 0u, 0u);
+    return call::maple_send_command(port, 1u, 0u, 0u);
 }
 
 // Sends Maple command 9 with a single argument word (passed by pointer).
@@ -134,7 +130,7 @@ uint32_t send_command_9(uint32_t port, uint32_t argument) {
     store<uint32_t>(frame[0], 0);
     store<uint32_t>(frame[4], 0);
     store<uint32_t>(frame[8], argument);
-    return call_game<uint32_t>(kSendCommand, port, 9u, frame[8], 1u);
+    return call::maple_send_command(port, 9u, frame[8], 1u);
 }
 
 // Builds the command list header for the queued frames in the uncached view
@@ -154,7 +150,7 @@ void dma_start_frame() {
     store<uint32_t>(frame[0], 0);
     store<uint32_t>(frame[4], 0);
     store<uint32_t>(frame[8], 1);
-    call_game<void>(kStartDma, last * 6, kStartDmaMode, frame[8], 1u);
+    call::maple_build_port_frames(last * 6, kStartDmaMode, frame[8], 1u);
     store<uint32_t>(kFrameCountCopy, load<uint32_t>(kFrameCount));
 }
 

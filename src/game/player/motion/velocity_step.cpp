@@ -3,6 +3,7 @@
 // (velocity_clamp.cpp) on the record's +24 block, with the clamp's parameter table at 0C12C1E0.
 #include "abi.h"
 #include "guest.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -12,8 +13,6 @@ constexpr uint32_t kPosition = 24;               // x, y, z floats: position bef
 constexpr uint32_t kTarget = 36;                 // x, y, z floats: requested position
 constexpr uint32_t kClamped = 60;                // x, y, z floats: the clamped displacement
 constexpr uint32_t kClampTable = 0x0C12C1E0;     // parameter table handed to the clamp
-constexpr uint32_t kClampFunction = 0x0C07A590;  // vec_clamp_length3(player, table, &x, &y, fr4 = limit, dx, dy, dz)
-                                                 // with &z pushed as the fifth integer argument
 
 }  // namespace
 
@@ -35,7 +34,7 @@ void step_toward_target_limited(uint32_t player, float limit) {
     {
         GuestFrame frame(20);  // saved register, three saved floats and the return address
         const PushedWords pushed{player + kClamped + 8};
-        call_game<void>(kClampFunction, player, kClampTable, player + kClamped, player + kClamped + 4, limit, dx, dy,
+        call::vec_clamp_length3(player, kClampTable, player + kClamped, player + kClamped + 4, limit, dx, dy,
                         dz);
     }
     store<float>(player + kPosition, load<float>(player + kPosition) + load<float>(player + kClamped));

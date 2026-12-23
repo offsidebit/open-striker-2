@@ -1,6 +1,7 @@
 // Text drawn into a 48 x 32 one-byte-per-pixel bitmap (the image the matches send to the controller's small screen):
 // glyphs are cut out of the expanded font bitmap and the unused area can be recoloured.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -13,7 +14,6 @@ namespace vs2::game::gfx {
 // ends the text. Glyphs sit six to a row of the font image, 11 pixel rows apart.
 void bitmap_draw_text(uint32_t buffer, uint32_t text, uint32_t x, uint32_t y) {
     constexpr uint32_t kPageFirstChars = 0x0C17B61C;     // two bytes: the first character of each page
-    constexpr uint32_t kExpandRows = 0x0C10C554;         // bitmap_expand_rows(offset, destination)
     constexpr uint32_t kFirstPageOffset = 5952, kSecondPageOffset = 6144;
     constexpr uint32_t kPageCharBytes = 2;
     constexpr uint32_t kFrameBytes = 1600;               // saved registers, pr, MACL and the locals below
@@ -23,7 +23,7 @@ void bitmap_draw_text(uint32_t buffer, uint32_t text, uint32_t x, uint32_t y) {
     const SavedMacl saved_macl;
     GuestFrame frame(kFrameBytes);
     copy_bytes(frame[kTableAt], kPageFirstChars, kPageCharBytes);
-    call_game(kExpandRows, second_page != 0 ? kSecondPageOffset : kFirstPageOffset, frame[kImageAt]);
+    call::bitmap_expand_rows(second_page != 0 ? kSecondPageOffset : kFirstPageOffset, frame[kImageAt]);
     const uint32_t first_char = frame[kTableAt] + second_page;
     for (int32_t i = 0; i < kMaxChars; ++i) {
         const int32_t glyph =

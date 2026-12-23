@@ -7,7 +7,9 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
@@ -18,9 +20,6 @@ namespace {}  // namespace
 void compute_aim_point(uint32_t record, uint32_t xOut, uint32_t zOut, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 60;   // r9..r13, fr15, pr and 32 bytes of locals
     constexpr uint32_t kLocalX = 0, kLocalCrossZ = 4, kLocalZ = 8, kLocalCrossX = 12;
-    constexpr uint32_t kStepAxis = 0x0C0C9896;            // player_step_axis(record, level) -> float
-    constexpr uint32_t kLimitTargetPoint = 0x0C0C8F74;    // player_limit_target_point(record, &x, &z, kind)
-    constexpr uint32_t kSegmentIntersection = 0x0C109D98; // math_segment_intersection(&x, &z, 8 floats) -> 1 / 0
 
     constexpr uint32_t kRecordBody = 0, kRecordTeam = 12, kRecordOtherTeam = 13;
     constexpr uint32_t kRecordLevelReach = 280;           // floats, indexed by level + 1 (0..10)
@@ -57,7 +56,7 @@ void compute_aim_point(uint32_t record, uint32_t xOut, uint32_t zOut, ContextPoi
         load<float>(team + kTeamLaneDepths + 4 * load<uint32_t>(team + kTeamLane)) * kLaneDepthScale;
     store<float>(
         frame[kLocalZ],
-        call_game<float>(kStepAxis, record, static_cast<int32_t>(load<int8_t>(team + kTeamLevel))) + laneDepth);
+        call::player_step_axis(record, static_cast<int32_t>(load<int8_t>(team + kTeamLevel))) + laneDepth);
 
     float line;
     if (lineMode == 3) {
@@ -85,9 +84,9 @@ void compute_aim_point(uint32_t record, uint32_t xOut, uint32_t zOut, ContextPoi
     if (static_cast<uint32_t>(side) == load<uint32_t>(team + kTeamLane)) {
         const bool bodyAhead = load<float>(body + kPlayerX) > load<float>(active + kPlayerX);
         if (load<int8_t>(team + (bodyAhead ? kTeamModeAhead : kTeamModeBehind)) == kModeLimit) {
-            call_game(kLimitTargetPoint, record, frame[kLocalX], frame[kLocalZ], kLimitKind);
-            const int32_t crossed = call_game<int32_t>(
-                kSegmentIntersection, frame[kLocalCrossX], frame[kLocalCrossZ], load<float>(body + kPlayerX),
+            call::player_limit_target_point(record, frame[kLocalX], frame[kLocalZ], kLimitKind);
+            const int32_t crossed = call::math_segment_intersection(frame[kLocalCrossX], frame[kLocalCrossZ],
+                                                                    load<float>(body + kPlayerX),
                 load<float>(body + kPlayerZ), load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]),
                 load<float>(active + kPlayerX), load<float>(active + kPlayerZ), load<float>(activeAi + kAiLineX),
                 load<float>(activeAi + kAiLineZ));

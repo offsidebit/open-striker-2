@@ -10,23 +10,16 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kPadPortGet = 0x0C1233B4;          // pad_port_get(port) -> the port's state record
-constexpr uint32_t kDrawMeterSprites = 0x0C110ADC;    // match_draw_meter_sprites(port, kind)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;      // hud_draw_unit_sprite(asset, x, y, z)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;     // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-constexpr uint32_t kPlayEffect = 0x0C11603E;          // snd_play_se_command_2(effect)
-constexpr uint32_t kHandleSelectInput = 0x0C110FEE;   // save_handle_select_input(port, cursor) -> cursor
-constexpr uint32_t kSlotEntryStep = 0x0C111126;       // save_slot_entry_step(port, cursor, other cursor) -> cursor
-constexpr uint32_t kDrawSelectSprites = 0x0C110EE8;   // save_draw_select_sprites(port)
-constexpr uint32_t kDrawSlotPanel = 0x0C1112D8;       // save_draw_slot_panel(port, cursor)
-constexpr uint32_t kPlacePanelCells = 0x0C0ECB9C;     // hud_place_panel_cells(layer)
-constexpr uint32_t kUpdateRecord = 0x0C1117F2;        // save_update_record(port)
 
 // Screen state.
 constexpr uint32_t kPortBytes = 0x0C2DB4A0;           // bytes: cursors (+0, +1), port states (+2, +3)
@@ -71,7 +64,7 @@ static_assert(__builtin_bit_cast(uint32_t, kFrameAlpha) == 0x3E999999u);
 void draw_select_sprites(uint32_t port) {
     GuestFrame frame(28);   // r13, r12, r11, fr15, fr14, pr, macl
     SavedMacl savedMacl;
-    const uint32_t pad = call_game<uint32_t>(kPadPortGet, port);
+    const uint32_t pad = call::pad_port_get(port);
     const uint32_t row = multiply_32(25, port);
     store<uint8_t>(kSelectedShown + port, 0);
     const float y = static_cast<float>(static_cast<int32_t>(row + 10)) * 8.0f;
@@ -79,12 +72,12 @@ void draw_select_sprites(uint32_t port) {
 
     bool drawn = false;
     if (load<uint32_t>(pad) == kPadStandard && (load<uint32_t>(pad + 4) & kPadNotReadyBit) == 0) {
-        call_game(kDrawMeterSprites, port, 0u);
-        call_game(kDrawUnitSprite, 19961u, 216.0f, y, z);
+        call::match_draw_meter_sprites(port, 0u);
+        call::hud_draw_unit_sprite(19961u, 216.0f, y, z);
         drawn = true;
     } else if (load<uint32_t>(pad) == kPadArcade) {
-        call_game(kDrawMeterSprites, port, 1u);
-        call_game(kDrawUnitSprite, 19962u, 224.0f, y, z);
+        call::match_draw_meter_sprites(port, 1u);
+        call::hud_draw_unit_sprite(19962u, 224.0f, y, z);
         drawn = true;
     }
     if (drawn) {
@@ -93,8 +86,8 @@ void draw_select_sprites(uint32_t port) {
     }
     if (load<uint32_t>(pad) == kPadAbsent) {
         z = kPromptZ;
-        call_game(kDrawUnitSprite, 20098u, 200.0f, y + 24.0f, z);
-        call_game(kDrawUnitSprite, 20095u, 296.0f, y + 72.0f, z);
+        call::hud_draw_unit_sprite(20098u, 200.0f, y + 24.0f, z);
+        call::hud_draw_unit_sprite(20095u, 296.0f, y + 72.0f, z);
         store<uint8_t>(kSelectedShown + port, 1);
     }
     store<uint8_t>(kPortState + port, 2);
@@ -106,7 +99,7 @@ void draw_select_sprites(uint32_t port) {
 // 292) and right/left cycle the assignment the cursor points at through 0..4 (+1 / +4 mod 5, sound 293).
 uint32_t handle_select_input(uint32_t port, uint32_t cursor, ContextPointer context) {
     GuestFrame frame(12);   // r13, r12, pr
-    const uint32_t pad = call_game<uint32_t>(kPadPortGet, port);
+    const uint32_t pad = call::pad_port_get(port);
     if (load<int8_t>(kPortState + port) != 0) return cursor;
     const uint32_t shift = port << 4;
     const uint32_t buttons = context.address + kContextButtons;
@@ -138,11 +131,11 @@ uint32_t handle_select_input(uint32_t port, uint32_t cursor, ContextPointer cont
             const uint32_t entry = assignments + signed_index(load<int8_t>(table + static_cast<uint32_t>(value)));
             const int32_t changed = game_mod(load<int8_t>(entry) + step, 5);
             store<uint8_t>(entry, static_cast<uint8_t>(changed));
-            call_game(kPlayEffect, kEffectChange);
+            call::snd_play_se_command_2(kEffectChange);
             return cursor;
         }
     }
-    call_game(kPlayEffect, kEffectMove);
+    call::snd_play_se_command_2(kEffectMove);
     return cursor;
 }
 
@@ -154,19 +147,19 @@ void draw_option_panel(ContextPointer context) {
 
     const int8_t phase = load<int8_t>(kPanelPhase);
     if (phase == 0) {
-        store<uint8_t>(kPortBytes, static_cast<uint8_t>(call_game<uint32_t>(
-                                       kHandleSelectInput, 0u, signed_index(load<int8_t>(kPortBytes)))));
-        store<uint8_t>(kPortBytes + 1, static_cast<uint8_t>(call_game<uint32_t>(
-                                           kHandleSelectInput, 1u, signed_index(load<int8_t>(kPortBytes + 1)))));
+        store<uint8_t>(kPortBytes,
+                       static_cast<uint8_t>(call::save_handle_select_input(0u, signed_index(load<int8_t>(kPortBytes)))));
+        store<uint8_t>(kPortBytes + 1,
+                       static_cast<uint8_t>(call::save_handle_select_input(1u, signed_index(load<int8_t>(kPortBytes + 1)))));
         {
             const uint32_t other = signed_index(load<int8_t>(kPortBytes + 1));
             const uint32_t own = signed_index(load<int8_t>(kPortBytes));
-            store<uint8_t>(kPortBytes, static_cast<uint8_t>(call_game<uint32_t>(kSlotEntryStep, 0u, own, other)));
+            store<uint8_t>(kPortBytes, static_cast<uint8_t>(call::save_slot_entry_step(0u, own, other)));
         }
         {
             const uint32_t own = signed_index(load<int8_t>(kPortBytes + 1));
             const uint32_t other = signed_index(load<int8_t>(kPortBytes));
-            store<uint8_t>(kPortBytes + 1, static_cast<uint8_t>(call_game<uint32_t>(kSlotEntryStep, 1u, own, other)));
+            store<uint8_t>(kPortBytes + 1, static_cast<uint8_t>(call::save_slot_entry_step(1u, own, other)));
         }
         if (load<int8_t>(kPortState) == 1 && load<int8_t>(kPortState + 1) == 1) {
             store<uint8_t>(kPanelPhase, 1);
@@ -175,30 +168,30 @@ void draw_option_panel(ContextPointer context) {
     } else {
         const float fade = static_cast<float>(load<int32_t>(kFadeTimer)) / 12.0f;
         const float alpha = phase == 1 ? fade : 1.0f - fade;
-        call_game(kDrawSpriteAlpha, 17856u, kOrigin, kOrigin, 80.0f, 60.0f, kFadeZ, alpha);
+        call::hud_draw_sprite_alpha(17856u, kOrigin, kOrigin, 80.0f, 60.0f, kFadeZ, alpha);
         const int32_t timer = load<int32_t>(kFadeTimer) + 1;
         store<int32_t>(kFadeTimer, timer);
         if (timer > 12) store<uint8_t>(kPanelPhase, load<int8_t>(kPanelPhase) == 1 ? 3 : 0);
     }
 
-    call_game(kDrawSelectSprites, 0u);
-    call_game(kDrawSelectSprites, 1u);
+    call::save_draw_select_sprites(0u);
+    call::save_draw_select_sprites(1u);
     if (load<int8_t>(kPortState + 1) + load<int8_t>(kPortState) == 3) {
         store<uint8_t>(kPortState, 1);
         store<uint8_t>(kPortState + 1, 1);
     }
-    call_game(kDrawSlotPanel, 0u, signed_index(load<int8_t>(kPortBytes)));
-    call_game(kDrawSlotPanel, 1u, signed_index(load<int8_t>(kPortBytes + 1)));
-    call_game(kPlacePanelCells, 4u);
-    call_game(kDrawSpriteAlpha, 17867u, kOrigin, kOrigin, 81.0f, 61.0f, kFrameZ, kFrameAlpha);
+    call::save_draw_slot_panel(0u, signed_index(load<int8_t>(kPortBytes)));
+    call::save_draw_slot_panel(1u, signed_index(load<int8_t>(kPortBytes + 1)));
+    call::hud_place_panel_cells(4u);
+    call::hud_draw_sprite_alpha(17867u, kOrigin, kOrigin, 81.0f, 61.0f, kFrameZ, kFrameAlpha);
 
     if (load<int8_t>(kPanelPhase) == 3) {
         for (uint32_t i = 0; i < 8; ++i) {
             store<uint8_t>(kSavedAssignments + i, load<uint8_t>(kAssignments + i));
             store<uint8_t>(kSavedAssignments + 8 + i, load<uint8_t>(kAssignments + 8 + i));
         }
-        call_game(kUpdateRecord, 0u);
-        call_game(kUpdateRecord, 1u);
+        call::save_update_record(0u);
+        call::save_update_record(1u);
         store<uint16_t>(load<uint32_t>(context.address + kContextScene) + 6, 1);
         store<uint8_t>(kPortBytes, 1);
         store<uint8_t>(kPortBytes + 1, 0);

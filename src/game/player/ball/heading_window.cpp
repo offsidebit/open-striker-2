@@ -3,11 +3,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ball/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kClampToWindow = 0x0C0B21A2;  // (player, &angle, window kind): 1 = 24575, 2 = 16383 around +660
 constexpr uint32_t kRecordWideWindow = 228;      // word: non-zero selects window kind 1
 constexpr uint32_t kRecordNarrowWindow = 232;    // word: non-zero selects window kind 2
 constexpr uint32_t kRecordAngle = 148;
@@ -25,7 +25,7 @@ void clamp_heading_to_window(uint32_t record, uint32_t player) {
         kind = kWindowNarrow;
     }
     if (kind == kWindowNone) return;
-    tail_call_game(kClampToWindow, player, record + kRecordAngle, static_cast<uint32_t>(kind));
+    call::player_clamp_angle_to_window.tail(player, record + kRecordAngle, static_cast<uint32_t>(kind));
 }
 
 }  // namespace vs2::game::player

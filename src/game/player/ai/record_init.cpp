@@ -6,11 +6,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kClearStateBlock = 0x0C0657DC;   // player_clear_state_block(block)
 constexpr uint32_t kKindEntries = 0x0C12BF10;       // one word per object kind
 constexpr uint32_t kDefaultBlock = 0x0C12BE50;      // 16 bytes: 0, 1.0, 1.0, 0
 constexpr uint32_t kContextObjects = 56;            // word: object table, one record word per object id
@@ -43,8 +43,8 @@ void ai_record_init(uint32_t record, ContextPointer context) {
     clear_words(record + 12, record + 36);
     store<uint32_t>(record + 188, 0);
 
-    call_game<void>(kClearStateBlock, record + kStateBlockA);
-    call_game<void>(kClearStateBlock, record + kStateBlockB);
+    call::player_clear_state_block(record + kStateBlockA);
+    call::player_clear_state_block(record + kStateBlockB);
 
     store<float>(record + 100, 0.0f);
     store<float>(record + 96, 0.0f);

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "registers.h"
 
@@ -60,7 +61,6 @@ private:
 // (the SPG_STATUS scanline leaving 0, then returning to 0). It then writes the registers, the video output blanked;
 // FB_R_CTRL gets the pixel-clock divider bit 23 when 0C23A678 bit 0 is set, FB_R_SIZE 0.
 void pvr_set_video_timing() {
-    constexpr uint32_t kPvrReadRegister = 0x0C058AF6;    // pvr_read_reg(offset) -> value
     constexpr uint32_t kPvrWriteRegister = 0x0C0578EC;   // pvr_write_reg_thunk(offset, value)
     constexpr uint32_t kStartPixel = 0x0C23A6B4, kField1Start = 0x0C23A6B8, kField2Start = 0x0C23A6BC;
     constexpr uint32_t kOffsetX = 0x0C23A6AC, kOffsetY = 0x0C23A6B0;
@@ -109,10 +109,10 @@ void pvr_set_video_timing() {
     store<uint32_t>(kVoStartY, field1 | field2 << 16);
 
     if (load<uint32_t>(kSkipFrameWait) != 1 && (load<uint32_t>(kLibraryFlags) & kWaitForFrame) != 0) {
-        while ((call_game<uint32_t>(kPvrReadRegister, kSpgStatusReg) & kScanlineMask) == 0) {
+        while ((call::pvr_read_reg(kSpgStatusReg) & kScanlineMask) == 0) {
             loop_back_edge(0x0C05A306);
         }
-        while ((call_game<uint32_t>(kPvrReadRegister, kSpgStatusReg) & kScanlineMask) != 0) {
+        while ((call::pvr_read_reg(kSpgStatusReg) & kScanlineMask) != 0) {
             loop_back_edge(0x0C05A30E);
         }
     }

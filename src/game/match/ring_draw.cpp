@@ -14,23 +14,16 @@
 //    it saves and restores; no callee reads them, so here they are plain constants and the front registers are left
 //    as the callees leave them.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "math/current_matrix.h"
+#include "math/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
 namespace vu = gfx::vector_unit;
-
-constexpr uint32_t kMatrixPush = 0x0C0297D0;      // gfx_mtx_push(matrix or 0)
-constexpr uint32_t kMatrixPop = 0x0C029780;       // gfx_mtx_pop(levels)
-constexpr uint32_t kMatrixCopy = 0x0C028810;      // gfx_mtx_copy16(destination, source)
-constexpr uint32_t kPostMultiply = 0x0C0293C0;    // math_mtx_postmultiply(matrix): current = current * matrix
-constexpr uint32_t kSetModelScale = 0x0C02B420;   // gfx_set_ctx_1(scale)
-constexpr uint32_t kDrawModel = 0x0C1145A6;       // model_draw_index_unit(id)
-constexpr uint32_t kDrawModelLerp = 0x0C1145A8;   // model_draw_index_lerp(id, fraction)
-constexpr uint32_t kHighlightMarker = 0x0C08C834; // HUD marker drawn for a highlighted object (no arguments)
-constexpr uint32_t kSecondPairMarker = 0x0C08C792;    // hud_marker_second_pair()
 
 // The ring record.
 constexpr uint32_t kOrientation = 0x58;           // 16 floats
@@ -91,12 +84,12 @@ void scale_model(const GuestFrame& frame, float scale) {
     store<float>(frame[0] - 12, scale);
     g_cpu.fpul = g_cpu.xf.u[15];
     vu::scale_columns(scale, scale, scale);
-    call_game(kSetModelScale, scale);
+    call::gfx_set_ctx_1(scale);
 }
 
 void draw_scaled(const GuestFrame& frame, float scale, uint32_t model) {
     scale_model(frame, scale);
-    call_game(kDrawModel, model);
+    call::model_draw_index_unit(model);
 }
 
 int16_t clock_word(ContextPointer context, uint32_t offset) {
@@ -119,37 +112,37 @@ void place_object(uint32_t ring, bool highlighted, const GuestFrame& frame) {
     math::rotate_current_x(sample_angle(ring, kSampleAngleX));
     for (uint32_t i = 3; i-- > 0;) store<uint32_t>(frame[kLocalTranslation + 4 * i], g_cpu.xf.u[12 + i]);
 
-    call_game(kMatrixPush, 0u);
+    call::gfx_mtx_push(0u);
     vu::load_identity();
     store_matrix_descending(frame[kLocalRotation]);
     store_matrix_descending(frame[kLocalOrientation]);
-    call_game(kMatrixPop, 1u);
-    call_game(kMatrixCopy, frame[kLocalOrientation], ring + kOrientation);
+    call::gfx_mtx_pop(1u);
+    call::gfx_mtx_copy16(frame[kLocalOrientation], ring + kOrientation);
 
     // The upper-left 3x3 of the popped matrix over the identity just stored, then that matrix as the current one.
     for (int column = 3; column-- > 0;)
         for (int row = 3; row-- > 0;)
             store<uint32_t>(frame[kLocalRotation + 4 * (4 * column + row)], g_cpu.xf.u[4 * column + row]);
     vu::load_matrix(frame[kLocalRotation]);
-    call_game(kPostMultiply, frame[kLocalOrientation]);
+    call::math_mtx_postmultiply(frame[kLocalOrientation]);
     for (uint32_t i = 0; i < 3; ++i) g_cpu.xf.u[12 + i] = load<uint32_t>(frame[kLocalTranslation + 4 * i]);
 }
 
 void draw_object(ContextPointer context, bool highlighted, const GuestFrame& frame) {
     if (highlighted) {
-        call_game(kHighlightMarker);
+        call::hud_set_blend_and_mask_flush();
         if (load<uint32_t>(kAltModelWord) == 1) {
             if (load<uint8_t>(kAltModelByte) != 0)
                 draw_scaled(frame, kHighlightScale, kModelHighlightA);
             else
-                call_game(kDrawModel, kModelHighlightB);
+                call::model_draw_index_unit(kModelHighlightB);
         } else {
             draw_scaled(frame, kHighlightScale, kModelHighlight);
         }
-        call_game(kSecondPairMarker);
+        call::hud_marker_second_pair();
         return;
     }
-    call_game(kSecondPairMarker);
+    call::hud_marker_second_pair();
     if ((clock_word(context, kClockWord4) == 1 && timer_beyond_limit()) || clock_word(context, kClockPhase) == 15 ||
         clock_word(context, kClockPhase) == 11) {
         draw_scaled(frame, kBallScale, kModelBall);
@@ -165,13 +158,13 @@ void draw_shadows(uint32_t ring, ContextPointer context, bool highlighted, const
     vu::translate(load<float>(s + kSampleX), kShadowHeight, load<float>(s + kSampleZ));
     scale_model(frame, highlighted ? kShadowScaleHighlight : kShadowScale);
     if (clock_word(context, kClockWord4) != 1 || timer_beyond_limit())
-        call_game(kDrawModelLerp, kModelShadow, kShadowFraction);
+        call::model_draw_index_lerp(kModelShadow, kShadowFraction);
     if (clock_word(context, kClockMode) != 3) return;
     for (int32_t i = 0; i < load<int32_t>(kShadowPointCount); ++i) {
         vu::load_identity();
         const uint32_t point = kShadowPoints + 8 * static_cast<uint32_t>(i);
         vu::translate(load<float>(point), kMinHeight, load<float>(point + 4));
-        call_game(kDrawModel, kModelBall);
+        call::model_draw_index_unit(kModelBall);
     }
 }
 

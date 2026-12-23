@@ -6,15 +6,15 @@
 // states 5..7, the followed player has one of a few object ids - then the current heading is held. In state 7 a
 // hold is dropped again when the aim is closer to the followed player's AI heading than the held heading is.
 #include "abi.h"
+#include "camera/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "math/functions.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kStateLimit = 0x0C0BA23E;         // camera_state_limit(record) -> timer limit
-constexpr uint32_t kActionStep = 0x0C0BA2A4;         // player_action_step(record, limit)
-constexpr uint32_t kGoalMouthOffScreen = 0x0C07A4B4; // camera_goal_mouth_off_screen(record) -> non-zero
 
 constexpr uint32_t kContextAim = 24;          // word: the aim record
 constexpr uint32_t kContextPlayers = 196;     // player record per player index
@@ -61,14 +61,14 @@ int32_t motion_target_heading(uint32_t record, ContextPointer context) {
     if (state == 5 || state == 7 || state == 6 || state == 8 || state == 4) {
         limit = 0;
     } else if (state == 10 || state == 16) {
-        limit = call_game<int32_t>(kStateLimit, record);
+        limit = call::camera_state_limit(record);
     }
     if (limit < 0) {
         if (state != 1) return 0;
         return load<uint8_t>(load<uint32_t>(ctx + kContextAim) + kAimMode) == 1 ? kState1Left : kState1Right;
     }
     if (!(load<int16_t>(record + kRecordTimer) >= limit)) {
-        call_game<void>(kActionStep, record, limit);
+        call::player_action_step(record, limit);
         return load<int32_t>(record + kRecordHeading);
     }
 
@@ -78,7 +78,7 @@ int32_t motion_target_heading(uint32_t record, ContextPointer context) {
     // Off screen: hold. States 5..7: hold for the listed ids, else follow and clear the flag. Other states follow
     // and leave the flag as it is.
     uint32_t heading = aim;
-    const bool offScreen = call_game<int32_t>(kGoalMouthOffScreen, record) != 0;
+    const bool offScreen = call::camera_goal_mouth_off_screen(record) != 0;
     if (!offScreen && !(state == 5 || state == 7 || state == 6)) {
         store<uint32_t>(record + kRecordHeading, aim);
     } else if (offScreen || followed_id_holds(load<uint16_t>(followed_player(ctx) + kPlayerObjectId))) {
@@ -127,8 +127,6 @@ void player_action_step(uint32_t record, int32_t limit, ContextPointer context) 
     constexpr uint32_t kFixedTeam0 = 47104, kFixedTeam1 = 18432;
     constexpr uint32_t kSubStateReversed = 2;
     constexpr uint32_t kTimerScaleShift = 14;
-    constexpr uint32_t kFollowHeading = 0x0C0BA760;  // player_queue_angle(record) -> heading
-    constexpr uint32_t kApproachAngle = 0x0C07A474;  // math_approach_angle16(current, target, step)
     const GuestFrame frame(kFrameBytes);
     auto active_player = [&] {
         const uint32_t state = load<uint32_t>(context.address + kCtxState);
@@ -182,7 +180,7 @@ void player_action_step(uint32_t record, int32_t limit, ContextPointer context) 
     }
     const uint8_t subState = load<uint8_t>(record + kRecordSubState);
     if (subState == 3 || subState == 4) {
-        const uint32_t stateLimit = call_game<uint32_t>(kStateLimit, record);
+        const uint32_t stateLimit = static_cast<uint32_t>(call::camera_state_limit(record));
         const uint32_t timer = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kRecordTimer)));
         const uint32_t span = subState == 3 ? stateLimit - timer : timer - stateLimit;
         store<int32_t>(record + kRecordHeading, game_div(static_cast<int32_t>(span << kTimerScaleShift), limit));
@@ -193,14 +191,15 @@ void player_action_step(uint32_t record, int32_t limit, ContextPointer context) 
         return;
     }
     if (subState == 7 || subState == 8) {
-        store<uint32_t>(record + kRecordHeading, call_game<uint32_t>(kFollowHeading, record) & 0xFFFF);
+        store<uint32_t>(record + kRecordHeading, static_cast<uint32_t>(call::player_queue_angle(record)) & 0xFFFF);
         return;
     }
     const int32_t step = game_div(static_cast<int16_t>(target - start), limit);
     const uint32_t magnitude =
         static_cast<uint16_t>(step >= 0 ? static_cast<uint32_t>(step) : 0u - static_cast<uint32_t>(step));
     store<uint32_t>(record + kRecordHeading,
-                    call_game<uint32_t>(kApproachAngle, load<uint32_t>(record + kRecordHeading), target, magnitude));
+                    static_cast<uint32_t>(call::math_approach_angle16(load<uint32_t>(record + kRecordHeading), target,
+                                                                      magnitude)));
 }
 
 }  // namespace vs2::game::player

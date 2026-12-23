@@ -4,6 +4,9 @@
 // enters a new state. Field meanings are not established beyond what the code shows; offsets are written out.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -43,16 +46,7 @@ constexpr uint32_t kTargetStateArg = 40;       // word passed to player_enter_st
 constexpr uint32_t kMatchWords = 120;          // three words in the match record: +120, +124, +128
 constexpr uint32_t kFlagsWord = 276;
 
-constexpr uint32_t kLaneCheck = 0x0C0654B0;        // ai_pair_fields_present(partner, target)
-constexpr uint32_t kRangeCheck = 0x0C0653D4;       // ai_pair_mask_check(partner, target, out)
-constexpr uint32_t kCollisionRadii = 0x0C06553A;   // player_get_collision_radii(player, out_a, out_b)
-constexpr uint32_t kSetAnimPair = 0x0C0DAE46;      // player_set_pair_0x494(player, a, b)
-constexpr uint32_t kUpdateFlags = 0x0C0650A4;      // ai_start_gate(player, partner, target)
-constexpr uint32_t kClearStateBlock = 0x0C0657DC;  // player_clear_state_block(block)
 constexpr uint32_t kMotionIndex = 0x0C065028;      // ai_pick_action_code_store_index(player, partner, target)
-constexpr uint32_t kEnterState = 0x0C07030E;       // player_enter_state(record, player, value, code)
-constexpr uint32_t kPlaySound = 0x0C116052;        // snd_play_se_command_3(id)
-constexpr uint32_t kSetModeFlag = 0x0C0702D4;      // ai_release_mode_flag(player, flag)
 
 }  // namespace
 
@@ -81,9 +75,9 @@ int32_t pass_block_check(uint32_t player, uint32_t partner, ContextPointer conte
     if (load<int8_t>(player + kPlayerBusy) == 1) return 0;
     uint32_t passed;
     if (type == kTypeLaneCheck) {
-        passed = call_game<uint32_t>(kLaneCheck, partner, target);
+        passed = static_cast<uint32_t>(call::ai_pair_fields_present(partner, target));
     } else if (type == kTypeRangeCheck) {
-        passed = call_game<uint32_t>(kRangeCheck, partner, target, frame[8]);
+        passed = static_cast<uint32_t>(call::ai_pair_mask_check(partner, target, frame[8]));
     } else {
         return 0;
     }
@@ -99,20 +93,20 @@ int32_t pass_block_check(uint32_t player, uint32_t partner, ContextPointer conte
 
     if (load<uint32_t>(object) == kObjectSpecialCode) return 0;
     if ((load<uint8_t>(kindEntry + kKindFlags) & kKindMask) == 0) return 0;
-    if (call_game<int32_t>(kCollisionRadii, partner, frame[0], frame[4]) != 1) return 0;
+    if (call::player_get_collision_radii(partner, frame[0], frame[4]) != 1) return 0;
 
     store<int8_t>(player + kPlayerBusy, 1);
     const uint32_t stateRecord = targetProfile + kProfileStateRecord;
     store<int8_t>(targetProfile + kProfileEngaged, 1);
-    call_game<void>(kSetAnimPair, partner, kPartnerKey, kPartnerKey);
-    call_game<void>(kSetAnimPair, target, kTargetKey, kTargetKey);
+    call::player_set_pair_0x494(partner, kPartnerKey, kPartnerKey);
+    call::player_set_pair_0x494(target, kTargetKey, kTargetKey);
 
-    if (call_game<int32_t>(kUpdateFlags, player, partner, target) == 1) {
+    if (call::ai_start_gate(player, partner, target) == 1) {
         if (load<int8_t>(player + kPlayerMode133) == 1 && load<int8_t>(target + kTargetFlag13) != 0) {
             store<int8_t>(stateRecord + kStateRecordFlag, 1);
             if (load<int8_t>(player + kPlayerMode113) == 1) {
                 store<int8_t>(player + kPlayerMode113, 0);
-                call_game<void>(kClearStateBlock, player + kPlayerStateBlock);
+                call::player_clear_state_block(player + kPlayerStateBlock);
             }
         } else {
             // Publish the two sides and the target's byte +12 in the match record (its pointer re-read each time).
@@ -125,13 +119,13 @@ int32_t pass_block_check(uint32_t player, uint32_t partner, ContextPointer conte
     const uint32_t motion = call_game<uint32_t>(kMotionIndex, player, partner, target);
     const uint32_t stateValue = load<uint32_t>(target + kTargetStateArg);
     const uint32_t code = static_cast<int8_t>(motion) == kNoMotion ? kDefaultCode : motion;
-    call_game<void>(kEnterState, targetProfile + kProfileStateRecord, target, stateValue, code);
+    call::player_enter_state(targetProfile + kProfileStateRecord, target, stateValue, code);
 
     const int32_t motionCode = static_cast<int8_t>(motion);
     if (motionCode != kSilentA && motionCode != kSilentB && motionCode != kSilentC) {
-        call_game<void>(kPlaySound, kBlockSound);
+        call::snd_play_se_command_3(kBlockSound);
     }
-    if (load<int8_t>(stateRecord + kStateRecordFlag) == 0) call_game<void>(kSetModeFlag, target, 1);
+    if (load<int8_t>(stateRecord + kStateRecordFlag) == 0) call::ai_release_mode_flag(target, 1);
 
     const uint32_t flags = load<uint32_t>(ctx + kContextFlags);
     if (load<int32_t>(flags + kFlagsWord) == 1) store<uint32_t>(load<uint32_t>(ctx + kContextFlags) + kFlagsWord, 0);

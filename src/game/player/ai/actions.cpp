@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/player.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -10,8 +11,6 @@ namespace {
 constexpr uint32_t kTeamPointer = Player::kTeamPointer;
 constexpr uint32_t kEnterStateFunction = refs::kEnterState;
 constexpr uint32_t kRandomFunction = refs::kRandomAbs;
-constexpr uint32_t kSoundEffectFunction = 0x0C116052;  // snd_play_se_command_3
-constexpr uint32_t kScanFunction = 0x0C05BA00;         // ai_other_player_lower_profile
 constexpr uint32_t kSoundEffectCode = 150;
 
 }  // namespace
@@ -50,7 +49,7 @@ int32_t roll_reaction(uint32_t player, uint32_t other, ContextPointer context) {
         const uint32_t code = op_ftrc(second * kTwo) == 0 ? 51u : 82u;
         call_game<void>(kEnterStateFunction, player, other, load<uint32_t>(other + 40), code);
     }
-    call_game<void>(kSoundEffectFunction, kSoundEffectCode);
+    call::snd_play_se_command_3(kSoundEffectCode);
     return 1;
 }
 

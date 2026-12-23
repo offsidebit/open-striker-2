@@ -7,11 +7,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kConvertUvSize = 0x0C04E700;    // kmiConvertUVnum(texels) -> 3-bit size code
 constexpr uint32_t kFilterCodes = 0x0C12B4A0;      // u32[4]: header code of each filter mode
 constexpr uint32_t kDefaultStripLength = 0x0C23A838;   // word used when the context does not give one
 constexpr uint32_t kModifierVolumeFlag = 0x0C18ABFC;   // word: parameter control bit 6 for shadowed polygons
@@ -206,9 +206,9 @@ int32_t pack_polygon_header(uint32_t address) {
     // Texture size codes in the TSP word, then the texture control word, for textured polygons.
     if (static_cast<int32_t>(context.shading()) >> 1 == kTexturedShading && context.texture() != 0) {
         tsp &= 0xFFFFFFC7;
-        tsp |= call_game<uint32_t>(kConvertUvSize, TextureDescriptor(context.texture()).width()) << 3;
+        tsp |= call::kmiConvertUVnum(TextureDescriptor(context.texture()).width()) << 3;
         tsp &= 0xFFFFFFF8;
-        tsp |= call_game<uint32_t>(kConvertUvSize, TextureDescriptor(context.texture()).height());
+        tsp |= call::kmiConvertUVnum(TextureDescriptor(context.texture()).height());
     }
     if (static_cast<int32_t>(context.shading()) >> 1 == kTexturedShading && context.texture() != 0) {
         const TextureDescriptor texture(context.texture());

@@ -11,8 +11,11 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match/match_record.h"
 
 namespace vs2::game::hud {
@@ -33,10 +36,6 @@ constexpr uint32_t kMatchAltSlot = 0x23;          // u8 of the match record: 255
 constexpr uint32_t kMatchAltCode = 0x22;          // u8 of the match record
 constexpr uint32_t kUnused = 255;
 
-constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kPlaceGlyph = 0x0C10976C;          // hud_place_glyph(x, y, code, part)
-constexpr uint32_t kPlaceGlyphAlloc = 0x0C109730;     // as hud_place_glyph, through sprite_layer_alloc
-constexpr uint32_t kDrawRowFrame = 0x0C1097A8;        // hud_draw_glyph_cluster(x, y, style)
 constexpr uint32_t kGlyphLayer = 1;
 
 // x of the frame drawn before a row: two units left of it for style 0 (the
@@ -55,7 +54,7 @@ uint32_t row_entry(int32_t row) { return kRowEntries + static_cast<uint32_t>(row
 void place_glyph(uint32_t x, uint32_t y, uint32_t code, uint32_t part) {
     const uint32_t frame =
         kGlyphFrames + static_cast<uint32_t>(static_cast<int8_t>(code)) * kGlyphEntryBytes + (part & 0xFF) * 2;
-    tail_call_game(kFreeSpritesAt, kGlyphLayer, x & 0xFF, y & 0xFF,
+    call::sprite_layer_free_at_position.tail(kGlyphLayer, x & 0xFF, y & 0xFF,
                    static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame))));
 }
 
@@ -88,19 +87,19 @@ void draw_state_row(ContextPointer context, uint32_t owner, int32_t timer) {
     if (phase == 0) {
         {
             GuestFrame frame(24);    // five saved registers and pr
-            call_game(kDrawRowFrame, frameX, y + kFrameYOffset, style);
-            call_game(kPlaceGlyph, x, y, code, 0u);
-            call_game(kPlaceGlyph, x, y, code, 1u);
+            call::hud_draw_glyph_cluster(frameX, y + kFrameYOffset, style);
+            call::hud_place_glyph(x, y, code, 0u);
+            call::hud_place_glyph(x, y, code, 1u);
         }
-        tail_call_game(kPlaceGlyphAlloc, x, y, code, 2u);
+        call::match_alloc_sprite_layer.tail(x, y, code, 2u);
     } else if (phase == kSecondPhase) {
         {
             GuestFrame frame(24);
-            call_game(kDrawRowFrame, frameX, y + kFrameYOffset, kSecondStyle);
-            call_game(kPlaceGlyph, x, y, code, 2u);
-            call_game(kPlaceGlyph, x, y, code, 1u);
+            call::hud_draw_glyph_cluster(frameX, y + kFrameYOffset, kSecondStyle);
+            call::hud_place_glyph(x, y, code, 2u);
+            call::hud_place_glyph(x, y, code, 1u);
         }
-        tail_call_game(kPlaceGlyphAlloc, x, y, code, 0u);
+        call::match_alloc_sprite_layer.tail(x, y, code, 0u);
     }
 }
 
@@ -126,15 +125,15 @@ void draw_owner_row(ContextPointer context, uint32_t owner, uint32_t rowArgument
     const uint32_t y = load<uint32_t>(entry + kRowY);
     const uint32_t style = load<uint32_t>(entry + kRowOwnerStyle);
     if (codeWord == kSinglePart) {
-        tail_call_game(kPlaceGlyphAlloc, x, y, code, 1u);
+        call::match_alloc_sprite_layer.tail(x, y, code, 1u);
         return;
     }
     {
         GuestFrame frame(20);    // four saved registers and pr
         const uint32_t frameX = x + static_cast<uint32_t>(style == kNearStyle ? kFrameNear : kFrameFar);
-        call_game(kDrawRowFrame, frameX, y + kFrameYOffset, style);
+        call::hud_draw_glyph_cluster(frameX, y + kFrameYOffset, style);
     }
-    tail_call_game(kPlaceGlyphAlloc, x, y, code, 0u);
+    call::match_alloc_sprite_layer.tail(x, y, code, 0u);
 }
 
 }  // namespace vs2::game::hud

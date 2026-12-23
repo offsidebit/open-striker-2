@@ -1,12 +1,12 @@
 // Kamui (libninja km*) settings written to PVR registers: palette format, palette RAM, fog table, and the packed
 // colours of a render state kept in the Kamui state block.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::sdk {
 namespace {
 
-constexpr uint32_t kPvrWriteReg = 0x0C058AC4;         // pvr_write_reg(offset, value)
 constexpr uint32_t kPaletteRamControl = 0x108;        // PAL_RAM_CTRL
 constexpr uint32_t kPaletteRam = 0x1000;              // PALETTE_RAM, 1024 words
 constexpr uint32_t kPaletteEntries = 1024;
@@ -40,7 +40,7 @@ int32_t km_set_palette_mode(uint32_t format) {
     store<uint32_t>(frame[0], g_cpu.pr);
     if ((format & ~3u) == 0) {
         store<uint32_t>(kPaletteFormat, format);
-        call_game(kPvrWriteReg, kPaletteRamControl, format);
+        call::pvr_write_reg(kPaletteRamControl, format);
     }
     return 0;
 }
@@ -55,7 +55,7 @@ int32_t km_set_palette_data(uint32_t palette) {
     store<uint32_t>(frame[4], g_cpu.r[10]);
     store<uint32_t>(frame[0], g_cpu.pr);
     for (uint32_t entry = 0;;) {
-        call_game(kPvrWriteReg, kPaletteRam + 4 * entry, load<uint32_t>(palette + 4 * entry));
+        call::pvr_write_reg(kPaletteRam + 4 * entry, load<uint32_t>(palette + 4 * entry));
         if (++entry >= kPaletteEntries) break;
         loop_back_edge(0x0C04AEB6);
     }
@@ -82,7 +82,7 @@ int32_t km_write_fog_table(uint32_t table) {
     for (uint32_t entry = kFogEntries;;) {
         --entry;
         const uint32_t current = density(entry);
-        call_game(kPvrWriteReg, kFogTable + 4 * entry, ((current << 8) | next) & 0xFFFF);
+        call::pvr_write_reg(kFogTable + 4 * entry, ((current << 8) | next) & 0xFFFF);
         next = current;
         if (entry == 0) break;
         loop_back_edge(0x0C04ADFE);

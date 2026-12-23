@@ -3,8 +3,9 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
 
 namespace vs2::game::gfx {
 
@@ -12,7 +13,6 @@ namespace vs2::game::gfx {
 // a byte index, as the original does, so a text of more than 255 characters wraps round to its start.
 void text_print_at(uint32_t layer, uint32_t x, uint32_t y, uint32_t text) {
     constexpr uint32_t kFrameBytes = 48;   // r8..r13, pr and 20 bytes of locals
-    constexpr uint32_t kSpriteAlloc = 0x0C122798;     // sprite_layer_alloc(layer, x, y, sprite)
     constexpr uint32_t kLetterSprites = 0x0C1996D4;   // words: sprite of 'A'..'Z'
     constexpr uint32_t kLayoutBytes = 6, kLayoutAdvance = 4;   // s8: width - 1
     constexpr uint32_t kLayoutFrameMask = 0xBFFF;     // bit 14 of a sprite id is not part of its frame number
@@ -37,7 +37,7 @@ void text_print_at(uint32_t layer, uint32_t x, uint32_t y, uint32_t text) {
             pen += load<int8_t>(kSpriteLayouts + kLayoutBytes * kGapFrame + kLayoutAdvance);
             continue;
         }
-        call_game(kSpriteAlloc, layer, pen & 0xFF, row, sprite);
+        call::sprite_layer_alloc(layer, pen & 0xFF, row, sprite);
         const uint32_t layoutFrame = (sprite & 0xFFFF) & kLayoutFrameMask;
         pen += load<int8_t>(kSpriteLayouts + kLayoutBytes * layoutFrame + kLayoutAdvance);
     }

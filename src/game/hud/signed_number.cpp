@@ -5,12 +5,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
 constexpr uint32_t kDigitSprites = 0x0C12DBF0;      // s16 sprite per digit 0..9
 constexpr uint32_t kPlusSprite = 19749, kMinusSprite = 19747;
 constexpr int32_t kLargest = 999;
@@ -18,7 +18,7 @@ constexpr float kDepth = 0x1.0385c4p-9f;   // 0.00197999971 (0x3B01C2E2)
 static_assert(__builtin_bit_cast(uint32_t, kDepth) == 0x3B01C2E2u);
 
 void draw_sprite(uint32_t sprite, float x, float y) {
-    call_game(kDrawSpriteAlpha, sprite, x, y, 1.0f, 1.0f, kDepth, 1.0f);
+    call::hud_draw_sprite_alpha(sprite, x, y, 1.0f, 1.0f, kDepth, 1.0f);
 }
 
 void draw_digit(int32_t digit, float x, float y) {

@@ -2,6 +2,7 @@
 // trailing on the possession share, the score and the time that has passed.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -21,9 +22,6 @@ constexpr uint32_t kTeamMode = 733;           // signed byte of a team record: 3
 constexpr uint32_t kClockElapsed = 48;
 constexpr uint32_t kPhaseDelays = 0x0C17B620; // words per match phase code: time before the level drops (halved)
 
-constexpr uint32_t kGoalClear = 0x0C0ACD7C;   // goal_is_clear_to_score()
-constexpr uint32_t kPhaseCode = 0x0C113164;   // match_phase_stat_code(): current match phase code
-
 }  // namespace
 
 // ai_adjusted_rank_level: see the file comment. The level drops when the elapsed time has passed a threshold (half the phase
@@ -40,7 +38,7 @@ int32_t adjusted_rank(uint32_t player, ContextPointer context) {
     GuestFrame frame(36);  // three saved registers, the return address, MACL and four local words
     store<uint32_t>(frame[0], player);
     int32_t level = load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchBaseLevel);
-    if (call_game<int32_t>(kGoalClear) != 0) return level;
+    if (call::goal_is_clear_to_score() != 0) return level;
     if (static_cast<int8_t>(level) == kTopLevel) return level;
 
     const uint32_t other = static_cast<uint8_t>(load<int8_t>(player + kPlayerOtherSide));
@@ -55,7 +53,7 @@ int32_t adjusted_rank(uint32_t player, ContextPointer context) {
     const uint32_t rows = load<uint32_t>(ctx + kContextMatch) + kMatchTeamRows;
     const int32_t lead = static_cast<int32_t>(load<uint8_t>(rows + kRowStride * own + kRowScore)) -
                          static_cast<int32_t>(load<uint8_t>(rows + kRowStride * other + kRowScore));
-    const uint32_t phase = call_game<uint32_t>(kPhaseCode) & 0xFF;
+    const uint32_t phase = static_cast<uint32_t>(call::match_phase_stat_code()) & 0xFF;
     const int32_t delay = load<int32_t>(kPhaseDelays + 4 * phase);
     const int32_t halfDelay = (delay + (0 > delay ? 1 : 0)) >> 1;  // halved, rounding towards zero
     const int32_t cappedLead = lead >= 0 ? (lead > kMaxLead ? kMaxLead : lead) : 0;

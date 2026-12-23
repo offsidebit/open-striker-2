@@ -10,40 +10,25 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match/match_record.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kDrawChoiceButtons = 0x0C11B152;   // save_draw_choice_buttons(mode)
-constexpr uint32_t kPlaySe = 0x0C11603E;              // snd_play_se_command_2(effect)
-constexpr uint32_t kLayerScale = 0x0C122638;          // sprite_layer_get_scale(layer) -> float depth
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;     // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
-constexpr uint32_t kSideControllerClass = 0x0C085CD8; // side_controller_class(side)
-constexpr uint32_t kPackReplay = 0x0C118FD4;          // match_replay_pack_for_save() -> packed bytes
-constexpr uint32_t kReleaseSprites = 0x0C1203B0;      // save_release_assets_and_sprites()
-constexpr uint32_t kReleasePanels = 0x0C1203E4;       // save_release_assets_and_panels()
-constexpr uint32_t kResetMatchVars = 0x0C11904C;      // match_reset_vars(clear)
-constexpr uint32_t kMarkUsableSlots = 0x0C11DA0E;     // vmu_mark_usable_slots(mode, blocks)
-constexpr uint32_t kSlotSelect = 0x0C11C4F2;          // vmu_slot_select_update(mode)
-constexpr uint32_t kDrawPanel = 0x0C11B3D0;           // vmu_draw_panel(message, slot) -> answer / 4 busy / 0
-constexpr uint32_t kSlotRecord = 0x0C121F86;          // vmu_get_slot_record(slot) -> record
-constexpr uint32_t kEntryScan = 0x0C121FCE;  // save_entry_scan(slot, entries, &count, blocks) -> non-zero: failed
-constexpr uint32_t kBlockCrcCheck = 0x0C12213E;  // engine_vmu_block_crc_check(slot, destination, name)
-constexpr uint32_t kCopyWords = 0x0C10CDD0;  // mem_copy_words_then_low_bytes(destination, source, bytes)
 constexpr uint32_t kDrawTimerDigits = 0x0C11D226;  // save_draw_timer_digits(mode)
 constexpr uint32_t kSlotResponds = 0x0C022A12;  // vmu_slot_responds_thunk(slot) -> non-zero when it answers
 constexpr uint32_t kFileSystemCall = 0x0C1222BC;  // engine_gd_sys_call_thunk_22eb2(slot, name) -> non-zero: failed
 constexpr uint32_t kFileIsOpen = 0x0C1222A4;  // file_is_open(slot)
-constexpr uint32_t kReadClock = 0x0C1222CA;  // rtc_read_fields(destination)
-constexpr uint32_t kEntryScanStep = 0x0C11DB1C;  // save_entry_scan_step(slot) -> byte
-constexpr uint32_t kDrawScanPad = 0x0C11DCF0;  // vmu_draw_scan_pad(destination, slot, step)
-constexpr uint32_t kDrawScanStatus = 0x0C11DBB6;  // vmu_draw_scan_status(destination, a, b)
 // vmu_build_file_header(slot, file, 1, bytes, [stack] status, pad, clock, grade) -> non-zero: failed
-constexpr uint32_t kWriteFile = 0x0C1221C0;
 
 // State of the screen.
 constexpr uint32_t kPhase = 0x0C349F24;  // u8, see the phases below
@@ -100,8 +85,8 @@ uint8_t byte(uint32_t address) { return load<uint8_t>(address); }
 int8_t signed_byte(uint32_t address) { return load<int8_t>(address); }
 void set(uint32_t address, uint32_t value) { store<uint8_t>(address, static_cast<uint8_t>(value)); }
 uint32_t slot_argument(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
-int32_t draw_panel(uint32_t message, uint32_t slot) { return call_game<int32_t>(kDrawPanel, message, slot); }
-void play(uint32_t effect) { call_game(kPlaySe, effect); }
+int32_t draw_panel(uint32_t message, uint32_t slot) { return call::vmu_draw_panel(message, slot); }
+void play(uint32_t effect) { call::snd_play_se_command_2(effect); }
 uint32_t frames() { return load<uint32_t>(kFrameCounter); }
 uint32_t goal_record(uint32_t index) { return kGoalRecord + multiply_32(kGoalRecordBytes, index); }
 
@@ -163,18 +148,18 @@ void Screen::ask_to_save() {
     constexpr uint32_t kQuestionButtons = 2;
     constexpr uint32_t kFramesBeforeButtons = 30;
     set(kMode, 1);
-    call_game(kDrawChoiceButtons, kQuestionButtons);
+    call::save_draw_choice_buttons(kQuestionButtons);
     move_choice();
     if (frames() > kFramesBeforeButtons && confirm()) {
         if (signed_byte(kChoice) != 0) {
-            const uint32_t packed = call_game<uint32_t>(kPackReplay);
+            const uint32_t packed = call::match_replay_pack_for_save();
             store<uint32_t>(kPackedBytes, packed);
             store<uint32_t>(kBlocksNeeded, packed + kFileHeaderBytes);
             const uint32_t bytes = load<uint32_t>(kBlocksNeeded);
             store<uint32_t>(kBlocksNeeded,
                             (bytes & kBlockMask) != 0 ? (bytes >> kBlockShift) + 1 : bytes >> kBlockShift);
             set(kPhase, 2);
-            call_game(kReleaseSprites);
+            call::save_release_assets_and_sprites();
             set(kChoice, 0);
             set(kCursorSlot, kNoCardSlot);
         } else {
@@ -198,8 +183,8 @@ void Screen::choose_card() {
     constexpr uint32_t kNoCardFrames = 100;
     constexpr uint32_t kMessageNoCard = 20;
     set(kMode, 6);
-    call_game(kMarkUsableSlots, kSaveMode, load<uint32_t>(kBlocksNeeded));
-    call_game(kSlotSelect, kSaveMode);
+    call::vmu_mark_usable_slots(kSaveMode, load<uint32_t>(kBlocksNeeded));
+    call::vmu_slot_select_update(kSaveMode);
     if (signed_byte(kCursorSlot) >= static_cast<int32_t>(kSlotCount) && frames() >= kNoCardFrames) {
         draw_panel(kMessageNoCard, slot_argument(kCursorSlot));
         move_choice();
@@ -242,14 +227,14 @@ void Screen::list_files() {
         return;
     }
     set(kScanIndex, static_cast<uint8_t>(signed_byte(kCursorSlot)));
-    const uint32_t record = call_game<uint32_t>(kSlotRecord, static_cast<uint32_t>(byte(kScanIndex)));
+    const uint32_t record = call::vmu_get_slot_record(static_cast<uint32_t>(byte(kScanIndex)));
     set(kFileCount, 0);
     set(kFirstShown, 0);
     set(kRoomBlocks, 0);
     for (uint32_t file = 0; file < kMaxFiles; ++file) store<uint16_t>(goal_record(file + kFirstFileRecord), 0);
     while (load<uint16_t>(record) == 0) loop_back_edge(kSlotRecordWait);
-    if (call_game<uint32_t>(kEntryScan, static_cast<uint32_t>(byte(kScanIndex)), kListEntries, kFileCount,
-                            kListBlocks) != 0) {
+    if (static_cast<uint32_t>(call::save_entry_scan(static_cast<uint32_t>(byte(kScanIndex)), kListEntries, kFileCount,
+                            kListBlocks)) != 0) {
         set(kPhase, 5);
         return;
     }
@@ -257,8 +242,8 @@ void Screen::list_files() {
     for (int32_t file = 0; file < signed_byte(kFileCount); ++file) {
         const uint32_t index = static_cast<uint32_t>(file);
         copy_file_name(file);
-        call_game(kBlockCrcCheck, static_cast<uint32_t>(byte(kScanIndex)), block, kFileName);
-        call_game(kCopyWords, goal_record(index + kFirstFileRecord), block, kGoalRecordBytes);
+        call::engine_vmu_block_crc_check(static_cast<uint32_t>(byte(kScanIndex)), block, kFileName);
+        call::mem_copy_words_then_low_bytes(goal_record(index + kFirstFileRecord), block, kGoalRecordBytes);
         store<int8_t>(kListGoalTypes + index, load<int8_t>(block + kFileGoalType));
         store<int16_t>(kListCaptions + 2 * index, load<int16_t>(goal_record(index + kFirstFileRecord) + kCaption));
         store<int8_t>(kRoomBlocks, static_cast<int8_t>(signed_byte(kRoomBlocks) + signed_byte(kListBlocks + index)));
@@ -306,7 +291,7 @@ void Screen::choose_file() {
     constexpr uint32_t kDeleteButtons = 3;
     constexpr uint32_t kMessageReplace = 18, kMessageReplaceShort = 19;
     set(kMode, 6);
-    const uint32_t record = call_game<uint32_t>(kSlotRecord, static_cast<uint32_t>(byte(kScanIndex)));
+    const uint32_t record = call::vmu_get_slot_record(static_cast<uint32_t>(byte(kScanIndex)));
     uint32_t fileBlocks = 0;
     if (signed_byte(kFileCursor) != signed_byte(kFileCount)) {
         fileBlocks = static_cast<uint32_t>(
@@ -354,7 +339,7 @@ void Screen::choose_file() {
         return;
     }
 
-    call_game(kDrawChoiceButtons, kDeleteButtons);
+    call::save_draw_choice_buttons(kDeleteButtons);
     move_choice();
     draw_panel(byte(kQuestion) == 2 ? kMessageReplace : kMessageReplaceShort, slot_argument(kScanIndex));
     if (signed_byte(kChoice) != 0 && confirm()) {
@@ -385,7 +370,7 @@ void Screen::wait_for_delete() {
     call_game(kDrawTimerDigits, 3u);
     const int32_t answer = draw_panel(kMessageDeleting, slot_argument(kScanIndex));
     if (answer == 1) {
-        const uint32_t record = call_game<uint32_t>(kSlotRecord, static_cast<uint32_t>(byte(kScanIndex)));
+        const uint32_t record = call::vmu_get_slot_record(static_cast<uint32_t>(byte(kScanIndex)));
         store<int8_t>(kSlotFreeBlocks + byte(kScanIndex), load<int8_t>(record + kSlotRecordFreeBlocks));
         if (signed_byte(kEnoughRoom) != 0) {
             set(kMode, 1);
@@ -443,13 +428,13 @@ void Screen::start_write() {
     draw_panel(kMessageWriting, slot_argument(kScanIndex));
     set(kMode, 4);
     set(kActiveSlot, byte(kScanIndex));
-    call_game(kReadClock, frame[kClock]);
-    const int8_t step = static_cast<int8_t>(call_game<uint32_t>(kEntryScanStep, slot_argument(kScanIndex)));
+    call::rtc_read_fields(frame[kClock]);
+    const int8_t step = static_cast<int8_t>(static_cast<uint32_t>(call::save_entry_scan_step(slot_argument(kScanIndex))));
     if (byte(kQuestion) == 2) set(kFileCount, static_cast<uint8_t>(signed_byte(kFileCount) + 1));
-    call_game(kDrawScanPad, frame[kPad], slot_argument(kScanIndex), static_cast<uint32_t>(static_cast<int32_t>(step)));
+    call::vmu_draw_scan_pad(frame[kPad], slot_argument(kScanIndex), static_cast<uint32_t>(static_cast<int32_t>(step)));
     const uint32_t b = load<uint32_t>(kCaptionTables + 4 * bitfield_extract_u32(kGoalRecord + kFields, kFieldA));
     const uint32_t a = load<uint32_t>(kCaptionTables + 4 * bitfield_extract_u32(kGoalRecord + kFields, kFieldB));
-    call_game(kDrawScanStatus, frame[kStatus], a, b);
+    call::vmu_draw_scan_status(frame[kStatus], a, b);
     const auto points = [] {
         return static_cast<int32_t>(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kGoalRecord + kPoints))) &
                                     kPointsMask);
@@ -460,7 +445,7 @@ void Screen::start_write() {
     {
         PushedWords arguments{static_cast<uint32_t>(static_cast<int32_t>(grade)), frame[kClock], frame[kPad],
                               frame[kStatus]};
-        failed = call_game<int32_t>(kWriteFile, static_cast<uint32_t>(byte(kScanIndex)), kReplayFile, 1u,
+        failed = call::vmu_build_file_header(static_cast<uint32_t>(byte(kScanIndex)), kReplayFile, 1u,
                                     load<uint32_t>(kPackedBytes));
     }
     if (failed != 0) set(kMode, 9);
@@ -481,7 +466,7 @@ void Screen::wait_for_write() {
         return;
     }
     if (answer != 0) return;
-    const uint32_t record = call_game<uint32_t>(kSlotRecord, static_cast<uint32_t>(byte(kScanIndex)));
+    const uint32_t record = call::vmu_get_slot_record(static_cast<uint32_t>(byte(kScanIndex)));
     store<int8_t>(kSlotFreeBlocks + byte(kScanIndex), load<int8_t>(record + kSlotRecordFreeBlocks));
     store<uint16_t>(kRetries, static_cast<uint16_t>(load<uint16_t>(kRetries) + 1));
     if (call_game<uint32_t>(kSlotResponds, static_cast<uint32_t>(byte(kScanIndex))) == 0) {
@@ -540,10 +525,10 @@ int32_t save_goal_replay_step(ContextPointer context) {
     store<uint32_t>(kFrameCounter, frames() + 1);
     if (bitfield_extract_s16(kGoalRecord + kScoringSide, kScoringSideBits) > kLastSide) side = kLastSide;
     if (signed_byte(kPhase) != 0) {
-        const float depth = call_game<float>(kLayerScale, 0u) * kDimDepth;
-        call_game(kDrawSpriteAlpha, kDim, kDimX, kDimY, kDimWidth, kDimHeight, depth, kDimAlpha);
+        const float depth = call::sprite_layer_get_scale(0u) * kDimDepth;
+        call::hud_draw_sprite_alpha(kDim, kDimX, kDimY, kDimWidth, kDimHeight, depth, kDimAlpha);
     }
-    call_game(kSideControllerClass, static_cast<uint32_t>(side));
+    call::side_controller_class(static_cast<uint32_t>(side));
 
     Screen screen{context, frame, side};
     switch (byte(kPhase)) {
@@ -577,8 +562,8 @@ int32_t save_goal_replay_step(ContextPointer context) {
     }
 
     if (screen.done != 0) {
-        if (load<uint32_t>(kBlocksNeeded) != 0) call_game(kReleasePanels);
-        call_game(kResetMatchVars, 0u);
+        if (load<uint32_t>(kBlocksNeeded) != 0) call::save_release_assets_and_panels();
+        call::match_reset_vars(0u);
     }
     return screen.done;
 }

@@ -5,12 +5,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kSelf = 0x0C123A50;          // this function: children are relocated by a recursive call
 constexpr uint32_t kSiblingLoop = 0x0C123A5A;
 constexpr uint32_t kNodeMesh = 4, kNodeChild = 44, kNodeSibling = 48;
 constexpr uint32_t kMeshPointerA = 4, kMeshPointerB = 12;
@@ -48,7 +48,7 @@ void model_node_relocate(uint32_t node, uint32_t base) {
         if (needs_relocation(node + kNodeChild, base)) {
             const uint32_t child = load<uint32_t>(node + kNodeChild) + base;
             store<uint32_t>(node + kNodeChild, child);
-            call_game(kSelf, child, base);
+            call::engine_recalc_scale_0_1(child, base);
         }
         if (!needs_relocation(node + kNodeSibling, base)) return;
         const uint32_t sibling = load<uint32_t>(node + kNodeSibling) + base;

@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::hud {
@@ -15,7 +16,6 @@ constexpr uint32_t kStats = 0x0C2DB4B4;
 constexpr uint32_t kHistory = 620, kToday = 1804;
 constexpr uint32_t kRowBytes = 296, kRecordBytes = 8;
 constexpr int32_t kLastRow = 3;
-constexpr uint32_t kCopyWords = 0x0C10CDD0;     // mem_copy_words_then_low_bytes(destination, source, bytes)
 
 }  // namespace
 
@@ -35,7 +35,7 @@ void shift_ranking_rows() {
             const uint32_t source =
                 row == 0 ? kStats + kToday + load<uint32_t>(team) * kRecordBytes
                          : kStats + kHistory + load<uint32_t>(frame[8]) + load<uint32_t>(team) * kRecordBytes;
-            call_game(kCopyWords, destination, source, kRecordBytes);
+            call::mem_copy_words_then_low_bytes(destination, source, kRecordBytes);
             team += 4;
             if (team >= load<uint32_t>(frame[4])) break;
             loop_back_edge(0x0C10A710);

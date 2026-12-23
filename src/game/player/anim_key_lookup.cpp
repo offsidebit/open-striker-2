@@ -4,13 +4,13 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kTypePriority = 0x0C0688BC;     // ai_type_priority(unused, record, mode) -> key count
-constexpr uint32_t kAdvanceKeys = 0x0C0EF0CE;      // player_anim_advance_keys(player, cursor*, count)
 
 constexpr uint32_t kKeyTable = 4;    // word in an animation owner record: address of its key table
 
@@ -27,7 +27,7 @@ static uint32_t find_key(uint32_t passthrough, uint32_t player, uint32_t record,
     store<uint32_t>(frame[4], record);
     store<uint32_t>(cursor, load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4 * entry));
     const int32_t count = call_game<int32_t>(kTypePriority, passthrough, load<uint32_t>(frame[4]), mode);
-    call_game<void>(kAdvanceKeys, load<uint32_t>(frame[8]), cursor, count);
+    call::player_anim_advance_keys(load<uint32_t>(frame[8]), cursor, count);
     return load<uint32_t>(cursor);
 }
 
@@ -79,7 +79,7 @@ uint32_t player_anim_seek_entry1_mode1(uint32_t ai, uint32_t player, uint32_t re
     const uint8_t action = load<uint8_t>(load<uint32_t>(frame[4]) + kAiAction);
     const uint32_t skipped = action == kActionOne ? 1u : action == kActionTwo ? 2u : 0u;
     store<uint32_t>(cursor, load<uint32_t>(cursor) + kKeySize * (skipped * count));
-    call_game<void>(kAdvanceKeys, load<uint32_t>(frame[12]), cursor, count);
+    call::player_anim_advance_keys(load<uint32_t>(frame[12]), cursor, count);
     return load<uint32_t>(cursor);
 }
 

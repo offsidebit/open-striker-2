@@ -4,6 +4,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
@@ -44,16 +46,13 @@ int32_t team_update_aim_point(uint32_t record, ContextPointer context) {
     constexpr uint32_t kTeamNamed = 0x318;
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
     constexpr float kReach = 21.0f;
-    constexpr uint32_t kPolarOffset = 0x0C0E4EF8;  // math_polar_offset16(angle, &x, &z, base x, base z, radius)
-    constexpr uint32_t kFirstChoice = 0x0C0F1194;  // player_pick_first_candidate(record) -> value
-    constexpr uint32_t kFindTarget = 0x0C0F1260;  // player_action_find_target(record) -> index
 
     const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t team = match.team(load<uint8_t>(record + kRecordTeam));
     const uint32_t named = match.player(static_cast<int32_t>(load<uint32_t>(team + kTeamNamed)));
     const uint32_t pointX = frame[0], pointZ = frame[4];
-    call_game<void>(kPolarOffset, static_cast<uint32_t>(load<uint16_t>(record + kRecordAngle)), pointX, pointZ,
+    call::math_polar_offset16(static_cast<uint32_t>(load<uint16_t>(record + kRecordAngle)), pointX, pointZ,
                     load<float>(named + kPlayerX), load<float>(named + kPlayerZ), kReach);
     store<float>(pointX, clamp_coordinate(load<float>(pointX), team, kTeamXAbove, kTeamXBelow, kHalfLength));
     store<float>(pointZ, clamp_coordinate(load<float>(pointZ), team, kTeamZAbove, kTeamZBelow, kHalfWidth));
@@ -61,13 +60,13 @@ int32_t team_update_aim_point(uint32_t record, ContextPointer context) {
     store<float>(record + kRecordPointZ, load<float>(pointZ));
 
     const int32_t first = load<int8_t>(record + kRecordFirst);
-    const int32_t newFirst = call_game<int32_t>(kFirstChoice, record);
+    const int32_t newFirst = call::player_pick_first_candidate(record);
     if (newFirst != first) {
         store<int8_t>(record + kRecordFirstOld, static_cast<int8_t>(first));
         store<int8_t>(record + kRecordFirst, static_cast<int8_t>(newFirst));
     }
     const int32_t second = load<int8_t>(record + kRecordSecond);
-    const int32_t newSecond = call_game<int32_t>(kFindTarget, record);
+    const int32_t newSecond = call::player_action_find_target(record);
     if (newSecond != second) {
         store<int8_t>(record + kRecordSecondOld, static_cast<int8_t>(second));
         store<int8_t>(record + kRecordSecond, static_cast<int8_t>(newSecond));

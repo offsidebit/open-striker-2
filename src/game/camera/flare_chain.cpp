@@ -18,20 +18,16 @@
 #include <cstring>
 
 #include "abi.h"
+#include "camera/functions.h"
 #include "display.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "math/current_matrix.h"
+#include "math/functions.h"
 
 namespace vs2::game::camera {
 namespace {
-
-constexpr uint32_t kSinCosAngle = 0x0C0906B8;      // math_sincos_angle(pitch, yaw, &side, &up, [&forward])
-constexpr uint32_t kGraphicsState = 0x0C114238;    // gfx_get_view_matrix() -> view
-constexpr uint32_t kFocal = 0x0C1147B6;            // camera_get_focal() -> float
-constexpr uint32_t kProjectPoint = 0x0C10CE0C;     // camera_project_point(view, &x, &y, x, y, z, offset, focal)
-constexpr uint32_t kSetDrawScale = 0x0C02B420;     // gfx_set_ctx_1(float)
-constexpr uint32_t kDrawModel = 0x0C1146EE;        // model_draw_index_fast(id)
 
 // Per-class tables (class 0 in clock mode 1, else 1 or 2 by the stadium record's byte +2), copied to the frame.
 constexpr uint32_t kFadeBase = 0x0C12F038;         // float[3]: 3.5, 1.8, 1.8
@@ -147,13 +143,13 @@ float project(uint32_t outX, uint32_t outY, Vec3 p, float focal, bool fetchFocal
     uint32_t view;
     {
         PushedWords outputs{outY, outX};
-        view = call_game<uint32_t>(kGraphicsState);
+        view = call::gfx_get_view_matrix();
         if (fetchFocal) {
             PushedWords viewWord{view};
-            focal = call_game<float>(kFocal);
+            focal = call::camera_get_focal();
         }
     }
-    return call_game<float>(kProjectPoint, view, outX, outY, p.x, p.y, p.z, 0.0f, focal);
+    return call::camera_project_point(view, outX, outY, p.x, p.y, p.z, 0.0f, focal);
 }
 
 }  // namespace
@@ -187,7 +183,7 @@ void draw_flare_chain(ContextPointer context) {
     }
     {
         PushedWords forward{frame[kFarDirection + 8]};
-        call_game(kSinCosAngle, farPitch, static_cast<uint32_t>(static_cast<int16_t>(farYaw)), frame[kFarDirection],
+        call::math_sincos_angle(farPitch, static_cast<uint32_t>(static_cast<int16_t>(farYaw)), frame[kFarDirection],
                   frame[kFarDirection + 4]);
     }
     const uint16_t negatedPitch = static_cast<uint16_t>(-static_cast<int32_t>(farPitch));
@@ -249,7 +245,7 @@ void draw_flare_chain(ContextPointer context) {
     const int32_t nearYaw = doubledYaw - heading_with_pushed(context, doubledYaw);
     {
         PushedWords forward{frame[kNearDirection + 8]};
-        call_game(kSinCosAngle, static_cast<uint32_t>(static_cast<int32_t>(nearPitch)), static_cast<uint32_t>(nearYaw),
+        call::math_sincos_angle(static_cast<uint32_t>(static_cast<int32_t>(nearPitch)), static_cast<uint32_t>(nearYaw),
                   frame[kNearDirection], frame[kNearDirection + 4]);
     }
 
@@ -278,8 +274,8 @@ void draw_flare_chain(ContextPointer context) {
         const float scale = load<float>(scales + 4 * sprite) * fade;
         gfx::vector_unit::scale_columns(scale, scale, scale);
         g_cpu.fpul = g_cpu.xf.u[15];    // the original parks the matrix's last element in FPUL while scaling
-        call_game(kSetDrawScale, scale);
-        call_game(kDrawModel, static_cast<uint32_t>(load<uint16_t>(kSpriteModels + 12 * sprite + modelColumn)));
+        call::gfx_set_ctx_1(scale);
+        call::model_draw_index_fast(static_cast<uint32_t>(load<uint16_t>(kSpriteModels + 12 * sprite + modelColumn)));
     }
 }
 

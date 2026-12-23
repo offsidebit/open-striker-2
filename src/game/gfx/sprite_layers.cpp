@@ -1,6 +1,8 @@
 // The sprite layer table: 12-byte layer entries (sprite records at +0, item records at +4, item count at +8).
 #include "abi.h"
 #include "display.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
@@ -75,10 +77,9 @@ public:
 // Sets the sprite layer table (`table` at 0C362324, `count` layers at 0C362310), then continues into the layer
 // reset at 0C122574, which clears every layer's records.
 void sprite_layer_init(uint32_t table, uint32_t count) {
-    constexpr uint32_t kResetLayers = 0x0C122574;
     store<uint32_t>(kSpriteLayerTable, table);
     store<uint32_t>(kSpriteLayerCount, count);
-    tail_call_game(kResetLayers);   // the original branches there with its arguments still in place
+    call::gfx_clear_sprite_layer_slot.tail();   // the original branches there with its arguments still in place
 }
 
 // Frees (clears the in-use bit of) every in-use sprite of `layer` shown at (x, y) with `frame` (the 0x8000 variant
@@ -140,24 +141,21 @@ int32_t sprite_layer_free_in_rect(int32_t layer, int32_t x0, int32_t y0, int32_t
 // position * 8 and the layer's scale as its vector. Returns the info block, or 0 when the layer, the frame or a
 // free sprite is missing. A frame with the variant bit 0x8000 only frees (and returns 0).
 uint32_t sprite_layer_alloc(int32_t layer, uint32_t x, uint32_t y, uint32_t frame) {
-    constexpr uint32_t kAssetLookupIndex = 0x0C123D88, kAssetGetRect = 0x0C123F3C;
-    constexpr uint32_t kAssetInitInfo = 0x0C1240D8, kAssetFillInfo = 0x0C124044, kAssetSetVector = 0x0C1240BE;
-    constexpr uint32_t kFreeAtPosition = 0x0C12287C, kFindFree = 0x0C1225F6, kLayerScale = 0x0C122638;
     constexpr uint32_t kRectWidth = 8, kRectHeight = 12;   // floats in the frame's rectangle record
     constexpr uint32_t kVariantBit = 0x8000;
     constexpr int kSizeShift = 3, kPositionShift = 3;
     if (layer >= load<int32_t>(kSpriteLayerCount)) return 0;
     {
         GuestFrame guestFrame(28);   // r9-r14 and pr
-        if ((call_game<uint32_t>(kAssetLookupIndex, frame) & 0xFFFF) == 0) return 0;
+        if ((static_cast<uint32_t>(call::asset_lookup_index(frame)) & 0xFFFF) == 0) return 0;
         if ((frame & kVariantBit) == 0) {
-            call_game(kFreeAtPosition, layer, x, y, frame);
-            const uint32_t sprite = call_game<uint32_t>(kFindFree, layer);
+            call::sprite_layer_free_at_position(layer, x, y, frame);
+            const uint32_t sprite = call::sprite_layer_find_free(layer);
             if (sprite == 0) return 0;
             const SpriteSlot slot(sprite);
-            const uint32_t rect = call_game<uint32_t>(kAssetGetRect, frame);
-            call_game(kAssetInitInfo, slot.info());
-            call_game(kAssetFillInfo, rect, slot.info());
+            const uint32_t rect = call::asset_get_rect(frame);
+            call::asset_init_info(slot.info());
+            call::asset_fill_info(rect, slot.info());
             slot.set_x(static_cast<uint16_t>(x));
             slot.set_y(static_cast<uint16_t>(y));
             const int32_t width = static_cast<int32_t>(op_ftrc(load<float>(rect + kRectWidth)));
@@ -166,15 +164,15 @@ uint32_t sprite_layer_alloc(int32_t layer, uint32_t x, uint32_t y, uint32_t fram
             slot.set_height(static_cast<uint16_t>(height >> kSizeShift));
             slot.set_frame(static_cast<uint16_t>(frame));
             slot.set_flags(slot.flags() | kSpriteInUse);
-            const float scale = call_game<float>(kLayerScale, layer);
+            const float scale = call::sprite_layer_get_scale(layer);
             const float px = static_cast<float>(static_cast<int32_t>(x << kPositionShift));
             const float py = static_cast<float>(static_cast<int32_t>(y << kPositionShift));
-            call_game(kAssetSetVector, slot.info(), px, py, scale);
+            call::asset_info_set_vec3(slot.info(), px, py, scale);
             return slot.info();
         }
     }
     // Variant frames: the original branches into the free routine with its own frame already popped.
-    return tail_call_game<uint32_t>(kFreeAtPosition, layer, x, y, frame);
+    return static_cast<uint32_t>(call::sprite_layer_free_at_position.tail(layer, x, y, frame));
 }
 
 // Draws the in-use sprites of `layer` (from sprite_layer_draw_all), shifted by the layer's view offset (+24, +28,
@@ -190,11 +188,7 @@ uint32_t sprite_layer_alloc(int32_t layer, uint32_t x, uint32_t y, uint32_t fram
 // first pass uses the sprite list fetched for the entry test; the later passes fetch it again and do not test it.
 void sprite_layer_draw_with_offset(int32_t layer) {
     vector_unit::require_single_moves("sprite_layer_draw_with_offset entered with FPSCR.SZ=1");
-    constexpr uint32_t kLayerScale = 0x0C122638;      // sprite_layer_get_scale(layer) -> float
-    constexpr uint32_t kStoreShade = 0x0C02B790;      // gfx_store_vec3_and_copy(a, b, c)
-    constexpr uint32_t kDrawSprite = 0x0C02C858;      // gfx_draw_sprite(info block)
     constexpr uint32_t kWriteHeader = 0x0C026150;     // ta_write_header_word(unused, param)
-    constexpr uint32_t kFlushLists = 0x0C0260D0;      // ta_flush_lists_by_mask(a, b, c, d, [stack] mask)
     constexpr uint16_t kLayerEnabled = 0x0001, kLayerOverlayPasses = 0x0004;
     constexpr uint32_t kHeaderUnused = 15, kAllLists = 15;
     constexpr uint32_t kHeaderFirst = 0, kHeaderSecond = 2, kHeaderLast = 3;
@@ -216,7 +210,7 @@ void sprite_layer_draw_with_offset(int32_t layer) {
         offsetX = record().offset_x();
         offsetY = record().offset_y();
     }
-    const float scale = call_game<float>(kLayerScale, layer);
+    const float scale = call::sprite_layer_get_scale(layer);
 
     float shadeA = record().shade(0), shadeB = record().shade(1), shadeC = record().shade(2);
     float alpha = 1.0f;
@@ -232,7 +226,7 @@ void sprite_layer_draw_with_offset(int32_t layer) {
     } else {
         alpha = 1.0f - shadeA;
     }
-    call_game(kStoreShade, shadeA, shadeB, shadeC);
+    call::gfx_store_vec3_and_copy(shadeA, shadeB, shadeC);
 
     const auto draw_pass = [&](uint32_t sprites, auto selected) {
         // The sprite count is re-read for every sprite.
@@ -251,7 +245,7 @@ void sprite_layer_draw_with_offset(int32_t layer) {
             sprite.set_alpha(alpha);
             sprite.set_draw_flags(sprite.draw_flags() | extraFlags);
             sprite.set_blend(blend);
-            call_game(kDrawSprite, sprite.info());
+            call::gfx_draw_sprite(sprite.info());
             sprite.set_alpha_bits(savedAlpha);
             sprite.set_draw_flags(savedFlags);
             if (edgeShift != 0.0f) sprite.set_draw_x(layoutX);
@@ -261,7 +255,7 @@ void sprite_layer_draw_with_offset(int32_t layer) {
     };
     const auto flush_lists = [](uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
         const PushedWords mask{kAllLists};
-        call_game(kFlushLists, a, b, c, d);
+        call::ta_flush_lists_by_mask(a, b, c, d);
     };
     const auto flush_layer_lists = [&] {
         flush_lists(record().list_word(0), record().list_word(1), record().list_word(2), record().list_word(3));

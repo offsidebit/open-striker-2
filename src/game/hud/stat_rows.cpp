@@ -8,11 +8,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
+#include "gfx/sprite_layout.h"
 #include "guest.h"
 #include "hud/records.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
-#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -24,7 +25,6 @@ constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_positi
 // Text helpers of gfx/text_sprites.cpp, one per entry point.
 constexpr uint32_t kPutDigit = 0x0C0CCCE6, kPutDigitB = 0x0C0CCD0C;      // text_put_digit(x, y, digit)
 constexpr uint32_t kPutNumber = 0x0C0CCEC8, kPutNumberB = 0x0C0CCF8E;    // text_put_number(x, y, value, style)
-constexpr uint32_t kPutCharB = 0x0C0CCB08;                                // text_clear_char(x, y, text)
 
 // Sprite layers of a cell: its frame (2), the frame's shadow (3) and the
 // content (1).
@@ -123,7 +123,7 @@ void draw_bar_cell(uint32_t x, uint32_t y, uint32_t team) {
     if (bar < 0 || bar > kLastBar) return;
     uint32_t index = static_cast<uint32_t>(bar) & 0x0F;
     if (static_cast<int32_t>(index & 0xFF) > kLastBar) index = kLastBar;
-    tail_call_game(kSpriteAlloc, kContentLayer, x & 0xFF, y & 0xFF,
+    call::sprite_layer_alloc.tail(kContentLayer, x & 0xFF, y & 0xFF,
                    sign_extended_16(load<int16_t>(kBarFrames + 2 * (index & 0xFF))));
 }
 
@@ -168,10 +168,11 @@ void draw_label_column_b(uint32_t x, uint32_t y, uint32_t team) {
     // Six saved registers, pr and 16 bytes of locals (the string at +12).
     GuestFrame frame(44);
     const TeamRow row(team);
-    call_game(kFreeSpritesAt, kBackLayer, x, y, kFrameLabel);
-    call_game(kFreeSpritesAt, kShadowLayer, x, y, kShadowLabel);
+    call::sprite_layer_free_at_position(kBackLayer, x, y, kFrameLabel);
+    call::sprite_layer_free_at_position(kShadowLayer, x, y, kShadowLabel);
     const uint32_t label = load<uint8_t>(row.label_index());
-    call_game(kFreeSpritesAt, kLabelLayer, x + 1, y, sign_extended_16(load<int16_t>(kLabelFrames + 2 * label)));
+    call::sprite_layer_free_at_position(kLabelLayer, x + 1, y,
+                                        sign_extended_16(load<int16_t>(kLabelFrames + 2 * label)));
 
     uint32_t charX = x + 1 + load<uint8_t>(kLabelWidth) + kNameGap;
     const uint32_t text = frame[kTextLocal];
@@ -179,7 +180,7 @@ void draw_label_column_b(uint32_t x, uint32_t y, uint32_t team) {
         store<int8_t>(text, load<int8_t>(row.name() + i));
         store<int8_t>(text + 1, 0);
         if (load<int8_t>(text) == 0) break;
-        call_game(kPutCharB, charX, y, text);
+        call::text_clear_char(charX, y, text);
         charX += LayoutEntry(kCharLayout).width();
     }
 }
@@ -235,13 +236,13 @@ void draw_table_corners(ContextPointer context, uint32_t modeArgument) {
     const uint32_t y = load<uint32_t>(kScreenOriginY) + kRowY;
     const uint32_t mode = modeArgument & 0xFF;
     if (mode != 1) {
-        call_game(kSpriteAlloc, kCornerLayer,
+        call::sprite_layer_alloc(kCornerLayer,
                   -static_cast<uint32_t>(LayoutEntry(kLayoutA).width()) - LayoutEntry(kLayoutB).width() + kRightEdge,
                   y - LayoutEntry(kLayoutA).height(), kLeftA);
-        call_game(kSpriteAlloc, kCornerLayer, -static_cast<uint32_t>(LayoutEntry(kLayoutB).width()) + kRightEdge,
+        call::sprite_layer_alloc(kCornerLayer, -static_cast<uint32_t>(LayoutEntry(kLayoutB).width()) + kRightEdge,
                   y - LayoutEntry(kLayoutA).height(), kLeftB);
     }
-    if (mode != 0) call_game(kSpriteAlloc, kCornerLayer, kRightX, y - LayoutEntry(kRightLayout).height(), kRight);
+    if (mode != 0) call::sprite_layer_alloc(kCornerLayer, kRightX, y - LayoutEntry(kRightLayout).height(), kRight);
 }
 
 }  // namespace vs2::game::hud

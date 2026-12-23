@@ -3,15 +3,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kCollectTeamNeighbours = 0x0C0E1816;  // player_collect_team_neighbours(count, team, mode, x, z)
-constexpr uint32_t kRequestWithBit = 0x0C0B5A7E;         // player_request_action_with_bit(player, request, p, flags)
-constexpr uint32_t kSetPendingAction = 0x0C0B96DC;       // player_set_pending_action(angle code, 0, x, z)
-constexpr uint32_t kSetTeamRequest = 0x0C0B9710;         // player_set_team_request(player, angle, 0, x, z)
-constexpr uint32_t kRequestNeighbourActions = 0x0C0B6B0A;  // ai_request_neighbour_actions()
 
 constexpr uint32_t kRequestPartner = 0x0C1397D0;         // request records
 constexpr uint32_t kRequestPartnerRecord = 0x0C139840;
@@ -71,7 +68,7 @@ void player_request_partner_actions(uint32_t team_index, uint32_t player, uint32
     store<uint8_t>(frame[0], static_cast<uint8_t>(team_index));
     const auto team_record = [&](uint32_t offset) { return load<uint32_t>(context.address + kContextTeams + offset); };
 
-    call_game<void>(kCollectTeamNeighbours, kNeighbourCount,
+    call::player_collect_team_neighbours(kNeighbourCount,
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(frame[0]))), 1u,
                     load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
     const uint32_t team_offset = 4 * static_cast<uint32_t>(load<uint8_t>(frame[0]));
@@ -100,8 +97,8 @@ void player_request_partner_actions(uint32_t team_index, uint32_t player, uint32
         call_game<int32_t>(angle_routine, load<float>(player + kPlayerX) - load<float>(mate + kPlayerX),
                            load<float>(player + kPlayerZ) - load<float>(mate + kPlayerZ)));
     store<uint16_t>(frame[4], static_cast<uint16_t>(angle));
-    call_game<void>(kRequestWithBit, request, kRequestPartner, kPartnerParameter, kPartnerFlags);
-    call_game<void>(kRequestWithBit, mate_record, kRequestPartnerRecord, kPartnerParameter, kPartnerFlags);
+    call::player_request_action_with_bit(request, kRequestPartner, kPartnerParameter, kPartnerFlags);
+    call::player_request_action_with_bit(mate_record, kRequestPartnerRecord, kPartnerParameter, kPartnerFlags);
 
     g_cpu.fr.f[13] = kWeightFar;
     g_cpu.fr.f[14] = kWeightSum;
@@ -111,8 +108,8 @@ void player_request_partner_actions(uint32_t team_index, uint32_t player, uint32
     };
     const uint32_t angle16 = load<uint16_t>(frame[4]);
     store<uint32_t>(frame[0], angle16);
-    call_game<void>(kSetPendingAction, angle16 + kAngleOffset, 0u, blend(kPlayerX), blend(kPlayerZ));
-    call_game<void>(kSetTeamRequest, mate, load<uint32_t>(frame[0]), 0u, blend(kPlayerX), blend(kPlayerZ));
+    call::player_set_pending_action(angle16 + kAngleOffset, 0u, blend(kPlayerX), blend(kPlayerZ));
+    call::player_set_team_request(mate, load<uint32_t>(frame[0]), 0u, blend(kPlayerX), blend(kPlayerZ));
     const auto owner_word = [&]() {
         return load<uint32_t>(load<uint32_t>(context.address + kContextOwner) + kOwnerWord);
     };
@@ -125,10 +122,10 @@ void player_request_partner_actions(uint32_t team_index, uint32_t player, uint32
         if (leader != owner_word()) {
             const uint32_t first = load<uint32_t>(context.address + kContextPlayers +
                                                   4 * load<uint32_t>(team_record(team_offset) + kTeamPlayers));
-            call_game<void>(kRequestWithBit, load<uint32_t>(first + kPlayerRecord), kRequestFirstMate, 0u, 0u);
+            call::player_request_action_with_bit(load<uint32_t>(first + kPlayerRecord), kRequestFirstMate, 0u, 0u);
         }
     }
-    call_game<void>(kRequestNeighbourActions);
+    call::ai_request_neighbour_actions();
     store<uint32_t>(kPendingMask, load<uint32_t>(kPendingMask) | load<uint16_t>(request + kRecordRequestBits));
 }
 

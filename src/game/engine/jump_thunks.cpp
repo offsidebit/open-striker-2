@@ -1,6 +1,7 @@
 // Jump stubs: one-instruction thunks of the original that forward the four argument registers to another function.
 #include <cstdint>
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -28,7 +29,7 @@ uint32_t jump_to_0c032bf0(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { retu
 uint32_t jump_to_0c03d904(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return forward(0x0C03D904, a, b, c, d); }
 
 // pvr_set_reg_0x74_sign_thunk: a tail jump to pvr_set_reg_0x74_sign(value), which returns 0.
-uint32_t jump_to_pvr_set_reg_0x74_sign(uint32_t value) { return tail_call_game<uint32_t>(0x0C04F71C, value); }
+uint32_t jump_to_pvr_set_reg_0x74_sign(uint32_t value) { return static_cast<uint32_t>(call::pvr_set_reg_0x74_sign.tail(value)); }
 
 // Same, but the second argument is replaced by 0 before jumping.
 uint32_t jump_to_0c021dda_with_zero(uint32_t a, uint32_t, uint32_t c, uint32_t d) {

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -18,8 +19,6 @@ constexpr uint32_t kPlayerTriples = 1248;       // 22 entries of three floats
 constexpr uint32_t kPlayerSingles = 1512;       // 22 floats
 constexpr int kEntryCount = 22;
 constexpr int32_t kMarkerReady = 99;
-
-constexpr uint32_t kFormatTexts = 0x0C0E137E;   // text_format_expand(team) (uses the current object too)
 
 uint32_t player(ContextPointer object, int slot) { return load<uint32_t>(object.address + kObjectPlayers + 4 * slot); }
 
@@ -37,8 +36,8 @@ void team_reset_player_tables(ContextPointer object) {
             store<float>(record + kPlayerSingles + 4 * entry, 1.0f);
         }
     }
-    call_game(kFormatTexts, 0);
-    call_game(kFormatTexts, 1);
+    call::player_load_slot_anim_sets(0);
+    call::player_load_slot_anim_sets(1);
     for (int team = 0; team < 2; ++team) {
         for (int index = 0; index < kPlayersPerTeam; ++index) {
             store<int32_t>(player(object, kPlayersPerTeam * team + index) + kPlayerMarker, kMarkerReady);

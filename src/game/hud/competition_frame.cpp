@@ -2,17 +2,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kPlayBracketRound = 0x0C108D46;  // competition_play_bracket_round(screen)
-constexpr uint32_t kSetupEntryOrder = 0x0C1087CC;   // competition_setup_entry_order(screen)
-constexpr uint32_t kCursorSync = 0x0C108B8C;        // hud_slot_cursor_sync(screen)
-constexpr uint32_t kDrawOwnerRow = 0x0C109468;      // hud_draw_owner_row(screen, row)
-constexpr uint32_t kDrawStateRow = 0x0C10931C;      // hud_draw_state_row(screen, row)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(layer, kind, count, sprite)
 
 constexpr uint32_t kScreenSetupPending = 161;       // u8: 1 until the entry order is set up
 constexpr int32_t kOwnerRows = 16;
@@ -30,18 +26,18 @@ constexpr int32_t kTitleLayer = 0, kTitleKind = 54, kTitleCount = 4;
 void competition_screen_frame(uint32_t screen, ContextPointer context) {
     {
         GuestFrame frame(16);   // three registers and pr
-        call_game(kPlayBracketRound, screen);
+        call::competition_play_bracket_round(screen);
         if (load<uint8_t>(screen + kScreenSetupPending) == 1) {
-            call_game(kSetupEntryOrder, screen);
+            call::competition_setup_entry_order(screen);
             store<uint8_t>(screen + kScreenSetupPending, 0);
         }
-        call_game(kCursorSync, screen);
-        for (int32_t row = 0; row < kOwnerRows; ++row) call_game(kDrawOwnerRow, screen, row);
-        call_game(kDrawStateRow, screen, 0);
+        call::hud_slot_cursor_sync(screen);
+        for (int32_t row = 0; row < kOwnerRows; ++row) call::hud_draw_owner_row(screen, row);
+        call::hud_draw_state_row(screen, 0);
     }
     const uint32_t round = load<uint8_t>(load<uint32_t>(context.address + kContextMatch) + kMatchRound);
     const int32_t sprite = load<int16_t>(kRoundSprites + 2 * round);
-    tail_call_game(kSpriteLayerAlloc, kTitleLayer, kTitleKind, kTitleCount, sprite);
+    call::sprite_layer_alloc.tail(kTitleLayer, kTitleKind, kTitleCount, sprite);
 }
 
 }  // namespace vs2::game::hud

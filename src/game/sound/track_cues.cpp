@@ -4,16 +4,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "sound/functions.h"
 
 namespace vs2::game::sound {
 namespace {
-
-constexpr uint32_t kResetCues = 0x0C115F6A;        // snd_cue_reset_7()
-constexpr uint32_t kPlayTrack = 0x0C115FE4;        // snd_play_track(track)
-constexpr uint32_t kBankRequest = 0x0C124964;      // sound_bank_request(bank)
-constexpr uint32_t kSoundCommand = 0x0C124A2C;     // sound_command(0x7000xxxx, argument)
-constexpr uint32_t kSendPair = 0x0C124EC4;         // (a, b): global command 0x10A4, then command 0x7000000F
-constexpr uint32_t kCheckedCommand = 0x0C124F28;   // (index): command for a table entry, range checked
 
 constexpr uint32_t kCueEnabled = 0x0C2CB0CC;       // s16: non-zero while sound cues are in use
 constexpr uint32_t kCueTimer = 0x0C362298;         // word
@@ -41,7 +35,7 @@ void bank_request_cued(int32_t sound) {
     if (sound == kCuedSoundShort || sound == kCuedSoundLong) {
         store<int32_t>(kCueTimer, sound == kCuedSoundLong ? kCueLong : kCueShort);
     }
-    tail_call_game(kBankRequest, sound);
+    call::sound_bank_request.tail(sound);
 }
 
 // snd_play_track_global @0C116066: resets the cues and, for a valid track, sends its table command first and then
@@ -49,13 +43,13 @@ void bank_request_cued(int32_t sound) {
 void play_track_global(int32_t track) {
     {
         GuestFrame frame(8);   // r13, pr
-        call_game(kResetCues);
+        call::snd_cue_reset_7();
         if (track >= kTrackCount) return;
-        call_game(kCheckedCommand, load<uint32_t>(kTrackEntries + 4 * static_cast<uint32_t>(track - kFirstTableTrack)));
-        call_game(kSendPair, 0, kSecondPairArgument);
-        call_game(kSoundCommand, kCommand1, load<int8_t>(kCommand1Argument));
+        call::snd_send_global(load<uint32_t>(kTrackEntries + 4 * static_cast<uint32_t>(track - kFirstTableTrack)));
+        call::snd_send_global_10a4(0, kSecondPairArgument);
+        call::sound_command(kCommand1, load<int8_t>(kCommand1Argument));
     }
-    tail_call_game(kPlayTrack, track);
+    call::snd_play_track.tail(track);
 }
 
 }  // namespace vs2::game::sound

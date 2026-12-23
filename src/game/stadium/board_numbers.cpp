@@ -2,16 +2,17 @@
 #include <cstring>
 
 #include "abi.h"
-#include "math/current_matrix.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
+#include "hud/functions.h"
 #include "hud/matrix_steps.h"
+#include "math/current_matrix.h"
+#include "stadium/functions.h"
 
 namespace vs2::game::stadium {
 namespace {
 
-constexpr uint32_t kDrawSavedModel = 0x0C11462A;    // model_draw_index_saved_mtx(id)
-constexpr uint32_t kShowNumber = 0x0C0FA66E;        // hud_show_number_2d(value, layout, axis, digits, spacing)
-constexpr uint32_t kDrawBoardModel = 0x0C0FCD9C;    // (board record, model, a, b)
 constexpr uint32_t kCtxStadium = 32, kCtxOptions = 12, kCtxClock = 52;
 constexpr uint32_t kOptionSides = 36, kOptionSideSize = 36, kSideTeamNumber = 18;
 
@@ -43,16 +44,16 @@ void draw_board_numbers_b(ContextPointer context) {
     constexpr float kSpacing = -0x1.199998p+0f;  // -1.1 (0xBF8CCCCC)
     {
         GuestFrame frame(16);  // saved r12, r13, fr15 and pr
-        for (uint32_t model : kModels) call_game(kDrawSavedModel, model);
+        for (uint32_t model : kModels) call::model_draw_index_saved_mtx(model);
         const bool sideZeroFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         const uint32_t leftSide = sideZeroFirst ? 0 : 1, rightSide = sideZeroFirst ? 1 : 0;
         math::require_single_moves("stadium draw_board_numbers_b with FPSCR.SZ=1");
         place_at(kLeftPosition);
-        call_game(kShowNumber, side_team_number(context, leftSide), 0u, 0u, kDigits, kSpacing);
+        call::hud_show_number_2d(side_team_number(context, leftSide), 0u, 0u, kDigits, kSpacing);
         place_at(kRightPosition);
-        call_game(kShowNumber, side_team_number(context, rightSide), 0u, 0u, kDigits, kSpacing);
+        call::hud_show_number_2d(side_team_number(context, rightSide), 0u, 0u, kDigits, kSpacing);
     }
-    tail_call_game(kDrawBoardModel, load<uint32_t>(context.address + kCtxStadium), kBoardModel, 0u, 0u);
+    call::stadium_board_draw_scrolled_model.tail(load<uint32_t>(context.address + kCtxStadium), kBoardModel, 0u, 0u);
 }
 
 // stadium_board_draw_timer_numbers: draws the board models 25717 and 26655 (and 26660 outside match phase 25); outside
@@ -63,7 +64,6 @@ void draw_board_timer_numbers(ContextPointer context) {
     constexpr uint32_t kTimerModel = 25717, kFrameModel = 26655, kNumbersModel = 26660, kBoardModel = 25718;
     constexpr uint32_t kLeftPosition = 0x0C16EBB4, kRightPosition = 0x0C16EBC0, kTimerPosition = 0x0C16EBCC;
     constexpr uint32_t kDigits = 0x0C16EBA0;
-    constexpr uint32_t kShowTimer = 0x0C0FA70E;  // hud_show_timer(digits, layout, x, y, z)
     constexpr uint32_t kTimerDigits = 0x0C16EBD8;
     constexpr uint32_t kClockPhase = 16;
     constexpr int16_t kPhaseOpening = 25;
@@ -73,21 +73,21 @@ void draw_board_timer_numbers(ContextPointer context) {
     const auto phase = [&] { return load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase); };
     {
         GuestFrame frame(16);  // saved r12, r13, fr15 and pr
-        call_game(kDrawSavedModel, kTimerModel);
-        call_game(kDrawSavedModel, kFrameModel);
-        if (phase() != kPhaseOpening) call_game(kDrawSavedModel, kNumbersModel);
+        call::model_draw_index_saved_mtx(kTimerModel);
+        call::model_draw_index_saved_mtx(kFrameModel);
+        if (phase() != kPhaseOpening) call::model_draw_index_saved_mtx(kNumbersModel);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         math::require_single_moves("stadium draw_board_timer_numbers with FPSCR.SZ=1");
         if (phase() != kPhaseOpening) {
             place_at(kLeftPosition);
-            call_game(kShowNumber, side_team_number(context, sideOneFirst ? 1 : 0), 0u, 1u, kDigits, kSpacing);
+            call::hud_show_number_2d(side_team_number(context, sideOneFirst ? 1 : 0), 0u, 1u, kDigits, kSpacing);
             place_at(kRightPosition);
-            call_game(kShowNumber, side_team_number(context, sideOneFirst ? 0 : 1), 0u, 1u, kDigits, kSpacing);
+            call::hud_show_number_2d(side_team_number(context, sideOneFirst ? 0 : 1), 0u, 1u, kDigits, kSpacing);
         }
         place_at(kTimerPosition);
-        call_game(kShowTimer, kTimerDigits, 1u, kTimerOuter, kTimerInner, kTimerOuter);
+        call::hud_show_timer(kTimerDigits, 1u, kTimerOuter, kTimerInner, kTimerOuter);
     }
-    tail_call_game(kDrawBoardModel, load<uint32_t>(context.address + kCtxStadium), kBoardModel, 0u, 0u);
+    call::stadium_board_draw_scrolled_model.tail(load<uint32_t>(context.address + kCtxStadium), kBoardModel, 0u, 0u);
 }
 
 // stadium_board_draw_numbers_models_25540: draws the board models 25540, 26621 and 26633 and the two sides' team numbers at
@@ -101,15 +101,15 @@ void draw_board_numbers_a(ContextPointer context) {
     uint32_t secondSide;
     {
         GuestFrame frame(16);  // saved r12, r13, fr15 and pr
-        for (uint32_t model : kModels) call_game(kDrawSavedModel, model);
+        for (uint32_t model : kModels) call::model_draw_index_saved_mtx(model);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         secondSide = sideOneFirst ? 0 : 1;
         math::require_single_moves("stadium draw_board_numbers_a with FPSCR.SZ=1");
         place_at(kLeftPosition);
-        call_game(kShowNumber, side_team_number(context, sideOneFirst ? 1 : 0), 0u, 1u, kDigits, kSpacing);
+        call::hud_show_number_2d(side_team_number(context, sideOneFirst ? 1 : 0), 0u, 1u, kDigits, kSpacing);
         place_at(kRightPosition);
     }
-    tail_call_game(kShowNumber, side_team_number(context, secondSide), 0u, 1u, kDigits, kSpacing);
+    call::hud_show_number_2d.tail(side_team_number(context, secondSide), 0u, 1u, kDigits, kSpacing);
 }
 
 // stadium_board_draw_team_numbers: only when one of the section flags 0C2E4508 +8 / +12 is 1. Draws the board models
@@ -135,18 +135,18 @@ void draw_board_team_numbers(ContextPointer context) {
     uint32_t second;
     {
         GuestFrame frame(20);  // saved r11..r13, fr15 and pr
-        for (uint32_t model : kModels) call_game(kDrawSavedModel, model);
+        for (uint32_t model : kModels) call::model_draw_index_saved_mtx(model);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         const uint32_t firstSide = sideOneFirst ? 1 : 0, secondSide = sideOneFirst ? 0 : 1;
         const bool rows = load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase) == kPhaseRows;
         math::require_single_moves("stadium draw_board_team_numbers with FPSCR.SZ=1");
         place_at(kLeftPosition);
         const uint32_t first = rows ? row_number(firstSide) : side_team_number(context, firstSide);
-        call_game(kShowNumber, first, 0u, 0u, kDigits, kSpacing);
+        call::hud_show_number_2d(first, 0u, 0u, kDigits, kSpacing);
         place_at(kRightPosition);
         second = rows ? row_number(secondSide) : side_team_number(context, secondSide);
     }
-    tail_call_game(kShowNumber, second, 1u, 0u, kDigits, kSpacing);
+    call::hud_show_number_2d.tail(second, 1u, 0u, kDigits, kSpacing);
 }
 
 // stadium_draw_models_26681_26692 (context in r14): when the board is shown (word 0C2E4598 is 1) draws the models
@@ -161,17 +161,17 @@ void draw_models_26681_26692(ContextPointer context) {
     {
         GuestFrame frame(16);  // saved r12, r13, fr15 and pr
         if (load<uint32_t>(kBoardShown) != 1) return;
-        call_game(kDrawSavedModel, kFirstModel);
-        call_game(kDrawSavedModel, kSecondModel);
+        call::model_draw_index_saved_mtx(kFirstModel);
+        call::model_draw_index_saved_mtx(kSecondModel);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         const uint32_t leftSide = sideOneFirst ? 1 : 0;
         rightSide = sideOneFirst ? 0 : 1;
         math::require_single_moves("stadium_draw_models_26681_26692 with FPSCR.SZ=1");
         place_at(kLeftPosition);
-        call_game(kShowNumber, side_team_number(context, leftSide), 0u, 1u, kDigits, kSpacing);
+        call::hud_show_number_2d(side_team_number(context, leftSide), 0u, 1u, kDigits, kSpacing);
         place_at(kRightPosition);
     }
-    tail_call_game(kShowNumber, side_team_number(context, rightSide), 0u, 1u, kDigits, kSpacing);
+    call::hud_show_number_2d.tail(side_team_number(context, rightSide), 0u, 1u, kDigits, kSpacing);
 }
 
 // stadium_draw_models_26119_26120(board) (context in r14): when the board is shown (word 0C2E4510 is 1) draws model
@@ -189,10 +189,6 @@ void draw_models_26119_26120(uint32_t board, ContextPointer context) {
     constexpr uint32_t kOptionsRow = 11, kCtxClockOwner = 36, kClockTime = 168;
     constexpr int16_t kTournamentMode = 21;
     constexpr uint32_t kClockMode = 0x0C2DB4C6;
-    constexpr uint32_t kTimeScale = 0x0C093090;      // bcd_time_scale(time, factor)
-    constexpr uint32_t kTimeAddHours = 0x0C093042;   // bcd_time_add_hours(time, hours)
-    constexpr uint32_t kSetDrawScale = 0x0C02B420;   // gfx_set_ctx_1(value)
-    constexpr uint32_t kDrawUnitModel = 0x0C1145A6;  // model_draw_index_unit(id)
     const auto bits = [](uint32_t word) {
         float value;
         std::memcpy(&value, &word, sizeof value);
@@ -206,15 +202,15 @@ void draw_models_26119_26120(uint32_t board, ContextPointer context) {
     GuestFrame frame(32);   // r13..r10, fr15, fr14, pr and the board word
     store<uint32_t>(frame[0], board);
     if (load<uint32_t>(kBoardShown) != 1) return;
-    call_game(kDrawSavedModel, kFirstModel);
-    call_game(kDrawBoardModel, load<uint32_t>(frame[0]), kScrolledModel, 1u, 0u);
-    call_game(kDrawSavedModel, kThirdModel);
-    call_game(kDrawSavedModel, kFourthModel);
+    call::model_draw_index_saved_mtx(kFirstModel);
+    call::stadium_board_draw_scrolled_model(load<uint32_t>(frame[0]), kScrolledModel, 1u, 0u);
+    call::model_draw_index_saved_mtx(kThirdModel);
+    call::model_draw_index_saved_mtx(kFourthModel);
 
     const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
     const uint32_t leftSide = sideOneFirst ? 1 : 0, rightSide = sideOneFirst ? 0 : 1;
     math::require_single_moves("stadium_draw_models_26119_26120 with FPSCR.SZ=1");
-    const auto show = [&](uint32_t value) { call_game(kShowNumber, value, 0u, 0u, kDigits, spacing); };
+    const auto show = [&](uint32_t value) { call::hud_show_number_2d(value, 0u, 0u, kDigits, spacing); };
     if (load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockMatchMode) == kTournamentMode) {
         const auto score = [&](uint32_t side) {
             const uint32_t row = load<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsRow);
@@ -235,7 +231,7 @@ void draw_models_26119_26120(uint32_t board, ContextPointer context) {
     uint32_t time;
     if (mode == 0 || mode == 1) {
         const uint32_t stored = load<uint32_t>(load<uint32_t>(context.address + kCtxClockOwner) + kClockTime);
-        time = call_game<uint32_t>(kTimeAddHours, call_game<uint32_t>(kTimeScale, stored, mode == 0 ? 12u : 6u), 5u);
+        time = call::bcd_time_add_hours(call::bcd_time_scale(stored, mode == 0 ? 12u : 6u), 5u);
     } else {
         time = load<uint32_t>(load<uint32_t>(context.address + kCtxClockOwner) + kClockTime);
     }
@@ -243,9 +239,9 @@ void draw_models_26119_26120(uint32_t board, ContextPointer context) {
     gfx::vector_unit::load_identity();
     gfx::vector_unit::translate(clockX, clockY, clockZ);
     hud::matrix_steps::scale_columns(clockScale, clockScale, clockScale);
-    call_game(kSetDrawScale, clockScale);
+    call::gfx_set_ctx_1(clockScale);
     const auto digit = [&](uint32_t shift) {
-        call_game(kDrawUnitModel, static_cast<uint32_t>(load<uint16_t>(kDigits + 2 * ((time >> shift) & 0xF))));
+        call::model_draw_index_unit(static_cast<uint32_t>(load<uint16_t>(kDigits + 2 * ((time >> shift) & 0xF))));
     };
     digit(20);
     gfx::vector_unit::translate(shortStep, 0.0f, 0.0f);
@@ -271,19 +267,19 @@ void draw_models_26519(uint32_t board, ContextPointer context) {
     {
         GuestFrame frame(16);  // saved r13, r12, fr15 and pr
         if (load<uint32_t>(kBoardShown) != 1) return;
-        call_game(kDrawBoardModel, board, kScrolledModel, 0u, 0u);
-        call_game(kDrawSavedModel, kSecondModel);
-        if (mode() != kNoNumbersMode) call_game(kDrawSavedModel, kThirdModel);
+        call::stadium_board_draw_scrolled_model(board, kScrolledModel, 0u, 0u);
+        call::model_draw_index_saved_mtx(kSecondModel);
+        if (mode() != kNoNumbersMode) call::model_draw_index_saved_mtx(kThirdModel);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         const uint32_t leftSide = sideOneFirst ? 1 : 0;
         rightSide = sideOneFirst ? 0 : 1;
         if (mode() == kNoNumbersMode) return;
         math::require_single_moves("stadium_draw_models_26519 with FPSCR.SZ=1");
         place_at(kLeftPosition);
-        call_game(kShowNumber, side_team_number(context, leftSide), 0u, 1u, kDigits, kSpacing);
+        call::hud_show_number_2d(side_team_number(context, leftSide), 0u, 1u, kDigits, kSpacing);
         place_at(kRightPosition);
     }
-    tail_call_game(kShowNumber, side_team_number(context, rightSide), 0u, 1u, kDigits, kSpacing);
+    call::hud_show_number_2d.tail(side_team_number(context, rightSide), 0u, 1u, kDigits, kSpacing);
 }
 
 }  // namespace vs2::game::stadium

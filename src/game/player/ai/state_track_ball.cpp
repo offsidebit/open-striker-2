@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
 #include "player/zones/planar.h"
@@ -17,7 +18,6 @@ namespace vs2::game::player {
 // smoothing word (+32; the original reads it again for each axis, the divisor only once). The direction comes from
 // the reciprocal square root (fsrra) of the squared distance, 0 below the tiny square.
 void state_13_track_ball(uint32_t object, ContextPointer context) {
-    constexpr uint32_t kRingBegin = 0x0C070C16;    // match_ring_begin_at_point(world, x, y, z)
     constexpr uint32_t kWorldBall = 14488;         // world: pointer to the ball's current sample (x, y, z at +8)
     constexpr uint32_t kSampleX = 8, kSampleY = 12, kSampleZ = 16;
     constexpr uint32_t kPointX = 0, kPointY = 4, kPointZ = 8;      // object: floats
@@ -40,7 +40,7 @@ void state_13_track_ball(uint32_t object, ContextPointer context) {
         const float x = -kHalfLength > ball(kSampleX)  ? -kHalfLength
                         : ball(kSampleX) > kHalfLength ? kHalfLength
                                                        : ball(kSampleX);
-        call_game(kRingBegin, world(), x, kRingHeight, z);
+        call::match_ring_begin_at_point(world(), x, kRingHeight, z);
     }
 
     store<float>(object + kTargetX, ball(kSampleX));

@@ -8,11 +8,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kIsNan = 0x0C072CC0;              // math_is_nan(f)
 constexpr uint32_t kOutOfPlayHold = 0x0C2E4720;      // u32: nonzero keeps a ball beyond the line unrecorded
 
 // The match world (the object the event ring lives in; event_ring.cpp).
@@ -93,7 +93,7 @@ void check_ball_out_of_play(ContextPointer context, uint32_t worldAddress) {
         } else {
             // Saved r11..r13, fr12..fr15, pr and 32 bytes of locals.
             GuestFrame frame(64);
-            if (call_game<int32_t>(kIsNan, t) != 0) {
+            if (call::math_is_nan(t) != 0) {
                 t = 1.0f;
             } else if (0.0f > t) {
                 t = 0.0f;

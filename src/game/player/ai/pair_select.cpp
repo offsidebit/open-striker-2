@@ -3,18 +3,15 @@
 // by the streak counters of that choice and the team statistics that depend on it.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/context.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSetPairIndex = 0x0C096A16;       // ai_set_pair_index(pairs, reason, side, code)
-constexpr uint32_t kChooseSlotTarget = 0x0C096AA2;   // ai_choose_slot_target(pairs, side, code)
-constexpr uint32_t kFindNearestMember = 0x0C0E1AA0;  // team_find_nearest_member(side, flag, x, z) -> player number
-constexpr uint32_t kPickPreferred = 0x0C0E40D4;      // player_pick_preferred(first, second) -> player number
-constexpr uint32_t kBandSample = 0x0C10068C;         // team_record_band_sample(team)
-constexpr uint32_t kAccumulateStats = 0x0C1006C6;    // player_accumulate_stats(team)
-constexpr uint32_t kPairSelectStep = 0x0C09628C;     // ai_pair_select_step(pairs)
 
 constexpr uint32_t kNone = 0xFFFFFFFE;    // -2: no player / no entry
 constexpr uint32_t kNoSide = 0xFFFFFFFF;  // -1: the side of "no player"
@@ -129,10 +126,10 @@ uint32_t select_side(uint32_t pairs, ContextPointer context) {
     };
     auto control_event = [&] { return load<int8_t>(context_word(context, kCtxControlRecord) + kControlEvent); };
     auto set_pair = [&](uint32_t reason, uint32_t side, uint32_t code) {
-        call_game<void>(kSetPairIndex, pairs, reason, side, code);
+        call::ai_set_pair_index(pairs, reason, side, code);
     };
     auto choose_target = [&](uint32_t code) {
-        call_game<void>(kChooseSlotTarget, pairs, load<uint32_t>(pairs + kPairOtherIndex), code);
+        call::ai_choose_slot_target(pairs, load<uint32_t>(pairs + kPairOtherIndex), code);
     };
 
     for (uint32_t side = 0; side < 2; ++side) {
@@ -198,7 +195,7 @@ uint32_t select_side(uint32_t pairs, ContextPointer context) {
         picked == kNone ? kNoSide : load<uint8_t>(load<uint32_t>(player(picked) + kPlayerAi) + kAiCode);
     const uint32_t preferred =
         picked == kNone ? load<uint32_t>(pairs + kPairPreferred)
-                        : call_game<uint32_t>(kPickPreferred, picked, load<uint32_t>(pairs + kPairPreferred));
+                        : call::player_pick_preferred(picked, load<uint32_t>(pairs + kPairPreferred));
     const uint32_t preferredSide = side_of(preferred);  // no kNone test here in the original
     const uint32_t current = context_word(context, kCtxCurrent);
     const uint32_t currentB = load<uint32_t>(current + 24);
@@ -240,8 +237,8 @@ uint32_t select_side(uint32_t pairs, ContextPointer context) {
             z = load<float>(point + kControlZ);
         }
         const uint32_t nearest =
-            call_game<uint32_t>(kFindNearestMember, load<uint32_t>(pairs + kPairOtherIndex), 1u, x, z);
-        call_game<void>(kChooseSlotTarget, pairs, load<uint32_t>(pairs + kPairOtherIndex), nearest);
+            static_cast<uint32_t>(call::team_find_nearest_member(load<uint32_t>(pairs + kPairOtherIndex), 1u, x, z));
+        call::ai_choose_slot_target(pairs, load<uint32_t>(pairs + kPairOtherIndex), nearest);
     } else {
         // Open play: the first rule that applies sets the reason code, the side and the code to aim for.
         if (load<int8_t>(world() + kWorldMode) == 2 && owner != kNone &&
@@ -351,13 +348,13 @@ uint32_t select_side(uint32_t pairs, ContextPointer context) {
     const uint32_t worldNow = world();
     if (load<uint32_t>(worldNow + kWorldOwnerKnown) == 1 || load<uint32_t>(worldNow + kWorldOutState) != kNone) {
         if (load<uint32_t>(team(side_of(load<uint32_t>(world() + kWorldPreviousToucher))) + kTeamStatsFlag) != 0) {
-            call_game<void>(kAccumulateStats, team(side_of(load<uint32_t>(world() + kWorldPreviousToucher))));
+            call::player_accumulate_stats(team(side_of(load<uint32_t>(world() + kWorldPreviousToucher))));
         }
         const uint32_t worldAgain = world();
         if (load<uint32_t>(worldAgain + kWorldOutState) == kNone &&
             load<uint8_t>(load<uint32_t>(worldAgain + kWorldPlayRecord) + kPlayPhase) == 3 &&
             load<int8_t>(worldAgain + kWorldMode) != 2) {
-            call_game<void>(kBandSample, team(load<uint32_t>(world() + kWorldLastSide)));
+            call::team_record_band_sample(team(load<uint32_t>(world() + kWorldLastSide)));
         }
     }
     return load<uint32_t>(pairs + kPairIndex);
@@ -382,11 +379,11 @@ void pair_step_entry(uint32_t pairs, ContextPointer context) {
         const GuestFrame frame(kFrameBytes);
         const uint32_t first = load<uint32_t>(context.address + kCtxTeams);
         const uint32_t second = load<uint32_t>(context.address + kCtxTeams + 4);
-        const uint32_t preferred = call_game<uint32_t>(kPickPreferred, load<uint32_t>(first + kTeamNearestPick),
+        const uint32_t preferred = call::player_pick_preferred(load<uint32_t>(first + kTeamNearestPick),
                                                        load<uint32_t>(second + kTeamNearestPick));
         store<uint32_t>(pairs + kPairPreferred, preferred);
     }
-    tail_call_game<void>(kPairSelectStep, pairs);
+    call::ai_pair_select_step.tail(pairs);
 }
 
 }  // namespace vs2::game::player

@@ -2,15 +2,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "match/match_record.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kHideSideMarkers = 0x0C10742A;  // hud_hide_side_markers(slot)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798; // sprite_layer_alloc(layer, x, y, frame)
 constexpr uint32_t kMarkerFrames = 0x0C17B0BE;     // per side 8 bytes: four halfword frames, by the slot's byte +7
 constexpr uint32_t kSideStride = 8;
 constexpr uint32_t kFrameStride = 2;
@@ -34,9 +34,9 @@ uint32_t draw_marker_by_slot(uint32_t side, uint32_t slot, ContextPointer contex
         const uint32_t frames = kMarkerFrames + static_cast<uint32_t>(sideIndex) * kSideStride;
         const uint32_t byte7 = static_cast<uint32_t>(static_cast<int32_t>(record.flag_7()));
         frameValue = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frames + kFrameStride * byte7)));
-        call_game(kHideSideMarkers, slot);
+        call::hud_hide_side_markers(slot);
     }
-    return tail_call_game<uint32_t>(kSpriteLayerAlloc, kMarkerLayer, row, kFixedY, frameValue);
+    return call::sprite_layer_alloc.tail(kMarkerLayer, row, kFixedY, frameValue);
 }
 
 }  // namespace vs2::game::hud

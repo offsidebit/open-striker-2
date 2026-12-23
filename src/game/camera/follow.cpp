@@ -8,15 +8,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
 #include "guest.h"
 #include "match/match_record.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::camera {
 namespace {
-
-constexpr uint32_t kCameraOutsideZone = 0x0C07A436;    // camera_outside_zone(x, z)
-constexpr uint32_t kCameraStateLimit = 0x0C0BA23E;     // camera_state_limit(record)
 
 class FollowSubject : public GuestRecord {
 public:
@@ -85,7 +85,7 @@ void smooth_follow(ContextPointer context, uint32_t subjectAddress, float dead_z
         } else {
             bool outside = false;
             if (!(subject.z() > kFarSide)) {
-                const uint32_t zone = call_game<uint32_t>(kCameraOutsideZone, subject.x(), subject.z());
+                const uint32_t zone = static_cast<uint32_t>(call::camera_outside_zone(subject.x(), subject.z()));
                 outside = static_cast<uint8_t>(zone) != 0 && subject.zone_flag() != 1;
             }
             if (outside) {
@@ -163,7 +163,7 @@ void update_target_pose(ContextPointer context, uint32_t subjectAddress) {
             const uint8_t state = subject.state();
             value = kTargetWide;
             if (state == 24 || state == 25 || state == 26 || state == 28) {
-                value = call_game<int32_t>(kCameraStateLimit, subjectAddress) >= kLimitWide ? kTargetWide : kTargetNear;
+                value = call::camera_state_limit(subjectAddress) >= kLimitWide ? kTargetWide : kTargetNear;
             }
             break;
         }
@@ -186,8 +186,6 @@ void update_target_pose(ContextPointer context, uint32_t subjectAddress) {
 // ball is more than one unit high its height is followed at 0.2 of it (0.12
 // beyond z = -31); otherwise at height 0.
 void follow_ball(ContextPointer context, uint32_t record) {
-    constexpr uint32_t kUpdate = 0x0C079CB4;            // player_ease_motion_offsets(record)
-    constexpr uint32_t kSetPosition = 0x0C079B6A;       // player_set_position(record, x, y, z)
     constexpr uint32_t kOffsetX = 0x90, kOffsetY = 0x94, kOffsetZ = 0x98;
     constexpr float kHeightFollow = 0x1.999998p-3f;     // 0.2 as the game stores it (0x3E4CCCCC)
     constexpr float kFarZ = -31.0f;
@@ -196,7 +194,7 @@ void follow_ball(ContextPointer context, uint32_t record) {
     {
         // Saved r13, pr and two locals.
         GuestFrame frame(16);
-        call_game(kUpdate, record);
+        call::player_ease_motion_offsets(record);
     }
     float height = 0.0f;
     if (load<float>(current_ball(context) + 12) + -1.0f > 0.0f) {
@@ -209,7 +207,7 @@ void follow_ball(ContextPointer context, uint32_t record) {
     const float z = load<float>(ball + 16) + load<float>(record + kOffsetZ);
     height = height + load<float>(record + kOffsetY);
     height = height + kLift;
-    tail_call_game(kSetPosition, record, x, height, z);
+    call::player_set_position.tail(record, x, height, z);
 }
 
 }  // namespace vs2::game::camera

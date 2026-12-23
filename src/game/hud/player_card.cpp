@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
@@ -14,7 +15,6 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kUploadPalette = 0x0C114E7A;   // pal_load_entries_clamped(first entry, colours, count)
 constexpr uint32_t kCardPalettes = 0x0C19A0C0;    // two palette pointers per card
 constexpr uint32_t kFirstEntry = 992;
 constexpr uint32_t kColours = 16;
@@ -58,8 +58,8 @@ void upload_card_palettes(ContextPointer context, uint32_t card) {
     }
     const uint32_t palettes = kCardPalettes + 8 * load<uint8_t>(card);
     if (!fade) {
-        call_game(kUploadPalette, kFirstEntry, load<uint32_t>(palettes), kColours);
-        call_game(kUploadPalette, kFirstEntry + kColours, load<uint32_t>(palettes + 4), kColours);
+        call::pal_load_entries_clamped(kFirstEntry, load<uint32_t>(palettes), kColours);
+        call::pal_load_entries_clamped(kFirstEntry + kColours, load<uint32_t>(palettes + 4), kColours);
         return;
     }
 
@@ -73,7 +73,7 @@ void upload_card_palettes(ContextPointer context, uint32_t card) {
         store<uint16_t>(frame[kLocalPalettes] + 2 * i, fade_colour(load<int16_t>(first + 2 * i), weight));
         store<uint16_t>(frame[kLocalPalettes] + 2 * (kColours + i), fade_colour(load<int16_t>(second + 2 * i), weight));
     }
-    call_game(kUploadPalette, kFirstEntry, frame[kLocalPalettes], 2 * kColours);
+    call::pal_load_entries_clamped(kFirstEntry, frame[kLocalPalettes], 2 * kColours);
 }
 
 }  // namespace vs2::game::hud

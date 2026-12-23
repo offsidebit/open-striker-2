@@ -6,7 +6,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::engine {
 namespace {
@@ -17,11 +19,10 @@ constexpr uint32_t kAllMasked = 15, kTimerLevel = 14;
 
 // Rebuilds the callback list table (util_cb_table_init) at interrupt level 14, then restores the previous level.
 void cb_table_init_masked() {
-    constexpr uint32_t kCallbackTableInit = 0x0C021FD0;
     GuestFrame frame(8);   // return address and the saved level
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kTimerLevel);
-    call_game(kCallbackTableInit);
+    call::util_cb_table_init();
     set_interrupt_mask(savedLevel);
 }
 
@@ -32,7 +33,6 @@ void cb_table_init_masked() {
 // called through its uncached (P2) address, as the original does.
 void sys_set_cache_mode(uint32_t mode) {
     constexpr uint32_t kCacheControl = 0xFF00001C;   // CCR
-    constexpr uint32_t kInvalidateArrays = 0x0C0225B4 | 0xA0000000;   // sys_cache_invalidate_arrays(which)
     constexpr uint32_t kInstructionCacheOn = 0x100;
     constexpr uint32_t kOperandCacheBits = 0xA1;   // OCE | WT | CB
     constexpr uint32_t kCopyBack = 1, kCopyBackAlt = 129, kWriteThrough = 33, kWriteThroughAlt = 161;
@@ -42,12 +42,12 @@ void sys_set_cache_mode(uint32_t mode) {
     const uint32_t savedSr = get_sr(&g_cpu);
     set_sr(&g_cpu, savedSr | kInterruptMaskBits);
     const uint32_t current = load<uint32_t>(kCacheControl);
-    if (current & kInstructionCacheOn) call_game(kInvalidateArrays, kInstructionArrays);
+    if (current & kInstructionCacheOn) call::sys_cache_invalidate_arrays(kInstructionArrays);
     switch (current & kOperandCacheBits) {
         case kCopyBack:
-        case kCopyBackAlt: call_game(kInvalidateArrays, kOperandArraysCopyBack); break;
+        case kCopyBackAlt: call::sys_cache_invalidate_arrays(kOperandArraysCopyBack); break;
         case kWriteThrough:
-        case kWriteThroughAlt: call_game(kInvalidateArrays, kOperandArraysWriteThrough); break;
+        case kWriteThroughAlt: call::sys_cache_invalidate_arrays(kOperandArraysWriteThrough); break;
         default: break;
     }
     store<uint32_t>(kCacheControl, kInvalidateBoth);
@@ -101,7 +101,6 @@ void timer_start_ch0() {
 // original leaves the new SR in r0; no caller reads it.)
 void sys_table_entry_set_masked(uint32_t owner, uint32_t index, uint32_t first, uint32_t second) {
     constexpr uint32_t kTable = 564, kEntryBytes = 8;
-    constexpr uint32_t kClearEntry = 0x0C049B78;   // (owner, index)
     GuestFrame frame(12);   // return address and two locals
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kAllMasked);
@@ -110,7 +109,7 @@ void sys_table_entry_set_masked(uint32_t owner, uint32_t index, uint32_t first, 
         store<uint32_t>(entry, first);
         store<uint32_t>(entry + 4, second);
     } else {
-        call_game(kClearEntry, owner, index);
+        call::sdk_select_by_index_0_3(owner, index);
     }
     set_interrupt_mask(savedLevel);
 }
@@ -121,16 +120,14 @@ void sys_icache_invalidate(uint32_t address, uint32_t argument) {
     constexpr uint32_t kCacheControl = 0xFF00001C;   // CCR
     constexpr uint32_t kInvalidateInstructions = 0x800;
     constexpr uint32_t kWholeCache = 0x80000000;
-    constexpr uint32_t kRangeHelper = 0x0C05216C;
     GuestFrame frame(12);   // return address and two locals
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kAllMasked);
     store<uint32_t>(kCacheControl, load<uint32_t>(kCacheControl) | kInvalidateInstructions);
-    if (address == kWholeCache) call_game(kRangeHelper, argument);
+    if (address == kWholeCache) call::engine_icache_irq_guard_enter(argument);
     set_interrupt_mask(savedLevel);
     set_sr(&g_cpu, get_sr(&g_cpu) & ~SR_BL);
 }
-
 
 // irq_dispatch_holly_status_to_callback_lists @0C022184: the body of the Holly interrupt dispatch. It samples the
 // event code register (INTEVT) into 0C1AA940, raises the interrupt level to 14 and reads the normal, external and
@@ -142,7 +139,6 @@ uint32_t irq_dispatch_holly_status() {
     constexpr uint32_t kEventCode = 0xFF100008;               // INTEVT
     constexpr uint32_t kEventBefore = 0x0C1AA940, kEventAfter = 0x0C1AA944;
     constexpr uint32_t kNormalStatus = 0xA05F6900, kExternalStatus = 0xA05F6904, kErrorStatus = 0xA05F6908;
-    constexpr uint32_t kRunList = 0x0C021FFA;                 // util_cb_run_list(list)
     constexpr uint32_t kHandlerLevel = 14;
     struct Source {
         uint32_t bit, list;
@@ -158,10 +154,10 @@ uint32_t irq_dispatch_holly_status() {
     const uint32_t normal = load<uint32_t>(kNormalStatus);
     (void)load<uint32_t>(kErrorStatus);
     for (const Source& source : kNormalSources) {
-        if (normal & source.bit) call_game(kRunList, source.list);
+        if (normal & source.bit) call::util_cb_run_list(source.list);
     }
     for (const Source& source : kExternalSources) {
-        if (external & source.bit) call_game(kRunList, source.list);
+        if (external & source.bit) call::util_cb_run_list(source.list);
     }
     set_interrupt_mask(load<uint32_t>(frame[0]) & 15);
     store<uint32_t>(kEventAfter, load<uint32_t>(kEventCode));

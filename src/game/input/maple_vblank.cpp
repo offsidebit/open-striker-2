@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 
 namespace vs2::game::input {
 namespace {
@@ -50,8 +51,6 @@ void maple_vblank_handler() {
 void sys_run_vblank_callbacks() {
     constexpr uint32_t kFrameInFlight = 0x0C1B1F4C, kFramesSkipped = 0x0C1B1F50;
     constexpr uint32_t kServicedVblanks = kCounters + 12;
-    constexpr uint32_t kServicePoll = 0x0C030EEC;       // maple_service_poll
-    constexpr uint32_t kStartFrameDma = 0x0C03096A;     // maple_dma_start_frame
     constexpr uint32_t kCallbackTable = 0x0C1B19D8;
     constexpr uint32_t kCallbackCount = 32;
     GuestFrame frame(24);   // r10..r14 and pr
@@ -62,8 +61,8 @@ void sys_run_vblank_callbacks() {
         return;
     }
     store<uint32_t>(kServicedVblanks, load<uint32_t>(kServicedVblanks) + 1);
-    call_game(kServicePoll);
-    call_game(kStartFrameDma);
+    call::maple_service_poll();
+    call::maple_dma_start_frame();
     for (uint32_t i = 0; i < kCallbackCount; ++i) {
         const uint32_t entry = kCallbackTable + 4 * i;
         if (load<uint32_t>(entry) != 0) call_game(load<uint32_t>(entry));

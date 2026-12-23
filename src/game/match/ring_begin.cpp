@@ -6,19 +6,15 @@
 // integer arguments (and the caller's r14, which this function leaves alone), so the front-bank float registers it
 // leaves behind are not handed to anyone; XMTRX itself is global state and is reproduced exactly.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "math/current_matrix.h"
+#include "math/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kResetEvents = 0x0C073494;     // match_ring_reset_events(ring)
-constexpr uint32_t kStepObject = 0x0C072D70;      // match_step_moving_object(ring)
-constexpr uint32_t kRecordSample = 0x0C07280C;    // match_ring_record_sample(ring)
-constexpr uint32_t kHandleEvents = 0x0C072FAE;    // match_ring_handle_events(ring)
-constexpr uint32_t kBeginAtPoint = 0x0C070C16;    // match_ring_begin_at_point(ring, x, y, z)
-constexpr uint32_t kCopyWords = 0x0C10CDD0;       // mem_copy_words_then_low_bytes(destination, source, bytes)
 
 // The ring record.
 constexpr uint32_t kState = 0x00;                 // u8: 2 = no event handling after the restart
@@ -80,7 +76,7 @@ bool restart(uint32_t ring, float x, float y, float z) {
         math::rotate_current_x(current_sample_angle(ring, kSampleAngleX));
         gfx::vector_unit::store_matrix(ring + kOrientation);
 
-        call_game(kCopyWords, ring + kSlots, load<uint32_t>(ring + kPreviousSample), kSampleSize);
+        call::mem_copy_words_then_low_bytes(ring + kSlots, load<uint32_t>(ring + kPreviousSample), kSampleSize);
         store<uint32_t>(ring + kPreviousSample, ring + kSlots);
         store<uint32_t>(ring + kCurrentSample, ring + kSlots + kSampleSize);
         store<int32_t>(ring + kStartIndex, 1);
@@ -91,12 +87,12 @@ bool restart(uint32_t ring, float x, float y, float z) {
         take_previous_position(ring);
     }
 
-    call_game(kResetEvents, ring);
+    call::match_ring_reset_events(ring);
     store<float>(ring + kPosition, load<float>(frame[8]));
     store<float>(ring + kPosition + 4, load<float>(frame[0]));
     store<float>(ring + kPosition + 8, load<float>(frame[4]));
-    call_game(kStepObject, ring);
-    call_game(kRecordSample, ring);
+    call::match_step_moving_object(ring);
+    call::match_ring_record_sample(ring);
     return load<uint8_t>(ring + kState) != kStateNoEvents;
 }
 
@@ -112,7 +108,7 @@ bool restart(uint32_t ring, float x, float y, float z) {
 void begin_at_point(uint32_t ring, float x, float y, float z) {
     math::require_single_moves("match_ring_begin_at_point entered with FPSCR.SZ=1");
     // The callees use the caller's r14 (match_step_moving_object reads the context through it), untouched here.
-    if (restart(ring, x, y, z)) tail_call_game(kHandleEvents, ring);   // jumped to after the frame is popped
+    if (restart(ring, x, y, z)) call::match_ring_handle_events.tail(ring);   // jumped to after the frame is popped
 }
 
 // Restarts the event ring (the context's +4) at the midpoint of the translations (+48 of the 64-byte matrices)
@@ -122,21 +118,20 @@ void begin_at_point(uint32_t ring, float x, float y, float z) {
 void match_restart_ring_at_midpoint(uint32_t player, uint32_t source, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 36;   // r13, pr, the two points and the saved player
     constexpr uint32_t kBoneMatrices = 1920, kBoneMatrixBytes = 64, kFirstBone = 18, kSecondBone = 19;
-    constexpr uint32_t kCopyPoint = 0x0C109950;   // vec_copy_xyz_0x30(matrix, &x, &y, &z): the matrix's +48 point
-    constexpr uint32_t kEventClear = 0x0C0711A0;  // match_event_clear(ring, slot)
     constexpr uint32_t kContextRing = 4, kSourceSlot = 12, kPlayerRestarted = 45;
     constexpr float kHalf = 0.5f;
     GuestFrame frame(kFrameBytes);
     const uint32_t first = frame[0], second = frame[12];   // x, y, z each
-    call_game(kCopyPoint, source + kBoneMatrices + kSecondBone * kBoneMatrixBytes, first, first + 4, first + 8);
-    call_game(kCopyPoint, source + kBoneMatrices + kFirstBone * kBoneMatrixBytes, second, second + 4, second + 8);
+    call::vec_copy_xyz_0x30(source + kBoneMatrices + kSecondBone * kBoneMatrixBytes, first, first + 4, first + 8);
+    call::vec_copy_xyz_0x30(source + kBoneMatrices + kFirstBone * kBoneMatrixBytes, second, second + 4, second + 8);
     for (uint32_t axis = 0; axis < 3; ++axis) {
         const uint32_t middle = first + 4 * axis;
         store<float>(middle, (load<float>(middle) + load<float>(second + 4 * axis)) * kHalf);
     }
-    call_game(kBeginAtPoint, load<uint32_t>(context.address + kContextRing), load<float>(first), load<float>(first + 4),
+    call::match_ring_begin_at_point(load<uint32_t>(context.address + kContextRing), load<float>(first),
+                                    load<float>(first + 4),
               load<float>(first + 8));
-    call_game(kEventClear, load<uint32_t>(context.address + kContextRing), load<int8_t>(source + kSourceSlot));
+    call::match_event_clear(load<uint32_t>(context.address + kContextRing), load<int8_t>(source + kSourceSlot));
     store<uint8_t>(player + kPlayerRestarted, 1);
 }
 

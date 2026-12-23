@@ -4,11 +4,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kLoadSpeedTables = 0x0C0C93E4;  // player_load_speed_tables(player, which, row)
 constexpr uint32_t kFillB = 0, kFillA = 1, kFillAll = 2;  // which tables a load fills
 
 // Fields of the player.
@@ -55,7 +55,7 @@ constexpr int32_t kLoadCode = 0x86;     // load the rows of the action code at t
 constexpr int8_t kSpecialRow = 23;
 constexpr int8_t kNoOwner = 4;
 
-void load_rows(uint32_t player, uint32_t which, uint32_t row) { call_game<void>(kLoadSpeedTables, player, which, row); }
+void load_rows(uint32_t player, uint32_t which, uint32_t row) { call::player_load_speed_tables(player, which, row); }
 
 // The last load of a choice, made after the frame is gone (the original jumps to the loader).
 struct FinalLoad {
@@ -235,7 +235,7 @@ bool choose_rows(uint32_t player, uint32_t flagsArgument, ContextPointer context
 // last.
 void choose_speed_rows(uint32_t player, uint32_t flagsArgument, ContextPointer context) {
     if (load<int8_t>(player + kPlayerSpecial) == 1) {
-        tail_call_game<void>(kLoadSpeedTables, player, kFillAll, static_cast<uint32_t>(kSpecialRow));
+        call::player_load_speed_tables.tail(player, kFillAll, static_cast<uint32_t>(kSpecialRow));
         return;
     }
     FinalLoad last{kFillB, 0};
@@ -244,7 +244,7 @@ void choose_speed_rows(uint32_t player, uint32_t flagsArgument, ContextPointer c
         const GuestFrame frame(kFrameBytes);
         if (!choose_rows(player, flagsArgument, context, last)) return;
     }
-    tail_call_game<void>(kLoadSpeedTables, player, last.which, last.row);
+    call::player_load_speed_tables.tail(player, last.which, last.row);
 }
 
 }  // namespace vs2::game::player

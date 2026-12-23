@@ -10,22 +10,19 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
+#include "engine/functions.h"
 #include "gfx/vector_unit.h"
+#include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;     // player_set_target_pos(player, mode, value, x, z)
-constexpr uint32_t kPoseCellStore = 0x0C0A471E;    // pose_cell_store(state, &cell)
-constexpr uint32_t kEventGetXyz = 0x0C070F50;      // match_event_get_xyz(ring, sequence, &x, &y, [stack] &z)
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;        // rand_float_abs() -> [0, 1)
-constexpr uint32_t kStoreSpeedLevel = 0x0C0A2008;  // ai_store_speed_level(state)
-constexpr uint32_t kOffsetByAngle = 0x0C0A46E0;    // math_offset_point_by_angle(state, &x, &z, x, z, distance)
-constexpr uint32_t kClearState = 0x0C09C840;       // player_clear_state_record(state)
-constexpr uint32_t kSetActionSlot = 0x0C09CB96;    // player_set_action_slot(state, slot)
 
 constexpr uint32_t kShotHistory = 0x0C25B744;      // 4 bytes per team slot: right, centre, left, total
 constexpr uint32_t kGuessCells = 0x0C134870;       // s8 cell by (row, column), 3 per row
@@ -107,7 +104,7 @@ bool side_controlled(ContextPointer context, uint32_t subject) {
     return load<int8_t>(entry + kMatchSideControlled) != 0;
 }
 
-float random() { return call_game<float>(kRandomAbs); }
+float random() { return call::rand_float_abs(); }
 
 // 0 for the upper third of a roll (or NaN), 1 for the middle, 2 for the lower.
 int32_t random_third() {
@@ -120,7 +117,7 @@ int32_t random_third() {
 void read_event(ContextPointer context, uint32_t state, int32_t sequence) {
     store<int32_t>(state + kStateEvent, sequence);
     const PushedWords pushed{state + kStateTargetZ};
-    call_game<void>(kEventGetXyz, load<uint32_t>(context.address + kContextWorld), load<uint32_t>(state + kStateEvent),
+    call::match_event_get_xyz(load<uint32_t>(context.address + kContextWorld), load<uint32_t>(state + kStateEvent),
                     state + kStateTargetX, state + kStateTargetY);
 }
 
@@ -202,7 +199,7 @@ void place_dive(uint32_t state, uint8_t cell, float side, float lateral, float h
 
 void decide(uint32_t state, uint32_t subject, uint32_t player, uint32_t cell, ContextPointer context,
             const GuestFrame& frame) {
-    if (side_controlled(context, subject)) call_game<void>(kPoseCellStore, state, cell);
+    if (side_controlled(context, subject)) call::pose_cell_store(state, cell);
     const auto world = [&] { return load<uint32_t>(context.address + kContextWorld); };
     if (load<int32_t>(world() + kWorldNoShot) == -2 && load<int32_t>(world() + kWorldShotEvent) < 0) return;
 
@@ -249,11 +246,11 @@ void decide(uint32_t state, uint32_t subject, uint32_t player, uint32_t cell, Co
         read_event(context, state, event - 3);
     }
 
-    call_game<void>(kSetTargetPos, player, 4u, load<uint32_t>(player + kPlayerTargetWord),
+    call::player_set_target_pos(player, 4u, load<uint32_t>(player + kPlayerTargetWord),
                     load<float>(state + kStateTargetX), load<float>(state + kStateTargetZ));
-    call_game<void>(kStoreSpeedLevel, state);
+    call::ai_store_speed_level(state);
     const uint32_t aheadX = frame[8], aheadZ = frame[12];
-    call_game<void>(kOffsetByAngle, state, aheadX, aheadZ, load<float>(subject + kSubjectX),
+    call::math_offset_point_by_angle(state, aheadX, aheadZ, load<float>(subject + kSubjectX),
                     load<float>(subject + kSubjectZ), kAheadDistance);
     const float dx = load<float>(aheadX) - load<float>(state + kStateTargetX);
     const float dz = load<float>(aheadZ) - load<float>(state + kStateTargetZ);
@@ -285,11 +282,11 @@ void release(uint32_t state, uint32_t subject, uint32_t player, ContextPointer c
     constexpr uint16_t kControlledHalf = 360;
     if (load<uint8_t>(player + kPlayerMode) == 1) {
         store<uint8_t>(state + kStatePhase, static_cast<uint8_t>(load<int8_t>(state + kStatePhase) + 1));
-        call_game<void>(kClearState, state);
+        call::player_clear_state_record(state);
         if (load<int8_t>(load<uint32_t>(context.address + kContextWorld) + kWorldMode) != 2) return;
         store<uint32_t>(state + kStateWord36, 1);
         store<uint16_t>(state + kStateHalf120, side_controlled(context, subject) ? kControlledHalf : 0);
-        call_game<void>(kSetActionSlot, state, kSlotAfterRelease);
+        call::player_set_action_slot(state, kSlotAfterRelease);
         store<uint8_t>(state + kStateFlag, 1);
         return;
     }
@@ -299,7 +296,7 @@ void release(uint32_t state, uint32_t subject, uint32_t player, ContextPointer c
         load<uint8_t>(player + kPlayerGate) == 75 && load<float>(player + kPlayerReach) > kReleaseReach;
     const uint32_t value =
         reaching ? load<uint32_t>(player + kPlayerTargetWord) : load<uint32_t>(subject + kSubjectTargetWord);
-    call_game<void>(kSetTargetPos, player, 1u, value, load<float>(subject + kSubjectX),
+    call::player_set_target_pos(player, 1u, value, load<float>(subject + kSubjectX),
                     load<float>(subject + kSubjectZ));
 }
 
@@ -315,7 +312,7 @@ void keeper_shot_guess_step(uint32_t state, ContextPointer context) {
     if (load<uint8_t>(state + kStateCode) != kCodeTargetSet) {
         const uint32_t team = team_record(context, subject);
         store<uint8_t>(state + kStateCode, kCodeTargetSet);
-        call_game<void>(kSetTargetPos, player, 4u, static_cast<uint32_t>(load<uint16_t>(team + kTeamTargetValue)),
+        call::player_set_target_pos(player, 4u, static_cast<uint32_t>(load<uint16_t>(team + kTeamTargetValue)),
                         load<float>(team + kTeamDirection) * kTargetDepth, 0.0f);
     }
     const uint32_t cell = frame[0];   // s8, also written by pose_cell_store

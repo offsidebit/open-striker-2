@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "save/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
@@ -12,7 +13,6 @@ namespace {
 constexpr uint32_t kReadMediaInfo = 0x0C03ED2C;  // io_port_read_media_info(port, info_out)
 constexpr uint32_t kReadBlocks = 0x0C03EF06;     // io_port_read_blocks(port, first, buffer)
 constexpr uint32_t kWriteBlocks = 0x0C03F03A;    // io_port_write_blocks(port, first, buffer)
-constexpr uint32_t kInvokeSlotHook = 0x0C032B7E; // vmu_invoke_slot_hook(slot, word B, steps done, steps total)
 
 constexpr uint32_t kRetryBudget = 0x0C1B2528;    // word: retries after a failure (10 at start-up), -1 for no limit
 constexpr int32_t kRetryForever = -1;
@@ -67,7 +67,7 @@ int32_t run_with_retries(uint32_t port, uint32_t worker, uint32_t first, uint32_
     const uint32_t done = load<uint32_t>(progress + kStepsDone);
     const uint32_t total = load<uint32_t>(progress + kStepsTotal);
     store<uint32_t>(progress + kStepsDone, done + 1);
-    call_game<uint32_t>(kInvokeSlotHook, port, load<uint32_t>(load<uint32_t>(frame[0]) + kSlotWordB), done, total);
+    call::vmu_invoke_slot_hook(port, load<uint32_t>(load<uint32_t>(frame[0]) + kSlotWordB), done, total);
 
     if (status == kErrorNoDrive) return kErrorNoDrive;
     if (passWriteFailure && status == kErrorWriteFailed) return kErrorWriteFailed;

@@ -6,17 +6,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 
 void option_marker_and_fade(ContextPointer context) {
-    constexpr uint32_t kDrawMarker = 0x0C0EBDD8;     // hud_draw_option_marker()
-    constexpr uint32_t kButton4Free = 0x0C1157E0;    // input_button_4_free(port)
-    constexpr uint32_t kFadeReset = 0x0C08F618;      // screen_fade_reset()
-    constexpr uint32_t kFadeStart = 0x0C08F6A6;      // screen_fade_start(mode, frames)
-    constexpr uint32_t kClearLayerFlag = 0x0C122C3C; // sprite_layer_clear_flag0_all(layer)
-    constexpr uint32_t kCueCommand12 = 0x0C115F88;   // snd_cue_cmd_12(value)
     constexpr uint32_t kFadeWord = 0x0C2E1F88;
     constexpr uint32_t kCtxOptions = 12, kCtxState = 52;
     constexpr uint32_t kStateCount = 32, kStateSide = 84, kStateStep = 20;
@@ -32,12 +31,12 @@ void option_marker_and_fade(ContextPointer context) {
         return load<int8_t>(options + kSideBlocks + kSideBlockBytes * side + kSideFlag);
     };
     if (count() < kStart && count() > kCut) {
-        call_game(kDrawMarker);
+        call::hud_draw_option_marker();
         const uint32_t side = load<uint32_t>(state() + kStateSide);
-        bool cut = side_flag(side) != 0 && call_game<uint32_t>(kButton4Free, 0) != 0;
+        bool cut = side_flag(side) != 0 && static_cast<uint32_t>(call::input_button_4_free(0)) != 0;
         if (!cut) {
             const uint32_t other = load<uint32_t>(state() + kStateSide) ^ 1;
-            cut = side_flag(other) != 0 && call_game<uint32_t>(kButton4Free, 1) != 0;
+            cut = side_flag(other) != 0 && static_cast<uint32_t>(call::input_button_4_free(1)) != 0;
         }
         if (!cut) {
             const uint32_t options = load<uint32_t>(context.address + kCtxOptions);
@@ -45,23 +44,23 @@ void option_marker_and_fade(ContextPointer context) {
             store<uint32_t>(frame[4], options + kSideBlocks);
             cut = load<int8_t>(options + kSideBlocks + kSideFlag) == 0 &&
                   load<int8_t>(options + kSideBlocks + kSideBlockBytes + kSideFlag) == 0 &&
-                  call_game<uint32_t>(kButton4Free, 2) != 0;
+                  static_cast<uint32_t>(call::input_button_4_free(2)) != 0;
         }
         if (cut) store<int32_t>(state() + kStateCount, kCut);
     }
     if (count() == kStart) {
-        call_game(kFadeReset);
-        call_game(kFadeStart, 2, kFadeFrames);
+        call::screen_fade_reset();
+        call::screen_fade_start(2, kFadeFrames);
     }
     if (count() == kFadeWordAt) store<int32_t>(kFadeWord, kFadeWordValue);
     if (count() == kCut) {
-        call_game(kClearLayerFlag, 0);
-        call_game(kClearLayerFlag, 1);
-        call_game(kClearLayerFlag, 2);
-        call_game(kClearLayerFlag, 3);
-        call_game(kClearLayerFlag, 5);
-        call_game(kFadeStart, 2, kCloseFrames);
-        call_game(kCueCommand12, 30);
+        call::sprite_layer_clear_flag0_all(0);
+        call::sprite_layer_clear_flag0_all(1);
+        call::sprite_layer_clear_flag0_all(2);
+        call::sprite_layer_clear_flag0_all(3);
+        call::sprite_layer_clear_flag0_all(5);
+        call::screen_fade_start(2, kCloseFrames);
+        call::snd_cue_cmd_12(30);
     }
     if (count() > kHold) store<int32_t>(state() + kStateCount, count() - 1);
     if (count() < kHold) store<int32_t>(state() + kStateCount, count() - 1);

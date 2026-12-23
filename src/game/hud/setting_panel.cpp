@@ -9,11 +9,14 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
-#include "hud/records.h"
-#include "match/match_record.h"
-#include "libc/runtime.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
+#include "hud/functions.h"
+#include "hud/records.h"
+#include "libc/runtime.h"
+#include "match/match_record.h"
+#include "sound/functions.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -31,16 +34,12 @@ constexpr uint32_t kButtonDown = 0x10, kButtonUp = 0x20;
 constexpr uint32_t kHeldA = 0x400, kHeldB = 0x200;
 constexpr uint32_t kPlayerShift = 16;
 
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;    // snd_play_se_command_2(effect)
 constexpr uint32_t kSoundLevel = 292, kSoundSwitch = 293;
 
 // Match states (s16 at +0x08 of the match state) in which the level skips 1.
 bool skips_middle_level(int16_t state) { return !(state == 0 || state == 5 || state == 7 || state == 6 || state == 8); }
 
 // Drawing.
-constexpr uint32_t kGetLayerScale = 0x0C122638;      // sprite_layer_get_scale(layer)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;    // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;     // hud_draw_unit_sprite(asset, x, y, z)
 constexpr uint32_t kLayoutEntrySize = 6;
 constexpr uint32_t kFrameIndexMask = 0xBFFF;
 constexpr uint32_t kShowAfter = 8;
@@ -59,7 +58,7 @@ uint32_t layout_entry(uint32_t frame) {
     return kSpriteLayouts + kLayoutEntrySize * (static_cast<uint16_t>(frame) & kFrameIndexMask);
 }
 
-float layer_depth() { return call_game<float>(kGetLayerScale, 0u) * kDepthScale; }
+float layer_depth() { return call::sprite_layer_get_scale(0u) * kDepthScale; }
 
 }  // namespace
 
@@ -79,11 +78,11 @@ int32_t setting_panel_input(ContextPointer context, uint32_t player) {
     if ((load<uint16_t>(kFlags) & kEditSwitch) != 0) {
         if (pressed(kButtonOn) && (load<uint16_t>(kFlags) & kSwitchOn) != 0) {
             store<int16_t>(kFlags, static_cast<int16_t>(load<int16_t>(kFlags) & 0xFF7F));
-            call_game(kPlaySoundEffect, kSoundSwitch);
+            call::snd_play_se_command_2(kSoundSwitch);
         }
         if (pressed(kButtonOff) && (load<uint16_t>(kFlags) & kSwitchOn) == 0) {
             store<int16_t>(kFlags, static_cast<int16_t>(load<int16_t>(kFlags) | kSwitchOn));
-            call_game(kPlaySoundEffect, kSoundSwitch);
+            call::snd_play_se_command_2(kSoundSwitch);
         }
     } else {
         if (pressed(kButtonDown) && static_cast<int32_t>(load<uint8_t>(kLevel)) > 0) {
@@ -91,14 +90,14 @@ int32_t setting_panel_input(ContextPointer context, uint32_t player) {
             if (skips_middle_level(state()) && load<uint8_t>(kLevel) == 1) {
                 store<int8_t>(kLevel, static_cast<int8_t>(load<int8_t>(kLevel) - 1));
             }
-            call_game(kPlaySoundEffect, kSoundLevel);
+            call::snd_play_se_command_2(kSoundLevel);
         }
         if (pressed(kButtonUp) && !(load<uint8_t>(kLevel) >= kMaxLevel)) {
             store<int8_t>(kLevel, static_cast<int8_t>(load<int8_t>(kLevel) + 1));
             if (skips_middle_level(state()) && load<uint8_t>(kLevel) == 1) {
                 store<int8_t>(kLevel, static_cast<int8_t>(load<int8_t>(kLevel) + 1));
             }
-            call_game(kPlaySoundEffect, kSoundLevel);
+            call::snd_play_se_command_2(kSoundLevel);
         }
     }
 
@@ -121,7 +120,7 @@ void setting_panel_draw(ContextPointer context) {
         // Saved r10..r13, fr12..fr15, pr and a local.
         GuestFrame frame(40);
         const uint32_t title = load<int8_t>(kLevel) == 0 ? kFrameTitleLevel0 : kFrameTitle;
-        call_game(kDrawSpriteAlpha, title, kTitleX, y, 1.0f, 1.0f, layer_depth(), 1.0f);
+        call::hud_draw_sprite_alpha(title, kTitleX, y, 1.0f, 1.0f, layer_depth(), 1.0f);
         const float titleHeight =
             static_cast<float>(static_cast<int32_t>(LayoutEntry(layout_entry(title)).height() + 1));
         const int16_t state = HudMatchState(match::MatchContext(context).match_state()).setting_state();
@@ -136,18 +135,18 @@ void setting_panel_draw(ContextPointer context) {
                 left = kFrameLeft;
                 right = kFrameRight;
             }
-            call_game(kDrawUnitSprite, right, kLeftX, kArrowsY, layer_depth());
+            call::hud_draw_unit_sprite(right, kLeftX, kArrowsY, layer_depth());
             const float depth = layer_depth();
             const uint32_t entry = layout_entry(right);
             const float width = static_cast<float>(static_cast<int32_t>(LayoutEntry(entry).width() + 1));
-            call_game(kDrawUnitSprite, left, kLayoutUnit * width + kLeftX, kArrowsY, depth);
+            call::hud_draw_unit_sprite(left, kLayoutUnit * width + kLeftX, kArrowsY, depth);
             const float height = static_cast<float>(static_cast<int32_t>(LayoutEntry(entry).height() + 1));
             y = kLayoutUnit * height + y;
         }
         switchFrame = load<uint8_t>(kLevel) == kMaxLevel ? kFrameSwitchLevel2 : kFrameSwitch;
         switchDepth = layer_depth();    // read before the frame is popped; only the draw is a tail call
     }
-    tail_call_game(kDrawSpriteAlpha, switchFrame, kSwitchX, y, 1.0f, 1.0f, switchDepth, 1.0f);
+    call::hud_draw_sprite_alpha.tail(switchFrame, kSwitchX, y, 1.0f, 1.0f, switchDepth, 1.0f);
 }
 
 // hud_draw_setting_row_entry: draws one entry of the setting panel's rows at (x, y): a
@@ -175,12 +174,12 @@ void draw_setting_row_entry(uint32_t /*unused*/, uint32_t column, uint32_t row, 
     const auto frame_at = [](uint32_t address) { return static_cast<uint32_t>(load<int16_t>(address)); };
 
     const uint32_t marker = frame_at(frame[kMarkersLocal] + 4 * column + 2 * row);
-    call_game(kDrawSpriteAlpha, marker, load<float>(frame[kOffsetsLocal] + 4 * column) + x, y, 1.0f, 1.0f, z, 1.0f);
+    call::hud_draw_sprite_alpha(marker, load<float>(frame[kOffsetsLocal] + 4 * column) + x, y, 1.0f, 1.0f, z, 1.0f);
     const uint32_t label = frame[kLabelsLocal] + 2 * row;
-    call_game(kDrawSpriteAlpha, frame_at(label), x, y, 1.0f, 1.0f, z, 1.0f);
+    call::hud_draw_sprite_alpha(frame_at(label), x, y, 1.0f, 1.0f, z, 1.0f);
     const uint32_t labelLayout = layout_entry(load<uint16_t>(label));
     const float labelHeight = static_cast<float>(static_cast<int32_t>(LayoutEntry(labelLayout).height()));
-    call_game(kDrawSpriteAlpha, frame_at(label + kSecondLine), x, kLayoutUnit * labelHeight + y, 1.0f, 1.0f, z, 1.0f);
+    call::hud_draw_sprite_alpha(frame_at(label + kSecondLine), x, kLayoutUnit * labelHeight + y, 1.0f, 1.0f, z, 1.0f);
 }
 
 // The original reaches the panel's rows (the code at 0C1132BC) by a jump
@@ -192,7 +191,6 @@ void draw_setting_row_entry(uint32_t /*unused*/, uint32_t column, uint32_t row, 
 namespace {
 void draw_setting_panel_rows(float y) {
     constexpr uint32_t kFramePanel = 17857, kFramePanelEdge = 17868;
-    constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;
     constexpr uint32_t kDrawRowEntry = 0x0C0ECC18;  // hud_draw_setting_row_entry(unused, column, row, x, y, z)
     constexpr float kPanelDepth = 0x1.bd70a2p-1f;  // 0.87 (0x3F5EB851)
     constexpr float kBorder = 0x1.999998p+0f;  // 1.6 (0x3FCCCCCC)
@@ -201,8 +199,8 @@ void draw_setting_panel_rows(float y) {
 
     // Saved r12, r13, fr12..fr15, pr and a local.
     GuestFrame frame(28);
-    const float panelDepth = call_game<float>(kGetLayerScale, 0u) * kPanelDepth;
-    call_game(kDrawBorderedPanel, kFramePanel, kFramePanelEdge, kBorder, kPanelX, y + kPanelYOffset, kPanelWidth,
+    const float panelDepth = call::sprite_layer_get_scale(0u) * kPanelDepth;
+    call::hud_draw_bordered_panel(kFramePanel, kFramePanelEdge, kBorder, kPanelX, y + kPanelYOffset, kPanelWidth,
               kPanelHeight, kAlpha, panelDepth);
     const float entriesY = y + kEntriesYOffset;
     const uint32_t firstRow = (load<uint16_t>(kFlags) & kSwitchOn) != 0 ? 1 : 0;
@@ -223,7 +221,6 @@ void draw_setting_panel_frame(ContextPointer context) {
     constexpr uint32_t kFrameBackdrop = 17859, kFramePanel = 17857, kFramePanelEdge = 17868;
     constexpr uint32_t kFrameArrowOn = 17877, kFrameArrowOff = 17878, kFrameArrowRight = 17882;
     constexpr uint32_t kFrameCursor = 17883, kFrameFooter = 17880;
-    constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;  // hud_draw_bordered_panel (see sprite_frames.cpp)
     constexpr uint32_t kSwitchModeFlags = 0x30, kRowFlags = 0x36, kArrowOnFlag = 0x02, kRowsFlag = 0x40;
     constexpr uint32_t kRowLayout = kSpriteLayouts + 8994;  // layout entry of the row (frame 1499)
     constexpr uint32_t kArrowLeftWidth = kSpriteLayouts + 8992;  // u8
@@ -249,8 +246,8 @@ void draw_setting_panel_frame(ContextPointer context) {
         const float counterSquared = static_cast<float>(static_cast<int32_t>(multiply_32(counter, counter)));
         float alpha = counterSquared / kFadeDivisor * kMaxAlpha;
         if (alpha > kMaxAlpha) alpha = kMaxAlpha;
-        const float backdropDepth = call_game<float>(kGetLayerScale, 0u) * kMaxAlpha;
-        call_game(kDrawSpriteAlpha, kFrameBackdrop, -1.0f, 0.0f, 82.0f, 62.0f, backdropDepth, alpha);
+        const float backdropDepth = call::sprite_layer_get_scale(0u) * kMaxAlpha;
+        call::hud_draw_sprite_alpha(kFrameBackdrop, -1.0f, 0.0f, 82.0f, 62.0f, backdropDepth, alpha);
         if (!(static_cast<int32_t>(load<uint8_t>(kCounter)) > static_cast<int32_t>(kShowAfter))) return;
 
         float rows;
@@ -262,7 +259,7 @@ void draw_setting_panel_frame(ContextPointer context) {
             rows = -static_cast<float>(static_cast<int32_t>(load<uint8_t>(kRowsAdjust))) + kDefaultRows;
         }
         const float height = rows * kLayoutUnit;
-        call_game(kDrawBorderedPanel, kFramePanel, kFramePanelEdge, kBorder, kPanelX, kPanelY, kPanelWidth, height,
+        call::hud_draw_bordered_panel(kFramePanel, kFramePanelEdge, kBorder, kPanelX, kPanelY, kPanelWidth, height,
                   kMaxAlpha, kPanelDepth);
         rowsY = kPanelY + height;
 
@@ -277,18 +274,18 @@ void draw_setting_panel_frame(ContextPointer context) {
             const int32_t total =
                 LayoutEntry(entry).width() + load<uint8_t>(kArrowLeftWidth) + LayoutEntry(kRowLayout).width() + 1;
             float x = kLayoutUnit * static_cast<float>(kArrowsWidthUnits - total / 2) + -kLayoutUnit;
-            call_game(kDrawUnitSprite, arrow, x, kArrowsY, kArrowsDepth);
+            call::hud_draw_unit_sprite(arrow, x, kArrowsY, kArrowsDepth);
             x = kLayoutUnit * static_cast<float>(static_cast<int32_t>(LayoutEntry(entry).width())) + x;
-            call_game(kDrawUnitSprite, kFrameArrowRight, x, kArrowsY, kArrowsDepth);
+            call::hud_draw_unit_sprite(kFrameArrowRight, x, kArrowsY, kArrowsDepth);
             cursorX = kLayoutUnit * static_cast<float>(static_cast<int32_t>(LayoutEntry(entry).width() + 1)) + x;
         } else {
             drawCursor = false;
         }
         if (drawCursor) {
-            const float cursorDepth = call_game<float>(kGetLayerScale, 0u) * kCursorDepth;
-            call_game(kDrawSpriteAlpha, kFrameCursor, cursorX, kCursorY, 1.0f, 1.0f, cursorDepth, 1.0f);
+            const float cursorDepth = call::sprite_layer_get_scale(0u) * kCursorDepth;
+            call::hud_draw_sprite_alpha(kFrameCursor, cursorX, kCursorY, 1.0f, 1.0f, cursorDepth, 1.0f);
         }
-        call_game(kDrawSpriteAlpha, kFrameFooter, kFooterX, kFooterY, kFooterWidth, 1.0f, layer_depth(), 1.0f);
+        call::hud_draw_sprite_alpha(kFrameFooter, kFooterX, kFooterY, kFooterWidth, 1.0f, layer_depth(), 1.0f);
         drawRows = (load<uint16_t>(kFlags) & kRowsFlag) != 0;
     }
     if (drawRows) draw_setting_panel_rows(rowsY);

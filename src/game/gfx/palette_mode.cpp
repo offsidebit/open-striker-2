@@ -1,13 +1,13 @@
 // The palette format: the game's mode byte and the PVR palette RAM format it maps to.
 #include "abi.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
 
 constexpr uint32_t kPaletteModeByte = 0x0C20E181;     // the mode last set
 constexpr uint32_t kPaletteFormats = 0x0C129CD8;      // u32 Kamui palette format per mode
-constexpr uint32_t kSetPaletteMode = 0x0C04AE80;      // kmSetPaletteMode(format)
 
 }  // namespace
 
@@ -19,7 +19,7 @@ uint32_t pal_set_mode_from_table(uint32_t mode) {
         store<uint32_t>(frame[0], mode);
         store<uint8_t>(kPaletteModeByte, static_cast<uint8_t>(mode));
     }
-    return tail_call_game<uint32_t>(kSetPaletteMode, load<uint32_t>(kPaletteFormats + 4 * mode));
+    return static_cast<uint32_t>(call::kmSetPaletteMode.tail(load<uint32_t>(kPaletteFormats + 4 * mode)));
 }
 
 }  // namespace vs2::game::gfx

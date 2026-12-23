@@ -3,7 +3,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
@@ -24,10 +26,7 @@ constexpr uint32_t kRandomSeed = 0x0C2CB0E8;        // cleared on a reset
 constexpr uint32_t kCrcTable = 0x0C23ABC4;          // 256 halfwords, built at run time
 constexpr uint32_t kCrcInitial = 0xFFFF;
 
-constexpr uint32_t kFillWords = 0x0C10CD8E;         // mem_fill_u32(destination, value, bytes)
-constexpr uint32_t kCopyWords = 0x0C10CDD0;         // mem_copy_words_then_low_bytes(destination, source, bytes)
 constexpr uint32_t kAfterReset = 0x0C10A224;        // tail-called at the end of a reset
-constexpr uint32_t kCommitBlock = 0x0C076B42;       // save_commit_block(kind)
 
 }  // namespace
 
@@ -53,9 +52,9 @@ uint32_t image_reset() {
         GuestFrame frame(kSavedBytes);
         store<uint32_t>(kRandomSeed, 0);
         const uint32_t image = kStatsBlock + kImageOffset;
-        call_game<void>(kFillWords, image, 0u, kImageBytes);
+        call::mem_fill_u32(image, 0u, kImageBytes);
         store<uint32_t>(image, kImageMagic);
-        call_game<void>(kCopyWords, kStatsBlock + kDefaultsOffset, kDefaults, kDefaultsBytes);
+        call::mem_copy_words_then_low_bytes(kStatsBlock + kDefaultsOffset, kDefaults, kDefaultsBytes);
     }
     return tail_call_game<uint32_t>(kAfterReset);
 }
@@ -65,7 +64,7 @@ uint32_t image_reset() {
 uint32_t bump_and_commit(uint32_t kind) {
     store<uint32_t>(kStatsBlock + kCommitCounterA, load<uint32_t>(kStatsBlock + kCommitCounterA) + 1);
     store<uint32_t>(kStatsBlock + kCommitCounterB, load<uint32_t>(kStatsBlock + kCommitCounterB) - 1);
-    return call_game<uint32_t>(kCommitBlock, kind);
+    return call::save_commit_block(kind);
 }
 
 }  // namespace vs2::game::save

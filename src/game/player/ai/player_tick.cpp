@@ -4,17 +4,10 @@
 // the team's aggression and runs the action steps in their fixed order.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kStepSelectRefresh = 0x0C07EC8C;   // ai_step_select_refresh(controller) -> non-zero: stop
-constexpr uint32_t kCheckStepDone = 0x0C07F052;       // ai_step_apply_entry(step, player) -> non-zero: stop
-constexpr uint32_t kAdjustedRankLevel = 0x0C07C678;   // ai_adjusted_rank_level(player) -> level 0..4
-constexpr uint32_t kLookupStateTriple = 0x0C07E502;   // ai_lookup_state_triple(state, player)
-constexpr uint32_t kSelectAction = 0x0C07C804;        // ai_select_action(state, player)
-constexpr uint32_t kPickHeading = 0x0C07D9D0;         // ai_action_pick_heading(state, player)
-constexpr uint32_t kFinishTick = 0x0C07EF28;          // (state, player): sets the player's AI record +52, +101
 
 constexpr uint32_t kControllerPlayer = 0;     // word: the player record
 constexpr uint32_t kControllerStep = 12;      // s8: index into the context's step records
@@ -30,18 +23,18 @@ void ai_player_tick(uint32_t controller, ContextPointer context) {
     const uint32_t player = load<uint32_t>(controller + kControllerPlayer);
     {
         GuestFrame frame(16);   // three saved registers and the return address
-        if (call_game<int32_t>(kStepSelectRefresh, controller) != 0) return;
+        if (call::ai_step_select_refresh(controller) != 0) return;
         const int32_t stepIndex = load<int8_t>(controller + kControllerStep);
         const uint32_t step = load<uint32_t>(context.address + kContextSteps + 4 * static_cast<uint32_t>(stepIndex));
-        if (call_game<int32_t>(kCheckStepDone, step, player) != 0) return;
+        if (call::ai_step_apply_entry(step, player) != 0) return;
 
         const uint32_t levelByte = load<uint32_t>(controller + kControllerState) + kStateRankLevel;
-        store<uint8_t>(levelByte, call_game<uint8_t>(kAdjustedRankLevel, player));
-        call_game<void>(kLookupStateTriple, load<uint32_t>(controller + kControllerState), player);
-        call_game<void>(kSelectAction, load<uint32_t>(controller + kControllerState), player);
-        call_game<void>(kPickHeading, load<uint32_t>(controller + kControllerState), player);
+        store<uint8_t>(levelByte, static_cast<uint8_t>(call::ai_adjusted_rank_level(player)));
+        call::ai_lookup_state_triple(load<uint32_t>(controller + kControllerState), player);
+        call::ai_select_action(load<uint32_t>(controller + kControllerState), player);
+        call::ai_action_pick_heading(load<uint32_t>(controller + kControllerState), player);
     }
-    tail_call_game<void>(kFinishTick, load<uint32_t>(controller + kControllerState), player);
+    call::ai_store_rounded_angle.tail(load<uint32_t>(controller + kControllerState), player);
 }
 
 }  // namespace vs2::game::player

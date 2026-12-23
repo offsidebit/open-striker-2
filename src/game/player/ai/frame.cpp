@@ -6,9 +6,14 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
+#include "player/team/functions.h"
 #include "player/zones/planar.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -16,20 +21,8 @@ namespace {
 constexpr uint32_t kPositionX = 0x470, kPositionZ = 0x478;  // floats of a player
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kMatchTrackPos = 0x0C071DB2;       // match_track_pos(world, entry, x*, z*)
-constexpr uint32_t kChooseTargetPoint = 0x0C0E1D94;   // ai_choose_target_point(player, x*, z*, word*) -> mode
-constexpr uint32_t kSyncStateFlag = 0x0C068F28;       // player_sync_state_flag(record, player)
-constexpr uint32_t kPairMetric = 0x0C07BD40;          // player_pair_metric(player, pair, value*) -> 1 when written
-constexpr uint32_t kUpdateRolePose = 0x0C0E6B64;      // ai_update_pose(ai, mode)
-constexpr uint32_t kUpdateRolePoseTail = 0x0C0E6D94;  // 0C0E6D94(ai, mode)
 constexpr uint32_t kResetPlayerState = 0x0C0F5790;    // player_reset_action_slot_state(record, player, 0, ai)
 // The state-block routines (block, player[, value]).
-constexpr uint32_t kRecordStateChange = 0x0C06A724;   // player_record_state_change
-constexpr uint32_t kBlockResetA = 0x0C06A990;         // ai_refresh_from_entry
-constexpr uint32_t kResetToDefault = 0x0C06B038;      // player_reset_to_default
-constexpr uint32_t kBlockResetB = 0x0C06A8F2;         // ai_start_formation_step
-constexpr uint32_t kBlockSetValue = 0x0C070378;       // ai_reset_on_state_entry(block, player, value)
-constexpr uint32_t kResetMotionState = 0x0C063688;    // player_reset_motion_state
 
 }  // namespace
 
@@ -87,10 +80,10 @@ void player_ai_pick_target_point(uint32_t player, ContextPointer context) {
                ((load<uint32_t>(player + kPlayerFlags) >> kTrackBit) & 1) == 1 &&
                load<int8_t>(ai + kAiTrackGate) == 0) {
         store<uint32_t>(pointWord, kTrackEntry);
-        call_game<void>(kMatchTrackPos, ctx.world(), kTrackEntry, pointX, pointZ);
+        call::match_track_pos(ctx.world(), kTrackEntry, pointX, pointZ);
         mode = kModeFixed;
     } else {
-        mode = call_game<uint32_t>(kChooseTargetPoint, player, pointX, pointZ, pointWord);
+        mode = call::ai_choose_target_point(player, pointX, pointZ, pointWord);
     }
 
     store<float>(ai + kAiDistance, planar_distance(load<float>(player + kPositionX) - load<float>(pointX),
@@ -137,7 +130,7 @@ void player_ai_resync_state(uint32_t ai) {
     if (load<int8_t>(block + kBlockBusy) != 0) return;
 
     const GuestFrame frame(kFrameBytes);
-    const uint32_t entry = call_game<uint32_t>(refs::kEntryLookup, block, player);
+    const uint32_t entry = call::snd_object_update(block, player);
     const auto should_resync = [&]() {
         const float remaining = load<float>(player + kPlayerFrame) - load<float>(player + kPlayerFrameEnd);
         const float entryFrames = static_cast<float>(static_cast<int32_t>(load<uint8_t>(entry + kEntryFrames)));
@@ -152,7 +145,7 @@ void player_ai_resync_state(uint32_t ai) {
                static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(ai + kAiByte41)));
     };
     if (!should_resync()) return;
-    call_game<void>(kSyncStateFlag, block, player);
+    call::player_sync_state_flag(block, player);
     store<uint8_t>(block + kBlockCleared, 0);
 }
 
@@ -162,9 +155,9 @@ void player_ai_update_role_pose(uint32_t ai, int32_t mode) {
     const int32_t modeByte = static_cast<int8_t>(mode);
     {
         const GuestFrame frame(kFrameBytes);
-        call_game<void>(kUpdateRolePose, ai, modeByte);
+        call::ai_update_pose(ai, modeByte);
     }
-    call_game<void>(kUpdateRolePoseTail, ai, modeByte);  // a tail jump in the original
+    call::player_zone_pair_lookup(ai, modeByte);  // a tail jump in the original
 }
 
 // Sets the AI's +0x77 when one of the player's slot pairs has a metric (player_pair_metric) within the pair's
@@ -215,7 +208,7 @@ void player_ai_check_pair_metrics(uint32_t ai, ContextPointer context) {
             const uint32_t record = load<uint32_t>(context.address + kContextRecord);
             const uint32_t aiMask = load<uint32_t>(record + kRecordMasks + 4 * load<uint32_t>(ai + kAiIndex));
             if ((load<uint32_t>(kPairMasks + load<uint32_t>(pairOffsetSlot)) & aiMask) == 0) continue;
-            call_game<int32_t>(kPairMetric, player, pair, valueSlot);
+            call::player_pair_metric(player, pair, valueSlot);
             const uint32_t recordAgain = load<uint32_t>(context.address + kContextRecord);
             const float reference = load<float>(recordAgain + kRecordReference + 4 * load<uint32_t>(ai + kAiIndex));
             const float offBy = std::fabs(reference - load<float>(valueSlot));
@@ -307,12 +300,12 @@ void player_event_cleanup(uint32_t ai) {
     const uint32_t block = ai + kAiStateBlock;
     const uint32_t player = load<uint32_t>(ai);
     const GuestFrame frame(kFrameBytes);
-    if (load<uint32_t>(block) != 0) call_game<void>(kRecordStateChange, block, player);
-    call_game<void>(kBlockResetA, block, player);
-    call_game<void>(kResetToDefault, block, player);
-    call_game<void>(kBlockResetB, block, player);
-    call_game<void>(kBlockSetValue, block, player, 0u);
-    call_game<void>(kResetMotionState, block, player);
+    if (load<uint32_t>(block) != 0) call::player_record_state_change(block, player);
+    call::ai_refresh_from_entry(block, player);
+    call::player_reset_to_default(block, player);
+    call::ai_start_formation_step(block, player);
+    call::ai_reset_on_state_entry(block, player, 0u);
+    call::player_reset_motion_state(block, player);
     store<uint32_t>(player + kPlayerFlags, (load<uint32_t>(player + kPlayerFlags) | kFlagsSet) & ~kFlagsCleared);
     store<uint8_t>(player + kPlayerMarker, 0xFF);
     store<uint8_t>(player + kPlayerCleared, 0);

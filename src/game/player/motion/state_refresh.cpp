@@ -5,16 +5,15 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kTrackPos = 0x0C071DB2;         // match_track_pos(world, index, out x, out z)
-constexpr uint32_t kFacingLatch = 0x0C0E65C4;      // player_update_facing_latch(record)
-constexpr uint32_t kSampleFieldZones = 0x0C0E6524;  // player_sample_field_zones(record)
-constexpr uint32_t kTangent = 0x0C027970;          // math_tan_u16(angle) -> float
-constexpr uint32_t kPairMetrics = 0x0C0E8440;      // player_ai_check_pair_metrics(record)
 
 // Fields of the player.
 constexpr uint32_t kPlayerSlot = 12;           // s8
@@ -155,7 +154,7 @@ void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
         store<float>(frame[kLocalX], load<float>(load<uint32_t>(ctx.world() + kWorldReference) + 8));
         store<float>(frame[kLocalZ], load<float>(load<uint32_t>(ctx.world() + kWorldReference) + 16));
     } else {
-        call_game<void>(kTrackPos, ctx.world(), kTrackAhead, frame[kLocalX], frame[kLocalZ]);
+        call::match_track_pos(ctx.world(), kTrackAhead, frame[kLocalX], frame[kLocalZ]);
     }
     store<float>(record + kStateTrackedDistance, distance_to(load<float>(frame[kLocalX]), load<float>(frame[kLocalZ])));
     store<uint32_t>(record + kStateTrackedHeading,
@@ -213,7 +212,7 @@ void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
     }
     store<int32_t>(record + kStateNextTarget, kNone);
 
-    call_game<void>(kFacingLatch, record);
+    call::player_update_facing_latch(record);
 
     // The step byte of the play record advances while the match state's +204 names this record's player.
     if (load<uint32_t>(ctx.state() + kMatchStateIndex204) == load<uint32_t>(record + kStateIndex)) {
@@ -242,7 +241,7 @@ void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
         const int32_t entry = op_ftrc(framesLeft);
         const float partX = load<float>(partRecord + kPartX);
         const float partZ = load<float>(partRecord + kPartZ);
-        call_game<void>(kTrackPos, ctx.world(), entry, frame[kLocalX], frame[kLocalZ]);
+        call::match_track_pos(ctx.world(), entry, frame[kLocalX], frame[kLocalZ]);
         const float dz = load<float>(frame[kLocalZ]) - partZ;
         const uint32_t routine = load<uint32_t>(context.address);
         const float dx = load<float>(frame[kLocalX]) - partX;
@@ -275,7 +274,7 @@ void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
             aligned = true;
         } else if (!(kMinReferenceHeight > load<float>(reference + 20))) {
             const uint32_t angle = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(slopeAngle)));
-            const float slope = call_game<float>(kTangent, angle) * load<float>(record + kStateTrackedDistance);
+            const float slope = call::math_tan_u16(angle) * load<float>(record + kStateTrackedDistance);
             aligned = !(std::fabs(slope) > kAlignedSlope);
         }
     }
@@ -283,7 +282,7 @@ void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
 
     store<uint8_t>(record + kStateFlag237, 0);
     store<int8_t>(record + kStateActionCode, load<int8_t>(action + kActionCodeByte));
-    call_game<void>(kSampleFieldZones, record);
+    call::player_sample_field_zones(record);
 
     // Side latch: in phases 2 and 7, unless the index record names this player with a non-zero word, when the side's
     // mode for the reference point's x is 3.
@@ -300,7 +299,7 @@ void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
     }
     store<uint8_t>(record + kStateSideLatch, sideLatched ? 1 : 0);
 
-    call_game<void>(kPairMetrics, record);
+    call::player_ai_check_pair_metrics(record);
     copy_byte(kStatePrevPairCode, kStatePairCode);
     store<uint8_t>(record + kStatePairCode, kPairCodeReset);
     store<int32_t>(record + kStatePairValue, -1);

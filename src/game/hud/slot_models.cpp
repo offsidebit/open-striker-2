@@ -7,15 +7,13 @@
 // (gfx_mtx_push), and gfx_set_ctx_1 reads only fr4. So the drawers get their inputs through XMTRX, which is built
 // here as the original builds it. The original also saves MACL around its work; SavedMacl keeps that.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "hud/matrix_steps.h"
 #include "math/current_matrix.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kDrawModel = 0x0C1145A6;     // model_draw_index_unit(id)
-constexpr uint32_t kSetDrawScale = 0x0C02B420;  // gfx_set_ctx_1(value)
 
 // Context words.
 constexpr uint32_t kCtxOptions = 0x0C, kCtxTeams = 0x4C, kCtxPlayers = 0xC4;
@@ -122,32 +120,32 @@ void draw_slot_models_scaled(ContextPointer context) {
             sz = sz * kGrowth, sy = sy * kGrowth, sx = sx * kGrowth;
             matrix_steps::scale_columns(sx, sy, sz);
             // The grown size is tested, but the unscaled one is what gets set.
-            if (kGrowth * drawScale > 1.0f) call_game(kSetDrawScale, drawScale);
+            if (kGrowth * drawScale > 1.0f) call::gfx_set_ctx_1(drawScale);
         } else {
             matrix_steps::scale_columns(sx, sy, sz);
-            if (drawScale > 1.0f) call_game(kSetDrawScale, drawScale);
+            if (drawScale > 1.0f) call::gfx_set_ctx_1(drawScale);
         }
 
         const uint32_t side = load<uint32_t>(context.address + kCtxOptions) + kOptionSides + kOptionSideSize * slot;
         const int8_t mode = load<int8_t>(player + kPlayerMode);
         if (mode == kModeVariant) {
             const uint32_t model = load<int8_t>(side + kSideVariant) == 0 ? kModelPlain : kModelVariant;
-            call_game(kDrawModel, model);
+            call::model_draw_index_unit(model);
             continue;
         }
         if (mode == kModeFixed) {
-            call_game(kDrawModel, kModelVariant);
+            call::model_draw_index_unit(kModelVariant);
             continue;
         }
         if (mode == kModeSpecial && load<int32_t>(kTeamFlags + 4 * load<int8_t>(player + kPlayerTeamFlagIndex)) == 1)
-            call_game(kDrawModel, kModelSpecial);
+            call::model_draw_index_unit(kModelSpecial);
 
         const uint32_t sideNow = load<uint32_t>(context.address + kCtxOptions) + kOptionSides + kOptionSideSize * slot;
         const uint32_t formationRow = kFormationTable + 3 * formation;
         const uint32_t variant = load<uint8_t>(formationRow + load<int8_t>(sideNow + kSideVariant) + 1);
         const uint32_t models = load<uint32_t>(kMarkerTables + 4 * variant);
         const int32_t marker = load<int8_t>(player + kPlayerMarkerIndex);
-        call_game(kDrawModel, static_cast<uint32_t>(load<uint16_t>(models + 2 * marker)));
+        call::model_draw_index_unit(static_cast<uint32_t>(load<uint16_t>(models + 2 * marker)));
     }
 }
 

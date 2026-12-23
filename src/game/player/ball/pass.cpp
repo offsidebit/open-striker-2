@@ -2,28 +2,21 @@
 // running the action an event-list entry asks for.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kCheckThreshold =
-    0x0C09CB84;   // player_target_action_code_ge_71(input) -> non-zero when over the threshold
-constexpr uint32_t kCancelInvalidPass = 0x0C0E718C;  // player_ai_cancel_invalid_pass(ai)
-constexpr uint32_t kUpdatePassTarget = 0x0C0E7248;   // ai_update_pass_state(ai)
-constexpr uint32_t kSyncStateFlag = 0x0C068F28;      // player_sync_state_flag(block, value)
-constexpr uint32_t kRunEventAction = 0x0C0DBDC4;     // player_run_event_action(player, number) -> code
-constexpr uint32_t kTimerGate = 0x0C0E3828;          // player_ai_mark_player_on_cycle(player, number, limit, window)
-constexpr uint32_t kSetTargetIfFree = 0x0C0E4C18;    // player_set_target_if_free(ai, candidate)
-constexpr uint32_t kTrySwitchState = 0x0C0E4A44;     // player_try_switch_state(ai, index) -> 1 when switched
-constexpr uint32_t kSteeringTarget = 0x0C0CA3CE;     // player_receiver_lead_point(team byte, number, x*, z*)
-constexpr uint32_t kPickSideParam = 0x0C0E3584;      // player_ease_heading_to_point(player, mode) -> value
 constexpr uint32_t kMoveTo = 0x0C0C86E4;             // player_move_to(ai, mode, value, flag, x, z)
 constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;    // player_check_match_owner() -> 1 when it holds
-constexpr uint32_t kField78Active = 0x0C0E52C2;      // player_get_field78_active(ai) -> byte
-constexpr uint32_t kField78Inactive = 0x0C0E52A4;    // player_get_field78_inactive(ai) -> byte
 
 constexpr uint32_t kAiTeamByte = 0x0C;     // s8 in the AI record and the player
 constexpr uint32_t kAiState = 0x18, kAiPreviousState = 0x19;  // s8
@@ -103,17 +96,17 @@ void player_ai_update_pass_wait(uint32_t ai, ContextPointer context) {
     {
         const GuestFrame frame(kFrameBytes);
         store<uint32_t>(frame[0], load<uint32_t>(input));
-        if (call_game<int32_t>(kCheckThreshold, input) != 0) return set_waiting();
+        if (static_cast<int32_t>(call::player_target_action_code_ge_71(input)) != 0) return set_waiting();
         if ((load<int8_t>(input + kInputActiveA) != 0 || load<int8_t>(input + kInputActiveB) != 0) &&
             load<uint8_t>(ai + kAiPosture) == 1) {
             return set_waiting();
         }
-        call_game<void>(kCancelInvalidPass, ai);
-        call_game<void>(kUpdatePassTarget, ai);
+        call::player_ai_cancel_invalid_pass(ai);
+        call::ai_update_pass_state(ai);
         if (load<int8_t>(ai + kAiState) == load<int8_t>(ai + kAiPreviousState)) return;
         inputWord = load<uint32_t>(frame[0]);
     }
-    tail_call_game<void>(kSyncStateFlag, ai + kAiStateBlock, inputWord);  // a tail jump in the original
+    call::player_sync_state_flag.tail(ai + kAiStateBlock, inputWord);  // a tail jump in the original
 }
 
 // Runs the action of the event-list B entry `entry` (its word +8 is a player number) for `player`.
@@ -121,7 +114,7 @@ int32_t player_run_event_slot(uint32_t player, uint32_t entry) {
     constexpr uint32_t kEntryWord = 0x08;
     const uint32_t number =
         load<uint32_t>(kEventListB + kEventListEntries + kEventEntrySize * (entry & 0xFF) + kEntryWord);
-    return call_game<int32_t>(kRunEventAction, player, number);  // a tail jump in the original
+    return call::player_run_event_action(player, number);  // a tail jump in the original
 }
 
 // The action for the player number `number`: runs the timer gate (limit 90, window 30), offers the player's team
@@ -138,13 +131,13 @@ int32_t player_run_event_action(uint32_t player, uint32_t number, ContextPointer
     const MatchContext ctx(context);
     const GuestFrame frame(kFrameBytes);
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
-    call_game<void>(kTimerGate, player, number, kGateLimit, kGateWindow);
+    call::player_ai_mark_player_on_cycle(player, number, kGateLimit, kGateWindow);
     const uint32_t otherAi = load<uint32_t>(ctx.player(static_cast<int32_t>(number)) + Player::kTeamPointer);
-    call_game<void>(kSetTargetIfFree, otherAi, static_cast<int32_t>(load<int8_t>(player + kAiTeamByte)));
-    if (call_game<int32_t>(kTrySwitchState, ai, kSwitchIndex) == 1) return load<int8_t>(ai + kAiSwitchResult);
+    call::player_set_target_if_free(otherAi, static_cast<int32_t>(load<int8_t>(player + kAiTeamByte)));
+    if (call::player_try_switch_state(ai, kSwitchIndex) == 1) return load<int8_t>(ai + kAiSwitchResult);
     const uint32_t x = frame[0], z = frame[4];
-    call_game<void>(kSteeringTarget, static_cast<int32_t>(load<int8_t>(player + kAiTeamByte)), number, x, z);
-    const uint32_t value = call_game<uint32_t>(kPickSideParam, player, kSideMode);
+    call::player_receiver_lead_point(static_cast<int32_t>(load<int8_t>(player + kAiTeamByte)), number, x, z);
+    const uint32_t value = call::player_ease_heading_to_point(player, kSideMode);
     call_game<void>(kMoveTo, ai, kMoveMode, value, kMoveFlag, load<float>(x), load<float>(z));
     return kMoved;
 }
@@ -164,9 +157,9 @@ int32_t player_act_timed_submit_list_a_steering(uint32_t player, uint32_t entry)
     store<uint32_t>(frame[8], load<uint32_t>(player + Player::kTeamPointer));
     const uint32_t number =
         load<uint32_t>(kEventListA + kEventListEntries + kEventEntrySize * (entry & 0xFF) + kEntryWord);
-    call_game<void>(kTimerGate, player, number, kGateLimit, kGateWindow);
-    call_game<void>(kSteeringTarget, static_cast<int32_t>(load<int8_t>(player + kAiTeamByte)), number, x, z);
-    const uint32_t value = call_game<uint32_t>(kPickSideParam, player, kSideMode);
+    call::player_ai_mark_player_on_cycle(player, number, kGateLimit, kGateWindow);
+    call::player_receiver_lead_point(static_cast<int32_t>(load<int8_t>(player + kAiTeamByte)), number, x, z);
+    const uint32_t value = call::player_ease_heading_to_point(player, kSideMode);
     call_game<void>(kMoveTo, load<uint32_t>(frame[8]), kMoveMode, value, kMoveFlag, load<float>(x), load<float>(z));
     return kMoved;
 }
@@ -195,8 +188,8 @@ int32_t player_can_act(uint32_t player, ContextPointer context) {
     if (load<uint8_t>(ai + kAiPosture) != kPostureReady) return 0;
     if (load<float>(ai + kAiDistance) > kReach) return 0;
     if (gate != 4 && gate != 3) return 0;
-    store<uint8_t>(frame[0], static_cast<uint8_t>(call_game<int32_t>(kField78Active, ai)));
-    const uint8_t inactive = static_cast<uint8_t>(call_game<int32_t>(kField78Inactive, ai));
+    store<uint8_t>(frame[0], static_cast<uint8_t>(call::player_get_field78_active(ai)));
+    const uint8_t inactive = static_cast<uint8_t>(call::player_get_field78_inactive(ai));
     if (load<int8_t>(frame[0]) != 0) return 1;
     if (inactive == 0 || inactive == kInactiveBlocked) return 0;
     return 1;
@@ -215,7 +208,7 @@ int32_t player_move_slot(uint32_t player, uint32_t entry) {
     const uint32_t slot = kEventListB + kEventListEntries + kEventEntrySize * (entry & 0xFF);
     const float x = load<float>(slot + kEntryX);
     const float z = load<float>(slot + kEntryZ);
-    const uint32_t value = call_game<uint32_t>(kPickSideParam, player, kSideMode);
+    const uint32_t value = call::player_ease_heading_to_point(player, kSideMode);
     call_game<void>(kMoveTo, ai, kMoveMode, value, kMoveFlag, x, z);
     return kMoved;
 }

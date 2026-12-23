@@ -6,25 +6,18 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
+#include "player/functions.h"
+#include "save/functions.h"
 
 namespace vs2::game::match {
 
 void init_match(ContextPointer context) {
-    constexpr uint32_t kValidateSave = 0x0C0768EE;      // save_validate_block()
-    constexpr uint32_t kNoop07F8E4 = 0x0C07F8E4;        // match_init_hook_noop()
-    constexpr uint32_t kInitStateBlock = 0x0C0ABC8A;    // match_init_state_block()
-    constexpr uint32_t kReadSeed = 0x0C10CED4;          // hud_read_clock_word(&seed)
-    constexpr uint32_t kSeedRandom = 0x0C10A964;        // rand_seed_mul(seed)
     constexpr uint32_t kNoop116C44 = 0x0C116C44;        // scene_fade_hook_noop(a, b, c)
-    constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;   // gfx_set_slot_position(slot, x, y)
-    constexpr uint32_t kInitSixSlots = 0x0C0EC0FC;      // util_init_six_slots()
-    constexpr uint32_t kInitPlayers = 0x0C0926A4;       // player_init_table()
-    constexpr uint32_t kInitEffects = 0x0C09273A;       // effect_init_table()
-    constexpr uint32_t kInit092F58 = 0x0C092F58;        // hud_init_display_block()
-    constexpr uint32_t kStartAnimSlot = 0x0C0CB000;     // anim_slot_start(object, index)
-    constexpr uint32_t kInitEffectRecord = 0x0C0CBE74;  // effect_record_init()
-    constexpr uint32_t kSetPhase = 0x0C0A4A48;          // match_set_phase(phase)
 
     constexpr uint32_t kMatchState = 52;                // controller: pointer to the match state
     constexpr uint32_t kRecordPointer = 12, kBlockPointer = 92, kFlagPointer = 96;    // controller pointers
@@ -43,8 +36,8 @@ void init_match(ContextPointer context) {
     store<uint8_t>(0x0C2D82B2, 0);
     store<uint32_t>(state() + 44, 0);
     store<uint8_t>(0x0C2E46F7, 0);
-    call_game(kValidateSave);
-    call_game(kNoop07F8E4);
+    call::save_validate_block();
+    call::match_init_hook_noop();
 
     store<uint32_t>(context.address + kBlockPointer, context.address + kSecondBlock);
     store<uint32_t>(load<uint32_t>(context.address + kBlockPointer), 0);
@@ -52,28 +45,28 @@ void init_match(ContextPointer context) {
     store<uint32_t>(context.address + kFlagPointer, flag);
     store<uint32_t>(flag, 1);
     store<uint32_t>(context.address + kRecordPointer, context.address + kRecordBlock);
-    call_game(kInitStateBlock);
+    call::match_init_state_block();
 
     store<int32_t>(0x0C25B758, kFirstCountdown);
-    call_game(kReadSeed, frame[0]);
-    call_game(kSeedRandom, load<uint32_t>(frame[0]));
+    call::hud_read_clock_word(frame[0]);
+    call::rand_seed_mul(load<uint32_t>(frame[0]));
     call_game(kNoop116C44, kNoopA, kNoopB, 0u);
-    call_game(kSetSlotPosition, 2, 0, 0);
-    call_game(kSetSlotPosition, 3, 0, 0);
-    call_game(kInitSixSlots);
-    call_game(kInitPlayers);
-    call_game(kInitEffects);
-    call_game(kInit092F58);
+    call::gfx_set_slot_position(2, 0, 0);
+    call::gfx_set_slot_position(3, 0, 0);
+    call::util_init_six_slots();
+    call::player_init_table();
+    call::effect_init_table();
+    call::hud_init_display_block();
 
     store<uint8_t>(0x0C2E46F6, 0);
     for (uint32_t net = 0; net < kNetCount; ++net) {
         const uint32_t object = kNetObjects + kNetObjectSize * net;
         store<uint32_t>(kNetPointers + 4 * net, object);
-        call_game(kStartAnimSlot, object, net);
+        call::anim_slot_start(object, net);
     }
-    call_game(kInitEffectRecord);
+    call::effect_record_init();
     store<uint32_t>(state() + 76, 0);
-    call_game(kSetPhase, kStartPhase);
+    call::match_set_phase(kStartPhase);
 
     store<int32_t>(0x0C2E46F8, 1);
     store<int32_t>(0x0C2E46FC, kUnsetSide);

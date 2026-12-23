@@ -8,8 +8,11 @@
 #include <initializer_list>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "save/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -322,16 +325,15 @@ void team_calc_possession_pct(ContextPointer context, uint32_t team) {
 // for both sides and discards the results, then calls it again for the
 // stores; the calls are kept.
 void cache_slot_states(ContextPointer context) {
-    constexpr uint32_t kGetSlotState = 0x0C0AC750;    // match_get_slot_state(side)
     constexpr uint32_t kCachedState = 0x0B;
     // Saved r8, pr and 12 bytes of locals.
     GuestFrame frame(20);
-    call_game<int32_t>(kGetSlotState, 0u);
-    call_game<int32_t>(kGetSlotState, 1u);
+    call::match_get_slot_state(0u);
+    call::match_get_slot_state(1u);
     const MatchRecord record(context);
     const uint32_t side0 = record.slot_at(0), side1 = record.slot_at(1);
-    store<int8_t>(side0 + kCachedState, call_game<int8_t>(kGetSlotState, 0u));
-    store<int8_t>(side1 + kCachedState, call_game<int8_t>(kGetSlotState, 1u));
+    store<int8_t>(side0 + kCachedState, static_cast<int8_t>(call::match_get_slot_state(0u)));
+    store<int8_t>(side1 + kCachedState, static_cast<int8_t>(call::match_get_slot_state(1u)));
 }
 
 // match_slot_state_allows: whether `side` may take the state code `wanted` (a byte):
@@ -341,11 +343,10 @@ void cache_slot_states(ContextPointer context) {
 // 5, 10, 20, 26, 28, 30, 31. The original asks match_get_slot_state twice
 // (and reads the other side's state byte in between); both calls are kept.
 int32_t slot_state_allows(ContextPointer context, uint32_t side, uint32_t wanted) {
-    constexpr uint32_t kGetSlotState = 0x0C0AC750;    // match_get_slot_state(side)
     GuestFrame frame(24);                             // r10..r13, pr and the saved byte
     store<uint8_t>(frame[0], static_cast<uint8_t>(wanted));
     const uint32_t code = static_cast<uint8_t>(load<int8_t>(frame[0]));
-    if (static_cast<int8_t>(call_game<uint32_t>(kGetSlotState, side)) == static_cast<int32_t>(code)) return 1;
+    if (static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(side))) == static_cast<int32_t>(code)) return 1;
     const uint32_t other = (side & 0xFF) ^ 1;
     const uint8_t other_state = static_cast<uint8_t>(MatchRecord(context).slot(other).state());
     const auto is = [code](std::initializer_list<uint32_t> codes) {
@@ -354,7 +355,7 @@ int32_t slot_state_allows(ContextPointer context, uint32_t side, uint32_t wanted
         }
         return false;
     };
-    switch (static_cast<int8_t>(call_game<uint32_t>(kGetSlotState, side))) {
+    switch (static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(side)))) {
         case 0: return is({1, 4, 2});
         case 1: return is({0, 4, 2});
         case 2: return is({1, 0});
@@ -383,8 +384,6 @@ int32_t slot_state_allows(ContextPointer context, uint32_t side, uint32_t wanted
 // first entry matches `side`'s current code. The names of the codes are not
 // established.
 void settle_slot_transitions(ContextPointer context, uint32_t side) {
-    constexpr uint32_t kGetSlotState = 0x0C0AC750;    // match_get_slot_state(side)
-    constexpr uint32_t kCanAct = 0x0C0AC6E4;          // match_slot_can_act(side)
     constexpr uint32_t kStateTable = 0x0C1359FE;      // s8 pairs per state code
     constexpr uint32_t kSubState = 0x07, kStateByte = 0x08, kTransition = 0x0C, kTransitionSet = 0x0D;
     // Locals of the original frame.
@@ -397,9 +396,9 @@ void settle_slot_transitions(ContextPointer context, uint32_t side) {
     };
     const auto slot_of = [&](uint32_t offset) { return load<uint32_t>(context.address + 12) + 0x24 + offset; };
 
-    const int8_t own_code = static_cast<int8_t>(call_game<uint32_t>(kGetSlotState, side));
+    const int8_t own_code = static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(side)));
     store<uint8_t>(frame[kOtherSide], static_cast<uint8_t>(side ^ 1));
-    store<int8_t>(frame[kEntry], static_cast<int8_t>(call_game<uint32_t>(kGetSlotState, side ^ 1)));
+    store<int8_t>(frame[kEntry], static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(side ^ 1))));
     const uint32_t own_offset = 0x24 * (side & 0xFF);
     const uint32_t record = load<uint32_t>(context.address + 12);
     store<uint32_t>(frame[kRecord], record);
@@ -414,7 +413,7 @@ void settle_slot_transitions(ContextPointer context, uint32_t side) {
     store<uint8_t>(own + kTransition, 0);
     store<uint8_t>(slot_of(load<uint32_t>(frame[kOtherOffset])) + kTransition, 0);
 
-    if (load<int8_t>(frame[kOwnEntry]) == load<int8_t>(frame[kEntry]) && call_game<int32_t>(kCanAct, side) == 0) {
+    if (load<int8_t>(frame[kOwnEntry]) == load<int8_t>(frame[kEntry]) && call::match_slot_can_act(side) == 0) {
         store<uint8_t>(slot_of(own_offset) + kTransition, 1);
         store<uint8_t>(slot_of(own_offset) + kTransitionSet, 1);
     }
@@ -423,7 +422,7 @@ void settle_slot_transitions(ContextPointer context, uint32_t side) {
                                                                     load<int8_t>(own_now + kSubState))));
     const int8_t new_entry = load<int8_t>(frame[kEntry]);
     const int32_t other_side = load<int8_t>(frame[kOtherSide]);
-    if (call_game<int32_t>(kCanAct, static_cast<uint32_t>(other_side)) != 0) return;
+    if (call::match_slot_can_act(static_cast<uint32_t>(other_side)) != 0) return;
     bool mark = false;
     if (other_second != new_entry && other_first == own_code) {
         mark = true;
@@ -446,11 +445,6 @@ void settle_slot_transitions(ContextPointer context, uint32_t side) {
 // of the controller's held mask), clearing it otherwise; finally clears the
 // side's entry of the global flag table. Returns the (possibly new) mode.
 int32_t begin_side_turn(ContextPointer context, uint32_t side) {
-    constexpr uint32_t kCommitBlock = 0x0C076B42;       // save_commit_block(kind)
-    constexpr uint32_t kInitTeamSlots = 0x0C0ABC1E;     // match_init_both_slot_records()
-    constexpr uint32_t kRandomTimer = 0x0C0AD42A;       // match_randomize_timer()
-    constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;    // match_init_slot_record(side)
-    constexpr uint32_t kClearSlotFlag = 0x0C0A496A;     // match_clear_slot_flag(side)
     constexpr uint32_t kSideMarks = 0x0C2C0248;         // s32 per side
     constexpr uint32_t kMeter = 0x0C2E6750;             // two enable words
     constexpr uint32_t kHeldButtons = 0x3C;             // controller: u32, 16 bits per pad
@@ -459,7 +453,7 @@ int32_t begin_side_turn(ContextPointer context, uint32_t side) {
     constexpr uint32_t kSlotByte14 = 0x0E, kSlotByte15 = 0x0F, kSlotActive = 0x18;
     constexpr uint8_t kModeRestart = 2, kModeIdle = 0, kModeStarted = 1;
     GuestFrame frame(20);    // r10..r13 and pr
-    call_game(kCommitBlock, side);
+    call::save_commit_block(side);
     const uint32_t index = side & 0xFF;
     const uint8_t mode = static_cast<uint8_t>(MatchRecord(context).mode());
     if (mode == kModeRestart) {
@@ -468,11 +462,11 @@ int32_t begin_side_turn(ContextPointer context, uint32_t side) {
         store<uint32_t>(record, 0);
         store<uint8_t>(MatchRecord(context).address() + kModeByte, 0);
         store<uint8_t>(MatchRecord(context).address() + kCurrentSlot, static_cast<uint8_t>(side));
-        call_game(kInitTeamSlots);
-        call_game(kRandomTimer);
+        call::match_init_both_slot_records();
+        call::match_randomize_timer();
     } else if (mode == kModeIdle) {
         store<uint8_t>(MatchRecord(context).address() + kModeByte, kModeStarted);
-        call_game(kInitSlotRecord, index);
+        call::match_init_slot_record(index);
         const MatchRecord record(context);
         const uint32_t current = record.slot_at(static_cast<uint32_t>(static_cast<int32_t>(record.current_slot())));
         store<uint8_t>(current + kSlotByte14, 0);
@@ -489,7 +483,7 @@ int32_t begin_side_turn(ContextPointer context, uint32_t side) {
     } else {
         store<uint32_t>(flags, load<uint32_t>(flags) & ~1u);
     }
-    call_game(kClearSlotFlag, index);
+    call::match_clear_slot_flag(index);
     return MatchRecord(context).mode();
 }
 
@@ -505,10 +499,6 @@ int32_t begin_side_turn(ContextPointer context, uint32_t side) {
 // are 0/1, the effect is sent when its +12 is 1, and the no-op hook runs for
 // state 18 with the hold word set.
 void update_slot_roles(ContextPointer context, uint32_t pad) {
-    constexpr uint32_t kPickSlots = 0x0C0ABBA0;        // match_side_pair(pad, &first, &second)
-    constexpr uint32_t kGetSlotState = 0x0C0AC750;     // match_get_slot_state(slot)
-    constexpr uint32_t kStateAllows = 0x0C0AC48A;      // match_slot_state_allows(slot, wanted)
-    constexpr uint32_t kSettle = 0x0C0AC5B4;           // match_settle_slot_transitions(slot)
     constexpr uint32_t kSetEntryState = 0x0C0E0508;    // mode_set_entry_state(entry, state, sub-state)
     constexpr uint32_t kSendEffect = 0x0C0E056A;       // effect_send_stub(entry, state, sub-state)
     constexpr uint32_t kNoopHook = 0x0C116BC0;         // match_slot_role_hook_noop(state, entry, 1)
@@ -525,7 +515,7 @@ void update_slot_roles(ContextPointer context, uint32_t pad) {
     store<uint8_t>(frame[kPad], static_cast<uint8_t>(pad));
     store<int32_t>(frame[kSecond], kUnset);
     store<int32_t>(frame[kFirst], kUnset);
-    call_game(kPickSlots, static_cast<uint32_t>(load<uint8_t>(frame[kPad])), frame[kFirst], frame[kSecond]);
+    call::match_side_pair(static_cast<uint32_t>(load<uint8_t>(frame[kPad])), frame[kFirst], frame[kSecond]);
     const uint32_t record = load<uint32_t>(context.address + 12);
     store<uint32_t>(frame[kRecord], record);
     const auto slot = [&](uint32_t local) {
@@ -548,7 +538,7 @@ void update_slot_roles(ContextPointer context, uint32_t pad) {
                             static_cast<uint32_t>(static_cast<int32_t>(column)));
     };
 
-    if (static_cast<int8_t>(call_game<uint32_t>(kGetSlotState, load<uint32_t>(frame[kFirst]))) == kUnset) {
+    if (static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(load<uint32_t>(frame[kFirst])))) == kUnset) {
         const int8_t column = chord ? 1 : 0;
         const int8_t code = role(load<int8_t>(frame[kFirstState]), column);
         store<int8_t>(slot(kFirst) + kSubState, column);
@@ -559,7 +549,7 @@ void update_slot_roles(ContextPointer context, uint32_t pad) {
         const int8_t preferred = role(second_state, preferred_column);
         const int8_t fallback = role(second_state, fallback_column);
         int8_t column = preferred_column, code = preferred;
-        if (call_game<int32_t>(kStateAllows, load<uint32_t>(frame[kFirst]), static_cast<int32_t>(preferred)) != 0) {
+        if (call::match_slot_state_allows(load<uint32_t>(frame[kFirst]), static_cast<int32_t>(preferred)) != 0) {
             column = fallback_column;
             code = fallback;
         }
@@ -578,7 +568,7 @@ void update_slot_roles(ContextPointer context, uint32_t pad) {
     };
     const auto sub_state = [&](uint32_t index) { return static_cast<int32_t>(load<int8_t>(side(index) + kSubState)); };
     if (state0 != kUnset) {
-        if (state1 != kUnset) call_game(kSettle, load<uint32_t>(frame[kFirst]));
+        if (state1 != kUnset) call::match_settle_slot_transitions(load<uint32_t>(frame[kFirst]));
         if (state0 != kUnset && entry_changed(0, state0)) {
             call_game(kSetEntryState, 0, static_cast<int32_t>(state0), sub_state(0));
         }
@@ -606,10 +596,6 @@ void update_slot_roles(ContextPointer context, uint32_t pad) {
 // (+16) and the other side's score to its goals-against byte (+17), clears the side's slot-table word, and
 // finally moves both sides' scores to +15 (last game) and clears them. Returns the record's mode byte.
 int32_t finish_side_game(ContextPointer context, uint32_t side) {
-    constexpr uint32_t kRecordDuration = 0x0C076CB4;   // stat_record_duration(frames)
-    constexpr uint32_t kBumpAndCommit = 0x0C076B9C;    // save_bump_and_commit(side)
-    constexpr uint32_t kRecordKindCount = 0x0C076E1E;  // stat_record_kind_count(team)
-    constexpr uint32_t kClearSlotWord = 0x0C0CD32C;    // engine_clear_slot_word(side)
     constexpr uint32_t kPlayTime = 0x00, kGames = 0x04, kLastScore = 0x0F, kGoalsFor = 0x10, kGoalsAgainst = 0x11;
     constexpr uint32_t kSlotBytes = 0x24;
     // Saved r11..r13, pr and two locals.
@@ -618,11 +604,11 @@ int32_t finish_side_game(ContextPointer context, uint32_t side) {
     const MatchRecord record(context);
     const uint32_t slot = record.slot_at(index);
     const uint32_t other = record.slot_at(index ^ 1);
-    call_game(kRecordDuration, load<uint32_t>(slot + kPlayTime));
+    call::stat_record_duration(load<uint32_t>(slot + kPlayTime));
     store<uint32_t>(slot + kPlayTime, 0);
-    call_game(kBumpAndCommit, side);
+    call::save_bump_and_commit(side);
     if (load<int16_t>(slot + kGames) == 0) {
-        call_game(kRecordKindCount, static_cast<uint32_t>(MatchRecord(context).team()));
+        call::stat_record_kind_count(static_cast<uint32_t>(MatchRecord(context).team()));
     }
     store<int16_t>(slot + kGames, static_cast<int16_t>(load<int16_t>(slot + kGames) + 1));
     const auto add_byte = [](uint32_t address, uint8_t amount) {
@@ -630,7 +616,7 @@ int32_t finish_side_game(ContextPointer context, uint32_t side) {
     };
     add_byte(slot + kGoalsFor, load<uint8_t>(slot + SlotRecord::kCounter));
     add_byte(slot + kGoalsAgainst, load<uint8_t>(other + SlotRecord::kCounter));
-    call_game(kClearSlotWord, side);
+    call::engine_clear_slot_word(side);
     // The record is looked up again for each side.
     for (uint32_t offset = 0; offset < kSideCount * kSlotBytes; offset += kSlotBytes) {
         const uint32_t each = MatchRecord(context).slot_at(0) + offset;
@@ -657,13 +643,6 @@ int32_t finish_side_game(ContextPointer context, uint32_t side) {
 // is cleared (engine_clear_slot_word), so is the side's mark at 0C2C0248 - and the other side's in mode 2 - and the
 // mode byte is returned.
 int32_t close_side_session(ContextPointer context, uint32_t side) {
-    constexpr uint32_t kStatRecordKindCount = 0x0C076E1E;   // stat_record_kind_count(kind)
-    constexpr uint32_t kStatAddTotals = 0x0C076E0A;         // stat_add_totals(a, b)
-    constexpr uint32_t kStatRecordDuration = 0x0C076CB4;    // stat_record_duration(frames)
-    constexpr uint32_t kStatSideRecord = 0x0C076CFE;        // stat_record_session(side)
-    constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;        // match_init_slot_record(side)
-    constexpr uint32_t kInitCompetition = 0x0C108648;       // team_init_competition_record(record)
-    constexpr uint32_t kClearSlotWord = 0x0C0CD32C;         // engine_clear_slot_word(side)
     constexpr uint32_t kPendingSide = 0x0C25B785;           // u8
     constexpr uint32_t kCompetitionRecord = 0x0C2E4B74;     // u32
     constexpr uint32_t kSideMarks = 0x0C2C0248;             // u32 per side
@@ -695,18 +674,18 @@ int32_t close_side_session(ContextPointer context, uint32_t side) {
 
     const auto close_records = [&] {
         const uint32_t totals = record();
-        call_game(kStatAddTotals, load<uint32_t>(totals + kRecordTotalA), load<uint32_t>(totals + kRecordTotalB));
+        call::stat_add_totals(load<uint32_t>(totals + kRecordTotalA), load<uint32_t>(totals + kRecordTotalB));
         const uint32_t cleared = record();
         store<uint32_t>(cleared + kRecordTotalB, 0);
         store<uint32_t>(cleared + kRecordTotalA, 0);
-        call_game(kStatRecordDuration, load<uint32_t>(slotSide + kSlotDuration));
+        call::stat_record_duration(load<uint32_t>(slotSide + kSlotDuration));
         store<uint32_t>(slotSide + kSlotDuration, 0);
-        call_game(kStatSideRecord, side);
+        call::stat_record_session(side);
     };
     const uint8_t mode = load<uint8_t>(record() + kRecordMode);
     if (mode == kModeFirst) {
         if (load<int16_t>(slotSide + kSlotHalf04) == 0) {
-            call_game(kStatRecordKindCount, static_cast<uint32_t>(load<uint8_t>(record() + kRecordKind)));
+            call::stat_record_kind_count(static_cast<uint32_t>(load<uint8_t>(record() + kRecordKind)));
         }
         close_records();
         store<uint8_t>(record() + kRecordMode, kModeAfterFirst);
@@ -720,14 +699,14 @@ int32_t close_side_session(ContextPointer context, uint32_t side) {
             (load<int8_t>(record() + kRecordKind) != 0 || load<int8_t>(slotSide + kSlotByte06) != 0)) {
             store<uint8_t>(turn_count(), 0);
         }
-        call_game(kInitSlotRecord, sideIndex);
+        call::match_init_slot_record(sideIndex);
         if (load<int8_t>(slotOther + kSlotState) != load<int8_t>(record() + kRecordByte34)) {
             store<uint32_t>(slotOther + kSlotFlags, load<uint32_t>(slotOther + kSlotFlags) & kClearBit8);
             store<uint32_t>(slotOther + kSlotFlags, load<uint32_t>(slotOther + kSlotFlags) & kClearBit6);
         }
         if (load<int16_t>(controller.match_state() + kStateHalf08) == 0 &&
             load<int8_t>(record() + kRecordCurrent) == static_cast<int32_t>(sideIndex)) {
-            call_game(kInitCompetition, load<uint32_t>(kCompetitionRecord));
+            call::team_init_competition_record(load<uint32_t>(kCompetitionRecord));
             store<uint8_t>(record() + kRecordCurrent, static_cast<uint8_t>(otherSide));
             store<uint8_t>(record() + kRecordKind, 0);
         }
@@ -739,7 +718,7 @@ int32_t close_side_session(ContextPointer context, uint32_t side) {
         store<int8_t>(current + kSlotByte06, static_cast<int8_t>(load<int8_t>(current + kSlotByte06) + 1));
         store<uint8_t>(record() + kRecordByte33, 1);
     }
-    call_game(kClearSlotWord, side);
+    call::engine_clear_slot_word(side);
     store<uint32_t>(kSideMarks + 4 * sideIndex, 0);
     if (load<uint8_t>(record() + kRecordMode) == kModeAfterFirst) store<uint32_t>(kSideMarks + 4 * otherSide, 0);
     return load<int8_t>(record() + kRecordMode);
@@ -759,10 +738,6 @@ int32_t close_side_session(ContextPointer context, uint32_t side) {
 // exactly 0 and 1 - and effect_send_stub when its +12 is 1. A side in state 18
 // whose word +32 is 1 also calls an empty hook.
 void slot_transition_apply(ContextPointer context, uint32_t side, uint32_t flag) {
-    constexpr uint32_t kSidePair = 0x0C0ABBA0;           // match_side_pair(side, &first, &second)
-    constexpr uint32_t kGetSlotState = 0x0C0AC750;       // match_get_slot_state(slot)
-    constexpr uint32_t kStateAllows = 0x0C0AC48A;        // match_slot_state_allows(slot, code)
-    constexpr uint32_t kSettleTransitions = 0x0C0AC5B4;  // match_settle_slot_transitions(slot)
     constexpr uint32_t kSetEntryState = 0x0C0E0508;      // mode_set_entry_state(side, state, column)
     constexpr uint32_t kEffectSend = 0x0C0E056A;         // effect_send_stub(side, state, column)
     constexpr uint32_t kEmptyHook = 0x0C116BC0;          // match_slot_role_hook_noop(state, side, 1)
@@ -777,7 +752,7 @@ void slot_transition_apply(ContextPointer context, uint32_t side, uint32_t flag)
 
     store<int32_t>(frame[kSecond], kNone);
     store<int32_t>(frame[kFirst], kNone);
-    call_game(kSidePair, side & 0xFF, frame[kFirst], frame[kSecond]);
+    call::match_side_pair(side & 0xFF, frame[kFirst], frame[kSecond]);
     const auto slot = [&](uint32_t index) { return MatchRecord(context).slot_at(index); };
     const auto next_code = [](int8_t code, uint32_t column) {
         return load<int8_t>(kNextCodes + 2 * static_cast<uint32_t>(static_cast<int32_t>(code)) + column);
@@ -786,7 +761,7 @@ void slot_transition_apply(ContextPointer context, uint32_t side, uint32_t flag)
 
     const int8_t firstState = load<int8_t>(slot(load<uint32_t>(frame[kFirst])) + kState);
     const int8_t secondState = load<int8_t>(slot(load<uint32_t>(frame[kSecond])) + kState);
-    if (static_cast<int8_t>(call_game<uint32_t>(kGetSlotState, load<uint32_t>(frame[kFirst]))) == kNone) {
+    if (static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(load<uint32_t>(frame[kFirst])))) == kNone) {
         const int8_t code = next_code(firstState, flagColumn);
         store<uint8_t>(slot(load<uint32_t>(frame[kFirst])) + kColumn, static_cast<uint8_t>(flagColumn));
         store<int8_t>(slot(load<uint32_t>(frame[kFirst])) + kNextCode, code);
@@ -795,7 +770,7 @@ void slot_transition_apply(ContextPointer context, uint32_t side, uint32_t flag)
         const uint32_t otherColumn = flagColumn ^ 1;
         const int8_t flagCode = next_code(secondState, flagColumn);
         const int8_t otherCode = next_code(secondState, otherColumn);
-        const bool allowed = call_game<int32_t>(kStateAllows, load<uint32_t>(frame[kFirst]),
+        const bool allowed = call::match_slot_state_allows(load<uint32_t>(frame[kFirst]),
                                                 static_cast<uint32_t>(static_cast<int32_t>(flagCode))) != 0;
         const uint32_t column = allowed ? otherColumn : flagColumn;
         const int8_t code = allowed ? otherCode : flagCode;
@@ -805,7 +780,7 @@ void slot_transition_apply(ContextPointer context, uint32_t side, uint32_t flag)
 
     const int8_t state0 = load<int8_t>(slot(0) + kState);
     const int8_t state1 = load<int8_t>(slot(1) + kState);
-    if (state0 != kNone && state1 != kNone) call_game(kSettleTransitions, load<uint32_t>(frame[kFirst]));
+    if (state0 != kNone && state1 != kNone) call::match_settle_slot_transitions(load<uint32_t>(frame[kFirst]));
     const auto notify_entry = [&](uint32_t which, int8_t state) {
         if (state == kNone) return;
         if (load<int8_t>(slot(which) + kStateEcho) == state &&
@@ -839,7 +814,6 @@ void slot_transition_apply(ContextPointer context, uint32_t side, uint32_t flag)
 // the controller's +0x20 record up (capped at 3) and clears the record's byte +33. The two slots are the ones of the
 // record as it was on entry; the record pointer itself is re-read for every later access.
 void close_current_side_game(uint32_t single, ContextPointer context) {
-    constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;        // match_init_slot_record(side)
     constexpr uint32_t kRecordByte11 = 0x0B, kRecordByte33 = 33;
     constexpr uint32_t kSlotScore = 0x0E, kSlotLastScore = 0x0F, kSlotGoalsFor = 0x10, kSlotGoalsAgainst = 0x11;
     constexpr uint32_t kCopyRecord = 0x1C, kCopyByte = 209, kTurnRecord = 0x20, kTurnCount = 1;
@@ -865,7 +839,7 @@ void close_current_side_game(uint32_t single, ContextPointer context) {
     add_byte(slot + kSlotGoalsAgainst, load<int8_t>(otherSlot + kSlotScore));
     store<int8_t>(slot + kSlotLastScore, load<int8_t>(slot + kSlotScore));
     store<int8_t>(slot + kSlotScore, 0);
-    call_game(kInitSlotRecord, other);
+    call::match_init_slot_record(other);
     const uint32_t turnCount = load<uint32_t>(context.address + kTurnRecord) + kTurnCount;
     const int8_t turns = static_cast<int8_t>(load<int8_t>(turnCount) + 1);
     store<int8_t>(turnCount, turns);
@@ -896,7 +870,6 @@ void apply_side_setting_bits(uint32_t settings, uint32_t side, ContextPointer co
 // as unsigned words of the sign-extended bytes, as the original does), or the scores are level, the match mode's
 // setting A is set and the shootout result (byte +125 of the controller's +0x18 record) is 2. Otherwise 0.
 int32_t second_side_won(ContextPointer context) {
-    constexpr uint32_t kModeSettingA = 0x0C1130EE;      // match_mode_setting_column3() -> u8
     constexpr uint32_t kFlaggedState = 0x18, kShootoutResult = 125;
     constexpr uint8_t kSecondSideResult = 2;
     // Saved pr and two locals.
@@ -909,7 +882,7 @@ int32_t second_side_won(ContextPointer context) {
         // The record is looked up again for the second comparison.
         return score(0) > score(1) ? 0 : 1;
     }
-    if ((call_game<uint32_t>(kModeSettingA) & 0xFF) == 0) return 0;
+    if ((static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF) == 0) return 0;
     const uint32_t flagged = load<uint32_t>(context.address + kFlaggedState);
     return load<uint8_t>(flagged + kShootoutResult) == kSecondSideResult ? 1 : 0;
 }

@@ -10,7 +10,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
 
@@ -37,14 +39,8 @@ public:
     uint32_t clock_address() const { return at(0xA8); }   // u32 clock word written by the clock reader
 };
 
-constexpr uint32_t kClearFields = 0x0C093476;     // hud_clear_fields(record)
-constexpr uint32_t kReadClock = 0x0C10CED4;       // (address): stores the clock word read from the RTC
-constexpr uint32_t kApplyClock = 0x0C09311C;      // hud_display_apply_clock(record, clock word)
-constexpr uint32_t kDisplayReadClock = 0x0C0932AC;   // hud_display_read_clock(record)
-constexpr uint32_t kStateStep = 0x0C093C18;       // hud_display_state_step(record)
 constexpr uint32_t kSetupA = 0x0C0934BC;          // hud_display_load_variant(record, variant 1..3)
 constexpr uint32_t kSetupB = 0x0C0937C8;          // hud_display_compute_fields(record, variant 1..3)
-constexpr uint32_t kSetShadowScale = 0x0C02BD70;  // thunk to pvr_set_reg_0x74_sign(value); returns 0
 
 }  // namespace
 
@@ -162,9 +158,6 @@ void display_load_variant(ContextPointer context, uint32_t recordAddress, uint32
 // bytes +2/+1 come from the next variant once p reaches 128, else from the current one. Then the mode overrides
 // of hud_display_load_variant (apply_mode_overrides).
 void display_compute_fields(ContextPointer context, uint32_t recordAddress, uint32_t variant) {
-    constexpr uint32_t kBlendWord = 0x0C093750;     // hud_word_diff_packed(record, from, to): to at p = 0
-    constexpr uint32_t kBlendByte = 0x0C093772;     // hud_word_diff_high_byte(record, from, to)
-    constexpr uint32_t kBlendFloats = 0x0C093796;   // hud_float_fmac_return(a, b, c, d) = c * a + b * d
     constexpr uint32_t kFrameBytes = 40;   // r8..r13, fr14, fr15, pr and a 4-byte local
     constexpr uint32_t kProgress = 0x04;   // u16
     constexpr uint32_t kVariantMask = 3, kWrappedVariant = 1;
@@ -187,25 +180,25 @@ void display_compute_fields(ContextPointer context, uint32_t recordAddress, uint
         uint32_t blended;
         if (current == kOffsetVariant) {
             const uint32_t value = halfword(halfword_row(kHalfA) + 2 * next);
-            blended = call_game<uint32_t>(kBlendWord, record, value, value + kOffsetStart);
+            blended = call::hud_word_diff_packed(record, value, value + kOffsetStart);
         } else {
             const uint32_t row = halfword_row(kHalfA);
-            blended = call_game<uint32_t>(kBlendWord, record, halfword(row + 2 * next), halfword(row + 2 * current));
+            blended = call::hud_word_diff_packed(record, halfword(row + 2 * next), halfword(row + 2 * current));
         }
         store<uint16_t>(record + 6, static_cast<uint16_t>(blended));
         const uint32_t rowB = halfword_row(kHalfB);
-        blended = call_game<uint32_t>(kBlendWord, record, halfword(rowB + 2 * next), halfword(rowB + 2 * current));
+        blended = call::hud_word_diff_packed(record, halfword(rowB + 2 * next), halfword(rowB + 2 * current));
         store<uint16_t>(record + 8, static_cast<uint16_t>(blended));
         for (uint32_t i = 0; i < kWordCount; ++i) {
             const uint32_t table = kWordTables + 16 * i;
-            blended = call_game<uint32_t>(kBlendByte, record, load<uint32_t>(table + 4 * next),
+            blended = call::hud_word_diff_high_byte(record, load<uint32_t>(table + 4 * next),
                                           load<uint32_t>(table + 4 * current));
             store<uint32_t>(record + kFirstWord + 4 * i, blended & 0xFF);
         }
         for (uint32_t i = 0; i < sizeof kFloatFields / sizeof kFloatFields[0]; ++i) {
             const uint32_t table = kFloatTables + 16 * i;
             store<float>(record + kFloatFields[i],
-                         call_game<float>(kBlendFloats, load<float>(table + 4 * next), load<float>(table + 4 * current),
+                         call::hud_float_fmac_return(load<float>(table + 4 * next), load<float>(table + 4 * current),
                                           toNext, toCurrent));
         }
     }
@@ -223,11 +216,11 @@ int32_t display_reset(uint32_t recordAddress) {
     {
         // Saved r13 and pr.
         GuestFrame frame(8);
-        call_game(kClearFields, recordAddress);
+        call::hud_clear_fields(recordAddress);
         record.set_mode(kNoMode);
-        call_game(kDisplayReadClock, recordAddress);
+        call::hud_display_read_clock(recordAddress);
     }
-    return tail_call_game<int32_t>(kStateStep, recordAddress);
+    return call::hud_display_state_step.tail(recordAddress);
 }
 
 // hud_display_read_clock (0C0932AC): reads the clock word into +0xA8, then hands it to
@@ -237,9 +230,9 @@ void display_read_clock(uint32_t recordAddress) {
     {
         // Saved r13 and pr.
         GuestFrame frame(8);
-        call_game(kReadClock, record.clock_address());
+        call::hud_read_clock_word(record.clock_address());
     }
-    tail_call_game(kApplyClock, recordAddress, load<uint32_t>(record.clock_address()));
+    call::hud_display_apply_clock.tail(recordAddress, load<uint32_t>(record.clock_address()));
 }
 
 namespace {
@@ -282,7 +275,6 @@ LightPhase phase_at(int32_t time, LightPhase first, const PhaseStart (&starts)[N
 // 256 / 30. Other modes change nothing.
 void display_apply_clock(uint32_t recordAddress, uint32_t clockWord) {
     constexpr uint32_t kClockMode = 0x0C2DB4C6;       // u8
-    constexpr uint32_t kBcdToInt = 0x0C093CF2;        // util_bcd_to_int(bcd)
     constexpr uint32_t kTimeMask = 0x00FFFFFF;
     constexpr uint32_t kShortHours = 0x1FFFF, kLongHours = 0x3FFFF;
     constexpr int32_t kLongWrap = 0x100000, kLongWrapBack = 0x60000;
@@ -324,7 +316,7 @@ void display_apply_clock(uint32_t recordAddress, uint32_t clockWord) {
             {
                 // Saved r12, r13 and pr.
                 GuestFrame frame(12);
-                minutes = call_game<int32_t>(kBcdToInt, (static_cast<uint32_t>(time) >> 8) & 0xFF);
+                minutes = static_cast<int32_t>(call::util_bcd_to_int((static_cast<uint32_t>(time) >> 8) & 0xFF));
             }
             const uint32_t pastHalfHour = (static_cast<uint32_t>(minutes) - kHalfHourMinutes) & 0xFFFF;
             record.set_transition(
@@ -368,7 +360,7 @@ int32_t display_state_step(uint32_t recordAddress) {
         }
         if (record.mode() == modeBefore) return record.mode();
     }
-    return tail_call_game<int32_t>(kSetShadowScale, record.mode() != 0 ? kShadowDark : kShadowLight);
+    return static_cast<int32_t>(call::pvr_set_reg_0x74_sign_thunk.tail(record.mode() != 0 ? kShadowDark : kShadowLight));
 }
 
 }  // namespace vs2::game::hud

@@ -4,6 +4,11 @@
 // shows; offsets are written out.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -40,15 +45,6 @@ constexpr uint32_t kProfileMode23 = 23;        // byte
 constexpr uint32_t kProfileMode24 = 24;        // byte
 constexpr uint32_t kProfileBlock = 104;        // byte
 
-constexpr uint32_t kShotCheck = 0x0C0F8188;         // may_go_for_ball(other)
-constexpr uint32_t kLinkCheck = 0x0C062E94;         // ai_heading_window_check(player, other)
-constexpr uint32_t kLinkStart = 0x0C070378;         // ai_reset_on_state_entry(player, other, 0)
-constexpr uint32_t kResetActionSlot = 0x0C0F5790;   // player_reset_action_slot_state(controller, other)
-constexpr uint32_t kClearStateFlags = 0x0C0F5824;   // player_clear_state_flags(controller)
-constexpr uint32_t kControllerStepA = 0x0C0F58BA;   // ai_record_set_depth(controller, other)
-constexpr uint32_t kControllerStepB = 0x0C0F755C;   // player_update_timer_state(controller, other)
-constexpr uint32_t kControllerFinish = 0x0C0F84AC;  // (controller, other)
-
 enum class Tail { None, Finish, ResetAction };
 
 uint8_t role_of(uint32_t descriptor) { return load<uint8_t>(descriptor + kDescriptorRole); }
@@ -66,7 +62,7 @@ Tail shot_ready_body(uint32_t player, uint32_t other, uint32_t ctx) {
 
     // Roles 0 and 7: start the linked action or reset the action slot when the profile is ready for it.
     if ((role == 0 || role == 7) && load<uint32_t>(controller() + kControllerState) == 0 &&
-        call_game<int32_t>(kShotCheck, other) == 1 && load<int32_t>(profile + kProfileState) == 3) {
+        call::player_may_go_for_ball(other) == 1 && load<int32_t>(profile + kProfileState) == 3) {
         const bool currentReady = load<int8_t>(load<uint32_t>(ctx + kContextCurrent)) == 0 ||
                                   load<int8_t>(load<uint32_t>(ctx + kContextCurrent) + 1) == 1;
         if (currentReady && load<int8_t>(profile + kProfileBlock) == 0 &&
@@ -75,13 +71,13 @@ Tail shot_ready_body(uint32_t player, uint32_t other, uint32_t ctx) {
             bool reset = true;
             if (load<uint8_t>(player + kPlayerLinked) == 1 &&
                 load<uint8_t>(load<uint32_t>(player + kPlayerLink) + kDescriptorType) == 7) {
-                if (call_game<int32_t>(kLinkCheck, player, other) == 1) {
-                    call_game<void>(kLinkStart, player, other, 0);
+                if (call::ai_heading_window_check(player, other) == 1) {
+                    call::ai_reset_on_state_entry(player, other, 0);
                 } else {
                     reset = false;
                 }
             }
-            if (reset) call_game<void>(kResetActionSlot, controller(), other);
+            if (reset) call::player_reset_action_slot_state(controller(), other);
         }
     }
 
@@ -106,16 +102,16 @@ Tail shot_ready_body(uint32_t player, uint32_t other, uint32_t ctx) {
                 load<int32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldOwner) == load<int8_t>(other + kOtherSide) &&
                 load<uint8_t>(player + kPlayerAction) == 2;
         }
-        if (clear) call_game<void>(kClearStateFlags, controller());
+        if (clear) call::player_clear_state_flags(controller());
     }
 
-    if (call_game<int32_t>(kShotCheck, other) == 1 && load<int32_t>(controller() + kControllerState) == 1) {
+    if (call::player_may_go_for_ball(other) == 1 && load<int32_t>(controller() + kControllerState) == 1) {
         const uint8_t action = load<uint8_t>(player + kPlayerAction);
         const uint32_t matchPointer = ctx + kContextMatch;  // the match record is re-read at each use
         if (action == 13 || action == 14 || action == 15 || action == 16) {
-            call_game<void>(kControllerStepA, controller(), other);
+            call::ai_record_set_depth(controller(), other);
             if (load<int32_t>(controller() + kControllerMode) == 1) {
-                call_game<void>(kControllerStepB, controller(), other);
+                call::player_update_timer_state(controller(), other);
                 return Tail::Finish;
             }
             const uint32_t ctl = controller();
@@ -131,8 +127,8 @@ Tail shot_ready_body(uint32_t player, uint32_t other, uint32_t ctx) {
                 }
             }
         } else if (load<int32_t>(controller() + kControllerMode) == 1) {
-            call_game<void>(kControllerStepB, controller(), other);
-            call_game<void>(kControllerStepA, controller(), other);
+            call::player_update_timer_state(controller(), other);
+            call::ai_record_set_depth(controller(), other);
             return Tail::Finish;
         } else {
             // Here the side is compared zero-extended.
@@ -141,7 +137,7 @@ Tail shot_ready_body(uint32_t player, uint32_t other, uint32_t ctx) {
             store<int32_t>(ctl + kControllerCount, load<int32_t>(ctl + kControllerCount) + 1);
             if (load<uint32_t>(load<uint32_t>(matchPointer) + kMatchSideA) == side &&
                 load<float>(controller() + kControllerTimer) == 0.0f) {
-                call_game<void>(kClearStateFlags, controller());
+                call::player_clear_state_flags(controller());
                 return Tail::ResetAction;
             }
             if (load<uint8_t>(profile + kProfileMode24) == 3) {
@@ -152,7 +148,7 @@ Tail shot_ready_body(uint32_t player, uint32_t other, uint32_t ctx) {
             }
         }
     }
-    call_game<void>(kClearStateFlags, controller());
+    call::player_clear_state_flags(controller());
     return Tail::None;
 }
 
@@ -164,10 +160,10 @@ void shot_ready_update(uint32_t player, uint32_t other, ContextPointer context) 
     switch (shot_ready_body(player, other, ctx)) {
         case Tail::None: return;
         case Tail::Finish:
-            tail_call_game<void>(kControllerFinish, load<uint32_t>(ctx + kContextController), other);
+            call::player_clamp_lateral_pos_3_66.tail(load<uint32_t>(ctx + kContextController), other);
             return;
         case Tail::ResetAction:
-            tail_call_game<void>(kResetActionSlot, load<uint32_t>(ctx + kContextController), other);
+            call::player_reset_action_slot_state.tail(load<uint32_t>(ctx + kContextController), other);
             return;
     }
 }

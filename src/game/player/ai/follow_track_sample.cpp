@@ -11,16 +11,14 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 
 using gfx::vector_unit::planar_length_squared;
 namespace {
-
-constexpr uint32_t kTrackSampleAt = 0x0C071D50;       // match_track_sample_at(track, index, &x, &y, &z (stack))
-constexpr uint32_t kInSideRectangle = 0x0C0A206C;     // player_in_side_rectangle(x, z) -> 0/1
-constexpr uint32_t kRefreshTarget = 0x0C0A2E9A;       // ai_follow_refresh_target(step)
-constexpr uint32_t kStoreSpeedLevel = 0x0C0A2008;     // ai_store_speed_level(step)
 
 // Candidate tables: five entries of { u16 heading offset, u16 track index offset }, one table for each side.
 constexpr uint32_t kTableForSide730 = 0x0C13488E;
@@ -70,7 +68,7 @@ int32_t follow_track_sample_try(uint32_t step, ContextPointer context) {
         const uint32_t track = load<uint32_t>(context.address + kContextTrack);
         {
             PushedWords pushed{frame[kSampleZ]};
-            if (call_game<int32_t>(kTrackSampleAt, track, load<uint16_t>(entry + kEntryIndex), frame[kSampleX],
+            if (call::match_track_sample_at(track, load<uint16_t>(entry + kEntryIndex), frame[kSampleX],
                                    frame[kSampleY]) == 0) {
                 continue;
             }
@@ -83,7 +81,8 @@ int32_t follow_track_sample_try(uint32_t step, ContextPointer context) {
         if (planar_length_squared(fromSampleX, fromSampleZ) > kNearSquared) continue;
 
         const uint32_t inside =
-            call_game<uint32_t>(kInSideRectangle, load<float>(frame[kSampleX]), load<float>(frame[kSampleZ])) & 0xFF;
+            static_cast<uint32_t>(call::player_in_side_rectangle(load<float>(frame[kSampleX]),
+                                                                 load<float>(frame[kSampleZ]))) & 0xFF;
         if (inside != 1) continue;
 
         const float dx = load<float>(frame[kSampleX]) - load<float>(player + kPlayerX);
@@ -106,8 +105,8 @@ int32_t follow_track_sample_try(uint32_t step, ContextPointer context) {
     }
 
     if (!found) return 0;
-    call_game<void>(kRefreshTarget, step);
-    call_game<void>(kStoreSpeedLevel, step);
+    call::ai_follow_refresh_target(step);
+    call::ai_store_speed_level(step);
     return 1;
 }
 

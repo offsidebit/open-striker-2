@@ -6,6 +6,7 @@
 // the speed's distance. Coefficients are the game's; their physical meaning is not established.
 #include "abi.h"
 #include "guest.h"
+#include "player/ball/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -30,7 +31,6 @@ constexpr uint32_t kTurnSquare = 36, kTurnLinear = 40, kTurnBase = 44;  // float
 constexpr uint32_t kContextWorld = 4;
 constexpr uint32_t kWorldMode = 14680;  // s8: 1 shortens the radius by 3 instead of 4
 
-constexpr uint32_t kPolarPoint = 0x0C0B0CE4;  // player_polar_point_around_world_ref(record, heading, radius)
 constexpr uint32_t kActionTable = 0x0C135AE4;
 constexpr uint32_t kActionQuickA = kActionTable + 10368, kActionQuickB = kActionTable + 10464;
 constexpr uint32_t kActionClampedTurn = kActionTable + 7680, kActionClamped = kActionTable + 7584;
@@ -87,7 +87,7 @@ int32_t aim_entry_point(uint32_t record, ContextPointer context) {
         const float curve = speed * square + linear + load<float>(action + kTurnBase);
         const uint32_t heading =
             (op_ftrc(static_cast<float>(sign) * curve) + load<uint32_t>(record + kHeading)) & 0xFFFF;
-        call_game<void>(kPolarPoint, record, heading, speed);
+        call::player_polar_point_around_world_ref(record, heading, speed);
         return load<uint8_t>(entry + kEntryCode) == kCodeCurveC ? 1 : 0;
     }
 
@@ -96,11 +96,11 @@ int32_t aim_entry_point(uint32_t record, ContextPointer context) {
     if (action == kActionQuickA) {
         constexpr float kLinear = 6.0f, kSquare = 0x1.100000p-4f, kBase = 0.25f;  // kSquare = 0.06640625
         const float v = load<float>(entry + kEntrySpeed) * kUnit;
-        call_game<void>(kPolarPoint, record, turned_heading(record, v, kLinear, kSquare, kBase), v);
+        call::player_polar_point_around_world_ref(record, turned_heading(record, v, kLinear, kSquare, kBase), v);
     } else if (action == kActionQuickB) {
         constexpr float kLinear = 5.0f, kSquare = 0x1.600000p-5f, kBase = 8.75f;  // kSquare = 0.04296875
         const float v = load<float>(entry + kEntrySpeed) * kUnit;
-        call_game<void>(kPolarPoint, record, turned_heading(record, v, kLinear, kSquare, kBase), v);
+        call::player_polar_point_around_world_ref(record, turned_heading(record, v, kLinear, kSquare, kBase), v);
     } else if (action == kActionClampedTurn) {
         constexpr float kLinear = 0x1.8E2614p+3f;  // game value 12.4421482
         constexpr float kSquare = 0x1.FBC4C2p-4f;  // game value 0.12396694
@@ -109,12 +109,13 @@ int32_t aim_entry_point(uint32_t record, ContextPointer context) {
         const float v = clamped_radius(entry, context);
         const float poly = v * kLinear - (v * v) * kSquare + kBase;
         const uint32_t turn = op_ftrc(load<float>(record + kTurnScale) * poly * kHalf);
-        call_game<void>(kPolarPoint, record, (turn + load<uint32_t>(record + kHeading)) & 0xFFFF, v);
+        call::player_polar_point_around_world_ref(record, (turn + load<uint32_t>(record + kHeading)) & 0xFFFF, v);
     } else if (action == kActionClamped) {
         const float v = clamped_radius(entry, context);
-        call_game<void>(kPolarPoint, record, load<uint32_t>(record + kHeading), v);
+        call::player_polar_point_around_world_ref(record, load<uint32_t>(record + kHeading), v);
     } else {
-        call_game<void>(kPolarPoint, record, load<uint32_t>(record + kHeading), load<float>(entry + kEntrySpeed));
+        call::player_polar_point_around_world_ref(record, load<uint32_t>(record + kHeading),
+                                                  load<float>(entry + kEntrySpeed));
     }
     return 0;
 }

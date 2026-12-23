@@ -1,12 +1,10 @@
 // A bordered panel with a small sprite on it, drawn at a horizontal position that moves 32 units per step.
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;  // hud_draw_bordered_panel(centre, edge, border, x, y, w, h, a, z)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 
 constexpr uint32_t kPanelEdgeSprite = 17858;  // the centre sprite is the one before it
 constexpr uint32_t kPanelCentreSprite = 17857;
@@ -30,10 +28,10 @@ void draw_selection_panel(int32_t step) {
     {
         const SavedCalleeSavedFloats savedFloats;
         const GuestFrame frame(kFrameBytes);
-        call_game<void>(kDrawBorderedPanel, kPanelCentreSprite, kPanelEdgeSprite, kPanelBorder, left + kPanelOffsetX,
+        call::hud_draw_bordered_panel(kPanelCentreSprite, kPanelEdgeSprite, kPanelBorder, left + kPanelOffsetX,
                         kPanelY, kPanelWidth, kPanelHeight, kPanelAlpha, kPanelDepth);
     }
-    tail_call_game<void>(kDrawSpriteAlpha, kMarkerSprite, left + kMarkerOffsetX, kMarkerY, kMarkerScale, kMarkerScale,
+    call::hud_draw_sprite_alpha.tail(kMarkerSprite, left + kMarkerOffsetX, kMarkerY, kMarkerScale, kMarkerScale,
                          kMarkerDepth, kMarkerAlpha);
 }
 

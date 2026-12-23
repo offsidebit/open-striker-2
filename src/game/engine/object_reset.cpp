@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "engine/engine.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -146,7 +147,7 @@ void clear_slot_table(uint32_t record) {
 }
 
 // Jump stub to clear_slot_table.
-void clear_slot_table_jump(uint32_t record) { tail_call_game<void>(0x0C0AD6B0, record); }
+void clear_slot_table_jump(uint32_t record) { call::util_clear_slot_table.tail(record); }
 
 }  // namespace vs2::game::engine
 

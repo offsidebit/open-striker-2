@@ -4,6 +4,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::sound {
 namespace {
@@ -18,10 +20,7 @@ constexpr uint32_t kNoSlots = 0xFFFFFFFF;
 constexpr uint32_t kReleaseFlagWord = 0x0C1A0918;  // cleared when the first record of mode 1 is released
 
 constexpr uint32_t kCommandResultWord = 0x0C362298;  // cleared before the stop-all command is sent
-constexpr uint32_t kSlotTableInsert = 0x0C1158B8;  // (slot index, slot descriptor)
-constexpr uint32_t kSlotTableClear = 0x0C1158E6;   // (slot index)
 constexpr uint32_t kSoundCommand = 0x0C124A2C;
-constexpr uint32_t kVoiceCommand = 0x0C02E956;
 
 // Sound record fields.
 
@@ -45,7 +44,7 @@ uint32_t second_table(uint32_t mode) { return mode == 0 ? kSecondTableMode0 : kS
 void insert_record_slots(uint32_t base, uint32_t record, uint32_t list) {
     for (int32_t i = 0; i < static_cast<int32_t>(SoundRecord(record).slot_count()); ++i) {
         const uint32_t descriptor = load<uint32_t>(list + 4 * static_cast<uint32_t>(i));
-        call_game<uint32_t>(kSlotTableInsert, base + static_cast<uint32_t>(i), descriptor);
+        static_cast<uint32_t>(call::slot_table_insert(base + static_cast<uint32_t>(i), descriptor));
     }
 }
 
@@ -81,7 +80,7 @@ void release_record_slots(uint32_t first, uint32_t second, uint32_t selector, ui
         for (int32_t i = 0; i < static_cast<int32_t>(SoundRecord(first).slot_count()); ++i) {
             const uint32_t current = slot;
             ++slot;
-            call_game<void>(kSlotTableClear, current);
+            call::slot_table_clear(current);
         }
     }
     if (second != 0) {
@@ -89,7 +88,7 @@ void release_record_slots(uint32_t first, uint32_t second, uint32_t selector, ui
         for (int32_t i = 0; i < static_cast<int32_t>(SoundRecord(second).slot_count()); ++i) {
             const uint32_t current = slot;
             ++slot;
-            call_game<void>(kSlotTableClear, current);
+            call::slot_table_clear(current);
         }
     }
 }
@@ -104,8 +103,8 @@ uint32_t send_stop_all_command(uint32_t, uint32_t, uint32_t c, uint32_t d) {
 // Selector 0 or 1 sends a voice command for channel set A or B with no
 // arguments; any other selector does nothing and returns the selector.
 uint32_t send_voice_set_command(uint32_t selector) {
-    if (selector == 0) return tail_call_game<uint32_t>(kVoiceCommand, 0u, kVoiceCommandSetA, 0u);
-    if (selector == 1) return tail_call_game<uint32_t>(kVoiceCommand, 0u, kVoiceCommandSetB, 0u);
+    if (selector == 0) return static_cast<uint32_t>(call::snd_voice_command.tail(0u, kVoiceCommandSetA, 0u));
+    if (selector == 1) return static_cast<uint32_t>(call::snd_voice_command.tail(0u, kVoiceCommandSetB, 0u));
     return selector;
 }
 

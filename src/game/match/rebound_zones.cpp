@@ -3,13 +3,12 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
 #include "gfx/vector_unit.h"
+#include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kReboundBox = 0x0C0735BC;  // ball_rebound_box(object, flag; depth, bounce, line)
 
 constexpr uint32_t kObjectX = 44, kObjectZ = 52;  // floats
 constexpr float kSideLine = 0x1.368106p+5f;       // game value 38.8129997 (0x421B4083)
@@ -35,7 +34,7 @@ void rebound_zone_scan(uint32_t object) {
     for (int32_t zone = 0; zone < kZoneCount; ++zone, zoneEnd = zoneEnd - kZoneStep) {
         if (std::fabs(load<float>(object + kObjectX)) > zoneEnd) continue;
         if (zoneEnd + kZoneWidth > std::fabs(load<float>(object + kObjectX))) continue;
-        call_game(kReboundBox, object, kReboundFlag, kBoxDepth, kBounce, kSideLine);
+        call::ball_rebound_box(object, kReboundFlag, kBoxDepth, kBounce, kSideLine);
         return;
     }
 }

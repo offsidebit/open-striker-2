@@ -5,16 +5,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "input/records.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::input {
 namespace {
-
-constexpr uint32_t kFillWords = 0x0C03ECB0;       // maple_fill_words(address, value, count)
-constexpr uint32_t kClearPortInfo = 0x0C03E7D8;   // maple_port_clear_info(record)
-constexpr uint32_t kSetFlag10C4 = 0x0C03D930;     // maple_set_flag_10c4(value)
-constexpr uint32_t kSetDmaBase = 0x0C03ECD0;      // maple_set_dma_base()
 
 // Context fields (bytes from the start of the block).
 constexpr uint32_t kSendBuffer = 4036, kReceiveBuffer = 4040, kSendCursor = 4044;
@@ -68,11 +64,11 @@ void reset_ports_and_rings() {
     store<uint32_t>(field(kSendStart), load<uint32_t>(field(kSendBuffer)));
     store<uint32_t>(field(kSendLimit), load<uint32_t>(field(kSendBuffer)) + kSendBytes);
     store<uint32_t>(field(kSendCursor), load<uint32_t>(field(kSendStart)));
-    call_game(kFillWords, field(kRequestWords), 0, kRequestWordCount);
-    call_game(kFillWords, field(kPortWords), 0, kPortWordCount);
+    call::maple_fill_words(field(kRequestWords), 0, kRequestWordCount);
+    call::maple_fill_words(field(kPortWords), 0, kPortWordCount);
     for (uint32_t port = 0; port < kUnits; ++port) {
         const int16_t offset = static_cast<int16_t>(multiply_s16(kPortInfoStride, port));
-        call_game(kClearPortInfo, field(kPortInfo) + static_cast<uint32_t>(static_cast<int32_t>(offset)));
+        call::maple_port_clear_info(field(kPortInfo) + static_cast<uint32_t>(static_cast<int32_t>(offset)));
     }
     for (uint32_t unit = 0; unit < kUnits; ++unit) store<uint8_t>(field(kUnitStatus + unit), 0);
 
@@ -90,8 +86,8 @@ void reset_ports_and_rings() {
 
     for (const ContextWord& setting : kSettings) store<uint32_t>(field(setting.offset), setting.value);
     for (const ContextWord& tag : kTags) store<uint32_t>(field(tag.offset), tag.value);
-    call_game(kSetFlag10C4, 0);
-    call_game(kSetDmaBase);
+    call::maple_set_flag_10c4(0);
+    call::maple_set_dma_base();
 }
 
 }  // namespace vs2::game::input

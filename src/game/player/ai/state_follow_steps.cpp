@@ -6,13 +6,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSetPosition = 0x0C079B6A;     // player_set_position(player, x, y, z)
-constexpr uint32_t kFollowTarget = 0x0C0789A0;    // player_follow_target_step(player, limit)
-constexpr uint32_t kStepTowardLimited = 0x0C079E64;  // player_step_toward_target_limited(player, limit)
 
 // Match context and the records it points to.
 constexpr uint32_t kCtxWorld = 4, kCtxState = 8, kCtxOptions = 12, kCtxClock = 52, kCtxPlayers = 196;
@@ -50,18 +49,15 @@ float clamped_ball_x(ContextPointer context) {
 // height player_anim_rate_factor(target, player) - after the player's byte +92 is set; then the kick frames are
 // counted and the player follows the target.
 void state_10_frame_check_target(uint32_t player) {
-    constexpr uint32_t kFrameCheckTarget = 0x0C0BAA86;  // player_frame_check_target(player) -> player record
-    constexpr uint32_t kAnimRateFactor = 0x0C0BAB74;    // player_anim_rate_factor(target, player) -> float
-    constexpr uint32_t kCountKickFrames = 0x0C0BAB3C;   // player_count_kick_frames(player)
     {
         const GuestFrame frame(12);   // r13, r12 and pr
-        const uint32_t target = call_game<uint32_t>(kFrameCheckTarget, player);
+        const uint32_t target = call::player_frame_check_target(player);
         store<uint8_t>(player + kPlayerPlaced, 1);
-        const float height = call_game<float>(kAnimRateFactor, target, player);
-        call_game(kSetPosition, player, load<float>(target + kPlayerX), height, load<float>(target + kPlayerZ));
-        call_game(kCountKickFrames, player);
+        const float height = call::player_anim_rate_factor(target, player);
+        call::player_set_position(player, load<float>(target + kPlayerX), height, load<float>(target + kPlayerZ));
+        call::player_count_kick_frames(player);
     }
-    tail_call_game(kFollowTarget, player, kStepLimit);
+    call::player_follow_target_step.tail(player, kStepLimit);
 }
 
 // State 16: sets the player's byte +92; with his byte +205 at 5 or the clock phase (s16 +16) at 10 or 17 the player
@@ -92,9 +88,9 @@ void state_16_follow_step(uint32_t player, ContextPointer context) {
             z = load<float>(ball(context) + kBallHeight);
             y = kHalf;
         }
-        call_game(kSetPosition, player, x, y, z);
+        call::player_set_position(player, x, y, z);
     }
-    tail_call_game(kFollowTarget, player, kStepLimit);
+    call::player_follow_target_step.tail(player, kStepLimit);
 }
 
 // State 12: clears the player's byte +92 and, in options mode 2 with the options bytes +50 and +86 different, sets
@@ -140,7 +136,7 @@ void state_12_step_toward_limited(uint32_t player, ContextPointer context) {
                 store<float>(player + 8, down);
             }
         }
-        call_game(kSetPosition, player, x, kHalf, load<float>(ball(context) + kBallHeight));
+        call::player_set_position(player, x, kHalf, load<float>(ball(context) + kBallHeight));
         step = false;
         if (phaseCounts()) {
             if (side() == 0)
@@ -150,9 +146,9 @@ void state_12_step_toward_limited(uint32_t player, ContextPointer context) {
         }
     }
     if (step)
-        tail_call_game(kStepTowardLimited, player, 1.0f);
+        call::player_step_toward_target_limited.tail(player, 1.0f);
     else
-        tail_call_game(kFollowTarget, player, kStepLimit);
+        call::player_follow_target_step.tail(player, kStepLimit);
 }
 
 // State 21: clears the player's byte +92. Until the clock's frame count (+32) reaches 300 the player's floats +0
@@ -173,9 +169,9 @@ void state_21_follow_pose(uint32_t player, ContextPointer context) {
     if (load<int32_t>(load<uint32_t>(context.address + kCtxClock) + kClockFrames) >= kSettleFrames) {
         {
             const GuestFrame frame(kFrameBytes);
-            call_game(kSetPosition, player, x, 0.0f, load<float>(ball(context) + kBallHeight));
+            call::player_set_position(player, x, 0.0f, load<float>(ball(context) + kBallHeight));
         }
-        tail_call_game(kFollowTarget, player, kStepLimit);
+        call::player_follow_target_step.tail(player, kStepLimit);
         return;
     }
     if (!(0.0f > x)) {
@@ -187,8 +183,8 @@ void state_21_follow_pose(uint32_t player, ContextPointer context) {
     if (kHighLimit > rise) rise += kDrift;
     if (kHighLimit > height) height += kDrift;
     const GuestFrame frame(kFrameBytes);
-    call_game(kSetPosition, player, x, height, load<float>(ball(context) + kBallHeight));
-    call_game(kFollowTarget, player, kStepLimit);
+    call::player_set_position(player, x, height, load<float>(ball(context) + kBallHeight));
+    call::player_follow_target_step(player, kStepLimit);
     store<float>(player + 0, side);
     store<float>(player + 4, rise);
     store<float>(player + 8, sink);

@@ -4,19 +4,16 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "match/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kResolveTargetIndex = 0x0C0DE3B0;  // player_replay_action_target(player) -> 29, or -2 for "keep"
-
 // Replay playback: the readers below unpack the recorded frame `frame` into the tables that follow them.
 constexpr uint32_t kReadKind4Record = 0x0C0D19EC;  // replay_read_kind4_record(frame, 0)
-constexpr uint32_t kReadPlayerFrame = 0x0C0D0EF6;  // replay_read_player_frame(frame, 0)
-constexpr uint32_t kReadBallFrame =
-    0x0C0D09F8;    // replay_read_kind1_record(frame, 0): ball position and owner of the frame
 
 constexpr uint32_t kCaptureMode = 0x0C29E168;      // s8: 5 while a replay plays
 constexpr uint32_t kReplayOffset = 0x0C29E128;     // s32: frame being played, relative to the write position
@@ -87,8 +84,8 @@ int32_t replay_action_target(uint32_t player, ContextPointer context) {
 
     const auto frame_at = [&](int32_t offset) { return writePosition + static_cast<uint32_t>(offset); };
     const auto read_state = [&](int32_t offset) { call_game(kReadKind4Record, frame_at(offset), 0); };
-    const auto read_players = [&](int32_t offset) { call_game(kReadPlayerFrame, frame_at(offset), 0); };
-    const auto read_ball = [&](int32_t offset) { call_game(kReadBallFrame, frame_at(offset), 0); };
+    const auto read_players = [&](int32_t offset) { call::replay_read_player_frame(frame_at(offset), 0); };
+    const auto read_ball = [&](int32_t offset) { call::replay_read_kind1_record(frame_at(offset), 0); };
     // The tables are rewritten by every read, so they are looked up afresh each time.
     const auto state = [&] { return load<uint32_t>(kPlaybackState + 4 * slot); };
     const auto action = [&] { return load<uint32_t>(kPlaybackAction + 4 * slot); };
@@ -237,7 +234,7 @@ void resolve_target_position(uint32_t player, ContextPointer context) {
     const int32_t initialIndex = static_cast<int32_t>(load<uint32_t>(player + kPlayerTargetIndex));
     int32_t index = initialIndex;
     if (index != kIndexPointB) {
-        const int32_t resolved = static_cast<int32_t>(call_game<uint32_t>(kResolveTargetIndex, player));
+        const int32_t resolved = static_cast<int32_t>(static_cast<uint32_t>(call::player_replay_action_target(player)));
         if (resolved != kResolveKeep) index = resolved;
     }
     const TargetPos pos{player};
@@ -284,7 +281,7 @@ void resolve_target_position(uint32_t player, ContextPointer context) {
     if (index == kIndexPointB) {
         bool useWorld = false;
         if (load<int8_t>(kSlotGate) == 5 && initialIndex == kIndexPointB) {
-            call_game<void>(kReadPlayerFrame, load<uint32_t>(kGoalBase) + load<uint32_t>(kGoalOffset), 0);
+            call::replay_read_player_frame(load<uint32_t>(kGoalBase) + load<uint32_t>(kGoalOffset), 0);
             const uint32_t slot = static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)) << 2;
             const uint32_t objects = load<uint32_t>(context.address + kCtxObjects);
             const uint32_t object = objects + (load<uint32_t>(kTeamTable + slot) << 2);

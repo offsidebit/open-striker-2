@@ -5,6 +5,7 @@
 // The current matrix is replaced for every object - it is not saved: a matrix with the object's translation and
 // heading is built in XMTRX and the model drawer composes it with the camera.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "math/current_matrix.h"
 
 namespace vs2::game::stadium {
@@ -13,7 +14,6 @@ namespace {
 constexpr uint32_t kObjectTable = 0x0C2E42A8;    // pointers to the first record of each group
 constexpr uint32_t kRecordSize = 44;
 constexpr uint32_t kRecordHeading = 10, kRecordPosition = 16;
-constexpr uint32_t kDrawModel = 0x0C1145A6;      // model_draw_index_unit(id)
 constexpr int kObjectsPerGroup = 3;
 
 // The group of `section`: its index is 3 * section in the low byte, for the records and for the model table.
@@ -52,7 +52,7 @@ void draw_group(uint32_t section, uint32_t models, float lift, bool lifted, uint
         else
             place_at(record);
         math::rotate_current_y(load<uint16_t>(record + kRecordHeading));
-        call_game(kDrawModel, static_cast<uint32_t>(load<int16_t>(model)));
+        call::model_draw_index_unit(static_cast<uint32_t>(load<int16_t>(model)));
     }
 }
 

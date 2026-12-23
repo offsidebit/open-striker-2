@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::match {
@@ -37,7 +38,6 @@ void pack_option_flags() {
 namespace {
 
 constexpr uint32_t kOptionHandle = 0x0C18A5B0;       // u32, set by option_set_handle
-constexpr uint32_t kConfigSync = 0x0C03737C;         // sys_cfg_sync_flash_block5(mode, handle): -1 on failure
 constexpr int32_t kFailed = -1;
 
 // Both readers first clear the output, then refuse to run without a handle or
@@ -49,7 +49,7 @@ bool refresh_config(uint32_t out) {
     store<int32_t>(out, 0);
     const uint32_t handle = load<uint32_t>(kOptionHandle);
     if (handle == 0) return false;
-    return call_game<int32_t>(kConfigSync, 0u, handle) != kFailed;
+    return call::sys_cfg_sync_flash_block5(0u, handle) != kFailed;
 }
 
 }  // namespace

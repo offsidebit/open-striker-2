@@ -8,8 +8,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "match/controller_fields.h"
+#include "match/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -33,31 +41,11 @@ constexpr uint32_t kShootoutWinner = 125;    // s8: 0 level, 1 first side, 2 sec
 constexpr uint32_t kTeamPair = 140;          // two words handed to team_stat_set_01
 
 // Game functions.
-constexpr uint32_t kReportResult = 0x0C0C67FC;        // pk_shootout_report_result(), reads r7 and r14
 constexpr uint32_t kSpriteAlloc = 0x0C122798;         // sprite_layer_alloc(layer, x, y, frame)
 constexpr uint32_t kSpriteFreeAt = 0x0C12287C;        // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kPlaySoundB = 0x0C116052;          // snd_play_se_command_3(effect)
 constexpr uint32_t kNoopWithStackArgument = 0x0C116BE4;   // hud_panel_slots_hook_noop(a, b, c, d, [e])
 constexpr uint32_t kNoop = 0x0C116C30;                // pk_shootout_result_hook_noop(a, b, c)
-constexpr uint32_t kTeamStatsPanel = 0x0C0EB610;      // hud_draw_team_stats_panel(row, a, b, c, [x], [y])
-constexpr uint32_t kOptionsPanel = 0x0C0EBBB4;        // hud_draw_options_panel()
-constexpr uint32_t kShowResultBanner = 0x0C0E9B94;    // hud_show_result_banner()
-constexpr uint32_t kMotionUpdate = 0x0C0B9DA8;        // motion_record_update_state(record)
-constexpr uint32_t kStripHook = 0x0C0EC074;           // 0C0EC074()
-constexpr uint32_t kSetStateBytes = 0x0C0C85FA;       // match_set_state_bytes(a, b, c, d)
-constexpr uint32_t kResetMatchVars = 0x0C11904C;      // match_reset_vars(clear)
-constexpr uint32_t kCountLevelGame = 0x0C076BB0;      // 0C076BB0(team, team)
-constexpr uint32_t kCountWin = 0x0C076C5C;            // stat_count_pair(winner team, loser team)
-constexpr uint32_t kEnterPhase27IfMode = 0x0C0845BC;  // match_enter_phase_27_if_mode() -> 1 when it moved on
-constexpr uint32_t kLevelSessionStep = 0x0C0AC19C;    // 0C0AC19C()
-constexpr uint32_t kSetPhase = 0x0C0BD8FA;            // match_set_play_phase(phase)
-constexpr uint32_t kCloseSideSession = 0x0C0ABFB4;    // match_close_side_session(side)
-constexpr uint32_t kCloseSideGame = 0x0C0ABF14;       // match_close_current_side_game(side)
-constexpr uint32_t kTeamStatSet01 = 0x0C0E8820;       // team_stat_set_01(a, b)
 constexpr uint32_t kStoreBracketEntry = 0x0C1096D0;   // competition_store_bracket_entry(competition)
-constexpr uint32_t kPlayerSetState = 0x0C076ED4;      // player_set_state(record, state)
-constexpr uint32_t kClearLayerFlag0 = 0x0C122C3C;     // sprite_layer_clear_flag0_all(layer)
-constexpr uint32_t kPanelClearSlots = 0x0C09AA56;     // hud_panel_clear_slots(value)
 
 // Globals.
 constexpr uint32_t kStatsRow = 0x0C2E674C, kStatsFirst = 0x0C2E674D, kStatsSecond = 0x0C2E674E;   // u8 each
@@ -97,7 +85,8 @@ bool controlled(uint32_t record, uint32_t side) { return load<int8_t>(slot(recor
 
 void draw_team_stats(uint32_t x, uint32_t y, uint32_t last) {
     PushedWords position{y, x};
-    call_game(kTeamStatsPanel, load<uint8_t>(kStatsRow), load<uint8_t>(kStatsFirst), load<uint8_t>(kStatsSecond), last);
+    call::hud_draw_team_stats_panel(load<uint8_t>(kStatsRow), load<uint8_t>(kStatsFirst), load<uint8_t>(kStatsSecond),
+                                    last);
 }
 
 // The label (frame 19377) centred in an 80 x 60 grid (unit not established) on layer 0: placed or removed.
@@ -113,11 +102,11 @@ void centred_label(uint32_t routine) {
 void report_result(ContextPointer context) {
     set_step_timer(context, 99);
     // No arguments: pk_shootout_report_result reads the r7 this step was entered with, which is still there.
-    call_game(kReportResult);
+    call::pk_shootout_report_result();
     if (shootout_winner(context) == 0) {
         constexpr uint32_t kLevelJingle = 93;
         centred_label(kSpriteAlloc);
-        call_game(kPlaySoundB, kLevelJingle);
+        call::snd_play_se_command_3(kLevelJingle);
         {
             PushedWords fifth{0};
             call_game(kNoopWithStackArgument, 56, 6, 60, 30);
@@ -126,30 +115,29 @@ void report_result(ContextPointer context) {
         store<int32_t>(kTimerCopy, step_timer(context));
     } else {
         constexpr uint32_t kWinJingle = 90;
-        call_game(kShowResultBanner);
-        call_game(kPlaySoundB, kWinJingle);
+        call::hud_show_result_banner();
+        call::snd_play_se_command_3(kWinJingle);
     }
-    call_game(kMotionUpdate, load<uint32_t>(context.address + controller_fields::kMotionRecord));
+    call::motion_record_update_state(load<uint32_t>(context.address + controller_fields::kMotionRecord));
 }
 
 // Phase 15 with a 65-tick timer and state 13 for the controller's +0x1C record.
 void enter_win_phase(ContextPointer context) {
-    call_game(kSetPhase, kPhaseWin);
+    call::match_set_play_phase(kPhaseWin);
     set_step_timer(context, 65);
-    call_game(kPlayerSetState, load<uint32_t>(context.address + controller_fields::kMotionRecord), 13);
+    call::player_set_state(load<uint32_t>(context.address + controller_fields::kMotionRecord), 13);
 }
 
 void close_session_and_continue(ContextPointer context) {
-    call_game(kCloseSideSession,
-              static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(match_record(context) + kRecordCurrentSide))));
-    call_game(kSetPhase, kPhaseNextSession);
+    call::match_close_side_session(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(match_record(context) + kRecordCurrentSide))));
+    call::match_set_play_phase(kPhaseNextSession);
 }
 
 // The statistics panel and options again, with 300 ticks to choose.
 void show_statistics_and_options(ContextPointer context) {
-    for (const uint32_t layer : {0u, 1u, 2u, 3u, 5u}) call_game(kClearLayerFlag0, layer);
+    for (const uint32_t layer : {0u, 1u, 2u, 3u, 5u}) call::sprite_layer_clear_flag0_all(layer);
     draw_team_stats(38, 18, 0);
-    call_game(kOptionsPanel);
+    call::hud_draw_options_panel();
     set_step_timer(context, 300);
 }
 
@@ -163,16 +151,17 @@ void after_phase_27(ContextPointer context, uint32_t moved) {
 // Outside the match modes: the last-round phase after round 4, else the next game.
 void move_on_outside_modes(ContextPointer context) {
     if (load<uint8_t>(match_record(context) + kRecordRound) == 4) {
-        call_game(kCloseSideGame, 1);
+        call::match_close_current_side_game(1);
         set_step_timer(context, 16);
-        call_game(kSetPhase, kPhaseLastRound);
+        call::match_set_play_phase(kPhaseLastRound);
         return;
     }
-    call_game(kSetPhase, kPhaseNextGame);
+    call::match_set_play_phase(kPhaseNextGame);
 }
 
 void move_on_undecided(ContextPointer context) {
-    if (match_mode(context) != 0) return after_phase_27(context, call_game<uint32_t>(kEnterPhase27IfMode));
+    if (match_mode(context) != 0) return after_phase_27(context,
+                                                        static_cast<uint32_t>(call::match_enter_phase_27_if_mode()));
     move_on_outside_modes(context);
 }
 
@@ -181,7 +170,7 @@ void settle_level(ContextPointer context) {
     store<uint8_t>(match_record(context) + kRecordLevelFlag, 1);
     {
         const uint32_t record = match_record(context);
-        call_game(kCountLevelGame, team_argument(record, 0), team_argument(record, 1));
+        call::save_bump_counter_278(team_argument(record, 0), team_argument(record, 1));
     }
     if (load<uint8_t>(match_record(context) + kRecordMode) != 1) return move_on_undecided(context);
     {
@@ -193,12 +182,12 @@ void settle_level(ContextPointer context) {
             }
         }
     }
-    if (call_game<uint32_t>(kEnterPhase27IfMode) != 0) {
+    if (static_cast<uint32_t>(call::match_enter_phase_27_if_mode()) != 0) {
         if (match_mode(context) != kQuietMode) show_statistics_and_options(context);
         return;
     }
-    call_game(kLevelSessionStep);
-    call_game(kSetPhase, kPhaseNextSession);
+    call::match_level_session_step();
+    call::match_set_play_phase(kPhaseNextSession);
 }
 
 void settle_win(ContextPointer context) {
@@ -206,13 +195,13 @@ void settle_win(ContextPointer context) {
     {
         const uint32_t record = match_record(context);
         if (static_cast<uint8_t>(shootout_winner(context)) == kSecondSide) {
-            call_game(kCountWin, team_argument(record, 1), team_argument(record, 0));
+            call::stat_count_pair(team_argument(record, 1), team_argument(record, 0));
         } else {
-            call_game(kCountWin, team_argument(record, 0), team_argument(record, 1));
+            call::stat_count_pair(team_argument(record, 0), team_argument(record, 1));
         }
     }
     if (load<uint8_t>(match_record(context) + kRecordMode) == 1) {
-        call_game(kCloseSideSession, static_cast<uint8_t>(shootout_winner(context)) == kSecondSide ? 0u : 1u);
+        call::match_close_side_session(static_cast<uint8_t>(shootout_winner(context)) == kSecondSide ? 0u : 1u);
         return enter_win_phase(context);
     }
     const uint8_t winner = static_cast<uint8_t>(shootout_winner(context));
@@ -220,13 +209,14 @@ void settle_win(ContextPointer context) {
     const bool controlledWin =
         (controlled(record, 0) && winner == kFirstSide) || (controlled(record, 1) && winner == kSecondSide);
     if (!controlledWin) {
-        if (match_mode(context) != 0) return after_phase_27(context, call_game<uint32_t>(kEnterPhase27IfMode));
+        if (match_mode(context) != 0) return after_phase_27(context,
+                                                            static_cast<uint32_t>(call::match_enter_phase_27_if_mode()));
         return move_on_outside_modes(context);
     }
     const uint32_t pair = flagged_record(context) + kTeamPair;
-    call_game(kTeamStatSet01, load<uint32_t>(pair), load<uint32_t>(pair + 4));
+    call::team_stat_set_01(load<uint32_t>(pair), load<uint32_t>(pair + 4));
     call_game(kStoreBracketEntry, load<uint32_t>(kCompetitionPointer));
-    call_game(kCloseSideGame, 0);
+    call::match_close_current_side_game(0);
     enter_win_phase(context);
 }
 
@@ -249,16 +239,16 @@ void shootout_result_step(ContextPointer context) {
         GuestFrame frame(36);   // r11..r13, pr and 20 bytes of locals
         constexpr int32_t kReportTick = 100, kStripEnd = 99;
         if (step_timer(context) == kReportTick) report_result(context);
-        if (shootout_winner(context) != 0) call_game(kShowResultBanner);
+        if (shootout_winner(context) != 0) call::hud_show_result_banner();
         if (step_timer(context) < kStripEnd && shootout_winner(context) == 0 && match_mode(context) != kQuietMode &&
             match_mode(context) == 0) {
-            call_game(kStripHook);
+            call::hud_place_slot_for_mode();
         }
         const int32_t ticks = step_timer(context);
         set_step_timer(context, ticks - 1);
         if (ticks <= 0) {
-            call_game(kSetStateBytes, 2, 0, 0, 0);
-            call_game(kResetMatchVars, 0);
+            call::match_set_state_bytes(2, 0, 0, 0);
+            call::match_reset_vars(0);
             if (shootout_winner(context) == 0)
                 settle_level(context);
             else
@@ -267,7 +257,7 @@ void shootout_result_step(ContextPointer context) {
             keep_deciding_scorer(context);
         }
     }
-    tail_call_game(kPanelClearSlots, load<uint32_t>(kPanelValue));
+    call::hud_panel_clear_slots.tail(load<uint32_t>(kPanelValue));
 }
 
 }  // namespace vs2::game::match

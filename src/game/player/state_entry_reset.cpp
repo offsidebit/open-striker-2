@@ -4,15 +4,13 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kClearStateBlock = 0x0C0657DC;   // player_clear_state_block(block): zeroes 13 words
-constexpr uint32_t kSetTimingValue = 0x0C0DAE38;    // player_set_value_4a4_clear_flag_100(player, value)
-constexpr uint32_t kReleaseModeFlag = 0x0C0702D4;   // ai_release_mode_flag(player, reload)
-constexpr uint32_t kUpdateActionState = 0x0C0E77E4; // player_update_action_latch(ai)
 
 constexpr uint32_t kTimingTable = 0x0C1A092C;       // word per state code: record whose first u16 is a frame count
 constexpr uint32_t kTypeTraitTable = 0x0C12BF13;    // one byte per 4, indexed by the record's kind; bit 0x20 tested
@@ -78,13 +76,13 @@ void reset_on_state_entry(uint32_t record, uint32_t player, uint32_t entry) {
         store<uint8_t>(record + kRecordCopyFlag, 0);
         store<uint8_t>(record + kRecordLatched, 0);
         store<uint8_t>(record + kRecordLatch, 0);
-        call_game<void>(kClearStateBlock, record + kRecordLatchBlock);
+        call::player_clear_state_block(record + kRecordLatchBlock);
     }
 
     if (load<uint8_t>(record + kRecordBlock) == 1) {
         store<uint32_t>(frame[0], kTimingTable);
         if (load<float>(player + kPlayerTiming) != state_frame_count(player))
-            call_game<void>(kSetTimingValue, player, state_frame_count(player));
+            call::player_set_value_4a4_clear_flag_100(player, state_frame_count(player));
         const uint32_t descriptor = load<uint32_t>(record + kRecordDescriptor);
         if ((load<int8_t>(descriptor + kDescriptorTraits) & kTraitWide) != 0 &&
             ((load<uint32_t>(player + kPlayerFlags) >> 8) & 1) == 0)
@@ -100,7 +98,7 @@ void reset_on_state_entry(uint32_t record, uint32_t player, uint32_t entry) {
     const uint32_t kind = load<uint8_t>(record + kRecordKind);
     if ((load<int8_t>(kTypeTraitTable + 4 * kind) & kTraitWide) == 0 &&
         load<int16_t>(player + kPlayerState) != kStateNoRelease)
-        call_game<void>(kReleaseModeFlag, player, 0u);
+        call::ai_release_mode_flag(player, 0u);
     if (load<int8_t>(ai + kAiByte100) == 1) store<uint8_t>(ai + kAiByte100, 0);
 
     // Per-state bytes back to their defaults (meanings not established), in the original's order.
@@ -127,7 +125,7 @@ void reset_on_state_entry(uint32_t record, uint32_t player, uint32_t entry) {
     if (entry_kind != kEntryKeep && load<int8_t>(record + kRecordLatched) == 0) {
         store<int8_t>(ai + kAiMode, load<int8_t>(ai + kAiSavedMode));
         store<uint8_t>(record + kRecordArmed, 1);
-        call_game<void>(kUpdateActionState, ai);
+        call::player_update_action_latch(ai);
     }
     if (load<int8_t>(record + kRecordGate) != 1) store<uint8_t>(record + kRecordByte199, 0);
     if (load<int8_t>(record + kRecordHold) == 1 &&
@@ -136,8 +134,8 @@ void reset_on_state_entry(uint32_t record, uint32_t player, uint32_t entry) {
     if (load<int8_t>(record + kRecordLatch) == 1) {
         store<uint8_t>(record + kRecordLatch, 0);
         store<uint8_t>(record + kRecordCopyFlag, 0);
-        call_game<void>(kClearStateBlock, record + kRecordLatchBlock);
-        call_game<void>(kClearStateBlock, record + kRecordSavedBlock);
+        call::player_clear_state_block(record + kRecordLatchBlock);
+        call::player_clear_state_block(record + kRecordSavedBlock);
     }
 }
 

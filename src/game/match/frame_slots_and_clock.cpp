@@ -9,7 +9,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -45,46 +53,11 @@ constexpr uint32_t kSlotIndex = 8, kSlotBound = 208, kSlotHeld = 236, kSlotChain
 constexpr uint32_t kAnimateAll = 0x0C2E4718, kRing = 0x0C2E471A, kPairs = 0x0C2E471B, kTeams = 0x0C2E471C,
                    kAnimateChanged = 0x0C2E471D;
 
-constexpr uint32_t kHudShowClock = 0x0C0E98F8;       // hud_show_clock_each_second()
 constexpr uint32_t kModeHandlers = 0x0C13A030;       // handler per match sub-mode
-constexpr uint32_t kPlayerAnimFrame = 0x0C0DA840;    // player_anim_frame(player)
-constexpr uint32_t kRingFrame = 0x0C071308;          // match_ring_frame(world)
-constexpr uint32_t kReplaySnapshot = 0x0C073110;     // match_replay_snapshot_to_ring(world)
-constexpr uint32_t kClearRoundFlags = 0x0C0FF0E8;    // team_clear_round_flags(team)
-constexpr uint32_t kFindContactSlot = 0x0C1025B4;    // player_find_contact_slot(team)
-constexpr uint32_t kPairInit = 0x0C07A86A;           // object_pair_init(pair, first, second)
-constexpr uint32_t kPairStepA = 0x0C07A904;          // ai_pair_step_a_separation_scan(pair)
-constexpr uint32_t kPlayersFrameStep = 0x0C095D2E;   // ai_players_frame_step(players)
-constexpr uint32_t kStateFrameRefresh = 0x0C0E5F60;  // ai_state_frame_refresh(slot record)
-constexpr uint32_t kTeamFrameUpdate = 0x0C0FF0B8;    // match_team_frame_update(team)
-constexpr uint32_t kResetWhenIdle = 0x0C0F8660;      // player_reset_when_idle(record)
-constexpr uint32_t kPairStepEntry = 0x0C0961E6;      // ai_pair_step_entry(players)
-constexpr uint32_t kFollowActiveSlot = 0x0C0FF6E6;   // team_follow_active_slot(team)
-constexpr uint32_t kPairDistance = 0x0C096240;       // ai_pair_distance_to_record(players)
-constexpr uint32_t kTickTimer600 = 0x0C1000B2;       // player_tick_timer_600(team)
-constexpr uint32_t kRefreshChanges = 0x0C0FF846;     // team_refresh_changes(team)
-constexpr uint32_t kLoadOwnerStatus = 0x0C07EFD4;    // ai_load_owner_status(record)
-constexpr uint32_t kTeamDispatch = 0x0C104F60;       // team_dispatch_by_mode(record, code)
-constexpr uint32_t kPlayerDispatch = 0x0C102C08;     // player_dispatch_by_mode(record, code)
-constexpr uint32_t kPhaseTick = 0x0C09CBD2;          // ai_phase_tick(phase record)
-constexpr uint32_t kPlayerAiTick = 0x0C0E66DC;       // player_ai_tick(slot record)
-constexpr uint32_t kRefreshAiMode = 0x0C0E6856;      // player_refresh_slot_ai_mode(slot record)
-constexpr uint32_t kRefreshUpdatePair = 0x0C0E688E;  // player_refresh_slot_frame_update_pair(slot record)
 constexpr uint32_t kListAFirstByte = 0x0C0E51EA;     // player_list_a_first_byte(team byte)
 constexpr uint32_t kListBFirstByte = 0x0C0E523E;     // player_list_b_first_byte(team byte)
 constexpr uint32_t kCheckActionChain = 0x0C06FAF4;   // ai_check_action_chain(chain, player)
 constexpr uint32_t kStepPlayerState = 0x0C06D564;    // ai_step_player_state(chain, player)
-constexpr uint32_t kDrawPlayerInfo = 0x0C09AB54;     // hud_draw_player_info(value)
-constexpr uint32_t kPairStepB = 0x0C07A918;          // ai_pair_step_b_shift_separate(pair)
-constexpr uint32_t kCollectMidpoints = 0x0C07AAB2;   // ai_collect_pair_midpoints(pair)
-constexpr uint32_t kGoalNetUpdate = 0x0C0CBB24;      // goal_net_update()
-constexpr uint32_t kReplayRecordFrame = 0x0C0CDBAC;  // replay_record_frame()
-constexpr uint32_t kStateStep = 0x0C094094;          // match_state_step(code)
-constexpr uint32_t kPlayerStepFrame = 0x0C077230;    // player_step_frame(record)
-constexpr uint32_t kBackdropFollow = 0x0C0EA0EC;     // backdrop_follow_camera()
-constexpr uint32_t kCameraLookAt = 0x0C076E9C;       // gfx_camera_look_at_obj_save(record)
-constexpr uint32_t kHudDrawMain = 0x0C08C874;        // hud_draw_main()
-constexpr uint32_t kHudDrawUnitRow = 0x0C0E8DA6;     // hud_draw_unit_row(side, count)
 
 constexpr uint32_t kPaused = 0x0C2D82B0;             // s16: non-zero skips the match step
 constexpr uint32_t kPanelValue = 0x0C2E4974;
@@ -135,7 +108,7 @@ void animate_players(ContextPointer context, uint32_t frame) {
             for (int32_t number = team_word(team, kTeamFirstPlayer);
                  number <= load<int32_t>(load<uint32_t>(frame + 4) + kTeamLastPlayer); ++number) {
                 loop_back_edge(0x0C0BDA96);
-                call_game(kPlayerAnimFrame, player(context, number));
+                call::player_anim_frame(player(context, number));
             }
             store<uint32_t>(frame, load<uint32_t>(frame) + 4);
         }
@@ -151,7 +124,7 @@ void animate_players(ContextPointer context, uint32_t frame) {
                 const uint32_t record = player(context, number);
                 if (load<int8_t>(record + kObjectByte19) != load<int8_t>(record + kObjectByte3774)) {
                     store<uint32_t>(record + kObjectFlags, load<uint32_t>(record + kObjectFlags) | kAnimateFlag);
-                    call_game(kPlayerAnimFrame, record);
+                    call::player_anim_frame(record);
                 }
             }
             store<uint32_t>(frame, load<uint32_t>(frame) + 4);
@@ -184,11 +157,11 @@ void update_player_flags(ContextPointer context, uint32_t frame) {
 // The slot refresh pair of one slot record: the AI mode first, or the frame-update pair first.
 void refresh_slot(uint32_t record, bool modeFirst) {
     if (modeFirst) {
-        call_game(kRefreshAiMode, record);
-        call_game(kRefreshUpdatePair, record);
+        call::player_refresh_slot_ai_mode(record);
+        call::player_refresh_slot_frame_update_pair(record);
     } else {
-        call_game(kRefreshUpdatePair, record);
-        call_game(kRefreshAiMode, record);
+        call::player_refresh_slot_frame_update_pair(record);
+        call::player_refresh_slot_ai_mode(record);
     }
 }
 
@@ -232,13 +205,15 @@ bool mode_first(ContextPointer context, uint32_t frame, uint32_t team, uint32_t 
 void step_side(ContextPointer context, uint32_t frame, int32_t side) {
     const uint32_t team = side_team(context, side);
     if (side == 0)
-        call_game(kTeamDispatch, ctx(context, kCtxTeamDispatch), static_cast<int32_t>(load<int8_t>(team + kTeamCode)));
+        call::team_dispatch_by_mode(ctx(context, kCtxTeamDispatch),
+                                    static_cast<int32_t>(load<int8_t>(team + kTeamCode)));
     else
-        call_game(kPlayerDispatch, ctx(context, kCtxPlayerDispatch), static_cast<int32_t>(load<int8_t>(team + kTeamCode)));
-    call_game(kPhaseTick, load<uint32_t>(context.address + kCtxPhaseRecords +
+        call::player_dispatch_by_mode(ctx(context, kCtxPlayerDispatch),
+                                      static_cast<int32_t>(load<int8_t>(team + kTeamCode)));
+    call::ai_phase_tick(load<uint32_t>(context.address + kCtxPhaseRecords +
                                          4 * signed_index(load<int8_t>(team + kTeamCode))));
     for_team_players(team, kTeamSecondPlayer, 0x0C0BDDCC,
-                     [&](int32_t number) { call_game(kPlayerAiTick, slot_record(context, number)); });
+                     [&](int32_t number) { call::player_ai_tick(slot_record(context, number)); });
     if (load<uint32_t>(ctx(context, kCtxPlayers)) != 0) {
         for_team_players(team, kTeamFirstPlayer, 0x0C0BDDF4, [&](int32_t number) {
             const uint32_t slot = slot_record(context, number);
@@ -291,20 +266,20 @@ void step_teams(ContextPointer context, uint32_t frame) {
             for (int32_t number = team_word(team, kTeamFirstPlayer);
                  number <= load<int32_t>(load<uint32_t>(frame) + kTeamLastPlayer); ++number) {
                 loop_back_edge(0x0C0BDC88);
-                call_game(kStateFrameRefresh, slot_record(context, number));
+                call::ai_state_frame_refresh(slot_record(context, number));
             }
         }
         for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
             loop_back_edge(0x0C0BDCB2);
-            call_game(kTeamFrameUpdate, load<uint32_t>(context.address + kCtxTeams + offset));
+            call::match_team_frame_update(load<uint32_t>(context.address + kCtxTeams + offset));
         }
-        call_game(kResetWhenIdle, ctx(context, kCtxIdleRecord));
-        call_game(kPairStepEntry, ctx(context, kCtxPlayers));
+        call::player_reset_when_idle(ctx(context, kCtxIdleRecord));
+        call::ai_pair_step_entry(ctx(context, kCtxPlayers));
         for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
             loop_back_edge(0x0C0BDCD4);
-            call_game(kFollowActiveSlot, load<uint32_t>(context.address + kCtxTeams + offset));
+            call::team_follow_active_slot(load<uint32_t>(context.address + kCtxTeams + offset));
         }
-        call_game(kPairDistance, ctx(context, kCtxPlayers));
+        call::ai_pair_distance_to_record(ctx(context, kCtxPlayers));
     }
     for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
         loop_back_edge(0x0C0BDD24);
@@ -312,13 +287,13 @@ void step_teams(ContextPointer context, uint32_t frame) {
         if (load<int8_t>(kTeams) == 0 && sub_mode(context) != 11 &&
             (sub_mode(context) != 1 || load<uint32_t>(team + kTeamPhaseFlag) != 1))
             continue;
-        call_game(kTickTimer600, team);
-        call_game(kRefreshChanges, team);
+        call::player_tick_timer_600(team);
+        call::team_refresh_changes(team);
     }
     if (load<int8_t>(kTeams) == 0) return;
     for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
         loop_back_edge(0x0C0BDD70);
-        call_game(kLoadOwnerStatus, load<uint32_t>(context.address + kCtxOwnerRecords + offset));
+        call::ai_load_owner_status(load<uint32_t>(context.address + kCtxOwnerRecords + offset));
     }
     store<uint32_t>(frame + 4, 0);
     while (load<int32_t>(frame + 4) < 2) {
@@ -336,50 +311,50 @@ void frame_slots_and_clock(ContextPointer context) {
     GuestFrame frame(88);   // r8..r13, pr and 60 bytes of locals
     const uint32_t locals = frame[0];
     if (load<int16_t>(kPaused) != 0) {
-        call_game(kCameraLookAt, ctx(context, kCtxCamera));
+        call::gfx_camera_look_at_obj_save(ctx(context, kCtxCamera));
     } else {
-        if (clock_sub_mode(context)) call_game(kHudShowClock);
+        if (clock_sub_mode(context)) call::hud_show_clock_each_second();
         call_game(load<uint32_t>(kModeHandlers + 4 * static_cast<uint32_t>(static_cast<int32_t>(sub_mode(context)))));
         animate_players(context, locals);
         if (load<int8_t>(kAnimateAll) != 0) update_player_flags(context, locals);
         if (load<int8_t>(kRing) != 0) {
-            call_game(kRingFrame, ctx(context, kCtxWorld));
-            call_game(kReplaySnapshot, ctx(context, kCtxWorld));
+            call::match_ring_frame(ctx(context, kCtxWorld));
+            call::match_replay_snapshot_to_ring(ctx(context, kCtxWorld));
         }
         for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
             loop_back_edge(0x0C0BDC28);
-            call_game(kClearRoundFlags, load<uint32_t>(context.address + kCtxTeams + offset));
+            call::team_clear_round_flags(load<uint32_t>(context.address + kCtxTeams + offset));
         }
         if (load<int8_t>(kPairs) != 0) {
-            const uint32_t second = call_game<uint32_t>(kFindContactSlot, ctx(context, kCtxTeams + 4));
+            const uint32_t second = static_cast<uint32_t>(call::player_find_contact_slot(ctx(context, kCtxTeams + 4)));
             uint32_t first;
             {
                 PushedWords pushed{second};
-                first = call_game<uint32_t>(kFindContactSlot, ctx(context, kCtxTeams));
+                first = static_cast<uint32_t>(call::player_find_contact_slot(ctx(context, kCtxTeams)));
             }
-            call_game(kPairInit, ctx(context, kCtxPairRecord), first, second);
-            call_game(kPairStepA, ctx(context, kCtxPairRecord));
+            call::object_pair_init(ctx(context, kCtxPairRecord), first, second);
+            call::ai_pair_step_a_separation_scan(ctx(context, kCtxPairRecord));
         }
-        call_game(kPlayersFrameStep, ctx(context, kCtxPlayers));
+        call::ai_players_frame_step(ctx(context, kCtxPlayers));
         step_teams(context, locals);
-        if (sub_mode(context) < 20) call_game(kDrawPlayerInfo, load<uint32_t>(kPanelValue));
+        if (sub_mode(context) < 20) call::hud_draw_player_info(load<uint32_t>(kPanelValue));
         if (load<int8_t>(kPairs) != 0) {
-            call_game(kPairStepB, ctx(context, kCtxPairRecord));
-            call_game(kCollectMidpoints, ctx(context, kCtxPairRecord));
+            call::ai_pair_step_b_shift_separate(ctx(context, kCtxPairRecord));
+            call::ai_collect_pair_midpoints(ctx(context, kCtxPairRecord));
         }
-        call_game(kGoalNetUpdate);
+        call::goal_net_update();
         if (load<int16_t>(state(context) + 4) == kPlayMode) {
             if (sub_mode(context) == 10) store<int32_t>(kReplayFrames, load<int32_t>(kReplayFrames) + 1);
-            if (load<int32_t>(kReplayFrames) <= 60) call_game(kReplayRecordFrame);
+            if (load<int32_t>(kReplayFrames) <= 60) call::replay_record_frame();
         }
-        call_game(kStateStep, load<uint32_t>(kStateCode));
-        call_game(kPlayerStepFrame, ctx(context, kCtxCamera));
-        call_game(kBackdropFollow);
+        call::match_state_step(load<uint32_t>(kStateCode));
+        call::player_step_frame(ctx(context, kCtxCamera));
+        call::backdrop_follow_camera();
     }
-    call_game(kHudDrawMain);
+    call::hud_draw_main();
     if (clock_sub_mode(context)) {
-        call_game(kHudDrawUnitRow, 0, static_cast<int32_t>(load<int8_t>(ctx(context, kCtxTeams) + kTeamRowByte)));
-        call_game(kHudDrawUnitRow, 1, static_cast<int32_t>(load<int8_t>(ctx(context, kCtxTeams + 4) + kTeamRowByte)));
+        call::hud_draw_unit_row(0, static_cast<int32_t>(load<int8_t>(ctx(context, kCtxTeams) + kTeamRowByte)));
+        call::hud_draw_unit_row(1, static_cast<int32_t>(load<int8_t>(ctx(context, kCtxTeams + 4) + kTeamRowByte)));
     }
     const uint32_t frames = state(context) + 36;
     store<uint32_t>(frames, load<uint32_t>(frames) + 1);
@@ -387,8 +362,7 @@ void frame_slots_and_clock(ContextPointer context) {
 
 // match_frame_slots_and_clock_thunk: a jump to match_frame_slots_and_clock with the registers as they are.
 void frame_slots_and_clock_thunk() {
-    constexpr uint32_t kFrameSlotsAndClock = 0x0C0BDA22;
-    tail_call_game(kFrameSlotsAndClock);
+    call::match_frame_slots_and_clock.tail();
 }
 
 }  // namespace vs2::game::match

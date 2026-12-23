@@ -4,7 +4,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
@@ -13,9 +15,7 @@ constexpr uint32_t kScanIndex = 0x0C349F25;   // byte: slot being examined (the 
 constexpr uint32_t kSlotCount = 8;
 constexpr uint32_t kScanLoopHead = 0x0C11D84E;
 
-constexpr uint32_t kGetSlotRecord = 0x0C121F86;   // vmu_get_slot_record(slot) -> 76-byte slot record
 constexpr uint32_t kSlotResponds = 0x0C022A12;    // vmu_slot_responds_thunk(slot) -> nonzero when the card answers
-constexpr uint32_t kFindFile = 0x0C1220D2;        // ta_guarded_call(slot, name) -> 0 found, -251 absent, else error
 
 constexpr uint32_t kRecordReady = 0;        // u16 of the slot record: nonzero once the card service filled it in
 constexpr uint32_t kRecordFreeBlocks = 58;  // u16 of the slot record
@@ -49,7 +49,7 @@ int32_t count_present(uint32_t name, uint32_t blocks, uint32_t status) {
     int32_t present = 0;
     store<uint8_t>(kScanIndex, 0);
     for (;;) {
-        const uint32_t record = call_game<uint32_t>(kGetSlotRecord, static_cast<uint32_t>(scan_index()));
+        const uint32_t record = call::vmu_get_slot_record(static_cast<uint32_t>(scan_index()));
         bool examined = true;
         if (call_game<int32_t>(kSlotResponds, static_cast<uint32_t>(scan_index())) == 0) {
             note_outcome(status, kNoCard);
@@ -57,7 +57,8 @@ int32_t count_present(uint32_t name, uint32_t blocks, uint32_t status) {
             examined = false;   // not filled in yet: the same slot again
         } else {
             const int32_t found =
-                call_game<int32_t>(kFindFile, static_cast<uint32_t>(scan_index()), load<uint32_t>(frame[0]));
+                static_cast<int32_t>(call::ta_guarded_call(static_cast<uint32_t>(scan_index()),
+                                                           load<uint32_t>(frame[0])));
             if (found == kFileAbsent) {
                 // The original reads the free-block count again for the second test.
                 if (load<uint16_t>(record + kRecordFreeBlocks) < blocks)

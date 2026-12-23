@@ -6,14 +6,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kTableByteAsFloat = 0x0C0C96EA;   // player_table_byte_as_float(kind, row, column) -> float
-constexpr uint32_t kClampOffset = 0x0C0C9992;        // player_clamp_offset(ai, x, z) -> float
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;        // math_polar_offset16(angle, &x, &z, base x, base z, radius)
 
 // Player and AI record.
 constexpr uint32_t kPlayerNumber = 12;    // s8
@@ -72,7 +71,7 @@ void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPoin
     const int32_t role = load<int8_t>(ai + (fixedRoles ? kAiRoleFixed : kAiRoleDefault));
     const uint32_t pointX = frame[kLocalX], pointZ = frame[kLocalZ];  // the point being built
     const auto table_float = [&](int32_t kind, int32_t row, int32_t column) {
-        return load<float>(team + kTeamScale) * call_game<float>(kTableByteAsFloat, kind, row, column);
+        return load<float>(team + kTeamScale) * call::player_table_byte_as_float(kind, row, column);
     };
     // The row of the first table call: style 5 teams use row 31 for roles 19 and 20 (and, for the action team,
     // column 4 instead of 3).
@@ -156,7 +155,7 @@ void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPoin
             store<float>(pointX, table_float(2, firstRow, 3));
             const float tableZ = table_float(3, role, 3);
             store<float>(pointZ, tableZ);
-            const float offset = call_game<float>(kClampOffset, ai, load<float>(pointX), tableZ);
+            const float offset = call::player_clamp_offset(ai, load<float>(pointX), tableZ);
             store<float>(pointZ, load<float>(pointZ) - offset);
             radius = 4.0f;
             limit_x(4.0f);
@@ -175,7 +174,7 @@ void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPoin
     }
     store<float>(ai + kAiMainX, load<float>(pointX));
     store<float>(ai + kAiMainZ, load<float>(pointZ));
-    call_game(kPolarOffset, load<uint32_t>(team + kTeamHeading), pointX, pointZ, load<float>(pointX),
+    call::math_polar_offset16(load<uint32_t>(team + kTeamHeading), pointX, pointZ, load<float>(pointX),
               load<float>(pointZ), radius);
     store<float>(ai + kAiSecondX, load<float>(pointX));
     store<float>(ai + kAiSecondZ, load<float>(pointZ));

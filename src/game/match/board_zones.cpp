@@ -4,11 +4,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kReboundBox = 0x0C0735BC;   // ball_rebound_box(ball, kind, half width, height, depth); uses r14
 constexpr uint32_t kBoardKind = 1;
 
 // The ball's position on the pitch plane, as far as the zones read it.
@@ -45,7 +45,7 @@ void ball_rebound_board_zone_table_b(uint32_t ball) {
         if (std::fabs(BallPosition(ball).x()) > bounds.upper()) continue;
         if (bounds.lower() > std::fabs(BallPosition(ball).x())) continue;
         GuestFrame frame(kFrameBytes);
-        call_game(kReboundBox, ball, kBoardKind, kHalfWidth, kBoardHeight, kZoneDepth);
+        call::ball_rebound_box(ball, kBoardKind, kHalfWidth, kBoardHeight, kZoneDepth);
         return;
     }
 }
@@ -72,7 +72,7 @@ void ball_rebound_board_zone_table_c_with_goal_strip(uint32_t ball) {
         if (std::fabs(BallPosition(ball).x()) > bounds.upper()) continue;
         if (bounds.lower() > std::fabs(BallPosition(ball).x())) continue;
         GuestFrame frame(kFrameBytes);
-        call_game(kReboundBox, ball, kBoardKind, kHalfWidth, kBoardHeight, kBandDepth);
+        call::ball_rebound_box(ball, kBoardKind, kHalfWidth, kBoardHeight, kBandDepth);
         break;
     }
     // Each test re-reads z, as the original does.
@@ -80,7 +80,7 @@ void ball_rebound_board_zone_table_c_with_goal_strip(uint32_t ball) {
         if (!(std::fabs(BallPosition(ball).z()) > kStripFromZ)) return;
         if (!(kStripToZ > std::fabs(BallPosition(ball).z()))) return;
     }
-    tail_call_game(kReboundBox, ball, kBoardKind, kStripHalfWidth, kBoardHeight, kStripDepth);
+    call::ball_rebound_box.tail(ball, kBoardKind, kStripHalfWidth, kBoardHeight, kStripDepth);
 }
 
 }  // namespace vs2::game::match

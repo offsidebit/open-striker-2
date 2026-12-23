@@ -7,22 +7,17 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kUpdatePlayers = 0x0C0C1B90;      // player_update_all()
-constexpr uint32_t kSceneSetup = 0x0C0C1590;         // scene_line_up_players()
-constexpr uint32_t kRandFloat = 0x0C10AA1C;          // rand_float_abs() -> [0, 1]
-constexpr uint32_t kSetAnimation = 0x0C0DA4E0;       // player_anim_set(player, animation, flags, a, b)
-constexpr uint32_t kClearHudFields = 0x0C093476;     // hud_clear_fields(display)
-constexpr uint32_t kHudDefaultFields = 0x0C0932C6;   // hud_record_set_default_fields(display)
-constexpr uint32_t kDrawRows = 0x0C08F3F4;           // hud_draw_sprite_17866_rows()
-constexpr uint32_t kSetStateBytes = 0x0C0C85FA;      // match_set_state_bytes(a, b, c, d)
-constexpr uint32_t kSetupFormation = 0x0C0FDD30;     // team_setup_formation(side)
 
 constexpr uint32_t kFrameCounter = 0x0C29E19E;       // u16
 constexpr uint32_t kAnimations = 0x0C13A00C;         // u32 animation ids: three for the third row, ...
@@ -56,16 +51,16 @@ void place_players_formation(ContextPointer context) {
 
     const uint32_t owner = context.address;
     const auto player = [owner](uint32_t index) { return load<uint32_t>(owner + kObjects + 4 * index); };
-    const auto random = [] { return call_game<float>(kRandFloat); };
+    const auto random = [] { return call::rand_float_abs(); };
 
     store<uint16_t>(kFrameCounter, static_cast<uint16_t>(load<int16_t>(kFrameCounter) + 1));
     {
         const uint16_t frameNumber = load<uint16_t>(kFrameCounter);
-        if (frameNumber > 230 && frameNumber < 660) call_game(kUpdatePlayers);
+        if (frameNumber > 230 && frameNumber < 660) call::player_update_all();
     }
     const uint16_t frameNumber = load<uint16_t>(kFrameCounter);
     if (frameNumber == 660) {
-        call_game(kSceneSetup);
+        call::scene_line_up_players();
     } else if (frameNumber == 930) {
         // A random order of the 22 players...
         for (uint32_t entry = 0; entry < kPlayers; ++entry) store<int32_t>(order + 4 * entry, -1);
@@ -118,7 +113,7 @@ void place_players_formation(ContextPointer context) {
                     animation = 1;
                 copy_target();
                 const uint32_t flags = set_flags(kHalf > random());
-                call_game(kSetAnimation, body, load<uint32_t>(kFirstRowAnimations + 4 * animation), flags, kOne, kOne);
+                call::player_anim_set(body, load<uint32_t>(kFirstRowAnimations + 4 * animation), flags, kOne, kOne);
             } else if (place < 15) {
                 constexpr float kSecondRowStart = -0x1.399998p+1f;    // -2.45 (0xC01CCCCC)
                 place_at(kSpacing * static_cast<float>(index - 7) + kSecondRowStart, 25.5f);
@@ -126,29 +121,29 @@ void place_players_formation(ContextPointer context) {
                 copy_target();
                 const bool first = (kHalf > random() && animation == 0) || place == 14;
                 const uint32_t flags = set_flags(first);
-                call_game(kSetAnimation, body, load<uint32_t>(kSecondRowAnimations + 4 * animation), flags, kOne, kOne);
+                call::player_anim_set(body, load<uint32_t>(kSecondRowAnimations + 4 * animation), flags, kOne, kOne);
             } else {
                 place_at(kSpacing * static_cast<float>(index - 15) + -2.1f, 26.0f);
                 const uint32_t animation = op_ftrc(random() * kThirdRowChoices);
                 copy_target();
                 const uint32_t flags = set_flags(kHalf > random());
-                call_game(kSetAnimation, body, load<uint32_t>(kAnimations + 4 * animation), flags, kOne, kOne);
+                call::player_anim_set(body, load<uint32_t>(kAnimations + 4 * animation), flags, kOne, kOne);
             }
             store<uint32_t>(load<uint32_t>(body + kPlayerSlotRecord) + kSlotWord200, 4);
         }
     } else if (frameNumber > 930 && frameNumber < 1130) {
         constexpr float kChance = 0x1.1eb85p-4f;    // 0.07 (0x3D8F5C28)
-        call_game(kClearHudFields, load<uint32_t>(owner + kDisplay));
+        call::hud_clear_fields(load<uint32_t>(owner + kDisplay));
         if (kChance > random()) {
-            call_game(kHudDefaultFields, load<uint32_t>(owner + kDisplay));
-            call_game(kDrawRows);
+            call::hud_record_set_default_fields(load<uint32_t>(owner + kDisplay));
+            call::hud_draw_sprite_17866_rows();
         }
     } else if (frameNumber == 1130) {
-        call_game(kClearHudFields, load<uint32_t>(owner + kDisplay));
-        call_game(kSetStateBytes, 1, 0, 0, 1);
+        call::hud_clear_fields(load<uint32_t>(owner + kDisplay));
+        call::match_set_state_bytes(1, 0, 0, 1);
         for (uint32_t team = 0; team < 2; ++team) {
             const uint32_t side = load<uint32_t>(owner + kTeamSides + 4 * team);
-            call_game(kSetupFormation, side);
+            call::team_setup_formation(side);
             for (int32_t index = load<int32_t>(side + kSideFirst); !(index > load<int32_t>(side + kSideLast));
                  ++index) {
                 const uint32_t slot = load<uint32_t>(player(static_cast<uint32_t>(index)) + kPlayerSlotRecord);

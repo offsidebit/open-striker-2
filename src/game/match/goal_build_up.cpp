@@ -10,24 +10,15 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kClassifyEvent = 0x0C0D98C8;      // goal_classify_event(goal, event, shot) -> class bit
-constexpr uint32_t kShotDistance = 0x0C0D8BB0;       // goal_shot_distance(goal, shot) -> float
 constexpr uint32_t kFeedsScorers = 0x0C0D9D1A;       // goal_event_feeds_scorers(goal, event)
 constexpr uint32_t kClass4AfterKind6 = 0x0C0DA1E0;   // goal_event_class4_after_kind6(goal, shot)
-constexpr uint32_t kScoreRuns = 0x0C0D9E56;          // goal_score_runs(goal, factor)
-constexpr uint32_t kSumSeries = 0x0C0DA2FA;          // math_sum_series(count, step)
-constexpr uint32_t kRunPoints = 0x0C0D9EE8;          // goal_score_run_points(goal, from, to, factor)
-constexpr uint32_t kCountPasses = 0x0C0D9D9E;        // goal_count_pass_events(goal)
-constexpr uint32_t kReadKind1Record = 0x0C0D09F8;    // replay_read_kind1_record(frame, 0): ball position -> 0C29DD28
-constexpr uint32_t kClassifyPoint = 0x0C100564;      // player_classify_point(record, x, z) -> zone bit
-constexpr uint32_t kStaysLow = 0x0C0DA0BE;           // goal_event_stays_low(goal, event)
-constexpr uint32_t kAttackStart = 0x0C0D9704;        // goal_attack_start(goal) -> first event of the attack
-constexpr uint32_t kReadPlayerFrame = 0x0C0D0EF6;    // replay_read_player_frame(frame, 0)
-constexpr uint32_t kScorerEventLate = 0x0C0D97C2;    // goal_first_scorer_event_late(goal)
 constexpr uint32_t kEventScores = 0x0C0D9BA0;        // goal_event_scores(goal, event)
 
 constexpr uint32_t kGoalType = 0x0C2E48BC;           // u32 goal_type
@@ -96,13 +87,13 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
 
     const auto event = [goal](int32_t index) { return goal + kEvents + kEventSize * static_cast<uint32_t>(index); };
     const auto classify = [goal](int32_t index, int32_t of) {
-        return static_cast<uint8_t>(call_game<uint32_t>(kClassifyEvent, goal, index, of));
+        return static_cast<uint8_t>(static_cast<uint32_t>(call::goal_classify_event(goal, index, of)));
     };
     const auto is_one = [goal](uint32_t function, int32_t index) {
         return call_game<int32_t>(function, goal, index) == 1;
     };
-    const auto stays_low = [goal](int32_t index) { return call_game<int32_t>(kStaysLow, goal, index); };
-    const auto read_ball = [](int32_t frameNumber) { call_game(kReadKind1Record, frameNumber, 0); };
+    const auto stays_low = [goal](int32_t index) { return call::goal_event_stays_low(goal, index); };
+    const auto read_ball = [](int32_t frameNumber) { call::replay_read_kind1_record(frameNumber, 0); };
     const auto object = [&context](int32_t index) {
         return load<uint32_t>(load<uint32_t>(context.address + kObjectTable) + 4 * static_cast<uint32_t>(index));
     };
@@ -114,11 +105,11 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
     const uint32_t scoringSide = bitfield_extract_s16(goal + kScoringSideField, kScoringSideBits);
     const uint32_t side = load<uint32_t>(context.address + kTeamSides + 4 * scoringSide);
     const auto ball_zone = [side] {
-        return call_game<int32_t>(kClassifyPoint, side, load<float>(kBallX), load<float>(kBallZ));
+        return call::player_classify_point(side, load<float>(kBallX), load<float>(kBallZ));
     };
     const uint8_t scorerClass = classify(scorer, shot);
     const uint8_t shotClass = classify(shot, shot);
-    const float distance = call_game<float>(kShotDistance, goal, shot);
+    const float distance = call::goal_shot_distance(goal, shot);
 
     int32_t assistRuns = 0, assistZoneBonus = 0, scorerZoneBonus = 0, assistShotBonus = 0;
     int32_t finishBonus = 0, headingBonus = 0, distanceBonus = 0;
@@ -139,18 +130,17 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
     }
 
     // Runs of the attack and of the two scorers, as series sums.
-    const int32_t runs = call_game<int32_t>(
-        kSumSeries, clamp_by_calls([goal] { return call_game<int32_t>(kScoreRuns, goal, kRunFactor); }, 8), 1);
+    const int32_t runs = call::math_sum_series(clamp_by_calls([goal] { return call::goal_score_runs(goal, kRunFactor); }, 8), 1);
     const auto run_series = [goal](int32_t from) {
         const auto runPoints = [goal, from] {
-            return call_game<int32_t>(kRunPoints, goal, from, from + 1, kRunFactor);
+            return call::goal_score_run_points(goal, from, from + 1, kRunFactor);
         };
-        return call_game<int32_t>(kSumSeries, clamp_by_calls(runPoints, 3), 2);
+        return call::math_sum_series(clamp_by_calls(runPoints, 3), 2);
     };
     if (assist != kNone) assistRuns = run_series(assist);
     const int32_t scorerRuns = run_series(scorer) + assistRuns;
     const int32_t passes =
-        call_game<int32_t>(kSumSeries, clamp_by_calls([goal] { return call_game<int32_t>(kCountPasses, goal); }, 5), 5);
+        call::math_sum_series(clamp_by_calls([goal] { return call::goal_count_pass_events(goal); }, 5), 5);
 
     // Zones the ball crossed from the assistant's touch to the scorer's.
     if (assist != kNone && is_one(kFeedsScorers, assist)) {
@@ -217,7 +207,7 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
     // weights add up to the finish sum, and a growing amount (10 for the two scorers, 5 for the others) times the
     // second weight to the points.
     float finish = 0.0f, weight = 0.0f, share = 0.0f, amount = 0.0f;
-    const int32_t start = call_game<int32_t>(kAttackStart, goal);
+    const int32_t start = call::goal_attack_start(goal);
     for (int32_t index = start; index <= scorer; ++index) {
         const uint32_t touch = event(index);
         const uint8_t touchClass = classify(index, shot);
@@ -228,7 +218,7 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
         }
         if (touchClass & 1) continue;
         share = 0.0f;
-        call_game(kReadPlayerFrame, load<int16_t>(touch + kEventFrame), 0);
+        call::replay_read_player_frame(load<int16_t>(touch + kEventFrame), 0);
         const uint32_t player = object(load<int16_t>(touch + kEventObject));
         if (load<uint8_t>(player + kObjectActive) == 1 &&
             (load<uint32_t>(player + kObjectAction) == 16 || load<uint32_t>(player + kObjectAction) == 12)) {
@@ -266,7 +256,7 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
     }
 
     // The shot itself.
-    call_game(kReadPlayerFrame, load<int16_t>(shotEvent + kEventFrame), 0);
+    call::replay_read_player_frame(load<int16_t>(shotEvent + kEventFrame), 0);
     const uint32_t shooter = object(load<int16_t>(shotEvent + kEventObject));
     if (load<uint8_t>(shooter + kObjectState) == 7 && (shotClass & 0x0E)) {
         switch (shotClass) {
@@ -275,7 +265,7 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
             case 8: distanceBonus = static_cast<int32_t>(op_ftrc(distance * 1.0f)); break;
             default: break;
         }
-        if (call_game<int32_t>(kScorerEventLate, goal) == 0) {
+        if (call::goal_first_scorer_event_late(goal) == 0) {
             points += 10;
             if (stays_low(scorer) == 1) {
                 switch (scorerClass) {
@@ -318,7 +308,7 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
     }
     if (!(1.0f > finish)) {
         const int32_t whole = static_cast<int32_t>(op_ftrc(finish));
-        finishBonus = call_game<int32_t>(kSumSeries, 1 > whole ? 1 : (12 >= whole ? whole : 12), 1);
+        finishBonus = call::math_sum_series(1 > whole ? 1 : (12 >= whole ? whole : 12), 1);
     }
 
     if (shotClass & 1) points /= 2;
@@ -328,7 +318,7 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
     // loses 20%.
     const int32_t last = (load<int8_t>(goal + kEventCount) & 0x1F) - 1;
     if (load<int8_t>(event(last) + kEventTeamSlot) != load<int8_t>(shotEvent + kEventTeamSlot) ||
-        call_game<int32_t>(kScorerEventLate, goal) == 1) {
+        call::goal_first_scorer_event_late(goal) == 1) {
         points = twenty_percent_off(points);
     }
     const uint32_t total = static_cast<uint32_t>(assistShotBonus + zoneBonus + runs + scorerRuns + passes +

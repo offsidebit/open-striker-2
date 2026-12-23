@@ -2,16 +2,16 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
-#include "player/player.h"
+#include "match/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kTypePriority = 0x0C0688BC;  // ai_type_priority(player, owner, selector)
-constexpr uint32_t kAdvanceKeys = 0x0C0EF0CE;   // player_anim_advance_keys(player, cursor*, count)
-constexpr uint32_t kPickState = 0x0C0EF030;     // player_anim_pick_state(player, match)
-constexpr uint32_t kTeamUpdatePose = 0x0C0E6B64;  // ai_update_pose(team, flag)
 
 }  // namespace
 
@@ -41,7 +41,7 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
     const uint32_t team = load<uint32_t>(match + kMatchTeam);
 
     const auto set_action = [&](uint8_t action) { store<uint8_t>(player + kPlayerAction, action); };
-    const auto pick_default = [&] { call_game<void>(kPickState, player, match); };
+    const auto pick_default = [&] { call::player_anim_pick_state(player, match); };
     const auto attached_else = [&](uint8_t action) {
         if (load<uint8_t>(player + kPlayerAttach) == kAttached)
             set_action(action);
@@ -65,7 +65,7 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
                         } else if (id == 43) {
                             attached_else(10);
                         } else {
-                            call_game<void>(kPickState, player, match);
+                            call::player_anim_pick_state(player, match);
                         }
                         break;
                     case 7: attached_else(7); break;
@@ -143,7 +143,7 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
         default: key_class = 0; break;
     }
     store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize * (key_class * count));
-    call_game<void>(kAdvanceKeys, match, frame[0], count);
+    call::player_anim_advance_keys(match, frame[0], count);
     return load<uint32_t>(frame[0]);
 }
 
@@ -171,7 +171,7 @@ uint32_t player_select_action_key_entry3(uint32_t player, uint32_t record, uint3
     const auto advance_by = [&](uint32_t key_class) {
         store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize * (key_class * count));
     };
-    const auto step = [&] { call_game<void>(kAdvanceKeys, record, frame[0], count); };
+    const auto step = [&] { call::player_anim_advance_keys(record, frame[0], count); };
     const auto bit_one = [&] { return (load<uint32_t>(record + kRecordWord) >> 1) & 1u; };
 
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
@@ -258,7 +258,7 @@ uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t 
     constexpr uint32_t kRecordSlot = 14, kRecordMode = 13, kRecordSide = 12, kSlotMode = 731;
     constexpr uint32_t kWorldNear = 15504, kWorldSide = 14504, kWorldLock = 14712, kWorldFlag = 14700;
     constexpr uint32_t kWorldRecord = 14488, kRecordReach = 8, kStateSide = 60, kStateCount = 72;
-    constexpr uint32_t kTrackEntry = 20, kTrackPoint = 0x0C071E08;
+    constexpr uint32_t kTrackEntry = 20;
     constexpr int32_t kNone = -2, kCountLimit = 30;
     const float kTrackLimit = float_from_bits(0x423C3D70), kReachLimit = float_from_bits(0x423E0000);
     const SavedMacl savedMacl;
@@ -292,7 +292,7 @@ uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t 
             stand = type == 2 || type == 13 || type == 14;
         }
         if (stand) {
-            call_game<void>(kTrackPoint, world, kTrackEntry, frame[12]);
+            call::match_track_point(world, kTrackEntry, frame[12]);
             if (kTrackLimit > load<float>(frame[12])) stand = false;
         }
         if (stand) key_class = load<int32_t>(world + kWorldFlag) == kNone ? 2 : 3;
@@ -322,7 +322,7 @@ uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t 
         key_class = 10;
     }
     store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize * (key_class * count));
-    call_game<void>(kAdvanceKeys, record, frame[0], count);
+    call::player_anim_advance_keys(record, frame[0], count);
     return load<uint32_t>(frame[0]);
 }
 
@@ -347,7 +347,7 @@ uint32_t player_anim_seek_track(uint32_t /*unused*/, uint32_t player, uint32_t o
     const int32_t count = game_div(total, kCountDivisor);
     const uint32_t keys = multiply_32(multiply_32(static_cast<uint32_t>(count), stride), kKeySize);
     store<uint32_t>(frame[kLocalKey], load<uint32_t>(frame[kLocalKey]) + keys);
-    call_game<void>(kAdvanceKeys, load<uint32_t>(frame[kLocalPlayer]), frame[kLocalKey], count);
+    call::player_anim_advance_keys(load<uint32_t>(frame[kLocalPlayer]), frame[kLocalKey], count);
     return load<uint32_t>(frame[kLocalKey]);
 }
 
@@ -421,7 +421,7 @@ uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32
         } else {
             store<uint8_t>(team + kTeamMode, 2);
             store<uint32_t>(team + kTeamPose, load<uint32_t>(team + kTeamPoseSource));
-            call_game<void>(kTeamUpdatePose, team, 1);
+            call::ai_update_pose(team, 1);
             store<uint8_t>(team + kTeamPoseLatch, 1);
             if (load<uint32_t>(ctx.state() + kStateSlot) == static_cast<uint32_t>(load<int8_t>(match + kMatchSide))) {
                 store<uint32_t>(ctx.state() + kStateSlot, kClearedSlot);
@@ -469,7 +469,7 @@ uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32
         default: key_class = 0; break;
     }
     store<uint32_t>(frame[kLocalCursor], load<uint32_t>(frame[kLocalCursor]) + kKeySize * (key_class * count));
-    call_game<void>(kAdvanceKeys, match, frame[kLocalCursor], count);
+    call::player_anim_advance_keys(match, frame[kLocalCursor], count);
     return load<uint32_t>(frame[kLocalCursor]);
 }
 

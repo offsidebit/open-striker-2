@@ -3,15 +3,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
-
-constexpr uint32_t kScreenUpdate = 0x0C11EEEC;          // (mode + 8) -> screen result
-constexpr uint32_t kSpriteLayerClearFlagsAll = 0x0C122CC0;
-constexpr uint32_t kAssetGroupReleaseAll = 0x0C0EC45C;  // (group)
-constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;       // (entry)
 
 constexpr uint32_t kFrameCounter = 0x0C349F38;          // word: frames since the screen opened
 constexpr uint32_t kPanelSide = 0x0C349F2A;             // signed byte: which of the two layout records to use
@@ -35,13 +33,13 @@ uint32_t vmu_screen_frame(uint32_t mode) {
     GuestFrame frame(16);
     store<uint8_t>(frame[0], static_cast<uint8_t>(mode));
     if (load<uint32_t>(kFrameCounter) != 0) {
-        return call_game<uint32_t>(kScreenUpdate, static_cast<uint32_t>(load<int8_t>(frame[0])) + kUpdateModeBias);
+        return static_cast<uint32_t>(call::vmu_file_screen_step(static_cast<uint32_t>(load<int8_t>(frame[0])) + kUpdateModeBias));
     }
-    call_game<void>(kSpriteLayerClearFlagsAll);
-    call_game<void>(kAssetGroupReleaseAll, kReleasedAssetGroup);
+    call::sprite_layer_clear_flags_all();
+    call::asset_group_release_all(kReleasedAssetGroup);
     store<uint8_t>(kPanelSide, static_cast<uint8_t>(load<int8_t>(kSettings)));
     const uint8_t side = static_cast<uint8_t>(load<int8_t>(kPanelSide));
-    call_game<void>(kAssetSlotUpdate, static_cast<uint32_t>(load<uint8_t>(kSideAssets + side)));
+    call::asset_slot_update(static_cast<uint32_t>(load<uint8_t>(kSideAssets + side)));
     store<uint8_t>(kTimerByte, kTimerStart);
     store<uint8_t>(kChoice, kChoiceOpened);
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);

@@ -7,21 +7,16 @@
 // r4..r7 and fr4..fr6. So everything is handed over as arguments or through XMTRX, which is built here exactly as
 // the originals build it.
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
-#include "libc/runtime.h"
+#include "hud/functions.h"
 #include "hud/matrix_steps.h"
+#include "libc/runtime.h"
 #include "math/current_matrix.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kDrawModel = 0x0C1145A6;          // model_draw_index_unit(id)
-constexpr uint32_t kDrawSavedModel = 0x0C11462A;     // model_draw_index_saved_mtx(id)
-constexpr uint32_t kShowNumber = 0x0C0FA66E;         // hud_show_number_2d(value, layout, axis, digits, spacing)
-constexpr uint32_t kShowTimer = 0x0C0FA70E;          // hud_show_timer(digits, vertical, first, second, third)
-constexpr uint32_t kTimeScale = 0x0C093090;          // bcd_time_scale(time, factor)
-constexpr uint32_t kTimeAddHours = 0x0C093042;       // bcd_time_add_hours(time, hours)
-constexpr uint32_t kSetDrawScale = 0x0C02B420;       // gfx_set_ctx_1(value)
 
 // Context words.
 constexpr uint32_t kCtxOptions = 12, kCtxStadium = 32, kCtxClockOwner = 36, kCtxClock = 52;
@@ -47,15 +42,15 @@ void show_timer(uint32_t digits, uint32_t vertical, float first, float second, f
     uint32_t time;
     if (mode == 0 || mode == 1) {
         const uint32_t stored = load<uint32_t>(load<uint32_t>(context.address + kCtxClockOwner) + kClockTime);
-        const uint32_t scaled = call_game<uint32_t>(kTimeScale, stored, mode == 0 ? kScaleMode0 : kScaleMode1);
-        time = call_game<uint32_t>(kTimeAddHours, scaled, kHourShift);
+        const uint32_t scaled = call::bcd_time_scale(stored, mode == 0 ? kScaleMode0 : kScaleMode1);
+        time = call::bcd_time_add_hours(scaled, kHourShift);
     } else {
         time = load<uint32_t>(load<uint32_t>(context.address + kCtxClockOwner) + kClockTime);
     }
 
     auto draw_digit = [&](uint32_t shift) {
         const uint32_t value = (time >> shift) & 0xF;
-        call_game(kDrawModel, static_cast<uint32_t>(load<uint16_t>(digits + 2 * value)));
+        call::model_draw_index_unit(static_cast<uint32_t>(load<uint16_t>(digits + 2 * value)));
     };
     auto advance = [&](float step) {
         if (vertical == 0)
@@ -99,11 +94,11 @@ void update_scoreboard(ContextPointer context) {
     math::require_single_moves("hud_update_scoreboard entered with FPSCR.SZ=1");
     {
         GuestFrame frame(kSavedBytes);
-        call_game(kDrawSavedModel, kBoardModel);
+        call::model_draw_index_saved_mtx(kBoardModel);
 
         const bool swapped = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + kClockSwap) == 1;
         const uint32_t firstSide = swapped ? 1 : 0, secondSide = swapped ? 0 : 1;
-        auto show_number = [&](uint32_t value) { call_game(kShowNumber, value, 0u, 0u, kDigitModels, kNumberSpacing); };
+        auto show_number = [&](uint32_t value) { call::hud_show_number_2d(value, 0u, 0u, kDigitModels, kNumberSpacing); };
         if (load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockMatchMode) == kTournamentMode) {
             auto score = [&](uint32_t side) {
                 const uint32_t row = load<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsRow);
@@ -126,7 +121,7 @@ void update_scoreboard(ContextPointer context) {
         }
 
         place_at(kClockPosition);
-        call_game(kShowTimer, kDigitModels, 0u, kClockSpacing, kClockColonSpacing, kClockSpacing);
+        call::hud_show_timer(kDigitModels, 0u, kClockSpacing, kClockColonSpacing, kClockSpacing);
 
         const uint32_t counter = load<uint32_t>(load<uint32_t>(context.address + kCtxStadium) + kStadiumCounter);
         const uint32_t step = (game_udiv(counter, kScrollDivisor) << 1) & kScrollMask;
@@ -142,9 +137,9 @@ void update_scoreboard(ContextPointer context) {
         // Identity scaled by (1.2, 1, 1).
         gfx::vector_unit::load_identity();
         matrix_steps::scale_columns(kBandScale, 1.0f, 1.0f);
-        call_game(kSetDrawScale, kBandScale);
+        call::gfx_set_ctx_1(kBandScale);
     }
-    tail_call_game(kDrawModel, kBandModel);
+    call::model_draw_index_unit.tail(kBandModel);
 }
 
 }  // namespace vs2::game::hud

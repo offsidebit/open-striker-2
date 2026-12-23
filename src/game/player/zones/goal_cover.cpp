@@ -7,14 +7,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, &a, &b, a0, b0, radius)
-constexpr uint32_t kNearestMember = 0x0C0E1AA0;    // team_find_nearest_member(side, flag, x, z) -> player index
-constexpr uint32_t kNearestExcept = 0x0C0E1B1A;    // team_find_nearest_excl1(side, except, flag, x, z) -> index
-constexpr uint32_t kSegmentCross = 0x0C109D98;  // math_segment_intersection(&x, &z, x0, z0, x1, z1, x2, z2, x3, z3)
 
 // Saved r8..r13, fr12..fr15 and pr, plus 132 bytes of locals.
 constexpr uint32_t kFrameBytes = 6 * 4 + 4 * 4 + 4 + 132;
@@ -97,10 +94,10 @@ bool cross_cover_line(ContextPointer context, const GuestFrame& frame, uint32_t 
                       uint32_t pointZ, uint32_t out) {
     const float lineX = load<float>(team + kTeamSign) * kCoverLine;
     uint32_t from = ball(context);
-    call_game<void>(kPolarOffset, angle, frame[pointX], frame[pointZ], load<float>(from + kBallX),
+    call::math_polar_offset16(angle, frame[pointX], frame[pointZ], load<float>(from + kBallX),
                     load<float>(from + kBallZ), kRayLength);
     from = ball(context);
-    const int32_t hit = call_game<int32_t>(kSegmentCross, frame[pointX], frame[pointZ], load<float>(from + kBallX),
+    const int32_t hit = call::math_segment_intersection(frame[pointX], frame[pointZ], load<float>(from + kBallX),
                                            load<float>(from + kBallZ), load<float>(frame[pointX]),
                                            load<float>(frame[pointZ]), lineX, 0.0f, lineX, -0.0f);
     if (hit == 0) return false;
@@ -139,16 +136,16 @@ int32_t defend_target_point(uint32_t record, uint32_t out, ContextPointer contex
 
     {
         const uint32_t from = ball(context);
-        call_game<void>(kPolarOffset, load<uint32_t>(team + kTeamHeading), frame[kAheadX], frame[kAheadZ],
+        call::math_polar_offset16(load<uint32_t>(team + kTeamHeading), frame[kAheadX], frame[kAheadZ],
                         load<float>(from + kBallX), load<float>(from + kBallZ), kAheadDistance);
     }
     int32_t candidates[2];
     {
         const PushedWords saved{frame[kCandidates]};
-        candidates[0] = call_game<int32_t>(kNearestMember, int32_t{load<int8_t>(defender + kPlayerSide)}, int32_t{1},
+        candidates[0] = call::team_find_nearest_member(int32_t{load<int8_t>(defender + kPlayerSide)}, int32_t{1},
                                            load<float>(frame[kAheadX]), load<float>(frame[kAheadZ]));
     }
-    candidates[1] = call_game<int32_t>(kNearestExcept, int32_t{load<int8_t>(defender + kPlayerSide)}, candidates[0],
+    candidates[1] = call::team_find_nearest_excl1(int32_t{load<int8_t>(defender + kPlayerSide)}, candidates[0],
                                        int32_t{1}, load<float>(frame[kAheadX]), load<float>(frame[kAheadZ]));
 
     for (const int32_t index : candidates) {
@@ -165,9 +162,9 @@ int32_t defend_target_point(uint32_t record, uint32_t out, ContextPointer contex
 
         const uint32_t rightAngle = (mateDirection + kQuarterRight) & 0xFFFF;
         const uint32_t leftAngle = (mateDirection + kQuarterLeft) & 0xFFFF;
-        call_game<void>(kPolarOffset, rightAngle, frame[kSideAX], frame[kSideAZ], load<float>(mate + kPlayerX),
+        call::math_polar_offset16(rightAngle, frame[kSideAX], frame[kSideAZ], load<float>(mate + kPlayerX),
                         load<float>(mate + kPlayerZ), kSideOffset);
-        call_game<void>(kPolarOffset, leftAngle, frame[kSideBX], frame[kSideBZ], load<float>(mate + kPlayerX),
+        call::math_polar_offset16(leftAngle, frame[kSideBX], frame[kSideBZ], load<float>(mate + kPlayerX),
                         load<float>(mate + kPlayerZ), kSideOffset);
         const uint32_t sideA = direction_from_ball(context, load<float>(frame[kSideAX]), load<float>(frame[kSideAZ]));
         const uint32_t sideB = direction_from_ball(context, load<float>(frame[kSideBX]), load<float>(frame[kSideBZ]));

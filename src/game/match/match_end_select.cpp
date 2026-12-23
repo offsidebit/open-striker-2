@@ -3,23 +3,20 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kReleaseAssets = 0x0C0845E0;           // match_release_assets()
 constexpr uint32_t kStorePlayerBytes = 0x0C084602;        // competition_store_player_bytes()
-constexpr uint32_t kResetRecordBlock = 0x0C093E5A;        // match_reset_record_block(block)
-constexpr uint32_t kSwitchSides = 0x0C0BD6D4;             // match_switch_sides()
 constexpr uint32_t kSelectSlot = 0x0C09A972;              // match_select_slot(screen)
-constexpr uint32_t kSetPhase = 0x0C0A4A48;                // match_set_phase(phase)
-constexpr uint32_t kAdvanceMatch = 0x0C086CFA;            // competition_advance_match(record)
 constexpr uint32_t kSlotRecordScan = 0x0C087FEE;          // competition_slot_record_scan(record, cell, round)
 constexpr uint32_t kSlotIsUnassigned = 0x0C087FC4;        // competition_slot_is_unassigned(record)
-constexpr uint32_t kSoundCue8 = 0x0C115F4A, kSoundCueReset7 = 0x0C115F6A;
-constexpr uint32_t kReleaseChannel = 0x0C124834;          // snd_channel_release(channel)
 
 constexpr uint32_t kRecordBlock = 0x0C2E208C;             // word: the block match_reset_record_block resets
 constexpr uint32_t kCompetitionRecord = 0x0C2DB094;       // word: the knockout / league record
@@ -59,11 +56,11 @@ void clear_selection(ContextPointer context) {
 // goes to screen 11 and every other mode to the title. Then clears the selection.
 void release_assets_and_switch(ContextPointer context) {
     GuestFrame frame(12);   // saved r12, r13 and pr
-    call_game(kReleaseAssets);
-    call_game(kResetRecordBlock, load<uint32_t>(kRecordBlock));
+    call::match_release_assets();
+    call::match_reset_record_block(load<uint32_t>(kRecordBlock));
     if (load<uint32_t>(match_state(context) + kStateSwitchRequest) == 1) {
         store<uint32_t>(match_state(context) + kStateSwitchRequest, 0);
-        call_game(kSwitchSides);
+        call::match_switch_sides();
     }
     // r13 holds match_select_slot's address from here on; competition_slot_record_scan reads it as its first cell
     // count when the round byte is negative.
@@ -84,7 +81,7 @@ void release_assets_and_switch(ContextPointer context) {
         case 12: {
             call_game(kStorePlayerBytes);
             LentRegister record(12, kCompetitionRecord);
-            call_game(kAdvanceMatch, load<uint32_t>(kCompetitionRecord));
+            call::competition_advance_match(load<uint32_t>(kCompetitionRecord));
             const uint32_t competition = load<uint32_t>(kCompetitionRecord);
             const uint32_t cell = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(competition)));
             const uint32_t round = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(competition + 3)));
@@ -93,9 +90,9 @@ void release_assets_and_switch(ContextPointer context) {
                 break;
             }
             if (call_game<int32_t>(kSlotIsUnassigned, load<uint32_t>(kCompetitionRecord)) != 0) {
-                call_game(kSelectSlot, match_mode(context) == 12 ? kScreenCupWon : kScreenLeagueWon);
+                call::match_select_slot(match_mode(context) == 12 ? kScreenCupWon : kScreenLeagueWon);
             } else {
-                call_game(kSelectSlot, kScreenCompetitionOver);
+                call::match_select_slot(kScreenCompetitionOver);
             }
             clear_selection(context);
             return;
@@ -103,7 +100,7 @@ void release_assets_and_switch(ContextPointer context) {
         case 4: screen = kScreenTrainingDone; break;
         default: screen = kScreenTitle; break;
     }
-    call_game(kSelectSlot, screen);
+    call::match_select_slot(screen);
     clear_selection(context);
 }
 
@@ -121,10 +118,10 @@ void release_store_and_select(ContextPointer context) {
         if (static_cast<int32_t>(remaining + 1) >= 1) return;
 
         call_game(kStorePlayerBytes);
-        call_game(kSoundCue8);
-        call_game(kSoundCueReset7);
+        call::snd_cue_cmd_8();
+        call::snd_cue_reset_7();
         clear_selection(context);
-        for (uint32_t channel = 10; channel >= 5; --channel) call_game(kReleaseChannel, channel);
+        for (uint32_t channel = 10; channel >= 5; --channel) call::snd_channel_release(channel);
 
         uint32_t screen;
         switch (match_mode(context)) {
@@ -132,27 +129,27 @@ void release_store_and_select(ContextPointer context) {
             case 7:
             case 8:
             case 6:
-                call_game(kReleaseAssets);
+                call::match_release_assets();
                 screen = kScreenTitle;
                 break;
             case 2:
             case 12:
-                call_game(kReleaseAssets);
-                call_game(kAdvanceMatch, load<uint32_t>(kCompetitionRecord));
+                call::match_release_assets();
+                call::competition_advance_match(load<uint32_t>(kCompetitionRecord));
                 screen = kScreenCompetition;
                 break;
             case 3:
-                call_game(kReleaseAssets);
+                call::match_release_assets();
                 count_up_s16(load<uint32_t>(kSessionRecord) + 10);
                 screen = kScreenSession;
                 break;
             case 1:
-                call_game(kReleaseAssets);
+                call::match_release_assets();
                 count_up_u8(load<uint32_t>(kVersusRecord) + 2);
                 screen = kScreenVersus;
                 break;
             case 4:
-                call_game(kReleaseAssets);
+                call::match_release_assets();
                 count_up_u8(load<uint32_t>(kTrainingRecord) + 8);
                 if (load<int8_t>(load<uint32_t>(kTrainingRecord)) == 4) {
                     screen = kScreenTrainingDone;
@@ -162,16 +159,16 @@ void release_store_and_select(ContextPointer context) {
                 }
                 break;
             default:
-                call_game(kReleaseAssets);
+                call::match_release_assets();
                 screen = 0;
                 break;
         }
         if (screen != 0) {
-            call_game(kSelectSlot, screen);
+            call::match_select_slot(screen);
             return;
         }
     }
-    tail_call_game(kSetPhase, 7u);
+    call::match_set_phase.tail(7u);
 }
 
 }  // namespace vs2::game::match

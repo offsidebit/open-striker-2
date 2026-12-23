@@ -4,8 +4,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "match_record.h"
+#include "save/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -30,7 +32,6 @@ uint32_t loaded_language_group() { return load<uint8_t>(kLanguageGroups + load<u
 // screen's curtain timer at 20 (down) and its choice at 1 (curtain lifting), the settings' language noted as the
 // loaded one - and continues into asset_slot_update for that language's asset group.
 void startup_begin_card_check(ContextPointer context) {
-    constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;   // asset_slot_update(group)
     constexpr uint32_t kCurtainTimer = 0x0C349F1E;   // u8: 0 (clear) .. 20 (curtain down)
     constexpr uint32_t kChoice = 0x0C349F1F;         // u8: 0 none, 1 curtain lifting, 2.. a pending request
     constexpr uint8_t kCurtainDown = 20, kCurtainLifting = 1;
@@ -42,7 +43,7 @@ void startup_begin_card_check(ContextPointer context) {
     store<uint8_t>(kCurtainTimer, kCurtainDown);
     store<uint8_t>(kChoice, kCurtainLifting);
     store<int8_t>(kLoadedLanguage, load<int8_t>(kLanguage));
-    tail_call_game(kAssetSlotUpdate, loaded_language_group());
+    call::asset_slot_update.tail(loaded_language_group());
 }
 
 // Step 1: runs the memory card screen (vmu_screen_step) and, once it reports 3 (done), leaves the phase: when the
@@ -51,10 +52,6 @@ void startup_begin_card_check(ContextPointer context) {
 // sets phase 1 with a 120-frame timer and continues into match_reset_vars(0). Any other report leaves the step
 // as it is; the result is the screen's report, or match_reset_vars'.
 uint32_t startup_card_screen_step(ContextPointer context) {
-    constexpr uint32_t kCardScreenStep = 0x0C11E2D6;    // vmu_screen_step(): 0..3
-    constexpr uint32_t kReleaseGroup = 0x0C0EC45C;      // asset_group_release_all(group)
-    constexpr uint32_t kReleaseEntry = 0x0C0EC5A4;      // asset_group_release_entry(group, entry)
-    constexpr uint32_t kLoadLanguagePack = 0x0C0ED594;  // asset_load_lang_pack()
     constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;  // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kFadeHook = 0x0C116C44;          // scene_fade_hook_noop(a, b, c): an empty stub
     constexpr uint32_t kSetPhase = 0x0C0A4A48;          // match_set_phase(phase), on the context
@@ -66,16 +63,16 @@ uint32_t startup_card_screen_step(ContextPointer context) {
     constexpr int32_t kNextTimer = 120;
     {
         GuestFrame frame(8);   // saved r13 and pr
-        const uint32_t report = call_game<uint32_t>(kCardScreenStep);
+        const uint32_t report = static_cast<uint32_t>(call::vmu_screen_step());
         if (report != kCardScreenDone) return report;
 
         if (load<int32_t>(match_state(context) + kStepTimer) != 0) {
             store<int32_t>(match_state(context) + kStepTimer, 1);
-            call_game(kReleaseGroup, loaded_language_group());
+            call::asset_group_release_all(loaded_language_group());
             if (load<int8_t>(kLoadedLanguage) != load<int8_t>(kLanguage)) {
-                call_game(kReleaseEntry, kLanguagePackGroup,
+                call::asset_group_release_entry(kLanguagePackGroup,
                           load<uint32_t>(kLanguagePacks + 4 * load<uint8_t>(kLoadedLanguage)));
-                call_game(kLoadLanguagePack);
+                call::asset_load_lang_pack();
             }
         }
         call_game(kClearSpriteFlags);

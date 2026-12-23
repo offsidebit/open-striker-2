@@ -10,6 +10,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/fields.h"
 #include "player/player.h"
 
@@ -17,8 +18,6 @@ namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;          // math_polar_offset16(angle, &x, &z, x, z, radius)
-constexpr uint32_t kSegmentIntersection = 0x0C109D98;  // math_segment_intersection(&x, &z, 8 floats) -> 1 / 0
 
 // Saved r12, r13, fr12..fr15 and pr, plus 60 bytes of locals.
 constexpr uint32_t kFrameBytes = 2 * 4 + 4 * 4 + 4 + 60;
@@ -89,12 +88,13 @@ int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t o
     const float direction = static_cast<float>(directionByte);
     const float areaEndX = direction * kAreaEnd;
     const float areaStartX = direction * kAreaStart;
-    call_game<void>(kPolarOffset, facing, frame[kLocalRayX], frame[kLocalRayZ], load<float>(player + kPlayerX),
+    call::math_polar_offset16(facing, frame[kLocalRayX], frame[kLocalRayZ], load<float>(player + kPlayerX),
                     load<float>(player + kPlayerZ), kRayLength);
     const float lineZ = load<float>(frame[kLocalCrossZ]);
-    if (call_game<uint32_t>(kSegmentIntersection, frame[kLocalCrossX], frame[kLocalCrossZ], areaStartX, lineZ, areaEndX,
+    if (static_cast<uint32_t>(call::math_segment_intersection(frame[kLocalCrossX], frame[kLocalCrossZ], areaStartX,
+                                                              lineZ, areaEndX,
                             lineZ, load<float>(player + kPlayerX), load<float>(player + kPlayerZ),
-                            load<float>(frame[kLocalRayX]), load<float>(frame[kLocalRayZ])) == 0) {
+                            load<float>(frame[kLocalRayX]), load<float>(frame[kLocalRayZ]))) == 0) {
         return 0;
     }
 
@@ -120,7 +120,7 @@ int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t o
     if (!(kMinDistanceSq > offX * offX + offZSq)) {
         radius = std::sqrt((playerX - goalLineX) * (playerX - goalLineX) + offZSq);
     }
-    call_game<void>(kPolarOffset, toGoal, frame[kLocalPulledX], frame[kLocalPulledZ], load<float>(player + kPlayerX),
+    call::math_polar_offset16(toGoal, frame[kLocalPulledX], frame[kLocalPulledZ], load<float>(player + kPlayerX),
                     load<float>(player + kPlayerZ), radius);
     store<float>(outX, load<float>(frame[kLocalPulledX]));
     store<float>(outZ, load<float>(frame[kLocalPulledZ]));

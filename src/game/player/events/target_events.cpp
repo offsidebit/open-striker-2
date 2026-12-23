@@ -3,18 +3,16 @@
 // point for the ball's player chosen among three goal-side points by the largest turn away from the active player.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kQueueBLead = 0x0C071C10;     // match_queue_b_lead(world, 0, &height) -> > 0 with a lead entry
-constexpr uint32_t kEnqueueEvent9 = 0x0C105C8E;  // player_enqueue_event9(number)
-constexpr uint32_t kQueue2Push = 0x0C104CD0;     // player_event_queue2_push(number, state)
-constexpr uint32_t kFindSlotByProbe = 0x0C105BD6;  // player_find_slot_by_probe(player, x, z) -> number or -2
-constexpr uint32_t kPushValues = 0x0C104E0E;     // player_event_queue2_push_values(number, code, x, z)
-constexpr uint32_t kExtentBand = 0x0C100456;     // player_extent_band(team, distance) -> 0..3
 
 // Match context.
 constexpr uint32_t kCtxBall = 20;                // pointer: the ball record
@@ -88,7 +86,7 @@ void team_queue_target_events(uint32_t side, ContextPointer context) {
     if (kind == kKindLeadA || kind == kKindLeadB) {
         const uint32_t world = ctx.world();
         lead = load<int8_t>(world + kWorldFlag) == 1 ||
-               (call_game<int32_t>(kQueueBLead, world, 0, frame[kLocalHeight]) > 0 &&
+               (call::match_queue_b_lead(world, 0, frame[kLocalHeight]) > 0 &&
                 load<float>(frame[kLocalHeight]) > kLeadHeight);
     } else if (ballKind() == kKindLead) {
         lead = true;
@@ -96,23 +94,23 @@ void team_queue_target_events(uint32_t side, ContextPointer context) {
         lead = ballKind() != kKindProbe && !worldFlagSet();
     }
     if (lead)
-        call_game(kQueue2Push, activeNumber(), kStateLead);
+        call::player_event_queue2_push(activeNumber(), kStateLead);
     else
-        call_game(kEnqueueEvent9, activeNumber());
+        call::player_enqueue_event9(activeNumber());
 
     if (load<int32_t>(ctx.state() + kStateMarked) != activeNumber() && (ballKind() == kKindProbe || worldFlagSet())) {
         const uint32_t world = ctx.world();
-        const int32_t mate = call_game<int32_t>(kFindSlotByProbe, active, load<float>(world + kWorldPointX),
+        const int32_t mate = call::player_find_slot_by_probe(active, load<float>(world + kWorldPointX),
                                                 load<float>(world + kWorldPointZ));
         if (mate != kNone) {
             const uint32_t worldAgain = ctx.world();
-            call_game(kPushValues, mate, kCodeProbe, load<float>(worldAgain + kWorldPointX),
+            call::player_event_queue2_push_values(mate, kCodeProbe, load<float>(worldAgain + kWorldPointX),
                       load<float>(worldAgain + kWorldPointZ));
         }
     }
 
     const uint32_t ballNow = load<uint32_t>(context.address + kCtxBall);
-    if (call_game<int32_t>(kExtentBand, team, load<float>(ballNow + kBallX)) != 0) return;
+    if (call::player_extent_band(team, load<float>(ballNow + kBallX)) != 0) return;
     if ((load<uint8_t>(load<uint32_t>(context.address + kCtxBall) + kBallFlags) & kFlagsTracked) == 0) return;
 
     const uint32_t record = load<uint32_t>(context.address + kCtxBall);
@@ -158,7 +156,7 @@ void team_queue_target_events(uint32_t side, ContextPointer context) {
         best = turnOf(0) >= turnOf(2) ? 0 : 2;
     else
         best = turnOf(1) >= turnOf(2) ? 1 : 2;
-    call_game(kPushValues, number, kCodeGoalSide, pointX[best], pointZ[best]);
+    call::player_event_queue2_push_values(number, kCodeGoalSide, pointX[best], pointZ[best]);
 }
 
 }  // namespace vs2::game::player

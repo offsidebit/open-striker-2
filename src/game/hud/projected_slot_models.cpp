@@ -13,20 +13,18 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "hud/matrix_steps.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "math/current_matrix.h"
+#include "player/functions.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kSetDrawScale = 0x0C02B420;    // gfx_set_ctx_1(value)
-constexpr uint32_t kDrawModelFast = 0x0C1146EE;   // model_draw_index_fast(id)
-constexpr uint32_t kSlotState = 0x0C0AC750;       // match_get_slot_state(slot)
-constexpr uint32_t kScreenWord = 0x0C12251A;      // gd_status_second_word_get()
-constexpr uint32_t kProjectPoint = 0x0C10CE0C;    // camera_project_point(view, &x, &y, x, y, z, w, focal) -> depth
-constexpr uint32_t kPlayerGetPos = 0x0C07A406;    // player_get_pos_out(object, &x, &y, &z)
 
 // Context words.
 constexpr uint32_t kCtxOptions = 0x0C, kCtxExcluded = 0x18, kCtxCamera = 0x1C, kCtxClock = 0x34;
@@ -102,7 +100,7 @@ struct Placement {
 
 uint32_t clock_of(uint32_t ctx) { return load<uint32_t>(ctx + kCtxClock); }
 
-uint32_t slot_state(uint32_t slot) { return call_game<uint32_t>(kSlotState, slot); }
+uint32_t slot_state(uint32_t slot) { return static_cast<uint32_t>(call::match_get_slot_state(slot)); }
 
 int32_t model_for_state(uint32_t table, uint32_t state) {
     return load<int16_t>(table + 2 * signed_index(static_cast<int8_t>(state)));
@@ -164,7 +162,7 @@ void place_at_cells(Placement& p, uint32_t ctx, uint32_t slot) {
         columns = a - b - kSecondColumns;
     }
     p.markerX = near_x(static_cast<float>(columns * 8));
-    const int32_t screenRow = call_game<int32_t>(kScreenWord) + kScreenRowBase;
+    const int32_t screenRow = static_cast<int32_t>(call::gd_status_second_word_get()) + kScreenRowBase;
     const float row = static_cast<float>(screenRow) + static_cast<float>(load<uint8_t>(kSecondCellB + kCellRow)) / 2.0f;
     p.markerY = near_y(row * kCell);
     p.slotModel = model_for_state(kSlotModels, slot_state(slot));
@@ -181,7 +179,7 @@ void place_at_cells(Placement& p, uint32_t ctx, uint32_t slot) {
 
 float project(uint32_t view, const GuestFrame& frame, uint32_t x, uint32_t y, uint32_t player, float height, float w,
               float focal) {
-    return call_game<float>(kProjectPoint, view, frame[x], frame[y], load<float>(player + kPlayerX), height,
+    return call::camera_project_point(view, frame[x], frame[y], load<float>(player + kPlayerX), height,
                             load<float>(player + kPlayerZ), w, focal);
 }
 
@@ -232,7 +230,7 @@ void place_pinned(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, ui
     p.markerX = x - inward.sin * kEdgeInset;
     p.markerY = kEdgeInset * inward.cos + y;
 
-    call_game(kPlayerGetPos, load<uint32_t>(ctx + kCtxCamera), frame[kCameraPos], frame[kCameraPos + 4],
+    call::player_get_pos_out(load<uint32_t>(ctx + kCtxCamera), frame[kCameraPos], frame[kCameraPos + 4],
               frame[kCameraPos + 8]);
     g_cpu.fr.f[4] = load<float>(player + kPlayerX) - load<float>(frame[kCameraPos]);
     g_cpu.fr.f[5] = kLeaderHeight - load<float>(frame[kCameraPos + 4]);
@@ -348,8 +346,8 @@ void draw_projected_slot_models(uint32_t slot, uint32_t view, float focal, Conte
         store<float>(frame[kMarkerPlace + 8], kNearDepth);
         matrix_steps::place_at(frame[kMarkerPlace]);
         matrix_steps::scale_columns(kMarkerScale, kMarkerScale, kMarkerScale);
-        call_game(kSetDrawScale, kMarkerScale);
-        call_game(kDrawModelFast, static_cast<uint32_t>(markerModel));
+        call::gfx_set_ctx_1(kMarkerScale);
+        call::model_draw_index_fast(static_cast<uint32_t>(markerModel));
         const uint32_t state = load<uint32_t>(player + kPlayerState);
         if (load<int8_t>(state + kStateSlotFlag) == 1 && step() != 0 && step() != 9) {
             float badgeX;
@@ -359,8 +357,8 @@ void draw_projected_slot_models(uint32_t slot, uint32_t view, float focal, Conte
                 badgeX = slot != 0 ? kBadgeOffset : -kBadgeOffset;
             gfx::vector_unit::translate(badgeX, 0.0f, 0.0f);
             matrix_steps::scale_columns(kBadgeScale, kBadgeScale, kBadgeScale);
-            call_game(kSetDrawScale, kBadgeDrawScale);
-            call_game(kDrawModelFast, kBadgeModel);
+            call::gfx_set_ctx_1(kBadgeDrawScale);
+            call::model_draw_index_fast(kBadgeModel);
         }
     }
     if (p.slotModel == kNoModel) return;
@@ -370,7 +368,7 @@ void draw_projected_slot_models(uint32_t slot, uint32_t view, float focal, Conte
     matrix_steps::place_at(frame[kSlotPlace]);
     math::rotate_current_z(p.roll & 0xFFFF);
     math::rotate_current_y(p.yaw & 0xFFFF);
-    call_game(kDrawModelFast, static_cast<uint32_t>(p.slotModel));
+    call::model_draw_index_fast(static_cast<uint32_t>(p.slotModel));
 }
 
 }  // namespace vs2::game::hud

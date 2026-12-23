@@ -4,15 +4,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;    // ball_set_action_request(ai, table, a, b)
-constexpr uint32_t kCollectNeighbours = 0x0C0E1816;   // player_collect_team_neighbours(count, side, 0, x, z)
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;        // rand_float_abs() -> [0, 1)
 
 // Match context (r14).
 constexpr uint32_t kCtxWorld = 4, kCtxState = 8, kCtxOptions = 12, kCtxClock = 52;
@@ -52,7 +50,7 @@ uint32_t ai_of_player(ContextPointer context, uint32_t number) {
 }
 
 void request(uint32_t ai, uint32_t table, uint32_t a, uint32_t b) {
-    call_game<void>(kSetActionRequest, ai, table, a, b);
+    call::ball_set_action_request(ai, table, a, b);
 }
 
 }  // namespace
@@ -83,7 +81,7 @@ void ball_rt_struct_copy_request(uint32_t side, ContextPointer context) {
     store<uint32_t>(frame[kLocalWorld], ctx_word(context, kCtxWorld));
     const uint32_t ball = load<uint32_t>(load<uint32_t>(frame[kLocalWorld]) + kWorldBall);
     store<uint32_t>(frame[kLocalOptions], ball);
-    call_game<void>(kCollectNeighbours, load<uint32_t>(frame[kLocalCount]), side, 0u, load<float>(ball + kSampleX),
+    call::player_collect_team_neighbours(load<uint32_t>(frame[kLocalCount]), side, 0u, load<float>(ball + kSampleX),
                     load<float>(ball + kSampleZ));
     store<uint32_t>(frame[kLocalHolderOffset], 4 * load<uint32_t>(frame[kLocalHolder]));
     store<uint32_t>(frame[kLocalOptions], kOptionsSideSize * (side & 0xFF));
@@ -179,7 +177,7 @@ void ball_rand_action_request(uint32_t side, ContextPointer context) {
     for (uint32_t offset = 0;;) {
         const uint32_t number = load<uint32_t>(team_of(context, side) + kTeamFirst + offset);
         const uint32_t ai = ai_of_player(context, number);
-        const float roll = call_game<float>(kRandFloatAbs) * kPicks;
+        const float roll = call::rand_float_abs() * kPicks;
         g_cpu.fpul = op_ftrc(roll);
         switch (static_cast<int32_t>(g_cpu.fpul)) {
             case 0: case 1: case 2: request(ai, kTableLow, 0, 6); break;

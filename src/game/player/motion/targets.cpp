@@ -3,9 +3,10 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/player.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 
@@ -13,7 +14,6 @@ namespace vs2::game::player {
 // last touched by the record's team, adding the ball's distance band (0..3, taken from the ball's +8 float) in the
 // way that the record's expected band (+920) says; ends by clearing the touch timer +916.
 void player_accumulate_stats(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kDistanceBand = 0x0C1003FC;  // player_distance_band(player, distance)
     constexpr uint32_t kFrameBytes = 8;             // r13 and pr
     constexpr uint32_t kWorldBall = 14488, kWorldBallOwner = 14756, kWorldLastTouch = 14516;
     constexpr uint32_t kTeamIndex = 1, kLastTouchIndex = 0;
@@ -28,7 +28,7 @@ void player_accumulate_stats(uint32_t record, ContextPointer context) {
         load<uint32_t>(world + kWorldLastTouch) ==
             static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kLastTouchIndex)))) {
         const float distance = load<float>(load<uint32_t>(ctx.world() + kWorldBall) + kBallDistance);
-        const int32_t band = call_game<int32_t>(kDistanceBand, team, distance);
+        const int32_t band = call::player_distance_band(team, distance);
         store<uint32_t>(record + kTouches, load<uint32_t>(record + kTouches) + 1);
         store<uint32_t>(record + kSamples, load<uint32_t>(record + kSamples) + 1);
         store<uint32_t>(record + kBandSum,
@@ -40,7 +40,7 @@ void player_accumulate_stats(uint32_t record, ContextPointer context) {
         }
     } else {
         const float distance = load<float>(load<uint32_t>(ctx.world() + kWorldBall) + kBallDistance);
-        const int32_t band = call_game<int32_t>(kDistanceBand, team, distance);
+        const int32_t band = call::player_distance_band(team, distance);
         store<uint32_t>(record + kSamples,
                         load<uint32_t>(record + kSamples) + static_cast<uint16_t>(static_cast<uint32_t>(band) + 1));
         const int32_t expected = load<int8_t>(record + kExpected);

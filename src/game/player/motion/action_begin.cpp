@@ -2,23 +2,14 @@
 // player of both teams.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kStorePosition = 0x0C0F25F8;   // player_store_pos_xy(player, x, y)
-constexpr uint32_t kClearSlotFlags = 0x0C0F0C58;   // team_clear_slot_flags(player)
-constexpr uint32_t kActionStepPair = 0x0C0EF36A;   // player_set_action_start_points(player, other player)
-constexpr uint32_t kSyncPositionSlot = 0x0C0F522A; // player_sync_pos_slot(player)
-constexpr uint32_t kTeamUpdateSlots = 0x0C0F518A;  // team_update_player_float_pairs(player)
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, &x, &z, cx, cz, radius)
-constexpr uint32_t kSetSlot = 0x0C09CB96;          // player_set_action_slot(record, slot)
-constexpr uint32_t kSeekPositionStep = 0x0C0A4752; // ai_seek_position_step(record)
-constexpr uint32_t kApplyHit = 0x0C0F263C;         // player_set_step_target(action record, player, x, z)
-
-}  // namespace
-
 // Sets the action flag (+10 = 1), clears the word +76 and the position, copies the team's 16-bit value +100 into
 // +62 and +60, clears the slot flags, marks each of the two teams (+808: 0 for the player's own team, 1 for the
 // other), runs player_set_action_start_points for this player against each of the 11 players listed in each team (words +4..+44,
@@ -41,13 +32,13 @@ void reset_and_pair_all(uint32_t player, ContextPointer context) {
         const GuestFrame frame(kFrameBytes);
         store<uint8_t>(player + kActionFlag, 1);
         store<uint32_t>(player + kWord76, 0);
-        call_game<void>(kStorePosition, player, 0.0f, 0.0f);
+        call::player_store_pos_xy(player, 0.0f, 0.0f);
 
         const uint32_t ownTeam = ctx.team(load<uint8_t>(player + kTeamIndex));
         const int16_t value = load<int16_t>(ownTeam + kTeamValue);
         store<int16_t>(player + kValueA, value);
         store<int16_t>(player + kValueB, value);
-        call_game<void>(kClearSlotFlags, player);
+        call::team_clear_slot_flags(player);
 
         for (int32_t index = 0; index < kTeams; ++index) {
             const uint32_t teamIndex = load<uint8_t>(player + kTeamIndex);
@@ -58,13 +49,13 @@ void reset_and_pair_all(uint32_t player, ContextPointer context) {
                 const uint32_t slot = load<uint32_t>(member);
                 member += 4;
                 const uint32_t other = load<uint32_t>(context.address + 0xC4 + 4 * slot);  // MatchContext::player
-                call_game<void>(kActionStepPair, player, other);
+                call::player_set_action_start_points(player, other);
             } while (member < team + kTeamMembersEnd);
         }
-        call_game<void>(kSyncPositionSlot, player);
+        call::player_sync_pos_slot(player);
     }
     // The original pops its frame and jumps; r0 stays whatever the callee leaves (no caller reads it).
-    tail_call_game<void>(kTeamUpdateSlots, player);
+    call::team_update_player_float_pairs.tail(player);
 }
 
 // Places one player for the action (called for every listed player). A player of the other side whose owner is
@@ -95,7 +86,7 @@ void place_player_for_action(uint32_t action, uint32_t player, ContextPointer co
 
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
     const auto polar = [&](uint32_t angle, float radius) {
-        call_game<void>(kPolarOffset, angle & 0xFFFF, frame[kLocalX], frame[kLocalZ],
+        call::math_polar_offset16(angle & 0xFFFF, frame[kLocalX], frame[kLocalZ],
                         load<float>(action + kActionCentreX), load<float>(action + kActionCentreZ), radius);
     };
     const auto store_point = [&](uint32_t x, uint32_t z) {
@@ -103,7 +94,7 @@ void place_player_for_action(uint32_t action, uint32_t player, ContextPointer co
         store<float>(owner + z, load<float>(frame[kLocalZ]));
     };
     const auto apply_hit = [&] {
-        call_game<void>(kApplyHit, action, player, load<float>(action + kActionCentreX),
+        call::player_set_step_target(action, player, load<float>(action + kActionCentreX),
                         load<float>(action + kActionCentreZ));
     };
 
@@ -111,8 +102,8 @@ void place_player_for_action(uint32_t action, uint32_t player, ContextPointer co
         if (load<int8_t>(owner + kOwnerIdle) != 0) return apply_hit();
         const int32_t side = load<int8_t>(player + kPlayerSide);
         const uint32_t ai = load<uint32_t>(context.address + kCtxAiRecords + 4 * static_cast<uint32_t>(side));
-        call_game<void>(kSetSlot, ai, 11);
-        call_game<void>(kSeekPositionStep, ai);
+        call::player_set_action_slot(ai, 11);
+        call::ai_seek_position_step(ai);
         store<float>(owner + kOwnerMainX, load<float>(owner + kOwnerStoredX));
         store<float>(owner + kOwnerMainZ, load<float>(owner + kOwnerStoredZ));
         store<float>(owner + kOwnerSecondX, load<float>(owner + kOwnerMainX));

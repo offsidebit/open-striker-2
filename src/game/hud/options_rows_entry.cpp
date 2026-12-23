@@ -9,7 +9,11 @@
 // as a typed function, the two inner pieces - reached only from the generated originals, with the frame open - pick
 // the loop up from that frame (page byte +30, row word +48 or r3, y float +60) and end by releasing it and returning
 // from the parent, as the original does.
+#include "hud/functions.h"
 #include "hud/options_rows.h"
+#include "input/functions.h"
+#include "match/functions.h"
+#include "player/team/functions.h"
 
 #include <cmath>
 #include <cstdint>
@@ -23,16 +27,6 @@ namespace vs2::game::hud {
 namespace {
 
 // Game functions called.
-constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;     // hud_draw_sprite_scaled(sprite, x, y, z, alpha)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(sprite, x, y, sx, sy, z, alpha)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;       // hud_draw_unit_sprite(sprite, x, y, z)
-constexpr uint32_t kDrawSpriteRow = 0x0C10DF1C;        // hud_draw_sprite_row(list, x, y, alpha)
-constexpr uint32_t kDrawKindSprite = 0x0C10DFA8;       // hud_draw_kind_sprite_21103(kind, y, alpha)
-constexpr uint32_t kPadPortGet = 0x0C1233B4;           // pad_port_get(port) -> port record
-constexpr uint32_t kPhaseStatCode = 0x0C113164;        // match_phase_stat_code() (context in r14)
-constexpr uint32_t kModeSettingColumn2 = 0x0C1131AE;   // match_mode_setting_column2() (context in r14)
-constexpr uint32_t kModeSettingColumn3 = 0x0C1130EE;   // match_mode_setting_column3() (context in r14)
-constexpr uint32_t kModeAllowedBits = 0x0C113202;      // player_mode_allowed_bits(bits) (context in r14)
 
 // The binding addresses: the interrupt safe points of the jumps between the pieces.
 constexpr uint32_t kLoopTest = 0x0C10F58E;
@@ -136,10 +130,10 @@ float record_pulse(ContextPointer context) {
 }
 
 void draw_scaled(int32_t sprite, float x, float y, float alpha) {
-    call_game(kDrawSpriteScaled, sprite, x, y, kDepth, alpha);
+    call::hud_draw_sprite_scaled(sprite, x, y, kDepth, alpha);
 }
 
-void draw_list(uint32_t list, float x, float y, float alpha) { call_game(kDrawSpriteRow, list, x, y, alpha); }
+void draw_list(uint32_t list, float x, float y, float alpha) { call::hud_draw_sprite_row(list, x, y, alpha); }
 
 // x of a sprite right-aligned at cell 72: (72 - width) cells.
 float right_aligned_x(int32_t sprite) {
@@ -150,7 +144,7 @@ float right_aligned_x(int32_t sprite) {
 // mode 6 reads port 0's flag for both ports, as the original does); the flag picks the sprite pair and which of the
 // two pulses when the row is selected.
 void draw_pad_row(const RowsLoop& loop, const Row& row, uint32_t port, uint32_t seenFlag) {
-    const uint32_t pad = call_game<uint32_t>(kPadPortGet, port);
+    const uint32_t pad = call::pad_port_get(port);
     const uint32_t word = load<uint32_t>(pad);
     const bool blank = word == kBlankPad || load<uint32_t>(pad) == kBlankPad2;
     if (!blank && !(menu_mode(loop.context) == 6 && load<int8_t>(kPadSeen0) == 1)) store<uint8_t>(seenFlag, 1);
@@ -205,7 +199,7 @@ void draw_phase_row(RowsLoop& loop, const Row& row) {
         draw_list(sprite_list(kPhaseListsOn, row.entry), 536.0f, loop.y, alpha);
         return;
     }
-    const int32_t code = static_cast<int8_t>(call_game<int32_t>(kPhaseStatCode));
+    const int32_t code = static_cast<int8_t>(call::match_phase_stat_code());
     loop.y = loop.y + kSubRowGap;
     for (int32_t column = 0; column < 4; ++column) {
         loop_back_edge(0x0C10E544);   // the loop is entered at its test: a safe point before every pass
@@ -229,7 +223,7 @@ void draw_phase_row(RowsLoop& loop, const Row& row) {
 // the mode itself).
 void draw_setting_row(RowsLoop& loop, Row& row) {
     bool fixed = false;   // frame byte +22
-    int32_t setting = static_cast<int8_t>(call_game<int32_t>(kModeSettingColumn2));
+    int32_t setting = static_cast<int8_t>(call::match_mode_setting_column2());
     if (menu_mode(loop.context) == 2 || (menu_mode(loop.context) == 1 && loop.row == 4)) {
         const int32_t slot = game_mod(menu_mode(loop.context), 7);
         setting = load<int8_t>(kModeSettings + (static_cast<uint32_t>(slot) << 2));
@@ -324,7 +318,7 @@ void draw_option_row(RowsLoop& loop, Row& row) {
         draw_scaled(sprite, right_aligned_x(sprite), loop.y, alpha);
         return;
     }
-    const int32_t option = static_cast<int8_t>(call_game<int32_t>(kModeSettingColumn3));   // frame byte +22
+    const int32_t option = static_cast<int8_t>(call::match_mode_setting_column3());   // frame byte +22
     if (menu_mode(loop.context) != 3) {
         for (int32_t column = 0; column < 5; ++column) {
             loop_back_edge(0x0C10EE42);
@@ -344,7 +338,7 @@ void draw_option_row(RowsLoop& loop, Row& row) {
         return;
     }
     // Mode 3: a pair, the chosen one of the two pulsing (column3 is called again here).
-    const int32_t choice = static_cast<int8_t>(call_game<int32_t>(kModeSettingColumn3));   // frame byte +21
+    const int32_t choice = static_cast<int8_t>(call::match_mode_setting_column3());   // frame byte +21
     int32_t first, second;
     float firstAlpha, secondAlpha;
     if (choice == 0) {
@@ -370,10 +364,10 @@ void draw_switch_row(const RowsLoop& loop, const Row& row, uint32_t bits) {
     const float alpha = row.selected ? pulse() : kOpaque;
     int32_t state;
     if (row.entry == -1)
-        state = call_game<uint32_t>(kModeAllowedBits, bits) != 0 ? 2 : 3;
+        state = call::player_mode_allowed_bits(bits) != 0 ? 2 : 3;
     else
         state = row.entry == 0 ? 1 : 0;
-    call_game(kDrawKindSprite, state, loop.y, alpha);
+    call::hud_draw_kind_sprite_21103(state, loop.y, alpha);
 }
 
 // The row's label at x 40 (0C10F1F0, also where a row of an unknown kind starts): on mode 3's and mode 1's first
@@ -418,12 +412,12 @@ void draw_label(RowsLoop& loop, const Row& row) {
     }
     const float barAlpha = kOpaque;   // frame +52
     const auto draw_bar = [&](float width) {
-        call_game(kDrawSpriteAlpha, 21091, x, loop.y + 16.0f, width, kOpaque, kDepth, barAlpha);
+        call::hud_draw_sprite_alpha(21091, x, loop.y + 16.0f, width, kOpaque, kDepth, barAlpha);
     };
     const auto draw_marker = [&](int32_t on, int32_t off) {
         const int32_t cursor = load<int8_t>(kCursorRow);
         const bool near = cursor == loop.row || load<int8_t>(kCursorRow) == loop.row + 1;
-        call_game(kDrawUnitSprite, near ? on : off, x, loop.y, kDepth);
+        call::hud_draw_unit_sprite(near ? on : off, x, loop.y, kDepth);
     };
     if (menu_mode(loop.context) == 1 && loop.row >= 2 && !(loop.row > 5)) {
         if (loop.row < 4) {

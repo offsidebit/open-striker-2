@@ -8,6 +8,9 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -31,12 +34,6 @@ constexpr uint32_t kWorldTrackBase = 4; // world word: index of the current trac
 constexpr uint32_t kWorldTrackLast = 8; // world word: last usable track index
 
 // Game functions.
-constexpr uint32_t kActionCodeLate = 0x0C09CB84;  // player_target_action_code_ge_71(step)
-constexpr uint32_t kBaseCost = 0x0C0A2A20;        // follow_base_cost below
-constexpr uint32_t kEntryCost = 0x0C0A2972;       // follow_entry_cost below
-constexpr uint32_t kTrackEntryFor =
-    0x0C0A2AD8;   // ai_follow_track_index_for_allowance(step, fr4 = allowance): a track index, 0 for none
-constexpr uint32_t kEventXyz = 0x0C070F50;        // match_event_get_xyz(world, index, &x, &y, &z on the stack)
 
 // Base cost parts: (allowance, count) pairs.
 constexpr float kBaseAllowance = 0x1.A17C1Ap+0f;  // game value 1.63079989
@@ -77,7 +74,7 @@ void follow_base_cost(uint32_t step, uint32_t flag, uint32_t kind, uint32_t coun
     store<uint32_t>(frame[kFlag], flag);
     store<uint32_t>(frame[kKind], kind);
     if (flag != 0) {
-        if (call_game<int32_t>(kActionCodeLate, step) != 0) {
+        if (static_cast<int32_t>(call::player_target_action_code_ge_71(step)) != 0) {
             add_count(count, load<uint8_t>(step + kStepSubState) == kSubStateLate ? kLateCountSubState2 : kLateCount);
         }
         add_allowance(allowance, kBaseAllowance);
@@ -107,7 +104,7 @@ void follow_entry_cost(uint32_t step, int32_t entries, uint32_t kind, uint32_t m
     const uint32_t flag = (kind == 0 || mode == 1) ? 1 : 0;
     {
         const PushedWords pushed{allowance};
-        call_game<void>(kBaseCost, step, flag, kind, count);
+        call::ai_follow_base_cost(step, flag, kind, count);
     }
     if (flag == 0) {
         store<float>(allowance, kPlainEntryAllowance * static_cast<float>(entries) + load<float>(allowance));
@@ -141,13 +138,13 @@ int32_t follow_candidate(uint32_t step, int32_t entries, uint32_t kind, uint32_t
     store<uint32_t>(frame[kStep], step);
     {
         const PushedWords pushed{frame[kAllowance], frame[kCount]};
-        call_game<void>(kEntryCost, load<uint32_t>(frame[kStep]), entries, kind, mode);
+        call::ai_follow_entry_cost(load<uint32_t>(frame[kStep]), entries, kind, mode);
     }
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
     int32_t index = static_cast<int32_t>(load<uint32_t>(frame[kCount]) + load<uint32_t>(world + kWorldTrackBase));
     if (index > load<int32_t>(world + kWorldTrackLast)) index = 0;
     const float allowance = load<float>(frame[kAllowance]);
-    const int32_t found = call_game<int32_t>(kTrackEntryFor, load<uint32_t>(frame[kStep]), allowance);
+    const int32_t found = call::ai_follow_track_index_for_allowance(load<uint32_t>(frame[kStep]), allowance);
     if (found == 0) return kNone;
     if (index == 0) return 0;
     return found > index ? found : kNone;
@@ -175,7 +172,7 @@ int32_t follow_point_within_budget(uint32_t step, uint32_t flag, int32_t budget,
     store<float>(frame[kAllowance], 0.0f);
     {
         const PushedWords pushed{frame[kAllowance]};
-        call_game<void>(kBaseCost, step, far ? 1u : 0u, load<uint32_t>(frame[kFlag]), frame[kCount]);
+        call::ai_follow_base_cost(step, far ? 1u : 0u, load<uint32_t>(frame[kFlag]), frame[kCount]);
     }
     uint32_t left = load<uint32_t>(frame[kBudget]) - load<uint32_t>(frame[kCount]);
     if (far) {
@@ -210,7 +207,7 @@ void follow_refresh_target(uint32_t step, ContextPointer context) {
         store<uint32_t>(step + kStepTrackIndex, 0);
     }
     const PushedWords pushed{step + kStepTargetZ};
-    call_game<void>(kEventXyz, load<uint32_t>(context.address + kContextWorld), index, step + kStepTargetX,
+    call::match_event_get_xyz(load<uint32_t>(context.address + kContextWorld), index, step + kStepTargetX,
                     step + kStepTargetY);
 }
 

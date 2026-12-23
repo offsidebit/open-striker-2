@@ -3,6 +3,8 @@
 // established.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -11,9 +13,6 @@ namespace {
 constexpr uint32_t kTeamPointer = Player::kTeamPointer;
 constexpr uint32_t kEnterStateFunction = refs::kEnterState;
 constexpr uint32_t kPairGetFieldFunction = refs::kPairGetField;
-constexpr uint32_t kActiveIntentFunction = 0x0C07061E;    // active_intent below
-constexpr uint32_t kSetRateFunction =
-    0x0C0DAE38;         // player_set_value_4a4_clear_flag_100: stores the animation rate/end value
 constexpr uint32_t kTimeOffset = 0x4A0;                   // float at +0x4A0 of a player
 constexpr uint32_t kDifferenceLimit = 0x1FFF;  // limit for a 16-bit difference (nothing else known)
 
@@ -81,7 +80,7 @@ int32_t active_intent(uint32_t player, uint32_t other, ContextPointer context) {
 void select_active_entry(uint32_t player, uint32_t other) {
     GuestFrame frame(24);  // saved r9..r13 and pr
     constexpr float kOffset = -8.0f;
-    if (call_game<uint32_t>(kActiveIntentFunction, player, other) == 0) return;
+    if (static_cast<uint32_t>(call::ai_has_active_intent(player, other)) == 0) return;
     uint32_t entry = load<uint32_t>(load<uint32_t>(player) + 8);
     for (int32_t i = 0;; ++i, entry += 12) {
         const uint32_t descriptor = load<uint32_t>(player);
@@ -99,7 +98,7 @@ void select_active_entry(uint32_t player, uint32_t other) {
         const float now = load<float>(other + kTimeOffset);
         if (start > now) continue;
         if (now > limit) continue;
-        call_game<void>(kSetRateFunction, other, load<float>(other + kTimeOffset));
+        call::player_set_value_4a4_clear_flag_100(other, load<float>(other + kTimeOffset));
         store<uint8_t>(player + 43, 1);
         store<uint32_t>(player + 148, entry);
         return;

@@ -4,14 +4,14 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/heading.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kTrySwitchState = 0x0C0E4A44;  // player_try_switch_state(ai, state) -> 1 when switched
-constexpr uint32_t kTurnHeading = 0x0C0E3622;     // ai_turn_heading(player, mode) -> heading
 constexpr uint32_t kMoveTo = 0x0C0C86E4;          // player_move_to(ai, mode, heading, flag; x, z)
-constexpr uint32_t kMoveToRefined = 0x0C0C873C;   // player_move_to_refined(ai, mode, heading, flag; x, z; kind)
 
 constexpr uint32_t kPlayerAi = 3328;
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
@@ -66,8 +66,8 @@ int32_t state6_or_chase_ball(uint32_t player, ContextPointer context) {
     GuestFrame frame(20);          // three registers, fr15 and pr
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     store<int32_t>(ai + kAiTimer, kTimerStart);
-    if (call_game<int32_t>(kTrySwitchState, ai, kStateSix) == 1) return load<int8_t>(ai + kAiLastMode);
-    const int32_t heading = call_game<int32_t>(kTurnHeading, player, kTurnMode);
+    if (call::player_try_switch_state(ai, kStateSix) == 1) return load<int8_t>(ai + kAiLastMode);
+    const int32_t heading = static_cast<int32_t>(call::ai_turn_heading(player, kTurnMode));
 
     if (load<uint8_t>(ai + kAiHoldPoint) == 1) {
         call_game(kMoveTo, ai, kModeDirect, heading, kMoveFlag, load<float>(ai + kAiPointX),
@@ -88,7 +88,7 @@ int32_t state6_or_chase_ball(uint32_t player, ContextPointer context) {
         if (heading_gap(direction, load<int16_t>(ballObject + kBallHeading)) < kQuarterTurn &&
             heading_gap(direction, load<int16_t>(ai + kAiHeading)) < kQuarterTurn) {
             PushedWords pushed{static_cast<uint32_t>(kRefinedKind)};
-            call_game(kMoveToRefined, ai, kModeDirect, heading, kMoveFlag, ballX, ballZ);
+            call::player_move_to_refined(ai, kModeDirect, heading, kMoveFlag, ballX, ballZ);
             return kDone;
         }
     }

@@ -17,12 +17,20 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
 #include "camera/replay_state.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "math/fsca.h"
+#include "math/functions.h"
+#include "player/motion/functions.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::camera {
 namespace {
@@ -67,26 +75,8 @@ constexpr uint32_t kStepSprites = 0x0C141150;        // per step: a count, then 
 constexpr uint32_t kStepTimes = 0x0C141190;          // s16 per step: display clock at which the step shows
 
 // Game functions called.
-constexpr uint32_t kReadBallFrame = 0x0C0D09F8;      // replay_read_kind1_record(frame, fraction): ball -> 0C29DD28
-constexpr uint32_t kSetSlotField36 = 0x0C0AD2F4;     // match_set_slot_field_36(slot, value)
-constexpr uint32_t kStepTowardTarget = 0x0C07A2A8;   // player_step_toward_target_clamped(record)
-constexpr uint32_t kAnglesToDirection = 0x0C0906B8;  // math_sincos_angle(pitch, yaw, &side, &up; &forward)
-constexpr uint32_t kRandUnit = 0x0C10AA1C;           // rand_float_abs()
-constexpr uint32_t kPlaySoundA = 0x0C11603E;         // snd_play_se_command_2(sound)
-constexpr uint32_t kPlaySoundB = 0x0C116052;         // snd_play_se_command_3(sound)
-constexpr uint32_t kHudSetDefaults = 0x0C0932C6;     // hud_record_set_default_fields(hud)
-constexpr uint32_t kHudClearFields = 0x0C093476;     // hud_clear_fields(hud)
-constexpr uint32_t kHudSparkleRows = 0x0C08F3F4;     // hud_draw_sprite_17866_rows()
-constexpr uint32_t kHudSetGauge = 0x0C08E58C;        // hud_set_gauge_value(index, kind, value, maximum)
-constexpr uint32_t kTransformSlots = 0x0C0D2E6C;     // camera_clock_keyframe_path(camera)
 constexpr uint32_t kSpriteAlloc = 0x0C122798;        // sprite_layer_alloc(layer, x, y, frame)
 constexpr uint32_t kSpriteFree = 0x0C12287C;         // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kScreenTop = 0x0C12251A;          // gd_status_second_word_get(): a y offset for the sprites
-constexpr uint32_t kLookAtSave = 0x0C076E9C;         // gfx_camera_look_at_obj_save(object)
-constexpr uint32_t kLineSetup = 0x0C114400;          // 0C114400()
-constexpr uint32_t kLineStateA = 0x0C02D3E0;         // gfx_set_line_segment_length(value)
-constexpr uint32_t kLineStateB = 0x0C02D3F0;         // gfx_set_line_width(value)
-constexpr uint32_t kDrawLine = 0x0C02D360;           // gfx_draw_line(from, to, colour)
 
 // Match context.
 constexpr uint32_t kWorld = 4;                       // world block: +14488 the ball object, +14752 a side word
@@ -184,7 +174,7 @@ uint32_t match_state(uint32_t context) { return load<uint32_t>(context + kMatchS
 uint32_t hud_record(uint32_t context) { return load<uint32_t>(context + kHud); }
 
 // The ball of a recorded frame, read into 0C29DD28..0C29DD30.
-void read_replay_ball(int32_t frame) { call_game(kReadBallFrame, frame, 0); }
+void read_replay_ball(int32_t frame) { call::replay_read_kind1_record(frame, 0); }
 
 // The first side's state is 2047, or it is unset and the second side's is.
 bool side_state_2047() {
@@ -669,9 +659,9 @@ Flow place_swing_with_effects(Shot& s) {
             }
             cam.set_counter(kQuarterTurn);
             if (load<int16_t>(match_state(s.context) + 16) != kFinalWhistle) {
-                call_game(kPlaySoundA, kSound);
-                call_game(kHudSetDefaults, hud_record(s.context));
-                call_game(kHudSparkleRows);
+                call::snd_play_se_command_2(kSound);
+                call::hud_record_set_default_fields(hud_record(s.context));
+                call::hud_draw_sprite_17866_rows();
             }
             cam.advance_step();
             cam.set_counter(0);
@@ -681,19 +671,19 @@ Flow place_swing_with_effects(Shot& s) {
             cam.set_y(0.5f);
             cam.set_z(10.0f);
             // Now and then (7 per cent of frames, in match state 2 and not at the final whistle) one of the sounds again.
-            const float chance = call_game<float>(kRandUnit);
+            const float chance = call::rand_float_abs();
             if (0x1.1eb85p-4f > chance && load<int16_t>(match_state(s.context) + 20) == 2 &&
                 load<int16_t>(match_state(s.context) + 16) != kFinalWhistle) {
-                const int32_t pick = static_cast<int32_t>(op_ftrc(call_game<float>(kRandUnit) * 3.0f));
-                call_game(kPlaySoundA, pick == 0 ? kSound : pick == 1 ? kSoundB : kSoundC);
-                call_game(kHudSetDefaults, hud_record(s.context));
-                call_game(kHudSparkleRows);
+                const int32_t pick = static_cast<int32_t>(op_ftrc(call::rand_float_abs() * 3.0f));
+                call::snd_play_se_command_2(pick == 0 ? kSound : pick == 1 ? kSoundB : kSoundC);
+                call::hud_record_set_default_fields(hud_record(s.context));
+                call::hud_draw_sprite_17866_rows();
                 cam.set_counter(0);
             }
             const int32_t held = cam.signed_counter() + 1;
             cam.set_counter(held);
             if (static_cast<uint16_t>(held) < 3) return Flow::kPresent;
-            call_game(kHudClearFields, hud_record(s.context));
+            call::hud_clear_fields(hud_record(s.context));
             return Flow::kPresent;
         }
         case 3:
@@ -712,7 +702,7 @@ Flow place_swing_with_effects(Shot& s) {
             cam.set_z(kRiseZ);
             return Flow::kPresent;
         case 9:
-            call_game(kHudClearFields, hud_record(s.context));
+            call::hud_clear_fields(hud_record(s.context));
             cam.set_scratch(3.0f);
             if (load<int32_t>(kHudPassCount) != 0) return Flow::kPresent;
             cam.set_step(10);
@@ -762,7 +752,7 @@ Flow place_touchline_level(Shot& s) {
             cam.set_x(ballX);
             cam.set_y(1.0f);
             cam.set_z(ball_z(s.context) > 0.0f ? kStart : -kStart);
-            if (load<int16_t>(match_state(s.context) + 4) != kMatchState8) call_game(kPlaySoundB, 118);
+            if (load<int16_t>(match_state(s.context) + 4) != kMatchState8) call::snd_play_se_command_3(118);
             cam.advance_step();
             [[fallthrough]];
         }
@@ -792,7 +782,7 @@ Flow place_main_stand(Shot& s) {
 
 // Shot 10: shot 38 with a sound on frame 60.
 Flow place_main_stand_with_sound(Shot& s) {
-    if (s.camera.step() == 60) call_game(kPlaySoundB, 121);
+    if (s.camera.step() == 60) call::snd_play_se_command_3(121);
     if (s.camera.step() <= 60) s.camera.advance_step();
     place_camera_toward(s.camera.address(), 0.0f, 15.0f, 49.0f, 20.0f);
     return Flow::kPresent;
@@ -845,7 +835,7 @@ Flow place_corner_high(Shot& s) {
 
 // Shot 27: shot 25 with a sound when the counter passes 3220.
 Flow place_corner_high_with_sound(Shot& s) {
-    if (s.camera.step() == 1 && s.camera.counter() == 3220) call_game(kPlaySoundB, 122);
+    if (s.camera.step() == 1 && s.camera.counter() == 3220) call::snd_play_se_command_3(122);
     return place_corner_high(s);
 }
 
@@ -1053,7 +1043,7 @@ Flow place_ball_drift(Shot& s) {
 Flow place_follow_target(Shot& s) {
     if (load<int32_t>(kSlowMotion) != 0) return Flow::kPresent;
     if (s.camera.hold() != 0) return Flow::kPresent;
-    call_game(kStepTowardTarget, s.camera.address());
+    call::player_step_toward_target_clamped(s.camera.address());
     s.camera.set_y(3.0f);
     return Flow::kPresent;
 }
@@ -1085,7 +1075,7 @@ Flow place_ball_apex(Shot& s) {
             const uint32_t side = s.frame[120], up = s.frame[116], forward = s.frame[112];
             {
                 const PushedWords forwardArgument{forward};
-                call_game(kAnglesToDirection, pitch, yaw, side, up);
+                call::math_sincos_angle(pitch, yaw, side, up);
             }
             const float back = (cam.y() + -1.0f) / load<float>(up);
             const float x = cam.x() - load<float>(side) * back;
@@ -1354,7 +1344,7 @@ void rank_sprites(uint32_t call, uint32_t frames) {
         int32_t top;
         {
             const PushedWords savedFrame{static_cast<uint32_t>(frame)};
-            top = call_game<int32_t>(kScreenTop);
+            top = static_cast<int32_t>(call::gd_status_second_word_get());
         }
         call_game(call, kSpriteLayer, kRankColumns[column], top + kRankRowOffset, frame);
     }
@@ -1371,7 +1361,7 @@ uint32_t step_sprites(const Shot& s, uint32_t call) {
         int32_t top;
         {
             const PushedWords savedFrame{static_cast<uint32_t>(frame)};
-            top = call_game<int32_t>(kScreenTop);
+            top = static_cast<int32_t>(call::gd_status_second_word_get());
         }
         call_game(call, kSpriteLayer, static_cast<int32_t>(load<uint16_t>(entry(3 * i + 2))), y + top, frame);
     }
@@ -1390,24 +1380,24 @@ void present_result(Shot& s) {
     constexpr int32_t kFreezeFrames = 151;
     constexpr int32_t kBlinkFrame = 17984, kBlinkRowOffset = 37, kBlinkPeriod = 40, kBlinkOn = 20;
     const ReplayCamera& cam = s.camera;
-    call_game(kTransformSlots, cam.address());
+    call::camera_clock_keyframe_path(cam.address());
     const auto clock = [] { return static_cast<int32_t>(load<uint16_t>(kDisplayClock)); };
     const auto step_time = [&cam] { return static_cast<int32_t>(load<int16_t>(kStepTimes + 2 * cam.step())); };
     if (clock() == 1) {
         cam.set_list_cursor(0);
         const int32_t width = load<uint8_t>(kLayoutWidths + 6 * (kTitleFrame & kSpriteFrameMask));
         const int32_t left = (kTitleSpan - width) / 2;
-        const uint32_t title = call_game<uint32_t>(kSpriteAlloc, kSpriteLayer, left, kTitleY,
+        const uint32_t title = call::sprite_layer_alloc(kSpriteLayer, left, kTitleY,
                                                    static_cast<int32_t>(static_cast<int16_t>(kTitleFrame)));
         offside_block("camera_replay_shot_step").titleSprite.set(title);
     }
     const int32_t gauge = clock() - load<int16_t>(kStepTimes + 4);
     if (gauge >= 0 && !(gauge >= kGaugeFrames)) {
-        call_game(kHudSetGauge, 0, 2, gauge > kGaugeMaximum ? kGaugeMaximum : gauge, 60);
+        call::hud_set_gauge_value(0, 2, gauge > kGaugeMaximum ? kGaugeMaximum : gauge, 60);
     }
     if (clock() == step_time()) {
         const uint32_t sounds = load<int8_t>(kLanguage) == 0 ? kResultSounds : kResultSoundsAlternate;
-        call_game(kPlaySoundB, load<uint32_t>(sounds + 4 * cam.step()));
+        call::snd_play_se_command_3(load<uint32_t>(sounds + 4 * cam.step()));
         if (cam.signed_step() != 0) rank_sprites(kSpriteFree, s.rankSprites + 8 * (cam.step() - 1));
         rank_sprites(kSpriteAlloc, s.rankSprites + 8 * cam.step());
         step_sprites(s, kSpriteAlloc);
@@ -1419,8 +1409,8 @@ void present_result(Shot& s) {
         constexpr int32_t kClosing[] = {18413, 18419, 18410}, kClosingAlternate[] = {18419, 18413, 18407};
         const int32_t* closing = side_state_2047() ? kClosing : kClosingAlternate;
         for (int column = 0; column < 3; ++column) {
-            const int32_t top = call_game<int32_t>(kScreenTop);
-            call_game(kSpriteAlloc, kSpriteLayer, kRankColumns[column], top + kRankRowOffset, closing[column]);
+            const int32_t top = static_cast<int32_t>(call::gd_status_second_word_get());
+            call::sprite_layer_alloc(kSpriteLayer, kRankColumns[column], top + kRankRowOffset, closing[column]);
         }
         const uint32_t count = step_sprites(s, kSpriteFree);
         // The list position moves past the count and the triples (the count taken as a signed byte).
@@ -1437,7 +1427,7 @@ void present_result(Shot& s) {
     int32_t top;
     {
         const PushedWords savedFrame{static_cast<uint32_t>(kBlinkFrame)};
-        top = call_game<int32_t>(kScreenTop);
+        top = static_cast<int32_t>(call::gd_status_second_word_get());
     }
     call_game(call, kSpriteLayer, load<uint16_t>(blink) + 1, top + kBlinkRowOffset, kBlinkFrame);
 }
@@ -1496,11 +1486,11 @@ void present_offside_line(Shot& s) {
     store<float>(from + 8, kLineZ);
     store<float>(to + 4, kLineY);
     store<float>(to + 8, -kLineZ);
-    call_game(kLookAtSave, load<uint32_t>(s.context + kCameraObject));
-    call_game(kLineSetup);
-    call_game(kLineStateA, 1.0f);
-    call_game(kLineStateB, 2.0f);
-    call_game(kDrawLine, from, to, kRed);
+    call::gfx_camera_look_at_obj_save(load<uint32_t>(s.context + kCameraObject));
+    call::gfx_set_default_float_table();
+    call::gfx_set_line_segment_length(1.0f);
+    call::gfx_set_line_width(2.0f);
+    call::gfx_draw_line(from, to, kRed);
 }
 
 void present_nothing(Shot&) {}
@@ -1643,8 +1633,8 @@ void present_and_time(Shot& s) {
         if (s.event.frame() == replay_frame() && s.goal.event_count() - 1 == event_cursor()) {
             const uint32_t sideWord = load<uint32_t>(s.context + kWorld) + kWorldSideWord;
             store<uint32_t>(sideWord, s.goal.scoring_side());
-            call_game(kSetSlotField36, 0, s.goal.slot_field(0x0005));
-            call_game(kSetSlotField36, 1, s.goal.slot_field(0x1005));
+            call::match_set_slot_field_36(0, s.goal.slot_field(0x0005));
+            call::match_set_slot_field_36(1, s.goal.slot_field(0x1005));
         }
         if (cam.shot() < kShotCodes) kPresentations[cam.shot()](s);
     }

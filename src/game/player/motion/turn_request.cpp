@@ -6,12 +6,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kApplyTurnLimit =
-    0x0C079298;  // player_turn_limit_near_corner(player, 0, value, limit) -> turn value
 
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextWorld = 4;  // word: world record
@@ -83,7 +81,7 @@ int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
     if (!(first_distance > kFarFromBall) || !(second_distance > kFarFromBall)) {
         store<uint8_t>(player + kPlayerTurnMode, kModeOwn);
         store<uint32_t>(player + kPlayerTurnTimer, kOwnTime);
-        return call_game<int32_t>(kApplyTurnLimit, player, 0u, load<float>(player + kPlayerTurnValue),
+        return call::player_turn_limit_near_corner(player, 0u, load<float>(player + kPlayerTurnValue),
                                   load<float>(player + kPlayerTurnLimit));
     }
 

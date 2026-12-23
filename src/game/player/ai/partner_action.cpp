@@ -11,16 +11,13 @@
 #include "guest.h"
 #include "math/fsca.h"
 #include "player/action_word.h"
+#include "player/ai/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kTargetInWindow = 0x0C0686F4;    // ai_target_in_window(record, player)
 constexpr uint32_t kBlendCompare = 0x0C067C40;      // match_blend_and_compare_slots(record, player) -> u8
-constexpr uint32_t kActionTiming = 0x0C0ED754;      // snd_object_update(record): value handed to the apply step
-constexpr uint32_t kApplyAction =
-    0x0C061078;       // ai_pipeline_apply_action(record, player, value, action) + four pushed words
-constexpr uint32_t kReleaseModeFlag = 0x0C0702D4;   // ai_release_mode_flag(player, mode)
 
 constexpr uint32_t kPresetPlain = 0x0C12BAE6;       // action word used when the blend comparison fails
 constexpr uint32_t kPresetBlended = 0x0C12BAE8;     // action word used when it holds
@@ -82,7 +79,7 @@ int32_t try_partner_action(uint32_t record, uint32_t player, ContextPointer cont
         load<int8_t>(load<uint32_t>(record + kRecordLinked) + kLinkedBlock) != 0) {
         return 0;
     }
-    if (call_game<int32_t>(kTargetInWindow, record, player) == 0) return 0;
+    if (call::ai_target_in_window(record, player) == 0) return 0;
 
     const int32_t teamSide = load<int8_t>(player + kPlayerTeamSide);
     const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * static_cast<uint32_t>(teamSide));
@@ -147,20 +144,20 @@ int32_t try_partner_action(uint32_t record, uint32_t player, ContextPointer cont
                          (load<uint32_t>(frame[kBlendResult]) == 0 && side_is(kSidePositive));
     if (!proceed) return 0;
 
-    const uint32_t timing = call_game<uint32_t>(kActionTiming, record, player);
+    const uint32_t timing = call::snd_object_update(record, player);
     store<uint32_t>(frame[kOffsetSide], load<uint32_t>(player + kPlayerHeading));  // the heading, restored on failure
     copy_action_word(frame[kAction], load<uint32_t>(frame[kBlendResult]) == 0 ? kPresetPlain : kPresetBlended);
     store<uint32_t>(player + kPlayerHeading, load<uint32_t>(partner + kPlayerHeading) & 0xFFFF);
     uint32_t applied;
     {
         const PushedWords pushed{1u, 0u, 0u, 1u};
-        applied = call_game<uint8_t>(kApplyAction, record, player, timing, frame[kAction]);
+        applied = static_cast<uint8_t>(call::ai_pipeline_apply_action(record, player, timing, frame[kAction]));
     }
     if (applied > 1) {
         store<uint32_t>(player + kPlayerHeading, load<uint32_t>(frame[kOffsetSide]) & 0xFFFF);
         return 0;
     }
-    call_game<void>(kReleaseModeFlag, player, 1);
+    call::ai_release_mode_flag(player, 1);
     store<uint32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchWord196,
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber))));
     store<uint32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchWord200,

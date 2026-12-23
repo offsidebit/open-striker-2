@@ -9,16 +9,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kClearStateRecord = 0x0C09C840;  // player_clear_state_record(record)
-constexpr uint32_t kInitStateRecord = 0x0C09CB68;   // player_init_state_record(record); reads the context
-constexpr uint32_t kSetActionSlot = 0x0C09CB96;     // player_set_action_slot(record, slot); reads the context
-constexpr uint32_t kThresholdTier = 0x0C0A236E;     // ai_threshold_tier(record, distance) -> tier; reads the context
-constexpr uint32_t kDrawSideCard = 0x0C0EA8CC;      // hud_draw_side_card_pieces(side)
-constexpr uint32_t kTeamStatInc2 = 0x0C0E883E;      // team_stat_inc_02(team); reads the context
 
 // Per-side tables.
 constexpr uint32_t kSideWords = 0x0C2CB0D0;  // word per side
@@ -80,7 +78,7 @@ bool event_is_ours(ContextPointer context, uint32_t player) {
 void controller_clear_step(uint32_t record, ContextPointer context) {
     const GuestFrame frame(12);  // r13, the return address and a local word
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
-    call_game<void>(kClearStateRecord, record);
+    call::player_clear_state_record(record);
     if (options_side_byte(context, load<int8_t>(player + kPlayerSide), kOptionsSideBusy) != 0) return;
     if (options_side_byte(context, load<int8_t>(player + kPlayerTeam), kOptionsSideBusy) != 0) return;
     store<uint32_t>(kSideWords + 4 * static_cast<uint32_t>(int32_t{load<int8_t>(player + kPlayerSide)}), 0);
@@ -92,7 +90,7 @@ void controller_clear_step(uint32_t record, ContextPointer context) {
 void controller_init_step(uint32_t record) {
     {
         const GuestFrame frame(8);  // the return address and a local word
-        call_game<void>(kInitStateRecord, record);
+        call::player_init_state_record(record);
     }
     store<uint8_t>(record + kRecordPhase, 0);
 }
@@ -105,12 +103,13 @@ void controller_card_step(uint32_t record, ContextPointer context) {
     const GuestFrame frame(20);  // r12, r13, the return address and two local words
     const uint32_t second = load<uint32_t>(record + kRecordSecond);
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
-    call_game<void>(kInitStateRecord, record);
+    call::player_init_state_record(record);
     if (!event_is_ours(context, player)) return;
 
     store<uint8_t>(record + kRecordMode, kModeCard);
     const float eventX = load<float>(load<uint32_t>(context.address + kCtxEvent) + kEventX);
-    store<uint8_t>(record + kRecordTier, static_cast<uint8_t>(call_game<uint32_t>(kThresholdTier, record, eventX)));
+    store<uint8_t>(record + kRecordTier,
+                   static_cast<uint8_t>(static_cast<uint32_t>(call::ai_threshold_tier(record, eventX))));
     if (load<uint8_t>(record + kRecordTier) == kTierOutOfReach) return;
 
     const uint32_t event = load<uint32_t>(context.address + kCtxEvent);
@@ -124,10 +123,10 @@ void controller_card_step(uint32_t record, ContextPointer context) {
     if (options_side_byte(context, load<int8_t>(player + kPlayerSide), kOptionsSideCard) != 0) {
         const int32_t side = load<int8_t>(player + kPlayerSide);
         const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * static_cast<uint32_t>(side));
-        call_game<void>(kDrawSideCard, int32_t{load<int8_t>(team + kTeamCardSide)});
+        call::hud_draw_side_card_pieces(int32_t{load<int8_t>(team + kTeamCardSide)});
         store<uint32_t>(record + kRecordCardShown, 1);
     }
-    call_game<void>(kSetActionSlot, record, kSlotCard);
+    call::player_set_action_slot(record, kSlotCard);
     store<uint8_t>(record + kRecordFlag, 1);
     store<uint8_t>(record + kRecordLatch, 0);
 }
@@ -139,7 +138,7 @@ void controller_card_step(uint32_t record, ContextPointer context) {
 void controller_stat_step(uint32_t record, ContextPointer context) {
     const GuestFrame frame(12);  // r12, r13 and the return address
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
-    call_game<void>(kInitStateRecord, record);
+    call::player_init_state_record(record);
     if (!event_is_ours(context, player)) {
         store<uint8_t>(record + kRecordPhase, 0);
         store<uint8_t>(record + kRecordFlag, 0);
@@ -148,12 +147,12 @@ void controller_stat_step(uint32_t record, ContextPointer context) {
     if (load<int8_t>(record + kRecordStatDone) == 0 &&
         load<int16_t>(kSideTimers + 2 * static_cast<uint32_t>(int32_t{load<int8_t>(player + kPlayerSide)})) == 0 &&
         load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase) == kClockPhaseStat) {
-        call_game<void>(kTeamStatInc2, int32_t{load<int8_t>(player + kPlayerTeam)});
+        call::team_stat_inc_02(int32_t{load<int8_t>(player + kPlayerTeam)});
         store<uint8_t>(record + kRecordStatDone, 1);
         store<int16_t>(kSideTimers + 2 * static_cast<uint32_t>(int32_t{load<int8_t>(player + kPlayerSide)}),
                        kSideTimerStart);
     }
-    call_game<void>(kSetActionSlot, record, kSlotStat);
+    call::player_set_action_slot(record, kSlotStat);
     store<uint8_t>(record + kRecordFlag, 1);
 }
 

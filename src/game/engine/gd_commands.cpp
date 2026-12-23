@@ -2,13 +2,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kGdCheckCommand = 0x0C02FD04;   // gd_bios_call_1(command, status block)
-constexpr uint32_t kGdIssueCommand = 0x0C02FCF0;   // gd_bios_call_0(code, parameter block)
 constexpr uint32_t kCacheInvalidate = 0x0C051854;  // (address, bytes), block-aligned
 constexpr uint32_t kCachePurge = 0x0C051A82;       // (address, bytes), any alignment
 
@@ -61,7 +60,7 @@ constexpr uint32_t kUncachedSegments = 10;
 uint32_t check_command_result(uint32_t command, uint32_t status) {
     GuestFrame frame(24);  // two saved registers, the return address and the 16-byte status block
     const uint32_t block = frame[0];
-    const uint32_t result = call_game<uint32_t>(kGdCheckCommand, command, block);
+    const uint32_t result = call::gd_bios_call_1(command, block);
     const uint32_t word2 = load<uint32_t>(block + 8);
     switch (static_cast<int32_t>(result)) {
         case kStatusFailed:
@@ -103,7 +102,7 @@ int32_t read_sectors_command(uint32_t lba, uint32_t sector_count, uint32_t desti
     }
     store<uint32_t>(request + 8, address);
 
-    const int32_t result = static_cast<int32_t>(call_game<uint32_t>(kGdIssueCommand, command, request));
+    const int32_t result = static_cast<int32_t>(call::gd_bios_call_0(command, request));
     if (result == 0) return result;
     if (((static_cast<int32_t>(destination) >> kSegmentShift) & kUncachedSegmentMask) == kUncachedSegments) {
         return result;

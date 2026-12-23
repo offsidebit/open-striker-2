@@ -2,21 +2,11 @@
 // object" (r14) as a ContextPointer; its fields are named by offset only because what it is has not been established.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kInitFromEntityFunction = 0x0C06B43E;  // player_init_from_entity
-constexpr uint32_t kPrepareFunction = 0x0C06A9F8;  // ai_build_entry_flag_word: result is passed on to the next call
-constexpr uint32_t kBlendFunction = 0x0C0DA5A6;  // player_anim_switch
-constexpr uint32_t kScoreFunction = 0x0C068AFC;  // ai_kind_height_difference: returns a float
-constexpr uint32_t kChooseActionFunction = 0x0C063790;  // ai_action_decider_first
-constexpr uint32_t kSecondCheckFunction = 0x0C063DEC;  // ai_attempt_code4_action
-constexpr uint32_t kThirdCheckFunction = 0x0C063F04;  // ai_attempt_kind4_action
-
-}  // namespace
-
 // Re-initialises `player` from `other` and refreshes its score. After the preparation step, a call is made with
 // the player's floats at +0xD4 and +0xD8, the other's float at +0x4A4 and the player's u16 at +0xD2; then the player is
 // initialised from the other (player_init_from_entity), the byte +0x76 is copied to +0xC8 and +0x56 to +0x76, the
@@ -24,13 +14,13 @@ constexpr uint32_t kThirdCheckFunction = 0x0C063F04;  // ai_attempt_kind4_action
 // +0x13 of the record at +4. What the individual values mean has not been established.
 void refresh_from_entry(uint32_t player, uint32_t other) {
     GuestFrame frame(16);  // saved r12, r13 and pr, one local
-    const uint32_t prepared = call_game<uint32_t>(kPrepareFunction, player, other);
-    call_game<void>(kBlendFunction, other, static_cast<uint32_t>(load<uint16_t>(player + 210)), prepared,
+    const uint32_t prepared = call::ai_build_entry_flag_word(player, other);
+    call::player_anim_switch(other, static_cast<uint32_t>(load<uint16_t>(player + 210)), prepared,
                     load<float>(player + 212), load<float>(player + 216), load<float>(other + 1188));
-    call_game<void>(kInitFromEntityFunction, player, other);
+    call::player_init_from_entity(player, other);
     store<uint8_t>(player + 200, load<uint8_t>(player + 118));
     store<uint8_t>(player + 118, load<uint8_t>(player + 86));
-    store<float>(player + 168, call_game<float>(kScoreFunction, player, other));
+    store<float>(player + 168, call::ai_kind_height_difference(player, other));
     if (load<int8_t>(load<uint32_t>(player + 4) + 19) == load<int8_t>(player + 197)) store<uint8_t>(player + 197, 0);
 }
 

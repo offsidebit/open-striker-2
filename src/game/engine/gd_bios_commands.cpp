@@ -7,13 +7,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kGdromVector = 0x8C0000BC;     // GD-ROM syscall; r7 selects the call
-constexpr uint32_t kSendCommand = 0x0C02FCF0;     // gd_bios_call_0(command, parameter block)
 constexpr uint32_t kCacheInvalidate = 0x0C051854; // cpu_cache_invalidate_range(address, bytes), block-aligned
 constexpr uint32_t kCachePurge = 0x0C051A82;      // engine_irq_jump_if_nonzero(address, bytes), any alignment
 
@@ -33,7 +33,7 @@ uint32_t send_command_2(uint32_t command, uint32_t first, uint32_t second) {
     const uint32_t block = frame[0];
     store<uint32_t>(block, first);
     store<uint32_t>(block + 4, second);
-    return call_game<uint32_t>(kSendCommand, command, block);
+    return call::gd_bios_call_0(command, block);
 }
 
 // A command with a four-word parameter block: frame = saved r14 and pr + the block.
@@ -44,7 +44,7 @@ uint32_t send_command_4(uint32_t command, uint32_t a, uint32_t b, uint32_t c, ui
     store<uint32_t>(block + 4, b);
     store<uint32_t>(block + 8, c);
     store<uint32_t>(block + 12, d);
-    return call_game<uint32_t>(kSendCommand, command, block);
+    return call::gd_bios_call_0(command, block);
 }
 
 // engine_bios_vector_jump_6..9: GD-ROM syscalls 6..9 with the caller's r4 and r5.
@@ -96,7 +96,7 @@ uint32_t gd_cmd_status(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return 
 // engine_gd_bios_call_0_zero_r5: command 22 with no parameter block (r5 = 0), from a frame holding only pr.
 uint32_t gd_cmd_pause() {
     GuestFrame frame(4);
-    return call_game<uint32_t>(kSendCommand, 22u, 0u);
+    return call::gd_bios_call_0(22u, 0u);
 }
 
 }  // namespace

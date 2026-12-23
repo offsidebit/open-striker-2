@@ -12,6 +12,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -26,15 +27,10 @@ constexpr uint32_t kEntryBytes = 12;                // slot and table entries
 constexpr uint32_t kOpcodeCount = 30;
 constexpr int32_t kNoSlot = -1;
 
-constexpr uint32_t kApplyDefaults = 0x0C0255E0;     // tex_apply_default_attr(descriptor)
-constexpr uint32_t kMergeSlot = 0x0C0252E0;         // tex_merge_slot_attr_into_descriptor(descriptor, reference)
-constexpr uint32_t kRunCommands = 0x0C03C7A0;       // gfx_run_texture_commands (below)
-constexpr uint32_t kWalkTree = 0x0C03C960;          // gfx_walk_command_tree (below)
-
 uint32_t sign_extended(int16_t value) { return static_cast<uint32_t>(static_cast<int32_t>(value)); }
 
 void finish_descriptor(uint32_t descriptor) {
-    call_game(kApplyDefaults, descriptor);
+    call::tex_apply_default_attr(descriptor);
     store<uint32_t>(descriptor, load<uint32_t>(descriptor) | kFlagsSet);
     store<uint32_t>(descriptor + 8, (load<uint32_t>(descriptor + 8) & kWord8Keep) | kWord8Set);
 }
@@ -77,7 +73,8 @@ int32_t gfx_run_texture_commands(uint32_t record, uint32_t slots, uint32_t table
                 store<uint32_t>(descriptor, bits);
                 command += length;
                 if (pendingSlot >= 0) {
-                    call_game(kMergeSlot, descriptor, load<uint32_t>(kTextureBase) + static_cast<uint32_t>(pendingSlot));
+                    call::tex_merge_slot_attr_into_descriptor(descriptor,
+                                                              load<uint32_t>(kTextureBase) + static_cast<uint32_t>(pendingSlot));
                     descriptor = 0;
                 }
                 break;
@@ -92,7 +89,8 @@ int32_t gfx_run_texture_commands(uint32_t record, uint32_t slots, uint32_t table
                 if (descriptor == 0) {
                     pendingSlot = load<int32_t>(entry);
                 } else {
-                    call_game(kMergeSlot, descriptor, load<uint32_t>(entry) + load<uint32_t>(kTextureBase));
+                    call::tex_merge_slot_attr_into_descriptor(descriptor,
+                                                              load<uint32_t>(entry) + load<uint32_t>(kTextureBase));
                     pendingSlot = kNoSlot;
                     descriptor = 0;
                 }
@@ -118,8 +116,8 @@ int32_t gfx_run_texture_commands(uint32_t record, uint32_t slots, uint32_t table
 void gfx_walk_command_tree(uint32_t node, uint32_t slots, uint32_t table) {
     GuestFrame frame(16);
     for (;;) {
-        if (load<uint32_t>(node + 4) != 0) call_game(kRunCommands, load<uint32_t>(node + 4), slots, table);
-        if (load<uint32_t>(node + 44) != 0) call_game(kWalkTree, load<uint32_t>(node + 44), slots, table);
+        if (load<uint32_t>(node + 4) != 0) call::gfx_run_texture_commands(load<uint32_t>(node + 4), slots, table);
+        if (load<uint32_t>(node + 44) != 0) call::gfx_walk_command_tree(load<uint32_t>(node + 44), slots, table);
         node = load<uint32_t>(node + 48);
         if (node == 0) return;
         loop_back_edge(0x0C03C96E);

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::save {
@@ -12,9 +13,8 @@ namespace vs2::game::save {
 uint32_t rtc_finish() {
     constexpr uint32_t kRtcLastSeconds = 0x0C1AB6B0;   // word: last clock value in seconds
     constexpr uint32_t kTickHandle = 0x0C1AB6B8;       // word: the handle rtc_init got for its tick callback
-    constexpr uint32_t kRemoveCallback = 0x0C022368;   // util_cb_remove_masked(handle)
     store<uint32_t>(kRtcLastSeconds, 0);
-    return tail_call_game<uint32_t>(kRemoveCallback, load<uint32_t>(kTickHandle));
+    return call::util_cb_remove_masked.tail(load<uint32_t>(kTickHandle));
 }
 
 }  // namespace vs2::game::save

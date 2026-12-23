@@ -9,12 +9,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kReadBallFrame = 0x0C0D09F8;     // replay_read_kind1_record(frame, 0): ball -> kBall*
-constexpr uint32_t kReadPlayersFrame = 0x0C0D1696;  // replay_read_kind3_record(frame, 0): players -> kPlayer*
 
 // Where the frame readers leave the ball (three floats: x, y, z) and, per player slot, each coordinate.
 constexpr uint32_t kBallX = 0x0C29DD28, kBallY = 0x0C29DD2C, kBallZ = 0x0C29DD30;
@@ -93,8 +91,8 @@ int32_t goal_score_run_points(uint32_t goal, int32_t from, int32_t to, float rea
             // Replay every second frame of the run, flagging each player who gets within reach of the ball.
             int32_t replayFrame = load<int16_t>(firstEvent + kEventFrame);
             while (replayFrame < load<int16_t>(lastEvent + kEventFrame)) {
-                call_game<void>(kReadBallFrame, static_cast<uint32_t>(replayFrame), 0u);
-                call_game<void>(kReadPlayersFrame, static_cast<uint32_t>(replayFrame), 0u);
+                call::replay_read_kind1_record(static_cast<uint32_t>(replayFrame), 0u);
+                call::replay_read_kind3_record(static_cast<uint32_t>(replayFrame), 0u);
                 for (uint32_t i = 0; i < kPlayersPerTeam; ++i) {
                     if (load<int8_t>(frame[kFlags + i]) != 0) continue;
                     if (reach > distance_to_ball(static_cast<uint32_t>(firstSlot) + i)) {

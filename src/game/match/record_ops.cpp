@@ -4,18 +4,16 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "libc/runtime.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/team/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kGetSlotState = 0x0C0AC750;     // match_get_slot_state(side)
-constexpr uint32_t kSlotFlagBit0 = 0x0C0ABB30;     // player_get_flag_bit0(slot)
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;        // rand_float_abs()
-constexpr uint32_t kInitTeamSlots = 0x0C0ABC1E;    // match_init_both_slot_records()
 
 constexpr int8_t kNoSide = -2;                     // slot state / slot index meaning "none"
 
@@ -76,7 +74,7 @@ void init_state_block(ContextPointer context) {
     store<int8_t>(record() + kByte33, kInitialMode);
     store<int8_t>(record() + kTimer, 0);
     store<uint8_t>(record() + kTimerLimit, kNoLimit);
-    tail_call_game(kInitTeamSlots);
+    call::match_init_both_slot_records.tail();
 }
 
 // match_side_pair: writes the pair (first, second) for `value`. When both sides
@@ -92,8 +90,8 @@ void side_pair(ContextPointer context, uint32_t value, uint32_t firstOut, uint32
         store<uint32_t>(secondOut, second);
     };
     if (taken(0) && taken(1)) {
-        const int8_t first = static_cast<int8_t>(call_game<uint32_t>(kGetSlotState, 0));
-        const int8_t second = static_cast<int8_t>(call_game<uint32_t>(kGetSlotState, 1));
+        const int8_t first = static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(0)));
+        const int8_t second = static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(1)));
         if (first != kNoSide) {
             write(0, 1);
         } else if (second == kNoSide) {
@@ -119,7 +117,7 @@ float slot_ratio_17(ContextPointer context, uint32_t slotIndex) { return slot_ra
 // set; in mode 1, whether slots 0 and 1 both have it; 0 in other modes.
 int32_t active_side_ready(ContextPointer context) {
     GuestFrame frame(4);    // pr
-    const auto flag = [](int32_t slot) { return static_cast<uint8_t>(call_game<uint32_t>(kSlotFlagBit0, slot)) != 0; };
+    const auto flag = [](int32_t slot) { return static_cast<uint8_t>(static_cast<uint32_t>(call::player_get_flag_bit0(slot))) != 0; };
     switch (load<uint8_t>(MatchRecord(context).address() + kMode)) {
         case 0: return flag(load<int8_t>(MatchRecord(context).address() + kSlotA)) ? 1 : 0;
         case 1:
@@ -137,7 +135,7 @@ void randomize_timer(ContextPointer context) {
     constexpr float kRange = 31.0f;
     constexpr uint8_t kNoLimit = 255;
     GuestFrame frame(4);    // pr
-    const float random = call_game<float>(kRandomAbs);
+    const float random = call::rand_float_abs();
     store<uint8_t>(MatchRecord(context).address() + kTimer, static_cast<uint8_t>(op_ftrc(random * kRange)));
     store<uint8_t>(MatchRecord(context).address() + kTimerLimit, kNoLimit);
 }
@@ -155,7 +153,6 @@ void randomize_timer(ContextPointer context) {
 // rating to 23, 15 or 7 once it leaves -14..43. What the rating drives is not
 // established.
 void update_side_rating(ContextPointer context, uint32_t sideArgument) {
-    constexpr uint32_t kPhaseCode = 0x0C113164;        // match_phase_stat_code(): the current phase code
     constexpr uint32_t kCodeTable = 0x0C17B620;        // one s32 per phase code
     constexpr uint32_t kSchedule = 0x0C1353E8;         // 76 bytes per phase code: s32 per step
     constexpr uint32_t kScheduleStride = 76;
@@ -171,7 +168,7 @@ void update_side_rating(ContextPointer context, uint32_t sideArgument) {
     GuestFrame frame(44);         // r13, r12, r11, r10, r8, pr, macl and 16 bytes of locals
 
     const int8_t side = static_cast<int8_t>(sideArgument);
-    const int32_t code = call_game<int32_t>(kPhaseCode);
+    const int32_t code = call::match_phase_stat_code();
     const int32_t codeValue = load<int32_t>(kCodeTable + 4u * static_cast<uint8_t>(code));
     const int8_t other = static_cast<int8_t>((side + 1) & 1);
     const auto team = [&](int32_t index) {

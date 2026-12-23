@@ -1,6 +1,8 @@
 // The stadium's per-frame update and draw.
 #include "abi.h"
+#include "hud/functions.h"
 #include "math/current_matrix.h"
+#include "stadium/functions.h"
 
 namespace vs2::game::stadium {
 
@@ -9,13 +11,6 @@ namespace vs2::game::stadium {
 // identity matrix, uploads the card palettes and draws the sections the stadium's layout byte (+0) selects. When
 // the mode byte of the display record (context +36, +2) is 2 the routine at 0C0FD060 follows as a tail call.
 void frame_update(ContextPointer context, uint32_t stadium) {
-    constexpr uint32_t kUploadPalettes = 0x0C0FCEA8;       // hud_upload_card_palettes(stadium)
-    constexpr uint32_t kDrawLayout0 = 0x0C0F9F68;          // stadium_draw_visible_sections_25862
-    constexpr uint32_t kDrawLayout1 = 0x0C0FAB4C;          // stadium_draw_visible_sections_25610
-    constexpr uint32_t kDrawLayout2 = 0x0C0FB028;          // stadium_draw_stand_sections
-    constexpr uint32_t kDrawLayout3 = 0x0C0FB88C;          // stadium_draw_section_row
-    constexpr uint32_t kDrawOtherLayouts = 0x0C0FBBAE;     // stadium_draw_kind_sections
-    constexpr uint32_t kDrawExtra = 0x0C0FD060;            // the extra pass of display mode 2
     constexpr uint32_t kCounterGate = 0x0C2D8198 + 280;    // u16
     constexpr uint32_t kCtxClock = 52, kClockPhase = 16, kClockTicks = 32;
     constexpr uint32_t kCtxDisplay = 36, kDisplayMode = 2;
@@ -36,17 +31,17 @@ void frame_update(ContextPointer context, uint32_t stadium) {
     for (int i = 0; i < 16; ++i) m[i] = i % 5 == 0 ? 1.0f : 0.0f;
     {
         GuestFrame frame(8);    // saved r13 and pr
-        call_game(kUploadPalettes, stadium);
+        call::hud_upload_card_palettes(stadium);
         switch (load<uint8_t>(stadium)) {
-            case 1: call_game(kDrawLayout1, stadium); break;
-            case 3: call_game(kDrawLayout3, stadium); break;
-            case 0: call_game(kDrawLayout0, stadium); break;
-            case 2: call_game(kDrawLayout2, stadium); break;
-            default: call_game(kDrawOtherLayouts, stadium); break;
+            case 1: call::stadium_draw_visible_sections_25610(stadium); break;
+            case 3: call::stadium_draw_section_row(stadium); break;
+            case 0: call::stadium_draw_visible_sections_25862(stadium); break;
+            case 2: call::stadium_draw_stand_sections(stadium); break;
+            default: call::stadium_draw_kind_sections(stadium); break;
         }
     }
     if (load<uint8_t>(load<uint32_t>(context.address + kCtxDisplay) + kDisplayMode) == kDisplayModeExtra)
-        tail_call_game(kDrawExtra, stadium);
+        call::hud_draw_slot_banner.tail(stadium);
 }
 
 }  // namespace vs2::game::stadium

@@ -5,6 +5,9 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -80,10 +83,9 @@ int32_t active_owner_check(uint32_t entry, uint32_t other, ContextPointer contex
 // The match record's owner index unless it is `index` itself; -2 when the match owner test fails.
 // Otherwise the word at +60 of the match record, or its word at +80 when that is -2.
 int32_t find_player_index(uint32_t index, ContextPointer context) {
-    constexpr uint32_t kMatchOwnerFunction = 0x0C0E4BD8;  // player_check_match_owner
     GuestFrame frame(8);   // pr and one local
     if (load<uint32_t>(load<uint32_t>(context.address + kContextMatch) + kMatchOwner) != index) {
-        if (call_game<uint32_t>(kMatchOwnerFunction) != 0) {
+        if (static_cast<uint32_t>(call::player_check_match_owner()) != 0) {
             const uint32_t match = load<uint32_t>(context.address + kContextMatch);
             if (static_cast<int32_t>(load<uint32_t>(match + 60)) != -2) {
                 return static_cast<int32_t>(load<uint32_t>(load<uint32_t>(context.address + kContextMatch) + 60));
@@ -156,7 +158,6 @@ float player_pair_distance(uint32_t value_address, ContextPointer context) {
 int32_t away_from_lines(uint32_t holder, ContextPointer context) {
     constexpr uint32_t kHolderPlayerSlot = 15;
     constexpr uint32_t kPlayerSlotWord = 812;
-    constexpr uint32_t kTimedGateFunction = 0x0C0E3828;
     GuestFrame frame(12);   // r13, r12 and pr
     const uint32_t player = load<uint32_t>(holder);
     const uint32_t slot_pointer = load<uint32_t>(context.address + kContextRecordArray +
@@ -171,7 +172,7 @@ int32_t away_from_lines(uint32_t holder, ContextPointer context) {
         load<uint32_t>(context.address + kContextPlayerArray + load<uint32_t>(slot_pointer + kPlayerSlotWord) * 4);
     if (limit > std::fabs(load<float>(other + kPlayerPositionZ))) return 0;
     if (game_float(0x421047AE) > std::fabs(load<float>(other + kPlayerPositionX))) return 0;
-    call_game<void>(kTimedGateFunction, player, static_cast<int32_t>(load<int8_t>(other + 12)), 90, 30);
+    call::player_ai_mark_player_on_cycle(player, static_cast<int32_t>(load<int8_t>(other + 12)), 90, 30);
     return 1;
 }
 
@@ -181,12 +182,11 @@ int32_t away_from_lines(uint32_t holder, ContextPointer context) {
 int32_t is_active_chaser(uint32_t holder) {
     constexpr uint32_t kRecordOffset = 628;
     constexpr uint32_t kRoleOffset = 18;
-    constexpr uint32_t kStateHelperFunction = 0x0C09CB84;
     GuestFrame frame(8);   // r13 and pr
     const uint32_t player = load<uint32_t>(holder);
     const uint32_t record = load<uint32_t>(load<uint32_t>(holder + 4) + kRecordOffset);
     if (load<uint8_t>(record + kRoleOffset) == 7) return 1;
-    if (call_game<uint32_t>(kStateHelperFunction, holder) == 0) return 0;
+    if (static_cast<uint32_t>(call::player_target_action_code_ge_71(holder)) == 0) return 0;
     if ((((load<uint32_t>(player + 24) >> 8) >> 2) & 1) == 0) return 0;
     const uint32_t id = load<uint16_t>(player + 68);
     return id != 679 && id != 680 ? 1 : 0;

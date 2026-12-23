@@ -2,13 +2,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kRandomUnit = 0x0C10AA1C;   // rand_float_abs() -> [0, 1)
-constexpr uint32_t kTurnHeading = 0x0C0E3622;  // ai_turn_heading(player, mode) -> heading
 constexpr uint32_t kMoveTo = 0x0C0C86E4;       // player_move_to(ai, mode, heading, flag; x, z)
 
 constexpr uint32_t kPlayerAi = 3328;           // word: the player's AI record
@@ -27,9 +27,9 @@ constexpr uint32_t kDone = 7;                  // returned to the state dispatch
 uint32_t random_side_step(uint32_t player) {
     GuestFrame frame(16);   // r13, fr15, pr and the AI record kept at frame[0]
     store<uint32_t>(frame[0], load<uint32_t>(player + kPlayerAi));
-    if (1.0f > call_game<float>(kRandomUnit) * kChancesPerStep) {
-        const float offset = -(call_game<float>(kRandomUnit) * kStepSpread) + 2.0f;
-        const int32_t heading = call_game<int32_t>(kTurnHeading, player, kTurnMode);
+    if (1.0f > call::rand_float_abs() * kChancesPerStep) {
+        const float offset = -(call::rand_float_abs() * kStepSpread) + 2.0f;
+        const int32_t heading = static_cast<int32_t>(call::ai_turn_heading(player, kTurnMode));
         call_game(kMoveTo, load<uint32_t>(frame[0]), kMoveMode, heading, kMoveFlag,
                   load<float>(player + kPlayerX) + offset, load<float>(player + kPlayerZ));
     }

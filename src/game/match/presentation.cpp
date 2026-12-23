@@ -4,8 +4,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/team/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -14,13 +20,7 @@ namespace {
 uint32_t mode_record(ContextPointer context) { return load<uint32_t>(context.address + 0x20); }
 uint32_t display_record(ContextPointer context) { return load<uint32_t>(context.address + 0x24); }
 
-constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;   // gfx_set_slot_position(slot, x, y)
 constexpr uint32_t kFadeStub = 0x0C116C44;          // scene_fade_hook_noop(a, b, c): an empty stub
-constexpr uint32_t kStoreModeValue = 0x0C0F9554;    // engine_state_store_mode_value(record)
-constexpr uint32_t kClearDisplay = 0x0C092FD0;      // util_clear_state_word(display record)
-constexpr uint32_t kUpdateSlots = 0x0C0AC22C;       // match_update_slot_roles(first slot is current)
-constexpr uint32_t kReadStateBytes = 0x0C0F94FA;    // player_read_state_bytes(record)
-constexpr uint32_t kResetSoundQueues = 0x0C0765CA;  // snd_queues_reset()
 constexpr uint32_t kHandlers = 0x0C1345E0;          // sub-state handlers, indexed by the sub-state
 constexpr uint32_t kSubstate = 0x0E;                // s16 in the match state
 
@@ -36,17 +36,17 @@ void mode_substate_prepare(ContextPointer context) {
     {
         // Saved pr.
         GuestFrame frame(4);
-        call_game(kSetSlotPosition, 2, 0, 0);
-        call_game(kSetSlotPosition, 3, 0, 0);
+        call::gfx_set_slot_position(2, 0, 0);
+        call::gfx_set_slot_position(3, 0, 0);
         call_game(kFadeStub, kFadeA, kFadeB, 0);
-        call_game(kStoreModeValue, mode_record(context));
-        call_game(kClearDisplay, display_record(context));
-        call_game(kUpdateSlots, MatchRecord(context).current_slot() == 0 ? 1u : 0u);
+        call::engine_state_store_mode_value(mode_record(context));
+        call::util_clear_state_word(display_record(context));
+        call::match_update_slot_roles(MatchRecord(context).current_slot() == 0 ? 1u : 0u);
         const MatchRecord record(context);
         const uint32_t otherSide = static_cast<uint32_t>(1 - record.current_slot());
         store<uint32_t>(record.slot_at(otherSide) + SlotRecord::kFlags, 0);
-        call_game(kReadStateBytes, mode_record(context));
-        call_game(kResetSoundQueues);
+        call::player_read_state_bytes(mode_record(context));
+        call::snd_queues_reset();
     }
     const uint32_t state = match.match_state();
     store<int16_t>(state + kSubstate, static_cast<int16_t>(load<int16_t>(state + kSubstate) + 1));

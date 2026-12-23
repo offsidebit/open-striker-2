@@ -4,15 +4,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kFbFreeMark = 0x0C057100;   // tex_fb_free_mark(buffer): marks the region free, returns its block
-constexpr uint32_t kFreeBlock = 0x0C0552FA;    // tex_free_block(block): 0, or an error code
 constexpr uint32_t kFreeFrameBuffers = 0x0C050392;   // gfx_kmi_fb_free_if_set (below)
-constexpr uint32_t kKmiFbFreeEx = 0x0C0553C0;        // kmiFBfreeEx (below)
 
 constexpr uint32_t kFrameBuffers = 0x0C20F3FC;   // the two frame buffers (+0, +4)
 constexpr uint32_t kUsedWords = 0x0C20F404;      // words already used in each of the five lists
@@ -28,13 +26,13 @@ uint32_t kmiFBfreeEx(uint32_t first, uint32_t second) {
     GuestFrame frame(12);
     store<uint32_t>(frame[0], first);
     store<uint32_t>(frame[4], second);
-    uint32_t block = call_game<uint32_t>(kFbFreeMark, first);
+    uint32_t block = call::tex_fb_free_mark(first);
     store<uint32_t>(frame[0], block);
-    const uint32_t result = call_game<uint32_t>(kFreeBlock, block);
+    const uint32_t result = static_cast<uint32_t>(call::tex_free_block(block));
     if (result == 0) return 0;
-    block = call_game<uint32_t>(kFbFreeMark, load<uint32_t>(frame[4]));
+    block = call::tex_fb_free_mark(load<uint32_t>(frame[4]));
     store<uint32_t>(frame[0], block);
-    return call_game<uint32_t>(kFreeBlock, block);
+    return static_cast<uint32_t>(call::tex_free_block(block));
 }
 
 // gfx_kmi_fb_free_if_set: frees the library's two frame buffers; a non-zero result is returned as is, otherwise the
@@ -43,7 +41,7 @@ uint32_t gfx_free_frame_buffers() {
     uint32_t result;
     {
         GuestFrame frame(4);   // pr
-        result = call_game<uint32_t>(kKmiFbFreeEx, load<uint32_t>(kFrameBuffers), load<uint32_t>(kFrameBuffers + 4));
+        result = call::kmiFBfreeEx(load<uint32_t>(kFrameBuffers), load<uint32_t>(kFrameBuffers + 4));
     }
     if (result != 0) return result;
     for (uint32_t i = 0; i < kListCount; ++i) {

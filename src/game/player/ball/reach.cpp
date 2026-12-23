@@ -2,8 +2,11 @@
 // path.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
@@ -23,11 +26,6 @@ constexpr uint32_t kPlayerPreviousX = 0x47C, kPlayerPreviousZ = 0x484;  // secon
 constexpr uint32_t kWorldBallNow = 0x3898, kWorldBallBefore = 0x389C;  // pointers to the ball's two samples
 constexpr uint32_t kWorldFlag = 0x3958;                                // s8 flag
 constexpr uint32_t kSampleX = 8, kSampleZ = 16, kSampleValue = 20;     // floats of a ball sample
-
-constexpr uint32_t kSegmentsCross =
-    0x0C109C4A;  // math_segments_cross(ax, az, bx, bz, cx, cz, dx, dz) -> 1 when crossing
-constexpr uint32_t kListScanA = 0x0C0E51EA;      // player_list_a_first_byte(slot) -> first byte of the event entry
-constexpr uint32_t kMotionGate = 0x0C062E94;     // ai_heading_window_check(owner + 0x274, player) -> 0 when blocked
 
 }  // namespace
 
@@ -102,13 +100,13 @@ int32_t may_go_for_ball(uint32_t player, ContextPointer context) {
     if (load<int8_t>(owner + kOwnerSpecial) == 1) {
         if (load<uint32_t>(state() + kStatePossession) == slot()) return 1;
         if (load<int8_t>(load<uint32_t>(context.address + kCtxTouch) + kTouchFlag) == kAnySlot) {
-            const int8_t event = static_cast<int8_t>(call_game<uint32_t>(kListScanA, slot()));
+            const int8_t event = static_cast<int8_t>(static_cast<uint32_t>(call::player_list_a_first_byte(slot())));
             if (event == kEventPass) return 1;
         }
     }
     if (load<int8_t>(owner + kOwnerGated) == 1) {
         if (kind() != 7) return 1;
-        if (call_game<uint32_t>(kMotionGate, owner + kOwnerGateRecord, player) == 0) return 0;
+        if (static_cast<uint32_t>(call::ai_heading_window_check(owner + kOwnerGateRecord, player)) == 0) return 0;
     }
 
     const uint32_t phase = load<uint32_t>(context.address + kCtxPhase);
@@ -150,10 +148,9 @@ int32_t may_go_for_ball(uint32_t player, ContextPointer context) {
         if (!(kBallLimit > ballValue)) {
             const uint32_t now = load<uint32_t>(world() + kWorldBallNow);
             const uint32_t before = load<uint32_t>(world() + kWorldBallBefore);
-            const int32_t crossed = call_game<int32_t>(
-                kSegmentsCross, load<float>(before + kSampleX), load<float>(before + kSampleZ),
+            const int32_t crossed = static_cast<int32_t>(call::math_segments_cross(load<float>(before + kSampleX), load<float>(before + kSampleZ),
                 load<float>(now + kSampleX), load<float>(now + kSampleZ), load<float>(player + kPlayerPreviousX),
-                load<float>(player + kPlayerPreviousZ), load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
+                load<float>(player + kPlayerPreviousZ), load<float>(player + kPlayerX), load<float>(player + kPlayerZ)));
             if (crossed == 1) return crossed_limit();
         }
         return owner_distance() > kReachClose ? 0 : 1;

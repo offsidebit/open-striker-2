@@ -7,27 +7,28 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawCell = 0x0C10A76E;        // hud_draw_results_cell(table, index, shown, block)
 constexpr uint32_t kGridLayer = 5;
 
 // Draws the lines first..last-1 of the grid in column `shown` of block `block`.
 void draw_cells(uint32_t page, int32_t first, int32_t last, uint32_t shown, int32_t block) {
     for (int32_t index = first; index < last; ++index) {
-        call_game(kDrawCell, page, index, shown, static_cast<uint32_t>(block));
+        call::hud_draw_results_cell(page, index, shown, static_cast<uint32_t>(block));
     }
 }
 
 // Lines first..last-1 move from one block to the next: each is drawn hidden in block -1 and shown in block 0.
 void draw_moving_cells(uint32_t page, int32_t first, int32_t last) {
     for (int32_t index = first; index < last; ++index) {
-        call_game(kDrawCell, page, index, 0u, -1u);
-        call_game(kDrawCell, page, index, 1u, 0u);
+        call::hud_draw_results_cell(page, index, 0u, -1u);
+        call::hud_draw_results_cell(page, index, 1u, 0u);
     }
 }
 
@@ -46,11 +47,6 @@ void draw_moving_cells(uint32_t page, int32_t first, int32_t last) {
 // it has run out the layer's offset is cleared (0C122E2A, a tail call). The layer's words are set to
 // (0, 4, 10, 7) first.
 void draw_results_page(uint32_t page, int32_t frame) {
-    constexpr uint32_t kSetLayerWords = 0x0C122E6A;   // sprite_layer_set_words(layer, a, b, c; d on the stack)
-    constexpr uint32_t kSpriteAlloc = 0x0C122798;     // sprite_layer_alloc(layer, x, y, frame)
-    constexpr uint32_t kSpriteFree = 0x0C12287C;      // sprite_layer_free_at_position(layer, x, y, frame)
-    constexpr uint32_t kSetLayerOffset = 0x0C122DDE;  // sprite_layer_set_offset(layer, x, y)
-    constexpr uint32_t kClearLayerOffset = 0x0C122E2A;   // 0C122E2A(layer): offset back to (0, 0)
     constexpr uint32_t kPageSlideFrames = 152;   // u32
     constexpr uint32_t kPageSlideOffset = 156;   // float
     constexpr uint32_t kSlideLength = 129;
@@ -66,13 +62,13 @@ void draw_results_page(uint32_t page, int32_t frame) {
         const GuestFrame guestFrame(kFrameBytes);
         {
             const PushedWords pushed{7};
-            call_game(kSetLayerWords, kGridLayer, 0u, 4u, 10u);
+            call::sprite_layer_set_words(kGridLayer, 0u, 4u, 10u);
         }
         switch (frame) {
             case 60: break;
             case 120:
-                call_game(kSpriteAlloc, kFrameLayer, kTopX, kTopY, kTopFrame);
-                call_game(kSpriteAlloc, kFrameLayer, kSideX, kSideY, kSideFrame);
+                call::sprite_layer_alloc(kFrameLayer, kTopX, kTopY, kTopFrame);
+                call::sprite_layer_alloc(kFrameLayer, kSideX, kSideY, kSideFrame);
                 draw_cells(page, 24, 32, 1, kBlockShown);
                 draw_cells(page, 16, 24, 1, kBlockLeaving);
                 break;
@@ -98,8 +94,8 @@ void draw_results_page(uint32_t page, int32_t frame) {
                 break;
             case 1464:
                 draw_cells(page, 0, 8, 0, kBlockShown);
-                call_game(kSpriteFree, kFrameLayer, kTopX, kTopY, kTopFrame);
-                call_game(kSpriteFree, kFrameLayer, kSideX, kSideY, kSideFrame);
+                call::sprite_layer_free_at_position(kFrameLayer, kTopX, kTopY, kTopFrame);
+                call::sprite_layer_free_at_position(kFrameLayer, kSideX, kSideY, kSideFrame);
                 break;
             default: break;
         }
@@ -109,12 +105,12 @@ void draw_results_page(uint32_t page, int32_t frame) {
         if (slideLeft > 0) {
             const int32_t offset = static_cast<int16_t>(op_ftrc(load<float>(page + kPageSlideOffset)));
             g_cpu.fpul = static_cast<uint32_t>(offset);
-            call_game(kSetLayerOffset, kGridLayer, 0.0f, static_cast<float>(offset));
+            call::sprite_layer_set_offset(kGridLayer, 0.0f, static_cast<float>(offset));
             store<float>(page + kPageSlideOffset, load<float>(page + kPageSlideOffset) - 1.0f);
             return;
         }
     }
-    tail_call_game(kClearLayerOffset, kGridLayer);
+    call::gfx_find_sprite_layer_record.tail(kGridLayer);
 }
 
 }  // namespace vs2::game::hud

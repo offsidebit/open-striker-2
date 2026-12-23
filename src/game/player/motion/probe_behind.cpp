@@ -3,6 +3,7 @@
 #include "guest.h"
 #include "math/fsca.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -11,7 +12,6 @@ namespace vs2::game::player {
 // units behind the player the team record names (+500), seen from `player`: the direction from `player` to it gives the
 // angle, the start point is the other player's position minus 0.9 times the unit vector of that angle.
 void player_probe_behind_target(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kProbeAdvance = 0x0C068308;  // (probe record, player, angle, limit, x, z)
     constexpr uint32_t kCtxPlayers = 196;
     constexpr uint32_t kPlayerTeamRecord = 3328, kPlayerX = 1136, kPlayerZ = 1144;
     constexpr uint32_t kTeamTarget = 500, kTeamProbe = 628;
@@ -32,7 +32,7 @@ void player_probe_behind_target(uint32_t player, ContextPointer context) {
     store<float>(frame[kCosSlot], load<float>(frame[kCosSlot]) * kBehind);
     const float startZ = load<float>(target + kPlayerZ) + load<float>(frame[kCosSlot]);
     const float startX = load<float>(target + kPlayerX) + load<float>(frame[kSinSlot]);
-    call_game(kProbeAdvance, team + kTeamProbe, player, angle, kProbeLimit, startX, startZ);
+    call::player_probe_advance_to_anim_limit(team + kTeamProbe, player, angle, kProbeLimit, startX, startZ);
 }
 
 }  // namespace vs2::game::player

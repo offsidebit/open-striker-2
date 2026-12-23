@@ -4,16 +4,20 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "libc/runtime.h"
+#include "camera/functions.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/functions.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_command_2(effect)
-constexpr uint32_t kCheckPosition = 0x0C093D24;    // match_check_pos_cond()
 
 uint32_t match_state(ContextPointer context) { return MatchContext(context).match_state(); }
 
@@ -29,33 +33,27 @@ constexpr int16_t kMainMode = 3;
 // is released, slot index 2 chosen and the counter restarted at 45.
 void timed_scene_step(ContextPointer context) {
     constexpr uint32_t kNoopFlag = 0x0C116BB0;         // match_scene_step_hook_noop(&flag)
-    constexpr uint32_t kCacheSlotStates = 0x0C0AC798;  // match_cache_slot_states()
-    constexpr uint32_t kCameraReset = 0x0C08E836;      // camera_reset_defaults()
-    constexpr uint32_t kDrawMeter = 0x0C108FE2;        // hud_draw_tournament_bracket(record, frames)
     constexpr uint32_t kMeterValue = 0x0C2E4B74;
-    constexpr uint32_t kScreenFadeStart = 0x0C08F6A6;   // screen_fade_start(flags, frames)
     constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // sprite_layer_clear_flags_all_thunk()
-    constexpr uint32_t kReleaseGroup = 0x0C0EC45C;     // asset_group_release_all(group)
-    constexpr uint32_t kSetSlotIndex = 0x0C09A972;     // match_select_slot(index)
     constexpr uint32_t kCounter = 0x1C;
     constexpr int32_t kMeterFrames = 10, kRestart = 45;
     GuestFrame frame(8);    // pr and the flag
     const uint32_t flag = frame[0];
     store<uint32_t>(flag, 0);
     call_game(kNoopFlag, flag);
-    if (load<uint32_t>(flag) != 1) call_game(kCacheSlotStates);
-    call_game(kCameraReset);
+    if (load<uint32_t>(flag) != 1) call::match_cache_slot_states();
+    call::camera_reset_defaults();
     if (load<int32_t>(match_state(context) + kCounter) > kMeterFrames) {
-        call_game(kDrawMeter, load<uint32_t>(kMeterValue), 0);
+        call::hud_draw_tournament_bracket(load<uint32_t>(kMeterValue), 0);
     }
-    if (load<int32_t>(match_state(context) + kCounter) == kMeterFrames) call_game(kScreenFadeStart, 2, 10);
+    if (load<int32_t>(match_state(context) + kCounter) == kMeterFrames) call::screen_fade_start(2, 10);
     const uint32_t counter = match_state(context) + kCounter;
     const int32_t left = load<int32_t>(counter);
     store<int32_t>(counter, static_cast<int32_t>(static_cast<uint32_t>(left) - 1));
     if (left != 0) return;
     call_game(kThunk122cc0);
-    call_game(kReleaseGroup, 27);
-    call_game(kSetSlotIndex, 2);
+    call::asset_group_release_all(27);
+    call::match_select_slot(2);
     store<int32_t>(match_state(context) + kCounter, kRestart);
 }
 
@@ -80,7 +78,7 @@ int32_t raise_counter(ContextPointer context, uint32_t record, int32_t value) {
             return result;
         }
     }
-    result = call_game<int32_t>(kPlaySoundEffect, kEffect);
+    result = static_cast<int32_t>(call::snd_play_se_command_2(kEffect));
     store<int32_t>(record + kCounter, value);
     return result;
 }
@@ -89,21 +87,19 @@ int32_t raise_counter(ContextPointer context, uint32_t record, int32_t value) {
 // (outside scene 0 of the main mode) sound cue 8, points 0C2E2060 at the
 // block 0C2E2038 and resets that block (0C094904).
 void reset_record(ContextPointer context, uint32_t record) {
-    constexpr uint32_t kSoundCue8 = 0x0C115F4A;        // snd_cue_cmd_8()
-    constexpr uint32_t kResetBlock = 0x0C094904;       // 0C094904(block)
     constexpr uint32_t kBlockPointer = 0x0C2E2060, kBlock = 0x0C2E2038;
     constexpr uint32_t kScene = 0x06;
     {
         GuestFrame frame(8);    // pr and the record
-        call_game(kCheckPosition);
+        call::match_check_pos_cond();
         const uint32_t state = match_state(context);
         if (load<int16_t>(state + kStateMode) != kMainMode || load<int16_t>(state + kScene) != 0) {
-            call_game(kSoundCue8);
+            call::snd_cue_cmd_8();
         }
         store<uint32_t>(record, 0);
         store<uint32_t>(kBlockPointer, kBlock);
     }
-    tail_call_game(kResetBlock, kBlock);
+    call::match_reset_message_fields.tail(kBlock);
 }
 
 // match_pick_event_delay: sets the record's delay (+20) from the id of its current
@@ -127,7 +123,7 @@ void pick_event_delay(uint32_t record) {
         default: delay = 0; break;
     }
     store<int32_t>(record + kDelay, delay);
-    if (id != 0) tail_call_game(kPlaySoundEffect, id);
+    if (id != 0) call::snd_play_se_command_2.tail(id);
 }
 
 // match_kicker_code: 6 when `player` is the match record's current kicker (byte
@@ -147,22 +143,19 @@ int32_t kicker_code(ContextPointer context, uint32_t player) {
 // pressed flag (0C25B768 + 4 * side) is 1.
 void begin_pressed_team_events() {
     constexpr uint32_t kPressed = 0x0C25B768;
-    constexpr uint32_t kTeamEventBegin = 0x0C0ABD80;   // match_begin_side_turn(side)
     GuestFrame frame(20);    // r13, r12, r11, r10 and pr
     for (uint32_t side = 0; side < 2; ++side) {
-        if (load<int32_t>(kPressed + 4 * side) == 1) call_game(kTeamEventBegin, side);
+        if (load<int32_t>(kPressed + 4 * side) == 1) call::match_begin_side_turn(side);
     }
 }
 
 namespace {
 
-constexpr uint32_t kReleaseGroup = 0x0C0EC45C;     // asset_group_release_all(group)
-constexpr uint32_t kHudReset = 0x0C09A9AA;         // hud_reset_banners()
 constexpr uint32_t kStadiumGroups = 0x0C165254;    // asset group per stadium
 constexpr uint32_t kStadium = 0x0C2DCEB8;          // u32
 
 void release_stadium_group() {
-    call_game(kReleaseGroup, load<uint32_t>(kStadiumGroups + 4 * load<uint32_t>(kStadium)));
+    call::asset_group_release_all(load<uint32_t>(kStadiumGroups + 4 * load<uint32_t>(kStadium)));
 }
 
 }  // namespace
@@ -174,28 +167,21 @@ void release_stadium_group() {
 // Finally the stadium's asset group is released and the setup flags
 // (0C29DD18 and the match state's +76) cleared.
 void undo_match_setup(ContextPointer context) {
-    constexpr uint32_t kInitPositions = 0x0C090F8C;    // rand_init_pos_table_thunk()
-    constexpr uint32_t kInitAiSlots = 0x0C08F016;      // ai_init_slots_thunk()
-    constexpr uint32_t kSetup92f84 = 0x0C092F84;       // camera_reset_for_display_block()
-    constexpr uint32_t kClearFlags = 0x0C0955A4;       // util_clear_flag_triplet_thunk()
-    constexpr uint32_t kSoundCue = 0x0C115F88;         // snd_cue_cmd_12(cue)
-    constexpr uint32_t kReleaseChannel = 0x0C124834;   // snd_channel_release(channel)
-    constexpr uint32_t kAssignChannel = 0x0C1246BC;    // snd_channel_load_sound(sound, channel, mode)
     constexpr uint32_t kSetupFlag = 0x0C29DD18, kStateSetup = 76;
     GuestFrame frame(12);    // r13, r12 and pr
-    call_game(kInitPositions);
-    call_game(kInitAiSlots);
-    call_game(kSetup92f84);
-    call_game(kClearFlags);
+    call::rand_init_pos_table_thunk();
+    call::ai_init_slots_thunk();
+    call::camera_reset_for_display_block();
+    call::util_clear_flag_triplet_thunk();
     const uint32_t state = match_state(context);
     if (!(load<int16_t>(state + kStateMode) == 1 && load<int16_t>(state + 0x06) == 5)) {
-        call_game(kSoundCue, 63);
-        for (int32_t channel = 11; channel > 0; --channel) call_game(kReleaseChannel, channel);
-        call_game(kAssignChannel, 507, 10, 32);
+        call::snd_cue_cmd_12(63);
+        for (int32_t channel = 11; channel > 0; --channel) call::snd_channel_release(channel);
+        call::snd_channel_load_sound(507, 10, 32);
     }
     if (load<int16_t>(match_state(context) + kStateMode) == kMainMode) {
-        call_game(kReleaseGroup, 10);
-        call_game(kHudReset);
+        call::asset_group_release_all(10);
+        call::hud_reset_banners();
     }
     release_stadium_group();
     store<uint32_t>(kSetupFlag, 0);
@@ -208,46 +194,41 @@ void undo_match_setup(ContextPointer context) {
 // table 0C193040 gives for the byte at 0C2DB4B4, 1 and the stadium's) and
 // resets the HUD.
 void enter_title_scene(ContextPointer context) {
-    constexpr uint32_t kSetPhase = 0x0C0A4A48;         // match_set_phase(phase)
-    constexpr uint32_t kScreenFadeReset = 0x0C08F618;   // screen_fade_reset()
-    constexpr uint32_t kMatchSetup = 0x0C097610;       // match_undo_setup()
     constexpr uint32_t kThunk122cc0 = 0x0C0E9070;      // sprite_layer_clear_flags_all_thunk()
-    constexpr uint32_t kSlotPosition = 0x0C0EC1DC;     // gfx_set_slot_position(slot, x, y)
     constexpr uint32_t kNoop116c44 = 0x0C116C44;       // scene_fade_hook_noop(a, b, c)
     constexpr uint32_t kNoop116be4 = 0x0C116BE4;       // hud_panel_slots_hook_noop(a, b, c, d, e (on the stack))
-    constexpr uint32_t kReleaseSlot = 0x0C0EC2D2;      // asset_release_slot(slot)
     constexpr uint32_t kSavedScene = 0x0C25B764;
     constexpr uint32_t kGroupTable = 0x0C193040, kGroupSelector = 0x0C2DB4B4;    // u16 per value; u8 value
     constexpr int16_t kTitleScene = 6;
     constexpr int32_t kTitleFrames = 1800;
     {
         GuestFrame frame(8);    // r13 and pr
-        call_game(kSetPhase, 1);
+        call::match_set_phase(1);
         store<int16_t>(match_state(context) + 0x06, kTitleScene);
         store<int8_t>(kSavedScene, kTitleScene);
         store<int32_t>(match_state(context) + 0x18, kTitleFrames);
-        call_game(kScreenFadeReset);
-        if (load<uint32_t>(match_state(context) + 76) != 0) call_game(kMatchSetup);
+        call::screen_fade_reset();
+        if (load<uint32_t>(match_state(context) + 76) != 0) call::match_undo_setup();
         call_game(kThunk122cc0);
-        call_game(kSlotPosition, 2, 0, 0);
-        call_game(kSlotPosition, 3, 0, 0);
+        call::gfx_set_slot_position(2, 0, 0);
+        call::gfx_set_slot_position(3, 0, 0);
         call_game(kNoop116c44, 12288, 768, 0);
         {
             GuestFrame stackArgument(4);
             store<uint32_t>(stackArgument[0], 1);
             call_game(kNoop116be4, 0, 8, 31, 20);
         }
-        call_game(kReleaseSlot, 2);
-        call_game(kReleaseGroup, 0);
-        call_game(kReleaseSlot, 4);
-        call_game(kReleaseGroup, 14);
-        call_game(kReleaseGroup, 23);
+        call::asset_release_slot(2);
+        call::asset_group_release_all(0);
+        call::asset_release_slot(4);
+        call::asset_group_release_all(14);
+        call::asset_group_release_all(23);
         const uint32_t selector = load<uint8_t>(kGroupSelector);
-        call_game(kReleaseGroup, static_cast<uint32_t>(load<uint16_t>(kGroupTable + 2 * selector)));
-        call_game(kReleaseGroup, 1);
+        call::asset_group_release_all(static_cast<uint32_t>(load<uint16_t>(kGroupTable + 2 * selector)));
+        call::asset_group_release_all(1);
         release_stadium_group();
     }
-    tail_call_game(kHudReset);
+    call::hud_reset_banners.tail();
 }
 
 }  // namespace vs2::game::match

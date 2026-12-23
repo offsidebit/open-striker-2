@@ -9,7 +9,12 @@
 #include <algorithm>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "math/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -77,8 +82,6 @@ constexpr uint32_t kPoseObjects = 0x0C2E4428;   // 56 object words
 constexpr uint32_t kLevelRows = 0x0C2E65BC;     // rows of 80 bytes per level, 40 per side; byte +10 is a base
 constexpr uint32_t kMeterRecord = 0x0C2E6750;   // signed bytes: +9 offset, +10 scale of the meter term
 constexpr uint32_t kPhase13Level = 0x0C29E15A;  // signed byte: the level used in phase 13
-constexpr uint32_t kComputeMeter = 0x0C0CD5DE;  // hud_compute_meter_level(level index, side)
-constexpr uint32_t kSetupPose = 0x0C092B64;     // effect_setup_slot_from_table(object, index)
 constexpr int32_t kPoseObjectCount = 56;
 
 constexpr uint32_t kContextSides = 12;          // context word: record with side byte +10, level byte +11 and
@@ -106,7 +109,7 @@ int32_t pose_lean(ContextPointer context) {
 
     int32_t lean = base;
     if (levelByte != 0) {
-        call_game<void>(kComputeMeter, static_cast<uint32_t>(index), side);
+        call::hud_compute_meter_level(static_cast<uint32_t>(index), side);
         const float scaled = static_cast<float>(load<int8_t>(kMeterRecord + 10)) * static_cast<float>(index + 1);
         const uint32_t sideEntry = load<uint32_t>(context.address + kContextSides) + 36 + 36 * side;
         lean = load<int8_t>(kMeterRecord + 9) + static_cast<int32_t>(op_ftrc(scaled / kMeterDivisor)) +
@@ -126,20 +129,10 @@ void refresh_poses(ContextPointer context) {
     const int32_t lean = pose_lean(context);
     const int32_t phase = load<int16_t>(load<uint32_t>(context.address + kContextPhase) + 8);
     store<uint16_t>(kHeadingWord, static_cast<uint16_t>(phase == 0 || phase == 4 ? lean + kQuarterTurn : kQuarterTurn));
-    for (int32_t i = 0; i < kPoseObjectCount; ++i) call_game<void>(kSetupPose, load<uint32_t>(kPoseObjects + 4 * i), i);
+    for (int32_t i = 0; i < kPoseObjectCount; ++i) call::effect_setup_slot_from_table(load<uint32_t>(kPoseObjects + 4 * i), i);
 }
 
 namespace {
-
-constexpr uint32_t kClampedFixedValue = 0x0C0A878C;   // player_clamped_fixed_value(player) -> animation time
-constexpr uint32_t kEvaluatePose = 0x0C0A8876;        // anim_evaluate_pose(player, time, pose, mode)
-constexpr uint32_t kMirrorPoseX = 0x0C0A8C1E;         // player_mirror_pose_x(player)
-constexpr uint32_t kInterpolatePose =
-    0x0C0AA5B8;     // player_snapshot_rotate_to_heading(player): blends towards the snapshot
-constexpr uint32_t kPoseDiff = 0x0C0AA4F4;            // player_pose_diff(player)
-constexpr uint32_t kFoldAngleTriplets = 0x0C0AA456;   // math_fold_angle_triplets(triplets)
-constexpr uint32_t kBlendFraction = 0x0C0AA548;       // player_pose_add_fading_offset(player)
-constexpr uint32_t kAddEnvelope = 0x0C0AA6B8;         // model_add_envelope(player)
 
 constexpr uint32_t kPoseFlags = 24;          // word
 constexpr uint32_t kFlagMirrored = 0x2;      // the pose is flipped to the other side
@@ -172,23 +165,23 @@ void snapshot_pose(uint32_t player, uint32_t mode) {
     // r13, the return address and one local word, the mode byte.
     GuestFrame frame(12);
     store<uint8_t>(frame[0], static_cast<uint8_t>(mode));
-    const uint32_t time = call_game<uint32_t>(kClampedFixedValue, player);
+    const uint32_t time = call::player_clamped_fixed_value(player);
     if (blending(player)) {
         copy_words(player + kUpperBlock, player + kSnapshotUpper, kUpperCount);
         copy_words(player + kLowerBlock, player + kSnapshotLower, kLowerCount);
     }
     const int32_t signedMode = load<int8_t>(frame[0]);
-    call_game<void>(kEvaluatePose, player, time, player + kUpperBlock, static_cast<uint32_t>(signedMode));
-    if ((load<uint32_t>(player + kPoseFlags) & kFlagMirrored) != 0) call_game<void>(kMirrorPoseX, player);
+    call::anim_evaluate_pose(player, time, player + kUpperBlock, static_cast<uint32_t>(signedMode));
+    if ((load<uint32_t>(player + kPoseFlags) & kFlagMirrored) != 0) call::player_mirror_pose_x(player);
     if (load<int8_t>(player + kBlendFrozen) == 0) {
         if ((load<uint32_t>(player + kPoseFlags) & kFlagBlending) != 0) {
-            call_game<void>(kInterpolatePose, player);
-            call_game<void>(kPoseDiff, player);
-            call_game<void>(kFoldAngleTriplets, player + kAngleTriplets);
+            call::player_snapshot_rotate_to_heading(player);
+            call::player_pose_diff(player);
+            call::math_fold_angle_triplets(player + kAngleTriplets);
         }
-        call_game<void>(kBlendFraction, player);
+        call::player_pose_add_fading_offset(player);
     }
-    if (load<int8_t>(player + kEnvelopeMode) == 1) call_game<void>(kAddEnvelope, player);
+    if (load<int8_t>(player + kEnvelopeMode) == 1) call::model_add_envelope(player);
 
     for (uint32_t i = 0; i < kLowerCount; ++i) {
         const uint32_t truncated = op_ftrc(load<float>(player + kLowerBlock + 4 * i));

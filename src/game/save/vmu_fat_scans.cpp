@@ -8,6 +8,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "save/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
@@ -125,9 +126,6 @@ int32_t vmu_file_seek_blocks(uint32_t handleAddress, uint32_t count) {
 // the drive's progress (+48/+52) is set to 1 of `count` first. Returns 0, the first negative result of the
 // checks or writes, -245 when the file is not a game file, -256 when the blocks do not lie within the file.
 int32_t vmu_write_game_file_blocks(uint32_t drive, uint32_t name, uint32_t source, uint32_t first) {
-    constexpr uint32_t kGetFileInfo = 0x0C0334FC;      // vmu_slot_validate_and_read(drive, name, info)
-    constexpr uint32_t kCheckBlockChain = 0x0C0363A6;  // vmu_check_chain_links(drive, name)
-    constexpr uint32_t kWriteBlock = 0x0C03268C;       // vmu_entry_write_blocks(drive, block, source)
     constexpr uint32_t kInfoSize = 4, kInfoIsGame = 6;  // of the information record: u16 blocks, u8 game file
     constexpr int32_t kErrorNotGame = -245, kErrorRange = -256;
     constexpr uint32_t kLoopHead = 0x0C036E28;
@@ -138,15 +136,15 @@ int32_t vmu_write_game_file_blocks(uint32_t drive, uint32_t name, uint32_t sourc
     const DriveRecord record = drive_record(drive);
     record.set_steps_done(1);
     record.set_steps_total(count);
-    int32_t result = call_game<int32_t>(kGetFileInfo, drive, load<uint32_t>(frame[0]), info);
+    int32_t result = call::vmu_slot_validate_and_read(drive, load<uint32_t>(frame[0]), info);
     if (result < 0) return result;
     if (load<uint8_t>(info + kInfoIsGame) != 1) return kErrorNotGame;
     const uint32_t blocks = load<uint16_t>(info + kInfoSize);
     if (first >= blocks || count > blocks || first + count > blocks) return kErrorRange;
-    result = call_game<int32_t>(kCheckBlockChain, drive, load<uint32_t>(frame[0]));
+    result = call::vmu_check_chain_links(drive, load<uint32_t>(frame[0]));
     if (result < 0) return result;
     for (uint32_t i = 0; i < count;) {
-        result = call_game<int32_t>(kWriteBlock, drive, first + i, source);
+        result = call::vmu_entry_write_blocks(drive, first + i, source);
         if (result < 0) return result;
         ++i;
         source += kBlockBytes;

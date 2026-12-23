@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/matrix.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
@@ -25,7 +26,6 @@ using vector_unit::Vec4;
 constexpr uint32_t kMatrixBytes = 64;
 constexpr uint32_t kCameraBasisMatrix = 0x0C1AD5D0;   // pushed by gfx_mtx_push_camera_basis_postmultiply_view
 constexpr uint32_t kCameraMatrixStack = 0x0C1AD320;   // +8: the view matrix multiplied on
-constexpr uint32_t kDrawLinesDefault = 0x0C0294E0;    // gfx_draw_lines_default
 constexpr uint32_t kOneBits = 0x3F800000;
 
 }  // namespace
@@ -134,7 +134,7 @@ void gfx_mtx_push_camera_basis_postmultiply_view() {
         push_matrix(kCameraBasisMatrix);
         math::multiply_current_by(load<uint32_t>(kCameraMatrixStack + 8));
     }
-    tail_call_game(kDrawLinesDefault);
+    call::gfx_draw_lines_default.tail();
 }
 
 }  // namespace vs2::game::gfx

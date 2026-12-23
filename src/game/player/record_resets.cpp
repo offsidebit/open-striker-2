@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -184,8 +185,6 @@ void reset_option_record(uint32_t record, ContextPointer context) {
     constexpr uint32_t kContextDisplay = 36;  // in the context: display record
     constexpr uint32_t kDisplayValue = 168;  // word of the display record
     constexpr uint32_t kDisplayFlag = 0x0C345FA4;
-    constexpr uint32_t kFormatNumber = 0x0C09311C;  // hud_display_apply_clock(display, value)
-    constexpr uint32_t kDisplayStep = 0x0C093C18;  // hud_display_state_step(display)
 
     GuestFrame frame(24);  // three saved registers, the return address and two local words
     store<uint8_t>(record + 0, 0);
@@ -208,8 +207,8 @@ void reset_option_record(uint32_t record, ContextPointer context) {
     }
     const uint32_t display = load<uint32_t>(context.address + kContextDisplay);
     store<uint32_t>(frame[4], display);
-    call_game<void>(kFormatNumber, display, load<uint32_t>(display + kDisplayValue));
-    call_game<void>(kDisplayStep, load<uint32_t>(context.address + kContextDisplay));
+    call::hud_display_apply_clock(display, load<uint32_t>(display + kDisplayValue));
+    call::hud_display_state_step(load<uint32_t>(context.address + kContextDisplay));
     store<uint8_t>(kDisplayFlag, 0);
 }
 

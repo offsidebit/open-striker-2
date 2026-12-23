@@ -9,28 +9,25 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "competition/scene_steps.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
+#include "player/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
 
 using namespace scene_steps;
 
-constexpr uint32_t kResetGroupRecord = 0x0C07F8EC;      // ai_reset_group_record(record)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;      // sprite_layer_alloc(layer, x, y, frame)
 constexpr uint32_t kTeamSelectStep = 0x0C08099C;        // team_select_screen_step(record) -> 0 while it runs
-constexpr uint32_t kCueCommand = 0x0C115F88;            // snd_cue_cmd_12(argument)
-constexpr uint32_t kInitStateBlock = 0x0C0ABC8A;        // match_init_state_block()
-constexpr uint32_t kSetPhase = 0x0C0A4A48;              // match_set_phase(phase)
-constexpr uint32_t kSaveUpdateRecord = 0x0C1117F2;      // save_update_record(port)
-constexpr uint32_t kDrawBoxClamped = 0x0C081C50;        // hud_draw_box_clamped(session record)
 constexpr uint32_t kDrawBracket = 0x0C0868B6;           // bracket_draw(record, cells, count)
-constexpr uint32_t kDrawGroups = 0x0C089506;            // group_draw(record, cells)
-constexpr uint32_t kStartMatchTwin = 0x0C084A3C;        // competition_start_match_twin(record)
-constexpr uint32_t kStartMatch = 0x0C084A00;            // competition_start_match(record)
 constexpr uint32_t kPickRandomEntries = 0x0C085D6C;     // competition_pick_random_entries(out, source)
-constexpr uint32_t kInitSlotAndClearFlags = 0x0C084A88; // match_init_slot_and_clear_flags(record)
 
 constexpr uint32_t kSessionStep = 0, kSessionByte1 = 1, kSessionSides = 2, kSessionCells = 6064;
 constexpr int8_t kStepTeamsChosen = 7;
@@ -66,8 +63,8 @@ void place_title_sprites(int32_t mode) {
         case 7: title = 21682, subtitle = true; break;
         default: return;
     }
-    call_game(kSpriteLayerAlloc, kSpriteLayer, kTitleX, kTitleY, title);
-    if (subtitle) call_game(kSpriteLayerAlloc, kSpriteLayer, kSubtitleX, kTitleY, kSubtitleFrame);
+    call::sprite_layer_alloc(kSpriteLayer, kTitleX, kTitleY, title);
+    if (subtitle) call::sprite_layer_alloc(kSpriteLayer, kSubtitleX, kTitleY, kSubtitleFrame);
 }
 
 }  // namespace
@@ -81,17 +78,17 @@ int32_t team_select_begin(ContextPointer context) { return advance_substate(cont
 int32_t team_select_set_up(ContextPointer context) {
     const GuestFrame frame(8);   // r13 and the return address
     call_game(kClearLayerFlagsThunk);
-    call_game(kResetLayers);
+    call::util_init_six_slots();
     if (match_mode(context) == 1) {
-        call_game(kLoadSound, 500u, kChannelB, 4u);
-        call_game(kPlayTrack, 43);
+        call::snd_channel_load_sound(500u, kChannelB, 4u);
+        call::snd_play_track(43);
     } else {
-        call_game(kLoadSound, 481u, kChannelB, 4u);
-        call_game(kPlayTrack, 29);
+        call::snd_channel_load_sound(481u, kChannelB, 4u);
+        call::snd_play_track(29);
     }
-    call_game(kAssetSlotUpdate, team_select_asset_group(match_mode(context)));
-    call_game(kAssetSlotUpdate, 29u);
-    call_game(kResetGroupRecord, session_record());
+    call::asset_slot_update(team_select_asset_group(match_mode(context)));
+    call::asset_slot_update(29u);
+    call::ai_reset_group_record(session_record());
     switch (match_mode(context)) {
         case 2:
             store_session_byte(kSessionSides, 1);
@@ -127,43 +124,43 @@ int32_t team_select_set_up(ContextPointer context) {
 void team_select_run_screen(ContextPointer context) {
     {
         const GuestFrame frame(12);   // r12, r13 and the return address
-        call_game(kClearLayerFlags);
-        call_game(kPlacePanelCells, 4u);
+        call::sprite_layer_clear_flags_all();
+        call::hud_place_panel_cells(4u);
         place_title_sprites(match_mode(context));
         if (call_game<int32_t>(kTeamSelectStep, session_record()) == 0) return;
         if (load<int8_t>(session_record() + kSessionStep) != kStepTeamsChosen) {
             advance_substate(context, 1);
             return;
         }
-        call_game(kCueCommand, 127u);
-        call_game(kClearLayerFlags);
-        call_game(kReleaseGroup, team_select_asset_group(match_mode(context)));
-        call_game(kReleaseGroup, 29u);
+        call::snd_cue_cmd_12(127u);
+        call::sprite_layer_clear_flags_all();
+        call::asset_group_release_all(team_select_asset_group(match_mode(context)));
+        call::asset_group_release_all(29u);
         const int32_t mode = match_mode(context);
         if (mode == 8 || mode == 7) {
-            call_game(kInitStateBlock);
+            call::match_init_state_block();
             store<int16_t>(match_state(context) + kStateMode, 5);
         }
         const int32_t entryMode = match_mode(context);
         if (entryMode == 5 || entryMode == 6)
             store<uint8_t>(kPendingRequest, 1);
         else
-            call_game(kAssetSlotUpdate, 25u);
+            call::asset_slot_update(25u);
         for (int32_t channel = kChannelCount;;) {
-            call_game(kReleaseChannel, static_cast<uint32_t>(channel));
+            call::snd_channel_release(static_cast<uint32_t>(channel));
             if (--channel <= 0) break;
             loop_back_edge(0x0C099084);
         }
-        call_game(kSetPhase, kMatchEntryPhase);
+        call::match_set_phase(kMatchEntryPhase);
         store<int32_t>(kFadeFrame, 0);
         store<uint8_t>(kMenuChoice, 0);
         store<uint8_t>(kMenuCursor, 0);
         store<uint8_t>(kMenuCursor + 1, 0);
         store<int16_t>(kPaused, 0);
-        call_game(kLoadSound, 512u, kChannelC, 32u);
-        call_game(kLoadSound, 480u, kChannelB, 4u);
+        call::snd_channel_load_sound(512u, kChannelC, 32u);
+        call::snd_channel_load_sound(480u, kChannelB, 4u);
     }
-    tail_call_game(kPlayTrack, 28);
+    call::snd_play_track.tail(28);
 }
 
 // Sub-state 3: releases the screen's assets, updates both ports' save records, clears the match record's flag +10
@@ -175,11 +172,11 @@ void team_select_start_match(ContextPointer context) {
     uint32_t slot;
     {
         const GuestFrame frame(12);   // r12, r13 and the return address
-        call_game(kClearLayerFlags);
-        call_game(kReleaseGroup, team_select_asset_group(match_mode(context)));
-        call_game(kReleaseGroup, 29u);
-        call_game(kSaveUpdateRecord, 0u);
-        call_game(kSaveUpdateRecord, 1u);
+        call::sprite_layer_clear_flags_all();
+        call::asset_group_release_all(team_select_asset_group(match_mode(context)));
+        call::asset_group_release_all(29u);
+        call::save_update_record(0u);
+        call::save_update_record(1u);
         const int32_t mode = match_mode(context);
         if ((mode == 1 || mode == 2 || mode == 3) && load<int8_t>(session_record() + kSessionSides) > 1) {
             const auto matchRecord = [context] { return load<uint32_t>(context.address + fields::kMatchRecord); };
@@ -189,7 +186,7 @@ void team_select_start_match(ContextPointer context) {
         const uint32_t session = session_record();
         switch (match_mode(context)) {
             case 3:
-                call_game(kDrawBoxClamped, session);
+                call::hud_draw_box_clamped(session);
                 slot = 8;
                 break;
             case 2:
@@ -198,16 +195,16 @@ void team_select_start_match(ContextPointer context) {
                 slot = 6;
                 break;
             case 1:
-                call_game(kDrawGroups, group_record(), session + kSessionCells);
+                call::group_draw(group_record(), session + kSessionCells);
                 slot = 5;
                 break;
             case 7:
                 store<uint8_t>(session + kSessionSides, 1);
-                call_game(kStartMatchTwin, session_record());
+                call::competition_start_match_twin(session_record());
                 slot = 9;
                 break;
             case 5:
-                call_game(kStartMatch, session);
+                call::competition_start_match(session);
                 slot = 9;
                 break;
             case 4:
@@ -216,18 +213,18 @@ void team_select_start_match(ContextPointer context) {
                 break;
             case 8:
                 store<uint8_t>(session + kSessionSides, 1);
-                call_game(kInitSlotAndClearFlags, session_record());
+                call::match_init_slot_and_clear_flags(session_record());
                 slot = 9;
                 break;
             case 6:
-                call_game(kStartMatch, session);
+                call::competition_start_match(session);
                 show_stadium_board(context, 4, 0);
                 finish_match_setup(context);
                 return;
             default: return;
         }
     }
-    tail_call_game(kSelectSlot, slot);
+    call::match_select_slot.tail(slot);
 }
 
 }  // namespace vs2::game::competition

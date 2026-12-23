@@ -4,18 +4,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRoleCheck = 0x0C0E4B7C;        // player_role_check_0x11(player) -> 1 for the excluded roles
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kLerpFraction = 0x0C10A02A;     // math_lerp_frac16(fraction, from, to) -> float
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, out a, out b, a, b, radius)
-constexpr uint32_t kSegmentHit = 0x0C109D98;       // math_segment_intersection(out x, out z, 8 floats) -> 1 on a hit
-constexpr uint32_t kSegmentsMeet = 0x0C109D76;     // math_segment_hit_bool(8 floats) -> non-zero when they meet
-constexpr uint32_t kPickPreferred = 0x0C0E40D4;    // player_pick_preferred(number, number) -> the preferred number
 
 // Fields of a player.
 constexpr uint32_t kPlayerNumber = 12;   // s8
@@ -88,7 +84,7 @@ int32_t pair_check_b(uint32_t player, uint32_t other) {
     using namespace check_b;
     const GuestFrame frame(kFrameBytes);
     if (other == player) return 0;
-    if (call_game<int32_t>(kRoleCheck, other) == 1) return 0;
+    if (call::player_role_check_0x11(other) == 1) return 0;
 
     const auto slot = [&](uint32_t base, int32_t i) { return frame[base + 4 * static_cast<uint32_t>(i)]; };
     store<uint32_t>(slot(kPlayer, 0), player);
@@ -96,7 +92,7 @@ int32_t pair_check_b(uint32_t player, uint32_t other) {
     for (int32_t i = 0; i < 2; ++i) {
         const uint32_t state = load<uint32_t>(load<uint32_t>(slot(kPlayer, i)) + kPlayerState);
         store<uint32_t>(slot(kState, i), state);
-        call_game<void>(kPickTargetPoint, load<uint32_t>(slot(kPlayer, i)));
+        call::player_ai_pick_target_point(load<uint32_t>(slot(kPlayer, i)));
         const uint32_t picked = load<uint32_t>(slot(kState, i));
         store<uint32_t>(slot(kTargetX, i), load<uint32_t>(picked + kStateTargetX));
         store<uint32_t>(slot(kTargetZ, i), load<uint32_t>(picked + kStateTargetZ));
@@ -111,7 +107,7 @@ int32_t pair_check_b(uint32_t player, uint32_t other) {
 
     const int32_t gap = static_cast<int16_t>(load<uint32_t>(slot(kHeading, m)) - load<uint32_t>(slot(kHeading, n)));
     const uint32_t gapMagnitude = static_cast<uint16_t>(gap >= 0 ? gap : -gap);
-    const float halfWidth = call_game<float>(kLerpFraction, gapMagnitude, kNearWidth, kFarWidth);
+    const float halfWidth = call::math_lerp_frac16(gapMagnitude, kNearWidth, kFarWidth);
 
     int32_t turn = static_cast<int16_t>(load<uint32_t>(slot(kHeading, n)) - load<uint32_t>(slot(kHeading, m)));
     if (turn > kQuarter) {
@@ -122,9 +118,9 @@ int32_t pair_check_b(uint32_t player, uint32_t other) {
     const int32_t quarterTurn = (turn < 0 ? turn + 3 : turn) >> 2;
     store<uint32_t>(slot(kHeading, m), static_cast<uint16_t>(load<uint32_t>(slot(kHeading, m)) - quarterTurn));
     const float targetX = load<float>(slot(kTargetX, m)), targetZ = load<float>(slot(kTargetZ, m));
-    call_game<void>(kPolarOffset, static_cast<uint16_t>(load<uint32_t>(slot(kHeading, m)) + kThreeQuarterTurn),
+    call::math_polar_offset16(static_cast<uint16_t>(load<uint32_t>(slot(kHeading, m)) + kThreeQuarterTurn),
                     slot(kStartX, m), slot(kStartZ, m), targetX, targetZ, halfWidth);
-    call_game<void>(kPolarOffset, static_cast<uint16_t>(load<uint32_t>(slot(kHeading, m)) + kQuarterTurn),
+    call::math_polar_offset16(static_cast<uint16_t>(load<uint32_t>(slot(kHeading, m)) + kQuarterTurn),
                     slot(kEndX, m), slot(kEndZ, m), load<float>(slot(kTargetX, m)), load<float>(slot(kTargetZ, m)),
                     halfWidth);
 
@@ -139,13 +135,13 @@ int32_t pair_check_b(uint32_t player, uint32_t other) {
     }
     const float reach = ratio * load<float>(slot(kReach, n)) + kReachMargin;
     const uint32_t runner = load<uint32_t>(slot(kPlayer, n));
-    call_game<void>(kPolarOffset, load<uint32_t>(slot(kHeading, n)), slot(kStartX, n), slot(kStartZ, n),
+    call::math_polar_offset16(load<uint32_t>(slot(kHeading, n)), slot(kStartX, n), slot(kStartZ, n),
                     load<float>(runner + kPlayerX), load<float>(runner + kPlayerZ), reach);
-    call_game<void>(kPolarOffset, load<uint32_t>(slot(kHeading, n)), slot(kEndX, n), slot(kEndZ, n),
+    call::math_polar_offset16(load<uint32_t>(slot(kHeading, n)), slot(kEndX, n), slot(kEndZ, n),
                     load<float>(slot(kStartX, n)), load<float>(slot(kStartZ, n)), kRunLength);
 
-    const int32_t hit = call_game<int32_t>(
-        kSegmentHit, frame[kHitX], frame[kHitZ], load<float>(slot(kStartX, m)), load<float>(slot(kStartZ, m)),
+    const int32_t hit = call::math_segment_intersection(frame[kHitX], frame[kHitZ], load<float>(slot(kStartX, m)),
+                                                        load<float>(slot(kStartZ, m)),
         load<float>(slot(kEndX, m)), load<float>(slot(kEndZ, m)), load<float>(slot(kStartX, n)),
         load<float>(slot(kStartZ, n)), load<float>(slot(kEndX, n)), load<float>(slot(kEndZ, n)));
     if (hit == 0) return 0;
@@ -176,7 +172,7 @@ int32_t pair_check_a(uint32_t player, uint32_t other, ContextPointer context) {
     store<uint32_t>(slot(kPlayer, 1), load<uint32_t>(frame[kOther]));
     for (int32_t i = 0; i < 2; ++i) {
         store<uint32_t>(slot(kState, i), load<uint32_t>(load<uint32_t>(slot(kPlayer, i)) + kPlayerState));
-        call_game<void>(kPickTargetPoint, load<uint32_t>(slot(kPlayer, i)));
+        call::player_ai_pick_target_point(load<uint32_t>(slot(kPlayer, i)));
         const uint32_t picked = load<uint32_t>(slot(kState, i));
         store<uint32_t>(slot(kTargetX, i), load<uint32_t>(picked + kStateTargetX));
         store<uint32_t>(slot(kTargetZ, i), load<uint32_t>(picked + kStateTargetZ));
@@ -186,13 +182,13 @@ int32_t pair_check_a(uint32_t player, uint32_t other, ContextPointer context) {
         store<int8_t>(frame[kKind + static_cast<uint32_t>(i)], load<int8_t>(picked + kStateTargetKind));
     }
 
-    if (call_game<int32_t>(kRoleCheck, load<uint32_t>(frame[kOther])) == 1) return 0;
+    if (call::player_role_check_0x11(load<uint32_t>(frame[kOther])) == 1) return 0;
     if (load<float>(load<uint32_t>(slot(kState, 1)) + kStateUrgency) >
         load<float>(load<uint32_t>(slot(kState, 0)) + kStateUrgency)) {
         const auto number = [&](uint32_t record) {
             return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kPlayerNumber)));
         };
-        const uint32_t preferred = call_game<uint32_t>(kPickPreferred, number(load<uint32_t>(frame[kPlayerLocal])),
+        const uint32_t preferred = call::player_pick_preferred(number(load<uint32_t>(frame[kPlayerLocal])),
                                                        number(load<uint32_t>(frame[kOther])));
         if (preferred == number(load<uint32_t>(frame[kPlayerLocal]))) return 0;
     }
@@ -200,7 +196,7 @@ int32_t pair_check_a(uint32_t player, uint32_t other, ContextPointer context) {
     // The other's spokes.
     const auto spoke = [&](uint32_t turn, uint32_t outX, uint32_t outZ, float length) {
         const uint32_t heading = load<uint32_t>(load<uint32_t>(slot(kPlayer, 1)) + kPlayerHeading);
-        call_game<void>(kPolarOffset, static_cast<uint16_t>(heading + turn), frame[outX], frame[outZ],
+        call::math_polar_offset16(static_cast<uint16_t>(heading + turn), frame[outX], frame[outZ],
                         load<float>(slot(kTargetX, 1)), load<float>(slot(kTargetZ, 1)), length);
     };
     spoke(kThreeQuarterTurn, kSideBX, kSideBZ, kFarWidth);
@@ -223,25 +219,25 @@ int32_t pair_check_a(uint32_t player, uint32_t other, ContextPointer context) {
                             !(static_cast<int32_t>(load<uint8_t>(frame[kKind + 1])) > 1);
     const uint32_t runner = load<uint32_t>(slot(kPlayer, 0));
     store<uint32_t>(frame[16], runner);
-    call_game<void>(kPolarOffset, load<uint32_t>(slot(kHeading, 0)), frame[kRunStartX], frame[kRunStartZ],
+    call::math_polar_offset16(load<uint32_t>(slot(kHeading, 0)), frame[kRunStartX], frame[kRunStartZ],
                     load<float>(runner + kPlayerX), load<float>(runner + kPlayerZ), reach);
     const float fromX = fromRunner ? at(kRunStartX) : load<float>(slot(kTargetX, 0));
     const float fromZ = fromRunner ? at(kRunStartZ) : load<float>(slot(kTargetZ, 0));
-    call_game<void>(kPolarOffset, load<uint32_t>(slot(kHeading, 0)), frame[kRunEndX], frame[kRunEndZ], fromX, fromZ,
+    call::math_polar_offset16(load<uint32_t>(slot(kHeading, 0)), frame[kRunEndX], frame[kRunEndZ], fromX, fromZ,
                     kRunLength);
 
-    const int32_t meetsSideB = call_game<int32_t>(kSegmentsMeet, at(kRunStartX), at(kRunStartZ), at(kRunEndX),
+    const int32_t meetsSideB = call::math_segment_hit_bool(at(kRunStartX), at(kRunStartZ), at(kRunEndX),
                                                   at(kRunEndZ), at(kBehindX), at(kBehindZ), at(kSideBX), at(kSideBZ));
-    const int32_t meetsSideA = call_game<int32_t>(kSegmentsMeet, at(kRunStartX), at(kRunStartZ), at(kRunEndX),
+    const int32_t meetsSideA = call::math_segment_hit_bool(at(kRunStartX), at(kRunStartZ), at(kRunEndX),
                                                   at(kRunEndZ), at(kBehindX), at(kBehindZ), at(kSideAX), at(kSideAZ));
     if (meetsSideB == 0 && meetsSideA == 0) return 0;
 
-    if (call_game<int32_t>(kSegmentHit, frame[kSideHitX], frame[kSideHitZ], at(kRunStartX), at(kRunStartZ),
+    if (call::math_segment_intersection(frame[kSideHitX], frame[kSideHitZ], at(kRunStartX), at(kRunStartZ),
                            at(kRunEndX), at(kRunEndZ), at(kSideBX), at(kSideBZ), at(kSideAX), at(kSideAZ)) == 0) {
         return 1;
     }
     const bool sideB = meetsSideB == 1;
-    call_game<int32_t>(kSegmentHit, frame[kNearHitX], frame[kNearHitZ], at(kRunStartX), at(kRunStartZ), at(kRunEndX),
+    call::math_segment_intersection(frame[kNearHitX], frame[kNearHitZ], at(kRunStartX), at(kRunStartZ), at(kRunEndX),
                        at(kRunEndZ), at(kBehindX), at(kBehindZ), at(sideB ? kSideBX : kSideAX),
                        at(sideB ? kSideBZ : kSideAZ));
     const float toNear = distance(at(kRunStartX), at(kRunStartZ), at(kNearHitX), at(kNearHitZ));

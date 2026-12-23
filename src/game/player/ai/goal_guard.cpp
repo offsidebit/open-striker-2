@@ -8,18 +8,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kBallAwayFromLines = 0x0C0A1F58;   // ai_ball_away_from_lines(actor) -> non-zero
-constexpr uint32_t kCoverPointStep = 0x0C0A158A;      // ai_cover_point_step(actor)
-constexpr uint32_t kTargetWinsRace = 0x0C0A2C86;      // ai_target_wins_race(actor, target, 1) -> 1: target first
-constexpr uint32_t kMoveTowardTarget = 0x0C0A0C7C;    // ai_guard_step(actor, kind)
-constexpr uint32_t kSetSlot = 0x0C09CB96;             // player_set_action_slot(actor, slot)
-constexpr uint32_t kPressOwnerTarget = 0x0C0A3798;    // ai_press_owner_target(actor) -> owner player or 0
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;     // player_ai_pick_target_point(player)
-constexpr uint32_t kSteerToPoint = 0x0C0A408E;        // ai_steer_to_point(actor, mode, heading, x, z)
 
 constexpr uint32_t kContextAngle = 0;         // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextClock = 52;        // word: record whose word +44 is a frame counter
@@ -61,11 +54,11 @@ uint32_t opponent_target(uint32_t ctx, uint32_t player, uint32_t sideField) {
 // within 1.5 of the line at +51.2, z the owner's own z when he is between the posts, else his AI point's z.
 void press_owner(uint32_t ctx, uint32_t actor, uint32_t player, uint32_t owner) {
     const uint32_t ownerAi = load<uint32_t>(owner + kPlayerAi);
-    call_game<void>(kPickTargetPoint, owner);
+    call::player_ai_pick_target_point(owner);
     const float pointX = load<float>(ownerAi + kAiPointX);
     const float pointZ = load<float>(ownerAi + kAiPointZ);
     if (!(kPointHalfWidth > std::fabs(pointZ)) && !(kGoalHalfWidth > std::fabs(load<float>(owner + kPlayerZ)))) {
-        call_game<void>(kMoveTowardTarget, actor, kKindBack);
+        call::ai_guard_step(actor, kKindBack);
         return;
     }
 
@@ -84,7 +77,7 @@ void press_owner(uint32_t ctx, uint32_t actor, uint32_t player, uint32_t owner) 
     const float dz = pointZ - load<float>(player + kPlayerZ);
     const float dx = pointX - load<float>(player + kPlayerX);
     const int16_t heading = static_cast<int16_t>(call_game<int32_t>(angleFunction, dx, dz));
-    call_game<void>(kSteerToPoint, actor, kSteerMode, static_cast<uint32_t>(static_cast<uint16_t>(heading)), x, z);
+    call::ai_steer_to_point(actor, kSteerMode, static_cast<uint32_t>(static_cast<uint16_t>(heading)), x, z);
 }
 
 }  // namespace
@@ -101,38 +94,35 @@ void ai_goal_guard_step(uint32_t actor, ContextPointer context) {
     if (mode == 0 || mode == 1) {
         bool acted = false;
         bool press = false;
-        if (load<int8_t>(actor + kActorMode) == 0 && call_game<int32_t>(kBallAwayFromLines, actor) != 0) {
-            call_game<void>(kCoverPointStep, actor);
+        if (load<int8_t>(actor + kActorMode) == 0 && call::ai_ball_away_from_lines(actor) != 0) {
+            call::ai_cover_point_step(actor);
             acted = true;
             press = true;
-        } else if (call_game<int32_t>(kTargetWinsRace, actor, opponent_target(ctx, player, kPlayerSide), 1) != 0 ||
-                   call_game<int32_t>(kTargetWinsRace, actor, opponent_target(ctx, player, kPlayerOtherSide), 1) != 0) {
+        } else if (call::ai_target_wins_race(actor, opponent_target(ctx, player, kPlayerSide), 1) != 0 ||
+                   call::ai_target_wins_race(actor, opponent_target(ctx, player, kPlayerOtherSide), 1) != 0) {
             press = true;
         } else {
-            call_game<void>(kMoveTowardTarget, actor, kKindIdle);
-            call_game<void>(kSetSlot, actor, kSlotGuard);
+            call::ai_guard_step(actor, kKindIdle);
+            call::player_set_action_slot(actor, kSlotGuard);
         }
         if (press) {
-            const uint32_t owner = call_game<uint32_t>(kPressOwnerTarget, actor);
+            const uint32_t owner = call::ai_press_owner_target(actor);
             if (owner != 0) {
                 press_owner(ctx, actor, player, owner);
                 store<uint8_t>(actor + kActorLatch, 0);
                 acted = true;
             }
-            if (!acted) call_game<void>(kMoveTowardTarget, actor, kKindHold);
+            if (!acted) call::ai_guard_step(actor, kKindHold);
         }
     } else if (mode == 2 || mode == 3) {
         const uint32_t cadence = mode == 2 ? kCadenceMode2 : kCadenceMode3;
         const uint32_t frames = load<uint32_t>(load<uint32_t>(ctx + kContextClock) + kClockFrames);
-        if ((frames & cadence) == 0) call_game<void>(kMoveTowardTarget, actor, kKindIdle);
+        if ((frames & cadence) == 0) call::ai_guard_step(actor, kKindIdle);
     }
     store<uint8_t>(load<uint32_t>(frame[0]) + kRecordState, kRecordStateDone);
 }
 
 namespace {
-
-constexpr uint32_t kSituationCode = 0x0C09D400;   // ai_update_situation_code(actor)
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;    // player_set_target_pos(record, mode, heading, x, z)
 
 constexpr uint32_t kContextMatch = 8;             // word: match record
 constexpr uint32_t kContextWorld = 4;             // word: world record
@@ -183,7 +173,7 @@ void ai_choose_actor_slot(uint32_t actor, ContextPointer context) {
         GuestFrame frame(20);  // three saved registers, the return address and one local word
         const uint32_t player = load<uint32_t>(actor + kActorPlayer);
         const uint32_t movement = load<uint32_t>(actor + kActorRecord);
-        if (load<int8_t>(actor + kActorMode11) == 0) call_game<void>(kSituationCode, actor);
+        if (load<int8_t>(actor + kActorMode11) == 0) call::ai_update_situation_code(actor);
 
         const auto count_reached = [&]() { return load<uint8_t>(actor + kActorCount) >= kCountLimit; };
         const auto other_choice = [&]() -> uint32_t {
@@ -194,17 +184,17 @@ void ai_choose_actor_slot(uint32_t actor, ContextPointer context) {
                 if (load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchHold) == 1) {
                     slot = 3;
                 } else if (load<int8_t>(actor + kActorFlag10) != 0 ||
-                           call_game<int32_t>(kTargetWinsRace, actor, opponent_target(ctx, player, kPlayerSide), 1) !=
+                           call::ai_target_wins_race(actor, opponent_target(ctx, player, kPlayerSide), 1) !=
                                0 ||
-                           call_game<int32_t>(kTargetWinsRace, actor, opponent_target(ctx, player, kPlayerOtherSide),
+                           call::ai_target_wins_race(actor, opponent_target(ctx, player, kPlayerOtherSide),
                                               1) != 0) {
                     slot = 0;
                 } else {
-                    call_game<void>(kPickTargetPoint, player);
+                    call::player_ai_pick_target_point(player);
                     const uint32_t heading = load<uint32_t>(movement + kMoveHeading);
                     const float z = load<float>(movement + kMovePointZ);
                     const float x = load<float>(movement + kMovePointX);
-                    call_game<void>(kSetTargetPos, movement, 4, heading, x, z);
+                    call::player_set_target_pos(movement, 4, heading, x, z);
                     store<uint8_t>(actor + kActorLatch, 0);
                     slot = 7;
                 }
@@ -255,7 +245,7 @@ void ai_choose_actor_slot(uint32_t actor, ContextPointer context) {
             }
         }
     }
-    if (slot != kKeep) tail_call_game<void>(kSetSlot, actor, slot);
+    if (slot != kKeep) call::player_set_action_slot.tail(actor, slot);
 }
 
 }  // namespace vs2::game::player

@@ -5,14 +5,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPairMetric = 0x0C07BD40;     // player_pair_metric(player, pair, &out) -> 1 when written
-constexpr uint32_t kMarkTarget = 0x0C06F740;     // ai_mark_target(record, player)
-constexpr uint32_t kScorePassOption = 0x0C06F3EA;   // ai_pair_launch_posture_15_16(record, player, pair)
-constexpr uint32_t kSelectReceiver = 0x0C06E8DC;    // ai_pair_launch_general(record, player, pair)
 
 constexpr uint32_t kPairMasks = 0x0C192AAC;      // word per pair number (1 << pair)
 constexpr uint32_t kPairTolerance = 0x0C192958;  // float per pair number
@@ -56,7 +52,7 @@ void ai_scan_pairs(uint32_t record, uint32_t player, ContextPointer context) {
         const uint32_t allowed =
             load<uint32_t>(load<uint32_t>(context.address + kContextRecord) + kRecordMasks + table_offset());
         if ((allowed & load<uint32_t>(kPairMasks + load<uint32_t>(offset_slot))) == 0) continue;
-        if (call_game<int32_t>(kPairMetric, player, static_cast<uint32_t>(pair), metric_slot) == 0) continue;
+        if (call::player_pair_metric(player, static_cast<uint32_t>(pair), metric_slot) == 0) continue;
         const float reference =
             load<float>(load<uint32_t>(context.address + kContextRecord) + kRecordReference + table_offset());
         const float off_by = std::fabs(reference - load<float>(metric_slot));
@@ -70,13 +66,13 @@ void ai_scan_pairs(uint32_t record, uint32_t player, ContextPointer context) {
     }
 
     if (load<uint32_t>(found_slot) == 0) return;
-    call_game<void>(kMarkTarget, load<uint32_t>(record_slot), player);
+    call::ai_mark_target(load<uint32_t>(record_slot), player);
     if (load<uint32_t>(load<uint32_t>(record_slot) + kAiPair) == chosen) return;
     const uint8_t posture = load<uint8_t>(load<uint32_t>(record_slot) + kAiPosture);
     if (posture == kPosturePassA || posture == kPosturePassB)
-        call_game<void>(kScorePassOption, load<uint32_t>(record_slot), player, chosen);
+        call::ai_pair_launch_posture_15_16(load<uint32_t>(record_slot), player, chosen);
     else
-        call_game<void>(kSelectReceiver, load<uint32_t>(record_slot), player, chosen);
+        call::ai_pair_launch_general(load<uint32_t>(record_slot), player, chosen);
     store<uint32_t>(load<uint32_t>(record_slot) + kAiPair, chosen);
 }
 

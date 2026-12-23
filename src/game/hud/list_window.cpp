@@ -4,13 +4,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kWriteHeader = 0x0C026150;     // ta_write_header_word(unused, param)
-constexpr uint32_t kFlushLists = 0x0C0260D0;      // ta_flush_lists_by_mask(a, b, c, d, [stack] mask)
 constexpr uint32_t kHeaderUnused = 15;            // the first argument the header writer ignores
 constexpr uint32_t kAllLists = 15;
 
@@ -24,7 +25,7 @@ void open_list_window(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     GuestFrame frame(24);
     call_game(kWriteHeader, kHeaderUnused, kOpenParam);
     PushedWords mask{kAllLists};
-    call_game(kFlushLists, a, b, c, d);
+    call::ta_flush_lists_by_mask(a, b, c, d);
 }
 
 // hud_close_list_window: closes the list window: the header word with parameter 2 (a tail call).
@@ -38,8 +39,6 @@ void close_list_window() {
 // and 20584). Their depths follow sprite layer 0's scale, which is read again before every sprite: 0.85 of it for the
 // backdrops, 0.8 for the labels.
 void draw_list_header(uint32_t row) {
-    constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(sprite, x, y, sx, sy, z, alpha)
-    constexpr uint32_t kLayerScale = 0x0C122638;        // sprite_layer_get_scale(layer) -> float
     constexpr uint32_t kHeaderLayer = 0;
     constexpr uint32_t kBackdrop = 17858;
     constexpr float kRowHeight = 8.0f;
@@ -57,17 +56,17 @@ void draw_list_header(uint32_t row) {
     };
     // Saved r11..r13, fr12..fr15, pr and a local (the row).
     GuestFrame frame(36);
-    const auto scaled_depth = [&](float factor) { return call_game<float>(kLayerScale, kHeaderLayer) * factor; };
+    const auto scaled_depth = [&](float factor) { return call::sprite_layer_get_scale(kHeaderLayer) * factor; };
     // float(row) as the original converts it: signed, then 2^32 added for a negative word.
     float rowValue = static_cast<float>(static_cast<int32_t>(row));
     if (static_cast<int32_t>(row) < 0) rowValue = rowValue + 0x1p+32f;
     const float y = rowValue * kRowHeight;
     for (const Column& column : kColumns) {
         const float backdropDepth = scaled_depth(kBackdropDepth);
-        call_game(kDrawSpriteAlpha, kBackdrop, column.backdropX, y, column.backdropWidth, kBackdropHeight,
+        call::hud_draw_sprite_alpha(kBackdrop, column.backdropX, y, column.backdropWidth, kBackdropHeight,
                   backdropDepth, kBackdropAlpha);
         const float labelDepth = scaled_depth(kLabelDepth);
-        call_game(kDrawSpriteAlpha, column.label, column.labelX, y, kLabelScale, kLabelScale, labelDepth, kLabelAlpha);
+        call::hud_draw_sprite_alpha(column.label, column.labelX, y, kLabelScale, kLabelScale, labelDepth, kLabelAlpha);
     }
 }
 

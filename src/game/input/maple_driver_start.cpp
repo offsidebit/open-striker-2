@@ -6,7 +6,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "libc/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
@@ -32,22 +35,10 @@ constexpr uint32_t kHardwareKey = 0x6155404F;
 constexpr uint32_t kCmd1PortTable = 0x0C12A888;      // four words: the ports 0, 6, 12, 18 asked for device info
 constexpr uint32_t kCmd1PortCount = 4;
 
-constexpr uint32_t kResetPortsAndRings = 0x0C03DA3C;
-constexpr uint32_t kSendCmd1 = 0x0C03E8B8;
-constexpr uint32_t kSetDoneFlag = 0x0C03EC9C;
 constexpr uint32_t kInitState = 0x0C030A88;
 constexpr uint32_t kSnapshotPorts = 0x0C030A46;
-constexpr uint32_t kScanAllPorts = 0x0C03D194;
-constexpr uint32_t kRemoveCallback = 0x0C022368;     // util_cb_remove_masked(handle)
-constexpr uint32_t kTimerWait = 0x0C03D77C;
-constexpr uint32_t kMemSet = 0x0C03CE68;             // (destination, value, count)
-constexpr uint32_t kReadCounter = 0x0C031D1C;        // tmr_read_counter0()
-constexpr uint32_t kCounterDiff = 0x0C031D32;        // tmr_read_counter0_diff(a, b) = a - b
-constexpr uint32_t kSendCommand = 0x0C03DCF8;        // maple_send_command(port, code, argument pointer, count, ...)
 constexpr uint32_t kSendCmd10 = 0x0C03E9C8;
 constexpr uint32_t kReportError = 0x0C03D820;        // takes a message pointer on the stack
-constexpr uint32_t kPrepare = 0x0C031800;
-constexpr uint32_t kServicePoll = 0x0C030EEC;
 constexpr uint32_t kBusyByteHolder = 0x0C052610;     // word: address of the byte used as a busy lock
 constexpr uint32_t kBusyMessage = 0x0C12A588;        // message handed to the fatal-error reporter
 constexpr uint32_t kGlobalA = 0x0C12A898, kGlobalB = 0x0C12A89C;
@@ -143,7 +134,7 @@ uint32_t prepare_command_record(uint32_t port, uint32_t callback, uint32_t count
 uint32_t send_command_0xfc(uint32_t port) {
     GuestFrame savedPr(4);
     PushedWords stackArguments{0, 0};
-    return call_game<uint32_t>(kSendCommand, port, 0xFCu, 0u, 0u);
+    return call::maple_send_command(port, 0xFCu, 0u, 0u);
 }
 
 // maple_cmd_send_cmd10_checked @0C031A30(port, function, count, callback): the GET_MEDIA_INFO sender under the busy
@@ -160,9 +151,10 @@ int32_t send_cmd10_checked(uint32_t port, uint32_t function, uint32_t count, uin
         return kErrorBusy;
     }
     const int32_t result = static_cast<int32_t>(call_game<uint32_t>(kSendCmd10, load<uint32_t>(frame[0]), function, count, callback));
-    if (result > 0) call_game<uint32_t>(kPrepare, load<uint32_t>(frame[0]), load<uint32_t>(frame[4]), static_cast<uint32_t>(result));
+    if (result > 0) call::maple_cmd_common_prepare(load<uint32_t>(frame[0]), load<uint32_t>(frame[4]),
+                                                   static_cast<uint32_t>(result));
     store<uint8_t>(load<uint32_t>(kBusyByteHolder), 0);
-    if (MapleContext::current().poll_pending() != 0) call_game<uint32_t>(kServicePoll);
+    if (MapleContext::current().poll_pending() != 0) static_cast<uint32_t>(call::maple_service_poll());
     return result;
 }
 
@@ -172,11 +164,11 @@ int32_t send_cmd10_checked(uint32_t port, uint32_t function, uint32_t count, uin
 uint32_t wait_for_hardware_idle() {
     GuestFrame frame(28);   // r14, r13, r12, r11, r10, r9, pr
     const auto hardware = [] { return load<uint32_t>(context_address() + kOffsetHardware); };
-    uint32_t start = call_game<uint32_t>(kReadCounter);
+    uint32_t start = call::tmr_read_counter0();
     while ((load<uint32_t>(hardware() + 24) & kHardwareBusyBit) != 0) {
         loop_back_edge(0x0C03D79C);
-        const uint32_t now = call_game<uint32_t>(kReadCounter);
-        if (static_cast<int32_t>(call_game<uint32_t>(kCounterDiff, start, now)) > static_cast<int32_t>(kTimeoutLong)) break;
+        const uint32_t now = call::tmr_read_counter0();
+        if (static_cast<int32_t>(call::tmr_read_counter0_diff(start, now)) > static_cast<int32_t>(kTimeoutLong)) break;
     }
     store<uint32_t>(hardware() + 24, 0);
     store<uint32_t>(hardware() + 20, 0);
@@ -184,11 +176,12 @@ uint32_t wait_for_hardware_idle() {
     store<uint32_t>(hardware() + 140, kHardwareKey);
     store<uint32_t>(hardware() + 128, 0xC3500000);
     store<uint32_t>(hardware() + 4, 0x0CFF0000);
-    start = call_game<uint32_t>(kReadCounter);
+    start = call::tmr_read_counter0();
     while ((load<uint32_t>(hardware() + 24) & kHardwareBusyBit) != 0) {
         loop_back_edge(0x0C03D7F4);
-        const uint32_t now = call_game<uint32_t>(kReadCounter);
-        if (static_cast<int32_t>(call_game<uint32_t>(kCounterDiff, start, now)) > static_cast<int32_t>(kTimeoutShort)) return 0;
+        const uint32_t now = call::tmr_read_counter0();
+        if (static_cast<int32_t>(call::tmr_read_counter0_diff(start,
+                                                              now)) > static_cast<int32_t>(kTimeoutShort)) return 0;
     }
     return 0;
 }
@@ -202,12 +195,12 @@ uint32_t clear_ram_region() {
     store<uint32_t>(frame[0], savedMask);
     set_interrupt_mask(15);
     store<uint32_t>(kDmaControl, load<uint32_t>(kDmaControl) & kDmaControlMask);
-    call_game<void>(kRemoveCallback, load<uint32_t>(kHandleTable + 12));
-    call_game<void>(kRemoveCallback, load<uint32_t>(kHandleTable + 16));
-    call_game<void>(kRemoveCallback, load<uint32_t>(kHandleTable + 8));
-    call_game<void>(kRemoveCallback, load<uint32_t>(kHandleTable + 4));
-    call_game<uint32_t>(kTimerWait);
-    call_game<void>(kMemSet, kDmaRegion, 0, kDmaRegionBytes);
+    call::util_cb_remove_masked(load<uint32_t>(kHandleTable + 12));
+    call::util_cb_remove_masked(load<uint32_t>(kHandleTable + 16));
+    call::util_cb_remove_masked(load<uint32_t>(kHandleTable + 8));
+    call::util_cb_remove_masked(load<uint32_t>(kHandleTable + 4));
+    call::maple_timer_wait_counter();
+    call::mem_set_bytes(kDmaRegion, 0, kDmaRegionBytes);
     return set_interrupt_mask(load<uint32_t>(frame[0]) & 15);
 }
 
@@ -230,7 +223,7 @@ uint32_t start_driver(uint32_t ports, uint32_t buffers, uint32_t sendBuffer, uin
     store<uint32_t>(context + kOffsetReceiveBuffer, align_buffer(load<uint32_t>(context + kOffsetReceiveBuffer)));
     store<uint32_t>(context + kOffsetSendBuffer, load<uint32_t>(context + kOffsetSendBuffer) | kMaplePort);
     store<uint32_t>(context + kOffsetReceiveBuffer, load<uint32_t>(context + kOffsetReceiveBuffer) | kMaplePort);
-    call_game<void>(kResetPortsAndRings);
+    call::maple_reset_ports_and_rings();
     context = load<uint32_t>(kMapleContextPointer);   // every access of the original reloads the global
     for (uint32_t i = 0;;) {
         store<uint32_t>(context + kOffsetBufferTable + 4 * i, 0);
@@ -282,13 +275,13 @@ uint32_t start_driver(uint32_t ports, uint32_t buffers, uint32_t sendBuffer, uin
     for (uint32_t i = 0;;) {
         const uint32_t port = load<uint32_t>(kCmd1PortTable + 4 * i);
         if (load<int8_t>(context + kOffsetPortActive + port) != 0) {
-            call_game<uint32_t>(kSendCmd1, load<uint32_t>(kCmd1PortTable + 4 * i));
+            call::maple_cmd_send_cmd1(load<uint32_t>(kCmd1PortTable + 4 * i));
             context = load<uint32_t>(kMapleContextPointer);
         }
         if (++i >= kCmd1PortCount) break;
         loop_back_edge(0x0C03D33E);
     }
-    call_game<uint32_t>(kSetDoneFlag);
+    static_cast<uint32_t>(call::maple_set_done_flag());
     context = load<uint32_t>(kMapleContextPointer);
     store<uint32_t>(context + kOffsetFlag, 1);
     uint32_t hardware = load<uint32_t>(context + kOffsetHardware);
@@ -314,7 +307,7 @@ uint32_t start_driver_masked(uint32_t ports, uint32_t buffers, uint32_t sendBuff
     store<uint32_t>(frame[16], interrupt_mask());
     set_interrupt_mask(15);
     call_game<uint32_t>(kInitState);
-    const uint32_t result = call_game<uint32_t>(kScanAllPorts, load<uint32_t>(frame[8]), load<uint32_t>(frame[12]),
+    const uint32_t result = call::maple_scan_all_ports(load<uint32_t>(frame[8]), load<uint32_t>(frame[12]),
                                                 load<uint32_t>(frame[4]), load<uint32_t>(frame[0]));
     store<uint32_t>(frame[0], result);
     call_game<uint32_t>(kSnapshotPorts);

@@ -4,10 +4,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -15,8 +17,6 @@ namespace {
 using math::fsca_sin_cos;
 using math::SineCosine;
 
-constexpr uint32_t kMultiplyByMatrix = 0x0C0293C0;   // math_mtx_postmultiply(m): XMTRX = XMTRX * m
-constexpr uint32_t kModelDrawIndex = 0x0C11452E;
 constexpr uint32_t kBoneMatrices = 1920;             // offset of the bone matrices in the player record
 constexpr uint32_t kBoneMatrixBytes = 64;
 
@@ -29,17 +29,12 @@ void draw_bone_models(uint32_t player, uint32_t view, uint32_t count) {
     for (uint32_t offset = 0; offset < 2 * count; offset += 2) {
         vector_unit::load_matrix(view);
         const int32_t bone = load<int16_t>(kBoneTable + offset);
-        call_game(kMultiplyByMatrix, player + kBoneMatrices + (static_cast<uint32_t>(bone) << 6));
-        call_game(kModelDrawIndex, static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kModelTable + offset))));
+        call::math_mtx_postmultiply(player + kBoneMatrices + (static_cast<uint32_t>(bone) << 6));
+        call::model_draw_index(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kModelTable + offset))));
     }
 }
 
 // Library and model-drawing routines used by the player refresh.
-constexpr uint32_t kModelDrawIndexUnit = 0x0C1145A6, kModelDrawIndexLerp = 0x0C1145A8;
-constexpr uint32_t kSetContext1 = 0x0C02B420;        // gfx_set_ctx_1(value)
-constexpr uint32_t kMatrixTranslate = 0x0C029F60;    // gfx_mtx_translate(vec3)
-constexpr uint32_t kDrawMarker = 0x0C0DD01C;  // model_draw_player_shadow(player, light, x, z): the detail drawn, < 0: none
-constexpr uint32_t kDrawMarkerSlot = 0x0C0DD5A8;  // 0C0DD5A8(player, kind, slot, x, z)
 
 // Offsets in the player record.
 constexpr uint32_t kTeamIndex = 12;  // s8
@@ -65,9 +60,9 @@ void draw_part_model(uint32_t player, uint32_t context, int16_t model) {
                          load<int8_t>(player + kTeamIndex) != load<int32_t>(load<uint32_t>(context + 8) + 124) &&
                          load<uint8_t>(load<uint32_t>(context + 28) + 208) == 1 && load<int16_t>(state + 16) == 11;
     if (reduced)
-        call_game(kModelDrawIndexLerp, index, kReducedFraction);
+        call::model_draw_index_lerp(index, kReducedFraction);
     else
-        call_game(kModelDrawIndexUnit, index);
+        call::model_draw_index_unit(index);
 }
 
 // When the player's parts are scaled, scales the current matrix by the part's triple and passes its context value.
@@ -75,7 +70,7 @@ void apply_part_scale(uint32_t player, uint32_t part) {
     if (load<uint32_t>(player + kScaled) == 0) return;
     const uint32_t scale = player + kPartScales + 12 * part;
     vector_unit::scale_columns(load<float>(scale), load<float>(scale + 4), load<float>(scale + 8));
-    call_game(kSetContext1, load<float>(player + kPartContext + 4 * part));
+    call::gfx_set_ctx_1(load<float>(player + kPartContext + 4 * part));
 }
 
 }  // namespace
@@ -127,12 +122,12 @@ void model_draw_players_full_set(uint32_t player, ContextPointer context) {
             const int32_t set = load<int8_t>(player + kSetIndex);
             const uint32_t offset = table + kOffsetPartBytes * extra + static_cast<uint32_t>(kOffsetSetBytes * set) +
                                     static_cast<uint32_t>(kOffsetRowBytes * modelSet);
-            call_game(kMatrixTranslate, offset);
+            call::gfx_mtx_translate(offset);
             draw_part_model(player, ctx, model);
         }
 
         auto marker = [&](int32_t kind) {
-            return call_game<int32_t>(kDrawMarker, player, kind, load<float>(player + kGroundX),
+            return call::model_draw_player_shadow(player, kind, load<float>(player + kGroundX),
                                       load<float>(player + kGroundZ));
         };
         if (load<int8_t>(kMarkersEnabled) != 0) {
@@ -155,7 +150,7 @@ void model_draw_players_full_set(uint32_t player, ContextPointer context) {
                 const int32_t slot = marker(kind);
                 if (static_cast<int8_t>(slot) < 0) continue;
                 for (; kind < kMarkerKinds; ++kind)
-                    call_game(kDrawMarkerSlot, player, kind, slot, load<float>(player + kGroundX),
+                    call::model_draw_players_small_loop(player, kind, slot, load<float>(player + kGroundX),
                               load<float>(player + kGroundZ));
                 return;
             }
@@ -165,9 +160,9 @@ void model_draw_players_full_set(uint32_t player, ContextPointer context) {
     // The original pops its frame (restoring MACL) and branches to the marker routine.
     const float x = load<float>(player + kGroundX), z = load<float>(player + kGroundZ);
     if (tail == Tail::Marker)
-        tail_call_game(kDrawMarker, player, tailKind, x, z);
+        call::model_draw_player_shadow.tail(player, tailKind, x, z);
     else
-        tail_call_game(kDrawMarkerSlot, player, tailKind, tailSlot, x, z);
+        call::model_draw_players_small_loop.tail(player, tailKind, tailSlot, x, z);
 }
 
 // The other form of the deferred refresh, used by match_players_frame_update for a player whose hide requests
@@ -236,7 +231,7 @@ void model_draw_players_deferred_refresh(uint32_t player, ContextPointer context
             const uint32_t table = load<int8_t>(player + kMarkerKind) == 0 ? kOffsetsKind0 : kOffsets;
             const int32_t set = load<int8_t>(player + kSetIndex);
             const uint32_t offset = table + kOffsetPartBytes * extra + static_cast<uint32_t>(kOffsetSetBytes * set);
-            call_game(kMatrixTranslate, offset);
+            call::gfx_mtx_translate(offset);
             draw_part_model(player, ctx, model);
         }
 
@@ -256,11 +251,11 @@ void model_draw_players_deferred_refresh(uint32_t player, ContextPointer context
             {kTableBoneA1, pairA}, {kTableBoneA2, pairA + 2}, {kTableBoneB1, pairB}, {kTableBoneB2, pairB + 2}};
         for (const auto& drawn : tableModels) {
             vector_unit::load_matrix(bone_matrix(drawn.bone));
-            call_game(kModelDrawIndexUnit, model_index(drawn.model));
+            call::model_draw_index_unit(model_index(drawn.model));
         }
 
         auto marker = [&](int32_t kind) {
-            return call_game<int32_t>(kDrawMarker, player, kind, load<float>(player + kGroundX),
+            return call::model_draw_player_shadow(player, kind, load<float>(player + kGroundX),
                                       load<float>(player + kGroundZ));
         };
         if (load<int8_t>(kMarkersEnabled) != 0) {
@@ -286,7 +281,7 @@ void model_draw_players_deferred_refresh(uint32_t player, ContextPointer context
                 const int32_t slot = marker(kind);
                 if (static_cast<int8_t>(slot) < 0) continue;
                 for (; kind < kMarkerKinds; ++kind)
-                    call_game(kDrawMarkerSlot, player, kind, slot, load<float>(player + kGroundX),
+                    call::model_draw_players_small_loop(player, kind, slot, load<float>(player + kGroundX),
                               load<float>(player + kGroundZ));
                 return;
             }
@@ -296,9 +291,9 @@ void model_draw_players_deferred_refresh(uint32_t player, ContextPointer context
     // The original pops its frame (restoring MACL) and branches to the marker routine.
     const float x = load<float>(player + kGroundX), z = load<float>(player + kGroundZ);
     if (tail == Tail::Marker)
-        tail_call_game(kDrawMarker, player, tailKind, x, z);
+        call::model_draw_player_shadow.tail(player, tailKind, x, z);
     else
-        tail_call_game(kDrawMarkerSlot, player, tailKind, tailSlot, x, z);
+        call::model_draw_players_small_loop.tail(player, tailKind, tailSlot, x, z);
 }
 
 // The six- and ten-model sets of a player (`player`), drawn under the matrix at `view`.
@@ -327,7 +322,6 @@ void model_draw_ground_shadow(uint32_t player, int32_t layer, uint32_t orientati
     constexpr uint32_t kStretchAngle = 0x0C2E4946, kSetAngle = 0x0C2E4944;  // u16 binary angles
     constexpr float kStretchLimit = 0x1.1eb85p-2f;  // 0.28 as the game stores it
     constexpr float kStretch = 1.15f, kMaxStretch = 4.0f;
-    constexpr uint32_t kSetContext1 = 0x0C02B420;  // gfx_set_ctx_1(value)
     constexpr uint32_t kShadowModel = 28858;
     GuestFrame frame(40);  // fr14, fr15, pr and 28 bytes of locals
 
@@ -335,7 +329,7 @@ void model_draw_ground_shadow(uint32_t player, int32_t layer, uint32_t orientati
     const float height = kLift - static_cast<float>(layer) * kLayerStep;
     vector_unit::set_column(
         3, vector_unit::transform({load<float>(player + kPositionX), height, load<float>(player + kPositionZ), 1.0f}));
-    call_game(kMultiplyByMatrix, orientation);
+    call::math_mtx_postmultiply(orientation);
     if (load<float>(orientation + kOrientationFlip) > 0.0f) {
         const SineCosine half = fsca_sin_cos(kHalfTurn);
         vector_unit::rotate_y(half.sin, half.cos);
@@ -347,8 +341,8 @@ void model_draw_ground_shadow(uint32_t player, int32_t layer, uint32_t orientati
     vector_unit::scale_columns(stretch, 1.0f, 1.0f);
     const SineCosine setAngle =
         fsca_sin_cos(static_cast<uint32_t>(kQuarterTurn - static_cast<int32_t>(load<uint16_t>(kSetAngle))));
-    call_game(kSetContext1, stretch / setAngle.sin);
-    call_game(kModelDrawIndex, kShadowModel);
+    call::gfx_set_ctx_1(stretch / setAngle.sin);
+    call::model_draw_index(kShadowModel);
 }
 
 // model_draw_player_unit_ctx @0C0DC934 (player, scale): the extra model drawn on a player (flag 0x2000, model set 0..2):
@@ -386,10 +380,10 @@ void model_draw_player_unit_ctx(uint32_t player, float scale) {
         store<float>(frame[0], x);
         g_cpu.fpul = g_cpu.xf.u[15];
         vector_unit::scale_columns(x, y, z);
-        call_game(kSetContext1, contextValue);
+        call::gfx_set_ctx_1(contextValue);
         model = load<int8_t>(player + kSizeByte) > kLargeSize ? kModelLarge : kModelSmall;
     }
-    tail_call_game(kModelDrawIndexUnit, model);
+    call::model_draw_index_unit.tail(model);
 }
 
 }  // namespace vs2::game::gfx

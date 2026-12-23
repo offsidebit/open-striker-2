@@ -14,7 +14,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::sdk {
 namespace {
@@ -29,18 +31,6 @@ constexpr uint32_t kPathTablePointer = 0x0C1AA910;  // word: the path table's cu
 // markers stored in the request's +4.
 constexpr uint32_t kReplayMode = 0x0C1AA920, kReplayStart = 0x0C1AA924, kReplayCount = 0x0C1AA928,
                    kReplayBuffer = 0x0C1AA92C, kReplayMarker = 0x0C1AA930, kOtherMarker = 0x0C1AA934;
-
-constexpr uint32_t kRequestSetup = 0x0C0214DE;      // file_req_setup(request, buffer, second, bytes) -> request / 0
-constexpr uint32_t kRequestInit = 0x0C020BBE;       // file_req_init(request, buffer, second, bytes) -> request / 0
-constexpr uint32_t kSetErrorWord = 0x0C02015C;      // engine_set_context_word_30(code)
-constexpr uint32_t kWaitComplete = 0x0C02144C;      // gdFsWaitCompleteReq(request)
-constexpr uint32_t kClose = 0x0C021550;             // gdFsClose(handle)
-constexpr uint32_t kRemoveCallback = 0x0C022368;    // util_cb_remove_masked(id)
-constexpr uint32_t kMount = 0x0C02047C;             // gdfs_init_mount_disc_and_load_root_directory()
-constexpr uint32_t kChangeDirectory = 0x0C0209F6;   // gdfs_change_directory_by_path(path, table)
-constexpr uint32_t kOpenDirEntry = 0x0C020C2C;      // gdfs_open_dir_entry_for_request(name, table)
-constexpr uint32_t kCopyBytes = 0x0C030380;         // mem_copy_bytes(source, destination, count)
-constexpr uint32_t kDeviceStatus = 0x0C020DE4;      // gdfs_device_get_status_word() -> drive status
 
 constexpr uint32_t kContextCount = 0, kContextMethods = 12, kContextDirectory = 16, kContextRequest = 20,
                    kContextHandles = 24, kContextCurrent = 28, kContextWord32 = 32, kContextWord36 = 36,
@@ -72,7 +62,7 @@ uint32_t restore_interrupts(uint32_t slot) { return set_interrupt_mask(load<uint
 
 // file_req_setup(context +20, 0, 0, 0): re-arms the internal request; 0 when it is busy.
 uint32_t setup_internal_request() {
-    return call_game<uint32_t>(kRequestSetup, load<uint32_t>(context() + kContextRequest), 0u, 0u, 0u);
+    return call::file_req_setup(load<uint32_t>(context() + kContextRequest), 0u, 0u, 0u);
 }
 
 // The request has been accepted by the device: result at +60, status 4 (and, for the readers, the kind at +72).
@@ -130,7 +120,7 @@ int32_t gdfs_reset_and_remount() {
         uint32_t handle = ctx + kFirstHandle;
         for (int32_t index = 0; index < load<int32_t>(context() + kContextCount) + 1; ++index, handle += kHandleBytes) {
             loop_back_edge(0x0C0208D0);
-            call_game(kClose, handle);
+            call::gdFsClose(handle);
         }
         mask_interrupts(frame[0]);
         call_game(method(kMethodReset));
@@ -148,10 +138,10 @@ int32_t gdfs_reset_and_remount() {
         store<uint32_t>(ctx + kContextRequest, ctx + kFirstHandle);
         ctx = context();
         store<uint32_t>(ctx + kContextHandles, ctx + kFirstHandle + kHandleBytes);
-        call_game(kRequestInit, load<uint32_t>(context() + kContextRequest), 0u, 0u, 0u);
+        call::file_req_init(load<uint32_t>(context() + kContextRequest), 0u, 0u, 0u);
         restore_interrupts(frame[0]);
     }
-    return tail_call_game<int32_t>(kMount);
+    return call::gdfs_init_mount_disc_and_load_root_directory.tail();
 }
 
 // gdfs_shutdown_close_all @0C020994 (table entry 2): removes the file system's two interrupt handlers (when
@@ -159,22 +149,22 @@ int32_t gdfs_reset_and_remount() {
 // clears the context pointer.
 void gdfs_shutdown_close_all() {
     GuestFrame frame(24);   // r10..r14 and pr
-    if (load<uint32_t>(kServerHandlerSlot) != 0) call_game(kRemoveCallback, load<uint32_t>(kServerHandlerSlot));
-    if (load<uint32_t>(kTailHandlerSlot) != 0) call_game(kRemoveCallback, load<uint32_t>(kTailHandlerSlot));
+    if (load<uint32_t>(kServerHandlerSlot) != 0) call::util_cb_remove_masked(load<uint32_t>(kServerHandlerSlot));
+    if (load<uint32_t>(kTailHandlerSlot) != 0) call::util_cb_remove_masked(load<uint32_t>(kTailHandlerSlot));
     store<uint32_t>(kServerHandlerSlot, 0);
     store<uint32_t>(kTailHandlerSlot, 0);
     uint32_t handle = context() + kFirstHandle;
     // Each pass enters the loop body through the original's back-edge check (it branches to the test first).
     for (int32_t index = 0; index < load<int32_t>(context() + kContextCount) + 1; ++index, handle += kHandleBytes) {
         loop_back_edge(0x0C0209D4);
-        call_game(kClose, handle);
+        call::gdFsClose(handle);
     }
     store<uint32_t>(kContextPointer, 0);
 }
 
 // gdfs_change_directory_by_path_leaf_entry @0C020B08 (table entry 6): `bra` to gdfs_change_directory_by_path.
 int32_t gdfs_change_directory_entry(uint32_t path, uint32_t table) {
-    return tail_call_game<int32_t>(kChangeDirectory, path, table);
+    return call::gdfs_change_directory_by_path.tail(path, table);
 }
 
 // gdfs_set_current_directory_from_table @0C020B0C (table entry 7): copies the directory table `table` (word +0 the
@@ -192,7 +182,7 @@ int32_t gdfs_set_current_directory_from_table(uint32_t table) {
     int32_t index = 0;
     if (copied > 0) {
         for (;;) {
-            call_game(kCopyBytes, source, destination, static_cast<int32_t>(kEntryBytes));
+            call::mem_copy_bytes(source, destination, static_cast<int32_t>(kEntryBytes));
             destination += kEntryBytes;
             source += kEntryBytes;
             ++index;
@@ -207,7 +197,7 @@ int32_t gdfs_set_current_directory_from_table(uint32_t table) {
 // gdfs_open_dir_entry_for_request_alternate_entry @0C020CA8 (table entry 11): `bra` to
 // gdfs_open_dir_entry_for_request.
 uint32_t gdfs_open_dir_entry_entry(uint32_t name, uint32_t table) {
-    return tail_call_game<uint32_t>(kOpenDirEntry, name, table);
+    return call::gdfs_open_dir_entry_for_request.tail(name, table);
 }
 
 // gdfs_open_sector_range_request @0C020CAC (table entry 12): opens a file request on `sectors` sectors from
@@ -216,7 +206,7 @@ uint32_t gdfs_open_dir_entry_entry(uint32_t name, uint32_t table) {
 uint32_t gdfs_open_sector_range_request(int32_t start, uint32_t sectors) {
     GuestFrame frame(16);   // r12..r14 and pr
     if (start < kLastProtectedSector) {
-        call_game(kSetErrorWord, static_cast<uint32_t>(kErrorRange));
+        call::engine_set_context_word_30(static_cast<uint32_t>(kErrorRange));
         return 0;
     }
     const uint32_t bytes = sectors << kSectorShift;
@@ -225,14 +215,14 @@ uint32_t gdfs_open_sector_range_request(int32_t start, uint32_t sectors) {
     for (int32_t index = 0; index < load<int32_t>(ctx + kContextCount);) {
         loop_back_edge(0x0C020CD6);
         if (load<int16_t>(handle + kRequestInUse) == 0) {
-            call_game(kRequestInit, handle, 0u, static_cast<uint32_t>(start), bytes);
-            call_game(kSetErrorWord, 0u);
+            call::file_req_init(handle, 0u, static_cast<uint32_t>(start), bytes);
+            call::engine_set_context_word_30(0u);
             return handle;
         }
         handle += kHandleBytes;
         ++index;
     }
-    call_game(kSetErrorWord, static_cast<uint32_t>(kErrorNoHandle));
+    call::engine_set_context_word_30(static_cast<uint32_t>(kErrorNoHandle));
     return 0;
 }
 
@@ -259,7 +249,7 @@ int32_t gdfs_device_command_56_and_wait(uint32_t a, uint32_t b) {
     }
     restore_interrupts(frame[8]);
     if (result == 0) return kErrorFailed;
-    return call_game<int32_t>(kWaitComplete, request);
+    return call::gdFsWaitCompleteReq(request);
 }
 
 // gdfs_start_request_device_slot_3c_command_14 @0C020E1C (table entry 17): device method +60(1, 14, context + 64)
@@ -415,12 +405,12 @@ int32_t gdfs_start_command_100(uint32_t argument) {
 int32_t gdfs_ensure_disc_ready() {
     GuestFrame frame(4);   // pr
     if (load<int32_t>(context() + kContextReady) == 1) return 1;
-    const uint32_t status = call_game<uint32_t>(kDeviceStatus);
+    const uint32_t status = call::gdfs_device_get_status_word();
     if (status == kDriveReady) {
         store<uint32_t>(context() + kContextReady, 1);
         return 1;
     }
-    if (status == kDriveIdle) call_game(0x0C020E1C);
+    if (status == kDriveIdle) call::gdfs_start_request_device_slot_3c_command_14();
     return 0;
 }
 

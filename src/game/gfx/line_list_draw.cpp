@@ -4,6 +4,7 @@
 // A list is a sequence of polylines, each a header {segment count, colour word} followed by count + 1 points of
 // three floats; a zero count ends the list.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -16,16 +17,6 @@ constexpr uint32_t kMatrixOffset = 8;
 constexpr uint32_t kHalfWidth = 0x0C1B1700;           // screen centre: + width / 2 (gfx_begin_lines)
 constexpr uint32_t kHalfHeight = 0x0C1B1704;          // + height / 2
 constexpr uint32_t kListHeads = 0x0C20F398;           // pointer to the two display-list head words
-
-constexpr uint32_t kBeginLines = 0x0C02D6C0;          // gfx_begin_lines(flags) -> queue
-constexpr uint32_t kMatrixPush = 0x0C0297D0;          // gfx_mtx_push(matrix)
-constexpr uint32_t kMatrixPostMultiply = 0x0C029420;  // gfx_mtx_post_multiply(matrix)
-constexpr uint32_t kDrawLinesDefault = 0x0C0294E0;    // gfx_draw_lines_default()
-constexpr uint32_t kTransformPoint = 0x0C0286F0;      // gfx_mtx_transform_point(point, out)
-constexpr uint32_t kClipLineNear = 0x0C02DA80;        // gfx_clip_line_near(start, end) -> visible
-constexpr uint32_t kClipLine = 0x0C02D990;            // gfx_clip_line(start, end) -> visible
-constexpr uint32_t kEmitLine = 0x0C02DE10;            // gfx_emit_line(queue, start, end, colour) -> queue
-constexpr uint32_t kMatrixPop = 0x0C029780;           // gfx_mtx_pop(levels)
 
 constexpr uint32_t kUseCameraMatrix = 2;              // flag bit 1: also post-multiply the camera matrix
 constexpr uint32_t kSecondList = 1;                   // flag bit 0: the second display list (its head at +8)
@@ -59,11 +50,11 @@ uint32_t gfx_draw_line_list(uint32_t list, uint32_t flags) {
     store<uint32_t>(frame[40], g_cpu.r[9]);
     store<uint32_t>(frame[36], g_cpu.pr);
 
-    uint32_t queue = call_game<uint32_t>(kBeginLines, flags);
-    call_game(kMatrixPush, kLineMatrix);
-    call_game(kMatrixPostMultiply, load<uint32_t>(kViewMatrixStack + kMatrixOffset));
-    if (flags & kUseCameraMatrix) call_game(kMatrixPostMultiply, load<uint32_t>(kCameraMatrixStack + kMatrixOffset));
-    call_game(kDrawLinesDefault);
+    uint32_t queue = call::gfx_begin_lines(flags);
+    call::gfx_mtx_push(kLineMatrix);
+    call::gfx_mtx_post_multiply(load<uint32_t>(kViewMatrixStack + kMatrixOffset));
+    if (flags & kUseCameraMatrix) call::gfx_mtx_post_multiply(load<uint32_t>(kCameraMatrixStack + kMatrixOffset));
+    call::gfx_draw_lines_default();
 
     const uint32_t start = frame[kStart], end = frame[kEnd];
     for (;;) {
@@ -75,19 +66,19 @@ uint32_t gfx_draw_line_list(uint32_t list, uint32_t flags) {
         for (uint32_t segment = 0;;) {
             if (segment >= segments) break;
             loop_back_edge(0x0C02D5E0);
-            call_game(kTransformPoint, list, start);
-            call_game(kTransformPoint, list + kPointBytes, end);
-            if (call_game<int32_t>(kClipLineNear, start, end) != 0 && call_game<int32_t>(kClipLine, start, end) != 0) {
+            call::gfx_mtx_transform_point(list, start);
+            call::gfx_mtx_transform_point(list + kPointBytes, end);
+            if (call::gfx_clip_line_near(start, end) != 0 && call::gfx_clip_line(start, end) != 0) {
                 project(start);
                 project(end);
-                queue = call_game<uint32_t>(kEmitLine, queue, start, end, frame[kColour]);
+                queue = call::gfx_emit_line(queue, start, end, frame[kColour]);
             }
             ++segment;
             list += kPointBytes;
         }
         list += kPointBytes;   // the polyline's last point
     }
-    call_game(kMatrixPop, 1u);
+    call::gfx_mtx_pop(1u);
 
     const uint32_t heads = load<uint32_t>(kListHeads);
     const uint32_t head = (flags & kSecondList) ? heads + 8 : heads;

@@ -8,6 +8,7 @@
 #include "guest.h"
 #include "math/fsca.h"
 #include "player/fields.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 
@@ -15,7 +16,6 @@ namespace vs2::game::player {
 // 10 for a player whose s8 +14 is 1, else -10.
 void pair_line_up(uint32_t firstNumber, uint32_t secondNumber, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 48;   // r11..r13, fr12..fr15, pr and 16 bytes of locals
-    constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;   // ball_set_action_request(ai, actions, param, extra)
     constexpr uint32_t kFlaggedLeadActions = 0x0C139CF0, kLeadActions = 0x0C139D10, kPartnerActions = 0x0C139D30;
     constexpr uint32_t kRequestParam = 15, kRequestExtra = 5;
 
@@ -40,8 +40,8 @@ void pair_line_up(uint32_t firstNumber, uint32_t secondNumber, ContextPointer co
     uint32_t partnerAi = load<uint32_t>(partner + kPlayerAi);
     if ((load<uint32_t>(lead + kPlayerFlags) & kFlagNoLineUp) == kFlagNoLineUp ||
         (load<uint32_t>(partner + kPlayerFlags) & kFlagNoLineUp) == kFlagNoLineUp) {
-        call_game(kSetActionRequest, leadAi, kFlaggedLeadActions, kRequestParam, kRequestExtra);
-        call_game(kSetActionRequest, partnerAi, kLeadActions, kRequestParam, kRequestExtra);
+        call::ball_set_action_request(leadAi, kFlaggedLeadActions, kRequestParam, kRequestExtra);
+        call::ball_set_action_request(partnerAi, kLeadActions, kRequestParam, kRequestExtra);
         return;
     }
     if (load<float>(partner + kPlayerX) > load<float>(lead + kPlayerX)) {
@@ -52,8 +52,8 @@ void pair_line_up(uint32_t firstNumber, uint32_t secondNumber, ContextPointer co
     store<int32_t>(partnerAi + kAiPartner, load<int8_t>(lead + kPlayerNumber));
     const float x = load<float>(lead + kPlayerX);
     const float z = load<float>(lead + kPlayerZ);
-    call_game(kSetActionRequest, leadAi, kLeadActions, kRequestParam, kRequestExtra);
-    call_game(kSetActionRequest, partnerAi, kPartnerActions, kRequestParam, kRequestExtra);
+    call::ball_set_action_request(leadAi, kLeadActions, kRequestParam, kRequestExtra);
+    call::ball_set_action_request(partnerAi, kPartnerActions, kRequestParam, kRequestExtra);
 
     const float facingX = load<int8_t>(lead + kPlayerSide) == 1 ? kFacingX : -kFacingX;
     const uint32_t heading = static_cast<uint32_t>(context_angle(context, facingX - x, kFacingZ - z)) & 0xFFFF;

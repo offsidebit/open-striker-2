@@ -2,8 +2,9 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "stadium/stadium_state.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "stadium/stadium_state.h"
 
 namespace vs2::game::stadium {
 
@@ -14,7 +15,6 @@ namespace vs2::game::stadium {
 void draw_group_models_scaled(uint32_t group, ContextPointer context) {
     constexpr uint32_t kGroupCounts = 0x0C17AAD8;     // s8 per group
     constexpr uint32_t kGroupEntries = 0x0C19A26C;    // word per group: entry list
-    constexpr uint32_t kDrawModelLerp = 0x0C11462C;   // model_draw_index_saved_mtx_lerp(model, t)
     constexpr float kScale = 0x1.666666p-1f;          // 0.7 (0x3F333333)
     GuestFrame frame(32);   // saved r8..r13, fr15 and pr
     const uint32_t parity = load<uint32_t>(load<uint32_t>(context.address + 52) + 44) & 1;
@@ -25,7 +25,8 @@ void draw_group_models_scaled(uint32_t group, ContextPointer context) {
     for (int32_t i = 0;;) {
         const uint32_t section = signed_index(load<int8_t>(entry + 2));
         if (section_flags("hud_draw_slot_banner").in_view(section) && parity == (static_cast<uint32_t>(i) & 1))
-            call_game(kDrawModelLerp, static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(entry))), kScale);
+            call::model_draw_index_saved_mtx_lerp(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(entry))),
+                                                  kScale);
         ++i;
         entry += 4;
         if (i >= count) break;

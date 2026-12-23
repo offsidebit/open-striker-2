@@ -15,26 +15,20 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "math/current_matrix.h"
 #include "math/fsca.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;       // hud_draw_unit_sprite(asset, x, y, depth)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
-constexpr uint32_t kPlayPanelSound = 0x0C116052;       // snd_play_se_command_3(sound)
-constexpr uint32_t kButton4Free = 0x0C1157E0;          // input_button_4_free(side)
-constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_command_2(sound)
-constexpr uint32_t kSetOffset = 0x0C114C2C;            // gfx_set_offset_vec3(x, y, z)
-constexpr uint32_t kSetFov = 0x0C11476A;               // camera_set_fov(fov)
-constexpr uint32_t kMarkerFirstPair = 0x0C08C760;      // hud_marker_first_pair()
-constexpr uint32_t kLookAtObjSave = 0x0C076E9C;        // gfx_camera_look_at_obj_save(camera)
-constexpr uint32_t kDrawModel = 0x0C1145A6;            // model_draw_index_unit(model)
 
 // The context: the control record (+12, its side byte at +10), the camera (+28), the match clock (+52: the
 // frame counter word at +44, the phase halfword at +10).
@@ -86,9 +80,9 @@ uint32_t sprite_at(uint32_t address) { return static_cast<uint32_t>(s16(address)
 // Byte index * stride, as the original's shifts of the sign-extended byte.
 uint32_t scaled(int32_t index, uint32_t stride) { return static_cast<uint32_t>(index) * stride; }
 
-void unit_sprite(uint32_t asset, float x, float y, float depth) { call_game(kDrawUnitSprite, asset, x, y, depth); }
+void unit_sprite(uint32_t asset, float x, float y, float depth) { call::hud_draw_unit_sprite(asset, x, y, depth); }
 void alpha_sprite(uint32_t asset, float x, float y, float scaleX, float scaleY, float depth, float alpha) {
-    call_game(kDrawSpriteAlpha, asset, x, y, scaleX, scaleY, depth, alpha);
+    call::hud_draw_sprite_alpha(asset, x, y, scaleX, scaleY, depth, alpha);
 }
 
 float blink(ContextPointer context, uint32_t phase) {
@@ -157,7 +151,7 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
 
     int32_t side = s8(load<uint32_t>(ctx + kCtxControl) + kControlSide);
     if (s8(load<uint32_t>(kSessionRecordPointer) + kSessionMode) > kSharedMode) side = kSharedSide;
-    call_game(kSideControllerClass, static_cast<uint32_t>(side));
+    call::side_controller_class(static_cast<uint32_t>(side));
 
     // The frame of the panel.
     unit_sprite(19589, 0.0f, 104.0f, kTopDepth);
@@ -166,7 +160,7 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     alpha_sprite(19569, 80.0f, 136.0f, 1.0f, 1.0f, kBlinkDepth, blink(context, kHalfPhase));
     if (s8(record + kFlag) == 1)
         alpha_sprite(17863, -8.0f, -8.0f, 82.0f, 62.0f, 10.0f, 0x1.63bcd2p-3f /* 0.1737 (0x3E31DE69) */);
-    if (s16(record + kFrame) == 100) call_game(kPlayPanelSound, 153u);
+    if (s16(record + kFrame) == 100) call::snd_play_se_command_3(153u);
 
     // Row 1: the record's team (+73) with its animated flag.
     const float slide1 = slide(record, 60);
@@ -235,16 +229,16 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     }
 
     // The 3D marker: camera at (0, 0, 5) looking at the origin, the model turning by 24 a frame.
-    call_game(kSetOffset, 1.0f, -1.0f, 1.0f);
-    call_game(kSetFov, 6144u);
-    call_game(kMarkerFirstPair);
+    call::gfx_set_offset_vec3(1.0f, -1.0f, 1.0f);
+    call::camera_set_fov(6144u);
+    call::hud_marker_first_pair();
     store<float>(load<uint32_t>(ctx + kCtxCamera) + 0, 0.0f);   // the pointer is re-read for every store
     store<float>(load<uint32_t>(ctx + kCtxCamera) + 4, 0.0f);
     store<float>(load<uint32_t>(ctx + kCtxCamera) + 8, 5.0f);
     store<float>(load<uint32_t>(ctx + kCtxCamera) + 24, 0.0f);
     store<float>(load<uint32_t>(ctx + kCtxCamera) + 28, 0.0f);
     store<float>(load<uint32_t>(ctx + kCtxCamera) + 32, 0.0f);
-    call_game(kLookAtObjSave, load<uint32_t>(ctx + kCtxCamera));
+    call::gfx_camera_look_at_obj_save(load<uint32_t>(ctx + kCtxCamera));
     store<int16_t>(record + kAngle, static_cast<int16_t>(s16(record + kAngle) + 24));
 
     gfx::vector_unit::load_identity();
@@ -260,18 +254,18 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
         gfx::vector_unit::translate(markerX, kMarkerY, kMarkerZ);
         const math::SineCosine turn = math::fsca_sin_cos(static_cast<uint16_t>(s16(record + kAngle)));
         gfx::vector_unit::rotate_y(turn.sin, turn.cos);
-        call_game(kDrawModel, model);
+        call::model_draw_index_unit(model);
     }
 
     // Frame 110 waits for button 4; otherwise the backdrop fades and the counter runs on.
     constexpr int16_t kWaitFrame = 110, kLastFrame = 181;
     if (s16(record + kFrame) == kWaitFrame) {
-        if (call_game<uint32_t>(kButton4Free, static_cast<uint32_t>(side)) == 0) {
+        if (static_cast<uint32_t>(call::input_button_4_free(static_cast<uint32_t>(side))) == 0) {
             g_cpu.t = 1;   // tst r0,r0
             return 0;
         }
-        call_game(kPlaySound, 286u);
-        call_game(kPlaySound, 285u);
+        call::snd_play_se_command_2(286u);
+        call::snd_play_se_command_2(285u);
         store<int16_t>(record + kFrame, static_cast<int16_t>(kWaitFrame + 1));
         return 0;
     }

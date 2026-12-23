@@ -7,19 +7,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kUpdateBalance = 0x0C094D98;   // match_update_balance(focus)
-constexpr uint32_t kPickEventDelay = 0x0C094D26;  // match_pick_event_delay(focus)
-constexpr uint32_t kSendMessage = 0x0C0948D8;     // match_send_event_message(focus)
-constexpr uint32_t kOwnerByte = 0x0C094F76;       // ai_match_owner_byte()
-constexpr uint32_t kCrowdReaction = 0x0C094618;   // match_goal_crowd_reaction(side)
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;    // rand_float_abs()
-constexpr uint32_t kPlayEffect = 0x0C11603E;      // snd_play_se_command_2(effect)
 
 constexpr uint32_t kFocus = 0x0C2E2060, kBalance = 0x0C2E2098, kHeldFlag = 0x0C2E20A4;
 constexpr uint32_t kCrowd = 0x0C2E42A8, kCrowdBytes = 384;   // 96 record pointers
@@ -52,7 +48,7 @@ void show_entry(uint32_t record, uint32_t loopHead) {
 
 // rand_float_abs() * (entries - 1), truncated to a byte, plus 1.
 int32_t random_entry(uint32_t record) {
-    const float random = call_game<float>(kRandFloatAbs);
+    const float random = call::rand_float_abs();
     const float range = static_cast<float>(word(record, kEntries) - 1);
     return static_cast<int32_t>(static_cast<uint8_t>(op_ftrc(random * range))) + 1;
 }
@@ -85,7 +81,7 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
     {
         GuestFrame frame(36);   // r8..r13, pr and two local words
         if (load<int16_t>(ctx(context, kCtxState) + 4) != 3) return;
-        call_game(kUpdateBalance, load<uint32_t>(kFocus));
+        call::match_update_balance(load<uint32_t>(kFocus));
         // The leading side by the options record's side bytes +50 / +86 (compared as unsigned words): 0, 1, or -2
         // for a tie.
         int32_t leader;
@@ -108,7 +104,7 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
         const int16_t balance = load<int16_t>(kBalance);
         const uint32_t focus = load<uint32_t>(kFocus);
         const auto owner_is_side = [&]() {
-            const int32_t owner = call_game<int32_t>(kOwnerByte);
+            const int32_t owner = call::ai_match_owner_byte();
             store<int32_t>(frame[0] - 4, owner);   // pushed while the side's team is looked up
             return owner == static_cast<int32_t>(load<int8_t>(side_team(context, record) + 1));
         };
@@ -130,7 +126,7 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
                 store<uint32_t>(record + kEntries, kDefaultCount);
             }
             if (sub_mode(context) != kSharedMode) store<int32_t>(record + kEntry, first_entry(record));
-            call_game(kPickEventDelay, load<uint32_t>(kFocus));
+            call::match_pick_event_delay(load<uint32_t>(kFocus));
             show_entry(record, 0x0C094B6C);
             store<uint32_t>(record + kCount, 0);
             store<uint32_t>(record + kState, 1);
@@ -141,7 +137,7 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
                 const int32_t side = word(record, kSide);
                 const bool swing = (side == 0 && balance > 200) || (side == 1 && balance < -200);
                 if (swing) {
-                    call_game(kSendMessage, focus);
+                    call::match_send_event_message(focus);
                     for (uint32_t member = kCrowd; member < kCrowd + kCrowdBytes; member += 4) {
                         loop_back_edge(0x0C094BBC);
                         store<uint8_t>(load<uint32_t>(member) + 1, 0);
@@ -151,7 +147,7 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
                     store<uint32_t>(record + kState, 0);
                     return;
                 }
-                call_game(kSendMessage, focus);
+                call::match_send_event_message(focus);
                 if (sub_mode(context) != kSharedMode) {
                     const uint32_t team = side_team(context, record);
                     const uint32_t level = record + kLevels + 4 * signed_index(load<int8_t>(team + 1));
@@ -181,7 +177,7 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
             const int32_t entry = word(record, kEntry) + 1;
             store<int32_t>(record + kEntry, entry);
             if (entry == word(record, kEntries)) store<int32_t>(record + kEntry, 1);
-            call_game(kPickEventDelay, load<uint32_t>(kFocus));
+            call::match_pick_event_delay(load<uint32_t>(kFocus));
             show_entry(record, 0x0C094C98);
             store<int32_t>(record + kLevels, kStartLevel);
             store<int32_t>(record + kLevels + 4, kStartLevel);
@@ -190,7 +186,7 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
             return;
         }
         case 3:
-            call_game(kPlayEffect, 313);
+            call::snd_play_se_command_2(313);
             store<uint32_t>(record + kState, 4);
             return;
         case 4:
@@ -202,7 +198,7 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
                 store<uint32_t>(record + kState, 0);
                 return;
             }
-            call_game(kCrowdReaction, leader);
+            call::match_goal_crowd_reaction(leader);
             store<uint32_t>(record + kState, 6);
             return;
         case 6:
@@ -213,7 +209,7 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
             return;
         }
     }
-    tail_call_game(kPickEventDelay, load<uint32_t>(kFocus));
+    call::match_pick_event_delay.tail(load<uint32_t>(kFocus));
 }
 
 }  // namespace vs2::game::match

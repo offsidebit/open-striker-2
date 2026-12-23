@@ -6,16 +6,11 @@
 // Everything is placed in units from (8 * column, 8 * row); the shift arguments slide the panel.
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kDrawFramedBox = 0x0C08C0E2;    // hud_draw_framed_box(content, style, x, y, width, alpha)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
-constexpr uint32_t kDrawCellIcon = 0x0C08C1FC;     // hud_draw_cell_icon(column, row, kind, animated)
-constexpr uint32_t kDrawIconStrip = 0x0C08C294;    // hud_draw_icon_strip(column, row, kind)
-constexpr uint32_t kDrawSignedNumber = 0x0C08C3C4; // hud_draw_signed_number(value, x, y)
-constexpr uint32_t kDrawCellNumber = 0x0C08C302;   // hud_draw_cell_number(column, row, value)
 constexpr uint32_t kPairingOutcome = 0x0C089AD4;   // tournament_pairing_outcome(record, group, first, second)
 
 constexpr uint32_t kCells = 15, kCellBytes = 2, kTeamCode = 1;
@@ -60,17 +55,17 @@ int32_t to_cell(float units) { return static_cast<int32_t>(op_ftrc(units)) / 8; 
 uint32_t u(int32_t value) { return static_cast<uint32_t>(value); }
 
 void draw_box(uint32_t content, uint32_t style, float x, float y, float width, float alpha) {
-    call_game(kDrawFramedBox, content, style, x, y, width, alpha);
+    call::hud_draw_framed_box(content, style, x, y, width, alpha);
 }
 
 void draw_sprite(uint32_t asset, float x, float y, float depth) {
-    call_game(kDrawSpriteAlpha, asset, x, y, kOne, kOne, depth, kOne);
+    call::hud_draw_sprite_alpha(asset, x, y, kOne, kOne, depth, kOne);
 }
 
 // The team icon at a cell; the original pushes a zero word for it.
 void draw_team_icon(int32_t column, int32_t row, int32_t team) {
     const PushedWords pushed{0};
-    call_game(kDrawCellIcon, u(column), u(row), u(team), 0u);
+    call::hud_draw_cell_icon(u(column), u(row), u(team), 0u);
 }
 
 }  // namespace
@@ -143,9 +138,9 @@ void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t
         const float rowTop = slot * kRowHeight + top;
         const int32_t iconRow = to_cell(rowTop + kFirstRowY) + 1;
         draw_team_icon(teamColumn + 1, iconRow, teamCode);
-        call_game(kDrawIconStrip, u(teamColumn + kStripColumn), u(iconRow), u(teamCode));
-        call_game(kDrawSignedNumber, u(difference), signedNumberX, rowTop + kSignedNumberY);
-        call_game(kDrawCellNumber, u(numberColumn), u(iconRow), u(points));
+        call::hud_draw_icon_strip(u(teamColumn + kStripColumn), u(iconRow), u(teamCode));
+        call::hud_draw_signed_number(u(difference), signedNumberX, rowTop + kSignedNumberY);
+        call::hud_draw_cell_number(u(numberColumn), u(iconRow), u(points));
 
         // The row's boxes against each opponent.
         const float opponentRowTop = kRowHeight * slot + top;
@@ -155,7 +150,7 @@ void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t
             if (opponent == position) {
                 const float x = columnLeft + kColumnsX;
                 draw_box(kNoContent, kStyleCell, x, opponentRowY, kBoxWidth, kOne);
-                call_game(kDrawSpriteAlpha, kOwnPairing, x, opponentRowY, kOne, kOne, kOutcomeDepth, kOne);
+                call::hud_draw_sprite_alpha(kOwnPairing, x, opponentRowY, kOne, kOne, kOutcomeDepth, kOne);
                 continue;
             }
             float dx = kOutcomeDx, dy = kOutcomeDy;
@@ -175,7 +170,7 @@ void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t
             } else {
                 draw_box(kPlainBox, kStyleCell, columnLeft + kColumnsX, opponentRowY, kBoxWidth, kDimmed);
             }
-            call_game(kDrawSpriteAlpha, outcomeSprite, (columnLeft + dx) + kColumnsX,
+            call::hud_draw_sprite_alpha(outcomeSprite, (columnLeft + dx) + kColumnsX,
                       (opponentRowTop + dy) + kFirstRowY, kOne, kOne, kOutcomeDepth, kOne);
         }
     }

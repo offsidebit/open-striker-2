@@ -1,6 +1,7 @@
 // Pair checks between two players that look up per-slot tables of the world context.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -107,18 +108,17 @@ int32_t pair_mask_check(uint32_t first, uint32_t second, uint32_t outFlag, Conte
     }
     if (useIdMask) secondMask = entityId == kSpecialEntityId ? kMaskSpecialId : kMaskDefault;
 
-    if (call_game<uint32_t>(refs::kPairGetField, load<uint32_t>(context.address + kContextPairTable),
+    if (static_cast<uint32_t>(call::obj_pair_get_field(load<uint32_t>(context.address + kContextPairTable),
                             static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(second + kSlotIndexOffset))),
-                            secondMask) != 0) {
-        if (call_game<uint32_t>(refs::kPairGetField, load<uint32_t>(context.address + kContextPairTable),
+                            secondMask)) != 0) {
+        if (static_cast<uint32_t>(call::obj_pair_get_field(load<uint32_t>(context.address + kContextPairTable),
                                 static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(first + kSlotIndexOffset))),
-                                firstMask) != 0) {
+                                firstMask)) != 0) {
             found = 1;
         }
     }
-    const uint32_t selfFound = call_game<uint32_t>(
-        refs::kPairGetField, load<uint32_t>(context.address + kContextPairTable),
-        static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(first + kSlotIndexOffset))), kMaskSelf);
+    const uint32_t selfFound = static_cast<uint32_t>(call::obj_pair_get_field(load<uint32_t>(context.address + kContextPairTable),
+        static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(first + kSlotIndexOffset))), kMaskSelf));
     store<uint32_t>(load<uint32_t>(frame[0]), selfFound != 0 ? 1 : 0);
     return static_cast<int32_t>(found);
 }

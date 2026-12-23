@@ -4,13 +4,11 @@
 // (side byte +12, control index +14). The context (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kChooseAction = 0x0C063790;  // ai_action_decider_first(record, player) -> non-zero when it acted
-constexpr uint32_t kActionState4 = 0x0C063DEC;  // ai_attempt_code4_action(record, player) -> non-zero when it acted
-constexpr uint32_t kUpdateTargets = 0x0C063F04;  // ai_attempt_kind4_action(record, player) -> non-zero when it acted
 
 constexpr uint32_t kContextWorld = 4;  // word: world record; s8 at +0 is its mode (2 holds the AI back)
 constexpr uint32_t kContextMatch = 8;  // word: match record
@@ -71,10 +69,10 @@ int32_t ai_try_actions(uint32_t record, uint32_t player, ContextPointer context)
     }
 
     const bool ownSide = load<int32_t>(control + kControlSide) == load<int8_t>(player + kPlayerSide);
-    if (call_game<int32_t>(kChooseAction, record, player) != 0) return 1;
+    if (call::ai_action_decider_first(record, player) != 0) return 1;
     if (!ownSide) return 0;
-    if (call_game<int32_t>(kActionState4, record, player) != 0) return 1;
-    return call_game<int32_t>(kUpdateTargets, record, player) != 0 ? 1 : 0;
+    if (call::ai_attempt_code4_action(record, player) != 0) return 1;
+    return call::ai_attempt_kind4_action(record, player) != 0 ? 1 : 0;
 }
 
 }  // namespace vs2::game::player

@@ -9,8 +9,14 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "match/controller_fields.h"
+#include "competition/functions.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/controller_fields.h"
+#include "match/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::competition {
 namespace {
@@ -59,13 +65,12 @@ void copy_player_bytes(ContextPointer context, uint32_t recordPointer, uint32_t 
 // match_enter_phase_27_if_mode: while a match mode is set (match state +8 non-zero), moves the match to phase 27 with a
 // 32-frame step timer and returns 1; returns 0 otherwise. The match state pointer is read again after the phase change.
 int32_t enter_phase_27_if_mode(ContextPointer context) {
-    constexpr uint32_t kSetPhase = 0x0C0BD8FA;  // match_set_play_phase(phase)
     constexpr uint32_t kPhase = 27;
     constexpr uint32_t kTimer = 32;
     GuestFrame frame(4);  // saved pr
     if (load<int16_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateMode) == 0)
         return 0;
-    call_game(kSetPhase, kPhase);
+    call::match_set_play_phase(kPhase);
     store<uint32_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateTimer, kTimer);
     return 1;
 }
@@ -73,19 +78,16 @@ int32_t enter_phase_27_if_mode(ContextPointer context) {
 // match_release_assets: releases the match's sprites (every layer's flags), asset group 10 and the asset group listed
 // for the current entry of 0C2DCEB8 (u32 index into the u32 table at 0C165254), then resets the HUD banners.
 void release_match_assets() {
-    constexpr uint32_t kClearSpriteFlags = 0x0C122CC0;  // sprite_layer_clear_flags_all()
-    constexpr uint32_t kReleaseAssetGroup = 0x0C0EC45C;  // asset_group_release_all(group)
-    constexpr uint32_t kResetBanners = 0x0C09A9AA;  // hud_reset_banners() (reads the context)
     constexpr uint32_t kMatchAssetGroup = 10;
     constexpr uint32_t kGroupIndex = 0x0C2DCEB8;  // u32
     constexpr uint32_t kGroupTable = 0x0C165254;  // u32 asset group per index
     {
         GuestFrame frame(4);  // saved pr
-        call_game(kClearSpriteFlags);
-        call_game(kReleaseAssetGroup, kMatchAssetGroup);
-        call_game(kReleaseAssetGroup, load<uint32_t>(kGroupTable + 4 * load<uint32_t>(kGroupIndex)));
+        call::sprite_layer_clear_flags_all();
+        call::asset_group_release_all(kMatchAssetGroup);
+        call::asset_group_release_all(load<uint32_t>(kGroupTable + 4 * load<uint32_t>(kGroupIndex)));
     }
-    tail_call_game(kResetBanners);
+    call::hud_reset_banners.tail();
 }
 
 // competition_store_player_bytes: stores the outfield players' byte +14 into the competition record of the current
@@ -106,7 +108,6 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
     constexpr uint32_t kGroupPairings = 0x0C192D14;  // s8 place pairs, two matches per matchday
     constexpr uint32_t kGroup = 0, kMatchday = 1, kMatch = 2, kGroupTable = 512, kGroupSwap = 4;
     constexpr int32_t kTeamsPerGroup = 4;
-    constexpr uint32_t kRoundTeams = 0x0C086AE4;  // competition_read_slot_pairs(record, &first, &second, fallback)
     constexpr uint32_t kKnockoutCells = 12, kKnockoutTable = 80, kKnockoutSwap = 5;
     constexpr uint32_t kCellTeam = 1;  // s8 team id in a two-byte cell
     constexpr int32_t kKnockoutCellCount = 16, kNotFound = -1;
@@ -133,7 +134,7 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
     } else if (mode == kKnockoutMode || mode == kKnockoutMode12) {
         // competition_read_slot_pairs reads its fourth argument only for a round byte outside 0..4; the original passes on the r7
         // it was entered with.
-        call_game(kRoundTeams, load<uint32_t>(kKnockoutRecordPointer), frame[kFirstPair], frame[kSecondPair],
+        call::competition_read_slot_pairs(load<uint32_t>(kKnockoutRecordPointer), frame[kFirstPair], frame[kSecondPair],
                   roundFallback);
         const uint32_t cells = load<uint32_t>(kKnockoutRecordPointer) + kKnockoutCells;
         int32_t firstTeam = kNotFound, secondTeam = kNotFound;
@@ -153,8 +154,6 @@ void store_competition_player_bytes(uint32_t /*unused*/, uint32_t /*unused*/, ui
 // continue in match_set_up_sides (a tail jump) with the addresses `record` + 6064, + 6066 and + 12 and the match record's
 // current slot (s8 +10, read before the re-initialisation).
 void start_competition_match(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;  // match_init_slot_record(side)
-    constexpr uint32_t kClearListedFlags = 0x0C085A70;  // player_clear_listed_flags()
     constexpr uint32_t kContinue = 0x0C0855FA;  // match_set_up_sides(a, b, cells, slot)
     constexpr uint32_t kRecordCurrentSlot = 0x0A;  // match record: s8
     constexpr uint32_t kRecordByte11 = 0x0B;  // match record: u8
@@ -164,10 +163,10 @@ void start_competition_match(uint32_t record, ContextPointer context) {
         GuestFrame frame(16);  // saved pr and 12 bytes of locals
         slot =
             load<int8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordCurrentSlot);
-        call_game(kInitSlotRecord, 0u);
-        call_game(kInitSlotRecord, 1u);
+        call::match_init_slot_record(0u);
+        call::match_init_slot_record(1u);
         store<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordByte11, 0);
-        call_game(kClearListedFlags);
+        call::player_clear_listed_flags();
     }
     tail_call_game(kContinue, record + kFirstWord, record + kSecondWord, record + kCells, slot);
 }

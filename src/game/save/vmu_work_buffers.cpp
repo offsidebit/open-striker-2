@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "libc/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
@@ -26,8 +27,6 @@ constexpr uint16_t kWord14Value = 1;
 constexpr uint16_t kWord20Value = 32;
 // Each area starts with 32 bytes of a recognisable fill character.
 constexpr uint8_t kFillBuffer = 'G', kFillSystem = 'S', kFillTable = 'F', kFillDirectory = 'D';
-
-constexpr uint32_t kMemSet = 0x0C03CE68;  // mem_set_bytes(destination, value, count)
 
 }  // namespace
 
@@ -69,12 +68,12 @@ int32_t vmu_init_work_buffers(int32_t layout_blocks, uint32_t port_mask, uint32_
         drive.set_table_blocks(table_blocks);
         drive.set_directory_blocks(directory_blocks);
         drive.set_word_20(kWord20Value);
-        call_game(kMemSet, drive.scratch_a(), 0, 16);
-        call_game(kMemSet, drive.scratch_b(), 0, 256);
-        call_game(kMemSet, drive.buffer(), kFillBuffer, kFillBytes);
-        call_game(kMemSet, drive.root_block(), kFillSystem, kFillBytes);
-        call_game(kMemSet, drive.table(), kFillTable, kFillBytes);
-        call_game(kMemSet, drive.directory(), kFillDirectory, kFillBytes);
+        call::mem_set_bytes(drive.scratch_a(), 0, 16);
+        call::mem_set_bytes(drive.scratch_b(), 0, 256);
+        call::mem_set_bytes(drive.buffer(), kFillBuffer, kFillBytes);
+        call::mem_set_bytes(drive.root_block(), kFillSystem, kFillBytes);
+        call::mem_set_bytes(drive.table(), kFillTable, kFillBytes);
+        call::mem_set_bytes(drive.directory(), kFillDirectory, kFillBytes);
         slice += slice_bytes;
     }
     return 0;

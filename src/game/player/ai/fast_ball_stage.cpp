@@ -4,11 +4,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kOtherPlayerLowerRating = 0x0C05BA00;  // ai_other_player_lower_profile(player) -> 1 when out-rated
 
 // Player record.
 constexpr uint32_t kPlayerSlot = 12;  // s8: slot in the team, compared with the world's selected slot
@@ -97,7 +96,7 @@ int32_t try_fast_ball_stage7(uint32_t /*slot: unused*/, uint32_t player, uint32_
         }
     }
 
-    if (call_game<int32_t>(kOtherPlayerLowerRating, player) != 0) return 0;
+    if (call::ai_other_player_lower_profile(player) != 0) return 0;
 
     const uint32_t worldRecord = world();
     if (load<int32_t>(worldRecord + kWorldSelectedSlot) == load<int8_t>(player + kPlayerSlot) &&

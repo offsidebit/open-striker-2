@@ -7,12 +7,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kSendBlock = 0x0C0546A0;   // ta_dma_send_block(destination, source, length, burst, [&entry])
 constexpr int32_t kQueueBusy = 256;
 constexpr uint32_t kTaFifo = 0x10000000;
 
@@ -20,7 +21,7 @@ constexpr uint32_t kTaFifo = 0x10000000;
 // the call as the original does).
 int32_t send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t burst, uint32_t entryOut) {
     PushedWords pushed({entryOut});
-    return call_game<int32_t>(kSendBlock, destination, source, length, burst);
+    return call::ta_dma_send_block(destination, source, length, burst);
 }
 
 }  // namespace
@@ -77,9 +78,6 @@ void ta_flush_pending_lists_except(uint32_t skippedList) {
 // send) and the tail through the store queues (sq_copy_words to A4000000 + offset); with 0C23AA8C == 1 it then
 // waits for the transfer (ta_dma_wait_key_idle). Otherwise everything is copied through the store queues. Returns 1.
 int32_t ta_dma_copy_block(uint32_t destination, uint32_t source, uint32_t bytes) {
-    constexpr uint32_t kPurgeMemory = 0x0C058ACE;    // kmiPurgeMemory(address, bytes)
-    constexpr uint32_t kCopyWords = 0x0C058A3E;      // sq_copy_words(destination, source, bytes)
-    constexpr uint32_t kWaitKeyIdle = 0x0C054A80;    // ta_dma_wait_key_idle(key)
     constexpr uint32_t kDmaArea = 0x11000000, kStoreQueueArea = 0xA4000000;
     constexpr uint32_t kBlockMask = 31, kBurstWords = 24;
     constexpr uint32_t kLastKey = 0x0C23AA88, kWaitForCopies = 0x0C23AA8C;
@@ -88,10 +86,10 @@ int32_t ta_dma_copy_block(uint32_t destination, uint32_t source, uint32_t bytes)
     const uint32_t entryOut = frame[0];
     const uint32_t level = interrupt_mask();
     if ((destination & kBlockMask) != 0 || (source & kBlockMask) != 0 || level != 0) {
-        call_game(kCopyWords, kStoreQueueArea + destination, source, bytes);
+        call::sq_copy_words(kStoreQueueArea + destination, source, bytes);
         return 1;
     }
-    call_game(kPurgeMemory, source, bytes);
+    call::kmiPurgeMemory(source, bytes);
     const uint32_t wholeBytes = bytes & ~kBlockMask;
     if (wholeBytes != 0) {
         while (send_block(kDmaArea + destination, source, wholeBytes, kBurstWords, entryOut) == kQueueBusy) {
@@ -103,9 +101,9 @@ int32_t ta_dma_copy_block(uint32_t destination, uint32_t source, uint32_t bytes)
     }
     const uint32_t tailBytes = bytes & kBlockMask;
     if (tailBytes != 0) {
-        call_game(kCopyWords, kStoreQueueArea + destination + wholeBytes, source + wholeBytes, tailBytes);
+        call::sq_copy_words(kStoreQueueArea + destination + wholeBytes, source + wholeBytes, tailBytes);
     }
-    if (load<uint32_t>(kWaitForCopies) == 1) call_game(kWaitKeyIdle, load<uint32_t>(kLastKey));
+    if (load<uint32_t>(kWaitForCopies) == 1) call::ta_dma_wait_key_idle(load<uint32_t>(kLastKey));
     return 1;
 }
 

@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
 
@@ -302,7 +303,6 @@ void obj_motion_limit_back(ContextPointer context, uint32_t object_address) {
 // modes 2/3 and 4 add their push to the cosine resp. sine component of the velocity, recompute speed and heading
 // from it and damp unless push and component agree in sign. In modes 1-4, +68 and +72 are then damped as well.
 void obj_update_motion(ContextPointer context, uint32_t object_address) {
-    constexpr uint32_t kForceMode1 = 0x0C0746DA, kForceMode23 = 0x0C07481E, kForceMode4 = 0x0C074A82;
     constexpr uint32_t kFrameBytes = 48;   // a saved register, four saved floats, pr and the velocity locals
     const MotionObject object(object_address);
     GuestFrame frame(kFrameBytes);
@@ -317,12 +317,12 @@ void obj_update_motion(ContextPointer context, uint32_t object_address) {
     };
 
     if (object.mode() == 1) {
-        call_game(kForceMode1, object_address);
+        call::goal_net_limit_roof(object_address);
         const float value = object.value() + object.push_value();
         object.set_value(value);
         if (!(object.push_value() * value > 0.0f)) damp_speed(object);
     } else if (object.mode() == 3 || object.mode() == 2) {
-        call_game(kForceMode23, object_address);
+        call::goal_net_limit_side(object_address);
         const math::SineCosine direction = math::fsca_sin_cos(object.heading());
         const float speed = object.speed();
         store<float>(frame[16], direction.sin);
@@ -336,7 +336,7 @@ void obj_update_motion(ContextPointer context, uint32_t object_address) {
         set_heading(load<float>(frame[4]), y);
         if (!(object.push_y() * y > 0.0f)) damp_speed(object);
     } else if (object.mode() == 4) {
-        call_game(kForceMode4, object_address);
+        call::goal_net_limit_back(object_address);
         const math::SineCosine direction = math::fsca_sin_cos(object.heading());
         const float speed = object.speed();
         store<float>(frame[8], direction.sin);

@@ -8,7 +8,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sound/functions.h"
 
 namespace vs2::game::sound {
 namespace {
@@ -33,23 +36,10 @@ constexpr uint32_t kExcludedArgumentBits = 0xA8;        // arguments with all of
 constexpr uint32_t kCommandsThisFrame = 0x0C1AA880;  // word: reset every frame
 constexpr uint32_t kCommandsPeak = 0x0C1AA87C;       // word: highest count seen
 constexpr int32_t kCommandsWarnAbove = 12;
-constexpr uint32_t kDebugTextPosition = 0x0C027FB0;  // debug text cursor (column, row)
-constexpr uint32_t kDebugPrint = 0x0C028050;         // printf-style; every argument on the stack
 constexpr uint32_t kWarningColumn = 10, kWarningRow = 10;
 constexpr uint32_t kWarningFormat = 0x0C18A348;      // "SOUND WARNING: %d %d"
 
 // Game functions used here.
-constexpr uint32_t kVoiceCommand = 0x0C02E956;       // snd_voice_command(voice, code, value)
-constexpr uint32_t kChannelCommand = 0x0C02EA96;     // snd_channel_command(channel, code, value)
-constexpr uint32_t kGlobalCommand = 0x0C02EB68;      // snd_global_command(channel, code, value)
-constexpr uint32_t kSlotStart = 0x0C02E4B0;          // (bank buffer, channel), non-zero on failure
-constexpr uint32_t kSlotStop = 0x0C02E82C;           // (channel), non-zero on failure
-constexpr uint32_t kAssetLoad = 0x0C122F6C;          // asset_load(id, destination), non-zero on failure
-constexpr uint32_t kLogFull = 0x0C12422A;            // the full logger; its fifth argument is on the stack
-constexpr uint32_t kFatalError = 0x0C10D9EC;         // fatal_error(site, code)
-constexpr uint32_t kChannelRelease = 0x0C124834;
-constexpr uint32_t kBroadcast10A5 = 0x0C1250F8;
-constexpr uint32_t kBroadcastA6 = 0x0C12517E;
 constexpr uint32_t kBankBufferPointer = 0x0C362544;  // word: where sound banks are loaded
 
 // Channel records.
@@ -106,7 +96,7 @@ uint32_t last_frame_slot(uint32_t id) { return load<uint32_t>(kLastFrameTablePoi
 uint32_t log_full(uint32_t command, uint32_t argument, uint32_t paramA, uint32_t paramC, uint32_t paramB) {
     GuestFrame stackArgument(4);
     store<uint32_t>(stackArgument[0], paramB);
-    return call_game<uint32_t>(kLogFull, command, argument, paramA, paramC);
+    return call::snd_log_command_3p(command, argument, paramA, paramC);
 }
 
 // A sound id may be sent when it has a table entry whose argument is a plain non-negative value, not all of
@@ -133,16 +123,16 @@ void broadcast(uint32_t value, uint32_t log_command, uint32_t code, uint32_t err
             const ChannelRecord entry = channel_record(channel);
             if (entry.in_use() == 0) continue;
             if (entry.broadcasts() == 0) continue;
-            errors |= call_game<uint32_t>(kChannelCommand, channel, code, value);
+            errors |= static_cast<uint32_t>(call::snd_channel_command(channel, code, value));
             log_full(log_command, code, value, channel, errors);
         }
     }
-    if (errors != 0) call_game<void>(kFatalError, error_site, error_code);
+    if (errors != 0) call::fatal_error(error_site, error_code);
 }
 
 // Release step: voice command `code` for the channel, logged with the command's result.
 void stop_voice(uint32_t channel, uint32_t code) {
-    const uint32_t result = call_game<uint32_t>(kVoiceCommand, channel, code, 0u);
+    const uint32_t result = static_cast<uint32_t>(call::snd_voice_command(channel, code, 0u));
     log_full(0, code, 0, channel, result);
 }
 
@@ -201,12 +191,12 @@ void command_frame_tick() {
     const int32_t count = load<int32_t>(kCommandsThisFrame);
     if (load<int32_t>(kCommandsPeak) < count) store<int32_t>(kCommandsPeak, count);
     if (load<int32_t>(kCommandsPeak) > kCommandsWarnAbove) {
-        call_game<void>(kDebugTextPosition, kWarningColumn, kWarningRow);
+        call::gfx_update_viewport_from_window(kWarningColumn, kWarningRow);
         GuestFrame arguments(12);
         store<uint32_t>(arguments[8], load<uint32_t>(kCommandsThisFrame));
         store<uint32_t>(arguments[4], load<uint32_t>(kCommandsPeak));
         store<uint32_t>(arguments[0], kWarningFormat);
-        call_game<void>(kDebugPrint);
+        call::gfx_fetch_state_block_and_apply_registers();
     }
     store<uint32_t>(kCommandsThisFrame, 0);
 }
@@ -221,12 +211,12 @@ int channel_load_sound(uint32_t sound, uint32_t channel, uint32_t flags) {
     GuestFrame frame(kSavedBytes);
     const ChannelRecord entry = channel_record(channel);
     if (entry.sound() == sound) return 2;
-    if (entry.in_use() != 0) call_game<void>(kChannelRelease, channel);
-    if (call_game<uint32_t>(kAssetLoad, sound, load<uint32_t>(kBankBufferPointer)) != 0) {
-        call_game<void>(kFatalError, kSiteAfterLoad, kErrorLoad);
+    if (entry.in_use() != 0) call::snd_channel_release(channel);
+    if (call::asset_load(sound, load<uint32_t>(kBankBufferPointer)) != 0) {
+        call::fatal_error(kSiteAfterLoad, kErrorLoad);
         return 1;
     }
-    if (call_game<uint32_t>(kSlotStart, load<uint32_t>(kBankBufferPointer), channel) != 0) return 3;
+    if (static_cast<uint32_t>(call::snd_slot_upload(load<uint32_t>(kBankBufferPointer), channel)) != 0) return 3;
     entry.set_sound(sound);
     entry.set_in_use(1);
     for (uint32_t i = 0; i < sizeof kChannelFlagBits / sizeof kChannelFlagBits[0]; ++i) {
@@ -251,12 +241,12 @@ void channel_release(uint32_t channel) {
                 if (channel_record(channel).stop_voice_13() != 0) stop_voice(channel, 0x001300A0);
                 if (channel_record(channel).stop_voice_11() != 0) stop_voice(channel, 0x001100A0);
                 if (channel_record(channel).broadcasts() != 0) {
-                    call_game<void>(kBroadcast10A5, 0u);
-                    call_game<void>(kBroadcastA6, 0u);
+                    call::snd_broadcast_command_10a5(0u);
+                    call::snd_broadcast_command_a6(0u);
                 }
                 if (channel_record(channel).stop_voice_12() != 0) stop_voice(channel, 0x001200A0);
             }
-            failed = call_game<uint32_t>(kSlotStop, channel) != 0;
+            failed = static_cast<uint32_t>(call::snd_slot_unload(channel)) != 0;
         }
         if (!failed) {
             const ChannelRecord entry = channel_record(channel);
@@ -268,7 +258,7 @@ void channel_release(uint32_t channel) {
             return;
         }
     }
-    tail_call_game<void>(kFatalError, kSiteAfterStop, kErrorStop);  // a tail jump in the original
+    call::fatal_error.tail(kSiteAfterStop, kErrorStop);  // a tail jump in the original
 }
 
 // Sends global command 0x10A4 to `channel` with `value` and logs it (with the send's result as parameter B).
@@ -278,7 +268,7 @@ uint32_t send_global_10a4(uint32_t channel, uint32_t value) {
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], channel);
     store<uint32_t>(frame[4], value);
-    const uint32_t result = call_game<uint32_t>(kGlobalCommand, channel, kGlobalCode, value);
+    const uint32_t result = static_cast<uint32_t>(call::snd_global_command(channel, kGlobalCode, value));
     return log_full(kLogGlobal10A4, kGlobalCode, value, channel, result);
 }
 
@@ -292,18 +282,18 @@ void sound_send_global(int32_t id) {
     {
         GuestFrame frame(kSavedBytes);
         if (!sound_sendable(id)) return;
-        const uint32_t result = call_game<uint32_t>(kGlobalCommand, 0u, kSoundGlobalCode, sound_argument(slot));
+        const uint32_t result = static_cast<uint32_t>(call::snd_global_command(0u, kSoundGlobalCode, sound_argument(slot)));
         {
             GuestFrame stackArgument(4);
             store<uint32_t>(stackArgument[0], result);
-            call_game<void>(kLogFull, kLogSoundGlobal, kSoundGlobalCode, sound_argument(slot), stackArgument[0]);
+            call::snd_log_command_3p(kLogSoundGlobal, kSoundGlobalCode, sound_argument(slot), stackArgument[0]);
         }
         if (result == 0) {
             mark_sent_this_frame(slot);
             return;
         }
     }
-    tail_call_game<void>(kFatalError, kSiteAfterLog, kError);  // a tail jump in the original
+    call::fatal_error.tail(kSiteAfterLog, kError);  // a tail jump in the original
 }
 
 // Sends sound `id` as channel command 0xA5 to every channel in use that takes part in broadcasts (at most once
@@ -321,7 +311,8 @@ void sound_send_channels(int32_t id) {
             const ChannelRecord entry = channel_record(channel);
             if (entry.in_use() == 0) continue;
             if (entry.broadcasts() == 0) continue;
-            errors |= call_game<uint32_t>(kChannelCommand, channel, kSoundChannelCode, sound_argument(slot));
+            errors |= static_cast<uint32_t>(call::snd_channel_command(channel, kSoundChannelCode,
+                                                                      sound_argument(slot)));
             log_full(kLogSoundChannels, kSoundChannelCode, sound_argument(slot), channel, errors);
         }
         if (errors == 0) {
@@ -329,7 +320,7 @@ void sound_send_channels(int32_t id) {
             return;
         }
     }
-    tail_call_game<void>(kFatalError, kSiteAfterLog, kError);  // a tail jump in the original
+    call::fatal_error.tail(kSiteAfterLog, kError);  // a tail jump in the original
 }
 
 // Channel command 0x10A5 with `value` to every channel in use that takes part in broadcasts (error 152).
@@ -361,7 +352,7 @@ constexpr uint32_t kCode02A0 = 0x2A0, kCode03A0 = 0x3A0, kCode09A0 = 0x9A0, kCod
 
 // Voice command `code` with `value` to `voice`, logged under `command` with `logged` and the command's result.
 void voice_command_logged(uint32_t command, uint32_t voice, uint32_t code, uint32_t value, uint32_t logged) {
-    const uint32_t result = call_game<uint32_t>(kVoiceCommand, voice, code, value);
+    const uint32_t result = static_cast<uint32_t>(call::snd_voice_command(voice, code, value));
     log_full(command, code, logged, voice, result);
 }
 
@@ -370,8 +361,8 @@ void voice_command_logged(uint32_t command, uint32_t voice, uint32_t code, uint3
 }
 
 void broadcast_off() {
-    call_game<void>(kBroadcast10A5, 0u);
-    call_game<void>(kBroadcastA6, 0u);
+    call::snd_broadcast_command_10a5(0u);
+    call::snd_broadcast_command_a6(0u);
 }
 
 }  // namespace
@@ -407,7 +398,8 @@ void sound_command(uint32_t command, int32_t value) {
                 if (channel.stop_voice_12() != 0) voice_command_logged(command, voice, kVoiceCode12, 0);
             }
             // Sent to voice 0 but logged with the loop's final voice number.
-            log_full(command, kVoiceCode4, 0, voices, call_game<uint32_t>(kVoiceCommand, 0u, kVoiceCode4, 0u));
+            log_full(command, kVoiceCode4, 0, voices,
+                     static_cast<uint32_t>(call::snd_voice_command(0u, kVoiceCode4, 0u)));
             break;
         case 1:
         case 4:

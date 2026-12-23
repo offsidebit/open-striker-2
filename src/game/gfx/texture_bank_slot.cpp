@@ -4,7 +4,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -12,13 +14,6 @@ namespace {
 constexpr uint32_t kBankList = 0x0C18AE44;          // word: first bank
 constexpr uint32_t kGfxFlags = 0x0C23A660;          // bit 2: compare free memory before rebuilding the list
 constexpr uint32_t kGfxFlagCheckFree = 4;
-
-constexpr uint32_t kSizeDivide = 0x0C056D60;        // tex_bank_size_divide(out, descriptor)
-constexpr uint32_t kResetEntry = 0x0C056E88;        // tex_bank_reset_entry() -> a new bank or 0
-constexpr uint32_t kHeadStore = 0x0C056F06;         // tex_bank_head_store(list, bank)
-constexpr uint32_t kGetFreeMem = 0x0C055726;        // kmiFBgetfreememEx(&a, &b)
-constexpr uint32_t kListRebuild = 0x0C05610C;       // tex_bank_list_rebuild(flag, size, bank) -> 0 when done
-constexpr uint32_t kResetRange = 0x0C056EE0;        // tex_banks_reset_range(bank)
 
 // A bank: +0 flags (halfword: high nibble the slot size class, bit 1 set once a slot is used), +4 next bank,
 // +8 texture memory address of slot 0, +12 slot words (the descriptor using each slot, 0 when free).
@@ -41,7 +36,7 @@ constexpr uint32_t kUpperBase = 0xFF800000;   // -0x800000
 // (+28), the slot the descriptor, the bank its used bit, and the result is 0.
 uint32_t bank_slot_alloc(uint32_t descriptor) {
     GuestFrame frame(48);   // r14, r13, r12, r11, pr and 28 bytes of locals
-    call_game(kSizeDivide, frame[8], descriptor);
+    call::tex_bank_size_divide(frame[8], descriptor);
     uint32_t bank = 0, slot = 0;
     uint32_t node = load<uint32_t>(kBankList);
     if (node != 0) {
@@ -68,7 +63,7 @@ uint32_t bank_slot_alloc(uint32_t descriptor) {
         }
     }
     if (bank == 0) {
-        bank = call_game<uint32_t>(kResetEntry);
+        bank = call::tex_bank_reset_entry();
         if (bank == 0) {
             g_cpu.t = 1;
             return kNoMemory;
@@ -80,20 +75,20 @@ uint32_t bank_slot_alloc(uint32_t descriptor) {
             loop_back_edge(0x0C05522A);
         }
         slot = 0;
-        call_game(kHeadStore, kBankList, bank);
+        call::tex_bank_head_store(kBankList, bank);
         store<uint16_t>(bank, static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(bank)) |
                                                     load<uint32_t>(frame[8])));
         const uint32_t size = load<uint32_t>(frame[20]);
         uint32_t rebuilt;
         if ((load<uint32_t>(kGfxFlags) & kGfxFlagCheckFree) != 0) {
-            call_game(kGetFreeMem, frame[0], frame[4]);
+            call::kmiFBgetfreememEx(frame[0], frame[4]);
             const uint32_t short_of_memory = load<int32_t>(frame[0]) < load<int32_t>(frame[4]) ? 1 : 0;
-            rebuilt = call_game<uint32_t>(kListRebuild, short_of_memory, size, bank);
+            rebuilt = static_cast<uint32_t>(call::tex_bank_list_rebuild(short_of_memory, size, bank));
         } else {
-            rebuilt = call_game<uint32_t>(kListRebuild, 1, size, bank);
+            rebuilt = static_cast<uint32_t>(call::tex_bank_list_rebuild(1, size, bank));
         }
         if (rebuilt != 0) {
-            call_game(kResetRange, bank);
+            call::tex_banks_reset_range(bank);
             return kNoMemory;   // T as tex_banks_reset_range left it
         }
         g_cpu.t = 1;

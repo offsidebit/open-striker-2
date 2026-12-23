@@ -4,7 +4,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::match {
 
@@ -86,8 +89,6 @@ void init_competition_record(uint32_t recordAddress) {
 // subtracted, capped at 9999 seconds. The mode setting is asked for twice before the first sum (the first answer is
 // unused) and once more for the second.
 void stat_record_time(ContextPointer context, uint32_t team) {
-    constexpr uint32_t kPhaseCode = 0x0C113164;       // match_phase_stat_code() -> u8 index
-    constexpr uint32_t kModeSetting = 0x0C1131AE;     // match_mode_setting_column2() -> u8 index
     constexpr uint32_t kPhaseFrames = 0x0C17B620;     // u32 per phase code
     constexpr uint32_t kModeFrames = 0x0C17B66C;      // u32 per mode setting
     constexpr uint32_t kRecordKind = 9;               // match record: u8 / s8
@@ -100,16 +101,16 @@ void stat_record_time(ContextPointer context, uint32_t team) {
 
     // Saved r12, r13, pr and two locals.
     GuestFrame frame(20);
-    const uint32_t phaseFrames = load<uint32_t>(kPhaseFrames + 4 * (call_game<uint32_t>(kPhaseCode) & 0xFF));
+    const uint32_t phaseFrames = load<uint32_t>(kPhaseFrames + 4 * (static_cast<uint32_t>(call::match_phase_stat_code()) & 0xFF));
     const auto seconds_with_mode = [&]() {
-        const uint32_t setting = call_game<uint32_t>(kModeSetting) & 0xFF;
+        const uint32_t setting = static_cast<uint32_t>(call::match_mode_setting_column2()) & 0xFF;
         const uint32_t frames =
             load<uint32_t>(kModeFrames + 4 * setting) + phaseFrames - load<uint32_t>(state() + kStateUsedFrames);
         return game_udiv(frames, kFramesPerSecond);
     };
     uint32_t seconds;
     if (load<uint8_t>(record() + kRecordKind) == kKindWithModeTime) {
-        call_game(kModeSetting);
+        call::match_mode_setting_column2();
         // Over the cap the first result is replaced; otherwise the time is computed again.
         const uint32_t firstTry = seconds_with_mode();
         seconds = firstTry > kMaxSeconds ? kMaxSeconds : seconds_with_mode();
@@ -140,9 +141,6 @@ void stat_record_time(ContextPointer context, uint32_t team) {
 // like team_stat_record_time, it asks for the mode setting once more before
 // the first sum.
 void stat_record_goal_time(ContextPointer context, uint32_t side) {
-    constexpr uint32_t kPhaseCode = 0x0C113164;       // match_phase_stat_code() -> u8 index
-    constexpr uint32_t kModeSetting = 0x0C1131AE;     // match_mode_setting_column2() -> u8 index
-    constexpr uint32_t kAllowedBits = 0x0C113202;     // player_mode_allowed_bits(bits)
     constexpr uint32_t kPhaseFrames = 0x0C17B620;     // u32 per phase code
     constexpr uint32_t kModeFrames = 0x0C17B66C;      // u32 per mode setting
     constexpr uint32_t kGoalTime = 0x0C29E1A0 + 14;   // u16 of the goal record
@@ -159,12 +157,12 @@ void stat_record_goal_time(ContextPointer context, uint32_t side) {
     const auto state = [&context]() { return load<uint32_t>(context.address + 0x34); };
     const auto kind = [&]() { return load<uint8_t>(record() + kRecordKind); };
     const auto extraTime = [&]() { return load<uint32_t>(state() + kStateExtra) == 1; };
-    const auto optionAllowed = [&]() { return call_game<uint32_t>(kAllowedBits, kOptionBit) != 0; };
+    const auto optionAllowed = [&]() { return call::player_mode_allowed_bits(kOptionBit) != 0; };
     const auto modeFrames = [&]() {
-        return load<uint32_t>(kModeFrames + 4 * (call_game<uint32_t>(kModeSetting) & 0xFF));
+        return load<uint32_t>(kModeFrames + 4 * (static_cast<uint32_t>(call::match_mode_setting_column2()) & 0xFF));
     };
     const auto phaseFrames = [&]() {
-        return load<uint32_t>(kPhaseFrames + 4 * (call_game<uint32_t>(kPhaseCode) & 0xFF));
+        return load<uint32_t>(kPhaseFrames + 4 * (static_cast<uint32_t>(call::match_phase_stat_code()) & 0xFF));
     };
     const auto add = [](uint32_t address, uint32_t seconds) {
         store<uint16_t>(address, static_cast<uint16_t>(load<uint16_t>(address) + seconds));
@@ -225,7 +223,7 @@ void stat_record_goal_time(ContextPointer context, uint32_t side) {
                         return game_udiv(modeFrames() + frames - load<uint32_t>(state() + kStateUsedFrames),
                                          kFramesPerSecond);
                     };
-                    call_game(kModeSetting);
+                    call::match_mode_setting_column2();
                     // Over the cap the first result is replaced; otherwise the time is computed again.
                     listed = withMode() > kMaxSeconds ? kMaxSeconds : withMode();
                 }
@@ -256,7 +254,6 @@ void stat_record_goal_time(ContextPointer context, uint32_t side) {
 // match_resolve_contest (0 when the first entry wins), clear the loser's
 // counter word and move the winner into its place in the next group's pairs.
 void play_bracket_round(ContextPointer context, uint32_t recordAddress) {
-    constexpr uint32_t kResolveContest = 0x0C10952E;   // match_resolve_contest(record, a, b) -> 0 a wins, 1 b wins
     constexpr uint32_t kRecordRound = 11;              // match record: u8
     constexpr int8_t kUndecided = -2;
     constexpr uint32_t kLastRound = 3;
@@ -284,8 +281,8 @@ void play_bracket_round(ContextPointer context, uint32_t recordAddress) {
             {
                 // The result's address stays pushed across the contest.
                 const PushedWords pushed{result};
-                winner = call_game<uint32_t>(kResolveContest, recordAddress, static_cast<int32_t>(load<int8_t>(pair)),
-                                             static_cast<int32_t>(load<int8_t>(pair + 1)));
+                winner = static_cast<uint32_t>(call::match_resolve_contest(recordAddress, static_cast<int32_t>(load<int8_t>(pair)),
+                                             static_cast<int32_t>(load<int8_t>(pair + 1))));
             }
             store<uint8_t>(result, static_cast<uint8_t>(winner));
         }

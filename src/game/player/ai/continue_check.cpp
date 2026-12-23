@@ -3,12 +3,11 @@
 // established; they are named by offset. The context (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPickPreferred = 0x0C0E40D4;  // player_pick_preferred(number, number) -> the preferred number
-constexpr uint32_t kMoveClamped = 0x0C0A2C86;    // ai_target_wins_race(record, player, 0): non-zero when it moved
 
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextWorld = 4;       // word: world record
@@ -60,7 +59,8 @@ int32_t ai_continue_check(uint32_t record, ContextPointer context) {
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index));
     const int32_t number = load<int8_t>(actor + kPlayerNumber);
     const int32_t preferred =
-        call_game<int32_t>(kPickPreferred, static_cast<uint32_t>(number), load<uint32_t>(team + kTeamCurrent));
+        static_cast<int32_t>(call::player_pick_preferred(static_cast<uint32_t>(number),
+                                                         load<uint32_t>(team + kTeamCurrent)));
     if (preferred != load<int8_t>(actor + kPlayerNumber)) return 1;
 
     bool near_test = (load<uint32_t>(load<uint32_t>(frame[0]) + kPartnerFlags) & kPartnerFlagNear) != 0;
@@ -85,7 +85,7 @@ int32_t ai_continue_check(uint32_t record, ContextPointer context) {
     const uint32_t slot_index = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateSlotPlayer);
     const uint32_t slot_player = load<uint32_t>(context.address + kContextPlayers + 4 * slot_index);
     if (load<int8_t>(slot_player + kPlayerTeamIndex) != load<int8_t>(actor + kPlayerOpponents)) return 1;
-    if (call_game<int32_t>(kMoveClamped, record, slot_player, 0u) == 0) return 1;
+    if (call::ai_target_wins_race(record, slot_player, 0u) == 0) return 1;
     store<uint8_t>(record + kRecordFlag, 0);
     return 0;
 }

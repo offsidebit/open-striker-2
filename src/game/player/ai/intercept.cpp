@@ -4,18 +4,16 @@
 // candidate record (+0x1C..+0x24 the point, +40/+44 its offset from the player's reach point). The context (r14)
 // is the match context.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "math/fsca.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRatioRoundUp = 0x0C109E6A;  // ratio_round_up(a, b): a / b in whole units, rounded up
-constexpr uint32_t kTrackLookup = 0x0C071D50;  // match_track_sample_at(world, steps, &x, &y, [&z]) -> 0 without track
-constexpr uint32_t kEvaluateTarget =
-    0x0C065C02;  // ai_intercept_point_judge(player, pair, point, candidate, time, rate)
-constexpr uint32_t kCopyToCandidate = 0x0C065820;  // vec3_copy_to_0x1c(candidate, source)
-constexpr uint32_t kRotateByAngle = 0x0C109EB0;  // vec_rotate2_angle(dst, src, angle)
 
 constexpr uint32_t kPairTolerance = 0x0C192958;  // float per pair number
 
@@ -70,12 +68,12 @@ int32_t ai_intercept_test(uint32_t player, float time, uint32_t pair, uint32_t c
     const uint32_t pointCopy = frame[28], trackX = frame[36], trackY = frame[40], trackZ = frame[44];
 
     store<uint32_t>(savedPair, pair);
-    const int32_t steps = call_game<int32_t>(kRatioRoundUp, time - load<float>(player + kPlayerWindow), rate);
+    const int32_t steps = call::ratio_round_up(time - load<float>(player + kPlayerWindow), rate);
     store<uint32_t>(world, load<uint32_t>(ctx + kContextWorld));
     if (load<int8_t>(load<uint32_t>(world)) == kWorldModeNoIntercept) return 0;
     {
         PushedWords pushed{trackZ};
-        if (call_game<int32_t>(kTrackLookup, load<uint32_t>(world), steps, trackX, trackY) == 0) return 0;
+        if (call::match_track_sample_at(load<uint32_t>(world), steps, trackX, trackY) == 0) return 0;
     }
 
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
@@ -83,7 +81,7 @@ int32_t ai_intercept_test(uint32_t player, float time, uint32_t pair, uint32_t c
     store<float>(pointCopy, load<float>(trackX));
     store<float>(pointCopy + 4, load<float>(trackZ));
     int32_t result =
-        call_game<int32_t>(kEvaluateTarget, player, load<uint32_t>(savedPair), pointCopy, candidate, time, rate);
+        call::ai_intercept_point_judge(player, load<uint32_t>(savedPair), pointCopy, candidate, time, rate);
 
     if (result == 1 && load<int8_t>(ai + kAiBusy) == 0) {
         const float height = load<float>(trackY);
@@ -109,22 +107,18 @@ int32_t ai_intercept_test(uint32_t player, float time, uint32_t pair, uint32_t c
         }
     }
 
-    call_game<void>(kCopyToCandidate, candidate, trackX);
+    call::vec3_copy_to_0x1c(candidate, trackX);
     const uint32_t reach = reach_point(object_record(ctx, player), player);
     store<float>(turned, load<float>(reach));
     store<float>(turned + 4, load<float>(reach + 8));
     store<float>(turned + 8, -1.0f);
-    call_game<void>(kRotateByAngle, turned, turned, load<uint32_t>(player + kPlayerHeading));
+    call::vec_rotate2_angle(turned, turned, load<uint32_t>(player + kPlayerHeading));
     store<float>(candidate + kCandidateOffsetX, load<float>(trackX) - load<float>(turned));
     store<float>(candidate + kCandidateOffsetZ, load<float>(trackZ) - load<float>(turned + 4));
     return result;
 }
 
 namespace {
-
-constexpr uint32_t kAnchorPoint =
-    0x0C068B74;  // ai_place_at_player_anchor(player, which): anchor 0 or 1 into the scratch record
-constexpr uint32_t kSetPoint = 0x0C065812;  // vec3_set_at_0x1c(candidate, x, y, z)
 
 constexpr uint32_t kContextScratch = 296;  // word: scratch record the anchors are written to (+1136, +1144)
 constexpr uint32_t kScratchX = 1136, kScratchZ = 1144;
@@ -160,10 +154,10 @@ int32_t ai_point_target_test(uint32_t player, uint32_t candidate, float time, fl
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t scratch = load<uint32_t>(ctx + kContextScratch);
 
-    call_game<void>(kAnchorPoint, player, 0);
+    call::ai_place_at_player_anchor(player, 0);
     store<float>(anchor0, load<float>(scratch + kScratchX));
     store<float>(anchor0 + 4, load<float>(scratch + kScratchZ));
-    call_game<void>(kAnchorPoint, player, 1);
+    call::ai_place_at_player_anchor(player, 1);
     store<float>(anchor1, load<float>(scratch + kScratchX));
     store<float>(anchor1 + 4, load<float>(scratch + kScratchZ));
     store<float>(gapVector, load<float>(anchor0) - load<float>(anchor1));
@@ -176,9 +170,9 @@ int32_t ai_point_target_test(uint32_t player, uint32_t candidate, float time, fl
     store<float>(point + 4, pointZ);
     store<uint32_t>(ai + kAiLastTouch, load<uint32_t>(ai + kAiPointTouch));
 
-    if (call_game<int32_t>(kEvaluateTarget, player, 0, point, candidate, load<float>(savedTime),
+    if (call::ai_intercept_point_judge(player, 0, point, candidate, load<float>(savedTime),
                            load<float>(savedRate)) != 0) {
-        call_game<void>(kSetPoint, candidate, load<float>(ai + kAiPointX), 0.0f, load<float>(ai + kAiPointZ));
+        call::vec3_set_at_0x1c(candidate, load<float>(ai + kAiPointX), 0.0f, load<float>(ai + kAiPointZ));
         store<float>(candidate + kCandidateOffsetX, load<float>(ai + kAiPointX));
         store<float>(candidate + kCandidateOffsetZ, load<float>(ai + kAiPointZ));
         return 1;

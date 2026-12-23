@@ -6,13 +6,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/context.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kMathAngleOffsetPoint = 0x0C109F36;  // math_point_in_front_band(point, base, angle, fr4, fr5, fr6)
 
 // AI record.
 constexpr uint32_t kAiDescriptor = 0x00;  // word: descriptor record (type byte +17, id word +0)
@@ -103,7 +103,7 @@ int32_t action_code_position_gate(uint32_t ai, uint32_t player, uint32_t fallbac
     const auto action_code = [&] { return load<uint8_t>(ai + kAiActionCode); };
     const auto player_slot = [&] { return static_cast<uint32_t>(load<int8_t>(player + kPlayerSlot)); };
     const auto players_near = [&] {
-        return call_game<int32_t>(refs::kScanZone, player, kScanPositionLimit, kScanPlayerLimit) != 0;
+        return call::ai_scan_players_in_zone(player, kScanPositionLimit, kScanPlayerLimit) != 0;
     };
 
     switch (action_code()) {
@@ -198,8 +198,8 @@ int32_t action_code_position_gate(uint32_t ai, uint32_t player, uint32_t fallbac
             store<float>(frame[kLocalTargetPoint], load<float>(partner + kPlayerX));
             store<float>(frame[kLocalTargetPoint + 4], load<float>(partner + kPlayerZ));
             const int32_t result =
-                call_game<int32_t>(kMathAngleOffsetPoint, frame[kLocalTargetPoint], frame[kLocalOwnPoint],
-                                   load<uint32_t>(team + kTeamHeading), kOffsetScale, kOffsetLimit, kOffsetLimit);
+                static_cast<int32_t>(call::math_point_in_front_band(frame[kLocalTargetPoint], frame[kLocalOwnPoint],
+                                   load<uint32_t>(team + kTeamHeading), kOffsetScale, kOffsetLimit, kOffsetLimit));
             return result == 1 ? 0 : 1;
         }
 

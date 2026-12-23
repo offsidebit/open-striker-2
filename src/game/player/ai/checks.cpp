@@ -4,17 +4,15 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kRadiusTable = 0x0C12BAEC;            // rows of three floats per slot
-constexpr uint32_t kSlotFromIdFunction = 0x0C0684F8;      // player_slot_from_id
-constexpr uint32_t kMapCellLookupFunction = 0x0C0E16AA;   // map_cell_lookup_value
-constexpr uint32_t kFormationStepFunction = 0x0C069B70;   // ai_formation_step
 constexpr uint32_t kInitTailFunction = 0x0C0692C0;
-constexpr uint32_t kMidpointFunction = 0x0C07BD98;        // pair_midpoint (ai/helpers.cpp)
 constexpr uint32_t kObjectTypeOffset = 0x11;
 
 constexpr uint32_t kIdOffset = 0x44;       // u16 id of the player's entry in the context's table (+0x38)
@@ -29,7 +27,7 @@ int32_t collision_radii(uint32_t player, uint32_t outFirst, uint32_t outSecond) 
     const uint32_t team = Player(player).team();
     const float value = Player(player).float_0x4a0();
     const uint32_t id = static_cast<uint32_t>(load<int16_t>(player + kIdOffset));
-    const uint32_t slot = call_game<uint32_t>(kSlotFromIdFunction, id) & 0xFF;
+    const uint32_t slot = static_cast<uint32_t>(call::player_slot_from_id(id)) & 0xFF;
     const uint32_t row = kRadiusTable + slot * 12;
     store<float>(outFirst, load<float>(row));
     const uint32_t offset = load<uint8_t>(team + 761) == 0 ? 8 : 4;
@@ -169,7 +167,7 @@ void start_formation_step(uint32_t player, uint32_t other) {
         store<uint8_t>(player + 44, 0);
     }
     const uint32_t bit = (load<uint32_t>(other + 24) >> 1) & 1;
-    call_game<void>(kFormationStepFunction, player, other, static_cast<int32_t>(load<int16_t>(other + 68)), bit,
+    call::ai_formation_step(player, other, static_cast<int32_t>(load<int16_t>(other + 68)), bit,
                     load<float>(other + 1192));
     // Re-read after the call: the step may change these.
     const uint32_t flags = load<uint32_t>(other + 24);
@@ -209,7 +207,7 @@ void zone_cell_pair(uint32_t player, uint32_t other, uint32_t out, ContextPointe
     difference = static_cast<int16_t>(difference);
     const uint8_t flag = load<int8_t>(entry + 16) == 0 ? 0 : 1;
     store<uint8_t>(out + 1, flag);
-    const uint32_t cell = call_game<uint32_t>(kMapCellLookupFunction, static_cast<uint32_t>(difference));
+    const uint32_t cell = call::map_cell_lookup_value(static_cast<uint32_t>(difference));
     store<uint8_t>(out, static_cast<uint8_t>(cell));
 }
 
@@ -223,11 +221,11 @@ void collect_pair_midpoints(uint32_t player) {
     constexpr uint32_t kSecondBase = kFirstBase + 144;
     for (uint32_t i = 0; i < 17; ++i) {
         const uint32_t first = player + kFirstBase + 4 + 8 * i;
-        if (call_game<int32_t>(kMidpointFunction, load<uint32_t>(player + 8), i, first, first + 4) == 0) {
+        if (call::ai_pair_midpoint(load<uint32_t>(player + 8), i, first, first + 4) == 0) {
             store<float>(first, kNone);
         }
         const uint32_t second = player + kSecondBase + 8 * i;
-        if (call_game<int32_t>(kMidpointFunction, load<uint32_t>(player + 12), i, second, second + 4) == 0) {
+        if (call::ai_pair_midpoint(load<uint32_t>(player + 12), i, second, second + 4) == 0) {
             store<float>(second, kNone);
         }
     }

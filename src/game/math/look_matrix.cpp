@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "gfx/matrix.h"
 #include "math/current_matrix.h"
 #include "math/vector.h"
@@ -9,7 +10,6 @@
 namespace vs2::game::math {
 namespace {
 
-constexpr uint32_t kStepToward = 0x0C05ABAA;     // s16_step_toward(value, target, step)
 constexpr uint32_t kTurnRate = 0x0C29E120;       // s32: turn rate; step = rate * 1536 / 256
 constexpr uint32_t kNeckOffset = 0x0C13521C;     // float: offset of the head joint along the matrix's x axis
 
@@ -103,7 +103,8 @@ uint32_t build_head_matrix(ContextPointer context, uint32_t model) {
     if (snap())
         store<int32_t>(model + kHeadYaw, yaw);
     else
-        store<int32_t>(model + kHeadYaw, call_game<int32_t>(kStepToward, load<int32_t>(model + kHeadYaw), yaw, step));
+        store<int32_t>(model + kHeadYaw,
+                       static_cast<int32_t>(call::s16_step_toward(load<int32_t>(model + kHeadYaw), yaw, step)));
 
     const Vec3 local3{local.x, local.y, local.z};
     const auto pitch_of = [&] {
@@ -121,7 +122,7 @@ uint32_t build_head_matrix(ContextPointer context, uint32_t model) {
         store<int32_t>(model + kHeadPitch, pitch);
     else
         store<int32_t>(model + kHeadPitch,
-                       call_game<int32_t>(kStepToward, load<int32_t>(model + kHeadPitch), pitch, step));
+                       static_cast<int32_t>(call::s16_step_toward(load<int32_t>(model + kHeadPitch), pitch, step)));
 
     rotate_current_z(load<uint32_t>(model + kHeadYaw));
     rotate_current_y(load<uint32_t>(model + kHeadPitch));

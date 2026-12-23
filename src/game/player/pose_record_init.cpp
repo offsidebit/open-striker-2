@@ -2,14 +2,12 @@
 // writes the fixed starting values, and fills the table of 22 pose matrices (+1920..+3327) with the identity matrix.
 // The matrix stack is pushed around the work because the identity is built in the hardware matrix (XMTRX) first.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kMatrixPush = 0x0C0297D0;   // gfx_mtx_push(0): saves the current matrix on the matrix stack
-constexpr uint32_t kMatrixPop = 0x0C029780;    // gfx_mtx_pop(levels): restores the matrix saved levels down
 
 constexpr uint32_t kRecordKind = 12;           // s8: 25 selects a different start mode
 constexpr uint32_t kRecordFlagsA = 8;          // word
@@ -60,7 +58,7 @@ uint32_t pose_record_init(uint32_t record) {
     {
         GuestFrame frame(kSavedBytes);
         g_cpu.fr.f[3] = 1.0f;
-        call_game<void>(kMatrixPush, 0u);
+        call::gfx_mtx_push(0u);
     }
 
     // Build the identity in the hardware matrix (the original loaded it with paired moves) and copy it to every pose
@@ -74,7 +72,7 @@ uint32_t pose_record_init(uint32_t record) {
     for (uint32_t slot = record + kRecordPoseMatrices; slot < record + kRecordPoseMatrixEnd; slot += kMatrixBytes) {
         gfx::vector_unit::store_matrix(slot);
     }
-    return tail_call_game<uint32_t>(kMatrixPop, 1u);
+    return static_cast<uint32_t>(call::gfx_mtx_pop.tail(1u));
 }
 
 }  // namespace vs2::game::player

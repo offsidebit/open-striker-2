@@ -5,11 +5,10 @@
 // set. Meanings are partly guessed and named neutrally.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSpecialClip = 0x0C0FEFCA;  // 0C0FEFCA(team record, style, 0) -> clip index
 
 // Saved r8..r13, pr and MACL, plus 24 bytes of locals.
 constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 4 + 24;
@@ -96,7 +95,8 @@ void setup_player_parts(uint32_t player, ContextPointer context) {
     int32_t clip;
     if (pose == kPoseSpecial) {
         const GuestFrame frame(kFrameBytes);
-        clip = call_game<int32_t>(kSpecialClip, team, static_cast<int32_t>(load<int8_t>(player + kPlayerStyle)), 0);
+        clip = static_cast<int32_t>(call::match_init_menu_table(team,
+                                                                static_cast<int32_t>(load<int8_t>(player + kPlayerStyle)), 0));
     } else {
         clip = load<int8_t>(player + kPlayerStyle);
     }

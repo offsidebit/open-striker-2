@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/player.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -82,9 +83,8 @@ int32_t slot_role_byte(uint32_t index, ContextPointer context) {
 
 // Stores the value of the slot-state helper (0 or 2) into the word at +28 of `record`.
 void set_slot_state_word(uint32_t record, int32_t value, ContextPointer /*context*/) {
-    constexpr uint32_t kStateWordFunction = 0x0C09C7A0;
     GuestFrame frame(16);   // r8, pr and two locals
-    const uint32_t result = call_game<uint32_t>(kStateWordFunction, value);
+    const uint32_t result = static_cast<uint32_t>(call::player_state_two_flag(value));
     store<uint32_t>(record + 28, result & 0xFF);
 }
 

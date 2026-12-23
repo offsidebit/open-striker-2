@@ -2,16 +2,16 @@
 // team's formation rows.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kStepMotion = 0x0C0C97B6;      // player_step_motion(ai, &x, &z)
 constexpr uint32_t kTargetIsFree = 0x0C104AEE;    // player_distance_to_target(unused, player) -> 1 when free
-constexpr uint32_t kLerpFrac16 = 0x0C10A02A;      // math_lerp_frac16(fraction, from, to)
 
 }  // namespace
 
@@ -90,10 +90,10 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
     if (firstClass == secondClass) {
         // Tie: the member stepping nearer to the team's point gets the extra class.
         const uint32_t stepX = frame[32], stepZ = frame[36];
-        call_game<void>(kStepMotion, firstAi, stepX, stepZ);
+        call::player_step_motion(firstAi, stepX, stepZ);
         const float firstDistance = planar_distance(load<float>(team + kTeamPointX) - load<float>(stepX),
                                                     load<float>(team + kTeamPointZ) - load<float>(stepZ));
-        call_game<void>(kStepMotion, secondAi, stepX, stepZ);
+        call::player_step_motion(secondAi, stepX, stepZ);
         const float secondDistance = planar_distance(load<float>(team + kTeamPointX) - load<float>(stepX),
                                                      load<float>(team + kTeamPointZ) - load<float>(stepZ));
         if (secondDistance > firstDistance)
@@ -146,7 +146,7 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
         const int16_t turnSign = turn();
         const int16_t turnAngle = turn();
         const uint16_t fraction = static_cast<uint16_t>(turnSign >= 0 ? turnAngle : -turnAngle);
-        const float penalty = call_game<float>(kLerpFrac16, static_cast<uint32_t>(fraction), 0.0f, 2.0f);
+        const float penalty = call::math_lerp_frac16(static_cast<uint32_t>(fraction), 0.0f, 2.0f);
         const float distance = planar_distance(load<float>(mate + kPlayerX) - load<float>(headX),
                                                load<float>(mate + kPlayerZ) - load<float>(headZ));
         return distance + penalty;
@@ -167,7 +167,7 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
         if (code < kFirstBlockCode) {
             next = load<int8_t>(team + kTeamCodeSlots + static_cast<uint32_t>(static_cast<int32_t>(code)));
         } else {
-            call_game<void>(kStepMotion, load<uint32_t>(ctx.player(head) + kPlayerAi), headX, headZ);
+            call::player_step_motion(load<uint32_t>(ctx.player(head) + kPlayerAi), headX, headZ);
             const bool byTurn = code < kFirstZCode;
             const bool preferHigh = byTurn ? code >= kFirstHighCode : code >= kFirstHighZCode;
             const int32_t first = byTurn ? kFirstBlockCode : kFirstZCode;

@@ -2,19 +2,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::engine {
 namespace {
-
-constexpr uint32_t kAssetInitIndex = 0x0C123D30;     // (table, bytes): clears the asset index
-constexpr uint32_t kAssetSetSizeTable = 0x0C123D52;  // (table, entries)
-constexpr uint32_t kAssetSetRemapTable = 0x0C123D5C; // (table, entries)
-constexpr uint32_t kSpriteLayerInit = 0x0C122530;    // (layer records, count)
-constexpr uint32_t kSpriteLayerSetFlag0 = 0x0C1226C0;  // (layer, enable)
-constexpr uint32_t kSpriteLayerSetField2 = 0x0C12269E; // (layer, value)
-constexpr uint32_t kSetWord0C1AA850 = 0x0C1230E6;    // (value)
 
 constexpr uint32_t kAssetIndex = 0x0C2B9570, kAssetIndexBytes = 324;
 constexpr uint32_t kAssetSizeTable = 0x0C1A2810, kAssetSizeEntries = 162;
@@ -32,17 +26,17 @@ constexpr uint32_t kWord0C1AA850Value = 17890;
 // start value of the word at 0C1AA850.
 void init_asset_sprite_tables() {
     GuestFrame frame(48);  // five saved registers, the return address and the copied 24-byte table
-    call_game<void>(kAssetInitIndex, kAssetIndex, kAssetIndexBytes);
-    call_game<void>(kAssetSetSizeTable, kAssetSizeTable, kAssetSizeEntries);
-    call_game<void>(kAssetSetRemapTable, kAssetRemapTable, kAssetRemapEntries);
-    call_game<void>(kSpriteLayerInit, kSpriteLayers, static_cast<uint32_t>(kSpriteLayerCount));
+    call::asset_init_index(kAssetIndex, kAssetIndexBytes);
+    call::asset_set_entry_table(kAssetSizeTable, kAssetSizeEntries);
+    call::asset_set_record_table(kAssetRemapTable, kAssetRemapEntries);
+    call::sprite_layer_init(kSpriteLayers, static_cast<uint32_t>(kSpriteLayerCount));
     const uint32_t values = frame[0];
     copy_struct_words(values, kLayerField2Values, kLayerField2Bytes);
     for (int32_t layer = 0; layer < kSpriteLayerCount; ++layer) {
-        call_game<void>(kSpriteLayerSetFlag0, layer, 1);
-        call_game<void>(kSpriteLayerSetField2, layer, load<uint32_t>(values + 4 * static_cast<uint32_t>(layer)));
+        call::sprite_layer_set_flag0(layer, 1);
+        call::sprite_layer_set_field2(layer, load<uint32_t>(values + 4 * static_cast<uint32_t>(layer)));
     }
-    call_game<void>(kSetWord0C1AA850, kWord0C1AA850Value);
+    call::asset_loading_anim_sprite_set(kWord0C1AA850Value);
 }
 
 }  // namespace vs2::game::engine

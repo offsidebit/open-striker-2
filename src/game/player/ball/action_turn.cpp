@@ -8,17 +8,13 @@
 // beyond what the code shows are not established.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kFocusHeading = 0x0C0F23BA;     // player_clamp_angle_idx(focus) -> heading
-constexpr uint32_t kPolarPoint = 0x0C0B0CE4;       // player_polar_point_around_world_ref(record, heading, radius)
-constexpr uint32_t kSetActionState =
-    0x0C0AD808;   // ball_start_action_generic(record, player, mode): the generic action start
-constexpr uint32_t kNearestMate = 0x0C0E1BA8;      // team_find_nearest_excl2(team, a, b, flag, x, z) -> index
-constexpr uint32_t kBeginRecord = 0x0C0B06EC;      // ai_begin_record_for_source(record, player)
-constexpr uint32_t kEntryCodeBlocked = 0x0C0B1088; // ai_entry_code_blocked(player) -> 0 or 1
 
 constexpr uint32_t kCurveTable = 0x0C135AE4;       // the curve coefficients of this start
 
@@ -94,8 +90,8 @@ float linear(uint32_t coefficients, float t) { return t * load<float>(coefficien
 float turn_scale(uint32_t player, int32_t turn, bool sideFlag) {
     const float firstScale = sideFlag ? kStrongScale : kMildScale;
     const float secondScale = sideFlag ? kMildScale : kStrongScale;
-    if ((call_game<uint32_t>(kEntryCodeBlocked, player) & 0xFF) == 0 && turn < 0) return firstScale;
-    if ((call_game<uint32_t>(kEntryCodeBlocked, player) & 0xFF) == 1 && turn >= 0) return secondScale;
+    if ((static_cast<uint32_t>(call::ai_entry_code_blocked(player)) & 0xFF) == 0 && turn < 0) return firstScale;
+    if ((static_cast<uint32_t>(call::ai_entry_code_blocked(player)) & 0xFF) == 1 && turn >= 0) return secondScale;
     return 1.0f;
 }
 
@@ -124,23 +120,24 @@ void start_ball_action_with_turn(uint32_t record, uint32_t player, uint32_t mode
     store<uint8_t>(entry + kEntryKind, 0);
     store<int8_t>(entry + kEntrySideCode, load<int8_t>(team + kTeamSideCode));
     store<float>(entry + kEntryParameter, kParameter);
-    const uint32_t heading = call_game<uint32_t>(kFocusHeading, load<uint32_t>(ctx + kContextFocus));
+    const uint32_t heading = static_cast<uint32_t>(call::player_clamp_angle_idx(load<uint32_t>(ctx + kContextFocus)));
     store<uint32_t>(record + kRecordHeading, heading & 0xFFFF);
-    call_game<void>(kPolarPoint, record, load<uint32_t>(record + kRecordHeading), load<float>(entry + kEntryParameter));
+    call::player_polar_point_around_world_ref(record, load<uint32_t>(record + kRecordHeading),
+                                              load<float>(entry + kEntryParameter));
 
     if (load<uint8_t>(record + kRecordMode) == kModeBind) {
         if (load<uint8_t>(object + kObjectKind) != kKindPlain) {
             const uint32_t modeAgain = load<uint8_t>(record + kRecordMode);
-            call_game<void>(kSetActionState, record, player, modeAgain);
+            call::ball_start_action_generic(record, player, modeAgain);
             if (load<int8_t>(entry + kEntrySideCode) == kNoSideCode) {
                 const int32_t mate =
-                    call_game<int32_t>(kNearestMate, static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)),
+                    call::team_find_nearest_excl2(static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)),
                                        load<uint32_t>(team + kTeamMateA), load<uint32_t>(team + kTeamMateB), 1u,
                                        load<float>(entry + kEntryX), load<float>(entry + kEntryZ));
                 store<uint8_t>(entry + kEntrySideCode, static_cast<uint8_t>(mate));
             }
         }
-        call_game<void>(kBeginRecord, record, player);
+        call::ai_begin_record_for_source(record, player);
     }
 
     const float t = load<float>(entry + kEntryParameter);
@@ -186,7 +183,7 @@ void start_ball_action_with_turn(uint32_t record, uint32_t player, uint32_t mode
     const float curve = quadratic(load<uint32_t>(record + kRecordCurves) + kCurveTurn, t2);
     const float turned = load<float>(record + kRecordTurn) * curve;
     const uint32_t turnedHeading = (op_ftrc(turned) + load<uint32_t>(record + kRecordHeading)) & 0xFFFF;
-    call_game<void>(kPolarPoint, record, turnedHeading, t2);
+    call::player_polar_point_around_world_ref(record, turnedHeading, t2);
 
     const uint32_t curves = load<uint32_t>(record + kRecordCurves);
     if (load<int32_t>(record + kRecordFrames) > load<int32_t>(curves + kMaxFrames)) {

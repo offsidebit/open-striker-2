@@ -2,16 +2,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "libc/functions.h"
 
 namespace vs2::game::input {
 namespace {
-
-constexpr uint32_t kEnableIrqSource = 0x0C0222D0;  // (source, handler, priority, argument) -> handle
-constexpr uint32_t kMemSet = 0x0C03CE68;           // (destination, value, count)
-constexpr uint32_t kTouchRequestEntry = 0x0C031102;
-constexpr uint32_t kResetPortRecord = 0x0C031EC4;  // (port record)
-constexpr uint32_t kContextInit = 0x0C030B9C;      // (a, b)
 
 // Interrupt sources: four {source, handler, priority word} entries; the
 // handles returned by the enable call are stored in the handle table.
@@ -68,13 +65,13 @@ void init_state() {
                               {kSourceDma, kHandlerAckAsic},
                               {kSourceAsic, kHandlerAsicSecond}};
     for (uint32_t i = 0; i < 4; ++i) {
-        const uint32_t handle = call_game<uint32_t>(kEnableIrqSource, sources[i].source, sources[i].handler,
+        const uint32_t handle = call::irq_enable_source(sources[i].source, sources[i].handler,
                                                     load<uint32_t>(kPriorityWords + 4 * i), 0u);
         store<uint32_t>(kHandleTable + 4 * i, handle);
     }
     for (const uint32_t address : kStateWords) store<uint32_t>(address, 0);
     store<uint32_t>(kStateWordMinusOne, 0xFFFFFFFF);
-    for (const ClearedBlock& block : kClearedBlocks) call_game<uint32_t>(kMemSet, block.address, 0u, block.size);
+    for (const ClearedBlock& block : kClearedBlocks) call::mem_set_bytes(block.address, 0u, block.size);
 }
 
 // Resets the port tables for a new context: stores the first argument,
@@ -86,16 +83,16 @@ void reset_tables(uint32_t context, uint32_t second, uint32_t third) {
     store<uint32_t>(kFlagA, 0);
     store<uint32_t>(kFlagB, 1);
     store<uint32_t>(kFlagC, 0);
-    call_game<uint32_t>(kMemSet, kPortRecords, 0u, kPortRecordsSize);
+    call::mem_set_bytes(kPortRecords, 0u, kPortRecordsSize);
     if (third != 0 && second != 0) {
         store<uint32_t>(kFlagA, 1);
-        call_game<uint32_t>(kContextInit, second, third);
+        call::maple_set_context_init(second, third);
     }
     for (uint32_t port = 0; port < kPortCount; ++port) {
         const int16_t offset = static_cast<int16_t>(multiply_s16(port, kPortRecordStride));
         const uint32_t record = kPortRecords + static_cast<uint32_t>(static_cast<int32_t>(offset));
-        store<uint32_t>(record + kPortRecordRequestWord, call_game<uint32_t>(kTouchRequestEntry, port));
-        call_game<void>(kResetPortRecord, record);
+        store<uint32_t>(record + kPortRecordRequestWord, call::maple_touch_request_entry(port));
+        call::maple_fill_pad_status(record);
         store<uint32_t>(kPortWordTable + 4 * port, 0);
         store<uint8_t>(kPortByteTableA + port, 0);
         store<uint8_t>(kPortByteTableB + port, 0);
@@ -108,17 +105,15 @@ void reset_tables(uint32_t context, uint32_t second, uint32_t third) {
 // buffers (maple_init_context(send, 0xC000, receive)), takes the first snapshot of the ports and marks the driver
 // started (0C1B1F18 = 1). Restores the interrupt level and returns maple_init_context's result.
 uint32_t maple_set_context_init(uint32_t receive_buffer, uint32_t send_buffer) {
-    constexpr uint32_t kInitState = 0x0C030A88;      // maple_init_state()
     constexpr uint32_t kInitContext = 0x0C03D070;    // maple_init_context(send buffer, -, receive buffer)
-    constexpr uint32_t kSnapshotPorts = 0x0C030A46;  // maple_snapshot_ports()
     constexpr uint32_t kDriverStarted = 0x0C1B1F18;
     constexpr uint32_t kUnusedSize = 0xC000;         // set in the second argument register, never read
     GuestFrame frame(16);   // return address and three locals
     const uint32_t savedLevel = (get_sr(&g_cpu) >> kInterruptMaskShift) & 15;
     set_sr(&g_cpu, get_sr(&g_cpu) | kInterruptMaskBits);
-    call_game(kInitState);
+    call::maple_init_state();
     const uint32_t result = call_game<uint32_t>(kInitContext, send_buffer, kUnusedSize, receive_buffer);
-    call_game(kSnapshotPorts);
+    call::maple_snapshot_ports();
     store<uint32_t>(kDriverStarted, 1);
     set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | savedLevel << kInterruptMaskShift);
     return result;

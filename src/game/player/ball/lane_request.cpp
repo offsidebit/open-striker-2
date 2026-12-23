@@ -6,7 +6,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ball/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 
@@ -19,10 +22,6 @@ namespace vs2::game::player {
 // (d = the side's direction, team +72) and 7.26, and the partner's team gets the busy bits and the player's slot
 // byte (+12) at +500.
 void request_lane_init(uint32_t side, uint32_t player, uint32_t playerTeam, ContextPointer context) {
-    constexpr uint32_t kTeamActionStep = 0x0C0BACF8;     // team_action_request_23_step(code)
-    constexpr uint32_t kInitLaneEntries = 0x0C08EADC;    // player_init_lane_entries_alias
-    constexpr uint32_t kRequestWithBit = 0x0C0B5A7E;     // player_request_action_with_bit(team, table, a, b)
-    constexpr uint32_t kSetTeamRequest = 0x0C0B9710;     // player_set_team_request(player, code, a; x, z)
     constexpr uint32_t kTeamTable = 0x0C1393C0, kNoTeamTable = 0x0C139280, kPartnerTable = 0x0C139300;
     constexpr uint32_t kCtxState = 8, kCtxOptions = 12, kCtxSlotBlock = 28, kCtxTeams = 76, kCtxPlayers = 196;
     constexpr uint32_t kSlotDisplayMode = 204, kStateActive = 176;
@@ -44,13 +43,13 @@ void request_lane_init(uint32_t side, uint32_t player, uint32_t playerTeam, Cont
     const float reach =
         load<float>(load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[4])) + kSideDirection) * kReachScale;
     store<uint8_t>(load<uint32_t>(context.address + kCtxSlotBlock) + kSlotDisplayMode, 8);
-    call_game(kTeamActionStep, 8u);
-    call_game(kInitLaneEntries);
+    call::team_action_request_23_step(8u);
+    call::player_init_lane_entries_alias();
 
     const uint32_t entry = load<uint32_t>(context.address + kCtxOptions) + kOptionsEntries +
                            kOptionsEntryBytes * static_cast<uint32_t>(load<uint8_t>(frame[0]));
     const uint32_t table = load<int8_t>(entry + kEntryKind) == kNoTeam ? kNoTeamTable : kTeamTable;
-    call_game(kRequestWithBit, playerTeam, table, 33u, 7u);
+    call::player_request_action_with_bit(playerTeam, table, 33u, 7u);
     store<uint32_t>(playerTeam + kTeamFlags, load<uint32_t>(playerTeam + kTeamFlags) | kBusyBits);
     store<uint32_t>(playerTeam + kTeamTimer, 60);
     store<uint32_t>(kLaneMask, load<uint32_t>(kLaneMask) | load<uint16_t>(playerTeam + kTeamLaneBits));
@@ -67,8 +66,8 @@ void request_lane_init(uint32_t side, uint32_t player, uint32_t playerTeam, Cont
     const float lean =
         -(load<float>(load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[4])) + kSideDirection) * kLeanScale);
     const float distance = reach + lean;
-    call_game(kRequestWithBit, partnerTeam, kPartnerTable, 26u, 7u);
-    call_game(kSetTeamRequest, partner, load<uint32_t>(frame[0]), 0u, distance, kRequestZ);
+    call::player_request_action_with_bit(partnerTeam, kPartnerTable, 26u, 7u);
+    call::player_set_team_request(partner, load<uint32_t>(frame[0]), 0u, distance, kRequestZ);
     store<uint32_t>(partnerTeam + kTeamFlags, load<uint32_t>(partnerTeam + kTeamFlags) | kBusyBits);
     store<uint32_t>(partnerTeam + kTeamPartner, static_cast<uint32_t>(load<int8_t>(player + kPlayerSlot)));
 }

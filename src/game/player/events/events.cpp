@@ -1,16 +1,18 @@
 // Event queue helpers and action target bookkeeping of the player code.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/context.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/player.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kClampListB = 0x0C10296A;     // player_event_queue_clamp(count)
-constexpr uint32_t kEnqueueEvent9 = 0x0C105C8E;  // player_enqueue_event9(player)
-constexpr uint32_t kQueue2Push = 0x0C104CD0;     // player_event_queue2_push(player, code)
 constexpr uint32_t kNone = 0xFFFFFFFE;
 
 uint32_t next_entry_b() { return kEventListB + kEventListEntries + kEventEntrySize * load<uint8_t>(kEventListB); }
@@ -36,9 +38,9 @@ void player_queue_event9_if_needed(uint32_t team_slot, ContextPointer context) {
     }
     const uint32_t number = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
     if (load<int8_t>(ctx.world() + kWorldMode) == 1) {
-        tail_call_game<void>(kEnqueueEvent9, number);
+        call::player_enqueue_event9.tail(number);
     } else {
-        tail_call_game<void>(kQueue2Push, number, kEventFive);
+        call::player_event_queue2_push.tail(number, kEventFive);
     }
 }
 
@@ -53,7 +55,7 @@ void player_event_queue_push_rev(uint32_t player, uint32_t code, float valueA, f
     store<uint8_t>(frame[0], static_cast<uint8_t>(code));
     store<float>(frame[8], valueA);
     store<float>(frame[12], valueB);
-    call_game<void>(kClampListB, static_cast<uint32_t>(load<uint8_t>(kEventListB)));
+    call::player_event_queue_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListB)));
     store<uint32_t>(next_entry_b() + kEntryPlayer, load<uint32_t>(frame[4]));
     store<uint8_t>(next_entry_b() + kEntryCode, load<uint8_t>(frame[0]));
     store<uint32_t>(next_entry_b() + kEntryWord, kNone);
@@ -100,7 +102,6 @@ void player_set_action_target(uint32_t record, uint32_t a, uint32_t b, uint32_t 
     constexpr uint32_t kTargets = 664, kPlayers = 676, kCountOffset = 660, kOwners = 4;
     constexpr uint32_t kTableBase = 347, kNumbers = 340, kSlotByte = 284;
     constexpr uint32_t kTargetTables = 0x0C13B1E0;
-    constexpr uint32_t kUpdateAction = 0x0C0CA826;  // player_update_action(ai, flags)
     constexpr uint32_t kAiSlot = 17, kPlayerNumber = 12, kPlayerKit = 13;
     constexpr int32_t kActionFlags = -128;
     const MatchContext ctx(context);
@@ -144,7 +145,7 @@ void player_set_action_target(uint32_t record, uint32_t a, uint32_t b, uint32_t 
             store<uint8_t>(record + kNumbers + static_cast<uint32_t>(number),
                            static_cast<uint8_t>(load<int8_t>(player + kPlayerNumber)));
             store<uint8_t>(record + kTableBase + target, static_cast<uint8_t>(load<int8_t>(player + kPlayerKit)));
-            call_game<void>(kUpdateAction, ai, static_cast<uint32_t>(kActionFlags));
+            call::player_choose_speed_rows(ai, static_cast<uint32_t>(kActionFlags));
             ++index;
         } while (index < count);
     }
@@ -159,7 +160,6 @@ void player_apply_action_slots(uint32_t record, ContextPointer context) {
     constexpr uint32_t kTargets = 664, kPlayers = 676, kCountOffset = 660, kLastTarget = 672;
     constexpr uint32_t kTableBase = 347, kNumbers = 340, kSlotByte = 284;
     constexpr uint32_t kTargetTables = 0x0C13B1E0;
-    constexpr uint32_t kUpdateAction = 0x0C0CA826;  // player_update_action(ai, flags)
     constexpr uint32_t kAiSlot = 17, kPlayerNumber = 12, kPlayerKit = 13;
     constexpr int32_t kActionFlags = -128;
     const MatchContext ctx(context);
@@ -177,7 +177,7 @@ void player_apply_action_slots(uint32_t record, ContextPointer context) {
             store<uint8_t>(record + kNumbers + static_cast<uint32_t>(number),
                            static_cast<uint8_t>(load<int8_t>(player + kPlayerNumber)));
             store<uint8_t>(record + kTableBase + target, static_cast<uint8_t>(load<int8_t>(player + kPlayerKit)));
-            call_game<void>(kUpdateAction, ai, static_cast<uint32_t>(kActionFlags));
+            call::player_choose_speed_rows(ai, static_cast<uint32_t>(kActionFlags));
             ++index;
         } while (index < count);
     }
@@ -190,7 +190,6 @@ void player_card_check(uint32_t record, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 8;  // r13 and pr
     constexpr uint32_t kBusy = 292, kActive = 120, kScore = 285, kEntryKind = 8, kEntryFlag = 20;
     constexpr uint32_t kEntries = 36, kEntrySize = 36;
-    constexpr uint32_t kPassScore = 0x0C0ACE88;  // ball_compute_pass_score(team) -> score
     const GuestFrame frame(kFrameBytes);
     if (load<uint32_t>(record + kBusy) == 1) return;
     if (load<uint32_t>(record + kActive) != 1) return;
@@ -200,7 +199,7 @@ void player_card_check(uint32_t record, ContextPointer context) {
     const uint32_t entryAgain =
         context_word(context, kCtxOptions) + kEntries + kEntrySize * static_cast<uint32_t>(load<int8_t>(record));
     if (load<uint32_t>(entryAgain + kEntryFlag) != 0) return;
-    const uint32_t score = call_game<uint32_t>(kPassScore, static_cast<uint32_t>(load<int8_t>(record)));
+    const uint32_t score = static_cast<uint32_t>(call::player_update_side_rating(static_cast<uint32_t>(load<int8_t>(record))));
     store<uint8_t>(record + kScore, static_cast<uint8_t>(score));
 }
 
@@ -210,7 +209,6 @@ void player_card_check(uint32_t record, ContextPointer context) {
 // copied to +286..+288, and +292 and +289 are cleared.
 void player_handle_team_event_latch(uint32_t record, uint32_t mode, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 16;  // r13, r12, r11 and pr
-    constexpr uint32_t kFullReset = 0x0C0FDA5C;
     constexpr uint32_t kLatch = 285, kClearStart = 296, kClearBytes = 32;
     constexpr uint32_t kEntries = 36, kEntrySize = 36, kEntryFlag = 20, kEntryRandom = 24;
     const float kRandomLimit = float_from_bits(0x3F400000);  // 0.75
@@ -220,7 +218,7 @@ void player_handle_team_event_latch(uint32_t record, uint32_t mode, ContextPoint
     bool reset = mode == 2;
     if (!reset) reset = load<uint32_t>(entry + kEntryFlag) == 1;
     if (reset) {
-        call_game<void>(kFullReset, record);
+        call::player_update_meter_random(record);
         store<uint8_t>(record + kLatch, 0);
     } else {
         for (uint32_t offset = 0; offset < kClearBytes; ++offset) store<uint8_t>(record + kClearStart + offset, 0);
@@ -228,7 +226,7 @@ void player_handle_team_event_latch(uint32_t record, uint32_t mode, ContextPoint
             context_word(context, kCtxOptions) + kEntries + kEntrySize * static_cast<uint32_t>(load<int8_t>(record));
         bool keep = load<int8_t>(entryAgain + kEntryRandom) != 0;
         if (!keep) {
-            const float roll = call_game<float>(refs::kRandomAbs);
+            const float roll = call::rand_float_abs();
             keep = kRandomLimit > roll;
         }
         if (keep) {

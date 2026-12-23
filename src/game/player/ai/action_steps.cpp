@@ -4,7 +4,10 @@
 // own records on to other game functions; the records are named by offset because their purpose is not established.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/player.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -20,24 +23,6 @@ constexpr uint32_t kPlayerActionOwner = 0xD00;   // word: address of the record 
 constexpr uint32_t kContextSlotTable = 0x64;     // in the context: words indexed by the player's slot index
 constexpr uint32_t kActionMarkerOffset = 1;      // byte in the action record that run_ai_step stamps
 
-constexpr uint32_t kSlotsCheckFunction = 0x0C07EC8C;      // returns non-zero when the step must stop here
-constexpr uint32_t kActionDoneFunction = 0x0C07F052;      // (record, entity): non-zero when the action is done
-constexpr uint32_t kPathAFunction = 0x0C07C678;           // (entity)
-constexpr uint32_t kMapAnimCodeFunction = 0x0C07E502;     // (action record, entity)
-constexpr uint32_t kPathBFunction = 0x0C07C804;           // (action record, entity)
-constexpr uint32_t kPathCFunction = 0x0C07D9D0;           // (action record, entity)
-constexpr uint32_t kFinalStepFunction = 0x0C07EF28;       // (action record, entity), tail-called
-
-constexpr uint32_t kCrossFunction = 0x0C07D0E8;           // ai_evaluate_cross_action: cross / long pass evaluation
-constexpr uint32_t kStateFiveCheckFunction = 0x0C07E85E;  // (player, owner)
-constexpr uint32_t kDirectionSignFunction = 0x0C07EE72;   // (player, owner)
-constexpr uint32_t kSlotRefreshFunction = 0x0C0E7654;     // (record, value)
-
-constexpr uint32_t kWindowFunction = 0x0C0E4C8A;     // (owner, side, entity, f4, f5, f6): non-zero when inside
-constexpr uint32_t kPositionFunction = 0x0C07E58C;   // (owner, f4): non-zero when the position test passes
-constexpr uint32_t kStatusFunction = 0x0C07DB6C;     // (player, owner, status byte address): low byte 5 = none
-constexpr uint32_t kFindFunction = 0x0C07E10E;       // (player, owner): low byte 5 = none
-constexpr uint32_t kApplyFunction = 0x0C07DD00;      // (player, owner, value, flag): non-zero on success
 constexpr uint32_t kNoResult = 5;                    // low byte the status functions return for "nothing found"
 constexpr uint32_t kStatusLocal = 0;                 // offset of the status byte in the caller's frame
 
@@ -48,13 +33,13 @@ constexpr uint32_t kStatusLocal = 0;                 // offset of the status byt
 // direction sign instead. Always returns 1. Runs inside the caller's frame, so the calls see the original's depth.
 static int32_t commit_action(uint32_t player, uint32_t owner, uint32_t ownerRecord, uint32_t phase) {
     store<uint8_t>(player + kPlayerPhase, static_cast<uint8_t>(phase));
-    if (call_game<int32_t>(kStateFiveCheckFunction, player, owner) != 0) {
+    if (call::ai_heading_may_stand(player, owner) != 0) {
         const int32_t argument = load<int32_t>(player + kPlayerMode) == 1 ? 4 : load<int8_t>(player);
-        call_game<void>(kSlotRefreshFunction, ownerRecord, argument);
+        call::player_refresh_slot_table(ownerRecord, argument);
         store<uint32_t>(player + kPlayerTargetCopy, load<uint32_t>(player + kPlayerSourceWord));
     } else {
-        call_game<void>(kSlotRefreshFunction, ownerRecord, 0);
-        const int32_t sign = call_game<int32_t>(kDirectionSignFunction, player, owner);
+        call::player_refresh_slot_table(ownerRecord, 0);
+        const int32_t sign = call::ai_nudged_step_heading(player, owner);
         store<uint32_t>(player + kPlayerTargetCopy, static_cast<uint32_t>(sign));
     }
     return 1;
@@ -63,20 +48,20 @@ static int32_t commit_action(uint32_t player, uint32_t owner, uint32_t ownerReco
 // Shared tail of the two window variants: status, lookup, then the apply call (phase 3 with the lookup's value, or
 // phase 2 with `fallback` when the lookup found nothing). Returns the phase, or 0 when the action does not apply.
 static uint32_t choose_phase(uint32_t player, uint32_t owner, uint32_t statusAddress, bool fallbackFromStatus) {
-    if ((call_game<uint32_t>(kStatusFunction, player, owner, statusAddress) & 0xFF) == kNoResult) return 0;
-    const uint32_t found = call_game<uint32_t>(kFindFunction, player, owner);
+    if ((static_cast<uint32_t>(call::ai_roll_status(player, owner, statusAddress)) & 0xFF) == kNoResult) return 0;
+    const uint32_t found = static_cast<uint32_t>(call::ai_pair_range_result(player, owner));
     if ((found & 0xFF) == kNoResult) {
         const uint32_t fallback = fallbackFromStatus ? static_cast<uint32_t>(load<int8_t>(statusAddress)) : 0;
-        return call_game<uint32_t>(kApplyFunction, player, owner, fallback, 0u) == 0 ? 0 : 2;
+        return static_cast<uint32_t>(call::ai_fill_lane_action_record(player, owner, fallback, 0u)) == 0 ? 0 : 2;
     }
-    return call_game<uint32_t>(kApplyFunction, player, owner, found, 1u) == 0 ? 0 : 3;
+    return static_cast<uint32_t>(call::ai_fill_lane_action_record(player, owner, found, 1u)) == 0 ? 0 : 3;
 }
 
 // Runs the cross evaluation; when it succeeds, commits phase 2. Returns 1 when it did, else 0.
 int32_t action_after_cross(uint32_t player, uint32_t owner) {
     GuestFrame frame(20);  // four saved registers and the return address
     const uint32_t ownerRecord = load<uint32_t>(owner + kPlayerActionOwner);  // read before the call (delay slot)
-    if (call_game<int32_t>(kCrossFunction, player, owner) == 0) return 0;
+    if (call::ai_evaluate_cross_action(player, owner) == 0) return 0;
     return commit_action(player, owner, ownerRecord, 2);
 }
 
@@ -99,8 +84,8 @@ int32_t action_window_a(uint32_t player, uint32_t owner) {
 
     const int32_t side = load<int8_t>(owner + 15);
     const uint32_t entity = load<uint32_t>(player + 12);
-    if (call_game<int32_t>(kWindowFunction, owner, side, entity, zero, high, slope) == 0) {
-        if (call_game<int32_t>(kPositionFunction, owner, low) == 0) return 0;
+    if (call::team_any_in_cone(owner, side, entity, zero, high, slope) == 0) {
+        if (call::ai_team15_member_within_radius(owner, low) == 0) return 0;
     }
     const uint32_t phase = choose_phase(player, owner, frame[kStatusLocal], false);
     if (phase == 0) return 0;
@@ -133,13 +118,13 @@ int32_t action_window_b(uint32_t player, uint32_t owner) {
     const int32_t side = load<int8_t>(owner + 15);
     const uint32_t entity = load<uint32_t>(player + 12);
     bool secondTest = false;
-    if (call_game<int32_t>(kWindowFunction, owner, side, entity, zero, windowB, windowD) == 0) {
-        secondTest = call_game<int32_t>(kPositionFunction, owner, windowA) == 0;
+    if (call::team_any_in_cone(owner, side, entity, zero, windowB, windowD) == 0) {
+        secondTest = call::ai_team15_member_within_radius(owner, windowA) == 0;
     }
     if (secondTest) {
         const int32_t sideAgain = load<int8_t>(owner + 15);
         const uint32_t entityAgain = load<uint32_t>(player + 12);
-        if (call_game<int32_t>(kWindowFunction, owner, sideAgain, entityAgain, kScale, windowC, windowE) != 0) {
+        if (call::team_any_in_cone(owner, sideAgain, entityAgain, kScale, windowC, windowE) != 0) {
             store<uint8_t>(frame[kStatusLocal], 1);
         }
     } else {

@@ -9,9 +9,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -23,12 +27,7 @@ constexpr uint32_t kNetHitMask = 0x0C2DDFE0;         // u8: kind bits of the net
 constexpr uint32_t kNetCount = 4;
 constexpr uint32_t kNetsActive = 0x0C29E120;         // u32: nonzero while the nets animate
 
-constexpr uint32_t kGoalNetTick = 0x0C0CBACE;        // goal_net_tick(net, six floats)
-constexpr uint32_t kNetDeform = 0x0C0CB1BE;          // (net, six floats) - the net animation
-constexpr uint32_t kNetMarkVertices = 0x0C0CBDB4;    // (net, vertex positions, vertex count)
 constexpr uint32_t kNetNoopA = 0x0C116C5C;           // goal_net_update_hook_b_noop(net + 20)
-constexpr uint32_t kNetNoopB = 0x0C116B9C;           // goal_net_update_hook_a_noop()
-constexpr uint32_t kGoalNetCheckEntry = 0x0C0CC56E;  // goal_net_check_entry()
 
 constexpr float kGoalLineX = 0x1.A4E9A2p+5f;         // 52.614 (0x425274D1)
 constexpr float kPostZ = 0x1.D47AE0p+1f;             // 3.66 as the game stores it (0x406A3D70)
@@ -55,7 +54,7 @@ struct NetStep {
 uint32_t net_at(uint32_t index) { return load<uint32_t>(kNets + 4 * index); }
 
 void push_net(uint32_t net, const NetStep& s) {
-    call_game(kGoalNetTick, net, s.depth, s.height, s.lateral, s.depth_step, s.height_step, s.lateral_step);
+    call::goal_net_tick(net, s.depth, s.height, s.lateral, s.depth_step, s.height_step, s.lateral_step);
 }
 
 }  // namespace
@@ -68,9 +67,9 @@ void goal_net_tick(uint32_t net, float depth, float height, float lateral, float
     {
         // Saved r13 and pr.
         GuestFrame frame(8);
-        call_game(kNetDeform, net, depth, height, lateral, depth_step, height_step, lateral_step);
+        call::goal_net_update_slots(net, depth, height, lateral, depth_step, height_step, lateral_step);
     }
-    tail_call_game(kNetMarkVertices, net, load<uint32_t>(net + 12), load<int32_t>(net + 4));
+    call::goal_net_mark_vertices.tail(net, load<uint32_t>(net + 12), load<int32_t>(net + 4));
 }
 
 // goal_net_update: the first call pushes every net with a zero step. Later
@@ -147,8 +146,8 @@ void goal_net_update(ContextPointer context) {
         store<int8_t>(kNetHitMask, static_cast<int8_t>(load<int8_t>(kNetHitMask) | kinds));
     }
     for (uint32_t i = 0; i < kNetCount; ++i) call_game(kNetNoopA, net_at(i) + 20);
-    if (load<int16_t>(load<uint32_t>(context.address + 0x34) + 0x04) != kReplayMode8) call_game(kGoalNetCheckEntry);
-    call_game(kNetNoopB);
+    if (load<int16_t>(load<uint32_t>(context.address + 0x34) + 0x04) != kReplayMode8) call::goal_net_check_entry();
+    call::goal_net_update_hook_a_noop();
 }
 
 // match_build_net_edges: rebuilds the edge table of a net from its chain of 32 points
@@ -162,9 +161,6 @@ void goal_net_update(ContextPointer context) {
 // negated head instead of chain points. `extra` is handed through unchanged.
 void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float offset_y, float offset_z,
                      float extra) {
-    constexpr uint32_t kProjectEdge = 0x0C0CC000;  // gfx_triangle_normal_offsets(4 outputs, 8 floats; 4 stack words)
-    constexpr uint32_t kComputeEdges = 0x0C0CC0E4;  // goal_net_compute_normals(table)
-    constexpr uint32_t kFillTable = 0x0C0CBEB4;  // engine_load_vertex_sets(table)
     constexpr uint32_t kChain = 12;  // 32 points of three floats in the net
     constexpr uint32_t kPointSize = 12;
     constexpr uint32_t kChainBytes = 31 * kPointSize;
@@ -218,14 +214,14 @@ void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float
                 store<float>(arguments[0], -load<float>(chain + 8));
                 const float head_y = load<float>(chain + 4);
                 const float head_x = load<float>(chain);
-                call_game(kProjectEdge, frame[kFirstPoint], frame[kFirstPoint + 4], frame[kFirstPoint + 8],
+                call::gfx_triangle_normal_offsets(frame[kFirstPoint], frame[kFirstPoint + 4], frame[kFirstPoint + 8],
                           frame[kSecondPoint], 0.0f, 0.0f, 0.0f, view_x, view_y, view_z, -head_x, -head_y);
             } else {
                 const uint32_t lag_offset = kPointSize * (step - kLeadSteps);
                 store<uint32_t>(arguments[0], load<uint32_t>(frame[kLagZ]));
                 store<uint32_t>(frame[kLagOffset], lag_offset);
                 const uint32_t point = chain + lag_offset;
-                call_game(kProjectEdge, frame[kFirstPoint], frame[kFirstPoint + 4], frame[kFirstPoint + 8],
+                call::gfx_triangle_normal_offsets(frame[kFirstPoint], frame[kFirstPoint + 4], frame[kFirstPoint + 8],
                           frame[kSecondPoint], load<float>(point), load<float>(point + 4), load<float>(point + 8),
                           view_x, view_y, view_z, lag_x, lag_y);
             }
@@ -244,8 +240,8 @@ void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float
             store<uint32_t>(row + kSecondTable + i, load<uint32_t>(frame[kSecondPoint] + i));
         }
     }
-    call_game(kComputeEdges, frame[kTable]);
-    call_game(kFillTable, frame[kTable]);
+    call::goal_net_compute_normals(frame[kTable]);
+    call::engine_load_vertex_sets(frame[kTable]);
 }
 
 // goal_net_check_entry: during the replay of a goal, drives the net effect of the current effect record (the
@@ -283,9 +279,6 @@ void goal_net_check_entry(ContextPointer context) {
     constexpr uint32_t kStateWord10 = 10, kStateSub = 16, kStateWord20 = 20, kStateSideFlip = 84;
     constexpr int16_t kWord10Replay = 2, kSubWaiting = 13, kWord20Ready = 5, kSubFinal = 15;
     constexpr float kEdgeParameter = 0x1.8D2E4Ep-4f;  // 0.09696799 (0x3DC69727), handed to the edge builder
-    constexpr uint32_t kClearSlots = 0x0C0CC0AC;  // util_clear_slots(effect)
-    constexpr uint32_t kBuildNetEdges = 0x0C0CC36C;  // match_build_net_edges(effect, x, y, z, extra)
-    constexpr uint32_t kPlaySound = 0x0C116052;  // snd_play_se_command_3(sound)
     const auto state = [&context]() { return load<uint32_t>(context.address + 0x34); };
     const auto effect = []() { return load<uint32_t>(kCurrentEffect); };
     const auto event_at = [](uint32_t record, int32_t index) {
@@ -318,7 +311,7 @@ void goal_net_check_entry(ContextPointer context) {
         }
     }
     if (start >= load<int32_t>(kReplayPosition)) {
-        call_game(kClearSlots, effect());
+        call::util_clear_slots(effect());
         return;
     }
 
@@ -328,7 +321,7 @@ void goal_net_check_entry(ContextPointer context) {
     const float dz = load<float>(current + 16) - load<float>(previous + 16);
     const float dy = load<float>(current + 12) - load<float>(previous + 12);
     const float dx = load<float>(current + 8) - load<float>(previous + 8);
-    call_game(kBuildNetEdges, effect(), dx, dy, dz, kEdgeParameter);
+    call::match_build_net_edges(effect(), dx, dy, dz, kEdgeParameter);
 
     const int32_t best = load<int16_t>(kGoalOfTheDayBest);
     if (!(load<uint32_t>(kGoalPoints) == static_cast<uint32_t>(best) && best > 0)) {
@@ -345,7 +338,7 @@ void goal_net_check_entry(ContextPointer context) {
     const uint32_t sound = load<int16_t>(state() + kStateSub) == kSubFinal
                                ? static_cast<uint32_t>(game_mod(static_cast<int32_t>(field), 3))
                                : 2 - static_cast<uint32_t>(load<uint8_t>(kRecordsLeft));
-    call_game(kPlaySound, load<uint32_t>(kGoalSounds + 4 * sound));
+    call::snd_play_se_command_3(load<uint32_t>(kGoalSounds + 4 * sound));
     store<uint8_t>(effect() + kEffectSoundPlayed, 1);
 }
 

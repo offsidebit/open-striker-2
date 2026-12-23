@@ -4,22 +4,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "libc/functions.h"
 #include "runtime.h"
 
 namespace vs2::game::libc {
 namespace {
-
-constexpr uint32_t kMemcpy = 0x0C03CDA8;      // memcpy(dst, src, count)
-constexpr uint32_t kMemset = 0x0C03CE68;      // mem_set_bytes(dst, value, count)
-constexpr uint32_t kLsft = 0x0C0450BC;        // lsft(bytes, count): shifts left by one bit
-constexpr uint32_t kLsfts = 0x0C044BE4;       // lsfts(bytes, count, bits): shifts left by `bits`
-constexpr uint32_t kMult = 0x0C04549C;        // mult(a, b, product)
-constexpr uint32_t kRoundAtBit = 0x0C0453D0;  // math_mult64_divide_54(bytes, count, bit)
-constexpr uint32_t kAddBytes = 0x0C045454;    // math_mult_divide_30(dst, src, count)
-constexpr uint32_t kPutHalfword = 0x0C04564C; // math_mult_leaf_14(dst, &halfword)
-constexpr uint32_t kPutWord = 0x0C045174;     // math_unpack_leaf_13(dst, &word)
-constexpr uint32_t kPow10Entry = 0x0C044C30;  // math_format_memcpy_jump(n, dst)
 
 constexpr uint32_t kPow10Table = 0x0C12ACF0;  // 8 bytes per power of ten
 
@@ -177,24 +168,24 @@ void mult(uint32_t a, uint32_t b, uint32_t product) {
     GuestFrame frame(kFrameBytes);
     const uint32_t halfword = frame[0], row = frame[8];
     store<uint32_t>(frame[4], a);
-    call_game(kMemset, product, 0u, 16u);
+    call::mem_set_bytes(product, 0u, 16u);
     for (int32_t i = 7; i >= 0; --i) {
         const uint32_t multiplier = load<uint8_t>(b + static_cast<uint32_t>(i));
         if (multiplier != 0) {
-            call_game(kMemset, row, 0u, 16u);
+            call::mem_set_bytes(row, 0u, 16u);
             for (int32_t j = 7; j >= 0; --j) {
                 const uint32_t at = row + static_cast<uint32_t>(i + j);
                 const uint32_t digit = load<uint8_t>(load<uint32_t>(frame[4]) + static_cast<uint32_t>(j));
                 const uint32_t factor = load<uint8_t>(b + static_cast<uint32_t>(i));
                 store<uint16_t>(halfword, static_cast<uint16_t>(load<uint8_t>(at + 1)));
                 store<uint16_t>(halfword, static_cast<uint16_t>(load<uint16_t>(halfword) + digit * factor));
-                call_game(kPutHalfword, at, halfword);
+                call::math_mult_leaf_14(at, halfword);
                 if (j > 0) loop_back_edge(0x0C0454E0);
             }
             if (i == 7)
-                call_game(kMemcpy, product + static_cast<uint32_t>(i), row + static_cast<uint32_t>(i), 9u);
+                call::memcpy(product + static_cast<uint32_t>(i), row + static_cast<uint32_t>(i), 9u);
             else
-                call_game(kAddBytes, product + static_cast<uint32_t>(i), row + static_cast<uint32_t>(i), 9u);
+                call::math_mult_divide_30(product + static_cast<uint32_t>(i), row + static_cast<uint32_t>(i), 9u);
         }
         if (i > 0) loop_back_edge(0x0C0454C8);
     }
@@ -211,20 +202,20 @@ void mult64(uint32_t exponent, uint32_t a, int32_t exponentAdd, uint32_t b) {
     store<uint32_t>(frame[4], b);
     store<uint16_t>(exponent, static_cast<uint16_t>(static_cast<uint32_t>(exponentAdd) +
                                                     static_cast<uint32_t>(load<int16_t>(exponent))));
-    call_game(kMult, load<uint32_t>(frame[0]), load<uint32_t>(frame[4]), product);
+    call::mult(load<uint32_t>(frame[0]), load<uint32_t>(frame[4]), product);
     if (load<uint8_t>(product) & 0x80)
         store<uint16_t>(exponent, static_cast<uint16_t>(load<int16_t>(exponent) + 1));
     else
-        call_game(kLsft, product, 16u);
-    call_game(kRoundAtBit, product, 16u, 66u);
+        call::lsft(product, 16u);
+    call::math_mult64_divide_54(product, 16u, 66u);
     store<uint8_t>(product + 8, static_cast<uint8_t>(load<int8_t>(product + 8) & 0xE0));
-    call_game(kMemcpy, load<uint32_t>(frame[0]), product, 9u);
+    call::memcpy(load<uint32_t>(frame[0]), product, 9u);
 }
 
 // math_format_memcpy_jump: copies the 8-byte entry `n` of the powers-of-ten table (0C12ACF0) to `dst` (a tail call
 // of memcpy, whose result it returns).
 uint32_t copy_pow10_entry(uint32_t n, uint32_t dst) {
-    return tail_call_game<uint32_t>(kMemcpy, dst, kPow10Table + n * 8, 8u);
+    return call::memcpy.tail(dst, kPow10Table + n * 8, 8u);
 }
 
 // pow10: 10^n as an 8-byte mantissa at `out` and a binary exponent at *exponent: the table entry with its leading
@@ -234,8 +225,8 @@ void pow10(uint32_t n, uint32_t exponent, uint32_t out) {
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], out);
     store<uint16_t>(exponent, static_cast<uint16_t>(n + 63));
-    call_game(kPow10Entry, n, frame[8]);
-    call_game(kMemset, load<uint32_t>(frame[0]), 0u, 8u);
+    call::math_format_memcpy_jump(n, frame[8]);
+    call::mem_set_bytes(load<uint32_t>(frame[0]), 0u, 8u);
     uint32_t skipped = 0, bits = 0;
     uint32_t p = frame[8];
     while (load<int8_t>(p) == 0) {
@@ -252,9 +243,9 @@ void pow10(uint32_t n, uint32_t exponent, uint32_t out) {
         mask = (mask & 0xFF) >> 1;
     }
     store<uint32_t>(frame[4], 8 - skipped);
-    call_game(kLsfts, p, 8 - skipped, bits);
+    call::lsfts(p, 8 - skipped, bits);
     store<uint16_t>(exponent, static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(exponent)) - bits));
-    call_game(kMemcpy, load<uint32_t>(frame[0]), p, load<uint32_t>(frame[4]));
+    call::memcpy(load<uint32_t>(frame[0]), p, load<uint32_t>(frame[4]));
 }
 
 // unpack: splits the double in fr4 (high word) and fr5 (low word) into a sign byte (*sign = -1 or 1), the biased
@@ -274,11 +265,11 @@ void unpack(uint32_t sign, uint32_t exponent, uint32_t mantissa, float high, flo
     store<uint16_t>(exponent, load<uint16_t>(top));
     store<uint16_t>(exponent, static_cast<uint16_t>(
                                   op_shad(static_cast<uint32_t>(load<int16_t>(exponent)) & kExponentBits, 0u - 4)));
-    call_game(kPutWord, bytes, highWord);
-    call_game(kMemcpy, mantissa, bytes + 1, 3u);
-    call_game(kPutWord, bytes, lowWord);
-    call_game(kMemcpy, mantissa + 3, bytes, 4u);
-    call_game(kLsfts, mantissa, 7u, 3u);
+    call::math_unpack_leaf_13(bytes, highWord);
+    call::memcpy(mantissa, bytes + 1, 3u);
+    call::math_unpack_leaf_13(bytes, lowWord);
+    call::memcpy(mantissa + 3, bytes, 4u);
+    call::lsfts(mantissa, 7u, 3u);
     if (load<int16_t>(exponent) > 0) {
         store<uint8_t>(mantissa, static_cast<uint8_t>(load<int8_t>(mantissa) | 0x80));
         return;
@@ -287,7 +278,7 @@ void unpack(uint32_t sign, uint32_t exponent, uint32_t mantissa, float high, flo
     store<uint8_t>(mantissa, static_cast<uint8_t>(load<int8_t>(mantissa) & 0x7F));
     while ((load<uint8_t>(mantissa) & 0x80) == 0) {
         loop_back_edge(0x0C044E1C);
-        call_game(kLsfts, mantissa, 7u, 1u);
+        call::lsfts(mantissa, 7u, 1u);
         store<uint16_t>(exponent, static_cast<uint16_t>(load<int16_t>(exponent) - 1));
     }
 }

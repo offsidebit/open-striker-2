@@ -16,41 +16,23 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kPlayTrack = 0x0C115FE4;          // snd_play_track(track)
-constexpr uint32_t kDrawTileGrid = 0x0C0ED1B6;       // hud_draw_tile_grid(depth)
-constexpr uint32_t kDrawTopStrip = 0x0C0ED294;       // hud_draw_top_strip(depth)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;     // hud_draw_unit_sprite(asset, x, y, depth)
-constexpr uint32_t kDrawPrompt = 0x0C11AE5A;         // vmu_screen_draw_prompt(selector, operation)
-constexpr uint32_t kDrawPanel = 0x0C11B3D0;          // vmu_draw_panel(message, slot) -> answer / 4 busy / 0
-constexpr uint32_t kPanelFinish = 0x0C11B152;        // (3), also called after the panels of messages 1 and 20
-constexpr uint32_t kTransitionStep = 0x0C11DDEC;     // vmu_screen_transition_step(screen) -> result
-constexpr uint32_t kButtonA = 0x0C1157E0;            // input_button_4_free(port selector) -> nonzero when pressed
-constexpr uint32_t kButtonB = 0x0C115842;            // input_button_2_free(port selector)
-constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_command_2(effect)
-constexpr uint32_t kCountPresent = 0x0C11D830;       // vmu_count_present(name, blocks, &status) -> count
 constexpr uint32_t kGetSlotStatus = 0x0C11D764;      // vmu_get_slot_status(name, slot, &status, flag; blocks)
-constexpr uint32_t kGetSlotRecord = 0x0C121F86;      // vmu_get_slot_record(slot) -> record
-constexpr uint32_t kSlotSelectUpdate = 0x0C11C4F2;   // vmu_slot_select_update(mode)
-constexpr uint32_t kUpdatePresentBits = 0x0C11D912;  // vmu_update_present_bits()
-constexpr uint32_t kUpdateFlags = 0x0C11D996;        // vmu_mark_config_file_slots()
 constexpr uint32_t kSlotReady = 0x0C022A12;          // (slot) -> nonzero when the slot's device answers
-constexpr uint32_t kStartAccess = 0x0C1220E0;        // engine_ta_guarded_pair(slot, name) -> nonzero when refused
 constexpr uint32_t kFileOpen = 0x0C122104;  // file_open_handle(slot, destination, name) -> nonzero once read
 constexpr uint32_t kFileIsOpen = 0x0C1222A4;  // file_is_open(slot) -> nonzero once the transfer is over
-constexpr uint32_t kChecksumVerify = 0x0C11DD78;  // save_checksum_verify() -> nonzero when the block is valid
-constexpr uint32_t kChecksumCompute = 0x0C11DD38;  // save_checksum_compute()
-constexpr uint32_t kUnpackSettings = 0x0C112CA6;  // save_unpack_settings_record()
-constexpr uint32_t kPackSettings = 0x0C112874;  // save_pack_settings_record()
-constexpr uint32_t kPackOptionFlags = 0x0C119102;  // option_pack_flags()
-constexpr uint32_t kReadClockFields = 0x0C1222CA;  // rtc_read_fields(destination)
-constexpr uint32_t kBuildFileHeader = 0x0C1221C0;  // vmu_build_file_header(port, data, kind, bytes; 4 stack words)
 
 // Screen state.
 constexpr uint32_t kFrameCounter = 0x0C349F38;  // word: frames since the screen opened
@@ -190,18 +172,18 @@ uint32_t slot(uint32_t address) { return load<uint8_t>(address); }
 uint32_t signed_slot(uint32_t address) { return static_cast<uint32_t>(load<int8_t>(address)); }
 bool no_choice() { return load<int8_t>(kChoice) == 0; }
 
-bool pressed_a() { return call_game<int32_t>(kButtonA, kEitherPort) != 0; }
-bool pressed_b() { return call_game<int32_t>(kButtonB, kEitherPort) != 0; }
+bool pressed_a() { return call::input_button_4_free(kEitherPort) != 0; }
+bool pressed_b() { return call::input_button_2_free(kEitherPort) != 0; }
 bool pressed_a_or_b() { return pressed_a() || pressed_b(); }
-void play(uint32_t effect) { call_game(kPlaySe, effect); }
+void play(uint32_t effect) { call::snd_play_se_command_2(effect); }
 // The answer sound, chosen by asking for B once more.
 void play_answer_sound() { play(pressed_b() ? kSeCancel : kSeConfirm); }
 
 int32_t draw_panel(uint32_t message, uint32_t slotArgument) {
-    return call_game<int32_t>(kDrawPanel, message, slotArgument);
+    return call::vmu_draw_panel(message, slotArgument);
 }
-void draw_prompt(uint32_t selector, const Operation& op) { call_game(kDrawPrompt, selector, op.argument()); }
-int32_t transition(uint32_t screen) { return call_game<int32_t>(kTransitionStep, screen); }
+void draw_prompt(uint32_t selector, const Operation& op) { call::vmu_screen_draw_prompt(selector, op.argument()); }
+int32_t transition(uint32_t screen) { return call::vmu_screen_transition_step(screen); }
 void close_panel(uint8_t answer) {
     set(kPanelAnswer, answer);
     set(kPanelTimer, kPanelClosing);
@@ -215,10 +197,10 @@ int32_t centred_in_row(uint32_t width) {
 
 // The tile grid, the top strip and the title.
 void draw_backdrop() {
-    call_game(kDrawTileGrid, kTileGridDepth);
-    call_game(kDrawTopStrip, kTopStripDepth);
+    call::hud_draw_tile_grid(kTileGridDepth);
+    call::hud_draw_top_strip(kTopStripDepth);
     const float x = static_cast<float>(centred_in_row(load<uint8_t>(kTitleLayoutWidth))) * kLayoutUnit;
-    call_game(kDrawUnitSprite, kTitleSprite, x, kTitleY, kTitleDepth);
+    call::hud_draw_unit_sprite(kTitleSprite, x, kTitleY, kTitleDepth);
 }
 
 // Right selects "no" and left "yes", with the cursor sound when the answer changes.
@@ -237,7 +219,7 @@ void move_question_cursor(ContextPointer context) {
 bool start_access(uint8_t mode) {
     set(kProbeMode, mode);
     set(kActiveSlot, copy_of(kFoundSlot));
-    return call_game<int32_t>(kStartAccess, slot(kFoundSlot), kFileName) != 0;
+    return static_cast<int32_t>(call::engine_ta_guarded_pair(slot(kFoundSlot), kFileName)) != 0;
 }
 
 // While the panel shows no answer: closes it with "failed" when the card in `slotAddress` no longer answers, and
@@ -250,7 +232,7 @@ void close_panel_when_written(uint32_t slotAddress) {
     }
 }
 
-bool block_damaged() { return call_game<int32_t>(kChecksumVerify) == 0 || load<int8_t>(kBuildStatus) != 0; }
+bool block_damaged() { return call::save_checksum_verify() == 0 || load<int8_t>(kBuildStatus) != 0; }
 
 // --- The card phase ---------------------------------------------------------------------------------------------
 
@@ -314,7 +296,7 @@ void look_for_file(const Operation& op) {
 // Probe mode 11: message 18, "overwrite?" with a yes / no cursor. A on "yes" starts writing; A on "no" or B forgets
 // the card (back to the card choice). The original asks for A again after a "yes".
 int32_t overwrite_question(ContextPointer context) {
-    call_game(kPanelFinish, kPanelFinishMode);
+    call::save_draw_choice_buttons(kPanelFinishMode);
     draw_panel(18, signed_slot(kMessageSlot));
     move_question_cursor(context);
     if (load<int8_t>(kQuestionChoice) != 0 && pressed_a()) {
@@ -348,7 +330,7 @@ void load_part(const Operation& op) {
     set(kPhase, kPhaseLoaded);
     set(kProbeMode, kModeLookUp);
     switch (op.part()) {
-        case Part::kSettings: call_game(kUnpackSettings); break;
+        case Part::kSettings: call::save_unpack_settings_record(); break;
         case Part::kReplay:
             if (load<int8_t>(kReplaySection) != 0) {
                 copy_words_unrolled(kReplayBuffer, kReplaySection, kReplayBytes);
@@ -364,7 +346,7 @@ void load_part(const Operation& op) {
             }
             break;
     }
-    call_game(kPackOptionFlags);
+    call::option_pack_flags();
 }
 
 // Probe mode 2: message 9 while the file is read. Answer 1 takes the part from the block, answer 2 shows the failure
@@ -393,7 +375,7 @@ void read_file(const Operation& op) {
 void merge_settings(const GuestFrame& frame) {
     store<uint16_t>(frame[kOldFlagsSlot], static_cast<uint16_t>(bitfield_extract_u32(kBlockFlags, kFlagsField)));
     store<uint16_t>(frame[kOldCountSlot], static_cast<uint16_t>(load<int16_t>(kBlockCount)));
-    call_game(kPackSettings);
+    call::save_pack_settings_record();
     const uint32_t packedFlags = bitfield_extract_u32(kBlockFlags, kFlagsField);
     bitfield_store_u32(kBlockFlags, kFlagsField, load<uint16_t>(frame[kOldFlagsSlot]) | packedFlags);
     store<uint32_t>(kSettingsFlags, bitfield_extract_u32(kBlockFlags, kFlagsField));
@@ -413,11 +395,11 @@ void ask_overwrite() {
 
 // Checksums the block and hands it to the card; probe mode 4 shows the writing message, 7 the failure notice.
 void write_block(const GuestFrame& frame) {
-    call_game(kChecksumCompute);
+    call::save_checksum_compute();
     int32_t refused;
     {
         const PushedWords pushed{kIconOffset, frame[kStampSlot], kFileName, kFileComment};
-        refused = call_game<int32_t>(kBuildFileHeader, slot(kFoundSlot), kSaveBlock, kFileKind, kSaveBlockBytes);
+        refused = call::vmu_build_file_header(slot(kFoundSlot), kSaveBlock, kFileKind, kSaveBlockBytes);
     }
     set(kProbeMode, kModeWriting);
     if (refused != 0) set(kProbeMode, kModeFailed);
@@ -438,7 +420,7 @@ void write_file(const GuestFrame& frame, const Operation& op) {
         return;
     }
     set(kMessageSlot, copy_of(kFoundSlot));
-    call_game(kReadClockFields, frame[kStampSlot]);
+    call::rtc_read_fields(frame[kStampSlot]);
     switch (op.part()) {
         case Part::kSettings: merge_settings(frame); break;
         case Part::kReplay:
@@ -568,7 +550,7 @@ int32_t card_step(const GuestFrame& frame, ContextPointer context, const Operati
     if (load<uint8_t>(kProbeMode) != kModeOverwrite) transition(kScreenStart);
     draw_prompt(kPromptCard, op);
     if (load<int8_t>(kSlotChosen) == 0) {
-        call_game<int32_t>(kCountPresent, kFileName, kRequiredBlocks, kSlotStatus);
+        call::vmu_count_present(kFileName, kRequiredBlocks, kSlotStatus);
         set(kPhase, kPhaseSlotSelect);
         return 0;
     }
@@ -654,9 +636,9 @@ void choose_slot(const Operation& op) {
 
 // Phase 10: the card choice. A chooses the card under the cursor, B ends the operation.
 int32_t slot_select_step(const Operation& op) {
-    call_game(kUpdatePresentBits);
-    call_game(kUpdateFlags);
-    call_game(kSlotSelectUpdate, kSelectMode);
+    call::vmu_update_present_bits();
+    call::vmu_mark_config_file_slots();
+    call::vmu_slot_select_update(kSelectMode);
     if (no_choice()) {
         if (pressed_a()) {
             choose_slot(op);
@@ -673,8 +655,8 @@ int32_t slot_select_step(const Operation& op) {
 // operation's part, otherwise back to the card phase. The curtain's result is not returned.
 int32_t free_block_step(const Operation& op) {
     set(kProbeMode, kModeIdle);
-    call_game(kSlotSelectUpdate, kSelectMode);
-    const uint32_t record = call_game<uint32_t>(kGetSlotRecord, signed_slot(kCursorSlot));
+    call::vmu_slot_select_update(kSelectMode);
+    const uint32_t record = call::vmu_get_slot_record(signed_slot(kCursorSlot));
     set(kChoice, load<uint16_t>(record + kRecordFreeBlocks) >= kRequiredBlocks ? op.go_on_request() : kRequestNoRoom);
     transition(kScreenSave);
     return 0;
@@ -737,7 +719,7 @@ int32_t last_message_step(const Operation& op) {
 int32_t vmu_file_screen_step(uint32_t operation, ContextPointer context) {
     GuestFrame frame(kFrameBytes);
     const Operation op{static_cast<int8_t>(operation)};
-    if (load<uint32_t>(kFrameCounter) == kJingleFrame) call_game(kPlayTrack, kJingleTrack);
+    if (load<uint32_t>(kFrameCounter) == kJingleFrame) call::snd_play_track(kJingleTrack);
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);
     // The start phase of the replay and record operations draws nothing: it only moves on to the card phase.
     if (load<int8_t>(kPhase) != kPhaseStart || op.part() == Part::kSettings) draw_backdrop();
@@ -764,14 +746,12 @@ int32_t vmu_file_screen_step(uint32_t operation, ContextPointer context) {
 uint32_t vmu_file_screen_entry_step(uint32_t mode) {
     constexpr uint32_t kCounter = 0x0C349F38, kStage = 0x0C349F2A, kLabelSet = 0x0C2DB4B4;
     constexpr uint32_t kStageSlots = 0x0C1A191C, kScreenA = 0x0C349F1E, kScreenB = 0x0C349F1F;
-    constexpr uint32_t kSlotUpdate = 0x0C0EC33C;    // asset_slot_update(slot)
-    constexpr uint32_t kScreenStep = 0x0C11EEEC;    // vmu_file_screen_step(mode)
     const GuestFrame frame(16);   // r13, r12, pr and the mode byte
     store<uint8_t>(frame[0], static_cast<uint8_t>(mode));
     if (load<uint32_t>(kCounter) != 0)
-        return call_game<uint32_t>(kScreenStep, signed_index(load<int8_t>(frame[0])) + 6);
+        return static_cast<uint32_t>(call::vmu_file_screen_step(signed_index(load<int8_t>(frame[0])) + 6));
     store<uint8_t>(kStage, load<uint8_t>(kLabelSet));
-    call_game(kSlotUpdate, static_cast<uint32_t>(load<uint8_t>(kStageSlots + load<uint8_t>(kStage))));
+    call::asset_slot_update(static_cast<uint32_t>(load<uint8_t>(kStageSlots + load<uint8_t>(kStage))));
     store<uint8_t>(kScreenA, 20);
     store<uint8_t>(kScreenB, 1);
     store<uint32_t>(kCounter, load<uint32_t>(kCounter) + 1);

@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
 #include "records.h"
 
@@ -12,8 +13,6 @@ namespace {
 constexpr uint32_t kBusyByteHolder = 0x0C052610;   // word: address of the byte used as a busy lock
 constexpr uint32_t kBusyMessage = 0x0C12A818;      // message handed to the fatal-error reporter
 constexpr uint32_t kReportError = 0x0C03D820;      // takes a message pointer on the stack
-constexpr uint32_t kDispatchRequests = 0x0C03D3B0; // maple_dispatch_port_requests()
-constexpr uint32_t kPhysicalAddress = 0x0C03ECC6;  // maple_mask_addr_28(address)
 constexpr uint32_t kTimeoutSetting =
     0x0C12A580;   // word: the bus time-out setting, scaled by 1000 / 20 for the register
 
@@ -95,12 +94,12 @@ int32_t maple_begin_frame(uint32_t reporter_argument) {
         store<uint32_t>(dma_registers() + kDmaSystem, system);
         store<uint32_t>(dma_registers() + kDmaEnable, 1);
     }
-    call_game<void>(kDispatchRequests);
+    call::maple_dispatch_port_requests();
 
     store<uint32_t>(context() + kCurrentBuffer, buffer(load<uint32_t>(context() + kBufferIndex)));
     const uint32_t commandTable = dma_registers() + kDmaCommandTable;
     store<uint32_t>(commandTable,
-                    call_game<uint32_t>(kPhysicalAddress, buffer(load<uint32_t>(context() + kBufferIndex))));
+                    call::maple_mask_addr_28(buffer(load<uint32_t>(context() + kBufferIndex))));
     store<uint32_t>(dma_registers() + kDmaStart, 1);
     store<uint32_t>(context() + kLastCommandWords, 0);
     store<uint32_t>(context() + kBufferIndex, load<uint32_t>(context() + kBufferIndex) ^ 1);

@@ -1,15 +1,13 @@
 // Resetting the view: the current matrix becomes the identity and the camera's defaults are applied.
 #include "abi.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
+#include "hud/functions.h"
 #include "math/current_matrix.h"
 
 namespace vs2::game::camera {
 namespace {
 
-constexpr uint32_t kSaveMatrixPair = 0x0C1143A6;    // gfx_save_matrix_pair(): the current matrix to both slots
-constexpr uint32_t kSetFov = 0x0C11476A;            // camera_set_fov(value)
-constexpr uint32_t kSetOffset = 0x0C114C2C;         // gfx_set_offset_vec3(x, y, z)
-constexpr uint32_t kFlushDirtyState = 0x0C114502;   // gfx_flush_dirty_state()
-constexpr uint32_t kDisplayStateStep = 0x0C093C18;  // hud_display_state_step(display block)
 constexpr uint32_t kCtxDisplayBlock = 36;
 constexpr uint32_t kSavedBytes = 8;                 // fr15 and pr
 
@@ -29,11 +27,11 @@ void reset_defaults() {
     load_identity();
     {
         GuestFrame frame(kSavedBytes);
-        call_game(kSaveMatrixPair);
-        call_game(kSetFov, kDefaultFov);
-        call_game(kSetOffset, 0.0f, 0.0f, 1.0f);
+        call::gfx_save_matrix_pair();
+        call::camera_set_fov(kDefaultFov);
+        call::gfx_set_offset_vec3(0.0f, 0.0f, 1.0f);
     }
-    tail_call_game(kFlushDirtyState);
+    call::gfx_flush_dirty_state.tail();
 }
 
 // camera_reset_for_display_block: identity, saved as the view pair, field of view 1, offset vector (1, 0, 0),
@@ -43,12 +41,12 @@ void reset_for_display_block(ContextPointer context) {
     load_identity();
     {
         GuestFrame frame(kSavedBytes);
-        call_game(kSaveMatrixPair);
-        call_game(kSetFov, kFov);
-        call_game(kSetOffset, 1.0f, 0.0f, 0.0f);
-        call_game(kFlushDirtyState);
+        call::gfx_save_matrix_pair();
+        call::camera_set_fov(kFov);
+        call::gfx_set_offset_vec3(1.0f, 0.0f, 0.0f);
+        call::gfx_flush_dirty_state();
     }
-    tail_call_game(kDisplayStateStep, load<uint32_t>(context.address + kCtxDisplayBlock));
+    call::hud_display_state_step.tail(load<uint32_t>(context.address + kCtxDisplayBlock));
 }
 
 }  // namespace vs2::game::camera

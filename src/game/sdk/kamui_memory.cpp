@@ -7,7 +7,9 @@
 #include <initializer_list>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 #include "texture_uploads.h"
 
 namespace vs2::game::sdk {
@@ -57,7 +59,6 @@ int32_t kmi_fb_alloc(int32_t size, uint32_t surface) {
     constexpr uint32_t kBankSizeWord = 16;           // in each bank's list record
     constexpr uint32_t kAllocKindBlock = 0x0C055DF2;   // tex_bank_alloc_kind_block(bank, bytes, surface, kind)
     constexpr uint32_t kFrameBufferKind = 8;
-    constexpr uint32_t kEncodeAddress = 0x0C0570DE;    // tex_encode_addr(64-bit area address) -> 32-bit area
     constexpr uint32_t kFrameBytes = 24;               // r10-r14 and pr
     GuestFrame frame(kFrameBytes);
 
@@ -68,7 +69,7 @@ int32_t kmi_fb_alloc(int32_t size, uint32_t surface) {
 
     if (load<uint32_t>(kPairSize) == rounded) {
         target.set_bytes(rounded);
-        target.set_video_address(call_game<uint32_t>(kEncodeAddress, load<uint32_t>(kPairBlock) + kOtherHalf));
+        target.set_video_address(call::tex_encode_addr(load<uint32_t>(kPairBlock) + kOtherHalf));
         store<uint32_t>(kPairSize, 0);
         store<uint32_t>(kPairBlock, 0);
         return 0;
@@ -86,24 +87,22 @@ int32_t kmi_fb_alloc(int32_t size, uint32_t surface) {
     store<uint32_t>(kPairBlock, target.video_address());
     const uint32_t block = target.video_address();
     target.set_bytes(rounded);
-    target.set_video_address(call_game<uint32_t>(kEncodeAddress, block));
+    target.set_video_address(call::tex_encode_addr(block));
     return 0;
 }
 
 // kmiTXalloc: `size` bytes of texture memory for `surface` (tex_bank_alloc_block). With two banks in use the bank
 // with the larger free block gets it (bank 0 on a tie); otherwise bank 1. Returns the allocator's status.
 int32_t kmi_tx_alloc(uint32_t size, uint32_t surface) {
-    constexpr uint32_t kGetFreeMemory = 0x0C055726;    // kmiFBgetfreememEx(&largest0, &largest1)
-    constexpr uint32_t kAllocBlock = 0x0C055FCA;       // tex_bank_alloc_block(bank, bytes, surface)
     constexpr uint32_t kFrameBytes = 20;               // r13, r14, pr and the two results
     constexpr uint32_t kLargestFirst = 0, kLargestSecond = 4;
     GuestFrame frame(kFrameBytes);
     uint32_t bank = 1;
     if ((load<uint32_t>(kLibraryFlags) & kFlagTwoBanks) != 0) {
-        call_game(kGetFreeMemory, frame[kLargestFirst], frame[kLargestSecond]);
+        call::kmiFBgetfreememEx(frame[kLargestFirst], frame[kLargestSecond]);
         bank = load<int32_t>(frame[kLargestFirst]) >= load<int32_t>(frame[kLargestSecond]) ? 0 : 1;
     }
-    return call_game<int32_t>(kAllocBlock, bank, size, surface);
+    return call::tex_bank_alloc_block(bank, size, surface);
 }
 
 // kmiFBgetfreememEx: the size of the largest reclaimable block of each texture bank - any free block, or an
@@ -127,14 +126,13 @@ int32_t kmi_fb_get_free_mem_ex(uint32_t largestFirst, uint32_t largestSecond) {
 // kmiFBSortQueue: sorts the four block lists by address (tex_block_list_sort(head, tail)): both banks' allocated
 // lists, then both free lists. Returns 0.
 int32_t kmi_fb_sort_queue() {
-    constexpr uint32_t kSortList = 0x0C056740;
     constexpr uint32_t kTail = 4;                      // the tail word follows each head word
     constexpr uint32_t kFrameBytes = 12;               // r13, r14 and pr
     GuestFrame frame(kFrameBytes);
     for (const uint32_t list : {kAllocatedList, kFreeList}) {
         for (uint32_t bank = 0; bank < kBanks; ++bank) {
             const uint32_t head = kBankLists + kBankListsBytes * bank + list;
-            call_game(kSortList, head, head + kTail);
+            call::tex_block_list_sort(head, head + kTail);
         }
     }
     return 0;
@@ -143,7 +141,6 @@ int32_t kmi_fb_sort_queue() {
 // kmiPurgeMemory: writes the operand-cache lines covering `size` bytes from `address` back to memory (ocbwb), one
 // 32-byte line at a time up to and including the line at `address + size`.
 void kmi_purge_memory(uint32_t address, uint32_t size) {
-    constexpr uint32_t kWriteBackLine = 0x0C058A4E;    // cache_writeback_line(address)
     constexpr uint32_t kLineBytes = 32;
     constexpr uint32_t kLoopHead = 0x0C058AE2;
     constexpr uint32_t kFrameBytes = 16;               // r12-r14 and pr
@@ -152,7 +149,7 @@ void kmi_purge_memory(uint32_t address, uint32_t size) {
     uint32_t line = address;
     if (line > end) return;
     for (;;) {
-        call_game(kWriteBackLine, line);
+        call::cache_writeback_line(line);
         line += kLineBytes;
         if (line > end) break;
         loop_back_edge(kLoopHead);
@@ -163,12 +160,10 @@ void kmi_purge_memory(uint32_t address, uint32_t size) {
 // memory at `destination` (sq_copy_words) and writes the destination's cache lines back. Returns 1.
 int32_t kmi_copy_from_frame_buffer(uint32_t destination, uint32_t source, uint32_t bytes) {
     constexpr uint32_t kTextureMemory64 = 0xA4000000;
-    constexpr uint32_t kCopyWords = 0x0C058A3E;        // sq_copy_words(destination, source, bytes)
-    constexpr uint32_t kPurgeMemory = 0x0C058ACE;      // kmiPurgeMemory(address, bytes)
     constexpr uint32_t kFrameBytes = 16;               // pr and the three spilled arguments
     GuestFrame frame(kFrameBytes);
-    call_game(kCopyWords, destination, source + kTextureMemory64, bytes);
-    call_game(kPurgeMemory, destination, bytes);
+    call::sq_copy_words(destination, source + kTextureMemory64, bytes);
+    call::kmiPurgeMemory(destination, bytes);
     return 1;
 }
 
@@ -246,22 +241,19 @@ int32_t km_load_texture(uint32_t surface, uint32_t texels, uint32_t optionA, uin
     constexpr uint32_t kRefused = 4;
     constexpr uint16_t kSmallVq = 3;
     constexpr uint32_t kFlagMipmapped = 0x01, kFlagTwiddled = 0x04, kFlagVq = 0x08, kFlagPalettized = 0x20;
-    constexpr uint32_t kLoadSmallVq = 0x0C04E0C0;      // (address, texels, width, flags)
-    constexpr uint32_t kUploadMipmaps = 0x0C04E040;    // tex_upload_block(address, texels, width)
-    constexpr uint32_t kDmaCopy = 0x0C058B60;          // ta_dma_copy_block(address, texels, bytes)
     constexpr uint32_t kFrameBytes = 8;                // r14 and pr
     GuestFrame frame(kFrameBytes);
     if (optionA == 1 || optionB == 1) return kRefused;
     const Surface target(surface);
     if (target.kind() == kSmallVq) {
-        call_game(kLoadSmallVq, target.video_address(), texels, target.width(), target.flags());
+        call::gfx_tex_load_dma_copy(target.video_address(), texels, target.width(), target.flags());
         hand_small_vq_to_renderer(surface, target.video_address(), texels, target.width(), target.flags());
         return 0;
     }
     const uint32_t flags = target.flags();
     if ((flags & kFlagTwiddled) != 0 && (flags & kFlagMipmapped) != 0 && (flags & kFlagVq) == 0 &&
         (flags & kFlagPalettized) == 0) {
-        call_game(kUploadMipmaps, target.video_address(), texels, target.width());
+        call::tex_upload_block(target.video_address(), texels, target.width());
         // tex_upload_block: the levels go 4 bytes past the address, as many bytes as its table gives for the width
         // (a side of 8..1024 has code log2(side)), plus 4.
         constexpr uint32_t kMipmappedBytes = 0x0C12B340, kLevelsOffset = 4;
@@ -272,7 +264,7 @@ int32_t km_load_texture(uint32_t surface, uint32_t texels, uint32_t optionA, uin
         else
             hand_texture_to_renderer(surface, {});
     } else {
-        call_game(kDmaCopy, target.video_address(), texels, target.bytes());
+        call::ta_dma_copy_block(target.video_address(), texels, target.bytes());
         hand_texture_to_renderer(surface, {{target.video_address(), texels, target.bytes()}});
     }
     return 0;

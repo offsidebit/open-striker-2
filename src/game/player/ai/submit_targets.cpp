@@ -6,11 +6,11 @@
 #include "guest.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;   // player_set_target_pos(ai, kind, word, x, z)
 constexpr uint32_t kAnimStep = 0x0C0CA338;       // player_anim_step_helper(ai, out x, out z)
 constexpr uint32_t kMarkDefault = 0x0C0E3894;    // player_ai_mark_default_on_cycle(player, period, phase)
 constexpr uint32_t kTurnHeading = 0x0C0E3622;    // ai_turn_heading(player, mode) -> heading
@@ -60,7 +60,7 @@ int32_t set_target_pos_checked(uint32_t player, ContextPointer context) {
     const uint32_t source =
         load<int16_t>(clock + kClockMode) == 5 && load<int32_t>(clock + kClockElapsed) > limit ? player : first;
     const float x = load<float>(source + kPlayerX), z = load<float>(source + kPlayerZ);
-    call_game(kSetTargetPos, ai, 3, load<uint32_t>(player + kPlayerWord44), x, z);
+    call::player_set_target_pos(ai, 3, load<uint32_t>(player + kPlayerWord44), x, z);
     return kSubmitted;
 }
 
@@ -74,7 +74,7 @@ int32_t set_target_from_anim_step(uint32_t player, ContextPointer context) {
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
     call_game(kAnimStep, ai, frame[0], frame[4], context);
     const uint32_t word = load<uint32_t>(load<uint32_t>(frame[8]) + kTeamWord92);
-    call_game(kSetTargetPos, ai, 1, word, load<float>(frame[0]), load<float>(frame[4]));
+    call::player_set_target_pos(ai, 1, word, load<float>(frame[0]), load<float>(frame[4]));
     return kSubmitted;
 }
 

@@ -9,16 +9,17 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/events/functions.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
 namespace {
 
 constexpr uint32_t kTeamIndex = 0;             // s8: the team's side, also its slot in the match record
-constexpr uint32_t kResetCounters = 0x0C0FD752; // team_reset_counters(team)
-constexpr uint32_t kResetFlags = 0x0C0FD7CE;   // team_reset_markers(team)
-constexpr uint32_t kSetKitColors = 0x0C0FDD30; // team_setup_formation(team)
 
 }  // namespace
 
@@ -31,7 +32,6 @@ constexpr uint32_t kSetKitColors = 0x0C0FDD30; // team_setup_formation(team)
 // (player_handle_team_event_latch with event 0) - and continues with team_reset_counters.
 // MACL is pushed on entry and popped before the jump.
 void init_team_side(uint32_t team, uint32_t side, ContextPointer context) {
-    constexpr uint32_t kHandleEvent = 0x0C0FD994;     // player_handle_team_event_latch(team, event)
     constexpr uint32_t kOtherSide = 1;                // u8
     constexpr uint32_t kActive = 120;                 // s32, as team_reset_counters sets it
     constexpr uint32_t kSlotByte24 = 0x18;
@@ -90,17 +90,16 @@ void init_team_side(uint32_t team, uint32_t side, ContextPointer context) {
         store<int32_t>(team + 792, kUnset);
         store<uint8_t>(team + 284, 0);
         store<uint8_t>(team + 328, 0);
-        call_game(kHandleEvent, team, 0);
+        call::player_handle_team_event_latch(team, 0);
         store<int32_t>(team + 948, 0);
     }
-    tail_call_game(kResetCounters, team);
+    call::team_reset_counters.tail(team);
 }
 
 // team_reset_counters: marks the team active (+120) unless its slot's byte +24 is 1,
 // clears its counters around +912..+957, resets its players' state
 // (player_reset_state_600) and continues with team_reset_markers.
 void reset_team_counters(uint32_t team, ContextPointer context) {
-    constexpr uint32_t kResetPlayers = 0x0C0FFF7C;    // player_reset_state_600(team)
     constexpr uint32_t kActive = 120;                 // s32
     constexpr uint32_t kSlotByte24 = 0x18;
     {
@@ -117,9 +116,9 @@ void reset_team_counters(uint32_t team, ContextPointer context) {
         store<int32_t>(team + 932, 0);
         store<int32_t>(team + 944, 0);
         store<int32_t>(team + 940, 0);
-        call_game(kResetPlayers, team);
+        call::player_reset_state_600(team);
     }
-    tail_call_game(kResetFlags, team);
+    call::team_reset_markers.tail(team);
 }
 
 // team_reset_markers: +192 tells whether the team is not the one named by the s32
@@ -131,7 +130,6 @@ void reset_team_counters(uint32_t team, ContextPointer context) {
 // 0.3 and 6), clears the players' flags (player_clear_flags_0x2d0) and
 // continues with team_setup_formation.
 void reset_team_markers(uint32_t team, ContextPointer context) {
-    constexpr uint32_t kClearPlayerFlags = 0x0C0FFB1E;    // player_clear_flags_0x2d0(team)
     constexpr uint32_t kOtherTeam = 192, kNamedTeam = 193;  // u8
     constexpr int32_t kUnset = -2;
     constexpr uint32_t kMarkerWords = 240, kMarkerWordsEnd = 284;
@@ -190,9 +188,9 @@ void reset_team_markers(uint32_t team, ContextPointer context) {
             store<float>(team + kPairFirst, kOtherFirst);
             store<float>(team + kPairSecond, kOtherSecond);
         }
-        call_game(kClearPlayerFlags, team);
+        call::player_clear_flags_0x2d0(team);
     }
-    tail_call_game(kSetKitColors, team);
+    call::team_setup_formation.tail(team);
 }
 
 }  // namespace vs2::game::match

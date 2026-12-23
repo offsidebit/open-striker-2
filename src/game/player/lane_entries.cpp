@@ -3,6 +3,7 @@
 // indices), 0 (+8) and a depth (+12).
 #include "abi.h"
 #include "guest.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -23,9 +24,6 @@ constexpr uint32_t kContextMatch = 28;  // in the context (r14): record whose by
 constexpr uint32_t kMatchType = 204;
 constexpr uint32_t kContextClock = 52;  // in the context: record whose word at +48 is the elapsed time
 constexpr uint32_t kClockElapsed = 48;
-
-constexpr uint32_t kInitEntry = 0x0C08EA24;    // player_init_lane_entry(entry, index)
-constexpr uint32_t kInitEntries = 0x0C08EA96;  // player_init_lane_entries()
 
 }  // namespace
 
@@ -63,12 +61,12 @@ void init_lane_entries() {
     for (uint32_t index = 0; index < kEntryCount; ++index) {
         const uint32_t entry = kEntries + kEntrySize * index;
         store<uint32_t>(kEntryPointers + 4 * index, entry);
-        call_game<void>(kInitEntry, entry, index);
+        call::player_init_lane_entry(entry, index);
     }
 }
 
 // player_init_lane_entries_alias: a second entry point that branches straight to init_lane_entries.
-void init_lane_entries_alias() { tail_call_game<void>(kInitEntries); }
+void init_lane_entries_alias() { call::player_init_lane_entries.tail(); }
 
 }  // namespace vs2::game::player
 

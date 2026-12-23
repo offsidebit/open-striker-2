@@ -6,18 +6,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kReferencePoint = 0x0C0BCA84;  // ai_track_intercept_point(reference, player, out a, out b)
-constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(state) -> s8 code (9: none)
-constexpr uint32_t kField78Active = 0x0C0E52C2;    // player_get_field78_active(state) -> s8 code (9: none)
-constexpr uint32_t kApproachChoice = 0x0C0E21C0;  // ball_approach_choice(player, heading, out word, out x, a, b; out z)
-constexpr uint32_t kPredictPoint =
-    0x0C0E2330;  // ai_choose_drop_point(player, table, heading, out word, a, b; out x, out z)
-constexpr uint32_t kWeightAdjust = 0x0C0E5058;  // ai_action_weight_adjust(player, distance) -> weight
 
 // Point tables handed to the prediction helper.
 constexpr uint32_t kTableDefault = 0x0C1637C4;
@@ -178,7 +173,7 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
         return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(state + kStateLevel)));
     }
 
-    call_game<void>(kReferencePoint, reference, player, frame[kLocalA], frame[kLocalB]);
+    call::ai_track_intercept_point(reference, player, frame[kLocalA], frame[kLocalB]);
     const uint32_t heading = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(reference + kRefHeading)));
     store<uint16_t>(frame[kLocalHeading], static_cast<uint16_t>(heading));
     copy_word(frame[kLocalA], reference + kRefA);
@@ -188,7 +183,7 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
     // The approach helper (its fifth argument, the z output, goes on the stack); mode 9 falls back to the reference.
     const auto approach = [&]() {
         const PushedWords pushed{outZ};
-        return call_game<uint32_t>(kApproachChoice, player, heading, outWeight, outX, a, b);
+        return static_cast<uint32_t>(call::ball_approach_choice(player, heading, outWeight, outX, a, b));
     };
 
     uint32_t mode = kNoChoice;
@@ -208,8 +203,8 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
         bool useApproach = load<int8_t>(state + kStateActive) == 0;
         bool generic = useApproach;
         if (!useApproach) {
-            const bool hasCode = static_cast<int8_t>(call_game<uint32_t>(kField78Inactive, state)) == kNoLevel ||
-                                 static_cast<int8_t>(call_game<uint32_t>(kField78Active, state)) == kNoLevel;
+            const bool hasCode = static_cast<int8_t>(static_cast<uint32_t>(call::player_get_field78_inactive(state))) == kNoLevel ||
+                                 static_cast<int8_t>(static_cast<uint32_t>(call::player_get_field78_active(state))) == kNoLevel;
             if (hasCode && (load<uint32_t>(state + kStateRequest) & 0xC) != 0) {
                 if (world_object_is_39(match)) {
                     table = kTableObject39;
@@ -257,7 +252,7 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
 
     if (predict && static_cast<int8_t>(mode) == kNoLevel) {
         const PushedWords pushed{outZ, outX};
-        mode = call_game<uint32_t>(kPredictPoint, player, table, heading, outWeight, a, b);
+        mode = static_cast<uint32_t>(call::ai_choose_drop_point(player, table, heading, outWeight, a, b));
     }
 
     if (static_cast<int8_t>(mode) > 1) return mode;
@@ -272,7 +267,7 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
     const float dzSquared = dz * dz;
     const float squared = dx * dx + dzSquared;
     const float distance = kMinSquaredDistance > squared ? 0.0f : std::sqrt(squared);
-    const int32_t weight = call_game<int32_t>(kWeightAdjust, player, distance);
+    const int32_t weight = call::ai_action_weight_adjust(player, distance);
     if (weight - kWeightMargin > load<int32_t>(outWeight)) {
         choose_reference(reference, out);
         return kOwnPoint;

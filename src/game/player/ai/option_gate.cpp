@@ -9,13 +9,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kQueuePeek = 0x0C0719CE;   // match_queue_a_peek(world, offset): entry, -1 for none
-constexpr uint32_t kAngleGate = 0x0C05D10C;   // ai_angle_gate(slot, player, option, side): 0 vetoes
 
 // Context words.
 constexpr uint32_t kContextWorld = 4;
@@ -89,7 +88,7 @@ int32_t option_gate(ContextPointer context, uint32_t slot, uint32_t player, uint
     const auto team = [&](uint32_t slotOffset) {
         return context_word(kContextTeams + 4 * static_cast<uint32_t>(player_byte(player, slotOffset)));
     };
-    const auto peek = [&](uint32_t offset) { return call_game<int32_t>(kQueuePeek, world(), offset); };
+    const auto peek = [&](uint32_t offset) { return call::match_queue_a_peek(world(), offset); };
     const int32_t number = player_byte(player, kPlayerNumber);
 
     const int32_t targetFrame = static_cast<int32_t>(load<uint32_t>(world() + kWorldRingCounter) + time);
@@ -101,7 +100,7 @@ int32_t option_gate(ContextPointer context, uint32_t slot, uint32_t player, uint
         if (selector == kSelectorNone) return 0;
         const uint32_t ownerWorld = world();
         if (load<uint8_t>(ownerWorld + kWorldQueueHeld) == 0 &&
-            call_game<int32_t>(kQueuePeek, ownerWorld, 0u) > targetFrame) {
+            call::match_queue_a_peek(ownerWorld, 0u) > targetFrame) {
             // mul.l: the product stays in MACL for the calls below (restored on return).
             const uint32_t entry = world() + kWorldQueueEntries +
                                    multiply_32(kQueueEntrySize, static_cast<uint32_t>(targetFrame) & kQueueEntryMask);
@@ -166,7 +165,7 @@ int32_t option_gate(ContextPointer context, uint32_t slot, uint32_t player, uint
         } else if (load<int32_t>(world() + kWorldQueueCursor) > load<int32_t>(world() + kWorldQueueMark)) {
             const uint32_t markWorld = world();
             const uint32_t next = load<uint32_t>(markWorld + kWorldQueueMark) + 1;
-            if (!(call_game<int32_t>(kQueuePeek, markWorld, next) >= targetFrame)) return 0;
+            if (!(call::match_queue_a_peek(markWorld, next) >= targetFrame)) return 0;
         }
     }
 
@@ -177,7 +176,7 @@ int32_t option_gate(ContextPointer context, uint32_t slot, uint32_t player, uint
 
     if (code == 9 || code == 5) {
         const uint32_t sideByte = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(side)));
-        if (call_game<int32_t>(kAngleGate, slot, player, option, sideByte) == 0) {
+        if (call::ai_angle_gate(slot, player, option, sideByte) == 0) {
             return 0;
         }
     }

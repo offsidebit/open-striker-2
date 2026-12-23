@@ -13,18 +13,17 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "math/current_matrix.h"
+#include "player/motion/functions.h"
+#include "sound/functions.h"
 #include "stadium/heading_matrix.h"
 
 namespace vs2::game::stadium {
 namespace {
-
-constexpr uint32_t kDrawModel = 0x0C1145A6;  // model_draw_index_unit(id)
-constexpr uint32_t kPlaySound = 0x0C11603E;  // snd_play_se_command_2(id)
-constexpr uint32_t kProbePose = 0x0C0DA884;  // player_probe_pose(player, mask, frame)
 
 // The object record.
 constexpr uint32_t kObjectAnimation = 11;  // u8: 1 while the second animation runs
@@ -81,7 +80,7 @@ void set_translation(float x, float y, float z) {
     m[12] = x, m[13] = y, m[14] = z;
 }
 
-void draw(int16_t model) { call_game(kDrawModel, static_cast<uint32_t>(static_cast<int32_t>(model))); }
+void draw(int16_t model) { call::model_draw_index_unit(static_cast<uint32_t>(static_cast<int32_t>(model))); }
 
 uint32_t clock_heading(ContextPointer context) {
     return (load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + kClockAngle) & 0xFFFF) << 4;
@@ -106,7 +105,7 @@ int16_t step_animation(uint32_t object, int32_t counter, int32_t startTime) {
         store<uint8_t>(object + kObjectFrame, static_cast<uint8_t>(game_mod(next, kFirstFrameCount)));
     }
     if (counter == startTime) {
-        call_game(kPlaySound, kStartSound);
+        call::snd_play_se_command_2(kStartSound);
         store<uint8_t>(object + kObjectFrame, 0);
         store<uint8_t>(object + kObjectAnimation, 1);
     }
@@ -146,7 +145,7 @@ void draw_attached(ContextPointer context, int16_t model) {
     uint32_t matrices = player;
     if ((load<uint32_t>(player + kPlayerPoseFlags) & load<uint32_t>(kPoseFlagTable + 4 * pose)) == 0) {
         matrices = load<uint32_t>(context.address + kCtxProbeOutput);
-        call_game(kProbePose, player, mask, load<float>(player + kPlayerAnimFrame));
+        call::player_probe_pose(player, mask, load<float>(player + kPlayerAnimFrame));
     }
     gfx::vector_unit::load_matrix(matrices + kPlayerPoseMatrices + 64 * pose);
     const float* m = math::current_matrix();

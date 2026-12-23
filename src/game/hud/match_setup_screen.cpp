@@ -23,34 +23,23 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "player/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kClearSpriteFlags = 0x0C122CC0;         // sprite_layer_clear_flags_all()
-constexpr uint32_t kPlacePanelCells = 0x0C0ECB9C;          // hud_place_panel_cells(count)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;          // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;           // hud_draw_unit_sprite(asset, x, y, z)
-constexpr uint32_t kDrawSideControllerRows = 0x0C082F28;   // hud_draw_side_controller_rows(record) (state 1)
-constexpr uint32_t kVmuEntryStep = 0x0C1202AE;             // vmu_file_screen_entry_step(0) -> 2, 3/4 when done
-constexpr uint32_t kModeSettingRowDecode = 0x0C083B40;     // hud_mode_setting_row_decode(record)
-constexpr uint32_t kResetMatchVars = 0x0C11904C;           // match_reset_vars(keep)
-constexpr uint32_t kReleaseAssetGroup = 0x0C0EC45C;        // asset_group_release_all(group)
-constexpr uint32_t kPlayTrack = 0x0C115FE4;                // snd_play_track(track)
-constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;          // asset_slot_update(group)
-constexpr uint32_t kSideControllerClass = 0x0C085CD8;      // side_controller_class(pad)
-constexpr uint32_t kDrawSpriteGridDiv = 0x0C083FC2;        // hud_draw_sprite_grid_div(value, kind, x, y)
-constexpr uint32_t kPlayEffect = 0x0C11603E;               // snd_play_se_command_2(effect)
-constexpr uint32_t kButton4Free = 0x0C1157E0;              // input_button_4_free(pad)
 constexpr uint32_t kAssignMatchSides = 0x0C085898;         // competition_assign_match_sides(first cell, second cell)
-constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;        // hud_draw_bordered_panel(asset, centre, x, y, w, h, ...)
-constexpr uint32_t kDrawSideRowsStyled = 0x0C0E97EE;       // hud_draw_side_rows_styled(x, y, a, style)
-constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;           // match_init_slot_record(side)
 constexpr uint32_t kSetUpSides = 0x0C0855FA;               // match_set_up_sides(first, second, swap flag, mode)
-constexpr uint32_t kClearListedFlags = 0x0C085A70;         // player_clear_listed_flags() (context)
-constexpr uint32_t kCueCommand12 = 0x0C115F88;             // snd_cue_cmd_12(argument)
 
 constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
 constexpr uint32_t kModeRecordPointer = 0x0C2DAFA0;
@@ -89,7 +78,7 @@ uint32_t asset_at(uint32_t table, int32_t index) {
 }
 
 void draw(uint32_t asset, float x, float y, float z, float alpha) {
-    call_game(kDrawSpriteAlpha, asset, x, y, kOne, kOne, z, alpha);
+    call::hud_draw_sprite_alpha(asset, x, y, kOne, kOne, z, alpha);
 }
 
 // A pad's bits in the context's button words: pad numbers 1 and 2 (bit 0 / bit 1 of pad + 1) at the low and the
@@ -155,7 +144,7 @@ uint32_t result_sprite(int32_t result) {
     }
 }
 
-void play(uint32_t effect) { call_game(kPlayEffect, effect); }
+void play(uint32_t effect) { call::snd_play_se_command_2(effect); }
 void play_confirm() {
     play(286);
     play(285);
@@ -170,7 +159,7 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
 
     uint32_t pad = static_cast<uint32_t>(byte_at(load<uint32_t>(ctx + kPadObject) + 10));
     if (byte_at(load<uint32_t>(kSessionRecordPointer) + 2) > 1) pad = 2;
-    call_game(kSideControllerClass, pad);
+    call::side_controller_class(pad);
     const float offset_x = 0.0f, offset_y = 0.0f;
 
     update_repeat_counter(ctx, pad);
@@ -182,11 +171,11 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
     draw(19751, -shift + 32.0f, header_y, kDepth, kOne);
     draw(19750, 498.0f - shift, header_y, kDepth, kOne);
     draw(19741, 564.0f - shift, header_y, kDepth, kOne);
-    call_game(kDrawUnitSprite, 19802u, 40.0f, 416.0f, kDepth);
+    call::hud_draw_unit_sprite(19802u, 40.0f, 416.0f, kDepth);
     if (byte_at(kSpriteVariant) == 0)
-        call_game(kDrawUnitSprite, 19803u, 96.0f, 416.0f, kDepth);
+        call::hud_draw_unit_sprite(19803u, 96.0f, 416.0f, kDepth);
     else
-        call_game(kDrawUnitSprite, 19804u, 96.0f, 416.0f, kDepth);
+        call::hud_draw_unit_sprite(19804u, 96.0f, 416.0f, kDepth);
 
     // Button labels while no choice is made: with the next match (pairings left) or without.
     if (byte_at(record + kFrames) == 0) {
@@ -213,16 +202,16 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
     if (first > byte_at(record + kTeams) - 12) first = byte_at(record + kTeams) - 12;
     if (first < 0) first = 0;
     if (byte_at(record + kCursor) > 6 && byte_at(record + kTeams) > 12)
-        call_game(kDrawSpriteAlpha, 19777u, 24.0f, 112.0f, kOne, kOne, kDepth, pulse_alpha(ctx, 30));
+        call::hud_draw_sprite_alpha(19777u, 24.0f, 112.0f, kOne, kOne, kDepth, pulse_alpha(ctx, 30));
     {
         const int32_t teams = byte_at(record + kTeams);
         if (teams > 12 && byte_at(record + kCursor) < teams - 6)
-            call_game(kDrawSpriteAlpha, 19774u, 24.0f, 416.0f, kOne, kOne, kDepth, pulse_alpha(ctx, 30));
+            call::hud_draw_sprite_alpha(19774u, 24.0f, 416.0f, kOne, kOne, kDepth, pulse_alpha(ctx, 30));
     }
     if (byte_at(record + kFirstColumn) > 0)
-        call_game(kDrawSpriteAlpha, 19775u, 144.0f, 88.0f, kOne, kOne, kDepth, pulse_alpha(ctx, 30));
+        call::hud_draw_sprite_alpha(19775u, 144.0f, 88.0f, kOne, kOne, kDepth, pulse_alpha(ctx, 30));
     if (byte_at(record + kFirstColumn) < byte_at(record + kTeams) - 10)
-        call_game(kDrawSpriteAlpha, 19776u, 480.0f, 88.0f, kOne, kOne, kDepth, pulse_alpha(ctx, 30));
+        call::hud_draw_sprite_alpha(19776u, 480.0f, 88.0f, kOne, kOne, kDepth, pulse_alpha(ctx, 30));
 
     // Column heads: the flags of the 10 shown columns' teams (half alpha for unattended teams), blanks past the end.
     const float column_x = offset_x * 22.0f;
@@ -276,25 +265,25 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
             if (mark != kUnattended) {
                 const float alpha = pulse_alpha(ctx, 0) / (kOne + kOne) + 0.5f;
                 const float y = 24.0f * step + offset_y;
-                call_game(kDrawSpriteAlpha, static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(name))), name_x,
+                call::hud_draw_sprite_alpha(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(name))), name_x,
                           y + 128.0f, kOne, kOne, kNameDepth, alpha);
             } else {
                 const float y = 24.0f * step + offset_y;
-                call_game(kDrawSpriteAlpha, static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(name))), name_x,
+                call::hud_draw_sprite_alpha(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(name))), name_x,
                           y + 128.0f, kOne, kOne, kNameDepth, 0.5f);
             }
 
             const float line_y = step * 24.0f;
-            call_game(kDrawSpriteAlpha, asset_at(kRankAssets, row), 32.0f, line_y + 128.0f, kOne, kOne, kNameDepth,
+            call::hud_draw_sprite_alpha(asset_at(kRankAssets, row), 32.0f, line_y + 128.0f, kOne, kOne, kNameDepth,
                       kOne);
             const float numbers_y = (line_y + offset_y) + 132.0f;
-            call_game(kDrawSpriteGridDiv, static_cast<uint32_t>(points), 0u, -shift + 534.0f, numbers_y);
-            call_game(kDrawSpriteGridDiv, static_cast<uint32_t>(difference), 1u, 592.0f - shift, numbers_y);
+            call::hud_draw_sprite_grid_div(static_cast<uint32_t>(points), 0u, -shift + 534.0f, numbers_y);
+            call::hud_draw_sprite_grid_div(static_cast<uint32_t>(difference), 1u, 592.0f - shift, numbers_y);
 
             if (row == byte_at(record + kCursor) && byte_at(record + kFrames) == 0) {
                 // The cursor row: a blinking marker and two bars, the first as long as the shown columns.
                 const float y = 24.0f * step + offset_y + 128.0f;
-                call_game(kDrawSpriteAlpha, 19759u, mark_x, y, kOne, kOne, kDepth, pulse_alpha(ctx, 0));
+                call::hud_draw_sprite_alpha(19759u, mark_x, y, kOne, kOne, kDepth, pulse_alpha(ctx, 0));
                 float alpha, width;
                 if (byte_at(record + kTeams) < 10) {
                     alpha = pulse_alpha(ctx, 0);
@@ -303,10 +292,10 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
                     alpha = pulse_alpha(ctx, 0);
                     width = 40.0f;
                 }
-                call_game(kDrawSpriteAlpha, 17864u, bar_x, 24.0f * step + offset_y + 128.0f, width, 3.0f, kBarDepth,
+                call::hud_draw_sprite_alpha(17864u, bar_x, 24.0f * step + offset_y + 128.0f, width, 3.0f, kBarDepth,
                           alpha);
                 const float alpha2 = pulse_alpha(ctx, 0);
-                call_game(kDrawSpriteAlpha, 17864u, tail_x, 24.0f * step + offset_y + 128.0f, 15.0f, 3.0f,
+                call::hud_draw_sprite_alpha(17864u, tail_x, 24.0f * step + offset_y + 128.0f, 15.0f, 3.0f,
                           kBarDepth, alpha2);
             } else {
                 draw(19757, mark_x, 24.0f * static_cast<float>(line) + offset_y + 128.0f, kDepth, kOne);
@@ -355,7 +344,7 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
             play(292);
         }
 
-        if (call_game<uint32_t>(kButton4Free, pad) != 0) {
+        if (static_cast<uint32_t>(call::input_button_4_free(pad)) != 0) {
             // Play the next match: choice 0 (3 unless the clock object's word +10 is 8).
             play_confirm();
             const bool flag = (load<uint32_t>(ctx + kPressed) & 4) == 0 || (load<uint32_t>(ctx + kHeld) & 1795) != 0;
@@ -386,17 +375,17 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
         call_game(kAssignMatchSides, record + kMarks + 2 * static_cast<uint32_t>(byte_at(pair)),
                   record + kMarks + 2 * static_cast<uint32_t>(byte_at(pair + 1)));
         const int32_t left = 10 - byte_at(record + kFrames);
-        call_game(kDrawBorderedPanel, 17857u, 17858u, 4.0f, static_cast<float>(left * 32) + 88.0f, 96.0f, 464.0f,
+        call::hud_draw_bordered_panel(17857u, 17858u, 4.0f, static_cast<float>(left * 32) + 88.0f, 96.0f, 464.0f,
                   296.0f, kPanelAlpha, kPanelDepth);
-        call_game(kDrawSideRowsStyled, static_cast<uint32_t>((10 - byte_at(record + kFrames)) * 8 + 16), 25u, 37u, 2u);
-        call_game(kDrawSpriteAlpha, 19752u, static_cast<float>((10 - byte_at(record + kFrames)) * 64) + 292.0f,
+        call::hud_draw_side_rows_styled(static_cast<uint32_t>((10 - byte_at(record + kFrames)) * 8 + 16), 25u, 37u, 2u);
+        call::hud_draw_sprite_alpha(19752u, static_cast<float>((10 - byte_at(record + kFrames)) * 64) + 292.0f,
                   261.0f, kOne, kOne, kFadeDepth, kOne);
-        call_game(kDrawSpriteAlpha, 19748u, static_cast<float>((10 - byte_at(record + kFrames)) * 64) + 252.0f,
+        call::hud_draw_sprite_alpha(19748u, static_cast<float>((10 - byte_at(record + kFrames)) * 64) + 252.0f,
                   128.0f, kOne, kOne, kCaptionDepth, kOne);
         if (byte_at(record + kFrames) == 10) {
             draw(19760, 552.0f, 416.0f, kButtonDepth, kOne);
             draw(19761, 576.0f, 416.0f, kButtonDepth, kOne);
-            if (call_game<uint32_t>(kButton4Free, pad) != 0) {
+            if (static_cast<uint32_t>(call::input_button_4_free(pad)) != 0) {
                 play_confirm();
                 store<uint8_t>(record + kFrames, static_cast<uint8_t>(byte_at(record + kFrames) + 1));
             }
@@ -412,13 +401,13 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
         const uint32_t pair = record + kPairs + 2 * static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kPairIndex)));
         const int32_t second = byte_at(pair + 1);
         const int32_t first_team = byte_at(pair);
-        call_game(kInitSlotRecord, 0u);
-        call_game(kInitSlotRecord, 1u);
+        call::match_init_slot_record(0u);
+        call::match_init_slot_record(1u);
         store<uint8_t>(load<uint32_t>(ctx + kPadObject) + 11, 0);
         call_game(kSetUpSides, record + kMarks + 2 * static_cast<uint32_t>(first_team),
                   record + kMarks + 2 * static_cast<uint32_t>(second), record + kSwap,
                   static_cast<uint32_t>(byte_at(record + kFlag14)));
-        call_game(kClearListedFlags);
+        call::player_clear_listed_flags();
         uint32_t first_bytes = record + kPlayerBytes + static_cast<uint32_t>(first_team * static_cast<int32_t>(kPlayerRow));
         uint32_t second_bytes = record + kPlayerBytes + static_cast<uint32_t>(second * static_cast<int32_t>(kPlayerRow));
         const uint32_t players = ctx + kPlayers;
@@ -441,11 +430,11 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
         store<uint8_t>(record + kState, 1);
         break;
     case 2:
-        call_game(kReleaseAssetGroup, 44u);
+        call::asset_group_release_all(44u);
         store<uint8_t>(record + kState, 2);
         break;
     default:
-        call_game(kCueCommand12, 127u);
+        call::snd_cue_cmd_12(127u);
         return 1;
     }
     store<uint8_t>(record + kByte6, 0);
@@ -462,29 +451,29 @@ uint32_t match_setup_screen(uint32_t record, ContextPointer context) {
     {
         GuestFrame frame(24);   // r13, fr15..fr12, pr
         if (byte_at(record + kState) != 2) {
-            call_game(kClearSpriteFlags);
-            call_game(kPlacePanelCells, 4u);
+            call::sprite_layer_clear_flags_all();
+            call::hud_place_panel_cells(4u);
         }
         state = byte_at(record + kState);
         if (state == 0 || state == 1) {
             // Fade in by the frame counter.
             if (byte_at(record + kFrames) > 0) {
                 const float alpha = static_cast<float>(byte_at(record + kFrames)) / 18.0f;
-                call_game(kDrawSpriteAlpha, 17856u, -8.0f, -8.0f, 82.0f, 62.0f,
+                call::hud_draw_sprite_alpha(17856u, -8.0f, -8.0f, 82.0f, 62.0f,
                           state == 0 ? kFadeDepth : kFadeDepth1, alpha);
             }
         } else if (state == 2) {
-            const uint32_t step = call_game<uint32_t>(kVmuEntryStep, 0u);
+            const uint32_t step = call::vmu_file_screen_entry_step(0u);
             if (step == 2) {
-                call_game(kModeSettingRowDecode, load<uint32_t>(kModeRecordPointer));
+                call::session_pack(load<uint32_t>(kModeRecordPointer));
             } else if (step == 4 || step == 3) {
-                call_game(kResetMatchVars, 0u);
+                call::match_reset_vars(0u);
                 store<uint8_t>(record + kState, 0);
                 store<uint8_t>(record + kFrames, 0);
                 const uint32_t group = load<uint8_t>(kGroupTable + load<uint8_t>(kGroupIndex));
-                call_game(kReleaseAssetGroup, group);
-                call_game(kPlayTrack, 32u);
-                call_game(kAssetSlotUpdate, 44u);
+                call::asset_group_release_all(group);
+                call::snd_play_track(32u);
+                call::asset_slot_update(44u);
             }
             return 0;
         } else {
@@ -492,7 +481,7 @@ uint32_t match_setup_screen(uint32_t record, ContextPointer context) {
         }
     }
     if (state == 0) return table_screen(record, context);
-    return tail_call_game<uint32_t>(kDrawSideControllerRows, record);
+    return call::hud_session_team_record.tail(record);
 }
 
 }  // namespace vs2::game::hud

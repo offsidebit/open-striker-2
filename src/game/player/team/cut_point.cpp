@@ -2,14 +2,13 @@
 // it. The game meaning of the line and the point is not established.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
 #include "player/fields.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kDistanceToPoint = 0x0C100308;     // player_distance_to_point(team, 3, x, z) -> float
-constexpr uint32_t kSegmentIntersection = 0x0C109D98; // math_segment_intersection(&x, &z, 8 floats) -> 1 / 0
-constexpr uint32_t kFindNearest = 0x0C0E1B1A;         // team_find_nearest_excl1(side, excluded, 1, x, z)
 
 // Team record fields.
 constexpr uint32_t kOtherSide = 1;              // s8
@@ -52,10 +51,10 @@ void team_cut_point(uint32_t out, uint32_t side, ContextPointer context) {
 
     const uint32_t referenceA = load<uint32_t>(ctx.world() + kWorldReferenceA);
     const float distanceA =
-        call_game<float>(kDistanceToPoint, team, 3, load<float>(referenceA + 8), load<float>(referenceA + 16));
+        call::player_distance_to_point(team, 3, load<float>(referenceA + 8), load<float>(referenceA + 16));
     const uint32_t referenceB = load<uint32_t>(ctx.world() + kWorldReferenceB);
     const float distanceB =
-        call_game<float>(kDistanceToPoint, team, 3, load<float>(referenceB + 8), load<float>(referenceB + 16));
+        call::player_distance_to_point(team, 3, load<float>(referenceB + 8), load<float>(referenceB + 16));
     if (!(distanceB > distanceA)) return;
 
     const float cap = load<float>(team + kGoalLine) * float_from_bits(0x423C3D70);  // 47.059998
@@ -81,13 +80,13 @@ void team_cut_point(uint32_t out, uint32_t side, ContextPointer context) {
     const float aimX = load<float>(team + kAimX);
     const float lane =
         load<float>(team + kLaneWidths + 4 * static_cast<uint32_t>(flag)) * float_from_bits(0x40323D70);  // 2.7849998
-    const int32_t meets = call_game<int32_t>(kSegmentIntersection, frame[kLocalX], frame[kLocalZ], x, 34.0f, x, -34.0f,
+    const int32_t meets = call::math_segment_intersection(frame[kLocalX], frame[kLocalZ], x, 34.0f, x, -34.0f,
                                              load<float>(world + kWorldLimitX), limitZ, aimX, lane);
     if (meets == 0) return;
 
-    const uint32_t nearest = call_game<uint32_t>(kFindNearest, static_cast<uint32_t>(load<uint8_t>(frame[kLocalSide])),
+    const uint32_t nearest = static_cast<uint32_t>(call::team_find_nearest_excl1(static_cast<uint32_t>(load<uint8_t>(frame[kLocalSide])),
                                                  load<uint32_t>(team + kActiveSlot), 1, load<float>(frame[kLocalX]),
-                                                 load<float>(frame[kLocalZ]));
+                                                 load<float>(frame[kLocalZ])));
     store<uint32_t>(out, nearest);
     store<float>(out + 4, load<float>(frame[kLocalX]));
     store<float>(out + 8, load<float>(frame[kLocalZ]));

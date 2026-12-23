@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -32,11 +33,6 @@ void wait_for_vblank() {
 // 0C23A6C8 (in 128-byte units, the word 0C23A6C4 and 0 on the stack), marks 0C23A904 and waits for another V-blank.
 // Returns 0.
 int32_t gfx_init_frame_display_params(uint32_t dither, uint32_t antiAlias) {
-    constexpr uint32_t kResetTaState = 0x0C05150E;        // ta_reset_state()
-    constexpr uint32_t kBuildDisplayParams = 0x0C059B20;  // pvr_build_display_params(width, lines, format, scan, ...)
-    constexpr uint32_t kConfigPvrRegisters = 0x0C04A120;  // ta_config_pvr_regs()
-    constexpr uint32_t kPvrWriteRegister = 0x0C058AC4;    // pvr_write_reg(offset, value)
-    constexpr uint32_t kSoftResetTaCore = 0x0C057160;     // pvr_soft_reset_ta_core()
     constexpr uint32_t kSetListOptions = 0x0C059686;      // ta_set_list_options(four sizes, [word, 0])
     constexpr uint32_t kDefaults = 0x0C12B21C;            // six words copied into the frame (never read back)
     constexpr uint32_t kDisplayMode = 0x0C23A67C, kPixelFormat = 0x0C23A680;
@@ -58,7 +54,7 @@ int32_t gfx_init_frame_display_params(uint32_t dither, uint32_t antiAlias) {
     for (uint32_t i = 0; i < kDefaultWords; ++i) {
         store<uint32_t>(locals + 8 + 4 * i, load<uint32_t>(kDefaults + 4 * i));
     }
-    call_game(kResetTaState);
+    call::ta_reset_state();
     const uint32_t antiAliasOn = load<uint32_t>(locals + 4) != 0 ? 1 : 0;
     const uint32_t ditherOn = load<uint32_t>(locals) != 0 ? 1 : 0;
     store<uint32_t>(kDitherOn, ditherOn);
@@ -74,12 +70,12 @@ int32_t gfx_init_frame_display_params(uint32_t dither, uint32_t antiAlias) {
     wait_vblank_change(load<uint32_t>(kVblankCount), 0x0C04A626);
     {
         PushedWords flags({antiAliasOn, ditherOn});   // sixth and fifth arguments, kept until after the list options
-        call_game(kBuildDisplayParams, width, lines, load<uint32_t>(kPixelFormat), scan);
-        call_game(kConfigPvrRegisters);
-        call_game(kPvrWriteRegister, kFbCtrlRegister, load<uint32_t>(kConfigFbCtrl) & ~1u);
-        call_game(kPvrWriteRegister, kRegisterE8, load<uint32_t>(kConfigE8));
-        call_game(kPvrWriteRegister, kFbCtrlRegister, load<uint32_t>(kConfigFbCtrl));
-        call_game(kSoftResetTaCore);
+        call::pvr_build_display_params(width, lines, load<uint32_t>(kPixelFormat), scan);
+        call::ta_config_pvr_regs();
+        call::pvr_write_reg(kFbCtrlRegister, load<uint32_t>(kConfigFbCtrl) & ~1u);
+        call::pvr_write_reg(kRegisterE8, load<uint32_t>(kConfigE8));
+        call::pvr_write_reg(kFbCtrlRegister, load<uint32_t>(kConfigFbCtrl));
+        call::pvr_soft_reset_ta_core();
         PushedWords listArguments({0u, load<uint32_t>(kListWord)});   // sixth and fifth arguments
         call_game(kSetListOptions, load<uint32_t>(kListSizes) >> kListSizeShift,
                   load<uint32_t>(kListSizes + 4) >> kListSizeShift, load<uint32_t>(kListSizes + 8) >> kListSizeShift,

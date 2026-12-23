@@ -8,6 +8,11 @@
 // established.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -43,19 +48,6 @@ uint32_t move_target(uint32_t ai, uint32_t player) {
 // +45, call ai_start_move_probe_target and ai_mark_pass_candidates, hand match_ring_launch the move's parameters (from the +20 controller record,
 // or the descriptor's +128/+132 and the event ring's two head values) and play the descriptor's sound.
 void step_player_state(uint32_t ai, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFinish = 0x0C06DA14;  // ai_finish_class1_move(ai, player): non-zero when the move finished
-    constexpr uint32_t kResume = 0x0C06D860;  // ai_should_reposition(ai, player)
-    constexpr uint32_t kIdleStep = 0x0C06E7D4;  // ai_scan_pairs(ai, player)
-    constexpr uint32_t kClearBlock = 0x0C0657DC;  // player_clear_state_block(block)
-    constexpr uint32_t kRestart = 0x0C0702D4;  // ai_release_mode_flag(player, flag)
-    constexpr uint32_t kControllerReset = 0x0C0AD7DE;  // ai_record_reset_entries(controller)
-    constexpr uint32_t kControllerSet = 0x0C0AD808;  // ball_start_action_generic(controller, player, mode)
-    constexpr uint32_t kStartMove = 0x0C066FB2;  // ai_start_move_probe_target(player, descriptor)
-    constexpr uint32_t kMoveAnimation = 0x0C0A48AE;  // ai_mark_pass_candidates(player, value, flag)
-    constexpr uint32_t kMoveTarget = 0x0C070FA8;  // match_ring_launch(events, side, a, b, x, y, z)
-    constexpr uint32_t kQueueHead1 = 0x0C07122A;  // match_queue_a_head_value1(events)
-    constexpr uint32_t kQueueHead2 = 0x0C07124C;  // match_queue_a_head_value2(events)
-    constexpr uint32_t kPlaySound = 0x0C11603E;  // snd_play_se_command_2(id)
     constexpr uint32_t kCameraState = 0x0C2E208C;  // word: record whose +12/+16 words are set by a 77/79 move
 
     // Fields of `ai`, its descriptor and the block.
@@ -90,22 +82,22 @@ void step_player_state(uint32_t ai, uint32_t player, ContextPointer context) {
         if (load<int8_t>(ai + kBusy) == 0) {
             bool idleStep = false;
             if (class1_move()) {
-                if (call_game<int32_t>(kFinish, ai, player) != 0) {
+                if (call::ai_finish_class1_move(ai, player) != 0) {
                     store<uint8_t>(ai + kBusy, 1);
                 } else if (load<int8_t>(player + kHuman) != 0 && load<int8_t>(ai + kHumanReady) == 1) {
                     idleStep = true;
                 }
-            } else if (call_game<int32_t>(kResume, ai, player) == 1 && load<uint32_t>(block + kBlockWait) == 0) {
+            } else if (call::ai_should_reposition(ai, player) == 1 && load<uint32_t>(block + kBlockWait) == 0) {
                 idleStep = true;
             }
-            if (idleStep) call_game<void>(kIdleStep, ai, player);
+            if (idleStep) call::ai_scan_pairs(ai, player);
         }
     } else if (class1_move()) {
         if (!(load<float>(ai + kStartTime) + kEndDelay > load<float>(player + kAnimationTime))) {
             store<uint8_t>(ai + kMoveFlag, 0);
-            call_game<void>(kClearBlock, ai + kStateBlock);
+            call::player_clear_state_block(ai + kStateBlock);
             store<int32_t>(block + kBlockTarget, -1);
-            call_game<void>(kRestart, player, 1u);
+            call::ai_release_mode_flag(player, 1u);
         }
     }
 
@@ -116,17 +108,17 @@ void step_player_state(uint32_t ai, uint32_t player, ContextPointer context) {
         load<uint32_t>(team() + kTeamPending) != 0 &&
         !(load<float>(descriptor() + kDescriptorTime) > load<float>(player + kAnimationTime))) {
         const uint32_t target = move_target(ai, player);
-        call_game<void>(kControllerReset, context_word(context, kContextController));
-        call_game<void>(kControllerSet, context_word(context, kContextController), player, 2u);
-        call_game<void>(kStartMove, player, descriptor());
-        call_game<void>(kMoveAnimation, player, load<uint32_t>(descriptor() + kDescriptorAnimation), 1u);
+        call::ai_record_reset_entries(context_word(context, kContextController));
+        call::ball_start_action_generic(context_word(context, kContextController), player, 2u);
+        call::ai_start_move_probe_target(player, descriptor());
+        call::ai_mark_pass_candidates(player, load<uint32_t>(descriptor() + kDescriptorAnimation), 1u);
         const uint32_t controller = context_word(context, kContextController);
-        call_game<void>(kMoveTarget, context_word(context, kContextEvents), sign_extended_byte(player + kSide),
+        call::match_ring_launch(context_word(context, kContextEvents), sign_extended_byte(player + kSide),
                         load<uint32_t>(controller + kControllerA), load<uint32_t>(controller + kControllerB),
                         load<float>(controller + kControllerX), load<float>(controller + kControllerY),
                         load<float>(controller + kControllerZ));
         store<int32_t>(context_word(context, kContextController) + kControllerDone, 1);
-        call_game<void>(kPlaySound, load<uint32_t>(descriptor() + kDescriptorSound));
+        call::snd_play_se_command_2(load<uint32_t>(descriptor() + kDescriptorSound));
         store<uint32_t>(ai + kTarget, target);
         store<uint8_t>(ai + kBusy, 1);
         store<uint32_t>(team() + kTeamPending, 0);
@@ -138,21 +130,21 @@ void step_player_state(uint32_t ai, uint32_t player, ContextPointer context) {
     if (static_cast<float>(static_cast<int32_t>(count)) > load<float>(player + kAnimationTime)) return;
     const uint32_t target = move_target(ai, player);
     store<uint8_t>(ai + kBusy, 1);
-    call_game<void>(kStartMove, player, descriptor());
-    call_game<void>(kMoveAnimation, player, load<uint32_t>(descriptor() + kDescriptorAnimation), 1u);
-    const float head1 = call_game<float>(kQueueHead1, context_word(context, kContextEvents));
+    call::ai_start_move_probe_target(player, descriptor());
+    call::ai_mark_pass_candidates(player, load<uint32_t>(descriptor() + kDescriptorAnimation), 1u);
+    const float head1 = call::match_queue_a_head_value1(context_word(context, kContextEvents));
     float head2;
     {
         GuestFrame pushed(4);  // the first head value stays pushed during the second call
         store<float>(pushed[0], head1);
-        head2 = call_game<float>(kQueueHead2, context_word(context, kContextEvents));
+        head2 = call::match_queue_a_head_value2(context_word(context, kContextEvents));
         store<uint32_t>(frame[0], descriptor());
     }
     const uint32_t moveDescriptor = load<uint32_t>(frame[0]);
-    call_game<void>(kMoveTarget, context_word(context, kContextEvents), sign_extended_byte(player + kSide), target,
+    call::match_ring_launch(context_word(context, kContextEvents), sign_extended_byte(player + kSide), target,
                     load<uint32_t>(moveDescriptor + kDescriptorB), load<float>(moveDescriptor + kDescriptorX), head2,
                     head1);
-    call_game<void>(kPlaySound, load<uint32_t>(descriptor() + kDescriptorSound));
+    call::snd_play_se_command_2(load<uint32_t>(descriptor() + kDescriptorSound));
     store<int32_t>(load<uint32_t>(kCameraState) + 12, 2);
     store<int32_t>(load<uint32_t>(kCameraState) + 16, 15);
 }

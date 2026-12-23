@@ -1,6 +1,7 @@
 // The tile accelerator's per-frame list addresses: five object-list pointers (one per polygon list) chosen from the
 // frame slot's block and advanced by the space already used, and the uncached copy into video memory.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -44,10 +45,9 @@ void ta_select_list_block(uint32_t slot) {
 // (0xA5000000), with the store-queue word copier. Returns 1.
 int32_t ta_write_fifo_word(uint32_t offset, uint32_t source, uint32_t bytes) {
     constexpr uint32_t kVideoMemoryUncached = 0xA5000000;
-    constexpr uint32_t kCopyWords = 0x0C058A3E;   // sq_copy_words(destination, source, bytes)
     constexpr uint32_t kFrameBytes = 8;           // saved pr and the argument's stack copy
     GuestFrame frame(kFrameBytes);
-    call_game(kCopyWords, offset + kVideoMemoryUncached, source, bytes);
+    call::sq_copy_words(offset + kVideoMemoryUncached, source, bytes);
     return 1;
 }
 
@@ -57,11 +57,10 @@ void ta_write_dummy_object(uint32_t offset) {
     constexpr uint32_t kHeader = 0x10000000, kFiller = 0x80000000;
     constexpr uint32_t kWords = 6, kBytes = 4 * kWords;
     constexpr uint32_t kFrameBytes = 4 + kBytes;   // saved pr and the object
-    constexpr uint32_t kWriteVideoMemory = 0x0C058AFC;   // ta_write_fifo_word above
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], kHeader);
     for (uint32_t i = 1; i < kWords; ++i) store<uint32_t>(frame[4 * i], kFiller);
-    call_game(kWriteVideoMemory, offset, frame[0], kBytes);
+    call::ta_write_fifo_word(offset, frame[0], kBytes);
 }
 
 }  // namespace vs2::game::gfx

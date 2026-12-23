@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::sound {
@@ -11,10 +12,6 @@ namespace {
 
 constexpr uint32_t kDebugSwitch = 0x0C1AA884;        // word: non-zero shows the screen
 
-constexpr uint32_t kSetTextScale = 0x0C027E40;       // gfx_set_pair(a, b)
-constexpr uint32_t kDebugTextPosition = 0x0C027FB0;  // debug text cursor (column, row)
-constexpr uint32_t kDebugTextColour = 0x0C028040;    // debug text colour (ARGB)
-constexpr uint32_t kDebugPrint = 0x0C028050;         // printf-style; every argument on the stack
 constexpr uint32_t kTextScale = 12;
 constexpr uint32_t kColumn = 1, kHeaderRow = 3, kFirstRow = 4;
 
@@ -53,11 +50,11 @@ constexpr uint32_t kGreen = 0xFF00BF00;  // sound with an 0xA9 argument
 constexpr uint32_t kRed = 0xFFBF0000;  // any other sound, and records with an error (parameter B)
 constexpr uint32_t kDefaultColour = 0xFFFFFFFF;
 
-void set_colour(uint32_t colour) { call_game(kDebugTextColour, colour); }
+void set_colour(uint32_t colour) { call::gfx_set_register_block_head_word(colour); }
 
 void print(uint32_t text) {
     PushedWords pushed{text};
-    call_game(kDebugPrint);
+    call::gfx_fetch_state_block_and_apply_registers();
 }
 
 // The text after a record's numbers.
@@ -68,7 +65,7 @@ void print_note(uint32_t record) {
         if (names == 0) return;
         const uint32_t name = load<uint32_t>(names + 4 * load<uint32_t>(record + kCommand));
         PushedWords pushed{name, kNameFormat};
-        call_game(kDebugPrint);
+        call::gfx_fetch_state_block_and_apply_registers();
         return;
     }
     if (load<int32_t>(record + kCommand) >= kLogLoad) {
@@ -91,12 +88,12 @@ void print_note(uint32_t record) {
 void log_ring_dump() {
     if (load<uint32_t>(kDebugSwitch) == 0) return;
     GuestFrame frame(32);  // seven registers and pr
-    call_game(kSetTextScale, kTextScale, kTextScale);
-    call_game(kDebugTextPosition, kColumn, kHeaderRow);
+    call::gfx_set_pair(kTextScale, kTextScale);
+    call::gfx_update_viewport_from_window(kColumn, kHeaderRow);
     print(kHeader);
     for (uint32_t row = 0; row < kShownRecords; ++row) {
         const uint32_t index = (load<uint32_t>(kRingWriteIndex) + row - kShownRecords) & kRingIndexMask;
-        call_game(kDebugTextPosition, kColumn, kFirstRow + row);
+        call::gfx_update_viewport_from_window(kColumn, kFirstRow + row);
         const uint32_t record = kRing + kRecordSize * index;
         if (load<int32_t>(record + kCommand) >= load<int32_t>(kSoundCount)) {
             set_colour(kGrey);
@@ -113,7 +110,7 @@ void log_ring_dump() {
                                load<uint32_t>(record + kArgument) & kArgumentMask,
                                static_cast<uint16_t>(load<uint32_t>(record + kCommand)),
                                kRowFormat};
-            call_game(kDebugPrint);
+            call::gfx_fetch_state_block_and_apply_registers();
         }
         print_note(record);
     }

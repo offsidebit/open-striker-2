@@ -3,8 +3,10 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
@@ -17,9 +19,6 @@ constexpr uint32_t kPlayerStateByte = 0x2FE;  // byte compared with 71
 constexpr uint32_t kActionWeightTable = 0x0C17AD8E;
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kAnimSetFrame = 0x0C0DA85E;
-constexpr uint32_t kClampOffset = 0x0C0C9992;
-constexpr uint32_t kStepAxis = 0x0C0C9896;
 
 }  // namespace
 
@@ -278,7 +277,7 @@ void advance_animation(uint32_t player) {
             }
         }
     }
-    call_game<void>(kAnimSetFrame, player, next);
+    call::player_anim_set_frame(player, next);
     store<uint32_t>(player + kFlags, flags);
 }
 
@@ -306,11 +305,11 @@ float player_step_axis(uint32_t player, uint32_t axis, ContextPointer context) {
     const uint32_t table = load<int8_t>(team + kTeamSpeedSelect) == 0 ? kSpeedTableA : kSpeedTableB;
     float scaled = load<float>(team + kTeamScale);
     scaled *= load<float>(player + table + offset);
-    float clamped = call_game<float>(kClampOffset, player, scaled, base);
+    float clamped = call::player_clamp_offset(player, scaled, base);
     if (load<int8_t>(load<uint32_t>(context.address + kContextFlagRecord) + kContextFlag) == 0 &&
         load<uint32_t>(ctx.state() + kStateController) !=
             static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamIndex)) &&
-        call_game<int32_t>(0x0C10A056, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kKindByte))),
+        call::player_kind_flag_test(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kKindByte))),
                            kKindMask) != 0) {
         const float signal = load<float>(ctx.world() + kWorldSignal);
         const float magnitude = std::fabs(signal);
@@ -340,7 +339,7 @@ float player_move_axis(uint32_t player, uint32_t axis, uint32_t valueOut, uint32
     float value = load<float>(team + kTeamScale);
     value *= load<float>(player + table + offset);
     store<float>(valueOut, value);
-    const float step = call_game<float>(kStepAxis, player, axis);
+    const float step = call::player_step_axis(player, axis);
     store<float>(stepOut, step);
     return step;
 }

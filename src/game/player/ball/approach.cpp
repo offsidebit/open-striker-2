@@ -4,13 +4,13 @@
 // What the tables hold and what the result codes mean is not established.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
 namespace {
 
 // (player, table, angle, value, x, z) with two stack words; returns a code.
-constexpr uint32_t kPredict = 0x0C0E2330;
 constexpr uint32_t kTableFar = 0x0C1637D8, kTableMiddle = 0x0C1637C4, kTableNear = 0x0C1637B0;
 constexpr int32_t kNoChoice = 9;
 
@@ -95,7 +95,7 @@ int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t value, ui
     }
 
     const PushedWords stackArguments{fifth, load<uint32_t>(frame[kLocalPassed])};
-    return call_game<int32_t>(kPredict, player, table, static_cast<int32_t>(load<int16_t>(frame[kLocalAngle])),
+    return call::ai_choose_drop_point(player, table, static_cast<int32_t>(load<int16_t>(frame[kLocalAngle])),
                               load<uint32_t>(frame[kLocalValue]), x, z);
 }
 

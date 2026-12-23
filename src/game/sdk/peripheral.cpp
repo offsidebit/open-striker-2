@@ -5,6 +5,7 @@
 // down.
 #include "abi.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::sdk {
 
@@ -27,11 +28,10 @@ uint32_t kd_dev_get_fd(uint32_t info, uint32_t function) {
 // kdDevGetControllerInfo: stores the controller function-data word of the device `info` (the buttons and axes it
 // has) in `result`, its four bytes read in big-endian order. Returns 0, or -1 when the device is not a controller.
 int32_t kd_dev_get_controller_info(uint32_t result, uint32_t info) {
-    constexpr uint32_t kGetFunctionData = 0x0C0313DA;   // kdDevGetFD(info, function)
     constexpr uint32_t kControllerFunction = 1;
     constexpr uint32_t kFrameBytes = 12;                // pr and the two spilled arguments
     GuestFrame frame(kFrameBytes);
-    const uint32_t data = call_game<uint32_t>(kGetFunctionData, info, kControllerFunction);
+    const uint32_t data = call::kdDevGetFD(info, kControllerFunction);
     if (data == 0) return -1;
     uint32_t value = 0;
     for (uint32_t i = 0; i < 4; ++i) value = value << 8 | load<uint8_t>(data + i);
@@ -42,11 +42,10 @@ int32_t kd_dev_get_controller_info(uint32_t result, uint32_t info) {
 // kdDevGetVibrationInfo: stores the first two bytes of the vibration function-data word of the device `info` in
 // `result` as two words (+0 and +4). Returns 0, or -1 when the device has no vibration function.
 int32_t kd_dev_get_vibration_info(uint32_t result, uint32_t info) {
-    constexpr uint32_t kGetFunctionData = 0x0C0313DA;   // kdDevGetFD(info, function)
     constexpr uint32_t kVibrationFunction = 0x100;
     constexpr uint32_t kFrameBytes = 12;                // pr and the two spilled arguments
     GuestFrame frame(kFrameBytes);
-    const uint32_t data = call_game<uint32_t>(kGetFunctionData, info, kVibrationFunction);
+    const uint32_t data = call::kdDevGetFD(info, kVibrationFunction);
     if (data == 0) return -1;
     store<uint32_t>(result, load<uint8_t>(data));
     store<uint32_t>(result + 4, load<uint8_t>(data + 1));

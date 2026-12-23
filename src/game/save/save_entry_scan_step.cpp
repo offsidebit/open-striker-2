@@ -5,13 +5,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kGetSlotRecord = 0x0C121F86;   // vmu_get_slot_record(slot) -> record
 constexpr uint32_t kSlotResponds = 0x0C022A12;    // vmu_slot_responds_thunk(slot) -> nonzero when the slot answers
-constexpr uint32_t kEntryScan = 0x0C121FCE;       // save_entry_scan(slot, base, &count, out) -> 0 when it ran to an end
 constexpr uint32_t kFoundCount = 0x0C349F23;      // byte: number of save files found
 constexpr uint32_t kSlotMask = 0x0C349F26;        // byte: one bit per slot
 constexpr uint32_t kRecords = 0x0C349E36;         // 16-byte directory records read by the scan
@@ -30,14 +29,14 @@ int32_t save_entry_scan_step(uint32_t slotArgument) {
     store<uint8_t>(frame[0], static_cast<uint8_t>(~(1u << (slot & 31))));
 
     for (;;) {
-        store<uint32_t>(frame[4], call_game<uint32_t>(kGetSlotRecord, slot));
+        store<uint32_t>(frame[4], call::vmu_get_slot_record(slot));
         if (call_game<uint32_t>(kSlotResponds, slot) == 0) return -1;
         store<uint8_t>(kFoundCount, 0);
         if (load<int16_t>(load<uint32_t>(frame[4])) != 0) break;
         loop_back_edge(0x0C11DB40);
     }
 
-    if (call_game<uint32_t>(kEntryScan, slot, kRecords, kFoundCount, kFoundValues) != 0)
+    if (static_cast<uint32_t>(call::save_entry_scan(slot, kRecords, kFoundCount, kFoundValues)) != 0)
         store<uint8_t>(kSlotMask, static_cast<uint8_t>(load<int8_t>(kSlotMask) & load<int8_t>(frame[0])));
 
     const int32_t found = load<int8_t>(kFoundCount);

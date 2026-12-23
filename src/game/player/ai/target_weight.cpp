@@ -3,13 +3,13 @@
 // offset because what that record is has not been established.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kRandomFunction = refs::kRandomAbs;    // rand_float_abs()
-constexpr uint32_t kMotionFlagCheck = 0x0C07EB04;        // player_check_motion_flag(record): non-zero when blocked
 constexpr uint32_t kRoleWeightTable = 0x0C12C24C;        // one byte per role value
 
 constexpr uint32_t kContextCandidates = 100;  // four words: candidate records
@@ -58,7 +58,7 @@ int32_t target_weight(uint32_t subject, uint32_t target, uint32_t angle, Context
     int32_t bonus = 0;
     const int16_t delta = static_cast<int16_t>(angle - load<uint32_t>(subject + kSubjectHeading));
     const uint32_t reach = abs_angle(delta);
-    if (call_game<uint32_t>(kMotionFlagCheck, target) == 0) {
+    if (static_cast<uint32_t>(call::player_check_motion_flag(target)) == 0) {
         const uint8_t mode = load<uint8_t>(subject + kSubjectMode);
         if (mode == 2 && static_cast<int32_t>(reach) > kModeTwoReach) return kRejected;
         if (load<uint8_t>(subject + kSubjectMode) == 1 && static_cast<int32_t>(reach) > kModeOneReach) {

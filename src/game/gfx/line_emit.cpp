@@ -8,6 +8,7 @@
 
 #include "abi.h"
 #include "display.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 
@@ -27,11 +28,6 @@ constexpr uint32_t kX = 0, kY = 4, kZ = 8;
 
 // ta_emit_line_seg_*(queue, p, q, value, a, b): one piece, from its end p to its start q, with the half-width
 // offsets (a, b). The variants differ in which ends are extended (draw_misc.cpp).
-constexpr uint32_t kEmitFirstPiece = 0x0C02DD00;    // ta_emit_line_seg_first_piece
-constexpr uint32_t kEmitMiddlePiece = 0x0C02DC80;   // ta_emit_line_seg_middle_piece
-constexpr uint32_t kEmitLastPiece = 0x0C02DC00;     // ta_emit_line_seg_last_piece
-constexpr uint32_t kEmitWholeLine = 0x0C02DB70;     // ta_emit_line_seg_whole
-constexpr uint32_t kEmitPoint = 0x0C02DD90;         // (queue, point, value, half width): a zero-length line
 constexpr uint32_t kPieceLoop = 0x0C02DF5E;         // the original's loop over the middle pieces
 
 constexpr uint32_t kPieceBytes = 128;   // four 32-byte TA vertices per piece
@@ -70,7 +66,7 @@ uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value)
     const float halfWidth = load<float>(kLineWidth) * kHalf;
     if (lengthSquared == 0.0f) {
         const uint32_t point = load<float>(start + kZ) > load<float>(end + kZ) ? end : start;
-        call_game(kEmitPoint, queue, point, value, halfWidth);
+        call::gfx_emit_wide_line_four_vertices(queue, point, value, halfWidth);
         return queue + kPieceBytes;
     }
 
@@ -86,7 +82,7 @@ uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value)
     store<float>(end + kZ, 1.0f / load<float>(end + kZ));
 
     if (!(pieces > 1)) {
-        call_game(kEmitWholeLine, queue, start, end, value, offsetX, offsetY);
+        call::ta_emit_line_seg_whole(queue, start, end, value, offsetX, offsetY);
         return queue + kPieceBytes;
     }
 
@@ -99,7 +95,7 @@ uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value)
         store<float>(kPieceStart + axis, load<float>(end + axis));
         store<float>(kPieceEnd + axis, load<float>(kPieceStart + axis) + load<float>(kStep + axis));
     }
-    call_game(kEmitFirstPiece, queue, kPieceEnd, kPieceStart, value, offsetX, offsetY);
+    call::ta_emit_line_seg_first_piece(queue, kPieceEnd, kPieceStart, value, offsetX, offsetY);
     queue += kPieceBytes;
 
     const int32_t lastPiece = pieces - 1;
@@ -107,7 +103,7 @@ uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value)
     if (!(piece >= lastPiece)) {
         for (;;) {
             advance_piece();
-            call_game(kEmitMiddlePiece, queue, kPieceEnd, kPieceStart, value, offsetX, offsetY);
+            call::ta_emit_line_seg_middle_piece(queue, kPieceEnd, kPieceStart, value, offsetX, offsetY);
             ++piece;
             queue += kPieceBytes;
             if (piece >= lastPiece) break;
@@ -115,7 +111,7 @@ uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value)
         }
     }
     advance_piece();
-    call_game(kEmitLastPiece, queue, kPieceEnd, kPieceStart, value, offsetX, offsetY);
+    call::ta_emit_line_seg_last_piece(queue, kPieceEnd, kPieceStart, value, offsetX, offsetY);
     return queue + kPieceBytes;
 }
 

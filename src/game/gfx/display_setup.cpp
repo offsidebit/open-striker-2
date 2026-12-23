@@ -3,14 +3,13 @@
 #include <cstring>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
-
-constexpr uint32_t kChangeLatencyModel = 0x0C050400;     // kmChangeLatencyModel(kind, value)
-constexpr uint32_t kPvrWriteRegister = 0x0C058AC4;       // pvr_write_reg(register offset, value)
 
 // The configuration lives in the graphics context block (gfx_state.cpp).
 const GfxContext context_block(GfxContext::kAddress);
@@ -23,14 +22,13 @@ bool configuration_pending() { return context_block.configuration_pending() == 1
 // the stack, so the packed colour is placed at the stack pointer the callee sees (and in the slot above it, the
 // original's local copy).
 void gfx_set_clear_color(uint32_t rgb) {
-    constexpr uint32_t kSetRegister0x40 = 0x0C04AF56;
     constexpr uint32_t kOpaque = 0xFF000000;
     constexpr uint32_t kFrameBytes = 12;   // saved pr, the local copy and the pushed argument
     const uint32_t color = rgb | kOpaque;
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[4], color);
     store<uint32_t>(frame[0], color);
-    call_game(kSetRegister0x40);
+    call::pvr_set_reg_0x40();
 }
 
 // Forwards `first` to 0C049CFE with a zero second argument.
@@ -49,7 +47,7 @@ void gfx_set_latency_default() {
         context_block.set_counter(kStateLatencySet);
         return;
     }
-    tail_call_game(kChangeLatencyModel, kLatencyKind, kDefaultLatency);
+    call::kmChangeLatencyModel.tail(kLatencyKind, kDefaultLatency);
 }
 
 // Latency for display mode 0, 2 or 4 (0x20, 0x22, 0x24; any other mode 0x20), recorded or applied.
@@ -64,19 +62,18 @@ void gfx_set_latency_mode(uint32_t mode) {
         context_block.set_latency(latency);
         return;
     }
-    tail_call_game(kChangeLatencyModel, kLatencyKind, latency);
+    call::kmChangeLatencyModel.tail(kLatencyKind, latency);
 }
 
 // Sets a PVR address word (uncached alias, | 0xA0000000): stored while pending, else passed to 0C04B440.
 void gfx_set_pvr_uncached_address(uint32_t address) {
     constexpr uint32_t kUncached = 0xA0000000;
-    constexpr uint32_t kApply = 0x0C04B440;
     const uint32_t value = kUncached | address;
     if (configuration_pending()) {
         context_block.set_uncached_address(value);
         return;
     }
-    tail_call_game(kApply, value, 0u);
+    call::gfx_store_two_pointers.tail(value, 0u);
 }
 
 // Computes the viewport with the pending-configuration variant or the live one; the arguments pass through.
@@ -96,8 +93,7 @@ void gfx_set_fn_pair(uint32_t selector) {
 
 // kmUseAnotherModifier(1).
 void gfx_use_second_modifier() {
-    constexpr uint32_t kUseAnotherModifier = 0x0C04B360;
-    tail_call_game(kUseAnotherModifier, 1u);
+    call::kmUseAnotherModifier.tail(1u);
 }
 
 // Forwards both arguments to 0C04B5C8.
@@ -110,14 +106,13 @@ void gfx_configure_render_hook(uint32_t first, uint32_t second) {
 void gfx_init_regs() {
     const RegisterShadow control_block(RegisterShadow::kAddress);
     constexpr uint32_t kDefaultWord0 = 0xA2000009, kDefaultWord1 = 0x80000000, kDefaultWord2 = 0x949004C7;
-    constexpr uint32_t kPackControlWord = 0x0C027C30;
     constexpr uint32_t kFrameBytes = 8;   // saved r14 and pr
     control_block.set_word_0x00(kDefaultWord0);
     control_block.set_word_0x04(kDefaultWord1);
     control_block.set_word_0x08(kDefaultWord2);
     {
         GuestFrame frame(kFrameBytes);
-        call_game(kPackControlWord);
+        call::gfx_pack_control_word();
     }
     control_block.set_word_0x10(-1);
     control_block.set_control_argument(0);
@@ -125,14 +120,13 @@ void gfx_init_regs() {
 
 // Display-mode defaults: the register-0x74 setter gets the caller's argument, then both mode setters get 1.
 void gfx_init_modes(uint32_t argument) {
-    constexpr uint32_t kSetRegister0x74 = 0x0C04F71C, kSetModeA = 0x0C02BD80, kSetModeB = 0x0C02BDB0;
     constexpr uint32_t kEnabled = 1;
     {
         GuestFrame frame(4);   // saved pr
-        call_game(kSetRegister0x74, argument);
-        call_game(kSetModeA, kEnabled);
+        call::pvr_set_reg_0x74_sign(argument);
+        call::gfx_set_draw_source_mode_bits(kEnabled);
     }
-    call_game(kSetModeB, kEnabled);   // a tail call in the original
+    call::gfx_set_draw_emit_sign(kEnabled);   // a tail call in the original
 }
 
 // Writes PVR register 0x74: bit 8 set for a non-negative value (the global sign flag at 0C18ABFC records 1 for a
@@ -145,7 +139,7 @@ int32_t pvr_set_reg_0x74_sign(int32_t value) {
     const uint32_t nonNegative = 1 - load<uint32_t>(kNegativeFlag);
     const uint32_t word = nonNegative << 8 | (static_cast<uint32_t>(value) & 0xFF);
     GuestFrame frame(kFrameBytes);
-    call_game(kPvrWriteRegister, kRegister, word);
+    call::pvr_write_reg(kRegister, word);
     return 0;
 }
 
@@ -155,28 +149,25 @@ int32_t pvr_set_reg_0x78(float value) {
     constexpr uint32_t kClearSign = 0x7FFFFFFF;
     constexpr uint32_t kFrameBytes = 8;   // saved pr and the float's stack copy
     GuestFrame frame(kFrameBytes);
-    call_game(kPvrWriteRegister, kRegister, float_bits(value) & kClearSign);
+    call::pvr_write_reg(kRegister, float_bits(value) & kClearSign);
     return 0;
 }
 
 // Brings up the Kamui hardware layer for video mode 0..2: returns 2 for any other mode, else looks up the mode's
 // hardware option, records it and initialises the hardware (returns 0).
 int32_t gfx_init_kamui_mode(int32_t mode) {
-    constexpr uint32_t kPrepare = 0x0C057584;
-    constexpr uint32_t kGetHardwareOption = 0x0C057520;   // kamui_config_lookup(name, fallback, value)
     constexpr uint32_t kOptionName = 0x0C12B1E8, kOptionFallback = 0x0C12B1F0;
     constexpr uint32_t kHardwareOption = 0x0C23A678;
-    constexpr uint32_t kInitializeHardware = 0x0C057882;   // kmiInitializeHardware
     constexpr int32_t kLastMode = 2;
     constexpr uint32_t kModeMask = 3;
     constexpr uint32_t kFrameBytes = 8;   // saved r14 and pr
     GuestFrame frame(kFrameBytes);
-    call_game(kPrepare);
+    call::kamui_prepare_state();
     if (mode > kLastMode || mode < 0) return 2;
     const uint32_t option =
-        call_game<uint32_t>(kGetHardwareOption, kOptionName, kOptionFallback, static_cast<uint32_t>(mode) & kModeMask);
+        call::kamui_config_lookup(kOptionName, kOptionFallback, static_cast<uint32_t>(mode) & kModeMask);
     store<uint32_t>(kHardwareOption, option);
-    call_game(kInitializeHardware);   // takes no arguments
+    call::kmiInitializeHardware();   // takes no arguments
     return 0;
 }
 
@@ -185,7 +176,6 @@ int32_t gfx_init_kamui_mode(int32_t mode) {
 // exponent is folded into the mantissa as an arithmetic right shift (the SH-4 `shad`, which op_shad models) and
 // stored as 0.
 uint32_t gfx_float_pack(float density) {
-    constexpr uint32_t kSetRegister0xB8 = 0x0C04AE38;
     constexpr int32_t kExponentBias = 127;
     constexpr uint32_t kImplicitOne = 0x80;
     constexpr uint32_t kFrameBytes = 12;   // saved r14, pr and the float's stack copy
@@ -198,7 +188,7 @@ uint32_t gfx_float_pack(float density) {
     }
     const uint32_t word = mantissa << 8 | static_cast<uint8_t>(exponent);
     GuestFrame frame(kFrameBytes);
-    call_game(kSetRegister0xB8, word);
+    call::pvr_set_reg_0xb8(word);
     return word;
 }
 
@@ -216,9 +206,9 @@ void ta_config_pvr_regs() {
     constexpr uint32_t kRegister0xE8 = 0xE8, kSource0xE8 = 0x0C23A960, kSetBit3 = 0x08;
     constexpr uint32_t kFrameBytes = 8;   // saved r14 and pr
     GuestFrame frame(kFrameBytes);
-    for (const RegisterWord& reg : kPlain) call_game(kPvrWriteRegister, reg.offset, load<uint32_t>(reg.source));
-    call_game(kPvrWriteRegister, kRegister0x44, load<uint32_t>(kSource0x44) & kClearBit0);
-    call_game(kPvrWriteRegister, kRegister0xE8, load<uint32_t>(kSource0xE8) | kSetBit3);
+    for (const RegisterWord& reg : kPlain) call::pvr_write_reg(reg.offset, load<uint32_t>(reg.source));
+    call::pvr_write_reg(kRegister0x44, load<uint32_t>(kSource0x44) & kClearBit0);
+    call::pvr_write_reg(kRegister0xE8, load<uint32_t>(kSource0xE8) | kSetBit3);
 }
 
 // Initialises the graphics state block (0C1AC414..0C1AC46C), builds the 257-entry table of the upper halves of the
@@ -233,8 +223,6 @@ void gfx_init_tables() {
     constexpr uint32_t kTexture = 0x0C1AC488, kTextureSource = 0x0C18A788;
     constexpr uint32_t kTextureFormat = 8, kTextureTexels = 1024, kTextureFlags = 2306;
     constexpr uint32_t kAllocTexture = 0x0C04D28C;   // tex_alloc_by_format(texture, format, texels, flags)
-    constexpr uint32_t kLoadTexture = 0x0C04D4DA;    // kmLoadTexture(texture, source, 0, 0)
-    constexpr uint32_t kInitRegisters = 0x0C027C80;  // gfx_init_regs
     constexpr uint32_t kFrameBytes = 8;              // saved pr and the float's stack copy
     // Fields of the state block whose meaning is not established, in the original's order.
     store<uint32_t>(0x0C1AC418, 0);
@@ -255,8 +243,8 @@ void gfx_init_tables() {
         store<int16_t>(kTable + 2 * static_cast<uint32_t>(i), load<int16_t>(frame[2]));
     }
     call_game(kAllocTexture, kTexture, kTextureFormat, kTextureTexels, kTextureFlags);
-    call_game(kLoadTexture, kTexture, load<uint32_t>(kTextureSource), 0u, 0u);
-    call_game(kInitRegisters);
+    call::kmLoadTexture(kTexture, load<uint32_t>(kTextureSource), 0u, 0u);
+    call::gfx_init_regs();
 }
 
 // Records the frame geometry in the display block at 0C20F31C: width (+72) 640, or 320 when neither the hardware

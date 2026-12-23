@@ -3,7 +3,11 @@
 // The match context (r14) is taken as a ContextPointer; its word at +52 points to the match record whose
 // halfwords at +10..+16 these functions read and write.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -25,25 +29,20 @@ constexpr uint32_t kMatchSlot = 10;          // s16: current slot index
 constexpr uint32_t kMatchSlotExtra = 14;     // s16: cleared when the slot changes
 constexpr uint32_t kMatchMode = 16;          // s16: match mode (1 selects the long countdown)
 
-constexpr uint32_t kResetSlot = 0x0C091C5C;        // player_reset_slot(record)
-constexpr uint32_t kInitAiSlots = 0x0C08EFD0;      // util_init_ai_slots()
-constexpr uint32_t kCountdownMessage = 0x0C094474;  // match_raise_counter(target, time)
 constexpr uint32_t kCountdownTarget = 0x0C2E208C;   // word: first argument of the countdown message
-constexpr uint32_t kResetLayerOffsets = 0x0C0E8BA4;  // hud_reset_layer_offsets()
-constexpr uint32_t kApplyStatCallbacks = 0x0C0E8BD0;  // hud_clear_layer_flags()
 
 uint32_t match_record(ContextPointer context) { return load<uint32_t>(context.address + kContextMatch); }
 
 }  // namespace
 
 // ai_init_slots_thunk @0C08F016: a branch straight into util_init_ai_slots.
-void init_ai_slots_thunk() { tail_call_game<void>(kInitAiSlots); }
+void init_ai_slots_thunk() { call::util_init_ai_slots.tail(); }
 
 // player_reset_all @0C091C3E: runs player_reset_slot on every record of the pointer table, in order.
 void reset_all_players() {
     GuestFrame frame(12);  // two saved registers and the return address
     for (uint32_t entry = kPointerTable; entry < kPointerTable + kPointerTableBytes; entry += 4) {
-        call_game<void>(kResetSlot, load<uint32_t>(entry));
+        call::player_reset_slot(load<uint32_t>(entry));
     }
 }
 
@@ -56,7 +55,7 @@ void init_player_table() {
         const uint32_t record = kRecordStore + static_cast<uint32_t>(index) * kRecordSize;
         store<uint32_t>(entry, record);
         store<uint8_t>(record + kRecordIndex, static_cast<uint8_t>(index));
-        call_game<void>(kResetSlot, load<uint32_t>(entry));
+        call::player_reset_slot(load<uint32_t>(entry));
     }
     for (uint32_t word = kSecondaryTable; word < kSecondaryTable + kSecondaryTableBytes; word += 4) {
         store<uint32_t>(word, 0);
@@ -74,7 +73,7 @@ int32_t set_all_players_state(ContextPointer context) {
     if (load<int16_t>(match_record(context) + kMatchMode) == 0) return 0;
     const int32_t mode = load<int16_t>(match_record(context) + kMatchMode);
     const uint32_t target = load<uint32_t>(kCountdownTarget);
-    return tail_call_game<int32_t>(kCountdownMessage, target, mode == 1 ? kLongCountdown : kShortCountdown);
+    return call::match_raise_counter.tail(target, mode == 1 ? kLongCountdown : kShortCountdown);
 }
 
 // match_select_slot @0C09A972: selects a slot in the match record (indices of 16 and above become 0), remembering the
@@ -87,10 +86,10 @@ void set_match_slot(uint32_t slot, ContextPointer context) {
     store<int16_t>(match_record(context) + kMatchSlotExtra, 0);
     {
         GuestFrame frame(4);  // the return address
-        call_game<void>(kResetLayerOffsets);
+        call::hud_reset_layer_offsets();
     }
     // Callers ignore r0, which the original leaves as an incidental value of the tail callee.
-    tail_call_game<void>(kApplyStatCallbacks);
+    call::hud_clear_layer_flags.tail();
 }
 
 }  // namespace vs2::game::player

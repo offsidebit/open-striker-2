@@ -5,14 +5,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSlotRatio16 = 0x0C0AD268;   // match_slot_ratio_16(slot): float
-constexpr uint32_t kSlotRatio17 = 0x0C0AD2AE;   // match_slot_ratio_17(slot): float
-constexpr uint32_t kScoreA = 0x0C0AD088;        // 0C0AD088(): int, from the match record
-constexpr uint32_t kScoreB = 0x0C0AD160;        // 0C0AD160(): int, from the match record
 
 constexpr uint32_t kContextMatchRecord = 0x0C;  // context word: the match record
 constexpr uint32_t kContextTeams = 0x4C;        // context: inline array of team record pointers
@@ -65,9 +62,9 @@ int32_t update_side_rating(uint32_t side, ContextPointer context) {
     const uint8_t ownByte15 = load<uint8_t>(ownSlot + kSlotByte15);
     const uint32_t otherSide = 1 - side;
 
-    uint8_t ratioTerm = static_cast<uint8_t>(op_ftrc(call_game<float>(kSlotRatio16, otherSide)));
+    uint8_t ratioTerm = static_cast<uint8_t>(op_ftrc(call::match_slot_ratio_16(otherSide)));
     const uint32_t ratio17 = op_ftrc(
-        call_game<float>(kSlotRatio17, static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(otherSide)))));
+        call::match_slot_ratio_17(static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(otherSide)))));
 
     const uint32_t ratingAddress = load<uint32_t>(context.address + kContextMatchRecord) + kRatings + sideSlot;
     const int32_t rating = static_cast<int8_t>(load<uint32_t>(ratingAddress));
@@ -97,9 +94,9 @@ int32_t update_side_rating(uint32_t side, ContextPointer context) {
         // The partial sum and the first score stay pushed across the score calls, as the original keeps them.
         const uint32_t partial = static_cast<uint32_t>(static_cast<int8_t>(ratioTerm) + bonus);
         const PushedWords keepPartial{partial};
-        const uint32_t scoreA = call_game<uint32_t>(kScoreA);
+        const uint32_t scoreA = static_cast<uint32_t>(call::player_side_rating_score_side0());
         const PushedWords keepScore{scoreA};
-        const uint32_t scoreB = call_game<uint32_t>(kScoreB);
+        const uint32_t scoreB = static_cast<uint32_t>(call::player_side_rating_score_side1());
         step = partial + static_cast<uint32_t>(halve(static_cast<int32_t>(scoreB + scoreA)));
     }
 

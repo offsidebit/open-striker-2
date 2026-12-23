@@ -4,14 +4,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kRandomFunction = refs::kRandomAbs;    // rand_float_abs()
-constexpr uint32_t kClassifyFunction = 0x0C05D1B2;  // ai_classify_by_type(record, player): category in the low byte
-constexpr uint32_t kNearestFunction = 0x0C0E1B1A;  // team_find_nearest_excl1(slot, skip, offset, x, z)
 
 constexpr uint32_t kContextFlags = 4;  // word: record whose byte +14680 selects the nearest-player lookup
 constexpr uint32_t kContextPlayers = 196;  // words: player records indexed by the lookup result
@@ -50,7 +50,7 @@ int32_t pair_range_result(uint32_t player, uint32_t other, ContextPointer contex
     const float random = call_game<float>(kRandomFunction);
     store<uint8_t>(frame[0], static_cast<uint8_t>(op_ftrc(random * kRollScale)));
 
-    if ((call_game<uint32_t>(kClassifyFunction, team + kTeamClassify, other) & 0xFF) != kCategoryOne) {
+    if ((static_cast<uint32_t>(call::ai_classify_by_type(team + kTeamClassify, other)) & 0xFF) != kCategoryOne) {
         return kNotChosen;
     }
     const int32_t steps =
@@ -60,10 +60,9 @@ int32_t pair_range_result(uint32_t player, uint32_t other, ContextPointer contex
 
     const bool variant_a = load<int8_t>(load<uint32_t>(context.address + kContextFlags) + kFlagsLookupSelect) == 1;
     const uint32_t slot_offset = variant_a ? kOtherSlotA : kOtherSlotB;
-    const uint32_t nearest_index = call_game<uint32_t>(
-        kNearestFunction, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(other + slot_offset))),
+    const uint32_t nearest_index = static_cast<uint32_t>(call::team_find_nearest_excl1(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(other + slot_offset))),
         static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(other + kOtherId))), 1u, load<float>(other + kOtherX),
-        load<float>(other + kOtherZ));
+        load<float>(other + kOtherZ)));
     const uint32_t nearest = load<uint32_t>(context.address + kContextPlayers + 4 * (nearest_index & 0xFF));
     const float dx = load<float>(other + kOtherX) - load<float>(nearest + kOtherX);
     const float dz = load<float>(other + kOtherZ) - load<float>(nearest + kOtherZ);

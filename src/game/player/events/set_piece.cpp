@@ -6,16 +6,20 @@
 // team fall back to their AI's own point once their controller is reset. That the event is a set piece is suggested
 // by the named takers and the fixed spots; it is not otherwise established.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, &x, &z, x, z, radius)
-constexpr uint32_t kUpdateStepScales = 0x0C0EFF76;  // player_update_step_scales(record, player)
-constexpr uint32_t kControllerSetMode = 0x0C09CB96;  // (controller, mode)
-constexpr uint32_t kControllerSeek = 0x0C0A4752;    // (controller)
 constexpr uint32_t kControllerModeIdle = 11;
 
 // Event record.
@@ -47,7 +51,7 @@ void player_set_piece_points(uint32_t piece, uint32_t player, ContextPointer con
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kAiRecord);
     const auto point_along = [&](uint32_t angle, float x, float z, float radius) {
-        call_game<void>(kPolarOffset, angle, frame[kLocalX], frame[kLocalZ], x, z, radius);
+        call::math_polar_offset16(angle, frame[kLocalX], frame[kLocalZ], x, z, radius);
     };
     const auto piece_team = [&]() { return ctx.team(load<uint8_t>(piece + kTeam)); };
 
@@ -57,13 +61,13 @@ void player_set_piece_points(uint32_t piece, uint32_t player, ContextPointer con
     const int32_t teamIndex = load<int8_t>(player + kTeamIndex);
     if (teamIndex != static_cast<int32_t>(load<uint8_t>(piece + kTeam))) {
         if (load<int8_t>(ai + kAiBusy) != 0) {
-            call_game<void>(kUpdateStepScales, piece, player);
+            call::player_update_step_scales(piece, player);
             return;
         }
         const uint32_t controllerIndex = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kTeamIndex)));
         const uint32_t controller = load<uint32_t>(context.address + kCtxControllers + 4 * controllerIndex);
-        call_game<void>(kControllerSetMode, controller, kControllerModeIdle);
-        call_game<void>(kControllerSeek, controller);
+        call::player_set_action_slot(controller, kControllerModeIdle);
+        call::ai_seek_position_step(controller);
         store<float>(ai + kDirectX, load<float>(ai + kOwnX));
         store<float>(ai + kDirectZ, load<float>(ai + kOwnZ));
         store<float>(ai + kHeldX, load<float>(ai + kDirectX));
@@ -83,7 +87,7 @@ void player_set_piece_points(uint32_t piece, uint32_t player, ContextPointer con
         return;
     }
 
-    call_game<void>(kUpdateStepScales, piece, player);
+    call::player_update_step_scales(piece, player);
     if (load<uint32_t>(piece_team() + kSecondTaker) != slot_word()) return;
     // The second taker's held point is 5 degrees off the direction, to the side given by the spot's quadrant; his
     // direct point's x moves halfway towards it.
@@ -106,15 +110,7 @@ void player_set_piece_points(uint32_t piece, uint32_t player, ContextPointer con
 void player_set_piece_setup(uint32_t piece, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 56;  // six registers, fr13..fr15, the return address and four local words
     constexpr uint32_t kLocalPosX = 0, kLocalTeamOffset = 4, kLocalPosZ = 8, kLocalPosY = 12;
-    constexpr uint32_t kRankPhase = 0x0C07EF50;      // ai_slot_rank_phase(team) -> byte
-    constexpr uint32_t kRandom = 0x0C10AA1C;         // rand_float_abs() -> 0..1
-    constexpr uint32_t kCachedPos = 0x0C073564;      // obj_get_cached_pos_39a4(world, &x, &y, &z)
-    constexpr uint32_t kStorePos = 0x0C0F25F8;       // player_store_pos_xy(piece, x, z)
-    constexpr uint32_t kSetFixedPair = 0x0C0F0AAC;   // util_set_fixed_pair_40_degrees(piece)
-    constexpr uint32_t kSyncSlotRefs = 0x0C0F130C;   // team_sync_slot_refs(piece)
-    constexpr uint32_t kSyncFromInput = 0x0C0F538A;  // player_sync_from_input(piece)
     constexpr uint32_t kFollowUpA = 0x0C0F1BFC, kFollowUpB = 0x0C0F518A;
-    constexpr uint32_t kPointsForPlayer = 0x0C0EFDF0;  // player_set_piece_points(piece, player)
     // Event record fields beyond those above.
     constexpr uint32_t kPieceTeamRecord = 0;          // word: the team record
     constexpr uint32_t kPieceState = 10;             // byte
@@ -142,15 +138,15 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
 
     bool ranked = false;
     if (load<uint32_t>(team + kTeamFlag) == 1 &&
-        static_cast<uint8_t>(call_game<int32_t>(kRankPhase, static_cast<int32_t>(load<int8_t>(piece + kTeam)))) == 0) {
-        ranked = !(kRollLimit > call_game<float>(kRandom));
+        static_cast<uint8_t>(call::ai_slot_rank_phase(static_cast<int32_t>(load<int8_t>(piece + kTeam)))) == 0) {
+        ranked = !(kRollLimit > call::rand_float_abs());
     }
     store<uint8_t>(piece + kPieceKind, ranked ? 1 : 4);
 
-    call_game<void>(kCachedPos, ctx.world(), frame[kLocalPosX], frame[kLocalPosY], frame[kLocalPosZ]);
+    call::obj_get_cached_pos_39a4(ctx.world(), frame[kLocalPosX], frame[kLocalPosY], frame[kLocalPosZ]);
     const float spotZ = 0.0f > load<float>(frame[kLocalPosZ]) ? -kCornerZ : kCornerZ;
     const float spotX = 0.0f > load<float>(frame[kLocalPosX]) ? -kCornerX : kCornerX;
-    call_game<void>(kStorePos, piece, spotX, spotZ);
+    call::player_store_pos_xy(piece, spotX, spotZ);
 
     const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
     const float dz = load<float>(team + kTeamTargetZ) - load<float>(piece + kSpotZ);
@@ -166,7 +162,7 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
             {
                 // The original keeps the direction's address pushed across the roll.
                 const PushedWords saved{piece + kDirection};
-                roll = call_game<float>(kRandom);
+                roll = call::rand_float_abs();
             }
             const float turn = kTurnDegrees * (roll * 2.0f + -1.0f) * kDegree;
             const int32_t angle = load<int16_t>(piece + kDirection) + op_ftrc(turn);
@@ -174,18 +170,18 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
         }
     }
 
-    call_game<void>(kSetFixedPair, piece);
-    call_game<void>(kSyncSlotRefs, piece);
+    call::util_set_fixed_pair_40_degrees(piece);
+    call::team_sync_slot_refs(piece);
     for (int32_t side = 0; side < kTeams; ++side) {
         store<uint32_t>(frame[kLocalTeamOffset], 4 * static_cast<uint32_t>(side));
         for (uint32_t slot = 0; slot < kTeamSlotBytes; slot += 4) {
             const uint32_t teamOffset = load<uint32_t>(frame[kLocalTeamOffset]);
             const uint32_t sideTeam = load<uint32_t>(context.address + kCtxTeams + teamOffset);
             const uint32_t player = ctx.player(load<int32_t>(sideTeam + kTeamSlots + slot));
-            call_game<void>(kPointsForPlayer, piece, player);
+            call::player_set_piece_points(piece, player);
         }
     }
-    call_game<void>(kSyncFromInput, piece);
+    call::player_sync_from_input(piece);
     store<int32_t>(team + kSecondTaker, load<int8_t>(piece + kPieceTaker));
     call_game<void>(kFollowUpA, piece);
     call_game<void>(kFollowUpB, piece);
@@ -199,10 +195,6 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
 void player_set_piece_points_second_kind(uint32_t piece, uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 28;  // four registers, the return address and the point
     constexpr uint32_t kLocalX = 0, kLocalZ = 4;
-    constexpr uint32_t kClampAngle = 0x0C0F23BA;        // player_clamp_angle_idx(event) -> angle
-    constexpr uint32_t kMotionScales = 0x0C0F05A8;      // player_compute_motion_scales(event, player)
-    constexpr uint32_t kRecordEvent = 0x0C0F2990;       // player_action_record_event(event, player, entry)
-    constexpr uint32_t kEventFallback = 0x0C0F263C;     // (event, player, x, z)
     constexpr uint32_t kPieceEntries = 236;             // words by controller byte; -2 = none
     constexpr uint32_t kController = 13;                // player s8
     constexpr float kHeldDistance = 2.0f, kSecondDistance = 8.0f;
@@ -213,7 +205,7 @@ void player_set_piece_points_second_kind(uint32_t piece, uint32_t player, Contex
     const int32_t teamIndex = load<int8_t>(player + kTeamIndex);
     const uint32_t team = ctx.team(teamIndex);
     const auto point_along = [&](uint32_t angle, float radius) {
-        call_game<void>(kPolarOffset, angle, frame[kLocalX], frame[kLocalZ], load<float>(piece + kSpotX),
+        call::math_polar_offset16(angle, frame[kLocalX], frame[kLocalZ], load<float>(piece + kSpotX),
                         load<float>(piece + kSpotZ), radius);
     };
     const auto copy_direct_to_held = [ai]() {
@@ -235,14 +227,14 @@ void player_set_piece_points_second_kind(uint32_t piece, uint32_t player, Contex
             {
                 // The original keeps the two point addresses pushed across this call.
                 const PushedWords saved{frame[kLocalZ], frame[kLocalX]};
-                angle = call_game<uint32_t>(kClampAngle, piece) & 0xFFFF;
+                angle = static_cast<uint32_t>(call::player_clamp_angle_idx(piece)) & 0xFFFF;
             }
             point_along(angle, kSecondDistance);
             store<float>(ai + kDirectX, load<float>(frame[kLocalX]));
             store<float>(ai + kDirectZ, load<float>(frame[kLocalZ]));
             copy_direct_to_held();
         } else {
-            call_game<void>(kMotionScales, piece, player);
+            call::player_compute_motion_scales(piece, player);
         }
         return;
     }
@@ -250,8 +242,8 @@ void player_set_piece_points_second_kind(uint32_t piece, uint32_t player, Contex
     if (load<int8_t>(ai + kAiBusy) == 0) {
         const uint32_t controller =
             load<uint32_t>(context.address + kCtxControllers + 4 * static_cast<uint32_t>(teamIndex));
-        call_game<void>(kControllerSetMode, controller, kControllerModeIdle);
-        call_game<void>(kControllerSeek, controller);
+        call::player_set_action_slot(controller, kControllerModeIdle);
+        call::ai_seek_position_step(controller);
         store<float>(ai + kDirectX, load<float>(ai + kOwnX));
         store<float>(ai + kDirectZ, load<float>(ai + kOwnZ));
         copy_direct_to_held();
@@ -262,9 +254,9 @@ void player_set_piece_points_second_kind(uint32_t piece, uint32_t player, Contex
         return load<int32_t>(piece + kPieceEntries + 4 * index);
     };
     if (entry() != -2) {
-        call_game<void>(kRecordEvent, piece, player, entry());
+        call::player_action_record_event(piece, player, entry());
     } else {
-        call_game<void>(kEventFallback, piece, player, load<float>(piece + kSpotX), load<float>(piece + kSpotZ));
+        call::player_set_step_target(piece, player, load<float>(piece + kSpotX), load<float>(piece + kSpotZ));
     }
 }
 
@@ -292,15 +284,7 @@ float clamp_between(float value, float low, float high) {
 void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 44;  // six registers, the return address and four local words
     constexpr uint32_t kLocalPosX = 0, kLocalTeamOffset = 4, kLocalPosZ = 8, kLocalPosY = 12;
-    constexpr uint32_t kRandom = 0x0C10AA1C;         // rand_float_abs() -> 0..1
-    constexpr uint32_t kCachedPos = 0x0C073564;      // obj_get_cached_pos_39a4(world, &x, &y, &z)
-    constexpr uint32_t kStorePos = 0x0C0F25F8;       // player_store_pos_xy(piece, x, z)
-    constexpr uint32_t kPrepare = 0x0C0F0CEE;        // (piece)
-    constexpr uint32_t kPerPlayer = 0x0C0EF95C;      // (piece, player)
-    constexpr uint32_t kSyncFlags = 0x0C0F5276;      // player_sync_flags(piece)
-    constexpr uint32_t kPickFirst = 0x0C0F1194;      // (piece) -> byte for +13
-    constexpr uint32_t kFindTarget = 0x0C0F1260;     // player_action_find_target(piece) -> byte for +14
-    constexpr uint32_t kFollowUpA = 0x0C0F205E, kFollowUpB = 0x0C0F1BFC, kFollowUpC = 0x0C0F518A;
+    constexpr uint32_t kFollowUpA = 0x0C0F205E, kFollowUpB = 0x0C0F1BFC;
     constexpr uint32_t kPieceTeamRecord = 0;
     constexpr uint32_t kPieceState = 10;             // byte
     constexpr uint32_t kPieceByte11 = 11, kPiecePlayerA = 12, kPiecePlayerB = 13, kPiecePlayerC = 14;
@@ -326,16 +310,16 @@ void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) 
     store<uint32_t>(piece + kPieceWord76, 0);
     store<float>(piece + kDistance, kHeight);
     bool rolled = false;
-    if (load<uint32_t>(team + kTeamFlag) == 1) rolled = kRollLimit > call_game<float>(kRandom);
+    if (load<uint32_t>(team + kTeamFlag) == 1) rolled = kRollLimit > call::rand_float_abs();
     store<uint8_t>(piece + kPieceKind, rolled ? 4 : 1);
 
     store<int8_t>(piece + kPiecePlayerA, kNoPlayer);
     store<int8_t>(piece + kPiecePlayerB, kNoPlayer);
     store<int8_t>(piece + kPieceByte11, kNoPlayer);
-    call_game<void>(kCachedPos, ctx.world(), frame[kLocalPosX], frame[kLocalPosY], frame[kLocalPosZ]);
+    call::obj_get_cached_pos_39a4(ctx.world(), frame[kLocalPosX], frame[kLocalPosY], frame[kLocalPosZ]);
     const float spotX = clamp_between(load<float>(frame[kLocalPosX]), -kMaxX, kMaxX);
     const float spotZ = 0.0f > load<float>(frame[kLocalPosZ]) ? -kTouchlineZ : kTouchlineZ;
-    call_game<void>(kStorePos, piece, spotX, spotZ);
+    call::player_store_pos_xy(piece, spotX, spotZ);
     store<uint16_t>(piece + kPieceFacing, 0.0f > load<float>(frame[kLocalPosZ]) ? kFacingNegative : kFacingPositive);
 
     const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
@@ -343,7 +327,7 @@ void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) 
     const float targetX = kPushScale * load<float>(team + kTeamPush) + load<float>(team + kTeamTargetX);
     const float dx = targetX - load<float>(piece + kSpotX);
     store<uint16_t>(piece + kDirection, static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz)));
-    call_game<void>(kPrepare, piece);
+    call::team_choose_zone_players(piece);
 
     const auto for_every_player = [&]() {
         for (int32_t side = 0; side < kTeams; ++side) {
@@ -351,18 +335,20 @@ void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) 
             for (uint32_t slot = 0; slot < kTeamSlotBytes; slot += 4) {
                 const uint32_t teamOffset = load<uint32_t>(frame[kLocalTeamOffset]);
                 const uint32_t sideTeam = load<uint32_t>(context.address + kCtxTeams + teamOffset);
-                call_game<void>(kPerPlayer, piece, ctx.player(load<int32_t>(sideTeam + kTeamSlots + slot)));
+                call::player_place_for_action(piece, ctx.player(load<int32_t>(sideTeam + kTeamSlots + slot)));
             }
         }
     };
     for_every_player();
-    call_game<void>(kSyncFlags, piece);
-    store<uint8_t>(piece + kPiecePlayerB, static_cast<uint8_t>(call_game<uint32_t>(kPickFirst, piece)));
-    store<uint8_t>(piece + kPiecePlayerC, static_cast<uint8_t>(call_game<uint32_t>(kFindTarget, piece)));
+    call::player_sync_flags(piece);
+    store<uint8_t>(piece + kPiecePlayerB,
+                   static_cast<uint8_t>(static_cast<uint32_t>(call::player_pick_first_candidate(piece))));
+    store<uint8_t>(piece + kPiecePlayerC,
+                   static_cast<uint8_t>(static_cast<uint32_t>(call::player_action_find_target(piece))));
     for_every_player();
     call_game<void>(kFollowUpA, piece);
     call_game<void>(kFollowUpB, piece);
-    call_game<void>(kFollowUpC, piece);
+    call::team_update_player_float_pairs(piece);
 }
 
 }  // namespace vs2::game::player

@@ -2,8 +2,13 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/player.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -28,10 +33,6 @@ constexpr float kRatioLevel2 = 0x1.266666p+0f;  // game value 1.14999998
 constexpr float kRatioOther = 0x1.199998p+0f;  // game value 1.0999999
 constexpr float kDegreesKind1 = 135.0f;
 constexpr float kDegreesKind2 = 112.5f;
-constexpr uint32_t kRefreshFunction = 0x0C0E7654;  // (record, stage)
-constexpr uint32_t kStageFunction = 0x0C07BF82;  // (first, second, &stage): non-zero when it decided the stage
-constexpr uint32_t kFallbackFunction = 0x0C07C004;  // (second): value to store when the stage function decided
-constexpr uint32_t kKindFunction = 0x0C07C254;  // (first, second): kind 0..3, low byte
 
 }  // namespace
 
@@ -48,13 +49,13 @@ void turn_gate(uint32_t first, uint32_t second, ContextPointer context) {
     const uint32_t slotRecord = load<uint32_t>(ctx + kContextSlotRecords + 4 * static_cast<uint32_t>(slot));
     store<uint8_t>(frame[0], static_cast<uint8_t>(kNoStage));
     store<uint32_t>(first + kFirstValue, load<uint32_t>(slotRecord + kSlotRecordValue));
-    call_game<void>(kRefreshFunction, owner, 0);
+    call::player_refresh_slot_table(owner, 0);
 
     uint32_t value;
-    if (call_game<uint32_t>(kStageFunction, first, second, frame[0]) != 0) {
-        value = call_game<uint32_t>(kFallbackFunction, second);
+    if (static_cast<uint32_t>(call::ai_roll_action(first, second, frame[0])) != 0) {
+        value = call::ai_side_angle(second);
     } else {
-        const uint32_t kind = call_game<uint32_t>(kKindFunction, first, second) & 0xFF;
+        const uint32_t kind = static_cast<uint32_t>(call::ai_turn_gate_kind(first, second)) & 0xFF;
         if (kind != 0) {
             const int32_t partnerSlot = load<int8_t>(second + kPartnerSlotByte);
             const uint32_t partnerSlotRecord =
@@ -96,15 +97,11 @@ void turn_gate(uint32_t first, uint32_t second, ContextPointer context) {
     }
     if (load<uint8_t>(frame[0]) < kNoStage) {
         store<uint32_t>(first + kFirstValue, value & 0xFFFF);
-        call_game<void>(kRefreshFunction, owner, static_cast<int32_t>(load<int8_t>(frame[0])));
+        call::player_refresh_slot_table(owner, static_cast<int32_t>(load<int8_t>(frame[0])));
     }
 }
 
 namespace {
-
-constexpr uint32_t kProbeCell = 0x0C100360;  // player_probe_cell(controller, mode, x, z): 4 on a hit
-constexpr uint32_t kLerpFrac16 = 0x0C10A02A;  // math_lerp_frac16(fraction, from, to) -> float
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;  // rand_float_abs() -> [0, 1)
 
 // Second player and his team record.
 constexpr uint32_t kSecondFlags = 83;  // s8: bits 0xA0 skip the random gate, bit 8 checks the hold table
@@ -177,7 +174,8 @@ int32_t turn_gate_kind(uint32_t first, uint32_t second, ContextPointer context) 
     const uint32_t mate = load<uint32_t>(ctx + kContextIndexRecords + 4 * mateIndex);
     const uint32_t mateTeam = load<uint32_t>(mate + kOwnerOffset);
     const uint8_t cell = static_cast<uint8_t>(
-        call_game<uint32_t>(kProbeCell, controller, 3u, load<float>(mate + kPlayerX), load<float>(mate + kPlayerZ)));
+        static_cast<uint32_t>(call::player_probe_cell(controller, 3u, load<float>(mate + kPlayerX),
+                                                      load<float>(mate + kPlayerZ))));
     const uint8_t mateRole = static_cast<uint8_t>(load<int8_t>(mateTeam + kMateRole));
     bool phaseCellA = false, phaseCellB = false, phaseOpen = false, underQuarterTurn = false;
 
@@ -199,7 +197,7 @@ int32_t turn_gate_kind(uint32_t first, uint32_t second, ContextPointer context) 
         case 2: reachLevel = kReachLevel2; break;
         default: reachLevel = kReachOther; break;
     }
-    const float reach = call_game<float>(kLerpFrac16, headingGap, kLerpFrom, reachLevel);
+    const float reach = call::math_lerp_frac16(headingGap, kLerpFrom, reachLevel);
     if (kMinDistance > distance) return 0;
     if (distance > reach) return 0;
     if (!(headingGap >= kQuarterTurn)) underQuarterTurn = true;
@@ -232,7 +230,7 @@ int32_t turn_gate_kind(uint32_t first, uint32_t second, ContextPointer context) 
         if (side != 3) return 0;
         if ((load<uint32_t>(mateTeam + kMateFlags) & 0x0C) != 0) return 0;
 
-        const int32_t roll = static_cast<int32_t>(op_ftrc(call_game<float>(kRandomAbs) * 100.0f));
+        const int32_t roll = static_cast<int32_t>(op_ftrc(call::rand_float_abs() * 100.0f));
         int32_t chance = 0;
         const uint32_t mateFlags = load<uint32_t>(mateTeam + kMateFlags);
         if ((mateFlags & 0x10) != 0) {

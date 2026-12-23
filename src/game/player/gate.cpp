@@ -1,9 +1,10 @@
 // The mode gate of the player records.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/context.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 
@@ -21,7 +22,6 @@ int32_t player_mode_gate_check(uint32_t record, ContextPointer context) {
     constexpr uint32_t kWorldFlag = 14680, kWorldBallOwner = 14504;
     constexpr uint32_t kCtxByteTable = 24, kCtxWord20 = 20;
     constexpr uint32_t kNone = 0xFFFFFFFE;
-    constexpr uint32_t kFieldHelper = 0x0C0E52C2;  // player_get_field78_active(player)
     const float kFloatLimit = float_from_bits(0x40A00000);  // 5.0
     const MatchContext ctx(context);
     const GuestFrame frame(kFrameBytes);
@@ -65,7 +65,7 @@ int32_t player_mode_gate_check(uint32_t record, ContextPointer context) {
         useHelper = false;
     }
     if (useHelper) {
-        const int32_t marker = static_cast<int8_t>(call_game<int32_t>(kFieldHelper, record));
+        const int32_t marker = static_cast<int8_t>(call::player_get_field78_active(record));
         return (marker == 10 || marker == 18) ? 1 : 0;
     }
     const uint32_t world = ctx.world();

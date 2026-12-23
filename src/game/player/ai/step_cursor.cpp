@@ -4,6 +4,9 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -66,10 +69,6 @@ constexpr uint32_t kRelativeScriptA = 0x0C12D138, kRelativeScriptB = 0x0C12D150;
 constexpr uint32_t kRelativeScriptC = 0x0C12D168, kRelativeScriptD = 0x0C12D180;
 
 constexpr uint32_t kAdvanceCursor = 0x0C07F36C;     // ai_advance_step_cursor(step): advance the cursor
-constexpr uint32_t kTargetPriority = 0x0C0686F4;    // ai_target_in_window(sub-record, player): non-zero when engaged
-constexpr uint32_t kPickScript = 0x0C07F0FC;        // ai_pick_step_script(step)
-constexpr uint32_t kPickOtherScript = 0x0C07F5DA;   // (step)
-constexpr uint32_t kRefreshSlotTable = 0x0C0E7654;  // player_refresh_slot_table(step, value)
 
 uint32_t current_entry(uint32_t step) {
     const int32_t cursor = load<int8_t>(step + kStepCursor);
@@ -151,10 +150,10 @@ void step_follow_cues(uint32_t step, uint32_t player, ContextPointer context) {
             }
         }
         const uint32_t team = load<uint32_t>(player + kPlayerTeam);
-        if (call_game<int32_t>(kTargetPriority, team + kTeamCategoryKey, player) == 0) return;
+        if (call::ai_target_in_window(team + kTeamCategoryKey, player) == 0) return;
     }
     if (load<int8_t>(current_entry(step)) != 0) return;
-    tail_call_game<void>(kAdvanceCursor, step);
+    call::ai_advance_step_cursor.tail(step);
 }
 
 // ai_step_select_refresh: when the step's owning AI step is finished, chooses a refresh value from the type of the entity
@@ -183,7 +182,7 @@ int32_t step_action_select(uint32_t selector, ContextPointer context) {
     auto owner_step = [&] { return load<uint32_t>(ctx + kContextSteps + 4 * load<int8_t>(selector + kSelectorStep)); };
     auto refresh = [&](uint8_t armed, int32_t value) {
         store<uint8_t>(selector + kSelectorCueArmed, armed);
-        call_game<void>(kRefreshSlotTable, selector, value);
+        call::player_refresh_slot_table(selector, value);
         return 1;
     };
 
@@ -195,7 +194,7 @@ int32_t step_action_select(uint32_t selector, ContextPointer context) {
         case 11:
             if (!(frames() > kLongLimit)) {
                 value = side_mode();
-                if (static_cast<uint8_t>(value) == kModeScript) call_game<void>(kPickScript, owner_step());
+                if (static_cast<uint8_t>(value) == kModeScript) call::ai_pick_step_script(owner_step());
             }
             break;
         case 9:
@@ -213,7 +212,7 @@ int32_t step_action_select(uint32_t selector, ContextPointer context) {
                     return refresh(1, value);
                 }
                 if (static_cast<uint8_t>(value) == kModeScript) {
-                    call_game<void>(kPickOtherScript, owner_step());
+                    call::ai_init_choice_entry_table(owner_step());
                     return refresh(1, value);
                 }
             }
@@ -241,17 +240,15 @@ int32_t step_action_select(uint32_t selector, ContextPointer context) {
 // nothing and returns 0). Then the entry's value, a heading, is snapped to the nearest eighth of a turn and stored
 // in the player's AI record (the selector of step_action_select), the selection is marked armed, and 1 is returned.
 int32_t step_apply_entry(uint32_t step, uint32_t player) {
-    constexpr uint32_t kFollowCues = 0x0C07F274;   // ai_step_follow_cues(step, player)
-    constexpr uint32_t kEntryValue = 0x0C07F65C;   // ai_script_entry_value(step)
     constexpr uint32_t kEntryCode = 1;             // byte of a script entry
     constexpr uint32_t kEighthMask = 0xE000;
     constexpr uint32_t kHalfEighthShift = 12;  // half an eighth of a turn: 1 << 12
     GuestFrame frame(28);  // four saved registers, return address and a copy of the current entry
     const uint32_t selector = load<uint32_t>(player + kPlayerTeam);
-    call_game<void>(kFollowCues, step, player);
+    call::ai_step_follow_cues(step, player);
     if (load<int8_t>(step + kStepCursor) == kFinished) return 0;
     copy_struct_words(frame[0], current_entry(step), kEntrySize);
-    const int32_t heading = call_game<int32_t>(kEntryValue, step);
+    const int32_t heading = call::ai_script_entry_value(step);
     int32_t stage = 0;
     switch (load<uint8_t>(frame[kEntryCode])) {
         case 1: stage = 1; break;
@@ -259,7 +256,7 @@ int32_t step_apply_entry(uint32_t step, uint32_t player) {
         case 3: stage = 5; break;
         default: return 0;
     }
-    call_game<void>(kRefreshSlotTable, selector, stage);
+    call::player_refresh_slot_table(selector, stage);
     // Half an eighth (minus half for negative values) is added, then only bits 13..15 are kept.
     const uint32_t half = static_cast<uint32_t>(heading >= 0 ? 1 : -1) << kHalfEighthShift;
     store<uint32_t>(selector + kSelectorHeadingOut, ((half + static_cast<uint32_t>(heading)) & kEighthMask) & 0xFFFF);

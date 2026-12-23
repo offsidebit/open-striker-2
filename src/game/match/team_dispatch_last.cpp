@@ -6,11 +6,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "match_record.h"
+#include "player/events/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kQueuePush = 0x0C104CD0;       // player_event_queue2_push(player index, state byte)
 constexpr uint32_t kTeams = 76;                   // controller: a pointer per side
 constexpr uint32_t kObjects = 196;                // controller: 26 pointers to the match objects
 constexpr uint32_t kObjectSlotRecord = 3328;      // object: its AI slot record
@@ -35,7 +35,7 @@ void enqueue_pending_event(uint32_t record) {
         store<uint32_t>(record + kRecordEvent, load<uint32_t>(record + kRecordNextEvent));
     }
     if (load<uint32_t>(record + kRecordEvent) != 0) {
-        call_game(kQueuePush, load<uint32_t>(record + kRecordPlayer), load<uint32_t>(record + kRecordEvent));
+        call::player_event_queue2_push(load<uint32_t>(record + kRecordPlayer), load<uint32_t>(record + kRecordEvent));
     }
 }
 
@@ -48,7 +48,7 @@ void dispatch_mode3_last(uint32_t side, ContextPointer context) {
     for (uint32_t list = team + kTeamPlayers; list < team + kTeamPlayers + 4 * kTeamPlayerCount;) {
         const uint32_t record = slot_record(context, load<uint32_t>(list));
         if (load<uint32_t>(record + kRecordFlags) == 0) {
-            call_game(kQueuePush, load<uint32_t>(record + kRecordPlayer), kIdleEvent);
+            call::player_event_queue2_push(load<uint32_t>(record + kRecordPlayer), kIdleEvent);
         } else {
             enqueue_pending_event(record);
         }

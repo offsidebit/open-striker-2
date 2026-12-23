@@ -5,16 +5,16 @@
 // Most destination fields have no established meaning; they are named by offset.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/fields.h"
+#include "player/player.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kTeamFormation = 0x11C;  // s8: index into the formation tables below
 constexpr uint32_t kTeamPlayers = 0x04;     // words: player numbers, indexed by the slot lookup's result
-
-constexpr uint32_t kLookupSlot = 0x0C0FE720;  // team_slot_player_index(team, slot) -> s8 index into kTeamPlayers
 
 constexpr uint8_t kNone = 0xFE;     // -2 as a byte: an empty entry
 constexpr uint32_t kNoneWord = 0xFFFFFFFE;
@@ -42,7 +42,7 @@ struct SlotPlayer {
 };
 
 SlotPlayer lookup_slot_player(uint32_t team, int32_t slot) {
-    const int32_t index = static_cast<int8_t>(call_game<int32_t>(kLookupSlot, team, slot));
+    const int32_t index = static_cast<int8_t>(call::team_slot_player_index(team, slot));
     return {index, load<uint32_t>(team + kTeamPlayers + 4 * static_cast<uint32_t>(index))};
 }
 
@@ -213,11 +213,6 @@ void team_setup_formation(uint32_t team, ContextPointer context) {
     constexpr int32_t kOutfieldCount = 10;
     constexpr uint32_t kTeamNamedPlayer = 0x308;     // word: a player number
     constexpr uint32_t kContextPlayers = 196;
-    constexpr uint32_t kResetSlotFields = 0x0C0FF05C, kAssignSlotCodes = 0x0C0FE61E, kAssignPositions = 0x0C0FE676;
-    constexpr uint32_t kCopyFormationBytes = 0x0C0FEF1A, kFillFormationCells = 0x0C0FEBB6;
-    constexpr uint32_t kSetFormationRows = 0x0C0FEC3C, kCollectNeighbourZones = 0x0C0FED10;
-    constexpr uint32_t kApplyKitColors = 0x0C0FDE2A, kBuildRoleTables = 0x0C0FDEB8;
-    constexpr uint32_t kFinish = 0x0C0FEA78;          // (team, flags)
     constexpr uint32_t kFinishFlags = 2;
     auto defaults_entry = [&] {
         return kDefaultsTable + 4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamFormation)));
@@ -230,19 +225,19 @@ void team_setup_formation(uint32_t team, ContextPointer context) {
         store<uint8_t>(team + kDefaultD, load<uint8_t>(defaults_entry() + 3));
         const int32_t rest = kOutfieldCount - load<int8_t>(team + kDefaultD) - load<int8_t>(team + kDefaultA);
         store<uint8_t>(team + kDefaultRest, static_cast<uint8_t>(rest));
-        call_game<void>(kResetSlotFields, team);
-        call_game<void>(kAssignSlotCodes, team);
-        call_game<void>(kAssignPositions, team);
-        call_game<void>(kCopyFormationBytes, team);
-        call_game<void>(kFillFormationCells, team);
-        call_game<void>(kSetFormationRows, team);
+        call::team_reset_slot_fields(team);
+        call::team_assign_slot_codes(team);
+        call::team_assign_positions(team);
+        call::team_copy_formation_bytes(team);
+        call::team_fill_formation_cells(team);
+        call::team_set_formation_rows(team);
         const uint32_t named =
             load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(team + kTeamNamedPlayer));
-        call_game<void>(kCollectNeighbourZones, team, named);
-        call_game<void>(kApplyKitColors, team);
-        call_game<void>(kBuildRoleTables, team);
+        call::team_collect_neighbour_zones(team, named);
+        call::team_apply_kit_colors(team);
+        call::team_build_role_tables(team);
     }
-    tail_call_game<void>(kFinish, team, kFinishFlags);
+    call::match_select_speed_rows.tail(team, kFinishFlags);
 }
 
 // Picks the team's formation (+0x11C) from its formation choice (+0x11D) and sets the team up for it - unless the
@@ -261,7 +256,6 @@ void team_choose_formation(uint32_t team, ContextPointer context) {
     constexpr uint32_t kEntryKind = 8, kEntryOwnTable = 20;
     constexpr int8_t kKindOwnTable = 37;
     constexpr uint32_t kKindFormations = 0x0C17ADBE;  // 3 bytes per kind, indexed by the choice
-    constexpr uint32_t kSetupFormation = 0x0C0FDD30;  // team_setup_formation(team)
     if (load<uint32_t>(team + kTeamLocked) == 1) return;
     auto entry = [&] {
         const int32_t index = load<int8_t>(team + kTeamIndex);
@@ -280,7 +274,7 @@ void team_choose_formation(uint32_t team, ContextPointer context) {
     store<uint8_t>(team + kTeamChoiceCopies + 2, load<uint8_t>(team + kTeamChoice));
     store<uint8_t>(team + kTeamChoiceCopies + 1, load<uint8_t>(team + kTeamChoice));
     store<uint8_t>(team + kTeamChoiceCopies, load<uint8_t>(team + kTeamChoice));
-    tail_call_game<void>(kSetupFormation, team);
+    call::team_setup_formation.tail(team);
 }
 
 }  // namespace vs2::game::player

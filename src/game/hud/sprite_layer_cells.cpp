@@ -5,18 +5,16 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kLayerCellPosition = 0x0C08C54C;   // hud_sprite_noop_return_layer(slot, &x, &y): stub
 constexpr uint32_t kSlotCellPosition = 0x0C08C550;    // hud_sprite_noop_return_slot(slot, &x, &y): stub
-constexpr uint32_t kFreeRectLayer = 0x0C08C554;       // hud_sprite_layer_free_rect(slot), below
-constexpr uint32_t kFreeRectSlot = 0x0C08C58A;        // hud_sprite_layer_free_rect_slot(slot), below
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;    // sprite_layer_alloc(layer, x, y, frame)
-constexpr uint32_t kSpriteLayerFreeInRect = 0x0C122D4E;   // (layer, x0, y0, x1, [stack] y1)
 constexpr uint32_t kCellFrame = 1;                    // the sprite frame placed and cleared
 constexpr uint32_t kLayerFrame = 16385, kSlotFrame = 16387;   // sprite_layer_alloc frame words
 
@@ -28,7 +26,7 @@ void free_cell_rect(uint32_t lookup, uint32_t slot) {
     store<uint32_t>(frame[8], layout);
     const uint32_t x = load<uint32_t>(frame[0]), y = load<uint32_t>(frame[4]);
     PushedWords pushed{load<uint8_t>(layout + 5) + y};
-    call_game(kSpriteLayerFreeInRect, 0u, x, y, x + load<uint8_t>(load<uint32_t>(frame[8]) + 4));
+    call::sprite_layer_free_in_rect(0u, x, y, x + load<uint8_t>(load<uint32_t>(frame[8]) + 4));
 }
 
 }  // namespace
@@ -48,9 +46,9 @@ void show_layer_cell(uint32_t slot, uint32_t show) {
     store<uint32_t>(frame[8], slot);
     store<uint32_t>(frame[12], show);
     call_game(kLayerCellPosition, slot, frame[0], frame[4]);
-    call_game(kFreeRectLayer, load<uint32_t>(frame[8]));
+    call::hud_sprite_layer_free_rect(load<uint32_t>(frame[8]));
     if (load<uint32_t>(frame[12]) != 0)
-        call_game(kSpriteLayerAlloc, 0u, load<uint32_t>(frame[0]), load<uint32_t>(frame[4]), kLayerFrame);
+        call::sprite_layer_alloc(0u, load<uint32_t>(frame[0]), load<uint32_t>(frame[4]), kLayerFrame);
 }
 
 // hud_sprite_layer_alloc_pair: places the slot frame one cell to the right of the position when `show` is set,
@@ -61,9 +59,9 @@ void show_slot_cell(uint32_t slot, uint32_t show) {
     store<uint32_t>(frame[12], show);
     call_game(kSlotCellPosition, slot, frame[0], frame[4]);
     if (load<uint32_t>(frame[12]) == 0) {
-        call_game(kFreeRectSlot, load<uint32_t>(frame[8]));
+        call::hud_sprite_layer_free_rect_slot(load<uint32_t>(frame[8]));
     } else {
-        call_game(kSpriteLayerAlloc, 0u, load<uint32_t>(frame[0]) + 1, load<uint32_t>(frame[4]), kSlotFrame);
+        call::sprite_layer_alloc(0u, load<uint32_t>(frame[0]) + 1, load<uint32_t>(frame[4]), kSlotFrame);
     }
 }
 

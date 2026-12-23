@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -43,7 +44,6 @@ void slot_table_clear(uint32_t slot) {
 // A block of consecutive slots is described by a record with its count
 // (u16 +0x0C) and a pointer (+0x10) to one descriptor pointer per slot.
 constexpr uint32_t kBlockCount = 0x0C, kBlockDescriptors = 0x10;
-constexpr uint32_t kSlotTableInsert = 0x0C1158B8, kSlotTableClear = 0x0C1158E6;
 
 // slot_table_clear_range: clears the block's slots from `first` on (the
 // count is re-read each step, as the original does).
@@ -53,7 +53,7 @@ void slot_table_clear_range(uint32_t block, uint32_t first) {
     uint32_t slot = first;
     for (int32_t i = 0; i < static_cast<int32_t>(load<uint16_t>(block + kBlockCount)); ++i) {
         store<uint32_t>(frame[0], slot + 1);
-        call_game(kSlotTableClear, slot);
+        call::slot_table_clear(slot);
         slot = load<uint32_t>(frame[0]);
     }
 }
@@ -66,7 +66,7 @@ void slot_table_insert_range(uint32_t block, uint32_t first) {
     store<uint32_t>(frame[0], first);
     const uint32_t descriptors = load<uint32_t>(block + kBlockDescriptors);
     for (int32_t i = 0; i < static_cast<int32_t>(load<uint16_t>(block + kBlockCount)); ++i) {
-        call_game<int32_t>(kSlotTableInsert, first + static_cast<uint32_t>(i),
+        call::slot_table_insert(first + static_cast<uint32_t>(i),
                            load<uint32_t>(descriptors + 4 * static_cast<uint32_t>(i)));
     }
 }

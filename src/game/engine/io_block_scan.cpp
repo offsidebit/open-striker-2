@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -29,11 +30,6 @@ constexpr uint32_t kUnusedBlock = 0xFFFF;
 constexpr int32_t kErrorBios = -1;
 constexpr int32_t kErrorBusy = -6;
 
-constexpr uint32_t kFlashRead = 0x0C03F364;       // (offset, destination, bytes) -> -1 on failure
-constexpr uint32_t kCountEntries = 0x0C03F468;    // (table bytes, entries) -> number of used entries
-constexpr uint32_t kCrcBlock = 0x0C043B08;        // (length, data) -> CRC-16
-constexpr uint32_t kCopyWords = 0x0C03F420;       // (source, destination, bytes)
-
 constexpr uint32_t kCrcLength = 62;
 
 }  // namespace
@@ -47,19 +43,19 @@ int32_t scan_block_table(uint32_t slot_address) {
     const uint32_t buffer = slot.work_buffer();
     const uint32_t device = slot.device_base();
 
-    if (static_cast<int32_t>(call_game<uint32_t>(kFlashRead, device, buffer, kBlockBytes)) == kErrorBios) {
+    if (static_cast<int32_t>(call::bios_call_index1(device, buffer, kBlockBytes)) == kErrorBios) {
         return kErrorBios;
     }
     uint32_t table_offset = (static_cast<uint32_t>(slot.table_block()) + 1) << kBlockShift;
     const uint32_t table_bytes = slot.table_blocks() << kBlockShift;
     const uint32_t table = table_offset + buffer;
     store<uint32_t>(frame[0], table);
-    if (static_cast<int32_t>(call_game<uint32_t>(kFlashRead, device + table_offset, table, table_bytes)) ==
+    if (static_cast<int32_t>(call::bios_call_index1(device + table_offset, table, table_bytes)) ==
         kErrorBios) {
         return kErrorBios;
     }
     int32_t count =
-        static_cast<int32_t>(call_game<uint32_t>(kCountEntries, load<uint32_t>(frame[0]), slot.table_blocks()));
+        static_cast<int32_t>(static_cast<uint32_t>(call::util_count_leading_zero_bits(load<uint32_t>(frame[0]), slot.table_blocks())));
     store<int32_t>(slot.scan_result_address(), count);
 
     uint32_t block_device = device + kBlockBytes;
@@ -67,17 +63,17 @@ int32_t scan_block_table(uint32_t slot_address) {
     if (count <= 0) return 0;
     const uint32_t block_buffer = slot.block_buffer();
     while (true) {
-        if (static_cast<int32_t>(call_game<uint32_t>(kFlashRead, block_device, block_buffer, kBlockBytes)) ==
+        if (static_cast<int32_t>(call::bios_call_index1(block_device, block_buffer, kBlockBytes)) ==
             kErrorBios) {
             return kErrorBios;
         }
         if (load<uint16_t>(block_buffer + kBlockIdOffset) == kUnusedBlock) return 0;
-        const uint32_t crc = call_game<uint32_t>(kCrcBlock, kCrcLength, block_buffer);
+        const uint32_t crc = call::util_crc16_table(kCrcLength, block_buffer);
         if (static_cast<uint16_t>(crc) == load<uint16_t>(block_buffer + kBlockCrcOffset) &&
             static_cast<int32_t>(load<uint16_t>(block_buffer + kBlockIdOffset)) < slot.table_block()) {
             const uint32_t block_id = load<uint16_t>(block_buffer + kBlockIdOffset);
             const uint32_t destination = ((block_id + 1u) << kBlockShift) + buffer;
-            call_game<void>(kCopyWords, block_buffer, destination, kBlockBytes);
+            call::util_copy_words_n(block_buffer, destination, kBlockBytes);
         }
         --count;
         block_device += kBlockBytes;
@@ -95,9 +91,6 @@ int32_t scan_block_table(uint32_t slot_address) {
 int32_t flash_manager_open(int32_t partition, uint32_t buffer) {
     constexpr uint32_t kStatePointer = 0x0C18AB58, kState = 0x0C1C01F0;
     constexpr uint32_t kFlashInfo = 0x0C03F350;       // bios_call_index0(partition, &{offset, size})
-    constexpr uint32_t kCompareBytes = 0x0C03F404;    // (a, b, count): 1 when equal
-    constexpr uint32_t kFillErased = 0x0C03F454;      // (destination, count): fills with 0xFF
-    constexpr uint32_t kScanBlockTable = 0x0C03F544;  // io_block_scan_table(state)
     constexpr uint32_t kHeaderSignature = 0x0C12A8F4; // "KATANA_FLASH____"
     constexpr uint32_t kSignatureBytes = 12;
     constexpr uint32_t kPartition = 0, kFormat = 2, kOffset = 4, kSize = 8, kBuffer = 12, kLastBlock = 20;
@@ -125,18 +118,19 @@ int32_t flash_manager_open(int32_t partition, uint32_t buffer) {
     store<uint32_t>(state() + kResult, 0);
     store<uint32_t>(state() + kCode, 0);
     const uint32_t headerBlock = state() + kHeaderBlock;
-    if (static_cast<int32_t>(call_game<uint32_t>(kFlashRead, load<uint32_t>(state() + kOffset), headerBlock,
+    if (static_cast<int32_t>(call::bios_call_index1(load<uint32_t>(state() + kOffset), headerBlock,
                                                  kBlockBytes)) == kReadFailed) {
         return kReadFailed;
     }
     const uint32_t header = state() + kHeaderBlock;
-    if (call_game<uint32_t>(kCompareBytes, header, kHeaderSignature, kSignatureBytes) == 0) return kBadHeader;
+    if (static_cast<uint32_t>(call::util_compare_bytes_thunk(header, kHeaderSignature,
+                                                             kSignatureBytes)) == 0) return kBadHeader;
     if (load<int8_t>(header + kHeaderPartition) != load<int16_t>(state() + kPartition)) return kBadHeader;
     store<int16_t>(state() + kFormat, load<int8_t>(header + kHeaderFormat));
     const int16_t format = load<int16_t>(state() + kFormat);
     if (format != 0 && format != 1) return kBadHeader;
-    call_game(kFillErased, load<uint32_t>(state() + kBuffer), load<uint32_t>(state() + kSize));
-    return call_game<int32_t>(kScanBlockTable, state());
+    call::util_fill_ff_bytes(load<uint32_t>(state() + kBuffer), load<uint32_t>(state() + kSize));
+    return call::io_block_scan_table(state());
 }
 
 }  // namespace vs2::game::engine

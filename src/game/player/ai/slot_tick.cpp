@@ -3,7 +3,9 @@
 // or, during a countdown kept at 0C2E6530, steered every frame and occasionally restarted.
 // The match context (r14) is a ContextPointer; its fields are named by offset.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -21,11 +23,6 @@ constexpr uint32_t kContextMatch = 52;  // word: match record (s16 +4 mode, s16 
 constexpr uint32_t kContextState = 32;  // word: record whose first byte is the game state
 constexpr uint32_t kContextFlags = 36;  // word: record whose byte +2 enables the steering phase
 
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;      // rand_float_abs()
-constexpr uint32_t kRandomPlace = 0x0C08F38E;    // rand_init_slot_pos(slot)
-constexpr uint32_t kSteerSlot = 0x0C08F282;      // ai_slot_draw_billboard_frame(slot)
-constexpr uint32_t kRestartSlot = 0x0C08F19C;    // 0C08F19C(slot)
-
 uint32_t slot_at(int32_t index) { return load<uint32_t>(kSlots + 4 * index); }
 
 // Idle slots are re-placed with probability 0.1 per frame; moving slots are steered.
@@ -33,9 +30,9 @@ void place_and_steer() {
     constexpr float kKeepChance = 0x1.cccccc0p-1f;  // game value 0.899999976 (0x3F666666)
     for (int32_t i = 0; i < kSlotCount; ++i) {
         if (load<int8_t>(slot_at(i) + kSlotPhase) == 0) {
-            if (kKeepChance > call_game<float>(kRandomAbs)) call_game<void>(kRandomPlace, slot_at(i));
+            if (kKeepChance > call::rand_float_abs()) call::rand_init_slot_pos(slot_at(i));
         }
-        if (load<uint8_t>(slot_at(i) + kSlotPhase) == kPhaseMoving) call_game<void>(kSteerSlot, slot_at(i));
+        if (load<uint8_t>(slot_at(i) + kSlotPhase) == kPhaseMoving) call::ai_slot_draw_billboard_frame(slot_at(i));
     }
 }
 
@@ -77,13 +74,13 @@ void tick_ai_slots(ContextPointer context) {
     }
     store<int16_t>(kCountdown, static_cast<int16_t>(load<int16_t>(kCountdown) + 1));
     for (uint32_t entry = kSlots; entry < kSlots + kSlotsBytes; entry += 4) {
-        call_game<void>(kSteerSlot, load<uint32_t>(entry));
+        call::ai_slot_draw_billboard_frame(load<uint32_t>(entry));
     }
     const uint32_t elapsed = load<uint16_t>(kCountdown);
     if (static_cast<int32_t>(elapsed) >= kSparseFrom && (elapsed & kSparseMask) != 0) return;
     for (uint32_t entry = kSlots; entry < kSlots + kSlotsBytes; entry += 4) {
         if (load<int8_t>(load<uint32_t>(entry) + kSlotPhase) == 0) {
-            call_game<void>(kRestartSlot, load<uint32_t>(entry));
+            call::ai_slot_random_offset(load<uint32_t>(entry));
             return;
         }
     }

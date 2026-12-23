@@ -3,8 +3,10 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "libc/runtime.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "libc/runtime.h"
+#include "match/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -13,12 +15,8 @@ namespace {
 constexpr uint32_t kSlotTableBlock = 0x0C1A18E8;   // u32: the block's address, 0 when none is loaded
 constexpr uint32_t kSlotTableBase = 0x0C1A18EC;    // u16: first slot of the block, 0xFFFF when none
 constexpr uint32_t kBlockSlotCount = 12;           // block: u16 number of slots
-constexpr uint32_t kSlotTableClear = 0x0C1158E6;   // slot_table_clear(slot)
-constexpr uint32_t kAssetFreeEntry = 0x0C1238B2;   // asset_free_entry(entry)
 constexpr uint16_t kNoBase = 0xFFFF;
 
-constexpr uint32_t kRandomNext = 0x0C027580;       // rand_next(): 15-bit value
-constexpr uint32_t kRandomSeed = 0x0C0275C0;       // rand_seed(seed)
 constexpr uint32_t kTableOffset = 6142;            // the shuffled bytes, from the record's address
 constexpr int32_t kTableSize = 37;
 constexpr uint32_t kContextShared = 0x34;          // context: the match state record
@@ -34,9 +32,9 @@ void slot_table_release() {
     if (load<uint32_t>(kSlotTableBlock) == 0) return;
     for (int32_t slot = 0;
          slot < static_cast<int32_t>(load<uint16_t>(load<uint32_t>(kSlotTableBlock) + kBlockSlotCount)); ++slot) {
-        call_game(kSlotTableClear, static_cast<uint32_t>(load<uint16_t>(kSlotTableBase)) + static_cast<uint32_t>(slot));
+        call::slot_table_clear(static_cast<uint32_t>(load<uint16_t>(kSlotTableBase)) + static_cast<uint32_t>(slot));
     }
-    call_game(kAssetFreeEntry, load<uint32_t>(kSlotTableBlock));
+    call::asset_free_entry(load<uint32_t>(kSlotTableBlock));
     store<uint32_t>(kSlotTableBlock, 0);
     store<uint16_t>(kSlotTableBase, kNoBase);
 }
@@ -46,10 +44,10 @@ void slot_table_release() {
 // that picks from the whole table each time).
 void match_draw_setup(uint32_t record, ContextPointer context) {
     GuestFrame frame(24);    // six words: r13..r9 and pr
-    call_game(kRandomSeed, load<uint32_t>(load<uint32_t>(context.address + kContextShared) + kSeedOffset));
+    call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kContextShared) + kSeedOffset));
     const uint32_t table = record + kTableOffset;
     for (int32_t position = 0; position < kTableSize; ++position) {
-        const int32_t pick = game_mod(call_game<int32_t>(kRandomNext), kTableSize);
+        const int32_t pick = game_mod(static_cast<int32_t>(call::rand_next()), kTableSize);
         const int8_t here = load<int8_t>(table + static_cast<uint32_t>(position));
         store<int8_t>(table + static_cast<uint32_t>(position), load<int8_t>(table + static_cast<uint32_t>(pick)));
         store<int8_t>(table + static_cast<uint32_t>(pick), here);

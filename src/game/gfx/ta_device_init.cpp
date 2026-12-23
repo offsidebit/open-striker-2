@@ -6,7 +6,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -54,19 +57,7 @@ constexpr uint32_t kListRecordWord4 = 0x0C18AC04;
 constexpr uint32_t kHwOptionTable = 0x0C12B4D0, kHwOptionKey = 0x0C12B4DC;
 constexpr uint32_t kLargeTextureLimit = 0x400000, kSmallTextureLimit = 0x200000;
 
-constexpr uint32_t kInitHardware = 0x0C054BE0;     // gfx_init_hardware_config()
-constexpr uint32_t kResetTaState = 0x0C05150E;     // ta_reset_state()
 constexpr uint32_t kSetGeometry = 0x0C04AB40;      // ta_set_frame_geometry(format, custom, height), r14 lent
-constexpr uint32_t kChangeLatencyModel = 0x0C050400;   // kmChangeLatencyModel(kind, value)
-constexpr uint32_t kBuildListMask = 0x0C050AF0;    // ta_build_list_mask(five counts) -> lists in use
-constexpr uint32_t kPackListOptions = 0x0C050C36;  // ta_pack_list_options(four counts, [fifth, size mode])
-constexpr uint32_t kStoreObjectBufferSize = 0x0C050F64;   // ta_store_object_buffer_size(options)
-constexpr uint32_t kLayoutListBlocks = 0x0C051058; // ta_layout_list_blocks(four sizes, [fifth, 0, slots])
-constexpr uint32_t kCopyDummyGlobalData = 0x0C050DE0;    // kmiCopyDummyGlobalData(slots)
-constexpr uint32_t kGetHwOption = 0x0C057520;      // kamui_config_lookup(table, key, 0)
-constexpr uint32_t kAllocTextureBanks = 0x0C054F40;    // tex_alloc_bank_pair(bytes, out first, out second)
-constexpr uint32_t kSetListOptions = 0x0C059686;   // ta_set_list_options([options])
-constexpr uint32_t kReinitialise = 0x0C051300;     // ta_reinitialise(state), reads r12
 
 constexpr int32_t kErrorTextureMemory = 3;
 
@@ -145,7 +136,7 @@ void set_up_buffered_lists(uint32_t config, uint32_t frame) {
     } else {
         store<uint32_t>(kSingleBuffer, 0);
     }
-    call_game(kChangeLatencyModel, load<uint32_t>(kSingleBuffer), load<uint32_t>(config + kConfigLatency));
+    call::kmChangeLatencyModel(load<uint32_t>(kSingleBuffer), load<uint32_t>(config + kConfigLatency));
 
     store<uint32_t>(kListMemory, load<uint32_t>(config + kConfigVertexBuffer));
     uint32_t bytes = load<uint32_t>(config + kConfigVertexBytes);
@@ -166,7 +157,7 @@ void set_up_buffered_lists(uint32_t config, uint32_t frame) {
     }
     {
         PushedWords fifth{size(4)};
-        call_game(kBuildListMask, size(0), size(1), size(2), size(3));
+        call::ta_build_list_mask(size(0), size(1), size(2), size(3));
     }
     constexpr uint32_t kRecordEnabledLists = 16;
     store<uint32_t>(load<uint32_t>(config + kConfigListRecord) + kRecordEnabledLists, load<uint32_t>(kEnabledLists));
@@ -174,14 +165,14 @@ void set_up_buffered_lists(uint32_t config, uint32_t frame) {
     uint32_t options;
     {
         PushedWords stacked{0, size(4)};
-        options = call_game<uint32_t>(kPackListOptions, size(0), size(1), size(2), size(3));
+        options = call::ta_pack_list_options(size(0), size(1), size(2), size(3));
     }
     store<uint32_t>(frame + kOptions, options);
-    call_game(kStoreObjectBufferSize, options);
+    call::ta_store_object_buffer_size(options);
     if (load<uint32_t>(kSingleBuffer) == 1) store<uint32_t>(frame + kSlotCount, 1);
     {
         PushedWords stacked{load<uint32_t>(frame + kSlotCount), 0, size(4)};
-        call_game(kLayoutListBlocks, size(0), size(1), size(2), size(3));
+        call::ta_layout_list_blocks(size(0), size(1), size(2), size(3));
     }
 
     for (uint32_t word = 0; word < kListTypes; ++word) {
@@ -197,7 +188,7 @@ void set_up_buffered_lists(uint32_t config, uint32_t frame) {
     for (uint32_t slot = 0; slot < load<uint32_t>(frame + kSlotCount); ++slot) {
         store<uint32_t>(kSlotBlockTable + 4 * slot, kSlotBlocks + kSlotBlockBytes * slot);
     }
-    call_game(kCopyDummyGlobalData, load<uint32_t>(frame + kSlotCount));
+    call::kmiCopyDummyGlobalData(load<uint32_t>(frame + kSlotCount));
     for (uint32_t word = 0; word < kListTypes; ++word) {
         const uint32_t entry = load<uint32_t>(kCurrentBlockPointer) + 4 * word;
         store<uint32_t>(entry, load<uint32_t>(entry) + 4 * load<uint32_t>(kUsedWords + 4 * word));
@@ -225,12 +216,12 @@ void set_up_direct_lists(uint32_t config, uint32_t frame) {
     {
         // The mask call's word stays pushed during the option packing, as in the original.
         PushedWords fifthMask{flag(4)};
-        call_game(kBuildListMask, flag(0), flag(1), flag(2), flag(3));
+        call::ta_build_list_mask(flag(0), flag(1), flag(2), flag(3));
         PushedWords stacked{1, flag(4)};
-        options = call_game<uint32_t>(kPackListOptions, flag(0), flag(1), flag(2), flag(3));
+        options = call::ta_pack_list_options(flag(0), flag(1), flag(2), flag(3));
     }
     store<uint32_t>(frame + kOptions, options);
-    call_game(kStoreObjectBufferSize, options);
+    call::ta_store_object_buffer_size(options);
 }
 
 }  // namespace
@@ -246,8 +237,8 @@ int32_t ta_init_device(uint32_t config) {
     const LentRegister configRegister(14, config);
     g_cpu.fr.f[15] = 0.0f;
     store<uint32_t>(frame[kSlotCount], 2);
-    call_game(kInitHardware);
-    call_game(kResetTaState);
+    call::gfx_init_hardware_config();
+    call::ta_reset_state();
     const LentRegister zeroRegister(12, 0);
     store<uint32_t>(kDisplayBlock + kInitState, 0);
     store<uint32_t>(frame[kClear], flag_bit(config, kFlagClearFrames));
@@ -271,17 +262,17 @@ int32_t ta_init_device(uint32_t config) {
                     (load<uint32_t>(kTextureMemory) - 4 * load<uint32_t>(display + kTextureReserve) -
                      2 * load<uint32_t>(display + kTextureExtra)) >>
                         1);
-    const bool largeTextures = call_game<uint32_t>(kGetHwOption, kHwOptionTable, kHwOptionKey, 0) == 1;
+    const bool largeTextures = call::kamui_config_lookup(kHwOptionTable, kHwOptionKey, 0) == 1;
     const uint32_t limit = largeTextures ? kLargeTextureLimit : kSmallTextureLimit;
     if (load<uint32_t>(display + kTextureBytes) > limit) store<uint32_t>(display + kTextureBytes, limit);
     const uint32_t textureBytes = load<uint32_t>(display + kTextureBytes);
     if (textureBytes < load<uint32_t>(display + kTextureMinimum)) return kErrorTextureMemory;
-    const uint32_t error = call_game<uint32_t>(kAllocTextureBanks, textureBytes, frame[kBankFirst], frame[kBankSecond]);
+    const uint32_t error = static_cast<uint32_t>(call::tex_alloc_bank_pair(textureBytes, frame[kBankFirst], frame[kBankSecond]));
     if (error != 0) return static_cast<int32_t>(error);
     store<uint32_t>(kBufferBytes, load<uint32_t>(display + kTextureBytes));
     {
         PushedWords stacked{0, ~load<uint32_t>(frame[kCustom]) & load<uint32_t>(frame[kOptions])};
-        call_game(kSetListOptions);
+        call::ta_set_list_options();
     }
     if (load<uint32_t>(config + kConfigFlags) & kFlagDirect) store<uint32_t>(kListEndPending, 1);
 
@@ -308,7 +299,7 @@ int32_t ta_init_device(uint32_t config) {
     store<uint32_t>(display + kFrameRequests + 36, surface(1));
     store<uint32_t>(display + kTargetWord, load<uint32_t>(frame[kTargetValue]));
     store<uint32_t>(kTaInitState, kTaInitialised);
-    return call_game<int32_t>(kReinitialise, load<uint32_t>(display + kInitState));
+    return call::ta_reinitialise(load<uint32_t>(display + kInitState));
 }
 
 }  // namespace vs2::game::gfx

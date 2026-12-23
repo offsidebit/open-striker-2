@@ -8,6 +8,8 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -38,8 +40,6 @@ constexpr int32_t kCandidateCount = 7;
 constexpr float kFallbackFactor = 47.0f;
 constexpr float kFactorTwo = 44.25f, kFactorFour = 38.75f, kFactorFive = 36.0f, kFactorSix = 33.25f;
 
-constexpr uint32_t kAngleClass = 0x0C1024AC;   // player_angle_near_class(team, angle, default class)
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;  // math_polar_offset16(angle, out x, out z, x, z, radius)
 constexpr uint32_t kWorldOwnerTeam = 14504;    // world: word compared with the player's byte +12
 constexpr uint32_t kWorldOwnerByte = 15504;    // world: s8; zero (with the owner match) allows the wide band
 constexpr uint32_t kPlayerTeamByte = 12;       // s8
@@ -176,7 +176,7 @@ void place_first_target(uint32_t targets, uint32_t player, ContextPointer contex
     const uint32_t team =
         load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerTeam)));
     const uint32_t teamAngle = load<uint32_t>(load<uint32_t>(player + kPlayerTeamRecord) + kTeamAngle);
-    const uint8_t angleClass = static_cast<uint8_t>(call_game<uint32_t>(kAngleClass, team, teamAngle, kDefaultClass));
+    const uint8_t angleClass = static_cast<uint8_t>(static_cast<uint32_t>(call::player_angle_near_class(team, teamAngle, kDefaultClass)));
     const uint32_t reference = load<uint32_t>(team + kTeamReferenceAngles + 4 * static_cast<uint32_t>(angleClass));
     const uint32_t directionFunction = load<uint32_t>(context.address + kContextAtan2);
     const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldObject);
@@ -211,7 +211,7 @@ void place_first_target(uint32_t targets, uint32_t player, ContextPointer contex
     // An unsigned 16-bit product, so a negative sense subtracts the excess.
     const uint32_t angle = ((excess & 0xFFFF) * (static_cast<uint32_t>(sense) & 0xFFFF) + direction) & 0xFFFF;
     const uint32_t origin = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldObject);
-    call_game<void>(kPolarOffset, angle, frame[kOutX], frame[kOutZ], load<float>(origin + kObjectX),
+    call::math_polar_offset16(angle, frame[kOutX], frame[kOutZ], load<float>(origin + kObjectX),
                     load<float>(origin + kObjectZ), radius);
     store<float>(target + kFirstDepth, load<float>(frame[kOutX]));
     store<float>(target + kFirstLateral, load<float>(frame[kOutZ]));

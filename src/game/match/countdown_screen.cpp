@@ -11,32 +11,18 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/functions.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kTickSeconds = 0x0C0E9DAE;        // hud_tick_banner_seconds(frames)
-constexpr uint32_t kPlayEffect = 0x0C11603E;         // snd_play_se_command_2(effect)
-constexpr uint32_t kStripHook = 0x0C0EC074;          // 0C0EC074(): called in mode 9 with the +0x14 flag set
-constexpr uint32_t kResetGaugeLayers = 0x0C0EC024;   // hud_reset_gauge_layers()
-constexpr uint32_t kFinishSideGame = 0x0C0ABE58;     // match_finish_side_game(slot)
-constexpr uint32_t kShowLevelMeter = 0x0C0CD92E;     // hud_show_level_meter()
-constexpr uint32_t kSlotIsHold = 0x0C0AD632;         // match_slot_is_hold(slot)
-constexpr uint32_t kSetStateBytes = 0x0C0C85FA;      // match_set_state_bytes(mode, a, b, c)
-constexpr uint32_t kReleaseGroups = 0x0C0EC45C;      // asset_group_release_all(group)
-constexpr uint32_t kResetBanners = 0x0C09A9AA;       // hud_reset_banners()
-constexpr uint32_t kSelectSlot = 0x0C09A972;         // match_select_slot(slot)
-constexpr uint32_t kActiveSideReady = 0x0C0AD388;    // match_active_side_ready()
-constexpr uint32_t kLoadSound = 0x0C1246BC;          // snd_channel_load_sound(sound, channel, bank)
-constexpr uint32_t kPlayTrack = 0x0C115FE4;          // snd_play_track(track)
-constexpr uint32_t kShowTimeUpBox = 0x0C0E9E82;      // hud_show_boxed_message_19376()
-constexpr uint32_t kSlotTimingReady = 0x0C0AB478;    // match_slot_timing_ready(slot)
-constexpr uint32_t kProcessSlotEvents = 0x0C0ABFB4;  // match_close_side_session(slot)
-constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_play_phase(phase)
 
 constexpr uint32_t kHoldTimer = 0x0C25ABD4;          // word: while nonzero the timer is held at its start
 constexpr uint32_t kPadMasks = 0x0C192EC8;
@@ -68,11 +54,11 @@ enum class Leave { Return, PlayTitleMusic, TimeUpPhase };
 // Releases the screen and starts over: the state bytes, the menu and stadium
 // asset groups, the banners, the slot and the next screen's timer.
 void leave_screen(ContextPointer context, uint32_t mode, uint32_t slot) {
-    call_game(kSetStateBytes, mode, 0, 0, 0);
-    call_game(kReleaseGroups, kMenuGroup);
-    call_game(kReleaseGroups, load<uint32_t>(kStadiumGroups + 4 * load<uint32_t>(kStadium)));
-    call_game(kResetBanners);
-    call_game(kSelectSlot, slot);
+    call::match_set_state_bytes(mode, 0, 0, 0);
+    call::asset_group_release_all(kMenuGroup);
+    call::asset_group_release_all(load<uint32_t>(kStadiumGroups + 4 * load<uint32_t>(kStadium)));
+    call::hud_reset_banners();
+    call::match_select_slot(slot);
     store<uint32_t>(MatchContext(context).match_state() + kStateNextTimer, kNextScreenFrames);
 }
 
@@ -95,7 +81,7 @@ Leave step_screen(ContextPointer context) {
     };
 
     if (load<uint32_t>(kHoldTimer) != 0) store<int32_t>(timer(), kStartFrames);
-    call_game(kTickSeconds, load<int32_t>(timer()));
+    call::hud_tick_banner_seconds(load<int32_t>(timer()));
 
     // A hurry button skips the rest of the current second (once below 9 s left
     // and above 1 s, with a click unless the second has just begun).
@@ -112,22 +98,22 @@ Leave step_screen(ContextPointer context) {
         store<uint32_t>(frame[0], match.match_state());
         const int32_t left = load<int32_t>(timer());
         if (left > kFramesPerSecond && !(game_mod(left, kFramesPerSecond) >= kTickMark)) {
-            call_game(kPlayEffect, kHurryEffect);
+            call::snd_play_se_command_2(kHurryEffect);
             const int32_t now = load<int32_t>(timer());
             store<int32_t>(timer(), now - game_mod(now, kFramesPerSecond) + 1);
         }
     }
 
-    if (stripMode() && stripFlag()) call_game(kStripHook);
+    if (stripMode() && stripFlag()) call::hud_place_slot_for_mode();
 
     if ((mask(kConfirmMask) & load<uint32_t>(context.address + kContextPad)) != 0) {
-        if (stripMode()) call_game(kResetGaugeLayers);
-        call_game(kFinishSideGame, static_cast<int32_t>(slot));
-        call_game(kShowLevelMeter);
-        call_game(kSlotIsHold, static_cast<int32_t>(MatchRecord(context).current_slot()));
+        if (stripMode()) call::hud_reset_gauge_layers();
+        call::match_finish_side_game(static_cast<int32_t>(slot));
+        call::hud_show_level_meter();
+        call::match_slot_is_hold(static_cast<int32_t>(MatchRecord(context).current_slot()));
         leave_screen(context, kRestartMode, kRestartSlot);
-        if (static_cast<uint8_t>(call_game<uint32_t>(kActiveSideReady)) != 0) return Leave::Return;
-        call_game(kLoadSound, kTitleSound, kTitleChannel, kTitleBank);
+        if (static_cast<uint8_t>(static_cast<uint32_t>(call::match_active_side_ready())) != 0) return Leave::Return;
+        call::snd_channel_load_sound(kTitleSound, kTitleChannel, kTitleBank);
         return Leave::PlayTitleMusic;
     }
 
@@ -135,10 +121,10 @@ Leave step_screen(ContextPointer context) {
     store<int32_t>(timer(), left - 1);
     if (left != 0) return Leave::Return;
 
-    call_game(kShowTimeUpBox);
-    call_game(kShowLevelMeter);
-    if (call_game<uint32_t>(kSlotTimingReady, static_cast<int32_t>(slot)) != 0) {
-        if (stripMode() && stripFlag()) call_game(kResetGaugeLayers);
+    call::hud_show_boxed_message_19376();
+    call::hud_show_level_meter();
+    if (static_cast<uint32_t>(call::match_slot_timing_ready(static_cast<int32_t>(slot))) != 0) {
+        if (stripMode() && stripFlag()) call::hud_reset_gauge_layers();
         leave_screen(context, kContinueMode, kContinueSlot);
         return Leave::Return;
     }
@@ -149,7 +135,7 @@ Leave step_screen(ContextPointer context) {
         load<int8_t>(own.address() + kSlotByte6) == 0) {
         store<uint32_t>(match.match_state() + kStateValue50, kValue50AfterTimeUp);
     }
-    call_game(kProcessSlotEvents, static_cast<int32_t>(MatchRecord(context).current_slot()));
+    call::match_close_side_session(static_cast<int32_t>(MatchRecord(context).current_slot()));
     return Leave::TimeUpPhase;
 }
 
@@ -159,8 +145,8 @@ Leave step_screen(ContextPointer context) {
 void countdown_screen_step(ContextPointer context) {
     switch (step_screen(context)) {
         case Leave::Return: return;
-        case Leave::PlayTitleMusic: tail_call_game(kPlayTrack, kTitleTrack); return;
-        case Leave::TimeUpPhase: tail_call_game(kSetPhase, kTimeUpPhase); return;
+        case Leave::PlayTitleMusic: call::snd_play_track.tail(kTitleTrack); return;
+        case Leave::TimeUpPhase: call::match_set_play_phase.tail(kTimeUpPhase); return;
     }
 }
 

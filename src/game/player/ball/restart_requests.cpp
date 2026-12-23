@@ -2,12 +2,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;     // ball_set_action_request(player, request, parameter, flags)
-constexpr uint32_t kRequestWithBit = 0x0C0B5A7E;  // player_request_action_with_bit(player, request, param, flags)
 
 // Request records.
 constexpr uint32_t kRequestDefault = 0x0C139680;
@@ -64,15 +63,15 @@ void player_request_restart_actions(uint32_t team_index, uint32_t /*unused*/, ui
 
     if (static_cast<int32_t>(load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldRestartWord)) ==
         kNoRestart) {
-        call_game<void>(kRequestWithBit, subject, kRequestNoZone, kNoParameter, kFlags);
+        call::player_request_action_with_bit(subject, kRequestNoZone, kNoParameter, kFlags);
     } else if (situation == 1 || situation == 2) {
-        call_game<void>(kRequestWithBit, subject, kRequestHome, kNoParameter, kFlags);
+        call::player_request_action_with_bit(subject, kRequestHome, kNoParameter, kFlags);
         store<uint32_t>(subject + kPlayerTimer, kHomeTimer);
         mode = side_flag() != 0 ? 1 : 2;
     } else if (situation == 0) {
-        call_game<void>(kSetActionRequest, subject, kRequestDefault, kNoParameter, kFlags);
+        call::ball_set_action_request(subject, kRequestDefault, kNoParameter, kFlags);
     } else {
-        call_game<void>(kRequestWithBit, subject, kRequestDelayed, kNoParameter, kFlags);
+        call::player_request_action_with_bit(subject, kRequestDelayed, kNoParameter, kFlags);
         store<uint32_t>(subject + kPlayerTimer, kDelayedTimer);
     }
     store<uint32_t>(kPendingMask, load<uint32_t>(kPendingMask) | load<uint16_t>(subject + kPlayerRequestBits));
@@ -87,17 +86,17 @@ void player_request_restart_actions(uint32_t team_index, uint32_t /*unused*/, ui
         if (load<uint32_t>(record + kRecordBusy) != 0) continue;
         if (situation != 3) {
             if (mode == 1) {
-                call_game<void>(kRequestWithBit, record, 0u, kOthersParameter, kOthersFlags);
+                call::player_request_action_with_bit(record, 0u, kOthersParameter, kOthersFlags);
                 continue;
             }
             if (mode == 0) {
                 const int32_t rotation = game_mod(slot, 5);
                 if (rotation < 0 || rotation > 4) continue;
-                call_game<void>(kSetActionRequest, record, kRequestRotation[rotation], kNoParameter, kFlags);
+                call::ball_set_action_request(record, kRequestRotation[rotation], kNoParameter, kFlags);
                 continue;
             }
         }
-        call_game<void>(kSetActionRequest, record, kRequestOthers, kNoParameter, kFlags);
+        call::ball_set_action_request(record, kRequestOthers, kNoParameter, kFlags);
     }
 }
 

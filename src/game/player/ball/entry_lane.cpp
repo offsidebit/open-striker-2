@@ -10,16 +10,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kClassifyAction = 0x0C0B1EDE;  // ball_classify_action_coarse(side, word) -> class 0, 1 or 2
-constexpr uint32_t kBallDistance = 0x0C0B13A8;  // ball_dist_to_point(record) -> float
-constexpr uint32_t kNearestInLane =
-    0x0C0E1936;  // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
-constexpr uint32_t kBallHeading = 0x0C0B140C;  // ball_entry_heading(record): heading from the ball to the target
-constexpr uint32_t kPolarPoint = 0x0C0B0CE4;  // player_polar_point_around_world_ref(record, heading, radius)
 
 // Ball AI record.
 constexpr uint32_t kEntryIndex = 132;  // u8: current 44-byte entry (entries start at the record)
@@ -76,19 +71,19 @@ void check_entry_lane(uint32_t record, uint32_t player, ContextPointer context) 
     const uint32_t entry = record + kEntrySize * load<uint8_t>(record + kEntryIndex);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const int32_t side = load<int8_t>(player + kPlayerSide);
-    const uint8_t actionClass = call_game<uint8_t>(kClassifyAction, side, load<uint32_t>(ai + kAiClassWord));
+    const uint8_t actionClass = static_cast<uint8_t>(call::ball_classify_action_coarse(side, load<uint32_t>(ai + kAiClassWord)));
     const auto nearest_in_lane = [&](uint32_t worldLocal, float margin, float factor) {
         const uint32_t world = load<uint32_t>(context.address + kContextWorld);
         store<uint32_t>(frame[worldLocal], world);
         const uint32_t sample = load<uint32_t>(world + kWorldBallNow);
         store<uint32_t>(frame[kLocalSample], sample);
-        return call_game<int32_t>(kNearestInLane, static_cast<int32_t>(load<int8_t>(player + kPlayerTeamSlot)), 1,
+        return call::player_nearest_in_lane(static_cast<int32_t>(load<int8_t>(player + kPlayerTeamSlot)), 1,
                                   load<float>(sample + kSampleX), load<float>(sample + kSampleZ),
                                   load<float>(entry + kEntryX), load<float>(entry + kEntryZ), margin, factor);
     };
 
     if (actionClass != kClassTwo) {
-        if (call_game<float>(kBallDistance, record) > kNearBall) return;
+        if (call::ball_dist_to_point(record) > kNearBall) return;
         if (std::fabs(load<float>(entry + kEntryZ)) > kAcrossLimit) return;
         if (load<uint32_t>(record + kBoostDone) == 0 && kLowSpeed > load<float>(entry + kEntrySpeed)) {
             store<float>(entry + kEntrySpeed, load<float>(entry + kEntrySpeed) * kSpeedBoost);
@@ -116,13 +111,13 @@ void check_entry_lane(uint32_t record, uint32_t player, ContextPointer context) 
     if (member == kNone) return;
     const uint32_t memberPlayer = load<uint32_t>(context.address + kContextPlayers + 4 * member);
     store<uint32_t>(frame[kLocalSample], load<uint32_t>(memberPlayer + kPlayerAi));
-    uint32_t heading = call_game<uint32_t>(kBallHeading, record);
-    const float distance = call_game<float>(kBallDistance, record);
+    uint32_t heading = call::ball_entry_heading(record);
+    const float distance = call::ball_dist_to_point(record);
     const int32_t memberAiHeading = load<int16_t>(load<uint32_t>(frame[kLocalSample]) + kAiHeading);
     const int32_t facing =
         static_cast<int16_t>(load<uint32_t>(memberPlayer + kPlayerHeading) - static_cast<uint32_t>(memberAiHeading));
     heading += (facing < 0 ? 1u : 0u) * kTurnedAway;
-    call_game<void>(kPolarPoint, record, heading, distance);
+    call::player_polar_point_around_world_ref(record, heading, distance);
     store<uint8_t>(record + kLane, 1);
 }
 

@@ -5,25 +5,12 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRefreshPairState = 0x0C0698B0;  // ai_refresh_pair_state(record, owner)
-constexpr uint32_t kSelectActiveEntry = 0x0C07057C;  // ai_select_active_entry(record, owner)
-constexpr uint32_t kAiDispatch =
-    0x0C05DC4C;  // ai_player_attempt_dispatcher(record, owner): the per-player AI dispatcher
-constexpr uint32_t kAnimStateUpdate = 0x0C0B8E38;  // player_anim_state_update(owner)
-constexpr uint32_t kTestFlags = 0x0C0E4C66;  // player_test_flags_0x18(owner): 1 when bit 10 is set without 11
-constexpr uint32_t kRecordStateChange = 0x0C06A724;  // player_record_state_change(record, owner)
-constexpr uint32_t kRefreshFromEntry = 0x0C06A990;  // ai_refresh_from_entry(record, owner)
-constexpr uint32_t kResetToDefault = 0x0C06B038;  // player_reset_to_default(record, owner)
-constexpr uint32_t kStartFormationStep = 0x0C06A8F2;  // ai_start_formation_step(record, owner)
-constexpr uint32_t kResetOnStateEntry = 0x0C070378;  // ai_reset_on_state_entry(record, owner, mode)
-constexpr uint32_t kShotReadyUpdate = 0x0C06CC44;  // ai_shot_ready_update(record, owner)
-constexpr uint32_t kContinueState = 0x0C06B4BC;  // ai_state_code_step(record, owner)
-constexpr uint32_t kShiftPosition = 0x0C0DADE4;  // player_shift_position(owner, dx, dz)
-constexpr uint32_t kNextStage = 0x0C05D2BC;  // (record, owner), reached by a tail jump
 
 // AI record.
 constexpr uint32_t kRecordDescriptor = 0;  // word: descriptor of the current action
@@ -62,35 +49,35 @@ void frame_update(uint32_t record, uint32_t owner) {
     {
         GuestFrame frame(16);  // three saved registers and the return address
         const uint32_t team = load<uint32_t>(owner + kOwnerTeam);
-        call_game<void>(kRefreshPairState, record, owner);
-        call_game<void>(kSelectActiveEntry, record, owner);
-        call_game<void>(kAiDispatch, record, owner);
-        if (load<uint32_t>(team + kTeamAnimated) != 0) call_game<void>(kAnimStateUpdate, owner);
+        call::ai_refresh_pair_state(record, owner);
+        call::ai_select_active_entry(record, owner);
+        call::ai_player_attempt_dispatcher(record, owner);
+        if (load<uint32_t>(team + kTeamAnimated) != 0) call::player_anim_state_update(owner);
 
         bool changeState = load<int8_t>(record + kRecordHold) == 1 || load<int8_t>(record + kRecordForce) == 1;
-        if (!changeState && call_game<int32_t>(kTestFlags, owner) == 1) {
+        if (!changeState && static_cast<int32_t>(call::player_test_flags_0x18(owner)) == 1) {
             changeState =
                 load<uint8_t>(record + kRecordLinkedFlag) == 1 || ((load<uint32_t>(owner + kOwnerFlags) >> 8) & 1) == 1;
         }
         if (changeState) {
-            call_game<void>(kRecordStateChange, record, owner);
+            call::player_record_state_change(record, owner);
             if (load<uint8_t>(record + kRecordLinkedFlag) == 1) {
-                call_game<void>(kRefreshFromEntry, record, owner);
-                call_game<void>(kResetToDefault, record, owner);
-                call_game<void>(kStartFormationStep, record, owner);
-                call_game<void>(kResetOnStateEntry, record, owner, kResetModeEntry);
-                call_game<void>(kShotReadyUpdate, record, owner);
+                call::ai_refresh_from_entry(record, owner);
+                call::player_reset_to_default(record, owner);
+                call::ai_start_formation_step(record, owner);
+                call::ai_reset_on_state_entry(record, owner, kResetModeEntry);
+                call::ai_shot_ready_update(record, owner);
             } else {
-                call_game<void>(kStartFormationStep, record, owner);
-                call_game<void>(kContinueState, record, owner);
+                call::ai_start_formation_step(record, owner);
+                call::ai_state_code_step(record, owner);
             }
         } else {
-            call_game<void>(kContinueState, record, owner);
+            call::ai_state_code_step(record, owner);
         }
 
         // A pending shift moves the player (NaN counts as non-zero, as in the original's compares).
         if (!(load<float>(record + kRecordShift) == 0.0f) || !(load<float>(record + kRecordShiftZ) == 0.0f)) {
-            call_game<void>(kShiftPosition, owner, load<float>(record + kRecordShift),
+            call::player_shift_position(owner, load<float>(record + kRecordShift),
                             load<float>(record + kRecordShiftZ));
         }
 
@@ -136,7 +123,7 @@ void frame_update(uint32_t record, uint32_t owner) {
             store<uint32_t>(record + kRecordCountdown, load<uint32_t>(record + kRecordCountdown) - 1);
         }
     }
-    tail_call_game<void>(kNextStage, record, owner);
+    call::player_anim_state_dispatch.tail(record, owner);
 }
 
 }  // namespace vs2::game::player

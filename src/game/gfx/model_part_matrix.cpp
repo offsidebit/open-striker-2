@@ -7,9 +7,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::gfx {
@@ -17,11 +20,6 @@ namespace {
 
 using math::fsca_sin_cos;
 using math::SineCosine;
-
-constexpr uint32_t kMatrixPush = 0x0C0297D0;
-constexpr uint32_t kMatrixPop = 0x0C029780;
-constexpr uint32_t kMatrixInvertRigid = 0x0C029890;
-constexpr uint32_t kMatrixTranslate = 0x0C029F60;   // gfx_mtx_translate(vec3)
 
 // Offsets in the model record.
 constexpr uint32_t kHeading = 44;           // word: binary angle (low 16 bits used)
@@ -47,15 +45,15 @@ void rotate_z(uint32_t angle) {
 // to, is taken back through the rigid inverse and applied as a translation. `local` is a 12-byte scratch vector
 // in the caller's frame.
 void translate_to_position(uint32_t record, uint32_t local) {
-    call_game(kMatrixPush, 0);
-    call_game(kMatrixInvertRigid);
+    call::gfx_mtx_push(0);
+    call::gfx_mtx_invert_rigid();
     const uint32_t p = record + kPosition;
     const vector_unit::Vec4 t = vector_unit::transform({load<float>(p), load<float>(p + 4), load<float>(p + 8), 1.0f});
     store<float>(local + 8, t.z);
     store<float>(local + 4, t.y);
     store<float>(local + 0, t.x);
-    call_game(kMatrixPop, 1);
-    call_game(kMatrixTranslate, local);
+    call::gfx_mtx_pop(1);
+    call::gfx_mtx_translate(local);
 }
 
 // The part's own angles: about Z, then Y, then X.
@@ -120,7 +118,7 @@ void model_part_points_to_view(uint32_t record) {
     GuestFrame frame(48);   // r11-r13, fr14, fr15, pr and 24 bytes of locals
     const float referenceX = load<float>(record + kReferenceX);
     const float referenceZ = load<float>(record + kReferenceZ);
-    call_game(kMatrixPush, 0);
+    call::gfx_mtx_push(0);
     const vector_unit::Vec4 anchor = vector_unit::transform(
         {load<float>(record + kAnchorX), load<float>(record + kAnchorY), load<float>(record + kAnchorZ), 1.0f});
     vector_unit::set_column(3, anchor);
@@ -136,7 +134,7 @@ void model_part_points_to_view(uint32_t record) {
         store<float>(result + 4, v.y);
         store<float>(result + 0, v.x);
     }
-    call_game(kMatrixPop, 1);
+    call::gfx_mtx_pop(1);
 }
 
 // Turns the current matrix by the part's angles at +818 (about Z), +820 (Y) and +822 (X) and a quarter turn back
@@ -183,7 +181,6 @@ void model_place_points_look_at(uint32_t record, ContextPointer context) {
     constexpr int32_t kMaxYaw = 6371, kMaxPitch = 1820;
     constexpr uint32_t kFrameStep = 0x0C29E120;            // word: time elapsed this tick
     constexpr float kLookRate = 1.5f;
-    constexpr uint32_t kStepToward = 0x0C05ABAA;           // s16_step_toward(value, target, step)
     constexpr uint32_t kPoints = 128, kAnchorX = 1136, kAnchorY = 3484, kAnchorZ = 1144;
     constexpr uint32_t kPointBytes = 12;
     constexpr int kPointCount = 5;
@@ -228,7 +225,8 @@ void model_place_points_look_at(uint32_t record, ContextPointer context) {
         const uint32_t step = op_ftrc(static_cast<float>(load<int32_t>(kFrameStep)) * kLookRate) & 0xFFFF;
         const auto step_toward = [&](uint32_t angle, uint32_t wanted, uint32_t by) {
             const int16_t value = static_cast<int16_t>(
-                call_game<int32_t>(kStepToward, load<uint32_t>(record + angle), load<uint32_t>(record + wanted), by));
+                static_cast<int32_t>(call::s16_step_toward(load<uint32_t>(record + angle),
+                                                           load<uint32_t>(record + wanted), by)));
             store<int32_t>(record + angle, value);
         };
         step_toward(kHeadingOffset, kWantedYaw, step);
@@ -236,7 +234,7 @@ void model_place_points_look_at(uint32_t record, ContextPointer context) {
     }
 
     const float referenceX = load<float>(record + kPoints), referenceZ = load<float>(record + kPoints + 8);
-    call_game(kMatrixPush, 0);
+    call::gfx_mtx_push(0);
     vector_unit::set_column(3, vector_unit::transform({load<float>(record + kAnchorX), load<float>(record + kAnchorY),
                                                        load<float>(record + kAnchorZ), 1.0f}));
     rotate_y(load<uint32_t>(record + kHeading));
@@ -251,30 +249,30 @@ void model_place_points_look_at(uint32_t record, ContextPointer context) {
         store<float>(placed + 4, v.y);
         store<float>(placed + 0, v.x);
     }
-    call_game(kMatrixPop, 1);
+    call::gfx_mtx_pop(1);
 
     // About the first point, turned by the heading: each other point is taken into that space, turned by the look
     // angles and stored back.
-    call_game(kMatrixPush, 0);
+    call::gfx_mtx_push(0);
     translate_to_position(record, frame[36]);
     rotate_y(load<uint32_t>(record + kHeading));
     for (int i = 1; i < kPointCount; ++i) {
         const uint32_t point = position + kPointBytes * i;
         const vector_unit::Vec4 p = {load<float>(point), load<float>(point + 4), load<float>(point + 8), 1.0f};
-        call_game(kMatrixPush, 0);
-        call_game(kMatrixInvertRigid);
+        call::gfx_mtx_push(0);
+        call::gfx_mtx_invert_rigid();
         const vector_unit::Vec4 local = vector_unit::transform(p);
-        call_game(kMatrixPop, 1);
-        call_game(kMatrixPush, 0);
+        call::gfx_mtx_pop(1);
+        call::gfx_mtx_push(0);
         rotate_y(load<uint32_t>(record + kHeadingOffset));
         rotate_x(load<uint32_t>(record + kPitch));
         const vector_unit::Vec4 turned = vector_unit::transform({local.x, local.y, local.z, 1.0f});
         store<float>(point + 8, turned.z);
         store<float>(point + 4, turned.y);
         store<float>(point + 0, turned.x);
-        call_game(kMatrixPop, 1);
+        call::gfx_mtx_pop(1);
     }
-    call_game(kMatrixPop, 1);
+    call::gfx_mtx_pop(1);
 }
 
 // Updates the matrices the drawing of a model's parts needs, by the part flags of its record (word +24 bit 0x4000: the
@@ -290,14 +288,6 @@ void model_place_points_look_at(uint32_t record, ContextPointer context) {
 // 0x0001E000, and 6, 0x1E00) are placed by model_solve_leg. The matrix pushed first is popped at the end.
 void model_draw_parts_by_flags(uint32_t record) {
     vector_unit::require_single_moves("model_draw_parts_by_flags entered with FPSCR.SZ=1");
-    constexpr uint32_t kUpdateTransformCache = 0x0C0AA80A;
-    constexpr uint32_t kBodyPlacement = 0x0C0AA9DC;       // model_place_points_look_at(record)
-    constexpr uint32_t kBodyPartMatrix = 0x0C0AAE9C;      // model_part_mtx_heading_pitch
-    constexpr uint32_t kAimAtPoint = 0x0C0A9E8A;          // mtx_aim_at_point(point, out distance)
-    constexpr uint32_t kOptionalPart = 0x0C0A8E62;        // model_build_head_matrix(record)
-    constexpr uint32_t kSolveArm = 0x0C0A987E;            // model_solve_arm(record, kind)
-    constexpr uint32_t kLowerPoints = 0x0C0AADB2, kLowerMatrix = 0x0C0AAFBC, kLowerBasis = 0x0C0A91C4;
-    constexpr uint32_t kSolveLeg = 0x0C0A92A8;            // model_solve_leg(record, kind)
     constexpr uint32_t kDrawFlags = 24, kPartFlags = 32;
     constexpr uint32_t kDrawn = 0x4000;
     constexpr uint32_t kUpperParts = 0xFFFC0000, kOptional = 0x30000000, kOptionalPlaced = 0x10000000;
@@ -311,71 +301,71 @@ void model_draw_parts_by_flags(uint32_t record) {
     auto flags = [record] { return load<uint32_t>(record + kPartFlags); };  // re-read at every test, as the original
 
     GuestFrame frame(32);  // r10-r13, fr15, pr and 8 bytes of locals (the aim distance at +0)
-    call_game(kUpdateTransformCache, record);
+    call::model_update_transform_cache(record);
     if ((load<uint32_t>(record + kDrawFlags) & kDrawn) != kDrawn) return;
-    call_game(kMatrixPush, 0);
+    call::gfx_mtx_push(0);
     vector_unit::load_identity();
-    call_game(kBodyPlacement, record);
-    call_game(kBodyPartMatrix, record);
+    call::model_place_points_look_at(record);
+    call::model_part_mtx_heading_pitch(record);
     store_translation(record + kBodyTranslation);
     if (flags() & kUpperParts) {
         store_translation(record + kUpperTranslation);
-        call_game(kMatrixPush, 0);
+        call::gfx_mtx_push(0);
         rotate_by_joint_angles(record + kUpperAngles);
-        call_game(kAimAtPoint, record + kAimPoint, frame[0]);
+        call::mtx_aim_at_point(record + kAimPoint, frame[0]);
 
-        call_game(kMatrixPush, 0);
+        call::gfx_mtx_push(0);
         rotate_by_joint_angles(record + kJointAAngles);
         store_basis(record + kJointABasis);
-        call_game(kMatrixPop, 1);
+        call::gfx_mtx_pop(1);
 
-        call_game(kMatrixPush, 0);
+        call::gfx_mtx_push(0);
         vector_unit::set_column(3, vector_unit::transform({load<float>(record + kJointBShift), 0.0f, 0.0f, 1.0f}));
         store_translation(record + kJointBTranslation);
         rotate_by_joint_angles(record + kJointBAngles);
         store_basis(record + kJointBBasis);
-        call_game(kMatrixPop, 1);
+        call::gfx_mtx_pop(1);
 
         if (flags() & kOptional) {
-            call_game(kMatrixPush, 0);
-            call_game(kOptionalPart, record);
+            call::gfx_mtx_push(0);
+            call::model_build_head_matrix(record);
             if ((flags() & kOptionalPlaced) == kOptionalPlaced) {
                 const uint32_t p = record + kOptionalPosition;
                 vector_unit::set_column(3, vector_unit::transform({load<float>(p), 0.0f, load<float>(p + 8), 1.0f}));
                 vector_unit::store_matrix(record + kOptionalMatrixCopy);
             }
-            call_game(kMatrixPop, 1);
+            call::gfx_mtx_pop(1);
         }
         if (flags() & kArmA) {
-            call_game(kMatrixPush, 0);
-            call_game(kSolveArm, record, 3);
-            call_game(kMatrixPop, 1);
+            call::gfx_mtx_push(0);
+            call::model_solve_arm(record, 3);
+            call::gfx_mtx_pop(1);
         }
         if (flags() & kArmB) {
-            call_game(kMatrixPush, 0);
-            call_game(kSolveArm, record, 4);
-            call_game(kMatrixPop, 1);
+            call::gfx_mtx_push(0);
+            call::model_solve_arm(record, 4);
+            call::gfx_mtx_pop(1);
         }
-        call_game(kMatrixPop, 1);
+        call::gfx_mtx_pop(1);
     }
     if (flags() & kLowerParts) {
         vector_unit::load_identity();
-        call_game(kLowerPoints, record);
-        call_game(kLowerMatrix, record);
+        call::model_part_points_to_view(record);
+        call::model_part_mtx_heading(record);
         store_translation(record + kLowerTranslation);
-        call_game(kLowerBasis, record);
+        call::model_rotate_part_store_basis(record);
         if (flags() & kLegA) {
-            call_game(kMatrixPush, 0);
-            call_game(kSolveLeg, record, 5);
-            call_game(kMatrixPop, 1);
+            call::gfx_mtx_push(0);
+            call::model_solve_leg(record, 5);
+            call::gfx_mtx_pop(1);
         }
         if (flags() & kLegB) {
-            call_game(kMatrixPush, 0);
-            call_game(kSolveLeg, record, 6);
-            call_game(kMatrixPop, 1);
+            call::gfx_mtx_push(0);
+            call::model_solve_leg(record, 6);
+            call::gfx_mtx_pop(1);
         }
     }
-    call_game(kMatrixPop, 1);
+    call::gfx_mtx_pop(1);
 }
 
 namespace {
@@ -384,8 +374,6 @@ namespace {
 // segment, lower segment, end) plus one more for its tip, a row of segment offsets in the record (float triples
 // from +3492) and the same row in the skeleton's rest table at 0C135210, whose x components the solve uses as the
 // segment lengths, a target point (triples from +680) and joint angles (u16 triples from +764).
-constexpr uint32_t kAimAtPoint = 0x0C0A9E8A;  // mtx_aim_at_point(point, out distance)
-constexpr uint32_t kLoadHeadingEuler = 0x0C0A9F88;  // gfx_mtx_load_heading_euler(record, angles)
 constexpr uint32_t kBoneMatrices = 1920, kBoneMatrixBytes = 64;
 constexpr uint32_t kBoneTranslation = 48;  // the translation column inside a bone matrix
 constexpr uint32_t kSegmentOffsets = 3492;  // float triples in the record
@@ -478,13 +466,13 @@ void model_solve_leg(uint32_t record, int32_t kind) {
     GuestFrame frame(kLimbFrameBytes);
     const uint32_t distance = frame[0];
 
-    call_game(kMatrixPush, 0);
+    call::gfx_mtx_push(0);
     vector_unit::translate(load<float>(segments), 0.0f, load<float>(segments + 8));
     store_translation(upper + kBoneTranslation);
-    call_game(kMatrixPop, 1);
+    call::gfx_mtx_pop(1);
     vector_unit::translate(load<float>(rest), 0.0f, load<float>(rest + 8));
     rotate_by_joint_angles(record + leg.angles);
-    call_game(kAimAtPoint, record + leg.target, distance);
+    call::mtx_aim_at_point(record + leg.target, distance);
     const float lowerLength = load<float>(rest + 2 * kTripleBytes);
     const float upperLength = load<float>(rest + kTripleBytes);
     load_translation(upper + kBoneTranslation);
@@ -492,7 +480,7 @@ void model_solve_leg(uint32_t record, int32_t kind) {
 
     if (known && (parts & leg.footParts) != 0) {
         vector_unit::translate(load<float>(segments + 2 * kTripleBytes), 0.0f, 0.0f);
-        call_game(kLoadHeadingEuler, record, record + leg.angles + kFootAngles);
+        call::gfx_mtx_load_heading_euler(record, record + leg.angles + kFootAngles);
         vector_unit::store_matrix(bone_matrix(record, leg.footBone));
     }
     if (known && (parts & leg.toeParts) != 0) {
@@ -500,11 +488,11 @@ void model_solve_leg(uint32_t record, int32_t kind) {
         vector_unit::translate(0.0f, load<float>(toe + 4), load<float>(toe + 8));
         // Height of the toe tip with the toe pitched by `pitch` (none for the first probe), under a pushed matrix.
         const auto tip_height = [](const uint32_t* pitch) {
-            call_game(kMatrixPush, 0);
+            call::gfx_mtx_push(0);
             if (pitch != nullptr) rotate_x(*pitch);
             vector_unit::translate(0.0f, 0.0f, kToeTip);
             const float height = vector_unit::column(3).y;
-            call_game(kMatrixPop, 1);
+            call::gfx_mtx_pop(1);
             return height;
         };
         if (0.0f > tip_height(nullptr)) {
@@ -554,21 +542,21 @@ void model_solve_arm(uint32_t record, int32_t kind) {
     GuestFrame frame(kLimbFrameBytes);
     const uint32_t distance = frame[0];
 
-    call_game(kMatrixPush, 0);
+    call::gfx_mtx_push(0);
     vector_unit::translate(load<float>(segments), 0.0f, load<float>(segments + 8));
     uint32_t shoulder[3];  // the translation, kept in the original's locals
     for (int r = 0; r < 3; ++r) shoulder[r] = g_cpu.xf.u[12 + r];
-    call_game(kMatrixPop, 1);
+    call::gfx_mtx_pop(1);
     vector_unit::translate(load<float>(rest), 0.0f, load<float>(rest + 8));
     rotate_by_joint_angles(angles);
-    call_game(kMatrixPush, 0);
+    call::gfx_mtx_push(0);
     for (int r = 0; r < 3; ++r) g_cpu.xf.u[12 + r] = shoulder[r];
     vector_unit::translate(0.0f, 0.0f, load<float>(segments + kTripleBytes + 8));
     store_translation(upper + kBoneTranslation);
-    call_game(kMatrixPop, 1);
+    call::gfx_mtx_pop(1);
     vector_unit::translate(0.0f, 0.0f, load<float>(rest + kTripleBytes + 8));
     rotate_by_joint_angles(angles + kAngleTriple);
-    call_game(kAimAtPoint, record + arm.target, distance);
+    call::mtx_aim_at_point(record + arm.target, distance);
     const float lowerLength = load<float>(rest + 3 * kTripleBytes);
     const float upperLength = load<float>(rest + 2 * kTripleBytes);
     load_translation(upper + kBoneTranslation);

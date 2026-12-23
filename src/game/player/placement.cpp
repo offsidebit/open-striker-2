@@ -1,13 +1,13 @@
 // Placement of a player: sets the animation, then initialises the player from its entity.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kAnimSetFunction = 0x0C0DA4E0;    // player_anim_set(entity, a, b)
-constexpr uint32_t kInitFromEntityFunction = 0x0C06B43E;  // player_init_from_entity(player, entity)
 }  // namespace
 
 // `first` is the player record (used by the tail call), `entity` the entity record; the last two values go to the
@@ -21,7 +21,7 @@ void place_player(uint32_t first, uint32_t entity, uint32_t animA, uint32_t anim
         store<uint32_t>(frame[12], animB);
         call_game<void>(kAnimSetFunction, entity, animA, animB, animB);
     }
-    tail_call_game<void>(kInitFromEntityFunction, first, entity);
+    call::player_init_from_entity.tail(first, entity);
 }
 
 }  // namespace vs2::game::player

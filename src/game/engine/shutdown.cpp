@@ -4,24 +4,19 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "save/functions.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kCurrentFile = 0x0C021E78;           // gd_dev_call_30(): the open file handle, 0 if none
-constexpr uint32_t kFinishRequest = 0x0C021B2E;         // gdfs_start_request_with_timer_and_wait(handle)
-constexpr uint32_t kGdFsClose = 0x0C021550;             // gdFsClose(handle)
 constexpr uint32_t kCloseDevice = 0x0C021DA6;           // gd_dev_call_14_and_clear_current()
-constexpr uint32_t kWaitCardsIdle = 0x0C121F72;         // engine_gd_sys_call_thunk(), below
-constexpr uint32_t kClearOptionHandle = 0x0C023D16;     // option_clear_handle()
-constexpr uint32_t kClearRtcSeconds = 0x0C0237CE;       // rtc_clear_cached_seconds_and_tail_call()
-constexpr uint32_t kFlushFrame = 0x0C025980;            // gfx_flush_frame()
-constexpr uint32_t kShutdownHook = 0x0C0495CA;          // engine_empty_hook_frame(), below
-constexpr uint32_t kSubmitStrips = 0x0C026C00;          // gfx_forward_global_strip_context_to_submit()
-constexpr uint32_t kHwFinish = 0x0C04998A;              // syHwFinish()
 constexpr uint32_t kSetCacheMode = 0x0C02250C;          // sys_set_cache_mode(mode)
-constexpr uint32_t kVmuShutdownIfIdle = 0x0C02286A;     // vmu_shutdown_if_all_slots_idle(): -1 while a slot is busy
 constexpr uint32_t kUncachedMirror = 0xA0000000;        // P2
 
 }  // namespace
@@ -33,20 +28,20 @@ void shutdown_hardware() {
         GuestFrame frame(8);   // saved r13 and pr
         const uint32_t file = call_game<uint32_t>(kCurrentFile);
         if (file != 0) {
-            call_game(kFinishRequest, file);
-            call_game(kGdFsClose, file);
+            call::gdfs_start_request_with_timer_and_wait(file);
+            call::gdFsClose(file);
         }
         call_game(kCloseDevice);
-        call_game(kWaitCardsIdle);
-        call_game(kClearOptionHandle);
-        call_game(kClearRtcSeconds);
-        call_game(kFlushFrame);
-        call_game(kFlushFrame);
-        call_game(kShutdownHook);
-        call_game(kFlushFrame);
-        call_game(kFlushFrame);
-        call_game(kSubmitStrips);
-        call_game(kHwFinish);
+        call::engine_gd_sys_call_thunk();
+        call::option_clear_handle();
+        call::rtc_clear_cached_seconds_and_tail_call();
+        call::gfx_flush_frame();
+        call::gfx_flush_frame();
+        call::engine_empty_hook_frame();
+        call::gfx_flush_frame();
+        call::gfx_flush_frame();
+        call::gfx_forward_global_strip_context_to_submit();
+        call::syHwFinish();
         set_interrupt_mask(kFinalLevel);
     }
     tail_call_game(kUncachedMirror | kSetCacheMode, 0u);
@@ -55,7 +50,7 @@ void shutdown_hardware() {
 // engine_gd_sys_call_thunk: retries vmu_shutdown_if_all_slots_idle until it succeeds (returns 0).
 void wait_cards_idle_and_shut_down() {
     GuestFrame frame(8);   // saved r13 and pr
-    while (call_game<uint32_t>(kVmuShutdownIfIdle) != 0) loop_back_edge(0x0C121F78);
+    while (static_cast<uint32_t>(call::vmu_shutdown_if_all_slots_idle()) != 0) loop_back_edge(0x0C121F78);
 }
 
 // engine_empty_hook_frame / engine_hw_finish_hook_empty: hooks with no body.

@@ -13,15 +13,14 @@
 #include "guest.h"
 #include "math/current_matrix.h"
 #include "math/fsca.h"
+#include "player/ball/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kRequestWithBit = 0x0C0B5A7E;     // player_request_action_with_bit(ai, actions, code, bit)
-constexpr uint32_t kSetPendingAction = 0x0C0B96DC;   // player_set_pending_action(angle, code, x, z)
-constexpr uint32_t kSetTeamRequest = 0x0C0B9710;     // player_set_team_request(player, a, code, x, z)
-constexpr uint32_t kCollectNeighbours = 0x0C0E1816;  // player_collect_team_neighbours(count, side, mode, x, z)
 constexpr uint32_t kPendingMask = 0x0C2E6774;        // u32: request bits of the requests made this frame
 
 // Match state and context.
@@ -95,8 +94,8 @@ int32_t try_request_action_30_31(uint32_t code, ContextPointer context) {
 
     const uint32_t partner = match.player(static_cast<int32_t>(load<uint32_t>(focusAi + kAiPartner)));
     const uint32_t partnerAi = ai_of(partner);
-    call_game(kRequestWithBit, focusAi, focusTable, kRequestCode, kBit);
-    call_game(kRequestWithBit, partnerAi, partnerTable, kRequestCode, kBit);
+    call::player_request_action_with_bit(focusAi, focusTable, kRequestCode, kBit);
+    call::player_request_action_with_bit(partnerAi, partnerTable, kRequestCode, kBit);
 
     const float partnerX = load<float>(partner + kPlayerX), focusX = load<float>(focus + kPlayerX);
     const float x = (kFocusWeight * focusX + partnerX * kPartnerWeight) / kWeightSum;
@@ -106,13 +105,13 @@ int32_t try_request_action_30_31(uint32_t code, ContextPointer context) {
 
     g_cpu.fpul = static_cast<uint32_t>(angle);
     const math::SineCosine toPartner = math::fsca_sin_cos(static_cast<uint32_t>(angle));
-    call_game(kSetPendingAction, static_cast<uint32_t>(angle), 0u, x + toPartner.sin * kBackOff,
+    call::player_set_pending_action(static_cast<uint32_t>(angle), 0u, x + toPartner.sin * kBackOff,
               z + toPartner.cos * kBackOff);
 
     const uint32_t turned = static_cast<uint32_t>(angle + kHalfTurn);
     g_cpu.fpul = turned;
     const math::SineCosine away = math::fsca_sin_cos(turned);
-    call_game(kSetTeamRequest, partner, turned, 0u, x + away.sin * kBackOff, z + away.cos * kBackOff);
+    call::player_set_team_request(partner, turned, 0u, x + away.sin * kBackOff, z + away.cos * kBackOff);
 
     set_flags(focusAi, kRequestFlags);
     set_flags(partnerAi, kRequestFlags);
@@ -157,27 +156,27 @@ int32_t try_request_action_29(uint32_t code, ContextPointer context) {
     const bool team37 = load<int8_t>(options + kOptionSides + kOptionSideSize * sideIndex + kOptionSideTeam) == kTeam37;
     const uint32_t fifthTable = team37 ? kFifthTableForTeam37 : kFifthTable;
 
-    call_game(kCollectNeighbours, kNeighbourCount, static_cast<uint32_t>(side), kCollectMode,
+    call::player_collect_team_neighbours(kNeighbourCount, static_cast<uint32_t>(side), kCollectMode,
               load<float>(focus + kPlayerX), load<float>(focus + kPlayerZ));
     const uint32_t list = match.team(static_cast<int32_t>(sideIndex)) + kTeamNeighbours;
     const uint32_t second = match.player(static_cast<int32_t>(load<uint32_t>(list + kSecondNeighbour)));
     const uint32_t secondAi = ai_of(second);
     const uint32_t fifth = match.player(static_cast<int32_t>(load<uint32_t>(list + kFifthNeighbour)));
     const uint32_t fifthAi = ai_of(fifth);
-    call_game(kRequestWithBit, focusAi, kFocusTable, kRequestCode, kBit);
-    call_game(kRequestWithBit, secondAi, kSecondTable, kRequestCode, kBit);
-    call_game(kRequestWithBit, fifthAi, fifthTable, kRequestCode, kBit);
-    call_game(kSetPendingAction, 0u, kPendingCode, x, z);
+    call::player_request_action_with_bit(focusAi, kFocusTable, kRequestCode, kBit);
+    call::player_request_action_with_bit(secondAi, kSecondTable, kRequestCode, kBit);
+    call::player_request_action_with_bit(fifthAi, fifthTable, kRequestCode, kBit);
+    call::player_set_pending_action(0u, kPendingCode, x, z);
 
     set_flags(focusAi, kFocusFlags);
     store<uint32_t>(focusAi + kAiPartner, number_of(fifth));
     store<uint32_t>(secondAi + kAiPartner, number_of(fifth));
     const auto side_team = [&] { return match.team(load<int8_t>(focus + kPlayerSide)); };
-    call_game(kSetTeamRequest, second, 0u, kTeamRequestCode,
+    call::player_set_team_request(second, 0u, kTeamRequestCode,
               kOffsetScale * load<float>(side_team() + kTeamRequestX) + x, z);
     set_flags(secondAi, kSecondFlags);
     x = kOffsetScale * load<float>(side_team() + kTeamRequestZ) + x;
-    call_game(kSetTeamRequest, fifth, 0u, kTeamRequestCode, x, z);
+    call::player_set_team_request(fifth, 0u, kTeamRequestCode, x, z);
     set_flags(fifthAi, kFifthFlags);
     store<uint32_t>(fifthAi + kAiPartner, number_of(focus));
     store<uint32_t>(fifthAi + kAiSecond, number_of(second));
@@ -192,7 +191,6 @@ int32_t try_request_action_29(uint32_t code, ContextPointer context) {
 // +2 in z. Returns 1 when the requests were made, else 0.
 int32_t try_request_action_23(uint32_t code, ContextPointer context) {
     constexpr uint32_t kCode = 23;
-    constexpr uint32_t kPrepare = 0x0C0BACF8;    // 0C0BACF8(code)
     constexpr uint32_t kAllowed = 0x0C0BB70C;    // 0C0BB70C(code) -> non-zero when allowed
     constexpr uint32_t kMateRequest = 0x0C0B5AA8;   // 0C0B5AA8(code, player, x, z): a team request for a mate
     constexpr uint32_t kFocusTable = 0x0C138C50;
@@ -213,7 +211,7 @@ int32_t try_request_action_23(uint32_t code, ContextPointer context) {
     const uint32_t focus = focus_player(match);
     const uint32_t focusAi = ai_of(focus);
     if (code != kCode) return 0;
-    call_game(kPrepare, code);
+    call::team_action_request_23_step(code);
     if (call_game<uint32_t>(kAllowed, code) == 0) return 0;
 
     const uint32_t first = match.player(static_cast<int32_t>(load<uint32_t>(focusAi + kAiPartner)));
@@ -227,14 +225,13 @@ int32_t try_request_action_23(uint32_t code, ContextPointer context) {
 
     // The original then reads the position of the nearest player this returns and compares his distance from the
     // point with 0.8, but nothing uses the outcome; the reads are kept.
-    const int32_t nearest = call_game<int32_t>(
-        kCollectNeighbours, kNeighbourCount,
-        static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(focus + kPlayerOtherSide))), kCollectMode, pendingX, z);
+    const int32_t nearest = static_cast<int32_t>(call::player_collect_team_neighbours(kNeighbourCount,
+        static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(focus + kPlayerOtherSide))), kCollectMode, pendingX, z));
     const uint32_t nearestPlayer = match.player(nearest);
     (void)load<float>(nearestPlayer + kPlayerX);
     (void)load<float>(nearestPlayer + kPlayerZ);
-    call_game(kRequestWithBit, focusAi, kFocusTable, kRequestCode, 0u);
-    call_game(kSetPendingAction, angle, kPendingCode, pendingX, load<float>(focus + kPlayerZ));
+    call::player_request_action_with_bit(focusAi, kFocusTable, kRequestCode, 0u);
+    call::player_set_pending_action(angle, kPendingCode, pendingX, load<float>(focus + kPlayerZ));
 
     set_flags(focusAi, kFocusFlags);
     mark_request_pending(focusAi);
@@ -253,7 +250,6 @@ int32_t try_request_action_23(uint32_t code, ContextPointer context) {
 // 0C139720 before frame 1800 of the match clock (+48) and 0C1396E0 from then on, both with bit 6 - after which the
 // request is marked pending and the neighbour requests follow (ai_request_neighbour_actions, a tail call).
 void request_code_9_actions(uint32_t side, uint32_t /*player*/, uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNeighbourRequests = 0x0C0B6B0A;   // ai_request_neighbour_actions()
     constexpr uint32_t kTeamLevel = 957;                   // s8
     constexpr uint32_t kTeamNamedIndex = 347;              // s8 index into the words from +4
     constexpr uint32_t kTeamNamed = 4;
@@ -270,7 +266,7 @@ void request_code_9_actions(uint32_t side, uint32_t /*player*/, uint32_t ai, Con
             const uint32_t team = match.team(static_cast<int32_t>(sideIndex));
             const uint32_t named = team + kTeamNamed + 4 * static_cast<uint32_t>(load<int8_t>(team + kTeamNamedIndex));
             if (load<uint32_t>(match.state() + kStateFocus) == load<uint32_t>(named)) {
-                call_game(kRequestWithBit, ai, kNamedTable, 0u, 0u);
+                call::player_request_action_with_bit(ai, kNamedTable, 0u, 0u);
                 mark_request_pending(ai);
                 table = 0;
             } else if (static_cast<int32_t>(
@@ -278,10 +274,10 @@ void request_code_9_actions(uint32_t side, uint32_t /*player*/, uint32_t ai, Con
                 table = kEarlyTable;
             }
         }
-        if (table != 0) call_game(kRequestWithBit, ai, table, 0u, kBit);
+        if (table != 0) call::player_request_action_with_bit(ai, table, 0u, kBit);
         mark_request_pending(ai);
     }
-    tail_call_game(kNeighbourRequests);
+    call::ai_request_neighbour_actions.tail();
 }
 
 }  // namespace vs2::game::player

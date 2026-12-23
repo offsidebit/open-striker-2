@@ -6,6 +6,7 @@
 #include "guest.h"
 #include "player/ai/records.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
@@ -59,19 +60,19 @@ void ai_set_target_point_refined(uint32_t ai, uint32_t mode, uint32_t value, uin
             : kReachNear;
 
     if (load<uint8_t>(ai + kAiForced) == 1) {
-        return call_game<void>(kSetTargetPos, ai, mode, value, load<float>(ai + kAiForcedX),
+        return call::player_set_target_pos(ai, mode, value, load<float>(ai + kAiForcedX),
                                load<float>(ai + kAiForcedZ));
     }
     const bool refine = !(reach > planar_distance(self.x() - x, self.z() - z)) &&
                         !(kMinBallField14 > load<float>(ball_record(ctx) + kBallField14)) &&
                         !(kMinBallDistance > planar_distance(x - load<float>(ball_record(ctx) + kBallX),
                                                              z - load<float>(ball_record(ctx) + kBallZ)));
-    if (!refine) return call_game<void>(kSetTargetPos, ai, mode, value, x, z);
+    if (!refine) return call::player_set_target_pos(ai, mode, value, x, z);
 
     const uint32_t adjuster = kind == 1 || kind == 2 ? kAdjustNear : kind == 3 ? kAdjustClamp : kAdjustAngle;
     call_game<void>(adjuster, ai, frame[kLocalX], frame[kLocalZ], x, z);
     // The result in r0 is whatever the setter leaves there (incidental; it is passed through, never tested).
-    return call_game<void>(kSetTargetPos, ai, mode, value, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+    return call::player_set_target_pos(ai, mode, value, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
 }
 
 }  // namespace vs2::game::player

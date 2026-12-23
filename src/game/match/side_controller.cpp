@@ -4,11 +4,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kPortSummary = 0x0C1233B4;       // pad_port_get(port) -> the port's summary record
 constexpr uint32_t kShowUnsupported = 0x0C114058;   // () draws a bordered HUD panel
 constexpr int32_t kUnsupported = -2;
 
@@ -23,8 +23,8 @@ int32_t side_controller_class(int32_t side) {
     {
         // Saved r13, pr and the spilled side.
         GuestFrame frame(12);
-        first = call_game<uint32_t>(kPortSummary, 0);
-        second = call_game<uint32_t>(kPortSummary, 1);
+        first = call::pad_port_get(0);
+        second = call::pad_port_get(1);
     }
     int32_t value;
     switch (side) {

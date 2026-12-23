@@ -8,11 +8,11 @@
 #include "guest.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kShiftPosition = 0x0C0DADE4;  // player_shift_position(player, dx, dz)
 constexpr uint32_t kReboundBox = 0x0C0735BC;     // ball_rebound_box(object, kind, x, y, z)
 
 constexpr uint32_t kCtxWorld = 4;
@@ -110,11 +110,11 @@ void shift_players_within_limits(ContextPointer context) {
         const float negative = -length;
         if ((old & 2) != 0) {
             if (0.0f > load<float>(player + kPlayerZ)) length = negative;
-            call_game(kShiftPosition, player, load<float>(player + kPlayerPrevX) - load<float>(player + kPlayerX),
+            call::player_shift_position(player, load<float>(player + kPlayerPrevX) - load<float>(player + kPlayerX),
                       length);
         } else {
             if (load<float>(player + kPlayerX) > 0.0f) length = negative;
-            call_game(kShiftPosition, player, length,
+            call::player_shift_position(player, length,
                       load<float>(player + kPlayerPrevZ) - load<float>(player + kPlayerZ));
         }
     }

@@ -6,15 +6,14 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/ball/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kClearFlags = 0x0C076FE4;          // player_clear_flags(record)
-constexpr uint32_t kSetState = 0x0C076ED4;            // player_set_state(record, state)
-constexpr uint32_t kRequestWithBit = 0x0C0B5A7E;      // player_request_action_with_bit(ai, table, a, b)
 constexpr uint32_t kCollectNeighbours = 0x0C0E1816;   // player_collect_team_neighbours(count, side, flag, x, z)
 
 constexpr uint32_t kStateFocus = 176;
@@ -45,7 +44,7 @@ void reset_state_step(uint32_t record, ContextPointer context) {
     const GuestFrame frame(32);
     const MatchContext ctx(context);
     const uint32_t focus = ctx.player(load<int32_t>(ctx.state() + kStateFocus));
-    call_game(kClearFlags, record);
+    call::player_clear_flags(record);
     store<uint8_t>(record + 93, 1);
     const uint32_t entry = context_word(context, kCtxOptions) + kOptionsEntries +
                            kOptionsEntrySize * signed_index(load<int8_t>(focus + kPlayerSide));
@@ -69,7 +68,7 @@ void reset_state_step(uint32_t record, ContextPointer context) {
     store<float>(frame[12], second.sin);
     store<float>(frame[4], second.cos);
     store<float>(record + 32, load<float>(record + 8) + load<float>(frame[4]));
-    call_game(kSetState, record, 16);
+    call::player_set_state(record, 16);
 }
 
 // player_request_action_bit_step @0C0B5AA8: gives the player's AI the facing request (26, 13) - the table 0C139010
@@ -88,7 +87,7 @@ void request_action_bit_step(uint32_t /*unused*/, uint32_t player, float x, floa
     const float dx = load<float>(focus + kPlayerX) - load<float>(player + kPlayerX);
     store<int16_t>(frame[8], static_cast<int16_t>(context_angle(context, dx, dz)));
     const bool partner = load<int8_t>(player + kPlayerSlot) == load<int32_t>(load<uint32_t>(frame[12]) + kAiPartner);
-    call_game(kRequestWithBit, ai, partner ? 0x0C139010u : 0x0C139440u, 26, 13);
+    call::player_request_action_with_bit(ai, partner ? 0x0C139010u : 0x0C139440u, 26, 13);
     store<uint32_t>(ai + kAiBusy, load<uint32_t>(ai + kAiBusy) | kBusyBits);
     store<int32_t>(ai + kAiTimer, 100);
     store<float>(ai + kAiTargetX, load<float>(frame[4]));
@@ -121,7 +120,7 @@ void request_table_action_step(uint32_t side, ContextPointer context) {
     if (load<int32_t>(ctx.state() + kStateFocus) == last) return;
 
     const auto heading = [&] { return load<int8_t>(focus + kPlayerSide) == 0 ? 1280u : 64000u; };
-    call_game(kRequestWithBit, lastAi, 0x0C138EE0u, 26, 6);
+    call::player_request_action_with_bit(lastAi, 0x0C138EE0u, 26, 6);
     store<float>(lastAi + kAiTargetX, load<float>(focus + kPlayerX) + behind);
     store<float>(lastAi + kAiTargetZ, load<float>(focus + kPlayerZ) + -1.0f);
     store<uint32_t>(lastAi + kAiTargetHeading, heading());
@@ -138,7 +137,7 @@ void request_table_action_step(uint32_t side, ContextPointer context) {
         const int32_t number = load<int32_t>(cursor);
         if (number == load<int32_t>(ctx.state() + kStateFocus) || number == last) continue;
         const uint32_t ai = ai_of(ctx.player(number));
-        call_game(kRequestWithBit, ai, left == 2 ? 0x0C138F70u : 0x0C138F90u, 26, 6);
+        call::player_request_action_with_bit(ai, left == 2 ? 0x0C138F70u : 0x0C138F90u, 26, 6);
         const float lineX = load<float>(focus + kPlayerX) + behind;
         // -0.3 / 0.3 as the game stores them (0xBE999999 / 0x3E999999).
         const float offset = left == 2 ? -0x1.333332p-2f : 0x1.333332p-2f;

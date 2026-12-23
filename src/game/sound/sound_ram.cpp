@@ -8,6 +8,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "sound/functions.h"
 
 namespace vs2::game::sound {
 namespace {
@@ -72,13 +73,6 @@ constexpr uint32_t kFree = 0xFFFFFFFF;
 constexpr uint32_t kMirrorWords = 8;
 
 // Called functions.
-constexpr uint32_t kPollBusy = 0x0C02E0B4;            // snd_poll_busy() -> 1 while kMoveLength is nonzero
-constexpr uint32_t kCheckSlotHeader = 0x0C02E0C6;     // snd_check_slot_header(bank, slot) -> 0 or an error
-constexpr uint32_t kSlotAssign = 0x0C02E15C;          // snd_slot_assign(slot, value, bytes, &later) -> position
-constexpr uint32_t kSlotStatus = 0x0C02E23A;          // snd_slot_status(slot) -> 0 or an error
-constexpr uint32_t kSlotRelease = 0x0C02E274;         // snd_slot_release(slot, bytes, &later) -> old position
-constexpr uint32_t kQueueCommand = 0x0C02EC34;        // snd_queue_command(command) -> 0 when queued
-constexpr uint32_t kRangeCommand = 0x0C02E060;        // snd_aica_range_command(source, destination, bytes)
 
 // Bank header fields.
 constexpr uint32_t kBankValue = 4;                    // word stored as the slot's value
@@ -107,7 +101,7 @@ bool poll(uint32_t loopHead, int32_t limit, Attempt attempt) {
 }
 
 bool queue_until_accepted(uint32_t loopHead, uint32_t command) {
-    return poll(loopHead, kPollLimit, [command] { return call_game<int32_t>(kQueueCommand, command) == 0; });
+    return poll(loopHead, kPollLimit, [command] { return call::snd_queue_command(command) == 0; });
 }
 
 bool word_becomes_nonzero(uint32_t loopHead, uint32_t address) {
@@ -119,7 +113,7 @@ bool word_becomes_zero(uint32_t loopHead, uint32_t address) {
 }
 
 bool driver_finishes_move(uint32_t loopHead) {
-    return poll(loopHead, kBusyPollLimit, [] { return call_game<int32_t>(kPollBusy) == 0; });
+    return poll(loopHead, kBusyPollLimit, [] { return call::snd_poll_busy() == 0; });
 }
 
 // Rewrites ARMRST with the reset bit set (the original keeps only the low 16 bits of the rest).
@@ -226,17 +220,17 @@ int32_t slot_upload(uint32_t bank, uint32_t slot) {
     GuestFrame frame(kUploadFrameBytes);
     const uint32_t laterBytesWord = frame[0];   // written by snd_slot_assign
     store<uint32_t>(frame[4], slot);
-    const int32_t check = call_game<int32_t>(kCheckSlotHeader, bank, slot);
+    const int32_t check = call::snd_check_slot_header(bank, slot);
     if (check != 0) return check;
 
     const uint32_t bankBytes = load<uint32_t>(bank + kBankBytes);
-    const uint32_t position = call_game<uint32_t>(kSlotAssign, load<uint32_t>(frame[4]),
-                                                  load<uint32_t>(bank + kBankValue), bankBytes, laterBytesWord);
+    const uint32_t position = static_cast<uint32_t>(call::snd_slot_assign(load<uint32_t>(frame[4]),
+                                                  load<uint32_t>(bank + kBankValue), bankBytes, laterBytesWord));
     if (!queue_until_accepted(0x0C02E4E4, kTransferCommand)) return kTimedOut;
     if (!word_becomes_nonzero(0x0C02E4FA, kTransferAnswer)) return kTimedOut;
     if (load<uint32_t>(laterBytesWord) != 0) {
         const int32_t moved =
-            call_game<int32_t>(kRangeCommand, position, position + bankBytes, load<uint32_t>(laterBytesWord));
+            call::snd_aica_range_command(position, position + bankBytes, load<uint32_t>(laterBytesWord));
         if (moved != 0) return moved;
         if (!driver_finishes_move(0x0C02E566)) return kTimedOut;
     }
@@ -265,16 +259,16 @@ int32_t slot_upload(uint32_t bank, uint32_t slot) {
 int32_t slot_unload(uint32_t slot) {
     GuestFrame frame(kUnloadFrameBytes);
     const uint32_t laterBytesWord = frame[0];   // written by snd_slot_release
-    const int32_t status = call_game<int32_t>(kSlotStatus, slot);
+    const int32_t status = call::snd_slot_status(slot);
     if (status != 0) return status;
 
     const uint32_t bankBytes = load<uint32_t>(kSlotByteCount + record_offset(slot, kSlotRecordBytes));
-    const uint32_t laterPosition = call_game<uint32_t>(kSlotRelease, slot, bankBytes, laterBytesWord);
+    const uint32_t laterPosition = call::snd_slot_release(slot, bankBytes, laterBytesWord);
     if (!queue_until_accepted(0x0C02E868, kTransferCommand)) return kTimedOut;
     if (!word_becomes_nonzero(0x0C02E87E, kTransferAnswer)) return kTimedOut;
     if (laterPosition != 0) {
         const int32_t moved =
-            call_game<int32_t>(kRangeCommand, laterPosition, laterPosition - bankBytes, load<uint32_t>(laterBytesWord));
+            call::snd_aica_range_command(laterPosition, laterPosition - bankBytes, load<uint32_t>(laterBytesWord));
         if (moved != 0) return moved;
         if (!driver_finishes_move(0x0C02E8AA)) return kTimedOut;
     }

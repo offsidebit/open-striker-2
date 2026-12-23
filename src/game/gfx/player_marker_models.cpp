@@ -3,14 +3,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
 namespace {
-
-constexpr uint32_t kModelDrawIndexUnit = 0x0C1145A6;   // model_draw_index_unit(index)
-constexpr uint32_t kSetContext1 = 0x0C02B420;          // gfx_set_ctx_1(value)
 
 // Offsets in the player record.
 constexpr uint32_t kFlags = 28;                // word; 0x2000: drawn in this pass
@@ -55,9 +54,9 @@ void model_draw_player_unit_ctx_compact(uint32_t player, float scaleX, float sca
         g_cpu.fpul = g_cpu.xf.u[15];
         vector_unit::scale_columns(x, y, z);
         vector_unit::translate(kOffsetX, 0.0f, kOffsetZ);
-        call_game(kSetContext1, load<float>(player + kPartContext + 4));
+        call::gfx_set_ctx_1(load<float>(player + kPartContext + 4));
     }
-    tail_call_game(kModelDrawIndexUnit, kModel);
+    call::model_draw_index_unit.tail(kModel);
 }
 
 // model_draw_players_small_loop (player, marker, slot, x, z; context in r14): draws the shadow of one ground marker
@@ -78,9 +77,7 @@ void model_draw_players_small_loop(uint32_t player, uint32_t marker, uint32_t sl
     constexpr uint32_t kShadowCount = 0x0C2C0250;  // shadows drawn this frame
     constexpr int32_t kShadowLimit = 16;
     constexpr uint32_t kMarkerMatrices = 0x0C2854C8, kMarkerMatrixShift = 6;
-    constexpr uint32_t kAimAtPoint = 0x0C0DCB08;         // camera_aim_at_point(marker, x, z) -> s8 zone, -1: far
-    constexpr uint32_t kGroundProjection = 0x0C0DCC18;   // mtx_build_ground_projection(zone, x, z)
-    constexpr uint32_t kDrawSet10 = 0x0C0DCFA0, kDrawSet6 = 0x0C0DCF24, kDrawGroundShadow = 0x0C0DCDC4;
+    constexpr uint32_t kDrawSet10 = 0x0C0DCFA0, kDrawSet6 = 0x0C0DCF24;
     constexpr int32_t kNoZone = -1;
 
     uint32_t zone, matrix;
@@ -91,11 +88,11 @@ void model_draw_players_small_loop(uint32_t player, uint32_t marker, uint32_t sl
         const uint32_t state = load<uint32_t>(context.address + kMatchState);
         if (load<int16_t>(state + 16) == kPhaseKickOff && load<int32_t>(state + 32) < kKickOffDelay) return;
         if (load<int8_t>(kGameMode) != kUnlimitedMode && load<int32_t>(kShadowCount) >= kShadowLimit) return;
-        const uint32_t result = call_game<uint32_t>(kAimAtPoint, marker, x, z);
+        const uint32_t result = static_cast<uint32_t>(call::camera_aim_at_point(marker, x, z));
         if (static_cast<int8_t>(result) == kNoZone) return;
         zone = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(result)));
         g_cpu.fpul = zone;   // lds r3,fpul; float FPUL,fr4
-        call_game(kGroundProjection, static_cast<float>(static_cast<int32_t>(zone)), x, z);
+        call::mtx_build_ground_projection(static_cast<float>(static_cast<int32_t>(zone)), x, z);
         matrix = kMarkerMatrices + (static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(marker)))
                                     << kMarkerMatrixShift);
         vector_unit::store_matrix(matrix);
@@ -107,7 +104,7 @@ void model_draw_players_small_loop(uint32_t player, uint32_t marker, uint32_t sl
     else if (slotByte == 1)
         tail_call_game(kDrawSet6, player, zone, matrix);
     else
-        tail_call_game(kDrawGroundShadow, player, zone, matrix);
+        call::model_draw_ground_shadow.tail(player, zone, matrix);
 }
 
 }  // namespace vs2::game::gfx

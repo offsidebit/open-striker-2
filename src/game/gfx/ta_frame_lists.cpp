@@ -6,7 +6,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 #include "ta.h"
 
 namespace vs2::game::gfx {
@@ -21,7 +23,6 @@ constexpr uint32_t kEnabledLists = 0x0C23AAC4;    // bit per list in use
 constexpr uint32_t kPeakLengths = 0x0C23AB90;     // largest length seen per list
 constexpr uint32_t kListCapacity = 0x0C23AB20;    // the lists' area sizes in bytes (ta_layout_list_blocks)
 constexpr uint32_t kEndOfList = 0x0C12B264;       // a zero word: the TA's end-of-list control word
-constexpr uint32_t kCopyWords = 0x0C058A3E;       // sq_copy_words(destination, source, bytes)
 constexpr uint32_t kParameterBytes = 32;          // one TA parameter
 constexpr uint32_t kWordBytes = 4;
 constexpr uint32_t kListTypeKeep = 0xF0FFFFFF;    // the header's list-type field is bits 24..27
@@ -48,7 +49,7 @@ void close_list(uint32_t list, ListWords words) {
     if (ta_native_enabled() && ta_ram_list(at))
         ta_native_run_end_of_list(ta_list_destination(at));
     else
-        call_game(kCopyWords, at, kEndOfList, kWordBytes);
+        call::sq_copy_words(at, kEndOfList, kWordBytes);
     const uint32_t address = write_address_word(list);
     store<uint32_t>(address, load<uint32_t>(address) + kParameterBytes);
 }
@@ -64,8 +65,8 @@ bool record_peak_and_check_overflow(uint32_t list, ListWords words) {
 // at the list's start; its length becomes one parameter.
 void reset_list(uint32_t list, ListWords words, uint32_t header) {
     store<uint32_t>(header, (load<uint32_t>(header) & kListTypeKeep) | (list << kListTypeShift));
-    call_game(kCopyWords, load<uint32_t>(words.source), header, kParameterBytes);
-    call_game(kCopyWords, load<uint32_t>(words.source) + kParameterBytes, kEndOfList, kWordBytes);
+    call::sq_copy_words(load<uint32_t>(words.source), header, kParameterBytes);
+    call::sq_copy_words(load<uint32_t>(words.source) + kParameterBytes, kEndOfList, kWordBytes);
     store<uint32_t>(words.length, kParameterBytes);
 }
 
@@ -88,16 +89,13 @@ int32_t ta_queue_frame_lists() {
     constexpr uint32_t kBlockSizeCodes = 0x0C23AB0C;    // per list; +0 opaque, +8 translucent
     constexpr uint32_t kTranslucentBlockSize = kBlockSizeCodes + 8;
     constexpr uint32_t kPresortMode = 0x0C23A820;
-    constexpr uint32_t kSetOpaqueDummy = 0x0C04B8A0;    // kmiSetOpaqueDummy
     constexpr uint32_t kFillingSlot = 0x0C23A9B8;       // the frame slot whose lists were written
     constexpr uint32_t kActiveBlock = 0x0C20F394;       // pointer to the selected 5-word list block
     constexpr uint32_t kSingleBuffer = 0x0C23A9A0;
     constexpr uint32_t kDirectMode = 0x0C23AA7C, kDirectModeBit = 0x20;
     constexpr uint32_t kDirectList = 0x0C23AA80;        // number of the list sent straight to the FIFO
-    constexpr uint32_t kCheckDmaIdle = 0x0C0501BC;      // 13 while the TA DMA is busy, else 0 (result unused)
     // Calls the callback at 0C23A8CC with the kind: the SDK's default 0C04A0B4 (border colour by kind) or the
     // game's 0C026AE0 / 0C026B70 registered by gfx_set_fn_pair; none of them reads more than the kind.
-    constexpr uint32_t kOverflowCallback = 0x0C0579E8;
     constexpr int32_t kOverflowKind = 2;
     constexpr uint32_t kQueueAreaControl0 = 0xFF000038, kQueueAreaControl1 = 0xFF00003C;
     constexpr uint32_t kTaFifoArea = 16;                // QACR value for the TA FIFO (area 4)
@@ -105,7 +103,6 @@ int32_t ta_queue_frame_lists() {
     constexpr uint32_t kQueueAddressMask = 0x03FFFFFF, kStoreQueueArea = 0xE0000000;
     constexpr uint32_t kListStateWord = 0x0C18AB78;     // cleared here (meaning not verified)
     constexpr uint32_t kSlotParity = 0x0C18AB74;
-    constexpr uint32_t kSelectListBlock = 0x0C050080;   // ta_select_list_block(parity)
     constexpr uint32_t kFrameBytes = 120;               // r8-r14, pr and 88 bytes of locals
     constexpr uint32_t kHeaderBlock = 16;               // the local copy of the header template
 
@@ -116,7 +113,7 @@ int32_t ta_queue_frame_lists() {
     }
     if ((load<uint32_t>(kPassFlags) & kOpaqueDummy) != 0 && load<uint32_t>(kBlockSizeCodes) != 0 &&
         load<uint32_t>(kTranslucentBlockSize) != 0 && load<uint32_t>(kPresortMode) != 0) {
-        call_game(kSetOpaqueDummy);
+        call::kmiSetOpaqueDummy();
     }
 
     const uint32_t slotOffset = load<uint32_t>(kFillingSlot) << 2;
@@ -140,7 +137,7 @@ int32_t ta_queue_frame_lists() {
             for (uint32_t other = 0; other < kListCount; ++other) {
                 if (list_enabled(other)) reset_list(other, words(other), header);
             }
-            call_game(kOverflowCallback, kOverflowKind);
+            call::gfx_indirect_dispatch_pointer(kOverflowKind);
             break;
         }
     } else if ((load<uint32_t>(kDirectMode) & kDirectModeBit) != 0) {
@@ -159,7 +156,7 @@ int32_t ta_queue_frame_lists() {
                 else
                     reset_list(other, words(other), header);
             }
-            call_game(kOverflowCallback, kOverflowKind);
+            call::gfx_indirect_dispatch_pointer(kOverflowKind);
             break;
         }
         // The original looks the direct list's start up in its local copy of the five start entries; the number
@@ -172,7 +169,7 @@ int32_t ta_queue_frame_lists() {
             store<uint32_t>(header, (load<uint32_t>(header) & kListTypeKeep) | listType);
             const uint32_t target = load<uint32_t>(write_address_word(load<uint32_t>(kDirectList)));
             const uint32_t queue = (target & kQueueAddressMask) | kStoreQueueArea;
-            call_game(kCopyWords, queue, header, kParameterBytes);
+            call::sq_copy_words(queue, header, kParameterBytes);
             const uint32_t destination = ta_queue_destination(queue);
             if (ta_native_enabled() && ta_fifo_destination(destination)) {
                 // The header as values (the queue keeps its words, as after the original's flush).
@@ -184,7 +181,7 @@ int32_t ta_queue_frame_lists() {
             }
         }
     } else {
-        call_game(kCheckDmaIdle);
+        call::gfx_ta_dma_key_idle_wait();
         for (uint32_t list = 0; list < kListCount; ++list) {
             close_list(list, words(list));
             if (!list_enabled(list)) store<uint32_t>(words(list).length, 0);
@@ -195,7 +192,7 @@ int32_t ta_queue_frame_lists() {
                 else
                     store<uint32_t>(words(other).length, 0);
             }
-            call_game(kOverflowCallback, kOverflowKind);
+            call::gfx_indirect_dispatch_pointer(kOverflowKind);
             break;
         }
     }
@@ -203,7 +200,7 @@ int32_t ta_queue_frame_lists() {
     store<uint32_t>(kListStateWord, 0);
     const uint32_t parity = (load<uint32_t>(kSlotParity) + 1) & 1;
     store<uint32_t>(kSlotParity, parity);
-    call_game(kSelectListBlock, parity);
+    call::ta_select_list_block(parity);
     return 0;
 }
 

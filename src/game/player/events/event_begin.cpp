@@ -1,7 +1,10 @@
 // Start of an AI event: picks the event player's facing and resets the event state.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -13,10 +16,6 @@ namespace vs2::game::player {
 // record's animation block (+628) is updated and the player's event cleanup runs; a record without the flag byte
 // +17 finally hands over to the routine at 0x0C09CAE4 with the slot's second record (+84 table).
 void ai_event_begin(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kResetState = 0x0C0E5D48;       // ai_event_reset_state(record)
-    constexpr uint32_t kUpdateBlock = 0x0C0695D4;      // (block, player)
-    constexpr uint32_t kEventCleanup = 0x0C0E5ED8;     // player_event_cleanup(record)
-    constexpr uint32_t kHandOver = 0x0C09CAE4;         // (second slot record)
     constexpr uint32_t kCtxQueue = 24, kCtxSlotRecords = 76, kCtxSecondRecords = 84;
     constexpr uint32_t kRecordPlayer = 0, kRecordOwner = 4, kRecordSlot = 12, kRecordFlag = 17, kRecordMode = 23;
     constexpr uint32_t kRecordBlock = 628;
@@ -46,16 +45,16 @@ void ai_event_begin(uint32_t record, ContextPointer context) {
             const uint16_t angle = static_cast<uint16_t>(static_cast<int16_t>(context_angle(context, dx, dz)));
             store<uint32_t>(player + kPlayerFacing, angle);
         }
-        call_game(kResetState, record);
-        call_game(kUpdateBlock, record + kRecordBlock, player);
-        call_game(kEventCleanup, record);
+        call::ai_event_reset_state(record);
+        call::ai_team_state_block_init(record + kRecordBlock, player);
+        call::player_event_cleanup(record);
         if (load<int8_t>(record + kRecordFlag) == 0) {
             const int32_t again = load<int8_t>(record + kRecordSlot);
             handOver = load<uint32_t>(context.address + kCtxSecondRecords + 4 * static_cast<uint32_t>(again));
             handOverNeeded = true;
         }
     }
-    if (handOverNeeded) tail_call_game(kHandOver, handOver);
+    if (handOverNeeded) call::player_state_record_init_team_stat.tail(handOver);
 }
 
 }  // namespace vs2::game::player

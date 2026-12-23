@@ -12,17 +12,17 @@
 #include <cmath>
 
 #include "abi.h"
-#include "guest.h"
 #include "gfx/vector_unit.h"
+#include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kOffsetByAngle = 0x0C0A46E0;     // math_offset_point_by_angle(record, &x, &z, x, z, distance)
 constexpr uint32_t kCopyPoseAnimation = 0x0C0E0106; // player_copy_pose_animation(player, 0)
-constexpr uint32_t kSetSlot = 0x0C09CB96;           // player_set_action_slot(record, slot); reads the context
-constexpr uint32_t kClearStateRecord = 0x0C09C840;  // player_clear_state_record(record)
 
 // Saved r8..r13 (24), fr15, pr and macl (12), then the two words math_offset_point_by_angle writes.
 constexpr uint32_t kFrameBytes = 24 + 12 + 8;
@@ -147,7 +147,7 @@ void judge(uint32_t record, uint32_t world, float ringValue) {
 }
 
 void track_target(uint32_t record, uint32_t player, MatchContext ctx, const GuestFrame& frame) {
-    call_game(kOffsetByAngle, record, frame[kLocalX], frame[kLocalZ], load<float>(player + kPlayerX),
+    call::math_offset_point_by_angle(record, frame[kLocalX], frame[kLocalZ], load<float>(player + kPlayerX),
               load<float>(player + kPlayerZ), kAheadDistance);
     const float dx = load<float>(frame[kLocalX]) - load<float>(record + kRecordTargetX);
     const float dz = load<float>(frame[kLocalZ]) - load<float>(record + kRecordTargetZ);
@@ -210,7 +210,7 @@ void reset_and_reenter(uint32_t record, uint32_t player, uint32_t action, Contex
         call_game(kCopyPoseAnimation, player, 0u);
         store<uint8_t>(record + kRecordPoseCopied, 1);
     }
-    call_game(kSetSlot, record, 8u);
+    call::player_set_action_slot(record, 8u);
     store<uint8_t>(record + kRecordReentered, 1);
 }
 
@@ -252,8 +252,8 @@ void intercept_step(uint32_t record, ContextPointer context) {
         store<uint8_t>(record + kRecordWord100, 0);
         store<uint8_t>(record + kRecordCountdown, 0);
     } else {
-        call_game(kClearStateRecord, record);
-        call_game(kSetSlot, record, 0u);
+        call::player_clear_state_record(record);
+        call::player_set_action_slot(record, 0u);
     }
 }
 

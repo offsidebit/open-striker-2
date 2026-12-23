@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -22,7 +23,6 @@ constexpr uint32_t kVerticalCentre = 0x0C23A974, kBorderLines = 0x0C23A978, kVer
 
 constexpr uint32_t kDescriptionBytes = 252;
 constexpr uint32_t kCopyWords = 0x0C02FBD0;         // mem_copy_words_unrolled: r0 bytes from r2 to r1
-constexpr uint32_t kSetVideoTiming = 0x0C05A120;    // pvr_set_video_timing(description by value)
 
 uint32_t flags() { return load<uint32_t>(kDisplayFlags); }
 // The "double" timing: no single flag and one of 0x2C set.
@@ -47,7 +47,7 @@ void program_timing(uint32_t description) {
     g_cpu.r[1] = argument[0];
     g_cpu.r[2] = description;
     call_game(kCopyWords);
-    call_game(kSetVideoTiming);
+    call::pvr_set_video_timing();
 }
 
 }  // namespace

@@ -7,17 +7,16 @@
 #include "guest.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kClearFlags = 0x0C076FE4;         // player_clear_flags(record)
 constexpr uint32_t kEaseMotion = 0x0C079CB4;         // player_ease_motion_offsets(player)
 constexpr uint32_t kSetPosition = 0x0C079B6A;        // player_set_position(player, x, y, z)
 constexpr uint32_t kSmoothFollow = 0x0C079968;       // camera_smooth_follow(player, rate)
-constexpr uint32_t kStepTowardTarget = 0x0C079E64;   // player_step_toward_target_limited(player, limit)
 constexpr uint32_t kUpdateMovement = 0x0C079F2C;     // player_update_movement(player)
-constexpr uint32_t kFollowTargetStep = 0x0C0789A0;   // player_follow_target_step(player, limit)
 constexpr uint32_t kFollowStateStep = 0x0C0789CC;    // player_follow_state_step(player, value, time, b95, b102)
 constexpr uint32_t kViewMatrix = 0x0C114238;         // gfx_get_view_matrix() -> matrix
 constexpr uint32_t kCameraFocal = 0x0C1147B6;        // camera_get_focal() -> focal length
@@ -106,14 +105,14 @@ void ease_and_step_position(uint32_t self, ContextPointer context) {
     const GuestFrame frame(28);
     const MatchContext ctx(context);
     const uint32_t leader = ctx.player(0);
-    call_game(kClearFlags, context_word(context, kCtxFlagsRecord));
+    call::player_clear_flags(context_word(context, kCtxFlagsRecord));
     store<uint8_t>(self + kRateBoost, 0);
     if (load<int32_t>(context_word(context, kCtxClockRecord) + kClockElapsed) > 670) {
         const float z = load<float>(self + kTargetZ) - 0.06f;
         call_game(kEaseMotion, self, context);
         call_game(kSetPosition, self, load<float>(leader + kPlayerX), load<float>(leader + kPlayerY),
                   load<float>(leader + kPlayerZ), context);
-        call_game(kStepTowardTarget, self, 1.0f);
+        call::player_step_toward_target_limited(self, 1.0f);
         store<float>(self + kTargetX, 22.0f);
         store<float>(self + kTargetY, 10.0f);
         store<float>(self + kTargetZ, z);
@@ -122,18 +121,18 @@ void ease_and_step_position(uint32_t self, ContextPointer context) {
     constexpr float kLimit = 5.0f;
     if (load<int32_t>(context_word(context, kCtxClockRecord) + kClockElapsed) > 510) {
         call_game(kSetPosition, self, -1.0f, kEarlyHeight, kEarlyZ, context);
-        call_game(kStepTowardTarget, self, kLimit);
+        call::player_step_toward_target_limited(self, kLimit);
         store<float>(self + kTargetX, 1.0f);
     } else if (load<int32_t>(context_word(context, kCtxClockRecord) + kClockElapsed) > 360) {
         call_game(kSetPosition, self, 1.0f, kEarlyHeight, kEarlyZ, context);
-        call_game(kStepTowardTarget, self, kLimit);
+        call::player_step_toward_target_limited(self, kLimit);
         store<float>(self + kTargetX, -1.0f);
     } else {
         const float z = load<float>(self + kTargetZ) + 0.033f;
         float y = load<float>(self + kOwnY) + 0x1.89374ap-7f;  // 0.012 (0x3C449BA5)
         if (load<int32_t>(context_word(context, kCtxClockRecord) + kClockElapsed) > 350) y = kLift;
         call_game(kSetPosition, self, 0.0f, y, -12.0f, context);
-        call_game(kStepTowardTarget, self, kLimit);
+        call::player_step_toward_target_limited(self, kLimit);
         store<float>(self + kTargetX, 0.0f);
         store<float>(self + kTargetY, kLift);
         store<float>(self + kTargetZ, z);
@@ -188,7 +187,7 @@ void ease_motion_set_position(uint32_t self, ContextPointer context) {
         else if (!(load<float>(self + kOwnZ) > 0.0f))
             limit = limit * -(load<float>(self + kOwnZ) * kLowSlope);
     }
-    tail_call_game(kFollowTargetStep, self, limit);
+    call::player_follow_target_step.tail(self, limit);
 }
 
 // player_ease_motion_then_follow @0C07848C: eases the motion offsets and sets the position on the match state's
@@ -212,7 +211,7 @@ void ease_motion_then_follow(uint32_t self, ContextPointer context) {
             limit = kPlainRate;
         if (!(load<float>(self + kOwnZ) > -17.0f)) limit = limit * -(load<float>(self + kOwnZ) * kSlope);
     }
-    tail_call_game(kFollowTargetStep, self, limit);
+    call::player_follow_target_step.tail(self, limit);
 }
 
 // player_follow_camera_update @0C077F7A: moves to its own target, follows, steps and updates the movement; then a
@@ -222,7 +221,7 @@ void follow_camera_update(uint32_t self, ContextPointer context) {
     call_game(kSetPosition, self, load<float>(self + kOwnX), load<float>(self + kOwnY), load<float>(self + kOwnZ),
               context);
     call_game(kSmoothFollow, self, kHalf, context);
-    call_game(kStepTowardTarget, self, kSmallStep);
+    call::player_step_toward_target_limited(self, kSmallStep);
     call_game(kUpdateMovement, self, context);
     if (load<uint8_t>(self + kHoldActive) == 1) {
         const int16_t time = static_cast<int16_t>(load<int16_t>(self + kHoldTime) - 1);
@@ -246,7 +245,7 @@ void follow_view_matrix_tail(uint32_t self, ContextPointer context) {
         call_game(kSetPosition, self, load<float>(self + kOwnX), load<float>(self + kOwnY), load<float>(self + kOwnZ),
                   context);
         call_game(kSmoothFollow, self, kHalf, context);
-        call_game(kStepTowardTarget, self, kSmallStep);
+        call::player_step_toward_target_limited(self, kSmallStep);
         call_game(kUpdateMovement, self, context);
         const uint32_t world = context_word(context, kCtxWorld);
         store<uint32_t>(frame[0], world);
@@ -289,7 +288,7 @@ void set_position_follow_tail(uint32_t self, ContextPointer context) {
         const float z = load<float>(followed + kPlayerZ);
         call_game(kSetPosition, self, load<float>(followed + kPlayerX), y, z, context);
     }
-    tail_call_game(kFollowTargetStep, self, kTinyStep);
+    call::player_follow_target_step.tail(self, kTinyStep);
 }
 
 // player_set_state_from_byte_92 @0C078022: the follow state step with value 11.5 while the hold runs (+92 = 1), else
@@ -297,14 +296,14 @@ void set_position_follow_tail(uint32_t self, ContextPointer context) {
 void follow_state_from_hold(uint32_t self) {
     float value = load<uint8_t>(self + kHoldActive) == 1 ? 11.5f : 7.0f;
     if (load<int16_t>(self + kHoldTime) == 1) value = 15.0f;
-    tail_call_game(kFollowStateStep, self, value, 30, -2, 3);
+    call::player_follow_state_step.tail(self, value, 30, -2, 3);
 }
 
 // player_set_state_from_word_100 @0C0780B2: the follow state step with value 15 when +100 is 1, else 7; hold time 80,
 // byte +95 -2 and byte +102 0.
 void follow_state_from_time(uint32_t self) {
     const float value = load<int16_t>(self + kHoldTime) == 1 ? 15.0f : 7.0f;
-    tail_call_game(kFollowStateStep, self, value, 80, -2, 0);
+    call::player_follow_state_step.tail(self, value, 80, -2, 0);
 }
 
 // player_smooth_follow_step_tail @0C0777FA: moves to its own target, follows, steps and updates the movement.
@@ -314,7 +313,7 @@ void smooth_follow_step(uint32_t self, ContextPointer context) {
         call_game(kSetPosition, self, load<float>(self + kOwnX), load<float>(self + kOwnY), load<float>(self + kOwnZ),
                   context);
         call_game(kSmoothFollow, self, kHalf, context);
-        call_game(kStepTowardTarget, self, kSmallStep);
+        call::player_step_toward_target_limited(self, kSmallStep);
     }
     tail_call_game(kUpdateMovement, self, context);
 }

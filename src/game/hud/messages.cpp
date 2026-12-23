@@ -5,13 +5,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "match/match_record.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawModel = 0x0C11462A;   // model_draw_index_saved_mtx(model): draws a model by index
 constexpr uint32_t kOverlayModel = 28847;
 
 void show_message(ContextPointer context, uint32_t model) {
@@ -22,12 +22,12 @@ void show_message(ContextPointer context, uint32_t model) {
         const uint32_t record = match::MatchRecord(context).address();
         const uint32_t flags = load<uint32_t>(record + kRecordFlagsA) | load<uint32_t>(record + kRecordFlagsB);
         if ((flags & kNoOverlayFlag) == kNoOverlayFlag) {
-            call_game(kDrawModel, model);
+            call::model_draw_index_saved_mtx(model);
             return;
         }
     }
-    call_game(kDrawModel, model);
-    call_game(kDrawModel, kOverlayModel);
+    call::model_draw_index_saved_mtx(model);
+    call::model_draw_index_saved_mtx(kOverlayModel);
 }
 
 }  // namespace
@@ -47,10 +47,10 @@ void show_object_message(ContextPointer context, uint32_t object) {
             const uint32_t flags = load<uint32_t>(record + kRecordFlagsB) | load<uint32_t>(record + kRecordFlagsA);
             overlay = (flags & kNoOverlayFlag) != kNoOverlayFlag;
         }
-        if (overlay && load<uint8_t>(object) != kKindWithoutOverlay) call_game(kDrawModel, kOverlayModel);
+        if (overlay && load<uint8_t>(object) != kKindWithoutOverlay) call::model_draw_index_saved_mtx(kOverlayModel);
     }
     const uint32_t kind = load<uint8_t>(object);
-    tail_call_game(kDrawModel, static_cast<int32_t>(load<int16_t>(kKindModels + 2 * (kind - kFirstKind))));
+    call::model_draw_index_saved_mtx.tail(static_cast<int32_t>(load<int16_t>(kKindModels + 2 * (kind - kFirstKind))));
 }
 
 void show_message_63e5(ContextPointer context) { show_message(context, 0x63E5); }

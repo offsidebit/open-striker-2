@@ -4,6 +4,8 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -27,13 +29,7 @@ constexpr uint32_t kListSizes = 0x0C23A6C8;          // four words, in 128-byte 
 constexpr uint32_t kVideoMemoryEnd = 0x00200000;
 constexpr uint32_t kGeometryFormat = 255;
 
-constexpr uint32_t kBuildListMask = 0x0C050AF0;      // ta_build_list_mask(four counts, [fifth])
-constexpr uint32_t kPackListOptions = 0x0C050C36;    // ta_pack_list_options(four counts, [fifth, size mode])
-constexpr uint32_t kStoreObjectBufferSize = 0x0C050F64;   // ta_store_object_buffer_size(packed options)
-constexpr uint32_t kSetGeometry = 0x0C04AB40;        // ta_set_frame_geometry(format, custom, height)
-constexpr uint32_t kAllocBankPair = 0x0C054F40;      // tex_alloc_bank_pair(bytes, first, second) -> 0 or error
 constexpr uint32_t kSetListOptions = 0x0C059686;     // ta_set_list_options(four sizes, [packed, 0])
-constexpr uint32_t kReinitialise = 0x0C051300;       // ta_reinitialise(state)
 
 uint32_t block(uint32_t field) { return load<uint32_t>(kDisplayBlock + field); }
 void set_block(uint32_t field, uint32_t value) { store<uint32_t>(kDisplayBlock + field, value); }
@@ -59,7 +55,7 @@ uint32_t gfx_ta_list_setup_partial(uint32_t config, uint32_t bufferBytes) {
         store<uint32_t>(kTaInitState, state);
         if (state != kPendingDone) return g_cpu.r[12];
         store<uint32_t>(kTaInitState, kTaInitialised);
-        return call_game<uint32_t>(kReinitialise, block(kBlockState));
+        return static_cast<uint32_t>(call::ta_reinitialise(block(kBlockState)));
     }
 
     store<uint32_t>(kAlwaysStartLists, 1u);
@@ -78,18 +74,18 @@ uint32_t gfx_ta_list_setup_partial(uint32_t config, uint32_t bufferBytes) {
     uint32_t packed;
     {
         PushedWords fifth({0u});
-        call_game(kBuildListMask, count(0), count(1), count(2), count(3));
+        call::ta_build_list_mask(count(0), count(1), count(2), count(3));
         PushedWords options({1u, 0u});
-        packed = call_game<uint32_t>(kPackListOptions, count(0), count(1), count(2), count(3));
+        packed = call::ta_pack_list_options(count(0), count(1), count(2), count(3));
     }
-    call_game(kStoreObjectBufferSize, packed);
+    call::ta_store_object_buffer_size(packed);
     set_block(kBlockBufferBytes, block(kBlockBufferBytes) >> 1);
-    call_game(kSetGeometry, kGeometryFormat, block(kBlockListFlags), block(kBlockHeight));
+    call::ta_set_frame_geometry(kGeometryFormat, block(kBlockListFlags), block(kBlockHeight));
 
     const uint32_t available = kVideoMemoryEnd - block(kBlockReserved);
     if (block(kBlockBufferBytes) > available) set_block(kBlockBufferBytes, available);
     const uint32_t error =
-        call_game<uint32_t>(kAllocBankPair, block(kBlockBufferBytes), kFrameBuffers, kFrameBuffers + 4);
+        static_cast<uint32_t>(call::tex_alloc_bank_pair(block(kBlockBufferBytes), kFrameBuffers, kFrameBuffers + 4));
     if (error != 0) return error;
     store<uint32_t>(kBufferBytes, block(kBlockBufferBytes));
     {

@@ -3,22 +3,17 @@
 #include <cstdint>
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
-namespace {
-
-constexpr uint32_t kStateStep = 0x0C093C18;  // the record's state machine step (still generated)
-
-}  // namespace
-
 // Continues into the display-state step of the HUD (hud_display_state_step), which takes the display record in the
 // first argument; a tail call, so the step returns straight to our caller.
-void jump_to_hud_display_state_step(uint32_t display) { tail_call_game(0x0C093C18, display); }
+void jump_to_hud_display_state_step(uint32_t display) { call::hud_display_state_step.tail(display); }
 
 // Sets the record's state byte to 0 and runs one step of its state machine (tail call).
 void util_clear_state_word(uint32_t record) {
     store<uint8_t>(record, 0);
-    tail_call_game(kStateStep, record);
+    call::hud_display_state_step.tail(record);
 }
 
 }  // namespace vs2::game::hud

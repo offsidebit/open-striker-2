@@ -5,18 +5,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;          // rand_float_abs() -> [0, 1)
-constexpr uint32_t kCollectNeighbours = 0x0C0E1816;  // player_collect_team_neighbours(count, side, flag, x, z)
-constexpr uint32_t kStep3031 = 0x0C0BB574;           // team_action_30_31_step(side, code) -> 1 when allowed
-constexpr uint32_t kCodeAllowed = 0x0C0BB70C;        // team_action_code_allowed(code) -> 1 when allowed
-constexpr uint32_t kRandPick = 0x0C0B9C2C;           // team_rand_pick_step() -> code
-constexpr uint32_t kCollectRequest = 0x0C0BAC00;     // team_action_collect_request(player, side)
-constexpr uint32_t kRequest23 = 0x0C0BACF8;          // team_action_request_23_step(code)
 
 // Match context and the records it points to.
 constexpr uint32_t kCtxWorld = 4, kCtxState = 8, kCtxOptions = 12, kCtxControl = 20, kCtxClock = 52;
@@ -72,7 +67,7 @@ float guarded_length(float dx, float dz) {
 int32_t team_rand_pick_step(ContextPointer context) {
     constexpr float kRollScale = 6.0f;
     const GuestFrame frame(4);   // pr
-    const int32_t roll = static_cast<int32_t>(op_ftrc(call_game<float>(kRandomAbs) * kRollScale));
+    const int32_t roll = static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kRollScale));
     switch (roll) {
     case 1: return 11;
     case 2: return 13;
@@ -89,17 +84,17 @@ int32_t team_rand_pick_step(ContextPointer context) {
 int32_t team_fallback_action_code(ContextPointer context) {
     constexpr float kRollScale = 8.0f, kChance3031 = 0.25f;
     const GuestFrame frame(16);   // r13, pr and 8 bytes of locals
-    store<int32_t>(frame[0], static_cast<int32_t>(op_ftrc(call_game<float>(kRandomAbs) * kRollScale)));
+    store<int32_t>(frame[0], static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kRollScale)));
     const int32_t side = load<int8_t>(focus_player(context) + kPlayerSide);
     store<int32_t>(frame[4], side);
-    if (kChance3031 > call_game<float>(kRandomAbs) && call_game<int32_t>(kStep3031, side, 30) != 0) return 30;
+    if (kChance3031 > call::rand_float_abs() && call::team_action_30_31_step(side, 30) != 0) return 30;
     switch (load<int32_t>(frame[0])) {
     case 1: return 11;
     case 2: return 13;
     case 3: return 16;
     case 4: return 7;
-    case 5: return call_game<int32_t>(kCodeAllowed, 23) != 0 ? 23 : call_game<int32_t>(kRandPick);
-    case 6: return clock_odd(context) ? 29 : call_game<int32_t>(kRandPick);
+    case 5: return call::team_action_code_allowed(23) != 0 ? 23 : call::team_rand_pick_step();
+    case 6: return clock_odd(context) ? 29 : call::team_rand_pick_step();
     default: return clock_odd(context) ? 25 : 24;
     }
 }
@@ -120,7 +115,7 @@ int32_t team_action_30_31_step(uint32_t side, uint32_t code, ContextPointer cont
     if (focus < 0 || focus >= kPlayerCount) return 0;
     const uint32_t player = player_of(context, focus);
     store<uint32_t>(frame[4], load<uint32_t>(player + kPlayerAi));
-    call_game(kCollectRequest, player, static_cast<int32_t>(load<int8_t>(frame[0])));
+    call::team_action_collect_request(player, static_cast<int32_t>(load<int8_t>(frame[0])));
     if (code == 30) {
         const uint32_t control = load<uint32_t>(context.address + kCtxControl);
         if (load<int8_t>(control + kControlBallSide) == -2) return 0;
@@ -138,7 +133,8 @@ int32_t team_action_30_31_step(uint32_t side, uint32_t code, ContextPointer cont
     const float z = (kFocusWeight * load<float>(player + kPlayerZ) + load<float>(mate + kPlayerZ) * kPartnerWeight) /
                     kWeightSum;
     const int32_t nearest =
-        call_game<int32_t>(kCollectNeighbours, 1u, static_cast<int32_t>(load<int8_t>(frame[8])), 1u, x, z);
+        static_cast<int32_t>(call::player_collect_team_neighbours(1u, static_cast<int32_t>(load<int8_t>(frame[8])), 1u,
+                                                                  x, z));
     const uint32_t near = load<uint32_t>(load<uint32_t>(frame[4]) + 4 * static_cast<uint32_t>(nearest));
     const float gap = guarded_length(load<float>(near + kPlayerX) - x, load<float>(near + kPlayerZ) - z);
     if (kMinGap > gap) return 0;
@@ -165,7 +161,7 @@ int32_t team_action_code_allowed(uint32_t code, ContextPointer context) {
     store<uint32_t>(frame[0], code);
     const uint32_t player = focus_player(context);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
-    call_game(kRequest23, code);
+    call::team_action_request_23_step(code);
     const int32_t partner = load<int32_t>(ai + kAiPartner);
     if (partner < 0 || partner >= kPlayerCount) return 0;
     const uint32_t mate = player_of(context, partner);
@@ -208,7 +204,7 @@ void team_action_collect_request(uint32_t player, uint32_t side, ContextPointer 
                        load<int8_t>(load<uint32_t>(context.address + kCtxControl) + kControlBallSide));
         return;
     }
-    call_game(kCollectNeighbours, 7u, side, 1u, load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
+    call::player_collect_team_neighbours(7u, side, 1u, load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
     for (uint32_t offset = 24;;) {
         const int32_t number = load<int32_t>(team_of(context, side) + kTeamNeighbours + offset);
         const uint32_t other = player_of(context, number);
@@ -251,7 +247,7 @@ void team_action_request_23_step(uint32_t code, ContextPointer context) {
     if (code == 8) {
         const float x = load<float>(team_of(context, static_cast<uint32_t>(side)) + kTeamRow) * kRowScale;
         const float z = kPointZ;
-        call_game(kCollectNeighbours, 7u, side, 1u, x, z);
+        call::player_collect_team_neighbours(7u, side, 1u, x, z);
         for (uint32_t offset = 24; offset >= 12; offset -= 4) {
             loop_back_edge(kLoop8);
             const int32_t number = neighbour(offset);
@@ -263,7 +259,7 @@ void team_action_request_23_step(uint32_t code, ContextPointer context) {
         }
         return;
     }
-    call_game(kCollectNeighbours, 7u, side, 1u, load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
+    call::player_collect_team_neighbours(7u, side, 1u, load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
     for (uint32_t offset = 24; offset >= 4; offset -= 4) {
         loop_back_edge(kLoopOther);
         const int32_t number = neighbour(offset);

@@ -5,22 +5,18 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
+#include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
 constexpr uint32_t kAssignMatchSides = 0x0C085898;     // assign_match_sides(first cell, second cell)
-constexpr uint32_t kClearLayerFlags = 0x0C122CC0;      // sprite_layer_clear_flags_all()
-constexpr uint32_t kPlacePanelCells = 0x0C0ECB9C;      // hud_place_panel_cells(layer)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;       // hud_draw_unit_sprite(asset, x, y, z)
-constexpr uint32_t kDrawSideRows = 0x0C0E97EE;         // hud_draw_side_rows_styled(x, y, step, style)
-constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;     // hud_draw_sprite_scaled(asset, x, y, z, alpha)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_command_2(sound)
 
 constexpr uint32_t kTitleX = 0x0C12DD54;               // s16 per mode: x of the mode title
 constexpr uint32_t kTitleSprite = 0x0C12DDAE;          // s16 per mode: sprite of the mode title
@@ -85,7 +81,7 @@ int32_t match_intro_screen_step(uint32_t screen, ContextPointer context) {
     const uint32_t ctx = context.address;
     const int32_t side = load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide);
     const int32_t opponent = side ^ 1;
-    call_game<void>(kSideControllerClass, static_cast<uint32_t>(side));
+    call::side_controller_class(static_cast<uint32_t>(side));
 
     const uint32_t cells = frame[kCells];
     const uint32_t ownCell = cells + 2 * static_cast<uint32_t>(side);
@@ -96,20 +92,20 @@ int32_t match_intro_screen_step(uint32_t screen, ContextPointer context) {
     const int32_t mode = load<int8_t>(screen + kScreenMode);
     store<uint8_t>(opponentCell + 1, load<uint8_t>(screen + kScreenModeTeams + static_cast<uint32_t>(mode)));
     call_game<void>(kAssignMatchSides, cells, cells + 2);
-    call_game<void>(kClearLayerFlags);
-    call_game<void>(kPlacePanelCells, kPanelLayer);
+    call::sprite_layer_clear_flags_all();
+    call::hud_place_panel_cells(kPanelLayer);
 
     if (load<int8_t>(screen + kScreenMode) == kAltTitleMode && load<uint32_t>(screen + kScreenAltTitle) != 0) {
-        call_game<void>(kDrawUnitSprite, kAltTitleSprite, kAltTitleX, kTitleY, kDepth);
+        call::hud_draw_unit_sprite(kAltTitleSprite, kAltTitleX, kTitleY, kDepth);
     } else {
         const uint32_t entry = 2 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(screen + kScreenMode)));
         const float x = static_cast<float>(load<int16_t>(kTitleX + entry));
         const uint32_t sprite = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kTitleSprite + entry)));
-        call_game<void>(kDrawUnitSprite, sprite, x, kTitleY, kDepth);
+        call::hud_draw_unit_sprite(sprite, x, kTitleY, kDepth);
     }
     const int32_t rowsFrame = load<int8_t>(screen + kScreenFrame);
     const uint32_t rowsX = static_cast<uint32_t>(kRowsBase - rowsFrame) * kRowsScale + kRowsOffset;
-    call_game<void>(kDrawSideRows, rowsX, kRowsY, kRowsStep, kRowsStyle);
+    call::hud_draw_side_rows_styled(rowsX, kRowsY, kRowsStep, kRowsStyle);
 
     if (load<int8_t>(screen + kScreenFrame) > kBannerFrom) {
         const int32_t bannerFrame = load<int8_t>(screen + kScreenFrame);
@@ -120,11 +116,11 @@ int32_t match_intro_screen_step(uint32_t screen, ContextPointer context) {
         } else {
             alpha = static_cast<float>(load<int8_t>(screen + kScreenFrame) - kBannerFrom) * kBannerGrow;
         }
-        call_game<void>(kDrawSpriteScaled, kBannerSprite, kBannerX, kBannerY, kDepth, alpha);
+        call::hud_draw_sprite_scaled(kBannerSprite, kBannerX, kBannerY, kDepth, alpha);
     }
     if (load<int8_t>(screen + kScreenFrame) > kWaitFrame) {
         const float alpha = static_cast<float>(load<int8_t>(screen + kScreenFrame) - kWaitFrame) / kFadeFrames;
-        call_game<void>(kDrawSpriteAlpha, kFadeSprite, kFadeOrigin, kFadeOrigin, kFadeWidth, kFadeHeight, kFadeDepth,
+        call::hud_draw_sprite_alpha(kFadeSprite, kFadeOrigin, kFadeOrigin, kFadeWidth, kFadeHeight, kFadeDepth,
                         alpha);
     }
 
@@ -135,8 +131,8 @@ int32_t match_intro_screen_step(uint32_t screen, ContextPointer context) {
             static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide)));
         if ((load<uint32_t>(ctx + kContextPressed) & logical_shift(kConfirmButton, shift)) == 0) return 0;
         if ((load<uint32_t>(ctx + kContextHeld) & logical_shift(kBlockingButtons, shift)) != 0) return 0;
-        call_game<void>(kPlaySound, kSoundConfirmA);
-        call_game<void>(kPlaySound, kSoundConfirmB);
+        call::snd_play_se_command_2(kSoundConfirmA);
+        call::snd_play_se_command_2(kSoundConfirmB);
         store<uint8_t>(screen + kScreenFrame, static_cast<uint8_t>(kWaitFrame + 1));
         return 0;
     }

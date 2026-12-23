@@ -3,16 +3,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kTargetWeight = 0x0C07DFE0;   // ai_target_weight(ai, player, angle) -> weight, negative to reject
-constexpr uint32_t kTableRowValue = 0x0C07E2AA;  // ai_table_row_value(ai, row, column, mode) -> byte
 constexpr uint32_t kFindLaneMate = 0x0C07E326;   // ai_find_lane_mate(ai, player, -, lanes) -> non-zero when found
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;      // rand_float_abs() -> [0, 1)
 
 // The lane list ai_find_lane_mate walks: (lane, weight) byte pairs, ended by a lane of 200.
 constexpr uint32_t kLaneList = 0x0C2C0308;
@@ -75,7 +74,7 @@ int32_t fill_lane_action_record(uint32_t ai, uint32_t player, uint32_t mode, uin
     const int8_t row = load<int8_t>(load<uint32_t>(player + kPlayerAi) + kAiBlockRow);
     uint8_t zone = 0;
 
-    const int32_t roll = op_ftrc(call_game<float>(kRandomAbs) * kRollScale);
+    const int32_t roll = op_ftrc(call::rand_float_abs() * kRollScale);
     if ((load<int8_t>(player + kPlayerFlags) & 0x80) != 0 && static_cast<uint8_t>(roll) > kFlaggedRollLimit) return 0;
     if (anySlot == 0 && load<uint32_t>(MatchContext(context).state() + kStateSlot) !=
                             static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlot)))) {
@@ -105,7 +104,7 @@ int32_t fill_lane_action_record(uint32_t ai, uint32_t player, uint32_t mode, uin
         const uint32_t teamSlot = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerTeamSlot)));
         const uint32_t angleRow = static_cast<uint32_t>(multiply_s16(teamSlot, kLaneAngleRow));
         const uint32_t angle = load<uint16_t>(kLaneAngles + angleRow + 2 * static_cast<uint32_t>(load<uint8_t>(lanes)));
-        const int32_t bonus = call_game<int32_t>(kTargetWeight, ai, player, angle);
+        const int32_t bonus = call::ai_target_weight(ai, player, angle);
         if (static_cast<int8_t>(bonus) < 0) continue;
         store<int8_t>(list_entry(count), load<int8_t>(lanes));
         store<uint8_t>(list_entry(count) + 1, static_cast<uint8_t>(weight + bonus));
@@ -147,7 +146,7 @@ int32_t fill_lane_action_record(uint32_t ai, uint32_t player, uint32_t mode, uin
     store<uint32_t>(ai + kAiAngleWord, load<uint32_t>(ai + kAiChosenAngle) & 0xFFFF);
     const PushedWords pushed{anySlot};   // pushed for the call; ai_table_row_value does not read it
     const int32_t value =
-        call_game<int32_t>(kTableRowValue, ai, static_cast<uint32_t>(static_cast<int32_t>(row)),
+        call::ai_table_row_value(ai, static_cast<uint32_t>(static_cast<int32_t>(row)),
                            static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(zone))), signedMode);
     store<uint8_t>(ai + kAiRowValue, static_cast<uint8_t>(value));
     return 1;

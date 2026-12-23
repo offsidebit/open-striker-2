@@ -1,15 +1,14 @@
 // A stadium board that shows the two sides' team numbers as two-digit models (the board of models 26445 / 26446).
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "libc/runtime.h"
 #include "math/current_matrix.h"
+#include "stadium/functions.h"
 
 namespace vs2::game::stadium {
 namespace {
 
-constexpr uint32_t kDrawUnitModel = 0x0C1145A6;     // model_draw_index_unit(id)
-constexpr uint32_t kDrawSavedModel = 0x0C11462A;    // model_draw_index_saved_mtx(id)
-constexpr uint32_t kDrawBoardModel = 0x0C0FCD9C;    // stadium_board_draw_scrolled_model(board, model, reversed, offset)
 constexpr uint32_t kCtxOptions = 12, kCtxClock = 52;
 constexpr uint32_t kOptionSides = 36, kOptionSideSize = 36, kSideTeamNumber = 18;
 
@@ -44,11 +43,11 @@ void draw_two_digit_number(int32_t value, uint32_t digits, uint32_t unitsOffset)
         const GuestFrame frame(20);   // r11..r13, pr and the table word
         store<uint32_t>(frame[0], digits);
         if (value > kLargest) value = kLargest;
-        if (value >= 10) call_game(kDrawUnitModel, digit_model(digits, game_div(value, 10)));
+        if (value >= 10) call::model_draw_index_unit(digit_model(digits, game_div(value, 10)));
         gfx::vector_unit::translate(load<float>(unitsOffset), load<float>(unitsOffset + 4),
                                     load<float>(unitsOffset + 8));
     }
-    tail_call_game(kDrawUnitModel, digit_model(digits, game_mod(value, 10)));
+    call::model_draw_index_unit.tail(digit_model(digits, game_mod(value, 10)));
 }
 
 // stadium_draw_models_26445_26446 (board record, on the match context): when the board is shown (word 0C2E4568 is
@@ -67,11 +66,11 @@ void draw_team_number_board(uint32_t board, ContextPointer context) {
         const GuestFrame frame(16);   // r12, r13, pr and the board word
         store<uint32_t>(frame[0], board);
         if (load<uint32_t>(kBoardShown) != 1) return;
-        call_game(kDrawBoardModel, board, kFirstModel, 0u, 0u);
-        call_game(kDrawBoardModel, board, kSecondModel, 0u, kSecondOffset);
-        call_game(kDrawSavedModel, kFrameModel);
+        call::stadium_board_draw_scrolled_model(board, kFirstModel, 0u, 0u);
+        call::stadium_board_draw_scrolled_model(board, kSecondModel, 0u, kSecondOffset);
+        call::model_draw_index_saved_mtx(kFrameModel);
         const uint32_t clock = load<uint32_t>(context.address + kCtxClock);
-        if (load<int16_t>(clock + 16) != kReplayPhase) call_game(kDrawSavedModel, kLitModel);
+        if (load<int16_t>(clock + 16) != kReplayPhase) call::model_draw_index_saved_mtx(kLitModel);
         const bool swapped = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         const uint32_t firstSide = swapped ? 1 : 0;
         secondSide = swapped ? 0 : 1;

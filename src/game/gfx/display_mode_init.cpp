@@ -6,6 +6,7 @@
 // register as the original leaves it). It sets GBR to the graphics library's data block before resetting DMA
 // channel 2 and leaves it there.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -39,16 +40,8 @@ constexpr uint32_t kResetFloats = 0x0C1BED64, kResetWords = 0x0C1BED54;
 constexpr float kCullValue = 0x1.999998p-3f;         // 0.2f (0x3E4CCCCC), for pvr_set_reg_0x78 (FPU_CULL_VAL)
 
 constexpr uint32_t kDmaResetChannel2 = 0x0C025930;
-constexpr uint32_t kGfxInitKamuiMode = 0x0C04A18C;
 constexpr uint32_t kSdkTableSetEntry9 = 0x0C04A058;
 constexpr uint32_t kGfxStoreGlobalWordInField4 = 0x0C025920;
-constexpr uint32_t kGfxApplyDisplayConfig = 0x0C04A21C;
-constexpr uint32_t kStateDefaultToPackedColours = 0x0C025BF0, kStateDefaultToPolygonHeader = 0x0C025B20;
-constexpr uint32_t kGfxSetViewport = 0x0C02AFE0;
-constexpr uint32_t kPvrSetReg0x78 = 0x0C04AD3A;
-constexpr uint32_t kTaSetTileCountMinus1 = 0x0C04B386;
-constexpr uint32_t kGfxSetupCtxBlock = 0x0C0262B0;
-constexpr uint32_t kGfxSetFnPair = 0x0C026B80;
 
 // The compiler kept a branch on a register that is always 0 here: the doubled-height viewport is never taken.
 constexpr bool kDoubledHeightViewport = false;
@@ -90,17 +83,17 @@ uint32_t init_display_mode(uint32_t mode, uint32_t flags, uint32_t tileCount) {
     const uint32_t entryOffset = kModeEntryBytes * mode;
     store<uint32_t>(kClipMode, load<uint32_t>(kClipModes + 4 * (flags & kFlagClipModeBits)));
     store<uint32_t>(frame[0], entryOffset);
-    call_game(kGfxInitKamuiMode, load<uint32_t>(kModeTable + entryOffset));
+    call::gfx_init_kamui_mode(load<uint32_t>(kModeTable + entryOffset));
     if (load<uint32_t>(kStretchEnabled) == 1) call_game(kSdkTableSetEntry9, kGfxStoreGlobalWordInField4, 0u);
 
     const uint32_t entry = load<uint32_t>(frame[0]) + kModeTable;
     const int32_t wide = load<int16_t>(kDisplayMode + 8), doubled = load<int16_t>(kDisplayMode + 10);
-    call_game(kGfxApplyDisplayConfig, load<uint32_t>(entry + 4), load<uint32_t>(kClipMode), wide, doubled);
+    call::gfx_apply_display_config(load<uint32_t>(entry + 4), load<uint32_t>(kClipMode), wide, doubled);
     store<uint16_t>(kDisplayMode + 4, load<uint16_t>(entry + 8));
     store<uint16_t>(kDisplayMode + 6, load<uint16_t>(entry + 10));
-    call_game(kStateDefaultToPackedColours, kPackedColoursState);
+    call::gfx_state_default_to_packed_colours(kPackedColoursState);
     store<uint32_t>(frame[0], kPolygonHeaderState);
-    call_game(kStateDefaultToPolygonHeader, kPolygonHeaderState);
+    call::gfx_state_default_to_polygon_header(kPolygonHeaderState);
     store<uint32_t>(kDefaultState, load<uint32_t>(frame[0]));
 
     store<uint32_t>(kResetWordA, 0);
@@ -124,19 +117,19 @@ uint32_t init_display_mode(uint32_t mode, uint32_t flags, uint32_t tileCount) {
             if (shownHeight > kMaxDoubledHeight) shownHeight = kMaxDoubledHeight;
         }
         cpu.fpul = static_cast<uint32_t>(shownHeight);
-        call_game(kGfxSetViewport, 0.0f, 0.0f, static_cast<float>(width), static_cast<float>(shownHeight));
+        call::gfx_set_viewport(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(shownHeight));
     } else {
         cpu.fpul = static_cast<uint32_t>(height);
-        call_game(kGfxSetViewport, 0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height));
+        call::gfx_set_viewport(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height));
     }
-    call_game(kPvrSetReg0x78, kCullValue);
+    call::pvr_set_reg_0x78(kCullValue);
 
     store<uint32_t>(kQueueAddressControl0, kQueueArea);
     store<uint32_t>(kQueueAddressControl1, kQueueArea);
     store<uint32_t>(kTileCount, load<uint32_t>(frame[4]));
-    call_game(kTaSetTileCountMinus1, load<uint32_t>(frame[4]));
-    call_game(kGfxSetupCtxBlock, kContextBlockParameter);
-    call_game(kGfxSetFnPair, 0u);
+    call::ta_set_tile_count_minus1(load<uint32_t>(frame[4]));
+    call::gfx_setup_ctx_block(kContextBlockParameter);
+    call::gfx_set_fn_pair(0u);
 
     store<uint32_t>(kBuiltinTextureLoaded, 0);
     return set_interrupt_mask(0);

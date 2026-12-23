@@ -6,7 +6,10 @@
 // loop, then the interrupt handler and irq_enable_source); the rewrite keeps them there the same way and restores
 // the caller's values on return.
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "libc/functions.h"
 
 namespace vs2::game::engine {
 namespace {
@@ -28,9 +31,6 @@ constexpr uint32_t kDmaEndEvents[kChannels] = {2656, 2688, 2720, 2752};       //
 constexpr uint32_t kChannelOffsets[kChannels] = {4, 56, 108, 4 + 156};
 constexpr uint32_t kInterruptPriority = 96;
 
-constexpr uint32_t kMemSetBytes = 0x0C03CE68;        // mem_set_bytes(dst, value, count)
-constexpr uint32_t kEntryTableReset = 0x0C0435FC;    // entry_table_reset(channel)
-constexpr uint32_t kSbG2aproSet = 0x0C0436C8;        // sb_g2apro_set(first, last)
 constexpr uint32_t kIrqEnableSource = 0x0C0222D0;    // irq_enable_source(event, handler, priority, argument, @handle)
 constexpr uint32_t kDmaEndHandler = 0x0C0435A4;      // math_tail_helper_37: the channels' DMA-end handler
 
@@ -73,7 +73,7 @@ uint32_t init_g2_dma_tables() {
     const uint32_t block = kStateArea & kAlignMask;
     g_cpu.r[14] = kStatePointer;
     store<uint32_t>(kStatePointer, block);
-    call_game(kMemSetBytes, block, 0u, kStateBytes);
+    call::mem_set_bytes(block, 0u, kStateBytes);
 
     g_cpu.r[8] = kChannelBytes;
     g_cpu.r[9] = kChannels;
@@ -87,7 +87,7 @@ uint32_t init_g2_dma_tables() {
         g_cpu.r[11] = channel;
         g_cpu.r[12] = entryOffset;
         clear_channel(channel, entryOffset);
-        call_game(kEntryTableReset, state() + kFirstChannel + entryOffset);
+        call::entry_table_reset(state() + kFirstChannel + entryOffset);
         const uint32_t word = 4 * channel;
         ++channel;
         g_cpu.r[11] = channel;
@@ -99,7 +99,7 @@ uint32_t init_g2_dma_tables() {
     }
     store<uint32_t>(state() + kWord268, 0);
     store<uint32_t>(state() + kWord272, 0);
-    call_game(kSbG2aproSet, kProtectedFirst, kProtectedLast);
+    call::sb_g2apro_set(kProtectedFirst, kProtectedLast);
 
     store<uint32_t>(state() + kEnabled, 1);
     g_cpu.r[11] = kDmaEndHandler;
@@ -109,7 +109,7 @@ uint32_t init_g2_dma_tables() {
         store<uint32_t>(frame[0], channel);
         const uint32_t handle = channel + kChannelHandle;
         const PushedWords pushed{handle};
-        const uint32_t result = call_game<uint32_t>(kIrqEnableSource, kDmaEndEvents[i], kDmaEndHandler,
+        const uint32_t result = call::irq_enable_source(kDmaEndEvents[i], kDmaEndHandler,
                                                     kInterruptPriority, load<uint32_t>(frame[0]));
         store<uint32_t>(handle, result);
     }

@@ -1,18 +1,18 @@
 // Start-up of the Kamui graphics library (libninja): its configuration lookup, the default state block, the PowerVR
 // core registers, the DMA controller, the tile accelerator and fog, and the sequence that runs them all.
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "libc/functions.h"
 #include "registers.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::sdk {
 namespace {
 
 constexpr uint32_t kUncached = 0xA0000000;              // P2 alias of a physical address
-constexpr uint32_t kPvrWriteRegister = 0x0C058AC4;      // pvr_write_reg(offset from the PVR's ID register, value)
 constexpr uint32_t kPvrWriteRegisterThunk = 0x0C0578EC; // pvr_write_reg_thunk(offset, value)
-constexpr uint32_t kPvrReadRegister = 0x0C058AF6;       // pvr_read_reg(offset) -> value
-constexpr uint32_t kConfigValue = 0x0C057520;           // kamui_config_lookup(section, key, default)
-constexpr uint32_t kCopyWords = 0x0C058A3E;             // sq_copy_words(destination, source, bytes)
 
 // Library globals shared by several of the routines below.
 constexpr uint32_t kRevisionClass = 0x0C23A65C;   // 5, or 6 for the PVR revisions from 17 (allocation mode)
@@ -68,17 +68,14 @@ uint32_t kamui_config_lookup(uint32_t section, uint32_t key, uint32_t fallback) 
 // (15).
 void kamui_prepare_state() {
     constexpr uint32_t kStatePointer = 0x0C18B0C8, kStateBlock = 0x0C23A658, kStateBytes = 1268;
-    constexpr uint32_t kMemSetBytes = 0x0C03CE68;      // mem_set_bytes(address, value, bytes)
     constexpr uint32_t kDescriptor = 0x0C23AB4C, kDescriptorTable = 0x0C18AE58;
     constexpr uint32_t kHoldBase = 0x0C23A690;         // three words, then two more 28 bytes further
     constexpr uint32_t kModeHeights = 0x0C23AB34, kFirstModeHeight = 496, kModeHeightStep = 16, kModeCount = 5;
-    constexpr uint32_t kInitVectorTable = 0x0C049B20;  // engine_vector_table_init()
     constexpr uint32_t kRenderBusy = 0x0C23A864, kListEndPending = 0x0C23A868;
     constexpr uint32_t kVSyncDivider = 0x0C23A840, kVSyncCountdown = 0x0C23A83C;
     constexpr uint32_t kWordA66C = 0x0C23A66C, kTextureMemory = 0x0C23A670, kWordA674 = 0x0C23A674;
     constexpr uint32_t kClipOn = 0x0C23A824, kPresortMode = 0x0C23A820, kWordA81C = 0x0C23A81C;
     constexpr uint32_t kDefaultStripLength = 0x0C23A838, kWordA904 = 0x0C23A904;
-    constexpr uint32_t kInitTaDefaults = 0x0C05270C;   // ta_init_default_state()
     constexpr uint32_t kAreaStarts = kListLayout;      // four words per parity
     constexpr uint32_t kRoomLeft = 0x0C23A6E8;         // one word per parity
     constexpr uint32_t kIspAreaBytes = 0x0C23A6F0, kTspAreaBytes = 0x0C23A6F4;
@@ -95,7 +92,6 @@ void kamui_prepare_state() {
     constexpr uint32_t kShareModifier = 0x0C23A830, kModifierFromOpaque = 0x0C23A834;
     constexpr uint32_t kDefaultListOptions = 15;
     constexpr uint32_t kOffsetFirst = 0x0C23A874, kOffsetSecond = 0x0C23A878;
-    constexpr uint32_t kNoopHook = 0x0C04C0FA;         // util_noop_hook()
     // Configuration keys (section, key, default).
     constexpr uint32_t kRender = 0x0C12B64C, kVertexBuffer = 0x0C12B698;
     constexpr uint32_t kVSyncCount = 0x0C12B654, kRegionSize = 0x0C12B660, kObjListSize = 0x0C12B66C;
@@ -108,12 +104,12 @@ void kamui_prepare_state() {
     constexpr uint32_t kFrameBytes = 44;               // r8-r14, pr and three spilled sizes
     GuestFrame frame(kFrameBytes);
     auto config = [](uint32_t section, uint32_t key, uint32_t fallback) {
-        return call_game<uint32_t>(kConfigValue, section, key, fallback);
+        return call::kamui_config_lookup(section, key, fallback);
     };
 
     if (load<uint32_t>(kStatePointer) == 0) {
         store<uint32_t>(kStatePointer, kStateBlock);
-        call_game(kMemSetBytes, load<uint32_t>(kStatePointer), 0u, kStateBytes);
+        call::mem_set_bytes(load<uint32_t>(kStatePointer), 0u, kStateBytes);
     }
     store<uint32_t>(kDescriptor + 0, 3);
     store<uint32_t>(kDescriptor + 4, 2);
@@ -127,7 +123,7 @@ void kamui_prepare_state() {
     for (uint32_t mode = 0; mode < kModeCount; ++mode) {
         store<uint32_t>(kModeHeights + 4 * mode, kFirstModeHeight + kModeHeightStep * mode);
     }
-    call_game(kInitVectorTable);
+    call::engine_vector_table_init();
     store<uint32_t>(kRenderBusy, 0);
     store<uint32_t>(kListEndPending, 0);
     store<uint32_t>(kVSyncDivider, config(kRender, kVSyncCount, 1) - 1);
@@ -140,7 +136,7 @@ void kamui_prepare_state() {
     store<uint32_t>(kWordA81C, 0);
     store<uint32_t>(kDefaultStripLength, 3);
     store<uint32_t>(kWordA904, 1);
-    call_game(kInitTaDefaults);
+    call::ta_init_default_state();
 
     const uint32_t regionBytes = config(kRender, kRegionSize, kDefaultRegionSize) & kAreaAlignmentMask;
     const uint32_t objectListBytes = config(kRender, kObjListSize, kDefaultObjListSize) & kAreaAlignmentMask;
@@ -181,7 +177,7 @@ void kamui_prepare_state() {
     store<uint32_t>(kOptionFlags, load<uint32_t>(kOptionFlags) | 0);   // the library ors in a zero flag word
     store<uint32_t>(kOffsetFirst, 0);
     store<uint32_t>(kOffsetSecond, 0);
-    call_game(kNoopHook);
+    call::util_noop_hook();
 }
 
 // pvr_setup_core_registers: the PowerVR core set-up of kmiInitializeHardware. Reads the PVR's ID and revision: a
@@ -213,12 +209,12 @@ int32_t pvr_setup_core_registers() {
     // read back (+4).
     constexpr uint32_t kFrameBytes = 28, kZeroWord = 0;
     GuestFrame frame(kFrameBytes);
-    auto write = [](uint32_t offset, uint32_t value) { call_game(kPvrWriteRegister, offset, value); };
+    auto write = [](uint32_t offset, uint32_t value) { call::pvr_write_reg(offset, value); };
 
     uint32_t sdramConfig = kSdramConfigClass5;
     store<uint32_t>(kIspFeedShadow, 0);
-    const uint32_t id = call_game<uint32_t>(kPvrReadRegister, kIdOffset);
-    const uint32_t revision = call_game<uint32_t>(kPvrReadRegister, kRevisionOffset);
+    const uint32_t id = call::pvr_read_reg(kIdOffset);
+    const uint32_t revision = call::pvr_read_reg(kRevisionOffset);
     store<uint32_t>(kRevisionClass, kClass5);
     if (id != kGenuineId || revision == kBrokenRevision) {
         store<uint32_t>(kRevisionClass, kClass5);
@@ -286,7 +282,7 @@ int32_t pvr_setup_core_registers() {
 
     store<uint32_t>(frame[kZeroWord], 0);
     for (uint32_t word = 0; word < kTextureWords; ++word) {
-        call_game(kCopyWords, kTextureMemory32 + 4 * word, frame[kZeroWord], 4u);
+        call::sq_copy_words(kTextureMemory32 + 4 * word, frame[kZeroWord], 4u);
         if (word + 1 < kTextureWords) loop_back_edge(kClearLoop);
     }
     return 1;
@@ -338,14 +334,13 @@ void kmi_initialize_dma() {
 // 0C23AAB0), the first parameter base 0C23AAC8 = half of 0C23AAA4; clears 0C23AAE8 and sets the list direction 1.
 void kmi_initialize_ta() {
     constexpr uint32_t kResetTa = 1;
-    constexpr uint32_t kInitializeDma = 0x0C054580;    // kmiInitializeDMA()
     constexpr uint32_t kTaMemoryBytes = 0x0C23AAA4, kTaBufferBytes = 0x0C23AAAC, kTaBufferCopy = 0x0C23AAB0;
     constexpr uint32_t kParameterBases = 0x0C23AAC8, kWordAAE8 = 0x0C23AAE8, kDirection = 0x0C23AB08;
     constexpr uint32_t kFrameBytes = 4;                // pr
     GuestFrame frame(kFrameBytes);
-    call_game(kPvrWriteRegister, kSoftReset, kResetTa);
-    call_game(kPvrWriteRegister, kSoftReset, 0u);
-    call_game(kInitializeDma);
+    call::pvr_write_reg(kSoftReset, kResetTa);
+    call::pvr_write_reg(kSoftReset, 0u);
+    call::kmiInitializeDMA();
     store<uint32_t>(kTaMemoryBytes, 0x00800000);
     store<uint32_t>(kTaBufferBytes, 0x00600000);
     store<uint32_t>(kTaBufferCopy, load<uint32_t>(kTaBufferBytes));
@@ -362,12 +357,12 @@ void kmi_initialize_fog() {
     constexpr uint32_t kFogLoop = 0x0C0574CE;
     constexpr uint32_t kFrameBytes = 24;               // r10-r14 and pr
     GuestFrame frame(kFrameBytes);
-    call_game(kPvrWriteRegister, kFogDensity, kDefaultDensity);
-    call_game(kPvrWriteRegister, kFogColorVertex, kGrey);
-    call_game(kPvrWriteRegister, kFogColorRam, kGrey);
+    call::pvr_write_reg(kFogDensity, kDefaultDensity);
+    call::pvr_write_reg(kFogColorVertex, kGrey);
+    call::pvr_write_reg(kFogColorRam, kGrey);
     for (uint32_t entry = 0; entry < kFogTableEntries; ++entry) {
         const uint32_t high = (kFirstFogValue - entry) & 0xFF, low = (kFirstFogValue - 1 - entry) & 0xFF;
-        call_game(kPvrWriteRegister, kFogTable + 4 * entry, (high << 8 | low) & 0xFFFF);
+        call::pvr_write_reg(kFogTable + 4 * entry, (high << 8 | low) & 0xFFFF);
         if (entry + 1 < kFogTableEntries) loop_back_edge(kFogLoop);
     }
 }
@@ -378,28 +373,23 @@ void kmi_initialize_fog() {
 // them as its fifth argument on the stack, the sixth being 0). The library also loads the four parameter-area
 // starts of parity 0 (shifted right by 7) into the argument registers, but the callee never reads them.
 void kmi_initialize_hardware() {
-    constexpr uint32_t kNoop = 0x0C058AC0;             // util_noop_3()
-    constexpr uint32_t kSetupCoreRegisters = 0x0C057182, kInitializeTa = 0x0C059640;
-    constexpr uint32_t kInitHardwareConfig = 0x0C054BE0, kInitInterruptState = 0x0C057A20;
-    constexpr uint32_t kInitializeFog = 0x0C0574A0;
-    constexpr uint32_t kSetListOptions = 0x0C059686;   // ta_set_list_options(options, 0 on the stack)
     constexpr uint32_t kBufferBytes = 0x0C23AAB4, kTilesX = 0x0C23AAB8, kTilesY = 0x0C23AABC;
     constexpr uint32_t kWordAAC0 = 0x0C23AAC0;
     constexpr uint32_t kDefaultBufferBytes = 0x00100000;
     constexpr uint32_t kFrameBytes = 8;                // r14 and pr
     GuestFrame frame(kFrameBytes);
-    call_game(kNoop);
-    call_game(kSetupCoreRegisters);
-    call_game(kInitializeTa);
-    call_game(kInitHardwareConfig);
-    call_game(kInitInterruptState);
-    call_game(kInitializeFog);
+    call::util_noop_3();
+    call::pvr_setup_core_registers();
+    call::kmiInitializeTA();
+    call::gfx_init_hardware_config();
+    call::kamui_init_state();
+    call::kmiInitializeFog();
     store<uint32_t>(kBufferBytes, kDefaultBufferBytes);
     store<uint32_t>(kTilesX, 0);
     store<uint32_t>(kTilesY, 0);
     store<uint32_t>(kWordAAC0, 0);
     PushedWords pushed{0u, load<uint32_t>(kOptionFlags)};
-    call_game(kSetListOptions);
+    call::ta_set_list_options();
 }
 
 }  // namespace vs2::game::sdk

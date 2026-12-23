@@ -9,16 +9,14 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 
 using gfx::vector_unit::planar_length_squared;
 namespace {
-
-constexpr uint32_t kEventPoint = 0x0C070F2E;          // match_event_get_xz(track, index, &x, &z)
-constexpr uint32_t kOffsetByAngle = 0x0C0A46E0;       // math_offset_point_by_angle(step, &x, &z, x, z, distance)
-constexpr uint32_t kRefreshTarget = 0x0C0A2E9A;       // ai_follow_refresh_target(step)
-constexpr uint32_t kStoreSpeedLevel = 0x0C0A2008;     // ai_store_speed_level(step)
 
 constexpr uint32_t kContextTrack = 4;
 constexpr uint32_t kTrackCounter = 4, kTrackEnd = 8, kTrackReady = 24;
@@ -51,9 +49,9 @@ int32_t follow_event_offset_try(uint32_t step, ContextPointer context) {
     if (load<uint32_t>(load<uint32_t>(context.address + kContextTrack) + kTrackReady) == 0) {
         index = 0;
     } else {
-        call_game<void>(kEventPoint, load<uint32_t>(context.address + kContextTrack), static_cast<uint32_t>(index),
+        call::match_event_get_xz(load<uint32_t>(context.address + kContextTrack), static_cast<uint32_t>(index),
                         frame[kEventX], frame[kEventZ]);
-        call_game<void>(kOffsetByAngle, step, frame[kShiftedX], frame[kShiftedZ], load<float>(player + kPlayerX),
+        call::math_offset_point_by_angle(step, frame[kShiftedX], frame[kShiftedZ], load<float>(player + kPlayerX),
                         load<float>(player + kPlayerZ), kOffsetDistance);
         float current = distance_squared(load<float>(frame[kShiftedX]), load<float>(frame[kShiftedZ]),
                                          load<float>(frame[kEventX]), load<float>(frame[kEventZ]));
@@ -62,21 +60,21 @@ int32_t follow_event_offset_try(uint32_t step, ContextPointer context) {
         while (current > kMatchSquared && !(current > previous) && index < end) {
             const int32_t looked = index++;
             previous = current;
-            call_game<void>(kEventPoint, load<uint32_t>(context.address + kContextTrack), static_cast<uint32_t>(looked),
+            call::match_event_get_xz(load<uint32_t>(context.address + kContextTrack), static_cast<uint32_t>(looked),
                             frame[kEventX], frame[kEventZ]);
             current = distance_squared(load<float>(frame[kShiftedX]), load<float>(frame[kShiftedZ]),
                                        load<float>(frame[kEventX]), load<float>(frame[kEventZ]));
         }
     }
 
-    call_game<void>(kEventPoint, load<uint32_t>(context.address + kContextTrack), static_cast<uint32_t>(index),
+    call::match_event_get_xz(load<uint32_t>(context.address + kContextTrack), static_cast<uint32_t>(index),
                     frame[kFinalX], frame[kFinalZ]);
     const float distance = distance_squared(load<float>(player + kPlayerX), load<float>(player + kPlayerZ),
                                             load<float>(frame[kFinalX]), load<float>(frame[kFinalZ]));
     if (!(kAcceptSquared > distance)) return 0;
     store<uint32_t>(step + kStepFollowIndex, static_cast<uint32_t>(index));
-    call_game<void>(kRefreshTarget, step);
-    call_game<void>(kStoreSpeedLevel, step);
+    call::ai_follow_refresh_target(step);
+    call::ai_store_speed_level(step);
     return 1;
 }
 

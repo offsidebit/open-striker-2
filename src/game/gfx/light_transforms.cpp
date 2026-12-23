@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -14,13 +15,6 @@ constexpr uint32_t kLightCount = 16, kLightBytes = 176;
 constexpr uint32_t kPosition = 92, kViewPosition = 116, kDirection = 104, kViewDirection = 128;
 constexpr uint32_t kAmbientDirection = 0x0C18A844, kViewAmbientDirection = 0x0C045CE0;
 
-constexpr uint32_t kMatrixPush = 0x0C0297D0;        // gfx_mtx_push(matrix or 0)
-constexpr uint32_t kMatrixPop = 0x0C029780;         // gfx_mtx_pop(levels)
-constexpr uint32_t kInvertRigid = 0x0C0288A0;       // gfx_mtx_invert_rigid_from_registers()
-constexpr uint32_t kTranspose = 0x0C029F00;         // gfx_mtx_transpose()
-constexpr uint32_t kTransformDirection = 0x0C028790;   // gfx_mtx_transform_dir(v, out)
-constexpr uint32_t kTransformPoint = 0x0C028730;    // gfx_mtx_transform_point_xyz(point, out)
-
 }  // namespace
 
 // gfx_light_table_transform_entries_to_view_space: with the current matrix pushed and replaced by its (normalised)
@@ -29,19 +23,19 @@ constexpr uint32_t kTransformPoint = 0x0C028730;    // gfx_mtx_transform_point_x
 void gfx_light_table_transform_entries_to_view_space() {
     {
         GuestFrame frame(24);
-        call_game(kMatrixPush, 0u);
-        call_game(kInvertRigid);
+        call::gfx_mtx_push(0u);
+        call::gfx_mtx_invert_rigid_from_registers();
         for (uint32_t i = 0;;) {
             const uint32_t light = kLights + kLightBytes * i;
             if (load<int16_t>(light) != 0) {
-                call_game(kTransformDirection, light + kDirection, light + kViewDirection);
-                call_game(kTransformPoint, light + kPosition, light + kViewPosition);
+                call::gfx_mtx_transform_dir(light + kDirection, light + kViewDirection);
+                call::gfx_mtx_transform_point_xyz(light + kPosition, light + kViewPosition);
             }
             if (++i >= kLightCount) break;
             loop_back_edge(0x0C028442);
         }
     }
-    tail_call_game(kMatrixPop, 1u);
+    call::gfx_mtx_pop.tail(1u);
 }
 
 // gfx_transform_first_light_and_ambient_dirs: with the current matrix transposed (its rotation inverted), the
@@ -50,12 +44,12 @@ void gfx_light_table_transform_entries_to_view_space() {
 void gfx_transform_first_light_and_ambient_dirs() {
     {
         GuestFrame frame(8);
-        call_game(kTranspose);
+        call::gfx_mtx_transpose();
         store<uint32_t>(frame[0], kLights);
-        call_game(kTransformDirection, kLights + kDirection, kLights + kViewDirection);
-        call_game(kTransformDirection, kAmbientDirection, kViewAmbientDirection);
+        call::gfx_mtx_transform_dir(kLights + kDirection, kLights + kViewDirection);
+        call::gfx_mtx_transform_dir(kAmbientDirection, kViewAmbientDirection);
     }
-    tail_call_game(kTranspose);
+    call::gfx_mtx_transpose.tail();
 }
 
 }  // namespace vs2::game::gfx

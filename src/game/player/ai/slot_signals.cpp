@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -15,8 +16,6 @@ constexpr uint32_t kEntryMaskC = 36, kEntryMaskD = 40;
 constexpr uint32_t kContextMask = 60;          // word: the masks above are tested against it and against +68
 constexpr uint32_t kContextOtherMask = 68;     // word
 constexpr uint32_t kContextEntries = 92;  // per side: word address of a record whose first word indexes the table
-
-constexpr uint32_t kTrackPos = 0x0C071DB2;  // match_track_pos(world, index, out x, out z)
 
 }  // namespace
 
@@ -65,7 +64,7 @@ int32_t near_track_point(uint32_t pair, ContextPointer context) {
 
     const float lead = load<float>(controller + kControllerLead) - load<float>(subject + kSubjectClock);
     if (1.0f > lead) return 0;
-    call_game<void>(kTrackPos, load<uint32_t>(context.address + kContextWorld), op_ftrc(lead), frame[0], frame[4]);
+    call::match_track_pos(load<uint32_t>(context.address + kContextWorld), op_ftrc(lead), frame[0], frame[4]);
     const float dx = load<float>(subject + kSubjectX) - load<float>(frame[0]);
     const float dz = load<float>(subject + kSubjectZ) - load<float>(frame[4]);
     const float squared = dx * dx + dz * dz;

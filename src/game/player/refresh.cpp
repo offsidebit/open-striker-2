@@ -2,17 +2,15 @@
 // and the reset of a per-slot request word.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kFrameUpdate = 0x0C0696AC;  // player_frame_update(record, owner)
 constexpr uint32_t kRefreshTail = 0x0C0BD572;  // 0C0BD572(record): int result, reached by a tail jump
-
-constexpr uint32_t kGetField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(player) -> s8
-constexpr uint32_t kGetField78Active = 0x0C0E52C2;    // player_get_field78_active(player) -> s8
 
 }  // namespace
 
@@ -24,7 +22,7 @@ int32_t player_refresh_slot_frame_update_pair(uint32_t player) {
     constexpr uint32_t kSavedBytes = 8;       // the original had pushed one register and the return address
     {
         const GuestFrame frame(kSavedBytes);
-        call_game<void>(kFrameUpdate, player + kUpdateRecord, load<uint32_t>(player));
+        call::player_frame_update(player + kUpdateRecord, load<uint32_t>(player));
     }
     return tail_call_game<int32_t>(kRefreshTail, player + kTailRecord);
 }
@@ -101,8 +99,8 @@ int32_t slot_in_match_mode(uint32_t player, ContextPointer context) {
     }
     if (mode2 == kModeScan || mode2 == kModeScanB || mode2 == kModeScanC) {
         const GuestFrame frame(kFrameBytes);
-        const int32_t inactive = static_cast<int8_t>(call_game<uint32_t>(kGetField78Inactive, owner));
-        const int32_t active = static_cast<int8_t>(call_game<uint32_t>(kGetField78Active, owner));
+        const int32_t inactive = static_cast<int8_t>(static_cast<uint32_t>(call::player_get_field78_inactive(owner)));
+        const int32_t active = static_cast<int8_t>(static_cast<uint32_t>(call::player_get_field78_active(owner)));
         if (active == kFieldMarker) return 1;
         return (inactive >= kFieldLow && inactive <= kFieldHigh) ? 1 : 0;
     }

@@ -3,17 +3,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "match/functions.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kPadPortGet = 0x0C1233B4;    // pad_port_get(port) -> port record
-constexpr uint32_t kFatalError = 0x0C10D9EC;    // fatal_error(code, detail)
 constexpr uint32_t kDeviceOpenFile = 0x0C021E78; // device function +0x30 (reads no argument) -> open file or 0
-constexpr uint32_t kFileAbort = 0x0C021B2E;     // 0C021B2E(file)
-constexpr uint32_t kFileClose = 0x0C021550;     // gdFsClose(file)
-constexpr uint32_t kSetPhase = 0x0C0A4A48;      // match_set_phase(phase)
 
 // Port records: button masks.
 constexpr uint32_t kPortPressed = 12;           // bit 3: Start
@@ -46,7 +45,7 @@ bool reset_forbidden(int16_t value) { return value == 1 || value == 2 || value =
 void check_soft_reset(ContextPointer context) {
     GuestFrame frame(28);   // six registers and pr
     for (int32_t port = 0; port < kPortCount; ++port) {
-        const uint32_t pad = call_game<uint32_t>(kPadPortGet, port);
+        const uint32_t pad = call::pad_port_get(port);
         if ((load<uint32_t>(pad + kPortHeld) & kComboButtons) != kComboButtons) continue;
         if ((load<uint32_t>(pad + kPortPressed) & kButtonStart) == 0) continue;
 
@@ -54,7 +53,7 @@ void check_soft_reset(ContextPointer context) {
         if (deviceState >= kIgnoredStateFirst && deviceState <= kIgnoredStateLast) return;
         if (scene(context) == kResetScene) return;
         if (reset_forbidden(scene(context))) {
-            call_game(kFatalError, 0, 0);
+            call::fatal_error(0, 0);
             continue;
         }
 
@@ -62,11 +61,11 @@ void check_soft_reset(ContextPointer context) {
         store<uint32_t>(pressed, load<uint32_t>(pressed) & ~(kButtonStart << (kBitsPerPort * port)));
         const uint32_t file = call_game<uint32_t>(kDeviceOpenFile);
         if (file != 0) {
-            call_game(kFileAbort, file);
-            call_game(kFileClose, file);
+            call::gdfs_start_request_with_timer_and_wait(file);
+            call::gdFsClose(file);
         }
         if (scene(context) == kSceneMatch) store<uint8_t>(kResetFromMatch, 1);
-        call_game(kSetPhase, static_cast<int32_t>(kResetScene));
+        call::match_set_phase(static_cast<int32_t>(kResetScene));
     }
 }
 

@@ -7,6 +7,8 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "math/fsca.h"
@@ -20,10 +22,6 @@ using math::SineCosine;
 constexpr uint32_t kMatrixStackTop = 0x0C1AD308 + 8;   // gfx_matrix_stack: where the next push stores
 constexpr uint32_t kModelMatrix = 0x0C361FBC;          // render state +128: matrix models are drawn relative to
 constexpr uint32_t kSavedViewMatrix = 0x0C362248;      // second copy kept by gfx_save_matrix_pair
-constexpr uint32_t kMatrixPush = 0x0C0297D0, kMatrixPop = 0x0C029780;
-constexpr uint32_t kSelectMatrixStack = 0x0C029370;    // camera_select_matrix_stack(slot)
-constexpr uint32_t kCameraLookAt = 0x0C028E10;         // camera_look_at(eye, target, roll)
-constexpr uint32_t kSaveMatrixPair = 0x0C1143A6;
 
 // `destination`, or the matrix stack's top entry when it is 0.
 uint32_t store_destination(uint32_t destination) {
@@ -112,13 +110,13 @@ void gfx_reset_model_matrix() {
     vector_unit::require_single_moves("gfx_reset_model_matrix entered with FPSCR.SZ=1");
     {
         GuestFrame frame(4);   // pr
-        call_game(kMatrixPush, 0);
-        call_game(kSelectMatrixStack, 1);
+        call::gfx_mtx_push(0);
+        call::camera_select_matrix_stack(1);
         vector_unit::load_identity();
         vector_unit::store_matrix(kModelMatrix);
-        call_game(kSelectMatrixStack, 1);
+        call::camera_select_matrix_stack(1);
     }
-    tail_call_game(kMatrixPop, 1);
+    call::gfx_mtx_pop.tail(1);
 }
 
 // Makes the current matrix a camera at `object` looking at the point 24 bytes into it (roll 0), starting from
@@ -129,9 +127,9 @@ void gfx_camera_look_at_obj_save(uint32_t object) {
     vector_unit::load_identity();
     {
         GuestFrame frame(8);   // pr and the argument
-        call_game(kCameraLookAt, object, object + kTarget, 0);
+        call::camera_look_at(object, object + kTarget, 0);
     }
-    tail_call_game(kSaveMatrixPair);
+    call::gfx_save_matrix_pair.tail();
 }
 
 // XMTRX's 3x3 part becomes the identity (the fourth row and column are kept), then it is turned by the model's

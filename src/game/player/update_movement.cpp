@@ -7,20 +7,17 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kUpdatePitch = 0x0C078BD4;        // camera_update_pitch(record) -> pitch
 constexpr uint32_t kTargetHeading = 0x0C078EB4;      // motion_target_heading(record) -> heading
 constexpr uint32_t kApplyTurnRate = 0x0C078E6C;      // player_apply_turn_rate(record) -> heading
-constexpr uint32_t kClampOffset = 0x0C07A452;        // math_clamp_offset_float(target, value, limit) -> float
-constexpr uint32_t kStepState11 = 0x0C0D3480;  // camera_replay_shot_step(record): run in state 11 instead of the step
-constexpr uint32_t kStepState15 = 0x0C0D76B8;  // 0C0D76B8(record): run in state 15 instead of the step
-constexpr uint32_t kStepTowardTarget = 0x0C07A2A8;  // player_step_toward_target_clamped(record)
-constexpr uint32_t kKind6Step = 0x0C078904;  // 0C078904(record): extra step for kind 6
 
 constexpr uint32_t kPositionZ = 8;  // float
 constexpr uint32_t kLookAtX = 24, kLookAtZ = 32;  // floats
@@ -73,11 +70,11 @@ void update_limits(uint32_t record, uint8_t state, const LimitedAxis& axis) {
         if (value() > axis.upperOuter) {
             const float step = value() > axis.upperFast ? kFastStep : kSlowStep;
             const float limit = load<float>(record + axis.upperLimit);
-            store<float>(record + axis.upperLimit, call_game<float>(kClampOffset, limit, axis.upperOuter, step));
+            store<float>(record + axis.upperLimit, call::math_clamp_offset_float(limit, axis.upperOuter, step));
         } else if (!(value() > axis.lowerOuter)) {
             const float step = !(value() > axis.lowerFast) ? kFastStep : kSlowStep;
             const float limit = load<float>(record + axis.lowerLimit);
-            store<float>(record + axis.lowerLimit, call_game<float>(kClampOffset, limit, axis.lowerOuter, step));
+            store<float>(record + axis.lowerLimit, call::math_clamp_offset_float(limit, axis.lowerOuter, step));
         }
     }
     const float upper = load<float>(record + axis.upperLimit);
@@ -99,7 +96,7 @@ bool inside_outer(uint32_t record, const LimitedAxis& axis) {
 void update_movement(uint32_t record) {
     GuestFrame frame(3 * 4 + 3 * 4 + 4 + 12);  // r11..r13, fr13..fr15, the return address and 12 bytes of locals
     const uint8_t state = load<uint8_t>(record + kState);
-    const float pitch = call_game<float>(kUpdatePitch, record);
+    const float pitch = call::camera_update_pitch(record);
     const bool targeted = load<uint8_t>(record + kLimitsEasing) == 1 || load<uint8_t>(record + kHoldActive) == 1;
     const uint32_t heading = call_game<uint32_t>(targeted ? kTargetHeading : kApplyTurnRate, record);
 
@@ -111,13 +108,13 @@ void update_movement(uint32_t record) {
     store<float>(record + kDesiredY, pitch * load<float>(record + kDistance));
 
     if (state == kStateEleven) {
-        call_game<void>(kStepState11, record);
+        call::camera_replay_shot_step(record);
     } else if (state == kStateFifteen) {
-        call_game<void>(kStepState15, record);
+        call::camera_replay_adjust_toward_player(record);
     } else {
-        call_game<void>(kStepTowardTarget, record);
+        call::player_step_toward_target_clamped(record);
     }
-    if (load<uint8_t>(record + kKind) == kKindSix) call_game<void>(kKind6Step, record);
+    if (load<uint8_t>(record + kKind) == kKindSix) call::player_clamp_pos_58_24(record);
     if (0.0f > load<float>(record + kDesiredY)) store<float>(record + kDesiredY, 0.0f);
 
     if (load<int8_t>(record + kHoldActive) == 0) update_limits(record, state, kPositionAxis);

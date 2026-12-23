@@ -4,6 +4,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "save/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
@@ -19,13 +21,6 @@ public:
     uint32_t byte_6() const { return load<uint8_t>(at(6)); }
     uint32_t byte_7() const { return load<uint8_t>(at(7)); }
 };
-
-constexpr uint32_t kTouchRequestEntry = 0x0C031102;   // maple_touch_request_entry(index)
-constexpr uint32_t kReadPortInfo = 0x0C031522;        // pad_read_port_info_from_kddevgetfd(output, request entry)
-constexpr uint32_t kPortIsReady = 0x0C03F238;         // io_port_is_ready(slot)
-constexpr uint32_t kIsLcdDevice = 0x0C02406E;         // vmu_is_lcd_device(slot)
-constexpr uint32_t kLcdBlitMode = 0x0C0240E4;
-constexpr uint32_t kSlotCommand = 0x0C03128C;         // takes three extra arguments on the stack
 
 constexpr uint32_t kSlotRecordBase = 0x0C34E548;      // 76-byte records
 constexpr uint32_t kSlotRecordSize = 76;
@@ -80,7 +75,7 @@ uint32_t ready_port_mask() {
     GuestFrame frame(24);  // saved r10..r14 and pr
     uint32_t mask = 0;
     for (int slot = 0; slot < kPortSlotCount; ++slot) {
-        if (call_game<uint32_t>(kPortIsReady, static_cast<uint32_t>(slot)) != 0) mask |= 1u << slot;
+        if (static_cast<uint32_t>(call::io_port_is_ready(static_cast<uint32_t>(slot))) != 0) mask |= 1u << slot;
     }
     return mask;
 }
@@ -90,9 +85,9 @@ uint32_t ready_port_mask() {
 int is_lcd_device(uint32_t slot) {
     GuestFrame frame(20);  // saved r14 and pr, and 12 bytes of locals (the slot at +0, the info record at +4)
     store<uint32_t>(frame[0], slot);
-    const uint32_t request = call_game<uint32_t>(kTouchRequestEntry, slot);
+    const uint32_t request = call::maple_touch_request_entry(slot);
     const uint32_t info_address = frame[4];
-    const int32_t status = call_game<int32_t>(kReadPortInfo, info_address, request);
+    const int32_t status = call::pad_read_port_info_from_kddevgetfd(info_address, request);
     if (status < 0) return 0;
     if (load<uint32_t>(request) != kLcdFunctionWord) return 0;
     const LcdPortInfo info(info_address);
@@ -125,12 +120,12 @@ int lcd_blit(uint32_t slot, uint32_t first, uint32_t second) {
     GuestFrame frame(20);  // saved r13, r14 and pr, and two local words: first (+0), second (+4)
     store<uint32_t>(frame[0], first);
     store<uint32_t>(frame[4], second);
-    if (call_game<uint32_t>(kIsLcdDevice, slot) == 0) return kBlitNotLcd;
+    if (static_cast<uint32_t>(call::vmu_is_lcd_device(slot)) == 0) return kBlitNotLcd;
     const uint32_t index = load<uint8_t>(kLcdIndexTable + slot);
     const uint32_t record = sign_extend_16(static_cast<uint32_t>(multiply_s16(index, kLcdRecordSize))) + kLcdRecords;
-    call_game<uint32_t>(kLcdBlitMode, record, first, second, 0u);
+    call::vmu_lcd_blit_mode(record, first, second, 0u);
     const PushedWords pushed{kSlotCommandSize, record, 0u};
-    const int32_t result = call_game<int32_t>(kSlotCommand, slot, kSlotCommandCode, 0u, 0u);
+    const int32_t result = static_cast<int32_t>(call::maple_block_write_and_poll(slot, kSlotCommandCode, 0u, 0u));
     return result >= 0 ? 0 : -1;
 }
 
@@ -140,9 +135,9 @@ int lcd_blit(uint32_t slot, uint32_t first, uint32_t second) {
 uint32_t slot_combined_byte(uint32_t slot) {
     const uint32_t kind = load<uint8_t>(kSlotKindTable + slot);
     GuestFrame frame(12);  // saved r14, pr and a local word: the first request entry
-    const uint32_t first = call_game<uint32_t>(kTouchRequestEntry, kind);
+    const uint32_t first = call::maple_touch_request_entry(kind);
     store<uint32_t>(frame[0], first);
-    const uint32_t second = call_game<uint32_t>(kTouchRequestEntry, slot);
+    const uint32_t second = call::maple_touch_request_entry(slot);
     const bool is_special = slot == 2 || slot == 8 || slot == 14 || slot == 20;
     const uint32_t column = load<uint8_t>(second + kRequestFieldOffset);
     const uint32_t row = load<uint8_t>(first + kRequestFieldOffset + (is_special ? 1 : 0));

@@ -6,13 +6,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kSetSlotValue = 0x0C0AC1FC;       // match_set_slot_value(slot, value)
-constexpr uint32_t kSlotIsHold = 0x0C0AD632;         // match_slot_is_hold(slot)
 
 constexpr uint32_t kCursorRow = 0, kCursorColumn = 4;  // cursor record: s32 each
 // The grids of the four layout modes (match record byte +11): base offset in the cursor record and cells scanned.
@@ -57,10 +55,10 @@ void slot_cursor_sync(uint32_t cursor, ContextPointer context) {
             const uint32_t cellPair = grid + 2 * load<uint32_t>(cursor + kCursorRow);
             const int32_t value =
                 load<uint32_t>(cursor + kCursorColumn) == 0 ? load<int8_t>(cellPair + 1) : load<int8_t>(cellPair);
-            call_game(kSetSlotValue, otherSide, value);
+            call::match_set_slot_value(otherSide, value);
         }
     }
-    tail_call_game(kSlotIsHold, otherSide);
+    call::match_slot_is_hold.tail(otherSide);
 }
 
 }  // namespace vs2::game::hud

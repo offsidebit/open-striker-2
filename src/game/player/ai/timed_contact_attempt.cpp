@@ -9,17 +9,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "player/action_word.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kDispatchKind = 0x0C0ED614;       // anim_key_dispatch(player, other, word, mode) + kind pointer
-constexpr uint32_t kResolveAction = 0x0C0616AE;  // ai_pipeline_resolve_action_word(player, other, action, record)
-constexpr uint32_t kApplyAction = 0x0C061078;  // ai_pipeline_apply_action(player, other, record, action)
-constexpr uint32_t kZoneCellPairOffset = 0x0C06263C;  // ai_zone_cell_pair_offset(other, out two bytes, flag)
 
 // Fields of `other`.
 constexpr uint32_t kOtherTeamSlot = 14;  // s8: index into the context's controller table
@@ -84,10 +81,10 @@ int32_t attempt_timed_contact_action(uint32_t player, uint32_t other, ContextPoi
     const uint32_t kind = load<uint8_t>(controller + kControllerKindType) == kKindTypeA ? kKindA : kKindB;
 
     const auto dispatch = [&](uint32_t mode) {
-        return call_game<uint32_t>(kDispatchKind, player, other, load<uint32_t>(player), mode);
+        return call::anim_key_dispatch(player, other, load<uint32_t>(player), mode);
     };
-    const auto resolve = [&](uint32_t record) { call_game<void>(kResolveAction, player, other, action, record); };
-    const auto apply = [&](uint32_t record) { call_game<void>(kApplyAction, player, other, record, action); };
+    const auto resolve = [&](uint32_t record) { call::ai_pipeline_resolve_action_word(player, other, action, record); };
+    const auto apply = [&](uint32_t record) { call::ai_pipeline_apply_action(player, other, record, action); };
     // The apply step's usual stack arguments: the two choice bytes, then a mode and the wanted kind.
     const auto choice_apply_args = [&](uint32_t wanted) {
         return PushedWords{wanted, kModePlain, byte_word(frame[kChoice + 1]), byte_word(frame[kChoice])};
@@ -97,7 +94,7 @@ int32_t attempt_timed_contact_action(uint32_t player, uint32_t other, ContextPoi
     {
         const PushedWords kindPointer{frame[kKind]};  // stays pushed for the cell lookup and the resolve step
         record = dispatch(kind);
-        call_game<void>(kZoneCellPairOffset, other, frame[kChoice], 0u);
+        call::ai_zone_cell_pair_offset(other, frame[kChoice], 0u);
         const PushedWords resolveArgs{kResolveTag, kind, frame[kChoice]};
         resolve(record);
     }

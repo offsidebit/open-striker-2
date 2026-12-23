@@ -3,7 +3,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 #include "player/player.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -29,7 +32,6 @@ constexpr int32_t kWideLimit = 12287;  // heading difference limit, in angle uni
 constexpr int32_t kToleranceSlow = 40;  // degrees
 constexpr int32_t kToleranceFast = 60;  // degrees
 constexpr uint32_t kPassedPhase = 5;
-constexpr uint32_t kClassifyFunction = 0x0C05D1B2;  // (sub-record, other): category code in the low byte
 
 // |value| with the sign handled the way the original does it (negate when negative), as 16-bit angle units.
 uint32_t angle_magnitude(int32_t difference) {
@@ -47,7 +49,6 @@ constexpr uint32_t kPairFlag = 208;  // byte of the pair sub-record
 constexpr uint32_t kEntityTypeOffset = 17;  // byte of an entity record: type code
 constexpr uint32_t kPlayerFacing = 16;  // word of a player: facing angle (low 16 bits)
 constexpr uint32_t kPlayerTarget = 24;  // word of a player: receives the nudged facing angle
-constexpr uint32_t kAngleFunction = 0x0C0E4EEC;  // player_get_angle16_biased(record)
 constexpr int32_t kAngleLimit = 30947;  // facing differences at or above this are left alone
 constexpr uint32_t kAngleNudge = 8191;  // step towards the other facing, in angle units
 constexpr uint32_t kTypeA = 16, kTypeB = 15;  // entity type codes that count
@@ -66,7 +67,6 @@ constexpr float kLateralSpeed = 0x1.7Cp+5f;  // game value 47.5
 constexpr float kForwardSpeed = 0x1.D0p+4f;  // game value 29.0
 constexpr int32_t kHeadingTolerance = 16383;  // a quarter turn - 1, in angle units
 constexpr int32_t kKindTwo = 2;
-constexpr uint32_t kRefreshFunction = 0x0C0E7654;  // (record, value)
 
 }  // namespace
 
@@ -83,7 +83,7 @@ int32_t action_check_heading(uint32_t player, uint32_t other, ContextPointer con
     if (load<float>(owner + kOwnerSpeed) > kFastSpeed) {
         if ((load<uint32_t>(owner + kOwnerFlags) & kFlagMask) == 0) return 0;
     }
-    const uint32_t category = call_game<uint32_t>(kClassifyFunction, owner + kOwnerCategoryKey, other) & 0xFF;
+    const uint32_t category = static_cast<uint32_t>(call::ai_classify_by_type(owner + kOwnerCategoryKey, other)) & 0xFF;
 
     bool testHeading = false;
     if (category == 0) return 0;
@@ -149,7 +149,7 @@ int32_t action_check_hold(uint32_t player, uint32_t other, ContextPointer contex
     }
     if (holds != 1) return static_cast<int32_t>(holds);
 
-    const uint32_t angle = call_game<uint32_t>(kAngleFunction, pairOwner);
+    const uint32_t angle = call::player_get_angle16_biased(pairOwner);
     const int32_t difference = static_cast<int16_t>(angle - load<uint32_t>(player + kPlayerFacing));
     const int32_t magnitude = difference >= 0 ? difference : -difference;
     if (magnitude >= kAngleLimit) return static_cast<int32_t>(holds);
@@ -208,7 +208,7 @@ int32_t action_pick_heading(uint32_t player, uint32_t other, ContextPointer cont
     store<uint32_t>(player + kPlayerTargetHeading, target);
     store<uint8_t>(player + kPlayerPhase, 0);
     const uint32_t owner = load<uint32_t>(other + kOwnerOffset);
-    call_game<void>(kRefreshFunction, owner, static_cast<int32_t>(load<int8_t>(player + kPlayerPhase)));
+    call::player_refresh_slot_table(owner, static_cast<int32_t>(load<int8_t>(player + kPlayerPhase)));
     store<uint8_t>(player + kPlayerStage, 0);
     return 1;
 }

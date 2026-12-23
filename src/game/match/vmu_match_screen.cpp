@@ -5,23 +5,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "save/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kIsLcdDevice = 0x0C02406E;       // vmu_is_lcd_device(port) -> nonzero
-constexpr uint32_t kPairMetric = 0x0C07BD40;        // player_pair_metric(player, kind, float out) -> nonzero
-constexpr uint32_t kFillWords = 0x0C10CA66;         // util_fill_words_384(buffer, value)
-constexpr uint32_t kPutStringBlock = 0x0C10CA8C;    // text_put_string_block(offset, screen, 0, 0; five stack words)
-constexpr uint32_t kShowFrame = 0x0C10CBFA;         // vmu_lcd_show_frame(frame, port)
-constexpr uint32_t kDrawText = 0x0C10C5BA;          // bitmap_draw_text(bitmap, text, x, y; page)
-constexpr uint32_t kThresholdRect = 0x0C10C890;     // bitmap_threshold_rect(bitmap, x0, y0, x1; y1)
-constexpr uint32_t kAnimateBannerText = 0x0C10B0F6; // match_animate_banner_text(row, stage two)
-constexpr uint32_t kTimelineFrame = 0x0C10B270;     // match_vmu_timeline_frame()
-constexpr uint32_t kPickDisplayState = 0x0C10BE36;  // match_pick_display_state()
-constexpr uint32_t kTextEffectFrame = 0x0C10B8D8;   // match_vmu_text_effect_frame()
 
 constexpr uint32_t kScreen = 0x0C35D8B4;            // the 48 x 32 bitmap
 constexpr uint32_t kHudFlags = 0x0C2D82B0;          // u16: any bit but 3 hides the VMU screen
@@ -50,14 +43,14 @@ constexpr uint32_t kRowBytes = 192;                 // one picture row of the bl
 template <typename Then>
 void put_block(uint32_t offset, Then then) {
     const PushedWords words{0u, 0u, 0u, kBlockBottom, kBlockRight};
-    call_game(kPutStringBlock, offset, kScreen, 0u, 0u);
+    call::text_put_string_block(offset, kScreen, 0u, 0u);
     then();
 }
 void put_block(uint32_t offset) {
     put_block(offset, [] {});
 }
 
-void show(uint32_t port) { call_game(kShowFrame, kScreen, port); }
+void show(uint32_t port) { call::vmu_lcd_show_frame(kScreen, port); }
 
 // The warning picture: the block at the current row, the big sign, `text` at (`x`, 12) and three thresholded
 // rectangles, all with their stack words left pushed until the end as in the original.
@@ -67,15 +60,15 @@ struct Rect {
 void draw_warning(uint32_t text, uint32_t x, const Rect (&rects)[3]) {
     put_block(load<uint8_t>(kRowIndex) * kRowBytes, [&] {
         const PushedWords sign{0u, 6u, 10u, 21u, 28u};
-        call_game(kPutStringBlock, 18240u, kScreen, 0u, 0u);
+        call::text_put_string_block(18240u, kScreen, 0u, 0u);
         const PushedWords page{0u};
-        call_game(kDrawText, kScreen, text, x, 12u);
+        call::bitmap_draw_text(kScreen, text, x, 12u);
         const PushedWords first{rects[0].y1};
-        call_game(kThresholdRect, kScreen, rects[0].x0, rects[0].y0, rects[0].x1);
+        call::bitmap_threshold_rect(kScreen, rects[0].x0, rects[0].y0, rects[0].x1);
         const PushedWords second{rects[1].y1};
-        call_game(kThresholdRect, kScreen, rects[1].x0, rects[1].y0, rects[1].x1);
+        call::bitmap_threshold_rect(kScreen, rects[1].x0, rects[1].y0, rects[1].x1);
         const PushedWords third{rects[2].y1};
-        call_game(kThresholdRect, kScreen, rects[2].x0, rects[2].y0, rects[2].x1);
+        call::bitmap_threshold_rect(kScreen, rects[2].x0, rects[2].y0, rects[2].x1);
     });
 }
 
@@ -100,7 +93,7 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
 
     if ((load<uint16_t>(kHudFlags) & 0xFFF7) != 0) return;
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);
-    if (call_game<uint32_t>(kIsLcdDevice, 1u) == 0 && call_game<uint32_t>(kIsLcdDevice, 7u) == 0) return;
+    if (static_cast<uint32_t>(call::vmu_is_lcd_device(1u)) == 0 && static_cast<uint32_t>(call::vmu_is_lcd_device(7u)) == 0) return;
 
     const auto shown_player = [&] {
         const uint32_t teamIndex = load<uint8_t>(load<uint32_t>(ctx + 24) + 8);
@@ -118,7 +111,7 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
             const uint32_t side = 4 * signed_index(load<int8_t>(player + 12));
             const uint32_t masks = load<uint32_t>(load<uint32_t>(ctx + 40) + 496 + side);
             if ((masks & load<uint32_t>(kFlagMasks + 4 * load<uint8_t>(flag))) == 0) continue;
-            if (call_game<int32_t>(kPairMetric, player, static_cast<uint32_t>(load<uint8_t>(flag)),
+            if (call::player_pair_metric(player, static_cast<uint32_t>(load<uint8_t>(flag)),
                                    frame[kLocalMetric]) == 0) {
                 continue;
             }
@@ -137,7 +130,7 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
 
     if ((load<uint32_t>(kFrameCounter) & 7) != 0 && load<uint8_t>(kRedraw) == 0) return;
     store<uint8_t>(kRedraw, 0);
-    call_game(kFillWords, kScreen, 0u);
+    call::util_fill_words_384(kScreen, 0u);
 
     constexpr uint32_t kTitleBlock = 1344, kBlankBlock = 4800;
     switch (load<uint32_t>(frame[kLocalScreen])) {
@@ -150,7 +143,7 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
             show(19);
             break;
         case 1:
-            call_game(kTimelineFrame);
+            call::match_vmu_timeline_frame();
             show(1);
             show(7);
             show(13);
@@ -208,14 +201,14 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
             break;
         }
         case 3:
-            call_game(kAnimateBannerText, frame[kLocalRow], 1u);
+            call::match_animate_banner_text(frame[kLocalRow], 1u);
             store<uint32_t>(frame[kLocalWord], kScreen);
             show(1);
-            call_game(kShowFrame, load<uint32_t>(frame[kLocalWord]), 7u);
+            call::vmu_lcd_show_frame(load<uint32_t>(frame[kLocalWord]), 7u);
             break;
         case 5:
             if (load<uint8_t>(kStateChanged) != 0) {
-                call_game(kPickDisplayState);
+                call::match_pick_display_state();
                 if (load<int8_t>(kPlayState) != load<int8_t>(kShownState)) {
                     store<int8_t>(kShownState, load<int8_t>(kPlayState));
                     store<uint32_t>(kAnimationWord, 0);
@@ -226,10 +219,10 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
                     store<uint8_t>(kWarning, 0);
                 }
             }
-            call_game(kTextEffectFrame);
+            call::match_vmu_text_effect_frame();
             store<uint32_t>(frame[kLocalWord], kScreen);
             show(1);
-            call_game(kShowFrame, load<uint32_t>(frame[kLocalWord]), 7u);
+            call::vmu_lcd_show_frame(load<uint32_t>(frame[kLocalWord]), 7u);
             break;
         case 6:
             put_block(kTitleBlock);

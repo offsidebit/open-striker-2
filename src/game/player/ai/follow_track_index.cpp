@@ -9,13 +9,12 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::player {
 
 using gfx::vector_unit::planar_length_squared;
 namespace {
-
-constexpr uint32_t kEventPoint = 0x0C070F2E;          // match_event_get_xz(track, index, &x, &z)
 
 constexpr uint32_t kContextTrack = 4;
 constexpr uint32_t kTrackCounter = 4, kTrackEnd = 8;
@@ -55,7 +54,7 @@ int32_t follow_track_index_for_allowance(uint32_t step, float allowance, Context
     const float playerZ = load<float>(player + kPlayerZ);
     const auto point_distance = [&](int32_t index, uint32_t x, uint32_t z) {
         const uint32_t current = load<uint32_t>(context.address + kContextTrack);
-        call_game<void>(kEventPoint, current, static_cast<uint32_t>(index), x, z);
+        call::match_event_get_xz(current, static_cast<uint32_t>(index), x, z);
         return distance_squared(playerX, playerZ, load<float>(x), load<float>(z));
     };
 

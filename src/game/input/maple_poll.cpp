@@ -6,6 +6,7 @@
 // begin-frame result); the rewrite keeps them there the same way and restores the caller's values on return.
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 
 namespace vs2::game::input {
 namespace {
@@ -35,9 +36,7 @@ constexpr uint32_t kVideoPosition = 0xA05F810C;     // SPG_STATUS: current scan 
 constexpr uint32_t kPositionMask = 1023;
 constexpr uint32_t kMapleErrorBits = 0xF00;
 
-constexpr uint32_t kServicePoll = 0x0C030EEC;       // maple_service_poll
 constexpr uint32_t kBeginFrame = 0x0C03D4B2;        // maple_begin_frame: < 0 on error
-constexpr uint32_t kSnapshotPorts = 0x0C030A46;     // maple_snapshot_ports
 
 // r10..r14 as the caller had them, put back on return (the original pops them).
 class CalleeSavedRegisters {
@@ -106,11 +105,11 @@ int32_t poll_frame_state() {
                       load<uint32_t>(kCounters + kDriverWord), errors);
         }
         store<uint32_t>(kMapleErrors, kMapleErrorBits);
-        call_game(kServicePoll);
+        call::maple_service_poll();
         result = call_game<int32_t>(kBeginFrame);
         g_cpu.r[12] = static_cast<uint32_t>(result);
         if (result >= 0)
-            call_game(kSnapshotPorts);
+            call::maple_snapshot_ports();
         else
             report_error(-6, static_cast<uint32_t>(result));
         return result;
@@ -123,10 +122,10 @@ int32_t poll_frame_state() {
         store<uint16_t>(kCounters + kPortStates + 2 * load<uint32_t>(kCurrentPort), 0);
         const uint32_t positionSlot = kCounters + kPortPositions + 2 * load<uint32_t>(kCurrentPort);
         store<uint16_t>(positionSlot, static_cast<uint16_t>(load<uint32_t>(kVideoPosition) & kPositionMask));
-        call_game(kSnapshotPorts);
+        call::maple_snapshot_ports();
         store<uint32_t>(kCounters + kFramesBegun, load<uint32_t>(kCounters + kFramesBegun) + 1);
     } else {
-        call_game(kServicePoll);
+        call::maple_service_poll();
         store<uint32_t>(kCounters + kBeginFailures, load<uint32_t>(kCounters + kBeginFailures) + 1);
         report_error(-7, static_cast<uint32_t>(result));
     }

@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -14,9 +15,6 @@ constexpr uint32_t kIndexBytesPlain = 0x0C12B398, kIndexBytesMipmapped = 0x0C12B
 constexpr uint32_t kMipmapped = 0x1;
 constexpr uint32_t kMipmapPadding = 10;            // bytes added for mipmapped textures
 constexpr uint32_t kCodebookBytes = 2048;
-
-constexpr uint32_t kSizeCode = 0x0C04DD80;         // tex_size_log2_code(width, height)
-constexpr uint32_t kDmaCopyBlock = 0x0C058B60;     // ta_dma_copy_block(destination, source, bytes)
 
 uint32_t table_word(uint32_t table, uint32_t code) { return load<uint32_t>(table + 4 * code); }
 
@@ -35,7 +33,7 @@ uint32_t gfx_tex_size_from_header(uint32_t header) {
         GuestFrame frame(28);   // four saved registers, pr, the height and the width
         store<uint32_t>(frame[4], width);
         store<uint32_t>(frame[0], height);
-        code = call_game<uint32_t>(kSizeCode, width, height);
+        code = static_cast<uint32_t>(call::tex_size_log2_code(width, height));
     }
     if ((load<uint32_t>(header + 24) & kMipmapped) == 0) return bytes + table_word(kBytesPlain, code);
 
@@ -69,7 +67,7 @@ uint32_t gfx_tex_load_dma_copy(uint32_t destination, uint32_t source, uint32_t w
         GuestFrame frame(28);   // four saved registers, pr, the width and the flags
         store<uint32_t>(frame[0], width);
         store<uint32_t>(frame[4], flags);
-        const uint32_t code = call_game<uint32_t>(kSizeCode, width, width);
+        const uint32_t code = static_cast<uint32_t>(call::tex_size_log2_code(width, width));
         if (load<uint32_t>(frame[4]) & kMipmapped) {
             firstBytes = table_word(kBytesMipmapped, code);
             secondBytes = table_word(kIndexBytesMipmapped, code) + kMipmapPadding;
@@ -77,9 +75,10 @@ uint32_t gfx_tex_load_dma_copy(uint32_t destination, uint32_t source, uint32_t w
             firstBytes = table_word(kBytesPlain, code);
             secondBytes = table_word(kIndexBytesPlain, code);
         }
-        call_game(kDmaCopyBlock, destination, source, firstBytes);
+        call::ta_dma_copy_block(destination, source, firstBytes);
     }
-    return tail_call_game<uint32_t>(kDmaCopyBlock, destination + kCodebookBytes, source + firstBytes, secondBytes);
+    return static_cast<uint32_t>(call::ta_dma_copy_block.tail(destination + kCodebookBytes, source + firstBytes,
+                                                              secondBytes));
 }
 
 }  // namespace vs2::game::gfx

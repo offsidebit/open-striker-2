@@ -3,14 +3,12 @@
 // +44 the quarter-finals (four entries), +60 the semi-finals (two entries). The record's round bytes +3 and +4 say
 // where the bracket starts.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kRandSeed = 0x0C0275C0;   // rand_seed(seed)
-constexpr uint32_t kRandNext = 0x0C027580;   // rand_next() -> 15-bit value
 
 constexpr uint32_t kMatchState = 52, kStateSeed = 44;   // context word, then the seed word of the match state
 constexpr uint32_t kCellBytes = 2;
@@ -45,9 +43,9 @@ void copy_cell(uint32_t destination, uint32_t source) {
 //   * any other count: the first round holds the 16 cells in order and the round bytes stay as they are.
 void draw_bracket(uint32_t record, uint32_t cells, int32_t count, ContextPointer context) {
     const GuestFrame frame(kFrameBytes);
-    call_game(kRandSeed, load<uint32_t>(load<uint32_t>(context.address + kMatchState) + kStateSeed));
+    call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kMatchState) + kStateSeed));
     for (int32_t index = 0; index < count; ++index) {
-        const int32_t offset = game_mod(static_cast<int32_t>(call_game<uint32_t>(kRandNext)), count);
+        const int32_t offset = game_mod(static_cast<int32_t>(call::rand_next()), count);
         const int32_t other = game_mod(index + offset, count);
         // The swap reads and writes in the original's order (it also leaves a cell swapped with itself unchanged).
         const uint32_t a = cell(cells, index), b = cell(cells, other);

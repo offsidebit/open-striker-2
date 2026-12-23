@@ -8,14 +8,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 #include "math/current_matrix.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kDrawPanel = 0x0C0ED2E0;    // hud_draw_bordered_panel(centre, edge, border, x, y, w, h, alpha, z)
-constexpr uint32_t kDrawSprite = 0x0C0ECE54;   // hud_draw_sprite_alpha(id, x, y, sx, sy, z, alpha)
 
 constexpr uint32_t kPanelKind1 = 17868, kPanelKind2 = 17865, kPanelEdge = 17856;
 constexpr uint32_t kLabelsKind1[2] = {19453, 19454}, kLabelsKind2[2] = {19451, 19452};
@@ -55,10 +53,10 @@ float pulse_alpha(ContextPointer context) {
 
 void draw_panel(ContextPointer context, uint32_t centre, float x, float y, float z) {
     const float alpha = pulse_alpha(context);
-    call_game(kDrawPanel, centre, kPanelEdge, kBorder, x, y, kPanelWidth, kPanelHeight, alpha, z);
+    call::hud_draw_bordered_panel(centre, kPanelEdge, kBorder, x, y, kPanelWidth, kPanelHeight, alpha, z);
 }
 
-void draw_label(uint32_t id, float x, float z) { call_game(kDrawSprite, id, x, kLabelY, 1.0f, 1.0f, z, 1.0f); }
+void draw_label(uint32_t id, float x, float z) { call::hud_draw_sprite_alpha(id, x, kLabelY, 1.0f, 1.0f, z, 1.0f); }
 
 }  // namespace
 
@@ -84,7 +82,8 @@ void decision_draw_sprites(int32_t kind, int32_t frames, uint32_t flag, ContextP
         // frame 35.
         const float alpha = pulse_alpha(context);
         const float x = kSlideStep * static_cast<float>(kSlideFrames - lateElapsed) + 488.0f;
-        call_game(kDrawPanel, kPanelKind2, kPanelEdge, kBorder, x, 88.0f, kPanelWidth, kPanelHeight, alpha, kDepthC739);
+        call::hud_draw_bordered_panel(kPanelKind2, kPanelEdge, kBorder, x, 88.0f, kPanelWidth, kPanelHeight, alpha,
+                                      kDepthC739);
         const float lastOffset = slide_offset(lastFrames);
         draw_label(kLabelsKind2[0], lastOffset + 464.0f, kDepth7357);
         draw_label(kLabelsKind2[1], lastOffset + 544.0f, kDepth7357);

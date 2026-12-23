@@ -3,52 +3,24 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kSwitchSides = 0x0C0BD6D4;         // match_switch_sides()
-constexpr uint32_t kSetStateBytes = 0x0C0C85FA;       // match_set_state_bytes(a, b, c, d)
-constexpr uint32_t kPanelClearSlots = 0x0C09AA56;     // hud_panel_clear_slots(panel)
-constexpr uint32_t kShowMessage19376 = 0x0C0E9D7C;    // hud_show_message_19376()
-constexpr uint32_t kSoundCue8 = 0x0C115F4A;           // snd_cue_cmd_8()
-constexpr uint32_t kWaitModeGet = 0x0C1230DA;         // asset_wait_mode_get() -> mode
-constexpr uint32_t kWaitModeSet = 0x0C1230E0;         // asset_wait_mode_set(mode)
-constexpr uint32_t kActiveSideReady = 0x0C0AD388;     // match_active_side_ready() -> u8
-constexpr uint32_t kLoadChannelSound = 0x0C1246BC;    // snd_channel_load_sound(sound, channel, volume)
-constexpr uint32_t kPlayTrack = 0x0C115FE4;           // snd_play_track(track)
-constexpr uint32_t kRefreshLevelMeter = 0x0C0CD8D8;   // hud_refresh_level_meter()
 constexpr uint32_t kPanelSlotsHook = 0x0C116BE4;      // hud_panel_slots_hook_noop(56, 6, 60, 30, [stack] 0)
-constexpr uint32_t kDrawTeamStatsPanel = 0x0C0EB610;  // hud_draw_team_stats_panel(a, b, c, mode, [stack] 62, 10)
-constexpr uint32_t kResetSoundQueues = 0x0C0765CA;    // snd_queues_reset()
-constexpr uint32_t kPlaySoundCommand3 = 0x0C116052;   // snd_play_se_command_3(sound)
-constexpr uint32_t kPlaySoundCommand2 = 0x0C11603E;   // snd_play_se_command_2(sound)
-constexpr uint32_t kClearLayerFlag0 = 0x0C122C3C;     // sprite_layer_clear_flag0_all(layer)
-constexpr uint32_t kClearBannerRows = 0x0C0E9FEE;     // hud_clear_banner_rows()
-constexpr uint32_t kDrawOptionsPanel = 0x0C0EBBB4;    // hud_draw_options_panel()
-constexpr uint32_t kScreenFadeReset = 0x0C08F618;     // screen_fade_reset()
-constexpr uint32_t kScreenFadeStart = 0x0C08F6A6;     // screen_fade_start(kind, length)
-constexpr uint32_t kDrawOptionMarker = 0x0C0EBDD8;    // hud_draw_option_marker()
-constexpr uint32_t kButton4Free = 0x0C1157E0;         // input_button_4_free(button) -> nonzero when free
-constexpr uint32_t kSetPlayPhase = 0x0C0BD8FA;        // match_set_play_phase(phase)
-constexpr uint32_t kModeSettingColumn2 = 0x0C1131AE;  // match_mode_setting_column2() -> u8
-constexpr uint32_t kPhaseStatCode = 0x0C113164;       // match_phase_stat_code() -> u8
 constexpr uint32_t kClearLayerFlagsThunk = 0x0C0E9070;  // sprite_layer_clear_flags_all_thunk()
-constexpr uint32_t kSoundCue12 = 0x0C115F88;          // snd_cue_cmd_12(argument)
-constexpr uint32_t kDrawPowerGauge = 0x0C08E608;      // hud_draw_power_gauge(level)
-constexpr uint32_t kClearPendingRoles = 0x0C0FDDF0;   // team_clear_pending_roles(team)
-constexpr uint32_t kDisplayApplyClock = 0x0C09311C;   // hud_display_apply_clock(display, clock)
-constexpr uint32_t kDisplayStateStep = 0x0C093C18;    // hud_display_state_step(display)
-constexpr uint32_t kPlaceScaledPanels = 0x0C0EA02E;   // hud_place_scaled_panels()
-constexpr uint32_t kBeginEventTrack = 0x0C070E30;     // match_begin_event_track(world, x, y, z)
-constexpr uint32_t kPoseRecordInit = 0x0C0DA3DC;      // player_pose_record_init(player)
-constexpr uint32_t kAnimSet = 0x0C0DA4E0;             // player_anim_set(player, animation, flags, speed, blend)
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;        // rand_float_abs() -> 0..1
-constexpr uint32_t kAnimFrame = 0x0C0DA840;           // player_anim_frame(player)
-constexpr uint32_t kInitGoalReplaySlot = 0x0C0D2AB8;  // player_init_goal_replay_slot(record)
 
 constexpr uint32_t kSideToggle = 0x0C25B780;          // word: switch sides as well
 constexpr uint32_t kResumePanel = 0x0C2E4974;         // word
@@ -91,27 +63,27 @@ void switch_sides_messages(ContextPointer context) {
         GuestFrame frame(16);   // saved r12, r13, pr and the wait mode
         constexpr uint32_t kSavedWaitMode = 0;
         if (load<uint32_t>(match_state(context) + kStateSwitchRequest) == 1 || load<uint32_t>(kSideToggle) != 0) {
-            call_game(kSwitchSides);
+            call::match_switch_sides();
             store<uint32_t>(match_state(context) + kStateSwitchRequest, 0);
         }
-        call_game(kSetStateBytes, 1u, 1u, 1u, 1u);
-        call_game(kPanelClearSlots, load<uint32_t>(kResumePanel));
-        call_game(kShowMessage19376);
-        call_game(kSoundCue8);
-        store<uint32_t>(frame[kSavedWaitMode], call_game<uint32_t>(kWaitModeGet));
-        call_game(kWaitModeSet, static_cast<uint32_t>(-2));
-        if ((call_game<uint32_t>(kActiveSideReady) & 0xFF) != 0) {
-            call_game(kLoadChannelSound, 584u, kCrowdChannel, kCrowdVolume);
-            call_game(kPlayTrack, 59u);
+        call::match_set_state_bytes(1u, 1u, 1u, 1u);
+        call::hud_panel_clear_slots(load<uint32_t>(kResumePanel));
+        call::hud_show_message_19376();
+        call::snd_cue_cmd_8();
+        store<uint32_t>(frame[kSavedWaitMode], call::asset_wait_mode_get());
+        call::asset_wait_mode_set(static_cast<uint32_t>(-2));
+        if ((static_cast<uint32_t>(call::match_active_side_ready()) & 0xFF) != 0) {
+            call::snd_channel_load_sound(584u, kCrowdChannel, kCrowdVolume);
+            call::snd_play_track(59u);
         } else if (load<uint8_t>(load<uint32_t>(context.address + 0x0C) + kRecordKind) == 3) {
-            call_game(kLoadChannelSound, 460u, kCrowdChannel, kCrowdVolume);
-            call_game(kPlayTrack, 8u);
+            call::snd_channel_load_sound(460u, kCrowdChannel, kCrowdVolume);
+            call::snd_play_track(8u);
         } else {
-            call_game(kLoadChannelSound, 459u, kCrowdChannel, kCrowdVolume);
-            call_game(kPlayTrack, 7u);
+            call::snd_channel_load_sound(459u, kCrowdChannel, kCrowdVolume);
+            call::snd_play_track(7u);
         }
-        call_game(kWaitModeSet, load<uint32_t>(frame[kSavedWaitMode]));
-        call_game(kRefreshLevelMeter);
+        call::asset_wait_mode_set(load<uint32_t>(frame[kSavedWaitMode]));
+        call::hud_refresh_level_meter();
         store<uint32_t>(match_state(context) + kStateTimer, 660);
         const uint32_t step = match_state(context) + kStateStep;
         store<int16_t>(step, static_cast<int16_t>(load<int16_t>(step) + 1));
@@ -123,13 +95,13 @@ void switch_sides_messages(ContextPointer context) {
             const PushedWords hookArgument{0u};
             call_game(kPanelSlotsHook, 56u, 6u, 60u, 30u);
             const PushedWords panelArguments{10u, 62u};
-            call_game(kDrawTeamStatsPanel, static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
+            call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
                       static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 1)),
                       static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 2)), 2u);
             store<uint32_t>(kSavedTimer, load<uint32_t>(match_state(context) + kStateTimer));
         }
     }
-    tail_call_game(kResetSoundQueues);
+    call::snd_queues_reset.tail();
 }
 
 // match_team_stats_options_panels @0C0C3752 (step 2 of phase 21): the change-of-ends screen. At timer 410 plays sound
@@ -151,35 +123,35 @@ void team_stats_options_panels(ContextPointer context) {
         if (timer() == 410) {
             const bool switched = load<uint32_t>(kSwitchOption) != 0 &&
                                   load<uint32_t>(match_state(context) + kStateSwitchRequest) == 1;
-            call_game(kPlaySoundCommand3, switched ? 96u : 135u);
-            call_game(kClearLayerFlag0, 0u);
-            call_game(kClearLayerFlag0, 1u);
-            call_game(kClearBannerRows);
+            call::snd_play_se_command_3(switched ? 96u : 135u);
+            call::sprite_layer_clear_flag0_all(0u);
+            call::sprite_layer_clear_flag0_all(1u);
+            call::hud_clear_banner_rows();
             {
                 const PushedWords panelArguments{18u, 38u};
-                call_game(kDrawTeamStatsPanel, static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
+                call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
                           static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 1)),
                           static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 2)), 0u);
             }
-            call_game(kDrawOptionsPanel);
+            call::hud_draw_options_panel();
         }
         if (timer() == 200) {
-            call_game(kScreenFadeReset);
-            call_game(kScreenFadeStart, 2u, 400u);
+            call::screen_fade_reset();
+            call::screen_fade_start(2u, 400u);
         }
         const auto end_screen = [&] {
             store<uint32_t>(match_state(context) + kStateTimer, 0);
-            call_game(kPlaySoundCommand2, 289u);
+            call::snd_play_se_command_2(289u);
         };
         if (!(static_cast<int32_t>(timer()) > 200)) {
-            call_game(kDrawOptionMarker);
+            call::hud_draw_option_marker();
             if (load<uint32_t>(kSideToggle) == 1) side ^= 1;
             const uint32_t shift = (side & 0xFF) * 16;
             if ((op_shld(4, shift) & load<uint32_t>(ctx + kContextHeld)) != 0 &&
                 (op_shld(1795, shift) & load<uint32_t>(ctx + kContextPads)) == 0) {
                 end_screen();
             }
-            if (call_game<uint32_t>(kButton4Free, 2u) != 0) {
+            if (static_cast<uint32_t>(call::input_button_4_free(2u)) != 0) {
                 const int32_t mode = load<int16_t>(match_state(context) + kStateMode);
                 if (mode == 5 || mode == 8 ||
                     (load<uint32_t>(load<uint32_t>(ctx + kContextTeams) + kTeamUserControlled) == 0 &&
@@ -198,8 +170,8 @@ void team_stats_options_panels(ContextPointer context) {
         }
         if (load<int32_t>(kHalfTimeFrames) == kHalfTimeEnd && load<uint32_t>(ctx + kContextTeams) != 0 &&
             load<uint32_t>(ctx + kContextTeamB) != 0) {
-            store<uint32_t>(frame[kSavedWaitMode], call_game<uint32_t>(kWaitModeGet));
-            call_game(kWaitModeSet, static_cast<uint32_t>(-2));
+            store<uint32_t>(frame[kSavedWaitMode], call::asset_wait_mode_get());
+            call::asset_wait_mode_set(static_cast<uint32_t>(-2));
             const bool userA = load<uint32_t>(load<uint32_t>(ctx + kContextTeams) + kTeamUserControlled) != 0;
             const bool userB = load<uint32_t>(load<uint32_t>(ctx + kContextTeamB) + kTeamUserControlled) != 0;
             const int8_t userSide = load<int8_t>(load<uint32_t>(ctx + 0x0C) + 12);
@@ -212,39 +184,39 @@ void team_stats_options_panels(ContextPointer context) {
                 home = !userB && userSide == 1;
             }
             if (home) {
-                call_game(kLoadChannelSound, 497u, kCrowdChannel, kCrowdVolume);
-                call_game(kPlayTrack, 46u);
+                call::snd_channel_load_sound(497u, kCrowdChannel, kCrowdVolume);
+                call::snd_play_track(46u);
             } else {
-                call_game(kLoadChannelSound, 499u, kCrowdChannel, kCrowdVolume);
-                call_game(kPlayTrack, 48u);
+                call::snd_channel_load_sound(499u, kCrowdChannel, kCrowdVolume);
+                call::snd_play_track(48u);
             }
-            call_game(kWaitModeSet, load<uint32_t>(frame[kSavedWaitMode]));
+            call::asset_wait_mode_set(load<uint32_t>(frame[kSavedWaitMode]));
         }
         if (timer() == 0) {
-            call_game(kSetStateBytes, 0u, 0u, 0u, 0u);
-            call_game(kSetPlayPhase, 0u);
+            call::match_set_state_bytes(0u, 0u, 0u, 0u);
+            call::match_set_play_phase(0u);
             if (load<uint32_t>(kSwitchOption) != 0) {
                 constexpr uint32_t kColumnValues = 0x0C17B66C;
                 store<uint32_t>(match_state(context) + kStatePhaseData, 0);
                 const uint32_t value = match_state(context) + kStateSettingValue;
-                const uint32_t column = call_game<uint32_t>(kModeSettingColumn2) & 0xFF;
+                const uint32_t column = static_cast<uint32_t>(call::match_mode_setting_column2()) & 0xFF;
                 store<uint32_t>(value, load<uint32_t>(kColumnValues + 4 * column));
                 store<uint32_t>(match_state(context) + kStateSettingWord, 0);
             } else {
                 constexpr uint32_t kPhaseValues = 0x0C17B620;
                 const uint32_t value = match_state(context) + kStatePhaseData;
-                const uint32_t code = call_game<uint32_t>(kPhaseStatCode) & 0xFF;
+                const uint32_t code = static_cast<uint32_t>(call::match_phase_stat_code()) & 0xFF;
                 store<uint32_t>(value, load<uint32_t>(kPhaseValues + 4 * code));
                 store<uint32_t>(match_state(context) + kStateSettingWord, 300);
             }
             const uint32_t request = match_state(context) + kStateSwitchRequest;
             store<uint32_t>(request, load<uint32_t>(request) ^ 1);
             call_game(kClearLayerFlagsThunk);
-            call_game(kSoundCue12, 127u);
+            call::snd_cue_cmd_12(127u);
         }
-        call_game(kDrawPowerGauge, 0.0f);
+        call::hud_draw_power_gauge(0.0f);
     }
-    tail_call_game(kPanelClearSlots, load<uint32_t>(kResumePanel));
+    call::hud_panel_clear_slots.tail(load<uint32_t>(kResumePanel));
 }
 
 // match_switch_sides_reset_frame @0C0C3A84 (step 0 of phase 21): when the timer runs out, switches sides when asked
@@ -267,10 +239,10 @@ void switch_sides_reset_frame(ContextPointer context) {
 
         if (load<uint32_t>(match_state(context) + kStateSwitchRequest) == 1 || load<uint32_t>(kSideToggle) == 1) {
             store<uint32_t>(match_state(context) + kStateSwitchRequest, 0);
-            call_game(kSwitchSides);
+            call::match_switch_sides();
         }
         for (uint32_t team = 0;;) {
-            call_game(kClearPendingRoles, load<uint32_t>(ctx + kContextTeams + 4 * team));
+            call::team_clear_pending_roles(load<uint32_t>(ctx + kContextTeams + 4 * team));
             if (++team >= 2) break;
             loop_back_edge(0x0C0C3AD0);
         }
@@ -288,14 +260,14 @@ void switch_sides_reset_frame(ContextPointer context) {
             return;
         }
 
-        call_game(kScreenFadeReset);
+        call::screen_fade_reset();
         constexpr uint32_t kDisplayFrozen = 173, kDisplayClockFlag = 172, kDisplayClock = 168;
         if (load<int8_t>(load<uint32_t>(ctx + kContextDisplay) + kDisplayFrozen) == 0) {
             store<uint8_t>(load<uint32_t>(ctx + kContextDisplay) + kDisplayClockFlag, 0);
             const uint32_t display = load<uint32_t>(ctx + kContextDisplay);
             store<uint32_t>(frame[0], display);
-            call_game(kDisplayApplyClock, display, load<uint32_t>(display + kDisplayClock));
-            call_game(kDisplayStateStep, load<uint32_t>(ctx + kContextDisplay));
+            call::hud_display_apply_clock(display, load<uint32_t>(display + kDisplayClock));
+            call::hud_display_state_step(load<uint32_t>(ctx + kContextDisplay));
         }
         const uint32_t record = load<uint32_t>(ctx + 0x0C);
         if (static_cast<int32_t>(load<uint8_t>(record + 35)) == load<int8_t>(kCurrentSide) &&
@@ -303,11 +275,11 @@ void switch_sides_reset_frame(ContextPointer context) {
             team = load<uint32_t>(kPendingWord) == 1 ? 39 : 38;
         }
         if (!(team > 38) && team >= 0) {
-            call_game(kLoadChannelSound, load<uint32_t>(kTeamVoices + 4 * static_cast<uint32_t>(team)), 9u, 32u);
+            call::snd_channel_load_sound(load<uint32_t>(kTeamVoices + 4 * static_cast<uint32_t>(team)), 9u, 32u);
         }
         store<uint32_t>(side_record(1 - load<int8_t>(kCurrentSide)) + 28, 0);
-        call_game(kPlaceScaledPanels);
-        call_game(kBeginEventTrack, load<uint32_t>(ctx + kContextWorld), 0.0f, 0x1.d3458cp-4f, 2.0f);
+        call::hud_place_scaled_panels();
+        call::match_begin_event_track(load<uint32_t>(ctx + kContextWorld), 0.0f, 0x1.d3458cp-4f, 2.0f);
 
         // The kick-off side's 11 players, from `first` on; six in the front row, five behind.
         const int32_t first = load<int8_t>(kCurrentSide) != 0 ? 11 : 0;
@@ -317,7 +289,7 @@ void switch_sides_reset_frame(ContextPointer context) {
             if (index < first || index >= end) {
                 store<uint32_t>(player, 0);
             } else {
-                call_game(kPoseRecordInit, player);
+                call::player_pose_record_init(player);
                 constexpr uint32_t kFlags = 24, kAngle = 44, kMark = 1228, kX = 1136, kY = 1140, kZ = 1144;
                 constexpr uint32_t kRole = 17, kSide = 12;
                 const int32_t selected = load<int32_t>(kSelectedSide);
@@ -361,7 +333,7 @@ void switch_sides_reset_frame(ContextPointer context) {
                         animation = load<int8_t>(player + kRole) == 2 ? 1 : 0;
                     }
                     store<uint32_t>(frame[0], animation);
-                    call_game(kAnimSet, player, load<uint32_t>(kResetAnimations + 12 + 4 * animation),
+                    call::player_anim_set(player, load<uint32_t>(kResetAnimations + 12 + 4 * animation),
                               load<uint32_t>(player + kFlags), 1.0f, 1.0f);
                 } else {
                     if (pending) {
@@ -380,25 +352,25 @@ void switch_sides_reset_frame(ContextPointer context) {
                     if (load<int8_t>(player + kRole) == 2) {
                         animation = 0;
                     } else {
-                        const float random = call_game<float>(kRandFloatAbs);
+                        const float random = call::rand_float_abs();
                         animation = op_ftrc(random * 2.0f);
                     }
                     store<uint32_t>(frame[0], animation);
-                    call_game(kAnimSet, player, load<uint32_t>(kResetAnimations + 4 * animation),
+                    call::player_anim_set(player, load<uint32_t>(kResetAnimations + 4 * animation),
                               load<uint32_t>(player + kFlags), 1.0f, 1.0f);
                 }
-                call_game(kAnimFrame, player);
+                call::player_anim_frame(player);
             }
             if (++index >= 22) break;
             loop_back_edge(0x0C0C3C12);
         }
 
-        call_game(kInitGoalReplaySlot, load<uint32_t>(ctx + kContextGoalRecord));
+        call::player_init_goal_replay_slot(load<uint32_t>(ctx + kContextGoalRecord));
         store<uint8_t>(load<uint32_t>(ctx + kContextGoalRecord) + 206, 13);
         store<uint8_t>(load<uint32_t>(ctx + kContextGoalRecord) + 208, 0);
-        call_game(kSoundCue8);
+        call::snd_cue_cmd_8();
         const int32_t modeNow = load<int16_t>(match_state(context) + kStateMode);
-        if (modeNow != 5 && modeNow != 7) call_game(kPlaySoundCommand3, 124u);
+        if (modeNow != 5 && modeNow != 7) call::snd_play_se_command_3(124u);
         store<uint32_t>(match_state(context) + kStateTimer, 360);
         const uint32_t step = match_state(context) + kStateStep;
         store<int16_t>(step, static_cast<int16_t>(load<int16_t>(step) + 1));

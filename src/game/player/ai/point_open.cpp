@@ -5,15 +5,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kHeadingInWindow = 0x0C09DF94;  // ai_heading_in_target_window(player, x, z) -> s8
-constexpr uint32_t kTeamAnyInCone = 0x0C0E4C8A;    // team_any_in_cone(asker, team, heading, band0, band1, offset)
-constexpr uint32_t kTimerGate = 0x0C0E3828;        // player_ai_mark_player_on_cycle(player, number, 90, 30)
 
 constexpr uint32_t kContextPlayers = 196;   // match context: words, the player records
 
@@ -51,14 +48,14 @@ int32_t ai_target_point_open(uint32_t actor, uint32_t record, uint8_t skipDiamon
     const uint32_t other = load<uint32_t>(context.address + kContextPlayers +
                                           4 * load<uint32_t>(load<uint32_t>(frame[4]) + kRecordPlayerIndex));
     const uint32_t ai = Player(other).team();
-    call_game<void>(kPickTargetPoint, other);
+    call::player_ai_pick_target_point(other);
     const float point_x = load<float>(ai + kAiPointX);
     const float point_z = load<float>(ai + kAiPointZ);
 
     for (int round = 0; round < 2; ++round) {
         if (load<float>(ai + kAiPointDistance) > kMaxDistance) return 0;
         const int8_t in_window = static_cast<int8_t>(
-            call_game<int32_t>(kHeadingInWindow, other, load<float>(ai + kAiPointX), load<float>(ai + kAiPointZ)));
+            call::ai_heading_in_target_window(other, load<float>(ai + kAiPointX), load<float>(ai + kAiPointZ)));
         if (in_window == 0) return 0;
         if (load<int8_t>(frame[0]) == 0) {
             if (std::fabs(point_z) > -std::fabs(point_x) + kDiamond) return 0;
@@ -67,11 +64,11 @@ int32_t ai_target_point_open(uint32_t actor, uint32_t record, uint8_t skipDiamon
 
     const uint32_t heading = load<uint32_t>(load<uint32_t>(frame[4]) + kRecordHeading);
     const int32_t team_index = load<int8_t>(actor + kPlayerTeamIndex);
-    if (call_game<int32_t>(kTeamAnyInCone, actor, static_cast<uint32_t>(team_index), heading, kBandNear, kBandFar,
+    if (call::team_any_in_cone(actor, static_cast<uint32_t>(team_index), heading, kBandNear, kBandFar,
                            kConeOffset) != 0)
         return 0;
     const int32_t number = load<int8_t>(other + kPlayerNumber);
-    call_game<void>(kTimerGate, actor, static_cast<uint32_t>(number), kGateTime, kGateStep);
+    call::player_ai_mark_player_on_cycle(actor, static_cast<uint32_t>(number), kGateTime, kGateStep);
     return 1;
 }
 

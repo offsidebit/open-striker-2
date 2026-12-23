@@ -3,13 +3,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;   // gfx_set_slot_position(slot, x, y)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame)
 
 // The match state the context keeps at +52.
 uint32_t match_state(ContextPointer context) { return load<uint32_t>(context.address + 52); }
@@ -59,7 +59,6 @@ void place_slot_for_mode(ContextPointer context) {
 // arguments 62 and 10, and places sprite 17156 centred on the 80 x 60 screen by its layout entry (0C1A3CB0), as a
 // tail call.
 void place_team_stats_slot(ContextPointer context) {
-    constexpr uint32_t kDrawTeamStatsPanel = 0x0C0EB610;   // hud_draw_team_stats_panel(a, b, c, mode, [stack] 62, 10)
     constexpr uint32_t kStatsBytes = 0x0C2E674C;           // three u8
     constexpr uint32_t kPanelLayout = 0x0C1A3CB0;          // layout entry: width at +4, height at +5
     constexpr uint32_t kPanelSprite = 17156;
@@ -69,13 +68,13 @@ void place_team_stats_slot(ContextPointer context) {
         GuestFrame frame(12);   // saved r13, pr and a local
         uint32_t mode = 0;
         if (load<int16_t>(match_state(context) + 18) == kMode9) {
-            call_game(kSetSlotPosition, 2u, 0u, 0u);
-            call_game(kSetSlotPosition, 3u, 0u, 0u);
+            call::gfx_set_slot_position(2u, 0u, 0u);
+            call::gfx_set_slot_position(3u, 0u, 0u);
             mode = 2;
         }
         {
             PushedWords pushed{10u, 62u};
-            call_game(kDrawTeamStatsPanel, static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
+            call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
                       static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 1)),
                       static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 2)), mode & 0xFF);
         }
@@ -83,7 +82,7 @@ void place_team_stats_slot(ContextPointer context) {
         y = static_cast<uint32_t>(centred_on(60, load<uint8_t>(kPanelLayout + 5)));
         x = static_cast<uint32_t>(centred_on(80, load<uint8_t>(load<uint32_t>(frame[0]) + 4)));
     }
-    tail_call_game(kSpriteLayerAlloc, 0u, x, y, kPanelSprite);
+    call::sprite_layer_alloc.tail(0u, x, y, kPanelSprite);
 }
 
 }  // namespace vs2::game::hud

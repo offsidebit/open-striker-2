@@ -11,23 +11,18 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "math/fsca.h"
 #include "player/action_word.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSituationCode = 0x0C06459A;   // ai_situation_code(slot, player) -> 0..3 in the low byte
-constexpr uint32_t kStepsUntilEntry = 0x0C0686AE; // ai_steps_until_entry(slot, player) -> steps
-constexpr uint32_t kTrackPoint = 0x0C071E08;      // match_track_point(world, frames, out point) -> 0 when none
 constexpr uint32_t kCopyContextPoint = 0x0C068958; // ai_copy_context_point(out point, slot, player, 0)
-constexpr uint32_t kCellValue = 0x0C0E16AA;       // map_cell_lookup_value(cell) -> value in the low byte
-constexpr uint32_t kDispatchKind = 0x0C0ED614;    // anim_key_dispatch(slot, player, entry, 0) + kind pointer
-constexpr uint32_t kResolveAction = 0x0C0616AE;   // ai_pipeline_resolve_action_word(slot, player, action, record)
-constexpr uint32_t kApplyAction = 0x0C061078;     // ai_pipeline_apply_action(slot, player, record, action) + 4 words
-constexpr uint32_t kLinkedFacing = 0x0C064864;    // ai_linked_facing_check(player) -> non-zero when far
 
 // Match context (r14).
 constexpr uint32_t kContextAngle = 0;             // word: the angle function, (dx, dz) -> binary angle
@@ -86,7 +81,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     const int8_t savedCode = load<int8_t>(slot + kSlotActionCode);
     store<uint8_t>(prepared + 1, 0);
     store<uint8_t>(prepared, 1);
-    const uint8_t situation = static_cast<uint8_t>(call_game<uint32_t>(kSituationCode, slot, player));
+    const uint8_t situation = static_cast<uint8_t>(static_cast<uint32_t>(call::ai_situation_code(slot, player)));
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     if (situation != 1 && situation != 2) return 0;
     const auto give_up = [&]() {
@@ -99,10 +94,10 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     store<float>(trackPoint + 4, 0.0f);
     uint32_t frames = 6;
     if (load<uint8_t>(slot + kSlotCode137) != 1) {
-        const int32_t steps = call_game<int32_t>(kStepsUntilEntry, slot, player);
+        const int32_t steps = call::ai_steps_until_entry(slot, player);
         frames = op_ftrc(static_cast<float>(steps) + kTrackLead);
     }
-    if (call_game<uint32_t>(kTrackPoint, load<uint32_t>(ctx + kContextWorld), frames, trackPoint) == 0)
+    if (static_cast<uint32_t>(call::match_track_point(load<uint32_t>(ctx + kContextWorld), frames, trackPoint)) == 0)
         return give_up();
     call_game(kCopyContextPoint, contextPoint, slot, player, 0u);
 
@@ -145,7 +140,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     const int32_t magnitude = angle_difference() >= 0 ? angle_difference() : -angle_difference();
     const bool directionsAgree = static_cast<int32_t>(static_cast<uint32_t>(magnitude) & 0xFFFF) < kAgreeWindow;
 
-    store<uint8_t>(prepared, static_cast<uint8_t>(call_game<uint32_t>(kCellValue, cell)));
+    store<uint8_t>(prepared, static_cast<uint8_t>(call::map_cell_lookup_value(cell)));
     const int8_t cellValue = load<int8_t>(prepared);
     if (cellValue == 0) return give_up();
 
@@ -162,7 +157,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     uint32_t record;
     {
         PushedWords kindPointer{kindByte};
-        record = call_game<uint32_t>(kDispatchKind, slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
+        record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
     }
     if (directionsAgree) {
         neighbour += turn >= 0 ? 3 : -3;
@@ -203,7 +198,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     const auto resolve = [&]() {
         const auto resolve_once = [&]() {
             PushedWords choice{widen(load<int8_t>(kindByte)), 0u, prepared};
-            call_game(kResolveAction, slot, player, action, record);
+            call::ai_pipeline_resolve_action_word(slot, player, action, record);
         };
         resolve_once();
         if (!directionsAgree && bitfield_extract_s16(action, kActionIndexField) == 0) {
@@ -214,14 +209,14 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     };
     const auto apply = [&](uint32_t mode) {
         PushedWords applyArguments{mode, 0u, widen(load<int8_t>(prepared + 1)), widen(load<int8_t>(prepared))};
-        return static_cast<uint8_t>(call_game<uint32_t>(kApplyAction, slot, player, record, action));
+        return static_cast<uint8_t>(static_cast<uint32_t>(call::ai_pipeline_apply_action(slot, player, record, action)));
     };
     // The second apply (mode 2) after a refused first one: while the slot's word +272 is below 4, its code +137 is
     // 2, the entry's cell is 0 and the linked player faces away.
     const auto second_apply_allowed = [&]() {
         return load<int32_t>(slot + kSlotWord272) < 4 && load<uint8_t>(slot + kSlotCode137) == 2 &&
                load<uint32_t>(load<uint32_t>(slot + kSlotEntry) + kEntryCell) == 0 &&
-               call_game<uint32_t>(kLinkedFacing, player) != 0;
+               static_cast<uint32_t>(call::ai_linked_facing_check(player)) != 0;
     };
     const auto succeed = [&](uint32_t stageOwner) {
         if (load<uint8_t>(stageOwner + kAiStage) != kStageForward) store<uint8_t>(slot + kSlotByte133, 1);

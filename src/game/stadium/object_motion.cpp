@@ -6,9 +6,11 @@
 // byte at 0C2E45E2) and draws random delays. Each object is updated on every other tick (the parity of its id
 // against the clock), and only every fourth tick outside match phase 9.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "math/fsca.h"
+#include "stadium/functions.h"
 
 namespace vs2::game::stadium {
 namespace {
@@ -41,10 +43,6 @@ constexpr uint32_t kClockTick = 44;          // word: tick count
 constexpr uint32_t kWorldCountdownSide = 14752;  // word: side of the running countdown, -2 for none
 constexpr int32_t kNoCountdown = -2;
 
-constexpr uint32_t kRestartMotion = 0x0C091C94;  // stadium_object_restart(object, period)
-constexpr uint32_t kStepMotion = 0x0C091CF8;     // stadium_object_step(object, amplitude)
-constexpr uint32_t kRandomFloat = 0x0C10AA1C;    // rand_float_abs()
-
 constexpr int16_t kPhaseHalfSpeed = 9;   // the phase advances at half speed, and the object updates every other tick
 constexpr int16_t kPhaseRestartIdle = 11; // states 1 and 8 go back to state 0 while no countdown runs
 constexpr int16_t kPhaseEndTurns = 2;     // state 24 goes back to state 0
@@ -62,7 +60,7 @@ void stadium_object_restart(uint32_t object, uint32_t period) {
     GuestFrame frame(20);  // three saved registers, return address and MACL
     store<uint32_t>(object + kObjectPhase, multiply_32(kIdPhaseStep, load<uint8_t>(object + kObjectId)));
     const uint32_t base = game_udiv(period, kBaseDivisor);
-    const float roll = call_game<float>(kRandomFloat);
+    const float roll = call::rand_float_abs();
     const uint32_t spread = game_udiv(period, kSpreadDivisor);
     float spreadValue = static_cast<float>(static_cast<int32_t>(spread));
     if (static_cast<int32_t>(spread) < 0) spreadValue = spreadValue + kUnsignedBias;
@@ -128,9 +126,9 @@ void stadium_object_update(uint32_t object, ContextPointer context) {
     };
     const auto set_float = [&](uint32_t field, float value) { store<float>(object + field, value); };
     const auto set_lean_target = [&](uint16_t lean) { store<uint16_t>(object + kObjectLeanTarget, lean); };
-    const auto restart = [&](uint32_t period) { call_game<void>(kRestartMotion, object, period); };
+    const auto restart = [&](uint32_t period) { call::stadium_object_restart(object, period); };
     const auto random_count = [&](float range) {
-        return static_cast<uint8_t>(op_ftrc(call_game<float>(kRandomFloat) * range));
+        return static_cast<uint8_t>(op_ftrc(call::rand_float_abs() * range));
     };
 
     const uint32_t state = load<uint8_t>(object + kObjectState);
@@ -241,13 +239,13 @@ void stadium_object_update(uint32_t object, ContextPointer context) {
                 set_float(kObjectEaseFrames, kEaseShort);
                 break;
             case 19:
-                if (slowFrame && kRandomChance > call_game<float>(kRandomFloat)) {
+                if (slowFrame && kRandomChance > call::rand_float_abs()) {
                     set_state(20);
                     set_lean_target(kLeanDownMedium);
                 }
                 break;
             case 20:
-                if (slowFrame && kRandomChance > call_game<float>(kRandomFloat)) {
+                if (slowFrame && kRandomChance > call::rand_float_abs()) {
                     set_lean_target(kLeanSmall);
                     set_state(19);
                 }
@@ -288,7 +286,7 @@ void stadium_object_update(uint32_t object, ContextPointer context) {
         }
     }
 
-    call_game<void>(kStepMotion, object, load<float>(object + kObjectAmplitude));
+    call::stadium_object_step(object, load<float>(object + kObjectAmplitude));
     if (load<int8_t>(kSlowFrame) != 0) {
         if (load<float>(object + kObjectEaseFrames) > 0.0f) {
             const float frames = load<float>(object + kObjectEaseFrames);

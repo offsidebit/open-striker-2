@@ -14,20 +14,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
+#include "gfx/sprite_layout.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "hud/records.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
-#include "gfx/sprite_layout.h"
 
 namespace vs2::game::gfx {
 namespace {
-
-constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kSpriteAlloc = 0x0C122798;        // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
-constexpr uint32_t kPlaceTextSprite = 0x0C0EB5E0;    // hud_place_text_sprite(x, y, code, layer)
-constexpr uint32_t kDrawCappedCount = 0x0C0EBE7A;    // hud_draw_capped_count(x, y, value, b): two digits
-constexpr uint32_t kDrawShortValue = 0x0C0EBEE4;     // hud_draw_short_value(x, y, value, b): three digits
 
 constexpr uint32_t kLayoutBytes = 6;
 constexpr uint32_t kFrameNumberMask = 0xFFFFBFFF;    // a sprite id without its 0x4000 bit is its layout index
@@ -110,10 +106,10 @@ void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstC
     const uint32_t titleX = match::MatchRecord(context).current_slot() != 0
                                 ? kTitleRightEdge - static_cast<uint32_t>(width(kTitleFrame))
                                 : kTitleLeftX;
-    call_game(kFreeSpritesAt, kTitleLayer, titleX, titleY, kTitleFrame);
+    call::sprite_layer_free_at_position(kTitleLayer, titleX, titleY, kTitleFrame);
 
     int32_t lineY = 0;  // offset of the current line below y
-    call_game(kSpriteAlloc, kPanelLayer, x - 1, y, kHeaderFrame);
+    call::sprite_layer_alloc(kPanelLayer, x - 1, y, kHeaderFrame);
 
     const uint32_t stats = kTeamStats + row * kTeamStatsRowBytes;
     const SideStats sides[2] = {SideStats(stats), SideStats(stats + kSideBytes)};
@@ -123,14 +119,14 @@ void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstC
     const uint32_t firstLabel = side_label(context, firstCode, 0);
     const uint32_t firstCount = sides[0].count();
     int32_t offset = -width(kCountDigitFrame) - 1;
-    call_game(kDrawCappedCount, x + offset, y, firstCount, kPanelLayer);
+    call::hud_draw_capped_count(x + offset, y, firstCount, kPanelLayer);
     for (int32_t rest = game_div(static_cast<int32_t>(firstCount), kDecimal); rest != 0;
          rest = game_div(rest, kDecimal)) {
         offset -= width(kCountDigitFrame);
     }
     const uint32_t labelSprite = load<uint32_t>(kTextSprites + 4 * firstLabel);
     offset -= width(labelSprite) + 1;
-    call_game(kPlaceTextSprite, x + offset, y, firstLabel, kPanelLayer);
+    call::hud_place_text_sprite(x + offset, y, firstLabel, kPanelLayer);
 
     // Right side: the count from x + 2, moved right per extra digit, its label one digit width after it.
     const uint32_t secondCount = sides[1].count();
@@ -140,9 +136,9 @@ void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstC
          rest = game_div(rest, kDecimal)) {
         offset += width(kCountDigitFrame);
     }
-    call_game(kDrawCappedCount, x + offset, y, static_cast<uint32_t>(sides[1].count_signed()), kPanelLayer);
+    call::hud_draw_capped_count(x + offset, y, static_cast<uint32_t>(sides[1].count_signed()), kPanelLayer);
     offset += width(kCountDigitFrame);
-    call_game(kPlaceTextSprite, x + offset, signed_byte(y), secondLabel, kPanelLayer);
+    call::hud_place_text_sprite(x + offset, signed_byte(y), secondLabel, kPanelLayer);
 
     // The value list: left column before x, right column three value digits after it.
     const hud::HudMatchState state = match_state(context);
@@ -160,9 +156,9 @@ void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstC
             for (int32_t side = 0; side < 2; ++side) {
                 if (static_cast<int32_t>(sides[side].count()) <= line) continue;
                 listed = true;
-                call_game(kSpriteAlloc, kPanelLayer, x + columns[side], lineTop, kListMarkFrame);
+                call::sprite_layer_alloc(kPanelLayer, x + columns[side], lineTop, kListMarkFrame);
                 const int32_t valueX = columns[side] - width(kValueDigitFrame) - 1;
-                call_game(kDrawShortValue, x + valueX, signed_byte(lineTop),
+                call::hud_draw_short_value(x + valueX, signed_byte(lineTop),
                           static_cast<uint32_t>(sides[side].value(line)), kPanelLayer);
             }
             if (listed) lineY += height(kListMarkFrame);
@@ -173,22 +169,22 @@ void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstC
     // Divider bar: the middle sprite is stretched 21 times and the right end placed after it.
     const uint32_t barTop = y + lineY;
     int32_t barX = -11;
-    call_game(kSpriteAlloc, kPanelLayer, x + barX, barTop, kBarLeftFrame);
+    call::sprite_layer_alloc(kPanelLayer, x + barX, barTop, kBarLeftFrame);
     barX += width(kBarLeftFrame);
-    const hud::PlacedSprite middle(call_game<uint32_t>(kSpriteAlloc, kPanelLayer, x + barX, barTop, kBarMiddleFrame));
+    const hud::PlacedSprite middle(call::sprite_layer_alloc(kPanelLayer, x + barX, barTop, kBarMiddleFrame));
     if (middle.address() != 0) middle.set_scale_x(middle.scale_x() * kBarStretch);
     barX = static_cast<int32_t>(
         op_ftrc(static_cast<float>(barX) + static_cast<float>(width(kBarMiddleFrame)) * kBarStretch));
-    call_game(kSpriteAlloc, kPanelLayer, x + barX, barTop, kBarRightFrame);
+    call::sprite_layer_alloc(kPanelLayer, x + barX, barTop, kBarRightFrame);
 
     // The four figure labels, stacked at x - 2.
     lineY += height(kBarLeftFrame);
     const uint32_t labelX = x - 2;
     const uint32_t labelTop = y + lineY;
-    call_game(kSpriteAlloc, kPanelLayer, labelX, labelTop, kFigureLabelFrames[0]);
-    call_game(kSpriteAlloc, kPanelLayer, labelX, labelTop + height(kFigureLabelFrames[0]), kFigureLabelFrames[1]);
-    call_game(kSpriteAlloc, kPanelLayer, labelX, labelTop + 2 * height(kFigureLabelFrames[0]), kFigureLabelFrames[2]);
-    call_game(kSpriteAlloc, kPanelLayer, labelX, labelTop + 3 * height(kFigureLabelFrames[0]), kFigureLabelFrames[3]);
+    call::sprite_layer_alloc(kPanelLayer, labelX, labelTop, kFigureLabelFrames[0]);
+    call::sprite_layer_alloc(kPanelLayer, labelX, labelTop + height(kFigureLabelFrames[0]), kFigureLabelFrames[1]);
+    call::sprite_layer_alloc(kPanelLayer, labelX, labelTop + 2 * height(kFigureLabelFrames[0]), kFigureLabelFrames[2]);
+    call::sprite_layer_alloc(kPanelLayer, labelX, labelTop + 3 * height(kFigureLabelFrames[0]), kFigureLabelFrames[3]);
 
     // The figures, one line per byte; the left side gets the full y, the right side its low byte, sign-extended.
     lineY += 1;
@@ -197,19 +193,19 @@ void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstC
     for (int32_t side = 0; side < 2; ++side) {
         uint32_t figure = sides[side].figure(kFigureA);
         if (static_cast<int32_t>(figure) > kMaxFigure) figure = kMaxFigure;
-        call_game(kDrawShortValue, x + columns[side], signed_byte(firstTop), figure, kPanelLayer);
+        call::hud_draw_short_value(x + columns[side], signed_byte(firstTop), figure, kPanelLayer);
     }
     for (const uint32_t field : {kFigureB, kFigureC}) {
         lineY += height(kValueDigitFrame) + 1;
-        call_game(kDrawShortValue, x + columns[0], y + lineY, sides[0].figure(field), kPanelLayer);
-        call_game(kDrawShortValue, x + columns[1], signed_byte(y + lineY), sides[1].figure(field), kPanelLayer);
+        call::hud_draw_short_value(x + columns[0], y + lineY, sides[0].figure(field), kPanelLayer);
+        call::hud_draw_short_value(x + columns[1], signed_byte(y + lineY), sides[1].figure(field), kPanelLayer);
     }
     lineY += height(kValueDigitFrame) + 1;
     const uint32_t lastTop = y + lineY;
-    call_game(kDrawShortValue, x + columns[0], lastTop, sides[0].figure(kFigureD), kPanelLayer);
-    call_game(kSpriteAlloc, kPanelLayer, x + (columns[0] + width(kValueDigitFrame)), lastTop, kFigureSuffixFrame);
-    call_game(kDrawShortValue, x + columns[1], signed_byte(lastTop), sides[1].figure(kFigureD), kPanelLayer);
-    call_game(kSpriteAlloc, kPanelLayer, x + (columns[1] + width(kValueDigitFrame)), lastTop, kFigureSuffixFrame);
+    call::hud_draw_short_value(x + columns[0], lastTop, sides[0].figure(kFigureD), kPanelLayer);
+    call::sprite_layer_alloc(kPanelLayer, x + (columns[0] + width(kValueDigitFrame)), lastTop, kFigureSuffixFrame);
+    call::hud_draw_short_value(x + columns[1], signed_byte(lastTop), sides[1].figure(kFigureD), kPanelLayer);
+    call::sprite_layer_alloc(kPanelLayer, x + (columns[1] + width(kValueDigitFrame)), lastTop, kFigureSuffixFrame);
 }
 
 }  // namespace vs2::game::gfx

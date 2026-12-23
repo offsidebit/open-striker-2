@@ -8,12 +8,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kNearestInCone = 0x0C0E4D5C;  // team_nearest_in_cone(player, side, heading, x0, reach, width)
-constexpr uint32_t kFacingBack = 0x0C0E4EEC;     // player_get_angle16_biased(record): its heading +0x8000
 
 // AI step record.
 constexpr uint32_t kStepCount = 1;            // byte: added to the reach
@@ -69,14 +68,14 @@ int32_t pick_rest_heading(uint32_t step, uint32_t player, ContextPointer context
     const float reach = static_cast<float>(static_cast<int32_t>(reachSteps)) + kReachBase;
     const uint32_t coneSide = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerConeSide)));
     store<uint32_t>(frame[kNearest],
-                    call_game<uint32_t>(kNearestInCone, player, coneSide, slotHeading, 0.0f, reach, kConeWidth));
+                    call::team_nearest_in_cone(player, coneSide, slotHeading, 0.0f, reach, kConeWidth));
     const auto player_number = [&](uint32_t number) { return load<uint32_t>(ctx + kContextPlayers + 4 * number); };
     const uint32_t mateTeam = load<uint32_t>(player_number(load<uint32_t>(step + kStepPlayer)) + kPlayerTeam);
     if (load<uint32_t>(frame[kNearest]) == 0) {
         store<uint32_t>(step + kStepRestHeading, slotHeading & 0xFFFF);
         return 1;
     }
-    const uint32_t facing = call_game<uint32_t>(kFacingBack, load<uint32_t>(frame[kNearest]));
+    const uint32_t facing = call::player_get_angle16_biased(load<uint32_t>(frame[kNearest]));
     const int32_t facingGap = static_cast<int16_t>(facing - load<uint32_t>(step + kStepSlotHeading));
     const auto toward = [&](bool positive) { return positive ? 1 : -1; };
 

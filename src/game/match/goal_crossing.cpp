@@ -12,8 +12,9 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "libc/runtime.h"
 #include "guest.h"
+#include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
 #include "sh4ctx.h"
 
@@ -29,7 +30,6 @@ int32_t side_can_score(ContextPointer context) {
     constexpr uint32_t kGoalPoints = 0x0C2E4878;      // s32
     constexpr uint32_t kRestartFlag = 0x0C29E16E;     // s8
     constexpr uint32_t kScoreRaised = 0x0C349F17;     // u8
-    constexpr uint32_t kClearToScore = 0x0C0ACD7C;    // goal_is_clear_to_score()
     constexpr uint32_t kBallRecord = 0x04, kBallSide = 14720;
     constexpr uint32_t kModeRecord = 0x08, kModeWord = 112;
     constexpr uint32_t kMask = 68, kTeams = 92;
@@ -75,7 +75,7 @@ int32_t side_can_score(ContextPointer context) {
         return result;
     }
     if (!result) return 0;
-    if (call_game<uint32_t>(kClearToScore) != 0) return 1;
+    if (static_cast<uint32_t>(call::goal_is_clear_to_score()) != 0) return 1;
     if (!(load<int32_t>(kGoalPoints) > 0)) return 1;
     if (load<int8_t>(kRestartFlag) != 0) return 1;
     store<uint8_t>(kScoreRaised, 1);

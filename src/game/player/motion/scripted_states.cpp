@@ -6,21 +6,17 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kFollowStateStep = 0x0C0789CC;   // player_follow_state_step(self, value, time, b95, b102)
-constexpr uint32_t kSetPosition = 0x0C079B6A;       // player_set_position(self, x, y, z)
-constexpr uint32_t kStepTowardTarget = 0x0C079E64;  // player_step_toward_target_limited(self, limit)
-constexpr uint32_t kBallDistance = 0x0C0F1B50;      // ball_dist_from_point(point) -> non-zero when far; reads r14
-constexpr uint32_t kBallInReach = 0x0C0F1B24;       // player_ball_in_reach_or_wide(point) -> non-zero; reads r14
-constexpr uint32_t kCachedPosition = 0x0C07352E;    // obj_get_cached_pos_3978(world, &x, &y, &z) -> 0 / 1
-constexpr uint32_t kFadeReset = 0x0C08F618;         // screen_fade_reset()
-constexpr uint32_t kFadeStart = 0x0C08F6A6;         // screen_fade_start(mode, frames)
 
 constexpr uint32_t kFadeBlock = 0x0C2E1F84;  // the screen fade block; word +4 set directly by state 22
 constexpr uint32_t kFadeBlockWord = 4;
@@ -66,8 +62,8 @@ int32_t elapsed(ContextPointer context) {
     return load<int32_t>(load<uint32_t>(context.address + kCtxClock) + kClockElapsed);
 }
 
-void set_position(uint32_t self, float x, float y, float z) { call_game<void>(kSetPosition, self, x, y, z); }
-void step_toward_target(uint32_t self, float limit) { call_game<void>(kStepTowardTarget, self, limit); }
+void set_position(uint32_t self, float x, float y, float z) { call::player_set_position(self, x, y, z); }
+void step_toward_target(uint32_t self, float limit) { call::player_step_toward_target_limited(self, limit); }
 
 void set_target(uint32_t self, float x, float y, float z) {
     store<float>(self + kTargetX, x);
@@ -78,8 +74,8 @@ void set_target(uint32_t self, float x, float y, float z) {
 void add_float(uint32_t address, float step) { store<float>(address, load<float>(address) + step); }
 
 void restart_fade(int32_t mode, int32_t frames) {
-    call_game<void>(kFadeReset);
-    call_game<void>(kFadeStart, mode, frames);
+    call::screen_fade_reset();
+    call::screen_fade_start(mode, frames);
 }
 
 uint32_t player_at(ContextPointer context, int32_t index) {
@@ -105,14 +101,14 @@ void ball_check_state(uint32_t self, ContextPointer context) {
     if (code == kCodeA || code == kCodeB || code == kCodeC) {
         arm = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldOwner) != (followed & 0xFF);
     } else if (load<int32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldHolderB) == kNobody &&
-               call_game<int32_t>(kBallDistance, load<uint32_t>(context.address + kCtxControl)) != 0) {
+               call::ball_dist_from_point(load<uint32_t>(context.address + kCtxControl)) != 0) {
         arm = true;
     } else {
         const uint32_t world = load<uint32_t>(context.address + kCtxWorld);
         if (!(load<int32_t>(world + kWorldStage) > kStageLimit) ||
             load<int32_t>(world + kWorldHolderA) != kNobody) {
             arm = false;
-        } else if (call_game<int32_t>(kCachedPosition, world, frame[4], frame[8], frame[0]) == 0) {
+        } else if (call::obj_get_cached_pos_3978(world, frame[4], frame[8], frame[0]) == 0) {
             arm = true;
         } else {
             arm = std::fabs(load<float>(frame[0])) > kWideZ;
@@ -120,7 +116,7 @@ void ball_check_state(uint32_t self, ContextPointer context) {
     }
     if (arm) store<int16_t>(self + kHoldTime, 1);
     const float value = load<uint8_t>(self + kHoldActive) == 1 ? 10.75f : 7.0f;
-    call_game<void>(kFollowStateStep, self, value, 53, -2, 3);
+    call::player_follow_state_step(self, value, 53, -2, 3);
 }
 
 // 0C078330 (state 8): arms the hold when nobody holds the ball (B) and it is in reach or wide of the control point,
@@ -130,13 +126,13 @@ void ball_reach_state(uint32_t self, ContextPointer context) {
     {
         const GuestFrame frame(8);  // r13 and the return address
         if (load<int32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldHolderB) == kNobody &&
-            call_game<int32_t>(kBallInReach, load<uint32_t>(context.address + kCtxControl)) != 0) {
+            call::player_ball_in_reach_or_wide(load<uint32_t>(context.address + kCtxControl)) != 0) {
             store<int16_t>(self + kHoldTime, 1);
         }
     }
     const bool wide = load<int16_t>(self + kHoldTime) == 1 ||
                       load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase) == kPhaseWide;
-    tail_call_game<void>(kFollowStateStep, self, wide ? 15.0f : 7.0f, 70, -2, 3);
+    call::player_follow_state_step.tail(self, wide ? 15.0f : 7.0f, 70, -2, 3);
 }
 
 // 0C077334 (state 17): with `base` 1440 in options mode 4 (else 0), the camera sits at (5, 0.7, 34) past base + 240
@@ -320,9 +316,9 @@ void timed_shots_state(uint32_t self, ContextPointer context) {
     if (elapsed(context) == 3600) store<uint32_t>(kFadeBlock + kFadeBlockWord, 30000);
     if (elapsed(context) == 1220) {
         store<uint32_t>(kFadeBlock + kFadeBlockWord, 0);
-        call_game<void>(kFadeStart, 4, kFrames);
+        call::screen_fade_start(4, kFrames);
     }
-    if (elapsed(context) == kFrames) call_game<void>(kFadeStart, 0, kFrames);
+    if (elapsed(context) == kFrames) call::screen_fade_start(0, kFrames);
     if (elapsed(context) == 1) {
         restart_fade(2, 1);
         store<int16_t>(kShotAngleB, 0);

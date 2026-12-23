@@ -7,6 +7,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -70,11 +72,6 @@ constexpr float kBallHolderDistance = 36.0f;  // 0x42100000
 constexpr float kIdListMinDistance = 10.0f;  // 0x41200000
 constexpr float kTargetNear = 1.0f;  // 0x3F800000 (fldi1)
 
-constexpr uint32_t kZoneLimitReached = 0x0C06811C;  // ai_zone_limit_reached(player, &out) -> 1 when reached
-constexpr uint32_t kSpeedLimitShortfall = 0x0C06821A;  // ai_speed_limit_shortfall(player, &out) -> 1 when reached
-constexpr uint32_t kPlayerListScanA = 0x0C0E51EA;  // player_list_a_first_byte(number) -> first byte of its entry
-constexpr uint32_t kTypeRangeFlag = 0x0C067F9C;  // ai_type_range_flag below
-
 // ai_type_range_flag's frame: r13, r12, pr and 12 bytes of locals; the two limit tests write their (unused) second
 // result to locals +4 and +0, and the second object's address is kept at +8.
 constexpr uint32_t kRangeFrameBytes = 24;
@@ -107,8 +104,8 @@ int32_t type_range_flag(uint32_t player, ContextPointer context) {
     g_cpu.fr.f[4] = distance;
 
     if (load<int8_t>(ai + kAiNeverInRange) == 1) return 0;
-    if (kind == kKindZoneLimit) return call_game<int32_t>(kZoneLimitReached, player, frame[kLocalZoneOut]);
-    if (kind == kKindSpeedLimit) return call_game<int32_t>(kSpeedLimitShortfall, player, frame[kLocalSpeedOut]);
+    if (kind == kKindZoneLimit) return call::ai_zone_limit_reached(player, frame[kLocalZoneOut]);
+    if (kind == kKindSpeedLimit) return call::ai_speed_limit_shortfall(player, frame[kLocalSpeedOut]);
 
     if (objectIndex == kIdBallHolder) {
         const uint32_t owner = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBallOwner);
@@ -129,7 +126,7 @@ int32_t type_range_flag(uint32_t player, ContextPointer context) {
         store<uint32_t>(frame[kLocalSecondObject], second);
         if (load<uint8_t>(second + kObjectKind) != kKindZoneLimit) return 1;
         const uint32_t number = signed_index(load<int8_t>(player + kPlayerNumber));
-        const uint32_t entry = call_game<uint32_t>(kPlayerListScanA, number);
+        const uint32_t entry = static_cast<uint32_t>(call::player_list_a_first_byte(number));
         return static_cast<int8_t>(entry) == kEventEntryInRange ? 1 : 0;
     }
 
@@ -189,7 +186,7 @@ int32_t other_player_lower_profile(uint32_t player, ContextPointer context) {
         if (load<uint8_t>(otherAi + kAiState) == kAiStateExcluded) continue;
         if (load<uint8_t>(otherAi + kAiState) < kAiStateMin) continue;
         if (!(kTargetNear > load<float>(otherAi + kAiDistance))) continue;
-        if (call_game<int32_t>(kTypeRangeFlag, other) == 1) return 1;
+        if (call::ai_type_range_flag(other) == 1) return 1;
     }
     return 0;
 }

@@ -2,20 +2,14 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kPlayerSetState = 0x0C076ED4;   // player_set_state(player, state)
-constexpr uint32_t kPlayerClearFlags = 0x0C076FE4;  // player_clear_flags(player)
-
-}  // namespace
-
 // Enters state 21 without any preparation.
 void player_enter_state_21(uint32_t player) {
     constexpr uint32_t kState = 21;
-    tail_call_game(kPlayerSetState, player, kState);
+    call::player_set_state.tail(player, kState);
 }
 
 // Enters state 12. When the pair of slot records at the front of the match's slot table is in its mode 2 with the two
@@ -41,7 +35,7 @@ void player_enter_state_12(uint32_t player, ContextPointer context) {
             const int32_t kind = load<int8_t>(linked + kSlotKind);
             const uint32_t slot = load<uint32_t>(context.address + kCtxSlots) + kSlotsFirst + kSlotSize * kind;
             if (load<int8_t>(slot + kSlotBusy) == 0) {
-                call_game(kPlayerClearFlags, player);
+                call::player_clear_flags(player);
                 store<float>(player + kLimitB, kFast);
                 store<float>(player + kLimitA, kFast);
                 store<float>(player + kSpeedB, kSlow);
@@ -49,7 +43,7 @@ void player_enter_state_12(uint32_t player, ContextPointer context) {
             }
         }
     }
-    tail_call_game(kPlayerSetState, player, kState);
+    call::player_set_state.tail(player, kState);
 }
 
 }  // namespace vs2::game::player

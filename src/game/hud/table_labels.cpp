@@ -8,16 +8,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
+#include "gfx/sprite_layout.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "hud/records.h"
-#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kSpriteAlloc = 0x0C122798;   // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
-constexpr uint32_t kPutChar = 0x0C0CCA9E;       // text_put_char(x, y, text)
 constexpr uint32_t kLabelLayer = 5, kShadowLayer = 3, kBackLayer = 0;
 
 // A placed sprite's screen position in pixels.
@@ -39,13 +38,13 @@ void draw_indexed_label(uint32_t x, uint32_t y, uint32_t index) {
     store<uint32_t>(frame[0], index);
     store<uint32_t>(frame[4], 4 * index);
     const uint32_t label =
-        call_game<uint32_t>(kSpriteAlloc, kLabelLayer, x, y, load<uint32_t>(kLabelSprites + 4 * index));
+        call::sprite_layer_alloc(kLabelLayer, x, y, load<uint32_t>(kLabelSprites + 4 * index));
     if (label != 0) {
         const int32_t nudge = load<int16_t>(kLabelNudgeX + 2 * load<uint32_t>(frame[0]));
         store<float>(label + kSpriteX, load<float>(label + kSpriteX) + static_cast<float>(nudge));
     }
-    call_game(kSpriteAlloc, kShadowLayer, x, y, load<uint32_t>(kLabelShadows + load<uint32_t>(frame[4])));
-    call_game(kSpriteAlloc, kBackLayer, x, y, kCellFrame);
+    call::sprite_layer_alloc(kShadowLayer, x, y, load<uint32_t>(kLabelShadows + load<uint32_t>(frame[4])));
+    call::sprite_layer_alloc(kBackLayer, x, y, kCellFrame);
 }
 
 // hud_table_draw_label: the label column of `team`: the cell frame and its shadow, the label of the team row's
@@ -70,12 +69,12 @@ void draw_label_column(uint32_t x, uint32_t y, uint32_t team) {
 
     const GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], team);
-    call_game(kSpriteAlloc, kBackLayer, x, y, kCellFrame);
-    call_game(kSpriteAlloc, kShadowLayer, x, y, kCellShadow);
+    call::sprite_layer_alloc(kBackLayer, x, y, kCellFrame);
+    call::sprite_layer_alloc(kShadowLayer, x, y, kCellShadow);
     const uint32_t rowOffset = kTeamRowBytes * load<uint32_t>(frame[0]);
     store<uint32_t>(frame[4], rowOffset);
     const uint32_t labelIndex = load<uint8_t>(kTeamRows + kRowLabel + rowOffset);
-    const uint32_t label = call_game<uint32_t>(kSpriteAlloc, kLabelLayer, x + 1, y,
+    const uint32_t label = call::sprite_layer_alloc(kLabelLayer, x + 1, y,
                                                sign_extended_16(load<int16_t>(kLabelFrames + 2 * labelIndex)));
     if (label != 0) {
         store<float>(label + kSpriteY, kCellPixels * static_cast<float>(static_cast<int32_t>(y)) + kLabelDrop);
@@ -89,7 +88,7 @@ void draw_label_column(uint32_t x, uint32_t y, uint32_t team) {
         store<int8_t>(text, load<int8_t>(kTeamRows + load<uint32_t>(frame[4]) + i));
         store<int8_t>(load<uint32_t>(frame[0]), 0);
         if (load<int8_t>(text) == 0) break;
-        call_game(kPutChar, charX, y, text);
+        call::text_put_char(charX, y, text);
         charX += LayoutEntry(load<uint32_t>(frame[8])).width();
     }
 }

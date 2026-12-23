@@ -6,14 +6,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kRandFloat = 0x0C10AA1C;         // rand_float_abs() -> [0, 1]
-constexpr uint32_t kResolveContest = 0x0C10952E;    // match_resolve_contest(competition, a, b) -> 0 when a wins
 
 constexpr uint32_t kSeats = 0x0C19A2F6;             // s8[8][2]: the bracket seats of each group's first and second
 
@@ -56,7 +55,7 @@ void competition_setup_entry_order(uint32_t competition, ContextPointer context)
         store<int8_t>(frame[offset + static_cast<uint32_t>(index)], static_cast<int8_t>(value));
     };
     const auto contest = [competition](int32_t a, int32_t b) {
-        return static_cast<int8_t>(call_game<int32_t>(kResolveContest, competition, a, b));
+        return static_cast<int8_t>(call::match_resolve_contest(competition, a, b));
     };
 
     put(kFrameOwnGroup, 0, kEmpty);
@@ -73,7 +72,7 @@ void competition_setup_entry_order(uint32_t competition, ContextPointer context)
     // Shuffle: each position swaps with a random one at or before it (or one past it when the draw is exactly 1).
     for (int32_t position = 1; position < count; ++position) {
         const float range = static_cast<float>(position + 1);
-        const float draw = call_game<float>(kRandFloat);
+        const float draw = call::rand_float_abs();
         const int32_t current = get(kFrameOrder, position);
         const int32_t other = static_cast<int32_t>(op_ftrc(range * draw));
         put(kFrameOrder, position, get(kFrameOrder, other));
@@ -90,7 +89,7 @@ void competition_setup_entry_order(uint32_t competition, ContextPointer context)
     }
     if (ownCode == kNoEntry) {
         constexpr float kGroups = 8.0f;
-        const float draw = call_game<float>(kRandFloat);
+        const float draw = call::rand_float_abs();
         put(kFrameOwnGroup, 0, static_cast<int32_t>(op_ftrc(draw * kGroups)));
     }
 

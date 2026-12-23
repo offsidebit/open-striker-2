@@ -3,26 +3,18 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPlayerStorePosXy = 0x0C0F25F8;       // player_store_pos_xy(record, x, z)
-constexpr uint32_t kClassifyPoint = 0x0C100564;          // player_classify_point(team, x, z) -> flag bits
-constexpr uint32_t kCheckSlotTeam = 0x0C0F5162;          // player_check_slot_team(record, team byte)
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;           // rand_float_abs() -> float in 0..1
-constexpr uint32_t kDistanceBand = 0x0C1003FC;           // player_distance_band(team, distance) -> 0..3
-constexpr uint32_t kSlotCodeIsTwo = 0x0C0B10BE;          // ai_slot_code_is_two(side, x, z)
-constexpr uint32_t kSetRampDist = 0x0C0F0AC8;            // player_set_ramp_dist(record)
-constexpr uint32_t kUpdateFloatPairs = 0x0C0F518A;       // team_update_player_float_pairs(record)
-constexpr uint32_t kChooseTaker = 0x0C0F1790;            // team_choose_set_piece_taker(record)
-constexpr uint32_t kPlayerPrepare = 0x0C0F32A8;          // per-player preparation(record, player); XMTRX
-constexpr uint32_t kTakerExtras = 0x0C0F3B20;            // set-piece follow-up(record)
-constexpr uint32_t kCalcSpeedScale = 0x0C0F0760;         // player_calc_speed_scale(record)
-constexpr uint32_t kPairNearestPlayers = 0x0C0F205E;     // player_pair_nearest_players(record)
-constexpr uint32_t kClearSpotArea = 0x0C0F1BFC;          // set_piece_clear_spot_area(record)
-constexpr uint32_t kFitHeadingWindow = 0x0C0F0B5E;       // team_fit_heading_window(record)
 
 // Fields of the match context (r14).
 constexpr uint32_t kContextAngleRoutine = 0;   // word: math_atan2_fixed(fr4, fr5) -> 16-bit angle
@@ -94,7 +86,7 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
         const auto ball_record = [&]() {
             return load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBall);
         };
-        const auto rand_float = [&]() { return call_game<float>(kRandFloatAbs); };
+        const auto rand_float = [&]() { return call::rand_float_abs(); };
         const auto angle_to = [&](float dx, float dz) {
             const uint32_t routine = load<uint32_t>(context.address + kContextAngleRoutine);
             return static_cast<int32_t>(static_cast<int16_t>(call_game<int32_t>(routine, dx, dz)));
@@ -125,7 +117,7 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
         if (std::fabs(spot_x) > kEdgeX && kEdgeZ > std::fabs(spot_z)) {
             spot_x = 0.0f > spot_x ? -kEdgeSnap : kEdgeSnap;
         }
-        call_game<void>(kPlayerStorePosXy, scan, spot_x, spot_z);
+        call::player_store_pos_xy(scan, spot_x, spot_z);
 
         // The callee-saved float registers the original uses as locals.
         float fr12 = 0.0f, fr13 = kTinySquared, fr14 = 0.0f, fr15 = 0.0f;
@@ -151,8 +143,8 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
             bool line_from_team = true;
             if (kBallNear > std::fabs(load<float>(ball_record() + kBallZ))) {
                 const uint32_t ball = ball_record();
-                if (call_game<uint32_t>(kSlotCodeIsTwo, static_cast<uint32_t>(load<uint8_t>(scan + kScanTeam)),
-                                        load<float>(ball + kBallX), load<float>(ball + kBallZ)) != 0) {
+                if (static_cast<uint32_t>(call::ai_slot_code_is_two(static_cast<uint32_t>(load<uint8_t>(scan + kScanTeam)),
+                                        load<float>(ball + kBallX), load<float>(ball + kBallZ))) != 0) {
                     float depth;
                     switch (static_cast<int32_t>(op_ftrc(rand_float() * 4.0f))) {
                         case 0: depth = 49.75f; break;
@@ -206,7 +198,7 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
             uint32_t wide = 1;
             if (magnitude16(summed) > kWideLimit && magnitude16(first) > kWideLimit) wide = 0;
             store<uint32_t>(frame[0], wide);
-            const uint32_t zones = call_game<uint32_t>(kClassifyPoint, team, scan_x(), scan_z());
+            const uint32_t zones = static_cast<uint32_t>(call::player_classify_point(team, scan_x(), scan_z()));
             if ((zones & 0x12) != 0) {
                 store<uint32_t>(frame[0], 0);
                 narrow = 0;
@@ -219,7 +211,7 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
             }
             if (narrow == 1) {
                 const int32_t slot_team = load<int8_t>(scan + kScanTeam);
-                if (call_game<uint32_t>(kCheckSlotTeam, scan, static_cast<uint32_t>(slot_team)) != 0 &&
+                if (static_cast<uint32_t>(call::player_check_slot_team(scan, static_cast<uint32_t>(slot_team))) != 0 &&
                     0.5f > rand_float()) {
                     switch (static_cast<int32_t>(op_ftrc(rand_float() * 6.0f))) {
                         case 0: fr15 = kDeepLane; break;
@@ -242,8 +234,9 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
             }
             // Near enough and inside the wide window: a run from the lane values of the team, by the distance band.
             bool run = false;
-            if (call_game<uint32_t>(kDistanceBand, team, scan_x()) == 0 && 0x1.999998p-1f > rand_float()) run = true;
-            if (!run && call_game<uint32_t>(kDistanceBand, team, scan_x()) != 1) {
+            if (static_cast<uint32_t>(call::player_distance_band(team,
+                                                                 scan_x())) == 0 && 0x1.999998p-1f > rand_float()) run = true;
+            if (!run && static_cast<uint32_t>(call::player_distance_band(team, scan_x())) != 1) {
                 fallback_aim();
                 return;
             }
@@ -296,7 +289,7 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
         }();
 
         // Slot tables and the preparation of every player of both teams.
-        call_game<void>(kSetRampDist, scan);
+        call::player_set_ramp_dist(scan);
         for (uint32_t offset = 0; offset < 4 * 11; offset += 4) {
             store<uint32_t>(scan + kScanSlotTargets + offset, static_cast<uint32_t>(-2));
             store<uint32_t>(scan + kScanSlotFlags + offset, 0);
@@ -309,22 +302,22 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
                 while (index <= static_cast<int32_t>(load<uint32_t>(record + kTeamLastPlayer))) {
                     const uint32_t player =
                         load<uint32_t>(context.address + kContextPlayers + 4 * static_cast<uint32_t>(index));
-                    call_game<void>(kPlayerPrepare, scan, player);
+                    call::player_action_assign_points(scan, player);
                     ++index;
                 }
             }
         };
         prepare_teams();
-        call_game<void>(kUpdateFloatPairs, scan);
-        call_game<void>(kChooseTaker, scan);
-        call_game<void>(kTakerExtras, scan);
+        call::team_update_player_float_pairs(scan);
+        call::team_choose_set_piece_taker(scan);
+        call::set_piece_form_wall(scan);
         prepare_teams();
-        call_game<void>(kCalcSpeedScale, scan);
-        call_game<void>(kPairNearestPlayers, scan);
-        call_game<void>(kClearSpotArea, scan);
-        call_game<void>(kFitHeadingWindow, scan);
+        call::player_calc_speed_scale(scan);
+        call::player_pair_nearest_players(scan);
+        call::set_piece_clear_spot_area(scan);
+        call::team_fit_heading_window(scan);
     }
-    tail_call_game<void>(kUpdateFloatPairs, scan);
+    call::team_update_player_float_pairs.tail(scan);
 }
 
 }  // namespace vs2::game::player

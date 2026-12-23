@@ -2,13 +2,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "libc/functions.h"
 #include "records.h"
 
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kMemSetBytes = 0x0C03CE68;   // memset(dst, value, count)
 constexpr uint32_t kInfoSize = 0x50;
 constexpr int32_t kInfoDefaultA = 2;
 constexpr int32_t kInfoDefaultB = 0x405;
@@ -46,19 +48,7 @@ constexpr int32_t kAreaAlignment = 2048;
 // Texture descriptor shared by the texture-list helpers below (20 bytes).
 constexpr uint32_t kTextureDescriptor = 0x0C1AA85C;
 
-constexpr uint32_t kSetActiveBank = 0x0C0250D0;      // tex_set_active_bank(bank)
-constexpr uint32_t kTexBindAll = 0x0C02C308;         // gfx_tex_bind_all(descriptor, argument)
-constexpr uint32_t kTexQueryAll = 0x0C02C474;        // gfx_tex_query_all(descriptor)
-constexpr uint32_t kTexReleaseAll = 0x0C02C756;      // gfx_tex_release_all(descriptor, argument)
-constexpr uint32_t kGdErrorCode = 0x0C1224DE;        // gd_get_error_code()
-constexpr uint32_t kRelocateChild = 0x0C123B76;      // (child, address)
-constexpr uint32_t kEntryStatus = 0x0C123930;        // relocate_asset_block(entry)
-constexpr uint32_t kReleasePart = 0x0C03B7A0;        // releases the textures of a model part
-constexpr uint32_t kFreeMemory = 0x0C03CAA0;         // frees a plain memory block
 constexpr uint32_t kStatusRelocatable = 0xFF000001;  // entry status that still allows relocation
-constexpr uint32_t kLookupIndex = 0x0C123D88;        // asset_lookup_index
-constexpr uint32_t kIndexSet = 0x0C123E12;           // asset_index_set
-constexpr uint32_t kIndexClear = 0x0C123E2C;         // asset_index_clear
 
 constexpr uint32_t kChainTermOffset = 24;   // word in each chain record; 0 ends the chain
 constexpr uint32_t kChainScaleOffset = 40;  // float relative to the record word above
@@ -101,7 +91,7 @@ void asset_fill_info(uint32_t source_address, uint32_t output_address) {
 void asset_init_info(uint32_t info_address) {
     const AssetInfo info(info_address);
     GuestFrame frame(8);  // saved r14 and pr
-    call_game<uint32_t>(kMemSetBytes, info_address, 0u, kInfoSize);
+    call::mem_set_bytes(info_address, 0u, kInfoSize);
     info.set_scale(1.0f);
     info.set_word_a(kInfoDefaultA);
     info.set_word_b(kInfoDefaultB);
@@ -240,13 +230,13 @@ void asset_set_remap_table(uint32_t table, uint32_t count) {
 void asset_requery_banks() {
     constexpr uint32_t kSavedBytes = 28;
     GuestFrame frame(kSavedBytes);
-    call_game<void>(kSetActiveBank, 0u);
-    call_game<void>(kTexQueryAll, kTextureDescriptor);
+    call::tex_set_active_bank(0u);
+    call::gfx_tex_query_all(kTextureDescriptor);
     for (int32_t index = 1; index < load<int32_t>(kIndexCountWord); ++index) {
         const uint16_t entry = load<uint16_t>(load<uint32_t>(kIndexTablePointer) + 2 * static_cast<uint32_t>(index));
         if (entry == 0 || entry == kInvalidEntry) continue;
-        call_game<void>(kSetActiveBank, static_cast<uint32_t>(index));
-        call_game<void>(kTexQueryAll, kTextureDescriptor);
+        call::tex_set_active_bank(static_cast<uint32_t>(index));
+        call::gfx_tex_query_all(kTextureDescriptor);
     }
 }
 
@@ -261,7 +251,7 @@ int32_t asset_bind(uint32_t index, uint32_t descriptor, uint32_t offset, uint32_
     store<uint32_t>(frame[0], argument);
     const uint32_t bank = index & 0xFFFF;
     if ((kIndexReservedBits & bank) != 0) return -1;
-    if ((call_game<uint32_t>(kLookupIndex, index) & 0xFFFF) != 0) return -1;
+    if ((static_cast<uint32_t>(call::asset_lookup_index(index)) & 0xFFFF) != 0) return -1;
     const TextureDescriptor source(descriptor);
     const TextureDescriptor shared(kTextureDescriptor);
     shared.set_half_0(source.half_0());
@@ -269,12 +259,12 @@ int32_t asset_bind(uint32_t index, uint32_t descriptor, uint32_t offset, uint32_
     shared.set_word_4(source.word_4());
     shared.set_data_address(source.data_address() + load<uint32_t>(frame[4]));
     shared.set_word_12(source.word_12());
-    if (call_game<uint32_t>(kGdErrorCode) != 0) {
-        call_game<void>(kRelocateChild, descriptor, shared.data_address());
+    if (call::gd_get_error_code() != 0) {
+        call::engine_bit_test_1024(descriptor, shared.data_address());
     }
-    call_game<void>(kSetActiveBank, bank);
-    int32_t result = call_game<int32_t>(kTexBindAll, kTextureDescriptor, load<uint32_t>(frame[0]));
-    if (result == 0) result = call_game<int32_t>(kIndexSet, index);
+    call::tex_set_active_bank(bank);
+    int32_t result = static_cast<int32_t>(call::gfx_tex_bind_all(kTextureDescriptor, load<uint32_t>(frame[0])));
+    if (result == 0) result = call::asset_index_set(index);
     return result;
 }
 
@@ -286,10 +276,10 @@ int32_t asset_unbind(uint32_t index, uint32_t argument) {
     store<uint32_t>(frame[0], argument);
     const uint32_t bank = index & 0xFFFF;
     if ((kIndexReservedBits & bank) != 0) return -1;
-    if ((call_game<uint32_t>(kLookupIndex, index) & 0xFFFF) == 0) return -1;
-    call_game<void>(kSetActiveBank, bank);
-    call_game<void>(kTexReleaseAll, kTextureDescriptor, load<uint32_t>(frame[0]));
-    return call_game<int32_t>(kIndexClear, index);
+    if ((static_cast<uint32_t>(call::asset_lookup_index(index)) & 0xFFFF) == 0) return -1;
+    call::tex_set_active_bank(bank);
+    call::gfx_tex_release_all(kTextureDescriptor, load<uint32_t>(frame[0]));
+    return call::asset_index_clear(index);
 }
 
 // Frees an entry's parts when it holds a bank (+32) or a second id (+34): each of the +12 parts listed at +16
@@ -300,14 +290,14 @@ uint32_t asset_free_entry(uint32_t entry_address) {
     GuestFrame frame(kSavedBytes);
     const AssetBlock entry(entry_address);
     if ((entry.bank() | entry.sub_bank()) != 0) {
-        call_game<void>(kSetActiveBank, entry.bank());
+        call::tex_set_active_bank(entry.bank());
         const uint32_t parts = entry.table();
         for (int32_t i = 0; i < static_cast<int32_t>(entry.part_count()); ++i) {
             const uint32_t slot = parts + 4 * static_cast<uint32_t>(i);
             if ((AssetPart(load<uint32_t>(slot)).flags_or_memory() & 1) != 0) {
-                call_game<void>(kReleasePart, load<uint32_t>(slot));
+                call::gfx_release_part_textures(load<uint32_t>(slot));
             } else {
-                call_game<void>(kFreeMemory, AssetPart(load<uint32_t>(slot)).flags_or_memory());
+                call::tex_release_block_slots(AssetPart(load<uint32_t>(slot)).flags_or_memory());
             }
         }
         entry.clear_sub_bank();
@@ -322,14 +312,14 @@ void asset_relocate_children(uint32_t entry_address, uint32_t offset) {
     constexpr uint32_t kSavedBytes = 20;  // three registers, the return address and a local
     GuestFrame frame(kSavedBytes);
     store<uint32_t>(frame[0], offset);
-    if (call_game<uint32_t>(kGdErrorCode) == 0) return;
-    const uint32_t status = call_game<uint32_t>(kEntryStatus, entry_address);
+    if (call::gd_get_error_code() == 0) return;
+    const uint32_t status = call::asset_relocate_block(entry_address);
     if (status != 0 && status != kStatusRelocatable) return;
     const AssetBlock entry(entry_address);
     const uint32_t children = entry.sub_entries();
     for (int32_t i = 0; i < static_cast<int32_t>(entry.sub_entry_count()); ++i) {
         const uint32_t child = children + (static_cast<uint32_t>(i) << 4);
-        call_game<void>(kRelocateChild, child, AssetSubEntry(child).data_offset() + load<uint32_t>(frame[0]));
+        call::engine_bit_test_1024(child, AssetSubEntry(child).data_offset() + load<uint32_t>(frame[0]));
     }
 }
 

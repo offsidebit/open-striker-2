@@ -4,18 +4,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kAssetGetRect = 0x0C123F3C;        // asset_get_rect(asset): shared rectangle record
-constexpr uint32_t kAssetInitInfo = 0x0C1240D8;       // asset_init_info(info)
-constexpr uint32_t kAssetFillInfo = 0x0C124044;       // asset_fill_info(rect, info)
-constexpr uint32_t kAssetSetVector = 0x0C1240BE;      // asset_info_set_vec3(info, x, y, z)
-constexpr uint32_t kAssetSetFields = 0x0C1240CC;      // asset_info_set_fields(info, a, b, c, alpha)
-constexpr uint32_t kGfxDrawSprite = 0x0C02C858;       // gfx_draw_sprite(info)
 
 constexpr uint32_t kInfoWidth = 16, kInfoHeight = 20;  // floats of the asset info record
 constexpr uint32_t kInfoWord40 = 0, kInfoWord48 = 0xFFFFFFFF;
@@ -89,14 +84,14 @@ void fill_asset_info_fields(uint32_t asset, float x, float y, float scaleX, floa
 
     GuestFrame frame(112);   // fr15, pr and 104 bytes of locals; the info record is at +24
     const uint32_t info = frame[24];
-    const uint32_t rect = call_game<uint32_t>(kAssetGetRect, asset);
-    call_game(kAssetInitInfo, info);
-    call_game(kAssetFillInfo, rect, info);
-    call_game(kAssetSetVector, info, x, y, z);
-    call_game(kAssetSetFields, info, kInfoWord40, kInfoWord48, kInfoFlags, alpha);
+    const uint32_t rect = call::asset_get_rect(asset);
+    call::asset_init_info(info);
+    call::asset_fill_info(rect, info);
+    call::asset_info_set_vec3(info, x, y, z);
+    call::asset_info_set_fields(info, kInfoWord40, kInfoWord48, kInfoFlags, alpha);
     store<float>(info + kInfoWidth, load<float>(info + kInfoWidth) * scaleX);
     store<float>(info + kInfoHeight, load<float>(info + kInfoHeight) * scaleY);
-    call_game(kGfxDrawSprite, info);
+    call::gfx_draw_sprite(info);
 }
 
 // hud_fill_asset_info_fields_pair @0C0ECF84: the same for a sprite whose width is scaled by `scaleX`, whose height
@@ -108,17 +103,17 @@ void fill_asset_info_band(uint32_t asset, float x, float y, float scaleX, float 
 
     GuestFrame frame(120);   // fr15, fr14, fr13, pr and 104 bytes of locals; the info record is at +24
     const uint32_t info = frame[24];
-    const uint32_t rect = call_game<uint32_t>(kAssetGetRect, asset);
-    call_game(kAssetInitInfo, info);
-    call_game(kAssetFillInfo, rect, info);
-    call_game(kAssetSetVector, info, x, y, z);
-    call_game(kAssetSetFields, info, kInfoWord40, kInfoWord48, kInfoFlags, alpha);
+    const uint32_t rect = call::asset_get_rect(asset);
+    call::asset_init_info(info);
+    call::asset_fill_info(rect, info);
+    call::asset_info_set_vec3(info, x, y, z);
+    call::asset_info_set_fields(info, kInfoWord40, kInfoWord48, kInfoFlags, alpha);
     const float extent = last - first;
     store<float>(info + kInfoWidth, load<float>(info + kInfoWidth) * scaleX);
     store<float>(info + kInfoHeight, load<float>(info + kInfoHeight) * scaleY * extent);
     store<float>(info + kInfoMarginLeft, first);
     store<float>(info + kInfoMarginRight, last);
-    call_game(kGfxDrawSprite, info);
+    call::gfx_draw_sprite(info);
 }
 
 }  // namespace vs2::game::hud

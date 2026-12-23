@@ -6,15 +6,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "match/functions.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kPadPortGet = 0x0C1233B4;          // pad_port_get(port) -> summary record
-constexpr uint32_t kCheckSoftReset = 0x0C115578;      // pad_check_soft_reset()
-constexpr uint32_t kCheckDriveState = 0x0C10D9B8;     // fatal_check_drive_state()
-constexpr uint32_t kMatchResetState = 0x0C115660;     // match_reset_state()
 constexpr uint32_t kResetRequest = 0x0C1A0914;        // s8: 1 asks for match_reset_state
 
 // Port summary record.
@@ -59,8 +58,8 @@ void analog_button(Masks& masks, int32_t value, uint32_t bit, uint32_t releaseBi
 void merge_port_states(ContextPointer context) {
     constexpr uint32_t kFrameBytes = 7 * 4 + 56;   // r8..r13, pr and 56 bytes of locals
     const GuestFrame frame(kFrameBytes);
-    const uint32_t port0 = call_game<uint32_t>(kPadPortGet, 0u);
-    const uint32_t port1 = call_game<uint32_t>(kPadPortGet, 1u);
+    const uint32_t port0 = call::pad_port_get(0u);
+    const uint32_t port1 = call::pad_port_get(1u);
     const uint32_t previousHeld = load<uint32_t>(context.address + kCtxHeld);
     const uint32_t previousPressed = load<uint32_t>(context.address + kCtxPressed);
 
@@ -90,9 +89,9 @@ void merge_port_states(ContextPointer context) {
     store<uint32_t>(context.address + kCtxPressed, masks.pressed);
     store<uint32_t>(context.address + kCtxReleased, masks.released);
 
-    call_game(kCheckSoftReset);
-    call_game(kCheckDriveState);
-    if (load<int8_t>(kResetRequest) == 1) call_game(kMatchResetState);
+    call::pad_check_soft_reset();
+    call::fatal_check_drive_state();
+    if (load<int8_t>(kResetRequest) == 1) call::match_reset_state();
 }
 
 }  // namespace vs2::game::input

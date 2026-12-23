@@ -10,40 +10,20 @@
 // library's base, read through gfx_flush_dirty_state and left as the caller set it. So every callee gets its inputs
 // as arguments or through XMTRX, built here exactly as the original builds it.
 #include "abi.h"
+#include "camera/functions.h"
 #include "display.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "hud/matrix_steps.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "math/current_matrix.h"
+#include "stadium/functions.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kSetViewOffsets = 0x0C0DE00A;      // cam_set_view_offsets(x, y, mode)
-constexpr uint32_t kSetColor = 0x0C114A92;            // gfx_set_color_rgb01(r, g, b)
-constexpr uint32_t kFlushDirtyState = 0x0C114502;     // gfx_flush_dirty_state()
-constexpr uint32_t kSetOffset = 0x0C114C2C;           // gfx_set_offset_vec3(x, y, z)
-constexpr uint32_t kSetFov = 0x0C11476A;              // camera_set_fov(angle)
-constexpr uint32_t kGetModeFlags = 0x0C1147B0;        // gfx_get_mode_flags()
-constexpr uint32_t kGetMatrixBlock = 0x0C11442C;      // gfx_get_matrix_block()
-constexpr uint32_t kGetDrawState = 0x0C114238;        // gfx_get_view_matrix()
-constexpr uint32_t kGetFocal = 0x0C1147B6;            // camera_get_focal()
-constexpr uint32_t kSetDrawScale = 0x0C02B420;        // gfx_set_ctx_1(value)
-constexpr uint32_t kProjectPoint = 0x0C10CE0C;        // camera_project_point(view, &x, &y, x, y, z, w, scale)
-constexpr uint32_t kDrawModel = 0x0C1145A6;           // model_draw_index_unit(id)
-constexpr uint32_t kDrawModelLerp = 0x0C1145A8;       // model_draw_index_lerp(id, fraction)
-constexpr uint32_t kDrawModelLerpFast = 0x0C1146F0;   // model_draw_index_lerp_fast(id, fraction)
-constexpr uint32_t kThirdPairMarker = 0x0C08C7D2;     // hud_marker_third_pair()
-constexpr uint32_t kStadiumFrameUpdate = 0x0C0FD46C;  // stadium_frame_update(stadium)
-constexpr uint32_t kProjectedSlotModels = 0x0C08D5E4; // hud_draw_projected_slot_models(slot, matrix block, focal)
-constexpr uint32_t kSlotAndRingModels = 0x0C08DEEC;   // hud_draw_slot_and_ring_models(focal)
-constexpr uint32_t kPowerGauge = 0x0C08E608;          // hud_draw_power_gauge(focal)
-constexpr uint32_t kRingObjectModels = 0x0C071406;    // match_ring_draw_object_models(ring)
-constexpr uint32_t kNoop = 0x0C08CE3A;                // hud_main_draw_hook_noop()
-constexpr uint32_t kPlayersFrame = 0x0C08D21E;        // match_players_frame_update()
-constexpr uint32_t kNotifyActiveObject = 0x0C071946;  // match_notify_active_object()
-constexpr uint32_t kStadiumDispatch = 0x0C0FD132;     // stadium_frame_dispatch(stadium, mode)
-constexpr uint32_t kComputeView = 0x0C09070A;         // camera_draw_flare_chain()
 
 // Context words.
 constexpr uint32_t kCtxRing = 0x04, kCtxOptions = 0x0C, kCtxStadium = 0x20, kCtxModeRecord = 0x24, kCtxClock = 0x34;
@@ -87,7 +67,7 @@ void draw_title_banner() {
     constexpr uint32_t kBannerModel = 29041;
     const uint32_t start = kTimeline + kBannerStart;
 
-    call_game(kFlushDirtyState);
+    call::gfx_flush_dirty_state();
     gfx::vector_unit::load_identity();
     float x = kRestX, width, height;
     if (frame_counter() >= load<int16_t>(start) + kGrowFrames) {
@@ -105,15 +85,15 @@ void draw_title_banner() {
     gfx::vector_unit::translate(x, kLift, 0.0f);
     matrix_steps::scale_columns(width, 1.0f, height);
     if (width > height) {
-        if (width > 1.0f) call_game(kSetDrawScale, width);
+        if (width > 1.0f) call::gfx_set_ctx_1(width);
     } else if (height > 1.0f) {
-        call_game(kSetDrawScale, height);
+        call::gfx_set_ctx_1(height);
     }
 
     const int32_t phase = game_mod(frame_counter() - load<int16_t>(start) + kGrowFrames, kCycle);
     const int32_t distance = phase - kCycleMiddle >= 0 ? phase - kCycleMiddle : kCycleMiddle - phase;
     g_cpu.fpul = static_cast<uint32_t>(distance);
-    call_game(kDrawModelLerp, kBannerModel, static_cast<float>(distance) / kCycleScale + kCycleBase);
+    call::model_draw_index_lerp(kBannerModel, static_cast<float>(distance) / kCycleScale + kCycleBase);
 }
 
 // The badge: placed at (-122, -125) at the focal depth, shrinking from 2 to 1 over its 120 frames (one 120th per
@@ -129,12 +109,12 @@ void draw_title_badge() {
     const int32_t remaining = load<int16_t>(start) - frame_counter() + kOverlayFrames;
     g_cpu.fpul = static_cast<uint32_t>(remaining);
     const float size = kShrinkStep * static_cast<float>(remaining) + 1.0f;
-    const float focal = call_game<float>(kGetFocal);
+    const float focal = call::camera_get_focal();
     gfx::vector_unit::translate(kBadgeX, kBadgeY, focal);
     matrix_steps::scale_columns(size, size, size);
     matrix_steps::scale_columns(kBaseWidth, kBaseHeight, 1.0f);
-    call_game(kSetDrawScale, size * kBaseWidth);
-    call_game(kDrawModel, kBadgeModel);
+    call::gfx_set_ctx_1(size * kBaseWidth);
+    call::model_draw_index_unit(kBadgeModel);
 }
 
 // Whether frame `frame` is inside the overlay window that starts at the timeline entry `start`.
@@ -163,18 +143,18 @@ void draw_fireworks(GuestFrame& frame) {
             uint32_t view;
             {
                 PushedWords saved{frame[kLocalScreenY], frame[kLocalScreenX]};
-                view = call_game<uint32_t>(kGetDrawState);
+                view = call::gfx_get_view_matrix();
             }
             g_cpu.fpul = static_cast<uint32_t>(shell);
             const float n = static_cast<float>(shell);
             const float z = n * load<float>(step + 4) + load<float>(start + 8);
             const float x = n * load<float>(step) + load<float>(start);
-            call_game(kProjectPoint, view, frame[kLocalScreenX], frame[kLocalScreenY], x, load<float>(start + 4), z,
+            call::camera_project_point(view, frame[kLocalScreenX], frame[kLocalScreenY], x, load<float>(start + 4), z,
                       0.0f, kDepth);
             matrix_steps::place_at(frame[kLocalScreenX]);
             matrix_steps::scale_columns(kShellScale, kShellScale, kShellScale);
-            call_game(kSetDrawScale, kShellScale);
-            call_game(kDrawModelLerpFast, kShellModel, load<float>(kShellFractions + 4 * shell));
+            call::gfx_set_ctx_1(kShellScale);
+            call::model_draw_index_lerp_fast(kShellModel, load<float>(kShellFractions + 4 * shell));
         }
     }
 }
@@ -194,11 +174,11 @@ void draw_main(ContextPointer context) {
     const uint32_t ctx = context.address;
 
     const uint32_t modeRecord = load<uint32_t>(ctx + kCtxModeRecord);
-    call_game(kSetViewOffsets, static_cast<uint32_t>(load<uint16_t>(modeRecord + kModeViewX)),
+    call::cam_set_view_offsets(static_cast<uint32_t>(load<uint16_t>(modeRecord + kModeViewX)),
               static_cast<uint32_t>(load<uint16_t>(modeRecord + kModeViewY)),
               static_cast<uint32_t>(load<uint8_t>(modeRecord + kModeViewMode)));
-    call_game(kSetColor, 1.0f, 1.0f, 1.0f);
-    call_game(kFlushDirtyState);
+    call::gfx_set_color_rgb01(1.0f, 1.0f, 1.0f);
+    call::gfx_flush_dirty_state();
     const int32_t passCount = load<int32_t>(kHudPassCount);
     if (passCount == 0) return;
     if (load<int32_t>(kHudEnabled) == 0) return;
@@ -207,10 +187,10 @@ void draw_main(ContextPointer context) {
         return;
     }
 
-    call_game(kSetOffset, load<float>(kViewOffset), load<float>(kViewOffset + 4), load<float>(kViewOffset + 8));
-    call_game(kSetFov, kHudFov);
-    call_game(kThirdPairMarker);
-    call_game(kStadiumFrameUpdate, load<uint32_t>(ctx + kCtxStadium));
+    call::gfx_set_offset_vec3(load<float>(kViewOffset), load<float>(kViewOffset + 4), load<float>(kViewOffset + 8));
+    call::camera_set_fov(kHudFov);
+    call::hud_marker_third_pair();
+    call::stadium_frame_update(load<uint32_t>(ctx + kCtxStadium));
 
     if (load<int16_t>(load<uint32_t>(ctx + kCtxClock) + kClockMatchMode) == kTitleMatchMode) {
         if (in_window(frame_counter(), kTimeline + kBannerStart)) draw_title_banner();
@@ -218,28 +198,28 @@ void draw_main(ContextPointer context) {
     }
 
     gfx::vector_unit::load_identity();
-    call_game(kSetFov, call_game<uint32_t>(kGetModeFlags));
-    call_game(kSetOffset, 1.0f, 0.0f, 0.0f);
-    call_game(kFlushDirtyState);
+    call::camera_set_fov(call::gfx_get_mode_flags());
+    call::gfx_set_offset_vec3(1.0f, 0.0f, 0.0f);
+    call::gfx_flush_dirty_state();
     for (uint32_t slot = 0; slot < 2; ++slot) {
-        const uint32_t block = call_game<uint32_t>(kGetMatrixBlock);
+        const uint32_t block = call::gfx_get_matrix_block();
         float focal;
         {
             PushedWords saved{block};
-            focal = call_game<float>(kGetFocal);
+            focal = call::camera_get_focal();
         }
-        call_game(kProjectedSlotModels, slot, block, focal);
+        call::hud_draw_projected_slot_models(slot, block, focal);
     }
-    call_game(kSlotAndRingModels, call_game<float>(kGetFocal));
-    call_game(kPowerGauge, call_game<float>(kGetFocal));
+    call::hud_draw_slot_and_ring_models(call::camera_get_focal());
+    call::hud_draw_power_gauge(call::camera_get_focal());
 
-    call_game(kSetOffset, load<float>(kViewOffset), load<float>(kViewOffset + 4), load<float>(kViewOffset + 8));
-    call_game(kSetFov, kHudFov);
-    call_game(kRingObjectModels, load<uint32_t>(ctx + kCtxRing));
-    call_game(kNoop);
-    call_game(kPlayersFrame);
-    call_game(kNotifyActiveObject);
-    call_game(kStadiumDispatch, load<uint32_t>(ctx + kCtxStadium), 1u);
+    call::gfx_set_offset_vec3(load<float>(kViewOffset), load<float>(kViewOffset + 4), load<float>(kViewOffset + 8));
+    call::camera_set_fov(kHudFov);
+    call::match_ring_draw_object_models(load<uint32_t>(ctx + kCtxRing));
+    call::hud_main_draw_hook_noop();
+    call::match_players_frame_update();
+    call::match_notify_active_object();
+    call::stadium_frame_dispatch(load<uint32_t>(ctx + kCtxStadium), 1u);
 
     // The camera's own view is recomputed in replays and in the phases 19 and 10, before the final stage, when no
     // slot is excluded and the stadium is not of kind 2.
@@ -249,7 +229,7 @@ void draw_main(ContextPointer context) {
         if (load<uint8_t>(load<uint32_t>(ctx + kCtxModeRecord) + kModeStage) <= 1 &&
             load<uint8_t>(load<uint32_t>(ctx + kCtxOptions) + kOptionsExcludedSlot) == kNoSlot &&
             load<uint8_t>(load<uint32_t>(ctx + kCtxStadium)) != kStadiumKindNoView)
-            call_game(kComputeView);
+            call::camera_draw_flare_chain();
     }
 
     if (load<int16_t>(load<uint32_t>(ctx + kCtxClock) + kClockMatchMode) != kTournamentEndMode) return;
@@ -260,7 +240,7 @@ void draw_main(ContextPointer context) {
         return;
     }
     if (load<uint8_t>(load<uint32_t>(ctx + kCtxModeRecord) + kModeStage) == kStageView && now > kViewFrom)
-        call_game(kComputeView);
+        call::camera_draw_flare_chain();
 }
 
 }  // namespace vs2::game::hud

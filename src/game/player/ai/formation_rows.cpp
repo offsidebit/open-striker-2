@@ -2,11 +2,11 @@
 // 0C192BD8 for its row index). What the four pass-through arguments are has not been established.
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSetRow = 0x0C0896C0;  // hud_draw_team_cell_row(a, b, row, c) with d pushed as the fifth argument
 constexpr int32_t kRowCount = 3;
 
 }  // namespace
@@ -22,7 +22,7 @@ void set_three_rows(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     store<uint32_t>(frame[kLocalD], d);
     for (int32_t row = 0; row < kRowCount; ++row) {
         const PushedWords pushed{load<uint32_t>(frame[kLocalD])};
-        call_game<void>(kSetRow, load<uint32_t>(frame[kLocalA]), load<uint32_t>(frame[kLocalB]), row,
+        call::hud_draw_team_cell_row(load<uint32_t>(frame[kLocalA]), load<uint32_t>(frame[kLocalB]), row,
                         load<uint32_t>(frame[kLocalC]));
     }
 }

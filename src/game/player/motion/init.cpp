@@ -1,14 +1,13 @@
 // Motion initialisation for a state: clears the motion and turn state, then loads the state's default parameters.
 #include "abi.h"
 #include "guest.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kMotionDirtyFlag = 177;          // byte: non-zero when the motion fields need clearing first
-constexpr uint32_t kResetMotionFunction = 0x0C076EDC;     // player_reset_motion(player)
-constexpr uint32_t kResetTurnStateFunction = 0x0C0793BC;  // player_reset_turn_state(player)
 
 // Parameter fields written at the end (offsets in the player): two triples of floats (both set to (0, 1.2, 0)), two
 // float pairs and two scalars. What they mean in game terms has not been established.
@@ -29,8 +28,8 @@ constexpr uint32_t kCounterStart = 100;
 void init_motion_state(uint32_t player) {
     {
         GuestFrame frame(8);  // saved register and return address
-        if (load<int8_t>(player + kMotionDirtyFlag) != 0) call_game<void>(kResetMotionFunction, player);
-        call_game<void>(kResetTurnStateFunction, player);
+        if (load<int8_t>(player + kMotionDirtyFlag) != 0) call::player_reset_motion(player);
+        call::player_reset_turn_state(player);
     }
     constexpr float kZero = 0.0f;
     store<float>(player + kVectorB, kZero);
@@ -59,8 +58,8 @@ void init_state_a(uint32_t player, ContextPointer context) {
     constexpr uint32_t kKindByte = 176;                // byte: set to 17
     {
         GuestFrame frame(8);  // saved register and return address
-        call_game<void>(kResetMotionFunction, player);
-        call_game<void>(kResetTurnStateFunction, player);
+        call::player_reset_motion(player);
+        call::player_reset_turn_state(player);
     }
     if (load<int16_t>(load<uint32_t>(context.address + kContextModeRecord) + kModeOffset) == 1) {
         constexpr float kStartX = 5.0f, kStartY = 1.0f, kStartZ = 42.0f;
@@ -110,8 +109,8 @@ void init_state_b(uint32_t player, ContextPointer context) {
     const uint32_t record = load<uint32_t>(context.address + kContextSlotRecords + 4 * slot);
     {
         GuestFrame frame(12);  // two saved registers and the return address
-        call_game<void>(kResetMotionFunction, player);
-        call_game<void>(kResetTurnStateFunction, player);
+        call::player_reset_motion(player);
+        call::player_reset_turn_state(player);
     }
     store<uint8_t>(player + kFlagA, 0);
     store<uint8_t>(player + kFlagB, 0);

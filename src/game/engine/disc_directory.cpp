@@ -3,19 +3,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kSectorBytes = 2048;
 
-constexpr uint32_t kReadSectors = 0x0C0203EC;   // file_read_sectors(sector, count, buffer) -> status
-constexpr uint32_t kParseRecord = 0x0C03048C;   // file_parse_dir_record(record, entry) -> record length
-constexpr uint32_t kCopyBytes = 0x0C030380;     // mem_copy_bytes(source, destination, count)
-constexpr uint32_t kNamesEqual = 0x0C030398;    // (a, b, length) -> nonzero when the names match
-constexpr uint32_t kComponentLength = 0x0C030440;  // (text, separators) -> characters before a separator
-constexpr uint32_t kGetLe4 = 0x0C020114;        // gdFsGetLE4(bytes): little-endian word
 constexpr uint32_t kPathSeparators = 0x0C12A568;  // "/\"
 
 // The in-memory table of one directory's entries.
@@ -62,7 +58,7 @@ int32_t file_load_directory(uint32_t buffer, uint32_t sector, uint32_t table_add
     uint32_t record = buffer;
     int32_t remaining = size;
     while (remaining > 0) {
-        const int32_t status = call_game<int32_t>(kReadSectors, sector, 1, buffer);
+        const int32_t status = call::file_read_sectors(sector, 1, buffer);
         if (status != 0) {
             table.set_loaded_sector(0);
             return status;
@@ -70,7 +66,7 @@ int32_t file_load_directory(uint32_t buffer, uint32_t sector, uint32_t table_add
         record = buffer;
         if (count >= capacity) break;
         do {
-            const uint32_t length = call_game<uint32_t>(kParseRecord, record, entry);
+            const uint32_t length = call::file_parse_dir_record(record, entry);
             if (length == 0) break;  // the rest of the sector is padding
             // The first record (".", the directory itself) carries the directory's real size.
             if (count == 0) remaining = load<int32_t>(entry + kEntrySize);
@@ -113,24 +109,24 @@ uint32_t file_path_table_lookup(uint32_t buffer, uint32_t sector, int32_t table_
         if (position >= buffer_end || position + path_record_bytes(position) >= buffer_end) {
             const uint32_t unread = buffer_end - position;
             record = buffer - unread;
-            call_game(kCopyBytes, position, record, unread);
-            if (call_game<int32_t>(kReadSectors, sector, 1, buffer) != 0) return 0;
+            call::mem_copy_bytes(position, record, unread);
+            if (call::file_read_sectors(sector, 1, buffer) != 0) return 0;
             ++sector;
             position = record;
         }
 
-        call_game(kCopyBytes, record + kPathRecordParent, parent_copy, 2);
+        call::mem_copy_bytes(record + kPathRecordParent, parent_copy, 2);
         if (load<uint16_t>(parent_copy) == parent) {
             // The root matches without a name; other records must carry the component's name.
             const bool match = number == kRootNumber ||
                                (load<uint8_t>(record) == name_length &&
-                                call_game<int32_t>(kNamesEqual, record + kPathRecordName, name, name_length) != 0);
+                                call::str_equal_ignore_case_counted(record + kPathRecordName, name, name_length) != 0);
             if (match) {
                 name += name_length;
                 parent = number;
-                if (load<int8_t>(name) == 0) return call_game<uint32_t>(kGetLe4, record + kPathRecordExtent);
+                if (load<int8_t>(name) == 0) return call::gdFsGetLE4(record + kPathRecordExtent);
                 if (number != kRootNumber) ++name;  // skip the separator
-                name_length = call_game<uint32_t>(kComponentLength, name, kPathSeparators);
+                name_length = call::str_equal_bytes_tail(name, kPathSeparators);
             }
         }
 
@@ -165,13 +161,13 @@ uint32_t file_path_table_lookup_from(uint32_t buffer, uint32_t sector, int32_t t
         if (position >= buffer_end || position + path_record_bytes(position) >= buffer_end) {
             const uint32_t unread = buffer - position + kSectorBytes;
             record = buffer - unread;
-            call_game(kCopyBytes, position, record, unread);
-            if (call_game<int32_t>(kReadSectors, sector, 1, buffer) != 0) return 0;
+            call::mem_copy_bytes(position, record, unread);
+            if (call::file_read_sectors(sector, 1, buffer) != 0) return 0;
             ++sector;
             position = record;
         }
 
-        call_game(kCopyBytes, record + kPathRecordParent, parent_copy, 2);
+        call::mem_copy_bytes(record + kPathRecordParent, parent_copy, 2);
         if (load<uint16_t>(parent_copy) == parent) {
             if (number == kRootNumber) {
                 parent = number;  // the root matches without a name
@@ -179,14 +175,14 @@ uint32_t file_path_table_lookup_from(uint32_t buffer, uint32_t sector, int32_t t
                 const uint32_t expected = in_first ? first_length : name_length;
                 const uint32_t compared = in_first ? first : name;
                 if (load<uint8_t>(record) == expected &&
-                    call_game<int32_t>(kNamesEqual, record + kPathRecordName, compared, expected) != 0) {
+                    call::str_equal_ignore_case_counted(record + kPathRecordName, compared, expected) != 0) {
                     if (!in_first) name += name_length;
-                    if (load<int8_t>(name) == 0) return call_game<uint32_t>(kGetLe4, record + kPathRecordExtent);
+                    if (load<int8_t>(name) == 0) return call::gdFsGetLE4(record + kPathRecordExtent);
                     if (in_first)
                         in_first = false;
                     else if (number != kRootNumber)
                         ++name;  // skip the separator
-                    name_length = call_game<uint32_t>(kComponentLength, name, kPathSeparators);
+                    name_length = call::str_equal_bytes_tail(name, kPathSeparators);
                     parent = number;
                 }
             }

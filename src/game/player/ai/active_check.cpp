@@ -6,6 +6,9 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -32,12 +35,6 @@ constexpr uint32_t kWorldBallOutFlag = 14680;  // byte
 constexpr uint32_t kWorldBallOutSign = 14692;  // float
 constexpr uint32_t kWorldPending = 15504;      // byte
 
-constexpr uint32_t kTestFlagsFunction = 0x0C0E4C66;     // player_test_flags_0x18
-constexpr uint32_t kFieldInactiveFunction = 0x0C0E52A4;  // player_get_field78_inactive
-constexpr uint32_t kFieldActiveFunction = 0x0C0E52C2;    // player_get_field78_active
-constexpr uint32_t kTargetPriorityFunction = 0x0C0686F4;
-constexpr uint32_t kScanTeammateFunction = 0x0C05BA00;
-
 }  // namespace
 
 // Whether the player `player` takes part in the action `slot` describes (1) or not (0). Many small conditions on the
@@ -60,7 +57,7 @@ int32_t active_state_test(uint32_t slot, uint32_t player, ContextPointer context
     };
     const auto flagged_without_ready = [&]() {
         // The flags helper reports 1, the slot's byte +208 is clear and bit 8 of the player's word +24 is clear.
-        return call_game<uint32_t>(kTestFlagsFunction, player) == 1 && load<int8_t>(slot + 208) == 0 &&
+        return static_cast<uint32_t>(call::player_test_flags_0x18(player)) == 1 && load<int8_t>(slot + 208) == 0 &&
                ((load<uint32_t>(player + 24) >> 8) & 1) == 0;
     };
 
@@ -74,7 +71,7 @@ int32_t active_state_test(uint32_t slot, uint32_t player, ContextPointer context
             if (load<int16_t>(current + 16) != 2) break;
             if (player_low_bits(3) == current_low_bits(3)) break;
             if (flagged_without_ready()) break;
-            if (call_game<uint32_t>(kTargetPriorityFunction, slot, player) == 1) break;
+            if (static_cast<uint32_t>(call::ai_target_in_window(slot, player)) == 1) break;
             return 0;
         }
         if (load<int8_t>(slot + 42) == 1) break;
@@ -90,22 +87,22 @@ int32_t active_state_test(uint32_t slot, uint32_t player, ContextPointer context
         if (game_float(0x42057AE1) > std::fabs(load<float>(ball_again + 8))) {
             if (player_low_bits(1) == current_low_bits(1)) break;
         }
-        if (static_cast<int8_t>(call_game<uint32_t>(kFieldInactiveFunction, profile)) != 0) {
+        if (static_cast<int8_t>(static_cast<uint32_t>(call::player_get_field78_inactive(profile))) != 0) {
             const int32_t index = load<int8_t>(profile + 120);
             if (load<int8_t>(kTableInactive + static_cast<uint32_t>(index)) == 0) break;
         }
-        if (static_cast<int8_t>(call_game<uint32_t>(kFieldActiveFunction, profile)) != 0) {
+        if (static_cast<int8_t>(static_cast<uint32_t>(call::player_get_field78_active(profile))) != 0) {
             const int32_t index = load<int8_t>(profile + 120);
             if (load<int8_t>(kTableActive + static_cast<uint32_t>(index)) == 0) break;
         }
         if (flagged_without_ready()) break;
-        if (call_game<uint32_t>(kTargetPriorityFunction, slot, player) != 1) return 0;
+        if (static_cast<uint32_t>(call::ai_target_in_window(slot, player)) != 1) return 0;
     } while (false);
 
     if (load<uint8_t>(profile + 24) != 3) return 1;
     if (load<uint8_t>(load<uint32_t>(slot) + 19) != 3) return 1;
     if (load<uint32_t>(load<uint32_t>(context.address + kContextActive)) == 0) return 1;
-    return call_game<uint32_t>(kTestFlagsFunction, player) == 0 ? 0 : 1;
+    return static_cast<uint32_t>(call::player_test_flags_0x18(player)) == 0 ? 0 : 1;
 }
 
 // Eligibility test of `player` for the AI slot `slot` (1 eligible, 0 not); `flag` is a selector (1 and 0 have special
@@ -118,7 +115,6 @@ int32_t eligibility_test(uint32_t slot, uint32_t player, uint32_t flag_in, Conte
     constexpr uint32_t kSlotKind = 137;
     constexpr uint32_t kSlotPhase = 197;
     constexpr uint32_t kWorldEntry = 15496;
-    constexpr uint32_t kRangeFlagFunction = 0x0C067F9C;
     constexpr uint32_t kPhaseFunction = 0x0C0630A0;
     GuestFrame frame(20);   // r10-r13 and pr
     const uint32_t profile = load<uint32_t>(player + kPlayerProfile);
@@ -161,7 +157,7 @@ int32_t eligibility_test(uint32_t slot, uint32_t player, uint32_t flag_in, Conte
             return 0;
         }
         case 6:
-            if (call_game<uint32_t>(kRangeFlagFunction, player) == 1 && ball_fast()) return 0;
+            if (static_cast<uint32_t>(call::ai_type_range_flag(player)) == 1 && ball_fast()) return 0;
             break;
         case 3: break;
         default: return 0;
@@ -203,7 +199,6 @@ uint32_t take_matching_entry(uint32_t slot, uint32_t player) {
     constexpr uint32_t kSlotWindow = 210;     // half-word
     constexpr uint32_t kSlotMode = 221;
     constexpr uint32_t kPlayerValue = 1184;
-    constexpr uint32_t kSetRateFunction = 0x0C0DAE38;
     constexpr uint32_t kWindowCode = 414;
     GuestFrame frame(24);   // r9-r13 and pr
     const uint32_t window = load<uint16_t>(slot + kSlotWindow);
@@ -251,7 +246,7 @@ uint32_t take_matching_entry(uint32_t slot, uint32_t player) {
         const float value = load<float>(player + kPlayerValue);
         if (lower > value) continue;
         if (value > upper) continue;
-        call_game<void>(kSetRateFunction, player, load<float>(player + kPlayerValue));
+        call::player_set_value_4a4_clear_flag_100(player, load<float>(player + kPlayerValue));
         store<uint8_t>(slot + 43, 1);
         store<uint32_t>(slot + 148, entry);
         return 1;

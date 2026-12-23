@@ -4,12 +4,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kGetDeviceEntry = 0x0C03D868;  // maple_get_device_entry(index) -> the entry's address
 constexpr uint32_t kEntryWord32 = 32;
 constexpr uint32_t kEntryByte12 = 12;
 constexpr uint32_t kEntryByte13 = 13;
@@ -21,14 +21,14 @@ constexpr uint32_t kEntryByte13 = 13;
 uint32_t device_entry_word32_equals(uint32_t index, uint32_t value) {
     GuestFrame frame(8);   // pr and the local
     store<uint32_t>(frame[0], value);
-    const uint32_t entry = call_game<uint32_t>(kGetDeviceEntry, index);
+    const uint32_t entry = call::maple_get_device_entry(index);
     return load<uint32_t>(entry + kEntryWord32) == load<uint32_t>(frame[0]) ? 1 : 0;
 }
 
 // maple_device_entry_byte12_get @0C03D8F4: the byte at +12 of the device entry.
 uint32_t device_entry_byte12_get(uint32_t index) {
     GuestFrame frame(4);   // pr
-    const uint32_t entry = call_game<uint32_t>(kGetDeviceEntry, index);
+    const uint32_t entry = call::maple_get_device_entry(index);
     return load<uint8_t>(entry + kEntryByte12);
 }
 
@@ -36,7 +36,7 @@ uint32_t device_entry_byte12_get(uint32_t index) {
 // original leaves the value in r0).
 uint32_t device_entry_byte13_set(uint32_t index) {
     GuestFrame frame(4);   // pr
-    const uint32_t entry = call_game<uint32_t>(kGetDeviceEntry, index);
+    const uint32_t entry = call::maple_get_device_entry(index);
     store<uint8_t>(entry + kEntryByte13, 1);
     return 1;
 }

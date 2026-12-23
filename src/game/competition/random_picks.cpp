@@ -1,13 +1,11 @@
 // Random picks among the 32 numbered entries of a draw: the entry already chosen is kept apart and four other entries
 // are drawn by shuffling the numbers 0..31 together with a table of "taken" flags.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kRandomNext = 0x0C027580;       // rand_next(): 15-bit value
-constexpr uint32_t kRandomSeed = 0x0C0275C0;       // rand_seed(seed)
 
 constexpr uint32_t kContextMatchState = 52;        // context word: record holding the seed
 constexpr uint32_t kMatchStateSeed = 44;           // its word: the seed value
@@ -25,7 +23,7 @@ constexpr int32_t kChosen37 = 37;
 // A draw position in 0..31 from the random generator, as the original computes it for negative values too (the
 // generator itself never returns one).
 int32_t draw_position() {
-    int32_t value = call_game<int32_t>(kRandomNext);
+    int32_t value = static_cast<int32_t>(call::rand_next());
     if (value >= 0) {
         value &= 31;
     } else {
@@ -60,7 +58,7 @@ void pick_random_entries(uint32_t out, uint32_t source, ContextPointer context) 
     }
 
     const uint32_t matchState = load<uint32_t>(context.address + kContextMatchState);
-    call_game<void>(kRandomSeed, load<uint32_t>(matchState + kMatchStateSeed));
+    call::rand_seed(load<uint32_t>(matchState + kMatchStateSeed));
     uint32_t numberCursor = numbers, flagCursor = flags;
     store<uint32_t>(frame[kFlagsStart], flags);
     store<uint32_t>(frame[kNumbersStart], numbers);

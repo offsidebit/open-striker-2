@@ -4,19 +4,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
 namespace {
-
-constexpr uint32_t kRingAdvance = 0x0C03DCB4;
-constexpr uint32_t kSendCommand1 = 0x0C03E8B8;
-constexpr uint32_t kSendCommand2 = 0x0C03E984;
-constexpr uint32_t kSendCommand3 = 0x0C03E940;
-constexpr uint32_t kSendCommand4 = 0x0C03E8FC;
-constexpr uint32_t kSendCommand9 = 0x0C03E856;
-constexpr uint32_t kSetDoneFlag = 0x0C03EC9C;
-constexpr uint32_t kSendCommand = 0x0C03DCF8;  // (port, code, argument pointer, count, two stack words)
 
 constexpr uint32_t kPortCount = 24;
 
@@ -37,7 +29,7 @@ uint32_t send_plain(uint32_t port, uint32_t code) {
     GuestFrame frame(12);
     store<uint32_t>(frame[0], 0);
     store<uint32_t>(frame[4], 0);
-    return call_game<uint32_t>(kSendCommand, port, code, 0u, 0u);
+    return call::maple_send_command(port, code, 0u, 0u);
 }
 
 }  // namespace
@@ -57,7 +49,7 @@ uint32_t dispatch_port_requests() {
     GuestFrame frame(32);
     const MapleContext context = MapleContext::current();
     if (static_cast<int32_t>(context.ring_pending()) > 0) {
-        call_game<uint32_t>(kRingAdvance, context.ring_pending());
+        static_cast<uint32_t>(call::maple_ring_advance(context.ring_pending()));
     }
     uint32_t record = context.port_table();
     uint32_t arguments = context.request_table();   // 120-byte argument blocks, one per port
@@ -65,14 +57,14 @@ uint32_t dispatch_port_requests() {
         const bool in_use = MapleContext::current().port_active_signed(port) != 0;
         if (in_use && MaplePortRecord(record).busy() == 0) {
             switch (MaplePortRecord(record).request()) {
-                case kRequestDeviceInfo: call_game<uint32_t>(kSendCommand1, port); break;
-                case kRequestCommand2: call_game<uint32_t>(kSendCommand2, port); break;
-                case kRequestCommand3: call_game<uint32_t>(kSendCommand3, port); break;
-                case kRequestCommand4: call_game<uint32_t>(kSendCommand4, port); break;
+                case kRequestDeviceInfo: call::maple_cmd_send_cmd1(port); break;
+                case kRequestCommand2: call::maple_cmd_send_cmd2(port); break;
+                case kRequestCommand3: call::maple_cmd_send_cmd3(port); break;
+                case kRequestCommand4: call::maple_cmd_send_cmd4(port); break;
                 case kRequestGetCondition: {
                     // The argument word is passed as is unless its low bit is set, then it becomes 1.
                     const uint32_t word = load<uint32_t>(arguments);
-                    call_game<uint32_t>(kSendCommand9, port, (word & 1) != 0 ? 1u : word);
+                    call::maple_cmd_send_cmd9(port, (word & 1) != 0 ? 1u : word);
                     break;
                 }
                 default: break;
@@ -81,7 +73,7 @@ uint32_t dispatch_port_requests() {
         arguments += kPortArgsStride;
         record += kPortRecordStride;
     }
-    call_game<uint32_t>(kSetDoneFlag);
+    static_cast<uint32_t>(call::maple_set_done_flag());
     return 0;
 }
 

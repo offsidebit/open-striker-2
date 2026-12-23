@@ -4,13 +4,12 @@
 // player's heading (+44) steps toward the direction of that point by at most 8191 (an eighth of a turn) and the
 // new heading is returned.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kTrackPos = 0x0C071DB2;       // match_track_pos(world, index, out x, out z)
-constexpr uint32_t kStepTowardMasked = 0x0C05AB7C;  // s16_step_toward_masked(current, target, max step)
 
 constexpr uint32_t kContextAngle = 0;   // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextWorld = 4;   // word: world record holding the event track
@@ -30,7 +29,7 @@ uint32_t step_heading_to_track(uint32_t player, ContextPointer context) {
     GuestFrame frame(36);  // four saved registers, a saved float, return address, MACL and the track point x/z
     const uint32_t pointX = frame[0], pointZ = frame[4];
     for (int32_t entry = kFirstEntry; entry < kEntryLimit; ++entry) {
-        call_game<void>(kTrackPos, load<uint32_t>(context.address + kContextWorld), entry, pointX, pointZ);
+        call::match_track_pos(load<uint32_t>(context.address + kContextWorld), entry, pointX, pointZ);
         const float dx = load<float>(pointX) - load<float>(player + kPlayerX);
         const float dz = load<float>(pointZ) - load<float>(player + kPlayerZ);
         const uint32_t entrySquared = multiply_32(entry, entry);
@@ -41,7 +40,7 @@ uint32_t step_heading_to_track(uint32_t player, ContextPointer context) {
     const float dx = load<float>(pointX) - load<float>(player + kPlayerX);
     const uint32_t angleFunction = load<uint32_t>(context.address + kContextAngle);
     const int16_t angle = static_cast<int16_t>(call_game<int32_t>(angleFunction, dx, dz));
-    return call_game<uint32_t>(kStepTowardMasked, load<uint32_t>(player + kPlayerHeading),
+    return call::s16_step_toward_masked(load<uint32_t>(player + kPlayerHeading),
                                static_cast<uint32_t>(static_cast<uint16_t>(angle)), kMaxStep);
 }
 

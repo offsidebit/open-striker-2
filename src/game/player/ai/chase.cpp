@@ -6,6 +6,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -35,11 +39,6 @@ constexpr float kAcrossLimit = 0x1.9F3332p+5f;  // game value 51.8999977
 constexpr float kZeroDistance = 0x1.AD7F28p-24f;  // game value 9.99999941e-08: below it the distance is 0
 
 constexpr uint32_t kChaseTarget = 0x0C068958;  // ai_copy_context_point(out x/z, zone record, other, 0)
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(player, mode, code, x, z)
-constexpr uint32_t kThresholdCheck =
-    0x0C09CB84;  // player_target_action_code_ge_71(step): non-zero when over a threshold
-constexpr uint32_t kChaseFollowUp = 0x0C0A0EE4;  // ai_update_follow(step)
-constexpr uint32_t kChaseStep = 0x0C0A3FBC;  // the chase step below
 
 }  // namespace
 
@@ -64,17 +63,17 @@ int32_t chase_step(uint32_t step) {
             mode = 4;
             x = -kAcrossLimit;
         }
-        call_game<void>(kSetTargetPos, player, mode, load<uint32_t>(player + kPlayerTargetCode), x, z);
+        call::player_set_target_pos(player, mode, load<uint32_t>(player + kPlayerTargetCode), x, z);
 
         const float dx = load<float>(other + kPlayerX) - x;
         const float dz = load<float>(other + kPlayerZ) - z;
         const float squared = dx * dx + dz * dz;
         store<float>(player + kPlayerDistance, kZeroDistance > squared ? 0.0f : std::sqrt(squared));
-        if (call_game<int32_t>(kThresholdCheck, step) == 0) store<uint8_t>(player + kPlayerNearFlag, 1);
+        if (static_cast<int32_t>(call::player_target_action_code_ge_71(step)) == 0) store<uint8_t>(player + kPlayerNearFlag, 1);
         store<uint32_t>(step + kStepChasing, 1);
     }
     store<uint32_t>(player + kPlayerTimer, kChaseTimer);
-    call_game<void>(kChaseFollowUp, step);
+    call::ai_update_follow(step);
     uint8_t subState = load<uint8_t>(step + kStepSubState);
     if (subState == 1) {
         subState = 2;
@@ -89,9 +88,9 @@ int32_t chase_step(uint32_t step) {
 int32_t enter_chase(uint32_t step) {
     GuestFrame frame(12);  // saved r13, return address and the player
     const uint32_t player = load<uint32_t>(step + kStepPlayer);  // read before the calls, as the original does
-    if (load<uint8_t>(step + kStepState) != kStateChase || call_game<int32_t>(kThresholdCheck, step) != 0) {
+    if (load<uint8_t>(step + kStepState) != kStateChase || static_cast<int32_t>(call::player_target_action_code_ge_71(step)) != 0) {
         store<uint8_t>(step + kStepState, kStateChase);
-        call_game<int32_t>(kChaseStep, step);
+        call::ai_chase_step(step);
         store<uint8_t>(step + kStepSubState, 0);
     }
     store<uint8_t>(player + kPlayerStateCode, kStateChase);
@@ -115,11 +114,6 @@ constexpr uint32_t kWorldActive = 24;  // world word: zero means "no candidates"
 constexpr uint32_t kWorldSide = 14516;  // world word compared with the subject's side byte
 constexpr uint32_t kSubjectSide = 14;  // signed byte of the step's +0 record
 
-constexpr uint32_t kCandidate = 0x0C0A2618;  // ai_follow_candidate(step, entries, kind, mode): < 0 when unusable
-constexpr uint32_t kRefreshTarget = 0x0C0A2E9A;  // ai_follow_refresh_target(step) (ai/follow_cost.cpp)
-constexpr uint32_t kStoreSpeedLevel = 0x0C0A2008;  // ai_store_speed_level(step)
-constexpr uint32_t kTrackPos = 0x0C071DB2;  // match_track_pos(world, index, out x, out z)
-
 constexpr int32_t kNoCandidate = 511;
 constexpr float kFollowLimit = 52.5f;
 constexpr float kNearSquared = 0x1.70A3D4p+0f;  // game value 1.43999982 (about 1.2 squared)
@@ -129,7 +123,7 @@ constexpr uint32_t kNearTrackOffset = 15, kFarTrackOffset = 20;
 // Squared distance from the subject's position to the track point at `index`, written by match_track_pos into the
 // two words of `out`.
 float track_distance_squared(uint32_t world, uint32_t index, uint32_t out, uint32_t subject) {
-    call_game<void>(kTrackPos, world, index, out, out + 4);
+    call::match_track_pos(world, index, out, out + 4);
     const float dx = load<float>(out) - load<float>(subject + kPlayerX);
     const float dz = load<float>(out + 4) - load<float>(subject + kPlayerZ);
     return dx * dx + dz * dz;
@@ -154,7 +148,7 @@ int32_t step_follow_ball(uint32_t step, uint32_t value, ContextPointer context) 
         int32_t best = kNoCandidate;
         const auto scan = [&](int32_t first, uint32_t firstPass) {
             for (int32_t index = first; index >= 0; --index) {
-                const int32_t candidate = call_game<int32_t>(kCandidate, step, index, value, firstPass);
+                const int32_t candidate = call::ai_follow_candidate(step, index, value, firstPass);
                 store<int32_t>(step + kStepTrackIndex, candidate);
                 if (candidate < 0) continue;
                 if (!found || candidate < best) best = candidate;
@@ -166,8 +160,8 @@ int32_t step_follow_ball(uint32_t step, uint32_t value, ContextPointer context) 
         if (!found) return 0;
         store<int32_t>(step + kStepTrackIndex, best);
     }
-    call_game<void>(kRefreshTarget, step);
-    call_game<void>(kStoreSpeedLevel, step);
+    call::ai_follow_refresh_target(step);
+    call::ai_store_speed_level(step);
     return kFollowLimit > std::fabs(load<float>(step + kStepTargetX)) ? 1 : 0;
 }
 
@@ -188,9 +182,9 @@ int32_t step_follow_lane(uint32_t step, ContextPointer context) {
     }
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
     store<uint32_t>(step + kStepTrackIndex, load<uint32_t>(world + kWorldTrackBase) + offset);
-    call_game<void>(kRefreshTarget, step);
-    call_game<void>(kStoreSpeedLevel, step);
-    call_game<void>(kSetTargetPos, player, 2, load<uint32_t>(player + kPlayerTargetCode),
+    call::ai_follow_refresh_target(step);
+    call::ai_store_speed_level(step);
+    call::player_set_target_pos(player, 2, load<uint32_t>(player + kPlayerTargetCode),
                     load<float>(step + kStepTargetX), load<float>(step + kStepTargetZ));
     store<uint32_t>(player + kPlayerTimer, kChaseTimer);
     store<uint32_t>(step + kStepTargetSet, 1);

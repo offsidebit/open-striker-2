@@ -1,16 +1,11 @@
 // Step scale updates of a player's team record.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kStepAxis = 0x0C0C9896;  // player_step_axis(team, axis) -> float
-
-}  // namespace
-
 // Refreshes the four step scale floats of the player's team record (+464/+468 and their copies or successors at
 // +456/+460) from the speed float (+52) of the slot's record. When the record's byte +8 is the player's own slot
 // index (+14), the team's type byte (+17) and the slot's state byte (+128) choose a scale kind (3 or 4, else none)
@@ -32,7 +27,7 @@ void player_update_step_scales(uint32_t source, uint32_t player, ContextPointer 
 
     const auto step = [&](uint32_t from, uint32_t axis, uint32_t x_out, uint32_t z_out) {
         store<float>(team + x_out, load<float>(slot + kSlotSpeed) * load<float>(team + from));
-        store<float>(team + z_out, call_game<float>(kStepAxis, team, axis));
+        store<float>(team + z_out, call::player_step_axis(team, axis));
     };
     if (slot_index != static_cast<int32_t>(load<uint8_t>(source + kSourceSlot))) {
         step(kTeamOtherA, 5, kTeamX, kTeamZ);

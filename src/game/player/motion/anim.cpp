@@ -1,9 +1,11 @@
 // Animation pointer lookups of the player code: which animation key an action code selects.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
@@ -48,7 +50,7 @@ uint32_t player_anim_pick_random(uint32_t /*unused*/, uint32_t player, uint32_t 
         return key;
     if (load<uint32_t>(context_word(context, kCtxControlRecord) + kPauseFlag) != 0) return key;
     if (!(static_cast<int32_t>(load<uint32_t>(ai + kAiCounter)) > kCounterMin)) return key;
-    const float roll = call_game<float>(refs::kRandomAbs);
+    const float roll = call::rand_float_abs();
     const uint32_t choice = op_ftrc(roll * kRollScale);
     if (choice == 0) {
         key += kKeySize;
@@ -79,7 +81,7 @@ uint32_t player_anim_ptr_actions_62_127(uint32_t player, uint32_t /*unused*/, ui
 uint32_t player_anim_seek_entry4_by_class(uint32_t player, uint32_t stepped, uint32_t owner) {
     constexpr uint32_t kFrameBytes = 24;  // pr, macl and 16 bytes of locals
     constexpr uint32_t kOwnerAnims = 4, kEntryOffset = 16;
-    constexpr uint32_t kTypePriority = 0x0C0688BC, kAdvanceKeys = 0x0C0EF0CE;
+    constexpr uint32_t kTypePriority = 0x0C0688BC;
     const GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[4], player);
     store<uint32_t>(frame[12], stepped);
@@ -100,7 +102,7 @@ uint32_t player_anim_seek_entry4_by_class(uint32_t player, uint32_t stepped, uin
         classes = 1;
     }
     store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize * (classes * count));
-    call_game<void>(kAdvanceKeys, load<uint32_t>(frame[12]), frame[0], count);
+    call::player_anim_advance_keys(load<uint32_t>(frame[12]), frame[0], count);
     return load<uint32_t>(frame[0]);
 }
 
@@ -109,13 +111,13 @@ uint32_t player_anim_seek_entry4_by_class(uint32_t player, uint32_t stepped, uin
 uint32_t player_anim_key_1(uint32_t passthrough, uint32_t player, uint32_t record) {
     constexpr uint32_t kFrameBytes = 16;  // pr and 12 bytes of locals
     constexpr uint32_t kKeyTable = 4, kEntry = 1, kMode = 1;
-    constexpr uint32_t kTypePriority = 0x0C0688BC, kAdvanceKeys = 0x0C0EF0CE;
+    constexpr uint32_t kTypePriority = 0x0C0688BC;
     const GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[8], player);
     store<uint32_t>(frame[4], record);
     store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4 * kEntry));
     const int32_t count = call_game<int32_t>(kTypePriority, passthrough, load<uint32_t>(frame[4]), kMode);
-    call_game<void>(kAdvanceKeys, load<uint32_t>(frame[8]), frame[0], count);
+    call::player_anim_advance_keys(load<uint32_t>(frame[8]), frame[0], count);
     return load<uint32_t>(frame[0]);
 }
 
@@ -135,7 +137,7 @@ uint32_t player_action_set_87_pick_anim(uint32_t player, uint32_t record, uint32
     store<uint8_t>(frame[0], load<uint8_t>(table + kControllerTable +
                                            static_cast<uint32_t>(load<int8_t>(record + kRecordController))));
     store<uint8_t>(player + kActionCode, kActionHeld);
-    const float roll = call_game<float>(refs::kRandomAbs);
+    const float roll = call::rand_float_abs();
     float scaled = roll * load<float>(context_word(context, kCtxControlRecord) + kRandomScale);
     scaled = scaled / kDivisor;
     const uint32_t choice = op_ftrc(scaled);

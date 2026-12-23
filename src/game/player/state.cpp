@@ -1,6 +1,7 @@
 // Small helpers that reset or copy parts of a player's state block, and classify player ids.
 #include "abi.h"
 #include "guest.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -126,7 +127,6 @@ void init_scaled_pair(uint32_t pair, uint32_t first) {
 // half of `tag` at +0xC, then the pairs at +0x10 and +0x20 through init_scaled_pair with the fifth and sixth
 // (stack) arguments as their first words. The second pair is set up by a tail call.
 void init_scaled_pair_record(uint32_t record, uint32_t first, uint32_t second, uint32_t tag) {
-    constexpr uint32_t kInitScaledPair = 0x0C065838;  // init_scaled_pair above
     constexpr uint32_t kPairA = 0x10, kPairB = 0x20;
     store<uint32_t>(record, first);
     store<uint32_t>(record + 4, second);
@@ -135,9 +135,9 @@ void init_scaled_pair_record(uint32_t record, uint32_t first, uint32_t second, u
     const uint32_t pairAFirst = stack_argument(0);
     {
         GuestFrame frame(8);  // saved register and the return address
-        call_game<void>(kInitScaledPair, record + kPairA, pairAFirst);
+        call::player_init_scaled_pair(record + kPairA, pairAFirst);
     }
-    tail_call_game<void>(kInitScaledPair, record + kPairB, stack_argument(1));
+    call::player_init_scaled_pair.tail(record + kPairB, stack_argument(1));
 }
 
 // Index 1..14 of a known id, 0 for any other id.

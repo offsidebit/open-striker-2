@@ -15,20 +15,18 @@
 #include <cstring>
 
 #include "abi.h"
+#include "competition/functions.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kRandomFloat = 0x0C10AA1C;     // rand_float_abs(): a float in [0, 1]
-constexpr uint32_t kRandomNext = 0x0C027580;      // rand_next(): 15-bit value
-constexpr uint32_t kRandomSeed = 0x0C0275C0;      // rand_seed(seed)
 constexpr uint32_t kModeSettingA = 0x0C1130EE;    // match_mode_setting_column3() -> u8
 constexpr uint32_t kModeSettingC = 0x0C1131AE;    // match_mode_setting_column2() -> u8
-constexpr uint32_t kSimulateMatch = 0x0C085368;   // group_simulate_match(first, second, result, other result)
 constexpr uint32_t kSetUpMatch = 0x0C0855FA;  // match_set_up_sides(first cell, second cell, swap flag, mode byte)
-constexpr uint32_t kInitSlotRecord = 0x0C0ABC3A;  // match_init_slot_record(side)
-constexpr uint32_t kClearListedFlags = 0x0C085A70;  // player_clear_listed_flags(): clears +14 of the 22 players
 
 constexpr uint32_t kStrengths = 0x0C17B228;  // float per team code
 constexpr uint32_t kCompetitionRecord = 0x0C2E4B74;  // u32: address of the competition record
@@ -73,7 +71,7 @@ constexpr float kHalf = 0.5f;
 constexpr uint8_t kAlwaysSettle = 4;  // setting value: a draw is always settled
 constexpr uint8_t kNoDraws = 4;  // setting value: no draws at all
 
-float random_float() { return call_game<float>(kRandomFloat); }
+float random_float() { return call::rand_float_abs(); }
 
 uint32_t setting(uint32_t function) { return call_game<uint32_t>(function) & 0xFF; }
 
@@ -219,7 +217,7 @@ void simulate_match(uint32_t first, uint32_t second, uint32_t firstResult, uint3
 void draw_groups(uint32_t record, uint32_t source, ContextPointer context) {
     // Four saved registers and pr.
     const GuestFrame frame(20);
-    call_game<void>(kRandomSeed, load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kSeedOffset));
+    call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kSeedOffset));
     const uint32_t cells = record + kCells;
     for (int32_t cell = 0; cell < kCellCount; ++cell) {
         const uint32_t to = cells + kCellSize * static_cast<uint32_t>(cell);
@@ -228,7 +226,7 @@ void draw_groups(uint32_t record, uint32_t source, ContextPointer context) {
         store<int8_t>(to, load<int8_t>(from));
     }
     for (int32_t position = 0; position < kCellCount; ++position) {
-        const uint32_t draw = signed_mod32(call_game<uint32_t>(kRandomNext));
+        const uint32_t draw = signed_mod32(call::rand_next());
         const uint32_t pick = signed_mod32(draw + static_cast<uint32_t>(position));
         const uint32_t here = cells + kCellSize * static_cast<uint32_t>(position);
         const uint32_t there = cells + kCellSize * pick;
@@ -273,7 +271,7 @@ void simulate_marked_groups(uint32_t record) {
                 load<int8_t>(record + kCells + static_cast<uint32_t>(kCellSize * secondCell) + kCellTeam);
             const int32_t firstTeam =
                 load<int8_t>(record + kCells + static_cast<uint32_t>(kCellSize * firstCell) + kCellTeam);
-            call_game<void>(kSimulateMatch, static_cast<uint32_t>(firstTeam), static_cast<uint32_t>(secondTeam), result,
+            call::group_simulate_match(static_cast<uint32_t>(firstTeam), static_cast<uint32_t>(secondTeam), result,
                             frame[kScratchResult]);
         }
 
@@ -298,15 +296,15 @@ void prepare_group_match(uint32_t record, ContextPointer context) {
     const uint32_t pair = kMatchPairs + static_cast<uint32_t>(2 * match);
     const int32_t secondCell = group * kGroupSize + load<int8_t>(pair + 1);
     const int32_t firstCell = load<int8_t>(pair) + group * kGroupSize;
-    call_game<void>(kInitSlotRecord, 0u);
-    call_game<void>(kInitSlotRecord, 1u);
+    call::match_init_slot_record(0u);
+    call::match_init_slot_record(1u);
 
     store<uint8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsByte11, 0);
     const uint32_t cells = record + kCells;
     call_game<void>(kSetUpMatch, cells + static_cast<uint32_t>(kCellSize * firstCell),
                     cells + static_cast<uint32_t>(kCellSize * secondCell), record + kSidesSwapped,
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kMatchMode))));
-    call_game<void>(kClearListedFlags);
+    call::player_clear_listed_flags();
 
     const uint32_t firstBlock = record + kTeamBlocks + static_cast<uint32_t>(kOutfieldPlayers * firstCell);
     const uint32_t secondBlock = record + kTeamBlocks + static_cast<uint32_t>(kOutfieldPlayers * secondCell);

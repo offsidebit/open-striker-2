@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "records.h"
 
@@ -10,7 +11,6 @@ namespace vs2::game::input {
 namespace {
 
 constexpr uint32_t kReportEnabled = 4296;         // context word: nonzero while reports are made
-constexpr uint32_t kFormat = 0x0C03CE80;          // vsprintf-like (buffer, format, arguments)
 constexpr uint32_t kReportBuffer = 0x0C1BEFC8;
 constexpr uint32_t kReportHook = 0x0C18AB38;      // word: hook(buffer), 0 when none
 
@@ -26,7 +26,7 @@ void maple_report() {
     if (enabled == 0) return;
     // The argument list starts after the format word (the original rounds that address up when it is unaligned).
     const uint32_t arguments = (frame[12] & 3) != 0 ? frame[16] : frame[12];
-    call_game(kFormat, kReportBuffer, format, arguments);
+    call::engine_clear_block_helper(kReportBuffer, format, arguments);
     const uint32_t hook = load<uint32_t>(kReportHook);
     if (hook == 0) return;
     const LentRegister held(14, hook);   // the original calls the hook through r14

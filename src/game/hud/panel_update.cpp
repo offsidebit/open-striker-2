@@ -4,25 +4,25 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "hud/records.h"
+#include "match/functions.h"
 #include "match/match_record.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kStateTwoFlag = 0x0C09C7A0;     // player_state_two_flag(word): layer for the slots
 constexpr uint32_t kHideSlotRect = 0x0C09AF72;     // hud_hide_slot_rect(unused, slot, layer)
-constexpr uint32_t kDrawPlayerSlot = 0x0C09B67C;   // hud_draw_side_slot(panel, slot, layer)
 constexpr uint32_t kNoopWithStackArgument = 0x0C116BE4;    // hud_panel_slots_hook_noop(0, 41, 63, 45, [stack] 1)
-constexpr uint32_t kMeterUpdate = 0x0C09C228;      // hud_panel_reset_meters(panel)
-constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;  // gfx_set_slot_position(slot, x, y)
 constexpr uint32_t kSlotCount = 2;
 constexpr uint32_t kResetPowerGauge = 0x0C08E41C;  // hud_reset_power_gauge(context)
 constexpr uint32_t kPlaceRecordSprite = 0x0C09C738;    // hud_place_record_sprite(sprite)
 constexpr uint32_t kDrawSpriteAt = 0x0C09C6FC;     // hud_alloc_blend_sprite(sprite)
 constexpr uint32_t kSetSpriteKind = 0x0C09C6DE;    // player_set_slot_state_word(sprite, value)
-constexpr uint32_t kScreenOriginY = 0x0C12251A;    // gd_status_second_word_get()
 
 // The panel's sprite records: three of 0x20 bytes per slot from +0x48; +0x0C
 // is a sprite's y.
@@ -60,10 +60,10 @@ void panel_redraw_slots(uint32_t panel_address) {
     GuestFrame frame(20);
     panel.set_redraw_a(1);
     panel.set_redraw_b(1);
-    const int32_t layer = call_game<int32_t>(kStateTwoFlag, panel.kind_counter_word());
+    const int32_t layer = call::player_state_two_flag(panel.kind_counter_word());
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         call_game(kHideSlotRect, panel_address, slot, layer);
-        call_game(kDrawPlayerSlot, panel_address, slot, layer);
+        call::hud_draw_side_slot(panel_address, slot, layer);
     }
 }
 
@@ -79,10 +79,10 @@ void panel_update_meter(uint32_t panel_address) {
         store<uint32_t>(push[0], 1);
         call_game(kNoopWithStackArgument, 0, 41, 63, 45);
     }
-    if (panel.meter_counter_a() > 0 || panel.meter_counter_b() > 0) call_game(kMeterUpdate, panel_address);
+    if (panel.meter_counter_a() > 0 || panel.meter_counter_b() > 0) call::hud_panel_reset_meters(panel_address);
     if (!(panel.kind_counter() > 0)) return;
-    call_game(kSetSlotPosition, 2, 0, 0);
-    call_game(kSetSlotPosition, 3, 0, 0);
+    call::gfx_set_slot_position(2, 0, 0);
+    call::gfx_set_slot_position(3, 0, 0);
     panel.set_kind_counter(0);
     panel.set_float_1c(0.0f);
     panel.set_float_18(0.0f);
@@ -108,7 +108,7 @@ void panel_place_sprites(ContextPointer context, uint32_t panel_address) {
             if (substate != kSubstate11 && substate == kSubstate2) {
                 static_cast<void>(panel.kind_counter() > 0);
             }
-            store<uint32_t>(sprite + kSpriteY, call_game<uint32_t>(kScreenOriginY) + kSpriteRowY);
+            store<uint32_t>(sprite + kSpriteY, call::gd_status_second_word_get() + kSpriteRowY);
             call_game(kDrawSpriteAt, sprite, slot);
         }
     }
@@ -117,14 +117,12 @@ void panel_place_sprites(ContextPointer context, uint32_t panel_address) {
 // hud_update_panel: the panel's per-frame update: the meter, the power gauge
 // reset, the slots' redraw and (as a tail call) the sprites' placement.
 void panel_update(ContextPointer context, uint32_t panel) {
-    constexpr uint32_t kMeterStep = 0x0C09AAF8;    // hud_panel_update_meter(panel)
-    constexpr uint32_t kRedrawSlots = 0x0C09B0C4;  // hud_panel_redraw_slots(panel)
     constexpr uint32_t kPlaceSprites = 0x0C09AD32; // hud_panel_place_sprites(panel)
     {
         GuestFrame frame(8);    // saved r13 and pr
-        call_game(kMeterStep, panel);
+        call::hud_panel_update_meter(panel);
         call_game(kResetPowerGauge, context);
-        call_game(kRedrawSlots, panel);
+        call::hud_panel_redraw_slots(panel);
     }
     tail_call_game(kPlaceSprites, context, panel);
 }
@@ -142,7 +140,7 @@ void panel_clear_slots(ContextPointer context, uint32_t panel) {
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         for (uint32_t index = 0; index < kSpritesPerSlot; ++index) {
             const uint32_t sprite = panel_sprite(panel, slot, index);
-            store<uint32_t>(sprite + kSpriteY, call_game<uint32_t>(kScreenOriginY) + kSpriteRowY);
+            store<uint32_t>(sprite + kSpriteY, call::gd_status_second_word_get() + kSpriteRowY);
             call_game(kPlaceRecordSprite, sprite, slot);
         }
     }
@@ -157,22 +155,21 @@ void panel_reset_meters(ContextPointer context, uint32_t panel_address) {
     constexpr uint32_t kSlotWord14 = 0x14, kSlotWordSet = 1;
     constexpr uint32_t kMeterCounters = 0x08, kMeterFloats = 0x20, kMeterWords = 0x108;
     constexpr uint32_t kRectLeft = 12, kRectRight = 19, kRectStep = 30;
-    constexpr uint32_t kClearLayerFlag = 0x0C122C3C;   // sprite_layer_clear_flag0_all(layer)
     // Saved r8..r13, fr15, pr and two locals.
     GuestFrame frame(40);
     for (uint32_t side = 0; side < kSlotCount; ++side) {
         const match::SlotRecord slot = match::MatchRecord(context).slot(side);
         if (slot.state() == kSlotStateFinished || load<uint32_t>(slot.address() + kSlotWord14) == kSlotWordSet) {
-            const uint32_t row = call_game<uint32_t>(kScreenOriginY) + kSpriteRowY;
+            const uint32_t row = call::gd_status_second_word_get() + kSpriteRowY;
             {
                 const PushedWords pushed{1};
                 call_game(kNoopWithStackArgument, kRectLeft + kRectStep * side, row + 1, kRectRight + kRectStep * side,
                           row + 3);
             }
-            call_game(kSetSlotPosition, 2, 0, 0);
-            call_game(kClearLayerFlag, 2);
-            call_game(kSetSlotPosition, 3, 0, 0);
-            call_game(kClearLayerFlag, 3);
+            call::gfx_set_slot_position(2, 0, 0);
+            call::sprite_layer_clear_flag0_all(2);
+            call::gfx_set_slot_position(3, 0, 0);
+            call::sprite_layer_clear_flag0_all(3);
         }
         store<uint32_t>(panel_address + kMeterCounters + 4 * side, 0);
         store<float>(panel_address + kMeterFloats + 4 * side, 0.0f);
@@ -189,9 +186,7 @@ void panel_start(ContextPointer context, uint32_t panel_address) {
     constexpr uint32_t kStartKind = 52;
     constexpr int8_t kSlotStateFinished = 37;
     constexpr uint32_t kSlotWord14 = 0x14, kSlotWordSet = 1;
-    constexpr uint32_t kGetSlotState = 0x0C0AC750;     // match_get_slot_state(side)
     constexpr uint32_t kSlotStub = 0x0C116BF0;         // hud_panel_slot_hook_noop(state, value, flag): an empty stub
-    constexpr uint32_t kDrawSideMarker = 0x0C09B4A8;   // hud_draw_side_marker(panel, side, layer)
     constexpr uint32_t kTeamShown = 0x124, kTeamOrder = 0x121;
     // Three bytes per slot state; bytes 0 and 1 index the rank table below.
     constexpr uint32_t kStatePairs = 0x0C17ADBE, kPairBytes = 3;
@@ -205,7 +200,7 @@ void panel_start(ContextPointer context, uint32_t panel_address) {
     };
     // Saved r8..r13, pr and three locals.
     GuestFrame frame(40);
-    call_game(kMeterUpdate, panel_address);
+    call::hud_panel_reset_meters(panel_address);
     if (HudMatchState(match::MatchContext(context).match_state()).phase() != kPhaseShown) return;
     PanelRecord(panel_address).set_kind_counter(kStartKind);
     {
@@ -215,12 +210,12 @@ void panel_start(ContextPointer context, uint32_t panel_address) {
     // (At the top of each side the original also loads, and discards, a few team and slot fields.)
     for (uint32_t side = 0; side < kSlotCount; ++side) {
         const int32_t valueA = kStubValueA[side], valueB = kStubValueB[side];
-        call_game(kSlotStub, call_game<uint32_t>(kGetSlotState, side), valueA, 1);
-        call_game(kSlotStub, call_game<uint32_t>(kGetSlotState, side), valueB, 0);
+        call_game(kSlotStub, static_cast<uint32_t>(call::match_get_slot_state(side)), valueA, 1);
+        call_game(kSlotStub, static_cast<uint32_t>(call::match_get_slot_state(side)), valueB, 0);
         call_game(kHideSlotRect, panel_address, side, 0u);
-        call_game(kDrawSideMarker, panel_address, side, 2u);
-        call_game(kSetSlotPosition, 2, 0, 0);
-        call_game(kSetSlotPosition, 3, 0, 0);
+        call::hud_draw_side_marker(panel_address, side, 2u);
+        call::gfx_set_slot_position(2, 0, 0);
+        call::gfx_set_slot_position(3, 0, 0);
         const match::MatchContext match(context);
         store<uint32_t>(match.team(side) + kTeamShown, 1);
         const uint32_t pair =

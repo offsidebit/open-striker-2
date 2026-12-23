@@ -4,14 +4,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::sdk {
 namespace {
 
 constexpr uint32_t kContextPointer = 0x0C18A4F8;       // word: the file system context
-constexpr uint32_t kDecodeRecord = 0x0C02FEEC;         // engine_decode_record_with_header(context + 64, words out) -> 0 when decoded
-constexpr uint32_t kDeviceStatusWord = 0x0C020DE4;     // gdfs_device_get_status_word()
 constexpr uint32_t kNameBuffers[] = {0x0C1AA914, 0x0C1AA918, 0x0C1AA91C};   // arguments of the device's read call
 
 // The file system context.
@@ -118,7 +118,7 @@ int32_t gdfs_request_state_machine_step() {
                     setWord(kRequestPosition, word(kRequestPosition) + word(kRequestStep));
                     setHalf(kRequestPhase, kPhaseDone);
                 } else if (kind == kKindRecord) {
-                    if (call_game<uint32_t>(kDecodeRecord, context() + kContextDecodeState, frame[4]) != 0) {
+                    if (static_cast<uint32_t>(call::engine_decode_record_with_header(context() + kContextDecodeState, frame[4])) != 0) {
                         setHalf(kRequestStatus, 5);
                         setHalf(kRequestError, kErrorDecode);
                         setWord(kRequestCode, 0);
@@ -163,7 +163,7 @@ int32_t gdfs_request_state_machine_step() {
                 store<uint32_t>(context() + kContextCurrent, 0);
                 if (half(kRequestError) == kErrorMedium) {
                     if (word(kRequestCode) == kCodeDiscOpen) {
-                        const uint32_t status = call_game<uint32_t>(kDeviceStatusWord);
+                        const uint32_t status = call::gdfs_device_get_status_word();
                         if (status == kDeviceStatusNoDisc || status == 0) setHalf(kRequestError, kErrorNoDisc);
                     } else if (word(kRequestCode) == kCodeLidOpen) {
                         setHalf(kRequestError, kErrorOpen);

@@ -3,7 +3,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
 #include "guest.h"
+#include "player/functions.h"
 
 namespace vs2::game::camera {
 namespace {
@@ -41,9 +43,6 @@ void update_follow_target(uint32_t camera, ContextPointer context) {
     constexpr uint32_t kFollowLimit = 0x0C2E482C;    // s32
     constexpr uint32_t kFollowSlot = 0x0C2E4830;     // u32 index into the list below
     constexpr uint32_t kFollowPlayers = 0x0C2E4820;  // u32 player numbers
-    constexpr uint32_t kClassifyTarget = 0x0C0794AE;  // camera_classify_target(camera)
-    constexpr uint32_t kSmoothFollow = 0x0C079968;    // camera_smooth_follow(camera, rate)
-    constexpr uint32_t kUpdateMovement = 0x0C079F2C;  // player_update_movement(camera)
     constexpr float kRaisedHeight = 1.0f, kLowHeight = 1.5f, kFollowRate = 0.5f;
     {
         GuestFrame frame(8);   // saved r13 and pr
@@ -61,8 +60,8 @@ void update_follow_target(uint32_t camera, ContextPointer context) {
             store<float>(camera + kCamTargetY, raised ? kRaisedHeight : kLowHeight);
             target_player_ground(camera, record);
             store<uint32_t>(camera + kCamTargetZ, load<uint32_t>(record + kPlayerZ));
-            call_game(kClassifyTarget, camera);
-            call_game(kSmoothFollow, camera, kFollowRate);
+            call::camera_classify_target(camera);
+            call::camera_smooth_follow(camera, kFollowRate);
         } else {
             const uint32_t number = load<uint32_t>(kFollowPlayers + 4 * load<uint32_t>(kFollowSlot));
             const uint32_t record = player(context, number);
@@ -72,14 +71,13 @@ void update_follow_target(uint32_t camera, ContextPointer context) {
             g_cpu.fr.f[4] = kRaisedHeight;   // left in fr4 at the tail call, as the original's fldi1 did
         }
     }
-    tail_call_game(kUpdateMovement, camera);
+    call::player_update_movement.tail(camera);
 }
 
 // camera_replay_adjust_toward_player(offset): in the player view sets the replay camera's offset - (0, 3.17, 26) when
 // the stadium's byte at +2 is set, else (-5.2, 1.48, 26.5); otherwise places it with camera_replay_place_toward
 // (offset, 0, 5, 40, 5) as a tail call.
 void replay_adjust_toward_player(uint32_t offset, ContextPointer context) {
-    constexpr uint32_t kPlaceToward = 0x0C0D33E0;   // camera_replay_place_toward(offset, a, b, c, d)
     if (player_view(context)) {
         if (load<int8_t>(load<uint32_t>(context.address + kCtxStadium) + 2) != 0) {
             store<float>(offset + 0, 0.0f);
@@ -92,7 +90,7 @@ void replay_adjust_toward_player(uint32_t offset, ContextPointer context) {
         }
         return;
     }
-    tail_call_game(kPlaceToward, offset, 0.0f, 5.0f, 40.0f, 5.0f);
+    call::camera_replay_place_toward.tail(offset, 0.0f, 5.0f, 40.0f, 5.0f);
 }
 
 }  // namespace vs2::game::camera

@@ -11,7 +11,9 @@
 
 #include "abi.h"
 #include "camera/aim_state.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::camera {
@@ -105,7 +107,7 @@ float focal_length() {
 // and 0C18A8E0, from the vectors at 0C1BED08+16 and 0C1BED08) and scales the
 // vector at 0C1BED08 to the length 436.5, then transposes the matrix back.
 void basis_update() {
-    constexpr uint32_t kMatrixTranspose = 0x0C029F00, kTransformDirection = 0x0C028790, kScaleToLength = 0x0C02A100;
+    constexpr uint32_t kTransformDirection = 0x0C028790, kScaleToLength = 0x0C02A100;
     constexpr uint32_t kBasis = 0x0C1BED08;
     constexpr uint32_t kOutputA = 0x0C18A8D0, kOutputB = 0x0C18A8E0;
     constexpr uint32_t kSecondVector = 16;
@@ -115,12 +117,12 @@ void basis_update() {
     const ContextPointer basis{kBasis};
     {
         GuestFrame frame(8);    // saved r14 and pr
-        call_game(kMatrixTranspose);
+        call::gfx_mtx_transpose();
         call_game(kTransformDirection, basis, kOutputA, kBasis + kSecondVector);
         call_game(kTransformDirection, basis, kOutputB, kBasis);
         call_game(kScaleToLength, basis, kBasis, kBasis, kBasisLength);
     }
-    tail_call_game(kMatrixTranspose);
+    call::gfx_mtx_transpose.tail();
 }
 
 // camera_aim_at_point: aims at the point (x, z) from entry `index` of the table of
@@ -170,7 +172,7 @@ int32_t aim_at_point(ContextPointer context, int32_t index, float x, float z) {
 void set_fov(int32_t fov) {
     constexpr uint32_t kCamera = 0x0C361F3C;
     constexpr uint32_t kFlags = 0x00, kStoredFov = 0x30, kFocal = 0x34;
-    constexpr uint32_t kFovMirror = 0x0C362288, kTan = 0x0C027970;
+    constexpr uint32_t kFovMirror = 0x0C362288;
     constexpr int32_t kHalfTurn = 32768;
     constexpr uint32_t kFovChanged = 0x40;
     constexpr float kScreenHalfWidth = 320.0f;
@@ -178,7 +180,7 @@ void set_fov(int32_t fov) {
     if (load<int32_t>(kCamera + kStoredFov) == fov) return;
     store<int32_t>(kCamera + kStoredFov, fov);
     if (fov > 0 && fov < kHalfTurn) {
-        const float tangent = call_game<float>(kTan, static_cast<uint32_t>(fov >> 1));
+        const float tangent = call::math_tan_u16(static_cast<uint32_t>(fov >> 1));
         store<float>(kCamera + kFocal, kScreenHalfWidth / tangent);
     }
     store<uint32_t>(kCamera + kFlags, load<uint32_t>(kCamera + kFlags) | kFovChanged);

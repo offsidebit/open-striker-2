@@ -7,21 +7,22 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "competition/scene_steps.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "player/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
 
 using namespace scene_steps;
 
-constexpr uint32_t kResetMatchVars = 0x0C11904C;        // match_reset_vars(full)
-constexpr uint32_t kScreenFadeReset = 0x0C08F618;       // screen_fade_reset()
-constexpr uint32_t kAdvanceCounter = 0x0C08AE42;        // player_advance_wrapping_counter(record)
 constexpr uint32_t kAdvanceCursor = 0x0C08AD80;         // group_advance_cursor(record) -> 0 at the end
-constexpr uint32_t kSimulateMarked = 0x0C0895D2;        // group_simulate_marked(record)
-constexpr uint32_t kDrawSideMenuRows = 0x0C08A440;      // hud_draw_side_menu_rows(record) -> 0 while it runs
 constexpr uint32_t kPrepareMatch = 0x0C08AE74;          // group_prepare_match(record)
 
 constexpr uint32_t kGroupNext = 0;      // s8: group whose matches are next
@@ -56,7 +57,7 @@ int32_t group_stage_begin(ContextPointer context) {
     const uint32_t group = group_record();
     if (load<uint8_t>(group + kGroupResume) == 1) {
         store<uint8_t>(group + kGroupResume, 0);
-        call_game(kResetMatchVars, 0u);
+        call::match_reset_vars(0u);
         return advance_substate(context, 6);
     }
     advance_substate(context, 1);
@@ -72,8 +73,8 @@ int32_t group_stage_begin(ContextPointer context) {
 void group_stage_advance(ContextPointer context) {
     {
         const GuestFrame frame(16);   // r11..r13 and the return address
-        call_game(kScreenFadeReset);
-        call_game(kAdvanceCounter, group_record());
+        call::screen_fade_reset();
+        call::player_advance_wrapping_counter(group_record());
         clear_view_state();
         store<uint8_t>(group_byte(kGroupShown), 0);
         for (int32_t cell = 0;;) {
@@ -87,7 +88,7 @@ void group_stage_advance(ContextPointer context) {
         }
         if (load<int8_t>(group_byte(kGroupRound)) < kRounds) {
             if (load<int8_t>(group_byte(kGroupMatch)) == 0 || call_game<int32_t>(kAdvanceCursor, group_record()) == 0) {
-                call_game(kSimulateMarked, group_record());
+                call::group_simulate_marked(group_record());
                 call_game(kAdvanceCursor, group_record());
             }
             if (load<int8_t>(group_byte(kGroupRound)) < kRounds) {
@@ -97,25 +98,25 @@ void group_stage_advance(ContextPointer context) {
         }
         switch (load<int8_t>(group_byte(kGroupMusic))) {
             case 0:
-                call_game(kAssetSlotUpdate, 43u);
-                call_game(kLoadSound, 512u, kChannelB, 32u);
-                call_game(kLoadSound, 484u, kChannelA, 4u);
-                call_game(kPlayTrack, 32);
+                call::asset_slot_update(43u);
+                call::snd_channel_load_sound(512u, kChannelB, 32u);
+                call::snd_channel_load_sound(484u, kChannelA, 4u);
+                call::snd_play_track(32);
                 break;
             case 2: store<uint8_t>(group_byte(kGroupMusic), 1); [[fallthrough]];
             case 1:
-                call_game(kAssetSlotUpdate, 42u);
-                call_game(kLoadSound, 514u, kChannelA, 32u);
-                call_game(kLoadSound, 484u, kChannelB, 4u);
-                call_game(kPlayTrack, 32);
-                call_game(kPlayEffect, 207u);
+                call::asset_slot_update(42u);
+                call::snd_channel_load_sound(514u, kChannelA, 32u);
+                call::snd_channel_load_sound(484u, kChannelB, 4u);
+                call::snd_play_track(32);
+                call::snd_play_se_command_3(207u);
                 break;
             default: break;
         }
         advance_substate(context, 1);
-        call_game(kRankStatColumns, group_record());
+        call::hud_rank_three_stat_columns(group_record());
     }
-    tail_call_game(kPlacePanelCells, 4u);
+    call::hud_place_panel_cells.tail(4u);
 }
 
 // Sub-state 2: runs the side menu of the group tables until it is done, then releases its assets. Before the last
@@ -125,25 +126,25 @@ void group_stage_advance(ContextPointer context) {
 void group_stage_side_menu(ContextPointer context) {
     {
         const GuestFrame frame(12);   // r12, r13 and the return address
-        if (call_game<int32_t>(kDrawSideMenuRows, group_record()) == 0) return;
-        call_game(kReleaseGroup, 43u);
-        call_game(kReleaseGroup, 42u);
+        if (call::hud_draw_side_menu_rows(group_record()) == 0) return;
+        call::asset_group_release_all(43u);
+        call::asset_group_release_all(42u);
         if (load<int8_t>(group_byte(kGroupRound)) < kRounds) {
-            call_game(kReleaseChannel, kChannelA);
-            call_game(kReleaseChannel, kChannelB);
+            call::snd_channel_release(kChannelA);
+            call::snd_channel_release(kChannelB);
             advance_substate(context, 1);
             return;
         }
-        call_game(kRankStatColumns, group_record());
+        call::hud_rank_three_stat_columns(group_record());
         clear_view_state();
         store<uint8_t>(group_byte(kGroupResume), 0);
         advance_substate(context, 2);
-        call_game(kAssetSlotUpdate, 43u);
-        call_game(kReleaseChannel, kChannelB);
-        call_game(kLoadSound, 485u, kChannelB, 4u);
-        call_game(kPlayTrack, 33);
+        call::asset_slot_update(43u);
+        call::snd_channel_release(kChannelB);
+        call::snd_channel_load_sound(485u, kChannelB, 4u);
+        call::snd_play_track(33);
     }
-    tail_call_game(kPlayEffect, 197u);
+    call::snd_play_se_command_3.tail(197u);
 }
 
 // Sub-state 3: prepares the next group match and puts up its stadium board: board 4 with the round (1-based) for

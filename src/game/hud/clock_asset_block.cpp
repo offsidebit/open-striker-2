@@ -4,7 +4,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -18,12 +21,8 @@ constexpr uint32_t kAssetWorkPalettes = 222;       // s16 per variant
 constexpr uint32_t kBlockEntryCount = 12, kBlockEntries = 16;
 
 constexpr uint32_t kClockId = 28695;
-constexpr uint32_t kAssetLoad = 0x0C122F6C;        // asset_load(file, buffer)
-constexpr uint32_t kAssetBindBlock = 0x0C1237C0;   // asset_bind_block(block, buffer, palette)
-constexpr uint32_t kSlotTableInsert = 0x0C1158B8;  // slot_table_insert(id, entry)
 
 constexpr uint32_t kSpriteRecord = 0x0C1A59EA;     // +4 width, +5 height (bytes)
-constexpr uint32_t kSpriteAlloc = 0x0C122798;      // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
 constexpr uint32_t kCentredSprite = 18403;
 
 // (x + (x < 0)) >> 1: halving rounded toward zero, as the original's cmp/gt, addc, shar.
@@ -40,11 +39,11 @@ void bind_clock_asset_block(uint32_t variant, uint32_t id) {
     store<uint32_t>(kSlotTableBlock, load<uint32_t>(variant == 0 ? kBlockA : kBlockB));
     store<uint16_t>(kSlotTableId, static_cast<uint16_t>(id));
     const bool clock = id == kClockId;
-    call_game(kAssetLoad, clock ? 238u : 236u, load<uint32_t>(kSlotTableBlock));
-    call_game(kAssetLoad, clock ? 239u : 237u, load<uint32_t>(kAssetWork + kAssetWorkBuffer));
+    call::asset_load(clock ? 238u : 236u, load<uint32_t>(kSlotTableBlock));
+    call::asset_load(clock ? 239u : 237u, load<uint32_t>(kAssetWork + kAssetWorkBuffer));
     const uint32_t palette = static_cast<uint32_t>(static_cast<int32_t>(
         load<int16_t>(load<uint32_t>(frame[0]) * 2 + kAssetWork + kAssetWorkPalettes)));
-    call_game(kAssetBindBlock, load<uint32_t>(kSlotTableBlock), load<uint32_t>(kAssetWork + kAssetWorkBuffer),
+    call::asset_bind_block(load<uint32_t>(kSlotTableBlock), load<uint32_t>(kAssetWork + kAssetWorkBuffer),
               palette);
     uint32_t entry = load<uint32_t>(load<uint32_t>(kSlotTableBlock) + kBlockEntries);
     for (int32_t i = 0;;) {
@@ -52,7 +51,7 @@ void bind_clock_asset_block(uint32_t variant, uint32_t id) {
         loop_back_edge(0x0C116A7E);
         const uint32_t word = load<uint32_t>(entry);
         entry += 4;
-        call_game(kSlotTableInsert, id + static_cast<uint32_t>(i), word);
+        call::slot_table_insert(id + static_cast<uint32_t>(i), word);
         ++i;
     }
     g_cpu.t = 1;
@@ -65,7 +64,7 @@ uint32_t alloc_centred_sprite() {
     store<uint32_t>(g_cpu.r[15] - 4, kSpriteRecord);
     const int32_t y = half_toward_zero(60 - static_cast<int32_t>(load<uint8_t>(kSpriteRecord + 5)));
     const int32_t x = half_toward_zero(80 - static_cast<int32_t>(load<uint8_t>(kSpriteRecord + 4)));
-    return tail_call_game<uint32_t>(kSpriteAlloc, 0u, static_cast<uint32_t>(x), static_cast<uint32_t>(y),
+    return call::sprite_layer_alloc.tail(0u, static_cast<uint32_t>(x), static_cast<uint32_t>(y),
                                     kCentredSprite);
 }
 

@@ -7,16 +7,16 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "player/ball/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kCollectNeighbours = 0x0C0E1816;  // player_collect_team_neighbours(count, side, flag, x, z)
-constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;   // ball_set_action_request(ai, table, a, b)
-constexpr uint32_t kRequestWithBit = 0x0C0B5A7E;     // player_request_action_with_bit(ai, table, a, b)
-constexpr uint32_t kIndexedAction = 0x0C0B7B92;      // ball_request_indexed_action(index, ai)
 constexpr uint32_t kNeighboursAction = 0x0C0B9752;   // ball_request_neighbours_action(side)
 constexpr uint32_t kSidesStatePair = 0x0C094848;     // match_sides_state_pair() -> non-zero
 constexpr uint32_t kPhaseStatCode = 0x0C113164;      // match_phase_stat_code() -> u8 code
@@ -91,7 +91,7 @@ void decide_last_ball_player(uint32_t side, ContextPointer context) {
     for (uint32_t index = 0;;) {
         const uint32_t team = ctx.team(static_cast<int32_t>(sideIndex));
         const uint32_t ai = ai_of(ctx.player(load<int32_t>(team + kTeamPlayers + 4 * index)));
-        call_game(kSetActionRequest, ai, 0, 22, 3);
+        call::ball_set_action_request(ai, 0, 22, 3);
         ++index;
         if (static_cast<int32_t>(index) >= 7) break;
         loop_back_edge(0x0C0B99DE);
@@ -179,7 +179,7 @@ void own_option_decider(uint32_t side, ContextPointer context) {
         const uint32_t team = load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[kTeamOffset]));
         const uint32_t ai = ai_of(ctx.player(load<int32_t>(team + kTeamPlayers + 4 * static_cast<uint32_t>(i))));
         if (load<uint32_t>(ai + kAiIndex) == 0 && level >= 3) {
-            call_game(kSetActionRequest, ai, kHoldTable, 0, 6);
+            call::ball_set_action_request(ai, kHoldTable, 0, 6);
             continue;
         }
         int32_t slot = roll();
@@ -199,7 +199,7 @@ void own_option_decider(uint32_t side, ContextPointer context) {
         store<uint32_t>(frame[kTryLimit], 0x0C1396E0);
         store<uint32_t>(frame[kTries], 0x0C139700);
         const uint32_t table = slot >= 0 && slot <= 9 ? kSlotTables[slot] : kSlotTableOther;
-        call_game(kSetActionRequest, ai, table, 0, 6);
+        call::ball_set_action_request(ai, table, 0, 6);
     }
 
     if (load<uint8_t>(context_word(context, 28) + kActionCode) == 1) return;
@@ -228,15 +228,15 @@ void own_option_decider_phase9(uint32_t side, ContextPointer context) {
     if (load<int32_t>(context_word(context, kCtxWorld) + kWorldLastPlayer) != kNone) {
         const bool ownSide = load<uint8_t>(context_word(context, kCtxOptions) + kOptionsSide) == (side & 0xFF);
         if (ownSide && load<uint32_t>(kLastBallFlag) != 1)
-            call_game(kSetActionRequest, firstAi, kLastBallTable, 0, 6);
+            call::ball_set_action_request(firstAi, kLastBallTable, 0, 6);
         else
-            call_game(kSetActionRequest, firstAi, kDefaultTable, 0, 6);
+            call::ball_set_action_request(firstAi, kDefaultTable, 0, 6);
         if (choice == 1 || choice == 2) mode = 2;
     } else if ((side & 0xFF) + 1 == choice) {
-        call_game(kSetActionRequest, firstAi, kOwnTable, 0, 6);
+        call::ball_set_action_request(firstAi, kOwnTable, 0, 6);
         if (load<int8_t>(options_entry(context_word(context, kCtxOptions), side & 0xFF) + kEntryFlag) != 0) mode = 1;
     } else {
-        call_game(kSetActionRequest, firstAi, kIdleTable, 0, 6);
+        call::ball_set_action_request(firstAi, kIdleTable, 0, 6);
         mode = 0;
     }
 
@@ -248,15 +248,15 @@ void own_option_decider_phase9(uint32_t side, ContextPointer context) {
         if (choice != 0 && pick == 1) {
             const int32_t third = game_mod(number, 3);
             if (third == 0)
-                call_game(kRequestWithBit, ai, 0, 24, 3);
+                call::player_request_action_with_bit(ai, 0, 24, 3);
             else if (third == 1)
-                call_game(kRequestWithBit, ai, kThirdTableA, 0, 5);
+                call::player_request_action_with_bit(ai, kThirdTableA, 0, 5);
             else
-                call_game(kRequestWithBit, ai, kThirdTableB, 0, 5);
+                call::player_request_action_with_bit(ai, kThirdTableB, 0, 5);
         } else if (choice != 0 && pick == 0) {
-            call_game(kSetActionRequest, ai, kIdleTable, 0, 6);
+            call::ball_set_action_request(ai, kIdleTable, 0, 6);
         } else {
-            call_game(kIndexedAction, load<uint32_t>(ai + kAiIndex), ai);
+            call::ball_request_indexed_action(load<uint32_t>(ai + kAiIndex), ai);
         }
     }
 }
@@ -325,7 +325,7 @@ void pair_request_step(uint32_t side, ContextPointer context) {
         } else if ((load<uint8_t>(player + kPlayerFlags83) & 4) == 0) {
             randomAction();
         } else {
-            call_game(kSetActionRequest, ai, kMarkTable, 0, 6);
+            call::ball_set_action_request(ai, kMarkTable, 0, 6);
         }
     }
 }

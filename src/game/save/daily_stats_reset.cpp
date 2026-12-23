@@ -1,5 +1,6 @@
 // The daily part of the statistics block (0x0C2DB4B4): reset when the date changes, stamped with today's date.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::save {
@@ -15,8 +16,6 @@ constexpr uint32_t kCounterRowBytes = 296;
 constexpr uint32_t kCounterRowsEnd = 1184;
 constexpr uint32_t kCountersB = 1804;          // 8 bytes per team id
 constexpr uint32_t kDateStamp = 2148;          // year << 16 | month << 8 | day
-
-constexpr uint32_t kGetClockYearMonthDay = 0x0C10A13A;  // engine_get_clock_year_month_day(&year, &month, &day)
 
 void clear_four_halfwords(uint32_t address) {
     store<uint16_t>(address + 6, 0);
@@ -40,7 +39,7 @@ void reset_daily_stats() {
     {
         LentRegister block(13, kStatsBlock), cursorB(12, kStatsBlock + kRankBytesB),
             cursorA(11, kStatsBlock + kRankBytesA);
-        call_game(kGetClockYearMonthDay, year, month, day);
+        call::engine_get_clock_year_month_day(year, month, day);
     }
 
     for (uint32_t team = 0;;) {

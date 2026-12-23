@@ -7,15 +7,14 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/ai/functions.h"
 #include "player/context.h"
+#include "player/functions.h"
 #include "player/player.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kMemberWithinRadius = 0x0C07E58C;  // ai_team15_member_within_radius(player, radius) -> non-zero
-constexpr uint32_t kAngleBiased = 0x0C0E4EEC;         // player_get_angle16_biased(team) -> angle
 
 // The list of lane indices to try: two bytes per entry (the lane index first), ended by 200.
 constexpr uint32_t kLaneList = 0x0C2C0308;
@@ -93,8 +92,8 @@ int32_t find_lane_mate(uint32_t ai, uint32_t player, uint32_t /*unused*/, uint32
             const uint32_t radiusSum = static_cast<uint32_t>(load<uint8_t>(ai + kAiRadiusA)) +
                                        static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(ai + kAiRadiusB)));
             const float radius = static_cast<float>(static_cast<int32_t>(radiusSum)) * 1.0f;
-            if (call_game<int32_t>(kMemberWithinRadius, mate, radius) != 0) continue;
-            store<uint32_t>(ai + kAiAngle, call_game<uint32_t>(kAngleBiased, mateTeam) & 0xFFFF);
+            if (call::ai_team15_member_within_radius(mate, radius) != 0) continue;
+            store<uint32_t>(ai + kAiAngle, call::player_get_angle16_biased(mateTeam) & 0xFFFF);
             store<uint8_t>(ai + kAiMateSlot, static_cast<uint8_t>(load<int8_t>(mate + kPlayerSlot)));
             return 1;
         }

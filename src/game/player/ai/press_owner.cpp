@@ -2,17 +2,12 @@
 // own, and nobody may stand between him and the actor. The context (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;  // player_check_match_owner() (reads only the context)
-constexpr uint32_t kKindFlagTest = 0x0C10A056;     // player_kind_flag_test(kind, mask)
-constexpr uint32_t kFreeLane =
-    0x0C0E33BE;         // ai_point_is_free_lane(player, zone mask): 1 when the player has a free lane
-constexpr uint32_t kNearestInLane =
-    0x0C0E1936;    // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor): -2 = none
 
 // Fields of the match context.
 constexpr uint32_t kContextState = 8;       // word: match state record; its word at +80 is the ball owner's index
@@ -56,7 +51,7 @@ uint32_t ai_press_owner_target(uint32_t record, ContextPointer context) {
     const uint32_t state = load<uint32_t>(context.address + kContextState);
     const int32_t actor_index = load<int8_t>(actor + kPlayerIndex);
     if (load<uint32_t>(state + kStateOwner) == static_cast<uint32_t>(actor_index)) return 0;
-    if (call_game<int32_t>(kCheckMatchOwner) == 0) return 0;
+    if (call::player_check_match_owner() == 0) return 0;
 
     // The owner index is read again: the check above is a call.
     const uint32_t owner_index = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateOwner);
@@ -69,12 +64,12 @@ uint32_t ai_press_owner_target(uint32_t record, ContextPointer context) {
     const uint32_t team = Player(owner).team();
     store<uint32_t>(frame[0], team);
     const int32_t kind = load<int8_t>(team + kTeamKind);
-    if (call_game<int32_t>(kKindFlagTest, static_cast<uint32_t>(kind), kKindMask) == 0) return 0;
-    if (call_game<int32_t>(kFreeLane, owner, kZoneMask) == kHasFreeLane) return 0;
+    if (call::player_kind_flag_test(static_cast<uint32_t>(kind), kKindMask) == 0) return 0;
+    if (call::ai_point_is_free_lane(owner, kZoneMask) == kHasFreeLane) return 0;
 
     const int32_t team_arg = load<int8_t>(actor + kPlayerTeamIndex);
     const int32_t blocker =
-        call_game<int32_t>(kNearestInLane, static_cast<uint32_t>(team_arg), kLaneMode, load<float>(owner + kPlayerX),
+        call::player_nearest_in_lane(static_cast<uint32_t>(team_arg), kLaneMode, load<float>(owner + kPlayerX),
                            load<float>(owner + kPlayerZ), load<float>(actor + kPlayerX), load<float>(actor + kPlayerZ),
                            kLaneMargin, kLaneFactor);
     return blocker == kNobody ? owner : 0;

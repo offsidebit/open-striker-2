@@ -5,10 +5,14 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
-#include "libc/runtime.h"
-#include "match_record.h"
+#include "engine/functions.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
+#include "hud/functions.h"
+#include "libc/runtime.h"
+#include "match/functions.h"
+#include "match_record.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -31,11 +35,6 @@ void advance_substate(ContextPointer context) {
 // the frame; after frame 12 it resets the counter and the flags 0C29DD24 / 0C25B75D and moves to the next
 // sub-state with a 64-frame timer.
 void menu_fade_out_step(ContextPointer context) {
-    constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;   // asset_slot_update(group)
-    constexpr uint32_t kLoadSound = 0x0C1246BC;         // snd_channel_load_sound(sound, channel, bank)
-    constexpr uint32_t kPlayTrack = 0x0C115FE4;         // snd_play_track(track)
-    constexpr uint32_t kDrawMainMenu = 0x0C0A79D8;     // menu_main_draw()
-    constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
     constexpr uint32_t kFlagA = 0x0C29DD24, kFlagB = 0x0C25B75D;   // bytes cleared when the fade ends
     constexpr uint32_t kAssetGroup = 12, kSoundBank = 4;
     constexpr uint32_t kSoundA = 483, kChannelA = 11, kSoundB = 492, kChannelB = 10;
@@ -51,14 +50,14 @@ void menu_fade_out_step(ContextPointer context) {
         // Saved r13, fr15 and pr.
         GuestFrame guestFrame(12);
         if (frame() == 0) {
-            call_game(kAssetSlotUpdate, kAssetGroup);
-            call_game(kLoadSound, kSoundA, kChannelA, kSoundBank);
-            call_game(kLoadSound, kSoundB, kChannelB, kSoundBank);
+            call::asset_slot_update(kAssetGroup);
+            call::snd_channel_load_sound(kSoundA, kChannelA, kSoundBank);
+            call::snd_channel_load_sound(kSoundB, kChannelB, kSoundBank);
         }
-        if (frame() == 1) call_game(kPlayTrack, kTrack);
-        if (frame() > kMainMenuAfter) call_game(kDrawMainMenu);
+        if (frame() == 1) call::snd_play_track(kTrack);
+        if (frame() > kMainMenuAfter) call::menu_main_draw();
         const float opacity = 1.0f - static_cast<float>(frame()) / kFadeFrames;
-        call_game(kDrawSpriteAlpha, kQuadSprite, kQuadOrigin, kQuadOrigin, kQuadWidth, kQuadHeight, kQuadDepth,
+        call::hud_draw_sprite_alpha(kQuadSprite, kQuadOrigin, kQuadOrigin, kQuadWidth, kQuadHeight, kQuadDepth,
                   opacity);
     }
     const int32_t drawn = frame();
@@ -75,20 +74,18 @@ void menu_fade_out_step(ContextPointer context) {
 // display flag 0C345FA4, the fade counter and the match variables; saves the current sub-state to 0C25B764 and
 // advances it, then runs the first fade step at once (it follows in the original's code).
 void menu_fade_out_begin(ContextPointer context) {
-    constexpr uint32_t kScreenFadeReset = 0x0C08F618;   // screen_fade_reset()
-    constexpr uint32_t kResetVars = 0x0C11904C;         // match_reset_vars(mode)
     constexpr uint32_t kCursor = 0x0C2DB4A0;            // two bytes
     constexpr uint32_t kDisplayFlag = 0x0C345FA4;       // byte
     constexpr uint32_t kFadeStep = 0x0C0A78FA;          // menu_fade_out_step()
     {
         // Saved pr.
         GuestFrame frame(4);
-        call_game(kScreenFadeReset);
+        call::screen_fade_reset();
         store<uint8_t>(kCursor, 0);
         store<uint8_t>(kCursor + 1, 0);
         store<uint8_t>(kDisplayFlag, 0);
         store<int32_t>(kFadeFrame, 0);
-        call_game(kResetVars, 0);
+        call::match_reset_vars(0);
         const int16_t substate = load<int16_t>(MatchContext(context).match_state() + kSubstate);
         store<uint8_t>(kSavedSubstate, static_cast<uint8_t>(substate));
         advance_substate(context);
@@ -107,8 +104,6 @@ void menu_fade_out_begin(ContextPointer context) {
 // entries 1 - 0.6 min(f, 1) and the selected entry 0.8.
 void menu_draw_main(ContextPointer context) {
     // hud_draw_bordered_panel(centre, edge, border, x, y, width, height, alpha, z)
-    constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;
-    constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;    // hud_draw_sprite_scaled(frame, x, y, z, alpha)
     constexpr uint32_t kFadingOut = 0x0C25B75C;           // s8
     constexpr uint32_t kCursor = 0x0C2DB4A0;              // s8
     constexpr uint32_t kFrames = 0x0C192FA0, kSelectedFrames = 0x0C192FAC;   // s16 per entry
@@ -149,7 +144,7 @@ void menu_draw_main(ContextPointer context) {
     const int32_t panelWidth = width_of(kPanelEntry);
     const float left = kUnit * static_cast<float>(centred(kRowWidth - panelWidth)) + kPanelLeftExtra;
     const float right = kUnit * static_cast<float>(panelWidth) + left + kPanelRightExtra;
-    call_game(kDrawBorderedPanel, kPanelCentre, kPanelEdge, kPanelBorderWidth, left, kPanelY, right - left,
+    call::hud_draw_bordered_panel(kPanelCentre, kPanelEdge, kPanelBorderWidth, left, kPanelY, right - left,
               kPanelHeight, panelAlpha, kPanelDepth);
 
     float entryAlpha;
@@ -185,7 +180,7 @@ void menu_draw_main(ContextPointer context) {
         if (entry == kToggleRow) {
             const int32_t pairWidth = width_of(layout) + width_of(kToggleEntry) + 1;
             x = static_cast<float>(kHalfRow - centred(pairWidth)) * kUnit;
-            call_game(kDrawSpriteScaled, frameNumber, x, y, kEntryDepth, alpha);
+            call::hud_draw_sprite_scaled(frameNumber, x, y, kEntryDepth, alpha);
             const float labelEnd = static_cast<float>(width_of(layout) + 1);
             const bool selected = load<int8_t>(kCursor) == entry;
             x = kUnit * labelEnd + x;
@@ -195,7 +190,7 @@ void menu_draw_main(ContextPointer context) {
         } else {
             x = static_cast<float>(centred(kRowWidth - width_of(layout))) * kUnit;
         }
-        call_game(kDrawSpriteScaled, frameNumber, x, y, kEntryDepth, alpha);
+        call::hud_draw_sprite_scaled(frameNumber, x, y, kEntryDepth, alpha);
         y = y + kEntryStep;
     }
 }
@@ -203,9 +198,8 @@ void menu_draw_main(ContextPointer context) {
 // menu_fade_reset_begin @0C0A7F8C: starts the menu's fade-in: resets the screen fade, remembers the current
 // sub-state in 0C25B764 and advances it.
 void menu_fade_reset_begin(ContextPointer context) {
-    constexpr uint32_t kScreenFadeReset = 0x0C08F618;   // screen_fade_reset()
     GuestFrame frame(4);   // pr
-    call_game(kScreenFadeReset);
+    call::screen_fade_reset();
     store<uint8_t>(kSavedSubstate, static_cast<uint8_t>(load<int16_t>(MatchContext(context).match_state() + kSubstate)));
     advance_substate(context);
 }

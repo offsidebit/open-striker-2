@@ -5,6 +5,12 @@
 // callees read it as their current object) and holds several callee addresses in r8..r13; those registers are set
 // here the same way, since callees preserve them and may read them.
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
+#include "hud/functions.h"
+#include "input/functions.h"
+#include "match/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::engine {
 namespace {
@@ -28,42 +34,10 @@ constexpr uint32_t kFrameCounter = 0x0C2CB0E8;      // incremented once per fram
 
 // Called functions, by address.
 constexpr uint32_t kMathAtan2Fixed = 0x0C05ABE0;
-constexpr uint32_t kGameMainInit = 0x0C10D560;
-constexpr uint32_t kGameInitWorkGlobals = 0x0C10D218;
-constexpr uint32_t kGameLoadAssets = 0x0C10D424;
-constexpr uint32_t kHudLoadAssets = 0x0C1166B8;
-constexpr uint32_t kBuildObjectTable = 0x0C0A4984;
-constexpr uint32_t kInitSlotTable = 0x0C10A8DC;
-constexpr uint32_t kInitAssetSpriteTables = 0x0C10D370;
-constexpr uint32_t kGdErrorToStatus = 0x0C1224E4;
-constexpr uint32_t kGfxStateInit = 0x0C1142D8;
-constexpr uint32_t kLoadLanguagePack = 0x0C0ED594;
-constexpr uint32_t kMatchInit = 0x0C0A4ACC;
-constexpr uint32_t kReplayInitBuffers = 0x0C0CDA28;
-constexpr uint32_t kScreenFadeReset = 0x0C08F618;
-constexpr uint32_t kStartupHook = 0x0C076558;       // empty in this build
 constexpr uint32_t kGfxFlushAndFinish = 0x0C1259A0;
 constexpr uint32_t kRefreshPortSummaries = 0x0C1232F2;
-constexpr uint32_t kInitDevices = 0x0C10DA58;
-constexpr uint32_t kGfxStoreVec4 = 0x0C0283D0;
-constexpr uint32_t kGfxStoreVec3AndCopy = 0x0C02B790;
-constexpr uint32_t kGfxSetEntryFlag = 0x0C028360;
-constexpr uint32_t kGfxSetSlotMask = 0x0C0284B0;
 // The frame.
-constexpr uint32_t kTimerSample = 0x0C026A30;
-constexpr uint32_t kVmuSelectScreen = 0x0C10AABC;
-constexpr uint32_t kResetModelMatrix = 0x0C1144D2;
-constexpr uint32_t kMemPoolReset = 0x0C024EC0;
 constexpr uint32_t kTaWriteHeaderWord = 0x0C026150;
-constexpr uint32_t kTaFlushListsByMask = 0x0C0260D0;
-constexpr uint32_t kPadMergePortStates = 0x0C115020;
-constexpr uint32_t kMatchStateDispatch = 0x0C0A4C50;
-constexpr uint32_t kScreenFadeStep = 0x0C09005A;
-constexpr uint32_t kFrameHook = 0x0C0765C6;         // empty in this build
-constexpr uint32_t kUpdateStadiumObjects = 0x0C0BE244;
-constexpr uint32_t kGfxFlushDirtyState = 0x0C1144D6;
-constexpr uint32_t kVibrationFrameStep = 0x0C116CFE;
-constexpr uint32_t kPadControlStep = 0x0C113B00;
 constexpr uint32_t kDrawSpriteLayers = 0x0C122C7E;
 constexpr uint32_t kGfxFlushAndResetTimer = 0x0C122468;
 constexpr uint32_t kSoundLogDump = 0x0C1243F4;
@@ -80,7 +54,7 @@ void start_up(Sh4Ctx& cpu) {
     store<uint32_t>(kGameContext + kContextScreenRecord, kScreenRecord);
     store<uint32_t>(kGameContext + kContextWorkArea, kGameContext + kWorkAreaOffset);
     store<uint32_t>(kGameContext + kContextDirectionRoutine, kMathAtan2Fixed);
-    call_game(kGameMainInit, kInitArgument, 0u, 0u);
+    call::game_main_init(kInitArgument, 0u, 0u);
 
     store<uint32_t>(kGameContext + kContextScreenRecord, kScreenRecord);
     for (uint32_t block = 0;;) {
@@ -93,24 +67,24 @@ void start_up(Sh4Ctx& cpu) {
 
 // Loads the game's assets and initialises every subsystem, from the 28-byte frame the loop keeps (`frame`).
 void initialise_subsystems(Sh4Ctx& cpu, const GuestFrame& frame) {
-    call_game(kGameInitWorkGlobals);
-    call_game(kGameLoadAssets);
-    call_game(kHudLoadAssets);
-    call_game(kBuildObjectTable);
-    call_game(kInitSlotTable);
-    call_game(kInitAssetSpriteTables);
-    call_game(kGdErrorToStatus);
-    call_game(kGfxStateInit, kModelTable);
-    call_game(kLoadLanguagePack);
-    call_game(kMatchInit);
-    call_game(kReplayInitBuffers);
-    call_game(kScreenFadeReset);
-    call_game(kStartupHook);
+    call::game_init_work_globals();
+    call::game_load_assets();
+    call::hud_load_assets();
+    call::util_build_object_table();
+    call::init_slot_table();
+    call::game_init_asset_sprite_tables();
+    call::gd_error_to_status();
+    call::gfx_state_init(kModelTable);
+    call::asset_load_lang_pack();
+    call::match_init();
+    call::replay_init_buffers();
+    call::screen_fade_reset();
+    call::game_main_loop_early_hook_noop();
     cpu.r[13] = kGfxFlushAndFinish;
-    for (int i = 0; i < 3; ++i) call_game(kGfxFlushAndFinish);
+    for (int i = 0; i < 3; ++i) call::gfx_flush_and_finish();
     cpu.r[12] = kRefreshPortSummaries;
-    call_game(kRefreshPortSummaries);
-    call_game(kInitDevices);
+    call::maple_refresh_port_summaries();
+    call::game_init_devices();
 
     store<int32_t>(kSceneRecord + 248, -1);
     store<int32_t>(kSceneRecord + 252, -1);
@@ -125,42 +99,42 @@ void initialise_subsystems(Sh4Ctx& cpu, const GuestFrame& frame) {
     store<float>(vector + 12, 1.0f);
     store<float>(vector + 8, 1.0f);
     store<float>(vector + 4, 1.0f);
-    call_game(kGfxStoreVec4, 0u, vector);
-    call_game(kGfxStoreVec3AndCopy, load<float>(load<uint32_t>(frame[8])), load<float>(load<uint32_t>(frame[0])),
+    call::gfx_store_vec4(0u, vector);
+    call::gfx_store_vec3_and_copy(load<float>(load<uint32_t>(frame[8])), load<float>(load<uint32_t>(frame[0])),
               load<float>(load<uint32_t>(frame[4])));
-    call_game(kGfxSetEntryFlag, 0u, 2u);
-    call_game(kGfxSetSlotMask, 0u, 1u);
+    call::gfx_set_entry_flag(0u, 2u);
+    call::gfx_set_slot_mask(0u, 1u);
 }
 
 // One frame: input, game state, stadium, rendering and sound, in the original's order.
 void run_frame(Sh4Ctx& cpu) {
-    call_game(kTimerSample);
+    call::timer_sample();
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);
     const uint32_t screen = load<uint32_t>(kGameContext + kContextScreenRecord);
     cpu.r[13] = screen;
-    call_game(kVmuSelectScreen, static_cast<int32_t>(load<int16_t>(screen + 4)),
+    call::match_vmu_select_screen(static_cast<int32_t>(load<int16_t>(screen + 4)),
               static_cast<int32_t>(load<int16_t>(screen + 10)), static_cast<int32_t>(load<int16_t>(screen + 16)));
-    call_game(kResetModelMatrix);
-    call_game(kMemPoolReset);
+    call::gfx_reset_model_matrix_thunk();
+    call::mem_pool_reset();
     call_game(kTaWriteHeaderWord, kAllLists, 0u);
     {
         GuestFrame stackArgument(4);   // the fifth argument
         store<uint32_t>(stackArgument[0], kAllLists);
-        call_game(kTaFlushListsByMask, 0u, 0u, 20u, kAllLists);
+        call::ta_flush_lists_by_mask(0u, 0u, 20u, kAllLists);
     }
-    call_game(kPadMergePortStates);
-    call_game(kMatchStateDispatch);
-    call_game(kScreenFadeStep);
-    call_game(kFrameHook);
-    call_game(kUpdateStadiumObjects);
-    call_game(kGfxFlushDirtyState);
-    call_game(kVibrationFrameStep);
-    call_game(kPadControlStep);
-    call_game(kDrawSpriteLayers);
-    call_game(kRefreshPortSummaries);
-    call_game(kGfxFlushAndResetTimer);
-    call_game(kSoundLogDump);
-    call_game(kSoundCommandTick);
+    call::pad_merge_port_states();
+    call::match_state_dispatch();
+    call::screen_fade_step();
+    call::game_main_loop_late_hook_noop();
+    call::match_update_stadium_objects();
+    call::gfx_flush_dirty_state_and_scale();
+    call::vibration_frame_step();
+    call::pad_ctrl_step();
+    call::sprite_layer_draw_all();
+    call::maple_refresh_port_summaries();
+    call::gfx_flush_and_reset_timer();
+    call::snd_log_ring_dump();
+    call::snd_command_frame_tick();
 }
 
 NeverReturns main_loop(Sh4Ctx& cpu) {

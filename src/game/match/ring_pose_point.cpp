@@ -9,15 +9,13 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
 namespace vu = gfx::vector_unit;
-
-constexpr uint32_t kProbePose = 0x0C0DA884;       // player_probe_pose(player, pose mask, time)
-constexpr uint32_t kRingReset = 0x0C070ED6;       // match_ring_reset_keep_event_words(ring, x, y, z)
-constexpr uint32_t kEventClear = 0x0C0711A0;      // match_event_clear(ring, owner)
 
 constexpr uint32_t kContextRing = 4;
 constexpr uint32_t kContextProbe = 296;           // word: the probe record
@@ -52,7 +50,7 @@ void player_apply_pose_xform(uint32_t player, ContextPointer context) {
             matrices = player;
         } else {
             matrices = load<uint32_t>(context.address + kContextProbe);
-            call_game<void>(kProbePose, player, kPoseMask, load<float>(player + kPlayerAnimTime));
+            call::player_probe_pose(player, kPoseMask, load<float>(player + kPlayerAnimTime));
         }
         vu::load_matrix(matrices + kSlotMatrices + kPoseMatrix);
         const vu::Vec4 point = vu::transform({0.0f, 0.0f, kPointDepth, 1.0f});
@@ -66,8 +64,8 @@ void player_apply_pose_xform(uint32_t player, ContextPointer context) {
         z = point.z;
     }
     const uint32_t ring = load<uint32_t>(context.address + kContextRing);
-    call_game<void>(kRingReset, ring, x, y, z);
-    call_game<void>(kEventClear, load<uint32_t>(context.address + kContextRing),
+    call::match_ring_reset_keep_event_words(ring, x, y, z);
+    call::match_event_clear(load<uint32_t>(context.address + kContextRing),
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerOwner))));
 }
 
@@ -85,8 +83,6 @@ void player_probe_toward_ball(uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerHeading = 44;
     constexpr uint32_t kMotionStep = 648;             // word
     constexpr uint32_t kMotionProbe = 628;            // embedded probe record
-    constexpr uint32_t kAdvanceToLimit = 0x0C068308;  // player_probe_advance_to_anim_limit(probe, player, heading, ...)
-    constexpr uint32_t kApplyPoseTransform = 0x0C0BB88C;  // player_apply_pose_xform(player)
     constexpr float kFrames = 23.0f;
     constexpr uint32_t kFrameBytes = 20 + 4;
 
@@ -104,10 +100,11 @@ void player_probe_toward_ball(uint32_t player, ContextPointer context) {
         const uint32_t heading = load<uint32_t>(player + kPlayerHeading) + (turnsBack ? 0u - size : size);
 
         const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateBall);
-        call_game<void>(kAdvanceToLimit, motion + kMotionProbe, player, heading, kFrames, load<float>(ball + kBallX),
+        call::player_probe_advance_to_anim_limit(motion + kMotionProbe, player, heading, kFrames,
+                                                 load<float>(ball + kBallX),
                         load<float>(ball + kBallZ));
     }
-    if (animationTime > kFrames) tail_call_game<void>(kApplyPoseTransform, player);
+    if (animationTime > kFrames) call::player_apply_pose_xform.tail(player);
 }
 
 }  // namespace vs2::game::match

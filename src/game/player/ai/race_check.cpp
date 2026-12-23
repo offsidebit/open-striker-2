@@ -8,12 +8,10 @@
 // (ai/goal_guard.cpp and the actor step dispatchers); the context (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;   // player_ai_pick_target_point(player)
-constexpr uint32_t kFindNearest = 0x0C0A27E8;       // team_nearest_outfield_in_half(side, &number, x, z)
 
 constexpr uint32_t kContextAngle = 0;               // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextWorld = 4;               // word: world record; +4 is the frame counter
@@ -71,7 +69,7 @@ int32_t ai_target_wins_race(uint32_t actor, uint32_t target, uint32_t findNeares
         pointZ = static_cast<int32_t>(op_ftrc(load<float>(actor + kActorStoredZ)));
     } else {
         store<uint32_t>(movementSlot, load<uint32_t>(actor + kActorMovement));
-        call_game<void>(kPickTargetPoint, player);
+        call::player_ai_pick_target_point(player);
         const uint32_t movement = load<uint32_t>(movementSlot);
         actorCost = load<int32_t>(movement + kAiSteps);
         pointX = static_cast<int32_t>(op_ftrc(load<float>(movement + kAiPointX)));
@@ -98,14 +96,14 @@ int32_t ai_target_wins_race(uint32_t actor, uint32_t target, uint32_t findNeares
 
     if (load<uint32_t>(modeSlot) == 1) {
         const int32_t side = load<int8_t>(target + kPlayerSide);
-        call_game<void>(kFindNearest, static_cast<uint32_t>(side), nearestSlot, static_cast<float>(pointX),
+        call::team_nearest_outfield_in_half(static_cast<uint32_t>(side), nearestSlot, static_cast<float>(pointX),
                         static_cast<float>(pointZ));
         if (load<int32_t>(nearestSlot) != load<int8_t>(target + kPlayerNumber)) {
             target = load<uint32_t>(ctx + kContextPlayers + 4 * load<uint32_t>(nearestSlot));
         }
     }
 
-    call_game<void>(kPickTargetPoint, target);
+    call::player_ai_pick_target_point(target);
     int32_t targetCost = load<int32_t>(load<uint32_t>(target + kPlayerAi) + kAiSteps);
     if (targetCost > kTargetSlow && load<int8_t>(target + kPlayerSide) == load<int8_t>(player + kPlayerSide)) {
         const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);

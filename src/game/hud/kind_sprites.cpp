@@ -4,13 +4,13 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;   // hud_draw_sprite_scaled(sprite, x, y, scale, value)
 constexpr uint32_t kLayoutBytes = 6, kLayoutWidth = 4;
 constexpr uint32_t kFrameMask = 0xBFFF;              // bit 14 of a sprite id is not part of its frame number
 constexpr uint32_t kFrameBytes = 36;                 // r11..r13, fr12..fr15, pr and the saved y
@@ -29,7 +29,7 @@ public:
             load<uint8_t>(kSpriteLayouts + kLayoutBytes * ((sprite & 0xFFFF) & kFrameMask) + kLayoutWidth);
         g_cpu.fpul = width;
         x_ = x_ - static_cast<float>(static_cast<int32_t>(width)) * kUnit;
-        call_game(kDrawSpriteScaled, sprite, x_, y_, kScale, value);
+        call::hud_draw_sprite_scaled(sprite, x_, y_, kScale, value);
     }
     void gap() { x_ = x_ - kUnit; }
 

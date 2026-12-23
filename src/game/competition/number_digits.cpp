@@ -2,12 +2,11 @@
 // each drawn as a unit sprite whose last argument is the sprite scale of that number style.
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;   // hud_draw_unit_sprite(asset, x, y, scale)
 
 constexpr int32_t kDigitBase = 10;
 constexpr int32_t kHundred = 100;
@@ -36,12 +35,12 @@ void draw_two_digit_number(int32_t value, float x, float y) {
         const SavedCalleeSavedFloats savedFloats;
         const GuestFrame frame(kFrameBytes);
         if (value > kDigitBase - 1) {
-            call_game<void>(kDrawUnitSprite, digit_sprite(kTwoDigitSprites, game_div(value, kDigitBase)),
+            call::hud_draw_unit_sprite(digit_sprite(kTwoDigitSprites, game_div(value, kDigitBase)),
                             x + kTensOffset, y, kTwoDigitScale);
         }
         onesSprite = digit_sprite(kTwoDigitSprites, game_mod(value, kDigitBase));
     }
-    tail_call_game<void>(kDrawUnitSprite, onesSprite, x, y, kTwoDigitScale);
+    call::hud_draw_unit_sprite.tail(onesSprite, x, y, kTwoDigitScale);
 }
 
 // competition_draw_three_digit_number @0C0860E8: the same for up to three digits (hundreds digit 32 units to the left, above 99; tens
@@ -51,14 +50,14 @@ void draw_three_digit_number(int32_t value, float x, float y) {
     const SavedCalleeSavedFloats savedFloats;
     const GuestFrame frame(kFrameBytes);
     if (value > kHundred - 1) {
-        call_game<void>(kDrawUnitSprite, digit_sprite(kThreeDigitSprites, game_div(value, kHundred)),
+        call::hud_draw_unit_sprite(digit_sprite(kThreeDigitSprites, game_div(value, kHundred)),
                         x + kHundredsOffset, y, kThreeDigitScale);
     }
     if (value > kDigitBase - 1) {
         const int32_t tens = game_mod(game_div(value, kDigitBase), kDigitBase);
-        call_game<void>(kDrawUnitSprite, digit_sprite(kThreeDigitSprites, tens), x + kTensOffset, y, kThreeDigitScale);
+        call::hud_draw_unit_sprite(digit_sprite(kThreeDigitSprites, tens), x + kTensOffset, y, kThreeDigitScale);
     }
-    call_game<void>(kDrawUnitSprite, digit_sprite(kThreeDigitSprites, game_mod(value, kDigitBase)), x, y,
+    call::hud_draw_unit_sprite(digit_sprite(kThreeDigitSprites, game_mod(value, kDigitBase)), x, y,
                     kThreeDigitScale);
 }
 

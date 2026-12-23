@@ -6,6 +6,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
@@ -28,8 +29,6 @@ constexpr uint32_t kRecordState = 24;
 constexpr uint32_t kEntryKind = 17;
 constexpr uint32_t kPointX = 0, kPointZ = 8;
 constexpr uint32_t kMessageCode = 2;          // u16 in the message
-
-constexpr uint32_t kSegmentTest = 0x0C1099AA;  // math_point_in_view_band(handle, x, z, refX, refZ, a, b, c)
 
 }  // namespace
 
@@ -64,9 +63,10 @@ int32_t message_in_range(uint32_t /*unused*/, uint32_t player, uint32_t point, u
     const uint32_t entry = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldEntry);
     if (load<uint8_t>(entry + kEntryKind) != 17) return 0;
     if (!(distance + kMargin > kMinimum)) return 0;
-    return call_game<int32_t>(kSegmentTest, load<uint32_t>(player + kPlayerHandle), load<float>(target + kPlayerX),
+    return static_cast<int32_t>(call::math_point_in_view_band(load<uint32_t>(player + kPlayerHandle),
+                                                              load<float>(target + kPlayerX),
                               load<float>(target + kPlayerZ), load<float>(player + kPlayerX),
-                              load<float>(player + kPlayerZ), kMinimum, distance + kMargin, kSpread);
+                              load<float>(player + kPlayerZ), kMinimum, distance + kMargin, kSpread));
 }
 
 }  // namespace vs2::game::player

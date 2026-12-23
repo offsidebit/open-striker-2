@@ -4,8 +4,14 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/player.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -14,16 +20,6 @@ constexpr uint32_t kPlayerTeamByte = 0x0C;  // s8: index into the match context'
 
 // Game routines called through the game's calling convention.
 constexpr uint32_t kAxisValue = 0x0C0C9A04;    // player_get_axis_value(player) -> axis rule
-constexpr uint32_t kZoneCounter = 0x0C0C9A62;  // ai_step_zone_counter(player, counter*)
-constexpr uint32_t kBoundaryCounter = 0x0C0C9B92;  // player_step_counter_at_boundary(player, counter*)
-constexpr uint32_t kMoveAxis = 0x0C0C984A;     // player_move_axis(player, counter, x*, z*) -> float
-constexpr uint32_t kCoverCorrection = 0x0C0C9C64;  // player_step_cover_correction(player, x*, z*)
-constexpr uint32_t kKindFlagTest = 0x0C10A056;     // player_kind_flag_test(kind, flags)
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player): fills the AI's +0x240
-constexpr uint32_t kProbeCell = 0x0C100360;        // player_probe_cell(team, slot, x, z) -> 4 on a hit
-constexpr uint32_t kNearestMember = 0x0C0E1AA0;    // team_find_nearest_member(team index, offset, x, z)
-constexpr uint32_t kFreeLane = 0x0C0E33BE;         // ai_point_is_free_lane(player, slot) -> 1 when free
-constexpr uint32_t kSegmentIntersection = 0x0C109D98;  // math_segment_intersection(&x, &z, 8 floats) -> 1 / 0
 
 }  // namespace
 
@@ -46,17 +42,17 @@ void player_step_motion(uint32_t player, uint32_t outX, uint32_t outZ, ContextPo
     store<uint8_t>(counter, load<uint8_t>(team + kTeamStepCounter));
 
     const int8_t rule = static_cast<int8_t>(call_game<int32_t>(kAxisValue, player, outX, outZ));
-    const auto move = [&]() { call_game<float>(kMoveAxis, player, static_cast<int32_t>(load<int8_t>(counter)), x, z); };
+    const auto move = [&]() { call::player_move_axis(player, static_cast<int32_t>(load<int8_t>(counter)), x, z); };
     if (rule == kRuleZone) {
-        call_game<void>(kZoneCounter, player, counter);
+        call::ai_step_zone_counter(player, counter);
         move();
     } else if (rule == kRuleBoundary) {
-        call_game<void>(kBoundaryCounter, player, counter);
+        call::player_step_counter_at_boundary(player, counter);
         move();
     } else {
-        call_game<void>(kBoundaryCounter, player, counter);
+        call::player_step_counter_at_boundary(player, counter);
         move();
-        if (load<int8_t>(player + kPlayerBand) == kBandCorrect) call_game<void>(kCoverCorrection, player, x, z);
+        if (load<int8_t>(player + kPlayerBand) == kBandCorrect) call::player_step_cover_correction(player, x, z);
     }
     store<uint32_t>(load<uint32_t>(frame[16]), load<uint32_t>(x));
     store<uint32_t>(load<uint32_t>(frame[12]), load<uint32_t>(z));
@@ -89,8 +85,7 @@ void player_step_counter_at_boundary(uint32_t player, uint32_t counter, ContextP
     const bool beyond = load<float>(ctx.world() + kWorldTargetZ) > 0.0f;
     const int8_t slot = load<int8_t>(team + (beyond ? kSlotBeyond : kSlotWithin));
     const GuestFrame frame(kFrameBytes);
-    const int32_t flagged = call_game<int32_t>(
-        kKindFlagTest, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamKind))), kKindFlags);
+    const int32_t flagged = call::player_kind_flag_test(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamKind))), kKindFlags);
     const bool alternate = flagged == 0 ? slot != 0 : slot == 0;
     if (load<int8_t>(team + kTeamRoles + (alternate ? kRoleOffset : 0)) != role) return;
     int32_t next = load<int8_t>(counter) + 1;
@@ -169,7 +164,7 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
     store<uint32_t>(frame[0], state);
     if (load<int32_t>(state + kStateControlledTeam) == load<int8_t>(ai + kAiTeamIndex)) return;
     if (load<uint32_t>(state + kStateHold) != 0) return;  // any non-zero word skips the correction
-    if (call_game<int32_t>(kKindFlagTest, static_cast<int32_t>(load<int8_t>(team + kTeamKind)), kKindFlags) == 0) {
+    if (call::player_kind_flag_test(static_cast<int32_t>(load<int8_t>(team + kTeamKind)), kKindFlags) == 0) {
         return;
     }
     const auto ball_beyond = [&]() {
@@ -184,8 +179,8 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
     const uint32_t markerAi = load<uint32_t>(marker + kPlayerAi);
     store<uint32_t>(frame[0], markerAi);
     float stepX = load<float>(outX);
-    call_game<void>(kPickTargetPoint, owner);
-    const int32_t markerCell = call_game<int32_t>(kProbeCell, team, kProbeSlot, load<float>(markerAi + kAiTargetX),
+    call::player_ai_pick_target_point(owner);
+    const int32_t markerCell = call::player_probe_cell(team, kProbeSlot, load<float>(markerAi + kAiTargetX),
                                                   load<float>(markerAi + kAiTargetZ));
 
     if (load<int32_t>(team + kTeamLanePlayer) != load<int8_t>(player + kPlayerNumber)) {
@@ -194,7 +189,7 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
         if (load<int8_t>(team + kTeamPullMode) != kPullAllowed) return;
         if (markerCell == kProbeHit) return;
         if (load<int32_t>(team + kTeamChaser) != kNoPlayer &&
-            call_game<int32_t>(kFreeLane, owner, kFreeLaneSlot) != 1) {
+            call::ai_point_is_free_lane(owner, kFreeLaneSlot) != 1) {
             return;
         }
         const uint32_t world = ctx.world();
@@ -217,7 +212,7 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
         store<float>(frame[20], lineLimit);
         if (chaser == kNoPlayer) {
             // Nobody chases: the line starts at this player's own target point.
-            call_game<void>(kPickTargetPoint, player);
+            call::player_ai_pick_target_point(player);
             lineX = load<float>(ai + kAiTargetX);
             lineZ = load<float>(ai + kAiTargetZ);
             if (mode(team, lineX > load<float>(frame[20])) == kModeLine) {
@@ -228,26 +223,26 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
             const uint32_t keeper = ctx.player(load<int32_t>(team + kTeamCoverB));
             store<uint32_t>(frame[0], keeper);
             const int32_t nearest =
-                call_game<int32_t>(kNearestMember, static_cast<int32_t>(load<int8_t>(otherTeam)), 1,
+                call::team_find_nearest_member(static_cast<int32_t>(load<int8_t>(otherTeam)), 1,
                                    load<float>(team + kTeamPointX), load<float>(team + kTeamPointZ));
             const uint32_t opponent = ctx.player(nearest);
             const uint32_t opponentAi = load<uint32_t>(opponent + kPlayerAi);
             const bool marked = load<float>(opponentAi + kAiMark) > load<float>(opponent + kPlayerX);
             if (mode(otherTeam, marked) == kModeLine) {
-                const int32_t cell = call_game<int32_t>(kProbeCell, team, kProbeSlot, load<float>(opponent + kPlayerX),
+                const int32_t cell = call::player_probe_cell(team, kProbeSlot, load<float>(opponent + kPlayerX),
                                                         load<float>(opponent + kPlayerZ));
                 if (cell == kProbeHit) {
                     lineX = load<float>(opponent + kPlayerX);
                     lineZ = load<float>(opponent + kPlayerZ);
                 }
             } else {
-                call_game<void>(kPickTargetPoint, opponent);
+                call::player_ai_pick_target_point(opponent);
                 lineX = load<float>(opponentAi + kAiTargetX);
                 lineZ = load<float>(opponentAi + kAiTargetZ);
-                if (call_game<int32_t>(kProbeCell, team, kProbeSlot, lineX, lineZ) != kProbeHit) return;
+                if (call::player_probe_cell(team, kProbeSlot, lineX, lineZ) != kProbeHit) return;
             }
             bool markerAhead = false;
-            if (call_game<int32_t>(kProbeCell, team, kProbeSlot, load<float>(marker + kPlayerX),
+            if (call::player_probe_cell(team, kProbeSlot, load<float>(marker + kPlayerX),
                                    load<float>(marker + kPlayerZ)) == kProbeHit) {
                 const float limit = 1.0f * load<float>(team + kTeamMargin) + load<float>(keeper + kPlayerX);
                 markerAhead = mode(team, load<float>(marker + kPlayerX) > limit) == kModeLine;
@@ -265,7 +260,7 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
         const float limit = 1.0f * load<float>(team + kTeamMargin) + load<float>(team + kTeamLineFar);
         if (mode(team, load<float>(owner + kPlayerX) > limit) != kModeLine) return;
         const uint32_t ownerAi = load<uint32_t>(owner + kPlayerAi);
-        call_game<void>(kPickTargetPoint, owner);
+        call::player_ai_pick_target_point(owner);
         lineX = load<float>(ownerAi + kAiTargetX);
         lineZ = load<float>(ownerAi + kAiTargetZ);
         if (mode(team, lineX > load<float>(team + kTeamLineFar)) == kModeLine) {
@@ -273,16 +268,16 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
         }
     }
 
-    if (call_game<int32_t>(kFreeLane, owner, kFreeLaneSlot) != 1) return;
+    if (call::ai_point_is_free_lane(owner, kFreeLaneSlot) != 1) return;
     if (mode(team, lineX > stepX) != kModeCover) return;
     const float goalX = load<float>(team + kTeamSideScale) * kGoalLineX;
     int32_t crossed;
     if (mode(team, lineX > goalX) == kModeCover) {
-        crossed = call_game<int32_t>(kSegmentIntersection, hitX, hitZ, lineX, lineZ,
+        crossed = call::math_segment_intersection(hitX, hitZ, lineX, lineZ,
                                      load<float>(team + kTeamSideScale) * kGoalLineX, 0.0f, stepX, kHalfWidth, stepX,
                                      -kHalfWidth);
     } else {
-        crossed = call_game<int32_t>(kSegmentIntersection, hitX, hitZ, lineX, lineZ, load<float>(team + kTeamPointX),
+        crossed = call::math_segment_intersection(hitX, hitZ, lineX, lineZ, load<float>(team + kTeamPointX),
                                      load<float>(team + kTeamPointZ), stepX, kHalfWidth, stepX, -kHalfWidth);
     }
     if (crossed != 1) return;

@@ -2,6 +2,7 @@
 #include <cstdint>
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
 #include "player/player.h"
 
@@ -10,14 +11,13 @@ namespace vs2::game::player {
 // (the scan fills +108 and +112): below the slot record's centre value (+100) it may not undershoot +112, from the
 // centre up it may not reach +108; an out-of-window value is replaced by the whole bound word.
 void player_clamp_scan_window(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kScanNearestTwoSides = 0x0C0A43E6;  // (player, reach)
     constexpr uint32_t kPlayerMode = 48, kPlayerOwner = 0, kOwnerSlot = 14, kCtxSlotRecords = 76;
     constexpr uint32_t kPlayerValue = 116, kPlayerLower = 112, kPlayerUpper = 108, kSlotCentre = 100;
     constexpr uint32_t kModeNoReach = 2;
     constexpr uint32_t kFrameBytes = 8;  // saved register and return address
     const float kReach = float_from_bits(0x42200000);  // 40
     const GuestFrame frame(kFrameBytes);
-    call_game(kScanNearestTwoSides, player, load<uint32_t>(player + kPlayerMode) == kModeNoReach ? 0.0f : kReach);
+    call::player_scan_nearest_two_sides(player, load<uint32_t>(player + kPlayerMode) == kModeNoReach ? 0.0f : kReach);
 
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
     const uint32_t slot =

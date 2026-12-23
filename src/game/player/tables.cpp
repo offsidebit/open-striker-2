@@ -3,8 +3,9 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "match/functions.h"
 #include "player/fields.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 
@@ -139,7 +140,6 @@ void start_state_clip(uint32_t player, ContextPointer context) {
     constexpr uint32_t kAnimRowShift = 7;
     constexpr uint32_t kTeamKind = 2;
     constexpr int32_t kTeamKindSpecial = 37;
-    constexpr uint32_t kSpecialClip = 0x0C0FEFCA;  // 0C0FEFCA(team record, style, 0) -> clip index
     constexpr uint32_t kModeRecordFlag = 4;  // s16 in the mode record: 1 clears the clip bits
     constexpr uint32_t kClipBitsOffset = 0, kClipByteOffset = 10, kClipAnimRow = 12;
     constexpr uint32_t kSavedBytes = 20;  // two saved registers, return address, MACL and one local
@@ -167,7 +167,7 @@ void start_state_clip(uint32_t player, ContextPointer context) {
     const int32_t style = load<int8_t>(player + kPlayerStyle);
     int32_t clip = style;
     if (load<int8_t>(team + kTeamKind) == kTeamKindSpecial) {
-        clip = static_cast<int32_t>(call_game<uint32_t>(kSpecialClip, team, static_cast<uint32_t>(style), 0u));
+        clip = static_cast<int32_t>(call::match_init_menu_table(team, static_cast<uint32_t>(style), 0u));
     }
     const uint32_t row = load<uint32_t>(frame[0]) + kClipRowSize * static_cast<uint32_t>(clip);
     if (load<int16_t>(load<uint32_t>(context.address + kCtxModeRecord) + kModeRecordFlag) == 1) {

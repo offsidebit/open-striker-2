@@ -5,63 +5,23 @@
 // the same values in the same registers at every call (and restores the caller's on return, as the original's pops
 // do), and runs its calls at the original's stack depth.
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
+#include "input/functions.h"
+#include "match/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::engine {
 namespace {
 
 // Called functions.
-constexpr uint32_t kSysHardwareInit = 0x0C04993C;
-constexpr uint32_t kSdkHeapInit = 0x0C049594;
-constexpr uint32_t kGdMapErrorCode = 0x0C12249C;
-constexpr uint32_t kGfxInitMode = 0x0C025F80;
-constexpr uint32_t kEngineBootInitStage = 0x0C04997A;
-constexpr uint32_t kIrqStoreVbrTableBase = 0x0C0223C8;
-constexpr uint32_t kGfxSetLatencyDefault = 0x0C026330;
-constexpr uint32_t kGfxSetLatencyMode = 0x0C0263F0;
-constexpr uint32_t kGfxSetCtxPtr = 0x0C026320;
-constexpr uint32_t kGfxSetPvrUncachedAddress = 0x0C0264C0;
-constexpr uint32_t kGfxViewportSetup = 0x0C0266A0;
-constexpr uint32_t kGfxBuildLut = 0x0C02B500;
-constexpr uint32_t kMemPoolInit = 0x0C024E80;
-constexpr uint32_t kTexPoolInit = 0x0C024FD0;
-constexpr uint32_t kGfxInitBitmap = 0x0C02BEE0;
-constexpr uint32_t kTexEntryTableInit = 0x0C025630;
-constexpr uint32_t kTexSetAllocContext = 0x0C0258D0;
-constexpr uint32_t kGfxSetMode = 0x0C114E72;
-constexpr uint32_t kGfxInitSlots = 0x0C0281C0;
-constexpr uint32_t kGfxSetMultiRecordModeWord = 0x0C0281F0;
-constexpr uint32_t kGfxSetTablePtr = 0x0C027AA0;
-constexpr uint32_t kGfxInitTables = 0x0C027AE0;
-constexpr uint32_t kGfxEnableFlag1 = 0x0C027E20;
-constexpr uint32_t kGfxSetFlagCtrl = 0x0C027B80;
-constexpr uint32_t kGfxInitSurfaces = 0x0C028B50;
-constexpr uint32_t kGfxSetClearColor = 0x0C026020;
 constexpr uint32_t kGfxApplyDefaultState = 0x0C025C90;
-constexpr uint32_t kTexPoolReset = 0x0C025070;
-constexpr uint32_t kMapleTablesResetMasked = 0x0C1232C0;
-constexpr uint32_t kTaskResetTimers = 0x0C122430;
 constexpr uint32_t kSysSetCacheModeUncached = 0xAC02250C;          // called through the P2 mirror
 constexpr uint32_t kSysCacheInvalidateArraysUncached = 0xAC0225B4;
 constexpr uint32_t kGfxFlushFrame = 0x0C025980;
-constexpr uint32_t kGdFsInitThunk = 0x0C020786;
 constexpr uint32_t kGdDevCall20Thunk = 0x0C021538;
-constexpr uint32_t kAssetLoadTable = 0x0C122F40;
-constexpr uint32_t kSoundSystemInit = 0x0C1242D8;
-constexpr uint32_t kOptionSetHandle = 0x0C023D04;
-constexpr uint32_t kOptionReadFlag7E = 0x0C023D56;
-constexpr uint32_t kSndSendVoiceSet = 0x0C12436C;
-constexpr uint32_t kSndChannelLoadSound = 0x0C1246BC;
-constexpr uint32_t kSndSetRingBase = 0x0C125202;
-constexpr uint32_t kGfxInitModes = 0x0C02BD50;
-constexpr uint32_t kGfxUseSecondModifier = 0x0C026BA0;
-constexpr uint32_t kGfxSetDrawSourceModeBits = 0x0C02BD80;
-constexpr uint32_t kGfxSetDrawEmitSign = 0x0C02BDB0;
-constexpr uint32_t kGfxConfigureRenderHook = 0x0C026BF0;
-constexpr uint32_t kRtcInit = 0x0C0237A4;
 constexpr uint32_t kVmuCardSlotsInit = 0x0C121F58;
-constexpr uint32_t kMatchResetVars = 0x0C11904C;
-constexpr uint32_t kMatchResetGameState = 0x0C10AA64;
-constexpr uint32_t kMatchVmuSelectScreen = 0x0C10AABC;
 constexpr uint32_t kFatalError = 0x0C10D9EC;   // fatal_error(return address, line): reports and stops
 
 // Data.
@@ -115,40 +75,40 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument) {
     store<uint32_t>(local0, errorArgument);
 
     set_interrupt_mask(14);
-    call_game(kSysHardwareInit);
+    call::sys_hardware_init();
     const uint32_t heapStart = load<uint32_t>(kHeapStart);
-    call_game(kSdkHeapInit, heapStart, load<uint32_t>(kHeapEnd) - heapStart);
-    const uint32_t mode = call_game<uint32_t>(kGdMapErrorCode, load<uint32_t>(local0));
-    call_game(kGfxInitMode, mode, 128u, 1u);
+    call::sdk_heap_init(heapStart, load<uint32_t>(kHeapEnd) - heapStart);
+    const uint32_t mode = call::gd_map_error_code(load<uint32_t>(local0));
+    call::gfx_init_mode(mode, 128u, 1u);
     set_interrupt_mask(14);
-    call_game(kEngineBootInitStage);
-    call_game(kIrqStoreVbrTableBase);
+    call::engine_boot_init_stage();
+    call::irq_store_vbr_table_base();
     set_interrupt_mask(0);
-    call_game(kGfxSetLatencyDefault);
-    call_game(kGfxSetLatencyMode, 0u);
-    call_game(kGfxSetCtxPtr, 0x00100000u);
-    call_game(kGfxSetPvrUncachedAddress, load<uint32_t>(kPvrUncachedAddress));
-    call_game(kGfxViewportSetup, 0u, 0x00033450u, 0x0004C6CEu, 1250u);
-    call_game(kGfxBuildLut);
-    call_game(kMemPoolInit, kMemPool, kMemPoolEnd);
+    call::gfx_set_latency_default();
+    call::gfx_set_latency_mode(0u);
+    call::gfx_set_ctx_ptr(0x00100000u);
+    call::gfx_set_pvr_uncached_address(load<uint32_t>(kPvrUncachedAddress));
+    call::gfx_viewport_setup(0u, 0x00033450u, 0x0004C6CEu, 1250u);
+    call::gfx_build_lut();
+    call::mem_pool_init(kMemPool, kMemPoolEnd);
     cpu.r[13] = kBitmapSize;
-    call_game(kTexPoolInit, kTexPool, kBitmapSize, kBitmapSize);
-    call_game(kGfxInitBitmap, kBitmap, kBitmapSize, kBitmapSize);
-    call_game(kTexEntryTableInit, kTexEntryTable, 64u);
-    call_game(kTexSetAllocContext, 1u);
-    call_game(kGfxSetMode, 2u);
-    call_game(kGfxInitSlots);
-    call_game(kGfxSetMultiRecordModeWord, 0u);
-    call_game(kGfxSetTablePtr, kGfxTable);
-    call_game(kGfxInitTables);
-    call_game(kGfxEnableFlag1);
-    call_game(kGfxSetFlagCtrl, 1u);
-    call_game(kGfxInitSurfaces, kSurfaces, 64u);
-    call_game(kGfxSetClearColor, 0u);
+    call::tex_pool_init(kTexPool, kBitmapSize, kBitmapSize);
+    call::gfx_init_bitmap(kBitmap, kBitmapSize, kBitmapSize);
+    call::tex_entry_table_init(kTexEntryTable, 64u);
+    call::tex_set_alloc_context(1u);
+    call::gfx_set_mode(2u);
+    call::gfx_init_slots();
+    call::gfx_set_multi_record_mode_word(0u);
+    call::gfx_set_table_ptr(kGfxTable);
+    call::gfx_init_tables();
+    call::gfx_enable_flag_1();
+    call::gfx_set_flag_ctrl(1u);
+    call::gfx_init_surfaces(kSurfaces, 64u);
+    call::gfx_set_clear_color(0u);
     call_game(kGfxApplyDefaultState, 0u, 0u, 0u);
-    call_game(kTexPoolReset);
-    call_game(kMapleTablesResetMasked, 2u);
-    call_game(kTaskResetTimers);
+    call::tex_pool_reset();
+    call::maple_tables_reset_masked(2u);
+    call::task_reset_timers();
     call_game(kSysSetCacheModeUncached, kCacheModeOff);
     call_game(kSysCacheInvalidateArraysUncached, kAllCacheArrays);
     set_interrupt_mask(0);
@@ -166,9 +126,9 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument) {
             break;
         }
         loop_back_edge(0x0C10D75C);
-        call_game(kGfxFlushFrame);
+        call::gfx_flush_frame();
         set_interrupt_mask(15);
-        cpu.r[13] = call_game<uint32_t>(kGdFsInitThunk, kFsInitArgument, kFsWorkArea & kAlign32, kFsMaxFiles,
+        cpu.r[13] = call::gd_fs_init_thunk(kFsInitArgument, kFsWorkArea & kAlign32, kFsMaxFiles,
                                         load<uint32_t>(local0));
         set_interrupt_mask(0);
         if (cpu.r[13] == 0) break;
@@ -184,36 +144,36 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument) {
             break;
         }
         loop_back_edge(0x0C10D7CC);
-        call_game(kGfxFlushFrame);
+        call::gfx_flush_frame();
         cpu.r[13] = call_game<uint32_t>(kGdDevCall20Thunk, kDriveCommand);
         if (cpu.r[13] == 0) break;
         cpu.r[10] += 1;
     }
 
     call_game(kSysSetCacheModeUncached, kCacheModeOn);
-    call_game(kAssetLoadTable, kAssetNameTable, kAssetCount, load<uint32_t>(kAssetLoadArgument));
-    call_game(kSoundSystemInit, kSoundChannels + 64, kSoundDriver, kSoundBuffer, kSoundChannels);
-    if (call_game<uint32_t>(kOptionSetHandle, kOptionHandle) != 0) fatal(0x0C10D82A, kAfterOptionSetHandle, 1);
-    const uint32_t readFailed = call_game<uint32_t>(kOptionReadFlag7E, local4);
+    call::asset_load_table(kAssetNameTable, kAssetCount, load<uint32_t>(kAssetLoadArgument));
+    call::sound_system_init(kSoundChannels + 64, kSoundDriver, kSoundBuffer, kSoundChannels);
+    if (static_cast<uint32_t>(call::option_set_handle(kOptionHandle)) != 0) fatal(0x0C10D82A, kAfterOptionSetHandle, 1);
+    const uint32_t readFailed = static_cast<uint32_t>(call::option_read_flag_7e(local4));
     if (readFailed == 0 && load<uint32_t>(local4) == 1) {
-        call_game(kSndSendVoiceSet, 1u);
+        call::snd_send_voice_set(1u);
         store<uint8_t>(kVoiceOff, 0);
     } else {
-        call_game(kSndSendVoiceSet, 0u);
+        call::snd_send_voice_set(0u);
         store<uint8_t>(kVoiceOff, 1);
     }
-    call_game(kSndChannelLoadSound, 502u, 0u, 8u);
-    call_game(kSndSetRingBase, 289u);
-    call_game(kGfxInitModes, 128u);
-    call_game(kGfxUseSecondModifier);
-    call_game(kGfxSetDrawSourceModeBits, 1u);
-    call_game(kGfxSetDrawEmitSign, 1u);
-    call_game(kGfxConfigureRenderHook, 10u, 10u);
-    call_game(kRtcInit);
+    call::snd_channel_load_sound(502u, 0u, 8u);
+    call::snd_set_ring_base(289u);
+    call::gfx_init_modes(128u);
+    call::gfx_use_second_modifier();
+    call::gfx_set_draw_source_mode_bits(1u);
+    call::gfx_set_draw_emit_sign(1u);
+    call::gfx_configure_render_hook(10u, 10u);
+    call::rtc_init();
     call_game_returning_to(0x0C10D898, kVmuCardSlotsInit);  // its tasks record the return address
-    call_game(kMatchResetVars, 1u);
-    call_game(kMatchResetGameState);
-    call_game(kMatchVmuSelectScreen, 0u, 0u, 0u);
+    call::match_reset_vars(1u);
+    call::match_reset_game_state();
+    call::match_vmu_select_screen(0u, 0u, 0u);
     for (int i = 0; i < 6; ++i) cpu.r[8 + i] = saved[i];
 }
 

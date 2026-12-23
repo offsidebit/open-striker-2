@@ -4,14 +4,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;   // player_set_target_pos(record, mode, heading, x, z)
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;      // rand_float_abs() -> [0, 1)
 constexpr uint32_t kPlayerAi = 3328;
 
 }  // namespace
@@ -22,7 +23,6 @@ constexpr uint32_t kPlayerAi = 3328;
 // pushed words 1, 0, 0, 1). Then the AI record gets the target: mode 1, the player's heading +44, x = the team line
 // (+76) times 10, z = -34. Returns 7, as the original leaves in r0.
 int32_t apply_action_target(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kApplyAction = 0x0C061078;   // ai_pipeline_apply_action(area, player, source, &word)
     constexpr uint32_t kActionSource = 0x0C12BE14;
     constexpr uint32_t kBitSourceA = 0x0C1411B8, kBitSourceB = 0x0C1411BC;
     constexpr uint32_t kPlayerFlags = 24, kPlayerKind = 13, kPlayerTeam = 14, kPlayerHeading = 44;
@@ -47,11 +47,12 @@ int32_t apply_action_target(uint32_t player, ContextPointer context) {
         bitfield_store_u16(frame[0], 3841, static_cast<uint32_t>(load<int8_t>(source)) & 1);
         const PushedWords arguments{1, 0, 0, 1};
         // fr4 is whatever the caller left in it: the original never sets it.
-        call_game(kApplyAction, ai + kAiArea, player, kActionSource, frame[0]);
+        call::ai_pipeline_apply_action(ai + kAiArea, player, kActionSource, frame[0]);
     }
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams +
                                          4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerTeam))));
-    call_game(kSetTargetPos, ai, 1u, load<uint32_t>(player + kPlayerHeading), load<float>(team + kTeamLine) * kLineFactor,
+    call::player_set_target_pos(ai, 1u, load<uint32_t>(player + kPlayerHeading),
+                                load<float>(team + kTeamLine) * kLineFactor,
               kLineBehind);
     return 7;
 }
@@ -61,7 +62,6 @@ int32_t apply_action_target(uint32_t player, ContextPointer context) {
 // player (step +0) to the point; the AI record's word +264 becomes 25, the speed level is stored
 // (ai_store_speed_level) and the step's word +56 and byte +34 become 1.
 void defend_store_target(uint32_t step, float x, float z, ContextPointer context) {
-    constexpr uint32_t kStoreSpeedLevel = 0x0C0A2008;   // ai_store_speed_level(step)
     constexpr uint32_t kStepX = 160, kStepSpeed = 164, kStepZ = 168, kStepClear = 144, kStepWord = 56;
     constexpr uint32_t kStepFlag = 34, kAiCode = 264, kPlayerX = 1136, kPlayerZ = 1144;
     const float kSpeed = 0x1.d3458cp-4f;   // 0.11408 (0x3DE9A2C6)
@@ -76,10 +76,10 @@ void defend_store_target(uint32_t step, float x, float z, ContextPointer context
     const uint16_t heading = static_cast<uint16_t>(context_angle(context, dx, dz));
     store<uint16_t>(frame[0], heading);
     store<uint32_t>(step + kStepClear, 0);
-    call_game(kSetTargetPos, ai, 2u, static_cast<uint32_t>(load<uint16_t>(frame[0])), load<float>(step + kStepX),
+    call::player_set_target_pos(ai, 2u, static_cast<uint32_t>(load<uint16_t>(frame[0])), load<float>(step + kStepX),
               load<float>(step + kStepZ));
     store<uint32_t>(ai + kAiCode, 25);
-    call_game(kStoreSpeedLevel, step);
+    call::ai_store_speed_level(step);
     store<uint32_t>(step + kStepWord, 1);
     store<uint8_t>(step + kStepFlag, 1);
 }
@@ -95,9 +95,9 @@ void slot_random_offset(uint32_t slot, ContextPointer context) {
     constexpr uint32_t kCtxWorld = 4, kCtxRowSelect = 32, kWorldBall = 14488, kBallX = 8;
     constexpr float kCells = 4.0f;
     const GuestFrame frame(20);   // r12, r13, fr14, fr15 and pr
-    const float first = call_game<float>(kRandomAbs);
-    const float second = call_game<float>(kRandomAbs);
-    const uint32_t cell = op_ftrc(call_game<float>(kRandomAbs) * kCells);
+    const float first = call::rand_float_abs();
+    const float second = call::rand_float_abs();
+    const uint32_t cell = op_ftrc(call::rand_float_abs() * kCells);
     const auto corner = [&](uint32_t offset) {
         const uint32_t row = load<uint8_t>(load<uint32_t>(context.address + kCtxRowSelect));
         return load<float>(kOffsetTable + kRowBytes * row + kCellBytes * cell + offset);
@@ -119,20 +119,17 @@ void slot_random_offset(uint32_t slot, ContextPointer context) {
 // angle.
 int32_t turn_request_smoothstep(uint32_t record, uint32_t request) {
     constexpr uint32_t kCurve = 0x0C2E4970;           // word: the curve record
-    constexpr uint32_t kCurveEval = 0x0C0F9230;       // curve_smoothstep_eval(curve, tick) -> float
-    constexpr uint32_t kGreaterEqual = 0x0C0793AE;    // util_ge_u32(a, b) -> 1 when b >= a
-    constexpr uint32_t kSetTurnRequest = 0x0C0793E0;  // ai_set_turn_request(record, request, angle)
     constexpr uint32_t kTick = 168, kLastTick = 172, kWanted = 164, kDone = 165;
     const float kUnitsPerRadian = 0x1.45f306p+13f;   // 10430.378 (0x4622F983)
     const GuestFrame frame(20);   // r11-r13, pr and the saved request
     store<uint32_t>(frame[0], request);
     const uint32_t tick = load<uint32_t>(record + kTick);
-    const float value = call_game<float>(kCurveEval, load<uint32_t>(kCurve), tick);
+    const float value = call::curve_smoothstep_eval(load<uint32_t>(kCurve), tick);
     const int32_t angle = static_cast<int32_t>(op_ftrc(value * kUnitsPerRadian));
-    if (static_cast<uint8_t>(call_game<uint32_t>(kGreaterEqual, load<uint32_t>(record + kLastTick), tick)) == 0)
+    if (static_cast<uint8_t>(static_cast<uint32_t>(call::util_ge_u32(load<uint32_t>(record + kLastTick), tick))) == 0)
         store<uint32_t>(record + kTick, tick + 1);
     if (load<int8_t>(record + kDone) != load<int8_t>(record + kWanted))
-        call_game(kSetTurnRequest, record, load<uint32_t>(frame[0]), angle);
+        call::ai_set_turn_request(record, load<uint32_t>(frame[0]), angle);
     store<int8_t>(record + kDone, load<int8_t>(record + kWanted));
     return angle;
 }

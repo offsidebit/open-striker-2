@@ -6,17 +6,13 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kSlotFlag = 0x0C032C38;            // vmu_get_slot_flag(slot): nonzero while the slot is unusable
 constexpr uint32_t kReadRecord = 0x0C03481C;          // (slot, record address) -> negative on failure
 constexpr uint32_t kReadNextRecord = 0x0C03491E;      // (slot, record address) -> negative on failure
-constexpr uint32_t kLookupRecord = 0x0C022FD2;        // (slot, record address, &result) -> negative on failure
-constexpr uint32_t kReadFirstRecord = 0x0C022BD8;     // guarded_record_call into 0C03481C
-constexpr uint32_t kReadFollowingRecord = 0x0C022C06;  // guarded_record_call into 0C03491E
-constexpr uint32_t kHasSignature = 0x0C121F96;        // (record) -> 1 when the record starts with the signature
 constexpr uint32_t kSignature = 0x0C17FDF0;           // "VS2_DATA_R" and its terminator
 constexpr uint32_t kSignatureStored = 11;             // bytes copied to the local comparison buffer
 constexpr uint32_t kSignatureCompared = 10;           // bytes compared
@@ -32,7 +28,7 @@ uint32_t guarded_record_call(uint32_t target, uint32_t slot, uint32_t record) {
         GuestFrame frame(12);
         store<uint32_t>(frame[0], slot);
         store<uint32_t>(frame[4], record);
-        if (call_game<uint32_t>(kSlotFlag, load<uint32_t>(frame[0])) != 0) return static_cast<uint32_t>(kErrorSlotBusy);
+        if (call::vmu_get_slot_flag(load<uint32_t>(frame[0])) != 0) return static_cast<uint32_t>(kErrorSlotBusy);
         slot = load<uint32_t>(frame[0]);
         record = load<uint32_t>(frame[4]);
     }
@@ -74,7 +70,7 @@ int32_t save_entry_scan(uint32_t slot, uint32_t base, uint32_t count, uint32_t o
 
     // Appends the value the lookup found for `record`; false when the lookup failed.
     const auto collect = [&](uint32_t record) {
-        if (call_game<int32_t>(kLookupRecord, slot, record, frame[4]) < 0) return false;
+        if (call::vmu_get_file_info_by_name_unless_busy(slot, record, frame[4]) < 0) return false;
         const uint32_t cursor = load<uint32_t>(frame[0]) + 1;
         store<uint32_t>(frame[0], cursor);
         store<uint8_t>(cursor - 1, static_cast<uint8_t>(load<int16_t>(frame[4] + kResultValueOffset)));
@@ -83,14 +79,14 @@ int32_t save_entry_scan(uint32_t slot, uint32_t base, uint32_t count, uint32_t o
     };
     const auto record_at = [&](int32_t index) { return base + static_cast<uint32_t>(index) * kRecordBytes; };
 
-    int32_t status = call_game<int32_t>(kReadFirstRecord, slot, base);
+    int32_t status = static_cast<int32_t>(call::vmu_checked_read_record(slot, base));
     if (status < 0) return status == kErrorReadFailed ? 0 : 1;
-    if (call_game<uint32_t>(kHasSignature, base) != 0 && !collect(base)) return 1;
+    if (call::save_record_has_signature(base) != 0 && !collect(base)) return 1;
     for (;;) {
-        status = call_game<int32_t>(kReadFollowingRecord, slot, record_at(load<int8_t>(count)));
+        status = static_cast<int32_t>(call::vmu_checked_read_next_record(slot, record_at(load<int8_t>(count))));
         if (status < 0) return status == kErrorReadFailed ? 0 : 1;
         const uint32_t record = record_at(load<int8_t>(count));
-        if (call_game<uint32_t>(kHasSignature, record) != 0 && !collect(record_at(load<int8_t>(count)))) return 1;
+        if (call::save_record_has_signature(record) != 0 && !collect(record_at(load<int8_t>(count)))) return 1;
         if (load<int8_t>(count) >= kMaxMatches) return 0;
     }
 }

@@ -4,14 +4,9 @@
 #include "guest.h"
 #include "player/fields.h"
 #include "player/player.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kPickPairBest = 0x0C0E41D4;     // player_pick_pair_best(candidate, current) -> preferred one
-
-}  // namespace
-
 // True ("keep the current target") unless the match state's two target slots agree, neither player's owner is flagged
 // above 1 for the heading test, and both the first player's heading and its owner's heading are within 12287 (about a
 // sixth of a turn) of the target team's heading. Fields: state +28 and +88 words that must be equal, +80 first player
@@ -63,7 +58,8 @@ void player_set_target_if_free(uint32_t ai, uint32_t candidate) {
     constexpr uint32_t kFrameBytes = 12;        // r12, r13 and pr
     if (load<uint32_t>(ai + kAiTarget) != kNoTarget) {
         const GuestFrame frame(kFrameBytes);
-        if (call_game<uint32_t>(kPickPairBest, candidate, load<uint32_t>(ai + kAiTarget)) != candidate) return;
+        if (static_cast<uint32_t>(call::player_pick_pair_best(candidate,
+                                                              load<uint32_t>(ai + kAiTarget))) != candidate) return;
     }
     store<uint32_t>(ai + kAiTarget, candidate);
 }

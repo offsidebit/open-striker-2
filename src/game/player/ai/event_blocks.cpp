@@ -4,6 +4,7 @@
 // default. A preset is {u16 1, u16 id, float 1.0, float 1.0, word}; some handlers then overwrite its byte +13 (a
 // flag, block +221) or its first float (block +212).
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -119,7 +120,6 @@ void event_block_mode5(uint32_t ai, uint32_t player, ContextPointer context) {
 // first float.
 void event_block_mode7(uint32_t ai, uint32_t player, ContextPointer context) {
     constexpr float kRandomRange = 8.0f;
-    constexpr uint32_t kRandomFloat = 0x0C10AA1C;  // rand_float_abs()
     constexpr int32_t kSlotActive = 1;
     constexpr uint8_t kKindFirst = 4, kKindSecond = 5, kKindThird = 6;
     GuestFrame frame(20);  // two saved registers, return address and two bytes
@@ -149,7 +149,7 @@ void event_block_mode7(uint32_t ai, uint32_t player, ContextPointer context) {
     } else {
         set_block(ai, kPresetIdle);
     }
-    const float roll = call_game<float>(kRandomFloat) * kRandomRange;
+    const float roll = call::rand_float_abs() * kRandomRange;
     store<float>(ai + kBlockValue, static_cast<float>(static_cast<int32_t>(op_ftrc(roll))));
 }
 

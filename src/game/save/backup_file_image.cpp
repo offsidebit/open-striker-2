@@ -4,7 +4,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "libc/functions.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::save {
 namespace {
@@ -49,9 +52,6 @@ constexpr int kBlockShift = 9;
 constexpr int32_t kInvalidInfo = -256;
 constexpr uint8_t kSpace = ' ';
 
-constexpr uint32_t kMemSet = 0x0C03CE68;   // mem_set_bytes(destination, value, count)
-constexpr uint32_t kMemCopy = 0x0C03CDA8;  // memcpy(destination, source, count)
-constexpr uint32_t kCalcCrc = 0x0C023758;  // buCalcCRC(data, length)
 constexpr uint32_t kFrameBytes = 44;       // seven saved registers, pr and three locals
 
 // Copies a NUL-terminated text of at most `limit` characters (the terminator is not copied).
@@ -75,10 +75,10 @@ int32_t vmu_make_backup_file_image(uint32_t image, uint32_t info_address) {
     if (info.eyecatch_type() != 0 && info.eyecatch() == 0) return kInvalidInfo;
 
     GuestFrame frame(kFrameBytes);
-    call_game(kMemSet, image, 0, kClearedBytes);
-    call_game(kMemSet, image + kMenuText, kSpace, kMenuTextLength);
-    call_game(kMemSet, image + kFileText, kSpace, kFileTextLength);
-    call_game(kMemSet, image + kGameName, 0, kGameNameLength);
+    call::mem_set_bytes(image, 0, kClearedBytes);
+    call::mem_set_bytes(image + kMenuText, kSpace, kMenuTextLength);
+    call::mem_set_bytes(image + kFileText, kSpace, kFileTextLength);
+    call::mem_set_bytes(image + kGameName, 0, kGameNameLength);
     copy_text(info.menu_text(), image + kMenuText, kMenuTextLength);
     copy_text(info.file_text(), image + kFileText, kFileTextLength);
     copy_text(info.game_name(), image + kGameName, kGameNameLength);
@@ -109,16 +109,16 @@ int32_t vmu_make_backup_file_image(uint32_t image, uint32_t info_address) {
     }
 
     if (icon_bytes != 0) {
-        call_game(kMemCopy, image + kPalette, info.palette(), kPaletteBytes);
-        call_game(kMemCopy, image + kHeaderBytes, info.icons(), icon_bytes);
+        call::memcpy(image + kPalette, info.palette(), kPaletteBytes);
+        call::memcpy(image + kHeaderBytes, info.icons(), icon_bytes);
     }
-    if (eyecatch_bytes != 0) call_game(kMemCopy, image + eyecatch_offset, info.eyecatch(), eyecatch_bytes);
-    if (info.data_size() != 0) call_game(kMemCopy, image + data_offset, info.data(), info.data_size());
+    if (eyecatch_bytes != 0) call::memcpy(image + eyecatch_offset, info.eyecatch(), eyecatch_bytes);
+    if (info.data_size() != 0) call::memcpy(image + data_offset, info.data(), info.data_size());
 
     // Pad the last block with zeros; the CRC covers the whole unpadded image.
     const uint32_t partial = total & (kBlockBytes - 1);
-    if (partial != 0) call_game(kMemSet, image + total, 0, kBlockBytes - partial);
-    store<uint16_t>(image + kCrc, call_game<uint16_t>(kCalcCrc, image, total));
+    if (partial != 0) call::mem_set_bytes(image + total, 0, kBlockBytes - partial);
+    store<uint16_t>(image + kCrc, static_cast<uint16_t>(call::buCalcCRC(image, total)));
     return static_cast<int32_t>((total >> kBlockShift) + (partial != 0 ? 1 : 0));
 }
 

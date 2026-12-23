@@ -4,6 +4,8 @@
 
 #include "abi.h"
 #include "engine/engine.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -27,14 +29,7 @@ constexpr uint32_t kSlotStride = 12;
 
 constexpr uint32_t kBindBase = 0x0C2D8268;            // word: offset passed when binding entries
 
-constexpr uint32_t kLookupIndex = 0x0C123D88;
-constexpr uint32_t kUnbindIndex = 0x0C123EFA;
-constexpr uint32_t kBindIndex = 0x0C123E7A;
-constexpr uint32_t kSetMode = 0x0C114E72;
-constexpr uint32_t kReleaseHandles = 0x0C0A85F0;
 constexpr uint32_t kConvertExtraData = 0x0C114E7A;    // (entry extra value * 16, header word A, header word B)
-constexpr uint32_t kAssetLoad = 0x0C122F6C;
-constexpr uint32_t kGroupLoadEntry = 0x0C0EC4C6;
 
 constexpr uint32_t kBaseWord = 0x0C2B956C;            // word: aligned base of the loaded asset block
 constexpr uint32_t kBaseSource = 0x0C29EC89;
@@ -43,7 +38,6 @@ constexpr uint32_t kAssetFileA = 0x0C1A27B0;          // words: file handles of 
 constexpr uint32_t kAssetFileB = 0x0C1A27B4;
 constexpr uint32_t kBlockBOffset = 768;
 constexpr uint32_t kBlockCOffset = 22272;
-constexpr uint32_t kRelocateBlock = 0x0C10D47E;
 constexpr uint32_t kLoadedAssetsRecord = 0x0C2D8198;
 constexpr uint32_t kLoadedFileA = 188;
 constexpr uint32_t kLoadedFileB = 192;
@@ -57,7 +51,7 @@ uint32_t group_record(uint32_t group) { return kGroupTable + group * kGroupStrid
 
 bool is_resident(uint32_t entry) {
     const uint32_t index = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(entry + kEntryIndex)));
-    return (call_game<uint32_t>(kLookupIndex, index) & 0xFFFF) != 0;
+    return (static_cast<uint32_t>(call::asset_lookup_index(index)) & 0xFFFF) != 0;
 }
 
 }  // namespace
@@ -69,10 +63,10 @@ uint32_t release_slot(uint32_t slot) {
     {
         GuestFrame frame(8);
         const uint32_t index = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record)));
-        if ((call_game<uint32_t>(kLookupIndex, index) & 0xFFFF) == 0) return 0;
+        if ((static_cast<uint32_t>(call::asset_lookup_index(index)) & 0xFFFF) == 0) return 0;
     }
     const uint32_t index = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record)));
-    return tail_call_game<uint32_t>(kUnbindIndex, index, 0u);
+    return static_cast<uint32_t>(call::engine_asset_unbind.tail(index, 0u));
 }
 
 // Releases entry `entry` of group `group` when its asset is resident.
@@ -85,7 +79,7 @@ uint32_t release_group_entry(uint32_t group, uint32_t entry) {
         if (!is_resident(record)) return 0;
     }
     const uint32_t index = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kEntryIndex)));
-    return tail_call_game<uint32_t>(kUnbindIndex, index, 0u);
+    return static_cast<uint32_t>(call::engine_asset_unbind.tail(index, 0u));
 }
 
 // Releases every resident entry of a group, up to the terminating entry.
@@ -96,7 +90,7 @@ void release_group(uint32_t group) {
         const uint32_t record = entries + i * kEntryStride;
         if (is_resident(record)) {
             const uint32_t index = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kEntryIndex)));
-            call_game<uint32_t>(kUnbindIndex, index, 0u);
+            static_cast<uint32_t>(call::engine_asset_unbind(index, 0u));
         }
     }
 }
@@ -108,19 +102,19 @@ int32_t load_group_entry(uint32_t group, uint32_t entry) {
     GuestFrame frame(24);
     int32_t result = 0;
     const uint32_t record_pointer = group_record(group);
-    call_game<void>(kSetMode, load<uint32_t>(record_pointer + kGroupModeWord));
+    call::gfx_set_mode(load<uint32_t>(record_pointer + kGroupModeWord));
     const uint32_t entries = load<uint32_t>(record_pointer + kGroupEntriesPointer);
     const uint32_t record = entries + entry * kEntryStride;
     if (!is_resident(record)) {
         const auto bind = [&]() {
             const uint32_t extra = load<uint32_t>(record + kEntryExtra) != 0 ? record + kEntryExtraData : 0u;
             const uint32_t index = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kEntryIndex)));
-            return static_cast<int32_t>(call_game<uint32_t>(kBindIndex, index, load<uint32_t>(record + kEntryOffset),
-                                                            load<uint32_t>(kBindBase), extra));
+            return static_cast<int32_t>(static_cast<uint32_t>(call::engine_asset_bind(index, load<uint32_t>(record + kEntryOffset),
+                                                            load<uint32_t>(kBindBase), extra)));
         };
         result = bind();
         if (result < 0) {
-            call_game<void>(kReleaseHandles);
+            call::asset_release_scene_handles();
             result = bind();
             if (result < 0) return result;
         }
@@ -139,8 +133,8 @@ int32_t load_language_pack() {
     int32_t loaded;
     {
         GuestFrame frame(4);
-        loaded = static_cast<int32_t>(call_game<uint32_t>(
-            kAssetLoad, load<uint32_t>(kLangPackFile + kLangPackFileOffset), load<uint32_t>(kLoadBufferWord)));
+        loaded = static_cast<int32_t>(call::asset_load(load<uint32_t>(kLangPackFile + kLangPackFileOffset),
+                                                       load<uint32_t>(kLoadBufferWord)));
         if (loaded < 0) return loaded;
     }
     uint32_t entry;
@@ -152,7 +146,7 @@ int32_t load_language_pack() {
         case 4: entry = 6; break;
         default: entry = 0; break;
     }
-    return tail_call_game<int32_t>(kGroupLoadEntry, kLangPackGroup, entry);
+    return call::asset_group_load_entry.tail(kLangPackGroup, entry);
 }
 
 // Loads the four asset files in order (the last two into the aligned block
@@ -161,11 +155,11 @@ int32_t load_language_pack() {
 void load_game_assets() {
     GuestFrame frame(20);
     store<uint32_t>(kBaseWord, kBaseSource & kBaseAlignMask);
-    call_game<uint32_t>(kAssetLoad, 1u, load<uint32_t>(kAssetFileA));
-    call_game<uint32_t>(kAssetLoad, 2u, load<uint32_t>(kAssetFileB));
-    call_game<uint32_t>(kAssetLoad, 3u, load<uint32_t>(kBaseWord) + kBlockBOffset);
-    call_game<uint32_t>(kAssetLoad, 4u, load<uint32_t>(kBaseWord) + kBlockCOffset);
-    call_game<void>(kRelocateBlock, load<uint32_t>(kAssetFileA));
+    call::asset_load(1u, load<uint32_t>(kAssetFileA));
+    call::asset_load(2u, load<uint32_t>(kAssetFileB));
+    call::asset_load(3u, load<uint32_t>(kBaseWord) + kBlockBOffset);
+    call::asset_load(4u, load<uint32_t>(kBaseWord) + kBlockCOffset);
+    call::relocate_asset_table(load<uint32_t>(kAssetFileA));
     store<uint32_t>(kLoadedAssetsRecord + kLoadedFileA, load<uint32_t>(kAssetFileA));
     store<uint32_t>(kLoadedAssetsRecord + kLoadedFileB, load<uint32_t>(kAssetFileB));
 }

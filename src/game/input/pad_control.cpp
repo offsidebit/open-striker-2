@@ -7,6 +7,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::input {
 namespace {
@@ -34,11 +38,9 @@ constexpr int32_t kActive = 1;
 constexpr int16_t kFirstPlayPhase = 1, kLastPlayPhase = 9;
 
 constexpr uint32_t kDeviceStateByte = 0x0C345FA7;  // nonzero: the disc device reports a state change
-constexpr uint32_t kTriggerCheck = 0x0C120454;     // 0C120454() -> nonzero to drop the trigger bit
 constexpr uint32_t kTriggerLatch = 0x0C349F18;     // byte set to 1 when the check says so
 
 // Port records (pad_port_get): device word +0, buttons +12 (bit 3 = Start).
-constexpr uint32_t kPadPortGet = 0x0C1233B4;
 constexpr uint32_t kDeviceStandard = 0x000F06FE, kDeviceOther = 2047;  // device words of a usable controller
 constexpr uint32_t kPortButtons = 12;
 constexpr uint32_t kButtonStart = 0x8;
@@ -46,15 +48,7 @@ constexpr uint32_t kButtonStart = 0x8;
 constexpr uint32_t kPanelOwnerRecord = 0x0C2E2060;  // word: record whose words +12 / +16 get 900 when opening
 constexpr uint32_t kPanelOwnerTimer = 900;
 
-constexpr uint32_t kSoundReset = 0x0C115F9A;   // snd_cmd_reset_main()
-constexpr uint32_t kPlaySe = 0x0C11603E;       // snd_play_se_command_2(effect)
 constexpr uint32_t kSeOpen = 297, kSeClose = 290;
-constexpr uint32_t kSaveUpdateRecord = 0x0C1117F2;  // save_update_record(port)
-constexpr uint32_t kPanelInput = 0x0C11368C;   // hud_setting_panel_input(port) -> nonzero while it stays up
-constexpr uint32_t kPanelDraw = 0x0C1137E4;    // hud_setting_panel_draw()
-constexpr uint32_t kOverlayUpdate = 0x0C11397E;  // hud_overlay_update()
-constexpr uint32_t kNoDeviceStep = 0x0C114058;   // 0C114058(): the step while a port has no device
-constexpr uint32_t kPanelFrame = 0x0C1133CC;   // hud_draw_setting_panel_frame()
 
 // Pad masks that close the panel (pressed) unless one of the held masks is down.
 constexpr uint32_t kOverlayPressed0 = 0x4, kOverlayHeldBlock0 = 1795;
@@ -92,8 +86,8 @@ private:
     void open_cue_if_idle() const {
         if (flags() == 0) {
             store<uint8_t>(kCounter, 0);
-            call_game<void>(kSoundReset);
-            call_game<void>(kPlaySe, kSeOpen);
+            call::snd_cmd_reset_main();
+            call::snd_play_se_command_2(kSeOpen);
         }
     }
 
@@ -122,7 +116,7 @@ bool Step::port_watched(const Port& port) const {
 
 void Step::watch_port(const Port& port, bool& pulled_now, bool& start_pressed) {
     if (!port_watched(port)) return;
-    const uint32_t pad = call_game<uint32_t>(kPadPortGet, port.index);
+    const uint32_t pad = call::pad_port_get(port.index);
     const uint32_t device = load<uint32_t>(pad);
     if (device != kDeviceStandard && device != kDeviceOther) {
         // No usable controller in the port.
@@ -141,7 +135,7 @@ void Step::watch_port(const Port& port, bool& pulled_now, bool& start_pressed) {
         // The controller is back.
         set_flags(flags() & (kKeepAcrossOpen & ~port.no_device));
         store<uint8_t>(kLevel, 0);
-        call_game<void>(kSaveUpdateRecord, port.index);
+        call::save_update_record(port.index);
         return;
     }
     if ((flags() & port.other_no_device) != 0) return;
@@ -158,7 +152,7 @@ void Step::open_from(const Port& port, bool start_pressed) {
             store<uint32_t>(load<uint32_t>(kPanelOwnerRecord) + 12, kPanelOwnerTimer);
             store<uint32_t>(load<uint32_t>(kPanelOwnerRecord) + 16, kPanelOwnerTimer);
         }
-        call_game<void>(kPlaySe, kSeOpen);
+        call::snd_play_se_command_2(kSeOpen);
         return;
     }
     if (flags() != 0) return;
@@ -177,7 +171,7 @@ void Step::run() {
     if (load<int16_t>(record + kStatePhase) == kPhaseTrigger) {
         if (load<int8_t>(kDeviceStateByte) != 0) {
             set_flags(flags() | kTriggerBit);
-            if (call_game<uint32_t>(kTriggerCheck) != 0) {
+            if (static_cast<uint32_t>(call::save_goal_replay_step()) != 0) {
                 set_flags(flags() & static_cast<uint16_t>(~kTriggerBit));
                 store<uint8_t>(kTriggerLatch, 1);
             }
@@ -206,8 +200,8 @@ void Step::run() {
         if (pulled0 && pulled1) {
             set_flags(flags() & kKeepAcrossOpen);
             store<uint8_t>(kCounter, 0);
-            call_game<void>(kSoundReset);
-            call_game<void>(kPlaySe, kSeOpen);
+            call::snd_cmd_reset_main();
+            call::snd_play_se_command_2(kSeOpen);
         }
         // The no-device bits only stay while both ports lack a controller.
         const uint16_t current = flags();
@@ -221,18 +215,18 @@ void Step::run() {
     if (flags() == 0) return;
     bool panel_up = true;
     if ((flags() & kNoDevice) != 0) {
-        call_game<void>(kNoDeviceStep);
+        call::hud_draw_bordered_unit_panel();
     } else if ((flags() & kOpenedBy0) != 0 || (flags() & kOpenedBy1) != 0) {
         const bool by0 = (flags() & kOpenedBy0) != 0;
-        panel_up = call_game<uint32_t>(kPanelInput, by0 ? 0u : 1u) != 0;
-        if (panel_up) call_game<void>(kPanelDraw);
+        panel_up = static_cast<uint32_t>(call::hud_setting_panel_input(by0 ? 0u : 1u)) != 0;
+        if (panel_up) call::hud_setting_panel_draw();
         const uint32_t overlay_pressed = by0 ? kOverlayPressed0 : kOverlayPressed1;
         const uint32_t overlay_block = by0 ? kOverlayHeldBlock0 : kOverlayHeldBlock1;
         const uint32_t close_pressed = by0 ? kClosePressed0 : kClosePressed1;
         const uint32_t close_block = by0 ? kCloseHeldBlock0 : kCloseHeldBlock1;
         if ((load<uint32_t>(context_ + kCtxPadPressed) & overlay_pressed) != 0 &&
             (load<uint32_t>(context_ + kCtxPadHeld) & overlay_block) == 0) {
-            call_game<void>(kOverlayUpdate);
+            call::hud_overlay_update();
         }
         if ((load<uint32_t>(context_ + kCtxPadPressed) & close_pressed) != 0 &&
             (load<uint32_t>(context_ + kCtxPadHeld) & close_block) == 0) {
@@ -242,10 +236,10 @@ void Step::run() {
             }
             set_flags(flags() & kKeepAcrossOpen);
             store<uint8_t>(kLevel, 0);
-            call_game<void>(kPlaySe, kSeClose);
+            call::snd_play_se_command_2(kSeClose);
         }
     }
-    if (panel_up) call_game<void>(kPanelFrame);
+    if (panel_up) call::hud_draw_setting_panel_frame();
     store<uint8_t>(kCounter, static_cast<uint8_t>(load<uint8_t>(kCounter) + 1));
     if (load<uint8_t>(kCounter) > kCounterLimit) store<uint8_t>(kCounter, kCounterLimit);
 }

@@ -5,13 +5,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kNearestInHalf = 0x0C0A27E8;   // team_nearest_outfield_in_half(side, &slot; x, z) -> distance
-constexpr uint32_t kNearestInLane = 0x0C0E1936;   // player_nearest_in_lane(side, flag; x0, z0, x1, z1, from, to)
-constexpr uint32_t kConeClear = 0x0C0A1E4A;       // ai_cone_clear_both_sides(record, heading) -> non-zero if free
 constexpr uint32_t kBlendCompare = 0x0C067C40;    // match_blend_and_compare_slots(-, player) -> byte
 
 constexpr uint32_t kRecordPlayer = 0, kRecordAi = 4;
@@ -37,7 +36,7 @@ int32_t aim_difference(uint32_t ai, uint32_t direction) {
 }
 
 uint32_t accept(uint32_t record, uint32_t direction, uint32_t out) {
-    if (call_game<uint32_t>(kConeClear, record, direction) == 0) return 0;
+    if (static_cast<uint32_t>(call::ai_cone_clear_both_sides(record, direction)) == 0) return 0;
     store<uint32_t>(out, direction);
     return 1;
 }
@@ -54,13 +53,13 @@ uint32_t find_clear_target_heading(uint32_t record, uint32_t out, ContextPointer
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     store<uint32_t>(frame[8], ai);
     const int32_t side = load<int8_t>(player + kPlayerSide);
-    if (call_game<float>(kNearestInHalf, side, frame[0], x, z) > kMaxOwnDistance) return 0;
+    if (call::team_nearest_outfield_in_half(side, frame[0], x, z) > kMaxOwnDistance) return 0;
 
     const uint32_t mate = load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(frame[0]));
     const int32_t otherSide = load<int8_t>(player + kPlayerOtherSide);
     const float mateX = load<float>(mate + kPlayerX), mateZ = load<float>(mate + kPlayerZ);
-    if (kMinOtherDistance > call_game<float>(kNearestInHalf, otherSide, frame[0], mateX, mateZ)) return 0;
-    if (call_game<int32_t>(kNearestInLane, static_cast<int32_t>(load<int8_t>(player + kPlayerOtherSide)), kLaneFlag,
+    if (kMinOtherDistance > call::team_nearest_outfield_in_half(otherSide, frame[0], mateX, mateZ)) return 0;
+    if (call::player_nearest_in_lane(static_cast<int32_t>(load<int8_t>(player + kPlayerOtherSide)), kLaneFlag,
                            load<float>(player + kPlayerX), load<float>(player + kPlayerZ), load<float>(mate + kPlayerX),
                            load<float>(mate + kPlayerZ), kLaneFrom, kLaneTo) != kNoPlayer) {
         return 0;
@@ -80,7 +79,7 @@ uint32_t find_clear_target_narrow(uint32_t record, uint32_t out, ContextPointer 
     store<uint32_t>(frame[4], out);
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
-    if (call_game<float>(kNearestInHalf, static_cast<int32_t>(load<int8_t>(player + kPlayerSide)), frame[0], x, z) >
+    if (call::team_nearest_outfield_in_half(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)), frame[0], x, z) >
         kMaxOwnDistance) {
         return 0;
     }

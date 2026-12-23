@@ -1,6 +1,7 @@
 // The view direction set from two angles, or from one of the preset views.
 #include "abi.h"
 #include "camera/aim_state.h"
+#include "gfx/functions.h"
 #include "math/current_matrix.h"
 
 namespace vs2::game::camera {
@@ -14,8 +15,6 @@ void set_view_angles(ContextPointer context, uint32_t heading, uint32_t elevatio
     constexpr uint32_t kPresets = 0x0C17BBA0;         // 48-byte entries of 4 rows of x, y, z
     constexpr uint32_t kPresetSize = 48, kRowSize = 12;
     constexpr uint32_t kPresetElevation = 24576;
-    constexpr uint32_t kSetOffset = 0x0C114C2C;       // gfx_set_offset_vec3(x, y, z)
-    constexpr uint32_t kSetBlend = 0x0C114A72;        // gfx_set_blend_clamped(value)
     constexpr uint32_t kCtxDisplayBlock = 36, kDisplayBlend = 128;
     math::require_single_moves("camera set_view_angles with FPSCR.SZ=1");
     AimBlock& aim = aim_block("cam_set_view_offsets");
@@ -43,8 +42,8 @@ void set_view_angles(ContextPointer context, uint32_t heading, uint32_t elevatio
     aim.set_direction(forward.x, forward.y, forward.z);
 
     GuestFrame frame(36);    // saved r9..r12, pr and 16 bytes of locals
-    call_game(kSetOffset, aim.direction(0), aim.direction(1), forward.z);
-    call_game(kSetBlend, load<float>(load<uint32_t>(context.address + kCtxDisplayBlock) + kDisplayBlend));
+    call::gfx_set_offset_vec3(aim.direction(0), aim.direction(1), forward.z);
+    call::gfx_set_blend_clamped(load<float>(load<uint32_t>(context.address + kCtxDisplayBlock) + kDisplayBlend));
 }
 
 }  // namespace vs2::game::camera

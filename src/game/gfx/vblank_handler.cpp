@@ -5,7 +5,9 @@
 // It runs from the interrupt path, so the status reads, the acknowledging writes and the register writes stay in the
 // original's order. It does not use the FPU (it can be entered with FPSCR.SZ set).
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -38,18 +40,14 @@ constexpr uint32_t kFbWriteControlShadow = 0x0C23A928, kFbWriteStrideShadow = 0x
 constexpr uint32_t kFbClipXShadow = 0x0C23A910, kFbClipYShadow = 0x0C23A914;
 
 constexpr uint32_t kPvrVblankInHandler = 0x0C0580C0;
-constexpr uint32_t kGfxIndirectDispatch = 0x0C0579E8;
-constexpr uint32_t kTaDmaStartNext = 0x0C0548C0;
-constexpr uint32_t kTaPlaceBackgroundPolygon = 0x0C05841E;
 constexpr uint32_t kVblankSetMode4 = 0x0C058696, kVblankSetMode8 = 0x0C0586CA, kVblankSetMode2 = 0x0C0586F2;
-constexpr uint32_t kKmiExCallBackFunc = 0x0C058A54;
 
 void set_event(uint32_t bits) { store<uint32_t>(kEventFlags, load<uint32_t>(kEventFlags) | bits); }
 
 // A handler that returns an event code for the dispatcher (0: nothing to report).
 void run_and_dispatch(uint32_t handler) {
     const uint32_t event = call_game<uint32_t>(handler);
-    if (event != 0) call_game(kGfxIndirectDispatch, event);
+    if (event != 0) call::gfx_indirect_dispatch_pointer(event);
 }
 
 // The end of one tile accelerator list: counts it and, when every list of the frame has ended, places the
@@ -58,7 +56,7 @@ void list_end(uint32_t status, uint32_t source, uint32_t listBit) {
     if ((status & source) == 0) return;
     store<uint32_t>(kNormalStatus, source);
     store<uint32_t>(kListsDone, load<uint32_t>(kListsDone) | listBit);
-    if (load<uint32_t>(kListsExpected) == load<uint32_t>(kListsDone)) call_game(kTaPlaceBackgroundPolygon);
+    if (load<uint32_t>(kListsExpected) == load<uint32_t>(kListsDone)) call::ta_place_background_polygon();
 }
 
 }  // namespace
@@ -104,7 +102,7 @@ uint32_t vblank_frame_handler() {
     if (status & kTaDmaEnd) {
         store<uint32_t>(kDmaControl2, load<uint32_t>(kDmaControl2) & ~3u);
         store<uint32_t>(kNormalStatus, kTaDmaEnd);
-        call_game(kTaDmaStartNext);
+        call::ta_dma_start_next();
     }
     if (status & kYuvDone) {
         store<uint32_t>(kNormalStatus, kYuvDone);
@@ -127,7 +125,7 @@ uint32_t vblank_frame_handler() {
         if ((load<uint32_t>(kEventFlags) & bit) == 0) continue;
         store<uint32_t>(kEventFlags, load<uint32_t>(kEventFlags) & ~bit);
         const uint32_t callback = kCallbacks + 8 * static_cast<uint32_t>(event);
-        call_game(kKmiExCallBackFunc, load<uint32_t>(callback), load<uint32_t>(callback + 4));
+        call::kmiExCallBackFunc(load<uint32_t>(callback), load<uint32_t>(callback + 4));
     }
     return 0;
 }

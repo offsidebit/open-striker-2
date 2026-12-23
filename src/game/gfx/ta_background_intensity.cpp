@@ -2,6 +2,7 @@
 // builder per vertex type at 0C18ADBC, see sdk/kamui_render.cpp), and the three entries after them, which reject
 // their vertex types. The first builder of the table, ta_set_background_polygon, is in ta_background.cpp.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -11,12 +12,7 @@ constexpr uint32_t kHeaderWords = 0x0C23A7FC;      // the three header words of 
 constexpr uint32_t kPolygon = 0x0C23A700;          // the background polygon block, one word per index
 constexpr uint32_t kPolygonBytes = 0x0C23A7F8;
 constexpr uint32_t kBackgroundDepth = 0x0C23A80C;  // ISP_BACKGND_D shadow: the first vertex's z
-constexpr uint32_t kClassify = 0x0C05268A;         // ta_classify_polygon_type(isp word) -> type
-constexpr uint32_t kSetIspFlags = 0x0C052660;      // ta_set_isp_flags(type, a, b)
 // The three words after the header store the optional parts of a vertex and return the next word index.
-constexpr uint32_t kStoreOffsetIntensity = 0x0C0526A8;  // gfx_ta_store_isp_flag_word(isp, index, word)
-constexpr uint32_t kStoreUvPair = 0x0C0526BC;           // gfx_ta_store_isp_flag_pair(isp, index, packed uv)
-constexpr uint32_t kStoreUvWords = 0x0C0526F0;          // gfx_ta_store_isp_flag_masked(isp, index, u, v)
 
 // The vertex record.
 constexpr uint32_t kX = 4, kY = 8, kZ = 12, kU = 16, kV = 20, kIntensity = 24, kOffsetIntensity = 28;
@@ -59,16 +55,16 @@ int32_t build_intensity_polygon(uint32_t vertices, uint32_t pointers, UvForm uvF
             store<uint32_t>(scratch, vertex);
             const uint32_t v = load<uint32_t>(vertex + kV);
             const uint32_t u = load<uint32_t>(load<uint32_t>(scratch) + kU);
-            word = call_game<uint32_t>(kStoreUvWords, isp_word, word, u, v);
+            word = call::ta_vertex_append_uv(isp_word, word, u, v);
         } else {
-            word = call_game<uint32_t>(kStoreUvPair, isp_word, word, load<uint32_t>(load<uint32_t>(slot) + kU));
+            word = call::ta_vertex_append_packed_uv(isp_word, word, load<uint32_t>(load<uint32_t>(slot) + kU));
         }
         emit(replicated_intensity(load<uint32_t>(slot), kIntensity));
         const uint32_t offset = replicated_intensity(load<uint32_t>(slot), kOffsetIntensity);
-        word = call_game<uint32_t>(kStoreOffsetIntensity, isp_word, word, offset);
+        word = call::ta_vertex_append_offset(isp_word, word, offset);
     }
     store<uint32_t>(kPolygonBytes, word << 2);
-    call_game(kSetIspFlags, call_game<uint32_t>(kClassify, isp_word), 0u, 0u);
+    call::ta_set_isp_flags(static_cast<uint32_t>(call::ta_classify_polygon_type(isp_word)), 0u, 0u);
     store<uint32_t>(kBackgroundDepth, load<uint32_t>(load<uint32_t>(pointers) + kZ));
     return 0;
 }

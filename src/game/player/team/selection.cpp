@@ -1,21 +1,17 @@
 // Choosing between players and guarding the AI state switch.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/player.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kRoleCheck = 0x0C0E4B7C;        // player_role_check_0x11(player) -> 0/1
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kSwitchCheckA =
-    0x0C0E3968;  // player_pair_check_polar_and_intersection(player, other) -> non-zero blocks the switch
-constexpr uint32_t kSwitchCheckB =
-    0x0C0E3D12;  // player_pair_check_lerp_and_intersection(player, other) -> non-zero blocks the switch
-constexpr uint32_t kFindNearest = 0x0C0E1B1A;  // team_find_nearest_excl1(team, excluded, mode, x, z) -> number
-constexpr uint32_t kPushListA = 0x0C104CD0;  // player_event_queue2_push(player, code)
 
 constexpr uint32_t kAiHeld = 0xEC;  // u8 in the AI record: 1 while the AI holds the ball
 
@@ -51,8 +47,8 @@ uint32_t player_pick_preferred(uint32_t first, uint32_t second, ContextPointer c
         if (load<uint8_t>(secondAi + kAiHeld) == 1 && current() == second) return second;
     }
     const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], call_game<uint32_t>(kRoleCheck, firstPlayer));
-    const uint32_t secondRole = call_game<uint32_t>(kRoleCheck, secondPlayer);
+    store<uint32_t>(frame[0], static_cast<uint32_t>(call::player_role_check_0x11(firstPlayer)));
+    const uint32_t secondRole = static_cast<uint32_t>(call::player_role_check_0x11(secondPlayer));
     if (load<uint32_t>(frame[0]) == 0 && secondRole == 1) return first;
     if (load<uint32_t>(frame[0]) == 1 && secondRole == 0) return second;
 
@@ -62,8 +58,8 @@ uint32_t player_pick_preferred(uint32_t first, uint32_t second, ContextPointer c
         if (count(firstAi) > count(secondAi)) return second;
         return load<float>(secondAi + kAiReach) > load<float>(firstAi + kAiReach) ? first : second;
     }
-    call_game<void>(kPickTargetPoint, firstPlayer);
-    call_game<void>(kPickTargetPoint, secondPlayer);
+    call::player_ai_pick_target_point(firstPlayer);
+    call::player_ai_pick_target_point(secondPlayer);
     const uint32_t firstWord = load<uint32_t>(firstAi + kAiPointWord);
     if (firstWord == load<uint32_t>(secondAi + kAiPointWord)) {
         return load<float>(firstAi + kAiDistance) > load<float>(secondAi + kAiDistance) ? second : first;
@@ -112,13 +108,16 @@ int32_t player_try_switch_state(uint32_t ai, int32_t index, ContextPointer conte
             const uint32_t current = ctx.state();
             store<uint32_t>(frame[0], current);
             if (load<uint32_t>(current + kStateSelected) != load<uint32_t>(ai + kAiNumber)) return 0;
-            if (call_game<int32_t>(kSwitchCheckA, load<uint32_t>(ai), state_player(load<uint32_t>(frame[0]))) != 0) {
+            if (call::player_pair_check_polar_and_intersection(load<uint32_t>(ai),
+                                                               state_player(load<uint32_t>(frame[0]))) != 0) {
                 return 0;
             }
-            if (call_game<int32_t>(kSwitchCheckB, load<uint32_t>(ai), state_player(ctx.state())) != 0) return 0;
+            if (call::player_pair_check_lerp_and_intersection(load<uint32_t>(ai),
+                                                              state_player(ctx.state())) != 0) return 0;
             return 1;
         }
-        case 5: return call_game<int32_t>(kSwitchCheckA, load<uint32_t>(ai), state_player(ctx.state())) != 0 ? 0 : 1;
+        case 5: return call::player_pair_check_polar_and_intersection(load<uint32_t>(ai),
+                                                                      state_player(ctx.state())) != 0 ? 0 : 1;
         default: return 0;
     }
 }
@@ -141,8 +140,7 @@ int32_t player_find_slot_by_probe(uint32_t player, float x, float z, ContextPoin
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
     uint32_t excluded = kNoneWord;
     for (int32_t attempt = 0; attempt < kAttempts; ++attempt) {
-        const uint32_t candidate = call_game<uint32_t>(
-            kFindNearest, static_cast<int32_t>(load<int8_t>(player + kRecordTeam)), excluded, kMode, x, z);
+        const uint32_t candidate = static_cast<uint32_t>(call::team_find_nearest_excl1(static_cast<int32_t>(load<int8_t>(player + kRecordTeam)), excluded, kMode, x, z));
         if (candidate == static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kRecordNumber)))) break;
         const uint32_t match = load<uint32_t>(context.address + kContextMatch);
         if (candidate == static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(match + kMatchExcluded)))) break;
@@ -165,7 +163,7 @@ void player_queue_event6_if_changed(uint32_t teamIndex, ContextPointer context) 
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(static_cast<int32_t>(teamIndex & 0xFF));
     if (load<uint32_t>(ctx.state() + kStatePlayer) == load<uint32_t>(team + kTeamFirstPlayer)) return;
-    call_game<void>(kPushListA, load<uint32_t>(ctx.state() + kStateEventPlayer), kEventCode);  // a tail jump
+    call::player_event_queue2_push(load<uint32_t>(ctx.state() + kStateEventPlayer), kEventCode);  // a tail jump
 }
 
 }  // namespace vs2::game::player

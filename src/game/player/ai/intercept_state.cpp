@@ -6,18 +6,15 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kInterceptTest = 0x0C065874;      // ai_intercept_test(player, time, pair, candidate, rate)
-constexpr uint32_t kPointTargetTest = 0x0C065A38;    // ai_point_target_test(player, candidate, time, rate)
-constexpr uint32_t kStateCodeCheck = 0x0C06D2E4;     // ai_state_code_check(record, player) -> 1 to halve the aim
-constexpr uint32_t kClearStateBlock = 0x0C0657DC;    // player_clear_state_block(block): zeroes 13 words
-constexpr uint32_t kProbePose = 0x0C0DA884;          // player_probe_pose(player, pose, frame)
-constexpr uint32_t kTrackPosition = 0x0C071DB2;      // match_track_pos(world, sample, &x, &z) -> 1 when found
 constexpr uint32_t kMessageInRange = 0x0C067B0E;     // ai_message_in_range(record, player, point, message)
-constexpr uint32_t kResetOnStateEntry = 0x0C070378;  // ai_reset_on_state_entry(record, player, mode)
 
 constexpr uint32_t kPairPoses = 0x0C192768;          // word per pair number: the pose probed for it
 constexpr uint32_t kPairAnchors = 0x0C192724;        // word per pair number: anchor index in the placed record
@@ -123,7 +120,7 @@ void start_intercept(uint32_t record, uint32_t player, uint32_t ctx, const Guest
         // references: searched when it is farther from the second and outside both.
         store<uint32_t>(frame[kLocalPlaced], load<uint32_t>(ctx + kContextPlaced));
         store<uint32_t>(frame[kLocalPairOffset], 4 * static_cast<uint32_t>(pair));
-        call_game<void>(kProbePose, player, load<uint32_t>(kPairPoses + 4 * static_cast<uint32_t>(pair)), time);
+        call::player_probe_pose(player, load<uint32_t>(kPairPoses + 4 * static_cast<uint32_t>(pair)), time);
         const uint32_t anchorIndex = load<uint32_t>(kPairAnchors + load<uint32_t>(frame[kLocalPairOffset]));
         const uint32_t anchor = load<uint32_t>(frame[kLocalPlaced]) + kPlacedAnchors + kAnchorSize * anchorIndex;
         const float x = load<float>(anchor + kAnchorX);
@@ -140,14 +137,14 @@ void start_intercept(uint32_t record, uint32_t player, uint32_t ctx, const Guest
     }
     if (!search) return;
     const uint32_t localCandidate = frame[kLocalCandidate];
-    if (call_game<int32_t>(kInterceptTest, player, time, static_cast<uint32_t>(pair), localCandidate,
+    if (call::ai_intercept_test(player, time, static_cast<uint32_t>(pair), localCandidate,
                            load<float>(player + kPlayerFrameRate)) != 1) {
         return;
     }
     store<uint8_t>(record + kRecordActive, 1);
     copy_struct_words(record + kRecordCandidate, localCandidate, kCandidateBytes);
     store<uint8_t>(record + kRecordByte45, 0);
-    call_game<void>(kResetOnStateEntry, record, player, 0u);
+    call::ai_reset_on_state_entry(record, player, 0u);
 }
 
 }  // namespace
@@ -167,7 +164,7 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
 
     const auto drop_candidate = [&](uint32_t flagOffset) {
         store<uint8_t>(record + flagOffset, 0);
-        call_game<void>(kClearStateBlock, record + kRecordCandidate);
+        call::player_clear_state_block(record + kRecordCandidate);
     };
 
     if (load<int8_t>(record + kRecordActive) == 1) {
@@ -175,10 +172,10 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
         if (mode == kEntryModeIntercept) {
             int32_t accepted = 0;
             if (!(load<float>(player + kPlayerFrame) > load<float>(record + kRecordTime))) {
-                accepted = call_game<int32_t>(kInterceptTest, player, load<float>(record + kRecordTime),
+                accepted = call::ai_intercept_test(player, load<float>(record + kRecordTime),
                                               load<uint32_t>(record + kRecordPair), record + kRecordCandidate,
                                               load<float>(player + kPlayerFrameRate));
-                if (call_game<int32_t>(kStateCodeCheck, record, player) == 1) {
+                if (call::ai_state_code_check(record, player) == 1) {
                     const uint32_t direction = record + kRecordCandidate + kCandidateDirection;
                     store<float>(direction, load<float>(direction) * kHalf);
                     store<float>(direction + 4, load<float>(direction + 4) * kHalf);
@@ -200,7 +197,7 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
             const float time = load<float>(record + kRecordTime);
             bool keep = false;
             if (!(load<float>(player + kPlayerFrame) > time)) {
-                keep = call_game<int32_t>(kPointTargetTest, player, localCandidate, time,
+                keep = call::ai_point_target_test(player, localCandidate, time,
                                           load<float>(player + kPlayerFrameRate)) == 1;
                 if (!keep) {
                     const int32_t side = load<int8_t>(player + kPlayerSide);
@@ -233,14 +230,14 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
                 load<int8_t>(player + kPlayerSide) &&
             load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldHold) == 0 &&
             load<uint8_t>(record + kRecordByte197) != kKindKeepLatch &&
-            call_game<int32_t>(kTrackPosition, load<uint32_t>(ctx + kContextWorld),
+            call::match_track_pos(load<uint32_t>(ctx + kContextWorld),
                                load<uint32_t>(record + kRecordCandidate), trackX, frame[kLocalTrackZ]) == 1 &&
             call_game<int32_t>(kMessageInRange, record, player, trackX, record + kRecordMessage) == 1;
         if (release) {
             store<uint8_t>(record + kRecordByte114, 0);
             store<uint8_t>(record + kRecordActive, 0);
             drop_candidate(kRecordLatched);
-            call_game<void>(kResetOnStateEntry, record, player, 0u);
+            call::ai_reset_on_state_entry(record, player, 0u);
         }
     }
 

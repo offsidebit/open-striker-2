@@ -5,13 +5,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kRandomFunction = refs::kRandomAbs;   // rand_float_abs()
-constexpr uint32_t kAnyInCone = 0x0C0E4C8A;              // team_any_in_cone(team, side, value, inner, outer, width)
 
 constexpr uint32_t kContextMatch = 4;      // word: match record (byte +14680 disables the check)
 constexpr uint32_t kContextControl = 8;    // word: record whose word +60 is the controlled side id
@@ -109,7 +109,7 @@ int32_t check_action_start(uint32_t record, uint32_t player, ContextPointer cont
     const auto in_cone = [&](float outer) {
         const uint32_t side_index =
             static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSideIndex)));
-        return call_game<int32_t>(kAnyInCone, player, side_index, team_value, 0.0f, outer, kHalf);
+        return call::team_any_in_cone(player, side_index, team_value, 0.0f, outer, kHalf);
     };
     const auto controls_side = [&]() {
         return static_cast<uint32_t>(load<int32_t>(load<uint32_t>(context.address + kContextControl) + 60)) ==

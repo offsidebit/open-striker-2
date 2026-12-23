@@ -9,8 +9,18 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -22,7 +32,6 @@ constexpr uint32_t kListCount = 0x0C2E481C, kList = 0x0C2E4820;   // chosen play
 constexpr uint32_t kStartFrame = 0x0C2E482C, kCuePhase = 0x0C2E4830;
 constexpr uint32_t kEventWord = 0x0C29E120;
 constexpr uint32_t kPlayers = 196, kPlayerCount = 22;
-constexpr uint32_t kSetStateBytes = 0x0C0C85FA, kPlayEffect = 0x0C11603E, kAnimSet = 0x0C0DA4E0;
 constexpr uint32_t kMarkerLayout = 0x0C1A7112;
 constexpr uint32_t kMarkerSprite = 19391;
 constexpr int8_t kOpponentSlot = 37;
@@ -67,10 +76,9 @@ void kicker_step_dispatch(ContextPointer context) {
 // held, sets the start frame to 90 per listed player and the countdown to 120 past it, goes to the next step and runs
 // it, then shows the marker sprite, plays effects 282 and 283 and puts the controller's player in state 15.
 void kicker_list_step(ContextPointer context) {
-    constexpr uint32_t kSpriteLayerAlloc = 0x0C122798, kPlayerSetState = 0x0C076ED4;
     GuestFrame frame(28);   // saved r13, pr and macl, 16 bytes of locals
     SavedMacl macl;
-    call_game(kSetStateBytes, 2u, 0u, 0u, 0u);
+    call::match_set_state_bytes(2u, 0u, 0u, 0u);
     store<uint32_t>(kEventWord, 0);
     store<uint32_t>(kListCount, 0);
     store<uint32_t>(kCuePhase, 0);
@@ -95,10 +103,10 @@ void kicker_list_step(ContextPointer context) {
         call_game(load<uint32_t>(kStepHandlers + 4 * static_cast<uint32_t>(step)), kListCount, kStartFrame, frame[16],
                   kList);
     }
-    call_game(kSpriteLayerAlloc, 0u, marker_x(), marker_y(), kMarkerSprite);
-    call_game(kPlayEffect, 282u);
-    call_game(kPlayEffect, 283u);
-    call_game(kPlayerSetState, load<uint32_t>(context.address + 28), 15u);
+    call::sprite_layer_alloc(0u, marker_x(), marker_y(), kMarkerSprite);
+    call::snd_play_se_command_2(282u);
+    call::snd_play_se_command_2(283u);
+    call::player_set_state(load<uint32_t>(context.address + 28), 15u);
 }
 
 // match_crowd_pose_setup @0C0C786E: effect 117 at 90 frames past the start frame; at the start frame state bytes
@@ -110,10 +118,6 @@ void kicker_list_step(ContextPointer context) {
 // lines, lines the team's three players up (0C139FE8), stores the +44 player's pose pair when 0C2C0244 is 1, sends
 // the event with its timer and goes to the next step.
 void crowd_pose_setup(ContextPointer context) {
-    constexpr uint32_t kPlayEffect3 = 0x0C116052, kFreeAtPosition = 0x0C12287C, kCrowdReaction = 0x0C094618;
-    constexpr uint32_t kPoseRecordInit = 0x0C0DA3DC, kSetupParts = 0x0C0DFB14, kResetTeamTables = 0x0C0E137A;
-    constexpr uint32_t kBuildStatusLines = 0x0C0FEF96, kMeanExtent = 0x0C0E50E2, kCountOffset = 0x0C0E5108;
-    constexpr uint32_t kStorePosePair = 0x0C0E03A0, kSendEventWithTimer = 0x0C09404C;
     constexpr uint32_t kLineUp = 0x0C139FE8, kLineUpFlags = 0x0C2C0248, kPoseFlag = 0x0C2C0244;
     constexpr uint32_t kClearedPair = 0x0C2C023C, kKitBlock = 0x0C2E65A8;
     constexpr float kLineSpacing = 0x1.999998p-1f;   // 0.8 (0x3F4CCCCC)
@@ -124,11 +128,11 @@ void crowd_pose_setup(ContextPointer context) {
     SavedMacl macl;
     const uint32_t side = shown_side(context);
     const uint32_t team = load<uint32_t>(context.address + 76 + 4 * side);
-    if (countdown(context) == load<uint32_t>(kStartFrame) + 90) call_game(kPlayEffect3, 117u);
+    if (countdown(context) == load<uint32_t>(kStartFrame) + 90) call::snd_play_se_command_3(117u);
     if (countdown(context) == load<uint32_t>(kStartFrame)) {
-        call_game(kSetStateBytes, 1u, 1u, 1u, 1u);
+        call::match_set_state_bytes(1u, 1u, 1u, 1u);
         store<uint32_t>(kEventWord, 256);
-        call_game(kFreeAtPosition, 0u, marker_x(), marker_y(), kMarkerSprite);
+        call::sprite_layer_free_at_position(0u, marker_x(), marker_y(), kMarkerSprite);
         for (uint32_t offset = 0;;) {
             const uint32_t player = load<uint32_t>(context.address + kPlayers + offset);
             offset += 4;
@@ -136,17 +140,17 @@ void crowd_pose_setup(ContextPointer context) {
             if (offset >= 4 * kPlayerCount) break;
             loop_back_edge(0x0C0C792E);
         }
-        call_game(kCrowdReaction, side);
+        call::match_goal_crowd_reaction(side);
     }
     if (static_cast<int32_t>(countdown(context)) <= static_cast<int32_t>(load<uint32_t>(kStartFrame))) {
         const uint32_t player = player_at(context, load<uint32_t>(team + 4));
         const int32_t kit = load<int16_t>(player + 68);
         const uint32_t kitRecord = load<uint32_t>(load<uint32_t>(context.address + 56) + 4 * static_cast<uint32_t>(kit));
         if (static_cast<int32_t>(load<uint8_t>(kitRecord + 17)) >= 71) {
-            call_game(kPoseRecordInit, player);
+            call::player_pose_record_init(player);
             const uint32_t flags = load<uint32_t>(player + 24) | 0x2000;
             store<uint32_t>(player + 24, flags);
-            call_game(kAnimSet, player, 0u, flags, 1.0f, 1.0f);
+            call::player_anim_set(player, 0u, flags, 1.0f, 1.0f);
         }
     }
     if (static_cast<int32_t>(countdown(context)) < 90) {
@@ -165,13 +169,13 @@ void crowd_pose_setup(ContextPointer context) {
     }
     store<uint32_t>(kClearedPair + 4, 0);
     store<uint32_t>(kClearedPair, 0);
-    call_game(kSetStateBytes, 1u, 0u, 0u, 0u);
+    call::match_set_state_bytes(1u, 0u, 0u, 0u);
     for (uint32_t offset = 0;;) {
         const uint32_t player = load<uint32_t>(context.address + kPlayers + offset);
         const int32_t slot = load<int8_t>(player + 14);
         const uint32_t slotRecord = load<uint32_t>(context.address + 12) + 36 + 36 * static_cast<uint32_t>(slot);
         store<uint8_t>(player + 16, load<uint8_t>(slotRecord + 8));
-        call_game(kSetupParts, load<uint32_t>(context.address + kPlayers + offset));
+        call::player_setup_parts(load<uint32_t>(context.address + kPlayers + offset));
         offset += 4;
         if (offset >= 4 * kPlayerCount) break;
         loop_back_edge(0x0C0C7A1E);
@@ -184,8 +188,8 @@ void crowd_pose_setup(ContextPointer context) {
         if (offset >= 4 * kPlayerCount) break;
         loop_back_edge(0x0C0C7A5A);
     }
-    call_game(kResetTeamTables);
-    call_game(kBuildStatusLines, team);
+    call::team_reset_player_tables();
+    call::team_build_status_lines(team);
 
     const uint32_t teamBase = multiply_32(side, 11);
     const uint32_t lineUpFlag = kLineUpFlags + 4 * side;
@@ -193,8 +197,8 @@ void crowd_pose_setup(ContextPointer context) {
     for (uint32_t entry = kLineUp;;) {
         const uint32_t player = player_at(context, load<uint32_t>(entry) + teamBase);
         if (hold_state(player) == 1) {
-            store<float>(player + 1136, call_game<float>(kMeanExtent, player));
-            store<float>(player + 1144, call_game<float>(kCountOffset, player));
+            store<float>(player + 1136, call::player_slot_mean_extent(player));
+            store<float>(player + 1144, call::player_count_offset(player));
         } else {
             const float x = static_cast<float>(place) * kLineSpacing;
             store<uint32_t>(player + 44, 32768);
@@ -208,7 +212,7 @@ void crowd_pose_setup(ContextPointer context) {
                 store<uint8_t>(load<uint32_t>(kKitBlock) + 1, 4);
                 animation = 560;
             }
-            call_game(kAnimSet, player, animation, load<uint32_t>(player + 24), 1.0f, 1.0f);
+            call::player_anim_set(player, animation, load<uint32_t>(player + 24), 1.0f, 1.0f);
         }
         entry += 4;
         store<uint32_t>(player, 1);
@@ -216,8 +220,8 @@ void crowd_pose_setup(ContextPointer context) {
         if (entry >= kLineUp + 12) break;
         loop_back_edge(0x0C0C7A9E);
     }
-    if (load<uint32_t>(kPoseFlag) == 1) call_game(kStorePosePair, player_at(context, load<uint32_t>(team + 44)));
-    call_game(kSendEventWithTimer, side);
+    if (load<uint32_t>(kPoseFlag) == 1) call::player_store_pose_pair_3488(player_at(context, load<uint32_t>(team + 44)));
+    call::match_event_send_with_timer_500(side);
     count_up_step(context);
 }
 
@@ -226,9 +230,6 @@ void crowd_pose_setup(ContextPointer context) {
 // 118 plays effect 310 (315 unless 0C2C0244 is 1); when the countdown runs out, draws the match info, side count,
 // team scores and time banner, enters the play phase of 0C2E472C and sets every player's +0 to 1.
 void camera_hud_match_info(ContextPointer context) {
-    constexpr uint32_t kGetViewMatrix = 0x0C114238, kGetFocal = 0x0C1147B6, kProjectMarker = 0x0C0932F2;
-    constexpr uint32_t kClearFields = 0x0C093476, kDrawMatchInfo = 0x0C0E928C, kDrawSideCount = 0x0C0EADFA;
-    constexpr uint32_t kDrawTeamScores = 0x0C0AD314, kShowTimeBanner = 0x0C0E99A6, kSetPlayPhase = 0x0C0BD8FA;
     constexpr uint32_t kPoseFlag = 0x0C2C0244, kPlayPhase = 0x0C2E472C;
     constexpr int32_t kGrowFrom = 100;
     GuestFrame frame(12);   // saved r13, fr15 and pr
@@ -239,26 +240,26 @@ void camera_hud_match_info(ContextPointer context) {
         float scale = 1.0f;
         if (static_cast<int32_t>(countdown(context)) > kGrowFrom)
             scale += static_cast<float>(static_cast<int32_t>(countdown(context) - kGrowFrom));
-        const uint32_t view = call_game<uint32_t>(kGetViewMatrix);
+        const uint32_t view = call::gfx_get_view_matrix();
         float focal;
         {
             PushedWords pushed{view};
-            focal = call_game<float>(kGetFocal);
+            focal = call::camera_get_focal();
         }
-        call_game(kProjectMarker, load<uint32_t>(context.address + 36), 7u, view, scale, focal,
+        call::hud_project_point_marker(load<uint32_t>(context.address + 36), 7u, view, scale, focal,
                   load<float>(player + 1136), load<float>(player + 1140), load<float>(player + 1144), 255.0f);
     }
-    if (countdown(context) == 118) call_game(kPlayEffect, load<uint32_t>(kPoseFlag) == 1 ? 310u : 315u);
+    if (countdown(context) == 118) call::snd_play_se_command_2(load<uint32_t>(kPoseFlag) == 1 ? 310u : 315u);
     const uint32_t state = state_of(context);
     const uint32_t left = load<uint32_t>(state + kStateCountdown);
     store<uint32_t>(state + kStateCountdown, left - 1);
     if (left != 0) return;
-    call_game(kClearFields, load<uint32_t>(context.address + 36));
-    call_game(kDrawMatchInfo);
-    call_game(kDrawSideCount);
-    call_game(kDrawTeamScores);
-    call_game(kShowTimeBanner);
-    call_game(kSetPlayPhase, load<uint32_t>(kPlayPhase));
+    call::hud_clear_fields(load<uint32_t>(context.address + 36));
+    call::hud_draw_match_info();
+    call::hud_draw_side_count();
+    call::hud_draw_team_scores();
+    call::hud_show_time_banner();
+    call::match_set_play_phase(load<uint32_t>(kPlayPhase));
     for (uint32_t offset = 0;;) {
         const uint32_t player = load<uint32_t>(context.address + kPlayers + offset);
         offset += 4;
@@ -271,10 +272,10 @@ void camera_hud_match_info(ContextPointer context) {
 // match_event_send_with_timer_500 @0C09404C: sends the pending event message (0C2E2060), then sets the event timer
 // 0C2E2098 to 500 times the whole part of the float +76 of team `side`.
 void send_event_with_timer(uint8_t side, ContextPointer context) {
-    constexpr uint32_t kMessageInit = 0x0C094942, kPendingMessage = 0x0C2E2060, kEventTimer = 0x0C2E2098;
+    constexpr uint32_t kPendingMessage = 0x0C2E2060, kEventTimer = 0x0C2E2098;
     GuestFrame frame(12);   // saved pr and macl, 4 bytes of locals
     SavedMacl macl;
-    call_game(kMessageInit, load<uint32_t>(kPendingMessage));
+    call::match_event_message_init(load<uint32_t>(kPendingMessage));
     const uint32_t team = load<uint32_t>(context.address + 76 + 4 * static_cast<uint32_t>(side));
     const uint32_t seconds = op_ftrc(load<float>(team + 76));
     store<uint16_t>(kEventTimer, static_cast<uint16_t>(multiply_s16(seconds, 500)));
@@ -283,10 +284,10 @@ void send_event_with_timer(uint8_t side, ContextPointer context) {
 // match_event_message_init @0C094942: sends the pending event message (0C2E2060, not `message`), then resets
 // `message`: +12 and +16 to 120, +20, +4 and +0 to 0, +28 to 1.
 void event_message_init(uint32_t message) {
-    constexpr uint32_t kSendEventMessage = 0x0C0948D8, kPendingMessage = 0x0C2E2060;
+    constexpr uint32_t kPendingMessage = 0x0C2E2060;
     {
         GuestFrame frame(8);   // saved r13 and pr
-        call_game(kSendEventMessage, load<uint32_t>(kPendingMessage));
+        call::match_send_event_message(load<uint32_t>(kPendingMessage));
     }
     store<uint32_t>(message + 12, 120);
     store<uint32_t>(message + 16, 120);

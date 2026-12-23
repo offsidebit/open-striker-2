@@ -2,14 +2,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
 namespace {
 
 constexpr uint32_t kSpriteLayerCount = 0x0C362310;   // word: number of sprite layers
-constexpr uint32_t kLayerChecked = 0x0C1225DC;       // sprite_layer_get_checked(layer): the layer's sprites or 0
-constexpr uint32_t kLayerRecord = 0x0C12253A;        // sprite_layer_get_field0(layer): the layer's record
 constexpr uint16_t kOffsetSet = 0x2;                 // record flags bit 1
 constexpr uint32_t kOffsetX = 24, kOffsetY = 28;     // floats
 
@@ -21,11 +20,11 @@ constexpr uint32_t kOffsetX = 24, kOffsetY = 28;     // floats
 void sprite_layer_clear_offset(int32_t layer) {
     GuestFrame frame(12);
     if (layer >= load<int32_t>(kSpriteLayerCount)) return;
-    if (call_game<uint32_t>(kLayerChecked, layer) == 0) return;
-    const uint32_t flags = call_game<uint32_t>(kLayerRecord, layer);
+    if (call::sprite_layer_get_checked(layer) == 0) return;
+    const uint32_t flags = call::sprite_layer_get_field0(layer);
     store<uint16_t>(flags, static_cast<uint16_t>(load<uint16_t>(flags) & ~kOffsetSet));
-    store<float>(call_game<uint32_t>(kLayerRecord, layer) + kOffsetX, 0.0f);
-    store<float>(call_game<uint32_t>(kLayerRecord, layer) + kOffsetY, 0.0f);
+    store<float>(call::sprite_layer_get_field0(layer) + kOffsetX, 0.0f);
+    store<float>(call::sprite_layer_get_field0(layer) + kOffsetY, 0.0f);
 }
 
 }  // namespace vs2::game::gfx

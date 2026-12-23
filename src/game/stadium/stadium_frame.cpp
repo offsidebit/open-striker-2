@@ -11,8 +11,12 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "stadium/stadium_state.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "player/ai/functions.h"
+#include "stadium/functions.h"
+#include "stadium/stadium_state.h"
 
 namespace vs2::game::stadium {
 namespace {
@@ -21,22 +25,8 @@ namespace {
 constexpr uint32_t kDrawObjectModels = 0x0C0F99DA;     // stadium_draw_object_models(stadium)
 constexpr uint32_t kMarkerFirstPair = 0x0C08C760;      // hud_marker_first_pair()
 constexpr uint32_t kMarkerThirdPair = 0x0C08C7D2;      // hud_marker_third_pair()
-constexpr uint32_t kUpdateAiSlots = 0x0C08EF70;        // ai_update_all_slots()
-constexpr uint32_t kTickAiSlots = 0x0C08F01A;          // ai_tick_slots()
-constexpr uint32_t kDrawParticles = 0x0C0959C8;        // effect_draw_particle_pool()
-constexpr uint32_t kStepEffects = 0x0C091AEC;          // effect_table_frame_step()
-constexpr uint32_t kDrawEffects = 0x0C0929E4;          // effect_frame_draw_all()
 
 // Per-section draw routines, all taking the section index.
-constexpr uint32_t kDrawSectionKind0 = 0x0C0FA518;        // stadium_draw_section_kind0
-constexpr uint32_t kDrawSectionKind0Upper = 0x0C0FA5C2;   // stadium_draw_section_kind0_upper
-constexpr uint32_t kDrawSectionKind1 = 0x0C0FAE80;        // stadium_draw_section_kind1
-constexpr uint32_t kDrawSectionKind2 = 0x0C0FB554;        // stadium_draw_section_kind2
-constexpr uint32_t kDrawSectionKind2Middle = 0x0C0FB5DA;  // stadium_draw_section_kind2_middle
-constexpr uint32_t kDrawSectionKind2Upper = 0x0C0FB662;   // stadium_draw_section_kind2_upper
-constexpr uint32_t kDrawSectionKind3 = 0x0C0FBA04;        // stadium_draw_section_kind3
-constexpr uint32_t kDrawSectionModels = 0x0C0FCDF4;       // stadium_draw_object_trio_param(section, models)
-
 
 // Match controller fields.
 constexpr uint32_t kViewRecord = 0x24;                 // record whose byte +2 picks the marker pair
@@ -83,13 +73,13 @@ void frame_dispatch(ContextPointer context, uint32_t stadium, uint32_t full) {
 
     call_game(kDrawObjectModels, stadium, full);
     if (fullFrame) {
-        call_game(kMarkerThirdPair);
-        call_game(kUpdateAiSlots);
+        call::hud_marker_third_pair();
+        call::ai_update_all_slots();
     }
-    call_game(kMarkerFirstPair);
-    if (load<int16_t>(match_state() + kStatePhase) != kPhaseNoParticles) call_game(kDrawParticles);
+    call::hud_marker_first_pair();
+    if (load<int16_t>(match_state() + kStatePhase) != kPhaseNoParticles) call::effect_draw_particle_pool();
     if (load<int16_t>(match_state() + kStateScene) == kSceneNoStands) {
-        call_game(kMarkerThirdPair);
+        call::hud_marker_third_pair();
         return;
     }
 
@@ -99,50 +89,50 @@ void frame_dispatch(ContextPointer context, uint32_t stadium, uint32_t full) {
     };
     const auto draw_markers_and_step_effects = [&] {
         draw_marker_pair();
-        call_game(kStepEffects);
-        call_game(kMarkerFirstPair);
+        call::effect_table_frame_step();
+        call::hud_marker_first_pair();
     };
 
     switch (kind()) {
         case 1:
             draw_markers_and_step_effects();
             for (int32_t section = 23; section >= 0; --section) {
-                if (in_view(section)) call_game(kDrawSectionKind1, static_cast<uint32_t>(section));
+                if (in_view(section)) call::stadium_draw_section_kind1(static_cast<uint32_t>(section));
             }
-            if (fullFrame) call_game(kDrawEffects);
+            if (fullFrame) call::effect_frame_draw_all();
             break;
         case 3:
             draw_markers_and_step_effects();
             for (int32_t section = 15; section >= 0; --section) {
-                if (in_view(section)) call_game(kDrawSectionKind3, static_cast<uint32_t>(section));
+                if (in_view(section)) call::stadium_draw_section_kind3(static_cast<uint32_t>(section));
             }
-            if (fullFrame) call_game(kDrawEffects);
+            if (fullFrame) call::effect_frame_draw_all();
             break;
         case 0:
             // Two layers of 8 sections.
             draw_markers_and_step_effects();
             for (int32_t section = 7; section >= 0; --section) {
-                if (in_view(section)) call_game(kDrawSectionKind0, static_cast<uint32_t>(section));
-                if (in_view(section + 8)) call_game(kDrawSectionKind0Upper, static_cast<uint32_t>(section));
+                if (in_view(section)) call::stadium_draw_section_kind0(static_cast<uint32_t>(section));
+                if (in_view(section + 8)) call::stadium_draw_section_kind0_upper(static_cast<uint32_t>(section));
             }
-            if (fullFrame) call_game(kDrawEffects);
+            if (fullFrame) call::effect_frame_draw_all();
             break;
         case 2:
             // Three layers of 16 sections; sections 1, 6, 9 and 14 have no upper layer.
             draw_markers_and_step_effects();
             for (int32_t section = 15; section >= 0; --section) {
-                if (in_view(section)) call_game(kDrawSectionKind2, static_cast<uint32_t>(section));
-                if (in_view(section + 16)) call_game(kDrawSectionKind2Middle, static_cast<uint32_t>(section));
+                if (in_view(section)) call::stadium_draw_section_kind2(static_cast<uint32_t>(section));
+                if (in_view(section + 16)) call::stadium_draw_section_kind2_middle(static_cast<uint32_t>(section));
                 if (in_view(section + 32) && section != 1 && section != 6 && section != 9 && section != 14) {
-                    call_game(kDrawSectionKind2Upper, static_cast<uint32_t>(section));
+                    call::stadium_draw_section_kind2_upper(static_cast<uint32_t>(section));
                 }
             }
-            if (fullFrame) call_game(kDrawEffects);
+            if (fullFrame) call::effect_frame_draw_all();
             break;
         default: {
             draw_marker_pair();
-            if (kind() != kKindNoEffects) call_game(kStepEffects);
-            call_game(kMarkerFirstPair);
+            if (kind() != kKindNoEffects) call::effect_table_frame_step();
+            call::hud_marker_first_pair();
 
             const uint32_t kindIndex = kind() - kKindTableFirst;
             const int32_t sections = load<int8_t>(kKindSectionCounts + kindIndex);
@@ -151,26 +141,26 @@ void frame_dispatch(ContextPointer context, uint32_t stadium, uint32_t full) {
                 if (!in_view(section)) continue;
                 const uint32_t index = static_cast<uint32_t>(section);
                 if (load<int16_t>(models + kSectionModelBytes * index) == kNoModel) continue;
-                call_game(kDrawSectionModels, index, models);
+                call::stadium_draw_object_trio_param(index, models);
                 if (section == 2 || section == 7) {
                     if (kindIndex == kKind5) {
-                        call_game(kDrawSectionModels, index, kKind5ExtraModels);
+                        call::stadium_draw_object_trio_param(index, kKind5ExtraModels);
                     } else if (kindIndex == kKind6) {
-                        call_game(kDrawSectionModels, index, kKind6ExtraModels);
+                        call::stadium_draw_object_trio_param(index, kKind6ExtraModels);
                     }
                 }
-                if (section == 14 && kindIndex == kKind6) call_game(kDrawSectionModels, index, kKind6ExtraModels);
+                if (section == 14 && kindIndex == kKind6) call::stadium_draw_object_trio_param(index, kKind6ExtraModels);
             }
             if (kind() == kKindNoEffects) {
-                call_game(kMarkerThirdPair);
+                call::hud_marker_third_pair();
                 return;
             }
-            if (fullFrame) call_game(kDrawEffects);
+            if (fullFrame) call::effect_frame_draw_all();
             break;
         }
     }
-    call_game(kTickAiSlots);
-    call_game(kMarkerThirdPair);
+    call::ai_tick_slots();
+    call::hud_marker_third_pair();
 }
 
 }  // namespace vs2::game::stadium

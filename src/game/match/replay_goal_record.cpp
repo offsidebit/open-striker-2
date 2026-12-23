@@ -21,28 +21,17 @@
 #include <initializer_list>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "player/zones/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
 namespace {
 
 // Game functions called.
-constexpr uint32_t kRandomUnit = 0x0C10AA1C;          // rand_float_abs() -> [0, 1]
-constexpr uint32_t kRecordAddress = 0x0C0D1B8C;       // replay_record_address(kind, frame)
-constexpr uint32_t kCopyWords = 0x0C0CDA18;           // mem_copy_words(destination, source, words)
-constexpr uint32_t kCopyBytes = 0x0C10CDD0;           // mem_copy_words_then_low_bytes(destination, source, bytes)
-constexpr uint32_t kStartGoalPlayback = 0x0C0D0038;   // replay_start_goal_playback(restore, index, window)
-constexpr uint32_t kReadBallFrame = 0x0C0D09F8;       // replay_read_kind1_record(frame, fraction): ball -> 0C29DD28
-constexpr uint32_t kReadPlayerFrame = 0x0C0D0EF6;     // replay_read_player_frame(frame, fraction)
-constexpr uint32_t kReadPlayersFrame = 0x0C0D1696;    // replay_read_kind3_record(frame, fraction): -> 0C29DF48..
-constexpr uint32_t kReadKind4Frame = 0x0C0D19EC;      // replay_read_kind4_record(frame)
-constexpr uint32_t kEvaluateScore = 0x0C0D7848;       // goal_evaluate_score()
-constexpr uint32_t kProbeCell = 0x0C100360;           // player_probe_cell(team, slot, x, z) -> 4 on a hit
-constexpr uint32_t kShotDistance = 0x0C0D8BB0;        // goal_shot_distance(record, index) -> float
-constexpr uint32_t kClearToScore = 0x0C0ACD7C;        // goal_is_clear_to_score() -> 0 / 1
-constexpr uint32_t kCopyGoalRecord = 0x0C0D1C1A;      // replay_copy_goal_record(to, from)
 
 // The capture ring (frame numbers, s32).
 constexpr uint32_t kWritePosition = 0x0C29E130;
@@ -252,14 +241,14 @@ public:
         : context_(context), buffer_(blockBuffer), record_(kGoalRecord), previous_(kGoalRecord + kEvents) {}
 
     void build() {
-        roll_ = static_cast<int32_t>(op_ftrc(call_game<float>(kRandomUnit) * kPercent));
+        roll_ = static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kPercent));
         store<int8_t>(kCaptureMode, kBuildingRecord);
         if (load<int8_t>(kWrapped) != 0) rotate_capture_ring();
         write_header();
-        call_game(kStartGoalPlayback, 0u, 0u, 0u);
+        call::replay_start_goal_playback(0u, 0u, 0u);
         collect_touches();
         append_goal_event();
-        if (should_evaluate()) call_game(kEvaluateScore);
+        if (should_evaluate()) call::goal_evaluate_score();
         choose_first_shot();
         count_build_up_passes();
         refine_shot_2();
@@ -276,15 +265,15 @@ private:
     // once per whole block before the write position; then the frame limit is rebased and writing starts at 0.
     void rotate_capture_ring() const {
         for (int32_t turn = 0; turn < frame_difference(kWritePosition, kRingStart) / kFramesPerBlock; ++turn) {
-            call_game(kCopyWords, buffer_, call_game<uint32_t>(kRecordAddress, kBlockKind, word(kRingStart)),
+            call::mem_copy_words(buffer_, call::replay_record_address(kBlockKind, word(kRingStart)),
                       kBlockWords);
             for (int32_t block = 1; block < frame_difference(kRingEnd, kRingStart) / kFramesPerBlock; ++block) {
-                const uint32_t from = call_game<uint32_t>(kRecordAddress, kBlockKind, block_frame(block));
-                const uint32_t to = call_game<uint32_t>(kRecordAddress, kBlockKind, block_frame(block - 1));
-                call_game(kCopyWords, to, from, kBlockWords);
+                const uint32_t from = call::replay_record_address(kBlockKind, block_frame(block));
+                const uint32_t to = call::replay_record_address(kBlockKind, block_frame(block - 1));
+                call::mem_copy_words(to, from, kBlockWords);
             }
-            const uint32_t last = call_game<uint32_t>(kRecordAddress, kBlockKind, load<uint32_t>(kRingEnd) - 16);
-            call_game(kCopyWords, last, buffer_, kBlockWords);
+            const uint32_t last = call::replay_record_address(kBlockKind, load<uint32_t>(kRingEnd) - 16);
+            call::mem_copy_words(last, buffer_, kBlockWords);
         }
         if (frame_difference(kFrameLimit, kWritePosition) < word(kRingStart)) {
             store<uint32_t>(kFrameLimit,
@@ -357,10 +346,10 @@ private:
         int32_t cursor = word(kRingStart) + kFramesPerBlock;
         frame_ = kFramesPerBlock;            // the cursor, counted from the window's start
         while (cursor < static_cast<int32_t>(record_.length() + load<uint32_t>(kRingStart))) {
-            call_game(kReadBallFrame, cursor, 0u);
-            call_game(kReadPlayerFrame, cursor, 0u);
-            call_game(kReadPlayersFrame, cursor, 0u);
-            call_game(kReadKind4Frame, cursor);
+            call::replay_read_kind1_record(cursor, 0u);
+            call::replay_read_player_frame(cursor, 0u);
+            call::replay_read_kind3_record(cursor, 0u);
+            call::replay_read_kind4_record(cursor);
             if (std::fabs(load<float>(kFrameBallX)) > kGoalLineX) {   // the ball is in a goal: the window ends
                 record_.set_scoring_side(!(load<float>(kFrameBallX) > 0.0f));
                 return;
@@ -433,7 +422,7 @@ private:
                 const uint32_t addedType = added.touch_type();
                 const uint32_t previousType = previous.touch_type();
                 if (addedType == kTouchContact && previousType == kTouchOnBall) {
-                    call_game(kCopyBytes, record_.event_address(record_.event_count() - 1),
+                    call::mem_copy_words_then_low_bytes(record_.event_address(record_.event_count() - 1),
                               record_.event_address(record_.event_count()), kEventSize);
                 }
                 record_.set_event_count(record_.stored_event_count() - 1);
@@ -449,7 +438,7 @@ private:
         }
         if (record_.set_event_count(record_.stored_event_count() + 1) == kMaxEvents + 1) {
             const uint32_t events = record_.address() + kEvents;
-            call_game(kCopyBytes, events, events + kEventSize, kMaxEvents * kEventSize);
+            call::mem_copy_words_then_low_bytes(events, events + kEventSize, kMaxEvents * kEventSize);
             record_.set_event_count(record_.stored_event_count() - 1);
         }
     }
@@ -531,7 +520,7 @@ private:
     uint8_t probed_cell_shot() const {
         const uint32_t team = load<uint32_t>(context_ + kTeams + 4 * record_.scoring_side());
         const int32_t cell =
-            call_game<int32_t>(kProbeCell, team, 2u, load<float>(kShotBall), load<float>(kShotBall + 8));
+            call::player_probe_cell(team, 2u, load<float>(kShotBall), load<float>(kShotBall + 8));
         bool codeTwo = false;
         if (cell == 4) {
             const float split = load<float>(team + kTeamScale) * (kCellSplit - load<float>(kShotBall + 4));
@@ -581,13 +570,13 @@ private:
         }
         uint32_t rose = 0;
         for (int32_t frame = 0; frame < static_cast<int32_t>(record_.length()); frame += 2) {
-            call_game(kReadBallFrame, frame, 0u);
+            call::replay_read_kind1_record(frame, 0u);
             if (load<float>(kFrameBallY) > kLowBall) {
                 rose = 1;
                 break;
             }
         }
-        if (rose == 0 && call_game<float>(kShotDistance, record_.address(), 0u) > kLongShot) set_shot(32);
+        if (rose == 0 && call::goal_shot_distance(record_.address(), 0u) > kLongShot) set_shot(32);
     }
 
     // Goal type 14: with the conceding team's byte +957 at 2 or more the replay starts 30 frames before the last
@@ -621,7 +610,7 @@ private:
         int32_t beyond = 0;
         float nearest = kNearestStart;
         previous_ = record_.event_address(passer) + kEventSize;   // the touch after the pass
-        call_game(kReadPlayersFrame, static_cast<int32_t>(GoalEvent(previous_).frame()), 0u);
+        call::replay_read_kind3_record(static_cast<int32_t>(GoalEvent(previous_).frame()), 0u);
         for (int32_t i = 0; i < kPlayers; ++i) {
             if (!is_defender(i)) continue;
             if (record_.scoring_side_zero()) {
@@ -645,7 +634,7 @@ private:
 
         float deepest = load<float>(kZeroPair), secondDeepest = load<float>(kZeroPair + 4);
         beyond = 0;
-        call_game(kReadPlayersFrame, static_cast<int32_t>(GoalEvent(previous_).frame()), 0u);
+        call::replay_read_kind3_record(static_cast<int32_t>(GoalEvent(previous_).frame()), 0u);
         for (int32_t i = 0; i < kPlayers; ++i) {
             if (!is_defender(i)) continue;
             if (record_.scoring_side_zero()) {
@@ -701,11 +690,11 @@ private:
             set_shot(27);
         }
         if (shot() > 8) return;
-        if (!(kVarietyChance > call_game<float>(kRandomUnit))) return;
+        if (!(kVarietyChance > call::rand_float_abs())) return;
         const uint8_t current = shot();
         if (current == 1 || current == 2 || current == 3) {
             const uint32_t shotCode = load<uint32_t>(context_ + kCamera) + kShotCode;   // read before the call
-            const float unit = call_game<float>(kRandomUnit);
+            const float unit = call::rand_float_abs();
             store<uint8_t>(shotCode, static_cast<uint8_t>(op_ftrc(unit * kVarietyShots)));
         }
     }
@@ -742,7 +731,7 @@ private:
     void store_record() const {
         const uint32_t sideZeroFlag = load<int8_t>(match_record() + 60) != 0 && record_.scoring_side() == 0 ? 1 : 0;
         const uint32_t sideOneFlag = load<int8_t>(match_record() + 96) != 0 && record_.scoring_side() == 1 ? 1 : 0;
-        if (call_game<int32_t>(kClearToScore) != 1 && sideZeroFlag == 0 && sideOneFlag == 0) return;
+        if (call::goal_is_clear_to_score() != 1 && sideZeroFlag == 0 && sideOneFlag == 0) return;
 
         int8_t slot;
         if (load<int16_t>(match_state() + kStateCode) == kStateRestart) {
@@ -759,7 +748,7 @@ private:
             record_.set_play_slot(static_cast<uint32_t>(game_mod(mirrored, kPlayers)));
             record_.set_scoring_side(load<float>(kFrameBallX) > 0.0f);
         }
-        if (slot < kGoalSlotLimit) call_game(kCopyGoalRecord, static_cast<int32_t>(slot), 0u);
+        if (slot < kGoalSlotLimit) call::replay_copy_goal_record(static_cast<int32_t>(slot), 0u);
         if (slot >= kFirstGoalSlot && slot < kGoalSlotLimit) {
             const uint32_t flag = kSlotModeFlags + 4 * static_cast<uint32_t>(slot - kFirstGoalSlot);
             store<uint32_t>(flag, state_mode_one() ? 1 : 0);
@@ -773,7 +762,7 @@ private:
         }
         if (load<uint8_t>(kNextGoalSlot) > kLastNextGoalSlot) store<uint8_t>(kNextGoalSlot, kLastNextGoalSlot);
 
-        const bool counts = call_game<int32_t>(kClearToScore) == 1 ||
+        const bool counts = call::goal_is_clear_to_score() == 1 ||
                             (load<int8_t>(match_record() + 96) == 0 && sideZeroFlag != 0) ||
                             (load<int8_t>(match_record() + 60) == 0 && sideOneFlag != 0);
         if (!counts) return;
@@ -784,7 +773,7 @@ private:
         if (rank > static_cast<int32_t>(load<uint8_t>(kBestRank))) return;
         if (rank == 0 && load<int32_t>(kBestPoints) > load<int32_t>(kGoalPoints)) return;
         if (rank == 0) store<uint32_t>(kBestPoints, load<uint32_t>(kGoalPoints));
-        call_game(kCopyGoalRecord, load<uint8_t>(match_record() + kHighlightSlot) + 1u, 0u);
+        call::replay_copy_goal_record(load<uint8_t>(match_record() + kHighlightSlot) + 1u, 0u);
         store<uint8_t>(kBestRank, static_cast<uint8_t>(rank));
     }
 

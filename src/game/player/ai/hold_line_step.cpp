@@ -1,16 +1,14 @@
 // An AI state step that sends a player to a point on its team's line. Always reports state 7.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;       // player_set_target_pos(record, force, heading, x, z)
-constexpr uint32_t kAnimKeyDispatch = 0x0C0ED614;    // anim_key_dispatch(record, player, word, 2, &kind)
-constexpr uint32_t kZoneValueRel = 0x0C0E6E88;       // player_zone_value_rel(player, angle) -> zone byte
-constexpr uint32_t kResolveActionWord = 0x0C0616AE;  // ai_pipeline_resolve_action_word(...)
-constexpr uint32_t kApplyAction = 0x0C061078;        // ai_pipeline_apply_action(record, player, source, out, fr4)
 
 constexpr uint32_t kBitSource = 0x0C1411A4;          // byte/halfword source of the packed action word
 constexpr uint32_t kActionSource = 0x0C12BE14;       // third argument of the apply stage
@@ -86,7 +84,7 @@ int32_t player_hold_line_step(uint32_t player, ContextPointer context) {
     };
     const auto hold_position = [&]() {
         if (load<int16_t>(player + kPlayerAction) == kActionHold) return;
-        call_game<void>(kSetTargetPos, state, kForceMove, load<uint32_t>(player + kPlayerHeading),
+        call::player_set_target_pos(state, kForceMove, load<uint32_t>(player + kPlayerHeading),
                         load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
     };
 
@@ -106,17 +104,17 @@ int32_t player_hold_line_step(uint32_t player, ContextPointer context) {
         const uint32_t heading = static_cast<uint32_t>(angle) & 0xFFFF;
         {
             PushedWords kind_pointer{frame[0]};  // the fifth argument of the next calls, and a word the original keeps
-            const uint32_t dispatched = call_game<uint32_t>(kAnimKeyDispatch, area, player, load<uint32_t>(area), 2u);
+            const uint32_t dispatched = call::anim_key_dispatch(area, player, load<uint32_t>(area), 2u);
             store<uint32_t>(frame[4], dispatched);
             store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagsSet);
-            const uint32_t zone = call_game<uint32_t>(kZoneValueRel, player, heading);
+            const uint32_t zone = static_cast<uint32_t>(call::player_zone_value_rel(player, heading));
             store<uint8_t>(frame[8], static_cast<uint8_t>(zone));
             store<uint8_t>(frame[9], 0);
             const uint32_t kind_word = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(frame[0])));
             PushedWords arguments{kind_word, 2, frame[8]};
-            call_game<void>(kResolveActionWord, area, player, frame[12], load<uint32_t>(frame[4]));
+            call::ai_pipeline_resolve_action_word(area, player, frame[12], load<uint32_t>(frame[4]));
         }
-        call_game<void>(kSetTargetPos, state, kForceMove, heading, load<float>(player + kPlayerX),
+        call::player_set_target_pos(state, kForceMove, heading, load<float>(player + kPlayerX),
                         load<float>(player + kPlayerZ));
         return kStateResult;
     }
@@ -139,9 +137,9 @@ int32_t player_hold_line_step(uint32_t player, ContextPointer context) {
     {
         PushedWords arguments{1, 0, 0, 1};
         // fr4 is whatever the caller left in it: the original never sets it on this path.
-        call_game<void>(kApplyAction, state + kStateArea, player, kActionSource, frame[12]);
+        call::ai_pipeline_apply_action(state + kStateArea, player, kActionSource, frame[12]);
     }
-    call_game<void>(kSetTargetPos, state, kForceMove, load<uint32_t>(player + kPlayerHeading),
+    call::player_set_target_pos(state, kForceMove, load<uint32_t>(player + kPlayerHeading),
                     team_line() * kLineFactor, kLineBehind);
     return kStateResult;
 }

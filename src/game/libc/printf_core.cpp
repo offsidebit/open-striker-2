@@ -13,6 +13,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "libc/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::libc {
@@ -26,13 +27,6 @@ constexpr int32_t kErrorNoStream = 1106;      // mode 0 with no stream
 constexpr int32_t kErrorNotOpen = 1300;       // the stream's flags (+16) have none of bits 0..2
 constexpr int32_t kErrorReadOnly = 1302;      // bit 0 set without bit 2
 constexpr int32_t kErrorBadFormat = 1304;     // bad conversion, or a width/precision above 512
-
-constexpr uint32_t kEmit = 0x0C043522;            // math_copy_result_words: emit(source, count, stream)
-constexpr uint32_t kStreamFailed = 0x0C04358A;    // math_load_byte_field(stream): non-zero when the stream failed
-constexpr uint32_t kStreamFinish = 0x0C04357A;    // math_store_byte_field(stream): terminates a memory stream
-constexpr uint32_t kFormatInteger = 0x0C043318;   // math_unsigned_divmod_helper(value, buffer, conversion, spec)
-constexpr uint32_t kFormatFloat = 0x0C043B44;     // math_divmod_scaled_core(va_list slot, buffer, conversion, spec)
-constexpr uint32_t kStringLength = 0x0C0442AC;    // math_zero_return(string): strlen
 
 constexpr int32_t kMaxField = 512;
 constexpr uint32_t kFpscrDoublePrecision = 0x00080000;   // FPSCR.PR
@@ -103,7 +97,7 @@ uint32_t read_field_digits(uint32_t fmt, ConversionSpec spec, uint32_t offset) {
     return fmt;
 }
 
-void emit(uint32_t source, uint32_t count, uint32_t stream) { call_game(kEmit, source, count, stream); }
+void emit(uint32_t source, uint32_t count, uint32_t stream) { call::math_copy_result_words(source, count, stream); }
 
 // Emits one character at `source` while spec word `offset` is positive, counting it down.
 void emit_repeated(uint32_t source, ConversionSpec spec, uint32_t offset, uint32_t stream) {
@@ -159,11 +153,11 @@ int32_t printf_core(uint32_t mode, uint32_t callback, uint32_t target, uint32_t 
     store<uint32_t>(stream + 8, 0);
     spec.clear_flags();
     store<uint8_t>(frame[kZeroChar], '0');
-    if (call_game<uint32_t>(kStreamFailed, stream) != 0) return -1;
+    if (call::math_load_byte_field(stream) != 0) return -1;
     store<uint32_t>(frame[kBufferWord], buffer);
 
     uint32_t fmt = format;
-    while (load<int8_t>(fmt) != 0 && call_game<uint32_t>(kStreamFailed, stream) == 0 &&
+    while (load<int8_t>(fmt) != 0 && call::math_load_byte_field(stream) == 0 &&
            (spec.flags() & kFlagError) == 0) {
         if (format_char(fmt) != '%') {
             // Literal text up to the next '%' or the end.
@@ -266,17 +260,17 @@ int32_t printf_core(uint32_t mode, uint32_t callback, uint32_t target, uint32_t 
             {
                 // The radix register of the converter (r8) holds the error code here, as in the original.
                 LentRegister radix(8, kErrorBadFormat);
-                call_game(kFormatInteger, value, buffer, format_char(fmt), spec.address());
+                call::math_unsigned_divmod_helper(value, buffer, format_char(fmt), spec.address());
             }
             store<uint32_t>(frame[kText], buffer);
-            store<uint32_t>(frame[kTextLength], call_game<uint32_t>(kStringLength, buffer));
+            store<uint32_t>(frame[kTextLength], call::math_zero_return(buffer));
             break;
         }
         case 'f': case 'e': case 'E': case 'g': case 'G':
-            call_game(kFormatFloat, vaList, buffer, format_char(fmt), spec.address());
+            call::math_divmod_scaled_core(vaList, buffer, format_char(fmt), spec.address());
             set_fpscr(&g_cpu, g_cpu.fpscr & ~kFpscrDoublePrecision);
             store<uint32_t>(frame[kText], buffer);
-            store<uint32_t>(frame[kTextLength], call_game<uint32_t>(kStringLength, buffer));
+            store<uint32_t>(frame[kTextLength], call::math_zero_return(buffer));
             break;
         case 'c':
         case '%': {
@@ -295,7 +289,7 @@ int32_t printf_core(uint32_t mode, uint32_t callback, uint32_t target, uint32_t 
         case 's': {
             const uint32_t text = load<uint32_t>(next_argument(vaList));
             store<uint32_t>(frame[kText], text);
-            store<int32_t>(frame[kTextLength], call_game<int32_t>(kStringLength, text));
+            store<int32_t>(frame[kTextLength], static_cast<int32_t>(call::math_zero_return(text)));
             const int32_t precision = spec.word(kPrecision);
             if (precision != -1 && precision < load<int32_t>(frame[kTextLength]))
                 store<int32_t>(frame[kTextLength], spec.word(kPrecision));
@@ -309,10 +303,10 @@ int32_t printf_core(uint32_t mode, uint32_t callback, uint32_t target, uint32_t 
             if (spec.word(kPrecision) == -1) spec.set_word(kPrecision, 1);
             {
                 LentRegister radix(8, kErrorBadFormat);
-                call_game(kFormatInteger, value, buffer, static_cast<uint32_t>('x'), spec.address());
+                call::math_unsigned_divmod_helper(value, buffer, static_cast<uint32_t>('x'), spec.address());
             }
             store<uint32_t>(frame[kText], buffer);
-            store<uint32_t>(frame[kTextLength], call_game<uint32_t>(kStringLength, buffer));
+            store<uint32_t>(frame[kTextLength], call::math_zero_return(buffer));
             break;
         }
         case 'n':
@@ -350,7 +344,7 @@ int32_t printf_core(uint32_t mode, uint32_t callback, uint32_t target, uint32_t 
         }
         ++fmt;
     }
-    call_game(kStreamFinish, stream);
+    call::math_store_byte_field(stream);
     return load<int32_t>(stream + 8);
 }
 

@@ -3,7 +3,9 @@
 // "_b" functions are the copies that use the second entry point. Glyph sprite ids are consecutive from 20260 for
 // the plain font.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::gfx {
@@ -54,18 +56,19 @@ void put_number(uint32_t entry, uint32_t x, uint32_t y, uint32_t value, uint32_t
 
 // The digit `digit` at (x, y) (all bytes).
 void text_put_digit(uint32_t x, uint32_t y, uint32_t digit) {
-    tail_call_game(kSpriteAlloc, kTextLayer, byte(x), byte(y), kDigitSprites + static_cast<int32_t>(byte(digit)));
+    call::sprite_layer_alloc.tail(kTextLayer, byte(x), byte(y), kDigitSprites + static_cast<int32_t>(byte(digit)));
 }
 void text_clear_digit(uint32_t x, uint32_t y, uint32_t digit) {
-    tail_call_game(kFreeSpritesAt, kTextLayer, byte(x), byte(y), kDigitSprites + static_cast<int32_t>(byte(digit)));
+    call::sprite_layer_free_at_position.tail(kTextLayer, byte(x), byte(y),
+                                             kDigitSprites + static_cast<int32_t>(byte(digit)));
 }
 
 // The character at `text` at (x, y).
 void text_put_char(uint32_t x, uint32_t y, uint32_t text) {
-    tail_call_game(kSpriteAlloc, kTextLayer, byte(x), byte(y), glyph(text, false));
+    call::sprite_layer_alloc.tail(kTextLayer, byte(x), byte(y), glyph(text, false));
 }
 void text_clear_char(uint32_t x, uint32_t y, uint32_t text) {
-    tail_call_game(kFreeSpritesAt, kTextLayer, byte(x), byte(y), glyph(text, true));
+    call::sprite_layer_free_at_position.tail(kTextLayer, byte(x), byte(y), glyph(text, true));
 }
 
 // Label `index` at (x, y): its sprites from the tables 0C1930D8 (layer 5) and 0C193114 (layer 3), and the frame
@@ -78,9 +81,9 @@ void text_clear_label(uint32_t x, uint32_t y, uint32_t index) {
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], index);
     store<uint32_t>(frame[4], 4 * index);
-    call_game(kFreeSpritesAt, kTextLayer, x, y, load<int32_t>(kLabelSprites + 4 * index));
-    call_game(kFreeSpritesAt, kShadowLayer, x, y, load<int32_t>(kLabelShadows + load<uint32_t>(frame[4])));
-    call_game(kFreeSpritesAt, kFrameLayer, x, y, kLabelFrame);
+    call::sprite_layer_free_at_position(kTextLayer, x, y, load<int32_t>(kLabelSprites + 4 * index));
+    call::sprite_layer_free_at_position(kShadowLayer, x, y, load<int32_t>(kLabelShadows + load<uint32_t>(frame[4])));
+    call::sprite_layer_free_at_position(kFrameLayer, x, y, kLabelFrame);
 }
 
 // The number `value` (0-99) at (x, y) in digit style `style`.
@@ -95,7 +98,6 @@ void text_clear_number(uint32_t x, uint32_t y, uint32_t value, uint32_t style) {
 // column `x`, row `y` of the 8-pixel grid - the tens two columns left of `x` - with the digit sprite ids of the
 // s16 table 0C12DA2C when `alternate` is set, else 0C12DA18.
 void hud_draw_number_alpha(int32_t x, int32_t y, int32_t value, uint32_t alternate, float alpha) {
-    constexpr uint32_t kDrawSprite = 0x0C0ECE54;  // hud_draw_sprite_alpha(id, x, y, sx, sy, depth, alpha)
     constexpr uint32_t kDigits = 0x0C12DA18, kAlternateDigits = 0x0C12DA2C;
     constexpr float kCell = 8.0f, kUnitScale = 1.0f;
     constexpr float kDepth = 0x1.00e6aep-9f;  // 0.00196 as the game stores it (0x3B007357)
@@ -107,10 +109,10 @@ void hud_draw_number_alpha(int32_t x, int32_t y, int32_t value, uint32_t alterna
         GuestFrame frame(36);  // three saved registers, four saved floats, pr and the column
         const float column = static_cast<float>(x - kTensOffset) * kCell;
         const uint32_t tens = static_cast<uint32_t>(game_mod(game_div(value, kBase), kBase));
-        call_game(kDrawSprite, sprite(tens), column, row, kUnitScale, kUnitScale, kDepth, alpha);
+        call::hud_draw_sprite_alpha(sprite(tens), column, row, kUnitScale, kUnitScale, kDepth, alpha);
     }
     const float column = static_cast<float>(x) * kCell;
-    tail_call_game(kDrawSprite, sprite(static_cast<uint32_t>(game_mod(value, kBase))), column, row, kUnitScale,
+    call::hud_draw_sprite_alpha.tail(sprite(static_cast<uint32_t>(game_mod(value, kBase))), column, row, kUnitScale,
                    kUnitScale, kDepth, alpha);
 }
 

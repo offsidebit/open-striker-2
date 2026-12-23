@@ -8,37 +8,25 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;    // asset_slot_update(group)
-constexpr uint32_t kResetScreenVars = 0x0C11904C;    // match_reset_vars(keep message slot)
-constexpr uint32_t kDrawTileGrid = 0x0C0ED1B6;       // hud_draw_tile_grid(depth)
 constexpr uint32_t kGetSlotStatus = 0x0C11D764;      // vmu_get_slot_status(name, slot, &status, 0, blocks)
-constexpr uint32_t kClearLayerFlags = 0x0C122CC0;    // sprite_layer_clear_flags_all()
-constexpr uint32_t kReleaseAssetGroup = 0x0C0EC45C;  // asset_group_release_all(group)
 constexpr uint32_t kResetBanners = 0x0C09A9AA;       // hud_reset_banners(), on the context
-constexpr uint32_t kPackSettings = 0x0C112874;       // save_pack_settings_record()
-constexpr uint32_t kChecksumCompute = 0x0C11DD38;    // save_checksum_compute() -> checksum
-constexpr uint32_t kChecksumVerify = 0x0C11DD78;     // save_checksum_verify() -> nonzero when the block is valid
-constexpr uint32_t kChecksumMatches = 0x0C11DD9E;    // save_check_valid() -> nonzero when unchanged since loading
-constexpr uint32_t kReadFile = 0x0C1220E0;           // engine_ta_guarded_pair(slot, name) -> nonzero once started
 constexpr uint32_t kSlotReady = 0x0C022A12;          // (slot) -> nonzero when the slot's device answers
 constexpr uint32_t kFileOpen = 0x0C122104;           // file_open_handle(slot, destination, name)
 constexpr uint32_t kFileIsOpen = 0x0C1222A4;         // file_is_open(slot)
-constexpr uint32_t kGetEngineWord = 0x0C1230DA;      // asset_wait_mode_get()
-constexpr uint32_t kSetEngineWord = 0x0C1230E0;      // asset_wait_mode_set(value)
-constexpr uint32_t kReadClockFields = 0x0C1222CA;    // rtc_read_fields(destination)
-constexpr uint32_t kBuildFileHeader = 0x0C1221C0;    // vmu_build_file_header(port, data, kind, bytes; 4 stack words)
-constexpr uint32_t kDrawPanel = 0x0C11B3D0;          // vmu_draw_panel(message, slot) -> answer / 4 busy / 0
-constexpr uint32_t kButtonA = 0x0C1157E0;            // input_button_4_free(port selector)
-constexpr uint32_t kButtonB = 0x0C115842;            // input_button_2_free(port selector)
-constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_command_2(effect)
-constexpr uint32_t kTransitionStep = 0x0C11DDEC;     // vmu_screen_transition_step(screen) -> result
 
 // Screen state (see vmu_screen.cpp).
 constexpr uint32_t kFrameCounter = 0x0C349F38;   // word: frames since the screen opened
@@ -107,31 +95,31 @@ void set(uint32_t address, uint8_t value) { store<uint8_t>(address, value); }
 uint8_t copy_of(uint32_t address) { return static_cast<uint8_t>(load<int8_t>(address)); }
 uint32_t found_slot() { return load<uint8_t>(kFoundSlot); }
 uint32_t message_slot() { return static_cast<uint32_t>(load<int8_t>(kMessageSlot)); }
-bool pressed_a() { return call_game<int32_t>(kButtonA, kEitherPort) != 0; }
-bool pressed_b() { return call_game<int32_t>(kButtonB, kEitherPort) != 0; }
+bool pressed_a() { return call::input_button_4_free(kEitherPort) != 0; }
+bool pressed_b() { return call::input_button_2_free(kEitherPort) != 0; }
 
 // The panel side comes from the settings; the asset group of that side is brought in.
 void load_side_assets() {
     set(kPanelSide, copy_of(kSettings));
     const uint8_t side = load<uint8_t>(kPanelSide);
-    call_game(kAssetSlotUpdate, static_cast<uint32_t>(load<uint8_t>(kSideAssets + side)));
+    call::asset_slot_update(static_cast<uint32_t>(load<uint8_t>(kSideAssets + side)));
 }
 
 // The assets the caller had up are released.
 void release_caller_assets(ContextPointer context, uint8_t caller) {
     switch (caller) {
         case kCallerMainMenu:
-            call_game(kClearLayerFlags);
-            call_game(kReleaseAssetGroup, kMainMenuGroup);
+            call::sprite_layer_clear_flags_all();
+            call::asset_group_release_all(kMainMenuGroup);
             break;
         case kCallerTitle: break;
         case kCallerReleasingGroup11:
-            call_game(kClearLayerFlags);
-            call_game(kReleaseAssetGroup, kGroup11);
+            call::sprite_layer_clear_flags_all();
+            call::asset_group_release_all(kGroup11);
             break;
         case kCallerMatchEnd:
-            call_game(kReleaseAssetGroup, kMatchEndGroup);
-            call_game(kReleaseAssetGroup, load<uint32_t>(kReleaseTable + (load<uint32_t>(kReleaseIndex) << 2)));
+            call::asset_group_release_all(kMatchEndGroup);
+            call::asset_group_release_all(load<uint32_t>(kReleaseTable + (load<uint32_t>(kReleaseIndex) << 2)));
             call_game(kResetBanners, context);
             break;
         default: break;
@@ -140,12 +128,12 @@ void release_caller_assets(ContextPointer context, uint8_t caller) {
 
 // A notice: A or B asks the curtain for request 7 (with the sound of B's state); the curtain's result is returned.
 int32_t notice(uint32_t message, uint32_t slot) {
-    call_game<int32_t>(kDrawPanel, message, slot);
+    call::vmu_draw_panel(message, slot);
     if (load<int8_t>(kChoice) == 0 && (pressed_a() || pressed_b())) {
         set(kChoice, kChoiceLeave);
-        call_game(kPlaySe, pressed_b() ? kSeCancel : kSeConfirm);
+        call::snd_play_se_command_2(pressed_b() ? kSeCancel : kSeConfirm);
     }
-    return call_game<int32_t>(kTransitionStep, kScreenForTransition);
+    return call::vmu_screen_transition_step(kScreenForTransition);
 }
 
 // Probe modes 0 and 6: checks the card for the file; when it is there, starts reading it. Either way the curtain is
@@ -161,9 +149,9 @@ void look_for_file(ContextPointer context, uint8_t caller) {
         set(kProbeMode, kModeReading);
         set(kActiveSlot, copy_of(kFoundSlot));
         // The checksum of the current settings is what save_check_valid compares the file with later.
-        call_game(kPackSettings);
-        store<uint16_t>(kLoadedChecksum, static_cast<uint16_t>(call_game<uint32_t>(kChecksumCompute)));
-        if (call_game<uint32_t>(kReadFile, found_slot(), kFileName) != 0) set(kProbeMode, kModeMessage13);
+        call::save_pack_settings_record();
+        store<uint16_t>(kLoadedChecksum, static_cast<uint16_t>(call::save_checksum_compute()));
+        if (call::engine_ta_guarded_pair(found_slot(), kFileName) != 0) set(kProbeMode, kModeMessage13);
     } else {
         load_side_assets();
         set(kProbeMode, kModeMessage13);
@@ -176,11 +164,11 @@ void look_for_file(ContextPointer context, uint8_t caller) {
 // fields and the larger of the two halfwords (also copied back into the settings record), and the file is written
 // back. The engine word 0C1AA854 is -2 meanwhile. Returns vmu_build_file_header's result.
 int32_t merge_and_write_back(const GuestFrame& frame) {
-    store<uint32_t>(frame[kSavedEngineWord], call_game<uint32_t>(kGetEngineWord));
-    call_game(kSetEngineWord, kEngineWordWhileBusy);
+    store<uint32_t>(frame[kSavedEngineWord], call::asset_wait_mode_get());
+    call::asset_wait_mode_set(kEngineWordWhileBusy);
     store<uint16_t>(frame[kOldFlags], static_cast<uint16_t>(bitfield_extract_u32(kBlockFlags, kFlagsField)));
     const uint32_t oldCount = static_cast<uint32_t>(load<int16_t>(kBlockCount)) & 0xFFFF;
-    call_game(kPackSettings);
+    call::save_pack_settings_record();
     const uint32_t mergedFlags = load<uint16_t>(frame[kOldFlags]) | bitfield_extract_u32(kBlockFlags, kFlagsField);
     bitfield_store_u32(kBlockFlags, kFlagsField, mergedFlags);
     store<uint32_t>(kSettingsFlags, bitfield_extract_u32(kBlockFlags, kFlagsField));
@@ -191,16 +179,16 @@ int32_t merge_and_write_back(const GuestFrame& frame) {
     store<uint16_t>(kSettingsCount, static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(kBlockCount)) & 0xFFFF));
     load_side_assets();
 
-    call_game(kReadClockFields, frame[kStampSlot]);
-    call_game(kChecksumCompute);
+    call::rtc_read_fields(frame[kStampSlot]);
+    call::save_checksum_compute();
     int32_t result;
     {
         const PushedWords pushed{kIconOffset, frame[kStampSlot], kFileName, kFileComment};
-        result = call_game<int32_t>(kBuildFileHeader, found_slot(), kSaveBlock, kFileKind, kSaveBlockBytes);
+        result = call::vmu_build_file_header(found_slot(), kSaveBlock, kFileKind, kSaveBlockBytes);
     }
     set(kProbeMode, kModeWriting);
     if (result != 0) set(kProbeMode, kModeMessage13);
-    call_game(kSetEngineWord, load<uint32_t>(frame[kSavedEngineWord]));
+    call::asset_wait_mode_set(load<uint32_t>(frame[kSavedEngineWord]));
     return result;
 }
 
@@ -213,12 +201,12 @@ int32_t read_file(const GuestFrame& frame) {
     }
     if (call_game<int32_t>(kFileOpen, found_slot(), kSaveBlock, kFileName) == 0) return 0;
     set(kMessageSlot, copy_of(kFoundSlot));
-    if (call_game<int32_t>(kChecksumVerify) == 0) {
+    if (call::save_checksum_verify() == 0) {
         load_side_assets();
         set(kPhase, kPhaseMessage21);
         return 0;
     }
-    if (call_game<int32_t>(kChecksumMatches) != 0 && load<int8_t>(kBuildStatus) == 0) return kEndedQuietly;
+    if (call::save_check_valid() != 0 && load<int8_t>(kBuildStatus) == 0) return kEndedQuietly;
     return merge_and_write_back(frame);
 }
 
@@ -226,7 +214,7 @@ int32_t read_file(const GuestFrame& frame) {
 // on to message 7, answer 2 to message 13; while unanswered the panel is closed with "failed" when the card no
 // longer answers, and with "ok" once file_is_open reports the card's transfer as no longer busy.
 void writing_message(uint32_t slot) {
-    const int32_t answer = call_game<int32_t>(kDrawPanel, 10u, slot);
+    const int32_t answer = call::vmu_draw_panel(10u, slot);
     const uint8_t found = copy_of(kFoundSlot);
     if (answer == 1) {
         set(kMessageSlot, found);
@@ -242,7 +230,7 @@ void writing_message(uint32_t slot) {
             set(kPanelTimer, kPanelClosing);
         }
     }
-    call_game<int32_t>(kTransitionStep, kScreenForTransition);
+    call::vmu_screen_transition_step(kScreenForTransition);
 }
 
 int32_t probe_step(const GuestFrame& frame, ContextPointer context, uint8_t caller, uint32_t slot) {
@@ -273,12 +261,12 @@ int32_t vmu_card_sync_step(ContextPointer context, uint32_t callerArgument) {
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);
     const uint8_t done = load<uint8_t>(kScreenDone);
     if (done != 0) {
-        if (caller == kCallerClearingLayers) call_game(kAssetSlotUpdate, kAssetGroupOnRestart);
-        call_game(kResetScreenVars, 0u);
+        if (caller == kCallerClearingLayers) call::asset_slot_update(kAssetGroupOnRestart);
+        call::match_reset_vars(0u);
         set(kProbeMode, kModeCount);
         return done;
     }
-    if (draws_tile_grid()) call_game(kDrawTileGrid, kTileGridDepth);
+    if (draws_tile_grid()) call::hud_draw_tile_grid(kTileGridDepth);
 
     const uint32_t slot = message_slot();
     int32_t end = 0;
@@ -301,7 +289,7 @@ int32_t vmu_card_sync_step(ContextPointer context, uint32_t callerArgument) {
     }
     if (end == 0) return 0;
     set(kScreenDone, static_cast<uint8_t>(end));
-    if (caller == kCallerClearingLayers) call_game(kClearLayerFlags);
+    if (caller == kCallerClearingLayers) call::sprite_layer_clear_flags_all();
     return 0;
 }
 

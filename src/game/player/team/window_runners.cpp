@@ -2,23 +2,20 @@
 // sent towards them, or, when they are markers, towards the lead point of their attacker.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/zones/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;    // player_ai_pick_target_point(player): fills the AI's +0x240
 constexpr uint32_t kTargetWindow = 0x0C103EA4;       // team_target_window(unused, team, &x0, &z0, x, z; &x1, &z1)
-constexpr uint32_t kNearestExcluding = 0x0C0E1C2E;   // team_nearest_member_excluding(team, a, b, c, x, z; d, offset)
-constexpr uint32_t kReceiverLeadPoint = 0x0C0CA3CE;  // player_receiver_lead_point(passer, receiver, &x, &z)
-constexpr uint32_t kProjectOnLine = 0x0C109E36;      // math_project_point_on_line(&x, &z, p, a, b)
-constexpr uint32_t kQueueRunEvent = 0x0C102AB6;      // player_event_queue_push_rev(player, code, x, z)
-constexpr uint32_t kSegmentIntersection = 0x0C109D98;  // math_segment_intersection(&x, &z, 8 floats) -> 1 / 0
-constexpr uint32_t kPairCheckA = 0x0C0E3968;  // player_pair_check_polar_and_intersection(player, other) -> byte
-constexpr uint32_t kPairCheckB = 0x0C0E3D12;  // player_pair_check_lerp_and_intersection(player, other) -> byte
-constexpr uint32_t kQueueStateEvent = 0x0C1040BA;  // player_queue_state_event(player, mode)
 
 }  // namespace
 
@@ -85,7 +82,7 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
 
     const uint32_t owner = ctx.player(load<int32_t>(ctx.state() + kStateOwner));
     const uint32_t ownerAi = load<uint32_t>(owner + kPlayerAi);
-    call_game<void>(kPickTargetPoint, owner);
+    call::player_ai_pick_target_point(owner);
     const float ownerTargetX = load<float>(ownerAi + kAiTargetX);
     const float ownerTargetZ = load<float>(ownerAi + kAiTargetZ);
     int8_t windowFree;
@@ -108,7 +105,7 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
     const auto nearest_to_end = [&](uint32_t end) {
         const uint32_t slot = frame[kRunners + 4 * end];
         const PushedWords pushed{slot, 1, static_cast<uint32_t>(excluded[3])};
-        const int32_t number = call_game<int32_t>(kNearestExcluding, side, excluded[0], excluded[1], excluded[2],
+        const int32_t number = call::team_nearest_member_excluding(side, excluded[0], excluded[1], excluded[2],
                                                   load<float>(window_x(end)), load<float>(window_z(end)));
         store<uint32_t>(slot, ctx.player(number));
     };
@@ -130,7 +127,7 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
         return static_cast<int32_t>(load<int8_t>(runner(end) + kPlayerNumber));
     };
     const auto queue_run = [&](uint32_t end, float x, float z) {
-        call_game<void>(kQueueRunEvent, number_of(end), kRunCode, x, z);
+        call::player_event_queue_push_rev(number_of(end), kRunCode, x, z);
     };
 
     if (load<uint32_t>(ctx.state() + kStateCode) != kStateCornerRestart) {
@@ -147,13 +144,13 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
             if (marker != kNone) {
                 // A marker stays with its attacker; the original then measures the runner's distances to its end and
                 // to the lead point but goes on the same way whichever is smaller.
-                call_game<void>(kReceiverLeadPoint, number_of(end),
+                call::player_receiver_lead_point(number_of(end),
                                 load<int32_t>(team + kTeamAttackers + 4 * pairIndex), frame[kLeadX], frame[kLeadZ]);
                 continue;
             }
             if (windowBlocked && load<uint32_t>(ctx.state() + kStateCode) == kStateRestart) {
                 const uint32_t who = runner(end);
-                call_game<void>(kProjectOnLine, window_x(end), window_z(end), load<float>(who + kPlayerX),
+                call::math_project_point_on_line(window_x(end), window_z(end), load<float>(who + kPlayerX),
                                 load<float>(who + kPlayerZ), ownerTargetX, ownerTargetZ, load<float>(window_x(end)),
                                 load<float>(window_z(end)));
             }
@@ -168,14 +165,14 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
         {
             const PushedWords result{runnerAi + kAiPairA};
             store<uint8_t>(runnerAi + kAiPairA,
-                           static_cast<uint8_t>(call_game<int32_t>(kPairCheckA, runner(end), owner)));
+                           static_cast<uint8_t>(call::player_pair_check_polar_and_intersection(runner(end), owner)));
         }
         {
             const PushedWords result{runnerAi + kAiPairB};
             store<uint8_t>(runnerAi + kAiPairB,
-                           static_cast<uint8_t>(call_game<int32_t>(kPairCheckB, runner(end), owner)));
+                           static_cast<uint8_t>(call::player_pair_check_lerp_and_intersection(runner(end), owner)));
         }
-        call_game<void>(kQueueStateEvent, number_of(end),
+        call::player_queue_state_event(number_of(end),
                         static_cast<int32_t>(load<int8_t>(ctx.world() + kWorldBallFlag)));
     };
 
@@ -193,7 +190,7 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
         if (mode(runnerX > kickPointX) == kModeLine && mode(runnerX > kLineZoneX) == kModeLine) {
             const float endX = load<float>(window_x(nearEnd));
             const int32_t crosses =
-                call_game<int32_t>(kSegmentIntersection, frame[kCutX], frame[kCutZ], kickPointX,
+                call::math_segment_intersection(frame[kCutX], frame[kCutZ], kickPointX,
                                    load<float>(kick + kKickPointZ), load<float>(world + kWorldKickX),
                                    load<float>(world + kWorldKickZ), endX, kCutHalfWidth, endX, -kCutHalfWidth);
             if (crosses == 1) {

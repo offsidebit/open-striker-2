@@ -5,6 +5,7 @@
 #include "abi.h"
 #include "gfx/records.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -121,7 +122,6 @@ void tex_slots_setup(uint32_t table, int32_t count) {
 int32_t tex_load_slot(uint32_t header, uint32_t slot, uint32_t data) {
     constexpr uint32_t kFrameBytes = 24;   // r14, r13, pr, macl and two locals
     constexpr uint32_t kAllocByFormat = 0x0C04D28C;   // tex_alloc_by_format(slot, format, kind, size): status
-    constexpr uint32_t kLoadTexture = 0x0C04D4DA;     // kmLoadTexture(slot, data, 0, 0)
     constexpr uint32_t kSourceHook = 0x0C18A608;      // word: optional hook(header) -> replacement data or 0
     constexpr uint32_t kHeaderFormat = 0, kHeaderKind = 2, kHeaderSize = 4;
     SavedMacl savedMacl;   // the original pushes MACL around its multiplication
@@ -140,7 +140,7 @@ int32_t tex_load_slot(uint32_t header, uint32_t slot, uint32_t data) {
         const uint32_t replacement = call_game<uint32_t>(hook, header);
         if (replacement != 0) data = replacement;
     }
-    call_game(kLoadTexture, load<uint32_t>(kSlotTablePointer) + slotOffset, data, 0u, 0u);
+    call::kmLoadTexture(load<uint32_t>(kSlotTablePointer) + slotOffset, data, 0u, 0u);
     return 0;
 }
 

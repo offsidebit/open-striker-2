@@ -6,8 +6,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
@@ -29,15 +31,7 @@ constexpr uint32_t kCommitCounterB = 112;
 
 constexpr uint32_t kRandomSeed = 0x0C2CB0E8;        // word
 
-constexpr uint32_t kImageCrcOf = 0x0C0768C0;        // util_crc16_block(image) -> CRC
-constexpr uint32_t kResetImage = 0x0C076ADC;        // save_reset_block()
-constexpr uint32_t kEncode = 0x0C0F92A4;            // util_copy_words_shift16(image, 0, halfwords)
-constexpr uint32_t kDecode = 0x0C0F92C0;            // util_copy_words_shr16(image, 0, halfwords)
-constexpr uint32_t kReadClock = 0x0C023806;         // rtc_get_datetime(&date)
-constexpr uint32_t kRandomSetSeed = 0x0C0275C0;     // rand_seed(seed)
-constexpr uint32_t kRandomNext = 0x0C027580;        // rand_next() -> 15-bit value
-
-uint32_t crc_of(uint32_t image) { return call_game<uint32_t>(kImageCrcOf, image); }
+uint32_t crc_of(uint32_t image) { return call::util_crc16_block(image); }
 
 // Re-stamps the image's seed and CRC and copies it to the backup.
 void stamp_and_back_up() {
@@ -46,7 +40,7 @@ void stamp_and_back_up() {
     copy_words_unrolled(kBackup, kImage, kImageBytes);
 }
 
-uint32_t encode_image() { return call_game<uint32_t>(kEncode, kImage, 0, kEncodedHalfwords); }
+uint32_t encode_image() { return call::util_copy_words_shift16(kImage, 0, kEncodedHalfwords); }
 
 // Keeps a CRC halfword in the frame word the original uses for it and compares it with a computed CRC.
 bool crc_matches(uint32_t slot, uint32_t computed) { return load<uint16_t>(slot) == static_cast<uint16_t>(computed); }
@@ -58,7 +52,7 @@ bool crc_matches(uint32_t slot, uint32_t computed) { return load<uint16_t>(slot)
 void validate_image() {
     const SavedMacl savedMacl;
     GuestFrame frame(40);   // four registers, pr, MACL and 16 bytes: a CRC halfword at +0, the date from +4
-    call_game(kDecode, kImage, 0, kEncodedHalfwords);
+    call::util_copy_words_shr16(kImage, 0, kEncodedHalfwords);
     store<int16_t>(frame[0], load<int16_t>(kImageCrc));
     const uint32_t imageCrc = crc_of(kImage);
     if (!(load<uint32_t>(kImage) == kImageMagic && crc_matches(frame[0], imageCrc))) {
@@ -67,7 +61,7 @@ void validate_image() {
         if (load<uint32_t>(kBackup) == kImageMagic && crc_matches(frame[0], backupCrc)) {
             copy_words_unrolled(kImage, kBackup, kImageBytes);
         } else {
-            call_game(kResetImage);
+            call::save_reset_block();
         }
         stamp_and_back_up();
         encode_image();
@@ -75,12 +69,12 @@ void validate_image() {
 
     // Seed: the date's halfword at +0 times its bytes +2..+6 (the original's mulu.w and mul.l chain).
     const uint32_t date = frame[4];
-    call_game(kReadClock, date);
+    call::rtc_get_datetime(date);
     uint32_t seed = multiply_u16(load<uint8_t>(date + 2), static_cast<uint32_t>(load<int16_t>(date)));
     for (uint32_t byte = 3; byte <= 6; ++byte) seed = multiply_32(load<uint8_t>(date + byte), seed);
     store<uint32_t>(frame[0], seed);
-    call_game(kRandomSetSeed, seed);
-    store<uint32_t>(kRandomSeed, call_game<uint32_t>(kRandomNext));
+    call::rand_seed(seed);
+    store<uint32_t>(kRandomSeed, call::rand_next());
 }
 
 // save_recover_block @0C076A24: like the validation, on the decoded image and without the magic check; returns
@@ -95,7 +89,7 @@ uint32_t recover_image() {
         if (crc_matches(frame[0], crc_of(kBackup))) {
             copy_words_unrolled(kImage, kBackup, kImageBytes);
         } else {
-            call_game(kResetImage);
+            call::save_reset_block();
         }
     }
     stamp_and_back_up();

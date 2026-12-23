@@ -3,6 +3,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "save/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
@@ -23,17 +25,11 @@ public:
 
 constexpr uint32_t kMountedFlags = 0x0C1B53A8;     // word per slot: nonzero while the card is mounted
 
-constexpr uint32_t kPortIsReady = 0x0C03F238;      // (slot) -> nonzero when the port answers
-constexpr uint32_t kPortCanStart = 0x0C03F278;     // (slot) -> nonzero when a request can start
-constexpr uint32_t kPortReset = 0x0C0334D0;        // (slot)
 constexpr uint32_t kSlotCheck = 0x0C022ABC;        // stub jumping to vmu_slot_check_ready(slot)
 constexpr uint32_t kNoOp = 0x0C0363A2;             // (slot, argument) -> 0
-constexpr uint32_t kReadEntry = 0x0C035DE4;        // (slot, argument, 44-byte buffer) -> negative on failure
 constexpr uint32_t kRecordsReady = 0x0C1B496A;     // byte of each record (record + 2): slot is in use
 constexpr uint32_t kRecordsOpen = 0x0C1B4970;      // byte of each record (record + 8): slot accepts requests
-constexpr uint32_t kSlotCompact = 0x0C0363A6;      // (slot, name) -> negative on failure
 constexpr uint32_t kClaimNameSlot = 0x0C03636C;    // (slot) -> handle of a free name slot, or 0
-constexpr uint32_t kClearNameSlot = 0x0C03639A;    // (handle)
 constexpr uint32_t kLastFindResult = 0x0C1B986C;   // word: result of the last directory search
 constexpr int32_t kErrorNoNameSlot = -249;
 constexpr int32_t kErrorCompactFailed = -191;
@@ -63,18 +59,18 @@ int32_t vmu_slot_next_entry(uint32_t slot, uint32_t argument) {
     store<uint32_t>(frame[0], argument);
     const int32_t offset = static_cast<int16_t>(multiply_s16(slot, kDriveRecordBytes));
     if (load<uint8_t>(kRecordsReady + offset) == 0) return kErrorNotAvailable;
-    if (call_game<uint32_t>(kPortIsReady, slot) == 0) {
-        call_game<uint32_t>(kPortReset, slot);
+    if (static_cast<uint32_t>(call::io_port_is_ready(slot)) == 0) {
+        static_cast<uint32_t>(call::vmu_slot_entry_flag_check(slot));
         return kErrorNotAvailable;
     }
-    if (call_game<uint32_t>(kPortCanStart, slot) == 0) return kErrorNotAvailable;
+    if (static_cast<uint32_t>(call::io_port_can_start(slot)) == 0) return kErrorNotAvailable;
     const int32_t again = static_cast<int16_t>(multiply_s16(slot, kDriveRecordBytes));
     if (load<uint8_t>(kRecordsOpen + again) == 0) return kErrorNotAvailable;
 
     if (static_cast<int32_t>(call_game<uint32_t>(kSlotCheck, slot)) < 0) return kErrorBadMarker;
     if (static_cast<int32_t>(call_game<uint32_t>(kNoOp, slot, load<uint32_t>(frame[0]))) < 0) return kErrorNoMarker;
     const int32_t read =
-        static_cast<int32_t>(call_game<uint32_t>(kReadEntry, slot, load<uint32_t>(frame[0]), frame[4]));
+        static_cast<int32_t>(static_cast<uint32_t>(call::vmu_find_entry_by_name(slot, load<uint32_t>(frame[0]), frame[4])));
     if (read < 0) return kErrorReadFailed;
     return load<int32_t>(frame[4 + kEntryResultOffset]);
 }
@@ -89,24 +85,24 @@ int32_t vmu_slot_open_entry(uint32_t slot, uint32_t name, uint32_t handle) {
     store<uint32_t>(handle, 0);
     const int32_t offset = static_cast<int16_t>(multiply_s16(slot, kDriveRecordBytes));
     if (load<uint8_t>(kRecordsReady + offset) == 0) return kErrorNotAvailable;
-    if (call_game<uint32_t>(kPortIsReady, slot) == 0) {
-        call_game<uint32_t>(kPortReset, slot);
+    if (static_cast<uint32_t>(call::io_port_is_ready(slot)) == 0) {
+        static_cast<uint32_t>(call::vmu_slot_entry_flag_check(slot));
         return kErrorNotAvailable;
     }
-    if (call_game<uint32_t>(kPortCanStart, slot) == 0) return kErrorNotAvailable;
+    if (static_cast<uint32_t>(call::io_port_can_start(slot)) == 0) return kErrorNotAvailable;
     const int32_t again = static_cast<int16_t>(multiply_s16(slot, kDriveRecordBytes));
     if (load<uint8_t>(kRecordsOpen + again) == 0) return kErrorNotAvailable;
 
     if (static_cast<int32_t>(call_game<uint32_t>(kSlotCheck, slot)) < 0) return kErrorBadMarker;
     if (static_cast<int32_t>(call_game<uint32_t>(kNoOp, slot, name)) < 0) return kErrorNoNameSlot;
-    if (static_cast<int32_t>(call_game<uint32_t>(kSlotCompact, slot, name)) < 0) return kErrorCompactFailed;
+    if (static_cast<int32_t>(static_cast<uint32_t>(call::vmu_check_chain_links(slot, name))) < 0) return kErrorCompactFailed;
     const uint32_t claimed = call_game<uint32_t>(kClaimNameSlot, slot);
     if (claimed == 0) return kErrorNoNameSlot;
 
-    const int32_t found = static_cast<int32_t>(call_game<uint32_t>(kReadEntry, slot, name, frame[4]));
+    const int32_t found = static_cast<int32_t>(static_cast<uint32_t>(call::vmu_find_entry_by_name(slot, name, frame[4])));
     store<int32_t>(kLastFindResult, found);
     if (found < 0) {
-        call_game<uint32_t>(kClearNameSlot, claimed);
+        call::vmu_clear_slot_table(claimed);
         return kErrorReadFailed;
     }
     // Directory entry fields (offsets within the 44-byte buffer at frame[4]).
@@ -132,11 +128,11 @@ int32_t vmu_slot_check_ready(uint32_t slot) {
     store<int32_t>(frame[0], offset);
     const uint32_t record = kDriveRecords + offset;
     if (load<uint8_t>(record + kActiveOffset) == 0) return kErrorNotAvailable;
-    if (call_game<uint32_t>(kPortIsReady, slot) == 0) {
-        call_game<uint32_t>(kPortReset, slot);
+    if (static_cast<uint32_t>(call::io_port_is_ready(slot)) == 0) {
+        static_cast<uint32_t>(call::vmu_slot_entry_flag_check(slot));
         return kErrorNotAvailable;
     }
-    if (call_game<uint32_t>(kPortCanStart, slot) == 0) return kErrorNotAvailable;
+    if (static_cast<uint32_t>(call::io_port_can_start(slot)) == 0) return kErrorNotAvailable;
     if (load<uint8_t>(kDriveRecords + load<uint32_t>(frame[0]) + kAcceptsOffset) == 0) return kErrorNotAvailable;
 
     const uint32_t markers = load<uint32_t>(record + kMarkerPointerOffset);

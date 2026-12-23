@@ -15,9 +15,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
 #include "pad.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -30,11 +33,6 @@ constexpr uint32_t kRow1Flags = kConfig + 21;
 constexpr uint32_t kRow2Setting = kConfig + 18;
 constexpr uint32_t kRow3Setting = kConfig + 0;
 constexpr uint32_t kRow3Entries = 0x0C1A08F4;   // u32 asset-group entry per row-3 value
-
-constexpr uint32_t kPlaySound = 0x0C11603E;     // snd_play_se_command_2(effect)
-constexpr uint32_t kButton4Free = 0x0C1157E0;   // input_button_4_free(pad)
-constexpr uint32_t kReleaseEntry = 0x0C0EC5A4;  // asset_group_release_entry(group, entry)
-constexpr uint32_t kLoadEntry = 0x0C0EC4C6;     // asset_group_load_entry(group, entry)
 
 constexpr uint32_t kChangeSound = 293;
 constexpr uint32_t kRightBit = 7, kLeftBit = 6;
@@ -68,11 +66,11 @@ int32_t options_menu_step(ContextPointer context, uint32_t pad) {
     const auto adjust = [&](uint8_t value, int32_t forward, int32_t backward, auto modulo) {
         if (stepping(right)) {
             value = static_cast<uint8_t>(modulo(value + forward));
-            call_game(kPlaySound, kChangeSound);
+            call::snd_play_se_command_2(kChangeSound);
         }
         if (stepping(left)) {
             value = static_cast<uint8_t>(modulo(value + backward));
-            call_game(kPlaySound, kChangeSound);
+            call::snd_play_se_command_2(kChangeSound);
         }
         return value;
     };
@@ -86,7 +84,7 @@ int32_t options_menu_step(ContextPointer context, uint32_t pad) {
         case 1:
             if (pressed(right | left)) {
                 store<uint8_t>(kRow1Flags, static_cast<uint8_t>(load<uint8_t>(kRow1Flags) ^ kRow1Bit));
-                call_game(kPlaySound, kChangeSound);
+                call::snd_play_se_command_2(kChangeSound);
             }
             break;
         case 2:
@@ -96,16 +94,16 @@ int32_t options_menu_step(ContextPointer context, uint32_t pad) {
         case 3: {
             const uint8_t value = adjust(load<uint8_t>(kRow3Setting), 1, 4, [](int32_t v) { return game_mod(v, 5); });
             if (value == load<uint8_t>(kRow3Setting)) break;
-            call_game(kReleaseEntry, kRow3Group, load<uint32_t>(kRow3Entries + 4 * load<uint8_t>(kRow3Setting)));
+            call::asset_group_release_entry(kRow3Group, load<uint32_t>(kRow3Entries + 4 * load<uint8_t>(kRow3Setting)));
             store<uint8_t>(kRow3Setting, value);
-            call_game(kLoadEntry, kRow3Group, load<uint32_t>(kRow3Entries + 4 * load<uint8_t>(kRow3Setting)));
+            call::asset_group_load_entry(kRow3Group, load<uint32_t>(kRow3Entries + 4 * load<uint8_t>(kRow3Setting)));
             break;
         }
         default:    // row 4 (and any other value)
-            if (call_game<int32_t>(kButton4Free, pad) != 0) {
+            if (call::input_button_4_free(pad) != 0) {
                 result = 1;
-                call_game(kPlaySound, kLeaveSoundA);
-                call_game(kPlaySound, kLeaveSoundB);
+                call::snd_play_se_command_2(kLeaveSoundA);
+                call::snd_play_se_command_2(kLeaveSoundB);
             }
             break;
     }

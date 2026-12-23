@@ -6,11 +6,10 @@
 // after the vector, so the rewrite does the same. The context (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kTrackPoint = 0x0C071E08;     // match_track_point(world, steps, &point) -> 1 when found
 
 constexpr uint32_t kContextWorld = 4;            // word: world record, the ball record at +14488
 constexpr uint32_t kWorldBall = 14488;
@@ -49,7 +48,7 @@ int32_t ai_track_side_test(uint32_t record, ContextPointer context) {
     store<float>(reference, load<float>(record + kRecordX));
     store<float>(reference + 4, refZ);
     const uint32_t steps = load<uint32_t>(record + kRecordTrackStep) + kStepsAhead;
-    if (call_game<int32_t>(kTrackPoint, load<uint32_t>(ctx + kContextWorld), steps, track) != 1) return 0;
+    if (call::match_track_point(load<uint32_t>(ctx + kContextWorld), steps, track) != 1) return 0;
 
     const uint32_t baseHeading = load<uint32_t>(record + kRecordHeading);
     uint32_t turn = load<uint32_t>(load<uint32_t>(record + kRecordDescriptor) + kDescriptorTurn);

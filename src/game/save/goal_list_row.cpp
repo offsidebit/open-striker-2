@@ -12,15 +12,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kLayerScale = 0x0C122638;        // sprite_layer_get_scale(layer) -> float depth
-constexpr uint32_t kDrawSprite = 0x0C0ED028;        // hud_fill_asset_info_33797(sprite, x, y, sx, sy, z, alpha)
 
 // Game data.
 constexpr uint32_t kGoalRecords = 0x0C29E1A0;       // goal_record: 120-byte goal records, record 0 being edited
@@ -68,10 +68,10 @@ uint32_t sprite_id(uint32_t table, uint32_t index) {
     return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(table + (index << 1))));
 }
 
-float layer_depth() { return call_game<float>(kLayerScale, 0u); }
+float layer_depth() { return call::sprite_layer_get_scale(0u); }
 
 void draw(uint32_t sprite, float x, float y, float sx, float sy, float depth, float alpha) {
-    call_game(kDrawSprite, sprite, x, y, sx, sy, depth, alpha);
+    call::hud_fill_asset_info_33797(sprite, x, y, sx, sy, depth, alpha);
 }
 
 // `float` of an unsigned word: the signed conversion, plus 2^32 when the top bit is set.

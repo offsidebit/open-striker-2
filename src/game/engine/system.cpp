@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "engine/engine.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "records.h"
 
@@ -77,11 +78,10 @@ uint32_t irq_find_slot(int16_t event) {
 // Runs irq_vsync_init, then records where the second half of the exception vector area starts (VBR + 0x800,
 // read after the init) at 0C1AB690.
 void irq_store_vbr_table_base() {
-    constexpr uint32_t kVsyncInit = 0x0C022278;
     constexpr uint32_t kVectorTableBase = 0x0C1AB690;
     constexpr uint32_t kVectorTableOffset = 0x800;
     GuestFrame frame(4);   // return address
-    call_game(kVsyncInit);
+    call::irq_vsync_init();
     store<uint32_t>(kVectorTableBase, g_cpu.vbr + kVectorTableOffset);
 }
 

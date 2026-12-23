@@ -11,26 +11,18 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/zones/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game functions called from here.
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;   // player_ai_pick_target_point(player)
-constexpr uint32_t kClassifyPoint = 0x0C100564;     // player_classify_point(team, x, z) -> one flag bit
-constexpr uint32_t kProbeCell = 0x0C100360;         // player_probe_cell(team, mode, x, z) -> 4 on a hit
-constexpr uint32_t kDistanceBand = 0x0C1003FC;      // player_distance_band(team, distance) -> 0..3
-constexpr uint32_t kMapCellFlags = 0x0C0E17F2;      // map_cell_flags_at(side, cell) -> s8 zone code
-constexpr uint32_t kPointIsFreeLane = 0x0C0E33BE;   // ai_point_is_free_lane(player, lane) -> 1 when free
-constexpr uint32_t kFacingAngleCode = 0x0C1001FC;   // player_facing_angle_code(team, direction) -> angle word
-constexpr uint32_t kKindFlagTest = 0x0C10A056;      // player_kind_flag_test(code, kind) -> non-zero when set
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;       // math_polar_offset16(angle, &x, &z, x, z, radius)
-constexpr uint32_t kSegmentHit = 0x0C109D76;        // math_segment_hit_bool(8 floats: two segments) -> 0/1
-constexpr uint32_t kAsinAngle = 0x0C026F40;         // math_asin_u16(ratio) -> 16-bit angle
-constexpr uint32_t kPairZoneCheck = 0x0C1071F4;     // ai_pair_zone_check(points, player, mate, point) -> 0/1
-constexpr uint32_t kCompareSlotAngle = 0x0C107100;  // player_compare_slot_angle(points, player index, point)
 
 constexpr int32_t kNobody = -2;
 
@@ -155,7 +147,7 @@ int32_t choose_direction(uint32_t player, uint32_t classification, int32_t cell,
     if (classification == kClassMiddle) return outer();
 
     int32_t direction = cell;
-    if (call_game<int32_t>(kPointIsFreeLane, player, 7) == 1) {
+    if (call::ai_point_is_free_lane(player, 7) == 1) {
         switch (cell) {
             case 3: direction = 0; break;
             case 4: direction = 2; break;
@@ -163,7 +155,7 @@ int32_t choose_direction(uint32_t player, uint32_t classification, int32_t cell,
             case 7: direction = 4; break;
             default: break;  // any other map value is kept
         }
-    } else if (call_game<int32_t>(kPointIsFreeLane, player, 8) == 1) {
+    } else if (call::ai_point_is_free_lane(player, 8) == 1) {
         if (cell == 1 || cell == 0 || cell == 2) {
             if (classification == kClassFlank || classification == kClassBack) {
                 direction = middle();
@@ -196,7 +188,7 @@ int32_t choose_direction(uint32_t player, uint32_t classification, int32_t cell,
 // The spread of the two points for a facing direction (the original tests the codes in the order 1, 0, 2, 3, 4,
 // 5, 7). Codes 3..7 consult the kind bits of the distance band.
 Spread choose_spread(int32_t direction, int32_t side, uint32_t probe, int32_t band, uint32_t kind) {
-    const auto kind_set = [&](uint32_t bit) { return call_game<int32_t>(kKindFlagTest, band, bit) != 0; };
+    const auto kind_set = [&](uint32_t bit) { return call::player_kind_flag_test(band, bit) != 0; };
     const bool probeHit = probe == kProbeHit;
 
     switch (direction) {
@@ -239,15 +231,14 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
     if (load<int32_t>(ctx.state() + kStateTimer) < kStateTimerStart) return;
     if (load<int8_t>(player + kPlayerActive) == 0) return;
 
-    call_game(kPickTargetPoint, player);
+    call::player_ai_pick_target_point(player);
     const float x = load<float>(owner + kOwnerTargetX);
     const float z = load<float>(owner + kOwnerTargetZ);
-    const uint32_t classification = call_game<uint32_t>(kClassifyPoint, team, x, z);
+    const uint32_t classification = static_cast<uint32_t>(call::player_classify_point(team, x, z));
     const int32_t sideCode = load<int8_t>(team + (z > 0.0f ? kTeamSideAhead : kTeamSideBehind));
-    const uint32_t probe = call_game<uint32_t>(kProbeCell, team, 2, x, z) & 0xFF;
-    const int32_t band = call_game<int32_t>(kDistanceBand, team, x);
-    const int32_t cell = static_cast<int8_t>(call_game<uint32_t>(
-        kMapCellFlags, static_cast<int32_t>(load<int8_t>(player + kPlayerSide)), load<uint32_t>(owner + kOwnerCell)));
+    const uint32_t probe = static_cast<uint32_t>(call::player_probe_cell(team, 2, x, z)) & 0xFF;
+    const int32_t band = call::player_distance_band(team, x);
+    const int32_t cell = static_cast<int8_t>(static_cast<uint32_t>(call::map_cell_flags_at(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)), load<uint32_t>(owner + kOwnerCell))));
     const int32_t direction = choose_direction(player, classification, cell, sideCode);
 
     // Base direction: towards the team's reference point, or the facing angle of the direction code.
@@ -263,7 +254,7 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
         // the distance band.
         const int8_t teamKind = load<int8_t>(team + kTeamKind);
         const uint32_t kind = teamKind == 0 ? 7 : teamKind == 1 ? 3 : 1;
-        baseAngle = call_game<uint32_t>(kFacingAngleCode, team, direction);
+        baseAngle = static_cast<uint32_t>(call::player_facing_angle_code(team, direction));
         spread = choose_spread(direction, sideCode, probe, band, kind);
     }
 
@@ -295,15 +286,15 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
     const auto place_point = [&](int32_t point) {
         const uint32_t angleAt = points + kPointAngle + 4 * point;
         const uint32_t xAt = points + kPointX + 4 * point, zAt = points + kPointZ + 4 * point;
-        call_game(kPolarOffset, load<uint32_t>(angleAt), xAt, zAt, x, z, radius);
-        if (call_game<int32_t>(kSegmentHit, kHalfLength, lineZ, -kHalfLength, lineZ, x, z, load<float>(xAt),
+        call::math_polar_offset16(load<uint32_t>(angleAt), xAt, zAt, x, z, radius);
+        if (call::math_segment_hit_bool(kHalfLength, lineZ, -kHalfLength, lineZ, x, z, load<float>(xAt),
                                load<float>(zAt)) != 1) {
             return;
         }
         const float gap = planar_distance(0.0f, lineGap);
-        const int32_t offset = static_cast<int16_t>(call_game<uint32_t>(kAsinAngle, gap / radius));
+        const int32_t offset = static_cast<int16_t>(static_cast<uint32_t>(call::math_asin_u16(gap / radius)));
         store<uint32_t>(angleAt, fold_onto_line(load<int32_t>(angleAt), offset));
-        call_game(kPolarOffset, load<uint32_t>(angleAt), xAt, zAt, x, z, radius);
+        call::math_polar_offset16(load<uint32_t>(angleAt), xAt, zAt, x, z, radius);
     };
     store<uint32_t>(points + kPointAngle, angle16(static_cast<int32_t>(baseAngle) + spread.first));
     place_point(0);
@@ -315,8 +306,8 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
     MateLists lists{};
     for (int32_t point = 0; point < kPointCount; ++point) {
         const int32_t zone = static_cast<int8_t>(
-            call_game<uint32_t>(kMapCellFlags, static_cast<int32_t>(load<int8_t>(player + kPlayerSide)),
-                                load<uint32_t>(points + kPointAngle + 4 * point)));
+            static_cast<uint32_t>(call::map_cell_flags_at(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)),
+                                load<uint32_t>(points + kPointAngle + 4 * point))));
         const uint32_t list = team + kTeamZoneLists + 4 * zone;
         for (uint32_t i = 0; i < 4; ++i) {
             const int8_t mate = load<int8_t>(list + i);
@@ -368,7 +359,7 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
         if (lists.count[point] == 0) continue;
         if (lists.count[point] == 1) {
             const uint32_t mate = ctx.player(lists.mates[point][0]);
-            if (call_game<int32_t>(kPairZoneCheck, points, player, mate, point) != 1) continue;
+            if (call::ai_pair_zone_check(points, player, mate, point) != 1) continue;
             bestScore[point][0] = score_of(mate);
             best[point][0] = load<int8_t>(mate + kPlayerNumber);
             continue;
@@ -376,7 +367,7 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
         bestScore[point][0] = bestScore[point][1] = kNoScore;
         for (int32_t i = 0; i < lists.count[point]; ++i) {
             const uint32_t mate = ctx.player(lists.mates[point][i]);
-            if (call_game<int32_t>(kPairZoneCheck, points, player, mate, point) != 1) continue;
+            if (call::ai_pair_zone_check(points, player, mate, point) != 1) continue;
             const float score = score_of(mate);
             if (bestScore[point][0] > score) {
                 best[point][1] = best[point][0];
@@ -412,7 +403,7 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
     // The team's target player blocks a point whose angle it already covers.
     if (load<int32_t>(team + kTeamTarget) == kNobody) return;
     for (int32_t point = 0; point < kPointCount; ++point) {
-        if (call_game<int32_t>(kCompareSlotAngle, points, load<int32_t>(team + kTeamTarget), point) == 1) {
+        if (call::player_compare_slot_angle(points, load<int32_t>(team + kTeamTarget), point) == 1) {
             store<int32_t>(points + kPointPlayer + 4 * point, kNobody);
         }
     }

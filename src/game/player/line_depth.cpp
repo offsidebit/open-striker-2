@@ -5,6 +5,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ball/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
@@ -22,9 +23,6 @@ namespace vs2::game::player {
 // runs shot_choose_aim.
 void ai_record_set_depth(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 12;  // r13, pr and a slot
-    constexpr uint32_t kRoutineA = 0x0C0F5F84;  // shot_apply_post_aim(record, player) -> zero to set the flag
-    constexpr uint32_t kRoutineB = 0x0C0F5CBA;  // shot_adjust_aim(record, player)
-    constexpr uint32_t kRoutineC = 0x0C0F5A9C;  // shot_choose_aim(record, player)
     constexpr uint32_t kPlayerSide = 0x0E, kPlayerObject = 0x44;  // s8, s16
     constexpr uint32_t kPlayerAi = 0xD00;
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
@@ -68,9 +66,9 @@ void ai_record_set_depth(uint32_t record, uint32_t player, ContextPointer contex
                                load<uint32_t>(match.team(load<int8_t>(player + kPlayerSide)) + kTeamMode) != 0;
         if (!fromEvent) {
             if (special) {
-                if (call_game<int32_t>(kRoutineA, record, player) != 0) return;
+                if (call::shot_apply_post_aim(record, player) != 0) return;
             } else {
-                call_game<void>(kRoutineB, record, player);
+                call::shot_adjust_aim(record, player);
             }
         } else if (special) {
             const uint32_t event = load<uint32_t>(context.address + kCtxEvent);
@@ -80,7 +78,7 @@ void ai_record_set_depth(uint32_t record, uint32_t player, ContextPointer contex
                 return;
             }
         } else {
-            call_game<void>(kRoutineC, record, player);
+            call::shot_choose_aim(record, player);
         }
     }
     store<uint32_t>(record + kRecordFlag, 1);

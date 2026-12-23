@@ -8,6 +8,7 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -31,9 +32,6 @@ bool outside(float value, float a, float b) {
 }  // namespace
 
 void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kMarkRows = 0x0C07A92A;      // ai_pair_mark_rows_near_ball(record, player) -> 0 when none
-    constexpr uint32_t kCachedMidpoint = 0x0C07AA60;  // ai_cached_pair_midpoint(record, number, key, &x, &z)
-    constexpr uint32_t kPairMidpoint = 0x0C07BD98;  // ai_pair_midpoint(player, key, &x, &z) -> 0 when unusable
     constexpr uint32_t kRowBits = 0x0C1928D8;       // words per row 0..4: the row's bit in the mask
     constexpr uint32_t kRowFirstKey = 0x0C1928EC, kRowLastKey = 0x0C192900;   // words per row: key range
     constexpr uint32_t kKeyNearBall = 0x0C192958;   // floats per key: distance to the ball
@@ -80,7 +78,7 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
         if (((load<uint32_t>(player + kPlayerFlags) >> 13) & 1) == 0) continue;
         const float distance = guarded_length(load<float>(player + kPlayerX) - ballX, load<float>(player + kPlayerZ) - ballZ);
         if (distance > f(kReach)) continue;
-        if (call_game<int32_t>(kMarkRows, record, player) == 0) continue;
+        if (call::ai_pair_mark_rows_near_ball(record, player) == 0) continue;
         uint32_t cache = 0;
         if (load<int32_t>(record + kRecordFirst) == number)
             cache = record + kCacheFirst;
@@ -104,7 +102,7 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
                     mark();
                     store<float>(heightAddress, load<float>(load<uint32_t>(world_now() + kWorldBall) + kObjectHeight));
                 };
-                if (call_game<int32_t>(kPairMidpoint, player, key, frame[kMidX], frame[kMidZ]) == 0) continue;
+                if (call::ai_pair_midpoint(player, key, frame[kMidX], frame[kMidZ]) == 0) continue;
                 store<uint32_t>(frame[kKeyOffset], 4 * static_cast<uint32_t>(key));
                 const uint32_t nearBall = kKeyNearBall + load<uint32_t>(frame[kKeyOffset]);
                 const uint32_t nearPath = kKeyNearPath + load<uint32_t>(frame[kKeyOffset]);
@@ -112,7 +110,7 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
                 bool cached = false;
                 if (load<uint32_t>(frame[kCache]) != 0) {
                     const PushedWords fifth{frame[kCachedZ]};
-                    cached = call_game<int32_t>(kCachedMidpoint, record, number, key, frame[kCachedX]) != 0;
+                    cached = call::ai_cached_pair_midpoint(record, number, key, frame[kCachedX]) != 0;
                 }
                 if (cached) {
                     if (load<float>(nearBall) > guarded_length(f(kCachedX) - ballX, f(kCachedZ) - ballZ) ||

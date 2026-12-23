@@ -3,9 +3,13 @@
 #include <cstring>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "gfx/matrix.h"
 #include "gfx/records.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "sdk/functions.h"
 #include "ta.h"
 
 namespace vs2::game::gfx {
@@ -25,10 +29,9 @@ SpriteLayerEntry sprite_entry(uint32_t index) {
 void gfx_flush_dirty_state() {
     GuestFrame frame(8);  // saved r13 and pr
     constexpr uint32_t kDirtyProjection = 0x40, kDirtyView = 0x30;
-    constexpr uint32_t kApplyProjection = 0x0C1147FC, kApplyView = 0x0C114894;
     const uint32_t flags = render_state.flags();
-    if (flags & kDirtyProjection) call_game(kApplyProjection);
-    if (flags & kDirtyView) call_game(kApplyView);
+    if (flags & kDirtyProjection) call::camera_update_projection();
+    if (flags & kDirtyView) call::gfx_apply_view_state();
     render_state.set_flags(render_state.flags() & ~(kDirtyProjection | kDirtyView));
 }
 
@@ -36,52 +39,49 @@ void gfx_flush_dirty_state() {
 void gfx_flush_dirty_state_and_scale() {
     GuestFrame frame(4);  // pr
     constexpr uint32_t kDirtyScale = 0x08;
-    constexpr uint32_t kUpdateScaleFade = 0x0C114C50;
     gfx_flush_dirty_state();
-    if (render_state.flags() & kDirtyScale) call_game(kUpdateScaleFade);
+    if (render_state.flags() & kDirtyScale) call::gfx_update_fog_table();
     render_state.set_flags(render_state.flags() & ~kDirtyScale);
 }
 
 // Marks a frame as being flushed while the render submit runs, then waits for the flip.
 void gfx_flush_frame() {
     constexpr uint32_t kFlushing = 0x0C1BAF1C;
-    constexpr uint32_t kRenderFrameSubmit = 0x0C04C120, kFlipWait = 0x0C04BBE0;
     store<uint32_t>(kFlushing, 1);
     {
         GuestFrame frame(4);  // pr
-        call_game(kRenderFrameSubmit);
+        call::ta_queue_frame_lists();
     }
     store<uint32_t>(kFlushing, 0);
-    tail_call_game(kFlipWait);
+    call::pvr_flip_wait.tail();
 }
 
 // Uploads the palette when the dirty byte is set (and clears it first).
 void pal_flush() {
-    constexpr uint32_t kPaletteDirty = 0x0C20E180, kPaletteData = 0x0C20E200, kSetPaletteData = 0x0C04AEA0;
+    constexpr uint32_t kPaletteDirty = 0x0C20E180, kPaletteData = 0x0C20E200;
     if (load<int8_t>(kPaletteDirty) == 0) return;
     store<uint8_t>(kPaletteDirty, 0);
-    tail_call_game(kSetPaletteData, kPaletteData);
+    call::kmSetPaletteData.tail(kPaletteData);
 }
 
 // Translates the current matrix by the negated 3-vector at `vector`.
 void gfx_mtx_translate_neg(uint32_t vector) {
-    constexpr uint32_t kTranslate = 0x0C029F30;
     const Float3 offset(vector);
     const float x = offset.x(), y = offset.y(), z = offset.z();
-    tail_call_game(kTranslate, -x, -y, -z);
+    call::gfx_mtx_translate_xyz.tail(-x, -y, -z);
 }
 
 // Copies 16 words from `source` to `destination`. A null destination loads the matrix from the source instead
 // (nothing when both are null); a null source stores the matrix into the destination.
 void gfx_mtx_copy16(uint32_t destination, uint32_t source) {
-    constexpr uint32_t kLoadMatrix = 0x0C029060, kStoreMatrix = 0x0C028900;
+    constexpr uint32_t kLoadMatrix = 0x0C029060;
     constexpr uint32_t kWords = 16;
     if (destination == 0) {
         if (source != 0) call_game(kLoadMatrix, source);
         return;
     }
     if (source == 0) {
-        call_game(kStoreMatrix, destination);
+        call::gfx_mtx_store_current(destination);
         return;
     }
     const Matrix4 from(source), to(destination);
@@ -91,8 +91,7 @@ void gfx_mtx_copy16(uint32_t destination, uint32_t source) {
 // Applies the per-layer offset to every sprite layer. The count is re-read each time round.
 void sprite_layer_draw_all() {
     GuestFrame frame(12);  // saved r13, r14 and pr
-    constexpr uint32_t kApplyOffset = 0x0C122924;
-    for (int32_t index = 0; index < load<int32_t>(kSpriteLayerCount); ++index) call_game(kApplyOffset, index);
+    for (int32_t index = 0; index < load<int32_t>(kSpriteLayerCount); ++index) call::sprite_layer_draw_with_offset(index);
 }
 
 // Word at +4 of a layer entry, or 0 when the index is not a layer.
@@ -197,7 +196,7 @@ void ta_write_strip_vertex(uint32_t destination, uint32_t source, uint32_t value
         out.set_word_0x14(0);
         out.set_word_0x18(value);
         out.set_word_0x1c(0);
-        call_game(kHook, destination + 28);
+        call::store_queue_flush(destination + 28);
         destination += StripVertex::kBytes;
     }
 }
@@ -338,39 +337,36 @@ void gfx_set_slot_position(uint32_t index, int32_t x, int32_t y) {
 // end point that lies behind it onto the plane. Returns 0 when both points are behind it, else 1.
 int32_t gfx_clip_line_near(uint32_t a, uint32_t b) {
     GuestFrame frame(12);  // saved r13, r14 and pr
-    constexpr uint32_t kNearPlane = 0x0C20E19C, kClipOnPlane = 0x0C02D770;
+    constexpr uint32_t kNearPlane = 0x0C20E19C;
     const float near = load<float>(kNearPlane);
     if (near > Float3(a).z()) {
         if (near > Float3(b).z()) return 0;
-        call_game(kClipOnPlane, a, b, a);
+        call::gfx_clip_intersect_near(a, b, a);
     } else if (near > Float3(b).z()) {
-        call_game(kClipOnPlane, a, b, b);
+        call::gfx_clip_intersect_near(a, b, b);
     }
     return 1;
 }
 
 // Stores three floats into the 176-byte table entry `index` (at +64, +68 and +72) and lets the entry update itself.
 void gfx_store_entry(uint32_t index, float first, float second, float third) {
-    constexpr uint32_t kUpdateEntry = 0x0C02A310;
     const uint32_t values = TableEntry(TableEntry::kAddress + index * TableEntry::kBytes).values_address();
     const Float3 triple(values);
     triple.set_x(first);
     triple.set_y(second);
     triple.set_z(third);
-    tail_call_game(kUpdateEntry, values);
+    call::vec3_normalize_in_place_return_length.tail(values);
 }
 
 // Runs the line-list core on the matrix one level below the stack top.
 void gfx_draw_lines_default() {
     constexpr uint32_t kMatrixBytes = 64;
-    constexpr uint32_t kLinesCore = 0x0C029420;
-    tail_call_game(kLinesCore, load<uint32_t>(MatrixStack::kAddress + MatrixStack::kTop) - kMatrixBytes);
+    call::gfx_mtx_post_multiply.tail(load<uint32_t>(MatrixStack::kAddress + MatrixStack::kTop) - kMatrixBytes);
 }
 
 // Draws the model number held in field +24 of the effect record.
 void effect_draw_model(uint32_t effect) {
-    constexpr uint32_t kDrawModelUnit = 0x0C1145A6;
-    tail_call_game(kDrawModelUnit, EffectModelRecord(effect).model());
+    call::model_draw_index_unit.tail(EffectModelRecord(effect).model());
 }
 
 // Applies pending render-state changes: bit 0 fog (density, table and colour), bit 1 a default state table,
@@ -378,15 +374,14 @@ void effect_draw_model(uint32_t effect) {
 void gfx_apply_dirty_render_state() {
     GuestFrame frame(8);  // saved r13 and pr
     constexpr uint32_t kDirtyFog = 0x01, kDirtyDefaults = 0x02, kDirtyPalette = 0x80;
-    constexpr uint32_t kFloatPack = 0x0C028160, kApplyFogDensity = 0x0C028140, kSetFogTable = 0x0C028150;
-    constexpr uint32_t kApplyFogColor = 0x0C028100, kApplyDefaults = 0x0C025C90, kPalFlush = 0x0C025880;
+    constexpr uint32_t kApplyDefaults = 0x0C025C90;
     constexpr uint32_t kOpaqueAlpha = 0xFF000000;
     auto clear = [](uint32_t bit) { render_state.set_flags(render_state.flags() & ~bit); };
     if (render_state.flags() & kDirtyFog) {
-        const uint32_t packed = call_game<uint32_t>(kFloatPack, render_state.fog_density());
-        call_game(kApplyFogDensity, packed);
-        call_game(kSetFogTable, render_state.fog_table_address());
-        call_game(kApplyFogColor, render_state.packed_colour() | kOpaqueAlpha);
+        const uint32_t packed = call::gfx_float_pack(render_state.fog_density());
+        call::gfx_flush_ae38(packed);
+        call::kmSetFogTable(render_state.fog_table_address());
+        call::gfx_set_reg_0xb0_packed_colour(render_state.packed_colour() | kOpaqueAlpha);
         clear(kDirtyFog);
     }
     if (render_state.flags() & kDirtyDefaults) {
@@ -395,7 +390,7 @@ void gfx_apply_dirty_render_state() {
         clear(kDirtyDefaults);
     }
     if (render_state.flags() & kDirtyPalette) {
-        call_game(kPalFlush);
+        call::pal_flush();
         clear(kDirtyPalette);
     }
 }
@@ -403,16 +398,16 @@ void gfx_apply_dirty_render_state() {
 // Rebuilds the view buffers: stores the vector registers into three buffers around a line-core pass, then loads the
 // first buffer back as the current matrix.
 void gfx_compose_view_matrices() {
-    constexpr uint32_t kStoreVector = 0x0C0289F0, kViewBuffer = 0x0C1AD650;
-    constexpr uint32_t kScreenMatrix = 0x0C1AD538, kBuildScreen = 0x0C02B450, kLinesCore = 0x0C029420;
+    constexpr uint32_t kViewBuffer = 0x0C1AD650;
+    constexpr uint32_t kScreenMatrix = 0x0C1AD538;
     constexpr uint32_t kBufferB = 0x0C1AD5D0, kBufferC = 0x0C1AD610, kLoadMatrix = 0x0C0290D0;
     {
         GuestFrame frame(12);  // saved r13, r14 and pr
-        call_game(kStoreVector, kViewBuffer);
-        call_game(kBuildScreen, kScreenMatrix);
-        call_game(kLinesCore, kViewBuffer);
-        call_game(kStoreVector, kBufferB);
-        call_game(kStoreVector, kBufferC);
+        call::gfx_mtx_store_current_xd(kViewBuffer);
+        call::gfx_mtx_load_rotated_neg(kScreenMatrix);
+        call::gfx_mtx_post_multiply(kViewBuffer);
+        call::gfx_mtx_store_current_xd(kBufferB);
+        call::gfx_mtx_store_current_xd(kBufferC);
     }
     tail_call_game(kLoadMatrix, kViewBuffer);
 }
@@ -434,14 +429,13 @@ void sprite_layer_set_position(int32_t index, int32_t first, int32_t second, int
 // Stores `value` at +20 of the layer's record (when non-zero and the layer has a second word), then hands the
 // value on to the next stage.
 void sprite_layer_set_handler(int32_t index, uint32_t value) {
-    constexpr uint32_t kNextStage = 0x0C026130;
     {
         GuestFrame frame(12);  // saved r13, r14 and pr
         if (index >= load<int32_t>(kSpriteLayerCount)) return;
         if (sprite_layer_get_checked(index) == 0) return;
         if (value != 0) SpriteLayerRecord(sprite_entry(index).layer()).set_handler(value);
     }
-    tail_call_game(kNextStage, value);
+    call::gfx_set_two_bit_mode_word_1_maps_to_0.tail(value);
 }
 
 }  // namespace vs2::game::gfx

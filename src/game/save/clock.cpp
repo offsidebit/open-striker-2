@@ -3,9 +3,11 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "rc_runtime.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
@@ -21,12 +23,7 @@ public:
 
 constexpr uint32_t kRtcFlags = 0x0C1AB6B4;  // bit 0: read the clock hardware directly, bit 1: use consensus read
 constexpr uint32_t kRtcLastSeconds = 0x0C1AB6B0;  // word: last clock value in seconds
-constexpr uint32_t kRtcReadRaw = 0x0C023BB4;  // writes one raw clock value to the address in the first argument
-constexpr uint32_t kRtcReadStable = 0x0C023AD0;
 constexpr uint32_t kRtcReadConsensus = 0x0C023B48;
-constexpr uint32_t kSecondsToDate = 0x0C023990;  // (seconds, output date record)
-constexpr uint32_t kWeekdayFormula = 0x0C023C08;  // (year, month, day): 0..6
-constexpr uint32_t kMoonAgeDays = 0x0C023C44;  // (date record): the moon's age in days, stored at +8
 constexpr uint32_t kDateOffsetWeekday = 7;
 constexpr uint32_t kDateOffsetMoonAge = 8;
 
@@ -40,7 +37,6 @@ constexpr uint32_t kRtcCounterHigh = 0xA0710000;
 constexpr uint32_t kRtcCounterLow = 0xA0710004;
 
 // Date records as seconds: the clock counts from 1950-01-01 00:00:00.
-constexpr uint32_t kDateToSeconds = 0x0C0238FC;  // (date record, output word)
 constexpr uint32_t kDaysBeforeMonth = 0x0C129AF8;  // 12 words: 0, 31, 59, ... days of a common year before each month
 constexpr uint32_t kDaysBeforeMonthBytes = 48;
 constexpr uint32_t kEpochYear = 1950;
@@ -87,7 +83,7 @@ uint32_t rtc_read_stable(uint32_t fallback) {
     store<uint32_t>(frame[0], buffer);
     for (int i = 0; i < kReadAttempts; ++i) {
         const uint32_t slot = buffer + 4 * static_cast<uint32_t>(i);
-        if (call_game<uint32_t>(kRtcReadRaw, slot) != 0) store<uint32_t>(slot, fallback);
+        if (static_cast<uint32_t>(call::rtc_read_raw(slot)) != 0) store<uint32_t>(slot, fallback);
     }
     if (load<uint32_t>(buffer) != load<uint32_t>(buffer + 4)) return fallback;
     return load<uint32_t>(buffer);
@@ -98,7 +94,7 @@ uint32_t rtc_read_stable(uint32_t fallback) {
 void rtc_tick() {
     GuestFrame frame(4);  // pr
     if ((load<uint32_t>(kRtcFlags) & 1) == 0) {
-        const uint32_t value = call_game<uint32_t>(kRtcReadStable, load<uint32_t>(kRtcLastSeconds));
+        const uint32_t value = call::rtc_read_stable(load<uint32_t>(kRtcLastSeconds));
         store<uint32_t>(kRtcLastSeconds, value);
     }
     if ((load<uint32_t>(kRtcFlags) & 2) != 0) {
@@ -131,17 +127,17 @@ uint32_t rtc_get_datetime(uint32_t date) {
     GuestFrame frame(12);  // saved r13, r14 and pr
     if ((load<uint32_t>(kRtcFlags) & 1) == 1) {
         const uint32_t seconds = call_game<uint32_t>(kRtcReadConsensus, 0u);
-        call_game<void>(kSecondsToDate, seconds, date);
+        call::rtc_seconds_to_date(seconds, date);
         store<uint32_t>(kRtcLastSeconds, seconds);
     } else {
-        call_game<void>(kSecondsToDate, load<uint32_t>(kRtcLastSeconds), date);
+        call::rtc_seconds_to_date(load<uint32_t>(kRtcLastSeconds), date);
     }
     const DateRecord decoded(date);
     const uint32_t year = static_cast<uint32_t>(decoded.year());
     const uint32_t month = static_cast<uint32_t>(decoded.month());
     const uint32_t day = static_cast<uint32_t>(decoded.day());
     store<uint8_t>(date + kDateOffsetWeekday, static_cast<uint8_t>(rtc_weekday_formula(year, month, day)));
-    store<uint8_t>(date + kDateOffsetMoonAge, static_cast<uint8_t>(call_game<uint32_t>(kMoonAgeDays, date)));
+    store<uint8_t>(date + kDateOffsetMoonAge, static_cast<uint8_t>(call::rtc_moon_age_days(date)));
     return load<uint32_t>(kRtcFlags);
 }
 
@@ -197,14 +193,13 @@ void rtc_date_to_seconds(uint32_t date_address, uint32_t seconds_out) {
 int32_t rtc_init() {
     constexpr uint32_t kTickHandle = 0x0C1AB6B8;
     constexpr uint32_t kRtcTick = 0x0C0237DC;
-    constexpr uint32_t kEnableIrqSource = 0x0C0222D0;  // irq_enable_source(event, function, priority, argument)
     constexpr int16_t kTickEvent = 0x900;
     constexpr uint32_t kTickPriority = 92;
     GuestFrame frame(4);  // return address
-    store<uint32_t>(kRtcLastSeconds, call_game<uint32_t>(kRtcReadConsensus));
+    store<uint32_t>(kRtcLastSeconds, call::rtc_read_consensus());
     store<uint32_t>(kRtcFlags, 0);
-    call_game(kRtcTick);
-    store<uint32_t>(kTickHandle, call_game<uint32_t>(kEnableIrqSource, kTickEvent, kRtcTick, kTickPriority, 0u));
+    call::rtc_tick_isr();
+    store<uint32_t>(kTickHandle, call::irq_enable_source(kTickEvent, kRtcTick, kTickPriority, 0u));
     return 0;
 }
 
@@ -263,9 +258,9 @@ void rtc_seconds_to_date(uint32_t seconds, uint32_t date_address) {
 
     const int16_t year = load<int16_t>(date_address + kYear);
     const int8_t month8 = load<int8_t>(date_address + kMonth), day8 = load<int8_t>(date_address + kDay);
-    const uint32_t weekday = call_game<uint32_t>(kWeekdayFormula, year, month8, day8);
+    const uint32_t weekday = call::rtc_weekday_formula(year, month8, day8);
     store<uint8_t>(date_address + kDateOffsetWeekday, static_cast<uint8_t>(weekday));
-    const uint32_t moonAge = call_game<uint32_t>(kMoonAgeDays, date_address);
+    const uint32_t moonAge = call::rtc_moon_age_days(date_address);
     store<uint8_t>(date_address + kDateOffsetMoonAge, static_cast<uint8_t>(moonAge));
 }
 
@@ -273,7 +268,7 @@ void rtc_seconds_to_date(uint32_t seconds, uint32_t date_address) {
 // month (counted backwards for dates before it).
 uint32_t rtc_moon_age_days(uint32_t date) {
     GuestFrame frame(8);  // return address and the seconds word
-    call_game<void>(kDateToSeconds, date, frame[0]);
+    call::rtc_date_to_seconds(date, frame[0]);
     const uint32_t seconds = load<uint32_t>(frame[0]);
     uint32_t age;
     if (seconds >= kReferenceNewMoon) {

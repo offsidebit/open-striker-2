@@ -2,23 +2,20 @@
 #include <utility>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;     // player_ai_pick_target_point(player): fills the AI's +0x240
-constexpr uint32_t kStepTowardU16 = 0x0C05AB7C;       // s16_step_toward_masked(current, target, limit)
-constexpr uint32_t kProbeCell = 0x0C100360;           // player_probe_cell(team, slot, x, z) -> 4 on a hit
-constexpr uint32_t kOwnerDistanceValue = 0x0C0DC244;  // player_owner_distance_value(first, second) -> float
-constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;       // math_polar_offset16(angle, &x, &z, x, z, radius)
-constexpr uint32_t kPolarPointExtended = 0x0C0E4F38;  // player_polar_point_extended(player, angle, &x, &z, x, z, r)
-constexpr uint32_t kPartnerPoint = 0x0C0DBE40;        // player_partner_point(player, partner, &x, &z; flag)
-constexpr uint32_t kClassifyPoint = 0x0C100564;       // player_classify_point(team, x, z) -> class bits
-constexpr uint32_t kNearestExcluding = 0x0C0E1C2E;  // team_nearest_member_excluding(team, a, b, c, x, z; d, offset)
 
 }  // namespace
 
@@ -90,7 +87,7 @@ void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint
         baseX = load<float>(owner + kPlayerX);
         baseZ = load<float>(owner + kPlayerZ);
     } else {
-        call_game<void>(kPickTargetPoint, owner);
+        call::player_ai_pick_target_point(owner);
         baseX = load<float>(ownerAi + kAiTargetX);
         baseZ = load<float>(ownerAi + kAiTargetZ);
     }
@@ -153,8 +150,8 @@ void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint
         const uint32_t start = static_cast<uint16_t>(offset + load<int16_t>(team + kTeamHeading));
         const uint32_t towardPartner = static_cast<uint16_t>(static_cast<int16_t>(
             direction(baseX - load<float>(partner + kPlayerX), baseZ - load<float>(partner + kPlayerZ))));
-        heading = call_game<uint32_t>(kStepTowardU16, start, towardPartner, limit);
-    } else if (call_game<int32_t>(kProbeCell, team, 3, baseX, baseZ) == kProbeHit) {
+        heading = call::s16_step_toward_masked(start, towardPartner, limit);
+    } else if (call::player_probe_cell(team, 3, baseX, baseZ) == kProbeHit) {
         const float dz = 0.0f - baseZ;
         const float bound = load<float>(team + kTeamSideScale) * kGoalZoneX / 2.0f;
         const float aimX = mode(load<float>(owner + kPlayerX) > bound) == kModeLine ? kFarPostX : kGoalLineX;
@@ -167,11 +164,11 @@ void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint
         heading = static_cast<uint16_t>(static_cast<int16_t>(direction(dx, dz)));
     }
 
-    const float radius = call_game<float>(kOwnerDistanceValue, player, partner);
+    const float radius = call::player_owner_distance_value(player, partner);
     if (extended == 0) {
-        call_game<void>(kPolarOffset16, heading, pointX, pointZ, baseX, baseZ, radius);
+        call::math_polar_offset16(heading, pointX, pointZ, baseX, baseZ, radius);
     } else {
-        call_game<void>(kPolarPointExtended, player, heading, pointX, pointZ, baseX, baseZ, radius);
+        call::player_polar_point_extended(player, heading, pointX, pointZ, baseX, baseZ, radius);
     }
     store<uint32_t>(outX, load<uint32_t>(pointX));
     store<uint32_t>(outZ, load<uint32_t>(pointZ));
@@ -221,15 +218,15 @@ int32_t player_choose_partner(uint32_t player, ContextPointer context) {
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerSide));
     {
         const PushedWords flag{0};
-        call_game<void>(kPartnerPoint, player, player, frame[kPointX], frame[kPointZ]);
+        call::player_partner_point(player, player, frame[kPointX], frame[kPointZ]);
     }
     const float pointX = load<float>(frame[kPointX]);
     const float pointZ = load<float>(frame[kPointZ]);
-    const int32_t pointClass = call_game<int32_t>(kClassifyPoint, team, pointX, pointZ);
+    const int32_t pointClass = call::player_classify_point(team, pointX, pointZ);
 
     const auto search = [&](int32_t first, int32_t second, int32_t third) {
         const PushedWords pushed{1, static_cast<uint32_t>(third)};
-        return call_game<int32_t>(kNearestExcluding, static_cast<int32_t>(load<int8_t>(player + kPlayerSide)),
+        return call::team_nearest_member_excluding(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)),
                                   static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)), first, second, pointX,
                                   pointZ);
     };

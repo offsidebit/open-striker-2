@@ -18,9 +18,15 @@
 #include "cheats.h"
 #include "dc.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2 { void input_journal_keep(const std::string& tag); }
 
@@ -28,27 +34,7 @@ namespace vs2::game::match {
 namespace {
 
 // Game functions called from here.
-constexpr uint32_t kBallEntrySideCode = 0x0C0AD9C8;  // ball_entry_side_code(a, b, c): 2 when it holds
-constexpr uint32_t kRingLaunch = 0x0C070FA8;         // match_ring_launch(ring, a, direction, b, x, y, z)
-constexpr uint32_t kSetPhase = 0x0C0BD8FA;           // match_set_play_phase(phase)
-constexpr uint32_t kClearPlayerCard = 0x0C0EAA64;    // hud_clear_player_card()
-constexpr uint32_t kCheckGoldenGoal = 0x0C0C7CC0;    // match_check_golden_goal(): 0 ends the checks
-constexpr uint32_t kCheckSituation = 0x0C0C7E40;     // match_check_play_situation(): 0 ends the checks
 constexpr uint32_t kActionCode1 = 0x0C0BF41C;        // match_call_action_code_1()
-constexpr uint32_t kModeAllowedBits = 0x0C113202;    // player_mode_allowed_bits(bits)
-constexpr uint32_t kModeSettingC = 0x0C1131AE;       // match_mode_setting_column2(): byte
-constexpr uint32_t kCheckOutOfPlay = 0x0C07321C;     // match_check_ball_out_of_play(ring)
-constexpr uint32_t kIncTeamCounter = 0x0C0ABD48;     // match_inc_team_counter(side)
-constexpr uint32_t kDrawTeamScores = 0x0C0AD314;     // hud_draw_team_scores()
-constexpr uint32_t kPlayEffectB = 0x0C116052;        // snd_play_se_command_3(effect)
-constexpr uint32_t kBankRequestCued = 0x0C115EF2;    // snd_bank_request_cued(sound)
-constexpr uint32_t kSwapTeamLeader = 0x0C0AD224;     // match_swap_team_leader()
-constexpr uint32_t kRecordGoalTime = 0x0C0E85A4;     // team_stat_record_goal_time(side)
-constexpr uint32_t kAddScoreSituation = 0x0C0944D0;  // match_add_score_situation(side)
-constexpr uint32_t kPlayEffect = 0x0C11603E;         // snd_play_se_command_2(effect)
-constexpr uint32_t kStartStateClip = 0x0C0E0234;     // player_start_state_clip(player)
-constexpr uint32_t kLateLeadCheck = 0x0C0BEE80;      // match_late_lead_check()
-constexpr uint32_t kDisplayStateStep = 0x0C093C18;   // hud_display_state_step(display)
 
 // Match globals.
 constexpr uint32_t kMatchEvent = 0x0C2E4720;         // u32: 0 in play, else the event
@@ -247,7 +233,7 @@ void play_phase_frame_step(ContextPointer context) {
             const int32_t frames = load<int32_t>(kPossessionFrames) + 1;
             store<int32_t>(kPossessionFrames, frames);
             if (frames > kDecisionFrames) {
-                if (call_game<int32_t>(kBallEntrySideCode, 1u, 0u, 0u) == 2) {
+                if (call::ball_entry_side_code(1u, 0u, 0u) == 2) {
                     store<int32_t>(mode_record() + kModePlay, kPlayKeep);
                 } else {
                     store<int32_t>(mode_record() + kModePlay, kPlayDecided);
@@ -310,7 +296,7 @@ void play_phase_frame_step(ContextPointer context) {
                 g_cpu.fr.f[15] = kLaunchX;
                 const uint32_t direction = ball_z() > 0.0f ? kLaunchAway : 0u;
                 g_cpu.fr.f[14] = kLaunchY;
-                call_game(kRingLaunch, ring(), 1u, direction, kLaunchSpeed, kLaunchX, kLaunchY, kLaunchZ);
+                call::match_ring_launch(ring(), 1u, direction, kLaunchSpeed, kLaunchX, kLaunchY, kLaunchZ);
             }
         }
 
@@ -323,22 +309,22 @@ void play_phase_frame_step(ContextPointer context) {
                 const bool secondHalf = load<uint8_t>(match_record() + kMatchRecordHalf) == kSecondHalf;
                 const uint32_t half = match_state() + (secondHalf ? kStateClockB : kStateClockA);
                 store<int32_t>(half, load<int32_t>(half) + clock);
-                call_game(kSetPhase, load<uint32_t>(kMatchEvent));
+                call::match_set_play_phase(load<uint32_t>(kMatchEvent));
                 store<uint32_t>(kMatchEvent, 0);
                 store<uint32_t>(kEventFrames, 0);
-                call_game(kClearPlayerCard);
+                call::hud_clear_player_card();
             }
             if (event() != kEventGoal) store<uint32_t>(kEventFrames, load<uint32_t>(kEventFrames) + 1);
         } else {
-            if (call_game<int32_t>(kCheckGoldenGoal) != 0 && call_game<int32_t>(kCheckSituation) != 0) {
+            if (static_cast<int32_t>(call::match_check_golden_goal()) != 0 && call::match_check_play_situation() != 0) {
                 const auto request = [&] { return load<int32_t>(match_state() + kStateRequest); };
                 // Phase 20 ends the play: at once when the state has no request and the
                 // action code allows it, or when the request is 1, the mode setting has
                 // frames, the request flag is clear and the match record's bytes +50
                 // and +86 match (the flag is then raised). Otherwise play goes on.
                 bool end = request() == 0 && call_game<int32_t>(kActionCode1) != 0;
-                if (!end && call_game<int32_t>(kModeAllowedBits, 1u) != 0) {
-                    const uint32_t setting = call_game<uint32_t>(kModeSettingC) & 0xFF;
+                if (!end && static_cast<int32_t>(call::player_mode_allowed_bits(1u)) != 0) {
+                    const uint32_t setting = static_cast<uint32_t>(call::match_mode_setting_column2()) & 0xFF;
                     if (load<uint32_t>(kModeFrames + 4 * setting) != 0 && request() == 1 &&
                         load<uint32_t>(kRequestFlag) == 0 &&
                         load<int8_t>(match_record() + 50) == load<int8_t>(match_record() + 86)) {
@@ -346,10 +332,10 @@ void play_phase_frame_step(ContextPointer context) {
                         end = true;
                     }
                 }
-                call_game(kSetPhase, static_cast<uint32_t>(end ? kPhaseEnd : kPhasePlay));
+                call::match_set_play_phase(static_cast<uint32_t>(end ? kPhaseEnd : kPhasePlay));
             }
 
-            call_game(kCheckOutOfPlay, ring());
+            call::match_check_ball_out_of_play(ring());
             const int32_t goalSide = load<int32_t>(ring() + kRingGoalSide);
             if (goalSide != kNone) {
                 // A goal: the scorer is the passer when the pass mark is set, the owner is not the
@@ -373,12 +359,12 @@ void play_phase_frame_step(ContextPointer context) {
                 store<uint32_t>(mode_record() + kModeTeam, side);
                 store<int32_t>(kMatchEvent, kEventGoal);
                 store<int32_t>(kEventTimer, kGoalEventTime);
-                call_game(kIncTeamCounter, side);
+                call::match_inc_team_counter(side);
                 const uint32_t score = MatchRecord(context).slot_at(side) + kMatchScoreByte;
                 if (load<uint8_t>(score) < kMaxScore) {
                     store<int8_t>(score, static_cast<int8_t>(load<int8_t>(score) + 1));
                 }
-                if (load<int16_t>(match_state() + kStatePhase) == 3) call_game(kDrawTeamScores);
+                if (load<int16_t>(match_state() + kStatePhase) == 3) call::hud_draw_team_scores();
 
                 // The crowd's cue for the goal.
                 const int32_t scorerTeam = game_div(load<int32_t>(mode_record() + kModeScorer), kPlayersPerTeam);
@@ -415,14 +401,14 @@ void play_phase_frame_step(ContextPointer context) {
                             cue = kCueMatched;
                         }
                     }
-                    call_game(kPlayEffectB, load<uint32_t>(kGoalEffects + 4 * cue));
+                    call::snd_play_se_command_3(load<uint32_t>(kGoalEffects + 4 * cue));
                 } else {
-                    call_game(kBankRequestCued, load<uint32_t>(kGoalSounds + 4 * cue));
+                    call::snd_bank_request_cued(load<uint32_t>(kGoalSounds + 4 * cue));
                 }
-                call_game(kSwapTeamLeader);
-                call_game(kRecordGoalTime, side);
+                call::match_swap_team_leader();
+                call::team_stat_record_goal_time(side);
                 store<uint8_t>(kRecordsLeft, 0);
-                call_game(kAddScoreSituation, side);
+                call::match_add_score_situation(side);
                 store<uint8_t>(kAttackLatch, 0);
             } else if (load<int32_t>(ring() + kRingOutSide) != kNone) {
                 // The ball out of play; a ball out wide of the goal in open play clears the latch.
@@ -430,7 +416,7 @@ void play_phase_frame_step(ContextPointer context) {
                     load<int32_t>(kMatchEvent) == 0) {
                     store<uint8_t>(kAttackLatch, 0);
                 }
-                call_game(kPlayEffect, kOutEffect);
+                call::snd_play_se_command_2(kOutEffect);
                 store<uint32_t>(mode_record() + kModeTeamSide, load<int32_t>(ring() + kRingOutSide) == 0 ? 1 : 0);
                 store<uint32_t>(mode_record() + kModeTeam, load<uint32_t>(ring() + kRingOutSide));
                 const auto latched_late = [&] {
@@ -444,12 +430,12 @@ void play_phase_frame_step(ContextPointer context) {
                     default: timed = false; break;
                 }
                 if (timed) store<uint32_t>(kEventTimer, kOutEventTime);
-                call_game(kStartStateClip, load<uint32_t>(load<uint32_t>(context.address + kSideClipA)));
-                call_game(kStartStateClip, load<uint32_t>(load<uint32_t>(context.address + kSideClipB)));
-                call_game(kLateLeadCheck);
+                call::player_start_state_clip(load<uint32_t>(load<uint32_t>(context.address + kSideClipA)));
+                call::player_start_state_clip(load<uint32_t>(load<uint32_t>(context.address + kSideClipB)));
+                call::match_late_lead_check();
             } else if (load<int32_t>(mode_record() + kModeDecision) == 1) {
                 // A decision taken: its team and point.
-                call_game(kPlayEffect, kDecisionEffect);
+                call::snd_play_se_command_2(kDecisionEffect);
                 const uint32_t team = load<uint32_t>(mode_record() + kModeDecisionTeam);
                 store<uint32_t>(mode_record() + kModeTeamSide, team == 0 ? 1 : 0);
                 store<uint32_t>(mode_record() + kModeTeam, load<uint32_t>(mode_record() + kModeDecisionTeam));
@@ -466,7 +452,7 @@ void play_phase_frame_step(ContextPointer context) {
     g_cpu.fr.u[13] = savedFr13;
     g_cpu.fr.u[14] = savedFr14;
     g_cpu.fr.u[15] = savedFr15;
-    tail_call_game(kDisplayStateStep, load<uint32_t>(context.address + kDisplayRecord));
+    call::hud_display_state_step.tail(load<uint32_t>(context.address + kDisplayRecord));
 }
 
 }  // namespace vs2::game::match

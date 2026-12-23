@@ -1,5 +1,6 @@
 // Initialisation of the effect record at 0C2E1DC4 (the record type tag 0x70AE, its hooks and its state bytes).
 #include "abi.h"
+#include "engine/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
 
@@ -15,14 +16,13 @@ constexpr uint32_t kRecordTypeTag = 0x70AE;   // stored at +4
 int32_t effect_record_reset(uint32_t record) {
     constexpr uint32_t kBeforeHook = 0x0C116BA4,
                        kAfterHook = 0x0C116BA8;   // effect_record_reset_before_hook_noop / _0c116ba8
-    constexpr uint32_t kResetBody = 0x0C0CBF40;
     constexpr uint32_t kFrameBytes = 8;   // saved r13 and pr
     GuestFrame frame(kFrameBytes);
     call_game(kBeforeHook, record);
     const EffectRecord effect(record);
     effect.set_type_tag(kRecordTypeTag);
     call_game(kAfterHook, record);
-    call_game(kResetBody, record);
+    call::util_reset_slots(record);
     effect.set_state_0x09(0);
     effect.set_state_0x08(0);
     return 0;

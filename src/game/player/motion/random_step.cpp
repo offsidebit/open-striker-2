@@ -1,10 +1,12 @@
 // An action step called by the action dispatcher 0C0DB000 (its result is the next action code): move the player's AI
 // target to where the player stands, or - now and then - a short random step along a classified angle.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
-#include "player/player.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 
@@ -16,7 +18,6 @@ namespace vs2::game::player {
 //  * player_move_to(ai, 2, ai +0x84, 1, stepped x, z) for a step, otherwise (ai, 1, ai +0x84, 1, x, z).
 int32_t player_move_or_random_step(uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 32;  // r11..r13, fr15, pr and three local words
-    constexpr uint32_t kClassifyPose = 0x0C0E16C0;  // player_classify_pose_flags(side, &angle) -> flags
     constexpr uint32_t kMoveTo = 0x0C0C86E4;        // player_move_to(ai, mode, value, flag, x, z)
     constexpr uint32_t kPlayerSide = 0x0E;          // s8
     constexpr uint32_t kPlayerAi = 0xD00;
@@ -40,13 +41,13 @@ int32_t player_move_or_random_step(uint32_t player, ContextPointer context) {
         store<uint32_t>(angleSlot, kHalfTurn);
         flags = 1;
     } else {
-        flags = call_game<uint32_t>(kClassifyPose, static_cast<int32_t>(load<int8_t>(player + kPlayerSide)), angleSlot);
+        flags = static_cast<uint32_t>(call::player_classify_pose_flags(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)), angleSlot));
     }
 
     if ((flags & 0xFF) != 0) {
-        const float roll = call_game<float>(refs::kRandomAbs);
+        const float roll = call::rand_float_abs();
         if (1.0f > roll * kRollScale / kRollDivisor) {
-            const float length = call_game<float>(refs::kRandomAbs) * 1.0f + kMinStep;
+            const float length = call::rand_float_abs() * 1.0f + kMinStep;
             const uint32_t event = load<uint32_t>(context.address + kCtxEvent);
             if (0.0f > load<float>(event + kEventZ)) store<uint32_t>(angleSlot, load<uint32_t>(angleSlot) + kHalfTurn);
             const math::SineCosine direction = math::fsca_sin_cos(load<uint32_t>(angleSlot) & 0xFFFF);

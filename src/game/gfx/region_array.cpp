@@ -3,9 +3,11 @@
 // before a frame is rendered. In multi-pass mode each tile gets two or four entries that split the lists over
 // several passes.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -65,18 +67,13 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex)
     constexpr uint32_t kPunchThroughAsTranslucent = 0x0C18B0E0;
     constexpr uint32_t kShareModifier = 0x0C23A830, kModifierFromOpaque = 0x0C23A834;
 
-    constexpr uint32_t kSetTileRegisters = 0x0C058D7C;  // pvr_set_tile_regs(width, height, parity)
-    constexpr uint32_t kCreateDummyObject = 0x0C058E82;  // kmiCreateDummyTranslucentObject(address, base)
-    constexpr uint32_t kWriteDummyObject = 0x0C058EE8;  // ta_write_dummy_object(offset)
-    constexpr uint32_t kWriteVideoMemory = 0x0C058AFC;  // ta_write_fifo_word(offset, source, bytes)
-
     constexpr uint32_t kFrameBytes = 224;  // seven saved registers, pr and 192 bytes of locals
     constexpr uint32_t kFirstEntry = 168, kSecondEntry = 144, kThirdEntry = 120, kFourthEntry = 96;
     constexpr uint32_t kTileYWord = 16, kDummyObjectWord = 20;
     GuestFrame frame(kFrameBytes);
 
     const uint32_t presortBit = load<uint32_t>(kPresortMode) == 1 ? kPresort : 0;
-    if (load<uint32_t>(kTileRegistersHeld) == 0) call_game(kSetTileRegisters, width, height, parity);
+    if (load<uint32_t>(kTileRegistersHeld) == 0) call::pvr_set_tile_regs(width, height, parity);
     const uint32_t tiles = multiply_32(width, height);
     const uint32_t arrayBytes = kEntryBytes * tiles;
     const TaBuffers buffers(TaBuffers::kBase + TaBuffers::kBytes * parity);
@@ -89,12 +86,12 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex)
     if ((load<uint32_t>(kPassFlags) & kMultiPass) && load<uint32_t>(kFourPasses) != 0) {
         const uint32_t parameters = load<uint32_t>(kParameterBases + TaBuffers::kBytes * parity);
         dummyBuilt = true;
-        dummyObject = call_game<uint32_t>(kCreateDummyObject, buffers.region_base() + 4 * arrayBytes, parameters);
+        dummyObject = call::kmiCreateDummyTranslucentObject(buffers.region_base() + 4 * arrayBytes, parameters);
         dummyAsOpaque = load<uint32_t>(kBlockSizeCodes + 4 * kOpaque) == 0 &&
                         load<uint32_t>(kBlockSizeCodes + 4 * kTranslucent) != 0 && presortBit != 0;
     }
     if (load<uint32_t>(kPassFlags) & kLeadingDummy) {
-        call_game(kWriteDummyObject, region);
+        call::ta_write_dummy_object(region);
         region += kEntryBytes;
     }
 
@@ -152,14 +149,14 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex)
 
         if (!(load<uint32_t>(kPassFlags) & kMultiPass)) {
             put_entry(frame[kFirstEntry], control, lists);
-            call_game(kWriteVideoMemory, region + kEntryBytes * index, frame[kFirstEntry], kEntryBytes);
+            call::ta_write_fifo_word(region + kEntryBytes * index, frame[kFirstEntry], kEntryBytes);
         } else if (load<uint32_t>(kFourPasses) == 0) {
             const uint32_t entries = region + 2 * kEntryBytes * index;
             const Lists none = {kEmptyList, kEmptyList, kEmptyList, kEmptyList, kEmptyList};
             put_entry(frame[kFirstEntry], (control & ~kLastRegion & ~kKeepDepth) | kFlushAccumulate, lists);
             put_entry(frame[kSecondEntry], (control | kKeepDepth) & ~kFlushAccumulate, none);
-            call_game(kWriteVideoMemory, entries, frame[kFirstEntry], kEntryBytes);
-            call_game(kWriteVideoMemory, entries + kEntryBytes, frame[kSecondEntry], kEntryBytes);
+            call::ta_write_fifo_word(entries, frame[kFirstEntry], kEntryBytes);
+            call::ta_write_fifo_word(entries + kEntryBytes, frame[kSecondEntry], kEntryBytes);
         } else {
             const uint32_t entries = region + 4 * kEntryBytes * index;
             // Like the tile row, the dummy object lives in a frame word; when the setup above did not build it (the
@@ -175,10 +172,10 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex)
             put_entry(frame[kSecondEntry], passControl & ~kPresort, second);
             put_entry(frame[kThirdEntry], passControl, third);
             put_entry(frame[kFourthEntry], (control | kKeepDepth) & ~kFlushAccumulate, none);
-            call_game(kWriteVideoMemory, entries, frame[kFirstEntry], kEntryBytes);
-            call_game(kWriteVideoMemory, entries + kEntryBytes, frame[kSecondEntry], kEntryBytes);
-            call_game(kWriteVideoMemory, entries + 2 * kEntryBytes, frame[kThirdEntry], kEntryBytes);
-            call_game(kWriteVideoMemory, entries + 3 * kEntryBytes, frame[kFourthEntry], kEntryBytes);
+            call::ta_write_fifo_word(entries, frame[kFirstEntry], kEntryBytes);
+            call::ta_write_fifo_word(entries + kEntryBytes, frame[kSecondEntry], kEntryBytes);
+            call::ta_write_fifo_word(entries + 2 * kEntryBytes, frame[kThirdEntry], kEntryBytes);
+            call::ta_write_fifo_word(entries + 3 * kEntryBytes, frame[kFourthEntry], kEntryBytes);
         }
     }
 }

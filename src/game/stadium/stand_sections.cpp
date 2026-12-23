@@ -16,24 +16,17 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "stadium/stadium_state.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "math/functions.h"
 #include "sh4ctx.h"
+#include "stadium/functions.h"
+#include "stadium/stadium_state.h"
 
 namespace vs2::game::stadium {
 namespace {
-
-constexpr uint32_t kDrawModel = 0x0C11462A;        // model_draw_index_saved_mtx(model)
-constexpr uint32_t kDrawMarker = 0x0C0F9EAC;       // stadium_draw_section_marker_lines()
-constexpr uint32_t kMarkerSecondPair = 0x0C08C792; // hud_marker_second_pair()
-constexpr uint32_t kCullSections = 0x0C0F96A0;     // stadium_draw_goals_if_visible()
-constexpr uint32_t kMarkerFirstPair = 0x0C08C760;  // hud_marker_first_pair()
-constexpr uint32_t kModeFlags = 0x0C1147B0;        // gfx_get_mode_flags()
-constexpr uint32_t kTanHalfAngle = 0x0C0F9320;     // math_tan_half_angle(angle)
-constexpr uint32_t kMatrixBlock = 0x0C11442C;      // gfx_get_matrix_block()
-constexpr uint32_t kFocal = 0x0C1147B6;            // camera_get_focal()
-constexpr uint32_t kSectionVisible = 0x0C0F9336;   // stadium_section_visible(spheres, matrices, tan, focal)
-
 
 constexpr uint32_t kCamera = 28;                   // controller: camera record
 constexpr uint32_t kCameraPosition = 0, kCameraTarget = 24;
@@ -55,7 +48,7 @@ void set_flag(uint32_t index, int32_t value) { section_flags("stadium stand sect
 
 bool flag_set(uint32_t index) { return section_flags("stadium stand sections").in_view(index); }
 
-void draw_model(int32_t model) { call_game(kDrawModel, model); }
+void draw_model(int32_t model) { call::model_draw_index_saved_mtx(model); }
 
 // The camera's heading plus `offset`, as a 16-bit angle.
 uint16_t view_heading(ContextPointer context, int32_t offset) {
@@ -71,16 +64,16 @@ uint16_t view_heading(ContextPointer context, int32_t offset) {
 // The fixed parts drawn before the sections, then the field of view's tangent stored in the object. When
 // `pushObjectWord` is set the original keeps the address of that float pushed while it asks for it.
 void draw_fixed_parts_and_view(uint32_t object, bool pushObjectWord) {
-    call_game(kDrawMarker);
-    call_game(kMarkerSecondPair);
-    call_game(kCullSections);
-    call_game(kMarkerFirstPair);
+    call::stadium_draw_section_marker_lines();
+    call::hud_marker_second_pair();
+    call::stadium_draw_goals_if_visible();
+    call::hud_marker_first_pair();
     float tangent;
     if (pushObjectWord) {
         PushedWords pushed{object + kObjectViewTan};
-        tangent = call_game<float>(kTanHalfAngle, call_game<uint32_t>(kModeFlags));
+        tangent = call::math_tan_half_angle(call::gfx_get_mode_flags());
     } else {
-        tangent = call_game<float>(kTanHalfAngle, call_game<uint32_t>(kModeFlags));
+        tangent = call::math_tan_half_angle(call::gfx_get_mode_flags());
     }
     store<float>(object + kObjectViewTan, tangent);
 }
@@ -96,13 +89,13 @@ bool heading_within(uint16_t heading, int16_t angle) {
 
 // The sphere test; the matrix block stays pushed while the focal length is asked for.
 bool spheres_visible(uint32_t object, uint32_t spheres) {
-    const uint32_t matrices = call_game<uint32_t>(kMatrixBlock);
+    const uint32_t matrices = call::gfx_get_matrix_block();
     float focal;
     {
         PushedWords pushed{matrices};
-        focal = call_game<float>(kFocal);
+        focal = call::camera_get_focal();
     }
-    return call_game<int32_t>(kSectionVisible, spheres, matrices, load<float>(object + kObjectViewTan), focal) ==
+    return call::stadium_section_visible(spheres, matrices, load<float>(object + kObjectViewTan), focal) ==
            kInView;
 }
 
@@ -145,7 +138,7 @@ void draw_section_models(uint32_t table, uint32_t count, bool allowAlways) {
     for (uint32_t entry = table; count != 0; --count, entry += 8) {
         const uint32_t section = load<uint32_t>(entry + 4);
         if (flag_set(section) || (allowAlways && section == kAlwaysSection)) {
-            call_game(kDrawModel, load<uint32_t>(entry));
+            call::model_draw_index_saved_mtx(load<uint32_t>(entry));
         }
     }
 }
@@ -162,7 +155,6 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
     constexpr int32_t kHeadingOffset = 51200;
     constexpr uint32_t kCameraMode = 176;  // camera record: u8
     constexpr uint32_t kModeRows = 0x0C17198C;  // s16[16] per stadium mode
-    constexpr uint32_t kShowMessage64b3 = 0x0C0FAFEC;  // hud_show_msg_64b3()
     constexpr uint32_t kMiddleSectionsInView = 0x0C0FB700;  // stadium_board_draw_timer_numbers()
     constexpr uint32_t kSectionModels = 0x0C1719EC;  // 20 (model, section word) pairs
     constexpr int32_t kLayer1Extras[] = {25782, 25789, 25794, 25801};
@@ -173,7 +165,7 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
     const uint16_t heading = view_heading(context, kHeadingOffset);
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kStadiumRecord) + kStadiumMode);
     const uint32_t cameraMode = load<uint8_t>(load<uint32_t>(context.address + kCamera) + kCameraMode);
-    call_game(kShowMessage64b3);
+    call::hud_show_msg_64b3();
     draw_fixed_parts_and_view(object, true);
     const uint32_t parity = load<uint32_t>(match_state(context) + kStateParity) & 1;
     const uint32_t modeRow = kModeRows + 32 * stadiumMode;
@@ -214,7 +206,6 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
 // stadium_board_draw_numbers_models_25635 when section 11 or 12 is in view, and the 20 models of the table at 0C1725B4.
 void draw_section_row(ContextPointer context, uint32_t object) {
     constexpr int32_t kHeadingOffset = 18432;
-    constexpr uint32_t kShowMessage6449 = 0x0C0FB810;  // hud_show_msg_6449()
     constexpr uint32_t kMiddleSectionsInView = 0x0C0FBAE0;  // stadium_board_draw_numbers_models_25635()
     constexpr uint32_t kSections = 35;
     constexpr uint32_t kAngles = 0x0C16E9C4, kSpheres = 0x0C17243C;
@@ -226,7 +217,7 @@ void draw_section_row(ContextPointer context, uint32_t object) {
     GuestFrame frame(52);
     const uint16_t heading = view_heading(context, kHeadingOffset);
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kStadiumRecord) + kStadiumMode);
-    call_game(kShowMessage6449);
+    call::hud_show_msg_6449();
     draw_fixed_parts_and_view(object, true);
     const uint32_t parity = load<uint32_t>(match_state(context) + kStateParity) & 1;
     const uint32_t models = stadiumMode == kStadiumModeAlternate ? kModelsMode2 : kModels;
@@ -254,8 +245,6 @@ void draw_section_row(ContextPointer context, uint32_t object) {
 // more models by section.
 void draw_kind_sections(ContextPointer context, uint32_t object) {
     constexpr int32_t kHeadingOffset = 51200;
-    constexpr uint32_t kShowObjectMessage = 0x0C0FBE14;  // hud_show_object_message(object)
-    constexpr uint32_t kScrollBoards = 0x0C0FBE5E;  // stadium_scroll_board_textures(object)
     constexpr uint32_t kFirstKind = 4;
     constexpr uint32_t kSectionCounts = 0x0C172654;  // s8 per kind
     constexpr uint32_t kSpheresByKind = 0x0C19A224, kAnglesByKind = 0x0C19A200;
@@ -283,7 +272,7 @@ void draw_kind_sections(ContextPointer context, uint32_t object) {
     uint32_t models = load<uint32_t>((alternate ? kModelsByKindMode2 : kModelsByKind) + byKind);
     uint32_t pairs = load<uint32_t>((alternate ? kPairsByKindMode2 : kPairsByKind) + byKind);
     uint32_t fixed = load<uint32_t>((alternate ? kFixedByKindMode2 : kFixedByKind) + byKind);
-    call_game(kShowObjectMessage, object);
+    call::hud_show_object_message(object);
     draw_fixed_parts_and_view(object, false);
 
     for (int32_t index = 0; index < sections; ++index, spheres += 4, angles += 2, models += 2) {
@@ -304,7 +293,7 @@ void draw_kind_sections(ContextPointer context, uint32_t object) {
         }
     }
     for (; load<int16_t>(fixed) != kEndOfList; fixed += 2) draw_model(load<int16_t>(fixed));
-    if (kindIndex == 4 || kindIndex == 1 || kindIndex == 6) call_game(kScrollBoards, object);
+    if (kindIndex == 4 || kindIndex == 1 || kindIndex == 6) call::stadium_scroll_board_textures(object);
     call_game(load<uint32_t>(kRoutineByKind + byKind), object);
     if (load<uint8_t>(object) == kKindWithPairs) {
         uint32_t pair = kKind5Pairs;

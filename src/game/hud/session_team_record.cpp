@@ -11,19 +11,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;    // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;     // hud_draw_unit_sprite(asset, x, y, z)
-constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(pad)
-constexpr uint32_t kPlayEffect = 0x0C11603E;         // snd_play_se_command_2(effect)
-constexpr uint32_t kButton4Free = 0x0C1157E0;        // input_button_4_free(pad)
-constexpr uint32_t kDrawNumber = 0x0C0841D4;         // hud_draw_number_3_digits(value, x, y, z)
-constexpr uint32_t kDrawNumber2 = 0x0C0842B2;        // hud_draw_number_2_digits(value, x, y, z)
-constexpr uint32_t kDrawOpponentRow = 0x0C084358;    // hud_draw_opponent_row(row, team code, for, against; result)
 
 constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
 constexpr uint32_t kRepeatCounter = 0x0C345FA4;      // s8 frames a direction is held (auto-repeat)
@@ -58,11 +53,11 @@ uint32_t asset_at(uint32_t table, int32_t index) {
     return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(table + 2 * static_cast<uint32_t>(index))));
 }
 
-void draw_unit(uint32_t asset, float x, float y, float z) { call_game(kDrawUnitSprite, asset, x, y, z); }
+void draw_unit(uint32_t asset, float x, float y, float z) { call::hud_draw_unit_sprite(asset, x, y, z); }
 void draw_alpha(uint32_t asset, float x, float y, float sx, float sy, float z, float alpha) {
-    call_game(kDrawSpriteAlpha, asset, x, y, sx, sy, z, alpha);
+    call::hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha);
 }
-void play(uint32_t effect) { call_game(kPlayEffect, effect); }
+void play(uint32_t effect) { call::snd_play_se_command_2(effect); }
 
 // A pad's bits in the context's button words: pad numbers 1 and 2 (bit 0 / bit 1 of pad + 1) at the low and the
 // high half.
@@ -184,8 +179,8 @@ void draw_opponent_row(int32_t row, int32_t teamCode, int32_t goalsFor, int32_t 
         draw_unit(kDash, x + 76.0f, y, kRowDepth);
         draw_unit(kDash, x + 116.0f, y, kRowDepth);
     } else {
-        call_game(kDrawNumber2, goalsFor, x + 72.0f, y, kRowDepth);
-        call_game(kDrawNumber2, goalsAgainst, x + 112.0f, y, kRowDepth);
+        call::hud_draw_number_2_digits(goalsFor, x + 72.0f, y, kRowDepth);
+        call::hud_draw_number_2_digits(goalsAgainst, x + 112.0f, y, kRowDepth);
     }
     const float result_x = x + 152.0f;
     uint32_t sprite;
@@ -213,7 +208,7 @@ uint32_t session_team_record(uint32_t record, ContextPointer context) {
     int32_t pad = byte_at(load<uint32_t>(ctx + kPadObject) + 10);
     const int32_t code = team_code(record, cursor_team(record));
     if (byte_at(load<uint32_t>(kSessionRecordPointer) + 2) > 1) pad = 2;
-    call_game(kSideControllerClass, pad);
+    call::side_controller_class(pad);
     update_repeat_counter(ctx, pad);
 
     // The team, the column titles and the bar.
@@ -267,11 +262,11 @@ uint32_t session_team_record(uint32_t record, ContextPointer context) {
         goals_against += load<uint8_t>(cell + kGoalsAgainst);
         goals_for += load<uint8_t>(cell + kGoalsFor);
     }
-    call_game(kDrawNumber, goals_for, 496.0f, 136.0f, kDepth);
-    call_game(kDrawNumber, goals_against, 560.0f, 136.0f, kDepth);
-    call_game(kDrawNumber, won, 288.0f, 136.0f, kDepth);
-    call_game(kDrawNumber, lost, 416.0f, 136.0f, kDepth);
-    call_game(kDrawNumber, drawn, 352.0f, 136.0f, kDepth);
+    call::hud_draw_number_3_digits(goals_for, 496.0f, 136.0f, kDepth);
+    call::hud_draw_number_3_digits(goals_against, 560.0f, 136.0f, kDepth);
+    call::hud_draw_number_3_digits(won, 288.0f, 136.0f, kDepth);
+    call::hud_draw_number_3_digits(lost, 416.0f, 136.0f, kDepth);
+    call::hud_draw_number_3_digits(drawn, 352.0f, 136.0f, kDepth);
 
     // The opponents' rows of the page.
     int32_t listed = 0;
@@ -282,7 +277,7 @@ uint32_t session_team_record(uint32_t record, ContextPointer context) {
             const uint32_t cell = cell_address(record, cursor_team(record), opponent);
             const int32_t opponent_code = team_code(record, opponent);
             const PushedWords result{static_cast<uint32_t>(byte_at(cell + kResult))};
-            call_game(kDrawOpponentRow, row, opponent_code, static_cast<uint32_t>(load<uint8_t>(cell + kGoalsFor)),
+            call::hud_draw_opponent_row(row, opponent_code, static_cast<uint32_t>(load<uint8_t>(cell + kGoalsFor)),
                       static_cast<uint32_t>(load<uint8_t>(cell + kGoalsAgainst)));
         }
         ++listed;
@@ -313,7 +308,7 @@ uint32_t session_team_record(uint32_t record, ContextPointer context) {
             play(kScrollEffect);
         }
     }
-    if (call_game<int32_t>(kButton4Free, pad) != 0) {
+    if (call::input_button_4_free(pad) != 0) {
         store<uint8_t>(record + kState, 1);
         play(286);
         play(285);

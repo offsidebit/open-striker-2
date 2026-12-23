@@ -1,6 +1,7 @@
 // Checks on whether a following record still has a usable target.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
 #include "player/player.h"
 
@@ -13,7 +14,6 @@ namespace vs2::game::player {
 // +116, otherwise 1. Closer than that, or when the direction fits, the answer is 1 only while the world's word +14504
 // equals the player's byte +12 and the match clock (+96 of the state record) is past 540.
 int32_t ai_follow_needs_retarget(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kNearestInHalf = 0x0C0A27E8;  // (side, out index*, x, z): distance of the nearest player
     constexpr uint32_t kCtxWorld = 4, kCtxState = 8, kCtxPlayers = 196;
     constexpr uint32_t kRecordHeading = 116, kPlayerX = 1136, kPlayerZ = 1144;
     constexpr uint32_t kPlayerSideA = 14, kPlayerSideB = 15, kPlayerTeam = 12;
@@ -27,10 +27,11 @@ int32_t ai_follow_needs_retarget(uint32_t record, ContextPointer context) {
     store<uint32_t>(frame[kSavedRecord], record);
     const uint32_t player = load<uint32_t>(record);
     const float x = load<float>(player + kPlayerX), z = load<float>(player + kPlayerZ);
-    float nearest = call_game<float>(kNearestInHalf, static_cast<uint32_t>(load<int8_t>(player + kPlayerSideA)),
+    float nearest = call::team_nearest_outfield_in_half(static_cast<uint32_t>(load<int8_t>(player + kPlayerSideA)),
                                      frame[kOutFirst], x, z);
     const float second =
-        call_game<float>(kNearestInHalf, static_cast<uint32_t>(load<int8_t>(player + kPlayerSideB)), frame[kOutSecond],
+        call::team_nearest_outfield_in_half(static_cast<uint32_t>(load<int8_t>(player + kPlayerSideB)),
+                                            frame[kOutSecond],
                          load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
     if (nearest > second) {
         store<uint32_t>(frame[kOutFirst], load<uint32_t>(frame[kOutSecond]));

@@ -5,6 +5,11 @@
 // drives (+4). Which game situations the phases are has not been established; they are named by number.
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -54,16 +59,6 @@ constexpr uint32_t kEventCountdown = 10;
 constexpr uint32_t kTeamCountdowns = 0x0C25B74C;  // s16 per team
 constexpr int16_t kCountdownStart = 20;
 
-constexpr uint32_t kClearState = 0x0C09C840;    // player_clear_state_record(record)
-constexpr uint32_t kSetSlot = 0x0C09CB96;       // player_set_action_slot(record, slot); reads the context
-constexpr uint32_t kPushEvent = 0x0C070C16;     // match_ring_begin_at_point(world, x, y, z)
-constexpr uint32_t kMarkPass = 0x0C0A48AE;      // ai_mark_pass_candidates(subject, 6, 1)
-constexpr uint32_t kInsertEvent = 0x0C070FA8;   // match_ring_launch(world, side, word, 0, time, 0, 0)
-constexpr uint32_t kClearCard = 0x0C0EAA64;     // hud_clear_player_card()
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(player, mode, value, x, z)
-constexpr uint32_t kTeamStat = 0x0C0E883E;      // team_stat_inc_02(team slot)
-constexpr uint32_t kAiTick = 0x0C0E66DC;        // player_ai_tick(player)
-
 constexpr int32_t kSlotPhase2 = 8, kSlotOther = 10;
 constexpr int32_t kMarkCount = 6, kMarkFlag = 1;
 constexpr int32_t kTargetMode = 4;
@@ -91,15 +86,15 @@ void phase_tick(uint32_t state, ContextPointer context) {
             const uint32_t eventWorld = world();
             store<uint32_t>(frame[kLocalWorld], eventWorld);
             const uint32_t sample = load<uint32_t>(eventWorld + kWorldBallNow);
-            call_game<void>(kPushEvent, load<uint32_t>(frame[kLocalWorld]), load<float>(sample + kSampleX),
+            call::match_ring_begin_at_point(load<uint32_t>(frame[kLocalWorld]), load<float>(sample + kSampleX),
                             load<float>(sample + kSampleY), load<float>(sample + kSampleZ));
-            call_game<void>(kMarkPass, subject, kMarkCount, kMarkFlag);
-            call_game<void>(kInsertEvent, world(), static_cast<int32_t>(load<int8_t>(subject + kSubjectSide)),
+            call::ai_mark_pass_candidates(subject, kMarkCount, kMarkFlag);
+            call::match_ring_launch(world(), static_cast<int32_t>(load<int8_t>(subject + kSubjectSide)),
                             load<uint32_t>(subject + kSubjectEventWord), 0, time, 0.0f, 0.0f);
         };
         const auto enter_slot = [&](int32_t slot) {
-            call_game<void>(kClearState, state);
-            call_game<void>(kSetSlot, state, slot);
+            call::player_clear_state_record(state);
+            call::player_set_action_slot(state, slot);
         };
         const auto other_phase = [&] {
             if (load<uint8_t>(state + kStateSlot) == kSlotOther) return;
@@ -129,7 +124,7 @@ void phase_tick(uint32_t state, ContextPointer context) {
                 const uint32_t options = load<uint32_t>(ctx + kContextOptions);
                 const int32_t team = load<int8_t>(subject + kSubjectTeam);
                 if (load<int8_t>(options + kOptionsTeams + kOptionsTeamSize * team + kOptionsCardFlag) == 0) break;
-                call_game<void>(kClearCard);
+                call::hud_clear_player_card();
                 break;
             }
             case 9:
@@ -141,7 +136,7 @@ void phase_tick(uint32_t state, ContextPointer context) {
                 if (load<uint32_t>(state + kStateWord40) == 0) {
                     const uint32_t value = load<uint16_t>(team_of_subject() + kTeamTargetValue);
                     store<uint32_t>(state + kStateTargetValue, value);
-                    call_game<void>(kSetTargetPos, player, kTargetMode, value, 0.0f, 0.0f);
+                    call::player_set_target_pos(player, kTargetMode, value, 0.0f, 0.0f);
                 }
                 store<uint32_t>(state + kStateWord40, 1);
                 store<uint32_t>(state + kStateWord48, 1);
@@ -157,7 +152,7 @@ void phase_tick(uint32_t state, ContextPointer context) {
             case 12: {
                 if (load<uint8_t>(state + kStateSlot) == kSlotOther) break;
                 const float depth = load<float>(team_of_subject() + kTeamDirection) * kTargetDepth;
-                call_game<void>(kSetTargetPos, player, kTargetMode, load<uint32_t>(player + kPlayerTargetCode), depth,
+                call::player_set_target_pos(player, kTargetMode, load<uint32_t>(player + kPlayerTargetCode), depth,
                                 0.0f);
                 enter_slot(kSlotOther);
                 store<uint8_t>(state + kStateCode, kCodePhase12);
@@ -183,7 +178,7 @@ void phase_tick(uint32_t state, ContextPointer context) {
                 const uint32_t indexed = load<uint32_t>(ctx + kContextPlayers + 4 * index);
                 if (load<int8_t>(indexed + kSubjectTeam) == countedSide &&
                     load<int8_t>(subject + kSubjectTeamSlot) == countedSide) {
-                    call_game<void>(kTeamStat, static_cast<int32_t>(load<int8_t>(subject + kSubjectTeamSlot)));
+                    call::team_stat_inc_02(static_cast<int32_t>(load<int8_t>(subject + kSubjectTeamSlot)));
                     store<uint8_t>(state + kStateLatched, 1);
                     store<int16_t>(countdown(), kCountdownStart);
                 }
@@ -193,7 +188,7 @@ void phase_tick(uint32_t state, ContextPointer context) {
             store<int16_t>(countdown(), static_cast<int16_t>(load<int16_t>(countdown()) - 1));
         }
     }
-    tail_call_game<void>(kAiTick, player);
+    call::player_ai_tick.tail(player);
 }
 
 }  // namespace vs2::game::player

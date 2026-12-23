@@ -3,7 +3,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::sdk {
 namespace {
@@ -17,17 +19,8 @@ constexpr uint32_t kPathTableRecord = 0x0C1AA8F8;      // the record: s16 kind, 
 constexpr uint32_t kBootHeader = 0x8C0080F0;           // the disc's boot header in the system area
 constexpr uint32_t kReadBuffer = 0x0C129A40;           // word: address of the sector read buffer
 
-constexpr uint32_t kEnableSource = 0x0C0222D0;         // irq_enable_source(source, handler, priority, argument) -> id
 constexpr uint32_t kServerStep = 0x0C020444;           // gdfs_server_step
 constexpr uint32_t kTailHandler = 0x0C02042A;          // gdfs_tail_call_with_request_buffer_and_size
-constexpr uint32_t kRequestSetup = 0x0C0214DE;         // file_req_setup(buffer, 0, 0, 0) -> request, 0 when none free
-constexpr uint32_t kWaitComplete = 0x0C02144C;         // gdFsWaitCompleteReq(request) -> 0 or an error
-constexpr uint32_t kReadSectors = 0x0C0203EC;          // file_read_sectors(buffer, sectors, state) -> 0 or an error
-constexpr uint32_t kCheckSignature = 0x0C02013A;       // gd_check_cd001_sig(state) -> 1 when the volume is ISO 9660
-constexpr uint32_t kGetLittleEndian = 0x0C020114;      // gdFsGetLE4(bytes)
-constexpr uint32_t kFindRootEntry = 0x0C020B74;        // gdfs_find_dir_entry_in_root(record + 8, sector out) -> 0 when found
-constexpr uint32_t kLoadDirectory = 0x0C030522;        // file_load_directory(state, sector, table, size)
-constexpr uint32_t kCopyWord = 0x0C020452;             // gdfs_copy_word_16_to_60_when_first_word_ge_2(table)
 
 constexpr uint32_t kContextCurrent = 28, kContextBuffer = 20, kContextDevice = 12, kContextTable = 16,
                    kContextVersion = 44, kContextReady = 56, kContextLoadState = 64, kContextRootSector = 4,
@@ -70,21 +63,21 @@ int32_t gdfs_init_mount_disc_and_load_root_directory() {
 
     if (load<uint32_t>(kServerHandlerSlot) == 0) {
         store<uint32_t>(kServerHandlerSlot,
-                        call_game<uint32_t>(kEnableSource, kSourceServer, kServerStep, kPriorityServer, context()));
+                        call::irq_enable_source(kSourceServer, kServerStep, kPriorityServer, context()));
     }
     if (load<uint32_t>(kTailHandlerSlot) == 0) {
-        store<uint32_t>(kTailHandlerSlot, call_game<uint32_t>(kEnableSource, kSourceTail, kTailHandler, kPriorityTail, context()));
+        store<uint32_t>(kTailHandlerSlot, call::irq_enable_source(kSourceTail, kTailHandler, kPriorityTail, context()));
     }
 
     // The first request: the drive's status.
-    const uint32_t first = call_game<uint32_t>(kRequestSetup, load<uint32_t>(context() + kContextBuffer), 0u, 0u, 0u);
+    const uint32_t first = call::file_req_setup(load<uint32_t>(context() + kContextBuffer), 0u, 0u, 0u);
     if (first == 0) return done(kErrorSetup);
     const uint32_t handle = call_game_returning_to<uint32_t>(0x0C02050E, device_method(kMethodGetHandle));
     if (handle == 0) return done(kErrorSetup);
     store<uint32_t>(first + kRequestHandle, handle);
     store<uint16_t>(first + kRequestStatus, kHandleActive);
     store<uint32_t>(load<uint32_t>(first + kRequestContext) + kContextCurrent, first);
-    const int32_t waited = call_game<int32_t>(kWaitComplete, first);
+    const int32_t waited = call::gdFsWaitCompleteReq(first);
     if (call_game_returning_to<uint32_t>(0x0C020532, device_method(kMethodQuery), frame[24]) == 0) return done(kErrorSetup);
     if (waited != 0) {
         if (waited == kErrorMedium && load<uint32_t>(frame[24]) == kDriveStateNoDisc) return done(kErrorNoDisc);
@@ -93,7 +86,7 @@ int32_t gdfs_init_mount_disc_and_load_root_directory() {
     if (load<uint32_t>(frame[28]) != kDriveStateReady) return done(kErrorFormat);
 
     // The second request: the drive's version text.
-    const uint32_t second = call_game<uint32_t>(kRequestSetup, load<uint32_t>(context() + kContextBuffer), 0u, 0u, 0u);
+    const uint32_t second = call::file_req_setup(load<uint32_t>(context() + kContextBuffer), 0u, 0u, 0u);
     if (second == 0) return done(kErrorSetup);
     store<uint32_t>(context() + kContextVersion, 0);
     const uint32_t versionHandle = call_game_returning_to<uint32_t>(0x0C0205B6, device_method(kMethodVersion), kDriveInfo);
@@ -101,7 +94,7 @@ int32_t gdfs_init_mount_disc_and_load_root_directory() {
         store<uint32_t>(second + kRequestHandle, versionHandle);
         store<uint16_t>(second + kRequestStatus, kHandleActive);
         store<uint32_t>(load<uint32_t>(second + kRequestContext) + kContextCurrent, second);
-        if (call_game<uint32_t>(kWaitComplete, second) == 0) {
+        if (static_cast<uint32_t>(call::gdFsWaitCompleteReq(second)) == 0) {
             // "12.3"-style digits: the version number as three bytes of the context's word +44.
             const auto digit = [](uint32_t address) { return static_cast<uint32_t>(load<int8_t>(address)) - '0'; };
             store<uint32_t>(context() + kContextVersion, load<uint32_t>(context() + kContextVersion) | (digit(load<uint32_t>(frame[16])) << 16));
@@ -111,19 +104,20 @@ int32_t gdfs_init_mount_disc_and_load_root_directory() {
     }
 
     // The volume descriptor.
-    if (call_game<uint32_t>(kReadSectors, load<uint32_t>(kReadBuffer), 1u, context() + kContextLoadState) != 0)
+    if (static_cast<uint32_t>(call::file_read_sectors(load<uint32_t>(kReadBuffer), 1u,
+                                                      context() + kContextLoadState)) != 0)
         return done(kErrorRead);
-    if (call_game<uint32_t>(kCheckSignature, context() + kContextLoadState) == 0) return done(kErrorFormat);
+    if (static_cast<uint32_t>(call::gd_check_cd001_sig(context() + kContextLoadState)) == 0) return done(kErrorFormat);
     {
         const PushedWords address{context() + kContextRootSector};
-        const uint32_t sector = call_game<uint32_t>(kGetLittleEndian, context() + kContextLoadState + kRootSectorField);
+        const uint32_t sector = call::gdFsGetLE4(context() + kContextLoadState + kRootSectorField);
         store<uint32_t>(context() + kContextRootSector, sector);
     }
     store<uint32_t>(context() + kContextRootSector, load<uint32_t>(context() + kContextRootSector) + kSectorOffset);
     {
         const PushedWords address{context() + kContextRootSize};
         store<uint32_t>(context() + kContextRootSize,
-                        call_game<uint32_t>(kGetLittleEndian, context() + kContextLoadState + kRootSizeField));
+                        call::gdFsGetLE4(context() + kContextLoadState + kRootSizeField));
     }
 
     // The boot header's title, as the path table's first record.
@@ -149,10 +143,10 @@ int32_t gdfs_init_mount_disc_and_load_root_directory() {
 
     // The root directory.
     const uint32_t directorySector =
-        call_game<uint32_t>(kGetLittleEndian, context() + kContextLoadState + kDirectorySectorField) + kSectorOffset;
-    const uint32_t directorySize = call_game<uint32_t>(kGetLittleEndian, context() + kContextLoadState + kDirectorySizeField);
+        call::gdFsGetLE4(context() + kContextLoadState + kDirectorySectorField) + kSectorOffset;
+    const uint32_t directorySize = call::gdFsGetLE4(context() + kContextLoadState + kDirectorySizeField);
     store<uint32_t>(load<uint32_t>(context() + kContextTable) + 8, 0);
-    int32_t result = call_game<int32_t>(kLoadDirectory, context() + kContextLoadState, directorySector,
+    int32_t result = call::file_load_directory(context() + kContextLoadState, directorySector,
                                         load<uint32_t>(context() + kContextTable), directorySize);
     if (result == kErrorTableFull) return done(result);
     if (result != 0) return done(kErrorRead);
@@ -161,14 +155,16 @@ int32_t gdfs_init_mount_disc_and_load_root_directory() {
     // A path table of kind 1 also names a directory to load.
     const uint32_t record = load<uint32_t>(kPathTablePointer);
     if (load<int16_t>(record) == 1) {
-        if (call_game<uint32_t>(kFindRootEntry, record + 8, frame[20]) != 0) return done(kErrorRead);
+        if (static_cast<uint32_t>(call::gdfs_find_dir_entry_in_root(record + 8,
+                                                                    frame[20])) != 0) return done(kErrorRead);
         const uint32_t sector = load<uint32_t>(frame[20]);
         store<uint32_t>(load<uint32_t>(kPathTablePointer) + 4, sector);
-        result = call_game<int32_t>(kLoadDirectory, context() + kContextLoadState, sector, load<uint32_t>(context() + kContextTable), 1u);
+        result = call::file_load_directory(context() + kContextLoadState, sector,
+                                           load<uint32_t>(context() + kContextTable), 1u);
         if (result == kErrorTableFull) return done(result);
         if (result != 0) return done(kErrorRead);
         if (load<uint32_t>(load<uint32_t>(context() + kContextTable)) == 0) return done(kErrorFormat);
-        call_game(kCopyWord, load<uint32_t>(context() + kContextTable));
+        call::gdfs_copy_word_16_to_60_when_first_word_ge_2(load<uint32_t>(context() + kContextTable));
     }
     store<uint16_t>(context() + kContextReady, 1);
     return done(0);

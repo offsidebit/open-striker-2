@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -16,15 +17,6 @@ constexpr uint32_t kListHeads = 0x0C20F398;           // pointer to the display-
 constexpr uint32_t kHeadFlagBits = 0xFC000000, kHeadQueueBits = 0x03FFFFFF;
 constexpr uint32_t kUseCameraMatrix = 2, kSecondList = 1;
 
-constexpr uint32_t kBeginLines = 0x0C02D6C0;          // gfx_begin_lines(flags) -> queue
-constexpr uint32_t kMatrixPush = 0x0C0297D0;          // gfx_mtx_push(matrix)
-constexpr uint32_t kMatrixPostMultiply = 0x0C029420;  // gfx_mtx_post_multiply(matrix)
-constexpr uint32_t kDrawLinesDefault = 0x0C0294E0;    // gfx_draw_lines_default()
-constexpr uint32_t kTransformPoint = 0x0C0286F0;      // gfx_mtx_transform_point(point, out)
-constexpr uint32_t kMatrixPop = 0x0C029780;           // gfx_mtx_pop(levels)
-constexpr uint32_t kClipLineNear = 0x0C02DA80;        // gfx_clip_line_near(start, end) -> visible
-constexpr uint32_t kClipLine = 0x0C02D990;            // gfx_clip_line(start, end) -> visible
-constexpr uint32_t kEmitLine = 0x0C02DE10;            // gfx_emit_line(queue, start, end, colour) -> queue
 constexpr uint32_t kWriteStrip = 0x0C02DAF0;          // ta_write_strip_vertex(destination, corners, value)
 
 // The frame of gfx_draw_line_ex: r14 and pr (8 bytes) over 48 bytes of locals - start and end arguments at +0 and
@@ -50,20 +42,20 @@ uint32_t draw_line_ex(uint32_t start, uint32_t end, uint32_t colour, uint32_t fl
     store<uint32_t>(frame[kColour], colour);
     store<uint32_t>(frame[kStartArgument], start);
     store<uint32_t>(frame[kEndArgument], end);
-    store<uint32_t>(frame[kQueue], call_game<uint32_t>(kBeginLines, flags));
-    call_game(kMatrixPush, kLineMatrix);
-    call_game(kMatrixPostMultiply, load<uint32_t>(kViewMatrixStack + kMatrixOffset));
-    if (flags & kUseCameraMatrix) call_game(kMatrixPostMultiply, load<uint32_t>(kCameraMatrixStack + kMatrixOffset));
-    call_game(kDrawLinesDefault);
-    call_game(kTransformPoint, load<uint32_t>(frame[kStartArgument]), frame[kStart]);
-    call_game(kTransformPoint, load<uint32_t>(frame[kEndArgument]), frame[kEnd]);
-    call_game(kMatrixPop, 1u);
-    if (call_game<int32_t>(kClipLineNear, frame[kStart], frame[kEnd]) == 0) return 0;
-    if (call_game<int32_t>(kClipLine, frame[kStart], frame[kEnd]) == 0) return 0;
+    store<uint32_t>(frame[kQueue], call::gfx_begin_lines(flags));
+    call::gfx_mtx_push(kLineMatrix);
+    call::gfx_mtx_post_multiply(load<uint32_t>(kViewMatrixStack + kMatrixOffset));
+    if (flags & kUseCameraMatrix) call::gfx_mtx_post_multiply(load<uint32_t>(kCameraMatrixStack + kMatrixOffset));
+    call::gfx_draw_lines_default();
+    call::gfx_mtx_transform_point(load<uint32_t>(frame[kStartArgument]), frame[kStart]);
+    call::gfx_mtx_transform_point(load<uint32_t>(frame[kEndArgument]), frame[kEnd]);
+    call::gfx_mtx_pop(1u);
+    if (call::gfx_clip_line_near(frame[kStart], frame[kEnd]) == 0) return 0;
+    if (call::gfx_clip_line(frame[kStart], frame[kEnd]) == 0) return 0;
     project(frame[kStart]);
     project(frame[kEnd]);
     const uint32_t queue =
-        call_game<uint32_t>(kEmitLine, load<uint32_t>(frame[kQueue]), frame[kStart], frame[kEnd], frame[kColour]);
+        call::gfx_emit_line(load<uint32_t>(frame[kQueue]), frame[kStart], frame[kEnd], frame[kColour]);
     const uint32_t heads = load<uint32_t>(kListHeads);
     const uint32_t head = (flags & kSecondList) ? heads + 8 : heads;
     store<uint32_t>(head, (load<uint32_t>(head) & kHeadFlagBits) | (queue & kHeadQueueBits));

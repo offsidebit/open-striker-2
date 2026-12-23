@@ -2,6 +2,7 @@
 // a file handle.
 #include "abi.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::sdk {
 namespace {
@@ -29,7 +30,6 @@ uint32_t gd_fs_get_le4(uint32_t bytes) {
 // times the stop with the SH-4 timer; most likely gdFsReqStop); then the handle is marked free. A null or already
 // closed handle is left alone.
 void gd_fs_close(uint32_t handle) {
-    constexpr uint32_t kStopRequest = 0x0C021B2E;   // (handle)
     constexpr int16_t kFirstBusyStatus = 2, kLastBusyStatus = 4;
     constexpr uint32_t kFrameBytes = 8;             // r14 and pr
     GuestFrame frame(kFrameBytes);
@@ -37,7 +37,7 @@ void gd_fs_close(uint32_t handle) {
     const GdFsHandle file(handle);
     if (file.in_use() == 0) return;
     const int16_t status = file.status();
-    if (status >= kFirstBusyStatus && status <= kLastBusyStatus) call_game(kStopRequest, handle);
+    if (status >= kFirstBusyStatus && status <= kLastBusyStatus) call::gdfs_start_request_with_timer_and_wait(handle);
     file.set_in_use(0);
 }
 

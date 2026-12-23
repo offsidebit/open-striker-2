@@ -4,21 +4,18 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kCrcTable = 0x0C12A318;      // 256 signed halfwords (CRC-16/CCITT)
-constexpr uint32_t kCrcUpdate = 0x0C02FE30;     // gd_subcode_crc16_update(crc, data, count)
-constexpr uint32_t kQCrcCheck = 0x0C02FE6A;     // gd_subcode_q_crc_check(record, check)
-constexpr uint32_t kBcdToBinary = 0x0C02FE98;   // engine_nibble_index_from_byte(byte): BCD byte to binary
-constexpr uint32_t kMsfToFrames = 0x0C02FEB2;   // gd_bcd_msf_to_frames(msf)
 
 // A byte of the record, sign-extended as the original's mov.b loads it.
 uint32_t signed_byte(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
 
-uint32_t bcd_to_binary(uint32_t address) { return call_game<uint32_t>(kBcdToBinary, signed_byte(address)); }
+uint32_t bcd_at(uint32_t address) { return call::engine_nibble_index_from_byte(signed_byte(address)); }
 
 }  // namespace
 
@@ -43,7 +40,7 @@ uint32_t subcode_crc16_update(uint32_t crc, uint32_t data, int32_t count) {
 int32_t subcode_q_crc_check(uint32_t record, uint32_t check) {
     constexpr int32_t kRecordBytes = 10;
     GuestFrame frame(12);   // saved pr and 8 bytes of locals
-    const uint32_t crc = call_game<uint32_t>(kCrcUpdate, 0u, record, kRecordBytes);
+    const uint32_t crc = call::engine_crc16_update_bytes(0u, record, kRecordBytes);
     return (check & 0xFFFF) == (~crc & 0xFFFF) ? 0 : -1;
 }
 
@@ -53,9 +50,9 @@ uint32_t bcd_msf_to_frames(uint32_t msf) {
     constexpr uint32_t kSecondsPerMinute = 60, kFramesPerSecond = 75;
     SavedMacl savedMacl;
     GuestFrame frame(20);   // saved r14, pr, macl and 8 bytes of locals
-    const uint32_t minutes = bcd_to_binary(msf);
-    const uint32_t seconds = bcd_to_binary(msf + 1);
-    const uint32_t frames = bcd_to_binary(msf + 2);
+    const uint32_t minutes = bcd_at(msf);
+    const uint32_t seconds = bcd_at(msf + 1);
+    const uint32_t frames = bcd_at(msf + 2);
     return multiply_32(multiply_32(minutes, kSecondsPerMinute) + seconds, kFramesPerSecond) + frames;
 }
 
@@ -91,20 +88,20 @@ int32_t decode_subcode_q(uint32_t block, uint32_t position) {
         if ((signed_byte(record) & kAdrMask) != kAdrPosition) return -5;
     }
     const uint32_t check = static_cast<uint32_t>(load<uint8_t>(record + 10)) << 8 | load<uint8_t>(record + 11);
-    if (call_game<int32_t>(kQCrcCheck, record, check) != 0) return -3;
-    store<uint32_t>(position + 0, bcd_to_binary(record + 1));
-    store<uint32_t>(position + 4, bcd_to_binary(record + 3));
-    store<uint32_t>(position + 8, bcd_to_binary(record + 4));
-    store<uint32_t>(position + 12, bcd_to_binary(record + 5));
+    if (call::engine_crc16_verify_block(record, check) != 0) return -3;
+    store<uint32_t>(position + 0, bcd_at(record + 1));
+    store<uint32_t>(position + 4, bcd_at(record + 3));
+    store<uint32_t>(position + 8, bcd_at(record + 4));
+    store<uint32_t>(position + 12, bcd_at(record + 5));
     store<uint32_t>(frame[0], record);
     const uint32_t control = signed_byte(record) << 24;
     uint32_t frames;
     {
         PushedWords pushed{control};
-        frames = call_game<uint32_t>(kMsfToFrames, record + 7);
+        frames = call::engine_index_from_three_bytes(record + 7);
     }
     store<uint32_t>(position + 16, frames | control);
-    store<uint32_t>(position + 20, bcd_to_binary(record + 2));
+    store<uint32_t>(position + 20, bcd_at(record + 2));
     return 0;
 }
 

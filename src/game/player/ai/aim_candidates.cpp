@@ -6,6 +6,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/fields.h"
 #include "player/zones/planar.h"
 
@@ -44,14 +45,13 @@ uint32_t ai_record(const MatchContext& match, int32_t number) {
 // players at +0x50/+0x51. Returns kNoPlayer (-2) when nobody is within 500 units.
 int32_t pick_first_candidate(uint32_t record, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 32;   // r10..r13, fr15, pr and the two floats of the ahead point
-    constexpr uint32_t kPolarOffset = 0x0C0E4EF8;   // math_polar_offset16(angle, &x, &z, base x, base z, radius)
 
     const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t team = match.team(load<uint8_t>(record + kRecordTeam));
     const uint32_t named = match.player(static_cast<int32_t>(load<uint32_t>(team + kTeamFirstNamed)));
     const uint32_t aheadX = frame[0], aheadZ = frame[4];
-    call_game<void>(kPolarOffset, load<uint32_t>(named + kPlayerAngle), aheadX, aheadZ, load<float>(named + kPlayerX),
+    call::math_polar_offset16(load<uint32_t>(named + kPlayerAngle), aheadX, aheadZ, load<float>(named + kPlayerX),
                     load<float>(named + kPlayerZ), kAheadDistance);
 
     int32_t best = kNoPlayer;

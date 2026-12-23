@@ -4,11 +4,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "records.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kGetDeviceInfo = 0x0C0313DA;   // (request word, 2) -> address of the info bytes, or 0
 constexpr uint32_t kInfoKind = 2;
 constexpr int32_t kNoDevice = -1;
 
@@ -24,7 +24,7 @@ int32_t read_port_info(uint32_t out_address, uint32_t request) {
     const DeviceInfoHalves out(out_address);
     GuestFrame frame(12);  // saved register, return address and the spilled request
     store<uint32_t>(frame[0], request);
-    const uint32_t info_address = call_game<uint32_t>(kGetDeviceInfo, load<uint32_t>(frame[0]), kInfoKind);
+    const uint32_t info_address = call::kdDevGetFD(load<uint32_t>(frame[0]), kInfoKind);
     if (info_address == 0) return kNoDevice;
     const DeviceInfoBytes info(info_address);
     out.set_first(info.byte(0) + 1);

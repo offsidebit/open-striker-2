@@ -3,13 +3,12 @@
 // established; the code only shows how it is built.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kDistanceBand = 0x0C1003FC;  // player_distance_band(record, distance) -> 0..3
-constexpr uint32_t kOwnerCheck = 0x0C0E33BE;    // ai_point_is_free_lane(player, 3) -> non-zero / zero
 
 // Team record fields.
 constexpr uint32_t kOtherSide = 1;           // s8: index into MatchContext::team of the opposing team
@@ -82,16 +81,16 @@ void team_update_level(uint32_t team, ContextPointer context) {
             if (mode == 2) {
                 const uint32_t holderIndex = load<uint32_t>(ctx.state() + kStateHolder);
                 const uint32_t holder = load<uint32_t>(context.address + 0xC4 + 4 * holderIndex);  // player array
-                fixed = call_game<int32_t>(kOwnerCheck, holder, 3) == 0;
+                fixed = call::ai_point_is_free_lane(holder, 3) == 0;
             }
         }
         if (fixed) {
             adjust = kFixedAdjust;
         } else {
-            const int32_t ownBand = call_game<int32_t>(kDistanceBand, team, x);
+            const int32_t ownBand = call::player_distance_band(team, x);
             const uint32_t row = kBandAdjust + 16 * static_cast<uint32_t>(ownBand);
             const uint32_t other = ctx.team(load<int8_t>(team + kOtherSide));
-            const int32_t otherBand = call_game<int32_t>(kDistanceBand, other, x);
+            const int32_t otherBand = call::player_distance_band(other, x);
             adjust = load<float>(row + 4 * static_cast<uint32_t>(otherBand));
         }
         // A step by the rotation, smaller for attacking teams.

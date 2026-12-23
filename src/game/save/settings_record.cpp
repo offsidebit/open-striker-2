@@ -10,15 +10,14 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 constexpr uint32_t kSettings = 0x0C2DB4B4;
 constexpr uint32_t kSaveBlock = 0x0C2DBD9C;
-
-constexpr uint32_t kModeSetting = 0x0C1130EE;  // match_mode_setting_column3() -> the setting of the current match mode
-constexpr uint32_t kUpdateRecord = 0x0C1117F2;  // save_update_record(port)
 
 // One bit field written by the pack: the settings byte at `source` (masked, shifted right by `shift`) goes into
 // the save word at `word`.
@@ -96,7 +95,7 @@ void set_assignment(uint32_t target, uint32_t value) {
 void save_pack_settings_record() {
     const GuestFrame frame(16);  // three saved registers and pr
     for (const PackedField& f : kFieldsBeforeMode) pack_field(f);
-    const uint32_t mode = call_game<uint32_t>(kModeSetting) & 0xFF;
+    const uint32_t mode = static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF;
     bitfield_store_u32(kSaveBlock + kModeWord, kModePacked, mode & kModeMask);
     for (const PackedField& f : kFieldsAfterMode) pack_field(f);
     const uint32_t wide = load<uint32_t>(kSettings + kWideSource) & kWideMask;
@@ -138,8 +137,8 @@ void save_unpack_settings_record() {
     set_assignment(15, save_byte(8, 7));
     set_assignment(16, field(12, 0x0003));
     set_assignment(17, field(12, 0x0303));
-    call_game(kUpdateRecord, 0u);
-    call_game(kUpdateRecord, 1u);
+    call::save_update_record(0u);
+    call::save_update_record(1u);
 
     set_setting(19, save_byte(0, 3));
     set_setting(22, field(16, 0x0006));

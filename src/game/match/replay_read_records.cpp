@@ -11,19 +11,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
 // Game functions called.
-constexpr uint32_t kRecordAddress = 0x0C0D1B8C;       // replay_record_address(kind, frame)
-constexpr uint32_t kCopyBytes = 0x0C10CDD0;           // mem_copy_words_then_low_bytes(destination, source, bytes)
-constexpr uint32_t kStartGoalPlayback = 0x0C0D0038;   // replay_start_goal_playback(restore, index, window)
-constexpr uint32_t kReadBallFrame = 0x0C0D09F8;       // replay_read_kind1_record(frame, fraction): ball -> 0C29DD28
-constexpr uint32_t kReadPlayerFrame = 0x0C0D0EF6;     // replay_read_player_frame(frame, fraction)
-constexpr uint32_t kReadPlayersFrame = 0x0C0D1696;    // replay_read_kind3_record(frame, fraction)
 constexpr uint32_t kReadKind4Frame = 0x0C0D19EC;      // replay_read_kind4_record(frame)
 // Loop heads, where the original's back-edges keep their safe points.
 constexpr uint32_t kTurnLoop = 0x0C0CDCC8;            // capture ring: one turn
@@ -144,14 +140,14 @@ uint16_t start_before(int16_t eventFrame) {
 void rotate_capture_ring(uint32_t buffer) {
     for (int32_t turn = 0; turn < game_div(frame_difference(kWritePosition, kRingStart), kFramesPerBlock); ++turn) {
         if (turn > 0) loop_back_edge(kTurnLoop);
-        copy_block(buffer, call_game<uint32_t>(kRecordAddress, kBlockKind, load<uint32_t>(kRingStart)));
+        copy_block(buffer, call::replay_record_address(kBlockKind, load<uint32_t>(kRingStart)));
         for (int32_t block = 1; block < game_div(frame_difference(kRingEnd, kRingStart), kFramesPerBlock); ++block) {
             if (block > 1) loop_back_edge(kBlockLoop);
-            const uint32_t from = call_game<uint32_t>(kRecordAddress, kBlockKind, block_frame(block));
-            const uint32_t to = call_game<uint32_t>(kRecordAddress, kBlockKind, block_frame(block - 1));
+            const uint32_t from = call::replay_record_address(kBlockKind, block_frame(block));
+            const uint32_t to = call::replay_record_address(kBlockKind, block_frame(block - 1));
             copy_block(to, from);
         }
-        copy_block(call_game<uint32_t>(kRecordAddress, kBlockKind, load<uint32_t>(kRingEnd) - kFramesPerBlock),
+        copy_block(call::replay_record_address(kBlockKind, load<uint32_t>(kRingEnd) - kFramesPerBlock),
                    buffer);
     }
     const uint32_t written = load<uint32_t>(kWritePosition);
@@ -233,7 +229,7 @@ void merge_repeated_event(uint32_t& lastEvent) {
         if (newerType == 0 && olderType == 1) {
             const uint32_t to = event_address(event_count() - 1);
             const uint32_t from = event_address(event_count());
-            call_game(kCopyBytes, to, from, kEventSize);
+            call::mem_copy_words_then_low_bytes(to, from, kEventSize);
         }
         bitfield_store_u16(kGoalRecord + kCodes, kEventCountField, sign_extend(event_count() - 1));
     }
@@ -257,7 +253,7 @@ void replay_read_records_step(ContextPointer context) {
     if (load<int8_t>(kWrapped) != 0) rotate_capture_ring(frame[kBlockBuffer]);
     write_header(ctx);
     store<uint16_t>(kLastEventFrame, 0);
-    call_game(kStartGoalPlayback, 0u, 0u, 0u);
+    call::replay_start_goal_playback(0u, 0u, 0u);
 
     // ---- 3. the captured frames, from the second block on, until the ball is in a goal or the window ends.
     uint32_t lastEvent = kGoalRecord + kEvents;          // r11
@@ -267,9 +263,9 @@ void replay_read_records_step(ContextPointer context) {
         const uint32_t windowEnd = load<uint16_t>(kGoalRecord) + load<uint32_t>(kRingStart);
         if (static_cast<int32_t>(cursor) >= static_cast<int32_t>(windowEnd)) break;
         if (!first) loop_back_edge(kTouchLoop);
-        call_game(kReadBallFrame, cursor, 0u);
-        call_game(kReadPlayerFrame, cursor, 0u);
-        call_game(kReadPlayersFrame, cursor, 0u);
+        call::replay_read_kind1_record(cursor, 0u);
+        call::replay_read_player_frame(cursor, 0u);
+        call::replay_read_kind3_record(cursor, 0u);
         call_game(kReadKind4Frame, cursor, 0u);
         if (std::fabs(load<float>(kFrameBallX)) > kGoalLineX) {   // the ball is in a goal: the window ends
             mask_byte(kGoalRecord + kSideByte, 0xF3, load<float>(kFrameBallX) > 0.0f ? 0x00 : 0x04);
@@ -278,7 +274,8 @@ void replay_read_records_step(ContextPointer context) {
         if (load<int8_t>(kContactKind) != 0 && add_contact_event(ctx, frameNumber)) {
             if (event_count() > 0) merge_repeated_event(lastEvent);
             if (set_event_count(sign_extend(event_count() + 1)) == kFullEventCount) {
-                call_game(kCopyBytes, kGoalRecord + kEvents, kGoalRecord + kEvents + kEventSize, kEventListBytes);
+                call::mem_copy_words_then_low_bytes(kGoalRecord + kEvents, kGoalRecord + kEvents + kEventSize,
+                                                    kEventListBytes);
                 bitfield_store_u16(kGoalRecord + kCodes, kEventCountField, sign_extend(event_count() - 1));
             }
             store<uint16_t>(kLastEventFrame, static_cast<uint16_t>(load<int16_t>(event_address(event_count() - 1))));

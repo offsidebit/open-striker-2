@@ -3,11 +3,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kTurnLimitNearCorner = 0x0C079298;  // player_turn_limit_near_corner(player, limit; x, z)
 
 constexpr uint32_t kContextTimer = 8;      // context word: the timer record; its word +60 is the owner's slot
 constexpr uint32_t kTimerOwnerSlot = 60;
@@ -59,8 +58,8 @@ uint32_t turn_class_from_heading_delta(uint32_t player, ContextPointer context) 
     const uint8_t state = load<uint8_t>(frame[0]);
     const bool special = state == kStateSixA || state == kStateSixB;
     store<uint32_t>(player + kTurnStateWord, special ? kStateWordSpecial : kStateWordNormal);
-    return call_game<uint32_t>(kTurnLimitNearCorner, player, limit, load<float>(player + kTargetX),
-                               load<float>(player + kTargetZ));
+    return static_cast<uint32_t>(call::player_turn_limit_near_corner(player, limit, load<float>(player + kTargetX),
+                               load<float>(player + kTargetZ)));
 }
 
 }  // namespace vs2::game::player

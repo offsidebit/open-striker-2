@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -20,8 +21,6 @@ constexpr uint32_t kDescriptorBytes = 32;
 constexpr uint32_t kDescriptorFormat = 12;        // u32: format in bits 27..29, palette bank in bits 21..26
 constexpr uint32_t kPaletteBankBits = 0x07E00000;
 constexpr uint32_t kEntryReference = 12;          // mode 1: the reference is read from +12 of an entry
-
-constexpr uint32_t kGetSlotAttributes = 0x0C025410;  // tex_get_slot_attr(descriptor, slot)
 
 // The original (compiled without optimisation) keeps its arguments and locals in its stack frame; later code
 // reads stale words at this depth, so the rewrite stores its locals there too.
@@ -75,7 +74,7 @@ int32_t tex_reload_slot_attributes(uint32_t table, uint32_t index, int32_t mode)
     const uint32_t paletteBank = load<uint32_t>(descriptor_of(texture) + kDescriptorFormat) & kPaletteBankBits;
     store<uint32_t>(frame[kLocalPaletteBank], paletteBank);
 
-    call_game(kGetSlotAttributes, descriptor_of(texture), slot);
+    call::tex_get_slot_attr(descriptor_of(texture), slot);
 
     const uint32_t format = descriptor_of(texture) + kDescriptorFormat;
     store<uint32_t>(format, load<uint32_t>(format) | paletteBank);

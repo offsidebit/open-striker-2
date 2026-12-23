@@ -8,19 +8,19 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "player/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kPlayEffect = 0x0C11603E;        // snd_play_se_command_2(effect)
-constexpr uint32_t kLayerScale = 0x0C122638;        // sprite_layer_get_scale(layer) -> float depth
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
-constexpr uint32_t kDrawChoiceDialog = 0x0C1191E4;  // save_draw_choice_dialog()
-constexpr uint32_t kInitReplaySlot = 0x0C0D2AB8;    // player_init_goal_replay_slot(player), on the context
 
 // State.
 constexpr uint32_t kOverlayShown = 0x0C349E34;      // s8: nonzero while the overlay is shown
@@ -68,17 +68,17 @@ static_assert(__builtin_bit_cast(uint32_t, kNear) == 0x3F666666u);
 static_assert(__builtin_bit_cast(uint32_t, kDigitDepth) == 0x3F4CCCCCu);
 static_assert(__builtin_bit_cast(uint32_t, kTenth) == 0x3DCCCCCCu);
 
-float layer_depth() { return call_game<float>(kLayerScale, 0u); }
+float layer_depth() { return call::sprite_layer_get_scale(0u); }
 
 uint32_t sprite_id(uint32_t table, uint32_t index) {
     return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(table + (index << 1))));
 }
 
 void draw(uint32_t asset, float x, float y, float depth, float alpha) {
-    call_game(kDrawSpriteAlpha, asset, x, y, kOne, kOne, depth, alpha);
+    call::hud_draw_sprite_alpha(asset, x, y, kOne, kOne, depth, alpha);
 }
 
-void play() { call_game(kPlayEffect, kEffect); }
+void play() { call::snd_play_se_command_2(kEffect); }
 
 float fabs_bits(float value) { return __builtin_bit_cast(float, __builtin_bit_cast(uint32_t, value) & 0x7FFFFFFFu); }
 
@@ -165,7 +165,7 @@ bool overlay_frame(uint32_t caption, ContextPointer context, uint32_t& player) {
             const int32_t column = (kRowCells - load<uint8_t>(kPromptLayout + kLayoutWidth)) / 2 - 1;
             const float x = kCell * static_cast<float>(column) + 80.0f;
             draw(kLeavePrompt, x, y, depth, kOne);
-            call_game(kDrawChoiceDialog);
+            call::save_draw_choice_dialog();
 
             if ((load<uint32_t>(pressed) & kPressedLeft) != 0) {
                 if (load<int8_t>(kLeftChosen) == 0) play();
@@ -180,7 +180,7 @@ bool overlay_frame(uint32_t caption, ContextPointer context, uint32_t& player) {
             if ((load<uint32_t>(pressed) & kPressedLeft) != 0 && load<uint32_t>(kView) > 0) {
                 play();
                 store<uint32_t>(kView, load<uint32_t>(kView) - 1);
-                call_game(kInitReplaySlot, load<uint32_t>(context.address + kCtxPlayer));
+                call::player_init_goal_replay_slot(load<uint32_t>(context.address + kCtxPlayer));
             }
             if ((load<uint32_t>(pressed) & kPressedRight) != 0 && load<uint32_t>(kView) < kLastView) {
                 play();
@@ -202,7 +202,7 @@ void goal_replay_overlay(uint32_t caption, ContextPointer context) {
     uint32_t player = 0;
     const bool stepped = overlay_frame(caption, context, player);
     g_cpu.macl = callerMacl;
-    if (stepped) tail_call_game(kInitReplaySlot, player);
+    if (stepped) call::player_init_goal_replay_slot.tail(player);
 }
 
 }  // namespace vs2::game::save

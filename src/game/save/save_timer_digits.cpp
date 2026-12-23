@@ -6,24 +6,18 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kLayerScale = 0x0C122638;        // sprite_layer_get_scale(layer) -> float depth
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(sprite, x, y, sx, sy, z, alpha)
-constexpr uint32_t kDrawRow = 0x0C11956A;           // match_draw_bitfield_row(record, row, y, highlight)
-constexpr uint32_t kDrawSpriteScaled = 0x0C11A82C;  // match_draw_sprite_scaled(id)
-constexpr uint32_t kDrawBlockMeter = 0x0C11AB6C;    // vmu_draw_block_meter(free, x, y, used)
 constexpr uint32_t kScanSlotRecords = 0x0C11CF16;   // vmu_scan_slot_records(): its low byte widens the list
-constexpr uint32_t kPlaySe = 0x0C11603E;            // snd_play_se_command_2(effect)
-constexpr uint32_t kDrawListHeader = 0x0C11A9B8;    // hud_draw_list_header(id)
-constexpr uint32_t kOpenListWindow = 0x0C0ED0B2;    // hud_open_list_window(x, y, w, h)
-constexpr uint32_t kCloseListWindow = 0x0C0ED0E2;   // hud_close_list_window()
-constexpr uint32_t kDrawCursorSprite = 0x0C11A624;  // match_draw_sprite_160(y)
 
 // Game data.
 constexpr uint32_t kScreenBusy = 0x0C349E35;        // byte: nonzero while a card operation runs (no input, no blink)
@@ -57,7 +51,7 @@ constexpr uint32_t kRowLoop = 0x0C11D560;
 // The y of list row `row`: row * 7 + 24.
 int32_t row_y(int32_t row) { return row * 8 - row + 24; }
 
-void play_cursor_sound() { call_game(kPlaySe, kCursorSound); }
+void play_cursor_sound() { call::snd_play_se_command_2(kCursorSound); }
 
 }  // namespace
 
@@ -81,15 +75,15 @@ uint32_t draw_goal_list(ContextPointer context) {
     const uint32_t field = bitfield_extract_s16(kGoalRecords + kRecordSideField, kRecordSidePacked);
     const uint32_t side = static_cast<uint32_t>(static_cast<int32_t>(
                               load<int8_t>(load<uint32_t>(context.address + kMatchState) + kStateSide))) ^ field;
-    call_game(kDrawSpriteAlpha, 20528u, 136.0f, 32.0f, 1.0f, 1.0f, call_game<float>(kLayerScale, 0u) * kScaleFactor,
+    call::hud_draw_sprite_alpha(20528u, 136.0f, 32.0f, 1.0f, 1.0f, call::sprite_layer_get_scale(0u) * kScaleFactor,
               1.0f);
-    call_game(kDrawRow, 0u, 0xFFFFFFFFu, 10u, 0u);
-    call_game(kDrawSpriteScaled, 10u);
+    call::save_draw_goal_list_row(0u, 0xFFFFFFFFu, 10u, 0u);
+    call::match_draw_sprite_scaled(10u);
     {
         const uint32_t used = signed_index(load<int8_t>(kGoalBlocks + signed_index(load<int8_t>(kCursor))));
         const uint32_t total = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kTotalBlocks)));
         const uint32_t free = signed_index(load<int8_t>(kSlotFreeBlocks + load<uint8_t>(kCardSlotIndex)));
-        call_game(kDrawBlockMeter, free, 62u, 16u, total - used);
+        call::vmu_draw_block_meter(free, 62u, 16u, total - used);
     }
     const uint32_t scanned = call_game<uint32_t>(kScanSlotRecords);
     const bool cardChanged = static_cast<uint8_t>(scanned) != 0;
@@ -118,8 +112,8 @@ uint32_t draw_goal_list(ContextPointer context) {
         const float arrowAlpha = (blink + 1.0f) * kTenth;
         const float arrowSize = 1.0f + 1.0f;
         const auto draw_arrow = [&](uint32_t sprite, float y) {
-            const float depth = call_game<float>(kLayerScale, 0u) * kArrowScale;
-            call_game(kDrawSpriteAlpha, sprite, 40.0f, y, arrowSize, arrowSize, depth, arrowAlpha);
+            const float depth = call::sprite_layer_get_scale(0u) * kArrowScale;
+            call::hud_draw_sprite_alpha(sprite, 40.0f, y, arrowSize, arrowSize, depth, arrowAlpha);
         };
         if (load<int8_t>(kCursor) - static_cast<int32_t>(load<uint8_t>(kScroll)) >= kVisibleRows) {
             if (load<int8_t>(kScreenBusy) == 0) draw_arrow(20525u, 160.0f);
@@ -144,11 +138,11 @@ uint32_t draw_goal_list(ContextPointer context) {
     }
 
     // The rows: goal records 13.. from the window's first row (at most ten).
-    call_game(kDrawListHeader, 21u);
+    call::hud_draw_list_header(21u);
     const int32_t goals = load<int8_t>(kGoalCount);
     const uint8_t rows = static_cast<uint8_t>(
         load<uint32_t>(kTotalBlocks) > load<uint8_t>(kListLimit) ? goals : goals + 1);
-    call_game(kOpenListWindow, 0u, 6u, 39u, 12u);
+    call::hud_open_list_window(0u, 6u, 39u, 12u);
     const int32_t cursorY = row_y(static_cast<int8_t>(cursorRow));
     if (rows > 0) {
         for (int32_t row = 0; row < kMaxRows;) {
@@ -162,7 +156,7 @@ uint32_t draw_goal_list(ContextPointer context) {
             if (load<int16_t>(kGoalRecords + offset) != 0 || load<int16_t>(kEditing) != 0) {
                 // A goal in the row: highlighted (with the editing flag) on the cursor's row.
                 if (cursorAt != row) {
-                    call_game(kDrawRow, record, rowIndex, y, 0u);
+                    call::save_draw_goal_list_row(record, rowIndex, y, 0u);
                 } else {
                     // 0C11D59C..0C11D5BA: the busy/mode test is made twice, the second time with the mode byte read
                     // again; only a failed repeat (0C11D5CC) draws the empty row at the goal count's row instead.
@@ -175,31 +169,32 @@ uint32_t draw_goal_list(ContextPointer context) {
                         }
                     }
                     if (emptyRow) {
-                        call_game(kDrawRow, 0u, 0xFFFFFFFEu, static_cast<uint32_t>(row_y(load<int8_t>(kGoalCount))), 0u);
+                        call::save_draw_goal_list_row(0u, 0xFFFFFFFEu,
+                                                      static_cast<uint32_t>(row_y(load<int8_t>(kGoalCount))), 0u);
                     } else {
-                        call_game(kDrawRow, record, rowIndex, y, editing);
+                        call::save_draw_goal_list_row(record, rowIndex, y, editing);
                     }
                 }
             } else if (busy != 2 && load<uint8_t>(kMode) == 5) {
-                call_game(kDrawRow, 0u, 0xFFFFFFFFu, static_cast<uint32_t>(cursorY), 0u);
+                call::save_draw_goal_list_row(0u, 0xFFFFFFFFu, static_cast<uint32_t>(cursorY), 0u);
             } else if (busy != 2 && cursorAt == row) {
-                call_game(kDrawRow, 0u, 0xFFFFFFFEu, y, editing);
+                call::save_draw_goal_list_row(0u, 0xFFFFFFFEu, y, editing);
             } else {
-                call_game(kDrawRow, 0u, 0xFFFFFFFEu, y, 0u);
+                call::save_draw_goal_list_row(0u, 0xFFFFFFFEu, y, 0u);
             }
             if (++row >= static_cast<int32_t>(rows)) break;
             loop_back_edge(kRowLoop);
         }
     }
-    call_game(kCloseListWindow);
+    call::hud_close_list_window();
     if (load<int8_t>(kListFlag) != 0 || load<int8_t>(kGoalCount) != 0)
-        call_game(kDrawCursorSprite, static_cast<uint32_t>(row_y(static_cast<int8_t>(cursorRow))));
+        call::match_draw_sprite_160(static_cast<uint32_t>(row_y(static_cast<int8_t>(cursorRow))));
 
     // The button legend.
     constexpr float kLegendY = 424.0f;
     const auto legend = [&](uint32_t sprite, float x) {
-        const float depth = call_game<float>(kLayerScale, 0u) * kScaleFactor;
-        call_game(kDrawSpriteAlpha, sprite, x, kLegendY, 1.0f, 1.0f, depth, 1.0f);
+        const float depth = call::sprite_layer_get_scale(0u) * kScaleFactor;
+        call::hud_draw_sprite_alpha(sprite, x, kLegendY, 1.0f, 1.0f, depth, 1.0f);
     };
     legend(20522u, 432.0f);
     legend(20523u, 496.0f);

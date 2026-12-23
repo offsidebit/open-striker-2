@@ -6,8 +6,11 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "match/controller_fields.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::competition::scene_steps {
 
@@ -58,30 +61,21 @@ inline void show_stadium_board(ContextPointer context, int32_t board, int32_t ch
 
 // rand_float_abs() scaled to 0..100, as the originals multiply it.
 inline float random_percent() {
-    constexpr uint32_t kRandomFloat = 0x0C10AA1C;
-    return call_game<float>(kRandomFloat) * 100.0f;
+    return call::rand_float_abs() * 100.0f;
 }
 
 // The callees the handlers share.
 constexpr uint32_t kClearLayerFlags = 0x0C122CC0;        // sprite_layer_clear_flags_all()
 constexpr uint32_t kClearLayerFlagsThunk = 0x0C0E9070;   // the same through its jump stub
-constexpr uint32_t kResetLayers = 0x0C0EC0FC;            // util_init_six_slots()
-constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;        // asset_slot_update(group)
 constexpr uint32_t kReleaseGroup = 0x0C0EC45C;           // asset_group_release_all(group)
-constexpr uint32_t kLoadSound = 0x0C1246BC;              // snd_channel_load_sound(sound, channel, flags)
-constexpr uint32_t kReleaseChannel = 0x0C124834;         // snd_channel_release(channel)
 constexpr uint32_t kPlayTrack = 0x0C115FE4;              // snd_play_track(track)
-constexpr uint32_t kPlayEffect = 0x0C116052;             // snd_play_se_command_3(sound)
 constexpr uint32_t kSelectSlot = 0x0C09A972;             // match_select_slot(slot)
-constexpr uint32_t kReadStateBytes = 0x0C0F94FA;         // player_read_state_bytes(state record)
-constexpr uint32_t kPlacePanelCells = 0x0C0ECB9C;        // hud_place_panel_cells(layer)
-constexpr uint32_t kRankStatColumns = 0x0C08B040;        // hud_rank_three_stat_columns(group record)
 
 // Most match setups end the same way: the player state bytes, slot 2 and a 45-frame wait.
 inline void finish_match_setup(ContextPointer context) {
     constexpr uint32_t kSetupSlot = 2, kSetupFrames = 45;
-    call_game(kReadStateBytes, state_record(context));
-    call_game(kSelectSlot, kSetupSlot);
+    call::player_read_state_bytes(state_record(context));
+    call::match_select_slot(kSetupSlot);
     set_state_timer(context, kSetupFrames);
 }
 

@@ -5,16 +5,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
 #include "guest.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSetPosition = 0x0C079B6A;        // player_set_position(player, x, y, z)
-constexpr uint32_t kSmoothFollow = 0x0C079968;       // camera_smooth_follow(player, rate)
-constexpr uint32_t kStepTowardTarget = 0x0C079E64;   // player_step_toward_target_limited(player, limit)
-constexpr uint32_t kUpdateMovement = 0x0C079F2C;     // player_update_movement(player)
-constexpr uint32_t kClassifyTarget = 0x0C0794AE;     // camera_classify_target(player); uses the context
 
 constexpr uint32_t kContextWorld = 0x04;         // context word: the world record
 constexpr uint32_t kContextControl = 0x18;       // context word: address of the word holding the control record
@@ -130,11 +127,11 @@ void follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t b
             }
         }
 
-        if (load<int8_t>(self + kTargetHeld) == 0) call_game<void>(kSetPosition, self, targetX, targetY, targetZ);
-        call_game<void>(kSmoothFollow, self, kFollowRate);
-        call_game<void>(kStepTowardTarget, self, kStepLimit);
+        if (load<int8_t>(self + kTargetHeld) == 0) call::player_set_position(self, targetX, targetY, targetZ);
+        call::camera_smooth_follow(self, kFollowRate);
+        call::player_step_toward_target_limited(self, kStepLimit);
     }
-    tail_call_game<void>(kUpdateMovement, self);
+    call::player_update_movement.tail(self);
 }
 
 // player_follow_target_step @0C0789A0: the camera classifies the player's target, follows it at half rate, the player
@@ -144,11 +141,11 @@ void follow_target_step(uint32_t self, float limit) {
     {
         const GuestFrame frame(12);
         store<float>(frame[0], limit);
-        call_game<void>(kClassifyTarget, self);
-        call_game<void>(kSmoothFollow, self, kFollowRate);
-        call_game<void>(kStepTowardTarget, self, load<float>(frame[0]));
+        call::camera_classify_target(self);
+        call::camera_smooth_follow(self, kFollowRate);
+        call::player_step_toward_target_limited(self, load<float>(frame[0]));
     }
-    tail_call_game<void>(kUpdateMovement, self);
+    call::player_update_movement.tail(self);
 }
 
 }  // namespace vs2::game::player

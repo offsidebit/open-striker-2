@@ -3,12 +3,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kFullRefresh = 0x0C0FDD30;     // team_setup_formation(team)
-constexpr uint32_t kPartialRefresh = 0x0C0FEA78;  // 0C0FEA78(team, mask of changed parts)
 
 // Team record fields: pairs of current/previous values.
 constexpr uint32_t kForceFull = 176;     // word: 1 = refresh everything
@@ -48,11 +46,11 @@ void team_refresh_changes(uint32_t team, ContextPointer context) {
             if (load<uint32_t>(team + kWordA) != load<uint32_t>(team + kWordB)) mask |= 64;
             if (lists_differ(team, kListA, kListB, 4, 16)) mask |= 16;
             if (lists_differ(team, kListC, kListD, 0, 12)) mask |= 8;
-            tail_call_game<void>(kPartialRefresh, team, mask);
+            call::match_select_speed_rows.tail(team, mask);
             return;
         }
     }
-    tail_call_game<void>(kFullRefresh, team);
+    call::team_setup_formation.tail(team);
 }
 
 }  // namespace vs2::game::player

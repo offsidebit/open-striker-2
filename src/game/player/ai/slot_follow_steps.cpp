@@ -4,45 +4,20 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/context.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kActionCodeAtLeast71 = 0x0C09CB84;   // player_target_action_code_ge_71(record) -> int
-constexpr uint32_t kSetActionSlot = 0x0C09CB96;         // player_set_action_slot(record, slot)
-constexpr uint32_t kUpdateAirborneFlags = 0x0C09CEC8;   // player_update_airborne_flags(record)
-constexpr uint32_t kRecordDue = 0x0C09D58E;             // ai_record_due(record) -> int
-constexpr uint32_t kDefendStep = 0x0C09E0C8;            // ai_defend_step(record)
-constexpr uint32_t kContinueCheck = 0x0C09EA04;         // ai_continue_check(record) -> int
-constexpr uint32_t kInterpolateToLimit = 0x0C09EAE4;    // ai_interpolate_to_limit(record) -> word
-constexpr uint32_t kUpdateFollow = 0x0C0A0EE4;          // ai_update_follow(record)
-constexpr uint32_t kFinishFollow = 0x0C0A1D0E;          // ai_finish_follow(record)
-constexpr uint32_t kInSideRectangle = 0x0C0A206C;       // player_in_side_rectangle(x, z) -> u8
-constexpr uint32_t kStepFollowBall = 0x0C0A252C;        // ai_step_follow_ball(record, flag) -> int
-constexpr uint32_t kTargetWinsRace = 0x0C0A2C86;        // ai_target_wins_race(record, player, flag) -> int
-constexpr uint32_t kStepFollowLane = 0x0C0A3588;        // ai_step_follow_lane(record) -> int
-constexpr uint32_t kFollowEventOffsetTry = 0x0C0A3648;  // ai_follow_event_offset_try(record) -> int
-constexpr uint32_t kIsActiveChaser = 0x0C0A3F50;        // ai_is_active_chaser(record) -> int
-constexpr uint32_t kChaseStep = 0x0C0A3FBC;             // ai_chase_step(record)
-constexpr uint32_t kOffsetPointByAngle = 0x0C0A46E0;    // math_offset_point_by_angle(record, &x, &z, x, z, distance)
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;          // player_set_target_pos(ai, mode, word, x, z)
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;       // player_ai_pick_target_point(player)
-constexpr uint32_t kQueueAPeek = 0x0C0719CE;            // match_queue_a_peek(world, index) -> int
-constexpr uint32_t kQueueALead = 0x0C071A14;            // match_queue_a_lead(world, index, &x, &z) -> frames or < 0
-constexpr uint32_t kGuardStep = 0x0C0A0C7C;             // ai_guard_step(record, mode)
-constexpr uint32_t kStoreSpeedLevel = 0x0C0A2008;       // ai_store_speed_level(record)
-constexpr uint32_t kFollowQueueBTry = 0x0C0A240C;       // ai_follow_queue_b_try(record) -> int
-constexpr uint32_t kNearestOutfieldInHalf = 0x0C0A27E8;  // team_nearest_outfield_in_half(side, &number, x, z)
-constexpr uint32_t kFollowPointWithinBudget = 0x0C0A2888;  // ai_follow_point_within_budget(record, 0, frames, x, z)
-constexpr uint32_t kClassifyPoint = 0x0C100564;         // player_classify_point(team, x, z) -> flags
-constexpr uint32_t kProbeCell = 0x0C100360;             // player_probe_cell(team, mode, x, z) -> cell code
-constexpr uint32_t kTeamStatInc02 = 0x0C0E883E;         // team_stat_inc_02(side)
-constexpr uint32_t kFollowEventPointStep = 0x0C0A3230;  // ai_follow_event_point_step(record) -> int
-constexpr uint32_t kInterceptStep = 0x0C0A10E2;         // ai_intercept_step(record)
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;          // rand_float_abs() -> [0, 1]
 
 constexpr uint32_t kNone = 0xFFFFFFFE;  // -2
 
@@ -192,21 +167,23 @@ void slot4_step(uint32_t record, ContextPointer context) {
     bool switched = false;
     const uint32_t rival = team_target(load<int8_t>(player + kPlayerOtherSide));
     const uint32_t rivalAi = load<uint32_t>(rival + kPlayerAi);
-    call_game<void>(kPickTargetPoint, player);
-    call_game<void>(kPickTargetPoint, rival);
+    call::player_ai_pick_target_point(player);
+    call::player_ai_pick_target_point(rival);
 
     // Either team's target player reaching the point first ends the follow.
     auto race_lost = [&] {
-        return call_game<uint32_t>(kTargetWinsRace, record, team_target(load<int8_t>(player + kPlayerSide)), 1u) != 0 ||
-               call_game<uint32_t>(kTargetWinsRace, record, team_target(load<int8_t>(player + kPlayerOtherSide)), 1u) !=
+        return static_cast<uint32_t>(call::ai_target_wins_race(record, team_target(load<int8_t>(player + kPlayerSide)),
+                                                               1u)) != 0 ||
+               static_cast<uint32_t>(call::ai_target_wins_race(record,
+                                                               team_target(load<int8_t>(player + kPlayerOtherSide)), 1u)) !=
                    0;
     };
 
     // Returns true when the record has been given a new slot and the step is over.
     auto try_follow = [&]() -> bool {
         if (load<int8_t>(record + kRecordPhase) == 0) return false;
-        if (call_game<uint32_t>(kIsActiveChaser, record) == 0) return false;
-        if (load<uint8_t>(record + kRecordPhase) == kPhaseSetUp && call_game<uint32_t>(kRecordDue, record) == 0) {
+        if (static_cast<uint32_t>(call::ai_is_active_chaser(record)) == 0) return false;
+        if (load<uint8_t>(record + kRecordPhase) == kPhaseSetUp && static_cast<uint32_t>(call::ai_record_due(record)) == 0) {
             return false;
         }
         store<uint8_t>(record + kRecordPhase, kPhaseSetUp);
@@ -214,29 +191,29 @@ void slot4_step(uint32_t record, ContextPointer context) {
         if (!(std::fabs(load<float>(ai + kAiPointX)) > kFarPoint)) return false;
 
         store<uint8_t>(record + kRecordFollowBall, load<int8_t>(record + kRecordHold) != 0 ? 1 : 0);
-        if (call_game<uint32_t>(kActionCodeAtLeast71, record) == 0 &&
+        if (static_cast<uint32_t>(call::player_target_action_code_ge_71(record)) == 0 &&
             std::fabs(load<float>(load<uint32_t>(world() + kWorldBall) + kBallX)) >
                 std::fabs(load<float>(player + kPlayerX))) {
             store<uint8_t>(record + kRecordFollowBall, 0);
         }
-        if (load<uint8_t>(record + kRecordFollowBall) == 1 && call_game<uint32_t>(kStepFollowBall, record, 1u) != 0 &&
-            static_cast<uint8_t>(call_game<uint32_t>(kInSideRectangle, load<float>(record + kRecordTargetX),
-                                                     load<float>(record + kRecordTargetZ))) == 1) {
+        if (load<uint8_t>(record + kRecordFollowBall) == 1 && static_cast<uint32_t>(call::ai_step_follow_ball(record, 1u)) != 0 &&
+            static_cast<uint8_t>(static_cast<uint32_t>(call::player_in_side_rectangle(load<float>(record + kRecordTargetX),
+                                                     load<float>(record + kRecordTargetZ)))) == 1) {
             store<uint8_t>(record + kRecordFollowing, 1);
-            store<uint32_t>(record + kRecordLimit, call_game<uint32_t>(kInterpolateToLimit, record));
-            if (call_game<uint32_t>(kContinueCheck, record) != 0 && race_lost()) {
+            store<uint32_t>(record + kRecordLimit, static_cast<uint32_t>(call::ai_interpolate_to_limit(record)));
+            if (static_cast<uint32_t>(call::ai_continue_check(record)) != 0 && race_lost()) {
                 store<uint8_t>(record + kRecordFollowing, 0);
             }
             if (following()) {
                 // Follow a point 0.6 behind the target.
-                call_game<void>(kOffsetPointByAngle, record, frame[kLocalFollowX], frame[kLocalFollowZ],
+                call::math_offset_point_by_angle(record, frame[kLocalFollowX], frame[kLocalFollowZ],
                                 load<float>(record + kRecordTargetX), load<float>(record + kRecordTargetZ),
                                 kBehindDistance);
-                call_game<void>(kSetTargetPos, ai, 4u, load<uint32_t>(ai + kAiTargetWord),
+                call::player_set_target_pos(ai, 4u, load<uint32_t>(ai + kAiTargetWord),
                                 load<float>(frame[kLocalFollowX]), load<float>(frame[kLocalFollowZ]));
-                call_game<void>(kUpdateFollow, record);
+                call::ai_update_follow(record);
                 if (load<int8_t>(record + kRecordMode) == 0) store<uint8_t>(ai + kAiFlag675, 1);
-                call_game<void>(kUpdateAirborneFlags, record);
+                call::player_update_airborne_flags(record);
                 store<uint8_t>(record + kRecordFlag9, 1);
                 store<uint8_t>(record + kRecordFlag16, 0);
                 switched = true;
@@ -247,7 +224,7 @@ void slot4_step(uint32_t record, ContextPointer context) {
         // Not following the ball: take over the AI point unless a target player gets there first.
         store<uint8_t>(record + kRecordFollowBall, 0);
         bool takeOver = true;
-        if (call_game<uint32_t>(kStepFollowBall, record, 0u) == 0) {
+        if (static_cast<uint32_t>(call::ai_step_follow_ball(record, 0u)) == 0) {
             if (race_lost()) {
                 takeOver = false;
             } else {
@@ -259,15 +236,15 @@ void slot4_step(uint32_t record, ContextPointer context) {
         }
         if (takeOver) store<uint8_t>(record + kRecordFollowing, 1);
         if (following()) {
-            store<uint32_t>(record + kRecordLimit, call_game<uint32_t>(kInterpolateToLimit, record));
-            if (call_game<uint32_t>(kContinueCheck, record) != 0 && race_lost()) {
+            store<uint32_t>(record + kRecordLimit, static_cast<uint32_t>(call::ai_interpolate_to_limit(record)));
+            if (static_cast<uint32_t>(call::ai_continue_check(record)) != 0 && race_lost()) {
                 store<uint8_t>(record + kRecordFollowing, 0);
             }
             if (following()) {
-                call_game<void>(kSetTargetPos, ai, 4u, load<uint32_t>(ai + kAiTargetWord), load<float>(ai + kAiPointX),
+                call::player_set_target_pos(ai, 4u, load<uint32_t>(ai + kAiTargetWord), load<float>(ai + kAiPointX),
                                 load<float>(ai + kAiPointZ));
                 store<uint8_t>(record + kRecordMode, 0);
-                call_game<void>(kSetActionSlot, record, kSlot7);
+                call::player_set_action_slot(record, kSlot7);
                 return true;
             }
         }
@@ -283,38 +260,38 @@ void slot4_step(uint32_t record, ContextPointer context) {
         }
         store<float>(record + kRecordTargetX, load<float>(world() + kWorldShotX));
         store<float>(record + kRecordTargetZ, load<float>(world() + kWorldShotZ));
-        call_game<void>(kFinishFollow, record);
-        call_game<void>(kSetActionSlot, record, kSlot7);
+        call::ai_finish_follow(record);
+        call::player_set_action_slot(record, kSlot7);
         return true;
     };
 
     if (!try_follow()) {
         if (!following()) {
             if (load<uint8_t>(record + kRecordPhase) == kPhaseSetUp) {
-                call_game<void>(kDefendStep, record);
+                call::ai_defend_step(record);
                 if (load<int8_t>(record + kRecordMode) == 0) store<uint8_t>(ai + kAiFlag675, 1);
             } else {
-                call_game<void>(kChaseStep, record);
+                call::ai_chase_step(record);
             }
         } else {
             constexpr uint8_t kAiCode23 = 23;
             if (load<int8_t>(ai + kAiArrived) != 0 && load<uint8_t>(ai + kAiCode) == kAiCode23) {
                 store<uint8_t>(record + kRecordMode, 2);
             }
-            if (!switched && call_game<uint32_t>(kIsActiveChaser, record) != 0) {
+            if (!switched && static_cast<uint32_t>(call::ai_is_active_chaser(record)) != 0) {
                 // The rival is slower to the point and later by more than kLaneLead frames: try the lane step.
                 if (load<float>(rivalAi + kAiPointCost) > load<float>(ai + kAiPointCost) &&
                     static_cast<int32_t>(load<uint32_t>(ai + kAiPointTime) + kLaneLead) <
                         static_cast<int32_t>(load<uint32_t>(rivalAi + kAiPointTime)) &&
-                    call_game<uint32_t>(kStepFollowLane, record) == 1) {
+                    static_cast<uint32_t>(call::ai_step_follow_lane(record)) == 1) {
                     switched = true;
-                } else if (call_game<uint32_t>(kFollowEventOffsetTry, record) != 0) {
+                } else if (static_cast<uint32_t>(call::ai_follow_event_offset_try(record)) != 0) {
                     const int32_t framesLeft = static_cast<int32_t>(load<uint32_t>(record + kRecordDueTime) -
                                                                     load<uint32_t>(world() + kWorldClock));
-                    call_game<void>(kOffsetPointByAngle, record, frame[kLocalLaneX], frame[kLocalLaneZ],
+                    call::math_offset_point_by_angle(record, frame[kLocalLaneX], frame[kLocalLaneZ],
                                     load<float>(record + kRecordTargetX), load<float>(record + kRecordTargetZ),
                                     kBehindDistance);
-                    call_game<void>(kSetTargetPos, ai, 3u, load<uint32_t>(ai + kAiTargetWord),
+                    call::player_set_target_pos(ai, 3u, load<uint32_t>(ai + kAiTargetWord),
                                     load<float>(frame[kLocalLaneX]), load<float>(frame[kLocalLaneZ]));
                     const bool late = load<uint32_t>(record + kRecordDueTime) == 0 || framesLeft > kLateFlagFrames;
                     store<uint8_t>(record + kRecordFlag16, kLowHeight > load<float>(ai + kAiHeight) && late ? 1 : 0);
@@ -330,14 +307,14 @@ void slot4_step(uint32_t record, ContextPointer context) {
                     }
                 }
                 if (switched) {
-                    call_game<void>(kSetActionSlot, record, kSlot6);
+                    call::player_set_action_slot(record, kSlot6);
                     store<uint8_t>(record + kRecordFlag9, 1);
                 }
             }
             if (load<uint32_t>(world() + kWorldStamp) != load<uint32_t>(record + kRecordStamp)) {
                 uint8_t flag9 = 0;
                 if (load<int8_t>(record + kRecordHold) == 0) {
-                    call_game<void>(kSetActionSlot, record, kSlot7);
+                    call::player_set_action_slot(record, kSlot7);
                     flag9 = 1;
                 }
                 store<uint8_t>(record + kRecordFlag9, flag9);
@@ -365,7 +342,7 @@ void slot1_step(uint32_t record, ContextPointer context) {
     const uint32_t ctx = context.address;
 
     auto world = [&] { return context_word(context, kCtxWorld); };
-    auto random = [&] { return call_game<float>(kRandFloatAbs); };
+    auto random = [&] { return call::rand_float_abs(); };
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
     auto side = [&] { return static_cast<uint32_t>(load<int8_t>(player + kPlayerSide)); };
@@ -389,8 +366,8 @@ void slot1_step(uint32_t record, ContextPointer context) {
 
         const uint32_t ball = load<uint32_t>(worldRecord + kWorldBall);
         const uint32_t pointClass =
-            call_game<uint32_t>(kClassifyPoint, team(), load<float>(ball + 8), load<float>(ball + 16));
-        call_game<void>(kOffsetPointByAngle, record, frame[kLocalAheadX], frame[kLocalAheadZ],
+            static_cast<uint32_t>(call::player_classify_point(team(), load<float>(ball + 8), load<float>(ball + 16)));
+        call::math_offset_point_by_angle(record, frame[kLocalAheadX], frame[kLocalAheadZ],
                         load<float>(player + kPlayerX), load<float>(player + kPlayerZ), kAheadDistance);
         const float distance = planar_distance(load<float>(frame[kLocalAheadX]) - load<float>(record + kRecordTargetX),
                                                load<float>(frame[kLocalAheadZ]) - load<float>(record + kRecordTargetZ));
@@ -443,8 +420,8 @@ void slot1_step(uint32_t record, ContextPointer context) {
 
     if (load<uint8_t>(record + kRecordPhase) != kPhaseSetUp) {
         const uint32_t worldRecord = world();
-        const uint32_t cell = call_game<uint32_t>(kProbeCell, team(), 3u, load<float>(worldRecord + kWorldEventX),
-                                                  load<float>(worldRecord + kWorldEventZ));
+        const uint32_t cell = static_cast<uint32_t>(call::player_probe_cell(team(), 3u, load<float>(worldRecord + kWorldEventX),
+                                                  load<float>(worldRecord + kWorldEventZ)));
         store<uint8_t>(record + kRecordPhase, kPhaseSetUp);
         store<uint8_t>(record + kRecordPower, 0);
         if (load<int8_t>(record + kRecordCounted) == 0 && load<int16_t>(kTeamCountdowns + 2 * side()) == 0 &&
@@ -452,29 +429,29 @@ void slot1_step(uint32_t record, ContextPointer context) {
             bool count = true;
             if (load<int8_t>(context_word(context, kBallAction) + kBallActionPlayer) != -2) {
                 const int32_t frames =
-                    call_game<int32_t>(kQueueALead, world(), 0u, frame[kLocalLeadX], frame[kLocalLeadZ]);
+                    call::match_queue_a_lead(world(), 0u, frame[kLocalLeadX], frame[kLocalLeadZ]);
                 count = frames > 0 && std::fabs(load<float>(frame[kLocalLeadX])) > kWideLead;
             }
             if (count) {
-                call_game<void>(kTeamStatInc02, static_cast<uint32_t>(load<int8_t>(player + kPlayerOtherSide)));
+                call::team_stat_inc_02(static_cast<uint32_t>(load<int8_t>(player + kPlayerOtherSide)));
                 store<uint8_t>(record + kRecordCounted, 1);
                 store<int16_t>(kTeamCountdowns + 2 * side(), kCountdownFrames);
             }
         }
-        if (call_game<uint32_t>(kFollowEventPointStep, record) == 0) {
+        if (static_cast<uint32_t>(call::ai_follow_event_point_step(record)) == 0) {
             if (load<uint32_t>(world() + kWorldLastSide) == side()) {
-                call_game<void>(kSetActionSlot, record, kSlot7);
+                call::player_set_action_slot(record, kSlot7);
             } else {
-                call_game<void>(kGuardStep, record, 2u);
-                call_game<void>(kSetActionSlot, record, kSlot4);
+                call::ai_guard_step(record, 2u);
+                call::player_set_action_slot(record, kSlot4);
             }
         } else {
             store<float>(frame[kLocalTargetX], 0.0f);
             store<float>(frame[kLocalTargetZ], 0.0f);
-            call_game<void>(kOffsetPointByAngle, record, frame[kLocalTargetX], frame[kLocalTargetZ],
+            call::math_offset_point_by_angle(record, frame[kLocalTargetX], frame[kLocalTargetZ],
                             load<float>(record + kRecordTargetX), load<float>(record + kRecordTargetZ),
                             kBehindDistance);
-            call_game<void>(kSetTargetPos, ai, 4u, load<uint32_t>(ai + kAiTargetWord),
+            call::player_set_target_pos(ai, 4u, load<uint32_t>(ai + kAiTargetWord),
                             load<float>(frame[kLocalTargetX]), load<float>(frame[kLocalTargetZ]));
             const float targetX = load<float>(frame[kLocalTargetX]);
             const float targetZ = load<float>(frame[kLocalTargetZ]);
@@ -506,9 +483,9 @@ void slot1_step(uint32_t record, ContextPointer context) {
     }
     if (load<int8_t>(record + kRecordFollowing) != 0) {
         if (load<uint32_t>(record + kRecordInterceptWord) != 0) store<uint32_t>(record + kRecordWord52, 1);
-        call_game<void>(kInterceptStep, record);
+        call::ai_intercept_step(record);
     } else {
-        call_game<void>(kGuardStep, record, 2u);
+        call::ai_guard_step(record, 2u);
     }
     store<uint8_t>(ai + kAiStateCode, kSlot7);
 }
@@ -540,13 +517,13 @@ void slot3_step(uint32_t record, ContextPointer context) {
     // Returns true when the record has been given a new slot and the step is over.
     auto try_follow = [&]() -> bool {
         if (load<int8_t>(record + kRecordPhase) == 0) return false;
-        if (call_game<uint32_t>(kIsActiveChaser, record) == 0) return false;
-        if (load<uint8_t>(record + kRecordPhase) == kPhaseSetUp && call_game<uint32_t>(kRecordDue, record) == 0) {
+        if (static_cast<uint32_t>(call::ai_is_active_chaser(record)) == 0) return false;
+        if (load<uint8_t>(record + kRecordPhase) == kPhaseSetUp && static_cast<uint32_t>(call::ai_record_due(record)) == 0) {
             return false;
         }
         store<uint8_t>(record + kRecordPhase, kPhaseSetUp);
         store<uint32_t>(record + kRecordLimit, 0);
-        if (call_game<uint32_t>(kFollowQueueBTry, record) != 0) {
+        if (call::ai_follow_queue_b_try(record) != 0) {
             store<uint8_t>(record + kRecordFollowing, 1);
             store<uint8_t>(record + kRecordFollowBall, 1);
             if (std::fabs(load<float>(record + kRecordTargetZ)) > kQueueBMaxZ) {
@@ -556,7 +533,7 @@ void slot3_step(uint32_t record, ContextPointer context) {
             int32_t lead = 0;
             while (lead < kLeadCount && !following()) {
                 const int32_t frames =
-                    call_game<int32_t>(kQueueALead, world(), lead, frame[kLocalLeadX], frame[kLocalLeadZ]);
+                    call::match_queue_a_lead(world(), lead, frame[kLocalLeadX], frame[kLocalLeadZ]);
                 if (frames < 0) break;
                 const int32_t heading = context_angle(context, lead_x() - load<float>(player + kPlayerX),
                                                       lead_z() - load<float>(player + kPlayerZ));
@@ -564,7 +541,7 @@ void slot3_step(uint32_t record, ContextPointer context) {
                     static_cast<int16_t>(static_cast<int16_t>(heading) - load<int16_t>(ai + kAiFacing));
                 const uint32_t turnSize = static_cast<uint32_t>(turn >= 0 ? turn : -turn) & 0xFFFF;
                 const int32_t budget = turnSize > kEighthTurn ? frames - kTurnFrames : frames;
-                if (call_game<uint32_t>(kFollowPointWithinBudget, record, 0u, budget, lead_x(), lead_z()) != 0) {
+                if (static_cast<uint32_t>(call::ai_follow_point_within_budget(record, 0u, budget, lead_x(), lead_z())) != 0) {
                     store<uint32_t>(record + kRecordDueTime, frames + load<uint32_t>(world() + kWorldClock));
                     store<uint32_t>(record + kRecordLimit, load<uint32_t>(record + kRecordDueTime));
                     store<float>(record + kRecordTargetX, lead_x());
@@ -576,7 +553,7 @@ void slot3_step(uint32_t record, ContextPointer context) {
                 ++lead;
             }
             if (!following()) {
-                store<uint32_t>(record + kRecordLimit, call_game<uint32_t>(kQueueAPeek, world(), 0u));
+                store<uint32_t>(record + kRecordLimit, static_cast<uint32_t>(call::match_queue_a_peek(world(), 0u)));
                 if (static_cast<int32_t>(load<uint32_t>(record + kRecordLimit)) < 0) {
                     store<uint32_t>(record + kRecordLimit, 0);
                 }
@@ -587,8 +564,8 @@ void slot3_step(uint32_t record, ContextPointer context) {
                     load<float>(world() + kWorldShotY) > kShotMinY) {
                     store<float>(record + kRecordTargetX, load<float>(world() + kWorldShotX));
                     store<float>(record + kRecordTargetZ, load<float>(world() + kWorldShotZ));
-                    call_game<void>(kFinishFollow, record);
-                    call_game<void>(kSetActionSlot, record, kSlot7);
+                    call::ai_finish_follow(record);
+                    call::player_set_action_slot(record, kSlot7);
                     return true;
                 }
             }
@@ -602,8 +579,8 @@ void slot3_step(uint32_t record, ContextPointer context) {
             }
             const uint32_t team =
                 load<uint32_t>(ctx + kCtxTeams + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerSide)));
-            const uint32_t pointClass = call_game<uint32_t>(kClassifyPoint, team, load<float>(record + kRecordTargetX),
-                                                            load<float>(record + kRecordTargetZ));
+            const uint32_t pointClass = static_cast<uint32_t>(call::player_classify_point(team, load<float>(record + kRecordTargetX),
+                                                            load<float>(record + kRecordTargetZ)));
             if (pointClass & kClassBlocked) store<uint8_t>(record + kRecordFollowing, 0);
             if (!following()) return false;
 
@@ -611,14 +588,14 @@ void slot3_step(uint32_t record, ContextPointer context) {
             // only) must not get there first.
             uint32_t seen[2] = {0, 0};
             for (int32_t earlier = lead; earlier >= 0 && following(); --earlier) {
-                call_game<int32_t>(kQueueALead, world(), earlier, frame[kLocalLeadX], frame[kLocalLeadZ]);
+                call::match_queue_a_lead(world(), earlier, frame[kLocalLeadX], frame[kLocalLeadZ]);
                 for (uint32_t half = 0; half < 2 && following(); ++half) {
-                    call_game<void>(kNearestOutfieldInHalf, half, frame[kLocalNearest], lead_x(), lead_z());
+                    call::team_nearest_outfield_in_half(half, frame[kLocalNearest], lead_x(), lead_z());
                     if (load<uint32_t>(frame[kLocalNearest]) == seen[half]) continue;
                     seen[half] = load<uint32_t>(frame[kLocalNearest]);
                     const uint32_t nearest =
                         load<uint32_t>(ctx + kCtxPlayers + 4 * load<uint32_t>(frame[kLocalNearest]));
-                    if (call_game<uint32_t>(kTargetWinsRace, record, nearest, 0u) != 0) {
+                    if (static_cast<uint32_t>(call::ai_target_wins_race(record, nearest, 0u)) != 0) {
                         store<uint8_t>(record + kRecordFollowing, 0);
                     }
                 }
@@ -628,20 +605,20 @@ void slot3_step(uint32_t record, ContextPointer context) {
 
         const bool inRectangle =
             load<int8_t>(record + kRecordHold) != 0 &&
-            static_cast<uint8_t>(call_game<uint32_t>(kInSideRectangle, load<float>(record + kRecordTargetX),
-                                                     load<float>(record + kRecordTargetZ))) == 1;
+            static_cast<uint8_t>(static_cast<uint32_t>(call::player_in_side_rectangle(load<float>(record + kRecordTargetX),
+                                                     load<float>(record + kRecordTargetZ)))) == 1;
         store<uint8_t>(record + kRecordFollowBall, inRectangle ? 1 : 0);
         if (load<int8_t>(record + kRecordFollowBall) == 0) {
-            call_game<void>(kFinishFollow, record);
-            call_game<void>(kSetActionSlot, record, kSlot7);
+            call::ai_finish_follow(record);
+            call::player_set_action_slot(record, kSlot7);
             return true;
         }
-        call_game<void>(kOffsetPointByAngle, record, frame[kLocalFollowX], frame[kLocalFollowZ],
+        call::math_offset_point_by_angle(record, frame[kLocalFollowX], frame[kLocalFollowZ],
                         load<float>(record + kRecordTargetX), load<float>(record + kRecordTargetZ), kBehindDistance);
-        call_game<void>(kSetTargetPos, ai, 4u, load<uint32_t>(ai + kAiTargetWord), load<float>(frame[kLocalFollowX]),
+        call::player_set_target_pos(ai, 4u, load<uint32_t>(ai + kAiTargetWord), load<float>(frame[kLocalFollowX]),
                         load<float>(frame[kLocalFollowZ]));
-        call_game<void>(kStoreSpeedLevel, record);
-        call_game<void>(kUpdateFollow, record);
+        call::ai_store_speed_level(record);
+        call::ai_update_follow(record);
         store<uint8_t>(record + kRecordFlag16, 0);
         return false;
     };
@@ -649,12 +626,12 @@ void slot3_step(uint32_t record, ContextPointer context) {
     if (!try_follow()) {
         if (following()) {
             if (kRunHeight > load<float>(ai + kAiHeight)) {
-                call_game<void>(kSetActionSlot, record, kSlot6);
+                call::player_set_action_slot(record, kSlot6);
                 store<uint8_t>(record + kRecordFlag9, 1);
             }
         } else {
             if (load<uint8_t>(record + kRecordPhase) != kPhaseSetUp) {
-                call_game<void>(kChaseStep, record);
+                call::ai_chase_step(record);
             } else {
                 const uint32_t current = context_word(context, kCtxCurrent);
                 bool chase = false;
@@ -665,10 +642,10 @@ void slot3_step(uint32_t record, ContextPointer context) {
                                 kLongPairFrames;
                 }
                 if (chase) {
-                    call_game<void>(kChaseStep, record);
+                    call::ai_chase_step(record);
                     store<uint8_t>(record + kRecordMode, 2);
                 } else {
-                    call_game<void>(kGuardStep, record, 2u);
+                    call::ai_guard_step(record, 2u);
                     if (load<uint8_t>(record + kRecordMode) == 2 && load<int8_t>(ai + kAiArrived) != 0) {
                         const float guardX = std::fabs(load<float>(record + kRecordGuardX));
                         if (kLineFar > guardX && guardX > kLineNear &&
@@ -680,7 +657,7 @@ void slot3_step(uint32_t record, ContextPointer context) {
             }
             if (load<int8_t>(record + kRecordMode) == 0) store<uint8_t>(ai + kAiFlag675, 1);
         }
-        if (load<int8_t>(world() + kWorldNoRestart) == 0) call_game<void>(kSetActionSlot, record, kSlot0);
+        if (load<int8_t>(world() + kWorldNoRestart) == 0) call::player_set_action_slot(record, kSlot0);
     }
     store<uint8_t>(ai + kAiStateCode, kSlot7);
 }

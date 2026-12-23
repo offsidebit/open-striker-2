@@ -3,12 +3,11 @@
 
 #include "abi.h"
 #include "engine/engine.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
 namespace {
-
-constexpr uint32_t kRandomFloat = 0x0C10AA1C;  // float in [0, 1]
 
 // Position slot (rand_init_slot_pos).
 constexpr uint32_t kSlotPositionX = 0;     // float
@@ -36,10 +35,10 @@ constexpr uint32_t kObjectTableOffset = 56;  // word in the context object: addr
 // then sets the two flag bytes to 0 and 1.
 void init_slot_position(uint32_t slot) {
     GuestFrame frame(8);
-    const float x = call_game<float>(kRandomFloat) * kPositionXRange + kPositionXBase;
+    const float x = call::rand_float_abs() * kPositionXRange + kPositionXBase;
     store<float>(slot + kSlotPositionX, x);
     store<float>(slot + kSlotPositionZ, kPositionZ);
-    const float y = call_game<float>(kRandomFloat) * kPositionYRange + kPositionYBase;
+    const float y = call::rand_float_abs() * kPositionYRange + kPositionYBase;
     store<float>(slot + kSlotPositionY, y);
     store<uint8_t>(slot + kSlotFlagA, 0);
     store<uint8_t>(slot + kSlotFlagB, 1);

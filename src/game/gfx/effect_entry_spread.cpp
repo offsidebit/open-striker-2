@@ -3,12 +3,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;      // rand_float_abs() -> [0, 1], uses the context
 constexpr uint32_t kEffectModeByte = 0x0C2E6506;    // low two bits: how the entries are spread (0 = off)
 constexpr uint32_t kOffsetField = 8;                // float of the entry: horizontal offset
 constexpr uint32_t kScaleField = 20;                // float of the entry: scale factor
@@ -30,9 +30,9 @@ void effect_entry_spread(uint32_t entry, int32_t index) {
     GuestFrame frame(kSavedBytes);
     uint8_t side = static_cast<uint8_t>(load<int8_t>(kEffectModeByte) & kModeMask);
     if (side == kModeSplit) side = index < kSplitIndex ? kModeLeft : 2;
-    const float offset = call_game<float>(kRandFloatAbs) * kOffsetRange;
+    const float offset = call::rand_float_abs() * kOffsetRange;
     store<float>(entry + kOffsetField, side == kModeLeft ? -offset : offset);
-    store<float>(entry + kScaleField, call_game<float>(kRandFloatAbs) * kScaleStep + kScaleStep);
+    store<float>(entry + kScaleField, call::rand_float_abs() * kScaleStep + kScaleStep);
 }
 
 }  // namespace vs2::game::gfx

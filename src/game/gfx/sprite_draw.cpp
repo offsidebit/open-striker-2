@@ -7,8 +7,10 @@
 
 #include "abi.h"
 #include "display.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "ta.h"
 
 namespace vs2::game::gfx {
@@ -98,9 +100,6 @@ constexpr uint32_t kTranslucentPattern = 0x0C18A610;  // word: blend instruction
 constexpr uint32_t kHeaderMasks = 0x0C1BED74;  // words ORed into every control word and TSP word
 constexpr uint32_t kListAddresses = 0x0C20F398;  // word: address of the per-list TA addresses
 
-constexpr uint32_t kSin = 0x0C0276B0, kCos = 0x0C027130;  // math_sin_u16 / math_cos_u16(angle)
-constexpr uint32_t kQuadCorners = 0x0C02D004;  // gfx_sprite_quad_corners(sprite, xs, ys, sx, sy, sin, cos)
-constexpr uint32_t kPackColour = 0x0C02D100;  // gfx_pack_color_argb(a, r, g, b)
 constexpr uint32_t kScaleLoop = 0x0C02C9EC;  // the original's corner-scaling loop
 
 // Store queues (store_queue.cpp): QACR0/1 take the target's top address bits, the queues are written at
@@ -155,10 +154,10 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     const float scaleX = descriptor.width() * sprite.scale_x() * kHalf;
     const float scaleY = descriptor.height() * sprite.scale_y() * kHalf;
     const float inverseDepth = 1.0f / sprite.depth();
-    const float sine = call_game<float>(kSin, sprite.angle());
-    const float cosine = call_game<float>(kCos, sprite.angle());
+    const float sine = call::math_sin_u16(sprite.angle());
+    const float cosine = call::math_cos_u16(sprite.angle());
     const uint32_t xs = frame[kCornerX], ys = frame[kCornerY];
-    call_game(kQuadCorners, spriteAddress, xs, ys, scaleX, scaleY, sine, cosine);
+    call::gfx_sprite_quad_corners(spriteAddress, xs, ys, scaleX, scaleY, sine, cosine);
     const float toScreenX = load<float>(kScreenScaleX) * (display_is_wide() ? kScreenWidth : load<float>(kViewportWidth));
     const float toScreenY = load<float>(kScreenScaleY) * load<float>(kViewportHeight);
     for (uint32_t corner = 0; corner < kCorners; ++corner) {
@@ -192,10 +191,10 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     }
     uint32_t colour;
     if (sprite.flags() & kFlagTinted) {
-        colour = call_game<uint32_t>(kPackColour, alpha, load<float>(kTintColour), load<float>(kTintColour + 4),
+        colour = call::gfx_pack_color_argb(alpha, load<float>(kTintColour), load<float>(kTintColour + 4),
                                      load<float>(kTintColour + 8));
     } else {
-        colour = call_game<uint32_t>(kPackColour, alpha, 1.0f, 1.0f, 1.0f);
+        colour = call::gfx_pack_color_argb(alpha, 1.0f, 1.0f, 1.0f);
     }
     descriptor.set_colour(colour);
 

@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
@@ -15,10 +16,6 @@ constexpr uint32_t kBufferAlignment = 32;
 constexpr uint32_t kUncachedBase = 0xA0000000;
 constexpr uint32_t kConfigSignature = 0x6155404F;
 constexpr uint32_t kPortCount = 4;
-
-constexpr uint32_t kSetupBus = 0x0C03DA3C;
-constexpr uint32_t kSendCommand1 = 0x0C03E8B8;     // (port)
-constexpr uint32_t kSetDoneFlag = 0x0C03EC9C;
 
 // Rounds a context word up to the next multiple of 32 (a no-op when aligned).
 void align_word(uint32_t address) {
@@ -45,14 +42,14 @@ uint32_t maple_init_context(uint32_t send_buffer, uint32_t /*unused*/, uint32_t 
         store<uint32_t>(word, load<uint32_t>(word) | kUncachedBase);
     }
 
-    call_game<void>(kSetupBus);
+    call::maple_reset_ports_and_rings();
     for (uint32_t i = 0; i < kPortCount; ++i) {
         const uint32_t port = load<uint32_t>(kPortTable + 4 * i);
         if (MapleContext::current().port_active(port) != 0) {
-            call_game<uint32_t>(kSendCommand1, load<uint32_t>(kPortTable + 4 * i));
+            call::maple_cmd_send_cmd1(load<uint32_t>(kPortTable + 4 * i));
         }
     }
-    call_game<void>(kSetDoneFlag);
+    call::maple_set_done_flag();
     MapleContext::current().set_stop_flag(1);
 
     MapleConfig(MapleContext::current().dma_state()).set_signature(kConfigSignature);

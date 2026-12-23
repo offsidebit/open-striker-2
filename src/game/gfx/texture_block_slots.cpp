@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -18,11 +19,7 @@ constexpr uint32_t kEntryBytes = 12;
 constexpr uint32_t kIdUses = 0, kIdSlot = 4;
 constexpr uint32_t kSlotKept = 40, kSlotBindings = 44, kSlotLoaded = 56;
 
-constexpr uint32_t kAllocIndex = 0x0C025230;    // tex_alloc_index() -> slot number
-constexpr uint32_t kLoadSlot = 0x0C024F50;      // tex_load_slot(source, slot, palette) with the slot record in r12
-constexpr uint32_t kSlotClear = 0x0C025500;     // tex_slot_clear(slot)
 constexpr uint32_t kFreeSlot = 0x0C04D908;      // tex_free_slot(record) with r11 = -1
-constexpr uint32_t kFreeIndex = 0x0C0252B0;     // tex_free_index(slot)
 
 constexpr uint32_t kNoSlot = 0xFFFFFFFF;
 
@@ -51,7 +48,7 @@ uint32_t bind_block_slots(uint32_t block, uint32_t sources, uint32_t palettes) {
         const uint32_t index = load<uint32_t>(kIdBase) + id;
         if (load<uint32_t>(load<uint32_t>(kIdRecords) + 8 * index) == 0) {
             const PushedWords pushed{id_record(index) + kIdSlot};
-            const uint32_t slotNumber = call_game<uint32_t>(kAllocIndex);
+            const uint32_t slotNumber = static_cast<uint32_t>(call::tex_alloc_index());
             store<uint32_t>(load<uint32_t>(pushed[0]), slotNumber);
         }
         const uint32_t uses = id_record(index) + kIdUses;
@@ -63,9 +60,9 @@ uint32_t bind_block_slots(uint32_t block, uint32_t sources, uint32_t palettes) {
             const uint32_t palette = ((load<uint32_t>(source + 8) >> 2) << 2) + load<uint32_t>(frame[0]);
             {
                 const LentRegister slotRecord(12, record);
-                loaded |= call_game<uint32_t>(kLoadSlot, source, slot, palette);
+                loaded |= static_cast<uint32_t>(call::tex_load_slot(source, slot, palette));
             }
-            call_game(kSlotClear, slot);
+            call::tex_slot_clear(slot);
             store<uint32_t>(record + kSlotLoaded, slot);
         }
         store<uint32_t>(record + kSlotBindings, load<uint32_t>(record + kSlotBindings) + 1);
@@ -106,7 +103,7 @@ uint32_t release_block_slots(uint32_t block) {
                     }
                     store<uint32_t>(load<uint32_t>(kSlotRecords) + offset + kSlotBindings, 0);
                     store<uint32_t>(load<uint32_t>(kSlotRecords) + offset + kSlotLoaded, kNoSlot);
-                    call_game(kFreeIndex, slot);
+                    call::tex_free_index(slot);
                     store<uint32_t>(id_record(index) + kIdSlot, kNoSlot);
                 }
             }

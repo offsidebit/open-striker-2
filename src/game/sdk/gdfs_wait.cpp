@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::sdk {
@@ -19,10 +20,6 @@ public:
 // The server context's device object (the fifth argument of file_ctx_init) and its server entry.
 constexpr uint32_t kContextDevice = 60;
 constexpr uint32_t kDeviceServer = 72;   // gdfs_server_poll for the GD-ROM device
-
-constexpr uint32_t kReadTimer = 0x0C031D1C;     // tmr_read_counter0() -> TCNT0 (counts down)
-constexpr uint32_t kCounterDelta = 0x0C031D32;  // (earlier, later) -> earlier - later: counts elapsed
-constexpr uint32_t kGetStatus = 0x0C021B00;     // file_get_status(request) -> status
 
 // Request states (file_get_status).
 constexpr int32_t kStatusIdle = 0;
@@ -51,16 +48,16 @@ int32_t gd_fs_wait_complete_req(uint32_t handle) {
     GuestFrame frame(kFrameBytes);
     const GdFsRequest request(handle);
     uint32_t lastProgress = request.progress();
-    uint32_t start = call_game<uint32_t>(kReadTimer);
+    uint32_t start = call::tmr_read_counter0();
     for (;;) {
         // The server entry is looked up afresh through the request every time.
         call_game(load<uint32_t>(load<uint32_t>(request.file_system() + kContextDevice) + kDeviceServer));
-        const int32_t status = call_game<int32_t>(kGetStatus, handle);
+        const int32_t status = call::file_get_status(handle);
         if (status == kStatusIdle) return kResultNoRequest;
         if (status == kStatusComplete) return kResultComplete;
         if (status >= kStatusFirstBusy && status <= kStatusLastBusy) {
             if (lastProgress != request.progress()) {
-                start = call_game<uint32_t>(kReadTimer);
+                start = call::tmr_read_counter0();
                 lastProgress = request.progress();
             }
         } else if (status == kStatusError || status == kStatusAborted) {
@@ -68,8 +65,8 @@ int32_t gd_fs_wait_complete_req(uint32_t handle) {
         } else {
             return kResultUnexpected;
         }
-        const uint32_t now = call_game<uint32_t>(kReadTimer);
-        if (call_game<uint32_t>(kCounterDelta, start, now) > kTimeoutCounts) return kResultTimedOut;
+        const uint32_t now = call::tmr_read_counter0();
+        if (call::tmr_read_counter0_diff(start, now) > kTimeoutCounts) return kResultTimedOut;
         loop_back_edge(0x0C021468);
     }
 }

@@ -4,19 +4,16 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/functions.h"
 #include "display.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "player/context.h"
+#include "player/events/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSlotInMatchMode = 0x0C0E111C;   // player_slot_in_match_mode(player) (reads the context)
-constexpr uint32_t kVisibilityGate = 0x0C0E12BC;    // player_vis_check_gate(player)
-constexpr uint32_t kTypeIsSpecial = 0x0C0E132A;     // player_type_is_special(record)
-constexpr uint32_t kGetMatrixBlock = 0x0C11442C;    // gfx_get_matrix_block() -> the camera's view matrix
-constexpr uint32_t kGetFocal = 0x0C1147B6;          // camera_get_focal()
-constexpr uint32_t kProjectPoint = 0x0C10CE0C;  // camera_project_point(view, &x, &y, x, y, z, depthOffset, focal)
 
 // Game globals the decisions read.
 constexpr uint32_t kSkipGateFlag = 0x0C285C29;  // s8: non-zero skips the visibility gate; also a level rule
@@ -134,10 +131,10 @@ void update_visibility(ContextPointer context, uint32_t player) {
     p.setCameraDistance(distance);
 
     GuestFrame frame(64);  // saved registers, pr, macl and 24 bytes of locals
-    const int32_t inMatchMode = call_game<int32_t>(kSlotInMatchMode, player);
+    const int32_t inMatchMode = call::player_slot_in_match_mode(player);
     int32_t gate = 0;
     if (load<int16_t>(clock + kClockPhase) != 9 && load<int8_t>(kSkipGateFlag) == 0)
-        gate = call_game<int32_t>(kVisibilityGate, player);
+        gate = call::player_vis_check_gate(player);
     p.setActive(inMatchMode != 0 || gate != 0 ? 1 : 0);
 
     // Project the eye point; the screen coordinates land in two locals.
@@ -146,11 +143,11 @@ void update_visibility(ContextPointer context, uint32_t player) {
     float focal;
     {
         const PushedWords outputs{screenYAddress, screenXAddress};
-        view = call_game<uint32_t>(kGetMatrixBlock);
+        view = call::gfx_get_matrix_block();
         const PushedWords savedView{view};
-        focal = call_game<float>(kGetFocal);
+        focal = call::camera_get_focal();
     }
-    const float depth = call_game<float>(kProjectPoint, view, screenXAddress, screenYAddress, p.x(), kEyeHeight, p.z(),
+    const float depth = call::camera_project_point(view, screenXAddress, screenYAddress, p.x(), kEyeHeight, p.z(),
                                          kDepthOffset, focal);
     const float screenX = load<float>(screenXAddress), screenY = load<float>(screenYAddress);
 
@@ -352,7 +349,7 @@ void update_visibility(ContextPointer context, uint32_t player) {
 
     if (checkSpecialType) {
         const int16_t phaseNow = load<int16_t>(clock + kClockPhase);
-        if ((phaseNow == 10 || phaseNow == 19) && call_game<int32_t>(kTypeIsSpecial, squad) == 1) p.setMask(kMaskBasic);
+        if ((phaseNow == 10 || phaseNow == 19) && call::player_type_is_special(squad) == 1) p.setMask(kMaskBasic);
     }
     finish(true);
 }

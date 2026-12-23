@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
@@ -24,7 +25,6 @@ constexpr uint8_t kCodeAttached = 5;
 constexpr uint8_t kStatusNone = 0xFF;
 constexpr int32_t kStatusPresentLimit = 0xE0;
 
-constexpr uint32_t kPadGetSlotEntry = 0x0C032270;
 constexpr uint32_t kPadSlotTable = 0x0C1B1FAC;  // controller slot records of 52 bytes
 constexpr uint32_t kPadSlotStride = 52;
 
@@ -136,7 +136,7 @@ void refresh_port_summaries() {
         summary.set_word_12(0);
         summary.set_word_16(0);
         summary.set_word_20(0);
-        const PadSlot slot(call_game<uint32_t>(kPadGetSlotEntry, static_cast<uint32_t>(port) * kSlotsPerPort));
+        const PadSlot slot(call::pad_get_slot_entry(static_cast<uint32_t>(port) * kSlotsPerPort));
         summary.set_class_bits(0);
         const auto caps = [&slot] { return slot.capabilities(); };
         if ((caps() & kCapsAll) == kCapsAll) {

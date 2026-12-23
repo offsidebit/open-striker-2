@@ -5,6 +5,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -12,9 +13,7 @@ namespace {
 constexpr uint32_t kLayouts = 0x0C1A2A98;           // 6-byte layout entries: +4 width, +5 height (units)
 constexpr uint32_t kPanelEntry = 9042;
 constexpr uint32_t kSecondWidth = 9052, kThirdWidth = 9058;   // width bytes of the second and third sprites
-constexpr uint32_t kDrawBorderedPanel = 0x0C0ED2E0;
 // hud_draw_bordered_panel(corner, edge, scale, x, y, width, height, alpha, depth)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;    // hud_draw_unit_sprite(frame, x, y, depth)
 constexpr uint32_t kPanelCorner = 17857, kPanelEdge = 17868;
 constexpr uint32_t kFirstSprite = 17891;
 
@@ -46,18 +45,18 @@ void draw_bordered_unit_panel() {
     const float panelHeight = static_cast<float>(static_cast<int32_t>(height)) * kUnit;
     const float two = 1.0f + 1.0f;
     const float right = kScreenWidth - x;
-    call_game(kDrawBorderedPanel, kPanelCorner, kPanelEdge, kPanelScale, x, kPanelY, right * two, panelHeight,
+    call::hud_draw_bordered_panel(kPanelCorner, kPanelEdge, kPanelScale, x, kPanelY, right * two, panelHeight,
               kPanelAlpha, kPanelDepth);
 
     x += kSpriteInset;
-    call_game(kDrawUnitSprite, static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[0]))), x, kPanelY,
+    call::hud_draw_unit_sprite(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[0]))), x, kPanelY,
               kSpriteDepth);
     const uint32_t widths[] = {entry + 4, kLayouts + kSecondWidth, kLayouts + kThirdWidth};
     for (uint32_t i = 0; i < 3; ++i) {
         const float width = static_cast<float>(static_cast<int32_t>(load<uint8_t>(widths[i])));
         const float product = kUnit * width;
         x = product + x;
-        call_game(kDrawUnitSprite, kFirstSprite + 1 + i, x, kPanelY, kSpriteDepth);
+        call::hud_draw_unit_sprite(kFirstSprite + 1 + i, x, kPanelY, kSpriteDepth);
     }
 }
 

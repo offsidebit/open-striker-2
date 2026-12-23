@@ -3,6 +3,8 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
@@ -11,18 +13,6 @@ namespace vs2::game::gfx {
 namespace {
 
 // Library setters called from here (all take the drawing context entry 0 where they take an index).
-constexpr uint32_t kSetEntryFlag = 0x0C028360;       // gfx_set_entry_flag(entry, value)
-constexpr uint32_t kSetSlotMask = 0x0C0284B0;        // gfx_set_slot_mask(entry, value)
-constexpr uint32_t kStoreEntry = 0x0C028200;         // gfx_store_entry(entry, x, y, z)
-constexpr uint32_t kMatrixPush = 0x0C0297D0;
-constexpr uint32_t kMatrixPop = 0x0C029780;
-constexpr uint32_t kObjectTransformsUpdate = 0x0C045680;
-constexpr uint32_t kSetViewportRect = 0x0C02B6F0;    // gfx_set_viewport_rect(vec3)
-constexpr uint32_t kStoreVec4 = 0x0C0283D0;          // gfx_store_vec4(entry, vec4)
-constexpr uint32_t kStoreVec3AndCopy = 0x0C02B790;   // gfx_store_vec3_and_copy(x, y, z)
-constexpr uint32_t kSetActiveContext = 0x0C02B690;   // gfx_set_active_ctx(value)
-constexpr uint32_t kSetColourLuma = 0x0C028380;      // gfx_set_color_luma(vec4)
-constexpr uint32_t kSetClipPlanes = 0x0C02B800;      // gfx_set_clip_planes(a, b)
 
 float clamp_to_one(float value) { return value > 1.0f ? 1.0f : value; }   // NaN passes through
 
@@ -42,20 +32,20 @@ void gfx_apply_view_state() {
     GuestFrame frame(kFrameBytes);
     const uint32_t viewOffset = frame[kOffsetInView], colour = frame[kColour];
 
-    call_game(kSetEntryFlag, kEntry, 2);
-    call_game(kSetSlotMask, kEntry, 1);
-    call_game(kStoreEntry, kEntry, state.offset_x(), state.offset_y(), state.offset_z());
+    call::gfx_set_entry_flag(kEntry, 2);
+    call::gfx_set_slot_mask(kEntry, 1);
+    call::gfx_store_entry(kEntry, state.offset_x(), state.offset_y(), state.offset_z());
 
-    call_game(kMatrixPush, 0);
+    call::gfx_mtx_push(0);
     vector_unit::load_matrix(state.model_matrix());
-    call_game(kObjectTransformsUpdate);
+    call::object_transforms_update();
     const vector_unit::Vec4 offset =
         vector_unit::transform({state.offset_x(), state.offset_y(), state.offset_z(), 0.0f});
     store<float>(viewOffset + 8, offset.z);
     store<float>(viewOffset + 4, offset.y);
     store<float>(viewOffset + 0, offset.x);
-    call_game(kSetViewportRect, viewOffset);
-    call_game(kMatrixPop, 1);
+    call::gfx_set_viewport_rect(viewOffset);
+    call::gfx_mtx_pop(1);
 
     const float active = clamp_to_one(state.blend_second());
     // The original also clamps a copy of the first blend factor here and compares it with the active value, but
@@ -68,16 +58,16 @@ void gfx_apply_view_state() {
     store<float>(colour + 4, first);
     store<float>(colour + 8, third);
     store<float>(colour + 12, second);
-    call_game(kStoreVec4, kEntry, colour);
-    call_game(kStoreVec3AndCopy, first, third, second);
-    call_game(kSetActiveContext, active);
+    call::gfx_store_vec4(kEntry, colour);
+    call::gfx_store_vec3_and_copy(first, third, second);
+    call::gfx_set_active_ctx(active);
 
     store<float>(colour + 4, state.mask_colour_first() * active);
     store<float>(colour + 8, state.mask_colour_third() * active);
     store<float>(colour + 12, state.mask_colour_second() * active);
-    call_game(kSetColourLuma, colour);
+    call::gfx_set_color_luma(colour);
     constexpr float kClipPlane = -1.0f;
-    call_game(kSetClipPlanes, kClipPlane, kClipPlane);
+    call::gfx_set_clip_planes(kClipPlane, kClipPlane);
 }
 
 }  // namespace vs2::game::gfx

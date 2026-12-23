@@ -3,12 +3,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kExpandRows = 0x0C10C554;  // bitmap_expand_rows(offset, destination)
 constexpr int32_t kImageWidth = 48;           // the expanded bitmap, seen as 32 rows of 48 bytes
 constexpr int32_t kScreenWidth = 48, kScreenHeight = 32;
 constexpr uint32_t kImageInFrame = 24;        // the expanded bitmap lives in the original's frame from +24
@@ -29,7 +29,7 @@ void put_string_block(uint32_t offset, uint32_t screen, uint32_t leftArgument, u
     const bool litOnly = stack_argument<int8_t>(4) != 0;
     GuestFrame frame(1588);   // six registers, pr and 1560 bytes of locals (the bitmap from +24)
     const uint32_t image = frame[kImageInFrame];
-    call_game(kExpandRows, offset, image);
+    call::bitmap_expand_rows(offset, image);
 
     const int32_t left = static_cast<uint8_t>(leftArgument), top = static_cast<uint8_t>(topArgument);
     const int32_t shiftX = screenX - left, shiftY = screenY - top;

@@ -2,7 +2,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "libc/functions.h"
 
 namespace vs2::game::engine {
 namespace {
@@ -16,10 +18,7 @@ constexpr uint32_t kTaskWord1EA0 = 0x0C1C1EA0;
 constexpr uint32_t kGlobalTaskSlots = 8;
 
 constexpr uint32_t kMemSetBytes = 0x0C03CE68;        // memset(destination, value, count)
-constexpr uint32_t kTaskStateReset = 0x0C043700;
-constexpr uint32_t kTaskManagerCreate = 0x0C043720;  // task_manager_create(slots)
 constexpr uint32_t kTaskCreate = 0x0C0437B6;         // task_create(manager, entry, a, b)
-constexpr uint32_t kIrqInitLite = 0x0C02249A;
 constexpr uint32_t kMemoryInit = 0x0C03CEA8;
 constexpr uint32_t kSetjmp = 0x0C044774;             // c_setjmp(buffer)
 constexpr uint32_t kTaskSleep = 0x0C0439EA;          // task_sleep(frames) (native: src/port/tasks.cpp)
@@ -49,7 +48,7 @@ constexpr uint32_t kReturnAddressBytes = 4;
 void task_state_reset() {
     {
         GuestFrame frame(kReturnAddressBytes);
-        call_game<void>(kMemSetBytes, kTaskState, 0u, kTaskStateBytes);
+        call::mem_set_bytes(kTaskState, 0u, kTaskStateBytes);
     }
     store<uint32_t>(kCurrentScheduler, 0);
     store<uint32_t>(kPreviousScheduler, 0);
@@ -61,8 +60,8 @@ uint32_t task_init_global_manager() {
     uint32_t manager;
     {
         GuestFrame frame(kReturnAddressBytes);
-        call_game<void>(kTaskStateReset);
-        manager = call_game<uint32_t>(kTaskManagerCreate, kGlobalTaskSlots);
+        call::engine_task_state_reset();
+        manager = call::task_manager_create(kGlobalTaskSlots);
     }
     store<uint32_t>(kGlobalManager, manager);
     return manager;
@@ -72,7 +71,7 @@ uint32_t task_init_global_manager() {
 uint32_t boot_init_stage() {
     {
         GuestFrame frame(kReturnAddressBytes);
-        call_game<void>(kIrqInitLite);
+        call::cb_table_init_masked();
     }
     return tail_call_game<uint32_t>(kMemoryInit, 0u);
 }
@@ -125,8 +124,8 @@ uint32_t task_manager_create(uint32_t entry) {
         store<uint32_t>(base + kManagerEntry, entry);
         store<uint32_t>(base + kManagerWord524, 0);
         store<uint32_t>(base + kManagerWord516, 0);
-        call_game(kMemSetBytes, base + kManagerTasks, 0u, kManagerTasksBytes);
-        call_game(kMemSetBytes, base + kManagerContext, 0u, kManagerContextBytes);
+        call::mem_set_bytes(base + kManagerTasks, 0u, kManagerTasksBytes);
+        call::mem_set_bytes(base + kManagerContext, 0u, kManagerContextBytes);
         cpu.r[2] = kMemSetBytes;  // the original's scratch registers when it calls c_setjmp, which saves them
         cpu.r[3] = kSetjmp;
         call_game_returning_to(kAfterSetjmp, kSetjmp, base + kManagerContext);

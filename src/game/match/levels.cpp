@@ -6,8 +6,12 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -45,7 +49,6 @@ void step_levels(ContextPointer context, uint32_t record) {
     constexpr uint32_t kLevel = 0x18;
     constexpr uint32_t kPairOwner = 0x0C2E208C;          // word: the record the distance is measured for
     constexpr uint32_t kPairDistance = 0x0C095248;      // ai_player_pair_distance(context, owner): float
-    constexpr uint32_t kSetLevel = 0x0C095178;          // snd_send_level(owner, level)
     constexpr float kDistanceOffset = -10.0f;
     constexpr int32_t kMaxLevel = 70;
 
@@ -69,7 +72,7 @@ void step_levels(ContextPointer context, uint32_t record) {
                 --level;
             }
             if (load<int32_t>(record + kLevel) != level) {
-                call_game(kSetLevel, load<uint32_t>(kPairOwner), static_cast<uint32_t>(level));
+                call::snd_send_level(load<uint32_t>(kPairOwner), static_cast<uint32_t>(level));
             }
         }
     }
@@ -189,7 +192,6 @@ void goal_crowd_reaction(ContextPointer context, uint32_t side) {
     constexpr uint32_t kCheerLevel = 0x0C2E20A0;    // word: also the delayed effect's index
     constexpr uint32_t kEffectDelay = 0x0C2E20A4;   // u16: frames until the delayed effect
     constexpr uint32_t kCheerEffects = 0x0C134558;  // four effect ids by level
-    constexpr uint32_t kPlayEffect = 0x0C11603E;    // snd_play_se_command_2(effect)
     constexpr uint32_t kTeamFactor = 72;            // float
     constexpr uint32_t kTeamCount = 912;            // s32
     constexpr uint32_t kStateMode = 0x04, kStateSubstate = 0x10;
@@ -230,7 +232,7 @@ void goal_crowd_reaction(ContextPointer context, uint32_t side) {
         store<int32_t>(kCheerLevel, share > 55 ? 2 : share > 50 ? 1 : 0);
         const uint32_t level = static_cast<uint32_t>(counterLead + load<int32_t>(kCheerLevel));
         store<uint32_t>(kCheerLevel, level > kMaxLevel ? kMaxLevel : level);
-        call_game(kPlayEffect, load<uint32_t>(kCheerEffects + 4 * load<uint32_t>(kCheerLevel)));
+        call::snd_play_se_command_2(load<uint32_t>(kCheerEffects + 4 * load<uint32_t>(kCheerLevel)));
         store<int16_t>(kEffectDelay, kCountedDelay);
         return;
     }
@@ -248,7 +250,7 @@ void goal_crowd_reaction(ContextPointer context, uint32_t side) {
         level = 0;
     }
     store<int32_t>(kCheerLevel, level);
-    call_game(kPlayEffect, load<uint32_t>(kCheerEffects + 4 * load<uint32_t>(kCheerLevel)));
+    call::snd_play_se_command_2(load<uint32_t>(kCheerEffects + 4 * load<uint32_t>(kCheerLevel)));
     store<int16_t>(kEffectDelay, kPlainDelay);
     // 16-bit products, as the original's muls.w.
     const int32_t weighted = multiply_s16(load<uint32_t>(kCheerLevel), factor());
@@ -288,18 +290,7 @@ void state_step(ContextPointer context, uint32_t record) {
     constexpr uint32_t kSequenceRecord = 0x0C2E208C;      // word: the current sequence record
     constexpr uint32_t kEventRecord = 0x0C2E2060;         // word: record of the event messages
 
-    constexpr uint32_t kCountdownSound = 0x0C0944B4;      // match_countdown_sound(record)
-    constexpr uint32_t kClassSounds = 0x0C093D5E;         // snd_start_class_sounds(index)
-    constexpr uint32_t kRaiseCounter = 0x0C094474;        // match_raise_counter(record, value)
-    constexpr uint32_t kPhaseStatCode = 0x0C113164;       // match_phase_stat_code(): byte
-    constexpr uint32_t kSidesStatePair = 0x0C094848;      // match_sides_state_pair(): 1 when paired
-    constexpr uint32_t kSendLevel = 0x0C095178;           // snd_send_level(record, level)
-    constexpr uint32_t kModeTransition = 0x0C094EC4;      // match_mode_transition(record)
-    constexpr uint32_t kDelayedEffects = 0x0C094EE2;      // snd_delayed_effect_tick()
-    constexpr uint32_t kPlayEffect = 0x0C11603E;          // snd_play_se_command_2(effect)
-    constexpr uint32_t kOwnerByte = 0x0C094F76;           // ai_match_owner_byte(): byte or -2
     constexpr uint32_t kStepLevels = 0x0C094F98;          // match_step_level_toward_distance(record)
-    constexpr uint32_t kEventMessage = 0x0C0948D8;        // match_send_event_message(record)
     constexpr uint32_t kSideSounds = 0x0C095074;          // match_step_level_by_state(record)
     constexpr uint32_t kPlayStepEnd = 0x0C094966;         // 0C094966(record)
 
@@ -338,7 +329,7 @@ void state_step(ContextPointer context, uint32_t record) {
 
     const auto match_state = [&] { return MatchContext(context).match_state(); };
     const auto sequence_record = [] { return load<uint32_t>(kSequenceRecord); };
-    const auto play = [](uint32_t effect) { call_game(kPlayEffect, effect); };
+    const auto play = [](uint32_t effect) { call::snd_play_se_command_2(effect); };
     const auto set_step = [&](uint32_t step) { store<uint32_t>(record + kStep, step); };
     const auto signal_word = [&](uint32_t offset) {
         return load<int32_t>(load<uint32_t>(context.address + kSignalRecord) + offset);
@@ -357,14 +348,14 @@ void state_step(ContextPointer context, uint32_t record) {
     uint32_t finalRoutine = 0, finalArgument = 0;
     {
         GuestFrame frame(kFrameBytes);
-        if (load<int32_t>(record + kStep) >= 4) call_game(kCountdownSound, sequence_record());
+        if (load<int32_t>(record + kStep) >= 4) call::match_countdown_sound(sequence_record());
         const uint32_t step = load<uint32_t>(record + kStep);
         const uint32_t current = sequence_record();
         if (step >= kStepCount) return;
 
         switch (step) {
             case 1:
-                call_game(kClassSounds, static_cast<uint32_t>(static_cast<int32_t>(
+                call::snd_start_class_sounds(static_cast<uint32_t>(static_cast<int32_t>(
                                             load<int8_t>(load<uint32_t>(context.address + kStadiumRecord)))));
                 store<uint32_t>(record + kCounter, 0);
                 store<uint32_t>(record + kTimer, 4);
@@ -379,25 +370,25 @@ void state_step(ContextPointer context, uint32_t record) {
             case 3: {
                 store<uint32_t>(record + kCallDelay, 0);
                 store<uint32_t>(record + kEffectDelay, 0);
-                call_game(kRaiseCounter, sequence_record(), kRaisedCounter);
+                call::match_raise_counter(sequence_record(), kRaisedCounter);
                 store<int16_t>(kBalance, static_cast<int16_t>(load<int16_t>(kMatchClock) + kClockToBalance));
                 store<int32_t>(kPendingCall, kNone);
-                const uint32_t code = call_game<uint32_t>(kPhaseStatCode) & 0xFF;
+                const uint32_t code = static_cast<uint32_t>(call::match_phase_stat_code()) & 0xFF;
                 const int32_t length = load<int32_t>(kMatchLengths + 4 * code);
                 store<float>(kAmountDelta, kAmountPerMatch / (static_cast<float>(length) * kLengthShare));
-                const float amount = call_game<int32_t>(kSidesStatePair) == 1 ? kPairedAmount : 0.0f;
+                const float amount = call::match_sides_state_pair() == 1 ? kPairedAmount : 0.0f;
                 store<float>(kAmount, amount);
-                call_game(kSendLevel, sequence_record(), kKickOffLevel);
+                call::snd_send_level(sequence_record(), kKickOffLevel);
                 set_step(4);
                 break;
             }
             case 4: {
-                if (load<int16_t>(match_state() + kStateSubstate) != 1) call_game(kModeTransition, sequence_record());
-                call_game(kDelayedEffects);
+                if (load<int16_t>(match_state() + kStateSubstate) != 1) call::match_mode_transition(sequence_record());
+                call::snd_delayed_effect_tick();
                 if (load<int32_t>(record + kEffectDelay) > 0) {
                     store<int32_t>(record + kEffectDelay, load<int32_t>(record + kEffectDelay) - 1);
                 } else if (load<uint32_t>(record + kQueuedEffect) != 0) {
-                    call_game(kPlayEffect, load<uint32_t>(kQueuedEffects + 4 * load<uint32_t>(record + kQueuedEffect)));
+                    call::snd_play_se_command_2(load<uint32_t>(kQueuedEffects + 4 * load<uint32_t>(record + kQueuedEffect)));
                     store<uint32_t>(record + kQueuedEffect, 0);
                 }
 
@@ -413,7 +404,7 @@ void state_step(ContextPointer context, uint32_t record) {
                     // A call when the ball side's team has its mark set and the owner byte is unset ...
                     const uint32_t side = load<uint32_t>(load<uint32_t>(context.address + kBallRecord) + kBallSide);
                     const uint32_t team = MatchContext(context).team(side);
-                    if (load<int32_t>(team + kTeamMark) == kNone || call_game<int32_t>(kOwnerByte) != kNone) {
+                    if (load<int32_t>(team + kTeamMark) == kNone || call::ai_match_owner_byte() != kNone) {
                         play(kCallEffect);
                         store<int32_t>(record + kCallDelay, kOwnerCallDelay);
                     } else if (load<uint32_t>(load<uint32_t>(context.address + kBallRecord) + kBallLastSide) == side &&
@@ -425,14 +416,14 @@ void state_step(ContextPointer context, uint32_t record) {
                 }
                 if (signal_word(kSignalWord8) == 1) play(kSignalEffect);
                 ramp_crowd_amount();
-                call_game(kStepLevels, sequence_record());
+                call::match_step_level_toward_distance(sequence_record());
                 finalRoutine = kPlayStepEnd;
                 finalArgument = load<uint32_t>(kEventRecord);
                 break;
             }
             case 5:
                 play(kCallEffect);
-                call_game(kEventMessage, load<uint32_t>(kEventRecord));
+                call::match_send_event_message(load<uint32_t>(kEventRecord));
                 set_step(6);
                 break;
             case 6:
@@ -441,7 +432,7 @@ void state_step(ContextPointer context, uint32_t record) {
                 break;
             case 8: set_step(9); break;
             case 9:
-                call_game(kSideSounds, current);
+                call::match_step_level_by_state(current);
                 if (signal_word(kSignalWord) == 1) {
                     play(kSignalEffect);
                     store<uint32_t>(record + kTimer, 36);
@@ -456,8 +447,8 @@ void state_step(ContextPointer context, uint32_t record) {
                     set_step(12);
                     break;
                 }
-                call_game(kModeTransition, sequence_record());
-                call_game(kSideSounds, sequence_record());
+                call::match_mode_transition(sequence_record());
+                call::match_step_level_by_state(sequence_record());
                 if (!owner_kept() && load<int32_t>(load<uint32_t>(context.address + kOwnerRecord) + kOwnerKnown) == 1) {
                     play(kOwnerChangedEffect);
                 }
@@ -475,7 +466,7 @@ void state_step(ContextPointer context, uint32_t record) {
                     set_step(4);
                     break;
                 }
-                call_game(kModeTransition, sequence_record());
+                call::match_mode_transition(sequence_record());
                 finalRoutine = kSideSounds;
                 finalArgument = sequence_record();
                 break;
@@ -492,7 +483,7 @@ void state_step(ContextPointer context, uint32_t record) {
                 break;
             case 15: set_step(16); break;
             case 16:
-                call_game(kSideSounds, current);
+                call::match_step_level_by_state(current);
                 if (signal_word(kSignalWord) == 1) {
                     play(kSignalEffect);
                     set_step(17);
@@ -525,11 +516,6 @@ void state_step(ContextPointer context, uint32_t record) {
 // below) when the two sides' states form a matching pair, else 0. Finally, as a tail call, snd_send_level sends the
 // owner the level 70.
 void start_levels(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kClassSounds = 0x0C093D5E;         // snd_start_class_sounds(index)
-    constexpr uint32_t kRaiseCounter = 0x0C094474;        // match_raise_counter(record, value)
-    constexpr uint32_t kPhaseCode = 0x0C113164;           // match_phase_stat_code() -> u8
-    constexpr uint32_t kSidesPaired = 0x0C094848;         // match_sides_state_pair() -> 1 when paired
-    constexpr uint32_t kSetLevel = 0x0C095178;            // snd_send_level(owner, level)
     constexpr uint32_t kPairOwner = 0x0C2E208C;           // word: the record the levels are kept for
     constexpr uint32_t kContextSoundRecord = 0x20;        // context: pointer to the class byte
     constexpr uint32_t kBalance = 0x0C2E2098;             // s16
@@ -547,20 +533,20 @@ void start_levels(uint32_t record, ContextPointer context) {
     {
         GuestFrame frame(8);    // saved r13 and pr
         const uint32_t soundRecord = load<uint32_t>(context.address + kContextSoundRecord);
-        call_game(kClassSounds, static_cast<int32_t>(load<int8_t>(soundRecord)));
+        call::snd_start_class_sounds(static_cast<int32_t>(load<int8_t>(soundRecord)));
         store<uint32_t>(record + kRecordWord20, 0);
         store<uint32_t>(record + kRecordWord04, kRecordWord04Start);
         store<uint32_t>(record + kRecordWord08, 0);
         store<uint32_t>(record + kRecordWord10, 0);
-        call_game(kRaiseCounter, load<uint32_t>(kPairOwner), kStartCounter);
+        call::match_raise_counter(load<uint32_t>(kPairOwner), kStartCounter);
         store<int16_t>(kBalance, static_cast<int16_t>(load<int16_t>(kHeading) + kHeadingOffset));
         store<int32_t>(kWord209C, kWord209CStart);
-        const uint32_t code = call_game<uint32_t>(kPhaseCode) & 0xFF;
+        const uint32_t code = static_cast<uint32_t>(call::match_phase_stat_code()) & 0xFF;
         const float delay = static_cast<float>(load<int32_t>(kPhaseDelays + 4 * code)) * kDelayScale;
         store<float>(kAmountDelta, kDeltaNumerator / delay);
-        store<float>(kAmount, call_game<int32_t>(kSidesPaired) == 1 ? kPairedAmount : 0.0f);
+        store<float>(kAmount, call::match_sides_state_pair() == 1 ? kPairedAmount : 0.0f);
     }
-    tail_call_game(kSetLevel, load<uint32_t>(kPairOwner), kStartLevel);
+    call::snd_send_level.tail(load<uint32_t>(kPairOwner), kStartLevel);
 }
 
 // match_step_level_by_state: moves the level at +0x18 of `record` one step towards a target chosen by the record's
@@ -578,7 +564,6 @@ void step_level_by_state(uint32_t record, ContextPointer context) {
     constexpr uint32_t kLevel = 0x18;
     constexpr uint32_t kPairOwner = 0x0C2E208C;          // word: the record the distance is measured for
     constexpr uint32_t kPairDistance = 0x0C095248;      // ai_player_pair_distance(context, owner): float
-    constexpr uint32_t kSetLevel = 0x0C095178;          // snd_send_level(owner, level)
     constexpr float kDistanceOffset = -10.0f;
     constexpr int32_t kMaxLevel = 70, kRaisedTarget = 60;
     int32_t level;
@@ -623,7 +608,7 @@ void step_level_by_state(uint32_t record, ContextPointer context) {
         }
         if (load<int32_t>(record + kLevel) == level) return;
     }
-    tail_call_game(kSetLevel, load<uint32_t>(kPairOwner), static_cast<uint32_t>(level));
+    call::snd_send_level.tail(load<uint32_t>(kPairOwner), static_cast<uint32_t>(level));
 }
 
 }  // namespace vs2::game::match

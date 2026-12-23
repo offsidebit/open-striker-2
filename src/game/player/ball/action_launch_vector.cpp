@@ -4,11 +4,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kQueueHeadValue = 0x0C07124C;   // match_queue_a_head_value2(world) -> float
 constexpr uint32_t kReadAngleSigned = 0x0C10996E;  // math_read_angle_signed(x, z) -> angle folded to +-90 degrees
 
 // Fields of the match context (r14).
@@ -76,7 +76,7 @@ void ball_action_set_launch_vector(uint32_t action, uint32_t player, ContextPoin
 
     const uint32_t world_again = load<uint32_t>(context.address + kContextWorld);
     int32_t turn = load<int16_t>(load<uint32_t>(world_again + kWorldBall) + kBallQueueIndex);
-    float lift = call_game<float>(kQueueHeadValue, world_again);
+    float lift = call::match_queue_a_head_value2(world_again);
     const int32_t angle_word = static_cast<int32_t>(load<uint32_t>(frame[4]));
     const float angle_ratio = std::fabs(static_cast<float>(angle_word)) / kQuarterTurn;
     const float angle_factor = -angle_ratio + 1.0f;

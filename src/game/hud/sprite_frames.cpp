@@ -6,12 +6,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;    // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;     // hud_draw_unit_sprite(asset, x, y, z)
 constexpr float kUnit = 8.0f;
 constexpr uint32_t kNoSprite = 0xFFFF;
 
@@ -29,16 +28,16 @@ void draw_bordered_panel(uint32_t centre, uint32_t edge, float border, float x, 
         // Saved r13, fr12..fr15, pr and 32 bytes of locals.
         GuestFrame frame(56);
         if ((centre & 0xFFFF) != kNoSprite) {
-            call_game(kDrawSpriteAlpha, centre, x, y, width / kUnit, heightScale, z, alpha);
+            call::hud_draw_sprite_alpha(centre, x, y, width / kUnit, heightScale, z, alpha);
         }
         if ((edge & 0xFFFF) == kNoSprite) return;
         edgeScale = border / kUnit;
         spanScale = (2.0f * border + width) / kUnit;
-        call_game(kDrawSpriteAlpha, edge, x - border, y - border, spanScale, edgeScale, z, alpha);
-        call_game(kDrawSpriteAlpha, edge, x - border, y, edgeScale, heightScale, z, alpha);
-        call_game(kDrawSpriteAlpha, edge, x - border, y + height, spanScale, edgeScale, z, alpha);
+        call::hud_draw_sprite_alpha(edge, x - border, y - border, spanScale, edgeScale, z, alpha);
+        call::hud_draw_sprite_alpha(edge, x - border, y, edgeScale, heightScale, z, alpha);
+        call::hud_draw_sprite_alpha(edge, x - border, y + height, spanScale, edgeScale, z, alpha);
     }
-    tail_call_game(kDrawSpriteAlpha, edge, x + width, y, edgeScale, heightScale, z, alpha);
+    call::hud_draw_sprite_alpha.tail(edge, x + width, y, edgeScale, heightScale, z, alpha);
 }
 
 // hud_draw_tile_grid: a 4 x 3 grid of tiles 20 units apart, each made of sprites
@@ -55,13 +54,13 @@ void draw_tile_grid(float z) {
         const int32_t left = column * kPitch;
         for (int32_t top = 0; top < kRowsEnd; top += kPitch) {
             const float x = at(left), y = at(top);
-            call_game(kDrawUnitSprite, kTopLeft, x, y, z);
+            call::hud_draw_unit_sprite(kTopLeft, x, y, z);
             const float right = at(left + 16);
-            call_game(kDrawUnitSprite, kTopRight, right, y, z);
+            call::hud_draw_unit_sprite(kTopRight, right, y, z);
             const float bottom = at(top + 16);
-            call_game(kDrawUnitSprite, kBottomLeft, x, bottom, z);
-            call_game(kDrawUnitSprite, kBottomMiddle, at(left + 8), bottom, z);
-            call_game(kDrawUnitSprite, kBottomRight, right, bottom, z);
+            call::hud_draw_unit_sprite(kBottomLeft, x, bottom, z);
+            call::hud_draw_unit_sprite(kBottomMiddle, at(left + 8), bottom, z);
+            call::hud_draw_unit_sprite(kBottomRight, right, bottom, z);
         }
     }
 }
@@ -77,10 +76,10 @@ void draw_top_strip(float z) {
         // Saved fr14, fr15 and pr.
         GuestFrame frame(12);
         for (int32_t piece = 0; piece + 1 < kPieces; ++piece) {
-            call_game(kDrawUnitSprite, kFirstSprite + piece, kPieceX[piece], kTop, z);
+            call::hud_draw_unit_sprite(kFirstSprite + piece, kPieceX[piece], kTop, z);
         }
     }
-    tail_call_game(kDrawUnitSprite, kFirstSprite + kPieces - 1, kPieceX[kPieces - 1], kTop, z);
+    call::hud_draw_unit_sprite.tail(kFirstSprite + kPieces - 1, kPieceX[kPieces - 1], kTop, z);
 }
 
 }  // namespace vs2::game::hud

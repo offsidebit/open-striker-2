@@ -3,12 +3,11 @@
 // are named by offset where needed. The context (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kFreeLane =
-    0x0C0E33BE;   // ai_point_is_free_lane(player, zone mask): 1 when the player has a free lane
 constexpr uint32_t kAlertTable = 0x0C2CB0D0; // words, here indexed by the actor's team index
 
 // Fields of the match context.
@@ -62,7 +61,7 @@ float scaled_reach_distance(uint32_t record, float value, ContextPointer context
     if (mode == kModeOwnerLane) {
         const uint32_t owner_index = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateOwner);
         const uint32_t owner = load<uint32_t>(context.address + kContextPlayers + 4 * owner_index);
-        if (call_game<int32_t>(kFreeLane, owner, kZoneMask) == kHasFreeLane) return kBase;
+        if (call::ai_point_is_free_lane(owner, kZoneMask) == kHasFreeLane) return kBase;
     }
 
     // The original evaluates the fmac up to three times; it gives the same value each time.

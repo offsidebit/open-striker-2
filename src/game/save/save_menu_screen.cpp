@@ -7,19 +7,18 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kPlayEffect = 0x0C11603E;        // snd_play_se_command_2(effect)
-constexpr uint32_t kPlayVoice = 0x0C116052;         // snd_play_se_command_3(sound)
-constexpr uint32_t kFileScreenStep = 0x0C11EEEC;    // vmu_file_screen_step(row) -> nonzero when done
-constexpr uint32_t kResetMatchVars = 0x0C11904C;    // match_reset_vars(keep)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
-constexpr uint32_t kClearLayerFlag0 = 0x0C122C3C;   // sprite_layer_clear_flag0_all(layer)
 
 // Screen state.
 constexpr uint32_t kCursor = 0x0C2DB4A0;            // s8: the selected row
@@ -59,7 +58,7 @@ bool repeating(ContextPointer context, uint32_t buttons) {
 void play_move(int32_t row) {
     store<uint8_t>(kCursor, static_cast<uint8_t>(row));
     store<uint8_t>(kIdleTimer, 0);
-    call_game(kPlayEffect, kMoveEffect);
+    call::snd_play_se_command_2(kMoveEffect);
 }
 
 // The fade quad over the whole screen, opacity frame / 12 (closing) or 1 - frame / 12 (opening); after 13 frames the
@@ -67,7 +66,7 @@ void play_move(int32_t row) {
 int32_t fade_step(int32_t phase) {
     const float progress = static_cast<float>(load<int32_t>(kFadeTimer)) / kFadeFrames;
     const float alpha = phase == 2 ? 1.0f - progress : progress;
-    call_game(kDrawSpriteAlpha, kFadeSprite, -1.0f, -1.0f, 80.0f, 60.0f, kFadeZ, alpha);
+    call::hud_draw_sprite_alpha(kFadeSprite, -1.0f, -1.0f, 80.0f, 60.0f, kFadeZ, alpha);
     const int32_t frames = load<int32_t>(kFadeTimer) + 1;
     store<int32_t>(kFadeTimer, frames);
     if (frames <= kFadeLast) return 0;
@@ -78,7 +77,7 @@ int32_t fade_step(int32_t phase) {
     store<uint8_t>(kPhase, 0);
     store<int32_t>(kFadeTimer, 0);
     store<uint8_t>(kCursor, kClosedRow);
-    for (const uint32_t layer : {1u, 2u, 3u}) call_game(kClearLayerFlag0, layer);
+    for (const uint32_t layer : {1u, 2u, 3u}) call::sprite_layer_clear_flag0_all(layer);
     return 1;
 }
 
@@ -95,7 +94,7 @@ int32_t save_menu_screen_step(ContextPointer context) {
             store<uint8_t>(kIdleTimer, static_cast<uint8_t>(load<int8_t>(kIdleTimer) + 1));
         if (load<uint8_t>(kIdleTimer) == kVoiceAt && load<int8_t>(kCardPhase) == 0) {
             const int32_t row = game_mod(load<int8_t>(kCursor), kRows);
-            call_game(kPlayVoice, load<uint32_t>(kRowVoices + 4 * static_cast<uint32_t>(row)));
+            call::snd_play_se_command_3(load<uint32_t>(kRowVoices + 4 * static_cast<uint32_t>(row)));
         }
 
         if ((load<uint32_t>(context.address + kCtxHeld) & kUpOrDown) != 0)
@@ -117,11 +116,11 @@ int32_t save_menu_screen_step(ContextPointer context) {
             play_move(0);
     }
 
-    if (call_game<int32_t>(kFileScreenStep, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kCursor)))) !=
+    if (call::vmu_file_screen_step(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kCursor)))) !=
         0) {
         store<uint8_t>(kPhase, 1);
         store<int32_t>(kFadeTimer, 0);
-        call_game(kResetMatchVars, 0u);
+        call::match_reset_vars(0u);
     }
     return 0;
 }

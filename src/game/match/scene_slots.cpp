@@ -4,7 +4,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -14,13 +19,6 @@ constexpr uint32_t kSceneCountdown = 28;           // record +28: frames until t
 constexpr uint32_t kSceneCounter = 14;             // record +14: 16-bit counter
 constexpr uint32_t kCountdownStart = 20;
 
-constexpr uint32_t kFreeSprite = 0x0C0E9D4C;       // hud_free_sprite_18403()
-constexpr uint32_t kClearFlag0All = 0x0C122C3C;    // sprite_layer_clear_flag0_all(layer)
-constexpr uint32_t kReleaseAssets = 0x0C0EC45C;    // asset_group_release_all(group)
-constexpr uint32_t kSelectSlot = 0x0C09A972;       // match_select_slot(slot)
-constexpr uint32_t kSetPhase = 0x0C0A4A48;         // match_set_phase(phase)
-constexpr uint32_t kSpriteFreeAtPosition = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kSlotIndexHelper = 0x0C0AB866;  // hud_slot_sprite_index_helper(slot) -> sprite index
 constexpr uint32_t kFillRecord = 0x0C02FCC8;       // util_fill_record_wrap(record, source)
 
 constexpr uint32_t kSpriteLayerCount = 4;
@@ -42,10 +40,10 @@ void release_scene_slot(ContextPointer context) {
     const uint32_t countdown = load<uint32_t>(record + kSceneCountdown);
     store<uint32_t>(record + kSceneCountdown, countdown - 1);
     if (countdown == 0) {
-        call_game(kFreeSprite);
-        for (uint32_t layer = 0; layer < kSpriteLayerCount; ++layer) call_game(kClearFlag0All, layer);
-        call_game(kReleaseAssets, kAssetGroup);
-        call_game(kSelectSlot, 0u);
+        call::hud_free_sprite_18403();
+        for (uint32_t layer = 0; layer < kSpriteLayerCount; ++layer) call::sprite_layer_clear_flag0_all(layer);
+        call::asset_group_release_all(kAssetGroup);
+        call::match_select_slot(0u);
         record = load<uint32_t>(context.address + kSceneRecordPointer);
         store<uint32_t>(record + kSceneCountdown, kCountdownStart);
     }
@@ -58,7 +56,7 @@ void count_down_scene_slot(ContextPointer context) {
     const uint32_t countdown = load<uint32_t>(record + kSceneCountdown);
     store<uint32_t>(record + kSceneCountdown, countdown - 1);
     if (countdown == 0) {
-        call_game(kSelectSlot, 0u);
+        call::match_select_slot(0u);
         record = load<uint32_t>(context.address + kSceneRecordPointer);
         store<uint32_t>(record + kSceneCountdown, kCountdownStart);
     }
@@ -71,7 +69,7 @@ void bump_scene_counter(ContextPointer context) {
 }
 
 // match_set_phase_12_thunk @0C0A7F78: jumps to match_set_phase with phase 12.
-void set_phase_12() { tail_call_game(kSetPhase, kPhaseCode); }
+void set_phase_12() { call::match_set_phase.tail(kPhaseCode); }
 
 // hud_free_sprite_18403 @0C0E9D4C: jumps to sprite_layer_free_at_position for layer 0 and sprite 18403, at the centre
 // of the 80 x 60 area the sprite record at 0C1A59EA leaves around its width and height bytes (each half
@@ -85,14 +83,14 @@ void free_sprite_18403() {
     int32_t x = 80 - static_cast<int32_t>(load<uint8_t>(kFreedSpriteRecord + 4));
     y = (y + (0 > y ? 1 : 0)) >> 1;
     x = (x + (0 > x ? 1 : 0)) >> 1;
-    tail_call_game(kSpriteFreeAtPosition, 0u, static_cast<uint32_t>(x), static_cast<uint32_t>(y), kFreedSpriteId);
+    call::sprite_layer_free_at_position.tail(0u, static_cast<uint32_t>(x), static_cast<uint32_t>(y), kFreedSpriteId);
 }
 
 // hud_slot_sprite_index_set @0C0AB87C(slot): the character code of the slot's sprite index (from the helper): the
 // index + 65 below 26 (a letter); 26 gives 46, 27 gives 33, 28 gives 60 and 29 and anything above give 38.
 uint32_t slot_sprite_code(uint32_t slot) {
     GuestFrame frame(4);   // pr
-    const uint32_t index = call_game<uint32_t>(kSlotIndexHelper, slot);
+    const uint32_t index = call::hud_slot_sprite_index_helper(slot);
     if (static_cast<int32_t>(index) < 26) return index + 65;
     switch (index) {
         case 26: return 46;

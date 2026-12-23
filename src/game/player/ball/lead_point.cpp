@@ -5,23 +5,17 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/zones/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kFreeLane = 0x0C0E33BE;         // ai_point_is_free_lane(player, mode) -> 1 when the lane is free
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kOwnerValue = 0x0C0E45E4;       // player_owner_value(player) -> float
-constexpr uint32_t kKindFlagTest = 0x0C10A056;     // player_kind_flag_test(kind, mask) -> non-zero when set
-constexpr uint32_t kProbeCell = 0x0C100360;        // player_probe_cell(team, mode, x, z) -> 4 on a hit
-constexpr uint32_t kClassifyPoint = 0x0C100564;    // player_classify_point(team, x, z) -> one flag bit
-constexpr uint32_t kStepToward = 0x0C05AB7C;       // s16_step_toward_masked(angle, target, step) -> angle
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, out a, out b, a, b, radius)
-constexpr uint32_t kSegmentHit = 0x0C109D98;       // math_segment_intersection(out x, out z, 8 floats) -> 1 on a hit
-constexpr uint32_t kPolarExtended = 0x0C0E4F38;  // player_polar_point_extended(player, angle, out x, out z, x, z, r)
 
 // Fields of a player.
 constexpr uint32_t kPlayerSlot = 12;  // s8
@@ -77,7 +71,7 @@ int8_t side_code(uint32_t team, bool ahead) {
 
 int32_t free_lane(uint32_t player) {
     constexpr uint32_t kLaneMode = 3;
-    return call_game<int32_t>(kFreeLane, player, kLaneMode);
+    return call::ai_point_is_free_lane(player, kLaneMode);
 }
 
 }  // namespace
@@ -133,13 +127,13 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
         aimX = load<float>(receiverState + kStatePoint);
         aimZ = load<float>(receiverState + kStatePoint + 4);
     } else {
-        call_game<void>(kPickTargetPoint, receiver);
+        call::player_ai_pick_target_point(receiver);
         aimX = load<float>(receiverState + kStateTargetPoint);
         aimZ = load<float>(receiverState + kStateTargetPoint + 4);
     }
 
     // The reach, and the bonus it may be limited to.
-    float reach = call_game<float>(kOwnerValue, receiver);
+    float reach = call::player_owner_value(receiver);
     float bonus = kBonus;
     if (load<int8_t>(match.world() + kWorldFlag14680) == 1 &&
         load<uint32_t>(match.state() + kMatchStatePlayer) == receiverIndex) {
@@ -168,14 +162,14 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
     uint32_t heading;
     const auto kind_flag = [&]() {
         const int32_t kind = load<int8_t>(receiverState + kStateKind);
-        return call_game<int32_t>(kKindFlagTest, static_cast<uint32_t>(kind), 12u) != 0;
+        return call::player_kind_flag_test(static_cast<uint32_t>(kind), 12u) != 0;
     };
     if ((load<uint32_t>(receiverState + kStateRequest) & 0x82) != 0 && kind_flag()) {
         heading = load<uint32_t>(team + kTeamLaneHeading);
     } else {
         constexpr uint32_t kProbeMode = 2;
         float dx = 0.0f, dz = 0.0f;
-        if (call_game<int32_t>(kProbeCell, team, kProbeMode, aimX, aimZ) == kProbeHit) {
+        if (call::player_probe_cell(team, kProbeMode, aimX, aimZ) == kProbeHit) {
             // In the area: towards the goal mouth.
             const float half = load<float>(team + kTeamScale) * kGoalMouthDepth / kBonus;
             dz = 0.0f - aimZ;
@@ -203,10 +197,10 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
         const uint32_t namedPlayer = match.player(load<int32_t>(matchState + kMatchStatePlayer));
         const uint32_t named = load<uint32_t>(namedPlayer + kPlayerState);
         if (load<uint32_t>(matchState + kMatchStateFlag216) == 1 ||
-            (call_game<uint32_t>(kClassifyPoint, team, load<float>(named + kStatePoint),
-                                 load<float>(named + kStatePoint + 4)) &
+            (static_cast<uint32_t>(call::player_classify_point(team, load<float>(named + kStatePoint),
+                                 load<float>(named + kStatePoint + 4))) &
              0x80) != 0) {
-            heading = call_game<uint32_t>(kStepToward, heading, load<uint32_t>(receiverState + kStateAimHeading),
+            heading = call::s16_step_toward_masked(heading, load<uint32_t>(receiverState + kStateAimHeading),
                                           kHeadingStep);
             if (reach > bonus) reach = bonus;
         }
@@ -220,9 +214,9 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
         side_code(team, load<float>(passer + kPlayerX) > load<float>(receiver + kPlayerX)) == kSpecialSideCode) {
         const float lineX = load<float>(team + kTeamLineX);
         store<float>(frame[kLocalLineX], lineX);
-        call_game<void>(kPolarOffset, heading, frame[kLocalLeadX], frame[kLocalLeadZ], aimX, aimZ, reach);
+        call::math_polar_offset16(heading, frame[kLocalLeadX], frame[kLocalLeadZ], aimX, aimZ, reach);
         const int32_t hit =
-            call_game<int32_t>(kSegmentHit, frame[kLocalHitX], frame[kLocalHitZ], lineX, kHalfWidth, lineX, -kHalfWidth,
+            call::math_segment_intersection(frame[kLocalHitX], frame[kLocalHitZ], lineX, kHalfWidth, lineX, -kHalfWidth,
                                load<float>(receiver + kPlayerX), load<float>(receiver + kPlayerZ),
                                load<float>(frame[kLocalLeadX]), load<float>(frame[kLocalLeadZ]));
         if (hit == 1) {
@@ -232,7 +226,7 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
         }
     }
 
-    call_game<void>(kPolarExtended, passer, heading, frame[kLocalLeadX], frame[kLocalLeadZ], aimX, aimZ, reach);
+    call::player_polar_point_extended(passer, heading, frame[kLocalLeadX], frame[kLocalLeadZ], aimX, aimZ, reach);
     store<uint32_t>(outX, load<uint32_t>(frame[kLocalLeadX]));
     store<uint32_t>(outZ, load<uint32_t>(frame[kLocalLeadZ]));
 }

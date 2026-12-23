@@ -1,15 +1,13 @@
 // Clearing every sprite layer's records (the reset sprite_layer_init continues into).
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "libc/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
 
 constexpr uint32_t kSpriteLayerCount = 0x0C362310;
-constexpr uint32_t kMemSetBytes = 0x0C03CE68;          // mem_set_bytes(destination, value, count)
-constexpr uint32_t kLayerField0 = 0x0C12253A;          // sprite_layer_get_field0(layer): the layer record
-constexpr uint32_t kLayerField4 = 0x0C12254C;          // sprite_layer_get_field4(layer): its sprite records
-constexpr uint32_t kLayerSpriteCount = 0x0C122560;     // sprite_layer_get_count(layer)
 constexpr uint32_t kLayerRecordBytes = 56, kSpriteRecordBytes = 92;
 constexpr uint32_t kLayerState = 2;                    // int16 in the layer record
 constexpr uint16_t kLayerStateCleared = 3;
@@ -31,15 +29,15 @@ void gfx_clear_sprite_layer_slot() {
     for (int32_t layer = 0;;) {
         if (layer >= load<int32_t>(kSpriteLayerCount)) break;
         loop_back_edge(0x0C122590);
-        const uint32_t sprites = call_game<uint32_t>(kLayerField4, layer);
+        const uint32_t sprites = call::sprite_layer_get_field4(layer);
         for (int32_t sprite = 0;;) {
-            if (sprite >= call_game<int32_t>(kLayerSpriteCount, layer)) break;
+            if (sprite >= static_cast<int32_t>(call::sprite_layer_get_count(layer))) break;
             loop_back_edge(0x0C12259A);
-            call_game(kMemSetBytes, sprites, 0u, kSpriteRecordBytes);
+            call::mem_set_bytes(sprites, 0u, kSpriteRecordBytes);
             ++sprite;
         }
-        call_game(kMemSetBytes, call_game<uint32_t>(kLayerField0, layer), 0u, kLayerRecordBytes);
-        store<uint16_t>(call_game<uint32_t>(kLayerField0, layer) + kLayerState, kLayerStateCleared);
+        call::mem_set_bytes(call::sprite_layer_get_field0(layer), 0u, kLayerRecordBytes);
+        store<uint16_t>(call::sprite_layer_get_field0(layer) + kLayerState, kLayerStateCleared);
         ++layer;
     }
 }

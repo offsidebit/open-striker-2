@@ -8,7 +8,10 @@
 
 #include "abi.h"
 #include "competition/scene_steps.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
@@ -18,7 +21,6 @@ using namespace scene_steps;
 constexpr uint32_t kPlayUnattendedRounds = 0x0C086D2A;   // competition_play_unattended_rounds(record)
 constexpr uint32_t kRunBracketScreen = 0x0C087DA2;       // bracket_screen_run(record) -> 1 when done
 constexpr uint32_t kStartRoundMatch = 0x0C087E2C;        // competition_start_round_match(record)
-constexpr uint32_t kStoreByteIfChanged = 0x0C0F9532;     // util_store_byte_if_changed(state record, value)
 
 constexpr uint32_t kKnockoutRound = 3;     // s8: 0..4, 4 the final
 constexpr uint32_t kKnockoutTeam = 0;      // s8: index into kTeamBoardLines
@@ -36,7 +38,7 @@ uint32_t knockout_asset_group(ContextPointer context) { return match_mode(contex
 
 // A team's own board line (an entry of kTeamBoardLines), stored directly instead of a stadium board's.
 void store_team_board_line(ContextPointer context, uint32_t team) {
-    call_game(kStoreByteIfChanged, state_record(context),
+    call::util_store_byte_if_changed(state_record(context),
               static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kTeamBoardLines + team))));
 }
 
@@ -47,8 +49,8 @@ void store_team_board_line(ContextPointer context, uint32_t team) {
 int32_t reset_knockout_screen(ContextPointer context) {
     const GuestFrame frame(4);   // the saved return address
     call_game(kClearLayerFlagsThunk);
-    call_game(kResetLayers);
-    call_game(kAssetSlotUpdate, knockout_asset_group(context));
+    call::util_init_six_slots();
+    call::asset_slot_update(knockout_asset_group(context));
     return advance_substate(context, 1);
 }
 
@@ -71,9 +73,9 @@ int32_t play_knockout_rounds(ContextPointer context) {
         case 3: sounds = {515, 490, 38}; break;
         default: sounds = {508, 491, 39}; break;
     }
-    call_game(kLoadSound, sounds.soundA, kChannelA, 32u);
-    call_game(kLoadSound, sounds.soundB, kChannelB, 4u);
-    call_game(kPlayTrack, sounds.track);
+    call::snd_channel_load_sound(sounds.soundA, kChannelA, 32u);
+    call::snd_channel_load_sound(sounds.soundB, kChannelB, 4u);
+    call::snd_play_track(sounds.track);
     store<uint8_t>(knockout_record() + kKnockoutByte7, 0);
     store<uint16_t>(knockout_record() + kKnockoutWord8, 0);
     return advance_substate(context, 1);
@@ -97,9 +99,9 @@ int32_t run_knockout_screen(ContextPointer context) {
 void start_knockout_round(ContextPointer context) {
     {
         const GuestFrame frame(28);   // r10..r13, fr14, fr15 and the return address
-        call_game(kReleaseGroup, knockout_asset_group(context));
-        call_game(kReleaseChannel, kChannelA);
-        call_game(kReleaseChannel, kChannelB);
+        call::asset_group_release_all(knockout_asset_group(context));
+        call::snd_channel_release(kChannelA);
+        call::snd_channel_release(kChannelB);
         const uint32_t record = knockout_record();
         if (load<int8_t>(record + kKnockoutRound) <= kFinalRound) {
             call_game(kStartRoundMatch, record);
@@ -136,7 +138,7 @@ void start_knockout_round(ContextPointer context) {
             return;
         }
     }
-    tail_call_game(kSelectSlot, match_mode(context) == kModeSecondKnockout ? 13u : 15u);
+    call::match_select_slot.tail(match_mode(context) == kModeSecondKnockout ? 13u : 15u);
 }
 
 }  // namespace vs2::game::competition

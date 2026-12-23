@@ -3,13 +3,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
+#include "hud/functions.h"
 #include "math/current_matrix.h"
 
 namespace vs2::game::stadium {
 namespace {
 
-constexpr uint32_t kDrawSavedModel = 0x0C11462A;    // model_draw_index_saved_mtx(id)
-constexpr uint32_t kShowNumber = 0x0C0FA66E;        // hud_show_number_2d(value, layout, axis, digits, spacing)
 constexpr uint32_t kCtxOptions = 12, kCtxClock = 52;
 constexpr uint32_t kOptionSides = 36, kOptionSideSize = 36, kSideTeamNumber = 18;
 constexpr uint32_t kClockSideOrder = 84;            // word of the match clock record: 1 puts side 1 first
@@ -53,15 +53,15 @@ void draw_kind5_board_numbers(ContextPointer context) {
     {
         GuestFrame frame(16);    // saved r12, r13, fr15 and pr
         if (load<uint32_t>(kSectionInView) != 1) return;
-        for (uint32_t model : kModels) call_game(kDrawSavedModel, model);
+        for (uint32_t model : kModels) call::model_draw_index_saved_mtx(model);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + kClockSideOrder) == 1;
         const uint32_t firstSide = sideOneFirst ? 1 : 0;
         secondSide = sideOneFirst ? 0 : 1;
         place_at(kFirstPosition);
-        call_game(kShowNumber, side_team_number(context, firstSide), kLayoutAlwaysMove, kAxisZ, kDigits, kSpacing);
+        call::hud_show_number_2d(side_team_number(context, firstSide), kLayoutAlwaysMove, kAxisZ, kDigits, kSpacing);
         place_at(kSecondPosition);
     }
-    tail_call_game(kShowNumber, side_team_number(context, secondSide), kLayoutAlwaysMove, kAxisZ, kDigits, kSpacing);
+    call::hud_show_number_2d.tail(side_team_number(context, secondSide), kLayoutAlwaysMove, kAxisZ, kDigits, kSpacing);
 }
 
 }  // namespace vs2::game::stadium

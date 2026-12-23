@@ -7,7 +7,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
 #include "save/records.h"
 
@@ -19,19 +21,9 @@ constexpr uint32_t kWriteHook = 0x0C18AB50;        // word: optional hook giving
 
 // Called functions.
 constexpr uint32_t kTaskYield = 0x0C03F322;        // task_yield_thunk(): sleep one frame
-constexpr uint32_t kPortCanStart = 0x0C03F278;     // io_port_can_start(slot) -> nonzero when a request may start
-constexpr uint32_t kGetAnswer = 0x0C0310EE;        // maple_get_port_entry(unit) -> the unit's latest answer entry
-constexpr uint32_t kGetDeviceRecord = 0x0C031102;  // maple_touch_request_entry(unit) -> the unit's device record
 constexpr uint32_t kCheckDevice = 0x0C0313D4;      // maple_device_entry_check_thunk(unit)
-constexpr uint32_t kRequestMediaInfo = 0x0C03121A; // (unit, function, partition) -> request id, < 0 when not sent
 constexpr uint32_t kAnswerArrived = 0x0C03111E;    // (unit, request id) -> nonzero once its answer is in
 constexpr uint32_t kCardRemoved = 0x0C0313CE;      // (unit) -> nonzero when the unit's device went away
-constexpr uint32_t kReadDeviceInfo =
-    0x0C031454;   // pad_read_port_info_five_fields(fields, device record) -> < 0 on failure
-constexpr uint32_t kRequestBlockRead = 0x0C031260; // (unit, function, partition, phase; block) -> request id
-constexpr uint32_t kRequestBlockWrite = 0x0C03128C;  // (unit, function, partition, phase; block, data, words)
-constexpr uint32_t kRequestWriteStatus = 0x0C0312C0; // (unit, function, partition, phase; block) -> request id
-constexpr uint32_t kCopyWords = 0x0C052618;        // util_copy_words_aligned(destination, source, bytes)
 
 constexpr uint32_t kStorageFunction = 2;           // the Maple function code of a memory card
 constexpr uint32_t kPartition = 0;
@@ -107,8 +99,8 @@ int32_t read_media_info(uint32_t slot, uint32_t header) {
     GuestFrame frame(kMediaInfoFrameBytes);
     const uint32_t deviceInfo = frame[4];   // filled by pad_read_port_info_five_fields
     const uint32_t unit = slot_unit(slot);
-    store<uint32_t>(frame[0], call_game<uint32_t>(kGetAnswer, unit));
-    const uint32_t device = call_game<uint32_t>(kGetDeviceRecord, unit);
+    store<uint32_t>(frame[0], call::maple_get_port_entry(unit));
+    const uint32_t device = call::maple_touch_request_entry(unit);
     if (load<int8_t>(load<uint32_t>(frame[0]) + kDevicePresent) == 0 ||
         (load<uint32_t>(device + kDeviceFlags) & kDeviceReady) == 0) {
         yield();
@@ -120,14 +112,14 @@ int32_t read_media_info(uint32_t slot, uint32_t header) {
     for (;;) {
         int32_t request;
         for (;;) {
-            call_game(kGetAnswer, unit);
-            request = call_game<int32_t>(kRequestMediaInfo, unit, kStorageFunction, kPartition);
+            call::maple_get_port_entry(unit);
+            request = static_cast<int32_t>(call::maple_cmd_getminfo_poll(unit, kStorageFunction, kPartition));
             if (request >= 0) break;
             yield();
             loop_back_edge(0x0C03ED78);
         }
         await_answer(0x0C03ED94, unit, request);
-        const uint32_t answer = call_game<uint32_t>(kGetAnswer, unit);
+        const uint32_t answer = call::maple_get_port_entry(unit);
         if (card_removed(unit)) {
             yield();
             return kErrorRemoved;
@@ -147,8 +139,8 @@ int32_t read_media_info(uint32_t slot, uint32_t header) {
     store<uint32_t>(header + kHeaderInfoByte15, load<uint8_t>(info + 15));
     store<uint32_t>(header + kHeaderWord44, kWord44Value);
 
-    const uint32_t deviceAgain = call_game<uint32_t>(kGetDeviceRecord, unit);
-    if (call_game<int32_t>(kReadDeviceInfo, deviceInfo, deviceAgain) < 0) {
+    const uint32_t deviceAgain = call::maple_touch_request_entry(unit);
+    if (call::pad_read_port_info_five_fields(deviceInfo, deviceAgain) < 0) {
         yield();
         return kErrorNoDrive;
     }
@@ -168,12 +160,12 @@ int32_t read_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
     store<uint32_t>(blockWord, firstBlock);
     store<uint32_t>(phasesDoneWord, buffer);
     const DriveRecord drive(kDriveRecords + multiply_32(slot, kDriveRecordBytes));
-    if (call_game<uint32_t>(kPortCanStart, slot) == 0) {
+    if (static_cast<uint32_t>(call::io_port_can_start(slot)) == 0) {
         yield();
         return kErrorNoDrive;
     }
     const uint32_t unit = slot_unit(slot);
-    call_game(kGetAnswer, unit);
+    call::maple_get_port_entry(unit);
     uint32_t destination = load<uint32_t>(phasesDoneWord);
     store<uint32_t>(phasesDoneWord, 0);   // the buffer word now counts the phases read
     uint32_t phase = 0;
@@ -189,14 +181,14 @@ int32_t read_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
             int32_t request;
             {
                 PushedWords block{load<uint32_t>(blockWord)};
-                request = call_game<int32_t>(kRequestBlockRead, unit, kStorageFunction, kPartition, phase);
+                request = static_cast<int32_t>(call::maple_block_read_and_poll(unit, kStorageFunction, kPartition, phase));
             }
             if (request < 0) {
                 yield();
                 continue;
             }
             await_answer(0x0C03EFA6, unit, request);
-            store<uint32_t>(answerWord, call_game<uint32_t>(kGetAnswer, unit));
+            store<uint32_t>(answerWord, call::maple_get_port_entry(unit));
             if (card_removed(unit)) return kErrorRemoved;
             const uint32_t code = load<uint8_t>(load<uint32_t>(answerWord) + kAnswerCode);
             data = load<uint32_t>(load<uint32_t>(answerWord) + kAnswerFrame);
@@ -205,7 +197,7 @@ int32_t read_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
             if (code != kSendAgain) return kErrorNoDrive;
             loop_back_edge(0x0C03EFA0);
         }
-        call_game(kCopyWords, destination, data + kBlockPayload,
+        call::util_copy_words_aligned(destination, data + kBlockPayload,
                   load<uint32_t>(drive.header() + kHeaderReadPhaseBytes));
         ++phase;
         destination += load<uint32_t>(drive.header() + kHeaderReadPhaseBytes);
@@ -225,12 +217,12 @@ int32_t write_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
     store<uint32_t>(slotWord, slot);
     store<uint32_t>(phaseBytesWord, buffer);
     store<uint32_t>(driveWord, kDriveRecords + multiply_32(load<uint32_t>(slotWord), kDriveRecordBytes));
-    if (call_game<uint32_t>(kPortCanStart, load<uint32_t>(slotWord)) == 0) {
+    if (static_cast<uint32_t>(call::io_port_can_start(load<uint32_t>(slotWord))) == 0) {
         yield();
         return kErrorNoDrive;
     }
     const uint32_t unit = slot_unit(load<uint32_t>(slotWord));
-    call_game(kGetAnswer, unit);
+    call::maple_get_port_entry(unit);
     store<uint32_t>(cursorWord, load<uint32_t>(phaseBytesWord));
     store<uint32_t>(phaseBytesWord,
                     load<uint32_t>(DriveRecord(load<uint32_t>(driveWord)).header() + kHeaderWritePhaseBytes));
@@ -247,14 +239,14 @@ int32_t write_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
             int32_t request;
             {
                 PushedWords arguments{static_cast<uint32_t>(words), load<uint32_t>(cursorWord), firstBlock};
-                request = call_game<int32_t>(kRequestBlockWrite, unit, kStorageFunction, kPartition, phase);
+                request = static_cast<int32_t>(call::maple_block_write_and_poll(unit, kStorageFunction, kPartition, phase));
             }
             if (request < 0) {
                 yield();
                 continue;
             }
             await_answer(0x0C03F0FA, unit, request);
-            store<uint32_t>(answerWord, call_game<uint32_t>(kGetAnswer, unit));
+            store<uint32_t>(answerWord, call::maple_get_port_entry(unit));
             if (card_removed(unit)) return kErrorRemoved;
             const uint32_t code = load<uint8_t>(load<uint32_t>(answerWord) + kAnswerCode);
             if (code == kAcknowledge) break;
@@ -270,7 +262,7 @@ int32_t write_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
         int32_t request;
         {
             PushedWords block{firstBlock};
-            request = call_game<int32_t>(kRequestWriteStatus, unit, kStorageFunction, kPartition, phase);
+            request = static_cast<int32_t>(call::maple_get_last_error_and_poll(unit, kStorageFunction, kPartition, phase));
         }
         if (request < 0) {
             yield();
@@ -278,7 +270,7 @@ int32_t write_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
             continue;
         }
         await_answer(0x0C03F174, unit, request);
-        store<uint32_t>(cursorWord, call_game<uint32_t>(kGetAnswer, unit));
+        store<uint32_t>(cursorWord, call::maple_get_port_entry(unit));
         if (card_removed(unit)) return kErrorRemoved;
         store<uint32_t>(phaseBytesWord, load<uint32_t>(kWriteHook));
         // The hook (slot, block, &code, &word) fills the status itself when it returns nonzero.

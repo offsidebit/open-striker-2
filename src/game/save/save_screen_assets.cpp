@@ -3,16 +3,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::save {
 namespace {
-
-constexpr uint32_t kClearLayerFlags = 0x0C122CC0;   // sprite_layer_clear_flags_all()
-constexpr uint32_t kReleaseGroup = 0x0C0EC45C;      // asset_group_release_all(group)
-constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;   // asset_slot_update(group)
-constexpr uint32_t kPlaceScaledPanels = 0x0C0EA02E; // hud_place_scaled_panels()
-constexpr uint32_t kDrawMatchInfo = 0x0C0E928C;     // hud_draw_match_info()
 
 constexpr uint32_t kPanelSide = 0x0C349F2A;      // byte: which of the two layout records the screen uses
 constexpr uint32_t kSavedPanelSide = 0x0C2DB4B4; // byte: the side kept in the saved configuration
@@ -31,12 +28,12 @@ uint32_t indexed_group() { return load<uint32_t>(kGroupTable + (load<uint32_t>(k
 void save_release_assets_and_sprites() {
     {
         GuestFrame frame(4);   // pr
-        call_game(kClearLayerFlags);
-        call_game(kReleaseGroup, kSaveScreenGroup);
-        call_game(kReleaseGroup, indexed_group());
+        call::sprite_layer_clear_flags_all();
+        call::asset_group_release_all(kSaveScreenGroup);
+        call::asset_group_release_all(indexed_group());
         store<uint8_t>(kPanelSide, load<uint8_t>(kSavedPanelSide));
     }
-    tail_call_game(kAssetSlotUpdate, side_asset_group());
+    call::asset_slot_update.tail(side_asset_group());
 }
 
 // Releases the side's group, loads the save screen's group and the indexed group, places the scaled panels and
@@ -44,13 +41,13 @@ void save_release_assets_and_sprites() {
 void save_release_assets_and_panels() {
     {
         GuestFrame frame(4);   // pr
-        call_game(kClearLayerFlags);
-        call_game(kReleaseGroup, side_asset_group());
-        call_game(kAssetSlotUpdate, kSaveScreenGroup);
-        call_game(kAssetSlotUpdate, indexed_group());
-        call_game(kPlaceScaledPanels);
+        call::sprite_layer_clear_flags_all();
+        call::asset_group_release_all(side_asset_group());
+        call::asset_slot_update(kSaveScreenGroup);
+        call::asset_slot_update(indexed_group());
+        call::hud_place_scaled_panels();
     }
-    tail_call_game(kDrawMatchInfo);
+    call::hud_draw_match_info.tail();
 }
 
 }  // namespace vs2::game::save

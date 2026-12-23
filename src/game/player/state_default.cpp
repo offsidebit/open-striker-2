@@ -5,23 +5,15 @@
 // context.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kInitFromEntity = 0x0C06B43E;     // player_init_from_entity(record, player)
-constexpr uint32_t kCheckKickIdTable = 0x0C0F76DA;   // player_check_kick_id_table(kickRecord, player)
-constexpr uint32_t kClearStateFlags = 0x0C0F5824;    // player_clear_state_flags(kickRecord)
-constexpr uint32_t kSyncStateFlag = 0x0C068F28;      // player_sync_state_flag(record, player)
-constexpr uint32_t kReleaseModeFlag = 0x0C0702D4;    // ai_release_mode_flag(player, reload)
-constexpr uint32_t kBallSetAction = 0x0C0AD808;  // ball_start_action_generic(ball, player, 1): ball action, mode 1
-constexpr uint32_t kBallStartTurned = 0x0C0B039C;  // ball_start_action_turned(ball, player, 1)
-constexpr uint32_t kBallSetActionB = 0x0C0B0094;  // ball_start_action_with_turn(ball, player, 1)
-constexpr uint32_t kRestartRing = 0x0C067618;  // match_restart_ring_weighted(record, player, weight)
-constexpr uint32_t kCloseStep = 0x0C067778;  // match_ring_restart_at_side_point(record, player, code)
-constexpr uint32_t kPlaySoundB = 0x0C116052;  // snd_play_se_command_3(id)
-constexpr uint32_t kPlaySoundA = 0x0C11603E;  // snd_play_se_command_2(id)
-constexpr uint32_t kSetPair494 = 0x0C0DAE46;  // player_set_pair_0x494(player, a, b)
 
 constexpr uint32_t kCameraState = 0x0C2E208C;  // word: record whose +12/+16 words take a mode and a duration
 constexpr uint32_t kCameraMode = 12, kCameraDuration = 16;
@@ -125,7 +117,7 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
     store<uint8_t>(ai + kAiByte100, 0);
     store<uint8_t>(ai + kAiByte103, 0);
     store<uint8_t>(ai + kAiByte118, 0);
-    call_game<void>(kInitFromEntity, record, player);
+    call::player_init_from_entity(record, player);
 
     store<int32_t>(record + kRecordSlot, kNoSlot);
     store<uint8_t>(record + kRecordArmed, 1);
@@ -151,16 +143,16 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
         if (load<uint32_t>(load<uint32_t>(ctx + kContextKick) + kKickPending) == 0) {
             const uint32_t pendingKick = load<uint32_t>(ctx + kContextKick);
             store<uint32_t>(pendingKick + kKickSavedSide, load<uint32_t>(pendingKick + kKickSide));
-            call_game<void>(kCheckKickIdTable, load<uint32_t>(ctx + kContextKick), player);
+            call::player_check_kick_id_table(load<uint32_t>(ctx + kContextKick), player);
         } else if (load<uint8_t>(record + kRecordKind) == kKindAwaitKick &&
                    kKickNear > load<float>(load<uint32_t>(ctx + kContextKick) + kKickDistance) &&
                    load<uint32_t>(ai + kAiMode) != kAiModeKeep) {
-            call_game<void>(kClearStateFlags, load<uint32_t>(ctx + kContextKick));
+            call::player_clear_state_flags(load<uint32_t>(ctx + kContextKick));
         }
     }
 
     if (((load<uint32_t>(player + kPlayerFlags) >> kFlagSyncBit) & 1) != 0) {
-        call_game<void>(kSyncStateFlag, record, player);
+        call::player_sync_state_flag(record, player);
     }
 
     const auto keep_ring_unless = [&](int32_t keepingId) {
@@ -186,7 +178,7 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
             if (((load<uint32_t>(player + kPlayerFlags) >> kFlagSyncBit) & 1) != 0) {
                 const uint8_t kind = load<uint8_t>(load<uint32_t>(savedObject) + kObjectKind);
                 if (kind == 2 || load<uint8_t>(load<uint32_t>(savedObject) + kObjectKind) == 3) {
-                    call_game<void>(kReleaseModeFlag, player, 1u);
+                    call::ai_release_mode_flag(player, 1u);
                 }
             }
             break;
@@ -198,19 +190,19 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
         case 59:
         case 58:
         case 60:
-        case 25: call_game<void>(kBallSetAction, load<uint32_t>(ctx + kContextBall), player, 1u); break;
-        case 43: call_game<void>(kBallStartTurned, load<uint32_t>(ctx + kContextBall), player, 1u); break;
-        case 38: call_game<void>(kBallSetActionB, load<uint32_t>(ctx + kContextBall), player, 1u); break;
+        case 25: call::ball_start_action_generic(load<uint32_t>(ctx + kContextBall), player, 1u); break;
+        case 43: call::ball_start_action_turned(load<uint32_t>(ctx + kContextBall), player, 1u); break;
+        case 38: call::ball_start_action_with_turn(load<uint32_t>(ctx + kContextBall), player, 1u); break;
         case 78: store<uint8_t>(controller() + kControllerByte81, 0); break;
         case 80:
             if (load<uint32_t>(controller() + kControllerRing) != 0) {
-                call_game<void>(kRestartRing, record, player, 1.0f);
+                call::match_restart_ring_weighted(record, player, 1.0f);
             }
             break;
         case 82:
         case 83: {
             const uint32_t code = ((load<uint32_t>(player + kPlayerFlags) >> kFlagCodeBit) & 1) != 0 ? 6 : 8;
-            call_game<void>(kCloseStep, record, player, code);
+            call::match_ring_restart_at_side_point(record, player, code);
             break;
         }
         case 70: {
@@ -222,7 +214,7 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
                                       kOptionsTeamSize * static_cast<uint32_t>(slot);
                 if (load<int8_t>(team + kOptionsTeamCode) == kTeamCodeWithVoice &&
                     load<int16_t>(player + kPlayerObjectIndex) == kIdWithVoice) {
-                    call_game<void>(kPlaySoundB, kVoiceId);
+                    call::snd_play_se_command_3(kVoiceId);
                 }
             }
             break;
@@ -230,13 +222,13 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
         case 16:
         case 56:
         case 55:
-        case 34: call_game<void>(kPlaySoundA, load<uint32_t>(load<uint32_t>(record + kRecordEntry) + 20)); break;
+        case 34: call::snd_play_se_command_2(load<uint32_t>(load<uint32_t>(record + kRecordEntry) + 20)); break;
         default: break;
     }
 
     if ((load<int8_t>(load<uint32_t>(record + kRecordLinked) + 3) & kLinkedReleaseBit) != 0 &&
         load<int16_t>(player + kPlayerObjectIndex) != kIdKeepsMode) {
-        call_game<void>(kReleaseModeFlag, player, 1u);
+        call::ai_release_mode_flag(player, 1u);
     }
     const int32_t entryId = load<int32_t>(load<uint32_t>(record + kRecordEntry));
     for (const int32_t id : kCameraEntryIds) {
@@ -245,7 +237,7 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
         store<uint32_t>(load<uint32_t>(kCameraState) + kCameraDuration, kCameraFrames);
         break;
     }
-    call_game<void>(kSetPair494, player, 1.0f, 1.0f);
+    call::player_set_pair_0x494(player, 1.0f, 1.0f);
     store<uint8_t>(record + kRecordByte203, 0);
 }
 

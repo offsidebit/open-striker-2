@@ -11,9 +11,11 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "libc/runtime.h"
 #include "guest.h"
+#include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -411,7 +413,6 @@ void ball_zone_update(ContextPointer context, uint32_t record) {
 // entry. Returns 0 only when the track had to be extended and that failed.
 int32_t track_position(uint32_t track, uint32_t index, uint32_t outputA, uint32_t outputB) {
     constexpr uint32_t kFirst = 4, kEnd = 8, kMode = 20;
-    constexpr uint32_t kExtend = 0x0C072A3C, kEntryXZ = 0x0C070F2E;
     constexpr int32_t kFixedMode = 15;
     // Saved r12, r13, pr and copies of the two output pointers.
     GuestFrame frame(20);
@@ -419,14 +420,14 @@ int32_t track_position(uint32_t track, uint32_t index, uint32_t outputA, uint32_
     store<uint32_t>(frame[0], outputB);
     index += load<uint32_t>(track + kFirst);
     if (static_cast<int32_t>(index) <= load<int32_t>(track + kEnd)) {
-        call_game(kEntryXZ, track, index, outputA, outputB);
+        call::match_event_get_xz(track, index, outputA, outputB);
         return 1;
     }
     uint32_t extended = 1;
     if (load<int32_t>(track + kMode) != kFixedMode) {
-        extended = call_game<uint32_t>(kExtend, track, index - load<uint32_t>(track + kEnd));
+        extended = static_cast<uint32_t>(call::match_queue_extend(track, index - load<uint32_t>(track + kEnd)));
     }
-    call_game(kEntryXZ, track, load<uint32_t>(track + kEnd), outputA, outputB);
+    call::match_event_get_xz(track, load<uint32_t>(track + kEnd), outputA, outputB);
     return load<int32_t>(track + kMode) == kFixedMode || extended != 0 ? 1 : 0;
 }
 
@@ -435,12 +436,11 @@ int32_t track_position(uint32_t track, uint32_t index, uint32_t outputA, uint32_
 // pair first.
 int32_t track_point(uint32_t track, uint32_t index, uint32_t output) {
     constexpr uint32_t kFirst = 4, kEnd = 8, kMode = 20;
-    constexpr uint32_t kExtend = 0x0C072A3C, kEntryXZ = 0x0C070F2E;
     constexpr int32_t kFixedMode = 15;
     // Three saved registers, pr and the local pair.
     GuestFrame frame(24);
     const auto fetch = [&](uint32_t entry) {
-        call_game(kEntryXZ, track, entry, frame[0], frame[4]);
+        call::match_event_get_xz(track, entry, frame[0], frame[4]);
         store<float>(output, load<float>(frame[0]));
         store<float>(output + 4, load<float>(frame[4]));
     };
@@ -451,7 +451,7 @@ int32_t track_point(uint32_t track, uint32_t index, uint32_t output) {
     }
     uint32_t extended = 1;
     if (load<int32_t>(track + kMode) != kFixedMode) {
-        extended = call_game<uint32_t>(kExtend, track, index - load<uint32_t>(track + kEnd));
+        extended = static_cast<uint32_t>(call::match_queue_extend(track, index - load<uint32_t>(track + kEnd)));
     }
     fetch(load<uint32_t>(track + kEnd));
     return load<int32_t>(track + kMode) == kFixedMode || extended != 0 ? 1 : 0;
@@ -504,14 +504,13 @@ uint32_t heading_target_angle(ContextPointer context, uint32_t player, uint32_t 
 // The fields' meanings are not established; the stores keep the original's
 // order.
 void reset_player_side_blocks(ContextPointer context) {
-    constexpr uint32_t kInitAiSlots = 0x0C08EADC;     // player_init_lane_entries_alias()
     constexpr uint32_t kWord6764 = 0x0C2E6764, kByte6760 = 0x0C2E6760;
     constexpr uint32_t kRecord28 = 28, kRecordByte = 204;
     constexpr int32_t kUnsetA = -1, kUnsetB = -2;
     constexpr uint32_t kPlayers = 22;
     {
         GuestFrame frame(4);    // pr
-        call_game(kInitAiSlots);
+        call::player_init_lane_entries_alias();
     }
     store<int32_t>(kWord6764, kUnsetB);
     store<uint8_t>(load<uint32_t>(context.address + kRecord28) + kRecordByte, 0);

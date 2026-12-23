@@ -15,18 +15,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPlaceFirstTarget = 0x0C0AE4E2;     // ai_place_first_target(record, player)
-constexpr uint32_t kHeadingWithinWindow = 0x0C0AE794;  // ai_heading_within_window(player) -> 0/1
-constexpr uint32_t kPassStateCode = 0x0C0B072E;        // ai_pass_state_code(record, player) -> code
-constexpr uint32_t kBallOffsetAbs = 0x0C0B1068;        // ai_ball_offset_abs(player) -> float
-constexpr uint32_t kSlotCodeIsTwo = 0x0C0B10BE;        // ai_slot_code_is_two(side, x, z) -> 0/1
-constexpr uint32_t kClassifyActionB = 0x0C0B1EDE;      // ball_classify_action_coarse(side, code) -> 0/1/2
-constexpr uint32_t kGoalLineTarget = 0x0C0B3E90;       // ball_goal_line_target(record, player, &x, &z) -> 0/1
-constexpr uint32_t kAngleInsideArc = 0x0C102404;       // player_angle_inside_arc(team, angle, value, arc) -> 0/1
 
 // Saved r8, pr and MACL (12), then 68 bytes of locals.
 constexpr uint32_t kFrameBytes = 12 + 68;
@@ -165,7 +159,8 @@ uint32_t profile_by_heading_spread(const Setup& s) {
 
 uint8_t classify_action(const Setup& s) {
     return static_cast<uint8_t>(
-        call_game<uint32_t>(kClassifyActionB, static_cast<uint32_t>(s.side()), load<uint32_t>(s.ai + kAiActionCode)));
+        static_cast<uint32_t>(call::ball_classify_action_coarse(static_cast<uint32_t>(s.side()),
+                                                                load<uint32_t>(s.ai + kAiActionCode))));
 }
 
 // Class 2 with a style of 2 or more, or class 1 with style 3 (the style as read on entry, unsigned).
@@ -178,7 +173,7 @@ bool ai_busy(const Setup& s) { return (load<uint32_t>(s.ai + kAiFlags) & kAiFlag
 
 // The ball within 18, a style other than 3 and an AI that is not busy.
 bool ball_near_and_free(const Setup& s) {
-    const float offset = call_game<float>(kBallOffsetAbs, s.player);
+    const float offset = call::ai_ball_offset_abs(s.player);
     return kShortOffset > offset && load<int8_t>(s.ai + kAiStyle) != kStyleFar && !ai_busy(s);
 }
 
@@ -203,13 +198,13 @@ uint32_t choose_turning(const Setup& s) {
             const int16_t first = heading_difference(heading_to_target_point(s), load<int16_t>(s.ai + kAiAimHeading));
             const int16_t second = heading_difference(heading_to_target_point(s), load<int16_t>(s.ai + kAiAimHeading));
             if (static_cast<uint16_t>(first >= 0 ? second : -second) < kAimSpreadNarrow) {
-                call_game(kPlaceFirstTarget, s.record, s.player);
+                call::ai_place_first_target(s.record, s.player);
                 return profile(kProfileFirstTarget);
             }
         }
     }
 
-    const uint32_t passState = call_game<uint32_t>(kPassStateCode, s.record, s.player);
+    const uint32_t passState = static_cast<uint32_t>(call::ai_pass_state_code(s.record, s.player));
     store<uint8_t>(s.record + kRecordPassState, passState);
     if ((passState & 0xFF) != 0) {
         store<uint8_t>(s.record + kRecordPassFlag, 1);
@@ -217,7 +212,7 @@ uint32_t choose_turning(const Setup& s) {
     }
 
     if (classify_action(s) > 1) return profile(kProfileInitial);
-    const float offset = call_game<float>(kBallOffsetAbs, s.player);
+    const float offset = call::ai_ball_offset_abs(s.player);
     if (offset > kFarOffset && load<int8_t>(s.ai + kAiStyle) == kStyleFar) return profile(kProfileFarBall);
     if (load<int8_t>(s.world() + kWorldEventFlag) != 0) return profile(kProfileInitial);
     if (!(kNearOffset > offset) || load<int8_t>(s.ai + kAiStyle) != 0 || ai_busy(s)) return profile(kProfileInitial);
@@ -270,10 +265,10 @@ uint32_t setup_goal_line(const Setup& s, const GuestFrame& frame) {
     uint32_t chosen;
     const uint32_t ball = load<uint32_t>(s.world() + kWorldBall);
     if (std::fabs(load<float>(ball + kBallZ)) > kBallWideZ &&
-        call_game<int32_t>(kSlotCodeIsTwo, static_cast<uint32_t>(s.side()),
+        call::ai_slot_code_is_two(static_cast<uint32_t>(s.side()),
                            load<float>(load<uint32_t>(s.world() + kWorldBall) + kBallX),
                            load<float>(load<uint32_t>(s.world() + kWorldBall) + kBallZ)) != 0 &&
-        call_game<int32_t>(kGoalLineTarget, s.record, s.player, frame[kLocalTargetX], frame[kLocalTargetZ]) != 0) {
+        call::ball_goal_line_target(s.record, s.player, frame[kLocalTargetX], frame[kLocalTargetZ]) != 0) {
         store<float>(s.side_entry() + kEntryTargetX, load<float>(frame[kLocalTargetX]));
         store<float>(s.side_entry() + kEntryTargetZ, load<float>(frame[kLocalTargetZ]));
         chosen = s.late(profile(kProfileGoalLine));
@@ -296,7 +291,7 @@ uint32_t setup_first_target(const Setup& s) {
     uint32_t turn = load<uint32_t>(s.animation + kAnimationTurn);
     if (s.mirrored()) turn = -turn;
     const uint32_t aim = static_cast<uint16_t>(load<uint32_t>(s.ai + kAiBaseHeading) + turn);
-    call_game(kPlaceFirstTarget, s.record, s.player);
+    call::ai_place_first_target(s.record, s.player);
     const int16_t difference = static_cast<int16_t>(heading_difference(heading_to_target_point(s), aim) + turn);
     const bool sideways = spread(difference) > kTurnSpreadMin && spread(difference) < kTurnSpreadMax;
     const uint32_t chosen = s.late(profile(sideways ? kProfileGoalLine : kProfileFirstTarget));
@@ -308,7 +303,7 @@ uint32_t setup_first_target(const Setup& s) {
 // Animations 84-86: a wide player whose heading is inside the 22.5 arc, else the wide-side profile.
 uint32_t setup_wide(const Setup& s) {
     if (std::fabs(load<float>(s.player + kPlayerZ)) > kPlayerWideZ &&
-        call_game<int32_t>(kAngleInsideArc, s.team, load<uint32_t>(s.record + kRecordHeading),
+        call::player_angle_inside_arc(s.team, load<uint32_t>(s.record + kRecordHeading),
                            load<float>(s.player + kPlayerZ), kWideArc) != 0) {
         s.set_kind(kKindWideArc);
         return profile(kProfileWideArc);
@@ -321,7 +316,7 @@ uint32_t setup_wide(const Setup& s) {
 // and the focus is not the near kind.
 uint32_t setup_default(const Setup& s) {
     const uint32_t chosen = profile(strong_class(s) ? kProfileClassStrong : kProfileClassPlain);
-    const bool window = call_game<int32_t>(kHeadingWithinWindow, s.player) != 0 &&
+    const bool window = call::ai_heading_within_window(s.player) != 0 &&
                         load<uint8_t>(load<uint32_t>(s.context.address + kCtxFocus) + kFocusKind) != kFocusKindNear;
     s.set_kind(window ? kKindWindow : kKindPlain);
     return s.late(chosen);

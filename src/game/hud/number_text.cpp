@@ -4,16 +4,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
+#include "gfx/sprite_layout.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "hud/records.h"
 #include "libc/runtime.h"
-#include "gfx/sprite_layout.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;
-constexpr uint32_t kSpriteAlloc = 0x0C122798;    // sprite_layer_alloc(layer, x, y, frame)
 
 // Calls the number drawer with (x, y, frame) as its stack words.
 void draw_number(uint32_t a, uint32_t value, uint32_t digits, uint32_t b, uint32_t x, uint32_t y, uint32_t frame) {
@@ -21,7 +20,7 @@ void draw_number(uint32_t a, uint32_t value, uint32_t digits, uint32_t b, uint32
     store<uint32_t>(stackArguments[0], x);
     store<uint32_t>(stackArguments[4], y);
     store<uint32_t>(stackArguments[8], frame);
-    call_game(kDrawNumberRow, a, value, digits, b);
+    call::hud_draw_number_row(a, value, digits, b);
 }
 
 uint32_t signed_byte(uint32_t value) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(value))); }
@@ -57,7 +56,7 @@ int32_t draw_number_row(uint32_t options, int32_t value, uint32_t digits, uint32
     do {
         const int16_t digitFrame = static_cast<int16_t>(static_cast<uint32_t>(game_mod(remaining, kBase)) + frame);
         remaining = game_div(remaining, kBase);
-        call_game(kSpriteAlloc, layer, static_cast<uint32_t>(x) & 0xFF, y, static_cast<int32_t>(digitFrame));
+        call::sprite_layer_alloc(layer, static_cast<uint32_t>(x) & 0xFF, y, static_cast<int32_t>(digitFrame));
         x -= width_of(static_cast<uint16_t>(digitFrame));
         ++drawn;
     } while (remaining != 0);
@@ -67,14 +66,15 @@ int32_t draw_number_row(uint32_t options, int32_t value, uint32_t digits, uint32
         result = kPaddingAsked;
         const int32_t padTo = static_cast<int32_t>(digits & 0xFF);
         while (drawn < padTo) {
-            call_game(kSpriteAlloc, layer, static_cast<uint32_t>(x) & 0xFF, y, frame);
+            call::sprite_layer_alloc(layer, static_cast<uint32_t>(x) & 0xFF, y, frame);
             ++drawn;
             result = width_of(frame);
             x -= result;
         }
     }
     if (negative) {
-        result = call_game<int32_t>(kSpriteAlloc, layer, static_cast<uint32_t>(x) & 0xFF, y, frame + kMinusOffset);
+        result = static_cast<int32_t>(call::sprite_layer_alloc(layer, static_cast<uint32_t>(x) & 0xFF, y,
+                                                               frame + kMinusOffset));
     }
     return result;
 }
@@ -100,7 +100,7 @@ void draw_centred_number(int32_t value, uint32_t x, uint32_t y) {
 // table of words at 0C19959C) on `layer` at (x, y), all bytes.
 void place_text_sprite(uint32_t x, uint32_t y, uint32_t code, uint32_t layer) {
     constexpr uint32_t kTextSprites = 0x0C19959C;
-    tail_call_game(kSpriteAlloc, layer & 0xFF, x & 0xFF, y & 0xFF,
+    call::sprite_layer_alloc.tail(layer & 0xFF, x & 0xFF, y & 0xFF,
                    load<uint32_t>(kTextSprites + 4 * signed_byte(code)));
 }
 

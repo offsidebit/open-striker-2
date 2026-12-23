@@ -4,17 +4,16 @@
 // differences are stored on the player (+0x4AC/+0x4B0 for the new animation's drift, +0x4B4/+0x4B8 for the old
 // animation's offset turned by the heading). Otherwise the animation simply restarts.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kAnimSet = 0x0C0DA4E0;        // player_anim_set(record, anim, flags, frame, rate)
-constexpr uint32_t kSetFrame = 0x0C0DA85E;       // player_anim_set_frame(record, frame)
-constexpr uint32_t kClampedFixed = 0x0C0A878C;   // player_clamped_fixed_value(record) -> value
-constexpr uint32_t kEvaluatePose = 0x0C0A8876;   // anim_evaluate_pose(record, value, rootOut, 2)
 constexpr uint32_t kEvaluateMode = 2;
 
 constexpr uint32_t kCtxProbe = 296;              // context word: the probe animation record
@@ -49,7 +48,7 @@ void player_anim_switch(uint32_t record, uint32_t anim, uint32_t flags, float fr
     if (end > load<float>(record + kLength)) end = load<float>(record + kLength);
 
     const auto restart = [&]() {
-        call_game<void>(kAnimSet, record, load<uint32_t>(guestFrame[kLocalAnim]),
+        call::player_anim_set(record, load<uint32_t>(guestFrame[kLocalAnim]),
                         load<uint32_t>(guestFrame[kLocalFlags]), frame, rate);
     };
     if (current > end || end > current + step || step == 0.0f) return restart();
@@ -62,14 +61,14 @@ void player_anim_switch(uint32_t record, uint32_t anim, uint32_t flags, float fr
         {
             // The original keeps the output pointer pushed across this call.
             const PushedWords saved{rootOut};
-            value = call_game<uint32_t>(kClampedFixed, record);
+            value = call::player_clamped_fixed_value(record);
         }
-        call_game<void>(kEvaluatePose, record, value, rootOut, kEvaluateMode);
+        call::anim_evaluate_pose(record, value, rootOut, kEvaluateMode);
     };
     const auto mirrored = [record]() { return (load<uint32_t>(record + kFlags) & kMirrorFlag) == kMirrorFlag; };
 
     // Where the old animation's root would be at the end frame, relative to the record's root.
-    call_game<void>(kSetFrame, record, end);
+    call::player_anim_set_frame(record, end);
     evaluate_root();
     float oldRootX = load<float>(probe + kRootX);
     if (mirrored()) oldRootX = -oldRootX;
@@ -81,7 +80,7 @@ void player_anim_switch(uint32_t record, uint32_t anim, uint32_t flags, float fr
     evaluate_root();
     const float startZ = load<float>(probe + kRootZ);
     const float startX = load<float>(probe + kRootX);
-    call_game<void>(kSetFrame, record, load<float>(guestFrame[kLocalBlend]));
+    call::player_anim_set_frame(record, load<float>(guestFrame[kLocalBlend]));
     evaluate_root();
     float driftX = load<float>(probe + kRootX) - startX;
     const float driftZ = load<float>(probe + kRootZ) - startZ;

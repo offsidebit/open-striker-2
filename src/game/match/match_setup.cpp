@@ -5,9 +5,17 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 #include "match/controller_fields.h"
+#include "match/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -15,22 +23,13 @@ namespace {
 using namespace controller_fields;
 
 // Game functions called here, in call order.
-constexpr uint32_t kScreenFadeReset = 0x0C08F618;       // screen_fade_reset()
 constexpr uint32_t kNoop116c44 = 0x0C116C44;            // scene_fade_hook_noop(a, b, c)
 constexpr uint32_t kThunk122cc0 = 0x0C0E9070;           // sprite_layer_clear_flags_all_thunk()
-constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;       // gfx_set_slot_position(slot, x, y)
-constexpr uint32_t kResetGaugeLayers = 0x0C0EC024;      // hud_reset_gauge_layers()
-constexpr uint32_t kResetKeepHeader = 0x0C0DA320;       // obj_reset_keep_header(object)
-constexpr uint32_t kBindSlotRecord = 0x0C0E52E4;        // player_bind_slot_record(record, team, slot)
-constexpr uint32_t kClearStateRecord = 0x0C09C840;      // player_clear_state_record(record)
 constexpr uint32_t kResetMotionBlock = 0x0C095AC4;      // player_reset_motion_block(block)
-constexpr uint32_t kInitTeamSide = 0x0C0FD538;          // team_init_side(record, team)
-constexpr uint32_t kInitStepHandle = 0x0C07EFB0;        // player_init_step_handle(handle, index)
 constexpr uint32_t kResetSelectionB = 0x0C104C20;       // match_reset_team_selection_second_queue(record)
 constexpr uint32_t kResetSelectionA = 0x0C1028D8;       // match_reset_team_selection_first_queue(record)
 constexpr uint32_t kResetMotion = 0x0C076EDC;           // player_reset_motion(record)
 constexpr uint32_t kResetObjectPair = 0x0C07A842;       // object_pair_reset(record)
-constexpr uint32_t kEventLogInit = 0x0C070B7C;          // match_event_log_init(ring, x, y, z)
 constexpr uint32_t kClearSlotTable = 0x0C0AD6B0;        // util_clear_slot_table(table)
 constexpr uint32_t kInitActionState = 0x0C0F5714;       // player_init_action_state(record)
 constexpr uint32_t kResetStateRecord = 0x0C0F92F4;      // engine_reset_state_record(record)
@@ -45,29 +44,6 @@ constexpr uint32_t kResetMarkRecord = 0x0C086864;       // ai_reset_mark_record(
 constexpr uint32_t kResetPairTable = 0x0C089428;        // ai_reset_pair_table(table)
 constexpr uint32_t kInitSlotRecordC = 0x0C085D4C;       // player_init_slot_record_small(record)
 constexpr uint32_t kResetOptionRecord = 0x0C084ACC;     // ai_reset_option_record(record)
-constexpr uint32_t kRandSeed = 0x0C0275C0;              // rand_seed(seed)
-constexpr uint32_t kRandNext = 0x0C027580;              // rand_next()
-constexpr uint32_t kResetEngineTables = 0x0C0955CC;     // engine_reset_particles_and_foot_tracks()
-constexpr uint32_t kInitPositionTable = 0x0C090EF0;     // rand_init_pos_table()
-constexpr uint32_t kInitAiSlots = 0x0C08EFD0;           // util_init_ai_slots()
-constexpr uint32_t kRefreshPoses = 0x0C092784;          // player_refresh_poses()
-constexpr uint32_t kResetAllPlayers = 0x0C091C3E;       // player_reset_all()
-constexpr uint32_t kInitLaneEntries = 0x0C08EA96;       // player_init_lane_entries()
-constexpr uint32_t kClearFlagTriplet = 0x0C095598;      // util_clear_flag_triplet()
-constexpr uint32_t kPickTeamPair = 0x0C0A515C;          // rand_pick_team_pair(&first, &second)
-constexpr uint32_t kStartGoalPlayback = 0x0C0D0038;     // replay_start_goal_playback(a, goal, c)
-constexpr uint32_t kSetSlotValue = 0x0C0AC1FC;          // match_set_slot_value(slot, value)
-constexpr uint32_t kStoreByteIfChanged = 0x0C0F9532;    // util_store_byte_if_changed(record, value)
-constexpr uint32_t kReadStateBytes = 0x0C0F94FA;        // player_read_state_bytes(record)
-constexpr uint32_t kApplyGoalSide = 0x0C0D1EFC;         // match_apply_side_setting_bits(goal record, side)
-constexpr uint32_t kApplyClock = 0x0C09311C;            // hud_display_apply_clock(display, value)
-constexpr uint32_t kDisplayStep = 0x0C092FCC;           // hud_display_state_step_thunk(display)
-constexpr uint32_t kUpdateSlotRoles = 0x0C0AC22C;       // match_update_slot_roles(slot)
-constexpr uint32_t kSelectSlot = 0x0C09A972;            // match_select_slot(slot)
-constexpr uint32_t kNoop116bb8 = 0x0C116BB8;            // match_setup_hook_noop()
-constexpr uint32_t kLoadSound = 0x0C1246BC;             // snd_channel_load_sound(sound, channel, mode)
-constexpr uint32_t kReleaseSceneHandles = 0x0C0A85F0;   // asset_release_scene_handles()
-constexpr uint32_t kResetEffectColor = 0x0C116C64;      // effect_reset_color()
 
 // Where the controller's own blocks start.
 constexpr uint32_t kTeamSideBlocks = 300, kTeamSideSize = 960;
@@ -144,19 +120,19 @@ void match_setup(ContextPointer context) {
     bool goalPlayback = false;
     uint32_t goalRecord = 0;
     const int32_t mode = load<int16_t>(match_state() + kStateMode);
-    if (mode != 2 || load<uint32_t>(kFadeKeepFlag) == 0) call_game(kScreenFadeReset);
+    if (mode != 2 || load<uint32_t>(kFadeKeepFlag) == 0) call::screen_fade_reset();
     call_game(kNoop116c44, 12288, 768, 0);
     call_game(kThunk122cc0);
-    call_game(kSetSlotPosition, 2, 0, 0);
-    call_game(kSetSlotPosition, 3, 0, 0);
-    call_game(kResetGaugeLayers);
+    call::gfx_set_slot_position(2, 0, 0);
+    call::gfx_set_slot_position(3, 0, 0);
+    call::hud_reset_gauge_layers();
     store<uint32_t>(match_state() + kStateTimer, 20);
     store<uint32_t>(kWordCEBC, 0);
 
     // Every match object keeps its header and gets bit 0 of its first word set.
     for (uint32_t index = 0; index < kObjectCount; ++index) {
         const uint32_t object = load<uint32_t>(controller + kObjects + 4 * index);
-        call_game(kResetKeepHeader, object);
+        call::obj_reset_keep_header(object);
         store<uint32_t>(object, load<uint32_t>(object) | 1);
     }
 
@@ -170,11 +146,11 @@ void match_setup(ContextPointer context) {
             const uint32_t slotField = controller + kSlotRecords + 4 * slot;
             store<uint32_t>(slotField, multiply_32(kSlotRecordSize, slot) + controller + kSlotRecordBlocks);
             store<uint32_t>(object + kObjectSlotRecord, load<uint32_t>(slotField));
-            call_game(kBindSlotRecord, load<uint32_t>(slotField), team, slot);
+            call::player_bind_slot_record(load<uint32_t>(slotField), team, slot);
             if (player != 0) continue;
             const uint32_t leader = controller + kTeamLeaderBlocks + leaderOffset;
             store<uint32_t>(controller + kTeamLeaders + 4 * team, leader);
-            call_game(kClearStateRecord, leader);
+            call::player_clear_state_record(leader);
             store<uint32_t>(leader, object);
             store<uint32_t>(leader + 4, load<uint32_t>(object + kObjectSlotRecord));
         }
@@ -188,12 +164,12 @@ void match_setup(ContextPointer context) {
     for (uint32_t team = 0; team < kTeams; ++team) {
         const uint32_t field = controller + kTeamSides + 4 * team;
         store<uint32_t>(field, multiply_32(kTeamSideSize, team) + controller + kTeamSideBlocks);
-        call_game(kInitTeamSide, load<uint32_t>(field), team);
+        call::team_init_side(load<uint32_t>(field), team);
     }
     for (uint32_t index = 0; index < kTeams; ++index) {
         const uint32_t field = controller + kStepHandles + 4 * index;
         store<uint32_t>(field, controller + kStepHandleBlocks + kStepHandleSize * index);
-        call_game(kInitStepHandle, load<uint32_t>(field), index);
+        call::player_init_step_handle(load<uint32_t>(field), index);
     }
     bind_and_reset(controller, kSelectionB, kSelectionBBlock, kResetSelectionB);
     bind_and_reset(controller, kSelectionA, kSelectionABlock, kResetSelectionA);
@@ -202,7 +178,7 @@ void match_setup(ContextPointer context) {
     {
         constexpr float kEventY = 0x1.D3458Cp-4f;    // 0.11408
         store<uint32_t>(controller + kEventRing, controller + kEventRingBlock);
-        call_game(kEventLogInit, controller + kEventRingBlock, 0.0f, kEventY, 0.0f);
+        call::match_event_log_init(controller + kEventRingBlock, 0.0f, kEventY, 0.0f);
     }
     bind_and_reset(controller, kSlotTable, kSlotTableBlock, kClearSlotTable);
     bind_and_reset(controller, kActionState, kActionStateBlock, kInitActionState);
@@ -221,39 +197,39 @@ void match_setup(ContextPointer context) {
     store<uint8_t>(kOrderTable + 0, 10);
     store<uint8_t>(kOrderTable + 1, kPlayersPerTeam);
     store<uint8_t>(kOrderTable + 2, 0);
-    call_game(kRandSeed, load<uint32_t>(match_state() + kStateSeed));
+    call::rand_seed(load<uint32_t>(match_state() + kStateSeed));
     for (uint32_t entry = kOrderTable; entry < kOrderTable + 3; ++entry) {
-        const int32_t pick = game_mod(call_game<int32_t>(kRandNext), 3);
+        const int32_t pick = game_mod(static_cast<int32_t>(call::rand_next()), 3);
         const uint32_t other = kOrderTable + static_cast<uint32_t>(pick);
         const uint8_t picked = load<uint8_t>(other);
         const uint8_t current = load<uint8_t>(entry);
         store<uint8_t>(entry, picked);
         store<uint8_t>(other, current);
     }
-    call_game(kResetEngineTables);
-    call_game(kInitPositionTable);
-    call_game(kInitAiSlots);
-    call_game(kRefreshPoses);
-    call_game(kResetAllPlayers);
-    call_game(kInitLaneEntries);
-    call_game(kClearFlagTriplet);
+    call::engine_reset_particles_and_foot_tracks();
+    call::rand_init_pos_table();
+    call::util_init_ai_slots();
+    call::player_refresh_poses();
+    call::player_reset_all();
+    call::player_init_lane_entries();
+    call::util_clear_flag_triplet();
     store<uint32_t>(kSetupDone, 1);
 
     if (mode == kModeGoalReplay) {
-        call_game(kNoop116bb8);
+        call::match_setup_hook_noop();
         if (load<int16_t>(match_state() + kStateMode8) == 0) {
-            call_game(kSelectSlot, 0);
+            call::match_select_slot(0);
         } else {
             const int16_t mode8 = load<int16_t>(match_state() + kStateMode8);
             if (mode8 == 3) {
-                call_game(kSelectSlot, 7);
+                call::match_select_slot(7);
             } else {
                 const bool pairFlag = mode8 == 1 && load<int8_t>(load<uint32_t>(kPairTablePointer) + 14) != 0;
-                call_game(kSelectSlot, pairFlag ? 5 : 4);
+                call::match_select_slot(pairFlag ? 5 : 4);
             }
         }
     } else {
-        call_game(kPickTeamPair, firstSide, secondSide);
+        call::rand_pick_team_pair(firstSide, secondSide);
         bool startPlayback = false;
         int32_t playbackGoal = 0;
         if (mode == kModeGoalOfTheDay && load<int16_t>(kGoalOfTheDayBest) > 0) {
@@ -265,7 +241,7 @@ void match_setup(ContextPointer context) {
         }
         if (startPlayback) {
             // The sides come from the goal record being played instead.
-            call_game(kStartGoalPlayback, 1, playbackGoal, 0);
+            call::replay_start_goal_playback(1, playbackGoal, 0);
             goalRecord = kGoalRecords + multiply_u16(kGoalRecordSize, load<uint8_t>(kGoalIndex));
             store<uint8_t>(firstSide,
                            static_cast<uint8_t>(bitfield_extract_u32(goalRecord + kGoalSides, kFirstSideField)));
@@ -281,8 +257,8 @@ void match_setup(ContextPointer context) {
                 store<uint32_t>(address, load<uint32_t>(address) & ~kSideBit);
             }
         } else {
-            call_game(kSetSlotValue, 0, static_cast<int32_t>(load<int8_t>(firstSide)));
-            call_game(kSetSlotValue, 1, static_cast<int32_t>(load<int8_t>(secondSide)));
+            call::match_set_slot_value(0, static_cast<int32_t>(load<int8_t>(firstSide)));
+            call::match_set_slot_value(1, static_cast<int32_t>(load<int8_t>(secondSide)));
             store<uint32_t>(load<uint32_t>(matchRecord) + kRecordSideWordA, 0);
             store<uint32_t>(load<uint32_t>(matchRecord) + kRecordSideWordB, 0);
         }
@@ -290,7 +266,7 @@ void match_setup(ContextPointer context) {
         const auto state_record = [controller] { return load<uint32_t>(controller + kStateRecord); };
         if (goalPlayback) {
             const uint32_t side = bitfield_extract_s16(goalRecord + kGoalSideHalfword, kGoalSideBits);
-            call_game(kStoreByteIfChanged, state_record(), side);
+            call::util_store_byte_if_changed(state_record(), side);
         } else {
             // A byte cycled 0, 1, 2 from match to match in mode 2 (shown as 1, 3, 0), 2 in mode 1, and kept
             // (2 turned into 3) otherwise.
@@ -307,18 +283,19 @@ void match_setup(ContextPointer context) {
                 if (cycled == 2) store<uint8_t>(kCycledByte, 3);
                 value = load<uint8_t>(kCycledByte);
             }
-            call_game(kStoreByteIfChanged, state_record(), value);
+            call::util_store_byte_if_changed(state_record(), value);
         }
-        call_game(kReadStateBytes, state_record());
+        call::player_read_state_bytes(state_record());
         if (goalPlayback) {
-            call_game(kApplyGoalSide, goalRecord, 0);
-            call_game(kApplyGoalSide, goalRecord, 1);
-            call_game(kApplyClock, load<uint32_t>(controller + kDisplay), load<uint32_t>(goalRecord + kGoalClock));
-            call_game(kDisplayStep, load<uint32_t>(controller + kDisplay));
+            call::match_apply_side_setting_bits(goalRecord, 0);
+            call::match_apply_side_setting_bits(goalRecord, 1);
+            call::hud_display_apply_clock(load<uint32_t>(controller + kDisplay),
+                                          load<uint32_t>(goalRecord + kGoalClock));
+            call::hud_display_state_step_thunk(load<uint32_t>(controller + kDisplay));
         } else if (mode != 1 && mode != 2) {
-            call_game(kUpdateSlotRoles, 0);
+            call::match_update_slot_roles(0);
         }
-        call_game(kSelectSlot, 2);
+        call::match_select_slot(2);
         store<uint32_t>(match_state() + kStateTimer, 45);
     }
 
@@ -331,14 +308,14 @@ void match_setup(ContextPointer context) {
     {
         const uint32_t state = match_state();
         if (load<int16_t>(state + kStateMode) != 1 || load<int16_t>(state + kStateSubmode) != 0) {
-            call_game(kLoadSound, 506, 2, 8);
-            call_game(kLoadSound, 503, 3, 8);
-            call_game(kLoadSound, 508, 4, 32);
+            call::snd_channel_load_sound(506, 2, 8);
+            call::snd_channel_load_sound(503, 3, 8);
+            call::snd_channel_load_sound(508, 4, 32);
         }
     }
     store<uint32_t>(match_state() + kStateWord80, 1);
-    call_game(kReleaseSceneHandles);
-    call_game(kResetEffectColor);
+    call::asset_release_scene_handles();
+    call::effect_reset_color();
 }
 
 }  // namespace vs2::game::match

@@ -3,11 +3,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRefreshSlotTable = 0x0C0E7654;  // player_refresh_slot_table(slot table, row)
 
 // AI record.
 constexpr uint32_t kSlot = 8;           // u8: the action slot
@@ -33,7 +32,7 @@ void set_action_slot(uint32_t record, uint32_t slot, ContextPointer context) {
     store<uint8_t>(record + kSlotStep, 0);
     store<uint32_t>(record + kSlotTimer, 0);
     store<uint8_t>(record + kSlotFlag, 0);
-    call_game(kRefreshSlotTable, load<uint32_t>(record + kSlotTable), 0);
+    call::player_refresh_slot_table(load<uint32_t>(record + kSlotTable), 0);
     if (load<int8_t>(record + kSlotLatch) != 0) store<uint8_t>(record + kSlotLatch, kLatchRestart);
     store<uint32_t>(record + kSlotTarget,
                     load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldTrackedObject));

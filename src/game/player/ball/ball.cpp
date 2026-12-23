@@ -1,19 +1,19 @@
 // Ball action classification: the coarse classes the ball code derives from ball_compute_action_code.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kComputeActionCode = 0x0C0B1DF8;  // action_code_from_angle(a, b) -> action code 0..7
 constexpr uint32_t kFrameBytes = 4;                  // pr
 
 // The action code for the same two arguments, as a byte.
 uint8_t action_code(uint32_t first, uint32_t second) {
     const GuestFrame frame(kFrameBytes);
-    return static_cast<uint8_t>(call_game<uint32_t>(kComputeActionCode, first, second));
+    return static_cast<uint8_t>(static_cast<uint32_t>(call::player_action_code_from_angle(first, second)));
 }
 
 }  // namespace

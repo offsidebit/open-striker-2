@@ -7,7 +7,10 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -53,12 +56,6 @@ constexpr uint32_t kFlagsBlock = 164;
 constexpr uint32_t kSlotKindForward = 60;    // byte of a slot record: kind while moving towards +x
 constexpr uint32_t kSlotKindBackward = 61;   // byte of a slot record: kind otherwise
 constexpr uint32_t kSlotIndex = 776;         // word of a slot record: index into kContextPlayers
-
-constexpr uint32_t kClassify = 0x0C05D1B2;     // ai_classify_by_type(sub-record, player): category in the low byte
-constexpr uint32_t kMotionFlag = 0x0C07EB04;   // player_check_motion_flag(player)
-constexpr uint32_t kAngleBiased = 0x0C0E4EEC;  // player_get_angle16_biased(record)
-constexpr uint32_t kBandCheck = 0x0C07F390;    // ai_check_wide_option(step, player)
-constexpr uint32_t kTurningFast = 0x0C0E50C4;  // player_is_turning_fast(player): low byte 1 when fast
 
 constexpr int32_t kHalfTurn = 32767;      // heading of the +z direction is 32767, of the -z direction 0
 constexpr int8_t kResetTimer = -2;
@@ -110,7 +107,7 @@ int32_t stage_three_gate(uint32_t step, uint32_t player, ContextPointer context)
         load<uint32_t>(load<uint32_t>(context.address + kContextFlags) + kFlagsBlock) == 0) {
         const uint32_t team = load<uint32_t>(player + kPlayerTeam);
         GuestFrame frame(20);  // four saved registers and the return address
-        if ((call_game<uint32_t>(kClassify, team + kTeamCategoryKey, player) & 0xFF) == 1 ||
+        if ((static_cast<uint32_t>(call::ai_classify_by_type(team + kTeamCategoryKey, player)) & 0xFF) == 1 ||
             entity_kind_is(team, kTeamCategoryKey, kEntityType, 17) ||
             entity_kind_is(team, kTeamCategoryKey, kEntityKind, 3)) {
             passed = true;
@@ -141,7 +138,7 @@ int32_t stage_two_gate(uint32_t step, uint32_t player, ContextPointer context) {
                                                                   : load<int8_t>(slotRecord + kSlotKindBackward);
         if (kind == 2) {
             const bool modeAllows = load<int8_t>(team + kTeamModeByte) == 0 || load<int8_t>(team + kTeamModeByte) == 1;
-            if (modeAllows && call_game<int32_t>(kBandCheck, step, player) != 0) return 1;
+            if (modeAllows && call::ai_check_wide_option(step, player) != 0) return 1;
         }
     }
     bool passed = false;
@@ -173,7 +170,7 @@ int32_t late_phase_heading_check(uint32_t step, uint32_t player, ContextPointer 
     {
         GuestFrame frame(12);  // two saved registers, the return address, one local word
         store<uint32_t>(frame[0], player);
-        if (call_game<int32_t>(kMotionFlag, player) == 0) return 0;
+        if (static_cast<int32_t>(call::player_check_motion_flag(player)) == 0) return 0;
     }
     const uint32_t direction = z_heading(player);
     const int32_t heading = load<int32_t>(step + kStepHeading);
@@ -191,7 +188,7 @@ int32_t heading_direction_check(uint32_t step, uint32_t player) {
         GuestFrame frame(16);  // two saved registers, the return address, two local words
         store<uint32_t>(frame[0], step);
         store<uint32_t>(frame[4], team);
-        if ((call_game<uint32_t>(kClassify, team + kTeamCategoryKey, player) & 0xFF) == 1) return 0;
+        if ((static_cast<uint32_t>(call::ai_classify_by_type(team + kTeamCategoryKey, player)) & 0xFF) == 1) return 0;
     }
     const uint32_t rounded = round_to_octant(load<int32_t>(step + kStepHeading));
     const int32_t toTarget = angle_magnitude(rounded - load<uint32_t>(step + kStepHeadingTo));
@@ -225,8 +222,8 @@ int32_t pick_side_heading(uint32_t step, uint32_t player, ContextPointer context
     }
     const uint32_t opposing = opposing_record(player, context.address);
     GuestFrame frame(20);  // four saved registers and the return address
-    const int32_t fromFirst = static_cast<int16_t>(call_game<uint32_t>(kAngleBiased, opposing) - first);
-    const int32_t fromSecond = static_cast<int16_t>(call_game<uint32_t>(kAngleBiased, opposing) - second);
+    const int32_t fromFirst = static_cast<int16_t>(call::player_get_angle16_biased(opposing) - first);
+    const int32_t fromSecond = static_cast<int16_t>(call::player_get_angle16_biased(opposing) - second);
     const int32_t magnitudeFirst = fromFirst >= 0 ? fromFirst : -fromFirst;
     const int32_t magnitudeSecond = fromSecond >= 0 ? fromSecond : -fromSecond;
     return static_cast<int32_t>(magnitudeFirst >= magnitudeSecond ? first : second);
@@ -244,7 +241,7 @@ int32_t late_phase_fast_check(uint32_t step, uint32_t player, ContextPointer con
     if (!(std::fabs(load<float>(player + kPlayerZ)) > kFastZ)) return 0;
     {
         GuestFrame frame(12);  // two saved registers and the return address
-        if (call_game<int32_t>(kMotionFlag, player) == 1) return 0;
+        if (static_cast<int32_t>(call::player_check_motion_flag(player)) == 1) return 0;
     }
     const uint32_t direction = z_heading(player);
     const int32_t difference = angle_magnitude(load<uint32_t>(step + kStepHeading) - direction);
@@ -262,7 +259,7 @@ int32_t nudged_step_heading(uint32_t step, uint32_t player, ContextPointer conte
     uint32_t angle;
     {
         GuestFrame frame(12);  // two saved registers and the return address
-        angle = call_game<uint32_t>(kAngleBiased, opposing);
+        angle = call::player_get_angle16_biased(opposing);
     }
     const int32_t difference = static_cast<int16_t>(angle - rounded);
     const int32_t magnitude = difference >= 0 ? difference : -difference;
@@ -312,7 +309,7 @@ void choose_turn_headings(uint32_t step, uint32_t player, uint32_t out) {
         bool high;
         {
             GuestFrame frame(16);  // three saved registers and the return address
-            const int8_t fast = static_cast<int8_t>(call_game<uint32_t>(kTurningFast, player));
+            const int8_t fast = static_cast<int8_t>(static_cast<uint32_t>(call::player_is_turning_fast(player)));
             high = fast == 1 ? first_slot() : !first_slot();
         }
         const uint32_t target = load<uint32_t>(step + kStepHeadingTo);
@@ -338,9 +335,6 @@ void choose_turn_headings(uint32_t step, uint32_t player, uint32_t out) {
 
 namespace {
 
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;  // rand_float_abs() -> 0..1
-constexpr uint32_t kLateFastCheck = 0x0C07EDF8;  // ai_late_phase_fast_check(step, player)
-
 constexpr uint32_t kStepTarget = 2;  // s8: player index whose AI heading is followed
 constexpr int8_t kNoTarget = -2;
 constexpr uint32_t kStepFastFlag = 40;  // word: the late-phase fast check's verdict (0/1)
@@ -363,10 +357,10 @@ constexpr float kPercent = 100.0f;
 int32_t ai_heading_may_stand(uint32_t step, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
     GuestFrame frame(28);  // five saved registers, the return address and the classifier's byte
-    const float roll = call_game<float>(kRandomAbs) * kPercent;
+    const float roll = call::rand_float_abs() * kPercent;
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);
     const int32_t chance = static_cast<int32_t>(op_ftrc(roll));
-    store<uint8_t>(frame[0], call_game<uint8_t>(kClassify, team + kTeamCategoryKey, player));
+    store<uint8_t>(frame[0], static_cast<uint8_t>(call::ai_classify_by_type(team + kTeamCategoryKey, player)));
 
     const int32_t rank = load<int8_t>(team + kTeamRank);
     const int32_t mode = load<int8_t>(step + kStepMode);
@@ -380,10 +374,10 @@ int32_t ai_heading_may_stand(uint32_t step, uint32_t player, ContextPointer cont
     } else if (load<int8_t>(step + kStepTarget) != kNoTarget) {
         const int32_t target = load<int8_t>(step + kStepTarget);
         const uint32_t followed = load<uint32_t>(ctx + kContextPlayers + 4 * static_cast<uint32_t>(target));
-        const uint32_t angle = call_game<uint32_t>(kAngleBiased, load<uint32_t>(followed + kPlayerTeam));
+        const uint32_t angle = call::player_get_angle16_biased(load<uint32_t>(followed + kPlayerTeam));
         store<uint32_t>(step + kStepHeading, angle & 0xFFFF);
     }
-    store<uint32_t>(step + kStepFastFlag, call_game<int32_t>(kLateFastCheck, step, player) != 0 ? 1 : 0);
+    store<uint32_t>(step + kStepFastFlag, call::ai_late_phase_fast_check(step, player) != 0 ? 1 : 0);
 
     const auto world_flag = [&]() { return load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldMatchFlag); };
     if (world_flag() == 1) return 1;

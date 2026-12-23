@@ -6,11 +6,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;   // player_set_target_pos(record, mode, heading, x, z)
 constexpr uint32_t kPlayerNumber = 12, kPlayerX = 1136, kPlayerZ = 1144, kPlayerAi = 3328;
 constexpr uint32_t kAiInList = 216, kAiHeading = 204, kAiState = 964;
 constexpr uint32_t kCtxState = 8, kCtxClock = 52, kClockPhase = 16, kClockFrames = 36;
@@ -122,7 +122,7 @@ int32_t dispatch_listed(uint32_t player, int32_t index, ContextPointer context, 
             placeAtOwn = true;
         }
         if (placeAtOwn) {
-            call_game(kSetTargetPos, ai, 1u, load<uint32_t>(ai + kAiHeading), load<float>(player + kPlayerX),
+            call::player_set_target_pos(ai, 1u, load<uint32_t>(ai + kAiHeading), load<float>(player + kPlayerX),
                       load<float>(player + kPlayerZ));
             store<uint8_t>(ai + kAiState, 7);
             return static_cast<int32_t>(kAiState);

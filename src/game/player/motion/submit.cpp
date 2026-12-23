@@ -4,30 +4,22 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "match/functions.h"
+#include "player/action_word.h"
+#include "player/ai/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
-#include "player/action_word.h"
+#include "player/motion/functions.h"
+#include "player/player.h"
+#include "player/team/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;
 constexpr uint32_t kMoveTo = 0x0C0C86E4;
-constexpr uint32_t kComputeTarget = 0x0C0C87A4;
-constexpr uint32_t kTrySwitchState = 0x0C0E4A44;
-constexpr uint32_t kSelectAction = 0x0C0E3622;
-constexpr uint32_t kGroundPos = 0x0C0CA2DE;
-constexpr uint32_t kMoveToRefined = 0x0C0C873C;
-constexpr uint32_t kStepMotion = 0x0C0C97B6;                // player_step_motion(record, &x, &z)
-constexpr uint32_t kAimPoint = 0x0C0CA0EA;                  // (record, &x, &z)
-constexpr uint32_t kNearbyCheck = 0x0C0DF174;               // player_act_walk_if_mate_near(player, x, z): 1 = walked
-constexpr uint32_t kPartnerPoint = 0x0C0DBE40;              // (player, partner, &x, &z) and a stack flag
-constexpr uint32_t kEaseHeading = 0x0C0E3584;               // player_ease_heading_to_point(player, step)
 // player_ai_mark_default_on_cycle(player, period, window): writes 25 into the record's marked player in the window of a
 // tick cycle of `period` (staggered per player).
-constexpr uint32_t kMarkDefaultOnCycle = 0x0C0E3894;
 constexpr uint32_t kMarkPeriod = 90, kMarkWindow = 30;
 
 constexpr uint32_t kActionRecordPointer = 0xD00;  // player word: the record the action routines work on
@@ -49,7 +41,7 @@ uint32_t team_of_player(const MatchContext& ctx, uint32_t player) {
 }
 
 void set_target(uint32_t record, uint32_t mode, uint32_t value, float x, float z) {
-    call_game<void>(kSetTargetPos, record, mode, value, x, z);
+    call::player_set_target_pos(record, mode, value, x, z);
 }
 
 // Sets the record's marked player to 25 and asks the state switch (0C0E4A44) for `index`; its answer 1 yields the
@@ -58,7 +50,7 @@ int32_t switch_state(uint32_t player, uint32_t index) {
     constexpr uint32_t kResultByte = 0x3C4;
     const uint32_t record = action_record(player);
     store<uint32_t>(record + kMarkedPlayer, kMarkDefault);
-    if (call_game<int32_t>(kTrySwitchState, record, index) == 1) return load<int8_t>(record + kResultByte);
+    if (call::player_try_switch_state(record, index) == 1) return load<int8_t>(record + kResultByte);
     return static_cast<int32_t>(index);
 }
 
@@ -87,7 +79,6 @@ void player_move_to(uint32_t player, uint32_t mode, uint32_t value, float x, flo
 // limits the collision routine applies (it reads it as a byte; 2 allows the wider limits), the fifth argument, a byte
 // on the stack, is the refinement kind.
 void player_move_to_refined(uint32_t player, uint32_t mode, uint32_t value, uint32_t boundsKind, float x, float z) {
-    constexpr uint32_t kResolveCollision = 0x0C0C8F74;
     constexpr uint32_t kSkipByte = 0x3C4;
     constexpr uint8_t kSkipValue = 2;
     constexpr uint32_t kModeAdjusted = 4;
@@ -100,12 +91,12 @@ void player_move_to_refined(uint32_t player, uint32_t mode, uint32_t value, uint
     store<float>(frame[kLocalZ], z);
     store<uint32_t>(frame[kLocalValue], value);
     const int8_t changed =
-        static_cast<int8_t>(call_game<int32_t>(kResolveCollision, player, frame[kLocalX], frame[kLocalZ], boundsKind));
+        static_cast<int8_t>(call::player_limit_target_point(player, frame[kLocalX], frame[kLocalZ], boundsKind));
     if (changed != 0 && static_cast<int8_t>(mode) != 0 && load<uint8_t>(player + kSkipByte) != kSkipValue) {
         mode = kModeAdjusted;
     }
     // The result in r0 is the refinement's, passed through untouched.
-    call_game<void>(kComputeTarget, player, mode, load<uint32_t>(frame[kLocalValue]), refineKind,
+    call::ai_set_target_point_refined(player, mode, load<uint32_t>(frame[kLocalValue]), refineKind,
                     load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
 }
 
@@ -144,7 +135,7 @@ int32_t player_action_submit_target(uint32_t player, ContextPointer context) {
 int32_t player_action_submit_ground(uint32_t player) {
     const uint32_t record = action_record(player);
     const GuestFrame frame(20);  // saved r12, r13 and pr; the point is the first two of the eight bytes of locals
-    call_game<void>(kGroundPos, record, frame[0], frame[4]);
+    call::player_ground_pos(record, frame[0], frame[4]);
     const float x = load<float>(frame[0]);
     const float z = load<float>(frame[4]);
     set_target(record, 1, load<uint32_t>(player + kPlayerValue), x, z);
@@ -239,7 +230,7 @@ int32_t player_act_table_submit(uint32_t player, uint32_t slot) {
     const float x = load<float>(entry + kSlotX);
     const float z = load<float>(entry + kSlotZ);
     const uint32_t record = action_record(player);
-    const uint32_t action = call_game<uint32_t>(kSelectAction, player, 0u);
+    const uint32_t action = call::ai_turn_heading(player, 0u);
     call_game<void>(kMoveTo, record, 4u, action, 0u, x, z);
     return kSubmitted;
 }
@@ -251,7 +242,7 @@ int32_t player_act_submit_slot_point_then_mark(uint32_t player, uint32_t slot) {
     const uint32_t entry = kSlotTable + (slot & 0xFF) * kSlotSize;
     const float x = load<float>(entry + kSlotX);
     const float z = load<float>(entry + kSlotZ);
-    const uint32_t action = call_game<uint32_t>(kSelectAction, player, 0u);
+    const uint32_t action = call::ai_turn_heading(player, 0u);
     call_game<void>(kMoveTo, record, 4u, action, 0u, x, z);
     store<uint32_t>(record + kMarkedPlayer, kMarkDefault);
     return kSubmitted;
@@ -266,8 +257,8 @@ int32_t player_act_submit_ctx14_point58_then_mark(uint32_t player, ContextPointe
     const uint32_t record = action_record(player);
     const float x = load<float>(table);
     const float z = load<float>(table + 4);
-    const uint32_t action = call_game<uint32_t>(kSelectAction, player, 3u);
-    call_game<void>(kComputeTarget, record, 4u, action, 2u, x, z);
+    const uint32_t action = call::ai_turn_heading(player, 3u);
+    call::ai_set_target_point_refined(record, 4u, action, 2u, x, z);
     store<uint32_t>(record + kMarkedPlayer, kMarkDefault);
     return kSubmitted;
 }
@@ -281,8 +272,8 @@ int32_t player_act_submit_ctx18_point10_then_mark(uint32_t player, ContextPointe
     const uint32_t record = action_record(player);
     const float x = load<float>(table + kTableX);
     const float z = load<float>(table + kTableZ);
-    const uint32_t action = call_game<uint32_t>(kSelectAction, player, 3u);
-    call_game<void>(kComputeTarget, record, 4u, action, 2u, x, z);
+    const uint32_t action = call::ai_turn_heading(player, 3u);
+    call::ai_set_target_point_refined(record, 4u, action, 2u, x, z);
     store<uint32_t>(record + kMarkedPlayer, kMarkDefault);
     return kSubmitted;
 }
@@ -309,8 +300,8 @@ void player_act_submit_record_point(uint32_t player, ContextPointer context) {
     if (load<int8_t>(context_word(context, kCtxControlRecord) + kEventState) != 0) {
         store<float>(frame[kLocalZ], load<float>(record + kDirectZ));
         store<float>(frame[kLocalX], load<float>(record + kDirectX));
-        const uint32_t action = call_game<uint32_t>(kSelectAction, player, 0u);
-        call_game<void>(kComputeTarget, record, kModeOne, action, 0u, load<float>(frame[kLocalX]),
+        const uint32_t action = call::ai_turn_heading(player, 0u);
+        call::ai_set_target_point_refined(record, kModeOne, action, 0u, load<float>(frame[kLocalX]),
                         load<float>(frame[kLocalZ]));
         return;
     }
@@ -322,7 +313,7 @@ void player_act_submit_record_point(uint32_t player, ContextPointer context) {
         store<float>(frame[kLocalZ], load<float>(record + kHeldZ));
         store<float>(frame[kLocalX], load<float>(record + kHeldX));
     } else {
-        call_game<void>(kStepMotion, record, frame[kLocalX], frame[kLocalZ]);
+        call::player_step_motion(record, frame[kLocalX], frame[kLocalZ]);
     }
     // Two zero words are pushed before the action is chosen; the lower one is popped as the bounds kind, the upper
     // one stays as the refinement kind.
@@ -330,9 +321,9 @@ void player_act_submit_record_point(uint32_t player, ContextPointer context) {
     uint32_t action;
     {
         const PushedWords boundsKind{0};
-        action = call_game<uint32_t>(kSelectAction, player, 0u);
+        action = call::ai_turn_heading(player, 0u);
     }
-    call_game<void>(kMoveToRefined, record, kModeOne, action, 0u, load<float>(frame[kLocalX]),
+    call::player_move_to_refined(record, kModeOne, action, 0u, load<float>(frame[kLocalX]),
                     load<float>(frame[kLocalZ]));
 }
 
@@ -344,11 +335,11 @@ int32_t player_act_aim_submit(uint32_t player) {
     constexpr uint32_t kRefineKind = 2;
     const GuestFrame frame(kSavedBytes + kLocalBytes);
     const uint32_t record = action_record(player);
-    call_game<void>(kMarkDefaultOnCycle, player, kMarkPeriod, kMarkWindow);
-    call_game<void>(kAimPoint, record, frame[kLocalX], frame[kLocalZ]);
+    call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
+    call::player_compute_aim_point(record, frame[kLocalX], frame[kLocalZ]);
     const PushedWords refineKind{kRefineKind};
-    const uint32_t action = call_game<uint32_t>(kSelectAction, player, 1u);
-    call_game<void>(kMoveToRefined, record, 4u, action, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+    const uint32_t action = call::ai_turn_heading(player, 1u);
+    call::player_move_to_refined(record, 4u, action, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
     return kSubmitted;
 }
 
@@ -362,16 +353,16 @@ int32_t player_act_slot_submit_checked(uint32_t player, uint32_t slot) {
     const uint32_t entry = kSlotTable + (slot & 0xFF) * kSlotSize;
     const float x = load<float>(entry + kSlotX);
     const float z = load<float>(entry + kSlotZ);
-    call_game<void>(kMarkDefaultOnCycle, player, kMarkPeriod, kMarkWindow);
-    if (static_cast<int8_t>(call_game<int32_t>(kNearbyCheck, player, x, z)) == 0) {
+    call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
+    if (static_cast<int8_t>(call::player_act_walk_if_mate_near(player, x, z)) == 0) {
         // As in player_act_submit_record_point: the lower of two pushed zeros is popped as the bounds kind.
         const PushedWords refineKind{0};
         uint32_t action;
         {
             const PushedWords boundsKind{0};
-            action = call_game<uint32_t>(kSelectAction, player, 1u);
+            action = call::ai_turn_heading(player, 1u);
         }
-        call_game<void>(kMoveToRefined, load<uint32_t>(frame[kLocalRecord]), 4u, action, 0u, x, z);
+        call::player_move_to_refined(load<uint32_t>(frame[kLocalRecord]), 4u, action, 0u, x, z);
     }
     return kSubmitted;
 }
@@ -393,8 +384,8 @@ int32_t player_act_submit_partner_point(uint32_t player, uint32_t slot, ContextP
     const uint32_t partner = ctx.player(load<int32_t>(entry + kEntryPartner));
     // 0C0DBE40 takes a fifth argument, a byte flag on the stack; it stays pushed until the function returns.
     const PushedWords partnerFlag{1};
-    call_game<void>(kPartnerPoint, player, partner, frame[kLocalX], frame[kLocalZ]);
-    const uint32_t value = call_game<uint32_t>(kEaseHeading, player, 1u);
+    call::player_partner_point(player, partner, frame[kLocalX], frame[kLocalZ]);
+    const uint32_t value = call::player_ease_heading_to_point(player, 1u);
     call_game<void>(kMoveTo, record, 4u, value, kBoundsKind, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
     store<uint32_t>(record + kMarkedPlayer, load<uint32_t>(ctx.state() + kStateActionState));
     return kSubmitted;
@@ -433,12 +424,12 @@ int32_t player_act_walk_if_mate_near(uint32_t player, float x, float z, ContextP
         planar_distance(load<float>(player + kPositionX) - x, load<float>(player + kPositionZ) - z);
     const float mateToPoint = planar_distance(load<float>(mate + kPositionX) - x, load<float>(mate + kPositionZ) - z);
     if (mateToPoint > ownToPoint) {
-        const uint32_t action = call_game<uint32_t>(kSelectAction, player, 1u);
+        const uint32_t action = call::ai_turn_heading(player, 1u);
         call_game<void>(kMoveTo, ai, 4u, action, 1u, x, z);
     } else {
         const PushedWords refineKind{kRefineKind};
-        const uint32_t action = call_game<uint32_t>(kSelectAction, player, 1u);
-        call_game<void>(kMoveToRefined, ai, 0u, action, 0u, x, z);
+        const uint32_t action = call::ai_turn_heading(player, 1u);
+        call::player_move_to_refined(ai, 0u, action, 0u, x, z);
     }
     return 1;
 }
@@ -451,12 +442,12 @@ int32_t player_act_aim_submit_then_mark(uint32_t player) {
     constexpr uint32_t kRefineKind = 2;
     const GuestFrame frame(kSavedBytes + kLocalBytes);
     const uint32_t record = action_record(player);
-    call_game<void>(kAimPoint, record, frame[kLocalX], frame[kLocalZ]);
+    call::player_compute_aim_point(record, frame[kLocalX], frame[kLocalZ]);
     // The refinement kind stays pushed until the function returns, so the cycle mark runs with it on the stack too.
     const PushedWords refineKind{kRefineKind};
-    const uint32_t action = call_game<uint32_t>(kSelectAction, player, 1u);
-    call_game<void>(kMoveToRefined, record, 4u, action, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
-    call_game<void>(kMarkDefaultOnCycle, player, kMarkPeriod, kMarkWindow);
+    const uint32_t action = call::ai_turn_heading(player, 1u);
+    call::player_move_to_refined(record, 4u, action, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+    call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
     return kSubmitted;
 }
 
@@ -478,8 +469,6 @@ int32_t player_act_apply_preset_and_hold(uint32_t player, ContextPointer context
     constexpr uint32_t kRecordApplyTarget = 0x274;  // record + 0x274 is the first argument of the apply step
     constexpr uint32_t kPresetActionWord = 0x0C138994;
     constexpr uint32_t kPresetRecord = 0x0C12BE14;
-    constexpr uint32_t kApplyAction =
-        0x0C061078;  // ai_pipeline_apply_action(target, player, preset, action) + four pushed words
     constexpr uint32_t kHoldMode = 1;
     constexpr uint32_t kPositionX = 0x470, kPositionZ = 0x478;
     const MatchContext ctx(context);
@@ -493,7 +482,7 @@ int32_t player_act_apply_preset_and_hold(uint32_t player, ContextPointer context
         store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kHoldFlags);
         copy_action_word(frame[kLocalAction], kPresetActionWord);
         const PushedWords applyWords{1, 0, 0, 1};
-        call_game<void>(kApplyAction, record + kRecordApplyTarget, player, kPresetRecord, frame[kLocalAction]);
+        call::ai_pipeline_apply_action(record + kRecordApplyTarget, player, kPresetRecord, frame[kLocalAction]);
     }
     set_target(record, kHoldMode, load<uint32_t>(player + kPlayerValue), load<float>(player + kPositionX),
                load<float>(player + kPositionZ));
@@ -512,11 +501,11 @@ int32_t player_act_slot_submit_refined(uint32_t player, uint32_t slot) {
     const uint32_t entry = kSlotTable + (slot & 0xFF) * kSlotSize;
     const float x = load<float>(entry + kSlotX);
     const float z = load<float>(entry + kSlotZ);
-    call_game<void>(kMarkDefaultOnCycle, player, kMarkPeriod, kMarkWindow);
-    if (static_cast<int8_t>(call_game<int32_t>(kNearbyCheck, player, x, z)) == 0) {
+    call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
+    if (static_cast<int8_t>(call::player_act_walk_if_mate_near(player, x, z)) == 0) {
         const PushedWords refineKind{kRefineKind};
-        const uint32_t action = call_game<uint32_t>(kSelectAction, player, 1u);
-        call_game<void>(kMoveToRefined, load<uint32_t>(frame[kLocalRecord]), kMoveMode, action, 0u, x, z);
+        const uint32_t action = call::ai_turn_heading(player, 1u);
+        call::player_move_to_refined(load<uint32_t>(frame[kLocalRecord]), kMoveMode, action, 0u, x, z);
     }
     return kSubmitted;
 }
@@ -541,8 +530,8 @@ int32_t player_act_slot_submit_after_delay(uint32_t player, uint32_t slot, Conte
     if (load<int32_t>(ctx.state() + kStateCounter) < kCounterReady) {
         call_game<void>(kMoveTo, record, 4u, load<uint32_t>(record + kRecordValue), 0u,
                         load<float>(player + kPositionX), load<float>(player + kPositionZ));
-    } else if (static_cast<int8_t>(call_game<int32_t>(kNearbyCheck, player, x, z)) == 0) {
-        const uint32_t action = call_game<uint32_t>(kSelectAction, player, 2u);
+    } else if (static_cast<int8_t>(call::player_act_walk_if_mate_near(player, x, z)) == 0) {
+        const uint32_t action = call::ai_turn_heading(player, 2u);
         call_game<void>(kMoveTo, record, 4u, action, 0u, x, z);
     }
     return kSubmitted;
@@ -592,20 +581,20 @@ int32_t player_act_approach_partner(uint32_t player, uint32_t slot, ContextPoint
     }
     if (load<uint32_t>(team + kTeamTracked) == partnerTag && load<int8_t>(partner + kRecordBusy) == 0) {
         store<int32_t>(team + kTeamTracked, kNoTag);
-        call_game<void>(kStepMotion, partner, frame[kLocalX], frame[kLocalZ]);
+        call::player_step_motion(partner, frame[kLocalX], frame[kLocalZ]);
         store<uint32_t>(team + kTeamTracked, partnerTag);
     } else {
-        call_game<void>(kStepMotion, partner, frame[kLocalX], frame[kLocalZ]);
+        call::player_step_motion(partner, frame[kLocalX], frame[kLocalZ]);
     }
     if (fit) {
-        call_game<void>(kStepMotion, record, frame[kLocalOwnX], frame[kLocalOwnZ]);
+        call::player_step_motion(record, frame[kLocalOwnX], frame[kLocalOwnZ]);
         const float kTwo = 1.0f + 1.0f;
         store<float>(frame[kLocalX], (load<float>(frame[kLocalX]) + load<float>(frame[kLocalOwnX])) / kTwo);
         store<float>(frame[kLocalZ], (load<float>(frame[kLocalZ]) + load<float>(frame[kLocalOwnZ])) / kTwo);
     }
     const uint32_t mode =
         load<float>(record + kRecordReachA) > kReachLimit && load<float>(record + kRecordReachB) > kReachLimit ? 1 : 4;
-    const uint32_t value = call_game<uint32_t>(kEaseHeading, player, 0u);
+    const uint32_t value = call::player_ease_heading_to_point(player, 0u);
     call_game<void>(kMoveTo, record, mode, value, kBoundsKind, load<float>(frame[kLocalX]),
                     load<float>(frame[kLocalZ]));
     return kSubmitted;

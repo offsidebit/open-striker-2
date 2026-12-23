@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::input {
@@ -15,14 +16,6 @@ constexpr uint32_t kPadRecordBytes = 52;
 constexpr uint32_t kResultCodes = 0x0C1B248C;         // a word per port: the mapped status code
 constexpr uint32_t kInvertedModeFlag = 0x0C1B24EC;    // word: selects the polarity of the edge words (pad.cpp)
 constexpr uint32_t kPortCount = 24, kScanStep = 6;
-
-constexpr uint32_t kGetPortEntry = 0x0C0310EE;        // maple_get_port_entry(port)
-constexpr uint32_t kTouchRequestEntry = 0x0C031102;   // maple_touch_request_entry(port) -> the request entry
-constexpr uint32_t kMapStatusCode = 0x0C03210A;       // maple_map_status_code(pad, request, port entry)
-constexpr uint32_t kQueryController = 0x0C0320BA;     // pad_query_controller(pad, request)
-constexpr uint32_t kParseStatusBlock = 0x0C031F02;    // pad_parse_status_block(pad, port entry, port)
-constexpr uint32_t kStateStep28 = 0x0C03F3A0;         // engine_state_step_28(count, pad, port entry, request)
-constexpr uint32_t kFillPadStatus = 0x0C031EC4;       // maple_fill_pad_status(pad)
 
 constexpr uint32_t kPadButtons = 8, kPadButtonsInverted = 12, kPadPressed = 16, kPadChanged = 20;
 constexpr uint32_t kPadRequestStatus = 36, kPadPreviousButtons = 44, kPadRequest = 48;
@@ -44,8 +37,8 @@ void map_status_codes_full() {
     GuestFrame frame(32);   // r8..r14 and pr
     uint32_t counted = 0;
     for (uint32_t port = 0;;) {
-        const uint32_t entry = call_game<uint32_t>(kGetPortEntry, port);
-        const uint32_t request = call_game<uint32_t>(kTouchRequestEntry, port);
+        const uint32_t entry = call::maple_get_port_entry(port);
+        const uint32_t request = call::maple_touch_request_entry(port);
         const uint32_t pad = kPadRecords +
                              static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(multiply_s16(port, kPadRecordBytes))));
         store<uint32_t>(pad + kPadRequest, request);
@@ -54,7 +47,7 @@ void map_status_codes_full() {
         uint32_t code;
         {
             PushedWords pushed{resultSlot};
-            code = call_game<uint32_t>(kMapStatusCode, pad, request, entry);
+            code = call::maple_map_status_code(pad, request, entry);
         }
         store<uint32_t>(resultSlot, code);
         if (game_mod(static_cast<int32_t>(port), static_cast<int32_t>(kScanStep)) != 0) {
@@ -64,12 +57,12 @@ void map_status_codes_full() {
             const bool ready = load<int8_t>(entry + kEntryStatusByte) == 0 &&
                                load<uint8_t>(entry + kEntryCommandByte) == kEntryCommandStatus;
             if ((flags & kRequestFlagsGetStatus) != 0 && ready) {
-                call_game(kQueryController, pad, request);
-                call_game(kParseStatusBlock, pad, entry, port);
+                call::pad_query_controller(pad, request);
+                call::pad_parse_status_block(pad, entry, port);
             } else if ((load<uint32_t>(request) & kRequestFlagsRead) != 0 && ready) {
-                call_game(kStateStep28, counted, pad, entry, request);
+                call::engine_state_step_28(counted, pad, entry, request);
             } else {
-                call_game(kFillPadStatus, pad);
+                call::maple_fill_pad_status(pad);
             }
             store<uint32_t>(pad + kPadButtonsInverted, ~load<uint32_t>(pad + kPadButtons));
             uint32_t changed;

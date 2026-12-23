@@ -3,6 +3,8 @@
 // Field meanings are not established; the clear lists are grouped by store width as the original writes them.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -10,9 +12,6 @@ namespace {
 constexpr uint32_t kScale = 124;  // float, 1.0 after the clear
 constexpr uint32_t kPhase = 14;  // byte
 constexpr uint32_t kFlag = 9;  // byte
-
-constexpr uint32_t kClearState = 0x0C09C840;  // player_clear_state_record(record)
-constexpr uint32_t kSetSlot = 0x0C09CB96;  // player_set_action_slot(record, slot); also reads the context (r14)
 
 }  // namespace
 
@@ -38,8 +37,8 @@ void init_player_state(uint32_t record) {
     constexpr uint8_t kInitialPhase = 2, kInitialFlag = 1;
     {
         GuestFrame frame(8);  // one saved register and the return address
-        call_game<void>(kClearState, record);
-        call_game<void>(kSetSlot, record, kInitialSlot);
+        call::player_clear_state_record(record);
+        call::player_set_action_slot(record, kInitialSlot);
     }
     store<uint8_t>(record + kPhase, kInitialPhase);
     store<uint8_t>(record + kFlag, kInitialFlag);

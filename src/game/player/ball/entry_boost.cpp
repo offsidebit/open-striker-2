@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/heading.h"
+#include "player/ball/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -43,8 +44,6 @@ constexpr uint32_t kContextAngle = 0, kContextOptions = 24, kContextObjects = 56
 constexpr uint32_t kContextPlayers = 196;
 constexpr uint32_t kOptionsMode = 10;  // u8: 5 makes the entry code irrelevant
 
-constexpr uint32_t kOwnerKnown = 0x0C0B192A;  // player_ball_owner_is_known(record)
-constexpr uint32_t kLaneCheck = 0x0C0B0A8C;  // ball_check_entry_lane(record, player)
 constexpr uint32_t kBoostedActions[] = {0x0C135AE4, 0x0C135B44, 0x0C135D24, 0x0C135D84};
 
 constexpr uint8_t kOptionsModeAny = 5, kObjectTypeBoost = 11, kCodeLate = 8;
@@ -78,7 +77,7 @@ void boost_entry_speed(uint32_t record, uint32_t player, ContextPointer context)
 
     if (open) {
         const uint32_t action = load<uint32_t>(record + kAction);
-        if (call_game<int32_t>(kOwnerKnown, record) != 0) call_game<void>(kLaneCheck, record, player);
+        if (call::player_ball_owner_is_known(record) != 0) call::ball_check_entry_lane(record, player);
         if (load<int8_t>(entry + kEntryPlayer) == kNone) return;
         const uint32_t object =
             load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * load<int16_t>(player + kPlayerObject));

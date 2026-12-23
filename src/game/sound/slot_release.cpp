@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::sound {
@@ -17,7 +18,6 @@ void release_side_records(ContextPointer context, uint32_t side) {
     constexpr uint32_t kThirdRecord = 132, kFourthRecord = 140, kSecondSelector = 252;     // side 1
     constexpr uint32_t kSideOneMode = 0x0C1A0918;          // word handed to the slot release for side 1
     constexpr uint32_t kReleaseSlots = 0x0C115E44;         // snd_slots_release(first, second, selector, mode)
-    constexpr uint32_t kFreeEntry = 0x0C1238B2;            // asset_free_entry(record)
     constexpr uint32_t kPointerTable = 196, kWordsPerSide = 11;
     constexpr uint32_t kFrameBytes = 5 * 4 + 4 + 4 + 4;    // five saved registers, return address, MACL, a local
     GuestFrame frame(kFrameBytes);
@@ -30,11 +30,11 @@ void release_side_records(ContextPointer context, uint32_t side) {
         const uint32_t second = load<uint32_t>(kLoadedAssets + second_offset);
         call_game<uint32_t>(kReleaseSlots, first, second, static_cast<uint32_t>(selector), mode);
         if (first != 0) {
-            call_game<uint32_t>(kFreeEntry, first);
+            call::asset_free_entry(first);
             store<uint32_t>(kLoadedAssets + first_offset, 0);
         }
         if (second != 0) {
-            call_game<uint32_t>(kFreeEntry, second);
+            call::asset_free_entry(second);
             store<uint32_t>(kLoadedAssets + second_offset, 0);
         }
         return true;

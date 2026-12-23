@@ -8,18 +8,16 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kProbeAdvance = 0x0C0DA91A;        // player_probe_advance(player, time)
-constexpr uint32_t kProbeAdvanceMasked = 0x0C0DA97A;  // player_probe_advance_masked(player, mask, time)
-constexpr uint32_t kPairMidpoint = 0x0C07BD98;        // ai_pair_midpoint(record, pair, &x, &z)
-constexpr uint32_t kRatioRoundUp = 0x0C109E6A;        // ratio_round_up(a, b): a / b in whole units, rounded up
-constexpr uint32_t kNearTrackPoint = 0x0C0A3A10;      // ai_near_track_point(controller) -> non-zero when near
 constexpr uint32_t kPairMasks = 0x0C192A68;           // word per pair row: the pose groups it advances
 
 constexpr uint32_t kContextWorld = 4;
@@ -66,7 +64,7 @@ float speed_factor(uint32_t player, uint32_t object, uint32_t ctx) {
         const uint32_t controller =
             load<uint32_t>(ctx + kContextControllers + 4 * signed_index(load<int8_t>(player + kPlayerSide)));
         if (load<uint32_t>(controller + kControllerTrack) == 0) return 0.0f;
-        return call_game<int32_t>(kNearTrackPoint, controller) != 0 ? factor : 0.0f;
+        return call::ai_near_track_point(controller) != 0 ? factor : 0.0f;
     }
     if (load<uint8_t>(object + kObjectKind) == 15) {
         factor = 0.25f;
@@ -97,12 +95,12 @@ int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, ui
     store<float>(frame[kRate], rate);
     const uint32_t reference = load<uint32_t>(ctx + kContextPoint);
     if (pair == 0) {
-        call_game(kProbeAdvance, player, time);
+        call::player_probe_advance(player, time);
         store<float>(frame[kRefX], load<float>(reference + kPlayerX));
         store<float>(frame[kRefZ], load<float>(reference + kPlayerZ));
     } else {
-        call_game(kProbeAdvanceMasked, player, load<uint32_t>(kPairMasks + 4 * pair), time);
-        call_game(kPairMidpoint, reference, pair, frame[kRefX], frame[kRefZ]);
+        call::player_probe_advance_masked(player, load<uint32_t>(kPairMasks + 4 * pair), time);
+        call::ai_pair_midpoint(reference, pair, frame[kRefX], frame[kRefZ]);
     }
 
     {
@@ -116,7 +114,7 @@ int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, ui
     const float toPoint = planar_length_squared(load<float>(player + kPlayerX) - load<float>(point),
                                                 load<float>(player + kPlayerZ) - load<float>(point + 4));
     const float steps = static_cast<float>(
-        call_game<int32_t>(kRatioRoundUp, time - load<float>(player + kPlayerWindow), load<float>(frame[kRate])));
+        call::ratio_round_up(time - load<float>(player + kPlayerWindow), load<float>(frame[kRate])));
 
     // The speed needed to cover the reference-to-point distance in that many steps (computed twice, as the
     // original does when the distance is not negligible).

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::sdk {
@@ -12,9 +13,6 @@ constexpr uint32_t kContextPointer = 0x0C18A4F8;   // word: the file system cont
 constexpr uint32_t kContextCurrent = 28;           // context: the request being served, 0 when idle
 constexpr uint32_t kContextTable = 16;             // context: the directory table
 constexpr uint32_t kRequestBuffer = 44, kRequestBytes = 48;
-
-constexpr uint32_t kBiosCall5 = 0x0C02FD54;        // engine_bios_vector_jump_5(buffer, bytes): GD BIOS call 5
-constexpr uint32_t kFindEntry = 0x0C0305F2;        // file_find_dir_entry(name, table, 0) -> 1-based index, 0 = none
 
 // Directory table: 44-byte entries from +16 (sector word, size word, flags byte at +8).
 constexpr uint32_t kTableEntries = 16, kEntryBytes = 44;
@@ -38,7 +36,7 @@ uint32_t gdfs_transfer_handler(uint32_t context) {
         bytes = load<uint32_t>(request + kRequestBytes);
         buffer = load<uint32_t>(request + kRequestBuffer);
     }
-    return tail_call_game<uint32_t>(kBiosCall5, buffer, bytes);
+    return call::engine_bios_vector_jump_5.tail(buffer, bytes);
 }
 
 // gdfs_copy_word_16_to_60_when_first_word_ge_2 @0C020452: for a directory table (non-null) whose first word is at
@@ -55,7 +53,7 @@ int32_t gdfs_find_in_root(uint32_t name, uint32_t out) {
     GuestFrame frame(12);   // r14, pr and MACL
     const SavedMacl savedMacl;
     const uint32_t index =
-        call_game<uint32_t>(kFindEntry, name, load<uint32_t>(load<uint32_t>(kContextPointer) + kContextTable), 0u);
+        call::file_find_dir_entry(name, load<uint32_t>(load<uint32_t>(kContextPointer) + kContextTable), 0u);
     if (index == 0) return kNotFound;
     const uint32_t entry = load<uint32_t>(load<uint32_t>(kContextPointer) + kContextTable) + kTableEntries +
                            multiply_32(kEntryBytes, index - 1);

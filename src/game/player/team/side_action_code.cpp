@@ -4,18 +4,17 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/team/functions.h"
 #include "player/zones/planar.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;      // rand_float_abs() -> [0, 1)
-constexpr uint32_t kAction3031Step = 0x0C0BB574; // team_action_30_31_step(side, code) -> 1 when requested
 
 constexpr uint32_t kPlayerTeam = 14;             // s8
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
@@ -127,7 +126,7 @@ int32_t team_side_action_code(uint32_t side, ContextPointer context) {
     const int32_t levelGap = load<uint8_t>(entry(signed_index(load<int8_t>(ai + kAiOwnEntry))) + kEntryLevel) -
                              load<uint8_t>(entry(signed_index(load<int8_t>(ai + kAiOtherEntry))) + kEntryLevel);
     const bool bothHuman = load<uint8_t>(options() + kOptionsMode) == kBothHuman;
-    const int32_t roll = static_cast<int32_t>(op_ftrc(call_game<float>(kRandomAbs) * kRollScale));
+    const int32_t roll = static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kRollScale));
     const int8_t zone = load<float>(focus + kPlayerX) > load<float>(team + kTeamSign) * kZoneLine
                             ? load<int8_t>(team + kTeamAheadCode)
                             : load<int8_t>(team + kTeamBehindCode);
@@ -136,7 +135,7 @@ int32_t team_side_action_code(uint32_t side, ContextPointer context) {
     const auto own_level = [&] { return load<uint8_t>(entry(sideIndex) + kEntryLevel); };
     const auto request_31 = [&] {
         const uint32_t signedSide = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(side)));
-        return call_game<int32_t>(kAction3031Step, signedSide, kRequestedCode) == 1;
+        return call::team_action_30_31_step(signedSide, kRequestedCode) == 1;
     };
 
     switch (load<int8_t>(entry(sideIndex) + kEntryKind)) {

@@ -11,18 +11,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;      // rand_float_abs() -> [0, 1], uses the context
-constexpr uint32_t kScreenOriginY = 0x0C12251A;     // gd_status_second_word_get()
-constexpr uint32_t kSpriteAlloc = 0x0C122798;       // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
-constexpr uint32_t kFreeSpritesAt = 0x0C12287C;     // sprite_layer_free_at_position(layer, x, y, frame)
-constexpr uint32_t kRandomSparkle = 0x0C09C2DC;     // hud_panel_random_sparkle(panel, side, key, first, [stack] second)
 constexpr uint32_t kFrameCounter = 0x0C2CB0E8;      // u32, the frame counter the blink phases are taken from
 
 constexpr uint32_t kKeyRanks = 0x0C17AD74;          // u8 rank per key (13 keys)
@@ -72,13 +70,13 @@ void panel_random_sparkle(uint32_t, uint32_t side_word, uint32_t key_word, uint3
     if (key_rank(high) < rank) {
         if (load<uint8_t>(kLastRankKey) != rank) {
             const float above = static_cast<float>(11 - static_cast<int32_t>(rank));
-            const float spread = above * call_game<float>(kRandFloatAbs);
+            const float spread = above * call::rand_float_abs();
             high = load<uint8_t>(kKeysByRank + (rank + 1u + op_ftrc(spread)));
         }
     } else if (key_rank(low) > rank) {
         if (load<uint8_t>(kKeysByRank) != rank) {
             const uint32_t below = rank - 1u;
-            const float spread = static_cast<float>(static_cast<int32_t>(below)) * call_game<float>(kRandFloatAbs);
+            const float spread = static_cast<float>(static_cast<int32_t>(below)) * call::rand_float_abs();
             low = load<uint8_t>(kKeysByRank + (below - op_ftrc(spread)));
         }
     }
@@ -110,18 +108,18 @@ uint32_t panel_sparkle_spawn(uint32_t panel, uint32_t side_word, ContextPointer 
         GuestFrame frame(44);
         // 0C09C43C..0C09C488 test the slot (state 37 or word +0x14 == 1) and the other side's slot, but the
         // result (T) is overwritten before any branch: only loads, so nothing to mirror.
-        y = call_game<uint32_t>(kScreenOriginY) + kSlotTop;
+        y = call::gd_status_second_word_get() + kSlotTop;
         const uint32_t state = load<uint32_t>(counter);
         const auto slot_lit = [&] { return match::MatchRecord(context).slot(side).byte_18() == kSlotLit; };
         const auto random_frame = [&] {
             const PushedWords pushed{frame_word};
-            store<uint32_t>(frame_word, op_ftrc(call_game<float>(kRandFloatAbs) * kFrameRange));
+            store<uint32_t>(frame_word, op_ftrc(call::rand_float_abs() * kFrameRange));
         };
         if (state == 0) {
-            call_game(kSpriteAlloc, 0u, x, y, kSparkleFrame);
+            call::sprite_layer_alloc(0u, x, y, kSparkleFrame);
             const uint32_t glow_x = load<uint8_t>(kSparkleWidth) + x, glow_y = y - 1;
             if (slot_lit())
-                call_game(kSpriteAlloc, 0u, glow_x, glow_y,
+                call::sprite_layer_alloc(0u, glow_x, glow_y,
                           (load<uint32_t>(kFrameCounter) & 8) != 0 ? kGlowOnFrame : kGlowOffFrame);
             uint32_t view_side = side;
             const match::MatchContext controller(context);
@@ -136,10 +134,10 @@ uint32_t panel_sparkle_spawn(uint32_t panel, uint32_t side_word, ContextPointer 
             }
             if ((held && slot_lit()) || load<int32_t>(panel + kHoldCounter) < kHoldLimit) {
                 store<uint32_t>(counter, load<uint32_t>(counter) + 1);
-                call_game(kFreeSpritesAt, 0u, x, y, kSparkleFrame);
+                call::sprite_layer_free_at_position(0u, x, y, kSparkleFrame);
                 if (slot_lit()) {
-                    call_game(kFreeSpritesAt, 0u, glow_x, glow_y, kGlowOnFrame);
-                    call_game(kFreeSpritesAt, 0u, glow_x, glow_y, kGlowOffFrame);
+                    call::sprite_layer_free_at_position(0u, glow_x, glow_y, kGlowOnFrame);
+                    call::sprite_layer_free_at_position(0u, glow_x, glow_y, kGlowOffFrame);
                 }
             }
             if ((load<uint32_t>(kFrameCounter) & 3) == 0) random_frame();
@@ -148,14 +146,14 @@ uint32_t panel_sparkle_spawn(uint32_t panel, uint32_t side_word, ContextPointer 
                 state == 45) {
                 random_frame();
                 const uint32_t base = load<uint32_t>(frame_word);
-                uint32_t first = op_ftrc(call_game<float>(kRandFloatAbs) * kKeyRange) + 1;
-                const uint32_t step = op_ftrc(call_game<float>(kRandFloatAbs) * kKeyRange);
+                uint32_t first = op_ftrc(call::rand_float_abs() * kKeyRange) + 1;
+                const uint32_t step = op_ftrc(call::rand_float_abs() * kKeyRange);
                 first += base;
                 uint32_t second = step + 7 + base;
                 if (static_cast<int32_t>(first) >= static_cast<int32_t>(kKeyCount)) first -= kKeyCount;
                 if (static_cast<int32_t>(second) >= static_cast<int32_t>(kKeyCount)) second -= kKeyCount;
                 const PushedWords pushed{second};
-                call_game(kRandomSparkle, panel, side_word, base, first);
+                call::hud_panel_random_sparkle(panel, side_word, base, first);
             }
             store<uint32_t>(counter, load<uint32_t>(counter) + 1);
         }
@@ -163,7 +161,7 @@ uint32_t panel_sparkle_spawn(uint32_t panel, uint32_t side_word, ContextPointer 
     const uint32_t sprite_x = x + load<uint8_t>(kSparkleWidth) + load<uint8_t>(kGlowWidth);
     const uint32_t sprite_frame =
         static_cast<uint32_t>(load<int16_t>(kMarkerFrames + 4 * load<uint32_t>(frame_word)));
-    return tail_call_game<uint32_t>(kSpriteAlloc, 0u, sprite_x, y, sprite_frame);
+    return call::sprite_layer_alloc.tail(0u, sprite_x, y, sprite_frame);
 }
 
 }  // namespace vs2::game::hud

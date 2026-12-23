@@ -4,12 +4,11 @@
 // table - the cell of index `match` there, since two matches feed one entry - and a semi-final's loser goes on to the
 // third-place match.
 #include "abi.h"
+#include "competition/functions.h"
 #include "guest.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kReadPairs = 0x0C086AE4;  // competition_read_slot_pairs(record, first, second, fallbackSecond)
 
 // The slot record.
 constexpr uint32_t kMatch = 0, kRound = 3;
@@ -56,7 +55,7 @@ void copy_cell(uint32_t destination, uint32_t source) {
 void store_match_winner(uint32_t record, uint32_t result, uint32_t /*unused*/, uint32_t fallbackSecond) {
     const GuestFrame frame(kFrameBytes);
     store<uint8_t>(frame[kResult], static_cast<uint8_t>(result));
-    call_game(kReadPairs, record, frame_pair(frame, 0), frame_pair(frame, 1), fallbackSecond);
+    call::competition_read_slot_pairs(record, frame_pair(frame, 0), frame_pair(frame, 1), fallbackSecond);
 
     uint32_t destination = record;  // what competition_read_slot_pairs leaves in r4 for a round without a table
     switch (s8(record + kRound)) {

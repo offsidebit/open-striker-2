@@ -2,14 +2,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sound/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kMeterStep = 0x0C2E6758;      // u8: the shown step
 constexpr uint32_t kCueFlags = 0x0C2E4735;       // u8 flag bits
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;   // sprite_layer_alloc(layer, x, y, frame)
 
 }  // namespace
 
@@ -18,7 +19,6 @@ constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;   // sprite_layer_alloc(layer
 void level_meter_sound_cue() {
     constexpr uint32_t kTopStep = 9, kLowSteps = 3;
     constexpr uint32_t kTopFlag = 0x04, kLowFlag = 0x08, kEmptyFlag = 0x10;
-    constexpr uint32_t kPlaySeCommand3 = 0x0C116052;   // snd_play_se_command_3(sound)
     constexpr uint32_t kCueSound = 124;
     const uint32_t step = load<uint8_t>(kMeterStep);
     if (step == kTopStep) {
@@ -27,7 +27,7 @@ void level_meter_sound_cue() {
     }
     if (static_cast<int32_t>(step) > static_cast<int32_t>(kLowSteps)) return;
     GuestFrame frame(8);   // saved r13 and pr
-    call_game(kPlaySeCommand3, kCueSound);
+    call::snd_play_se_command_3(kCueSound);
     const uint32_t flag = load<int8_t>(kMeterStep) == 0 ? kEmptyFlag : kLowFlag;
     store<uint8_t>(kCueFlags, static_cast<uint8_t>(load<uint8_t>(kCueFlags) | flag));
 }
@@ -42,11 +42,11 @@ void draw_level_meter(uint32_t x, uint32_t y, uint32_t step) {
     const uint32_t column = x & 0xFF, row = y & 0xFF;
     {
         GuestFrame frame(24);   // saved pr and 20 bytes of locals
-        call_game(kSpriteLayerAlloc, 0u, column, row, kFrameSprite);
+        call::sprite_layer_alloc(0u, column, row, kFrameSprite);
     }
     const uint32_t sprite =
         static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kStepSprites + 2 * (step & 0xFF))));
-    tail_call_game(kSpriteLayerAlloc, 0u, column + load<uint8_t>(kFrameLayout + 4) + 1, row, sprite);
+    call::sprite_layer_alloc.tail(0u, column + load<uint8_t>(kFrameLayout + 4) + 1, row, sprite);
 }
 
 }  // namespace vs2::game::hud

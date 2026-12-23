@@ -8,11 +8,10 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kArgminFloat = 0x0C109F00;     // math_argmin_float(values, count) -> index of the smallest
 
 constexpr uint32_t kThresholds = 0x0C1927AC;      // floats, 7 per group
 constexpr uint32_t kThresholdGroup = 28;
@@ -118,7 +117,7 @@ int32_t choose_drop_point(uint32_t player, uint32_t row, uint32_t nowArg, uint32
     int32_t best = 0;
     if (load<int32_t>(row + kRowFirstCount) != 0) {
         const int32_t count = load<int32_t>(row + kRowFirstCount) + (secondFound ? 1 : 0);
-        best = call_game<int32_t>(kArgminFloat, distances, count);
+        best = call::math_argmin_float(distances, count);
     }
 
     if (secondFound && best == slots) {

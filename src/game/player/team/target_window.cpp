@@ -4,12 +4,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSegmentIntersection = 0x0C109D98;  // math_segment_intersection(&x, &z, 8 floats) -> 1 / 0
 
 // Fields of a team record (see team/cut_point.cpp).
 constexpr uint32_t kSideFlagPositive = 58, kSideFlagNegative = 59;  // s8, chosen by the sign of a z
@@ -97,7 +96,7 @@ int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, uint32_t out
         };
         if (free) {
             keep_end();
-        } else if (call_game<int32_t>(kSegmentIntersection, clippedX, clippedZ, fromX, fromZ, load<float>(windowX),
+        } else if (call::math_segment_intersection(clippedX, clippedZ, fromX, fromZ, load<float>(windowX),
                                       load<float>(windowZ), lineX, kLineHalfWidth, lineX, -kLineHalfWidth) == 0) {
             keep_end();
         }

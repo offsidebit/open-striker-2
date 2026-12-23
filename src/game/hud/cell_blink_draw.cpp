@@ -4,7 +4,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
 
 namespace vs2::game::hud {
 
@@ -21,10 +24,6 @@ namespace vs2::game::hud {
 // (whose T bit nothing reads), three marker bytes from the team record into a local array, and the phases of the
 // side's three panel sprite records (hud_cell_blink_phase, a call without side effects).
 void cell_blink_draw(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t layerArgument) {
-    constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame) -> sprite
-    constexpr uint32_t kCellBlinkPhase = 0x0C09BFB2;    // hud_cell_blink_phase(state)
-    constexpr uint32_t kGetSlotState = 0x0C0AC750;      // match_get_slot_state(side)
-    constexpr uint32_t kCellBlinkOn = 0x0C09C1F0;       // hud_cell_blink_on(): 1 or 0
     constexpr uint32_t kFrameBytes = 72;                // r8..r13, pr and 44 bytes of locals
 
     // Match controller and match state.
@@ -88,19 +87,19 @@ void cell_blink_draw(ContextPointer context, uint32_t panel, uint32_t sideArgume
     for (uint32_t i = 0; i < kCells; ++i) {
         loop_back_edge(0x0C09BE2E);   // the original's loop test comes first, so every pass goes through it
         [[maybe_unused]] const uint32_t phase =
-            call_game<uint32_t>(kCellBlinkPhase, load<uint32_t>(sprites + kSpriteRecordBytes * i + kSpriteState));
+            call::hud_cell_blink_phase(load<uint32_t>(sprites + kSpriteRecordBytes * i + kSpriteState));
     }
 
     // The side goes in as a sign-extended byte; the state comes back as one.
     const uint32_t sideByte = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(side)));
-    const int32_t slotState = static_cast<int8_t>(call_game<uint32_t>(kGetSlotState, sideByte));
+    const int32_t slotState = static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(sideByte)));
     const uint32_t stateMarker = kMarkerFrames + 2 * static_cast<uint32_t>(slotState);
     const int32_t selected = load<int8_t>(team + kTeamSelectedCell);
     const auto marked = [&] { return static_cast<int32_t>(load<int8_t>(team + kTeamMarkedCell)); };
 
     const auto place = [&](uint32_t spriteLayer, uint32_t x, uint32_t frameAddress) {
         const uint32_t frameNumber = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frameAddress)));
-        const uint32_t sprite = call_game<uint32_t>(kSpriteLayerAlloc, spriteLayer, x, y, frameNumber);
+        const uint32_t sprite = call::sprite_layer_alloc(spriteLayer, x, y, frameNumber);
         if (layer != 0 && sprite != 0) {
             const uint32_t flags = load<uint32_t>(sprite + kSpriteFlags);
             store<uint32_t>(sprite + kSpriteFlags, (flags & kSpriteKeepMask) | kSpriteFlag);
@@ -119,12 +118,12 @@ void cell_blink_draw(ContextPointer context, uint32_t panel, uint32_t sideArgume
         if (marked() == j) {
             variant = selected == j ? 0 : 2;
         } else {
-            variant = selected == j && call_game<int32_t>(kCellBlinkOn) != 0 ? 0 : 1;
+            variant = selected == j && call::hud_cell_blink_on() != 0 ? 0 : 1;
         }
         place(layer, x, kPlayerFrames + kPlayerRowBytes * row + 2 * variant);
 
         uint32_t marker = kBlankMarker;
-        if (selected == j && (marked() == j || call_game<int32_t>(kCellBlinkOn) != 0)) marker = stateMarker;
+        if (selected == j && (marked() == j || call::hud_cell_blink_on() != 0)) marker = stateMarker;
         place(layer + 1, x, marker);
     }
 }

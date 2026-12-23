@@ -1,6 +1,9 @@
 // Choosing the AI's current target and handing it to the candidate check.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -19,8 +22,6 @@ constexpr uint32_t kTeamASlotWord = 28;              // word of record A: slot, 
 constexpr uint32_t kWorldTimerRecord = 14488;        // word of the world record: address of a timer record
 constexpr uint32_t kTimerValue = 12;                 // float of the timer record
 constexpr float kTimerLimit = 0x1.999998p-1f;        // game value 0.799999952
-constexpr uint32_t kCurrentTargetFunction = 0x0C06F850;   // ai_get_current_target(&index)
-constexpr uint32_t kCandidateCheckFunction = 0x0C06F95A;  // (player, record)
 
 constexpr uint32_t kOwnerOffset = 0xD00;             // word of a player: the record it points to (3328)
 constexpr uint32_t kOwnerMode = 64;                  // signed byte of an owner record: movement mode
@@ -33,9 +34,6 @@ constexpr uint32_t kPlayerAimAngle = 44;             // word of a player: receiv
 constexpr uint32_t kPlayerPositionX = 1136;          // float of a player
 constexpr uint32_t kPlayerPositionZ = 1144;          // float of a player
 constexpr uint16_t kAimNudge = 109;                  // the offset is nudged by this much, down for modes 6..8
-constexpr uint32_t kClampAimFunction = 0x0C0674FC;   // ai_clamp_aim_offset(first)
-constexpr uint32_t kPolarOffsetFunction = 0x0C0E4EF8;  // math_polar_offset16(angle, &out_a, &out_b, base_a, base_b, r)
-constexpr uint32_t kShiftPositionFunction = 0x0C0DADE4;  // player_shift_position(player, dx, dz)
 
 }  // namespace
 
@@ -68,9 +66,9 @@ void resolve_target(uint32_t player, ContextPointer context) {
     }
     const uint32_t timer = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldTimerRecord);
     if (!(kTimerLimit > load<float>(timer + kTimerValue))) return;
-    if (call_game<int32_t>(kCurrentTargetFunction, frame[0]) == 0) return;
+    if (call::ai_get_current_target(frame[0]) == 0) return;
     const uint32_t record = load<uint32_t>(ctx + kContextSlotRecords + 4 * load<uint32_t>(frame[0]));
-    call_game<void>(kCandidateCheckFunction, player, record);
+    call::ai_check_facing(player, record);
 }
 
 // Nudges the aim offset (a 16-bit angle at +0x3C of the context's aim record) by 109 units in the direction the
@@ -98,7 +96,7 @@ void adjust_aim_offset(uint32_t first, uint32_t player, ContextPointer context) 
         }
         default: break;
     }
-    call_game<void>(kClampAimFunction, first);
+    call::ai_clamp_aim_offset(first);
 
     const uint32_t angle = load<uint16_t>(load<uint32_t>(ctx + kContextAimRecord) + kAimOffset);
     store<uint32_t>(player + kPlayerAimAngle, angle);
@@ -106,10 +104,10 @@ void adjust_aim_offset(uint32_t first, uint32_t player, ContextPointer context) 
     const float radius = load<float>(aim + kAimRadius);
     const float baseZ = load<float>(aim + kAimBaseZ);
     const float baseX = load<float>(aim + kAimAngle);
-    call_game<void>(kPolarOffsetFunction, angle, frame[0], frame[4], baseX, baseZ, radius);
+    call::math_polar_offset16(angle, frame[0], frame[4], baseX, baseZ, radius);
     const float dx = load<float>(frame[0]) - load<float>(player + kPlayerPositionX);
     const float dz = load<float>(frame[4]) - load<float>(player + kPlayerPositionZ);
-    call_game<void>(kShiftPositionFunction, player, dx, dz);
+    call::player_shift_position(player, dx, dz);
 }
 
 }  // namespace vs2::game::player

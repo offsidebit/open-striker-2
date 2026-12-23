@@ -1,17 +1,15 @@
 // Full reset of a player's team-side state record. The record is the
 // object at +3328 of a player; the two entry points only differ in two halfwords cleared first.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
-#include "player/player.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kInitSlot = 0x0C0690F6;       // ai_record_init(record + 628): AI slot initialisation
-constexpr uint32_t kClearStruct = 0x0C0BC418;    // util_clear_struct(record + 964)
-constexpr uint32_t kInitStepRecord = 0x0C07C5D0; // player_init_step_record(record + 1004)
-constexpr uint32_t kFinish = 0x0C07BE18;         // 0C07BE18(record + 1056): ends the reset (tail call)
 
 struct FieldStore {
     uint16_t offset;
@@ -65,13 +63,13 @@ void reset_fields(uint32_t record) {
         apply(record, kSecondStores);
         store<uint8_t>(record + kByte17, load<uint8_t>(record + kByte16));
         apply(record, kThirdStores);
-        call_game<void>(kInitSlot, record + kInitSlotOffset);
-        call_game<void>(kClearStruct, record + kClearOffset);
+        call::ai_record_init(record + kInitSlotOffset);
+        call::util_clear_struct(record + kClearOffset);
         store<uint32_t>(record + kStepPointer, record + kStepOffset);
-        call_game<void>(kInitStepRecord, load<uint32_t>(record + kStepPointer));
+        call::player_init_step_record(load<uint32_t>(record + kStepPointer));
         store<uint32_t>(record + kFinishPointer, record + kFinishOffset);
     }
-    tail_call_game<void>(kFinish, load<uint32_t>(record + kFinishPointer));
+    call::ai_copy_byte_13_and_clear.tail(load<uint32_t>(record + kFinishPointer));
 }
 
 }  // namespace

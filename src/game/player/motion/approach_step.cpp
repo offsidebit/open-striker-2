@@ -5,6 +5,9 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 
@@ -15,12 +18,6 @@ namespace vs2::game::player {
 // (+48 = +24 - sin * speed, +52 = tan(pitch + 6 degrees in 1/65536 turn) * speed, +56 = 1.0 * cos * speed + +32)
 // before player_step_toward_target_clamped.
 void approach_angle_and_step(uint32_t object, ContextPointer context) {
-    constexpr uint32_t kClampOffset = 0x0C07A452;    // math_clamp_offset_float(value, target, step) -> float
-    constexpr uint32_t kApproachAngle = 0x0C07A474;  // math_approach_angle16(current, target, step) -> angle
-    constexpr uint32_t kTan = 0x0C027970;            // math_tan_u16(angle) -> float
-    constexpr uint32_t kSetPosition = 0x0C079B6A;    // player_set_position(player, x, y, z)
-    constexpr uint32_t kStepLimited = 0x0C079E64;    // player_step_toward_target_limited(player, limit)
-    constexpr uint32_t kStepClamped = 0x0C07A2A8;    // player_step_toward_target_clamped(player)
     constexpr uint32_t kCtxControl = 24, kCtxClock = 52, kClockFrames = 32, kControlSide = 8;
     constexpr uint32_t kX = 36, kY = 40, kZ = 44, kPitch = 88, kHeading = 196, kSpeed = 124;
     constexpr uint32_t kBaseX = 24, kBaseZ = 32, kVelocityX = 48, kVelocityY = 52, kVelocityZ = 56;
@@ -39,7 +36,7 @@ void approach_angle_and_step(uint32_t object, ContextPointer context) {
         return load<int32_t>(load<uint32_t>(context.address + kCtxClock) + kClockFrames);
     };
     const auto clamp = [&](uint32_t field, float target, float step) {
-        store<float>(object + field, call_game<float>(kClampOffset, load<float>(object + field), target, step));
+        store<float>(object + field, call::math_clamp_offset_float(load<float>(object + field), target, step));
     };
 
     if (clockFrames() < kSettleFrames) {
@@ -55,12 +52,12 @@ void approach_angle_and_step(uint32_t object, ContextPointer context) {
     const int32_t turnTarget = side == 1 ? kTurnTarget : -kTurnTarget;
     if (clockFrames() < kTurnFrames)
         store<uint32_t>(object + kHeading,
-                        call_game<uint32_t>(kApproachAngle, load<uint32_t>(object + kHeading), turnTarget, kTurnStep));
+                        static_cast<uint32_t>(call::math_approach_angle16(load<uint32_t>(object + kHeading), turnTarget, kTurnStep)));
     clamp(kSpeed, kRestSpeed, kSpeedStep);
     const uint32_t pitchAngle = op_ftrc((load<float>(object + kPitch) + kPitchLimit) * kDegreeUnits);
-    const float slope = call_game<float>(kTan, static_cast<int32_t>(static_cast<int16_t>(pitchAngle)));
-    call_game(kSetPosition, object, load<float>(object + kX), load<float>(object + kY), load<float>(object + kZ));
-    call_game(kStepLimited, object, kStepLimit);
+    const float slope = call::math_tan_u16(static_cast<int32_t>(static_cast<int16_t>(pitchAngle)));
+    call::player_set_position(object, load<float>(object + kX), load<float>(object + kY), load<float>(object + kZ));
+    call::player_step_toward_target_limited(object, kStepLimit);
 
     const math::SineCosine heading = math::fsca_sin_cos(load<uint32_t>(object + kHeading));
     store<float>(frame[0], heading.sin);
@@ -69,7 +66,7 @@ void approach_angle_and_step(uint32_t object, ContextPointer context) {
     store<float>(object + kVelocityZ,
                  1.0f * (load<float>(object + kSpeed) * load<float>(frame[4])) + load<float>(object + kBaseZ));
     store<float>(object + kVelocityY, slope * load<float>(object + kSpeed));
-    call_game(kStepClamped, object);
+    call::player_step_toward_target_clamped(object);
 }
 
 }  // namespace vs2::game::player

@@ -2,14 +2,13 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/player.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kClockFloat = 0x0C2E2090;     // float; divided by 256 it is the level before the offset
 constexpr uint32_t kLevelCeiling = 0x0C2DB4E2;   // signed byte: the level never exceeds it
-constexpr uint32_t kBroadcastA6 = 0x0C12517E;    // snd_broadcast_command_a6(value)
-constexpr uint32_t kBroadcast10A5 = 0x0C1250F8;  // snd_broadcast_command_10a5(value), tail-called
 
 }  // namespace
 
@@ -38,9 +37,9 @@ void send_sound_level(uint32_t record, int32_t offset) {
     if (level > ceiling) level = ceiling;
     {
         GuestFrame frame(8);  // saved register and return address
-        call_game<void>(kBroadcastA6, static_cast<uint32_t>(level));
+        call::snd_broadcast_command_a6(static_cast<uint32_t>(level));
     }
-    tail_call_game<void>(kBroadcast10A5, static_cast<uint32_t>(level));
+    call::snd_broadcast_command_10a5.tail(static_cast<uint32_t>(level));
 }
 
 }  // namespace vs2::game::player

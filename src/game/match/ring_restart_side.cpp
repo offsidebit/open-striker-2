@@ -9,15 +9,13 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
 namespace vu = gfx::vector_unit;
-
-constexpr uint32_t kProbePose = 0x0C0DA884;       // player_probe_pose(player, pose mask, time)
-constexpr uint32_t kRingBegin = 0x0C070C16;       // match_ring_begin_at_point(ring, x, y, z)
-constexpr uint32_t kEventClear = 0x0C0711A0;      // match_event_clear(ring, owner)
 
 constexpr uint32_t kContextRing = 4;
 constexpr uint32_t kContextProbe = 296;           // word: the probe record
@@ -38,7 +36,7 @@ void ring_restart_at_side_point(uint32_t record, uint32_t player, int32_t mode, 
     vu::require_single_moves("ring_restart_at_side_point");
     GuestFrame frame(kFrameBytes);
     const uint32_t probe = load<uint32_t>(context.address + kContextProbe);
-    call_game<void>(kProbePose, player, kPoseMask, load<float>(player + kPlayerAnimTime));
+    call::player_probe_pose(player, kPoseMask, load<float>(player + kPlayerAnimTime));
 
     // The pose matrix of the probe becomes the current matrix; the point is moved along its z axis.
     const bool side = mode == kSideMode;
@@ -54,8 +52,8 @@ void ring_restart_at_side_point(uint32_t record, uint32_t player, int32_t mode, 
     g_cpu.fr.f[6] = point.z;
     g_cpu.fr.f[7] = point.w;
 
-    call_game<void>(kRingBegin, load<uint32_t>(context.address + kContextRing), point.x, point.y, point.z);
-    call_game<void>(kEventClear, load<uint32_t>(context.address + kContextRing),
+    call::match_ring_begin_at_point(load<uint32_t>(context.address + kContextRing), point.x, point.y, point.z);
+    call::match_event_clear(load<uint32_t>(context.address + kContextRing),
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerOwner))));
     store<uint8_t>(record + kOwnerRestarted, 1);
 }

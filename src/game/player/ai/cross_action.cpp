@@ -7,6 +7,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -42,11 +44,6 @@ constexpr uint32_t kSideKindBeyond = 60;    // signed byte of a side record: kin
 constexpr uint32_t kSideKindWithin = 61;    // signed byte of a side record: kind within it
 constexpr int8_t kKindCross = 3;
 
-constexpr uint32_t kAnyInCone = 0x0C0E4C8A;      // team_any_in_cone(asker, side, heading, inner, outer, width)
-constexpr uint32_t kTurnHeadings = 0x0C07F6A8;   // ai_choose_turn_headings(step, player, &headings[2])
-constexpr uint32_t kMemberWithinRadius = 0x0C07E58C;  // ai_team15_member_within_radius(player, radius)
-constexpr uint32_t kFillLaneAction = 0x0C07DD00;  // ai_fill_lane_action_record(step, player, option, flag)
-
 constexpr float kTinySquare = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
 
 }  // namespace
@@ -78,7 +75,7 @@ int32_t evaluate_cross(uint32_t step, uint32_t player, ContextPointer context) {
     };
     const auto any_in_cone = [&](uint32_t heading, float inner, float outer, float width) {
         const uint32_t side = signed_index(load<int8_t>(player + kPlayerCheckedSide));
-        return call_game<int32_t>(kAnyInCone, player, side, heading, inner, outer, width) != 0;
+        return call::team_any_in_cone(player, side, heading, inner, outer, width) != 0;
     };
     const auto current_heading = [&] { return load<uint32_t>(step + kStepHeading); };
     const auto world_override = [&] { return load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldConeOverride); };
@@ -118,13 +115,13 @@ int32_t evaluate_cross(uint32_t step, uint32_t player, ContextPointer context) {
         if (world_override() != 1 && (load<uint32_t>(team + kTeamFlags) & kTeamFlagNoConeCheck) == 0 &&
             !any_in_cone(current_heading(), 0.0f, aheadOuter, aheadWidth)) {
             if (distance > kCrossRange && (load<uint32_t>(team + kTeamFlags) & kTeamFlagNoConeCheck) == 0) return 0;
-            return call_game<int32_t>(kFillLaneAction, step, player, 0u, 0u) != 0 ? 1 : 0;
+            return call::ai_fill_lane_action_record(step, player, 0u, 0u) != 0 ? 1 : 0;
         }
 
         const bool wide = std::fabs(load<float>(player + kPlayerZ)) > kWideZ;
         const float outer = wide ? kWideOuter : kOuter;
         const float width = wide ? kWideWidth : kWidth;
-        call_game<void>(kTurnHeadings, step, player, frame[kHeadingsLocal]);
+        call::ai_choose_turn_headings(step, player, frame[kHeadingsLocal]);
         const uint32_t primary = load<uint32_t>(frame[kHeadingsLocal]);
         const uint32_t secondary = load<uint32_t>(frame[kHeadingsLocal + 4]);
         uint32_t heading = entryHeading;
@@ -150,13 +147,13 @@ int32_t evaluate_cross(uint32_t step, uint32_t player, ContextPointer context) {
     const float nearWidth = kNearWidthBias - level * kNearWidthScale / kLevelDivisor;
     uint32_t option = kOptionNone;
     if (any_in_cone(current_heading(), kNearInner, quarter + kNearOuterBias, nearWidth) ||
-        call_game<int32_t>(kMemberWithinRadius, player, quarter + kRadiusBias) != 0) {
+        call::ai_team15_member_within_radius(player, quarter + kRadiusBias) != 0) {
         option = kOptionNear;
     } else if (any_in_cone(current_heading(), kFarInner, kFarOuter, kFarWidth)) {
         option = kOptionFar;
     }
     if (option == kOptionNone) return 0;
-    return call_game<int32_t>(kFillLaneAction, step, player, option, 0u) != 0 ? 1 : 0;
+    return call::ai_fill_lane_action_record(step, player, option, 0u) != 0 ? 1 : 0;
 }
 
 }  // namespace vs2::game::player

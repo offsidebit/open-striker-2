@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::match {
@@ -24,7 +25,6 @@ uint32_t enter_presentation_thunk() {
 // ball sample's position as translation (the matrix's last row, xf3/xf7/xf11/xf15, is kept), then tail-calls
 // model_draw_index_unit with the object's model index (+4).
 void draw_active_object_unit(uint32_t object, ContextPointer context) {
-    constexpr uint32_t kDrawModelUnit = 0x0C1145A6;  // model_draw_index_unit(index)
     constexpr uint32_t kSamplePosition = 8, kObjectModel = 4;
     // The original pushes r4 for the frchg block and pops it before the jump.
     store<uint32_t>(g_cpu.r[15] - 4, object);
@@ -36,17 +36,16 @@ void draw_active_object_unit(uint32_t object, ContextPointer context) {
     m[4] = 0.0f, m[5] = 1.0f, m[6] = 0.0f;
     m[14] = load<float>(position + 8);
     m[8] = 0.0f, m[9] = 0.0f, m[10] = 1.0f;
-    tail_call_game<void>(kDrawModelUnit, load<uint32_t>(object + kObjectModel));
+    call::model_draw_index_unit.tail(load<uint32_t>(object + kObjectModel));
 }
 
 // match_alloc_sprite_layer (layer, x, row, column): sprite_layer_alloc(1, layer, x, frame) with the frame the s16 at
 // 0x0C17B44C + 6 * row + 2 * column (row signed, the others as bytes); returns the sprite.
 uint32_t alloc_sprite_layer(uint32_t layer, uint32_t x, uint32_t row, uint32_t column) {
-    constexpr uint32_t kSpriteAlloc = 0x0C122798;  // sprite_layer_alloc(kind, layer, x, frame)
     constexpr uint32_t kFrameTable = 0x0C17B44C, kRowBytes = 6, kColumnBytes = 2, kKind = 1;
     const uint32_t entry = kFrameTable + kRowBytes * static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(row))) +
                            kColumnBytes * (column & 0xFF);
-    return tail_call_game<uint32_t>(kSpriteAlloc, kKind, layer & 0xFF, x & 0xFF,
+    return call::sprite_layer_alloc.tail(kKind, layer & 0xFF, x & 0xFF,
                                     static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(entry))));
 }
 

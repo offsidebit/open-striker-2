@@ -20,16 +20,16 @@
 #include <cmath>
 
 #include "abi.h"
+#include "competition/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kReadShownPairs = 0x0C086B56;  // competition_read_slot_pairs_alt(record, first, second)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(type, layer, flags, asset)
 constexpr uint32_t kDrawPath = 0x0C088FB8;          // bracket_draw_path(round, cell, lit, layout, opacity)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
 
 // The record.
 constexpr uint32_t kPlayedRound = 3, kShownRound = 4, kShownMatch = 1, kStep = 7;
@@ -124,7 +124,7 @@ void draw_path(int32_t round, int32_t cell, uint32_t lit, uint32_t layout, float
 }
 
 void draw_sprite(int16_t asset, float x, float y, float scaleX, float depth, float alpha) {
-    call_game(kDrawSpriteAlpha, static_cast<int32_t>(asset), x, y, scaleX, kOpaque, depth, alpha);
+    call::hud_draw_sprite_alpha(static_cast<int32_t>(asset), x, y, scaleX, kOpaque, depth, alpha);
 }
 
 // A bar of three pieces (assets `pieces[0..2]`): left cap, a middle stretched over 19 columns, right cap.
@@ -187,14 +187,14 @@ void draw_bracket_screen(uint32_t record, ContextPointer context) {
 
     const int8_t teams = session_teams();
     const uint32_t layout = teams == kFourTeams ? kLayoutFour : teams == kEightTeams ? kLayoutEight : kLayoutSixteen;
-    call_game(kReadShownPairs, record, frame[kShownFirstCell], frame[kShownSecondCell]);
+    call::competition_read_slot_pairs_alt(record, frame[kShownFirstCell], frame[kShownSecondCell]);
 
     if (s8(record + kStep) == kFirstStep && s8(record + kPlayedRound) <= kFinalRound) {
         const int8_t teamsNow = session_teams();
         const int8_t played = s8(record + kPlayedRound);
         const bool opening = (teamsNow == kFourTeams && played == 2) || (teamsNow == kEightTeams && played == 1);
         const int16_t title = load<int16_t>(kRoundTitles + (opening ? 0 : 2 * static_cast<uint32_t>(played)));
-        call_game(kSpriteLayerAlloc, kTitleType, kTitleLayer, kTitleFlags, static_cast<int32_t>(title));
+        call::sprite_layer_alloc(kTitleType, kTitleLayer, kTitleFlags, static_cast<int32_t>(title));
     }
 
     for (int32_t round = 0; round < kPathRounds; ++round) {

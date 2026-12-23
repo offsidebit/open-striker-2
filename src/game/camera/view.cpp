@@ -3,19 +3,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "math/functions.h"
 
 namespace vs2::game::camera {
 namespace {
-
-constexpr uint32_t kRotateRoll = 0x0C029C10;          // 0C029C10(angle): rotation by a 16-bit angle
-constexpr uint32_t kInverseSqrt = 0x0C027360;         // math_inv_sqrt(x): 1 / sqrt(x), guarded at zero
-constexpr uint32_t kRotateElevation = 0x0C0299D0;     // gfx_mtx_rotate_x_sincos(sine, cosine)
-constexpr uint32_t kRotateHeading = 0x0C029B80;       // gfx_mtx_rotate_y_sincos(sine, cosine)
-constexpr uint32_t kTranslateNegative = 0x0C029F40;   // gfx_mtx_translate_neg(point)
-constexpr uint32_t kStoreMatrix = 0x0C028900;         // gfx_mtx_store_current(out): current matrix to out (0: the top)
-constexpr uint32_t kLoadMatrix = 0x0C029060;          // 0C029060(in): 16 floats at in (0: the top) made current
 
 // The graphics library keeps several matrix stacks. The live one is described by the 12-byte header at 0C1AD308
 // (depth, capacity, base, top - gfx/matrix.h); the headers of all of them are kept in 12-byte slots from that same
@@ -38,7 +32,7 @@ void look_at(uint32_t eye, uint32_t target, uint32_t rollArgument) {
     const uint32_t roll = rollArgument & 0xFFFF;
     // Three saved registers, fr13..fr15, pr and the direction (a local triple).
     GuestFrame frame(40);
-    if (roll != 0) call_game(kRotateRoll, roll);
+    if (roll != 0) call::gfx_mtx_rotate_z_u16_angle(roll);
 
     const float dx = load<float>(target) - load<float>(eye);
     const float dy = load<float>(target + 4) - load<float>(eye + 4);
@@ -46,13 +40,13 @@ void look_at(uint32_t eye, uint32_t target, uint32_t rollArgument) {
     // Both sums as the original's fmac: the new square added to the rounded rest.
     const float squaredZ = dz * dz;
     const float horizontal = dx * dx + squaredZ;
-    const float inverseHorizontal = call_game<float>(kInverseSqrt, horizontal);
+    const float inverseHorizontal = call::math_inv_sqrt(horizontal);
     const float full = dy * dy + horizontal;
-    const float inverseFull = call_game<float>(kInverseSqrt, full);
+    const float inverseFull = call::math_inv_sqrt(full);
 
-    call_game(kRotateElevation, -(dy * inverseFull), inverseFull / inverseHorizontal);
-    call_game(kRotateHeading, dx * inverseHorizontal, -(dz * inverseHorizontal));
-    call_game(kTranslateNegative, eye);
+    call::gfx_mtx_rotate_x_sincos(-(dy * inverseFull), inverseFull / inverseHorizontal);
+    call::gfx_mtx_rotate_y_sincos(dx * inverseHorizontal, -(dz * inverseHorizontal));
+    call::gfx_mtx_translate_neg(eye);
 }
 
 // Switches the graphics library to another matrix stack: the current matrix is stored at the live stack's top, the
@@ -62,13 +56,13 @@ void select_matrix_stack(uint32_t stack) {
     {
         // A saved register, the return address and the argument.
         GuestFrame frame(12);
-        call_game(kStoreMatrix, 0u);
+        call::gfx_mtx_store_current(0u);
         copy_struct_words(stack_header(load<int8_t>(kActiveStack)), kStackHeaders, kHeaderSize);
         store<int8_t>(kActiveStack, static_cast<int8_t>(stack));
         copy_struct_words(kStackHeaders, stack_header(load<int8_t>(kActiveStack)), kHeaderSize);
         top = load<uint32_t>(kStackHeaders + kHeaderTop);
     }
-    tail_call_game(kLoadMatrix, top);
+    call::gfx_mtx_load_current.tail(top);
 }
 
 }  // namespace vs2::game::camera

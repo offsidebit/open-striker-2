@@ -4,17 +4,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawBannerFrame = 0x0C0E994C;   // hud_draw_banner_frame()
-constexpr uint32_t kTextPrintAt = 0x0C0E8CE8;       // text_print_at(layer, x, y, text)
 // hud_draw_number_row(options, value, digits, layer, [stack] x, y, frame)
-constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;
-constexpr uint32_t kSpriteAlloc = 0x0C122798;       // sprite_layer_alloc(layer, x, y, frame) -> sprite or 0
 
 constexpr uint32_t kBannerText = 0x0C16D880;
 constexpr uint32_t kLayouts = 0x0C1A2A98;           // 6-byte layout entries; byte +4 the width
@@ -37,26 +35,26 @@ void draw_banner_with_time(uint32_t layer, uint32_t seconds, uint32_t x, uint32_
         GuestFrame frame(32);   // r9..r13, pr; frame[0] the x halfword, then the text; frame[4] the seconds
         store<uint32_t>(frame[4], seconds);
         store<uint16_t>(frame[0], static_cast<uint16_t>(x));
-        call_game(kDrawBannerFrame);
+        call::hud_draw_banner_frame();
         column = load<uint16_t>(frame[0]);
         store<uint32_t>(frame[0], kBannerText);
-        call_game(kTextPrintAt, 0u, column, y, kBannerText);
+        call::text_print_at(0u, column, y, kBannerText);
 
         column += 2 * width_byte(kMinutesWidth) + separator_width();
         const PushedWords minutesRow{kDigitFrame, y, column};
-        call_game(kDrawNumberRow, kNumberOptions, game_udiv(load<uint32_t>(frame[4]), kSecondsPerMinute),
+        call::hud_draw_number_row(kNumberOptions, game_udiv(load<uint32_t>(frame[4]), kSecondsPerMinute),
                   kTwoDigits, layer);
         column += separator_width();
-        call_game<uint32_t>(kSpriteAlloc, layer, column, y & 0xFFFF, kSeparatorFrame);
+        call::sprite_layer_alloc(layer, column, y & 0xFFFF, kSeparatorFrame);
 
         column += width_byte(kSecondsWidth) + separator_width();
         const PushedWords secondsRow{kDigitFrame, y, column};
-        call_game(kDrawNumberRow, kNumberOptions, game_umod(load<uint32_t>(frame[4]), kSecondsPerMinute),
+        call::hud_draw_number_row(kNumberOptions, game_umod(load<uint32_t>(frame[4]), kSecondsPerMinute),
                   kTwoDigits, layer);
         column += separator_width();
         text = load<uint32_t>(frame[0]);
     }
-    tail_call_game(kTextPrintAt, 0u, column, y, text);
+    call::text_print_at.tail(0u, column, y, text);
 }
 
 }  // namespace vs2::game::hud

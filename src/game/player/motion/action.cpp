@@ -1,10 +1,11 @@
 // Small helpers of the action code: event offsets of an action, the arc check on the facing angle and the speed
 // factor of a player.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
@@ -101,10 +102,10 @@ float player_speed_factor(uint32_t player) {
     float bonus;
     float random;
     if (kLowValue > value) {
-        random = call_game<float>(refs::kRandomAbs);
+        random = call::rand_float_abs();
         bonus = kBonusLow;
     } else {
-        random = call_game<float>(refs::kRandomAbs);
+        random = call::rand_float_abs();
         bonus = kBonusHigh;
     }
     float result = value * (random + bonus);

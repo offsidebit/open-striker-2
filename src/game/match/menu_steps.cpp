@@ -4,30 +4,22 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;    // hud_draw_unit_sprite(asset, x, y, z)
-constexpr uint32_t kPlayEffect = 0x0C11603E;        // snd_play_se_command_2(effect)
-constexpr uint32_t kPlayEffect3 = 0x0C116052;       // snd_play_se_command_3(effect)
 constexpr uint32_t kCueCommand12 = 0x0C115F88;      // snd_cue_cmd_12(value)
-constexpr uint32_t kButton2Free = 0x0C115842;       // input_button_2_free(port)
-constexpr uint32_t kButton4Free = 0x0C1157E0;       // input_button_4_free(port)
-constexpr uint32_t kCursorVertical = 0x0C10DDBA;    // menu_cursor_vertical_step(port, rows)
-constexpr uint32_t kOptionsStep = 0x0C110218;       // menu_options_step(port)
-constexpr uint32_t kDrawPanelCells = 0x0C10F5E4;    // hud_draw_panel_cells(cursor)
-constexpr uint32_t kClearLayerFlag = 0x0C122C3C;    // sprite_layer_clear_flag0_all(layer)
 constexpr uint32_t kPlaceFourCells = 0x0C0A5E44;    // hud_place_panel_four_cells()
-constexpr uint32_t kDrawThreeEntry = 0x0C0A6CEC;    // menu_draw_three_entry_panel()
-constexpr uint32_t kDrawTwoEntry = 0x0C0A6E3C;      // menu_draw_two_entry_panel()
-constexpr uint32_t kDrawMain = 0x0C0A6A40;          // menu_draw_main()
-constexpr uint32_t kReleaseAll = 0x0C0EC45C;        // asset_group_release_all(group)
 constexpr uint32_t kSetPhase = 0x0C0A4A48;          // match_set_phase(phase)
-constexpr uint32_t kInitStateBlock = 0x0C0ABC8A;    // match_init_state_block()
 constexpr uint32_t kBeginSideTurn = 0x0C0ABD80;     // match_begin_side_turn(flag)
 
 constexpr uint32_t kFadeMode = 0x0C29DD24;     // s8: 0 = live, 1 = fading out, 3 = sub-screen closing
@@ -67,14 +59,14 @@ void menu_options_step(ContextPointer context) {
             if ((kRepeatMask & ctx_word(context, kCtxPressed)) != 0) store<uint8_t>(kOptionsRepeat, 0);
             const int32_t repeat = load<int8_t>(kOptionsRepeat);
             if (repeat > 8) store<uint8_t>(kOptionsRepeat, static_cast<uint8_t>(((repeat - 8) & 7) + 8));
-            call_game(kCursorVertical, 2, 5);
-            int32_t result = call_game<int32_t>(kOptionsStep, 2);
-            if (call_game<uint32_t>(kButton2Free, 2) != 0) result = -1;
+            call::menu_cursor_vertical_step(2, 5);
+            int32_t result = call::menu_options_step(2);
+            if (static_cast<uint32_t>(call::input_button_2_free(2)) != 0) result = -1;
             if (result == 1) {
-                call_game(kPlayEffect, 282);
-                call_game(kPlayEffect, 283);
+                call::snd_play_se_command_2(282);
+                call::snd_play_se_command_2(283);
             } else if (result == -1) {
-                call_game(kPlayEffect, 290);
+                call::snd_play_se_command_2(290);
             }
             if (result == 1 || result == -1) {
                 store<uint8_t>(kFadeMode, 1);
@@ -84,12 +76,12 @@ void menu_options_step(ContextPointer context) {
             const int8_t fade = load<int8_t>(kFadeMode);
             const float part = static_cast<float>(load<int32_t>(kFadeCount)) / 12.0f;
             const float alpha = fade == 1 ? part : 1.0f - part;
-            call_game(kDrawSpriteAlpha, kPanelAsset, -1.0f, -1.0f, 80.0f, 60.0f, 0x1.003ee8p-9f, alpha);
+            call::hud_draw_sprite_alpha(kPanelAsset, -1.0f, -1.0f, 80.0f, 60.0f, 0x1.003ee8p-9f, alpha);
             const int32_t count = load<int32_t>(kFadeCount) + 1;
             store<int32_t>(kFadeCount, count);
             if (count > kFadeFrames) {
                 if (load<int8_t>(kFadeMode) == 1) {
-                    call_game(kClearLayerFlag, 4);
+                    call::sprite_layer_clear_flag0_all(4);
                     store<int16_t>(match_state(context) + kStateStep, 1);
                     store<int32_t>(match_state(context) + kStateTimer, 2);
                     store<uint8_t>(kCursor, 0);
@@ -102,7 +94,7 @@ void menu_options_step(ContextPointer context) {
             }
         }
     }
-    tail_call_game(kDrawPanelCells, static_cast<int32_t>(load<int8_t>(kCursor)));
+    call::hud_draw_panel_cells.tail(static_cast<int32_t>(load<int8_t>(kCursor)));
 }
 
 // match_menu_draw_step: the panel a menu sub-screen draws over the menu. Fades in with the match state's timer
@@ -120,30 +112,30 @@ void menu_draw_step(ContextPointer context) {
         const float squared = static_cast<float>(static_cast<int32_t>(multiply_32(timer, timer)));
         float alpha = squared / 144.0f / 2.0f + 0.5f;
         if (load<int8_t>(kFadeMode) == 3) {
-            call_game(kPlaceFourCells);
+            call::hud_place_panel_four_cells();
             const float part = static_cast<float>(load<int32_t>(match_state(context) + kStateTimer)) / 12.0f;
             alpha = -part + 1.0f;
         } else {
             const int8_t screen = load<int8_t>(kSubScreen);
             if (screen == 1)
-                call_game(kDrawThreeEntry);
+                call::menu_draw_three_entry_panel();
             else if (screen == 2)
-                call_game(kDrawTwoEntry);
-            call_game(kDrawMain);
+                call::menu_draw_two_entry_panel();
+            call::menu_draw_main();
         }
-        call_game(kDrawSpriteAlpha, kPanelAsset, -1.0f, -1.0f, 81.0f, 61.0f, 0x1.00e6aep-9f, alpha);
+        call::hud_draw_sprite_alpha(kPanelAsset, -1.0f, -1.0f, 81.0f, 61.0f, 0x1.00e6aep-9f, alpha);
         const uint32_t state = match_state(context);
         const int32_t count = load<int32_t>(state + kStateTimer) + 1;
         store<int32_t>(state + kStateTimer, count);
         if (!(count - 1 > kFadeFrames)) return;
         const int16_t choice = load<int16_t>(match_state(context) + kStateChoice);
         if (choice == 10) {
-            call_game(kReleaseAll, 25);
-            call_game(kSetPhase, 9);
+            call::asset_group_release_all(25);
+            call::match_set_phase(9);
             tail = kCueCommand12;
             tailArgument = 127;
         } else if (choice == 9) {
-            call_game(kReleaseAll, 25);
+            call::asset_group_release_all(25);
             tail = kSetPhase;
             tailArgument = 8;
         } else if (choice >= 0 && choice <= 6) {
@@ -154,7 +146,7 @@ void menu_draw_step(ContextPointer context) {
                 store<uint8_t>(kFadeMode, 3);
                 store<uint32_t>(match_state(context) + kStateTimer, 0);
             } else {
-                call_game(kSetPhase, 1);
+                call::match_set_phase(1);
                 store<int16_t>(match_state(context) + kStateStep, 6);
                 store<uint8_t>(kPhaseByte, 6);
                 store<int32_t>(match_state(context) + kStateTimer, 1439);
@@ -163,7 +155,7 @@ void menu_draw_step(ContextPointer context) {
         }
     }
     if (tail == kPlaceFourCells)
-        tail_call_game(kPlaceFourCells);
+        call::hud_place_panel_four_cells.tail();
     else
         tail_call_game(tail, tailArgument);
 }
@@ -185,7 +177,7 @@ void menu_panel_step(ContextPointer context) {
     if (load<uint8_t>(kVoiceDelay) == kVoiceAt) {
         const uint32_t table = kVoiceTables + 4 * signed_index(load<int8_t>(kSubScreen));
         const int8_t entry = load<int8_t>(kSubScreen) == 0 ? load<int8_t>(kCursor) : load<int8_t>(kSecondCursor);
-        call_game(kPlayEffect3, load<uint32_t>(load<uint32_t>(table) + 4 * signed_index(entry)));
+        call::snd_play_se_command_3(load<uint32_t>(load<uint32_t>(table) + 4 * signed_index(entry)));
     }
     int32_t cursor;
     if (load<int8_t>(kSubScreen) == 0) {
@@ -195,10 +187,10 @@ void menu_panel_step(ContextPointer context) {
         cursor = load<int8_t>(kSecondCursor);
         if (load<int8_t>(kSubScreen) == 1) {
             store<uint32_t>(count, 3);
-            call_game(kDrawThreeEntry);
+            call::menu_draw_three_entry_panel();
         } else {
             store<uint32_t>(count, 2);
-            call_game(kDrawTwoEntry);
+            call::menu_draw_two_entry_panel();
         }
     }
     if ((ctx_word(context, kCtxHeld) & kRepeatMask) != 0) store<uint32_t>(kPanelRepeat, load<uint32_t>(kPanelRepeat) + 1);
@@ -210,7 +202,7 @@ void menu_panel_step(ContextPointer context) {
     };
     const auto moved = [&]() {
         store<uint8_t>(kVoiceDelay, 0);
-        call_game(kPlayEffect, 292);
+        call::snd_play_se_command_2(292);
     };
     // Up: step back, or wrap to the last row on a fresh press.
     if (cursor > 0 && (pressed(kUpMask) || repeating(kUpMask))) {
@@ -234,7 +226,7 @@ void menu_panel_step(ContextPointer context) {
         store<uint8_t>(kSecondCursor, static_cast<uint8_t>(cursor));
 
     const auto choose = [&](int16_t choice) { store<int16_t>(match_state(context) + kStateChoice, choice); };
-    if (call_game<uint32_t>(kButton4Free, 2) != 0) {
+    if (static_cast<uint32_t>(call::input_button_4_free(2)) != 0) {
         store<uint8_t>(count, 0);
         bool flagged = false;   // the steps that end by setting the flag byte and counting up the step
         if (load<int8_t>(kSubScreen) == 0) {
@@ -244,7 +236,7 @@ void menu_panel_step(ContextPointer context) {
                 store<uint8_t>(kSubScreen, cursor == 2 ? 1 : 2);
                 store<uint8_t>(kVoiceDelay, 0);
                 store<uint32_t>(kFadeCount, 0);
-                call_game(kPlayEffect, 289);
+                call::snd_play_se_command_2(289);
                 break;
             case 0:
             case 1:
@@ -258,8 +250,8 @@ void menu_panel_step(ContextPointer context) {
                     store<uint8_t>(count, 1);
                 } else {
                     choose(10);
-                    call_game(kPlayEffect, 285);
-                    call_game(kPlayEffect, 286);
+                    call::snd_play_se_command_2(285);
+                    call::snd_play_se_command_2(286);
                 }
                 count_up_s16(match_state(context) + kStateStep);
                 store<uint32_t>(match_state(context) + kStateTimer, 0);
@@ -291,32 +283,32 @@ void menu_panel_step(ContextPointer context) {
         if (load<int8_t>(count) == 1) {
             const bool turnButton =
                 (ctx_word(context, kCtxPressed) & kTurnButton) != 0 && (ctx_word(context, kCtxHeld) & kTurnBlockers) == 0;
-            call_game(kInitStateBlock);
-            call_game(kBeginSideTurn, turnButton ? 0 : 1);
-            call_game(kPlayEffect, 286);
-            call_game(kPlayEffect, 285);
+            call::match_init_state_block();
+            call::match_begin_side_turn(turnButton ? 0 : 1);
+            call::snd_play_se_command_2(286);
+            call::snd_play_se_command_2(285);
             store<uint32_t>(kFadeCount, 0);
         }
-    } else if (load<int8_t>(kSubScreen) != 0 && call_game<uint32_t>(kButton2Free, 2) != 0) {
+    } else if (load<int8_t>(kSubScreen) != 0 && static_cast<uint32_t>(call::input_button_2_free(2)) != 0) {
         store<uint8_t>(kSecondCursor, 0);
         store<uint8_t>(kSubScreen, 0);
-        call_game(kPlayEffect, 290);
+        call::snd_play_se_command_2(290);
         store<uint32_t>(kFadeCount, 0);
     } else if (load<int32_t>(kFadeCount) < 256) {
         store<int32_t>(kFadeCount, load<int32_t>(kFadeCount) + 1);
     }
 
-    call_game(kDrawMain);
-    call_game(kDrawSpriteAlpha, kPanelAsset, -1.0f, -1.0f, 81.0f, 61.0f, 0x1.04d55p-9f, 0.5f);
+    call::menu_draw_main();
+    call::hud_draw_sprite_alpha(kPanelAsset, -1.0f, -1.0f, 81.0f, 61.0f, 0x1.04d55p-9f, 0.5f);
     constexpr float kHintY = 424.0f, kHintDepth = 0x1.0385c4p-9f;
     if (load<int8_t>(kSubScreen) == 0) {
-        call_game(kDrawUnitSprite, 21117, 512.0f, kHintY, kHintDepth);
-        call_game(kDrawUnitSprite, 21119, 536.0f, kHintY, kHintDepth);
+        call::hud_draw_unit_sprite(21117, 512.0f, kHintY, kHintDepth);
+        call::hud_draw_unit_sprite(21119, 536.0f, kHintY, kHintDepth);
     } else {
-        call_game(kDrawUnitSprite, 21117, 432.0f, kHintY, kHintDepth);
-        call_game(kDrawUnitSprite, 21119, 456.0f, kHintY, kHintDepth);
-        call_game(kDrawUnitSprite, 21118, 496.0f, kHintY, kHintDepth);
-        call_game(kDrawUnitSprite, 21120, 520.0f, kHintY, kHintDepth);
+        call::hud_draw_unit_sprite(21117, 432.0f, kHintY, kHintDepth);
+        call::hud_draw_unit_sprite(21119, 456.0f, kHintY, kHintDepth);
+        call::hud_draw_unit_sprite(21118, 496.0f, kHintY, kHintDepth);
+        call::hud_draw_unit_sprite(21120, 520.0f, kHintY, kHintDepth);
     }
     const int32_t idle = load<int32_t>(match_state(context) + kStateTimer) + 1;
     store<int32_t>(match_state(context) + kStateTimer, idle);
@@ -335,9 +327,6 @@ void menu_panel_step(ContextPointer context) {
 // turn order in 0C1A08F0) starts the match turn and phase 3; button 2 (-1) goes back to step 7 of the state; else
 // draws the rows, the panel, the button hints and the title centred at y 32 (pages 5 and 6 add sprite 21069).
 void menu_cursor_step(ContextPointer context) {
-    constexpr uint32_t kPadPortGet = 0x0C1233B4;     // pad_port_get(port)
-    constexpr uint32_t kBorderedPanel = 0x0C114058;  // hud_draw_bordered_unit_panel()
-    constexpr uint32_t kRowChange = 0x0C10FA20;      // menu_option_row_change(port, row)
     constexpr uint32_t kRowsDraw = 0x0C10E144;       // hud_options_rows_draw(row); reads the port in r13
     constexpr uint32_t kRowCounts = 0x0C1A027C, kRowLists = 0x0C1A02A8, kTitles = 0x0C1A026E;
     constexpr uint32_t kOptionsRepeat2 = 0x0C345FA4, kPageCount = 0x0C1A08EC, kTurnOrder = 0x0C1A08F0;
@@ -364,10 +353,10 @@ void menu_cursor_step(ContextPointer context) {
     } else {
         port = load<int8_t>(ctx_word(context, kCtxOptions) + 10);
         cpu.r[13] = static_cast<uint32_t>(port);
-        const uint32_t pad = call_game<uint32_t>(kPadPortGet, port);
+        const uint32_t pad = call::pad_port_get(port);
         if (port != kNoPort) {
             const uint32_t word = load<uint32_t>(pad);
-            if (word != kBlankPad && word != kBlankPad2) call_game(kBorderedPanel);
+            if (word != kBlankPad && word != kBlankPad2) call::hud_draw_bordered_unit_panel();
         }
     }
     const int32_t page = choice() == 6 ? 6 : game_mod(choice(), 7);
@@ -387,14 +376,14 @@ void menu_cursor_step(ContextPointer context) {
     const int32_t repeat = load<int8_t>(kOptionsRepeat2);
     if (repeat > 8) store<uint8_t>(kOptionsRepeat2, static_cast<uint8_t>(((repeat - 8) & 7) + 8));
     cpu.r[11] = 1;
-    call_game(kCursorVertical, port, rows);
+    call::menu_cursor_vertical_step(port, rows);
     store<uint32_t>(kPageCount, load<uint32_t>(kPageCount) + 1);
     const uint32_t list = load<uint32_t>(kRowLists + 4 * static_cast<uint32_t>(load<int32_t>(frame[4])));
     const int32_t row = load<int8_t>(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kCursor))) + list);
     store<int32_t>(frame[8], row);
-    int32_t result = call_game<int32_t>(kRowChange, port, row);
+    int32_t result = call::menu_option_row_change(port, row);
     cpu.r[9] = static_cast<uint32_t>(result);
-    if (call_game<uint32_t>(kButton2Free, port) != 0) result = -1;
+    if (static_cast<uint32_t>(call::input_button_2_free(port)) != 0) result = -1;
     if (choice() == 5) {
         if ((ctx_word(context, kCtxPressed) & 8) != 0) {
             result = 1;
@@ -415,24 +404,24 @@ void menu_cursor_step(ContextPointer context) {
         if (shared_page()) {
             const bool firstSide = load<int8_t>(kTeamFlagA) == 0;   // read before the state block is reset
             cpu.r[13] = kBeginSideTurn;
-            call_game(kInitStateBlock);
+            call::match_init_state_block();
             if (firstSide) {
-                call_game(kBeginSideTurn, 0);
+                call::match_begin_side_turn(0);
                 if (load<int8_t>(kTeamFlagB) == 1 && choice() == 5)
                     store<int16_t>(match_state(context) + kStateChoice, 7);
             } else if (load<int8_t>(kTeamFlagB) == 0) {
-                call_game(kBeginSideTurn, 1);
+                call::match_begin_side_turn(1);
                 if (choice() == 5) store<int16_t>(match_state(context) + kStateChoice, 7);
             } else {
-                call_game(kBeginSideTurn, static_cast<int32_t>(load<int8_t>(kTurnOrder) & 1));
+                call::match_begin_side_turn(static_cast<int32_t>(load<int8_t>(kTurnOrder) & 1));
                 if (choice() == 5) store<int16_t>(match_state(context) + kStateChoice, 8);
             }
         }
-        call_game(kPlayEffect, 282);
-        call_game(kPlayEffect, 283);
-        call_game(kClearLayerFlag, 4);
-        call_game(kSetPhase, 3);
-        call_game(kReleaseAll, 25);
+        call::snd_play_se_command_2(282);
+        call::snd_play_se_command_2(283);
+        call::sprite_layer_clear_flag0_all(4);
+        call::match_set_phase(3);
+        call::asset_group_release_all(25);
         store<uint8_t>(kCursor, 0);
         store<uint32_t>(kPanelRepeat, 0);
         if (choice() == 1) store<int8_t>(load<uint32_t>(kTeamRecord) + 14, load<int8_t>(kSecondCursor));
@@ -442,23 +431,23 @@ void menu_cursor_step(ContextPointer context) {
         store<int16_t>(match_state(context) + kStateMode, 7);
         store<int16_t>(match_state(context) + kStateStep, 0);
         store<int32_t>(match_state(context) + kStateTimer, 2);
-        call_game(kClearLayerFlag, 4);
-        call_game(kPlayEffect, 290);
+        call::sprite_layer_clear_flag0_all(4);
+        call::snd_play_se_command_2(290);
         store<uint32_t>(kPanelRepeat, 0);
         return;
     }
 
     call_game(kRowsDraw, load<int32_t>(frame[8]));   // reads the port in r13
     cpu.fr.f[15] = -1.0f;
-    call_game(kDrawSpriteAlpha, 17862, -1.0f, -1.0f, 81.0f, 61.0f, 0x1.057d14p-9f, 0x1.666666p-1f);
+    call::hud_draw_sprite_alpha(17862, -1.0f, -1.0f, 81.0f, 61.0f, 0x1.057d14p-9f, 0x1.666666p-1f);
     cpu.r[11] = kDrawUnitSprite;
     cpu.fr.f[14] = kHintY;
     cpu.fr.f[15] = kHintDepth;
-    call_game(kDrawUnitSprite, 21118, 496.0f, kHintY, kHintDepth);
-    call_game(kDrawUnitSprite, 21120, 520.0f, kHintY, kHintDepth);
+    call::hud_draw_unit_sprite(21118, 496.0f, kHintY, kHintDepth);
+    call::hud_draw_unit_sprite(21120, 520.0f, kHintY, kHintDepth);
     if (load<int32_t>(frame[8]) == 0) {
-        call_game(kDrawUnitSprite, 21117, 432.0f, kHintY, kHintDepth);
-        call_game(kDrawUnitSprite, 21119, 456.0f, kHintY, kHintDepth);
+        call::hud_draw_unit_sprite(21117, 432.0f, kHintY, kHintDepth);
+        call::hud_draw_unit_sprite(21119, 456.0f, kHintY, kHintDepth);
     }
     // The title: sprite ids index 6-byte glyph records (bit 14 masked off) whose byte +4 is the width in 8-pixel
     // cells; each sprite advances the pen by its width plus one cell.
@@ -483,7 +472,7 @@ void menu_cursor_step(ContextPointer context) {
                              width(kGlyphs + 28098) + 2;
         x = centred(span);
         cpu.fr.f[14] = x;
-        call_game(kDrawUnitSprite, title, x, kTitleY, kHintDepth);
+        call::hud_draw_unit_sprite(title, x, kTitleY, kHintDepth);
         x = kCell * static_cast<float>(width(load<uint32_t>(frame[4])) + 1) + x;
         sprite = 21069;
         cpu.r[13] = static_cast<uint32_t>(sprite);
@@ -491,11 +480,11 @@ void menu_cursor_step(ContextPointer context) {
         x = centred(width(glyph(title)) + width(kGlyphs + 28098) + 1);
     }
     cpu.fr.f[14] = x;
-    call_game(kDrawUnitSprite, sprite, x, kTitleY, kHintDepth);
+    call::hud_draw_unit_sprite(sprite, x, kTitleY, kHintDepth);
     cpu.r[13] = glyph(sprite) - kGlyphs;   // the record offset, 6 * (sprite & ~0x4000)
     x = kCell * static_cast<float>(width(glyph(sprite)) + 1) + x;
     cpu.fr.f[14] = x;
-    call_game(kDrawUnitSprite, 21067, x, kTitleY, kHintDepth);
+    call::hud_draw_unit_sprite(21067, x, kTitleY, kHintDepth);
 }
 
 }  // namespace vs2::game::match

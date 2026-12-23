@@ -1,6 +1,7 @@
 // Animation slots: a slot record holds its kind (+20), the resource id derived from it (+24), a point count
 // (+4), a table of 40-byte point records (+12) and a table of target pointer pairs (+16).
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
 
@@ -38,17 +39,15 @@ void copy_points_to_targets(AnimSlot slot, uint32_t points, int32_t count) {
 // anim_slot_setup, then 0C0CB150.
 void anim_slot_start(uint32_t slot, uint32_t kind) {
     constexpr uint32_t kResourceBase = 28842;
-    constexpr uint32_t kSetup = 0x0C0CB0A4;    // anim_slot_setup(slot)
-    constexpr uint32_t kFinish = 0x0C0CB150;   // continues the start (slot)
     const AnimSlot record(slot);
     record.set_resource(kResourceBase + kind);
     record.set_kind(kind);
     record.set_state(0);
     {
         GuestFrame frame(8);   // saved register and pr
-        call_game(kSetup, slot);
+        call::anim_slot_setup(slot);
     }
-    tail_call_game(kFinish, slot);
+    call::anim_slot_gather_points.tail(slot);
 }
 
 // Resets the slot's points to its kind's base pose (table of pointers 0C1930A8, 40-byte entries): each point

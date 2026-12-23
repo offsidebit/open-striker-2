@@ -9,6 +9,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "math/current_matrix.h"
@@ -17,9 +18,6 @@ namespace vs2::game::player {
 namespace {
 
 namespace vu = gfx::vector_unit;
-
-constexpr uint32_t kSetModelScale = 0x0C02B420;   // gfx_set_ctx_1(scale)
-constexpr uint32_t kDrawModel = 0x0C1145A6;       // model_draw_index_unit(id)
 
 // Player record.
 constexpr uint32_t kPlayerFlags = 28;             // word
@@ -101,7 +99,7 @@ bool place_marker(uint32_t player, uint32_t model, uint32_t index, float offsetX
     g_cpu.fpul = g_cpu.xf.u[15];
     vu::scale_columns(sx, sy, sz);
     math::rotate_current_y(load<uint16_t>(spin + 2));
-    call_game(kSetModelScale, modelScale);
+    call::gfx_set_ctx_1(modelScale);
     return true;
 }
 
@@ -114,7 +112,7 @@ void draw_role_marker(uint32_t player, uint32_t model, uint32_t index, float off
     math::require_single_moves("player_draw_role_marker entered with FPSCR.SZ=1");
     if (!place_marker(player, model, index, offsetX, offsetZ, growth)) return;
     // The original pops its frame (MACL included) and jumps to the drawer with the model id it stored as a halfword.
-    tail_call_game(kDrawModel, static_cast<uint32_t>(model & 0xFFFF));
+    call::model_draw_index_unit.tail(static_cast<uint32_t>(model & 0xFFFF));
 }
 
 }  // namespace vs2::game::player

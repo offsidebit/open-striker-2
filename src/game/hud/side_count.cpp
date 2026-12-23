@@ -4,16 +4,15 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
-#include "match/match_record.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
+#include "hud/functions.h"
+#include "match/match_record.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;   // sprite_layer_alloc(layer, x, y, frame) -> sprite
-constexpr uint32_t kDrawNumberRow = 0x0C0E8BF2;  // hud_draw_number_row(a, value, digits, layer, [stack] x, y, frame)
-constexpr uint32_t kScreenOrigin = 0x0C122514;  // gd_status_first_word_get(): y origin of the HUD rows
 
 // Sprite layout entries (6 bytes each: +4 width - 1, +5 height - 1).
 constexpr uint32_t kLayoutEntry = 6;
@@ -56,8 +55,8 @@ uint32_t draw_side_count(ContextPointer context) {
     } else {
         x = (kHudWidth - labelWidth) / 2 - load<uint8_t>(kRowLayout + kLayoutWidth);
     }
-    const uint32_t labelY = call_game<uint32_t>(kScreenOrigin) + kRowGap;
-    call_game(kSpriteLayerAlloc, 0u, static_cast<uint32_t>(x), labelY, kLabelFrame);
+    const uint32_t labelY = call::gd_status_first_word_get() + kRowGap;
+    call::sprite_layer_alloc(0u, static_cast<uint32_t>(x), labelY, kLabelFrame);
 
     const uint16_t shown = load<uint16_t>(frame[0]);
     const bool singular = shown == 1;
@@ -65,24 +64,24 @@ uint32_t draw_side_count(ContextPointer context) {
     {
         GuestFrame arguments(12);  // frame, y, x: the number row's stack arguments
         store<uint32_t>(arguments[8], kDigitFrame);
-        const uint32_t origin = call_game<uint32_t>(kScreenOrigin);
+        const uint32_t origin = call::gd_status_first_word_get();
         store<uint32_t>(arguments[4], load<int8_t>(kRowLayout + kLayoutHeight) + origin + kRowGap);
         store<uint32_t>(frame[4], kDigitLayout);
         store<uint32_t>(arguments[0], load<int8_t>(kDigitLayout + kLayoutWidth) + static_cast<uint32_t>(x));
         const uint32_t value = singular ? shown : load<uint16_t>(frame[0]);
-        call_game(kDrawNumberRow, 0u, value, 3u, 0u);
+        call::hud_draw_number_row(0u, value, 3u, 0u);
     }
 
     const uint32_t rowHeight = load<uint8_t>(kRowLayout + kLayoutHeight);
     uint32_t origin;
     {
         PushedWords pushed{rowHeight};
-        origin = call_game<uint32_t>(kScreenOrigin);
+        origin = call::gd_status_first_word_get();
     }
     const uint32_t digitWidth = load<uint8_t>(load<uint32_t>(frame[4]) + kLayoutWidth);
     store<uint32_t>(frame[0], digitWidth);
     const uint32_t wordX = static_cast<uint32_t>(x) + digitWidth + digitWidth + 1;
-    return call_game<uint32_t>(kSpriteLayerAlloc, 0u, wordX, origin + rowHeight + kRowGap,
+    return call::sprite_layer_alloc(0u, wordX, origin + rowHeight + kRowGap,
                                singular ? kSingularFrame : kPluralFrame);
 }
 

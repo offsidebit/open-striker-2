@@ -3,12 +3,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kPvrWriteRegister = 0x0C058AC4;   // pvr_write_reg(offset, value)
 constexpr uint32_t kSavedPr = 4;                     // the frame: the saved pr
 
 }  // namespace
@@ -18,8 +18,8 @@ constexpr uint32_t kSavedPr = 4;                     // the frame: the saved pr
 int32_t pvr_write_stacked_pair() {
     constexpr uint32_t kFirst = 0xBC, kSecond = 0xC0;
     GuestFrame frame(kSavedPr);
-    call_game(kPvrWriteRegister, kFirst, load<uint32_t>(frame[kSavedPr]));
-    call_game(kPvrWriteRegister, kSecond, load<uint32_t>(frame[kSavedPr + 4]));
+    call::pvr_write_reg(kFirst, load<uint32_t>(frame[kSavedPr]));
+    call::pvr_write_reg(kSecond, load<uint32_t>(frame[kSavedPr + 4]));
     return 0;
 }
 
@@ -28,7 +28,7 @@ int32_t pvr_write_stacked_b4() {
     constexpr uint32_t kRegister = 0xB4;
     const uint32_t value = stack_argument(0);
     GuestFrame frame(kSavedPr);
-    call_game(kPvrWriteRegister, kRegister, value);
+    call::pvr_write_reg(kRegister, value);
     return 0;
 }
 

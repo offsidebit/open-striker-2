@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "sh4ctx.h"
 
@@ -18,13 +19,12 @@ namespace {
 constexpr uint32_t kDisplayState = 0x0C35DEB7;    // u8
 constexpr uint32_t kVariant = 0x0C35DEC1;         // u8, random 0..3 or 0..1
 constexpr uint32_t kRepeatCount = 0x0C35DEC2;     // s8, counted up in end code 1
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;       // rand_float_abs()
 
 // Sets the state and draws the variant: (random * 100) / `divisor`, truncated.
 void set_state_with_variant(uint8_t state, float divisor) {
     constexpr float kPercent = 100.0f;
     store<uint8_t>(kDisplayState, state);
-    const float random = call_game<float>(kRandomAbs) * kPercent;
+    const float random = call::rand_float_abs() * kPercent;
     store<uint8_t>(kVariant, static_cast<uint8_t>(op_ftrc(random / divisor)));
 }
 

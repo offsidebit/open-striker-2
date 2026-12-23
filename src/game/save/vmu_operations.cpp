@@ -3,14 +3,11 @@
 // through. (The generated code of this area was first taken for tile accelerator code; it is VMU code.)
 #include "abi.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kSlotFlag = 0x0C032C38;        // vmu_get_slot_flag(slot): busy while non-zero
-constexpr uint32_t kSetOperation = 0x0C032C48;    // vmu_set_slot_operation(slot, code)
-constexpr uint32_t kSetParameters = 0x0C032C58;   // vmu_set_slot_params(slot, p1, p2, p3, [p4, p5, p6]): sets valid
-constexpr uint32_t kSetName = 0x0C032CAC;         // vmu_set_slot_name(slot, name, name)
 constexpr int32_t kBusy = -1;
 
 // Calls vmu_set_slot_params with its last three parameters on the stack, as the original pushes them.
@@ -19,7 +16,7 @@ void set_parameters(uint32_t slot, uint32_t p1, uint32_t p2, uint32_t p3, uint32
     store<uint32_t>(stack[0], p4);
     store<uint32_t>(stack[4], p5);
     store<uint32_t>(stack[8], p6);
-    call_game(kSetParameters, slot, p1, p2, p3);
+    call::vmu_set_slot_params(slot, p1, p2, p3);
 }
 
 }  // namespace
@@ -29,22 +26,21 @@ int32_t vmu_begin_operation_1(uint32_t slot) {
     constexpr uint32_t kOperation = 1;
     constexpr uint32_t kFrameBytes = 12;   // two saved registers and pr
     GuestFrame frame(kFrameBytes);
-    if (call_game<uint32_t>(kSlotFlag, slot) != 0) return kBusy;
-    call_game(kSetOperation, slot, kOperation);
+    if (call::vmu_get_slot_flag(slot) != 0) return kBusy;
+    call::vmu_set_slot_operation(slot, kOperation);
     set_parameters(slot, slot, 0, 0, 0, 0, 0);
     return 0;
 }
 
 // Runs vmu_slot_next_entry (0C0353B8) on (slot, argument) unless the slot is busy.
 int32_t vmu_next_entry_unless_busy(uint32_t slot, uint32_t argument) {
-    constexpr uint32_t kTarget = 0x0C0353B8;
     {
         GuestFrame frame(12);   // pr and the two arguments, kept in the frame as in the original
         store<uint32_t>(frame[0], slot);
         store<uint32_t>(frame[4], argument);
-        if (call_game<uint32_t>(kSlotFlag, load<uint32_t>(frame[0])) != 0) return kBusy;
+        if (call::vmu_get_slot_flag(load<uint32_t>(frame[0])) != 0) return kBusy;
     }
-    return tail_call_game<int32_t>(kTarget, slot, argument);
+    return call::vmu_slot_next_entry.tail(slot, argument);
 }
 
 // Starts operation 11 on `slot` with the name `name` and the parameters `a` and `b`.
@@ -54,10 +50,10 @@ int32_t vmu_begin_operation_11(uint32_t slot, uint32_t name, uint32_t a, uint32_
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], a);
     store<uint32_t>(frame[4], b);
-    if (call_game<uint32_t>(kSlotFlag, slot) != 0) return kBusy;
-    call_game(kSetOperation, slot, kOperation);
+    if (call::vmu_get_slot_flag(slot) != 0) return kBusy;
+    call::vmu_set_slot_operation(slot, kOperation);
     set_parameters(slot, slot, name, a, b, 0, 0);
-    call_game(kSetName, slot, name, name);
+    call::vmu_set_slot_name(slot, name, name);
     return 0;
 }
 
@@ -66,8 +62,8 @@ int32_t vmu_begin_operation_18(uint32_t slot) {
     constexpr uint32_t kOperation = 18;
     constexpr uint32_t kFrameBytes = 12;   // two saved registers and pr
     GuestFrame frame(kFrameBytes);
-    if (call_game<uint32_t>(kSlotFlag, slot) != 0) return kBusy;
-    call_game(kSetOperation, slot, kOperation);
+    if (call::vmu_get_slot_flag(slot) != 0) return kBusy;
+    call::vmu_set_slot_operation(slot, kOperation);
     set_parameters(slot, slot, 0, 0, 0, 0, 0);
     return 0;
 }
@@ -77,10 +73,10 @@ int32_t vmu_begin_operation_7(uint32_t slot, uint32_t name) {
     constexpr uint32_t kOperation = 7;
     constexpr uint32_t kFrameBytes = 16;   // three saved registers and pr
     GuestFrame frame(kFrameBytes);
-    if (call_game<uint32_t>(kSlotFlag, slot) != 0) return kBusy;
-    call_game(kSetOperation, slot, kOperation);
+    if (call::vmu_get_slot_flag(slot) != 0) return kBusy;
+    call::vmu_set_slot_operation(slot, kOperation);
     set_parameters(slot, slot, name, 0, 0, 0, 0);
-    call_game(kSetName, slot, name, name);
+    call::vmu_set_slot_name(slot, name, name);
     return 0;
 }
 
@@ -93,10 +89,10 @@ int32_t vmu_begin_operation_14(uint32_t slot, uint32_t name, uint32_t a, uint32_
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[4], a);
     store<uint32_t>(frame[0], b);
-    if (call_game<uint32_t>(kSlotFlag, slot) != 0) return kBusy;
-    call_game(kSetOperation, slot, kOperation);
+    if (call::vmu_get_slot_flag(slot) != 0) return kBusy;
+    call::vmu_set_slot_operation(slot, kOperation);
     set_parameters(slot, slot, name, a, b, c, 0);
-    call_game(kSetName, slot, name, name);
+    call::vmu_set_slot_name(slot, name, name);
     return 0;
 }
 

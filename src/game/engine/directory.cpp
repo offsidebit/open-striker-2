@@ -3,13 +3,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kCopyBytes = 0x0C030380;       // (source, destination, count)
-constexpr uint32_t kNameHash = 0x0C030466;        // (name) -> 8-bit hash
 constexpr uint32_t kNamesEqualExact = 0x0C0303E4; // (a, b) -> 1 when equal
 constexpr uint32_t kNamesEqualFolded = 0x0C030406;// (a, b) -> 1 when equal ignoring case
 
@@ -56,13 +55,13 @@ uint32_t parse_directory_record(uint32_t raw_address, uint32_t entry_address) {
     if (raw.length() < kMinRecordLength) return 0;
 
     constexpr uint32_t kFieldBytes = 4;
-    call_game<void>(kCopyBytes, raw.extent_field(), entry.extent_field(), kFieldBytes);
-    call_game<void>(kCopyBytes, raw.size_field(), entry.size_field(), kFieldBytes);
+    call::mem_copy_bytes(raw.extent_field(), entry.extent_field(), kFieldBytes);
+    call::mem_copy_bytes(raw.size_field(), entry.size_field(), kFieldBytes);
     store<uint8_t>(entry.flags_address(), raw.flags());
 
     uint32_t name_length = raw.name_length();
     if ((entry.flags() & kDirectoryFlag) == 0) name_length -= kVersionSuffixBytes;
-    call_game<void>(kCopyBytes, raw.name(), entry.name(), name_length);
+    call::mem_copy_bytes(raw.name(), entry.name(), name_length);
     store<uint8_t>(entry.name() + name_length, 0);
 
     if (entry.flags() & kDirectoryFlag) {
@@ -76,7 +75,7 @@ uint32_t parse_directory_record(uint32_t raw_address, uint32_t entry_address) {
             store<uint8_t>(entry.name() + 2, 0);
         }
     }
-    const uint32_t hash = call_game<uint32_t>(kNameHash, entry.name());
+    const uint32_t hash = call::file_name_hash(entry.name());
     store<uint8_t>(entry.hash_address(), hash);
     return raw.length();
 }
@@ -88,7 +87,7 @@ uint32_t find_directory_entry(uint32_t name, uint32_t table, uint32_t exact) {
     GuestFrame frame(28);  // five saved registers, the return address and the spilled `exact` argument
     store<uint32_t>(frame[0], exact);
     const int32_t count = load<int32_t>(table);
-    const uint32_t hash = call_game<uint32_t>(kNameHash, name);
+    const uint32_t hash = call::file_name_hash(name);
     uint32_t entry_address = table + kFirstEntryOffset;
     for (int32_t index = 0; index < count; ++index, entry_address += kEntryBytes) {
         const Entry entry(entry_address);

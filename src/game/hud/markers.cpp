@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::hud {
@@ -76,12 +77,11 @@ void draw_marker_c(ContextPointer context) { draw_relative_marker(context, 0x78,
 // itself. Returns the allocated entry.
 uint32_t draw_sprite_at(uint32_t record) {
     constexpr uint32_t kSprite = 0x1C, kArgumentA = 0x08, kArgumentB = 0x0C, kTableIndex = 0x10;
-    constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;
     constexpr uint32_t kFlags = 0x34, kBlendMask = 0xFFFF3FFF, kBlendVariant = 0x8000;
     GuestFrame frame(8);    // saved r13 and pr
     const int32_t table = load<int16_t>(record + 2 * load<uint32_t>(record + kTableIndex));
     const uint32_t entry =
-        call_game<uint32_t>(kSpriteLayerAlloc, load<uint32_t>(record + kSprite), load<uint32_t>(record + kArgumentA),
+        call::sprite_layer_alloc(load<uint32_t>(record + kSprite), load<uint32_t>(record + kArgumentA),
                             load<uint32_t>(record + kArgumentB), table);
     if (load<uint32_t>(record + kSprite) != 0 && entry != 0) {
         store<uint32_t>(entry + kFlags, load<uint32_t>(entry + kFlags) & kBlendMask);

@@ -2,23 +2,18 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // input_button_4_free(pad) -> 1 when button bit 2 of `pad` (either pad for a number above 1) is pressed and not
 // blocked. It tests the control record that is the caller's current object (r14), which passes through unchanged.
-constexpr uint32_t kButtonFree = 0x0C1157E0;
-constexpr uint32_t kWaitModeGet = 0x0C1230DA;   // asset_wait_mode_get() -> the asset loader's wait mode
-constexpr uint32_t kWaitModeSet = 0x0C1230E0;   // asset_wait_mode_set(mode)
 constexpr int32_t kPlainWaits = -2;
-constexpr uint32_t kLoadSound = 0x0C1246BC;     // snd_channel_load_sound(sound, channel, flags)
-constexpr uint32_t kPlayTrack = 0x0C115FE4;     // snd_play_track(track)
-constexpr uint32_t kCueCommand8 = 0x0C115F4A;   // snd_cue_cmd_8()
 constexpr uint32_t kStopAll = 0x0C115F5A;       // snd_send_stop_all()
-constexpr uint32_t kPlayEffect = 0x0C11603E;    // snd_play_se_command_2(effect)
-constexpr uint32_t kPlayVoice = 0x0C116052;     // snd_play_se_command_3(voice)
 
 constexpr uint32_t kTrackSounds = 0x0C1A07A4;   // u32 per track: the sound holding it
 constexpr uint32_t kVoiceSounds = 0x0C1A00F4;   // u32 per voice from kFirstListedVoice on: the sound holding it
@@ -29,8 +24,8 @@ constexpr uint32_t kKindTrack = 0, kKindEffect = 1, kKindVoice = 2;
 void play_track_entry(int32_t index) {
     constexpr uint32_t kChannel = 10, kFlags = 4;
     constexpr int32_t kFirstTrack = 2;
-    call_game(kLoadSound, load<uint32_t>(kTrackSounds + 4 * static_cast<uint32_t>(index)), kChannel, kFlags);
-    call_game(kPlayTrack, index + kFirstTrack);
+    call::snd_channel_load_sound(load<uint32_t>(kTrackSounds + 4 * static_cast<uint32_t>(index)), kChannel, kFlags);
+    call::snd_play_track(index + kFirstTrack);
 }
 
 // A sound effect: one of four effect sounds by entry range (the first in channel 3, the others in channel 2), then
@@ -52,9 +47,9 @@ void play_effect_entry(int32_t index) {
         sound = 506;
         channel = 2;
     }
-    call_game(kLoadSound, sound, channel, kFlags);
-    call_game(kCueCommand8);
-    call_game(kPlayEffect, index + kFirstEffect);
+    call::snd_channel_load_sound(sound, channel, kFlags);
+    call::snd_cue_cmd_8();
+    call::snd_play_se_command_2(index + kFirstEffect);
 }
 
 // A voice: its sound by entry range (from entry 89 on, one sound per voice from a table) goes to channel 11; every
@@ -73,9 +68,9 @@ void play_voice_entry(int32_t index) {
     } else {
         sound = load<uint32_t>(kVoiceSounds + 4 * static_cast<uint32_t>(index - kFirstListedVoice));
     }
-    call_game(kLoadSound, sound, kChannel, kFlags);
+    call::snd_channel_load_sound(sound, kChannel, kFlags);
     call_game(kStopAll);
-    call_game(kPlayVoice, index + kFirstVoice);
+    call::snd_play_se_command_3(index + kFirstVoice);
 }
 
 }  // namespace
@@ -90,9 +85,9 @@ void play_sound_options_entry(int32_t index, uint32_t kind, uint32_t pad) {
         GuestFrame frame(20);   // r13, r12, pr and two local words
         store<uint32_t>(frame[kKindSlot], kind);
         store<uint32_t>(frame[kSavedModeSlot], pad);
-        if (call_game<uint32_t>(kButtonFree, pad) == 0) return;
-        store<uint32_t>(frame[kSavedModeSlot], call_game<uint32_t>(kWaitModeGet));
-        call_game(kWaitModeSet, kPlainWaits);
+        if (static_cast<uint32_t>(call::input_button_4_free(pad)) == 0) return;
+        store<uint32_t>(frame[kSavedModeSlot], call::asset_wait_mode_get());
+        call::asset_wait_mode_set(kPlainWaits);
         switch (load<uint32_t>(frame[kKindSlot])) {
             case kKindTrack: play_track_entry(index); break;
             case kKindEffect: play_effect_entry(index); break;
@@ -101,7 +96,7 @@ void play_sound_options_entry(int32_t index, uint32_t kind, uint32_t pad) {
         }
         savedMode = load<uint32_t>(frame[kSavedModeSlot]);
     }
-    tail_call_game(kWaitModeSet, savedMode);
+    call::asset_wait_mode_set.tail(savedMode);
 }
 
 }  // namespace vs2::game::save

@@ -11,16 +11,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/heading.h"
+#include "player/ai/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kChaseAllowed = 0x0C05BC54;       // ai_chase_allowed(slot, player, prepared) -> 1
-constexpr uint32_t kPositionGate = 0x0C05C260;       // ai_action_code_position_gate(slot, player, partner) -> 1
-constexpr uint32_t kZoneActionCheck = 0x0C05C6E2;    // ai_zone_action_check(slot, player) -> 1
-constexpr uint32_t kEntryCodeFitsZone = 0x0C05C78E;  // ai_entry_code_fits_zone(slot, player) -> 1
-constexpr uint32_t kCodeAllowed = 0x0C05C99E;        // ai_code_allowed(slot, player) -> 1
-constexpr uint32_t kClassify = 0x0C05D1B2;           // ai_classify_by_type(slot, player): category in the low byte
 
 // Match context (r14).
 constexpr uint32_t kContextWorld = 4, kContextTeams = 76, kContextPlayers = 196;
@@ -86,7 +81,7 @@ int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared
     const auto world = [&]() { return load<uint32_t>(ctx + kContextWorld); };
     const uint8_t code = load<uint8_t>(slot + kSlotActionCode);
     const auto wide_window_flag = [&]() { return (load<uint32_t>(ai + kAiKind) & kAiFlagWideWindow) != 0; };
-    const auto chase_allowed = [&]() { return call_game<uint32_t>(kChaseAllowed, slot, player, prepared); };
+    const auto chase_allowed = [&]() { return call::ai_chase_allowed(slot, player, prepared); };
     const auto zone_kind = [&]() { return load<uint8_t>(prepared); };
     const auto half_word = [](uint32_t address) { return static_cast<uint32_t>(load<int16_t>(address)); };
     const auto slot_heading = [&]() { return load<uint32_t>(slot + kSlotHeading); };
@@ -165,11 +160,11 @@ int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared
         }
         case 3:
             if (load<float>(ai + kAiLimit252) > load<float>(row)) return 0;
-            if (call_game<uint32_t>(kPositionGate, slot, player, partner) == 0) return 0;
+            if (static_cast<uint32_t>(call::ai_action_code_position_gate(slot, player, partner)) == 0) return 0;
             switch (load<uint32_t>(ai + kAiKind)) {
-                case 4: return static_cast<int32_t>(call_game<uint32_t>(kZoneActionCheck, slot, player));
-                case 8: return static_cast<int32_t>(call_game<uint32_t>(kEntryCodeFitsZone, slot, player));
-                default: return static_cast<int32_t>(call_game<uint32_t>(kCodeAllowed, slot, player));
+                case 4: return static_cast<int32_t>(static_cast<uint32_t>(call::ai_zone_action_check(slot, player)));
+                case 8: return static_cast<int32_t>(static_cast<uint32_t>(call::ai_entry_code_fits_zone(slot, player)));
+                default: return static_cast<int32_t>(static_cast<uint32_t>(call::ai_code_allowed(slot, player)));
             }
         case 7: {
             // A fast ball early on the track stops everything.
@@ -185,7 +180,7 @@ int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared
                 return kNearSquared > dx * dx + dzSquared ? 0 : 1;
             }
             if (code == 117 || code == 118 || code == 119) {
-                if (static_cast<uint8_t>(call_game<uint32_t>(kClassify, slot, player)) != 2) return 1;
+                if (static_cast<uint8_t>(static_cast<uint32_t>(call::ai_classify_by_type(slot, player))) != 2) return 1;
                 if (!(kCentreBand > std::fabs(load<float>(player + kPlayerZ)))) return 1;
                 // The team's side byte for the half of the pitch the player is in.
                 const float line = load<float>(team + kTeamLine) * kLineScale;

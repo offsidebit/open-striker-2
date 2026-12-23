@@ -9,8 +9,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -23,11 +29,6 @@ constexpr uint32_t kEnteredCount = 132, kNewRank = 133;   // u8
 constexpr uint32_t kSavedRanks = 0x0C2DBD1C;
 constexpr uint32_t kCharacterCells = 0x0C192EC8;   // 44-byte records, input masks at +8..+40
 
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798, kSpriteLayerFreeInRect = 0x0C122D4E;
-constexpr uint32_t kCopyWordsThenLowBytes = 0x0C10CDD0, kDrawNumberRow = 0x0C0E8BF2;
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;   // snd_play_se_command_2(effect)
-constexpr uint32_t kRebuild = 0x0C0AB696, kIndexHelper = 0x0C0AB866, kIndexSet = 0x0C0AB87C;
-constexpr uint32_t kDrawByFlags = 0x0C0AB8C2, kAllocFromTable = 0x0C0AB96A;
 constexpr uint32_t kCharacterBack = 60, kCharacterEnd = 38;
 
 uint32_t layout_byte(uint32_t offset) { return load<uint8_t>(kLayouts + offset); }
@@ -59,7 +60,7 @@ void write_rank(uint32_t rank, uint32_t score, uint32_t net, uint8_t team, uint8
 // up, ranks the timing check does not keep are moved one down; the first one kept gets the entry after it, and
 // rank 0 gets it when none was. The flags are 0C2E6750's +8 byte, with 240 added when both its words are 0.
 void slot_table_fill(uint32_t table, uint8_t slot, ContextPointer context) {
-    constexpr uint32_t kSlotTimingCheck = 0x0C0AB4B4, kNewFlags = 0x0C2E6750;
+    constexpr uint32_t kNewFlags = 0x0C2E6750;
     GuestFrame frame(40);   // saved r8..r13 and pr, 12 bytes of locals
     for (uint32_t at = table + kEntered;;) {
         store<uint8_t>(at, 0);
@@ -70,7 +71,7 @@ void slot_table_fill(uint32_t table, uint8_t slot, ContextPointer context) {
     store<uint32_t>(table + kRow, 0);
     store<uint8_t>(table + kEnteredCount, 0);
     store<uint8_t>(table + kNewRank, 0);
-    call_game(kCopyWordsThenLowBytes, table, kSavedRanks, kRankCount * kRankSize);
+    call::mem_copy_words_then_low_bytes(table, kSavedRanks, kRankCount * kRankSize);
 
     const uint32_t slotOffset = 36 * static_cast<uint32_t>(slot);
     const uint32_t record = load<uint32_t>(context.address + 12);
@@ -86,7 +87,8 @@ void slot_table_fill(uint32_t table, uint8_t slot, ContextPointer context) {
 
     for (int32_t rank = 8;;) {
         const uint32_t below = table + kRankSize * static_cast<uint32_t>(rank + 1);
-        if (call_game<uint32_t>(kSlotTimingCheck, sign_extended(slot), static_cast<uint32_t>(rank)) != 0) {
+        if (static_cast<uint32_t>(call::match_slot_timing_check(sign_extended(slot),
+                                                                static_cast<uint32_t>(rank))) != 0) {
             write_rank(below, score, net, team, slot_code(), static_cast<uint8_t>(flags));
             store<uint8_t>(table + kNewRank, static_cast<uint8_t>(rank + 1));
             break;
@@ -109,46 +111,45 @@ void draw_slot_counter_rows(uint32_t table) {
     {
         int32_t x = 80 - static_cast<int32_t>(layout_byte(20548));
         x = (x + (0 > x ? 1 : 0)) >> 1;
-        call_game(kSpriteLayerAlloc, 3u, static_cast<uint32_t>(x), 0u, 19808u);
+        call::sprite_layer_alloc(3u, static_cast<uint32_t>(x), 0u, 19808u);
     }
-    call_game(kRebuild, table, 1u);
-    call_game(kAllocFromTable, 66u - sign_extended(static_cast<uint8_t>(layout_byte(21112))), 12u,
+    call::hud_slot_sprite_rebuild(table, 1u);
+    call::hud_sprite_alloc_from_table(66u - sign_extended(static_cast<uint8_t>(layout_byte(21112))), 12u,
               sign_extended(load<uint8_t>(rank + 7)));
     uint32_t tens;
     {
         PushedWords first{kNumberStyle, 17, 38};
-        call_game(kDrawNumberRow, 0u, static_cast<uint32_t>(load<uint8_t>(table + kNewRank)) + 1, 2u, 0u);
+        call::hud_draw_number_row(0u, static_cast<uint32_t>(load<uint8_t>(table + kNewRank)) + 1, 2u, 0u);
         PushedWords second{kNumberStyle, 17, 60};
-        call_game(kDrawNumberRow, 0u, static_cast<uint32_t>(load<uint8_t>(rank + 4)), 2u, 0u);
+        call::hud_draw_number_row(0u, static_cast<uint32_t>(load<uint8_t>(rank + 4)), 2u, 0u);
         const uint32_t net = load<uint8_t>(rank + 5);
         tens = static_cast<uint32_t>(game_div(static_cast<int32_t>(net), 10));
         PushedWords third{kNumberStyle, 22, 38};
-        call_game(kDrawNumberRow, 0u, net, 2u, 0u);
+        call::hud_draw_number_row(0u, net, 2u, 0u);
     }
     const uint32_t markerWidth = layout_byte(21264 + 4);
     const uint32_t markerX = tens != 0 ? 38 - markerWidth - markerWidth : 38 - markerWidth;
-    call_game(kSpriteLayerAlloc, 0u, markerX, 22u, 19880u);
+    call::sprite_layer_alloc(0u, markerX, 22u, 19880u);
     PushedWords fourth{kNumberStyle, 22, 60};
-    call_game(kDrawNumberRow, 0u, static_cast<uint32_t>(load<uint8_t>(rank + 4)) - load<uint8_t>(rank + 5), 2u, 0u);
+    call::hud_draw_number_row(0u, static_cast<uint32_t>(load<uint8_t>(rank + 4)) - load<uint8_t>(rank + 5), 2u, 0u);
     const uint32_t teamSprite =
         static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kTeamLayouts + 2 * load<uint8_t>(rank + 6))));
     const uint32_t teamLayout = (teamSprite & 0xFFFF & 0xFFFFBFFF) * 6;
     int32_t width = static_cast<int32_t>(layout_byte(teamLayout + 4));
     width = (width + (0 > width ? 1 : 0)) >> 1;
-    call_game(kSpriteLayerAlloc, 0u, static_cast<uint32_t>(48 - width), 27u, teamSprite);
+    call::sprite_layer_alloc(0u, static_cast<uint32_t>(48 - width), 27u, teamSprite);
 }
 
 // match_slot_draw_step @0C0AB364: one frame of the entry: moves the cursor (match_slot_marker_draw); when a
 // character is taken (hud_slot_sprite_update), redraws the entered characters, plays effect 284 and redraws the
 // cursor. Returns whether the entry is complete (+132 >= 4).
 uint32_t slot_draw_step(uint32_t table, uint8_t slot) {
-    constexpr uint32_t kMarkerDraw = 0x0C0AB548, kSpriteUpdate = 0x0C0AB798;
     GuestFrame frame(12);   // saved r13 and pr, 4 bytes of locals
-    call_game(kMarkerDraw, table, sign_extended(slot));
-    if (call_game<uint32_t>(kSpriteUpdate, table, sign_extended(slot)) != 0) {
-        call_game(kDrawByFlags, table);
-        call_game(kPlaySoundEffect, 284u);
-        call_game(kRebuild, table, 1u);
+    call::match_slot_marker_draw(table, sign_extended(slot));
+    if (call::hud_slot_sprite_update(table, sign_extended(slot)) != 0) {
+        call::hud_slot_sprite_draw_by_flags(table);
+        call::snd_play_se_command_2(284u);
+        call::hud_slot_sprite_rebuild(table, 1u);
     }
     return static_cast<int32_t>(load<uint8_t>(table + kEnteredCount)) >= 4 ? 1 : 0;
 }
@@ -161,12 +162,12 @@ void draw_time_counter(int32_t time) {
     {
         const uint32_t width = load<uint8_t>(kCounterLayout + 4);
         PushedWords bottom{static_cast<uint32_t>(load<uint8_t>(kCounterLayout + 5)) + 3};
-        call_game(kSpriteLayerFreeInRect, 0u, 65 - width, 3u, width + 65);
+        call::sprite_layer_free_in_rect(0u, 65 - width, 3u, width + 65);
     }
     if (time < 0) return;
     const int32_t minutes = game_div(time, 60);
     PushedWords pushed{19839, 3, 65};
-    call_game(kDrawNumberRow, 1u, static_cast<uint32_t>(game_mod(minutes, 60)), 2u, 0u);
+    call::hud_draw_number_row(1u, static_cast<uint32_t>(game_mod(minutes, 60)), 2u, 0u);
 }
 
 // match_slot_copy_dispatch @0C0AB404: completes the entry: an empty entry (+120 = 0) takes the slot's default
@@ -174,22 +175,20 @@ void draw_time_counter(int32_t time) {
 // default initials are copied. Then redraws the characters, copies them into the new rank, copies the table back to
 // the saved ranks and goes on with save_copy_block_crc_tail (a tail jump).
 void slot_copy_dispatch(uint32_t table, uint8_t slot, ContextPointer context) {
-    constexpr uint32_t kCopyByIndex = 0x0C0AB94C, kRecordFill = 0x0C0AB8F2, kCopyDefaultThunk = 0x0C0AB93E;
-    constexpr uint32_t kSaveCrcTail = 0x0C076B0C;
     {
         GuestFrame frame(12);   // saved r13 and pr, 4 bytes of locals
         if (load<int8_t>(table + kEntered) == 0) {
             const uint32_t record = load<uint32_t>(context.address + 12);
             const int8_t code = load<int8_t>(record + 36 + 36 * static_cast<uint32_t>(slot) + 8);
-            call_game(kCopyByIndex, table, static_cast<uint32_t>(static_cast<int32_t>(code)));
-        } else if (call_game<uint32_t>(kRecordFill, table) != 0) {
-            call_game(kCopyDefaultThunk, table);
+            call::match_slot_copy_by_index(table, static_cast<uint32_t>(static_cast<int32_t>(code)));
+        } else if (call::match_slot_record_fill(table) != 0) {
+            call::mem_copy_words_then_low_bytes_thunk(table);
         }
-        call_game(kDrawByFlags, table);
-        call_game(kCopyWordsThenLowBytes, table + kRankSize * load<uint8_t>(table + kNewRank), table + kEntered, 4u);
-        call_game(kCopyWordsThenLowBytes, kSavedRanks, table, kRankCount * kRankSize);
+        call::hud_slot_sprite_draw_by_flags(table);
+        call::mem_copy_words_then_low_bytes(table + kRankSize * load<uint8_t>(table + kNewRank), table + kEntered, 4u);
+        call::mem_copy_words_then_low_bytes(kSavedRanks, table, kRankCount * kRankSize);
     }
-    tail_call_game(kSaveCrcTail);
+    call::save_copy_block_crc_tail.tail();
 }
 
 // match_slot_marker_draw @0C0AB548: moves the grid cursor by the side's input (the character cell's masks at +28/+32
@@ -214,7 +213,7 @@ void slot_marker_draw(uint32_t table, uint8_t slot, ContextPointer context) {
             if (load<uint32_t>(table + kColumn) == 8 && columnStep < 0) columnStep = 0;
         }
         if (columnStep == 0 && rowStep == 0) return;
-        call_game(kRebuild, table, 0u);
+        call::hud_slot_sprite_rebuild(table, 0u);
         const uint32_t column = load<uint32_t>(table + kColumn) + static_cast<uint32_t>(columnStep);
         store<uint32_t>(table + kColumn, column);
         if (static_cast<int32_t>(column) >= 10) store<uint32_t>(table + kColumn, 0);
@@ -223,16 +222,16 @@ void slot_marker_draw(uint32_t table, uint8_t slot, ContextPointer context) {
         if (static_cast<int32_t>(load<uint32_t>(table + kRow)) >= 3) store<uint32_t>(table + kRow, 0);
         if (static_cast<int32_t>(load<uint32_t>(table + kRow)) < 0) store<uint32_t>(table + kRow, 2);
         if (static_cast<int32_t>(load<uint8_t>(table + kEnteredCount)) > 2) {
-            const int32_t character = static_cast<int8_t>(call_game<uint32_t>(kIndexSet, table));
+            const int32_t character = static_cast<int8_t>(call::hud_slot_sprite_index_set(table));
             if (character != static_cast<int32_t>(kCharacterEnd) && character != static_cast<int32_t>(kCharacterBack)) {
                 store<uint8_t>(table + kEnteredCount, static_cast<uint8_t>(load<int8_t>(table + kEnteredCount) - 1));
                 store<uint8_t>(table + kEntered + load<uint8_t>(table + kEnteredCount), 0);
-                call_game(kRebuild, table, 0u);
+                call::hud_slot_sprite_rebuild(table, 0u);
             }
         }
-        call_game(kRebuild, table, 1u);
+        call::hud_slot_sprite_rebuild(table, 1u);
     }
-    tail_call_game(kPlaySoundEffect, kMoveEffect);
+    call::snd_play_se_command_2.tail(kMoveEffect);
 }
 
 // hud_slot_sprite_rebuild @0C0AB696: the grid cursor at the current column and row: shown (`visible`) as the cell's
@@ -249,19 +248,19 @@ void slot_sprite_rebuild(uint32_t table, uint8_t visible) {
         const uint32_t y = multiply_32(load<uint32_t>(table + kRow), height + 1) + 39;
         if (visible == 0) {
             PushedWords cursorBottom{height + y};
-            call_game(kSpriteLayerFreeInRect, 0u, x, y, width + x);
+            call::sprite_layer_free_in_rect(0u, x, y, width + x);
             const uint32_t markerWidth = layout_byte(kMarkerLayout + 4);
             const uint32_t left = multiply_32(load<uint8_t>(table + kEnteredCount), markerWidth) + 39;
             PushedWords markerBottom{layout_byte(kMarkerLayout + 5) + 32};
-            call_game(kSpriteLayerFreeInRect, 0u, left, 32u, markerWidth + left);
+            call::sprite_layer_free_in_rect(0u, left, 32u, markerWidth + left);
             return;
         }
-        call_game(kSpriteLayerAlloc, 0u, x, y, 19809 + call_game<uint32_t>(kIndexHelper, table));
+        call::sprite_layer_alloc(0u, x, y, 19809 + call::hud_slot_sprite_index_helper(table));
         if (static_cast<int32_t>(load<uint8_t>(table + kEnteredCount)) >= 4) return;
         markerX = multiply_u16(load<uint8_t>(table + kEnteredCount), layout_byte(kMarkerStep)) + 39;
-        markerIndex = call_game<uint32_t>(kIndexHelper, table);
+        markerIndex = call::hud_slot_sprite_index_helper(table);
     }
-    tail_call_game(kSpriteLayerAlloc, 0u, markerX, 32u, 19849 + markerIndex);
+    call::sprite_layer_alloc.tail(0u, markerX, 32u, 19849 + markerIndex);
 }
 
 // hud_slot_sprite_update @0C0AB798: takes the character under the cursor when the side presses a button (the cell's
@@ -276,7 +275,7 @@ uint32_t slot_sprite_update(uint32_t table, uint8_t slot, ContextPointer context
     if ((load<uint32_t>(cell + 8) & mask) == 0 && (load<uint32_t>(cell + 12) & mask) == 0 &&
         (load<uint32_t>(cell + 16) & mask) == 0)
         return 0;
-    const uint32_t code = call_game<uint32_t>(kIndexSet, table);
+    const uint32_t code = call::hud_slot_sprite_index_set(table);
     const int32_t character = static_cast<int8_t>(code);
     if (character >= kLetterA || character == kPeriod || character == kExclamation) {
         constexpr uint32_t kLast = 2;
@@ -284,10 +283,10 @@ uint32_t slot_sprite_update(uint32_t table, uint8_t slot, ContextPointer context
         store<uint8_t>(table + kEntered + load<uint8_t>(table + kEnteredCount), static_cast<uint8_t>(code));
         store<uint8_t>(table + kEnteredCount, static_cast<uint8_t>(load<int8_t>(table + kEnteredCount) + 1));
         if (load<uint8_t>(table + kEnteredCount) > kLast) {
-            call_game(kRebuild, table, 0u);
+            call::hud_slot_sprite_rebuild(table, 0u);
             store<uint32_t>(table + kColumn, 9);
             store<uint32_t>(table + kRow, kLast);
-            call_game(kRebuild, table, 1u);
+            call::hud_slot_sprite_rebuild(table, 1u);
         }
     } else if (character == static_cast<int32_t>(kCharacterBack)) {
         if (load<int8_t>(table + kEnteredCount) != 0)
@@ -324,7 +323,7 @@ void slot_sprite_alloc_rows(uint32_t x, uint32_t y, uint32_t characters) {
         } else {
             return;   // the end of the line, too
         }
-        call_game(kSpriteLayerAlloc, 0u, static_cast<uint32_t>(static_cast<uint8_t>(x)),
+        call::sprite_layer_alloc(0u, static_cast<uint32_t>(static_cast<uint8_t>(x)),
                   static_cast<uint32_t>(static_cast<uint8_t>(y)), sprite);
         const uint32_t glyph = static_cast<uint16_t>(sprite) & ~kSpriteBank;
         x += static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kGlyphWidths + kGlyphBytes * glyph)));
@@ -335,27 +334,27 @@ void slot_sprite_alloc_rows(uint32_t x, uint32_t y, uint32_t characters) {
 // tail jump).
 void slot_copy_default(uint32_t table) {
     constexpr uint32_t kDefaultCharacters = 0x0C13534C;
-    tail_call_game(kCopyWordsThenLowBytes, table + kEntered, kDefaultCharacters, 4u);
+    call::mem_copy_words_then_low_bytes.tail(table + kEntered, kDefaultCharacters, 4u);
 }
 
 // hud_slot_sprite_draw_by_flags @0C0AB8C2: clears the area of the entered characters and draws them again
 // (hud_slot_sprite_alloc_rows at (39, 32), a tail jump).
 void slot_sprite_draw_by_flags(uint32_t table) {
-    constexpr uint32_t kCharactersLayout = 0x0C1A7BCE, kAllocRows = 0x0C0AB9F2;
+    constexpr uint32_t kCharactersLayout = 0x0C1A7BCE;
     {
         GuestFrame frame(12);   // saved pr, 8 bytes of locals
         PushedWords bottom{static_cast<uint32_t>(load<uint8_t>(kCharactersLayout + 5)) + 32};
-        call_game(kSpriteLayerFreeInRect, 0u, 39u, 32u,
+        call::sprite_layer_free_in_rect(0u, 39u, 32u,
                   static_cast<uint32_t>(load<uint8_t>(kCharactersLayout + 4)) * 4 + 39);
     }
-    tail_call_game(kAllocRows, 39u, 32u, table + kEntered);
+    call::hud_slot_sprite_alloc_rows.tail(39u, 32u, table + kEntered);
 }
 
 // match_slot_copy_by_index @0C0AB94C: copies the default initials number `index` (the table at 0C135350) into the
 // entered characters (mem_copy_words_then_low_bytes, a tail jump).
 void slot_copy_by_index(uint32_t table, uint8_t index) {
     constexpr uint32_t kDefaultInitials = 0x0C135350;
-    tail_call_game(kCopyWordsThenLowBytes, table + kEntered, load<uint32_t>(kDefaultInitials + 4 * index), 4u);
+    call::mem_copy_words_then_low_bytes.tail(table + kEntered, load<uint32_t>(kDefaultInitials + 4 * index), 4u);
 }
 
 // hud_sprite_alloc_from_table @0C0AB96A: sprite_layer_alloc(0, x, y) of the team marker `team` (the s16 sprite ids
@@ -363,7 +362,7 @@ void slot_copy_by_index(uint32_t table, uint8_t index) {
 void sprite_alloc_from_table(uint8_t x, uint8_t y, uint8_t team) {
     constexpr uint32_t kTeamSprites = 0x0C19304C;
     const int32_t sprite = load<int16_t>(kTeamSprites + 2 * static_cast<uint32_t>(team));
-    tail_call_game(kSpriteLayerAlloc, 0u, static_cast<uint32_t>(x), static_cast<uint32_t>(y),
+    call::sprite_layer_alloc.tail(0u, static_cast<uint32_t>(x), static_cast<uint32_t>(y),
                    static_cast<uint32_t>(sprite));
 }
 

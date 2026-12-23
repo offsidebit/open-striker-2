@@ -8,12 +8,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPairScales = 0x0C066B8A;     // ai_pair_scales(player, plan): sets the scales of both sides
-constexpr uint32_t kPairPositions = 0x0C068FF4;  // player_pair_positions(first, second, &firstOut, &secondOut)
 
 // Player record.
 constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;   // floats: position
@@ -95,7 +93,7 @@ void store_direction(uint32_t candidate, uint32_t heading, uint32_t lengthAddres
 // (no turn) or 4 (turn) with the direction scaled to the player's reach and no steps.
 int32_t pair_contact_test(uint32_t player, uint32_t plan, uint32_t candidate, ContextPointer context) {
     GuestFrame frame(kFrameBytes);
-    call_game(kPairScales, player, plan);
+    call::ai_pair_scales(player, plan);
 
     // Both points relative to the player, as (x, z, -1) triples, and their difference.
     const uint32_t from = load<uint32_t>(plan + kPlanFrom);
@@ -131,7 +129,7 @@ int32_t pair_contact_test(uint32_t player, uint32_t plan, uint32_t candidate, Co
     const uint32_t turnSize = static_cast<uint16_t>(turn >= 0 ? turn : -turn);
     store<uint8_t>(candidate + kCandidateTurned, static_cast<int32_t>(turnSize) >= kTurnLimit ? 1 : 0);
 
-    call_game(kPairPositions, load<uint32_t>(plan + kPlanOwnSide), load<uint32_t>(plan + kPlanOptionSide),
+    call::player_pair_positions(load<uint32_t>(plan + kPlanOwnSide), load<uint32_t>(plan + kPlanOptionSide),
               frame[kLocalOwnReach], frame[kLocalOptionReach]);
 
     // Within reach when neither side's share exceeds its reach times its scale (the turned scales for a turn).

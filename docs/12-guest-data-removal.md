@@ -3,7 +3,8 @@
 State (2026-12-23): `gen/` no longer holds code. Everything that runs is C++ in `src/`; a function without a rewrite
 would run from the original program image (`src/cpu/original.cpp`), and no recorded session reaches one. What is left of
 the console is its **data**: the game's state still lives in 16 MB of guest RAM, at the original's addresses and in its
-layouts, and native functions still call each other through the SH-4's registers (`call_game`).
+layouts. Native functions call each other by name (`functions.h`), but arguments still pass through the SH-4's
+registers as well.
 
 ## What ties the native code to the console
 
@@ -16,7 +17,7 @@ layouts, and native functions still call each other through the SH-4's registers
 | game/save       |  1,463 | |
 | game/engine     |  1,363 | |
 | other game/*    |  3,564 | camera, competition, input, libc, math, sdk, sound, stadium |
-| **total**       | **34,621** in 1,223 files (133k lines) | plus 9,293 `call_game` bridges |
+| **total**       | **34,621** in 1,223 files (133k lines) | plus 1,196 calls by address (`call_game`) |
 
 `src/render`, `src/port`, `src/hw` and `src/platform` have no guest loads/stores.
 
@@ -25,7 +26,7 @@ layouts, and native functions still call each other through the SH-4's registers
 1. Pick one subsystem whose data is self-contained (e.g. camera, 595 accesses), give its records host structs, keep a
    bridge that mirrors them to guest memory for the generated code that still reads them.
 2. Gate-identical per subsystem; delete the bridge when no generated function reads that record.
-3. `call_game` bridges disappear as their callee subsystem is converted (9,293 today).
+3. `call_game` bridges disappear as their callee subsystem is converted (1,196 left, `tools/calls_check.py` counts them).
 4. When no live code reads guest RAM: delete `Sh4Ctx`, `rc_call`, then the TA byte path and the timing model.
 
 A/B every step (`tools/bench.sh ab`), oracle and gate identical; keep a step only if it is not slower.

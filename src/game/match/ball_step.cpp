@@ -12,7 +12,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -43,9 +46,7 @@ struct Snapshot {
 };
 constexpr uint32_t kSnapshot = 0x0C2C02D8;
 
-constexpr uint32_t kSwapStateBlock = 0x0C072CE4;  // obj_swap_state_block(object, direction)
 constexpr uint32_t kCollideBounds = 0x0C0750AC;  // ball_collide_goal_frame(context, object, x, z): non-zero on change
-constexpr uint32_t kClampStep = 0x0C07436C;  // ball_check_out_of_play(object)
 constexpr uint32_t kStepMotion = 0x0C073996;  // ball_step_goal_nets(context, object, four bounds)
 constexpr uint32_t kCornerFlagBounce = 0x0C074C94;  // stadium_corner_flag_bounce(context, object, pole x, z)
 constexpr uint32_t kModeMotion = 0x0C07452C;  // obj_update_motion(context, object)
@@ -82,7 +83,7 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
     GuestFrame frame(40);
 
     int32_t changed = 0;
-    const uint32_t swapped = call_game<uint32_t>(kSwapStateBlock, objectAddress, 0u);
+    const uint32_t swapped = static_cast<uint32_t>(call::obj_swap_state_block(objectAddress, 0u));
 
     const bool positiveX = object.current(kX) > 0.0f;
     const float boundX1 = positiveX ? kBoundX1 : -kBoundX1;
@@ -115,10 +116,10 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
             store<float>(snapshot + Snapshot::kPosition + 4 * axis, object.current(axis));
         }
         store<uint32_t>(snapshot + Snapshot::kWord3c88, object.word_3c88());
-        call_game(kSwapStateBlock, objectAddress, 1u);
+        call::obj_swap_state_block(objectAddress, 1u);
     }
 
-    call_game(kClampStep, objectAddress);
+    call::ball_check_out_of_play(objectAddress);
     call_game(kStepMotion, context, objectAddress, boundX1, boundX2, boundX3, boundZ2);
     call_game(kCornerFlagBounce, context, objectAddress, boundX4, boundZ3);
 
@@ -149,10 +150,8 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
 // +0x398C is then cleared and sound effect 249 played.
 void replay_snapshot(ContextPointer context, uint32_t objectAddress) {
     constexpr uint32_t kRingCounter = 0x04;
-    constexpr uint32_t kPushPosition = 0x0C070C16;  // match_ring_begin_at_point(object, x, y, z)
     constexpr uint32_t kInsertEvent = 0x0C070FA8;  // match_ring_launch(context, object, three words, three floats)
     constexpr uint32_t kCommitNote = 0x0C0D77DE;  // replay_commit_note(context)
-    constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_command_2(effect)
     constexpr uint32_t kOneShot = 0x398C;  // s8
     constexpr uint32_t kRestoredWord = 0x3C88;
     constexpr uint32_t kEffect = 249;
@@ -163,7 +162,7 @@ void replay_snapshot(ContextPointer context, uint32_t objectAddress) {
         GuestFrame frame(12);  // two saved registers and pr
         const auto snapshot_float = [](uint32_t offset) { return load<float>(kSnapshot + offset); };
         const auto snapshot_word = [](uint32_t offset) { return load<uint32_t>(kSnapshot + offset); };
-        call_game(kPushPosition, objectAddress, snapshot_float(Snapshot::kPosition),
+        call::match_ring_begin_at_point(objectAddress, snapshot_float(Snapshot::kPosition),
                   snapshot_float(Snapshot::kPosition + 4), snapshot_float(Snapshot::kPosition + 8));
         call_game(kInsertEvent, context, objectAddress, snapshot_word(Snapshot::kWord38a8),
                   snapshot_word(Snapshot::kWord76), snapshot_word(Snapshot::kHeading),
@@ -175,7 +174,7 @@ void replay_snapshot(ContextPointer context, uint32_t objectAddress) {
         store<int8_t>(objectAddress + kOneShot, 0);
     }
     // The original jumps to the sound effect after popping its frame.
-    tail_call_game(kPlaySoundEffect, kEffect);
+    call::snd_play_se_command_2.tail(kEffect);
 }
 
 }  // namespace vs2::game::match

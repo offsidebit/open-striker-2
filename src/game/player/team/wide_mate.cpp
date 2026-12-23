@@ -6,15 +6,15 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kAngleInsideArc = 0x0C102404;   // player_angle_inside_arc(team, heading, z, arc)
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, &x, &z, x, z, radius)
-constexpr uint32_t kNearestMate = 0x0C0E1B1A;      // team_find_nearest_excl1(team, excluded slot, 1, x, z)
 constexpr int8_t kNoPlayer = -2;
 
 // AI record.
@@ -54,12 +54,13 @@ int32_t player_wide_mate_option(uint32_t ai, uint32_t player, ContextPointer con
     const uint32_t action = load<uint32_t>(ai + kAction);
 
     const uint32_t team = ctx.team(load<int8_t>(player + kTeamIndex));
-    store<uint32_t>(frame[kLocalInArc], call_game<uint32_t>(kAngleInsideArc, team, load<uint32_t>(ai + kHeading),
-                                                            load<float>(player + kPositionZ), kArc));
-    call_game<void>(kPolarOffset, load<uint32_t>(ai + kOffsetAngle), frame[kLocalX], frame[kLocalZ],
+    store<uint32_t>(frame[kLocalInArc],
+                    static_cast<uint32_t>(call::player_angle_inside_arc(team, load<uint32_t>(ai + kHeading),
+                                                            load<float>(player + kPositionZ), kArc)));
+    call::math_polar_offset16(load<uint32_t>(ai + kOffsetAngle), frame[kLocalX], frame[kLocalZ],
                     load<float>(player + kPositionX), load<float>(player + kPositionZ),
                     load<float>(ai + kOffsetRadius));
-    const int32_t nearest = call_game<int32_t>(kNearestMate, static_cast<int32_t>(load<int8_t>(player + kTeamIndex)),
+    const int32_t nearest = call::team_find_nearest_excl1(static_cast<int32_t>(load<int8_t>(player + kTeamIndex)),
                                                static_cast<int32_t>(load<int8_t>(player + kSlot)), 1,
                                                load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
 

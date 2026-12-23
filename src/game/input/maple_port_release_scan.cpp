@@ -3,13 +3,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kGetPortEntry = 0x0C0310EE;        // maple_get_port_entry(port)
-constexpr uint32_t kTouchRequestEntry = 0x0C031102;   // maple_touch_request_entry(port) -> the request entry
 constexpr uint32_t kPortNumbers = 0x0C12A584;         // byte per scanned port: its Maple port number
 constexpr uint32_t kCurrentBits = 0x0C1B1F98;         // byte per scanned port: bit 2 as last seen
 constexpr uint32_t kPreviousBits = 0x0C1B1F94;        // byte per scanned port: the value before that
@@ -34,9 +33,9 @@ uint32_t maple_port_release_scan() {
         loop_back_edge(kPortLoop);   // the original takes it before every port, the first included
         if ((load<uint8_t>(frame[0]) & (1u << port)) == 0) continue;
         store<uint32_t>(frame[4], kPortNumbers + port);
-        const uint32_t entry = call_game<uint32_t>(kGetPortEntry, load<uint8_t>(kPortNumbers + port));
+        const uint32_t entry = call::maple_get_port_entry(load<uint8_t>(kPortNumbers + port));
         const uint32_t request =
-            call_game<uint32_t>(kTouchRequestEntry, load<uint8_t>(load<uint32_t>(frame[4])));
+            call::maple_touch_request_entry(load<uint8_t>(load<uint32_t>(frame[4])));
         store<uint8_t>(kPreviousBits + port, load<uint8_t>(kCurrentBits + port));
         if ((load<uint32_t>(request) & kRequestFlagReady) == 0) continue;
         if (load<int8_t>(entry + kEntryStatusByte) != 0) continue;

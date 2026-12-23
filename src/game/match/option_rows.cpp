@@ -18,19 +18,15 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "pad.h"
+#include "player/zones/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kPlaySound = 0x0C11603E;         // snd_play_se_command_2(effect)
-constexpr uint32_t kButton4Free = 0x0C1157E0;       // input_button_4_free(pad)
-constexpr uint32_t kPhaseStatCode = 0x0C113164;     // match_phase_stat_code()
-constexpr uint32_t kModeSettingC = 0x0C1131AE;      // match_mode_setting_column2()
-constexpr uint32_t kModeSettingA = 0x0C1130EE;      // match_mode_setting_column3()
-constexpr uint32_t kStoreModeSettingA =
-    0x0C113272; // player_record_phase_value(value): stores what match_mode_setting_column3 reads
 
 constexpr uint32_t kRowLocks = 0x0C1A0660;          // per row: pointer to 7 s8 fixed values by mode index, or 0
 constexpr int8_t kUnlocked = -1;
@@ -71,7 +67,7 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
     };
     const auto held = [controller](uint32_t mask) { return (load<uint32_t>(controller + kHeldButtons) & mask) != 0; };
     const auto released = [controller](uint32_t mask) { return (load<uint32_t>(controller + kButtons48) & mask) != 0; };
-    const auto play_change_sound = [] { call_game(kPlaySound, kChangeSound); };
+    const auto play_change_sound = [] { call::snd_play_se_command_2(kChangeSound); };
     const auto mode_row = [&mode](uint32_t column) {
         return kModeRows + column + 4 * static_cast<uint32_t>(game_mod(mode(), 6));
     };
@@ -118,7 +114,7 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
                 result = 1;
                 break;
             }
-            if (call_game<uint32_t>(kButton4Free, pad) != 0) result = 1;
+            if (static_cast<uint32_t>(call::input_button_4_free(pad)) != 0) result = 1;
             const int16_t currentMode = mode();
             if (currentMode == 3) {
                 if (!pressed(either)) break;
@@ -149,7 +145,7 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
         case 3: {
             constexpr int8_t kRepeatFrom = 4, kMaximum = 18;
             if (fixedValue != kUnlocked) break;
-            uint32_t value = call_game<uint32_t>(kPhaseStatCode);
+            uint32_t value = static_cast<uint32_t>(call::match_phase_stat_code());
             const int8_t initial = byte_of(value);
             if (initial > kRepeatFrom)
                 update_repeat_counter();
@@ -172,7 +168,7 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
             // the table fixes the value; the stepping then keeps the value at 1 or more.
             constexpr int8_t kRepeatFrom = 5, kMaximum = 34, kSkipped = 4;
             bool editedHere = false;
-            uint32_t value = call_game<uint32_t>(kModeSettingC);
+            uint32_t value = static_cast<uint32_t>(call::match_mode_setting_column2());
             const int16_t currentMode = mode();
             if (currentMode == 2 || (currentMode == 1 && load<int8_t>(kCursor) == 4)) {
                 fixedValue = kUnlocked;
@@ -218,7 +214,7 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
         case 5: {
             constexpr int8_t kMaximum = 4;
             if (fixedValue != kUnlocked) break;
-            uint32_t value = call_game<uint32_t>(kModeSettingA);
+            uint32_t value = static_cast<uint32_t>(call::match_mode_setting_column3());
             if (mode() == 3) {
                 if (pressed(either)) {
                     value = byte_of(value) == 0 ? 4 : 0;
@@ -237,7 +233,7 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
                 if (byte_of(value) > kMaximum) value = static_cast<uint32_t>(minimum);
                 if (byte_of(value) < minimum) value = static_cast<uint32_t>(kMaximum);
             }
-            call_game(kStoreModeSettingA, value);
+            call::player_record_phase_value(value);
             break;
         }
 

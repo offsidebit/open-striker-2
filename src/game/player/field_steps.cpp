@@ -5,13 +5,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kClearPassState = 0x0C0E75AC;   // player_clear_pass_state(record)
-constexpr uint32_t kMapCellLookup = 0x0C0E16AA;    // map_cell_lookup_value(s16 coordinate) -> u8
-constexpr uint32_t kInitStateRecord = 0x0C09CB68;  // player_init_state_record(record)
 
 constexpr uint32_t kSlotsOld = 888, kSlotsNew = 900;  // three words each
 constexpr uint32_t kSlotsBytes = 12;
@@ -54,7 +52,7 @@ void copy_pass_fields(uint32_t from, uint32_t to) {
         if (offset == 36) continue;
         store<uint32_t>(to + offset, load<uint32_t>(from + offset));
     }
-    tail_call_game(kClearPassState, from);
+    call::player_clear_pass_state.tail(from);
 }
 
 // player_countdown_timers_12_and_2_fields @0C0BD572: counts the u16 timers at +12 and +2 down to zero.
@@ -87,7 +85,7 @@ void lookup_map_cell_value(uint32_t a, uint32_t b, uint32_t out) {
     const int16_t gap = static_cast<int16_t>(load<uint32_t>(a + kCellX) - load<uint32_t>(b + kCellOrigin));
     store<uint8_t>(out + 1, 1);
     const uint32_t target = load<uint32_t>(frame[0]);  // read in the call's delay slot
-    const uint32_t value = call_game<uint32_t>(kMapCellLookup, static_cast<int32_t>(gap));
+    const uint32_t value = call::map_cell_lookup_value(static_cast<int32_t>(gap));
     store<uint8_t>(target, static_cast<uint8_t>(value));
 }
 
@@ -118,7 +116,7 @@ void entity_reach_values(uint32_t out, uint32_t player, ContextPointer context) 
 
 // player_init_state_record_thunk @0C09CA0C and player_init_state_record_thunk_b @0C09CAE0: jumps to
 // player_init_state_record.
-void init_state_record_thunk(uint32_t record) { tail_call_game(kInitStateRecord, record); }
+void init_state_record_thunk(uint32_t record) { call::player_init_state_record.tail(record); }
 
 }  // namespace vs2::game::player
 

@@ -4,13 +4,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kCachedPosition = 0x0C07352E;       // obj_get_cached_pos_3978(world, &x, &y, &z) -> 0 / 1
-constexpr uint32_t kSegmentIntersection = 0x0C109D98;  // math_segment_intersection(&x, &z, 8 floats) -> 1 / 0
 
 // Fields of the AI record.
 constexpr uint32_t kBody = 0x00;                    // pointer to the player's body record
@@ -89,12 +87,12 @@ int32_t limit_target_point(uint32_t record, uint32_t xAddress, uint32_t zAddress
         if (load<uint32_t>(ctx.state()) == kMatchStateNoLimits) {
             if (!is_active_player()) return 0;
             if (!(kCentreWindow > std::fabs(load<float>(body + kBodyZ)))) return 0;
-            call_game<int32_t>(kCachedPosition, ctx.world(), frame[kLocalX], frame[kLocalHeight], frame[kLocalZ]);
+            call::obj_get_cached_pos_3978(ctx.world(), frame[kLocalX], frame[kLocalHeight], frame[kLocalZ]);
             take_point();
             return 0;
         }
         if (load<int32_t>(ctx.world() + kWorldCacheState) != kCacheInvalid && is_active_player()) {
-            call_game<int32_t>(kCachedPosition, ctx.world(), frame[kLocalX], frame[kLocalHeightOther], frame[kLocalZ]);
+            call::obj_get_cached_pos_3978(ctx.world(), frame[kLocalX], frame[kLocalHeightOther], frame[kLocalZ]);
             take_point();
             return 0;
         }
@@ -128,7 +126,7 @@ int32_t limit_target_point(uint32_t record, uint32_t xAddress, uint32_t zAddress
     // meet the target becomes the intersection, otherwise `fallback` runs.
     const auto clip = [&](float x1, float z1, float x2, float z2, auto fallback) {
         const float x = load<float>(xAddress), z = load<float>(zAddress);
-        if (call_game<int32_t>(kSegmentIntersection, frame[kLocalX], frame[kLocalZ], x1, z1, x2, z2, fromX, fromZ, x,
+        if (call::math_segment_intersection(frame[kLocalX], frame[kLocalZ], x1, z1, x2, z2, fromX, fromZ, x,
                                z) == 1) {
             take_point();
         } else {

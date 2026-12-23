@@ -17,17 +17,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 
 namespace vs2::game::camera {
 namespace {
-
-constexpr uint32_t kPickFollowTarget = 0x0C0BA0EC;   // camera_pick_follow_target(subject)
-constexpr uint32_t kOutsideZone = 0x0C07A436;        // camera_outside_zone(x, z) -> byte
-constexpr uint32_t kGraphicsState = 0x0C114238;      // gfx_get_view_matrix() -> view
-constexpr uint32_t kFocal = 0x0C1147B6;              // camera_get_focal() -> float
-constexpr uint32_t kProjectPoint = 0x0C10CE0C;       // camera_project_point(view, &x, &y, x, y, z, offset, focal)
 
 // The subject record.
 constexpr uint32_t kSubjectX = 0x18, kSubjectZ = 0x20, kSubjectValue = 0x2C;
@@ -61,7 +57,8 @@ float planar_distance_squared(uint32_t subject, uint32_t player) {
 }
 
 bool outside_zone(uint32_t subject) {
-    return (call_game<uint32_t>(kOutsideZone, load<float>(subject + kSubjectX), load<float>(subject + kSubjectZ)) &
+    return (static_cast<uint32_t>(call::camera_outside_zone(load<float>(subject + kSubjectX),
+                                                            load<float>(subject + kSubjectZ))) &
             0xFF) != 0;
 }
 
@@ -102,13 +99,13 @@ uint8_t project_player(uint32_t frameBase, uint32_t player) {
     float focal;
     {
         PushedWords outputs{outY, outX};
-        view = call_game<uint32_t>(kGraphicsState);
+        view = call::gfx_get_view_matrix();
         PushedWords viewWord{view};
-        focal = call_game<float>(kFocal);
+        focal = call::camera_get_focal();
     }
     const float x = load<float>(player + kPlayerPosition), y = load<float>(player + kPlayerPosition + 4);
     const float z = load<float>(player + kPlayerPosition + 8);
-    const float depth = call_game<float>(kProjectPoint, view, outX, outY, x, y, z, 0.0f, focal);
+    const float depth = call::camera_project_point(view, outX, outY, x, y, z, 0.0f, focal);
     return classify_projection(depth, load<float>(outX), load<float>(outY));
 }
 
@@ -165,7 +162,7 @@ void classify_target(uint32_t subject, ContextPointer context) {
     GuestFrame frame(5 * 4 + 4 * 4 + 4 + 8);
     const uint8_t state = load<uint8_t>(subject + kSubjectState);
     if (state == 10 || state == 16) {
-        call_game(kPickFollowTarget, subject);
+        call::camera_pick_follow_target(subject);
         return;
     }
     if (state == 9) {

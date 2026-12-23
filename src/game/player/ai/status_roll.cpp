@@ -2,13 +2,13 @@
 // float product of two player fields, clamped to 0..100 and compared with a 0..99 dice roll.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kRandomFunction = refs::kRandomAbs;   // rand_float_abs()
-constexpr uint32_t kAddTableScore = 0x0C07E4C8;          // ai_add_table_score(player, status, band, score address)
 constexpr uint32_t kBandTable = 0x0C12C8F8;              // signed bytes: base score per (strength sum, band)
 
 constexpr uint32_t kContextProfiles = 76;  // four words: profile records (float +64 is the strength of the player)
@@ -72,7 +72,7 @@ int32_t roll_status(uint32_t player, uint32_t other, uint32_t status_address, Co
     }
 
     store<int16_t>(score_address, static_cast<int16_t>(load<int8_t>(kBandTable + (power_term & 0xFF) + band)));
-    call_game<void>(kAddTableScore, other, static_cast<uint32_t>(load<int8_t>(status_address)), band, score_address);
+    call::ai_add_table_score(other, static_cast<uint32_t>(load<int8_t>(status_address)), band, score_address);
 
     const uint32_t kind = load<uint8_t>(player + kPlayerKind);
     if (!(kind > 1)) {

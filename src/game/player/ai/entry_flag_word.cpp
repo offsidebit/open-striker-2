@@ -4,15 +4,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kFieldConflict = 0x0C06AD10;   // ai_action_field_conflict(ai, entry) -> 1 on a conflict
-constexpr uint32_t kCollectFlags = 0x0C06AB60;    // ai_collect_action_flags(ai, entry, &flags)
 constexpr uint32_t kTypeEligible = 0x0C06899A;    // ai_entry_type_eligible(-, motion) -> 1 when eligible
-constexpr uint32_t kMarkerFrame = 0x0C06AE04;     // motion_marker_frame(motion) -> float
-constexpr uint32_t kSetPartValues = 0x0C0DAE1E;   // player_set_part_values(entry, mask, a, b; c; d on the stack)
 
 // AI record.
 constexpr uint32_t kAiMotion = 4;                 // word: the motion record
@@ -53,9 +51,9 @@ uint32_t build_entry_flag_word(uint32_t ai, uint32_t entry, ContextPointer conte
     store<uint32_t>(flags, 0);
     store<uint32_t>(flags, load<uint8_t>(ai + kAiFlagA) == 1 ? kFlagA : 0);
     store<uint32_t>(flags, load<uint32_t>(flags) | (load<uint8_t>(ai + kAiFlagB) == 1 ? kFlagB : 0));
-    const bool conflict = call_game<uint32_t>(kFieldConflict, ai, entry) == 1;
+    const bool conflict = static_cast<uint32_t>(call::ai_action_field_conflict(ai, entry)) == 1;
     store<uint32_t>(flags, load<uint32_t>(flags) | (conflict ? kFlagConflict : 0));
-    call_game(kCollectFlags, ai, entry, flags);
+    call::ai_collect_action_flags(ai, entry, flags);
 
     if (load<int8_t>(entry + kEntryLatched) == 0) {
         const uint32_t slots = context.address + kContextSlotRecords;
@@ -73,7 +71,7 @@ uint32_t build_entry_flag_word(uint32_t ai, uint32_t entry, ContextPointer conte
         const bool classTwelve = load<uint32_t>(motion + kMotionClass) == kClassTwelve;
         store<uint32_t>(frame[4], classTwelve ? kMaskClassTwelve : kMaskOther);
         float end = load<float>(motion + kMotionLength) - load<float>(motion + kMotionRate) * kRateFrames;
-        float marker = call_game<float>(kMarkerFrame, motion);
+        float marker = call::motion_marker_frame(motion);
         if (0.0f > end) end = 0.0f;
         if (marker > load<float>(load<uint32_t>(ai + kAiMotion) + kMotionMarkerLimit)) {
             marker = load<float>(load<uint32_t>(ai + kAiMotion) + kMotionMarkerLimit);
@@ -81,7 +79,7 @@ uint32_t build_entry_flag_word(uint32_t ai, uint32_t entry, ContextPointer conte
         {
             PushedWords pushed{op_ftrc(marker)};
             const uint32_t length = op_ftrc(load<float>(load<uint32_t>(ai + kAiMotion) + kMotionLength));
-            call_game(kSetPartValues, entry, load<uint32_t>(frame[4]), op_ftrc(end), length,
+            call::player_set_part_values(entry, load<uint32_t>(frame[4]), op_ftrc(end), length,
                       load<float>(ai + kAiPartValue));
         }
         store<uint32_t>(flags, load<uint32_t>(flags) | kFlagPartsSet);

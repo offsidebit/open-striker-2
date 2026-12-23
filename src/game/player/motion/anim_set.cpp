@@ -1,15 +1,14 @@
 // Starting an animation on a player's animation record.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSetAnimFrame = 0x0C0DA85E;      // player_anim_set_frame(record) with the frame in fr4
-constexpr uint32_t kLoadMeshHeader = 0x0C0A8720;    // model_load_mesh_header(record)
-constexpr uint32_t kResetSlotTimer = 0x0C0AA7BC;    // player_reset_slot_timer(record)
-constexpr uint32_t kResetAnimState = 0x0C0AA7EA;    // player_update_slot_flag_5e(record)
 
 // Fields of the animation record.
 constexpr uint32_t kAnimId = 0x44;            // u16
@@ -52,7 +51,7 @@ int32_t start_animation(uint32_t record, int32_t anim, uint32_t flags, float fra
     store<float>(record + kAnimRate, rate);
     {
         const GuestFrame guestFrame(kSavedBytes);
-        call_game<void>(kSetAnimFrame, record, frame);
+        call::player_anim_set_frame(record, frame);
         if ((load<uint32_t>(record + kAnimFlags) & kFlagClear74) == kFlagClear74) {
             store<uint32_t>(record + kWord78, 0);
             store<uint32_t>(record + kWord74, 0);
@@ -61,9 +60,9 @@ int32_t start_animation(uint32_t record, int32_t anim, uint32_t flags, float fra
             store<uint32_t>(record + kWord38, 0);
             store<uint32_t>(record + kWord34, 0);
         }
-        call_game<void>(kLoadMeshHeader, record);
-        call_game<void>(kResetSlotTimer, record);
-        call_game<void>(kResetAnimState, record);
+        call::model_load_mesh_header(record);
+        call::player_reset_slot_timer(record);
+        call::player_update_slot_flag_5e(record);
     }
 
     const float length = static_cast<float>(static_cast<int32_t>(load<uint16_t>(record + kAnimLength)));

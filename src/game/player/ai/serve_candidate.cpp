@@ -5,6 +5,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 
@@ -18,7 +19,6 @@ namespace vs2::game::player {
 // +828, +832 that the AI value +252 ranks (the first when both others are above it, else the second when the third
 // is above it, else the third).
 int32_t polar_candidate_scan(uint32_t player, uint32_t x, uint32_t z, ContextPointer context) {
-    constexpr uint32_t kPolarOffset = 0x0C0E4EF8;   // math_polar_offset16(angle, &x, &z, x, z, radius)
     constexpr uint32_t kCtxWorld = 4, kCtxState = 8, kCtxTeams = 76, kCtxPlayers = 196;
     constexpr uint32_t kStateHolder = 80, kWorldValueA = 14692, kWorldValueB = 14696, kWorldBall = 14488;
     constexpr uint32_t kBallX = 8, kPlayerTeam = 14, kPlayerOtherTeam = 15, kPlayerX = 1136, kPlayerZ = 1144;
@@ -53,7 +53,7 @@ int32_t polar_candidate_scan(uint32_t player, uint32_t x, uint32_t z, ContextPoi
     // The point one unit from `target` in the AI record's direction.
     const auto offsetFrom = [&](uint32_t target) {
         const uint32_t direction = load<uint32_t>(load<uint32_t>(frame[kLocalAi]) + kAiDirection);
-        call_game(kPolarOffset, direction, frame[kLocalX], frame[kLocalZ], load<float>(target + kPlayerX),
+        call::math_polar_offset16(direction, frame[kLocalX], frame[kLocalZ], load<float>(target + kPlayerX),
                   load<float>(target + kPlayerZ), 1.0f);
     };
     const auto finish = [&] {

@@ -5,21 +5,17 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
-constexpr uint32_t kSetOffset = 0x0C114C2C;            // gfx_set_offset_vec3(x, y, z)
-constexpr uint32_t kSetFov = 0x0C11476A;               // camera_set_fov(angle)
-constexpr uint32_t kMarkerFirstPair = 0x0C08C760;      // hud_marker_first_pair()
-constexpr uint32_t kCameraLookAt = 0x0C076E9C;         // gfx_camera_look_at_obj_save(camera)
-constexpr uint32_t kButtonFree = 0x0C1157E0;           // input_button_4_free(side)
-constexpr uint32_t kPlaySound = 0x0C11603E;            // snd_play_se_command_2(sound)
-constexpr uint32_t kDrawModelRing = 0x0C084B8C;        // hud_draw_model_ring(ring)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 
 constexpr uint32_t kModeRecordPointer = 0x0C2DA628;    // word: mode record; s8 +2 above 1 hands the screen to side 2
 constexpr uint32_t kRepeatCounter = 0x0C345FA4;        // s8: frames a direction has been held
@@ -77,7 +73,7 @@ void turn_ring(uint32_t ring, int32_t newFront, int8_t turn) {
     store<uint8_t>(ring + kRingFront, static_cast<uint8_t>(newFront));
     store<int8_t>(ring + kRingTurn, turn);
     for (uint32_t p = ring + kRingEarlierTurns; p < ring + kRingCount; ++p) store<int8_t>(p, turn);
-    call_game<void>(kPlaySound, kSoundTurn);
+    call::snd_play_se_command_2(kSoundTurn);
 }
 
 // Whether the move button at `mask` acts this frame: pressed with the repeat counter at 0, or held with it at 15.
@@ -100,7 +96,7 @@ int32_t model_ring_select_step(uint32_t ring, ContextPointer context) {
     const uint32_t ctx = context.address;
     int32_t side = load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide);
     if (load<int8_t>(load<uint32_t>(kModeRecordPointer) + 2) > 1) side = kSharedSide;
-    call_game<void>(kSideControllerClass, static_cast<uint32_t>(side));
+    call::side_controller_class(static_cast<uint32_t>(side));
     const uint32_t ports = static_cast<uint32_t>(side + 1);
 
     if ((load<uint32_t>(ctx + kContextHeld) & direction_mask(ports)) != 0) {
@@ -114,16 +110,16 @@ int32_t model_ring_select_step(uint32_t ring, ContextPointer context) {
         store<uint8_t>(kRepeatCounter, static_cast<uint8_t>((held - kRepeatStart) % kRepeatPeriod + kRepeatStart));
     }
 
-    call_game<void>(kSetOffset, 0.0f, 0.0f, 1.0f);
-    call_game<void>(kSetFov, kFov);
-    call_game<void>(kMarkerFirstPair);
+    call::gfx_set_offset_vec3(0.0f, 0.0f, 1.0f);
+    call::camera_set_fov(kFov);
+    call::hud_marker_first_pair();
     store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraPosition, 0.0f);
     store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraPosition + 4, kCameraY);
     store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraPosition + 8, kCameraZ);
     store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraTarget, 0.0f);
     store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraTarget + 4, kTargetY);
     store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraTarget + 8, 0.0f);
-    call_game<void>(kCameraLookAt, load<uint32_t>(ctx + kContextCamera));
+    call::gfx_camera_look_at_obj_save(load<uint32_t>(ctx + kContextCamera));
 
     if (ring_byte(ring, kRingTurn) != 0) {
         const int32_t turn = ring_byte(ring, kRingTurn);
@@ -133,9 +129,9 @@ int32_t model_ring_select_step(uint32_t ring, ContextPointer context) {
         const uint32_t spin = ring + kRingSpins + 2 * static_cast<uint32_t>(ring_byte(ring, kRingFront));
         store<uint16_t>(spin, static_cast<uint16_t>(load<int16_t>(spin) + 1));
         if (ring_byte(ring, kRingFade) == 0) {
-            if (call_game<int32_t>(kButtonFree, static_cast<uint32_t>(side)) != 0) {
-                call_game<void>(kPlaySound, kSoundConfirmA);
-                call_game<void>(kPlaySound, kSoundConfirmB);
+            if (call::input_button_4_free(static_cast<uint32_t>(side)) != 0) {
+                call::snd_play_se_command_2(kSoundConfirmA);
+                call::snd_play_se_command_2(kSoundConfirmB);
                 store<uint8_t>(ring + kRingFade, 1);
             } else if (move_requested(ctx, button_mask(ports, 6))) {
                 const int32_t count = ring_byte(ring, kRingCount);
@@ -151,11 +147,11 @@ int32_t model_ring_select_step(uint32_t ring, ContextPointer context) {
     for (uint32_t p = ring + kRingEarlierTurns + 6; p > ring + kRingEarlierTurns; --p) {
         store<int8_t>(p, load<int8_t>(p - 1));
     }
-    call_game<void>(kDrawModelRing, ring);
+    call::hud_draw_model_ring(ring);
 
     if (!(ring_byte(ring, kRingFade) > 0)) return 0;
     const float alpha = static_cast<float>(ring_byte(ring, kRingFade)) / kFadeFrames;
-    call_game<void>(kDrawSpriteAlpha, kFadeSprite, kFadeOrigin, kFadeOrigin, kFadeWidth, kFadeHeight, kFadeDepth,
+    call::hud_draw_sprite_alpha(kFadeSprite, kFadeOrigin, kFadeOrigin, kFadeWidth, kFadeHeight, kFadeDepth,
                     alpha);
     const int32_t fade = ring_byte(ring, kRingFade);
     store<uint8_t>(ring + kRingFade, static_cast<uint8_t>(fade + 1));

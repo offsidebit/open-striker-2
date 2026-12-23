@@ -2,8 +2,10 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
+#include "guest.h"
 
 namespace vs2::game::camera {
 namespace {
@@ -33,8 +35,8 @@ void compute_view_offset() {
     gfx::vector_unit::require_single_moves("camera_compute_view_offset_436_5");
     const ContextPointer offset{kViewOffset};
     GuestFrame frame(16);   // saved r14, r13, r12 and pr
-    call_game(kSelectMatrixStack, kStackTwo);
-    call_game(kMatrixTranspose);
+    call::camera_select_matrix_stack(kStackTwo);
+    call::gfx_mtx_transpose();
     call_game(kTransformDirection, offset, kDirectionA, kViewOffset);
     call_game(kMatrixTranspose, offset);
     call_game(kSelectMatrixStack, offset, kStackOne);

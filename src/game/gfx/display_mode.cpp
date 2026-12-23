@@ -4,13 +4,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::gfx {
 namespace {
-
-constexpr uint32_t kParamsToShadows = 0x0C059980;  // pvr_display_params_to_shadows(block by value)
 
 // Display state.
 constexpr uint32_t kDisplayFlags = 0x0C23A67C;   // bit 0, the 0x2C select bits (0x20 = fixed base), 0x42 pair
@@ -221,7 +220,7 @@ int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format,
     {
         const GuestFrame arguments(kBlockBytes);
         copy_words_unrolled(arguments[0], block, kBlockBytes);
-        call_game(kParamsToShadows);
+        call::pvr_display_params_to_shadows();
     }
     store<uint32_t>(kClearA, 0);
     store<uint32_t>(kClearB, 0);

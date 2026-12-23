@@ -5,29 +5,22 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "math/fsca.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kCheckIdleFlag = 0x0C0E4B4E;     // player_check_idle_flag(ai) -> 1 when idle
-constexpr uint32_t kCheckSlot = 0x0C0DBBBA;         // player_check_slot(player) -> action result
-constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;   // player_check_match_owner() -> non-zero in owner states
-constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;     // math_polar_offset16(angle, &a, &b, baseA, baseB, radius)
-constexpr uint32_t kOwnerActionSpecial = 0x0C0E4C42;  // player_owner_action_is_special(player) -> 1 / 0
-constexpr uint32_t kProbeCell = 0x0C100360;         // player_probe_cell(team, slot, x, z) -> 4 on a hit
-constexpr uint32_t kDistanceToPoint = 0x0C100308;   // player_distance_to_point(team, slot, x, z) -> float
-constexpr uint32_t kPolarPointExtended = 0x0C0E4F38;  // player_polar_point_extended(player, angle, &x, &z, x, z, r)
-constexpr uint32_t kEaseHeading = 0x0C0E3584;       // player_ease_heading_to_point(player, 0) -> heading
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;      // player_set_target_pos(ai, mode, heading, x, z)
-constexpr uint32_t kMarkOnCycle = 0x0C0E3828;       // player_ai_mark_player_on_cycle(player, number, 90, 30)
-constexpr uint32_t kKindFlagTest = 0x0C10A056;      // player_kind_flag_test(kind, flags)
-constexpr uint32_t kOwnerValue = 0x0C0E45E4;        // player_owner_value(player) -> float
-constexpr uint32_t kRunEventAction = 0x0C0DBDC4;    // player_run_event_action(player, number) -> action result
-constexpr uint32_t kWalkToAiPoint = 0x0C0DBC1E;     // player_act_walk_to_ai_point(player) -> action result
 
 // Player record.
 constexpr uint32_t kPlayerNumber = 12;  // s8
@@ -97,37 +90,38 @@ int32_t player_act_press_holder(uint32_t player, ContextPointer context) {
     const uint32_t holder = ctx.player(load<int32_t>(ctx.state() + kStateHolder));
     const uint32_t holderAi = load<uint32_t>(holder + kPlayerAi);
     const auto eventAction = [&] {
-        return call_game<int32_t>(kRunEventAction, player, static_cast<int32_t>(load<int8_t>(holder + kPlayerNumber)));
+        return call::player_run_event_action(player, static_cast<int32_t>(load<int8_t>(holder + kPlayerNumber)));
     };
-    const auto walk = [&] { return call_game<int32_t>(kWalkToAiPoint, player); };
+    const auto walk = [&] { return call::player_act_walk_to_ai_point(player); };
     const auto outreaches = [&] { return load<float>(ai + kAiReach) > load<float>(holderAi + kAiHolderReach); };
     const auto pointX = [&] { return load<float>(frame[kLocalX]); };
     const auto pointZ = [&] { return load<float>(frame[kLocalZ]); };
     const auto setTarget = [&](int32_t mode) {
-        const int32_t heading = call_game<int32_t>(kEaseHeading, player, 0);
-        call_game(kSetTargetPos, ai, mode, heading, pointX(), pointZ());
+        const int32_t heading = static_cast<int32_t>(call::player_ease_heading_to_point(player, 0));
+        call::player_set_target_pos(ai, mode, heading, pointX(), pointZ());
     };
     const auto markHolder = [&] {
-        call_game(kMarkOnCycle, player, static_cast<int32_t>(load<int8_t>(holder + kPlayerNumber)), kMarkCycle,
+        call::player_ai_mark_player_on_cycle(player, static_cast<int32_t>(load<int8_t>(holder + kPlayerNumber)),
+                                             kMarkCycle,
                   kMarkPhase);
     };
 
     if (load<int8_t>(ctx.world() + kWorldFlag) == 1) {
         return load<int8_t>(ai + kAiEvaluation) == 1 ? eventAction() : walk();
     }
-    if (call_game<int32_t>(kCheckIdleFlag, holderAi) == 1) return call_game<int32_t>(kCheckSlot, player);
+    if (call::player_check_idle_flag(holderAi) == 1) return call::player_check_slot(player);
     if (outreaches()) {
         const float distance = planar_distance(load<float>(player + kPlayerX) - load<float>(holder + kPlayerX),
                                                load<float>(player + kPlayerZ) - load<float>(holder + kPlayerZ));
         if (distance > kEventReach) return eventAction();
     }
-    if (load<int8_t>(ai + kAiEvaluation) == 0 && call_game<int32_t>(kCheckMatchOwner) == 0) return walk();
+    if (load<int8_t>(ai + kAiEvaluation) == 0 && call::player_check_match_owner() == 0) return walk();
 
     if (angle_gap(load<int16_t>(team + kTeamDirectionAngle), load<int16_t>(holderAi + kAiFacing)) > kWideTurn) {
-        const float radius = call_game<int32_t>(kOwnerActionSpecial, player) == 1 ? 1.0f : 2.0f;
-        call_game(kPolarOffset16, load<uint32_t>(holderAi + kAiAimAngle), frame[kLocalX], frame[kLocalZ],
+        const float radius = static_cast<int32_t>(call::player_owner_action_is_special(player)) == 1 ? 1.0f : 2.0f;
+        call::math_polar_offset16(load<uint32_t>(holderAi + kAiAimAngle), frame[kLocalX], frame[kLocalZ],
                   load<float>(holder + kPlayerX), load<float>(holder + kPlayerZ), radius);
-        call_game(kPolarOffset16, load<uint32_t>(holderAi + kAiFacing), frame[kLocalX], frame[kLocalZ], pointX(),
+        call::math_polar_offset16(load<uint32_t>(holderAi + kAiFacing), frame[kLocalX], frame[kLocalZ], pointX(),
                   pointZ(), 1.0f);
         setTarget(kModeEased);
         markHolder();
@@ -139,7 +133,7 @@ int32_t player_act_press_holder(uint32_t player, ContextPointer context) {
         const float baseZ = load<float>(holderAi + kAiPointZ);
         uint32_t angle;
         float radius;
-        if (call_game<int32_t>(kProbeCell, team, kProbeSlot, load<float>(holder + kPlayerX),
+        if (call::player_probe_cell(team, kProbeSlot, load<float>(holder + kPlayerX),
                                load<float>(holder + kPlayerZ)) != kProbeHit) {
             const float dz = -load<float>(holder + kPlayerZ) + 0.0f;
             const float dx = baseX - load<float>(holder + kPlayerX);
@@ -153,13 +147,13 @@ int32_t player_act_press_holder(uint32_t player, ContextPointer context) {
             const uint32_t right = (load<int16_t>(holderAi + kAiFacing) + kMinusQuarterTurn) & 0xFFFF;
             const uint32_t left = (load<int16_t>(holderAi + kAiFacing) + kQuarterTurn) & 0xFFFF;
             radius = kFlankRadius;
-            call_game(kPolarOffset16, right, frame[kLocalX], frame[kLocalZ], baseX, baseZ, kFlankRadius);
-            const float rightDistance = call_game<float>(kDistanceToPoint, team, kProbeSlot, pointX(), pointZ());
-            call_game(kPolarOffset16, left, frame[kLocalX], frame[kLocalZ], baseX, baseZ, radius);
-            const float leftDistance = call_game<float>(kDistanceToPoint, team, kProbeSlot, pointX(), pointZ());
+            call::math_polar_offset16(right, frame[kLocalX], frame[kLocalZ], baseX, baseZ, kFlankRadius);
+            const float rightDistance = call::player_distance_to_point(team, kProbeSlot, pointX(), pointZ());
+            call::math_polar_offset16(left, frame[kLocalX], frame[kLocalZ], baseX, baseZ, radius);
+            const float leftDistance = call::player_distance_to_point(team, kProbeSlot, pointX(), pointZ());
             angle = leftDistance > rightDistance ? right : left;
         }
-        call_game(kPolarPointExtended, player, angle, frame[kLocalX], frame[kLocalZ], baseX, baseZ, radius);
+        call::player_polar_point_extended(player, angle, frame[kLocalX], frame[kLocalZ], baseX, baseZ, radius);
         setTarget(outreaches() ? kModeDirect : kModeEased);
         markHolder();
         return kTargetSet;
@@ -167,18 +161,18 @@ int32_t player_act_press_holder(uint32_t player, ContextPointer context) {
 
     if (load<int8_t>(ai + kAiEvaluation) != 1) return walk();
     if ((load<uint32_t>(holderAi + kAiFlags) & kFlagsMarkable) == 0) return eventAction();
-    if (call_game<int32_t>(kKindFlagTest, static_cast<int32_t>(load<int8_t>(holderAi + kAiKind)), kKindFlags) == 0) {
+    if (call::player_kind_flag_test(static_cast<int32_t>(load<int8_t>(holderAi + kAiKind)), kKindFlags) == 0) {
         return eventAction();
     }
     float ownerValue;
     {
         // The two point addresses are pushed across the call.
         const PushedWords saved{frame[kLocalZ], frame[kLocalX]};
-        ownerValue = call_game<float>(kOwnerValue, holder);
+        ownerValue = call::player_owner_value(holder);
     }
-    call_game(kPolarOffset16, load<uint32_t>(team + kTeamDirectionAngle), frame[kLocalX], frame[kLocalZ],
+    call::math_polar_offset16(load<uint32_t>(team + kTeamDirectionAngle), frame[kLocalX], frame[kLocalZ],
               load<float>(holder + kPlayerX), load<float>(holder + kPlayerZ), ownerValue);
-    call_game(kPolarOffset16, load<uint32_t>(holderAi + kAiFacing), frame[kLocalX], frame[kLocalZ], pointX(), pointZ(),
+    call::math_polar_offset16(load<uint32_t>(holderAi + kAiFacing), frame[kLocalX], frame[kLocalZ], pointX(), pointZ(),
               kBehindRadius);
     setTarget(kModeEased);
     return kTargetSet;

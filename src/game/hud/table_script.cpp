@@ -5,14 +5,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawHeading = 0x0C0CC90E;      // hud_table_draw_heading(variant)
-constexpr uint32_t kDrawRow = 0x0C0CC98C;          // hud_table_draw_row(row, variant)
 constexpr int32_t kFramesPerStep = 60;
 constexpr int32_t kRowsPerHalf = 5;                // rows 0..4 and 5..9
 
@@ -36,7 +35,7 @@ void table_script_step(uint32_t frame) {
         if (game_mod(counter, kFramesPerStep) != 0) return;
         switch (game_div(counter, kFramesPerStep)) {
             case 2:
-                call_game(kDrawHeading, 1u);
+                call::hud_table_draw_heading(1u);
                 finalRow = 0;
                 break;
             case 3: finalRow = 1; break;
@@ -44,9 +43,9 @@ void table_script_step(uint32_t frame) {
             case 5: finalRow = 3; break;
             case 6: finalRow = 4; break;
             case 8:
-                call_game(kDrawHeading, 1u);
+                call::hud_table_draw_heading(1u);
                 for (int32_t row = 0; row < kRowsPerHalf; ++row) {
-                    call_game(kDrawRow, static_cast<uint32_t>(row), static_cast<uint32_t>(kBare));
+                    call::hud_table_draw_row(static_cast<uint32_t>(row), static_cast<uint32_t>(kBare));
                 }
                 finalRow = 5;
                 break;
@@ -55,15 +54,15 @@ void table_script_step(uint32_t frame) {
             case 11: finalRow = 8; break;
             case 12: finalRow = 9; break;
             case 14:
-                call_game(kDrawHeading, 0u);
+                call::hud_table_draw_heading(0u);
                 for (int32_t row = kRowsPerHalf; row < 2 * kRowsPerHalf; ++row) {
-                    call_game(kDrawRow, static_cast<uint32_t>(row), static_cast<uint32_t>(kBare));
+                    call::hud_table_draw_row(static_cast<uint32_t>(row), static_cast<uint32_t>(kBare));
                 }
                 return;
             default: return;
         }
     }
-    tail_call_game(kDrawRow, finalRow, static_cast<uint32_t>(kRevealed));
+    call::hud_table_draw_row.tail(finalRow, static_cast<uint32_t>(kRevealed));
 }
 
 }  // namespace vs2::game::hud

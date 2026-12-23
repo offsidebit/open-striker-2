@@ -5,14 +5,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "match/match_record.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kMarkerSecondPair = 0x0C08C792;  // hud_marker_second_pair()
-constexpr uint32_t kDrawMeter = 0x0C108FE2;  // hud_draw_tournament_bracket(record, frames)
 
 // Pad masks: one 44-byte entry per value of a side's list word (controller +0x5C + 4 * side), ANDed with the pad
 // word at controller +0x44; words +8, +12 and +16 are the three selecting buttons.
@@ -56,11 +54,11 @@ void meter_select_step(uint32_t record, ContextPointer context) {
             const int8_t selection = load<int8_t>(load<uint32_t>(context.address + 0x0C) + kRecordSelection);
             store<int8_t>(load<uint32_t>(frame[0]) + kMeterSelection, selection);
         }
-        call_game(kMarkerSecondPair);
+        call::hud_marker_second_pair();
         frames = load<uint32_t>(match.match_state() + kStateTimer28);
         record = load<uint32_t>(frame[0]);
     }
-    tail_call_game(kDrawMeter, record, frames);
+    call::hud_draw_tournament_bracket.tail(record, frames);
 }
 
 }  // namespace vs2::game::hud

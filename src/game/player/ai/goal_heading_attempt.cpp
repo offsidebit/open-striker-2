@@ -6,25 +6,17 @@
 // Takes the AI slot record (`slot`) and the player record (`player`, AI record at +0xD00). Field meanings beyond
 // what the tests show are not established; offsets are written out.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "player/action_word.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kListGate = 0x0C0ADF18;       // ai_action_list_gate(ball, player, out) -> 1
-constexpr uint32_t kPrepareAction = 0x0C062004;  // ai_pipeline_prepare_action(slot, player, out, mode)
-constexpr uint32_t kDispatchKind = 0x0C0ED614;  // anim_key_dispatch(slot, player, entry, 0) + kind pointer -> record
-constexpr uint32_t kResolveAction = 0x0C0616AE;  // ai_pipeline_resolve_action_word(slot, player, action, record)
-constexpr uint32_t kApplyAction = 0x0C061078;  // ai_pipeline_apply_action(slot, player, record, action) + 4 words
-constexpr uint32_t kActionVetoed = 0x0C0629B4;  // ai_action_vetoed(slot, player, prepared, mode) -> 1 allows
-constexpr uint32_t kHeadingOnGoal = 0x0C062F7A;  // ai_heading_on_goal(slot, player) -> 1
-constexpr uint32_t kHeadingWindow = 0x0C062E94;  // ai_heading_window_check(slot, player) -> 1
 constexpr uint32_t kBetweenPosts = 0x0C0630A0;  // ai_heading_between_posts(slot, player, heading) -> 1
-constexpr uint32_t kZoneValueRel = 0x0C0E6E88;  // player_zone_value_rel(player, heading) -> zone value
-constexpr uint32_t kTypeRangeFlag = 0x0C067F9C;  // ai_type_range_flag(player) -> 1
-constexpr uint32_t kResetOnEntry = 0x0C070378;  // ai_reset_on_state_entry(slot, player, flag)
 
 // Match context (r14).
 constexpr uint32_t kContextWorld = 4, kContextMatch = 8, kContextKick = 16, kContextBall = 20;
@@ -101,9 +93,9 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
 
     const auto dispatch_and_resolve = [&]() {
         PushedWords kindPointer{kindByte};
-        record = call_game<uint32_t>(kDispatchKind, slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
+        record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u);
         PushedWords choice{static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kindByte))), 0u, prepared};
-        call_game(kResolveAction, slot, player, action, record);
+        call::ai_pipeline_resolve_action_word(slot, player, action, record);
     };
     const auto object_of_action = [&]() {
         return load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * action_index(action));
@@ -112,9 +104,9 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
         PushedWords words{1u, static_cast<uint32_t>(mode),
                           static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(prepared + 1))),
                           static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(prepared)))};
-        applied = call_game<uint8_t>(kApplyAction, slot, player, record, action);
+        applied = static_cast<uint8_t>(call::ai_pipeline_apply_action(slot, player, record, action));
     };
-    const auto reset = [&]() { call_game(kResetOnEntry, slot, player, 0u); };
+    const auto reset = [&]() { call::ai_reset_on_state_entry(slot, player, 0u); };
 
     do {  // leaving the loop runs the closing steps
         const uint8_t requested = load<uint8_t>(slot + kSlotRequestedKind);
@@ -128,7 +120,7 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
         const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * static_cast<uint32_t>(teamSlot));
         const bool partner = load<uint32_t>(team + kTeamPartner) ==
                              static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
-        if (partner && call_game<int32_t>(kListGate, load<uint32_t>(ctx + kContextBall), player, prepared) == 1) {
+        if (partner && call::ai_action_list_gate(load<uint32_t>(ctx + kContextBall), player, prepared) == 1) {
             mode = kModeList;
         } else {
             if (load<int8_t>(slot + kSlotReady) == 1)
@@ -139,14 +131,14 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
                 mode = kModeKick;
             else
                 mode = kModeNone;
-            call_game(kPrepareAction, slot, player, prepared, static_cast<uint32_t>(mode));
+            call::ai_pipeline_prepare_action(slot, player, prepared, static_cast<uint32_t>(mode));
         }
 
         // A pair check: the slot's zone and flag already equal the candidate for kind 1.
         if (load<int8_t>(ai + kAiPairCheck) == 1 &&
             (load<int8_t>(slot + kSlotLinkedFlag) == 0 ||
              load<int8_t>(slot + kSlotEnteredKind) == load<int8_t>(slot + kSlotRequestedKind))) {
-            call_game(kPrepareAction, slot, player, second, 1u);
+            call::ai_pipeline_prepare_action(slot, player, second, 1u);
             if (load<int8_t>(slot + kSlotZone) == load<int8_t>(second) &&
                 load<int8_t>(slot + kSlotFlag) == load<int8_t>(second + 1)) {
                 break;
@@ -167,9 +159,9 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
             const uint8_t objectKind = load<uint8_t>(object + kObjectKind);
             const uint8_t currentKind =
                 load<uint8_t>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldCurrent) + kObjectKind);
-            bool redirect = (id == 65 || id == 63 || id == 64) && call_game<int32_t>(kHeadingOnGoal, slot, player) == 1;
+            bool redirect = (id == 65 || id == 63 || id == 64) && call::ai_heading_on_goal(slot, player) == 1;
             if (!redirect && load<uint8_t>(object + kObjectKind) == 7) {
-                redirect = call_game<int32_t>(kHeadingWindow, slot, player) == 1;
+                redirect = call::ai_heading_window_check(slot, player) == 1;
             }
             if (!redirect) redirect = kick_codes(slot);
 
@@ -178,7 +170,7 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
                 const uint8_t lastCode = load<uint8_t>(slot + kSlotLastCode);
                 if (lastCode == 2 || lastCode == 4) {
                     const uint32_t heading = load<uint32_t>(slot + kSlotHeading);
-                    store<int8_t>(prepared, call_game<int8_t>(kZoneValueRel, player, heading));
+                    store<int8_t>(prepared, static_cast<int8_t>(call::player_zone_value_rel(player, heading)));
                     store<int8_t>(prepared + 1, 0);
                     again = true;
                 }
@@ -193,10 +185,10 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
                     call_game<int32_t>(kBetweenPosts, slot, player, load<uint32_t>(player + kPlayerHeading)) == 0) {
                     clear = decided = true;
                 }
-                if (!decided && (id == 177 || id == 178) && call_game<int32_t>(kHeadingOnGoal, slot, player) == 0) {
+                if (!decided && (id == 177 || id == 178) && call::ai_heading_on_goal(slot, player) == 0) {
                     clear = decided = true;
                 }
-                if (!decided && objectKind == 27 && call_game<int32_t>(kHeadingWindow, slot, player) == 0) {
+                if (!decided && objectKind == 27 && call::ai_heading_window_check(slot, player) == 0) {
                     clear = true;
                 }
                 if (clear && load<int8_t>(prepared) != 0) {
@@ -221,14 +213,14 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
             const float time = static_cast<float>(static_cast<int32_t>(load<uint16_t>(record + kRecordTime)));
             if (!(time == load<float>(player + kPlayerActionTime))) break;
         }
-        if (call_game<int32_t>(kTypeRangeFlag, player) != 0 && load<uint8_t>(slot + kSlotCode) != 1) {
+        if (call::ai_type_range_flag(player) != 0 && load<uint8_t>(slot + kSlotCode) != 1) {
             const uint8_t kind = load<uint8_t>(object_of_action() + kObjectKind);
             if (kind == 1 || kind == 26 || kind == 24) break;
         }
 
         if (load<int8_t>(slot + kSlotLinkedFlag) == 0) {
             const bool fastBall =
-                call_game<int32_t>(kTypeRangeFlag, player) == 1 && load<uint8_t>(object + kObjectByte24) == 1 &&
+                call::ai_type_range_flag(player) == 1 && load<uint8_t>(object + kObjectByte24) == 1 &&
                 load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + 20) > kFastBall;
             if (!fastBall) {
                 const bool waitingKick =
@@ -254,7 +246,7 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
             // record's kind; some linked ids reset the state instead.
             if (static_cast<uint32_t>(load<uint16_t>(slot + kSlotLinkedIndex)) == action_index(action)) {
                 // Same action as the linked one: nothing to apply.
-            } else if (call_game<int32_t>(kActionVetoed, slot, player, prepared, static_cast<uint32_t>(mode)) == 1) {
+            } else if (call::ai_action_vetoed(slot, player, prepared, static_cast<uint32_t>(mode)) == 1) {
                 const uint8_t aiKind = load<uint8_t>(ai + kAiKind);
                 if (aiKind == 1 || aiKind == 2) {
                     const int32_t linkedId = load<int32_t>(load<uint32_t>(slot + kSlotLinked));
@@ -281,7 +273,7 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
                 break;
             }
             if (load<uint8_t>(slot + kSlotLinkedFlag) == 1) {
-                call_game(kPrepareAction, slot, player, prepared, static_cast<uint32_t>(kModeReady));
+                call::ai_pipeline_prepare_action(slot, player, prepared, static_cast<uint32_t>(kModeReady));
                 if (load<int8_t>(prepared) != load<int8_t>(slot + kSlotZone) ||
                     load<int8_t>(load<uint32_t>(slot + kSlotLinked) + kObjectByte19) != 0) {
                     reset();

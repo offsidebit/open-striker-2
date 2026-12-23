@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -25,9 +26,7 @@ constexpr uint32_t kContextPlayers = 196;    // words: player records
 constexpr uint32_t kPlayerTeam = 0xD00;      // word: team record
 constexpr uint32_t kTeamHeading = 640;       // word of the team record: binary angle
 
-constexpr uint32_t kClampOffset = 0x0C07A452;  // math_clamp_offset_float(value, target, step) -> float
-
-float ease(float value, float target, float step) { return call_game<float>(kClampOffset, value, target, step); }
+float ease(float value, float target, float step) { return call::math_clamp_offset_float(value, target, step); }
 
 }  // namespace
 

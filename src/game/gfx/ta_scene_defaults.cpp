@@ -1,5 +1,6 @@
 // The default scene configuration of the tile accelerator.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -10,7 +11,6 @@ namespace vs2::game::gfx {
 // block is 22 when the allocation mode at 0C23A65C is 6 and 31 otherwise; 0C23A97C is set to 480 and its two
 // neighbours to 480 + 40 and 40 (the word at +12 of the block).
 void ta_setup_default_scene() {
-    constexpr uint32_t kConfigScene = 0x0C05A120;     // pvr_set_video_timing(block by value)
     constexpr uint32_t kAllocMode = 0x0C23A65C;
     constexpr int32_t kShortListMode = 6;
     constexpr uint32_t kBlockBytes = 252;
@@ -66,7 +66,7 @@ void ta_setup_default_scene() {
     {
         GuestFrame arguments(kBlockBytes);
         copy_words_unrolled(arguments[0], locals[0], kBlockBytes);
-        call_game(kConfigScene);
+        call::pvr_set_video_timing();
     }
 }
 

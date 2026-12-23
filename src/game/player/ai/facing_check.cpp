@@ -3,6 +3,7 @@
 // ContextPointer; its first word is the game's angle routine.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -56,8 +57,8 @@ int32_t check_facing(uint32_t first, uint32_t second, ContextPointer context) {
         const uint32_t table = load<uint32_t>(context.address + kContextTable);
         const uint32_t first_id = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(first + kPlayerId)));
         const uint32_t second_id = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(second + kPlayerId)));
-        const bool both = call_game<uint32_t>(kPairGetField, table, first_id, kPairMask) != 0 &&
-                          call_game<uint32_t>(kPairGetField, table, second_id, kPairMask) != 0;
+        const bool both = static_cast<uint32_t>(call::obj_pair_get_field(table, first_id, kPairMask)) != 0 &&
+                          static_cast<uint32_t>(call::obj_pair_get_field(table, second_id, kPairMask)) != 0;
         result = both ? 1 : 0;
         if (result == 1) {
             level = static_cast<uint8_t>(window >= kClose ? 1 : 3);

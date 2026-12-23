@@ -9,7 +9,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -19,10 +21,6 @@ constexpr uint32_t kTextBuffer = 0x0C35D8B4;
 constexpr uint32_t kStage = 0x0C35DEBD;        // u8: 0, 1, 2
 constexpr uint32_t kSavedGoalSide = 0x0C35DEBC; // s8 copy of the world's goal side, taken at the end of stage 0
 constexpr uint32_t kWorldGoalSide = 0x39A0;    // world record (controller +4)
-
-constexpr uint32_t kDrawBlock = 0x0C10CA8C;    // text_put_string_block(position, buffer, 0, 0; five stack words)
-constexpr uint32_t kDrawCell = 0x0C10C890;     // bitmap_threshold_rect(buffer, 0, 0, 48; one stack word)
-constexpr uint32_t kStageTwo = 0x0C10AC64;     // match_vmu_banner_digits(frame)
 
 // Stack words of a block draw: two constants (presumably its size), a
 // horizontal shift, a zero, and a flag.
@@ -41,7 +39,7 @@ void draw_block(uint32_t position, int32_t shift, int32_t flag, Then then) {
     store<int32_t>(arguments[8], shift);
     store<int32_t>(arguments[12], 0);
     store<int32_t>(arguments[16], flag);
-    call_game(kDrawBlock, position, kTextBuffer, 0u, 0u);
+    call::text_put_string_block(position, kTextBuffer, 0u, 0u);
     then();
 }
 
@@ -86,7 +84,7 @@ void animate_banner_text(ContextPointer context, uint32_t row, uint32_t stage_tw
                 if ((load<uint32_t>(kFrame) & 1) != 0) {
                     GuestFrame arguments(4);
                     store<int32_t>(arguments[0], kCellWord0);
-                    call_game(kDrawCell, kTextBuffer, 0u, 0u, kCellArgument);
+                    call::bitmap_threshold_rect(kTextBuffer, 0u, 0u, kCellArgument);
                 }
             } else if (frame_count < kHoldFrames) {
                 draw_block(kBlockPosition);
@@ -96,7 +94,7 @@ void animate_banner_text(ContextPointer context, uint32_t row, uint32_t stage_tw
             }
             break;
         case 2:
-            if ((stage_two_enabled & 0xFF) != 0) call_game(kStageTwo, frame_count);
+            if ((stage_two_enabled & 0xFF) != 0) call::match_vmu_banner_digits(frame_count);
             break;
         default: break;
     }

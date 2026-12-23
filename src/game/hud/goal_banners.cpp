@@ -3,14 +3,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawBannerFrame = 0x0C0E994C;   // hud_draw_banner_frame()
-constexpr uint32_t kScreenWord04 = 0x0C122514;      // gd_status_first_word_get()
-constexpr uint32_t kTextPrintAt = 0x0C0E8CE8;       // text_print_at(layer, x, y, text)
 constexpr uint32_t kBannerEntry = 0x0C1A7274;       // layout entry: width at +4
 
 // (80 - width) / 2 rounded toward zero (the original's addc/shar), plus one.
@@ -27,11 +27,11 @@ void show_banner_text(uint32_t text) {
     uint32_t y;
     {
         GuestFrame frame(4);   // saved pr
-        call_game(kDrawBannerFrame);
+        call::hud_draw_banner_frame();
         PushedWords savedText{text};
-        y = call_game<uint32_t>(kScreenWord04) + kTop;
+        y = call::gd_status_first_word_get() + kTop;
     }
-    tail_call_game(kTextPrintAt, 0u, banner_column(), y, text);
+    call::text_print_at.tail(0u, banner_column(), y, text);
 }
 
 }  // namespace

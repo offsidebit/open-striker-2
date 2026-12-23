@@ -3,15 +3,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
-namespace {
-
-constexpr uint32_t kToUpper = 0x0C03036C;   // str_toupper_char(c)
-
-}  // namespace
-
 // str_equal_ignore_case_counted: 1 when the first `count` characters of `a` and `b` match after str_toupper_char
 // (or both strings end together before that), else 0. A count <= 0 matches.
 int32_t names_equal_ignore_case(uint32_t a, uint32_t b, int32_t count) {
@@ -21,8 +16,8 @@ int32_t names_equal_ignore_case(uint32_t a, uint32_t b, int32_t count) {
             if (load<int8_t>(b) == 0) break;
             return 0;
         }
-        const int8_t left = static_cast<int8_t>(call_game<uint32_t>(kToUpper, static_cast<uint32_t>(load<int8_t>(a++))));
-        const int8_t right = static_cast<int8_t>(call_game<uint32_t>(kToUpper, static_cast<uint32_t>(load<int8_t>(b++))));
+        const int8_t left = static_cast<int8_t>(call::str_toupper_char(static_cast<uint32_t>(load<int8_t>(a++))));
+        const int8_t right = static_cast<int8_t>(call::str_toupper_char(static_cast<uint32_t>(load<int8_t>(b++))));
         if (left != right) return 0;
         if (--count > 0) loop_back_edge(0x0C0303AC);
     }

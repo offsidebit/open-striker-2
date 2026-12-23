@@ -11,9 +11,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "save/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -46,10 +51,6 @@ constexpr uint32_t kEffectMode = 0x0C2E6506;        // u8: how the effect entrie
 constexpr uint8_t kEffectsOn = 3;
 constexpr uint8_t kNoTeam = 255, kNoSide = 255;
 
-constexpr uint32_t kReleaseGroup = 0x0C0EC45C;      // asset_group_release_all(group)
-constexpr uint32_t kResetBanners = 0x0C09A9AA;      // hud_reset_banners(), on the context
-constexpr uint32_t kClearSpriteFlags = 0x0C122CC0;  // sprite_layer_clear_flags_all()
-constexpr uint32_t kMatchSetup = 0x0C096F1C;        // match_setup(), on the context
 constexpr uint32_t kSetPhase = 0x0C0A4A48;          // match_set_phase(phase), on the context
 
 uint32_t setup_record(ContextPointer context) { return load<uint32_t>(context.address + kContextSetup); }
@@ -83,14 +84,12 @@ void take_side(ContextPointer context, uint8_t side, uint32_t sideBits, uint32_t
 // A present side's clock display: flag 32 in the setup record, the highlight, the goal's clock on the display
 // record and the display's state step; the effect entries are then spread.
 void show_side(ContextPointer context, uint32_t flagsField, uint32_t sideBits) {
-    constexpr uint32_t kApplyClock = 0x0C09311C;   // hud_display_apply_clock(display, clock)
-    constexpr uint32_t kDisplayStep = 0x0C093C18;  // hud_display_state_step(display)
     constexpr uint32_t kShownFlags = 32;
     store<uint32_t>(setup_record(context) + flagsField, kShownFlags);
     if (side_bits(sideBits) & kSideHighlight) store<uint32_t>(kHighlight, 1);
-    call_game(kApplyClock, load<uint32_t>(context.address + kContextDisplay),
+    call::hud_display_apply_clock(load<uint32_t>(context.address + kContextDisplay),
               load<uint32_t>(viewed_goal() + kGoalClock));
-    call_game(kDisplayStep, load<uint32_t>(context.address + kContextDisplay));
+    call::hud_display_state_step(load<uint32_t>(context.address + kContextDisplay));
     store<uint8_t>(kEffectMode, kEffectsOn);
 }
 
@@ -102,13 +101,6 @@ void show_side(ContextPointer context, uint32_t flagsField, uint32_t sideBits) {
 // when it ends (end request or match over), the goal's playback starts again; 3 when the player leaves: the match
 // is undone, the scene cleared and the phase steps on to step 3.
 void saved_goals_screen_step(ContextPointer context) {
-    constexpr uint32_t kCardScreenStep = 0x0C1218F0;     // vmu_saved_goals_screen_step(): 0..3
-    constexpr uint32_t kRefreshEffects = 0x0C090F50;     // effect_table_refresh()
-    constexpr uint32_t kDispatchState = 0x0C0975EC;      // match_dispatch_state(), on the context
-    constexpr uint32_t kStartPlayback = 0x0C0D0038;      // replay_start_goal_playback(mode, index, start)
-    constexpr uint32_t kUndoSetup = 0x0C097610;          // match_undo_setup(), on the context
-    constexpr uint32_t kInitSlotRecords = 0x0C0ABC1E;    // match_init_both_slot_records()
-    constexpr uint32_t kResetVars = 0x0C11904C;          // match_reset_vars(clear)
     constexpr uint32_t kStadium = 0x0C2DCEB8;            // u32: the stadium, index into 0C165254
     constexpr uint32_t kStadiumGroups = 0x0C165254;      // u32 per stadium: its asset group
     constexpr uint32_t kLoadedLanguage = 0x0C349F2A;     // u8: index into 0C1A191C
@@ -120,11 +112,11 @@ void saved_goals_screen_step(ContextPointer context) {
     {
         SavedMacl savedMacl;    // the original saves MACL around its record index products (restored before its
         GuestFrame frame(32);   // tail calls); saved r8..r13, pr and MACL
-        const uint32_t report = call_game<uint32_t>(kCardScreenStep);
+        const uint32_t report = static_cast<uint32_t>(call::vmu_saved_goals_screen_step());
         if (report == kGoalPicked) {
-            call_game(kClearSpriteFlags);
-            call_game(kReleaseGroup, load<uint32_t>(kStadiumGroups + 4 * load<uint32_t>(kStadium)));
-            call_game(kResetBanners);
+            call::sprite_layer_clear_flags_all();
+            call::asset_group_release_all(load<uint32_t>(kStadiumGroups + 4 * load<uint32_t>(kStadium)));
+            call::hud_reset_banners();
             store<uint32_t>(kEndRequest, 0);
             clear_setup_sides(context);
             store<uint32_t>(kHighlight, 0);
@@ -133,10 +125,10 @@ void saved_goals_screen_step(ContextPointer context) {
             store<uint8_t>(kEffectMode, 0);
             if (side_bits(kSideABits) & kSidePresent) take_side(context, 0, kSideABits, kSideATeam);
             if (side_bits(kSideBBits) & kSidePresent) take_side(context, 1, kSideBBits, kSideBTeam);
-            call_game(kMatchSetup);
+            call::match_setup();
             if (side_bits(kSideABits) & kSidePresent) {
                 show_side(context, kSetupSideAFlags, kSideABits);
-                call_game(kRefreshEffects);
+                call::effect_table_refresh();
             }
             if (side_bits(kSideBBits) & kSidePresent) {
                 show_side(context, kSetupSideBFlags, kSideBBits);
@@ -146,23 +138,22 @@ void saved_goals_screen_step(ContextPointer context) {
             if (load<uint8_t>(setup_record(context) + kSetupSide) != kNoSide) {
                 store<uint8_t>(kEffectMode, kEffectsOn);
             }
-            call_game(kDispatchState);
+            call::match_dispatch_state();
             if (load<uint32_t>(kEndRequest) != 0 || load<uint32_t>(kMatchOver) != 0) {
                 store<uint32_t>(kEndRequest, 0);
                 then = Then::StartPlayback;
             }
         } else if (report == kLeaving) {
-            call_game(kMatchSetup);
-            call_game(kUndoSetup);
-            call_game(kResetBanners);
+            call::match_setup();
+            call::match_undo_setup();
+            call::hud_reset_banners();
             store<uint32_t>(kEndRequest, 0);
-            call_game(kInitSlotRecords);
-            call_game(kClearSpriteFlags);
-            call_game(kReleaseGroup,
-                      static_cast<uint32_t>(load<uint8_t>(kLanguageGroups + load<uint8_t>(kLoadedLanguage))));
+            call::match_init_both_slot_records();
+            call::sprite_layer_clear_flags_all();
+            call::asset_group_release_all(static_cast<uint32_t>(load<uint8_t>(kLanguageGroups + load<uint8_t>(kLoadedLanguage))));
             const uint32_t state = MatchContext(context).match_state();
             store<int16_t>(state + kPhaseStep, static_cast<int16_t>(load<int16_t>(state + kPhaseStep) + 1));
-            call_game(kResetVars, 0u);
+            call::match_reset_vars(0u);
             clear_setup_sides(context);
             store<uint32_t>(setup_record(context) + kSetupSideAFlags, 0);
             store<uint32_t>(setup_record(context) + kSetupSideBFlags, 0);
@@ -171,9 +162,9 @@ void saved_goals_screen_step(ContextPointer context) {
         }
     }
     if (then == Then::RefreshEffects) {
-        tail_call_game(kRefreshEffects);
+        call::effect_table_refresh.tail();
     } else if (then == Then::StartPlayback) {
-        tail_call_game(kStartPlayback, kPlaybackMode,
+        call::replay_start_goal_playback.tail(kPlaybackMode,
                        static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kViewedGoal))), 0u);
     }
 }
@@ -181,13 +172,12 @@ void saved_goals_screen_step(ContextPointer context) {
 // Step 3: reloads the asset slots of entry 25, clears the step's timer and goes back to the mode selection
 // (phase 7) with 9 as the mode it comes back from.
 void saved_goals_leave(ContextPointer context) {
-    constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;   // asset_slot_update(entry)
     constexpr uint32_t kAssetEntry = 25;
     constexpr uint32_t kModeSelectPhase = 7;
     constexpr int16_t kSavedGoalsMode = 9;
     {
         GuestFrame frame(4);   // saved pr
-        call_game(kAssetSlotUpdate, kAssetEntry);
+        call::asset_slot_update(kAssetEntry);
         store<int32_t>(MatchContext(context).match_state() + kStepTimer, 0);
         call_game(kSetPhase, context, kModeSelectPhase);
     }

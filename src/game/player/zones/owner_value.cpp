@@ -6,19 +6,15 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/zones/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kKindFlagTest = 0x0C10A056;     // player_kind_flag_test(kind, mask) -> non-zero when set
-constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;  // player_check_match_owner() -> 1 in the owning match states
-constexpr uint32_t kFreeLane = 0x0C0E33BE;         // ai_point_is_free_lane(player, mode) -> 1 when the lane is free
-constexpr uint32_t kProbeCell = 0x0C100360;        // player_probe_cell(team, mode, x, z) -> 4 on a hit
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, out a, out b, a, b, radius)
-constexpr uint32_t kSegmentHit = 0x0C109D98;       // math_segment_intersection(out x, out z, 8 floats) -> 1 on a hit
 
 // Fields of the player.
 constexpr uint32_t kPlayerSlot = 12;       // s8
@@ -75,14 +71,14 @@ float clamp(float value, float low, float high) {
 }
 
 bool kind_flag(int8_t kind, uint32_t mask) {
-    return call_game<int32_t>(kKindFlagTest, static_cast<uint32_t>(static_cast<int32_t>(kind)), mask) != 0;
+    return call::player_kind_flag_test(static_cast<uint32_t>(static_cast<int32_t>(kind)), mask) != 0;
 }
 
-int32_t match_owner() { return call_game<int32_t>(kCheckMatchOwner); }
+int32_t match_owner() { return call::player_check_match_owner(); }
 
 int32_t free_lane(const MatchContext& match) {
     constexpr uint32_t kLaneMode = 3;
-    return call_game<int32_t>(kFreeLane, match.player(load<int32_t>(match.state() + kMatchStatePlayer)), kLaneMode);
+    return call::ai_point_is_free_lane(match.player(load<int32_t>(match.state() + kMatchStatePlayer)), kLaneMode);
 }
 
 }  // namespace
@@ -139,13 +135,13 @@ float owner_value(uint32_t player, ContextPointer context) {
         // The player the match state names: its picked target point, unless it is in an awkward spot.
         bool pick = true;
         constexpr uint32_t kProbeMode = 2;
-        const bool hit = call_game<int32_t>(kProbeCell, team, kProbeMode, load<float>(player + kPlayerX),
+        const bool hit = call::player_probe_cell(team, kProbeMode, load<float>(player + kPlayerX),
                                             load<float>(player + kPlayerZ)) == kProbeHit;
         if ((hit || load<int8_t>(state + kStateKind) != kSpecialKind) && specialSide && match_owner() == 0) {
             pick = false;
         }
         if (pick) {
-            call_game<void>(kPickTargetPoint, player);
+            call::player_ai_pick_target_point(player);
             x = load<float>(state + kStateTargetPoint);
             z = load<float>(state + kStateTargetPoint + 4);
             reach = load<float>(state + kStateTargetReach) / kReachDivisor;
@@ -174,13 +170,13 @@ float owner_value(uint32_t player, ContextPointer context) {
     z = clamp(z, -kHalfWidth, kHalfWidth);
     store<float>(frame[kLocalZ], z);
 
-    call_game<void>(kPolarOffset, load<uint32_t>(state + kStateHeading), frame[kLocalEndX], frame[kLocalEndZ], x, z,
+    call::math_polar_offset16(load<uint32_t>(state + kStateHeading), frame[kLocalEndX], frame[kLocalEndZ], x, z,
                     reach);
     if (load<uint32_t>(team + kTeamLine) != kNoLine) {
         const float lineX = clamp(kLineScale * load<float>(team + kTeamLineOffset) + load<float>(team + kTeamLineX),
                                   -kHalfLength, kHalfLength);
         const int32_t hit =
-            call_game<int32_t>(kSegmentHit, frame[kLocalEndX], frame[kLocalEndZ], x, z, load<float>(frame[kLocalEndX]),
+            call::math_segment_intersection(frame[kLocalEndX], frame[kLocalEndZ], x, z, load<float>(frame[kLocalEndX]),
                                load<float>(frame[kLocalEndZ]), lineX, kHalfWidth, lineX, -kHalfWidth);
         if (hit == 1) {
             reach = planar_distance(x - load<float>(frame[kLocalEndX]), z - load<float>(frame[kLocalEndZ]));

@@ -5,20 +5,17 @@
 // counter to 81); frames 81..100 slide the panel and the round title out. The step reports 1 once the counter has
 // passed 100. The record is the slot record of bracket_screen.cpp.
 #include "abi.h"
+#include "competition/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
+#include "match/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kReadPairs = 0x0C086AE4;  // competition_read_slot_pairs(record, first, second, fallbackSecond)
-constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
 constexpr uint32_t kAssignMatchSides = 0x0C085898;  // competition_assign_match_sides(first cell, second cell)
-constexpr uint32_t kDrawBracket = 0x0C086DBC;  // bracket_screen_draw(record)
-constexpr uint32_t kPlayRoundSound = 0x0C116052;  // snd_play_se_command_3(sound)
-constexpr uint32_t kButton4Free = 0x0C1157E0;  // input_button_4_free(side)
-constexpr uint32_t kPlaySound = 0x0C11603E;  // snd_play_se_command_2(sound)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
-constexpr uint32_t kDrawSideRows = 0x0C0E97EE;  // hud_draw_side_rows_styled(x, a, b, style)
 constexpr uint32_t kDrawSelectionPanel = 0x0C08796C;  // competition_draw_selection_panel(step)
 
 // The record.
@@ -82,20 +79,20 @@ float title_x(uint32_t record, bool opening) {
 }
 
 void draw_sprite(uint32_t asset, float x, float y, float scaleX, float scaleY, float depth, float alpha) {
-    call_game(kDrawSpriteAlpha, asset, x, y, scaleX, scaleY, depth, alpha);
+    call::hud_draw_sprite_alpha(asset, x, y, scaleX, scaleY, depth, alpha);
 }
 
 void draw_backdrop(float alpha) {
     draw_sprite(kBackdropSprite, kBackdropX, kBackdropY, kBackdropScaleX, kBackdropScaleY, kBackdropDepth, alpha);
 }
 
-void draw_side_rows(uint32_t x) { call_game(kDrawSideRows, x, kRowsA, kRowsB, kRowsStyle); }
+void draw_side_rows(uint32_t x) { call::hud_draw_side_rows_styled(x, kRowsA, kRowsB, kRowsStyle); }
 
 // Frames 20..80: waits for button 4 and holds the panel, the marker fading out and the round title in after frame 40.
 void hold_panel(uint32_t record, uint32_t side, const GuestFrame& frame, ContextPointer context) {
-    if (call_game<uint32_t>(kButton4Free, side) != 0) {
-        call_game(kPlaySound, kCloseSoundA);
-        call_game(kPlaySound, kCloseSoundB);
+    if (static_cast<uint32_t>(call::input_button_4_free(side)) != 0) {
+        call::snd_play_se_command_2(kCloseSoundA);
+        call::snd_play_se_command_2(kCloseSoundB);
         const bool alone = (load<uint32_t>(context.address + kPadPressed) & kButton4) != 0 &&
                            (load<uint32_t>(context.address + kPadHeld) & kBlockingButtons) == 0;
         store<int8_t>(record + kButtonNotAlone, alone ? 0 : 1);
@@ -146,14 +143,14 @@ int32_t bracket_match_panel_step(uint32_t record, uint32_t /*unused*/, uint32_t 
     const SavedCalleeSavedFloats savedFloats;  // the original saves and restores fr12..fr15
     const GuestFrame frame(kFrameBytes);
     int32_t side = s8(load<uint32_t>(context.address + kControlRecord) + kControlSide);
-    call_game(kReadPairs, record, frame[kFirstPair], frame[kSecondPair], fallbackSecond);
+    call::competition_read_slot_pairs(record, frame[kFirstPair], frame[kSecondPair], fallbackSecond);
     if (s8(load<uint32_t>(kSessionRecordPointer) + kSessionMode) > kSharedMode) side = kSharedSide;
     const uint32_t pad = static_cast<uint32_t>(side);
-    call_game(kSideControllerClass, pad);
+    call::side_controller_class(pad);
     call_game(kAssignMatchSides, frame[kFirstPair], frame[kSecondPair]);
-    call_game(kDrawBracket, record);
+    call::bracket_screen_draw(record);
     if (frame_counter(record) == kSoundFrame) {
-        call_game(kPlayRoundSound, load<uint32_t>(kRoundSounds + round_entry(record, opening_round(record), 4)));
+        call::snd_play_se_command_3(load<uint32_t>(kRoundSounds + round_entry(record, opening_round(record), 4)));
     }
 
     const int32_t counter = frame_counter(record);

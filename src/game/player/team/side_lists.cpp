@@ -1,6 +1,7 @@
 // Per-side player lists of an event record.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/fields.h"
 #include "player/player.h"
 
@@ -14,7 +15,6 @@ namespace vs2::game::player {
 // +119 + side. Then each side's counters are cleared (+121 byte, +140 word), its limit stored at +126 and its first
 // `limit` bytes at +128 + 5 * side zeroed.
 void ai_build_side_lists(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kMatchModeSetting = 0x0C1130EE;  // () -> index into the per-mode word table
     constexpr uint32_t kModeWords = 0x0C16DC48, kSlotOrders = 0x0C16E4C4;
     constexpr uint32_t kCtxSlotRecords = 76, kCtxSlots = 12, kCtxPlayers = 196;
     constexpr uint32_t kSlotsFirst = 36, kSlotSize = 36, kSlotOrderRow = 8;
@@ -27,7 +27,7 @@ void ai_build_side_lists(uint32_t record, ContextPointer context) {
     constexpr uint32_t kSlotRecordSlot = 0, kListBaseSlot = 4, kSlotOffsetSlot = 8;
     const SavedMacl savedMacl;  // the original keeps the multiply register across its call
     const GuestFrame frame(kFrameBytes);
-    const uint32_t modeIndex = static_cast<uint8_t>(call_game<uint32_t>(kMatchModeSetting));
+    const uint32_t modeIndex = static_cast<uint8_t>(static_cast<uint32_t>(call::match_mode_setting_column3()));
     const uint32_t modeWord = load<uint32_t>(kModeWords + 4 * modeIndex);
     store<uint8_t>(record + kRecordFlag, 0);
     const bool unlimited = modeWord == kUnlimitedMarker;

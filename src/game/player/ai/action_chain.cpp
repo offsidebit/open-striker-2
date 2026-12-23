@@ -1,6 +1,10 @@
 // The AI's action chain: a series of checks on a player and its partner that either return early or start a state.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -21,13 +25,6 @@ constexpr uint32_t kBallLostCode = 18;
 constexpr uint32_t kStateAlone = 18;             // code handed to the new state when no pair matched
 constexpr uint32_t kStatePaired = 19;            // ... when the pair lookup found something
 
-constexpr uint32_t kReactionCheck = 0x0C06FBD4;  // ai_roll_reaction (ai/actions.cpp)
-constexpr uint32_t kZoneEntryCheck = 0x0C06FCC0;
-constexpr uint32_t kGoalkeeperZoneCheck = 0x0C06FE5C;
-constexpr uint32_t kPassBlockCheck = 0x0C06FFE8;
-constexpr uint32_t kCoverStateCheck = 0x0C070204;
-constexpr uint32_t kOwnerStatusFunction = 0x0C0E52C2;  // player_get_field78_active(owner record)
-
 }  // namespace
 
 // Runs the five checks in order, returning the first non-zero result; then a series of cheap early-outs, each of which
@@ -37,16 +34,16 @@ int32_t check_action_chain(uint32_t player, uint32_t partner, ContextPointer con
     uint32_t code = kStateAlone;
     {
         GuestFrame frame(12);  // two saved registers and the return address
-        int32_t result = call_game<int32_t>(kReactionCheck, player, partner);
+        int32_t result = call::ai_roll_reaction(player, partner);
         if (result != 0) return result;
         // The zone-entry check takes only the partner (it reads no second argument).
-        result = call_game<int32_t>(kZoneEntryCheck, partner);
+        result = call::ai_zone_entry_check(partner);
         if (result != 0) return result;
-        result = call_game<int32_t>(kGoalkeeperZoneCheck, player, partner);
+        result = call::ai_keeper_zone_check(player, partner);
         if (result != 0) return result;
-        result = call_game<int32_t>(kPassBlockCheck, player, partner);
+        result = call::ai_pass_block_check(player, partner);
         if (result != 0) return result;
-        result = call_game<int32_t>(kCoverStateCheck, player, partner);
+        result = static_cast<int32_t>(call::ai_start_pair_state(player, partner));
         if (result != 0) return result;
 
         const uint32_t team = load<uint32_t>(context.address + kContextTeamRecord);
@@ -56,7 +53,7 @@ int32_t check_action_chain(uint32_t player, uint32_t partner, ContextPointer con
         if (load<int16_t>(partner + kBusyHalfword) != 0) return kBusyHalfword;
         if (load<int8_t>(load<uint32_t>(partner + kOwnerOffset) + kOwnerBusyByte) != 0) return kOwnerBusyByte;
 
-        const uint32_t status = call_game<uint32_t>(kOwnerStatusFunction, load<uint32_t>(partner + kOwnerOffset));
+        const uint32_t status = static_cast<uint32_t>(call::player_get_field78_active(load<uint32_t>(partner + kOwnerOffset)));
         const uint32_t otherRecord = load<uint32_t>(context.address + kContextOtherRecord);
         slot = load<int8_t>(partner + kSlotIndexOffset);
         if (load<uint32_t>(otherRecord + kOtherSlotTable) == static_cast<uint32_t>(slot)) return slot;
@@ -66,13 +63,13 @@ int32_t check_action_chain(uint32_t player, uint32_t partner, ContextPointer con
         slot = load<int8_t>(partner + kSlotIndexOffset);
         const uint32_t key = static_cast<uint32_t>(slot);
         if (key == load<uint32_t>(team) || key == load<uint32_t>(team + 4)) {
-            if (call_game<int32_t>(refs::kPairGetField, team, key, kPairMask) != 0) code = kStatePaired;
+            if (call::obj_pair_get_field(team, key, kPairMask) != 0) code = kStatePaired;
         }
     }
     const int32_t slot = load<int8_t>(partner + kSlotIndexOffset);
     const uint32_t team = load<uint32_t>(context.address + kContextTeamRecord);
     const uint32_t value = load<uint32_t>(team + kSlotValueTable + (static_cast<uint32_t>(slot) << 2));
-    return tail_call_game<int32_t>(refs::kEnterState, player, partner, value, code);
+    return call::player_enter_state.tail(player, partner, value, code);
 }
 
 }  // namespace vs2::game::player

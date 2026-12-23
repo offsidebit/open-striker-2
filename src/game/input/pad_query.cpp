@@ -4,14 +4,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "input/records.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kGetControllerInfo = 0x0C03140A;  // kdDevGetControllerInfo(info out, device) -> negative on error
 constexpr uint32_t kPadOpDispatch = 0x0C0316F2;      // pad_op_dispatch(op) -> handler result
-constexpr uint32_t kEncodeCapabilities = 0x0C032098; // (capability word) -> capability bits in the pad's layout
 
 constexpr uint32_t kOpQueryLayout = 5;               // the operation asked before reading the capabilities
 constexpr int32_t kLayoutEncoded = 1;                // op 5's answer when the word must be re-encoded
@@ -34,7 +34,7 @@ void pad_query_controller(uint32_t status_address, uint32_t device_address) {
     const PadStatus status(status_address);
 
     if (load<uint32_t>(device_address) & kDeviceAttached) {
-        if (call_game<int32_t>(kGetControllerInfo, infoWord, device_address) < 0) {
+        if (call::kdDevGetControllerInfo(infoWord, device_address) < 0) {
             status.set_word_4(0);
             status.set_word_0(0);
             return;
@@ -43,7 +43,7 @@ void pad_query_controller(uint32_t status_address, uint32_t device_address) {
 
     uint32_t capabilities;
     if (call_game<int32_t>(kPadOpDispatch, kOpQueryLayout) == kLayoutEncoded) {
-        capabilities = call_game<uint32_t>(kEncodeCapabilities, load<uint32_t>(infoWord));
+        capabilities = call::pad_parse_status_button_bits(load<uint32_t>(infoWord));
     } else {
         capabilities = load<uint32_t>(infoWord);
     }

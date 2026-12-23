@@ -4,27 +4,20 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;          // rand_float_abs() -> [0, 1)
-constexpr uint32_t kPlaceAtAnchor = 0x0C068B74;      // ai_place_at_player_anchor(player, 0)
-constexpr uint32_t kKickerCode = 0x0C0BB3DE;         // match_kicker_code(side) -> code or -1
-constexpr uint32_t kKickerBusy = 0x0C0BB00E;         // 0C0BB00E(player) -> non-zero
-constexpr uint32_t kSideCode = 0x0C0B6F9C;           // 0C0B6F9C(side) -> code or -1
-constexpr uint32_t kFallbackCode = 0x0C0B9CB2;       // 0C0B9CB2() -> code
-constexpr uint32_t kCodeAllowed = 0x0C0BB70C;        // 0C0BB70C(code) -> 1 when allowed
-constexpr uint32_t kClassifyContact = 0x0C0BB166;    // player_classify_contact(player) -> u8 class
-constexpr uint32_t kRequestTable = 0x0C0B5B98;       // player_request_table_action(code) -> non-zero when done
-constexpr uint32_t kRequestWithMates = 0x0C0B5C7A;   // player_request_action_with_mates(code) -> non-zero
-constexpr uint32_t kTryRequest29 = 0x0C0B6004;       // player_try_request_action_29(code) -> non-zero
-constexpr uint32_t kTryRequest23 = 0x0C0B6196;       // player_try_request_action_23(code) -> non-zero
-constexpr uint32_t kTryRequest30 = 0x0C0B5E24;       // player_try_request_action_30_31(code) -> non-zero
 constexpr uint32_t kCodeHandlers = 0x0C139F74;       // handler(side, player, ai) per code 0..10
 
 constexpr uint32_t kDecisionLatch = 0x0C2E6768;      // word: set once a decision was made this frame
@@ -87,12 +80,12 @@ void team_choose_action_code(uint32_t side, ContextPointer context) {
     const auto elapsed = [&] { return load<int32_t>(clock() + kClockElapsed); };
     // A chance falling with the elapsed time: base * (1 - elapsed / span) + offset.
     const auto lateChance = [&](float span, float offset) {
-        const float roll = call_game<float>(kRandomAbs);
+        const float roll = call::rand_float_abs();
         const float remaining = -(static_cast<float>(elapsed()) / span) + 1.0f;
         return kChanceBase * remaining + offset > roll;
     };
 
-    const int32_t roll = static_cast<int32_t>(op_ftrc(call_game<float>(kRandomAbs) * kRollScale));
+    const int32_t roll = static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kRollScale));
     if (load<uint32_t>(kDecisionLatch) != 0) return;
     store<uint32_t>(kDecisionLatch, 1);
     if (load<int32_t>(ctx.state() + kStateFocusPlayer) < 0) return;
@@ -112,7 +105,7 @@ void team_choose_action_code(uint32_t side, ContextPointer context) {
         if (load<int8_t>(ctx.team(static_cast<int32_t>(sideIndex)) + kTeamCount957) >= 2) {
             code = kCodeNear;
         } else {
-            call_game(kPlaceAtAnchor, focus, 0);
+            call::ai_place_at_player_anchor(focus, 0);
             if (kGoalMouthZ > std::fabs(load<float>(ball + kPlayerZ)) &&
                 std::fabs(load<float>(ball + kPlayerX)) > kGoalLineX) {
                 code = kCodeNear;
@@ -126,17 +119,17 @@ void team_choose_action_code(uint32_t side, ContextPointer context) {
         code = kCodeKickOff;
     } else {
         store<uint16_t>(ai + kAiCounter, static_cast<uint16_t>(load<uint16_t>(ai + kAiCounter) + 1));
-        code = call_game<int32_t>(kKickerCode, side);
+        code = call::match_kicker_code(side);
         if (code == kNoCode) {
             // 0: 24, 1: 25, 2: 24/25/fallback by the roll, 3: late chances.
             int32_t pick;
             const uint32_t sideEntry = entryOf(static_cast<int32_t>(sideIndex));
             if (load<int8_t>(sideEntry + kEntryFlag) == 0 && load<int8_t>(sideEntry + kEntryKind) != 37) {
                 pick = roll >= 50 ? 0 : 1;
-            } else if (call_game<int32_t>(kKickerBusy, focus) != 0) {
+            } else if (call::team_kicker_busy_check(focus) != 0) {
                 pick = roll >= 50 ? 1 : 0;
             } else {
-                code = call_game<int32_t>(kSideCode, side);
+                code = call::team_side_action_code(side);
                 pick = -1;
                 if (code == kNoCode) {
                     if (load<uint8_t>(options() + kOptionsMode) == 2) {
@@ -158,12 +151,12 @@ void team_choose_action_code(uint32_t side, ContextPointer context) {
             } else if (pick == 1) {
                 code = kCodeHighRoll;
             } else if (pick == 2) {
-                code = roll >= 50 ? call_game<int32_t>(kFallbackCode) : kCodeHighRoll;
+                code = roll >= 50 ? call::team_fallback_action_code() : kCodeHighRoll;
             } else if (pick == 3) {
                 if (!(elapsed() >= 1800) && levelLead > 1 && 20.0f > distance &&
                     load<uint8_t>(options() + kOptionsSide) != load<int8_t>(focus + kPlayerTeam)) {
                     if (lateChance(1800.0f, kChanceLate)) code = kCodeRun;
-                    if (roll < 30 && call_game<int32_t>(kCodeAllowed, kCodeAllowedRun) == 1) code = kCodeAllowedRun;
+                    if (roll < 30 && call::team_action_code_allowed(kCodeAllowedRun) == 1) code = kCodeAllowedRun;
                 }
             }
         }
@@ -171,24 +164,24 @@ void team_choose_action_code(uint32_t side, ContextPointer context) {
 
     if ((code == kNoCode || code == kCodeRun) && 20.0f > distance && levelLead == 3 &&
         load<int8_t>(entryOf(load<int8_t>(ai + kAiOtherEntry)) + kEntryLevel) == 0 &&
-        call_game<int32_t>(kCodeAllowed, kCodeAllowedRun) == 1 &&
+        call::team_action_code_allowed(kCodeAllowedRun) == 1 &&
         load<uint8_t>(entryOf(static_cast<int32_t>(sideIndex)) + kEntryFlag) == 1) {
         code = kCodeAllowedRun;
     }
     if (code == kCodeLowRoll || code == kCodeHighRoll || code == kCodeSeven) {
-        if (static_cast<uint8_t>(call_game<int32_t>(kClassifyContact, focus)) == 1) {
+        if (static_cast<uint8_t>(call::player_classify_contact(focus)) == 1) {
             code = kCodeContactA;
-        } else if (static_cast<uint8_t>(call_game<int32_t>(kClassifyContact, focus)) == 2) {
+        } else if (static_cast<uint8_t>(call::player_classify_contact(focus)) == 2) {
             code = kCodeContactB;
         }
     }
-    if (!(code > kNoCode && code <= kLastCode)) code = call_game<int32_t>(kFallbackCode);
+    if (!(code > kNoCode && code <= kLastCode)) code = call::team_fallback_action_code();
 
-    if (call_game<int32_t>(kRequestTable, code) == 0 && call_game<int32_t>(kRequestWithMates, code) == 0 &&
-        call_game<int32_t>(kTryRequest29, code) == 0 && call_game<int32_t>(kTryRequest23, code) == 0 &&
-        call_game<int32_t>(kTryRequest30, code) == 0) {
+    if (call::player_request_table_action(code) == 0 && call::player_request_action_with_mates(code) == 0 &&
+        call::player_try_request_action_29(code) == 0 && call::player_try_request_action_23(code) == 0 &&
+        call::player_try_request_action_30_31(code) == 0) {
         if (code < 0 || code > kLastHandler) {
-            call_game(kRequestWithMates, kCodeHighRoll);
+            call::player_request_action_with_mates(kCodeHighRoll);
         } else {
             call_game(load<uint32_t>(kCodeHandlers + 4 * static_cast<uint32_t>(code)), side, focus, ai);
         }

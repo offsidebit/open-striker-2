@@ -3,11 +3,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kZoneLimitReached = 0x0C06811C;  // ai_zone_limit_reached(player, &excess) -> 0 when not reached
 constexpr uint32_t kActionWeight = 0x0C0E25F4;      // ai_action_weight(ai, slot entry) -> float
 
 constexpr uint32_t kPlayerSlotIndex = 68;           // s16: index into the context's slot table (+56)
@@ -36,7 +36,7 @@ int32_t action_weight_adjust(uint32_t player, float distance, ContextPointer con
         return kBaseWeight + static_cast<int32_t>(op_ftrc(steps)) * kWeightPerStep + kFarBonus;
     }
     int32_t weight = kBaseWeight;
-    if (load<uint8_t>(slot + kSlotKind) == kKindZone && call_game<uint32_t>(kZoneLimitReached, player, frame[0]) == 0) {
+    if (load<uint8_t>(slot + kSlotKind) == kKindZone && static_cast<uint32_t>(call::ai_zone_limit_reached(player, frame[0])) == 0) {
         const float actionWeight = call_game<float>(kActionWeight, load<uint32_t>(player + kPlayerAi), slot);
         weight += static_cast<int32_t>(op_ftrc(load<float>(frame[0]) / actionWeight));
     }

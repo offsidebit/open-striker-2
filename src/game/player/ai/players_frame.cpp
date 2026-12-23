@@ -10,17 +10,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;   // ai_record_reset_entries(ball)
-constexpr uint32_t kClearPassState = 0x0C0E75AC;    // player_clear_pass_state(ai)
-constexpr uint32_t kClearPending = 0x0C096E72;      // ai_clear_pending(players)
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;       // math_polar_offset16(angle, a out, b out, a, b, radius)
-constexpr uint32_t kUpdateGroupFlags = 0x0C096D30;  // ai_update_group_flags(players)
-constexpr uint32_t kPickPreferred = 0x0C0E40D4;     // player_pick_preferred(number, number) -> number
-constexpr uint32_t kRecordInPlay = 0x0C096C4C;      // ai_record_in_play(players) -> 0/1
 
 // Match context (r14).
 constexpr uint32_t kContextAngle = 0;               // the angle routine: (x, z) -> binary angle
@@ -117,7 +113,7 @@ uint32_t players_frame_step(uint32_t players, ContextPointer context) {
         return load<uint32_t>(context_word(kContextPlayers + 4 * number) + kPlayerAi);
     };
     const int32_t claim = load<int8_t>(ball() + kBallClaim);
-    const auto reset_sub_records = [&]() { call_game(kResetSubRecords, ball()); };
+    const auto reset_sub_records = [&]() { call::ai_record_reset_entries(ball()); };
 
     // Counters.
     increment(players + kFrames);
@@ -186,7 +182,7 @@ uint32_t players_frame_step(uint32_t players, ContextPointer context) {
                     const uint32_t ai = player_ai(static_cast<uint32_t>(number));
                     if (load<uint32_t>(ai + kAiNumber) != focus && load<uint8_t>(ai + kAiMode) == 3 &&
                         load<int8_t>(ai + kAiPassMark) == 1) {
-                        call_game(kClearPassState, ai);
+                        call::player_clear_pass_state(ai);
                     }
                     store<uint8_t>(ai + kAiPassMark, 0);
                 }
@@ -245,7 +241,7 @@ uint32_t players_frame_step(uint32_t players, ContextPointer context) {
         }
         const int32_t left = load<int32_t>(players + kRequestFrames) - 1;
         store<int32_t>(players + kRequestFrames, left);
-        if (left < 0) call_game(kClearPending, players);
+        if (left < 0) call::ai_clear_pending(players);
     }
 
     {
@@ -261,20 +257,20 @@ uint32_t players_frame_step(uint32_t players, ContextPointer context) {
     {
         const uint32_t sample = load<uint32_t>(world() + kWorldSample);
         const uint32_t heading = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(sample + kSampleHeading)));
-        call_game(kPolarOffset, heading, frame[kLocalAheadA], frame[kLocalAheadB], load<float>(sample + kSampleX),
+        call::math_polar_offset16(heading, frame[kLocalAheadA], frame[kLocalAheadB], load<float>(sample + kSampleX),
                   load<float>(sample + kSampleZ), kAheadDistance);
         store<float>(players + kAheadA, load<float>(frame[kLocalAheadA]));
         store<float>(players + kAheadB, load<float>(frame[kLocalAheadB]));
     }
     if (load<int32_t>(players + kWord120) != kNone) store<uint32_t>(players + kWord108, 1);
-    call_game(kUpdateGroupFlags, players);
+    call::ai_update_group_flags(players);
 
     // The preferred one of the two teams' named players, and his AI record's word +852.
     const auto named = [&](uint32_t teamWord) { return load<int32_t>(context_word(teamWord) + kTeamNamed); };
     bool havePreferred = true;
     if (named(kContextTeams) != kNone && named(kContextSecondTeam) != kNone) {
         store<uint32_t>(players + kPreferred,
-                        call_game<uint32_t>(kPickPreferred, static_cast<uint32_t>(named(kContextTeams)),
+                        call::player_pick_preferred(static_cast<uint32_t>(named(kContextTeams)),
                                             static_cast<uint32_t>(named(kContextSecondTeam))));
     } else if (named(kContextTeams) != kNone) {
         store<int32_t>(players + kPreferred, named(kContextTeams));
@@ -291,7 +287,7 @@ uint32_t players_frame_step(uint32_t players, ContextPointer context) {
     }
 
     increment(world() + kWorldFrames);
-    const uint32_t inPlay = call_game<uint32_t>(kRecordInPlay, players);
+    const uint32_t inPlay = static_cast<uint32_t>(call::ai_record_in_play(players));
     store<uint32_t>(players + kInPlay, inPlay);
     return inPlay;
 }

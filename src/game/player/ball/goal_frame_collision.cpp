@@ -13,15 +13,14 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::ball {
 namespace {
 
 using math::SineCosine;
-
-constexpr uint32_t kIsNan = 0x0C072CC0;          // math_is_nan(f)
-constexpr uint32_t kNoteTouch = 0x0C0D77C4;      // replay_note_touch(kind)
 
 // The ball record.
 constexpr uint32_t kOwnerTag = 8;          // word: copied into the last-touch word when that is unset
@@ -139,7 +138,7 @@ bool BallStep::find_contact(const Bar& bar, float* q, float* lateral) const {
             for (int axis = kX; axis <= kZ; ++axis) step[axis] = position(axis) - previous(axis);
             const int by = std::fabs(step[bar.side]) > std::fabs(step[kX]) ? bar.side : kX;
             float t = std::fabs(q[by] - previous(by)) / std::fabs(step[by]);
-            if (t > 1.0f || call_game<int32_t>(kIsNan, t) != 0)
+            if (t > 1.0f || call::math_is_nan(t) != 0)
                 t = 1.0f;
             else if (0.0f > t)
                 t = 0.0f;
@@ -189,7 +188,7 @@ void BallStep::bounce(const Bar& bar, const float* q, float lateral) const {
     store<float>(ball_ + kPosition + 4 * kX, q[kX]);
     if (load<int32_t>(ball_ + kLastTouch) == kNoTouch)
         store<uint32_t>(ball_ + kLastTouch, load<uint32_t>(ball_ + kOwnerTag));
-    call_game(kNoteTouch, bar.isPost ? kPostTouch : kBarTouch);
+    call::replay_note_touch(bar.isPost ? kPostTouch : kBarTouch);
 }
 
 // Before any geometry: true when the step stays beyond the contact radius on one side in x or in the other

@@ -2,8 +2,9 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
+#include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
 
 namespace vs2::game::sound {
 
@@ -29,7 +30,7 @@ void clock_sprite_cues_update() {
     constexpr uint32_t kPairSecond = kSpriteLayouts + 14310;         // entry 2385 (width at +4, height at +5)
     constexpr uint32_t kSingle = kSpriteLayouts + 14286;             // entry 2381
     constexpr uint32_t kWidth = 4, kHeight = 5;
-    constexpr uint32_t kSetPosition = 0x0C1226E8, kSpriteAlloc = 0x0C122798, kFreeSpritesAt = 0x0C12287C;
+    constexpr uint32_t kSpriteAlloc = 0x0C122798, kFreeSpritesAt = 0x0C12287C;
     constexpr uint32_t kLayer = 2;
     constexpr uint32_t kPairSecondId = 0x4950, kPairFirstId = 0x4951, kSingleId = 0x494D;
     constexpr int32_t kAreaWidth = 80, kAreaHeight = 60, kRaise = 5;
@@ -48,7 +49,7 @@ void clock_sprite_cues_update() {
         store<int32_t>(kOffsetWord, load<int32_t>(kOffsetWord) + 1);
     }
     const uint32_t offset = load<uint32_t>(kOffsetWord);
-    call_game<void>(kSetPosition, kLayer, offset, offset, offset);
+    call::sprite_layer_set_position(kLayer, offset, offset, offset);
 
     // Places the pair of sprites (ids kPairFirstId then kPairSecondId) through the given allocator entry point.
     const auto place_pair = [&](uint32_t allocator) {

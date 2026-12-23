@@ -9,36 +9,24 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kDrawTileGrid = 0x0C0ED1B6;       // hud_draw_tile_grid(depth)
-constexpr uint32_t kDrawTopStrip = 0x0C0ED294;       // hud_draw_top_strip(depth)
-constexpr uint32_t kRefreshSlotEntries = 0x0C11DA0E; // (4, 0): refreshes the card slots' entries
 constexpr uint32_t kSlotSelectUpdate = 0x0C11C4F2;   // vmu_slot_select_update(mode), on the context
-constexpr uint32_t kButtonA = 0x0C1157E0;            // input_button_4_free(port selector)
-constexpr uint32_t kButtonB = 0x0C115842;            // input_button_2_free(port selector)
-constexpr uint32_t kPlaySe = 0x0C11603E;             // snd_play_se_command_2(effect)
-constexpr uint32_t kLayerScale = 0x0C122638;         // sprite_layer_get_scale(layer) -> float
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;    // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-constexpr uint32_t kGetSlotRecord = 0x0C121F86;      // vmu_get_slot_record(slot) -> record
-constexpr uint32_t kScanEntries = 0x0C121FCE;        // save_entry_scan(slot, entries, &count, types) -> nonzero
-constexpr uint32_t kReadFileHead = 0x0C12213E;       // (slot, destination, name): reads the head of a file
-constexpr uint32_t kCopyWords = 0x0C10CDD0;          // mem_copy_words_then_low_bytes(destination, source, bytes)
 constexpr uint32_t kDrawList = 0x0C11CF4E;           // vmu_screen_draw_list(), on the context
 constexpr uint32_t kSlotReady = 0x0C022A12;          // (slot) -> nonzero when the slot's device answers
-constexpr uint32_t kReadFile = 0x0C1220E0;           // engine_ta_guarded_pair(slot, name) -> nonzero once started
 constexpr uint32_t kFileOpen = 0x0C122104;           // file_open_handle(slot, destination, name)
-constexpr uint32_t kDrawPanel = 0x0C11B3D0;          // vmu_draw_panel(message, slot) -> answer / 4 busy / 0
-constexpr uint32_t kTransitionStep = 0x0C11DDEC;     // vmu_screen_transition_step(screen) -> result
 constexpr uint32_t kShowGoalCaption = 0x0C11BF60;    // (caption), on the context
-constexpr uint32_t kLoadSound = 0x0C1246BC;          // snd_channel_load_sound(sound, channel, flags)
-constexpr uint32_t kPlayTrack = 0x0C115FE4;          // snd_play_track(track)
-constexpr uint32_t kCueCommand = 0x0C115F88;         // snd_cue_cmd_12(level)
 
 // Screen state.
 constexpr uint32_t kFrameCounter = 0x0C349F38;   // word: frames since the screen opened
@@ -122,17 +110,17 @@ void set(uint32_t address, uint8_t value) { store<uint8_t>(address, value); }
 uint8_t copy_of(uint32_t address) { return static_cast<uint8_t>(load<int8_t>(address)); }
 uint32_t chosen_slot() { return load<uint8_t>(kScanIndex); }
 uint32_t cursor() { return static_cast<uint32_t>(load<int8_t>(kCursor)); }
-bool pressed_a() { return call_game<int32_t>(kButtonA, kEitherPort) != 0; }
-bool pressed_b() { return call_game<int32_t>(kButtonB, kEitherPort) != 0; }
-void play(uint32_t effect) { call_game(kPlaySe, effect); }
+bool pressed_a() { return call::input_button_4_free(kEitherPort) != 0; }
+bool pressed_b() { return call::input_button_2_free(kEitherPort) != 0; }
+void play(uint32_t effect) { call::snd_play_se_command_2(effect); }
 int32_t replay_position() { return load<int32_t>(kReplayReadPosition) - kReplayStartFrame; }
 
 void set_hud_flags(uint32_t value) { store<uint16_t>(kHudFlags, static_cast<uint16_t>(value)); }
 uint32_t hud_flags() { return static_cast<uint32_t>(load<int16_t>(kHudFlags)); }
 
 void draw_backdrop() {
-    call_game(kDrawTileGrid, kTileGridDepth);
-    call_game(kDrawTopStrip, kTopStripDepth);
+    call::hud_draw_tile_grid(kTileGridDepth);
+    call::hud_draw_top_strip(kTopStripDepth);
 }
 
 // A or B asks for "leave" (request 7), with the sound of B's state.
@@ -152,7 +140,7 @@ void copy_entry_name(uint32_t index) {
 int32_t choose_card(ContextPointer context) {
     draw_backdrop();
     set(kProbeMode, kModeIdle);
-    call_game(kRefreshSlotEntries, 4u, 0u);
+    call::vmu_mark_usable_slots(4u, 0u);
     call_game(kSlotSelectUpdate, context, 4u);
     if (load<int8_t>(kChoice) == 0) {
         if (pressed_a()) {
@@ -163,24 +151,24 @@ int32_t choose_card(ContextPointer context) {
             play(kSeCancel);
         }
     }
-    return call_game<int32_t>(kTransitionStep, kScreenPick);
+    return call::vmu_screen_transition_step(kScreenPick);
 }
 
 // Collects the goal files of the chosen card and reads the head of each into the goal records; the list follows.
 void build_list(const GuestFrame& frame) {
-    const float scale = call_game<float>(kLayerScale, 0u);
-    call_game(kDrawSpriteAlpha, kCurtainSprite, kCurtainX, kCurtainY, kCurtainWidth, kCurtainHeight,
+    const float scale = call::sprite_layer_get_scale(0u);
+    call::hud_draw_sprite_alpha(kCurtainSprite, kCurtainX, kCurtainY, kCurtainWidth, kCurtainHeight,
               scale * kCurtainDepth, kOpaque);
     set(kProbeMode, kModeIdle);
     set(kCursor, 0);
     set(kFileCount, 0);
     set(kFirstShown, 0);
-    const uint32_t slotRecord = call_game<uint32_t>(kGetSlotRecord, chosen_slot());
+    const uint32_t slotRecord = call::vmu_get_slot_record(chosen_slot());
     if (load<int16_t>(slotRecord) == 0) {
         set(kPhase, kPhaseCards);
         return;
     }
-    if (call_game<int32_t>(kScanEntries, chosen_slot(), kEntries, kFileCount, kEntryTypes) != 0) {
+    if (call::save_entry_scan(chosen_slot(), kEntries, kFileCount, kEntryTypes) != 0) {
         set(kPhase, kPhaseCards);
     }
     set(kPhase, kPhaseList);
@@ -189,9 +177,9 @@ void build_list(const GuestFrame& frame) {
     for (int32_t i = 0; i < load<int8_t>(kFileCount); ++i) {
         const uint32_t index = static_cast<uint32_t>(i);
         copy_entry_name(index);
-        call_game(kReadFileHead, chosen_slot(), head, kFileName);
+        call::engine_vmu_block_crc_check(chosen_slot(), head, kFileName);
         const uint32_t record = kGoalRecords + (kFirstCardRecord + index) * kGoalRecordBytes;
-        call_game(kCopyWords, record, head, kGoalRecordBytes);
+        call::mem_copy_words_then_low_bytes(record, head, kGoalRecordBytes);
         set(kListGoalTypes + index, copy_of(head + kFileHeadGoalType));
         store<int16_t>(kListCaptions + 2 * index, load<int16_t>(record + kRecordListCaption));
     }
@@ -216,7 +204,7 @@ void list_step(ContextPointer context) {
         set(kProbeMode, kModeReading);
         set(kActiveSlot, copy_of(kScanIndex));
         copy_entry_name(cursor());
-        if (call_game<uint32_t>(kReadFile, chosen_slot(), kFileName) != 0) set(kProbeMode, kModeFailed);
+        if (call::engine_ta_guarded_pair(chosen_slot(), kFileName) != 0) set(kProbeMode, kModeFailed);
         play(kSeConfirm);
     } else if (pressed_b()) {
         set(kChoice, kRequestLeave);
@@ -226,7 +214,7 @@ void list_step(ContextPointer context) {
 
 // Message 9 while the file is read; once it is there, request 2 starts the replay with the file's goal type.
 void read_step(uint32_t messageSlot) {
-    call_game<int32_t>(kDrawPanel, 9u, messageSlot);
+    call::vmu_draw_panel(9u, messageSlot);
     if (call_game<int32_t>(kSlotReady, chosen_slot()) == 0) {
         set(kProbeMode, kModeFailed);
         return;
@@ -250,12 +238,12 @@ int32_t list_phase(ContextPointer context) {
         case kModeIdle: list_step(context); break;
         case kModeReading: read_step(messageSlot); break;
         case kModeFailed:
-            call_game<int32_t>(kDrawPanel, 15u, messageSlot);
+            call::vmu_draw_panel(15u, messageSlot);
             leave_on_a_or_b();
             break;
         default: break;
     }
-    return call_game<int32_t>(kTransitionStep, kScreenReplay);
+    return call::vmu_screen_transition_step(kScreenReplay);
 }
 
 // The 5-bit score field `packed` of the goal record.
@@ -285,7 +273,7 @@ void replay_buttons(ContextPointer context) {
         if (load<int8_t>(kPaused) != 0) {
             set(kChoice, kRequestLeave);
             play(kSeConfirm);
-            call_game(kCueCommand, kCueLevel);
+            call::snd_cue_cmd_12(kCueLevel);
         } else if ((load<uint16_t>(kHudFlags) & kHoldBit) != 0) {
             play(kSeCancel);
             set_hud_flags(hud_flags() & kKeepOtherFlags);
@@ -314,13 +302,13 @@ int32_t replay_phase(ContextPointer context) {
         const uint32_t caption = static_cast<uint32_t>(load<int16_t>(kGoalRecords + kRecordCaption + offset));
         call_game(kShowGoalCaption, context, caption & kRecordCaptionMask);
     }
-    if (load<uint32_t>(kReplayFrames) == 0) call_game(kLoadSound, kCrowdSound, kCrowdChannel, kCrowdFlags);
+    if (load<uint32_t>(kReplayFrames) == 0) call::snd_channel_load_sound(kCrowdSound, kCrowdChannel, kCrowdFlags);
     const uint32_t frames = load<uint32_t>(kReplayFrames);
     store<uint32_t>(kReplayFrames, frames + 1);
-    if (frames == kJingleFrame) call_game(kPlayTrack, kJingleTrack);
+    if (frames == kJingleFrame) call::snd_play_track(kJingleTrack);
     set(kProbeMode, kModeCount);
     if (load<int8_t>(kChoice) == 0 && replay_position() >= 1) replay_buttons(context);
-    const int32_t result = call_game<int32_t>(kTransitionStep, kScreenReplayEnd);
+    const int32_t result = call::vmu_screen_transition_step(kScreenReplayEnd);
     return result != 0 ? result : kResultReturned;
 }
 

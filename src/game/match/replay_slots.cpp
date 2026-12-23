@@ -13,7 +13,9 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/motion/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -37,12 +39,6 @@ constexpr uint32_t kFrameRecord8Slot = 0x0C29DD34;  // the player on the ball in
 constexpr uint32_t kFrameOwnerValid = 0x0C29DD3C;
 constexpr uint32_t kFrameLimit = 0x0C29E134;      // frames at or beyond it are not read
 
-constexpr uint32_t kSetWords = 0x0C071FFC;        // match_event_set_words(ring, w0, w1, w2)
-constexpr uint32_t kReadFrame = 0x0C0D09F8;       // replay_read_kind1_record(frame, 0)
-constexpr uint32_t kSetSlot = 0x0C0DAE1E;  // player_set_part_values(player, flags, a, b, value, e (on the stack))
-constexpr uint32_t kSetAnimation = 0x0C0DA4E0;  // player_anim_set(player, action, flags, value, rate)
-constexpr uint32_t kApplySlot = 0x0C0D122C;  // match_replay_apply_slot(time, player index)
-
 uint32_t per_player(uint32_t array, uint32_t index) { return array + 4 * index; }
 
 // The compiler's unsigned-to-float conversion: converted as signed, then 2^32 added when the top bit is set.
@@ -56,7 +52,7 @@ float unsigned_to_float(uint32_t value) {
 void set_slot(uint32_t player, uint32_t flags, int32_t a, int32_t b, float value, int32_t e) {
     GuestFrame stackArgument(4);
     store<int32_t>(stackArgument[0], e);
-    call_game(kSetSlot, player, flags, a, b, value);
+    call::player_set_part_values(player, flags, a, b, value);
 }
 
 }  // namespace
@@ -92,7 +88,7 @@ void apply_slot(ContextPointer context, uint32_t time, uint32_t index) {
     int32_t last = whole + kMargin;
     const int32_t start = static_cast<int32_t>(op_ftrc(length / rate) + time);
     if (start >= load<int32_t>(kFrameLimit)) return;
-    call_game(kReadFrame, start, 0);
+    call::replay_read_kind1_record(start, 0);
 
     // The ball must be within half a unit of the player's contact point
     // (its second coordinate); the difference becomes the slot's value.
@@ -106,7 +102,7 @@ void apply_slot(ContextPointer context, uint32_t time, uint32_t index) {
         if (ahead == kLookAhead) return;
         const int32_t frameIndex = start + ahead;
         if (frameIndex >= load<int32_t>(kFrameLimit)) return;
-        call_game(kReadFrame, frameIndex, 0);
+        call::replay_read_kind1_record(frameIndex, 0);
         if (load<uint32_t>(kFrameOwnerValid) != 0 && load<uint32_t>(kFrameRecord8Slot) == index) break;
         ++ahead;
         if (ahead > kLookAhead) break;
@@ -130,7 +126,7 @@ void apply_players(ContextPointer context, int32_t mode, uint32_t time) {
     constexpr uint32_t kTimeField = 44;
     constexpr uint32_t kModeFlags = 80, kModeClear = 4;
     GuestFrame frame(32);  // r8..r13, pr and the clear mask
-    call_game(kSetWords, load<uint32_t>(context.address + kRing), load<uint32_t>(kEventWords),
+    call::match_event_set_words(load<uint32_t>(context.address + kRing), load<uint32_t>(kEventWords),
               load<uint32_t>(kEventWords + 4), load<uint32_t>(kEventWords + 8));
     for (uint32_t index = 0; index < kPlayers; ++index) {
         const uint32_t player = MatchContext(context).player(index);
@@ -143,11 +139,11 @@ void apply_players(ContextPointer context, int32_t mode, uint32_t time) {
         const uint32_t setFlags = mode == 1 ? kModeFlags : 0;
         const uint32_t clearFlags = mode == 1 ? kModeClear : 0;
         store<uint16_t>(kAppliedTime + 2 * index, static_cast<uint16_t>(time));
-        call_game(kApplySlot, time, index);
+        call::match_replay_apply_slot(time, index);
         const float rate = load<float>(per_player(kActionRate, index));
         const float value = load<float>(per_player(kActionValue, index));
         const uint32_t flags = (load<uint32_t>(per_player(kActionFlags, index)) | setFlags) & ~clearFlags;
-        call_game(kSetAnimation, player, load<uint32_t>(per_player(kActionIndex, index)), flags, value, rate);
+        call::player_anim_set(player, load<uint32_t>(per_player(kActionIndex, index)), flags, value, rate);
     }
 }
 
@@ -163,7 +159,6 @@ void apply_players(ContextPointer context, int32_t mode, uint32_t time) {
 // 23..27, / 15) and the value (bits 13..22, / 2). A player is present when the current record marks him at exactly
 // this sub-frame; an unmarked player whose next record is unmarked too gets his time interpolated toward it.
 void read_player_frame(ContextPointer context, int32_t frame, uint32_t fraction) {
-    constexpr uint32_t kRecordAddress = 0x0C0D1B8C;  // replay_record_address(kind, frame)
     constexpr uint32_t kPlayerKind = 2;
     constexpr int32_t kRecordPeriod = 4;
     constexpr uint32_t kAppliedRate = 0x0C29E11C;  // s32, in 1/256
@@ -186,9 +181,9 @@ void read_player_frame(ContextPointer context, int32_t frame, uint32_t fraction)
 
     // Saved r8..r10, r12, r13, pr and three locals.
     GuestFrame guestFrame(36);
-    const uint32_t previous = call_game<uint32_t>(kRecordAddress, kPlayerKind, frame - kRecordPeriod);
-    const uint32_t current = call_game<uint32_t>(kRecordAddress, kPlayerKind, frame);
-    const uint32_t next = call_game<uint32_t>(kRecordAddress, kPlayerKind, frame + kRecordPeriod);
+    const uint32_t previous = call::replay_record_address(kPlayerKind, frame - kRecordPeriod);
+    const uint32_t current = call::replay_record_address(kPlayerKind, frame);
+    const uint32_t next = call::replay_record_address(kPlayerKind, frame + kRecordPeriod);
     const uint32_t subFrame = static_cast<uint32_t>(frame) & 3;
 
     const float position = (static_cast<float>(static_cast<int32_t>(subFrame)) +

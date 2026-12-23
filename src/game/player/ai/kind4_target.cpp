@@ -11,6 +11,9 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -44,11 +47,6 @@ constexpr uint32_t kPassEntrySize = 20;
 constexpr uint32_t kPassMode = 0;             // byte
 constexpr uint32_t kPassReachNear = 4, kPassReachFar = 8;
 constexpr uint32_t kPassRadiusA = 12, kPassRadiusB = 16;
-
-constexpr uint32_t kCopyContextPoint = 0x0C068958;  // ai_copy_context_point(out, key, player)
-constexpr uint32_t kStepsUntilEntry = 0x0C0686AE;   // ai_steps_until_entry(record, player) -> steps
-constexpr uint32_t kTrackPoint = 0x0C071E08;        // match_track_point(world, index, out) -> 0 when none
-constexpr uint32_t kTactics = 0x0C0E2988;  // ai_project_action_points(profile, target, 1, out, pushed point)
 
 constexpr float kTinySquare = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
 constexpr float kNegativeZero = -0.0f;  // (0x80000000) added to both deltas, as the original does
@@ -100,14 +98,14 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
         trackOffset = passIndex == 2 ? 10 : 15;
     }
 
-    call_game(kCopyContextPoint, frame[kOwn], profile + kProfileKey, player);
+    call::ai_copy_context_point(frame[kOwn], profile + kProfileKey, player);
     int32_t steps;
     {
         PushedWords saved{frame[kAim]};  // the original keeps the out pointer on the stack across this call
-        steps = call_game<int32_t>(kStepsUntilEntry, record, player);
+        steps = call::ai_steps_until_entry(record, player);
     }
     const uint32_t world = load<uint32_t>(ctx + kContextWorld);
-    if (call_game<int32_t>(kTrackPoint, world, static_cast<uint32_t>(steps) + trackOffset, frame[kAim]) == 0) {
+    if (call::match_track_point(world, static_cast<uint32_t>(steps) + trackOffset, frame[kAim]) == 0) {
         store<float>(frame[kAim],
                      load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallX));
         store<float>(frame[kAim + 4],
@@ -172,7 +170,7 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
     int32_t tactic;
     {
         PushedWords pushed{frame[kOwn]};  // fifth argument: the player's context point
-        tactic = call_game<int32_t>(kTactics, profile, target, 1u, frame[kAim]);
+        tactic = call::ai_project_action_points(profile, target, 1u, frame[kAim]);
     }
     if (tactic == 1) {
         // The tactical update rewrote both points. Their squared distance is compared with the pass's two radii;

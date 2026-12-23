@@ -6,7 +6,11 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 
@@ -16,14 +20,6 @@ namespace vs2::game::player {
 uint32_t follow_queue_b_try(uint32_t step, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 48;   // r9..r13, pr, MACL and 20 bytes of locals
     constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalLeadOut = 16;
-    constexpr uint32_t kQueueBLead = 0x0C071C10;       // match_queue_b_lead(ring, offset, &out) -> entry - counter
-    constexpr uint32_t kTypeRangeFlag = 0x0C067F9C;    // ai_type_range_flag(player) -> 0/1
-    constexpr uint32_t kRatioRoundUp = 0x0C109E6A;     // ratio_round_up(a, b): a / b in whole units, rounded up
-    constexpr uint32_t kEventGetXz = 0x0C070F2E;       // match_event_get_xz(ring, sequence, &x, &z)
-    constexpr uint32_t kWithinBudget = 0x0C0A2888;     // ai_follow_point_within_budget(step, 1, frames, x, z)
-    constexpr uint32_t kRefreshTarget = 0x0C0A2E9A;    // ai_follow_refresh_target(step)
-    constexpr uint32_t kStoreSpeedLevel = 0x0C0A2008;  // ai_store_speed_level(step)
-    constexpr uint32_t kClassifyPoint = 0x0C100564;    // player_classify_point(team, x, z) -> one flag bit
 
     // Step record, its player and its second record.
     constexpr uint32_t kStepPlayer = 0, kStepSecond = 4;
@@ -49,7 +45,7 @@ uint32_t follow_queue_b_try(uint32_t step, ContextPointer context) {
     const uint32_t player = load<uint32_t>(step + kStepPlayer);
     const uint32_t second = load<uint32_t>(step + kStepSecond);
     const int32_t lead =
-        call_game<int32_t>(kQueueBLead, load<uint32_t>(context.address + kContextRing), 0u, frame[kLocalLeadOut]);
+        call::match_queue_b_lead(load<uint32_t>(context.address + kContextRing), 0u, frame[kLocalLeadOut]);
     if (lead < 0) return 0;
 
     const uint32_t ring = load<uint32_t>(context.address + kContextRing);
@@ -58,11 +54,11 @@ uint32_t follow_queue_b_try(uint32_t step, ContextPointer context) {
     // The first frame the player can be there: 20 frames from now, plus what is left of his current motion when
     // ai_type_range_flag says he is not free yet.
     uint32_t startFrame = sequenceNow + kLeadFrames;
-    if (call_game<uint32_t>(kTypeRangeFlag, player) == 0) {
+    if (static_cast<uint32_t>(call::ai_type_range_flag(player)) == 0) {
         const uint32_t motion = load<uint32_t>(second + kSecondMotion);
         startFrame +=
-            call_game<uint32_t>(kRatioRoundUp, load<float>(motion + kMotionEnd) - load<float>(player + kPlayerTime),
-                                load<float>(player + kPlayerRate));
+            static_cast<uint32_t>(call::ratio_round_up(load<float>(motion + kMotionEnd) - load<float>(player + kPlayerTime),
+                                load<float>(player + kPlayerRate)));
     }
 
     for (;;) {
@@ -72,21 +68,23 @@ uint32_t follow_queue_b_try(uint32_t step, ContextPointer context) {
         const float height = load<float>(entry + kEntryHeight);
         if (height > kHighest) continue;
         if (kLowest > height) return 0;
-        call_game(kEventGetXz, load<uint32_t>(context.address + kContextRing), sequence, frame[kLocalX],
+        call::match_event_get_xz(load<uint32_t>(context.address + kContextRing), sequence, frame[kLocalX],
                   frame[kLocalZ]);
         if (std::fabs(load<float>(frame[kLocalX])) > kHalfLength) return 0;
-        if (call_game<uint32_t>(kWithinBudget, step, 1u, sequence - startFrame, load<float>(frame[kLocalX]),
-                                load<float>(frame[kLocalZ])) != 0) {
+        if (static_cast<uint32_t>(call::ai_follow_point_within_budget(step, 1u, sequence - startFrame,
+                                                                      load<float>(frame[kLocalX]),
+                                load<float>(frame[kLocalZ]))) != 0) {
             break;
         }
     }
 
     store<uint32_t>(step + kStepFollowIndex, sequence);
-    call_game(kRefreshTarget, step);
-    call_game(kStoreSpeedLevel, step);
+    call::ai_follow_refresh_target(step);
+    call::ai_store_speed_level(step);
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * load<int8_t>(player + kPlayerTeam));
     const uint32_t side =
-        call_game<uint32_t>(kClassifyPoint, team, load<float>(step + kStepTargetX), load<float>(step + kStepTargetZ));
+        static_cast<uint32_t>(call::player_classify_point(team, load<float>(step + kStepTargetX),
+                                                          load<float>(step + kStepTargetZ)));
     return side & kClassifyMask;
 }
 

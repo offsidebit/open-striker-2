@@ -9,14 +9,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kTanU16 = 0x0C027970;              // math_tan_u16(angle) -> float
-constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;       // math_polar_offset16(angle, &x, &z, x, z, radius)
-constexpr uint32_t kActionEventOffset = 0x0C0F2A02;   // player_action_event_offset(scan, action, &x, &z)
-constexpr uint32_t kMoveRoleToPoint = 0x0C0F43B6;  // player_copy_vel_from_track(scan, point, role) -> player index
 constexpr uint32_t kReassignBlocked = 0x0C0F54A6;  // team_reassign_blocked_slots(scan, team, count, players*)
 
 // The formation tables of the wall: 13 rows of 9 role bytes each, one table per side flag of the team (see
@@ -145,7 +144,7 @@ uint32_t wall_role_row(uint32_t team, bool flagSet) {
 float half_angle_tangent(int32_t spread) {
     const int32_t magnitude = static_cast<int32_t>(static_cast<uint32_t>(spread >= 0 ? spread : -spread) & 0xFFFF);
     const int32_t half = (magnitude + (0 > magnitude ? 1 : 0)) >> 1;
-    return call_game<float>(kTanU16, static_cast<int32_t>(static_cast<int16_t>(half)));
+    return call::math_tan_u16(static_cast<int32_t>(static_cast<int16_t>(half)));
 }
 
 // Centre of the wall: 9.15 from the ball toward the defended goal. Also starts the wall-end slot as "none".
@@ -159,7 +158,7 @@ void place_wall_centre(const Wall& wall) {
     store<int16_t>(wall.scan + kScanWallHeading, static_cast<int16_t>(heading));
 
     const int32_t towardGoal = load<int16_t>(wall.scan + kScanWallHeading) + static_cast<int32_t>(kHalfTurn);
-    call_game<void>(kPolarOffset16, static_cast<uint32_t>(towardGoal) & 0xFFFF, wall.local(kLocalPolarX),
+    call::math_polar_offset16(static_cast<uint32_t>(towardGoal) & 0xFFFF, wall.local(kLocalPolarX),
                     wall.local(kLocalPolarZ), load<float>(wall.scan + kScanBallX), load<float>(wall.scan + kScanBallZ),
                     kWallDistance);
     store<float>(wall.scan + kScanWallX, load<float>(wall.local(kLocalPolarX)));
@@ -208,7 +207,8 @@ void lock_wall_player(const Wall& wall, uint32_t index) {
 }
 
 uint32_t move_role_to_point(const Wall& wall, int32_t point, uint32_t row, uint32_t role) {
-    return call_game<uint32_t>(kMoveRoleToPoint, wall.scan, point, static_cast<uint32_t>(load<uint8_t>(row + role)));
+    return static_cast<uint32_t>(call::player_copy_vel_from_track(wall.scan, point,
+                                                                  static_cast<uint32_t>(load<uint8_t>(row + role))));
 }
 
 void reassign_blocked(const Wall& wall, int32_t count) {
@@ -234,7 +234,7 @@ int32_t build_two_player_wall(const Wall& wall, uint32_t row) {
     uint32_t offset = 0;
     do {
         const uint32_t direction = load<uint32_t>(wall.local(kLocalAngles) + offset);
-        call_game<void>(kPolarOffset16, direction, wall.local(kLocalPolarX), wall.local(kLocalPolarZ),
+        call::math_polar_offset16(direction, wall.local(kLocalPolarX), wall.local(kLocalPolarZ),
                         load<float>(wall.scan + kScanWallX), load<float>(wall.scan + kScanWallZ), kHalfSpacing);
         store<float>(wall.scan + kScanPointX + offset, load<float>(wall.local(kLocalPolarX)));
         store<float>(wall.scan + kScanPointZ + offset, load<float>(wall.local(kLocalPolarZ)));
@@ -281,7 +281,7 @@ void lay_out_wide_spots(const Wall& wall, bool flagSet) {
                 }
             }
             const uint32_t direction = wall.load_local(kLocalAngles + 4 * parity);
-            call_game<void>(kPolarOffset16, direction, wall.local(kLocalPolarX), wall.local(kLocalPolarZ),
+            call::math_polar_offset16(direction, wall.local(kLocalPolarX), wall.local(kLocalPolarZ),
                             load<float>(wall.scan + kScanWallX), load<float>(wall.scan + kScanWallZ), offset);
         }
         store<float>(wall.scan + kScanPointX + 4 * spot, load<float>(wall.local(kLocalPolarX)));
@@ -429,7 +429,7 @@ void assign_extra_defenders(const Wall& wall, int32_t wallCount) {
         wall.store_local(kLocalActionPlayer + 4 * role, load<uint32_t>(wall.team + kTeamPlayers + 4 * slot));
     }
     for (uint32_t role = 0; role < kExtraRoles; ++role) {
-        call_game<void>(kActionEventOffset, wall.scan, kExtraActions[role], wall.local(kLocalActionX + 4 * role),
+        call::player_action_event_offset(wall.scan, kExtraActions[role], wall.local(kLocalActionX + 4 * role),
                         wall.local(kLocalActionZ + 4 * role));
     }
     uint32_t role = 0;

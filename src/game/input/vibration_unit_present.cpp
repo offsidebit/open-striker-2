@@ -1,11 +1,11 @@
 // Whether a maple unit is a vibration unit (Puru Puru pack).
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kRequestEntry = 0x0C031102;   // maple_touch_request_entry(unit) -> the unit's device record
 constexpr uint32_t kVibrationFunction = 0x100;   // function bit of the device word (+0)
 
 }  // namespace
@@ -16,7 +16,7 @@ int32_t vibration_unit_present(uint32_t unit) {
     GuestFrame frame(8);
     store<uint32_t>(frame[4], g_cpu.pr);
     store<uint32_t>(frame[0], unit);
-    const uint32_t device = call_game<uint32_t>(kRequestEntry, unit);
+    const uint32_t device = call::maple_touch_request_entry(unit);
     return (load<uint32_t>(device) & kVibrationFunction) != 0 ? 1 : 0;
 }
 

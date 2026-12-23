@@ -6,16 +6,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kPadPortGet = 0x0C1233B4;        // pad_port_get(port) -> the port's state record
-constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;  // hud_draw_sprite_scaled(sprite, x, y, z, alpha)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;    // hud_draw_unit_sprite(sprite, x, y, z)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(sprite, x, y, sx, sy, z, alpha)
 
 // Game data.
 constexpr uint32_t kSlotHidden = 0x0C1A076E;        // byte per slot: nonzero skips the panel body
@@ -87,7 +85,7 @@ void draw_slot_panel(uint32_t slot, uint32_t selectedRow, ContextPointer context
         // r8..r13, fr12..fr15, pr and 44 bytes of locals.
         GuestFrame frame(88);
         if (load<int8_t>(kSlotHidden + slot) == 0) {
-            const uint32_t port = call_game<uint32_t>(kPadPortGet, slot);
+            const uint32_t port = call::pad_port_get(slot);
             const uint32_t options = kSlotOptions + slot * 8;
             const uint32_t state = kSlotState + slot;
             float x = 224.0f;
@@ -129,7 +127,7 @@ void draw_slot_panel(uint32_t slot, uint32_t selectedRow, ContextPointer context
                     default: break;
                     }
                 }
-                call_game(kDrawSpriteScaled, sprite, x, y, kRowZ, alpha);
+                call::hud_draw_sprite_scaled(sprite, x, y, kRowZ, alpha);
                 if (row == selected && load<int8_t>(state) == 1) {
                     if (row == 0) {
                         const int32_t cells = static_cast<int32_t>(rect_width(kRectA) + rect_width(kRectB) * 2 - 1);
@@ -137,10 +135,10 @@ void draw_slot_panel(uint32_t slot, uint32_t selectedRow, ContextPointer context
                     } else {
                         labelX -= static_cast<float>(static_cast<int32_t>(rect_width(kRectB))) * kCell;
                     }
-                    call_game(kDrawSpriteScaled, kSelectedSprite, labelX, y, kSelectedZ, alpha);
+                    call::hud_draw_sprite_scaled(kSelectedSprite, labelX, y, kSelectedZ, alpha);
                     const int32_t cells = static_cast<int32_t>(rect_width(kRectA) + rect_width(kRectB));
                     labelX = kCell * static_cast<float>(cells) + labelX;
-                    call_game(kDrawSpriteScaled, kSelectedSprite + 1, labelX, y, kSelectedZ, alpha);
+                    call::hud_draw_sprite_scaled(kSelectedSprite + 1, labelX, y, kSelectedZ, alpha);
                 }
                 x = 424.0f;
                 if (row != 0) y = y + (row == 1 ? 48.0f : 32.0f);
@@ -151,7 +149,7 @@ void draw_slot_panel(uint32_t slot, uint32_t selectedRow, ContextPointer context
             // The slot's title and the three choice rows (the selected one pulses while the slot is idle).
             constexpr float kChoiceX = 72.0f;
             float choiceY = top + 104.0f;
-            call_game(kDrawUnitSprite, slot == 0 ? kSlotTitleFirst : kSlotTitleOther, 64.0f, choiceY, kRowZ);
+            call::hud_draw_unit_sprite(slot == 0 ? kSlotTitleFirst : kSlotTitleOther, 64.0f, choiceY, kRowZ);
             for (int32_t row = 0;; ) {
                 choiceY = choiceY + 32.0f;
                 float alpha = 1.0f;
@@ -162,7 +160,7 @@ void draw_slot_panel(uint32_t slot, uint32_t selectedRow, ContextPointer context
                 } else {
                     sprite = sprite_at(kChoiceSprites, static_cast<uint32_t>(row));
                 }
-                call_game(kDrawSpriteScaled, sprite, kChoiceX, choiceY, kRowZ, alpha);
+                call::hud_draw_sprite_scaled(sprite, kChoiceX, choiceY, kRowZ, alpha);
                 if (++row >= kChoiceRows) break;
                 loop_back_edge(kChoiceLoop);
             }
@@ -177,27 +175,27 @@ void draw_slot_panel(uint32_t slot, uint32_t selectedRow, ContextPointer context
             float infoX = kCell * static_cast<float>(static_cast<int32_t>(rect_width(kRectC) - 1)) + 72.0f;
             const float infoY = top + 128.0f;
             float lineY = infoY;
-            call_game(kDrawSpriteAlpha, next(), infoX, infoY, 7.0f, 1.0f, kRowZ, 1.0f);
+            call::hud_draw_sprite_alpha(next(), infoX, infoY, 7.0f, 1.0f, kRowZ, 1.0f);
             infoX = infoX + 56.0f;
-            call_game(kDrawUnitSprite, next(), infoX, lineY, kRowZ);
+            call::hud_draw_unit_sprite(next(), infoX, lineY, kRowZ);
             lineY = lineY + kCell;
-            call_game(kDrawSpriteAlpha, next(), infoX, lineY, 1.0f, 11.0f, kRowZ, 1.0f);
+            call::hud_draw_sprite_alpha(next(), infoX, lineY, 1.0f, 11.0f, kRowZ, 1.0f);
             lineY = lineY + 88.0f;
-            call_game(kDrawUnitSprite, next(), infoX, lineY, kRowZ);
-            call_game(kDrawSpriteAlpha, next(), 72.0f, lineY,
+            call::hud_draw_unit_sprite(next(), infoX, lineY, kRowZ);
+            call::hud_draw_sprite_alpha(next(), 72.0f, lineY,
                       static_cast<float>(static_cast<int32_t>(rect_width(kRectD))), 1.0f, kRowZ, 1.0f);
-            call_game(kDrawUnitSprite, next(), 64.0f, lineY, kRowZ);
-            call_game(kDrawSpriteAlpha, static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(list))), 64.0f, infoY,
+            call::hud_draw_unit_sprite(next(), 64.0f, lineY, kRowZ);
+            call::hud_draw_sprite_alpha(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(list))), 64.0f, infoY,
                       1.0f, 12.0f, kRowZ, 1.0f);
         }
         if (load<int8_t>(kSlotBusy + slot) == 0 && load<int8_t>(kSlotState + slot) != 1) return;
     }
     if (load<int8_t>(kSlotBusy + slot) != 0) {
-        tail_call_game(kDrawSpriteAlpha, kFrameSprite, 24.0f, top + 64.0f, 74.0f, 23.0f, kBusyZ, kFrameAlpha);
+        call::hud_draw_sprite_alpha.tail(kFrameSprite, 24.0f, top + 64.0f, 74.0f, 23.0f, kBusyZ, kFrameAlpha);
         return;
     }
     const float width = static_cast<float>(static_cast<int32_t>(rect_width(kRectD) + 2));
-    tail_call_game(kDrawSpriteAlpha, kFrameSprite, 64.0f, top + 128.0f, width, 13.0f, kEditZ, kFrameAlpha);
+    call::hud_draw_sprite_alpha.tail(kFrameSprite, 64.0f, top + 128.0f, width, 13.0f, kEditZ, kFrameAlpha);
 }
 
 }  // namespace vs2::game::save

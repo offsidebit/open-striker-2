@@ -2,14 +2,14 @@
 #include <cstring>
 
 #include "abi.h"
+#include "gfx/functions.h"
+#include "hud/functions.h"
 #include "math/current_matrix.h"
+#include "stadium/functions.h"
 
 namespace vs2::game::stadium {
 namespace {
 
-constexpr uint32_t kDrawSavedModel = 0x0C11462A;    // model_draw_index_saved_mtx(id)
-constexpr uint32_t kShowNumber = 0x0C0FA66E;        // hud_show_number_2d(value, layout, axis, digits, spacing)
-constexpr uint32_t kDrawBoardModel = 0x0C0FCD9C;    // (board record, model, a, b)
 constexpr uint32_t kCtxOptions = 12, kCtxClock = 52;
 constexpr uint32_t kOptionSides = 36, kOptionSideSize = 36, kSideTeamNumber = 18;
 
@@ -48,19 +48,19 @@ static void draw_board(const Board& board, uint32_t record, ContextPointer conte
         GuestFrame frame(20);   // r13, r12, fr15, pr and the board word
         store<uint32_t>(frame[0], record);
         if (load<uint32_t>(kBoardShown + 28) != 1 && load<uint32_t>(kBoardShown + 32) != 1) return;
-        call_game(kDrawSavedModel, board.firstModel);
-        call_game(kDrawBoardModel, load<uint32_t>(frame[0]), board.boardModel, 0u, 0u);
-        call_game(kDrawSavedModel, board.thirdModel);
-        call_game(kDrawSavedModel, board.fourthModel);
+        call::model_draw_index_saved_mtx(board.firstModel);
+        call::stadium_board_draw_scrolled_model(load<uint32_t>(frame[0]), board.boardModel, 0u, 0u);
+        call::model_draw_index_saved_mtx(board.thirdModel);
+        call::model_draw_index_saved_mtx(board.fourthModel);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         const uint32_t leftSide = sideOneFirst ? 1 : 0;
         rightSide = sideOneFirst ? 0 : 1;
         math::require_single_moves("stadium board models with FPSCR.SZ=1");
         place_at(board.leftPosition);
-        call_game(kShowNumber, side_team_number(context, leftSide), board.layout, 1u, board.digits, board.spacing);
+        call::hud_show_number_2d(side_team_number(context, leftSide), board.layout, 1u, board.digits, board.spacing);
         place_at(board.rightPosition);
     }
-    tail_call_game(kShowNumber, side_team_number(context, rightSide), board.layout, 1u, board.digits, board.spacing);
+    call::hud_show_number_2d.tail(side_team_number(context, rightSide), board.layout, 1u, board.digits, board.spacing);
 }
 
 // stadium_draw_models_26361_26362 @0C0FC7C4

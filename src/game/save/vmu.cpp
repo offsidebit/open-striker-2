@@ -2,7 +2,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "libc/functions.h"
+#include "save/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
@@ -83,20 +86,18 @@ void set_slot_params(uint32_t index, uint32_t first, uint32_t second, uint32_t t
 // parameters are `index`, `name`, `third`, `fourth` and the two stack arguments, the name is copied in and the
 // slot header is copied from the first stack argument. Returns 0.
 int32_t init_slot(uint32_t index, uint32_t name, uint32_t third, uint32_t fourth) {
-    constexpr uint32_t kGetSlotFlag = 0x0C032C38, kSetSlotWordB = 0x0C032C48, kSetSlotParams = 0x0C032C58;
-    constexpr uint32_t kSetSlotName = 0x0C032CAC, kCopySlotHeader = 0x0C032D38;
     constexpr uint32_t kWordB = 12;
     constexpr int32_t kAlreadySet = -1;
     const uint32_t header = stack_argument(0), last = stack_argument(1);
     GuestFrame frame(20);  // two saved registers, pr and the copies of `third` and `fourth`
-    if (call_game<uint32_t>(kGetSlotFlag, index) != 0) return kAlreadySet;
-    call_game(kSetSlotWordB, index, kWordB);
+    if (call::vmu_get_slot_flag(index) != 0) return kAlreadySet;
+    call::vmu_set_slot_operation(index, kWordB);
     {
         PushedWords stackArguments{last, header, fourth};
-        call_game(kSetSlotParams, index, index, name, third);
+        call::vmu_set_slot_params(index, index, name, third);
     }
-    call_game(kSetSlotName, index, name, name);
-    call_game(kCopySlotHeader, index, header);
+    call::vmu_set_slot_name(index, name, name);
+    call::vmu_copy_slot_header(index, header);
     return 0;
 }
 
@@ -153,17 +154,16 @@ void mark_entry_dirty(uint32_t drive, int32_t index) {
 // Requests operation B (0x0C0325B8) for a drive with the drive header's word +8 and the record's word +32
 // (a tail jump in the original); returns its result.
 uint32_t drive_request_b(uint32_t drive) {
-    constexpr uint32_t kRequestB = 0x0C0325B8;
     constexpr uint32_t kDriveWord32 = 32;
     const uint32_t record = drive_record(drive);
     const uint32_t header_word = load<uint32_t>(load<uint32_t>(record + kDriveHeaderOffset) + 8);
-    return tail_call_game<uint32_t>(kRequestB, drive, header_word, load<uint32_t>(record + kDriveWord32));
+    return static_cast<uint32_t>(call::vmu_entry_read_blocks.tail(drive, header_word,
+                                                                  load<uint32_t>(record + kDriveWord32)));
 }
 
 // Copies 8 header bytes from `source` into slot `index` at +108 (a tail jump into memcpy; the slot address
 // is spilled to a stack word first, as in the original).
 uint32_t copy_slot_header(uint32_t index, uint32_t source) {
-    constexpr uint32_t kMemcpy = 0x0C03CDA8;
     constexpr uint32_t kHeaderOffset = 108;
     constexpr uint32_t kHeaderBytes = 8;
     const uint32_t slot = slot_record(index);
@@ -171,14 +171,13 @@ uint32_t copy_slot_header(uint32_t index, uint32_t source) {
         GuestFrame local(4);
         store<uint32_t>(local[0], slot);
     }
-    return tail_call_game<uint32_t>(kMemcpy, slot + kHeaderOffset, source, kHeaderBytes);
+    return call::memcpy.tail(slot + kHeaderOffset, source, kHeaderBytes);
 }
 
 // Clears a 72-byte slot table (a tail jump into memset).
 uint32_t clear_slot_table(uint32_t table) {
-    constexpr uint32_t kMemSetBytes = 0x0C03CE68;
     constexpr uint32_t kTableBytes = 72;
-    return tail_call_game<uint32_t>(kMemSetBytes, table, 0u, kTableBytes);
+    return call::mem_set_bytes.tail(table, 0u, kTableBytes);
 }
 
 int stub_returns_zero() { return 0; }
@@ -195,18 +194,16 @@ int block_compare(uint32_t a, uint32_t b) {
 // Clears the eight card slot records (608 bytes) and registers handler 15 for them (priority 255, data
 // 0x0C34E7A8, function 0x0C122344) through 0x0C022788, as a tail jump.
 uint32_t card_slots_init() {
-    constexpr uint32_t kFillWords = 0x0C10CD8E;
     constexpr uint32_t kCardSlots = 0x0C34E548;
     constexpr uint32_t kCardSlotsBytes = 608;
-    constexpr uint32_t kRegisterHandler = 0x0C022788;
     constexpr uint32_t kHandlerId = 15, kHandlerPriority = 255;
     constexpr uint32_t kHandlerData = 0x0C34E7A8, kHandlerFunction = 0x0C122344;
     {
         GuestFrame frame(4);
-        call_game<void>(kFillWords, kCardSlots, 0u, kCardSlotsBytes);
+        call::mem_fill_u32(kCardSlots, 0u, kCardSlotsBytes);
     }
     // A tail jump: the handler registration records its caller's return address.
-    return tail_call_game<uint32_t>(kRegisterHandler, kHandlerId, kHandlerPriority, kHandlerData, kHandlerFunction);
+    return call::sys_peripheral_system_start.tail(kHandlerId, kHandlerPriority, kHandlerData, kHandlerFunction);
 }
 
 }  // namespace vs2::game::save

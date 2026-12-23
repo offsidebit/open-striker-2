@@ -1,18 +1,13 @@
 // Switching the two teams' sides: the side records of the match, the players' side-dependent bytes, the parts of
 // every player model and the formations are exchanged and rebuilt.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kTeamSwapSides = 0x0C1026E4;          // team_swap_sides()
-constexpr uint32_t kSwapSideRecords = 0x0C0BD5F8;        // match_swap_side_records()
-constexpr uint32_t kPlayerSetupParts = 0x0C0DFB14;       // player_setup_parts(record)
-constexpr uint32_t kTeamResetPlayerTables = 0x0C0E137A;  // team_reset_player_tables()
-constexpr uint32_t kTeamSetupFormation = 0x0C0FDD30;     // team_setup_formation(team)
-constexpr uint32_t kFollowUp = 0x0C0E03A0;               // called with a player record (reads the clock)
 
 constexpr uint32_t kLabelTable = 0x0C2E48E0;        // word: pointer to a byte table indexed from +30
 constexpr uint32_t kFlagPairA = 0x0C2C023C;         // two words, exchanged
@@ -85,7 +80,7 @@ void match_switch_sides(ContextPointer context) {
     if (load<int16_t>(load<uint32_t>(context.address + kContextPhase) + 8) == 0) return;
 
     copy_struct_words(frame[kSavedRecord], sides() + kFirstSide, kSideRecordSize);
-    call_game<void>(kTeamSwapSides);
+    call::team_swap_sides();
     store<uint32_t>(frame[8], sides());
     copy_struct_words(sides() + kFirstSide, sides() + kSecondSide, kSideRecordSize);
     copy_struct_words(sides() + kSecondSide, frame[kSavedRecord], kSideRecordSize);
@@ -124,9 +119,9 @@ void match_switch_sides(ContextPointer context) {
 
     exchange_words(kFlagPairA, kFlagPairA + 4);
     for (uint32_t offset = 0; offset < kPartsRecordsEnd; offset += kPartsRecordSize) {
-        call_game<void>(kPlayerSetupParts, context.address + kContextPartsRecords + offset);
+        call::player_setup_parts(context.address + kContextPartsRecords + offset);
     }
-    call_game<void>(kTeamResetPlayerTables);
+    call::team_reset_player_tables();
 
     if (load<uint32_t>(kFollowUpPending) == 1) {
         const uint32_t block = sides();
@@ -139,7 +134,7 @@ void match_switch_sides(ContextPointer context) {
                     load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(again));
                 const uint32_t player =
                     load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(team + kTeamLeaderIndex));
-                call_game<void>(kFollowUp, player);
+                call::player_store_pose_pair_3488(player);
             }
         }
     }
@@ -154,10 +149,10 @@ void match_switch_sides(ContextPointer context) {
         store<uint32_t>(first, second_value);
         store<uint32_t>(load<uint32_t>(context.address + kContextSwapPair + 4), first_value);
     }
-    call_game<void>(kSwapSideRecords);
+    call::match_swap_side_records();
     exchange_words(kFlagPairB, kFlagPairB + 4);
-    call_game<void>(kTeamSetupFormation, load<uint32_t>(context.address + kContextTeams));
-    call_game<void>(kTeamSetupFormation, load<uint32_t>(context.address + kContextTeams + 4));
+    call::team_setup_formation(load<uint32_t>(context.address + kContextTeams));
+    call::team_setup_formation(load<uint32_t>(context.address + kContextTeams + 4));
     store<uint32_t>(kSideToggle, load<uint32_t>(kSideToggle) ^ 1);
 }
 

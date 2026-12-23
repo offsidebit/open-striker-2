@@ -5,6 +5,8 @@
 // angle comes from the routine the context object's first word points to). The context object is r14.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -40,10 +42,6 @@ constexpr uint32_t kRecordCentre = 116;       // float in the record at profile 
 constexpr uint32_t kDescriptorType = 17;      // byte in the descriptor
 constexpr uint8_t kTypeKeeper = 16;
 
-constexpr uint32_t kPairMetric = 0x0C07BD40;  // player_pair_metric(player, 0, out float) -> 1
-constexpr uint32_t kEnterState = 0x0C07030E;  // player_enter_state(record, player, heading, code)
-constexpr uint32_t kSetModeFlag = 0x0C0702D4;  // ai_release_mode_flag(player, flag)
-
 constexpr float kMetricLimit = 0x1.999998p-2f;  // game value 0.399999976 (0x3ECCCCCC)
 constexpr uint32_t kCodeTurn = 96, kCodeHold = 49;
 
@@ -55,7 +53,7 @@ uint32_t member_mask(uint32_t ctx, uint32_t player) {
 
 // The pair metric of `player`, left in the frame's first word by the callee.
 float pair_metric(uint32_t player, uint32_t out) {
-    call_game<int32_t>(kPairMetric, player, 0, out);
+    call::player_pair_metric(player, 0, out);
     return load<float>(out);
 }
 
@@ -66,9 +64,9 @@ void turn_member(uint32_t ctx, uint32_t member, uint32_t profile, uint32_t code)
     const float dz = load<float>(member + kPlayerPosition + 8) - load<float>(member + kPlayerPrevious + 8);
     const float dx = load<float>(member + kPlayerPosition) - load<float>(member + kPlayerPrevious);
     const int32_t angle = static_cast<int16_t>(call_game<int32_t>(routine, dx, dz));
-    call_game<void>(kEnterState, profile + kProfileStateRecord, member, static_cast<uint32_t>(angle) & 0xFFFF, code);
+    call::player_enter_state(profile + kProfileStateRecord, member, static_cast<uint32_t>(angle) & 0xFFFF, code);
     if (load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide) == load<int8_t>(member + kPlayerSide)) {
-        call_game<void>(kSetModeFlag, member, 1);
+        call::ai_release_mode_flag(member, 1);
     }
 }
 

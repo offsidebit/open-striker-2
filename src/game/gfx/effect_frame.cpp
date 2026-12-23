@@ -8,7 +8,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -16,7 +18,6 @@ namespace {
 // Step.
 constexpr uint32_t kEffectTable = 0x0C2E6404;  // pointers to effect records
 constexpr uint32_t kFollowCount = 48, kTrackedCount = 12, kPointCount = 24;
-constexpr uint32_t kFollowBallObject = 0x0C090F90;  // (effect, ball x, y, z, object x, z)
 constexpr uint32_t kTrackPoint = 0x0C091464;        // (effect, x, z): while kAlternateMode is set
 constexpr uint32_t kFollowPoint = 0x0C0912EC;       // (effect, x, z)
 constexpr uint32_t kEffectMode = 0x0C2E6506;        // u8: low two bits zero switch the step off
@@ -38,9 +39,7 @@ constexpr float kMinDirectionSquared = 0x1.47ae14p-7f;  // game value 0.00999999
 constexpr float kMinSquaredLength = 0x1.ad7f28p-24f;    // game value 9.99999941e-08 (0x33D6BF94)
 
 // Draw.
-constexpr uint32_t kYawPitch = 0x0C07A384;       // math_pos_delta_yaw_pitch(positions, &yaw, &pitch, &third)
 constexpr uint32_t kDrawAnimatedSlot = 0x0C092E9C;  // effect_slot_draw_animated(slot, index)
-constexpr uint32_t kDrawStaticEffect = 0x0C092914;  // (index, section, x, y, z)
 constexpr uint32_t kFrameStep = 0x0C29E120;      // s32: frame step in 1/256 frames
 constexpr uint32_t kFrameRemainder = 0x0C29E12C; // s32
 constexpr uint32_t kSlowFrame = 0x0C2E45E2;      // u8: 1 when this frame completes a whole frame
@@ -86,7 +85,7 @@ void effect_table_frame_step(ContextPointer context) {
             const uint32_t world = load<uint32_t>(context.address + kContextWorld);
             const uint32_t object = load<uint32_t>(world + kWorldObject);
             const uint32_t ball = load<uint32_t>(world + kWorldBall);
-            call_game(kFollowBallObject, load<uint32_t>(entry), load<float>(ball + kObjectX),
+            call::effect_loose_piece_step(load<uint32_t>(entry), load<float>(ball + kObjectX),
                       load<float>(ball + kObjectY), load<float>(ball + kObjectZ), load<float>(object + kObjectX),
                       load<float>(object + kObjectZ));
         }
@@ -119,7 +118,7 @@ void effect_table_frame_step(ContextPointer context) {
 // effect_frame_draw_all @0C0929E4
 void effect_frame_draw_all(ContextPointer context) {
     GuestFrame frame(32);   // four registers, pr and three result words of the camera angles
-    call_game(kYawPitch, load<uint32_t>(context.address + kContextCamera), frame[0], frame[4], frame[8]);
+    call::math_pos_delta_yaw_pitch(load<uint32_t>(context.address + kContextCamera), frame[0], frame[4], frame[8]);
 
     uint8_t slowFrame = 0;
     if (load<int32_t>(kFrameStep) != 0 && load<int32_t>(kFrameStep) + load<int32_t>(kFrameRemainder) >= kWholeFrame) {
@@ -142,7 +141,7 @@ void effect_frame_draw_all(ContextPointer context) {
     if (load<uint16_t>(kDisplayClock) >= kStaticEffectsFrom) return;
     for (int32_t index = kLastStaticEffect; index >= 0; index -= 2) {
         const uint32_t effect = kStaticEffects + kRecordSize * index;
-        call_game(kDrawStaticEffect, index, static_cast<int32_t>(load<int8_t>(effect + kSlotSection)),
+        call::effect_frame_draw_unit(index, static_cast<int32_t>(load<int8_t>(effect + kSlotSection)),
                   load<float>(effect), load<float>(effect + 4), load<float>(effect + 8));
     }
 }

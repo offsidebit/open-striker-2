@@ -7,17 +7,20 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "player/action_word.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kRecordSet = 0x0C062BC0;        // util_bitfield_record_set(player, out word, record, mode) + kind
 constexpr uint32_t kLowIndexPreset = 0x0C0628AE;   // ai_apply_low_index_preset(action)
 constexpr uint32_t kHighIndexPreset = 0x0C062940;  // ai_apply_high_index_preset(action)
-constexpr uint32_t kChooseSide = 0x0C061AC6;       // ai_pipeline_choose_side(slot, player, object, record) + 2 words
 
 // Match context (r14).
 constexpr uint32_t kContextMatch = 8;      // word: match record
@@ -68,12 +71,7 @@ void set_mode_bits(uint32_t action, uint8_t bits) {
 // is the match record's player (or the AI record is linked, +22 == 1 with +208 set), the modes other than 1, 4, 5,
 // 9, 10 and 11 just report zone 0 with the flag set.
 void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint32_t mode, ContextPointer context) {
-    constexpr uint32_t kQualifies = 0x0C062790;        // ai_candidate_qualifies(slot, player, out) -> 1
     constexpr uint32_t kSidePoint = 0x0C063534;        // ai_side_point(out x/z, slot, player)
-    constexpr uint32_t kCellValue = 0x0C0E16AA;        // map_cell_lookup_value(relative heading) -> zone value
-    constexpr uint32_t kZoneValueRel = 0x0C0E6E88;     // player_zone_value_rel(player, heading) -> zone value
-    constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(ai) -> s8
-    constexpr uint32_t kField78Active = 0x0C0E52C2;    // player_get_field78_active(ai) -> s8
     constexpr uint32_t kContextWorld = 4, kContextKick = 16, kContextPlayers = 196;
     constexpr uint32_t kMatchWord204 = 204;
     constexpr uint32_t kKickState = 0, kKickSide = 16, kKickTargetX = 32, kKickTargetZ = 36;
@@ -110,13 +108,13 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
     const auto cell_towards = [&](float dx, float dz) {
         const uint32_t angle = angle_to(dx + kNegativeZero, dz + kNegativeZero);
         const int32_t relative = static_cast<int16_t>(angle - load<uint32_t>(player + kPlayerHeading));
-        store<int8_t>(out, call_game<int8_t>(kCellValue, relative));
+        store<int8_t>(out, static_cast<int8_t>(call::map_cell_lookup_value(relative)));
     };
     const auto zone_value = [&](uint32_t heading) {
-        store<int8_t>(out, call_game<int8_t>(kZoneValueRel, player, heading));
+        store<int8_t>(out, static_cast<int8_t>(call::player_zone_value_rel(player, heading)));
     };
     const auto qualified = [&]() {
-        if (call_game<int32_t>(kQualifies, slot, player, out) == 1) store<int8_t>(out, kCodeQualified);
+        if (call::ai_candidate_qualifies(slot, player, out) == 1) store<int8_t>(out, kCodeQualified);
     };
 
     if (load<int8_t>(ai + kAiForced) == 1) {
@@ -241,8 +239,8 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
             const uint32_t owner = load<uint32_t>(ctx + kContextPlayers + 4 * ownerNumber);
             if (load<int8_t>(owner + kPlayerTeamSlot) != load<int8_t>(player + kPlayerTeamSide)) break;
             const bool marked = load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldFlag14680) == 1 ||
-                                call_game<int8_t>(kField78Inactive, ai) == 9 ||
-                                call_game<int8_t>(kField78Active, ai) == 9;
+                                static_cast<int8_t>(call::player_get_field78_inactive(ai)) == 9 ||
+                                static_cast<int8_t>(call::player_get_field78_active(ai)) == 9;
             if (!marked) break;
             if (std::fabs(load<float>(player + kPlayerX)) > kPitchHalfX ||
                 std::fabs(load<float>(player + kPlayerZ)) > kPitchHalfZ) {
@@ -283,8 +281,6 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
     constexpr uint32_t kKickTargetX = 32, kKickTargetZ = 36, kKickWord84 = 84, kKickActive = 92;
     constexpr uint32_t kControlAngleA = 60, kControlAngleB = 62;   // signed half-words
     constexpr uint32_t kWorldBall = 14488;      // word: ball record, signed half-word +6 a heading
-    constexpr uint32_t kTrackPoint = 0x0C071E08;    // match_track_point(world, entry, out x/z)
-    constexpr uint32_t kRatioRoundUp = 0x0C109E6A;  // ratio_round_up(a, b) -> a / b rounded up
     constexpr uint32_t kBlendCompare = 0x0C067C40;  // match_blend_and_compare_slots(slot, player) -> u8
     constexpr float kGoalLineX = 52.375f;
     constexpr float kPostZ = 0x1.E47AE0p+1f;        // game value 3.78499985
@@ -345,12 +341,12 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
             const float mode =
                 static_cast<float>(static_cast<int32_t>(bitfield_extract_s16(candidate, kActionModeField) & 0xFFFF));
             const float length = load<float>(object + kObjectTrackLength) - mode;
-            const int32_t lead = call_game<int32_t>(kRatioRoundUp, length, rate);
+            const int32_t lead = call::ratio_round_up(length, rate);
             const float extra = load<float>(player + kPlayerExtra);
             const float time = static_cast<float>(static_cast<int32_t>(load<uint16_t>(record + kRecordTime)));
-            const int32_t rest = call_game<int32_t>(kRatioRoundUp, time - load<float>(player + kPlayerDistance), extra);
+            const int32_t rest = call::ratio_round_up(time - load<float>(player + kPlayerDistance), extra);
             const uint32_t point = frame[28];
-            call_game(kTrackPoint, load<uint32_t>(ctx + kContextWorld), static_cast<uint32_t>(lead + rest), point);
+            call::match_track_point(load<uint32_t>(ctx + kContextWorld), static_cast<uint32_t>(lead + rest), point);
 
             const uint32_t offset = load<uint32_t>(load<uint32_t>(slot + kSlotEntry) + kEntryHeadingOffset);
             const uint32_t heading =
@@ -441,7 +437,7 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
     if (flip && kind != 0 && kind != 1) kind = 10 - kind;
     {
         PushedWords pushed{static_cast<uint32_t>(kind)};
-        call_game(kRecordSet, player, candidate, load<uint32_t>(frame[0]),
+        call::util_bitfield_record_set(player, candidate, load<uint32_t>(frame[0]),
                   static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(choice + 1))));
     }
 
@@ -490,7 +486,7 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
         uint32_t side;
         {
             PushedWords pushed{candidate, flip ? 1u : 0u};
-            side = call_game<uint32_t>(kChooseSide, slot, player, object, load<uint32_t>(frame[0]));
+            side = static_cast<uint32_t>(call::ai_pipeline_choose_side(slot, player, object, load<uint32_t>(frame[0])));
         }
         bitfield_store_u16(action, kActionSideField, side);
     }

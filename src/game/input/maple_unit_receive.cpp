@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 
 namespace vs2::game::input {
 namespace {
@@ -23,7 +24,6 @@ constexpr uint32_t kCurrentBank = 4276;    // byte: 0 or 1, the bank being fille
 constexpr uint32_t kUnitKinds = 0x0C12A870;  // one byte per unit; the low five bits select the handler
 constexpr uint32_t kKindMask = 31;
 
-constexpr uint32_t kUpdateUnitEdges = 0x0C03E550;  // (kind, port info, reply, unit state, [stack] data)
 constexpr uint32_t kComputeEdgeFlags = 0x0C03E4AE;  // maple_recv_edge_flags(port, reply, unit state, data)
 
 // The per-unit state record (44 bytes); only the fields touched here are named.
@@ -122,7 +122,7 @@ int32_t maple_receive_unit(int32_t unit, int32_t port) {
         // The handler takes a fifth argument, passed on the stack as the original pushes it.
         GuestFrame argument(4);
         store<uint32_t>(argument[0], data);
-        result = call_game<int32_t>(kUpdateUnitEdges, kind, port_info, reply, state.address());
+        result = call::maple_update_unit_state(kind, port_info, reply, state.address());
     } else {
         result = call_game<int32_t>(kComputeEdgeFlags, port, reply, state.address(), data);
     }

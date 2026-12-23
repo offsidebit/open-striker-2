@@ -8,6 +8,8 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -31,10 +33,6 @@ constexpr uint32_t kQueueArea = 0xE0000000, kAddressBits = 0x03FFFFFF, kAreaBits
 constexpr uint32_t kQueueBytes = 32;
 constexpr uint32_t kVertexEnd = 0xF0000000;        // TA parameter control word: end of strip vertex
 constexpr uint32_t kOneBits = 0x3F800000;          // the bits of 1.0f, ORed into two texture words
-
-constexpr uint32_t kFormatText = 0x0C03CE80;       // vsprintf-like (buffer, format, arguments)
-constexpr uint32_t kPrintString = 0x0C027E50;      // gfx_setup_store_queue_and_submit_sprite_header (below)
-constexpr uint32_t kSubmitGlyph = 0x0C027CB0;      // gfx_submit_sprite_quad_to_store_queue (below)
 
 float to_float(uint32_t value) { return static_cast<float>(static_cast<int32_t>(value)); }
 
@@ -141,7 +139,7 @@ uint32_t gfx_print_text(uint32_t text) {
         } else if (code == '\r') {
             x = returnToMargin != 0 ? margin : 0;
         } else {
-            queue = call_game<uint32_t>(kSubmitGlyph, x, y, signed_index(code), queue);
+            queue = call::gfx_submit_sprite_quad_to_store_queue(x, y, signed_index(code), queue);
             x += load<uint32_t>(kCharWidth);
         }
     }
@@ -161,8 +159,8 @@ uint32_t gfx_debug_printf() {
     // The arguments after the format, at the first word-aligned address above it.
     const uint32_t arguments = ((entrySp + 4) & 3) == 0 ? entrySp + 4 : entrySp + 8;
     GuestFrame frame(4);   // pr
-    call_game(kFormatText, kTextBuffer, format, arguments);
-    call_game(kPrintString, kTextBuffer);
+    call::engine_clear_block_helper(kTextBuffer, format, arguments);
+    call::gfx_setup_store_queue_and_submit_sprite_header(kTextBuffer);
     return 0;
 }
 

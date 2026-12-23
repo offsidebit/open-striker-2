@@ -5,12 +5,11 @@
 // context (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSteerToPoint = 0x0C0A408E;       // ai_steer_to_point(actor, mode, heading, x, z)
-constexpr uint32_t kAirborneFlags = 0x0C09CEC8;      // player_update_airborne_flags(actor)
 
 constexpr uint32_t kContextAngle = 0;                // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextWorld = 4;
@@ -81,9 +80,9 @@ int32_t ai_chase_world_point(uint32_t actor, ContextPointer context) {
     const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
     const int16_t heading = static_cast<int16_t>(call_game<int32_t>(angleFunction, player, dx, dz));
     store<int16_t>(local, heading);
-    call_game<void>(kSteerToPoint, actor, kSteerMode, static_cast<uint32_t>(static_cast<uint16_t>(heading)), ahead,
+    call::ai_steer_to_point(actor, kSteerMode, static_cast<uint32_t>(static_cast<uint16_t>(heading)), ahead,
                     side);
-    call_game<void>(kAirborneFlags, actor);
+    call::player_update_airborne_flags(actor);
 
     if (load<float>(movement + kMovementSpeed) > kFastSpeed) {
         store<uint8_t>(actor + kActorLatch, 0);

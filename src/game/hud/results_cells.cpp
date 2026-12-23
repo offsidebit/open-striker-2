@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -18,8 +19,6 @@ namespace vs2::game::hud {
 // (the pushes after the tens digit stay on the stack until the end). Otherwise: placeholders 20907, 20905 and 20903
 // at x 5, then the units digit, the listed sprite and the kind's sprite, through sprite_layer_free_at_position.
 void draw_results_cell(uint32_t table, int32_t index, uint32_t shown, uint32_t block) {
-    constexpr uint32_t kAllocFlags = 0x0C122756;     // sprite_layer_alloc_flags(layer, x, y, frame, [stack] flags)
-    constexpr uint32_t kFreeSpritesAt = 0x0C12287C;   // sprite_layer_free_at_position(layer, x, y, frame)
     constexpr uint32_t kKinds = 0x0C2DB6FA;          // u8 per entry
     constexpr uint32_t kTensFrames = 0x0C17B550;     // s16 per tens digit, from 1
     constexpr uint32_t kUnitFrames = 0x0C17B53C;     // s16 per units digit
@@ -52,23 +51,23 @@ void draw_results_cell(uint32_t table, int32_t index, uint32_t shown, uint32_t b
         const int32_t tens = game_div(number, kBase) - 1;
         if (tens >= 0) {
             PushedWords flags{kFlagged};
-            call_game(kAllocFlags, kLayer, kTensX, static_cast<uint32_t>(y),
+            call::sprite_layer_alloc_flags(kLayer, kTensX, static_cast<uint32_t>(y),
                       static_cast<int32_t>(load<int16_t>(kTensFrames + 2 * static_cast<uint32_t>(tens))));
         }
         PushedWords unitsFlags{kFlagged};
-        call_game(kAllocFlags, kLayer, kUnitsX, static_cast<uint32_t>(y), units_frame());
+        call::sprite_layer_alloc_flags(kLayer, kUnitsX, static_cast<uint32_t>(y), units_frame());
         PushedWords kindFlags{kFlagged};
-        call_game(kAllocFlags, kLayer, kKindX, static_cast<uint32_t>(y), kind_frame());
+        call::sprite_layer_alloc_flags(kLayer, kKindX, static_cast<uint32_t>(y), kind_frame());
         PushedWords listedFlags{kFlagged};
-        call_game(kAllocFlags, kLayer, kListedX, static_cast<uint32_t>(y), listed_frame());
+        call::sprite_layer_alloc_flags(kLayer, kListedX, static_cast<uint32_t>(y), listed_frame());
         return;
     }
     for (const uint32_t placeholder : kPlaceholders) {
-        call_game(kFreeSpritesAt, kLayer, kTensX, static_cast<uint32_t>(y), placeholder);
+        call::sprite_layer_free_at_position(kLayer, kTensX, static_cast<uint32_t>(y), placeholder);
     }
-    call_game(kFreeSpritesAt, kLayer, kUnitsX, static_cast<uint32_t>(y), units_frame());
-    call_game(kFreeSpritesAt, kLayer, kListedX, static_cast<uint32_t>(y), listed_frame());
-    call_game(kFreeSpritesAt, kLayer, kKindX, static_cast<uint32_t>(y), kind_frame());
+    call::sprite_layer_free_at_position(kLayer, kUnitsX, static_cast<uint32_t>(y), units_frame());
+    call::sprite_layer_free_at_position(kLayer, kListedX, static_cast<uint32_t>(y), listed_frame());
+    call::sprite_layer_free_at_position(kLayer, kKindX, static_cast<uint32_t>(y), kind_frame());
 }
 
 }  // namespace vs2::game::hud

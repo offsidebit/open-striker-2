@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -51,7 +52,7 @@ void update_object_transforms() {
         store<uint32_t>(g_cpu.gbr + kGbrMode, kMultiMode);
     } else {
         GuestFrame frame(4);  // pr
-        call_game<void>(kTransformDirection, kRecords + kDirectionInOffset, kRecords + kDirectionOutOffset);
+        call::gfx_mtx_transform_dir(kRecords + kDirectionInOffset, kRecords + kDirectionOutOffset);
         store<uint32_t>(g_cpu.gbr + kGbrHookA, kSingleHookA);
         store<uint32_t>(g_cpu.gbr + kGbrHookB, kSingleHookB);
         store<uint32_t>(g_cpu.gbr + kGbrMode, 0);

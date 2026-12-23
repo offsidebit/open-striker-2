@@ -16,21 +16,15 @@
 #include <cstring>
 
 #include "abi.h"
+#include "camera/functions.h"
 #include "display.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "math/current_matrix.h"
 
 namespace vs2::game::stadium {
 namespace {
-
-constexpr uint32_t kFocal = 0x0C1147B6;            // camera_get_focal() -> float
-constexpr uint32_t kMatrixBlock = 0x0C11442C;      // gfx_get_matrix_block() -> view matrix
-constexpr uint32_t kDrawModel = 0x0C1145A6;        // model_draw_index_unit(id)
-constexpr uint32_t kDrawEffect = 0x0C0CBB1A;       // effect_draw_model(effect)
-constexpr uint32_t kLineStateA = 0x0C02D3E0;       // gfx_set_line_segment_length(float)
-constexpr uint32_t kLineStateB = 0x0C02D3F0;       // gfx_set_line_width(float)
-constexpr uint32_t kDrawLineList = 0x0C02D3A0;     // gfx_draw_line_list_default(list)
 
 constexpr uint32_t kViewPullBack = 0x0C16EA94;     // x, y, z: the translation the visibility point is seen through
 constexpr uint32_t kGoalPositive = 0x0C16EAA0;     // x, y, z: the goal at x = +52.375
@@ -73,7 +67,7 @@ struct ViewPoint {
 // translation column becomes the projected point, as the original leaves them.
 ViewPoint project_behind_goal(float x) {
     place_at(kViewPullBack);
-    math::multiply_current_by(call_game<uint32_t>(kMatrixBlock));
+    math::multiply_current_by(call::gfx_get_matrix_block());
     float* m = math::current_matrix();
     math::store_column(m, 3, math::transform(m, {x, kLineWidthB, 0.0f, 1.0f}));
     return {m[12], m[13], m[14]};
@@ -87,12 +81,12 @@ bool on_screen(ViewPoint p, float focal, float screenHalfWidth) {
 
 // The full goal: its model, the net effects and the net's line list drawn through the view matrix.
 void draw_full_goal(uint32_t netLines) {
-    call_game(kDrawModel, kGoalModelFull);
-    for (uint32_t i = 0; i < kNetEffectCount; ++i) call_game(kDrawEffect, load<uint32_t>(kNetEffects + 4 * i));
-    gfx::vector_unit::load_matrix(call_game<uint32_t>(kMatrixBlock));
-    call_game(kLineStateB, kLineWidthB);
-    call_game(kLineStateA, kLineWidthA);
-    call_game(kDrawLineList, netLines);
+    call::model_draw_index_unit(kGoalModelFull);
+    for (uint32_t i = 0; i < kNetEffectCount; ++i) call::effect_draw_model(load<uint32_t>(kNetEffects + 4 * i));
+    gfx::vector_unit::load_matrix(call::gfx_get_matrix_block());
+    call::gfx_set_line_width(kLineWidthB);
+    call::gfx_set_line_segment_length(kLineWidthA);
+    call::gfx_draw_line_list_default(netLines);
 }
 
 }  // namespace
@@ -104,7 +98,7 @@ void draw_full_goal(uint32_t netLines) {
 void draw_goals_if_visible(ContextPointer context) {
     math::require_single_moves("stadium_draw_goals_if_visible entered with FPSCR.SZ=1");
     GuestFrame frame(kFrameBytes);
-    const float focal = call_game<float>(kFocal);
+    const float focal = call::camera_get_focal();
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
     const uint8_t cameraMode = load<uint8_t>(camera + kCameraMode);
     const bool notModeSeven = cameraMode != kCameraModeSeven;
@@ -116,7 +110,7 @@ void draw_goals_if_visible(ContextPointer context) {
         (notModeSeven || load<uint8_t>(load<uint32_t>(context.address + kCtxSideRecord) + kModeGoalSide) != 1)) {
         place_at(kGoalPositive);
         if (0.0f > load<float>(load<uint32_t>(context.address + kCtxCamera) + kCameraX) && simpleAllowed)
-            call_game(kDrawModel, kGoalModelSimple);
+            call::model_draw_index_unit(kGoalModelSimple);
         else
             draw_full_goal(kNetLinesPositive);
     }
@@ -130,7 +124,7 @@ void draw_goals_if_visible(ContextPointer context) {
     place_at(kGoalNegative);
     math::rotate_current_y(kHalfTurn);
     if (load<float>(load<uint32_t>(context.address + kCtxCamera) + kCameraX) > 0.0f && simpleAllowed)
-        call_game(kDrawModel, kGoalModelSimple);
+        call::model_draw_index_unit(kGoalModelSimple);
     else
         draw_full_goal(kNetLinesNegative);
 }

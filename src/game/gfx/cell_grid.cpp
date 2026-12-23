@@ -2,6 +2,7 @@
 // (0C10AEE4..0C10AFB0, which pass rows 14..29). What the cell values mean is not established; 15 is the value the
 // 384-word fill helper writes as its pattern byte (0x0F0F0F0F).
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -18,7 +19,6 @@ void cell_grid_apply_block_mode(uint32_t grid, uint32_t leftArgument, uint32_t t
     constexpr int32_t kRowBytes = 48;
     constexpr uint8_t kBarCell = 15;
     constexpr uint8_t kModeBar = 1, kModeMirror = 2, kModeBarToo = 3;
-    constexpr uint32_t kFillWords = 0x0C10CA66;   // util_fill_words_384(buffer, pattern): 0 gives zeros
     // Six saved registers and pr, the top row (+0), the last row (+4) and the 1536-byte copy (+8).
     constexpr uint32_t kFrameBytes = 1572, kCopyOffset = 8;
 
@@ -43,7 +43,7 @@ void cell_grid_apply_block_mode(uint32_t grid, uint32_t leftArgument, uint32_t t
         }
     } else if (mode == kModeMirror) {
         const uint32_t copy = frame[kCopyOffset];
-        call_game(kFillWords, copy, 0u);
+        call::util_fill_words_384(copy, 0u);
         for (int32_t row = top; row < bottom; ++row) {
             for (int32_t column = left; column < right; ++column) {
                 store<uint8_t>(cell(copy, row, left + right - column), load<uint8_t>(cell(grid, row, column)));

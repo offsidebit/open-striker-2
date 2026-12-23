@@ -2,7 +2,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sound/functions.h"
 
 namespace vs2::game::sound {
 
@@ -22,10 +24,6 @@ void sound_bank_request(uint32_t bank) {
     constexpr uint32_t kRequestCounter = 0x0C1AA880;
     constexpr int32_t kCommandBase = 0x70000000;
     constexpr uint32_t kRequestMask = 168;
-    constexpr uint32_t kQueueCommand = 0x0C02EC34;     // snd_queue_command(descriptor): 0 on success
-    constexpr uint32_t kLogCommand = 0x0C1241AC;       // snd_log_command(bank, queue result)
-    constexpr uint32_t kSoundCommand = 0x0C124A2C;     // sound_command(command, argument)
-    constexpr uint32_t kFatalError = 0x0C10D9EC;       // fatal_error(address, code)
     constexpr uint32_t kLogReturnAddress = 0x0C1249DE; // the address the logging call returns to, passed as "where"
     constexpr uint32_t kQueueFailureCode = 149;
     constexpr uint32_t kFrameBytes = 16;               // three saved registers and the return address
@@ -39,7 +37,7 @@ void sound_bank_request(uint32_t bank) {
     if (static_cast<int32_t>(descriptor) < 0) return;
 
     if (static_cast<int32_t>(descriptor) >= kCommandBase) {
-        tail_call_game<void>(kSoundCommand, descriptor, 0u);
+        call::sound_command.tail(descriptor, 0u);
         return;
     }
     if ((descriptor & kRequestMask) != kRequestMask) return;
@@ -49,11 +47,11 @@ void sound_bank_request(uint32_t bank) {
     {
         GuestFrame frame(kFrameBytes);
         store<uint32_t>(kRequestCounter, load<uint32_t>(kRequestCounter) + 1);
-        queue_result = call_game<uint32_t>(kQueueCommand, load<uint32_t>(descriptor_address));
-        call_game<void>(kLogCommand, bank, queue_result);
+        queue_result = static_cast<uint32_t>(call::snd_queue_command(load<uint32_t>(descriptor_address)));
+        call::snd_log_command(bank, queue_result);
     }
     if (queue_result != 0) {
-        tail_call_game<void>(kFatalError, kLogReturnAddress, kQueueFailureCode);
+        call::fatal_error.tail(kLogReturnAddress, kQueueFailureCode);
         return;
     }
     store<uint32_t>(load<uint32_t>(kLoadedTablePointer) + offset, load<uint32_t>(kLoadGeneration));

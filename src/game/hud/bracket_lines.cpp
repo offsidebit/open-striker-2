@@ -9,8 +9,11 @@
 #include <utility>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 #include "math/fsca.h"
 #include "player/zones/planar.h"
@@ -18,8 +21,6 @@
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kDrawLine = 0x0C08E87A;  // 0C08E87A(x0, y0, x1, y1): one line of the bracket
 
 // Float tables. "half" is 0 for the left half, 1 for the right one; "winner" is a match's 0/1 winner byte.
 constexpr uint32_t kTowardCentre = 0x0C17B2C0;  // by half: +1 / -1, the x direction towards the screen centre
@@ -52,7 +53,7 @@ constexpr float kRound3Full = 97.0f;
 
 float table_entry(uint32_t table, int32_t index) { return load<float>(table + 4 * static_cast<uint32_t>(index)); }
 
-void draw_line(float x0, float y0, float x1, float y1) { call_game(kDrawLine, x0, y0, x1, y1); }
+void draw_line(float x0, float y0, float x1, float y1) { call::hud_draw_bracket_line(x0, y0, x1, y1); }
 
 uint8_t completed_round(uint32_t bracket) { return load<uint8_t>(bracket + kCompletedRound); }
 
@@ -131,9 +132,6 @@ void draw_round1(uint32_t bracket, uint8_t round, float reveal) {
 // scale is the length, at least 2.2. The original orders the two x when either pair is out of order - its second
 // test swaps the x again instead of the y, kept here - and leaves through a tail jump into the model drawer.
 void draw_bracket_line(float x0, float y0, float x1, float y1, ContextPointer context) {
-    constexpr uint32_t kFocal = 0x0C1147B6;  // camera_get_focal() -> float
-    constexpr uint32_t kSetDrawScale = 0x0C02B420;  // gfx_set_ctx_1(scale)
-    constexpr uint32_t kDrawModel = 0x0C1145A6;  // model_draw_index_unit(id): with the current matrix
     constexpr uint32_t kBarModel = 29047;
     constexpr float kHalf = 2.0f;  // fldi1 + fadd
     constexpr float kPixelsPerUnit = 100.0f;
@@ -153,15 +151,15 @@ void draw_bracket_line(float x0, float y0, float x1, float y1, ContextPointer co
         const int16_t angle = static_cast<int16_t>(context_angle(context, y1 - y0, b - a));
 
         gfx::vector_unit::load_identity();
-        const float focal = call_game<float>(kFocal);
+        const float focal = call::camera_get_focal();
         gfx::vector_unit::translate((midX + kCentreX) / kPixelsPerUnit, (midY + kCentreY) / kPixelsPerUnit,
                                     -focal / kPixelsPerUnit);
         const math::SineCosine turn = math::fsca_sin_cos(static_cast<uint16_t>(angle));
         gfx::vector_unit::rotate_z(turn.sin, turn.cos);
         gfx::vector_unit::scale_columns(length / kPixelsPerUnit, kBarHeight, kBarDepth);
-        call_game(kSetDrawScale, length > kMinimumScale ? length : kMinimumScale);
+        call::gfx_set_ctx_1(length > kMinimumScale ? length : kMinimumScale);
     }
-    tail_call_game(kDrawModel, kBarModel);
+    call::model_draw_index_unit.tail(kBarModel);
 }
 
 // hud_draw_tournament_bracket @0C108FE2: the round byte selects the entry point of a cascade - round 3 draws the

@@ -5,16 +5,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/events/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kTeamResetMarkers = 0x0C0FD7CE;     // team_reset_markers(team)
-constexpr uint32_t kPoseRecordInit = 0x0C0DA3DC;       // player_pose_record_init(player)
 constexpr uint32_t kPlayerResetFull = 0x0C0E537E;      // player_reset_full(team record, side)
-constexpr uint32_t kStartStateClip = 0x0C0E0234;       // player_start_state_clip(player)
-constexpr uint32_t kEventMode1Setup = 0x0C0E56CE;      // ai_event_mode1_setup(team record)
-constexpr uint32_t kBeginEventTrack = 0x0C070E30;      // match_begin_event_track(world, x, y, z)
 
 // Fields of the match context (r14).
 constexpr uint32_t kContextWorld = 4;
@@ -48,15 +46,15 @@ void reset_players_for_restart(ContextPointer context) {
         GuestFrame frame(28);   // saved r8..r13 and pr
         for (uint32_t teamIndex = 0;;) {
             const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * teamIndex);
-            call_game(kTeamResetMarkers, team);
+            call::team_reset_markers(team);
             for (uint32_t entry = team + kTeamPlayers;;) {
                 const uint32_t player = load<uint32_t>(ctx + kContextPlayers + 4 * load<uint32_t>(entry));
                 entry += 4;
-                call_game(kPoseRecordInit, player);
+                call::player_pose_record_init(player);
                 call_game(kPlayerResetFull, load<uint32_t>(player + kPlayerTeamRecord),
                           static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSide))));
-                call_game(kStartStateClip, player);
-                call_game(kEventMode1Setup, load<uint32_t>(player + kPlayerTeamRecord));
+                call::player_start_state_clip(player);
+                call::ai_event_mode1_setup(load<uint32_t>(player + kPlayerTeamRecord));
                 if (entry >= team + kTeamPlayersEnd) break;
                 loop_back_edge(0x0C0C8576);
             }
@@ -76,7 +74,7 @@ void reset_players_for_restart(ContextPointer context) {
             loop_back_edge(0x0C0C85B6);
         }
     }
-    tail_call_game(kBeginEventTrack, load<uint32_t>(ctx + kContextWorld), load<float>(kSavedBallX), kTrackHeight,
+    call::match_begin_event_track.tail(load<uint32_t>(ctx + kContextWorld), load<float>(kSavedBallX), kTrackHeight,
                    load<float>(kSavedBallZ));
 }
 

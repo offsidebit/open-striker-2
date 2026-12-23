@@ -3,16 +3,15 @@
 // offset only.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/functions.h"
 #include "player/player.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kFlushDirtyStateFunction = 0x0C114502;  // gfx_flush_dirty_state
-constexpr uint32_t kResetTurnStateFunction = 0x0C0793BC;   // player_reset_turn_state
-constexpr uint32_t kClearFlagsFunction = 0x0C076FE4;       // player_clear_flags
-constexpr uint32_t kSetStateFunction = 0x0C076ED4;         // player_set_state
-constexpr uint32_t kSideClassFunction = 0x0C0655A4;        // player_side_class
 constexpr uint32_t kTypeTraitTable = 0x0C12BF13;           // one byte per 4: low three bits are a trait code
 constexpr uint32_t kStateByte = 0xB0;                      // the player's state byte
 
@@ -43,27 +42,27 @@ void clear_flags(uint32_t player) {
     store<float>(player + 148, 0.0f);
     store<float>(player + 152, 0.0f);
     store<float>(player + 144, 0.0f);
-    tail_call_game<void>(kResetTurnStateFunction, player);
+    call::player_reset_turn_state.tail(player);
 }
 
 // State 5 entry: clear flags, store the heading word at +0x60, set the state.
 void enter_state_5(uint32_t player, ContextPointer context) {
     {
         const GuestFrame frame(8);  // saved r13 and the return address
-        call_game<void>(kClearFlagsFunction, player);
+        call::player_clear_flags(player);
     }
     store<uint32_t>(player + 96, heading_word(context));
-    tail_call_game<void>(kSetStateFunction, player, 5u);
+    call::player_set_state.tail(player, 5u);
 }
 
 // State 7 entry: as state 5.
 void enter_state_7(uint32_t player, ContextPointer context) {
     {
         const GuestFrame frame(8);  // saved r13 and the return address
-        call_game<void>(kClearFlagsFunction, player);
+        call::player_clear_flags(player);
     }
     store<uint32_t>(player + 96, heading_word(context));
-    tail_call_game<void>(kSetStateFunction, player, 7u);
+    call::player_set_state.tail(player, 7u);
 }
 
 // State 6 entry: clear flags and set the state. The original keeps the player pushed across the clearing call.
@@ -71,9 +70,9 @@ void enter_state_6(uint32_t player) {
     {
         const GuestFrame frame(4);  // the saved return address
         const PushedWords pushedPlayer{player};
-        call_game<void>(kClearFlagsFunction, player);
+        call::player_clear_flags(player);
     }
-    tail_call_game<void>(kSetStateFunction, player, 6u);
+    call::player_set_state.tail(player, 6u);
 }
 
 // State 8 entry: clear flags and set the state. The original keeps the player pushed across the clearing call.
@@ -81,9 +80,9 @@ void enter_state_8(uint32_t player) {
     {
         const GuestFrame frame(4);  // the saved return address
         const PushedWords pushedPlayer{player};
-        call_game<void>(kClearFlagsFunction, player);
+        call::player_clear_flags(player);
     }
-    tail_call_game<void>(kSetStateFunction, player, 8u);
+    call::player_set_state.tail(player, 8u);
 }
 
 // State 3 or 4 entry: clear flags; state 3 when the record's word +0x78 is set and its float at +0x20 is not above 0
@@ -91,7 +90,7 @@ void enter_state_8(uint32_t player) {
 void enter_state_3_or_4(uint32_t player, ContextPointer context) {
     {
         const GuestFrame frame(8);  // saved r13 and the return address
-        call_game<void>(kClearFlagsFunction, player);
+        call::player_clear_flags(player);
     }
     const uint32_t record = load<uint32_t>(context.address + 24);
     uint32_t state = 4;
@@ -100,7 +99,7 @@ void enter_state_3_or_4(uint32_t player, ContextPointer context) {
     } else {
         store<uint32_t>(player + 96, heading_word(context));
     }
-    tail_call_game<void>(kSetStateFunction, player, state);
+    call::player_set_state.tail(player, state);
 }
 
 // For the first 22 players of the context's table (+0xC4): clears bytes +0x2F4 and +0x29D of the record each points
@@ -117,7 +116,7 @@ void clear_player_flags(ContextPointer context) {
 // Time field of the entry the lookup finds for the two arguments: the u16 at +4, as a float.
 float entry_time(uint32_t first, uint32_t second) {
     GuestFrame frame(4);  // the saved return address
-    const uint32_t entry = call_game<uint32_t>(refs::kEntryLookup, first, second);
+    const uint32_t entry = call::snd_object_update(first, second);
     return static_cast<float>(load<uint16_t>(entry + 4));
 }
 
@@ -125,11 +124,10 @@ float entry_time(uint32_t first, uint32_t second) {
 // value at out[0].
 void cell_difference(uint32_t a, uint32_t b, uint32_t out) {
     GuestFrame frame(12);  // saved r8 and pr, one local
-    constexpr uint32_t kMapCellLookupFunction = 0x0C0E16AA;
     const uint32_t difference = static_cast<uint32_t>(
         static_cast<int32_t>(static_cast<int16_t>(load<uint32_t>(a + 28) - load<uint32_t>(b + 40))));
     store<uint8_t>(out + 1, 1);
-    store<uint8_t>(out, static_cast<uint8_t>(call_game<uint32_t>(kMapCellLookupFunction, difference)));
+    store<uint8_t>(out, static_cast<uint8_t>(call::map_cell_lookup_value(difference)));
 }
 
 // Whether the object type of the entry for `id` (table at the context's +0x38) has trait 1 in the type trait table,
@@ -146,7 +144,7 @@ uint32_t has_trait_one(uint32_t id, ContextPointer context) {
 int32_t pick_action_code(uint32_t player, uint32_t other, ContextPointer context) {
     GuestFrame frame(12);  // saved pr, two locals
     if (load<int32_t>(load<uint32_t>(context.address + 8) + 120) != -2) return 49;
-    const int32_t sideClass = static_cast<int8_t>(call_game<uint32_t>(kSideClassFunction, player, other));
+    const int32_t sideClass = static_cast<int8_t>(static_cast<uint32_t>(call::player_side_class(player, other)));
     if (sideClass == 85) {
         const uint32_t id = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(other + 68)));
         if (has_trait_one(id, context) != 0) return 125;

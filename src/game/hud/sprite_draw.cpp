@@ -7,18 +7,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kAssetGetRect = 0x0C123F3C;        // asset_get_rect(asset): shared rectangle record
-constexpr uint32_t kAssetInitInfo = 0x0C1240D8;       // asset_init_info(info)
-constexpr uint32_t kAssetFillInfo = 0x0C124044;       // asset_fill_info(rect, info)
-constexpr uint32_t kAssetSetVector = 0x0C1240BE;      // asset_info_set_vec3(info, x, y, z)
-constexpr uint32_t kAssetSetFields = 0x0C1240CC;      // asset_info_set_fields(info, a, b, c, scale)
-constexpr uint32_t kGfxDrawSprite = 0x0C02C858;       // gfx_draw_sprite(info)
 
 // Asset info record fields touched here.
 constexpr uint32_t kInfoWidth = 16;                   // float, scaled by scale_x
@@ -43,14 +38,14 @@ void draw_sprite_alpha(uint32_t asset, float x, float y, float scale_x, float sc
 
     GuestFrame frame(kFrameSize);
     const uint32_t info = frame[kInfoOffset];
-    const uint32_t rect = call_game<uint32_t>(kAssetGetRect, asset);
-    call_game(kAssetInitInfo, info);
-    call_game(kAssetFillInfo, rect, info);
-    call_game(kAssetSetVector, info, x, y, z);
-    call_game(kAssetSetFields, info, kInfoWord40, kInfoWord48, load<uint32_t>(info + kInfoWord52), alpha);
+    const uint32_t rect = call::asset_get_rect(asset);
+    call::asset_init_info(info);
+    call::asset_fill_info(rect, info);
+    call::asset_info_set_vec3(info, x, y, z);
+    call::asset_info_set_fields(info, kInfoWord40, kInfoWord48, load<uint32_t>(info + kInfoWord52), alpha);
     store<float>(info + kInfoWidth, load<float>(info + kInfoWidth) * scale_x);
     store<float>(info + kInfoHeight, load<float>(info + kInfoHeight) * scale_y);
-    call_game(kGfxDrawSprite, info);
+    call::gfx_draw_sprite(info);
 }
 
 // hud_draw_unit_sprite: the same at unit scale and full alpha.

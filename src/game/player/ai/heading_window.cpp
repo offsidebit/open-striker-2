@@ -4,6 +4,7 @@
 // that is a guess). The match context (r14) is a ContextPointer; its first word is the angle routine.
 #include "abi.h"
 #include "guest.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -17,7 +18,6 @@ constexpr uint32_t kSlotSidePositive = 58;  // s8 used when z > 0
 constexpr uint32_t kSlotSideOther = 59;
 constexpr uint32_t kSlotPoint = 64;       // floats +64, +68, +72
 
-constexpr uint32_t kClassifyPoint = 0x0C100564;  // player_classify_point(slot, x, z): one flag bit
 constexpr uint32_t kInsideFlag = 0x4;
 
 // |value| of a 16-bit difference, as an unsigned halfword.
@@ -38,7 +38,7 @@ int32_t heading_in_target_window(uint32_t player, float x, float z, ContextPoint
     const uint32_t slot =
         load<uint32_t>(context.address + kContextSlots + 4 * static_cast<int32_t>(load<int8_t>(player + kPlayerSlot)));
     const uint32_t sub = load<uint32_t>(player + kPlayerSub);
-    if ((call_game<uint32_t>(kClassifyPoint, slot, x, z) & kInsideFlag) != 0) {
+    if ((static_cast<uint32_t>(call::player_classify_point(slot, x, z)) & kInsideFlag) != 0) {
         const int32_t difference =
             static_cast<int16_t>(load<int16_t>(slot + kSlotHeading) - load<int16_t>(sub + kSubHeading));
         return static_cast<int32_t>(abs16(difference)) >= kInsideTolerance ? 0 : 1;

@@ -4,13 +4,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kComputeMeter = 0x0C0CD5DE;  // hud_compute_meter_level(level index, side) -> s8 level
-constexpr uint32_t kRandomFloat = 0x0C10AA1C;   // rand_float_abs() -> [0, 1]; reads the context
 
 constexpr uint32_t kKeysByRank = 0x0C17AD81;    // u8 key per rank (13 ranks)
 constexpr uint32_t kGradeOfLevel = 0x0C140E54;  // u8 per meter level 0 .. 38
@@ -29,13 +28,13 @@ constexpr int32_t kMaxLevelIndex = 4, kMaxMeter = 38, kLowGrade = 3;
 int32_t truncate(float value) { return static_cast<int32_t>(op_ftrc(value)); }
 
 int8_t meter(int32_t levelIndex, uint32_t record) {
-    return static_cast<int8_t>(call_game<int32_t>(kComputeMeter, levelIndex, int32_t{load<int8_t>(record + kRecordSide)}));
+    return static_cast<int8_t>(call::hud_compute_meter_level(levelIndex, int32_t{load<int8_t>(record + kRecordSide)}));
 }
 
 // A random rank: anywhere in the lower half for a low grade, else in 3.25 .. 13 (the upper three quarters).
 int32_t random_rank(bool lowGrade, float ranks) {
     constexpr float kHalf = 0.5f, kUpperShare = 0.75f, kUpperStart = 3.25f;
-    const float random = call_game<float>(kRandomFloat);
+    const float random = call::rand_float_abs();
     if (lowGrade) return truncate(ranks * random * kHalf);
     return truncate(kUpperShare * (ranks * random) + kUpperStart);
 }
@@ -49,7 +48,7 @@ void fill_rank_keys(uint32_t record, ContextPointer context) {
     const float ranks = static_cast<float>(kRankCount);
     const uint32_t keys = record + kRecordKeys;
     if (load<uint32_t>(record + kRecordMode) != 1) {
-        int32_t rank = truncate(ranks * call_game<float>(kRandomFloat));
+        int32_t rank = truncate(ranks * call::rand_float_abs());
         for (uint32_t key = keys;;) {
             if (++rank >= kRankCount) rank = 0;
             store<uint8_t>(key, load<uint8_t>(kKeysByRank + static_cast<uint32_t>(rank)));

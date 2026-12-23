@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -14,17 +15,6 @@ constexpr uint32_t kDisplayBlock = 0x0C20F31C;
 constexpr uint32_t kSetupWords = 0, kCustomHeight = 24, kFrameRequests = 28, kFrameRequestBytes = 16;
 constexpr uint32_t kSecondFrameRequest = 44, kFirstTarget = 60, kSecondTarget = 64, kTargetWord = 68;
 constexpr uint32_t kInitState = 84, kListSetupWord = 88;
-
-constexpr uint32_t kSetupLists = 0x0C04FCEE;       // 0C04FCEE(a, b, c, d, [e]) -> 0 or an error
-constexpr uint32_t kSetupListsAlt = 0x0C050200;    // 0C050200(a, b) -> 0 or an error (returns the r12 it gets)
-constexpr uint32_t kAllocFrameBuffer = 0x0C04A960; // ta_alloc_frame_buffer(surface, second, height, custom, [clear])
-constexpr uint32_t kBindTargets = 0x0C04B8F6;      // ta_bind_render_targets(first, second, custom, word)
-constexpr uint32_t kReinitialise = 0x0C051300;     // ta_reinitialise(state), reads r12 (see below)
-constexpr uint32_t kGetTaState = 0x0C051508;       // ta_get_init_state()
-constexpr uint32_t kSetTaStateBits = 0x0C051480;   // 0C051480(bits) -> the resulting state
-constexpr uint32_t kTaStateWord = 0x0C051500;      // 0C051500(word)
-constexpr uint32_t kWriteRegister = 0x0C058AC4;    // pvr_write_reg(offset, value)
-constexpr uint32_t kReadRegister = 0x0C058AF6;     // pvr_read_reg(offset)
 
 constexpr uint32_t kTaInitialised = 0x80000000;
 
@@ -73,13 +63,13 @@ int32_t ta_reinitialise(uint32_t state) {
     if (state == 1) {
         PushedWords fifth{display_word(kSetupWords + 16)};
         const uint32_t error =
-            call_game<uint32_t>(kSetupLists, display_word(kSetupWords), display_word(kSetupWords + 4),
+            call::gfx_ta_list_setup_full(display_word(kSetupWords), display_word(kSetupWords + 4),
                                 display_word(kSetupWords + 8), display_word(kSetupWords + 12));
         if (error != 0) return static_cast<int32_t>(error);
     }
     if (load<uint32_t>(frame[0]) == 2) {
         const uint32_t error =
-            call_game<uint32_t>(kSetupListsAlt, display_word(kSetupWords), display_word(kListSetupWord));
+            call::gfx_ta_list_setup_partial(display_word(kSetupWords), display_word(kListSetupWord));
         if (error != 0) return static_cast<int32_t>(error);
     }
     if (display_word(kFrameRequests) == display_word(kSecondFrameRequest)) requests = 1;
@@ -87,11 +77,11 @@ int32_t ta_reinitialise(uint32_t state) {
         const uint32_t request = kDisplayBlock + kFrameRequests + kFrameRequestBytes * index;
         PushedWords clear{load<uint32_t>(request + 12)};
         const uint32_t error =
-            call_game<uint32_t>(kAllocFrameBuffer, load<uint32_t>(request), load<uint32_t>(request + 4),
-                                load<uint32_t>(request + 8), display_word(kCustomHeight));
+            static_cast<uint32_t>(call::ta_alloc_frame_buffer(load<uint32_t>(request), load<uint32_t>(request + 4),
+                                load<uint32_t>(request + 8), display_word(kCustomHeight)));
         if (error != 0) return static_cast<int32_t>(error);
     }
-    const int32_t result = call_game<int32_t>(kBindTargets, display_word(kFirstTarget), display_word(kSecondTarget),
+    const int32_t result = call::ta_bind_render_targets(display_word(kFirstTarget), display_word(kSecondTarget),
                                               display_word(kCustomHeight), display_word(kTargetWord));
     if (result != 0) return result;
     if (load<uint32_t>(kSingleBuffer) != 1 && load<uint32_t>(kAlwaysStartLists) != 1) return result;
@@ -100,16 +90,16 @@ int32_t ta_reinitialise(uint32_t state) {
     store<uint32_t>(kSlotStates + 4 * load<uint32_t>(kFillingSlot), 0);
     store<uint32_t>(kRenderStartPending, 1);
     store<uint32_t>(frame[0], load<uint32_t>(kFillingSlot) & 1);
-    call_game(kWriteRegister, kSoftReset, 1);
-    call_game(kWriteRegister, kSoftReset, 0);
+    call::pvr_write_reg(kSoftReset, 1);
+    call::pvr_write_reg(kSoftReset, 0);
     const uint32_t buffers = kBuffers + kParityBytes * load<uint32_t>(frame[0]);
-    call_game(kWriteRegister, kTaListBase, load<uint32_t>(buffers + kListBase));
-    call_game(kWriteRegister, kTaListLimit, load<uint32_t>(buffers + kListLimit));
-    call_game(kWriteRegister, kTaIspBase, load<uint32_t>(buffers + kIspBase));
-    call_game(kWriteRegister, kTaIspLimit, load<uint32_t>(buffers + kIspLimit));
-    call_game(kWriteRegister, kTaNextBlockInit, load<uint32_t>(buffers + kNextBlockInit));
-    call_game(kWriteRegister, kTaListInit, kListInitStart);
-    call_game(kReadRegister, kTaListInit);   // read back, the value is not used
+    call::pvr_write_reg(kTaListBase, load<uint32_t>(buffers + kListBase));
+    call::pvr_write_reg(kTaListLimit, load<uint32_t>(buffers + kListLimit));
+    call::pvr_write_reg(kTaIspBase, load<uint32_t>(buffers + kIspBase));
+    call::pvr_write_reg(kTaIspLimit, load<uint32_t>(buffers + kIspLimit));
+    call::pvr_write_reg(kTaNextBlockInit, load<uint32_t>(buffers + kNextBlockInit));
+    call::pvr_write_reg(kTaListInit, kListInitStart);
+    call::pvr_read_reg(kTaListInit);   // read back, the value is not used
     store<uint32_t>(kListWordA, 0);
     store<uint32_t>(kListsSent, load<uint32_t>(kEnabledLists));
     return result;
@@ -130,13 +120,13 @@ int32_t ta_bind_render_targets(uint32_t first, uint32_t second, uint32_t custom,
     store<uint32_t>(kDisplayBlock + kTargetWord, load<uint32_t>(frame[0]));
     store<uint32_t>(kDisplayBlock + kCustomHeight, custom);
     store<uint32_t>(kHoldBase, custom);
-    if (call_game<uint32_t>(kGetTaState) != kTaInitialised) {
+    if (static_cast<uint32_t>(call::ta_get_init_state()) != kTaInitialised) {
         constexpr uint32_t kRequestBits = 2048, kReady = 2816;
-        if (call_game<uint32_t>(kSetTaStateBits, kRequestBits) != kReady) return 0;
-        call_game(kTaStateWord, kTaInitialised);
+        if (call::gfx_or_global_flags(kRequestBits) != kReady) return 0;
+        call::gfx_store_global_pointer(kTaInitialised);
         // The original has the display block's address in r12 here; ta_reinitialise passes it on.
         const LentRegister displayBlock(12, kDisplayBlock);
-        return call_game<int32_t>(kReinitialise, display_word(kInitState));
+        return call::ta_reinitialise(display_word(kInitState));
     }
     if (load<uint32_t>(first + kSurfaceFormat) != load<uint32_t>(second + kSurfaceFormat)) return kErrorFormatMismatch;
     if (load<uint32_t>(first + kSurfaceSize) != load<uint32_t>(second + kSurfaceSize)) return kErrorSizeMismatch;
@@ -144,20 +134,20 @@ int32_t ta_bind_render_targets(uint32_t first, uint32_t second, uint32_t custom,
     store<uint32_t>(kFrameBases + 8, 0);
     store<uint32_t>(kFrameBases + 4, load<uint32_t>(second + kSurfaceBase));
     store<uint32_t>(kFrameBases + 12, 0);
-    call_game(kWriteRegister, kFbReadStart1, load<uint32_t>(kReadStart1));
-    call_game(kWriteRegister, kFbReadStart2, load<uint32_t>(kReadStart1));
-    call_game(kWriteRegister, kFbWriteStart1, load<uint32_t>(kFrameBases));
-    call_game(kWriteRegister, kFbWriteStart2, load<uint32_t>(kFrameBases + 4));
+    call::pvr_write_reg(kFbReadStart1, load<uint32_t>(kReadStart1));
+    call::pvr_write_reg(kFbReadStart2, load<uint32_t>(kReadStart1));
+    call::pvr_write_reg(kFbWriteStart1, load<uint32_t>(kFrameBases));
+    call::pvr_write_reg(kFbWriteStart2, load<uint32_t>(kFrameBases + 4));
     store<uint32_t>(kReadStart1, load<uint32_t>(kFrameBases));
     store<uint32_t>(kReadStart2, load<uint32_t>(kFrameBases + 4));
     if (custom == 1) {
         store<uint32_t>(kFieldOffset1, 0);
         store<uint32_t>(kFieldOffset2, 0);
-        call_game(kWriteRegister, kFbReadStart1, load<uint32_t>(kReadStart1));
-        call_game(kWriteRegister, kFbReadStart2, load<uint32_t>(kReadStart2));
+        call::pvr_write_reg(kFbReadStart1, load<uint32_t>(kReadStart1));
+        call::pvr_write_reg(kFbReadStart2, load<uint32_t>(kReadStart2));
     } else {
-        call_game(kWriteRegister, kFbReadStart1, load<uint32_t>(kReadStart1));
-        call_game(kWriteRegister, kFbReadStart2, load<uint32_t>(kReadStart1));
+        call::pvr_write_reg(kFbReadStart1, load<uint32_t>(kReadStart1));
+        call::pvr_write_reg(kFbReadStart2, load<uint32_t>(kReadStart1));
     }
     store<uint32_t>(kPendingVideo, 1);
     store<uint32_t>(kTargetWordCopy, load<uint32_t>(frame[0]));

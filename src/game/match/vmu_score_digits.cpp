@@ -8,15 +8,12 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kPutBlock = 0x0C10CA8C;   // text_put_string_block(bitmap, screen, left, top; right, bottom,
-                                             // screenX, screenY, litOnly on the stack)
-constexpr uint32_t kCellGrid = 0x0C10C932;   // cell_grid_apply_block_mode(grid, left, top, right; bottom, mode)
 
 constexpr uint32_t kTextBuffer = 0x0C35D8B4;
 constexpr uint32_t kScoringSide = 0x0C35DEBC;  // s8
@@ -67,7 +64,7 @@ void put_block(uint32_t bitmap, int32_t left, int32_t top, int32_t right, int32_
     constexpr uint32_t kLitOnly = 1;
     const PushedWords stack{kLitOnly, static_cast<uint32_t>(screenY), static_cast<uint32_t>(screenX),
                             static_cast<uint32_t>(bottom), static_cast<uint32_t>(right)};
-    call_game(kPutBlock, bitmap, kTextBuffer, left, top);
+    call::text_put_string_block(bitmap, kTextBuffer, left, top);
 }
 
 // The cell of digit `digit` (its sheet position computed with the game's unsigned division helpers, quotient
@@ -82,7 +79,7 @@ void put_digit(const DigitSheet& sheet, uint32_t digit, int32_t screenX, Then th
     constexpr uint32_t kLitOnly = 1;
     const PushedWords stack{kLitOnly, static_cast<uint32_t>(sheet.screenY), static_cast<uint32_t>(screenX),
                             static_cast<uint32_t>(top + sheet.height), static_cast<uint32_t>(left + sheet.width)};
-    call_game(kPutBlock, sheet.bitmap, kTextBuffer, through_byte(left), through_byte(top));
+    call::text_put_string_block(sheet.bitmap, kTextBuffer, through_byte(left), through_byte(top));
     then();
 }
 
@@ -107,7 +104,7 @@ void put_icon(int32_t icon, uint32_t side) {
 
 void put_bar(uint32_t mode, int32_t left, int32_t right) {
     const PushedWords stack{mode, static_cast<uint32_t>(kBarBottom)};
-    call_game(kCellGrid, kTextBuffer, left, kBarTop, right);
+    call::cell_grid_apply_block_mode(kTextBuffer, left, kBarTop, right);
 }
 
 }  // namespace
@@ -152,7 +149,7 @@ void match_vmu_banner_digits(uint32_t frame, ContextPointer context) {
             if (frame >= 12) continue;
             const uint32_t mode = frame & 3;
             const PushedWords firstBar{mode, static_cast<uint32_t>(kBarBottom)};
-            call_game(kCellGrid, kTextBuffer, 30 * sideX, kBarTop, 30 * sideX + 9);
+            call::cell_grid_apply_block_mode(kTextBuffer, 30 * sideX, kBarTop, 30 * sideX + 9);
             put_bar(static_cast<uint32_t>(through_byte(mode)), through_byte(30 * side + 9), 30 * sideX + 18);
         } else {
             put_digit(kLargeDigits, units, 28 * sideX + 5, noop);

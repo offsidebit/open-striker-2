@@ -2,13 +2,14 @@
 // membership test.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "math/functions.h"
+#include "player/ball/functions.h"
 #include "player/fields.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;  // math_polar_offset16(angle, &outA, &outB, baseA, baseB, radius)
 constexpr uint32_t kBallEntry = 132;             // u8 in the ball record: index of its 44-byte entry
 constexpr uint32_t kBallEntrySize = 44;
 constexpr uint32_t kFrameBytes = 36;             // saved register, return address, MACL and six local words
@@ -28,7 +29,7 @@ void ball_store_predicted_pos(uint32_t ball, uint32_t angle, float radius, float
     store<float>(frame[16], baseB);
     store<uint32_t>(frame[20], angle);
     const uint32_t entry = entry_of(ball);
-    call_game<void>(kPolarOffset16, load<uint32_t>(frame[20]), frame[0], frame[4], load<float>(frame[12]),
+    call::math_polar_offset16(load<uint32_t>(frame[20]), frame[0], frame[4], load<float>(frame[12]),
                     load<float>(frame[16]), load<float>(frame[8]));
     store<float>(entry, load<float>(frame[0]));
     store<float>(entry + 4, load<float>(frame[4]));
@@ -50,7 +51,7 @@ void polar_point_around_world_ref(uint32_t ball, uint32_t angle, float radius, C
     store<uint32_t>(frame[20], record);
     const float baseA = load<float>(record + kRecordX);
     const float baseB = load<float>(record + kRecordZ);
-    call_game<void>(kPolarOffset16, load<uint32_t>(frame[16]), frame[0], frame[4], baseA, baseB, radius);
+    call::math_polar_offset16(load<uint32_t>(frame[16]), frame[0], frame[4], baseA, baseB, radius);
     store<float>(entry, load<float>(frame[0]));
     store<float>(entry + 4, load<float>(frame[4]));
 }
@@ -157,7 +158,6 @@ void reset_ball_after_take(uint32_t ball, uint32_t player, ContextPointer contex
     constexpr uint32_t kBallRef = 136, kBallHeading = 148, kBallRadius = 8, kBallAfterByte = 39;
     constexpr uint32_t kBallTail = 88;  // the sub-record at +88 with the radius float (+8) and a byte (+39)
     constexpr uint32_t kRefA = 0x0C1367A4, kRefB = 0x0C136984;
-    constexpr uint32_t kMoveBall = 0x0C0B0CE4;    // polar_point_around_world_ref(ball, angle, radius)
     constexpr uint32_t kSavedBytes = 16;          // two saved registers, return address and one local
     constexpr int32_t kNoSlot = -2;
 
@@ -185,7 +185,8 @@ void reset_ball_after_take(uint32_t ball, uint32_t player, ContextPointer contex
     if (!act) return;
     store<uint32_t>(ball + kBallHeading, load<uint32_t>(owner + kOwnerHeading));
     const GuestFrame frame(kSavedBytes);
-    call_game<void>(kMoveBall, ball, load<uint32_t>(ball + kBallHeading), load<float>(ball + kBallTail + kBallRadius));
+    call::player_polar_point_around_world_ref(ball, load<uint32_t>(ball + kBallHeading),
+                                              load<float>(ball + kBallTail + kBallRadius));
     store<int8_t>(ball + kBallTail + kBallAfterByte, kNoSlot);
 }
 

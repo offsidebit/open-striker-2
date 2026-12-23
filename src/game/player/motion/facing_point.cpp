@@ -6,6 +6,10 @@
 #include "guest.h"
 #include "math/fsca.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 
@@ -16,7 +20,6 @@ namespace vs2::game::player {
 // ahead is then set to the position plus (sin, cos) of the heading.
 void motion_record_update_facing(uint32_t record, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 40;  // r11..r13, pr and six local words
-    constexpr uint32_t kStanceAngle = 0x0C0BA760;  // player_queue_angle(record) -> angle
     constexpr uint32_t kStateOwner = 0xB0;         // word of the match state: a player number
     constexpr uint32_t kWorldTracked = 0x3898;     // pointer in the world record
     constexpr uint32_t kTrackedX = 0x08, kTrackedZ = 0x10;
@@ -51,7 +54,7 @@ void motion_record_update_facing(uint32_t record, ContextPointer context) {
         const float dx = load<float>(named + kPlayerX) - load<float>(owner + kPlayerX);
         heading = static_cast<uint16_t>(direction(dx, dz));
     } else if (stance == 8 || stance == 7) {
-        heading = call_game<uint32_t>(kStanceAngle, record) & 0xFFFF;
+        heading = static_cast<uint32_t>(call::player_queue_angle(record)) & 0xFFFF;
     } else {
         const float dz = load<float>(record + kRecordAheadZ) - load<float>(record + kRecordZ);
         const float dx = load<float>(record + kRecordAheadX) - load<float>(record + kRecordX);
@@ -70,11 +73,6 @@ void motion_record_update_facing(uint32_t record, ContextPointer context) {
 // stance and facing and sets state 10. Both endings are tail jumps.
 void motion_record_update_state(uint32_t record, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 8;  // r13 and pr
-    constexpr uint32_t kClearFlags = 0x0C076FE4;     // player_clear_flags(record)
-    constexpr uint32_t kChooseStance = 0x0C0BA7F4;   // player_choose_stance(record)
-    constexpr uint32_t kUpdateFacing = 0x0C0BA93E;   // motion_record_update_facing(record)
-    constexpr uint32_t kSetState = 0x0C076ED4;       // player_set_state(record, state)
-    constexpr uint32_t kSpecialActions = 0x0C0B9DEA; // the update for actions 24..27 in options mode 2
     constexpr uint32_t kCtxOptions = 0x0C, kOptionsMode = 0x09;
     constexpr uint32_t kRecordAction = 0xCC;
     constexpr int32_t kState = 10;
@@ -82,20 +80,20 @@ void motion_record_update_state(uint32_t record, ContextPointer context) {
     bool special = false;
     {
         const GuestFrame frame(kFrameBytes);
-        call_game<void>(kClearFlags, record);
+        call::player_clear_flags(record);
         if (load<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsMode) == 2) {
             const int32_t action = load<uint8_t>(record + kRecordAction);
             special = !(action > 27) && action >= 24;
         }
         if (!special) {
-            call_game<void>(kChooseStance, record);
-            call_game<void>(kUpdateFacing, record);
+            call::player_choose_stance(record);
+            call::motion_record_update_facing(record);
         }
     }
     if (special) {
-        tail_call_game<void>(kSpecialActions, record);
+        call::player_reset_state_step.tail(record);
     } else {
-        tail_call_game<void>(kSetState, record, kState);
+        call::player_set_state.tail(record, kState);
     }
 }
 

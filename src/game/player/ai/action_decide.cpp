@@ -4,17 +4,16 @@
 // is the match context. Field meanings beyond what the code shows are not established.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kSlotCodeIsTwo = 0x0C0B10BE;  // ai_slot_code_is_two(team index, x, z)
-constexpr uint32_t kEntryTimeFloat = 0x0C068698;  // ai_entry_time_float(block, player) -> float
-constexpr uint32_t kTrackPos = 0x0C071DB2;  // match_track_pos(world, frame, &x, &z) -> non-zero when found
 constexpr uint32_t kCopyContextPoint = 0x0C068958;  // ai_copy_context_point(out, block, player, 2)
-constexpr uint32_t kAngleInsideArc = 0x0C102404;  // player_angle_inside_arc(team, angle, value, degrees)
-constexpr uint32_t kBuildActionList = 0x0C0AE0EA;  // ai_build_action_candidates(out, player, parameter)
 
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextWorld = 4;  // word: world record
@@ -92,7 +91,7 @@ int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, C
 
     const auto slot_two = [&](float x, float z) {
         const int32_t index = load<int8_t>(player + kPlayerTeamIndex);
-        return call_game<int32_t>(kSlotCodeIsTwo, static_cast<uint32_t>(index), x, z) != 0;
+        return call::ai_slot_code_is_two(static_cast<uint32_t>(index), x, z) != 0;
     };
     const auto state_number = [&]() {
         return load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateNumber);
@@ -110,10 +109,10 @@ int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, C
         return slot_two(load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
     }();
     if (!in_area) {
-        const float entry_time = call_game<float>(kEntryTimeFloat, ai + kAiBlock, player);
+        const float entry_time = call::ai_entry_time_float(ai + kAiBlock, player);
         const float lead = entry_time + kTrackLead;
         const uint32_t frame_index = op_ftrc(lead);
-        if (call_game<int32_t>(kTrackPos, load<uint32_t>(context.address + kContextWorld), frame_index, frame[0],
+        if (call::match_track_pos(load<uint32_t>(context.address + kContextWorld), frame_index, frame[0],
                                frame[4]) != 0) {
             if (!slot_two(load<float>(frame[0]), load<float>(frame[4]))) return 0;
         } else {
@@ -127,11 +126,11 @@ int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, C
     const uint32_t magnitude = static_cast<uint32_t>(aim_offset >= 0 ? aim_offset : -aim_offset) & 0xFFFF;
     if (static_cast<int32_t>(magnitude) > kMaxAimOffset) return 0;
     const float degrees = static_cast<float>(-static_cast<int32_t>(arc));
-    if (call_game<int32_t>(kAngleInsideArc, team, load<uint32_t>(ai + kAiArcAngle), load<float>(player + kPlayerZ),
+    if (call::player_angle_inside_arc(team, load<uint32_t>(ai + kAiArcAngle), load<float>(player + kPlayerZ),
                            degrees) != 0)
         return 0;
 
-    call_game<void>(kBuildActionList, out, player, load<uint32_t>(frame[8]));
+    call::ai_build_action_candidates(out, player, load<uint32_t>(frame[8]));
     store<uint32_t>(out + kOutReady, 1);
     store<uint32_t>(out + kOutReadyCopy, 1);
     return 1;

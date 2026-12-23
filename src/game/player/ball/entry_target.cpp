@@ -8,19 +8,14 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kBallDistance = 0x0C0B13A8;   // ball_dist_to_point(ai) -> float
-constexpr uint32_t kStorePredicted = 0x0C0B0C74;  // ball_store_predicted_pos(ai, word, scale, x, z)
-constexpr uint32_t kFindTableRow = 0x0C0A49DA;   // ai_find_table_row(player, 1, &second, &first)
-constexpr uint32_t kProbeAdvance = 0x0C0DA91A;   // player_probe_advance(player, endFrame)
-constexpr uint32_t kProbeAdvanceUnscaled = 0x0C0DA958;  // (player, anim, flags, heading, start, end, x, z)
-constexpr uint32_t kContactAnim = 0x0C0B5226;    // ball_contact_anim_for_point(player, &mirror, x, z) -> anim id
-constexpr uint32_t kDelegate = 0x0C0B539E;       // (ai, rating)
 
 // Ball AI record.
 constexpr uint32_t kEntryIndex = 132;     // u8: current 44-byte entry (entries start at the record)
@@ -111,19 +106,19 @@ void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer contex
 
     if (code() == 13) {
         const float scale = load<float>(entry + kEntrySpeed) * kCode13Scale;
-        call_game<void>(kStorePredicted, ai, load<uint32_t>(playerAi + kAiPredictWord), scale,
+        call::ball_store_predicted_pos(ai, load<uint32_t>(playerAi + kAiPredictWord), scale,
                         load<float>(player + kPositionX), load<float>(player + kPositionZ));
         return;
     }
 
-    const float ballDistance = call_game<float>(kBallDistance, ai);
+    const float ballDistance = call::ball_dist_to_point(ai);
     const uint32_t currentAction = load<uint32_t>(ai + kAction);
     const float ballRating = rating(currentAction, ballDistance);
     const float playerRating = rating(currentAction, load<float>(playerAi + kAiDistance));
     // Replays the player's animation on the probe up to the frame of his table row.
     const auto advance_probe = [&]() {
-        call_game<void>(kFindTableRow, player, 1u, frame[kLocalRowSecond], frame[kLocalRow]);
-        call_game<void>(kProbeAdvance, player, static_cast<float>(load<int32_t>(frame[kLocalRow])));
+        call::ai_find_table_row(player, 1u, frame[kLocalRowSecond], frame[kLocalRow]);
+        call::player_probe_advance(player, static_cast<float>(load<int32_t>(frame[kLocalRow])));
     };
     const auto take_ball_position = [&]() {
         store<float>(entry + kEntryX, load<float>(ball + kPositionX));
@@ -133,7 +128,7 @@ void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer contex
     if (code() == 12) {
         store<uint32_t>(frame[kLocalWord], load<uint32_t>(playerAi + kAiHeading));
         advance_probe();
-        call_game<void>(kStorePredicted, ai, load<uint32_t>(frame[kLocalWord]), kCode12Scale,
+        call::ball_store_predicted_pos(ai, load<uint32_t>(frame[kLocalWord]), kCode12Scale,
                         load<float>(ball + kPositionX), load<float>(ball + kPositionZ));
         return;
     }
@@ -151,11 +146,11 @@ void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer contex
     if (playerClass == 3 || playerClass == 14) {
         store<uint32_t>(frame[kLocalWord], load<uint32_t>(playerAi + kAiHeading));
         advance_probe();
-        const uint32_t anim = call_game<uint32_t>(kContactAnim, player, frame[kLocalMirror],
+        const uint32_t anim = call::ball_contact_anim_for_point(player, frame[kLocalMirror],
                                                   load<float>(ball + kPositionX), load<float>(ball + kPositionZ));
         const int32_t length = op_ftrc(load<float>(descriptor(context, anim & 0xFFFF) + kDescLength));
         store<int32_t>(frame[kLocalRow], length);
-        call_game<void>(kProbeAdvanceUnscaled, player, anim & 0xFFFF, load<uint32_t>(player + kFlags),
+        call::player_probe_advance_unscaled(player, anim & 0xFFFF, load<uint32_t>(player + kFlags),
                         load<uint32_t>(frame[kLocalWord]) & 0xFFFF, 1.0f, static_cast<float>(length),
                         load<float>(ball + kPositionX), load<float>(ball + kPositionZ));
         take_ball_position();
@@ -165,7 +160,7 @@ void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer contex
     const uint32_t codeNow = code();
     const uint32_t classNow = anim_class(playerAnim);
     if ((codeNow == 0 || codeNow == 10) && (classNow == 2 || classNow == 13)) {
-        call_game<void>(kDelegate, ai, ballRating);
+        call::ball_entry_target_delegate(ai, ballRating);
         return;
     }
 

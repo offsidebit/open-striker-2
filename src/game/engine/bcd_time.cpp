@@ -4,12 +4,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "math/functions.h"
 
 namespace vs2::game::engine {
 namespace {
-
-constexpr uint32_t kBcdToInt = 0x0C092FD6;  // math_bcd_to_int(bcd)
-constexpr uint32_t kIntToBcd = 0x0C09300E;  // (value) -> packed BCD (still generated)
 
 constexpr int32_t kHourWeight = 10000;      // hhmmss as a decimal number
 constexpr int32_t kMinuteWeight = 100;
@@ -33,10 +31,10 @@ uint32_t bcd_time_add_hours(uint32_t time, int32_t hours) {
     {
         SavedMacl macl;
         GuestFrame frame(12);  // pr, MACL and one local
-        value = call_game<uint32_t>(kBcdToInt, time) + static_cast<uint32_t>(hours) * kHourWeight;
+        value = static_cast<uint32_t>(call::math_bcd_to_int(time)) + static_cast<uint32_t>(hours) * kHourWeight;
         if (static_cast<int32_t>(value) >= kOneDay) value -= kOneDay;
     }
-    return tail_call_game<uint32_t>(kIntToBcd, value);
+    return static_cast<uint32_t>(call::math_bcd_time_div_mod.tail(value));
 }
 
 // Multiplies each field of the BCD time `time` by `factor`, carrying seconds into minutes and
@@ -46,7 +44,7 @@ uint32_t bcd_time_scale(uint32_t time, int32_t factor) {
     {
         SavedMacl macl;
         GuestFrame frame(16);  // two saved registers, pr and MACL
-        const int32_t decimal = call_game<int32_t>(kBcdToInt, time);
+        const int32_t decimal = call::math_bcd_to_int(time);
         int32_t hours = wrapping_mul(game_div(decimal, kHourWeight), factor);
         int32_t minutes = wrapping_mul(game_mod(game_div(decimal, kMinuteWeight), kMinuteWeight), factor);
         int32_t seconds = wrapping_mul(game_mod(decimal, kMinuteWeight), factor);
@@ -58,7 +56,7 @@ uint32_t bcd_time_scale(uint32_t time, int32_t factor) {
         value = static_cast<uint32_t>(wrapping_add(
             wrapping_add(wrapping_mul(hours, kHourWeight), wrapping_mul(minutes, kMinuteWeight)), seconds));
     }
-    return tail_call_game<uint32_t>(kIntToBcd, value);
+    return static_cast<uint32_t>(call::math_bcd_time_div_mod.tail(value));
 }
 
 }  // namespace vs2::game::engine

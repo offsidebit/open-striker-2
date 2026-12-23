@@ -3,8 +3,10 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "libc/runtime.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
 #include "sh4ctx.h"
 
@@ -28,10 +30,9 @@ constexpr int32_t kPercentA = 100, kPercentB = 50;
 // team_init_colors @0C0E8B1A: for both entries of `team`, stores the result of hud_team_row_rating(team, side) (the
 // meter value for the team and that side) in the entry's colour byte.
 void team_init_colors(uint32_t team) {
-    constexpr uint32_t kMeterValue = 0x0C0CD338;     // hud_team_row_rating(team, side)
     GuestFrame frame(16);    // two saved registers, pr and a local
     for (uint32_t side = 0; side < kSideCount; ++side) {
-        const uint32_t result = call_game<uint32_t>(kMeterValue, team, side);
+        const uint32_t result = static_cast<uint32_t>(call::hud_team_row_rating(team, side));
         store<uint8_t>(team_stat_address(team, side) + kColorByte, static_cast<uint8_t>(result));
     }
 }
@@ -69,19 +70,15 @@ void team_init_ratings(uint32_t team, ContextPointer context) {
 // record's bytes at +42 and +78 are copied into the two entries' byte +10 (the second entry's +10 is
 // entry 0's +50).
 void team_init_match_stats(uint32_t team, ContextPointer context) {
-    constexpr uint32_t kInitPartA = 0x0C0E8968;        // team_stat_record_time(team)
-    constexpr uint32_t kCalcPossession = 0x0C0E8A34;   // team_calc_possession_pct(team)
-    constexpr uint32_t kInitRatings = 0x0C0E8A82;      // team_init_ratings(team)
-    constexpr uint32_t kInitColors = 0x0C0E8B1A;       // team_init_colors(team)
     constexpr uint32_t kMatchRecord = 12;              // controller: the match record
     constexpr uint32_t kFirstByte = 42, kSecondByte = 78;   // match record: s8 each
     constexpr uint32_t kEntryByte = 10;                // statistics entry: s8
     {
         GuestFrame frame(8);    // r13 and pr
-        call_game(kInitPartA, team);
-        call_game(kCalcPossession, team);
-        call_game(kInitRatings, team);
-        call_game(kInitColors, team);
+        call::team_stat_record_time(team);
+        call::team_calc_possession_pct(team);
+        call::team_init_ratings(team);
+        call::team_init_colors(team);
     }
     const uint32_t record = load<uint32_t>(context.address + kMatchRecord);
     store<uint8_t>(team_stat_address(team, 0) + kEntryByte, static_cast<uint8_t>(load<int8_t>(record + kFirstByte)));

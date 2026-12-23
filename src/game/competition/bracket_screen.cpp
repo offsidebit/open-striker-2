@@ -4,23 +4,20 @@
 // The screen replays the rounds from the shown position up to the one being played - each match's winner moving on
 // in the bracket over 160 frames - and then waits for button 4; the button also skips the replay.
 #include "abi.h"
+#include "competition/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
-constexpr uint32_t kDrawBracket = 0x0C086DBC;          // bracket_screen_draw(record): draws the bracket as shown
-constexpr uint32_t kDrawAdvance = 0x0C0891A8;  // 0C0891A8(round, cell, frame, layout): a winner moving on
-constexpr uint32_t kButton4Free = 0x0C1157E0;  // input_button_4_free(side)
-constexpr uint32_t kPlaySound = 0x0C11603E;  // snd_play_se_command_2(sound)
-constexpr uint32_t kClearLayerFlags = 0x0C122CC0;  // sprite_layer_clear_flags_all()
-constexpr uint32_t kPlacePanelCells = 0x0C0ECB9C;  // hud_place_panel_cells(count)
-constexpr uint32_t kStepReplay = 0x0C0876D0;  // step_bracket_screen(record)
 constexpr uint32_t kStepMatchStart = 0x0C087A14;  // unnamed step entered by a jump: reads the shown slot pairs,
 // assigns the match sides and draws the bracket
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
 
 // The record.
 constexpr uint32_t kPlayedMatch = 0, kShownMatch = 1, kPlayedRound = 3, kShownRound = 4;
@@ -66,9 +63,9 @@ void set_s8(uint32_t address, int32_t value) { store<int8_t>(address, static_cas
 
 // Buttons that answer the screen: button 4 free of the side's pad (input_button_4_free), with the two close sounds.
 bool button_4_confirmed(uint32_t side) {
-    if (call_game<uint32_t>(kButton4Free, side) == 0) return false;
-    call_game(kPlaySound, kCloseSoundA);
-    call_game(kPlaySound, kCloseSoundB);
+    if (static_cast<uint32_t>(call::input_button_4_free(side)) == 0) return false;
+    call::snd_play_se_command_2(kCloseSoundA);
+    call::snd_play_se_command_2(kCloseSoundB);
     return true;
 }
 
@@ -90,8 +87,8 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
     int32_t side = s8(load<uint32_t>(context.address + kControlRecord) + kControlSide);
     if (s8(load<uint32_t>(kSessionRecordPointer) + kSessionMode) > kSharedMode) side = kSharedSide;
     const uint32_t pad = static_cast<uint32_t>(side);
-    call_game(kSideControllerClass, pad);
-    call_game(kDrawBracket, record);
+    call::side_controller_class(pad);
+    call::bracket_screen_draw(record);
     // What bracket_screen_draw leaves in r4 and r5: the original's entry and slot when the round has no table.
     uint32_t entry = g_cpu.r[4], slot = g_cpu.r[5];
 
@@ -140,12 +137,12 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
         const uint32_t drawLayout = layout();
         const uint32_t winner = first_cell_won() ? 0u : 1u;
         const uint32_t cell = 2 * static_cast<uint32_t>(s8(record + kShownMatch)) + winner;
-        call_game(kDrawAdvance, static_cast<uint32_t>(s8(record + kShownRound)), cell,
+        call::bracket_draw_winner_path(static_cast<uint32_t>(s8(record + kShownRound)), cell,
                   static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kFrame))), drawLayout);
     } else if (s8(record + kShownRound) == kFinalRound) {
         const uint32_t drawLayout = layout();
         const uint32_t winner = first_cell_won() ? 0u : 1u;
-        call_game(kDrawAdvance, static_cast<uint32_t>(s8(record + kShownRound) - 1), winner,
+        call::bracket_draw_winner_path(static_cast<uint32_t>(s8(record + kShownRound) - 1), winner,
                   static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kFrame))), drawLayout);
     }
 
@@ -178,18 +175,18 @@ int32_t run_bracket_screen(uint32_t record) {
     {
         const SavedCalleeSavedFloats savedFloats;  // the original saves and restores fr15
         const GuestFrame frame(kScreenFrameBytes);
-        call_game(kClearLayerFlags);
-        call_game(kPlacePanelCells, 4u);
+        call::sprite_layer_clear_flags_all();
+        call::hud_place_panel_cells(4u);
         const int32_t step = s8(record + kStep);
         if (step == 0) {
-            call_game(kStepReplay, record);
+            call::bracket_screen_step(record);
             return 0;
         }
         if (step != kStepPlaying) {
-            call_game(kDrawBracket, record);
+            call::bracket_screen_draw(record);
             if (load<int16_t>(record + kFrame) > kFadeStart) {
                 const float opacity = static_cast<float>(load<int16_t>(record + kFrame) - kFadeStart) / kFadeFrames;
-                call_game(kDrawSpriteAlpha, kFadeSprite, kFadeX, kFadeY, kFadeScaleX, kFadeScaleY, kFadeDepth, opacity);
+                call::hud_draw_sprite_alpha(kFadeSprite, kFadeX, kFadeY, kFadeScaleX, kFadeScaleY, kFadeDepth, opacity);
             }
             store<int16_t>(record + kFrame, static_cast<int16_t>(load<int16_t>(record + kFrame) + 1));
             return load<int16_t>(record + kFrame) > kScreenEnd ? 1 : 0;

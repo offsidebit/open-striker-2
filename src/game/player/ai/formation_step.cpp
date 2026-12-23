@@ -12,17 +12,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kTestFlags18 = 0x0C0E4C66;     // player_test_flags_0x18(player)
-constexpr uint32_t kRatioRoundUp = 0x0C109E6A;    // ratio_round_up(a, b): a / b in whole frames, rounded up
-constexpr uint32_t kClampTurn = 0x0C0F8110;       // player_clamp_turn(player, angle, low, high) + side word
-constexpr uint32_t kTurnLimits = 0x0C0F7E9A;      // player_turn_limits(player, entry, low out, high out) + 2 words
-constexpr uint32_t kAngleCheck = 0x0C0F85BC;      // player_heading_within_goal_posts(player, angle, out, count)
 
 // Match context (r14).
 constexpr uint32_t kContextAngle = 0;             // the angle routine: (x, z) -> binary angle
@@ -147,7 +144,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
                (load<uint8_t>(slot + kSlotByte82) == 2 && load<uint8_t>(slot + kSlotCandidateValid) == 1);
     };
 
-    if (call_game<int32_t>(kTestFlags18, player) == 0 || flag_bit(8) != 1) {
+    if (static_cast<int32_t>(call::player_test_flags_0x18(player)) == 0 || flag_bit(8) != 1) {
         if (!(load<float>(entry() + kEntryLength) > load<float>(player + kPlayerDistance))) {
             clear();
             return;
@@ -158,8 +155,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
 
     // The same animation once more: the turn is spread over the whole entry.
     if (load<uint16_t>(slot + kSlotAnimation) == animation && flag_bit(8) == 1) {
-        const float frames = static_cast<float>(call_game<int32_t>(
-            kRatioRoundUp, load<float>(entry() + kEntryLength) - load<float>(entry() + kEntryStart), stepLength));
+        const float frames = static_cast<float>(call::ratio_round_up(load<float>(entry() + kEntryLength) - load<float>(entry() + kEntryStart), stepLength));
         g_cpu.fr.f[4] = frames;   // the original leaves the frame count in the first float argument register
         if (frames == 0.0f) {
             clear();
@@ -192,7 +188,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
     const float start = load<float>(entry() + kEntryStart);
     const float from = covered > start ? covered : start;
     const float frames =
-        static_cast<float>(call_game<int32_t>(kRatioRoundUp, load<float>(entry() + kEntryLength) - from, stepLength));
+        static_cast<float>(call::ratio_round_up(load<float>(entry() + kEntryLength) - from, stepLength));
     if (!(frames > 0.0f)) {
         clear();
         return;
@@ -265,7 +261,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
             }
             {
                 PushedWords pushed{side};
-                set_turn(call_game<uint32_t>(kClampTurn, player, turn(), low, high));
+                set_turn(static_cast<uint32_t>(call::player_clamp_turn(player, turn(), low, high)));
             }
             turn_and_step();
             return;
@@ -283,14 +279,14 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
             const uint32_t direction = direction_to(load<float>(kick + kKickX), load<float>(kick + kKickZ));
             {
                 PushedWords pushed{0u, side};
-                call_game(kTurnLimits, player, entry(), frame[32], frame[36]);
+                call::player_turn_limits(player, entry(), frame[32], frame[36]);
             }
-            if (call_game<int32_t>(kAngleCheck, player, base, frame[28], 0u) == 0) base = load<uint32_t>(frame[28]);
+            if (static_cast<int32_t>(call::player_heading_within_goal_posts(player, base, frame[28], 0u)) == 0) base = load<uint32_t>(frame[28]);
             set_turn(signed16(direction - base));
             {
                 PushedWords pushed{side};
-                set_turn(call_game<uint32_t>(kClampTurn, player, turn(), load<uint32_t>(frame[32]),
-                                             load<uint32_t>(frame[36])));
+                set_turn(static_cast<uint32_t>(call::player_clamp_turn(player, turn(), load<uint32_t>(frame[32]),
+                                             load<uint32_t>(frame[36]))));
             }
             turn_and_step();
             return;
@@ -353,8 +349,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
         case 74:
         case 81: {
             // Over the frames left to the entry's end.
-            const float endFrames = static_cast<float>(call_game<int32_t>(
-                kRatioRoundUp, load<float>(entry() + kEntryEnd) - load<float>(player + kPlayerDistance), stepLength));
+            const float endFrames = static_cast<float>(call::ratio_round_up(load<float>(entry() + kEntryEnd) - load<float>(player + kPlayerDistance), stepLength));
             g_cpu.fr.f[4] = endFrames;   // left in the first float argument register, as the original does
             if (endFrames == 0.0f) {
                 clear();

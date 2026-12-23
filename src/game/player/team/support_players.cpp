@@ -5,19 +5,16 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/zones/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;   // player_ai_pick_target_point(player): fills the AI's +0x240
-constexpr uint32_t kClassifyPoint = 0x0C100564;     // player_classify_point(team, x, z) -> one class bit
-constexpr uint32_t kNearestExcl1 = 0x0C0E1B1A;      // team_find_nearest_excl1(side, excluded, offset, x, z)
-constexpr uint32_t kNearestExcl2 = 0x0C0E1BA8;      // team_find_nearest_excl2(side, first, second, offset, x, z)
-constexpr uint32_t kNearestExcluding = 0x0C0E1C2E;  // team_nearest_member_excluding(side, first, second, third,
-                                                    //   x, z; pushed: fourth, offset)
 
 // Selection record (filled for the team dispatcher): three support players with their points.
 constexpr uint32_t kSupportNumbers = 12;  // three words: player numbers
@@ -96,10 +93,10 @@ void team_choose_support_players(uint32_t selection, uint32_t side, ContextPoint
     store<uint32_t>(frame[kLocalAlternative], 0);
     if (load<int8_t>(holder + kPlayerActive) == 0) return;
 
-    call_game(kPickTargetPoint, holder);
+    call::player_ai_pick_target_point(holder);
     const float targetX = load<float>(holderAi + kAiTargetX);
     const float targetZ = load<float>(holderAi + kAiTargetZ);
-    const int32_t pointClass = call_game<int32_t>(kClassifyPoint, team, targetX, targetZ);
+    const int32_t pointClass = call::player_classify_point(team, targetX, targetZ);
     const auto stateMode = [&] { return load<int32_t>(ctx.state() + kStateMode); };
     if (stateMode() != 1 && (pointClass & kClassWide) == 0) {
         if ((pointClass & kClassFlank) == 0) return;
@@ -141,13 +138,13 @@ void team_choose_support_players(uint32_t selection, uint32_t side, ContextPoint
         store<float>(selection + kSupportZ + entry, z);
     };
     if (deepFirst) {
-        deepNumber = call_game<int32_t>(kNearestExcl2, sideIndex, holderNumber, kNone, 1, deepX, deepZ);
-        wideNumber = call_game<int32_t>(kNearestExcl2, sideIndex, holderNumber, deepNumber, 1, wideX, wideZ);
+        deepNumber = call::team_find_nearest_excl2(sideIndex, holderNumber, kNone, 1, deepX, deepZ);
+        wideNumber = call::team_find_nearest_excl2(sideIndex, holderNumber, deepNumber, 1, wideX, wideZ);
         storeSupport(0, deepNumber, deepX, deepZ);
         storeSupport(4, wideNumber, wideX, wideZ);
     } else {
-        wideNumber = call_game<int32_t>(kNearestExcl2, sideIndex, holderNumber, kNone, 1, wideX, wideZ);
-        deepNumber = call_game<int32_t>(kNearestExcl2, sideIndex, holderNumber, wideNumber, 1, deepX, deepZ);
+        wideNumber = call::team_find_nearest_excl2(sideIndex, holderNumber, kNone, 1, wideX, wideZ);
+        deepNumber = call::team_find_nearest_excl2(sideIndex, holderNumber, wideNumber, 1, deepX, deepZ);
         storeSupport(0, wideNumber, wideX, wideZ);
         storeSupport(4, deepNumber, deepX, deepZ);
     }
@@ -159,7 +156,7 @@ void team_choose_support_players(uint32_t selection, uint32_t side, ContextPoint
         int32_t third;
         {
             const PushedWords pushed{1, static_cast<uint32_t>(kNone)};
-            third = call_game<int32_t>(kNearestExcluding, sideIndex, holderNumber, wideNumber, deepNumber, middleX,
+            third = call::team_nearest_member_excluding(sideIndex, holderNumber, wideNumber, deepNumber, middleX,
                                        middleZ);
         }
         const uint32_t thirdPlayer = ctx.player(third);
@@ -199,7 +196,7 @@ void team_choose_support_players(uint32_t selection, uint32_t side, ContextPoint
     }
 
     const float middleX = load<float>(team + kDirection) * kMiddleX;
-    const int32_t nearest = call_game<int32_t>(kNearestExcl1, sideIndex, holderNumber, 1, middleX, middleZ);
+    const int32_t nearest = call::team_find_nearest_excl1(sideIndex, holderNumber, 1, middleX, middleZ);
     const uint32_t nearestPlayer = ctx.player(nearest);
     if (nearest != load<int32_t>(selection + kSupportNumbers) &&
         nearest != load<int32_t>(selection + kSupportNumbers + 4)) {

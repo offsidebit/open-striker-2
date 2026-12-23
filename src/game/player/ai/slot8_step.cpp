@@ -18,32 +18,21 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "math/fsca.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSpecialIdInRange = 0x0C068FB0;     // player_special_id_in_range(player) -> int
-constexpr uint32_t kGoalCrowdReaction = 0x0C094618;    // match_goal_crowd_reaction(side)
-constexpr uint32_t kSetActionSlot = 0x0C09CB96;        // player_set_action_slot(record, slot)
-constexpr uint32_t kFollowNeedsRetarget = 0x0C0A1C54;  // ai_follow_needs_retarget(record) -> int
-constexpr uint32_t kFollowTrackSampleTry = 0x0C0A267A; // ai_follow_track_sample_try(record) -> int
-constexpr uint32_t kNearestOutfieldInHalf = 0x0C0A27E8;  // team_nearest_outfield_in_half(side, &index, x, z) -> float
-constexpr uint32_t kSteerToPoint = 0x0C0A408E;  // ai_steer_to_point(record, mode, heading, x, z)
-constexpr uint32_t kStepPadLevel = 0x0C0A4154;  // player_step_pad_level(record)
-constexpr uint32_t kScanNearestTwoSides = 0x0C0A43E6;  // player_scan_nearest_two_sides(record, reach)
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(ai, mode, heading, x, z)
-constexpr uint32_t kShiftPosition = 0x0C0DADE4;  // player_shift_position(player, dx, dz)
-constexpr uint32_t kStartStateClip = 0x0C0E0234;  // player_start_state_clip(player)
-constexpr uint32_t kPolarOffset16 = 0x0C0E4EF8;  // math_polar_offset16(angle, &a, &b, a0, b0, radius)
-constexpr uint32_t kDrawCardFrame = 0x0C0EA27E;  // hud_draw_card_frame(side)
-constexpr uint32_t kDrawMinuteMarker = 0x0C0EA90C;  // hud_draw_minute_marker(marker, countdown)
-constexpr uint32_t kClearPlayerCard = 0x0C0EAA64;  // hud_clear_player_card()
-constexpr uint32_t kClassifyPoint = 0x0C100564;  // player_classify_point(record, x, z) -> flag
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;  // rand_float_abs() -> [0, 1]
 
 // Saved r8..r13 (24), fr15, pr and macl (12), then 36 bytes of locals.
 constexpr uint32_t kFrameBytes = 24 + 12 + 36;
@@ -191,7 +180,7 @@ void finish_step(uint32_t record, uint32_t ai) {
         store<uint32_t>(record + kRecordAimMode, 0);
         store<uint8_t>(record + kRecordFlag9, 0);
         store<uint8_t>(record + kRecordLevelState, 0);
-        call_game(kSetActionSlot, record, kDroppedSlot);
+        call::player_set_action_slot(record, kDroppedSlot);
     }
     store<uint8_t>(ai + kAiStateCode, kStateAimed);
 }
@@ -199,19 +188,19 @@ void finish_step(uint32_t record, uint32_t ai) {
 // The aimed variant without the pad: a new aim heading when the record needs a new target.
 void pick_aim(uint32_t record, uint32_t player, uint32_t team, ContextPointer context, const GuestFrame& frame) {
     if (load<uint32_t>(record + kRecordDecided) != 0) return;
-    if (call_game<int32_t>(kFollowNeedsRetarget, record) == 0) return;
+    if (call::ai_follow_needs_retarget(record) == 0) return;
     store<uint32_t>(record + kRecordDecided, 1);
-    call_game(kScanNearestTwoSides, record, 0.0f);
+    call::player_scan_nearest_two_sides(record, 0.0f);
 
     uint32_t mateNumber = load<uint32_t>(team_of(context, player) + kTeamMate);
     if (mateNumber == signed_index(load<int8_t>(player + kPlayerId)))
         mateNumber = load<uint32_t>(team_of(context, player) + kTeamMateAlt);
     const uint32_t mate = load<uint32_t>(context.address + kCtxPlayers + 4 * mateNumber);
-    const uint32_t flags = call_game<uint32_t>(kClassifyPoint, team_of(context, player), load<float>(mate + kPlayerX),
-                                               load<float>(mate + kPlayerZ));
+    const uint32_t flags = static_cast<uint32_t>(call::player_classify_point(team_of(context, player), load<float>(mate + kPlayerX),
+                                               load<float>(mate + kPlayerZ)));
     if ((flags & kClassifyFar) != 0) {
         const float opponentDistance =
-            call_game<float>(kNearestOutfieldInHalf, signed_index(load<int8_t>(player + kPlayerOtherSide)),
+            call::team_nearest_outfield_in_half(signed_index(load<int8_t>(player + kPlayerOtherSide)),
                              frame[kLocalOtherNearest], load<float>(mate + kPlayerX), load<float>(mate + kPlayerZ));
         if (opponentDistance > kMateClearance) {
             const float dz = load<float>(mate + kPlayerZ) - load<float>(player + kPlayerZ);
@@ -229,7 +218,7 @@ void pick_aim(uint32_t record, uint32_t player, uint32_t team, ContextPointer co
         float random;
         {
             const PushedWords keptBase{base};  // the original keeps the base on the stack across the call
-            random = call_game<float>(kRandFloatAbs);
+            random = call::rand_float_abs();
         }
         const uint32_t spread = op_ftrc((random - 0.5f) * kRandomSpread) & 0xFFFF;
         store<uint32_t>(record + kRecordAimHeading, spread + base);
@@ -241,13 +230,13 @@ void pick_aim(uint32_t record, uint32_t player, uint32_t team, ContextPointer co
 // level.
 void follow_pad(uint32_t record, uint32_t player, uint32_t action, ContextPointer context) {
     const auto countdown = [&] { return load<uint16_t>(record + kRecordCountdown); };
-    if (countdown() == kCountdownCrowd) call_game(kGoalCrowdReaction, side_of(player));
+    if (countdown() == kCountdownCrowd) call::match_goal_crowd_reaction(side_of(player));
 
     if (load<uint32_t>(record + kRecordAimMode) == 0) {
         if (game_mod(countdown(), kFramesPerSecond) == 0) {
-            if (countdown() == kCountdownCard) call_game(kDrawCardFrame, side_of(player));
+            if (countdown() == kCountdownCard) call::hud_draw_card_frame(side_of(player));
             const uint32_t marker = signed_index(load<int8_t>(team_of(context, player) + kTeamMarker));
-            call_game(kDrawMinuteMarker, marker, static_cast<uint32_t>(countdown()));
+            call::hud_draw_minute_marker(marker, static_cast<uint32_t>(countdown()));
         }
         if (countdown() < kCountdownKeep) store<uint8_t>(record + kRecordLevelState, kLevelKept);
         if (countdown() != 0) store<uint16_t>(record + kRecordCountdown, load<int16_t>(record + kRecordCountdown) - 1);
@@ -267,7 +256,7 @@ void follow_pad(uint32_t record, uint32_t player, uint32_t action, ContextPointe
             store<uint32_t>(record + kRecordAimMode, modeTwo ? 2 : 1);
             store<uint32_t>(record + kRecordWord64, 1);
             store<uint16_t>(record + kRecordCountdown, 0);
-            call_game(kClearPlayerCard);
+            call::hud_clear_player_card();
             store<uint32_t>(record + kRecordDecided, 1);
         }
     }
@@ -279,7 +268,7 @@ void follow_pad(uint32_t record, uint32_t player, uint32_t action, ContextPointe
         else if (pad_pressed(context, player, kMaskModeTwo))
             store<uint32_t>(record + kRecordAimMode, 2);
     }
-    call_game(kStepPadLevel, record);
+    call::player_step_pad_level(record);
 }
 
 // The aimed variant: the target, the small shift of animation 691 near the goal posts, the aim and its result.
@@ -300,7 +289,7 @@ void step_aimed(uint32_t record, uint32_t player, uint32_t ai, uint32_t team, ui
         const float z = std::fabs(load<float>(player + kPlayerZ));
         if (x > kShiftXMin && kShiftXMax > x && z > kShiftZMin && kShiftZMax > z) {
             const math::SineCosine facing = math::fsca_sin_cos(load<uint32_t>(ai + kAiFacing));
-            call_game(kShiftPosition, player, facing.sin * kShiftStep, facing.cos * kShiftStep);
+            call::player_shift_position(player, facing.sin * kShiftStep, facing.cos * kShiftStep);
         }
     }
 
@@ -309,9 +298,9 @@ void step_aimed(uint32_t record, uint32_t player, uint32_t ai, uint32_t team, ui
     else
         follow_pad(record, player, action, context);
 
-    call_game(kPolarOffset16, load<uint32_t>(record + kRecordAimHeading), frame[kLocalAimX], frame[kLocalAimZ],
+    call::math_polar_offset16(load<uint32_t>(record + kRecordAimHeading), frame[kLocalAimX], frame[kLocalAimZ],
               load<float>(player + kPlayerX), load<float>(player + kPlayerZ), kAimRadius);
-    call_game(kSteerToPoint, record, kTargetMode, load<uint32_t>(record + kRecordAimHeading),
+    call::ai_steer_to_point(record, kTargetMode, load<uint32_t>(record + kRecordAimHeading),
               load<float>(frame[kLocalAimX]), load<float>(frame[kLocalAimZ]));
 
     if (load<uint32_t>(record + kRecordDecided) == 0 || load<uint32_t>(record + kRecordAimMode) == 0) return;
@@ -319,7 +308,7 @@ void step_aimed(uint32_t record, uint32_t player, uint32_t ai, uint32_t team, ui
         const int8_t code = load<int8_t>(side_options(context, player) + kSideTeamCode);
         store<uint8_t>(record + kRecordResult, team_code_marked(code, player) ? 1 : 0);
     } else {
-        const float distance = call_game<float>(kNearestOutfieldInHalf, side_of(player), frame[kLocalOwnNearest],
+        const float distance = call::team_nearest_outfield_in_half(side_of(player), frame[kLocalOwnNearest],
                                                 load<float>(frame[kLocalAimX]), load<float>(frame[kLocalAimZ]));
         store<uint8_t>(record + kRecordResult, kAimRadius > distance ? 3 : 2);
     }
@@ -341,11 +330,11 @@ void slot8_step(uint32_t record, ContextPointer context) {
             store<uint8_t>(record + kRecordActive, 1);
             store<uint32_t>(record + kRecordAimHeading, load<uint16_t>(team + kTeamLevel));
             if (load<uint32_t>(record + kRecordAimed) != 0) {
-                call_game(kSetTargetPos, ai, kTargetMode, load<uint32_t>(record + kRecordAimHeading), 0.0f, 0.0f);
+                call::player_set_target_pos(ai, kTargetMode, load<uint32_t>(record + kRecordAimHeading), 0.0f, 0.0f);
             } else {
                 const uint32_t heading = load<uint32_t>(ai + kAiTargetHeading);
                 const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldBall);
-                call_game(kSetTargetPos, ai, kTargetMode, heading, load<float>(ball + kBallX),
+                call::player_set_target_pos(ai, kTargetMode, heading, load<float>(ball + kBallX),
                           load<float>(ball + kBallZ));
             }
         }
@@ -357,18 +346,18 @@ void slot8_step(uint32_t record, ContextPointer context) {
             step_aimed(record, player, ai, team, action, context, frame);
         } else {
             // Without the aimed variant the record only tries the event track sample.
-            store<uint8_t>(record + kRecordSpecialId, call_game<uint32_t>(kSpecialIdInRange, player));
+            store<uint8_t>(record + kRecordSpecialId, static_cast<uint32_t>(call::player_special_id_in_range(player)));
             const bool special = load<int8_t>(record + kRecordSpecialId) != 0;
             if (load<uint8_t>(action + kActionType) != kActionTypeHeld || special) {
                 if (load<int8_t>(record + kRecordClipPending) != 0) {
                     store<uint8_t>(record + kRecordClipPending, 0);
-                    call_game(kStartStateClip, player);
+                    call::player_start_state_clip(player);
                 }
                 if (load<uint8_t>(action + kActionKind) == kActionKindTrack ||
                     load<int8_t>(record + kRecordSpecialId) != 0) {
-                    if (call_game<int32_t>(kFollowTrackSampleTry, record) != 0) {
+                    if (call::ai_follow_track_sample_try(record) != 0) {
                         store<uint8_t>(record + kRecordTrackFollowed, 1);
-                        call_game(kSetActionSlot, record, kTrackSlot);
+                        call::player_set_action_slot(record, kTrackSlot);
                     }
                 } else {
                     store<uint32_t>(record + kRecordDecided, 1);

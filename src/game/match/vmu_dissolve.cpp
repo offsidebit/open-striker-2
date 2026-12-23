@@ -3,6 +3,8 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 
@@ -19,10 +21,6 @@ void vmu_screen_dissolve(uint32_t block, uint32_t screen, uint32_t step, uint32_
     constexpr uint32_t kLocalBytes = 1548;
     constexpr uint32_t kLocalPicture = 12;             // the expanded picture, kPixels bytes
     constexpr uint32_t kSavedReturn = kLocalBytes;     // where the original keeps pr, just past the picture
-    constexpr uint32_t kExpandRows = 0x0C10C554;       // bitmap_expand_rows(block, out): 1536 bytes of 15/0
-    constexpr uint32_t kRandom = 0x0C10AA1C;           // rand_float_abs() -> [0, 1]
-    constexpr uint32_t kCopyWords = 0x0C10C6E6;        // util_copy_words_384(source, destination)
-    constexpr uint32_t kFillWords = 0x0C10CA66;        // util_fill_words_384(destination, pattern)
     constexpr uint32_t kRemembered = 0x0C285628;       // the picture of the previous step
     constexpr uint32_t kWidth = 48, kPixels = 1536;
     constexpr float kPixelScale = 1536.0f;
@@ -35,14 +33,14 @@ void vmu_screen_dissolve(uint32_t block, uint32_t screen, uint32_t step, uint32_
     if (static_cast<int32_t>(stage) <= 0) return;
     const GuestFrame frame(kSavedBytes + kLocalBytes);
     if (static_cast<int32_t>(stage) >= static_cast<int32_t>(kFullStep)) {
-        call_game(kExpandRows, block, screen);
+        call::bitmap_expand_rows(block, screen);
         return;
     }
     // A random index of exactly 1536 (rand_float_abs can return 1.0) reads the byte just past the picture, which in
     // the original is the low byte of its saved return address.
     store<uint32_t>(frame[kSavedReturn], g_cpu.pr);
     const uint32_t picture = frame[kLocalPicture];
-    call_game(kExpandRows, block, picture);
+    call::bitmap_expand_rows(block, picture);
 
     const auto light_remembered = [&] {
         for (uint32_t row = 0; row < kPixels; row += kWidth) {
@@ -53,7 +51,7 @@ void vmu_screen_dissolve(uint32_t block, uint32_t screen, uint32_t step, uint32_
     };
     const auto scatter = [&](uint8_t value) {
         for (int32_t i = 0; i < kRandomPixels; ++i) {
-            const uint32_t pixel = op_ftrc(call_game<float>(kRandom) * kPixelScale);
+            const uint32_t pixel = op_ftrc(call::rand_float_abs() * kPixelScale);
             g_cpu.fpul = pixel;
             if (load<uint8_t>(picture + pixel) != 0) store<uint8_t>(screen + pixel, value);
         }
@@ -61,20 +59,20 @@ void vmu_screen_dissolve(uint32_t block, uint32_t screen, uint32_t step, uint32_
 
     if (disappearing != 0) {
         if (stage == kDisappearFullStep) {
-            call_game(kExpandRows, block, screen);
+            call::bitmap_expand_rows(block, screen);
         } else {
             light_remembered();
         }
         scatter(kDark);
     } else {
         if (stage == kAppearFirstStep) {
-            call_game(kFillWords, kRemembered, 0u);
+            call::util_fill_words_384(kRemembered, 0u);
         } else {
             light_remembered();
         }
         scatter(kLit);
     }
-    call_game(kCopyWords, screen, kRemembered);
+    call::util_copy_words_384(screen, kRemembered);
 }
 
 }  // namespace vs2::game::match

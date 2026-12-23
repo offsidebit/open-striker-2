@@ -15,11 +15,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kAngle16Biased = 0x0C0E4EEC;    // player_get_angle16_biased(record)
 constexpr uint32_t kTeamTable = 0x4C, kPlayerTable = 0xC4;
 constexpr uint32_t kFirstMember = 0x08, kLastMember = 0x2C;
 constexpr uint32_t kLinkedRecord = 0xD00, kDistance = 0x94;
@@ -40,7 +40,7 @@ bool test_member(ContextPointer context, uint32_t asker, int32_t index, const Co
     if (!(load<float>(linked + kDistance) > cone.nearest)) return false;
     if (load<float>(linked + kDistance) > cone.farthest) return false;
 
-    const uint32_t angle = call_game<uint32_t>(kAngle16Biased, linked);
+    const uint32_t angle = call::player_get_angle16_biased(linked);
     const int32_t difference = static_cast<int16_t>(angle - cone.heading);
     const uint32_t magnitude = static_cast<uint16_t>(difference >= 0 ? difference : -difference);
     if (static_cast<int32_t>(magnitude) >= static_cast<int32_t>(kQuarterTurn)) return false;

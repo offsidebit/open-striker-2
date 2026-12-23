@@ -1,6 +1,7 @@
 // Heading-window checks: is a player's 16-bit heading inside one of the angle windows chosen by the owner's flags?
 #include "abi.h"
 #include "guest.h"
+#include "player/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -17,7 +18,6 @@ constexpr uint32_t kSlotBackwardWindow = 59;       // byte of a slot record: win
 constexpr uint32_t kOwnerFlags = 180;              // word of the owner record: flag bits
 constexpr uint32_t kFlagQuarterWindows = 0x10;     // owner flag: use the first set of windows
 constexpr uint32_t kFlagHalfWindows = 0x02;        // owner flag: use the second set of windows
-constexpr uint32_t kAngleNearClassFunction = 0x0C1024AC;  // player_angle_near_class(slot record, heading, 2)
 constexpr uint32_t kNearClass = 2;                 // class result that passes
 
 // Heading limits, in 1/65536 turns.
@@ -56,7 +56,7 @@ int32_t heading_window_check(uint32_t first, uint32_t second, ContextPointer con
         if (windowSelector() == 0) return (value >= 0 && value <= kQuarterMinusOne) ? 1 : 0;
         return (value >= kQuarterMinusOne && value <= kHalfMinusOne) ? 1 : 0;
     }
-    const uint32_t cls = call_game<uint32_t>(kAngleNearClassFunction, slotRecord, baseHeading, 2u);
+    const uint32_t cls = static_cast<uint32_t>(call::player_angle_near_class(slotRecord, baseHeading, 2u));
     return cls == kNearClass ? 1 : 0;
 }
 

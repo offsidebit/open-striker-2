@@ -7,14 +7,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kInCornerZone = 0x0C0A487A;   // player_in_corner_zone(x, z)
-constexpr uint32_t kFindNearest =
-    0x0C0A27E8;    // team_nearest_outfield_in_half(team, &number, x, z) -> distance of the nearest player
-constexpr uint32_t kSteerToPoint = 0x0C0A408E;   // ai_steer_to_point(record, mode, heading, x, z)
 
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextWorld = 4;       // word: world record
@@ -99,7 +96,8 @@ int32_t ai_cover_point(uint32_t record, ContextPointer context) {
             const uint32_t world_now = load<uint32_t>(context.address + kContextWorld);
             const float z = load<float>(load<uint32_t>(world_now + kWorldBall) + kBallZ);
             const float x = load<float>(load<uint32_t>(world_now + kWorldBall) + kBallX);
-            if (call_game<int32_t>(kInCornerZone, x, z) != 0) choice = kCornerBand > std::fabs(ball_z()) ? 2 : 1;
+            if (static_cast<int32_t>(call::player_in_corner_zone(x,
+                                                                 z)) != 0) choice = kCornerBand > std::fabs(ball_z()) ? 2 : 1;
         }
     }
 
@@ -108,7 +106,8 @@ int32_t ai_cover_point(uint32_t record, ContextPointer context) {
     if (choice == 0) {
         const auto nearest = [&](float depth, float z) {
             const int32_t opponents = load<int8_t>(actor + kPlayerOpponents);
-            return call_game<float>(kFindNearest, static_cast<uint32_t>(opponents), frame[0], direction * depth, z);
+            return call::team_nearest_outfield_in_half(static_cast<uint32_t>(opponents), frame[0], direction * depth,
+                                                       z);
         };
         if (kFirstSide > nearest(kFirstDepth, first_z))
             choice = 1;
@@ -142,7 +141,7 @@ int32_t ai_cover_point(uint32_t record, ContextPointer context) {
             z = second_z;
             break;
     }
-    call_game<void>(kSteerToPoint, record, kSteerMode, load<uint32_t>(load<uint32_t>(frame[8]) + kPartnerHeading), x,
+    call::ai_steer_to_point(record, kSteerMode, load<uint32_t>(load<uint32_t>(frame[8]) + kPartnerHeading), x,
                     z);
     store<uint8_t>(record + kRecordDone, 1);
     return 1;

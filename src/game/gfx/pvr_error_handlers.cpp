@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -25,9 +26,6 @@ constexpr int32_t kSlotOverflowed = -3;
 constexpr uint32_t kDirection = 0x0C23AB08;       // 1: buffer boundaries may move
 constexpr uint32_t kReportOverflow = 3;           // the event code reported when a boundary cannot move
 
-constexpr uint32_t kDispatchStep = 0x0C058534;    // gfx_frame_dispatch_step(kind)
-constexpr uint32_t kIndirectDispatch = 0x0C0579E8;   // gfx_indirect_dispatch_pointer(code)
-constexpr uint32_t kDmaKeyIdle = 0x0C0549F8;      // ta_dma_key_idle(key): 1 when nothing tagged with it is pending
 constexpr uint32_t kDmaKey = 0x0C23AA84;
 constexpr uint32_t kDmaBusy = 13;
 
@@ -56,7 +54,7 @@ uint32_t gfx_indirect_dispatch_pointer(uint32_t code) {
 // gfx_ta_dma_key_idle_wait: 0 when no tile accelerator DMA tagged with the frame's key is pending, else 13.
 uint32_t gfx_ta_dma_key_idle_wait() {
     GuestFrame frame(4);   // pr
-    return call_game<int32_t>(kDmaKeyIdle, load<uint32_t>(kDmaKey)) == 1 ? 0 : kDmaBusy;
+    return call::ta_dma_key_idle(load<uint32_t>(kDmaKey)) == 1 ? 0 : kDmaBusy;
 }
 
 // gfx_frame_dispatch_step: after a buffer overflow of `kind` 0 or 1, moves the boundary of each frame slot's two
@@ -75,7 +73,7 @@ uint32_t gfx_frame_dispatch_step(uint32_t kind) {
                 store<uint32_t>(kLowerEnd + slot, load<uint32_t>(kUpperStart + slot) + kLowerMargin);
                 set_counter(kKind0Count, 0);
             } else if (counter(kKind0Count) > 0) {
-                call_game(kIndirectDispatch, kReportOverflow);
+                call::gfx_indirect_dispatch_pointer(kReportOverflow);
             }
             if (++i >= kSlotCount) break;
             loop_back_edge(0x0C0585A8);
@@ -92,7 +90,7 @@ uint32_t gfx_frame_dispatch_step(uint32_t kind) {
                 }
                 set_counter(kKind1Count, 0);
             } else if (counter(kKind1Count) > kShrinkReportAbove) {
-                call_game(kIndirectDispatch, kReportOverflow);
+                call::gfx_indirect_dispatch_pointer(kReportOverflow);
             }
             store<uint32_t>(frame[0], ++i);
             if (i >= kSlotCount) break;
@@ -111,7 +109,7 @@ uint32_t gfx_ta_error_bit2() {
     if (load<int32_t>(kDirection) == 1) {
         set_counter(kKind0Count, counter(kKind0Count) + 1);
         GuestFrame frame(4);   // pr
-        call_game(kDispatchStep, 0u);
+        call::gfx_frame_dispatch_step(0u);
     }
     return 0;
 }
@@ -124,7 +122,7 @@ uint32_t gfx_ta_error_bit3() {
     if (load<int32_t>(kDirection) == 1) {
         set_counter(kKind1Count, counter(kKind1Count) + 1);
         GuestFrame frame(4);   // pr
-        call_game(kDispatchStep, 1u);
+        call::gfx_frame_dispatch_step(1u);
     }
     return 0;
 }

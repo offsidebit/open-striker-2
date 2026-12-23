@@ -11,22 +11,18 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "player/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
-constexpr uint32_t kClearLayerFlags = 0x0C122CC0;      // sprite_layer_clear_flags_all()
-constexpr uint32_t kPlacePanelCells = 0x0C0ECB9C;      // hud_place_panel_cells(count)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;       // hud_draw_unit_sprite(asset, x, y, depth)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
 constexpr uint32_t kDrawThreeDigits = 0x0C0860E8;      // draw_three_digit_number(value, x, y)
-constexpr uint32_t kMeterLevel = 0x0C0CD5DE;           // hud_compute_meter_level(last row, side) -> level
-constexpr uint32_t kRankWordsDescending = 0x0C084988;  // rank_words_descending(words, ranks, count)
-constexpr uint32_t kPlaySoundA = 0x0C11603E;           // snd_play_se_command_2(sound)
-constexpr uint32_t kPlaySoundB = 0x0C116052;           // snd_play_se_command_3(sound)
 
 // The screen record.
 constexpr uint32_t kLastRow = 0, kTeam = 1, kFrame = 7, kMode = 8, kEarnedFlags = 12;
@@ -96,7 +92,6 @@ constexpr uint32_t kFigureAScale = 5, kNoFigureAScore = 1000;
 constexpr uint32_t kFrameBytes = 112;   // r8..r13, fr12..fr15, pr and 68 bytes of locals
 
 // Picking the reward: the first four rows are averaged into row 4 for the meter, then row 4 is cleared again.
-constexpr uint32_t kClearTeamStatsRow = 0x0C0E8930;   // 0C0E8930(row): zeroes that 80-byte row
 constexpr int32_t kRowsBeforeReward = 4;
 constexpr uint32_t kAverageRow = 4;
 constexpr int32_t kAveragedRows = 4;
@@ -113,20 +108,20 @@ uint32_t sprite(uint32_t table, uint32_t index) {
     return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(table + 2 * index)));
 }
 
-void draw_unit(uint32_t asset, float x, float y, float depth) { call_game(kDrawUnitSprite, asset, x, y, depth); }
+void draw_unit(uint32_t asset, float x, float y, float depth) { call::hud_draw_unit_sprite(asset, x, y, depth); }
 
 void draw_number(uint32_t value, float x, float y) { call_game(kDrawThreeDigits, value, x, y); }
 
 // The full-screen fade sprite at `opacity`.
 void draw_fade(float opacity) {
-    call_game(kDrawSpriteAlpha, kFadeSprite, kFadeX, kFadeY, kFadeScaleX, kFadeScaleY, kFadeDepth, opacity);
+    call::hud_draw_sprite_alpha(kFadeSprite, kFadeX, kFadeY, kFadeScaleX, kFadeScaleY, kFadeDepth, opacity);
 }
 
 // The meter level clamped to 0 .. 38 the way the originals do it: they ask the meter again for each test (the meter
 // also stores its terms, so every call counts). `last_row()` is the meter's row argument, read for each call.
 template <typename LastRow>
 int32_t clamped_meter_level(LastRow last_row, uint32_t side) {
-    const auto level = [&] { return static_cast<int8_t>(call_game<uint32_t>(kMeterLevel, last_row(), side)); };
+    const auto level = [&] { return static_cast<int8_t>(static_cast<uint32_t>(call::hud_compute_meter_level(last_row(), side))); };
     if (level() < 0) return 0;
     if (level() > kTopLevel) return kTopLevel;
     return level();
@@ -146,9 +141,9 @@ int32_t draw_rating_screen(uint32_t screen, ContextPointer context) {
     const auto u = [](int32_t value) { return static_cast<uint32_t>(value); };
 
     const int32_t side = load<int8_t>(load<uint32_t>(context.address + kControlRecord) + kControlSide);
-    call_game(kSideControllerClass, u(side));
-    call_game(kClearLayerFlags);
-    call_game(kPlacePanelCells, 4u);
+    call::side_controller_class(u(side));
+    call::sprite_layer_clear_flags_all();
+    call::hud_place_panel_cells(4u);
 
     // Header: the title and the team's two sprites (the team byte is read again for each).
     draw_unit(kTitleSprite, kLeftX, kHeaderY, kHeaderDepth);
@@ -184,12 +179,12 @@ int32_t draw_rating_screen(uint32_t screen, ContextPointer context) {
             float scale = static_cast<float>(copy - sinceStart + kStampDelay) / kStampShrink + 1.0f;
             if (1.0f > scale) scale = 1.0f;
             const float opacity = static_cast<float>(sinceStart - copy) / kStampFadeFrames;
-            call_game(kDrawSpriteAlpha, sprite(kGradeSprites, grade), kStampCentreX - scale * kStampHalfWidth,
+            call::hud_draw_sprite_alpha(sprite(kGradeSprites, grade), kStampCentreX - scale * kStampHalfWidth,
                       kStampCentreY - scale * kStampHalfHeight, scale, scale, kBodyDepth, opacity);
         }
     }
-    if (byte(kFrame) == kOpeningSoundFrame) call_game(kPlaySoundB, kOpeningSound);
-    if (byte(kFrame) == kGradeSoundFrame) call_game(kPlaySoundB, load<uint32_t>(kGradeSounds + 4 * grade));
+    if (byte(kFrame) == kOpeningSoundFrame) call::snd_play_se_command_3(kOpeningSound);
+    if (byte(kFrame) == kGradeSoundFrame) call::snd_play_se_command_3(load<uint32_t>(kGradeSounds + 4 * grade));
 
     // The competition mode and the figures.
     draw_unit(kModeLabelSprite, kModeLabelX, kModeLabelY, kBodyDepth);
@@ -211,7 +206,7 @@ int32_t draw_rating_screen(uint32_t screen, ContextPointer context) {
     store<uint32_t>(frame[kScores + 8], (u(byte(kLastRow)) - otherTotalA) * kFigureAScale);
     store<uint32_t>(frame[kScores + 12], u(game_div(averageD - kFigureDOffset, kFigureDScale)));
     if (otherTotalA == 0) store<uint32_t>(frame[kScores + 8], kNoFigureAScore);
-    call_game(kRankWordsDescending, frame[kScores], frame[kRanks], kFigures);
+    call::rank_words_descending(frame[kScores], frame[kRanks], kFigures);
     uint32_t weakest = 0;
     for (uint32_t figure = 0; figure < kFigures; ++figure) {
         if (load<uint32_t>(frame[kRanks + 4 * figure]) == kWeakestRank) weakest = figure;
@@ -226,8 +221,8 @@ int32_t draw_rating_screen(uint32_t screen, ContextPointer context) {
         const uint32_t shift = kBitsPerSide * u(side);
         if ((load<uint32_t>(context.address + kPadPressed) & logical_shift(kContinueButton, shift)) == 0) return 0;
         if ((load<uint32_t>(context.address + kPadHeld) & logical_shift(kBlockingButtons, shift)) != 0) return 0;
-        call_game(kPlaySoundA, kCloseSoundA);
-        call_game(kPlaySoundA, kCloseSoundB);
+        call::snd_play_se_command_2(kCloseSoundA);
+        call::snd_play_se_command_2(kCloseSoundB);
         store<int8_t>(screen + kFrame, static_cast<int8_t>(kAfterWaitFrame));
         return 0;
     }
@@ -286,7 +281,7 @@ void pick_rating_reward(uint32_t screen, ContextPointer context) {
 
     int32_t grade = static_cast<int32_t>(
         grade_of_level(clamped_meter_level([] { return kAverageRow; }, static_cast<uint32_t>(side))));
-    call_game(kClearTeamStatsRow, kAverageRow);
+    call::team_stat_clear_one_team(kAverageRow);
 
     const uint16_t counter = load<uint16_t>(kSaveCounter);
     if (counter >= kCounterStep) grade -= game_div(counter, kCounterStep);

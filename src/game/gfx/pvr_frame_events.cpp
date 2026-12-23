@@ -4,6 +4,7 @@
 // -3, 7: on display; the exact meaning of the others is not established). 0C23A9C0 holds the slot the tile
 // accelerator is filling. Hardware registers are written in the original's order.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
 #include "scene_state.h"
@@ -202,7 +203,6 @@ int32_t ta_start_slot_lists() {
     constexpr int32_t kQueued = 1, kFilling = 2;
     constexpr uint32_t kTaFifo = 0x10000000, kSendBurst = 16;
     // ta_dma_send_block(fifo, source, length, burst, [&status]): 256 on failure.
-    constexpr uint32_t kSendBlock = 0x0C0546A0;
     constexpr int32_t kSendFailed = 256;
     constexpr uint32_t kSoftResetTa = 1, kListInitStart = 0x80000000;
     constexpr uint32_t kListsSent = 0x0C23A9C4, kListWordA = 0x0C23A9C8, kListWordB = 0x0C23AB68;
@@ -216,7 +216,7 @@ int32_t ta_start_slot_lists() {
     const auto send = [status](uint32_t source, uint32_t length) {
         GuestFrame arguments(4);
         store<uint32_t>(arguments[0], status);
-        return call_game<int32_t>(kSendBlock, kTaFifo, source, length, kSendBurst) != kSendFailed;
+        return call::ta_dma_send_block(kTaFifo, source, length, kSendBurst) != kSendFailed;
     };
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         if (load<int32_t>(slot_state_address(slot)) != kQueued) continue;
@@ -299,7 +299,6 @@ uint32_t ta_object_buffer_bytes(uint32_t tiles) {
 // code, the list direction bit at 16 - or at 20 with a fifth list size at 16 in mode 6 of 0C23A65C) and the
 // list initialisation.
 void pvr_set_tile_regs(uint32_t width, uint32_t height, uint32_t parity) {
-    constexpr uint32_t kWriteRegister = 0x0C058AC4;  // pvr_write_reg(offset, value)
     constexpr uint32_t kOlBase = 0x124, kOlLimit = 0x12C, kIspBase = 0x128, kIspLimit = 0x130;
     constexpr uint32_t kGlobalTileClip = 0x13C, kAllocControl = 0x140, kListInit = 0x144;
     constexpr uint32_t kListInitStart = 0x80000000;
@@ -311,11 +310,11 @@ void pvr_set_tile_regs(uint32_t width, uint32_t height, uint32_t parity) {
     store<uint32_t>(frame[4], height);
     store<uint32_t>(frame[8], parity);
     const TaBuffers buffers(kSlotLists + parity * kSlotListBytes);
-    call_game(kWriteRegister, kOlBase, buffers.list_base());
-    call_game(kWriteRegister, kOlLimit, buffers.list_limit());
-    call_game(kWriteRegister, kIspBase, buffers.isp_base());
-    call_game(kWriteRegister, kIspLimit, buffers.isp_limit());
-    call_game(kWriteRegister, kGlobalTileClip, ((load<uint32_t>(frame[4]) - 1) << 16) + load<uint32_t>(frame[0]) - 1);
+    call::pvr_write_reg(kOlBase, buffers.list_base());
+    call::pvr_write_reg(kOlLimit, buffers.list_limit());
+    call::pvr_write_reg(kIspBase, buffers.isp_base());
+    call::pvr_write_reg(kIspLimit, buffers.isp_limit());
+    call::pvr_write_reg(kGlobalTileClip, ((load<uint32_t>(frame[4]) - 1) << 16) + load<uint32_t>(frame[0]) - 1);
     const auto code = [](uint32_t list) { return load<uint32_t>(kBlockSizeCodes + 4 * list) & 3; };
     uint32_t control = code(0) | code(1) << 4 | code(2) << 8 | code(3) << 12;
     if (load<int32_t>(kAllocMode) == kModeWithFifthList) {
@@ -324,8 +323,8 @@ void pvr_set_tile_regs(uint32_t width, uint32_t height, uint32_t parity) {
     } else {
         control |= (load<uint32_t>(kDirection) & 1) << 16;
     }
-    call_game(kWriteRegister, kAllocControl, control);
-    call_game(kWriteRegister, kListInit, kListInitStart);
+    call::pvr_write_reg(kAllocControl, control);
+    call::pvr_write_reg(kListInit, kListInitStart);
 }
 
 // Computes the object pointer buffer size for the list block size codes packed in `codes` (two bits each at

@@ -7,17 +7,14 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kPlacePanelCells = 0x0C0ECB9C;      // hud_place_panel_cells(count)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(sprite, x, y, sx, sy, z, alpha)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;       // hud_draw_unit_sprite(sprite, x, y, z)
 constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;     // hud_draw_sprite_scaled(sprite, x, y, z, alpha)
-constexpr uint32_t kDrawKindSprite21826 = 0x0C10E06E;  // hud_draw_kind_sprite_21826(kind, y, value); reads r13
 
 constexpr uint32_t kTitleWidth = kSpriteLayouts + 22090;        // width byte of layout entry 3681 (+4)
 constexpr uint32_t kValueGapLayout = kSpriteLayouts + 22140;    // layout entry 3690; its width byte (+4) is read
@@ -60,7 +57,7 @@ uint32_t table_sprite(uint32_t table, uint32_t index) {
     return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(table + 2 * index)));
 }
 
-void draw_scaled(uint32_t sprite, float x, float y) { call_game(kDrawSpriteScaled, sprite, x, y, kDepth, kOne); }
+void draw_scaled(uint32_t sprite, float x, float y) { call::hud_draw_sprite_scaled(sprite, x, y, kDepth, kOne); }
 
 }  // namespace
 
@@ -73,18 +70,18 @@ void draw_panel_cells(uint32_t selectedRow) {
     // Title: x = ((80 - width) / 2, halved toward zero) * 8.
     int32_t column = 80 - static_cast<int32_t>(load<uint8_t>(kTitleWidth));
     column = (column + (column < 0 ? 1 : 0)) >> 1;
-    call_game(kDrawUnitSprite, 20065u, static_cast<float>(column) * kUnit, kTitleY, kDepth);
-    call_game(kPlacePanelCells, 4u);
+    call::hud_draw_unit_sprite(20065u, static_cast<float>(column) * kUnit, kTitleY, kDepth);
+    call::hud_place_panel_cells(4u);
     const float minusOne = -kOne;
-    call_game(kDrawSpriteAlpha, 17864u, minusOne, minusOne, kBackdropWidth, kBackdropHeight, kBackdropDepth,
+    call::hud_draw_sprite_alpha(17864u, minusOne, minusOne, kBackdropWidth, kBackdropHeight, kBackdropDepth,
               kBackdropAlpha);
 
     if (selectedRow == 4) {
-        call_game(kDrawUnitSprite, 20113u, 0x1.bp+8f /* 432 = 0x43D80000 */, kHeadingY, kDepth);
-        call_game(kDrawUnitSprite, 20114u, 0x1.c8p+8f /* 456 = 0x43E40000 */, kHeadingY, kDepth);
+        call::hud_draw_unit_sprite(20113u, 0x1.bp+8f /* 432 = 0x43D80000 */, kHeadingY, kDepth);
+        call::hud_draw_unit_sprite(20114u, 0x1.c8p+8f /* 456 = 0x43E40000 */, kHeadingY, kDepth);
     }
-    call_game(kDrawUnitSprite, 20111u, 0x1.fp+8f /* 496 = 0x43F80000 */, kHeadingY, kDepth);
-    call_game(kDrawUnitSprite, 20115u, 0x1.04p+9f /* 520 = 0x44020000 */, kHeadingY, kDepth);
+    call::hud_draw_unit_sprite(20111u, 0x1.fp+8f /* 496 = 0x43F80000 */, kHeadingY, kDepth);
+    call::hud_draw_unit_sprite(20115u, 0x1.04p+9f /* 520 = 0x44020000 */, kHeadingY, kDepth);
     store<uint32_t>(frame[24], kValueGapLayout);
 
     float y = kFirstRowY;
@@ -97,7 +94,7 @@ void draw_panel_cells(uint32_t selectedRow) {
         draw_scaled(table_sprite(selectedRow == r ? kRowLabelsSelected : kRowLabels, r), kLabelX, y);
         if (row != 4) {
             const float separatorY = y + kSeparatorDrop;
-            call_game(kDrawSpriteAlpha, 20081u, kSeparatorX, separatorY, kSeparatorWidth, kOne, kDepth,
+            call::hud_draw_sprite_alpha(20081u, kSeparatorX, separatorY, kSeparatorWidth, kOne, kDepth,
                       load<float>(frame[20]));
         } else {
             const uint32_t sprite = static_cast<int8_t>(load<uint8_t>(kScreenMode)) == row ? 17888u : 17875u;
@@ -127,7 +124,7 @@ void draw_panel_cells(uint32_t selectedRow) {
                 const int32_t kind = (load<uint8_t>(kSettings + 21) & 32) == 0 ? 3 : 2;
                 // The original holds hud_draw_sprite_scaled's address in r13 here; the callee reads r13.
                 const LentRegister heldR13(13, kDrawSpriteScaled);
-                call_game(kDrawKindSprite21826, kind, y, kOne);
+                call::hud_draw_kind_sprite_21826(kind, y, kOne);
                 break;
             }
             case 2: {

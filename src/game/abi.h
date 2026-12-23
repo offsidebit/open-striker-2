@@ -419,6 +419,72 @@ inline void dispatch_rewrite(Sh4Ctx* c, uint32_t address, const char* name) {
     run_rewrite(c, address, call_native<native>, name, result_register(native));
 }
 
+// A game function by name: `call::hud_draw_text(...)` runs the native function `Fn` that is bound to `Address`, with
+// typed arguments and result. The functions.h of each part of the game lists its own. A `ContextPointer` parameter is
+// not an argument: the callee gets the caller's context.
+//
+// The call keeps what the game's calling convention makes visible: the argument and result registers, which code that
+// has not been rewritten by type may still read, and the safe point every function starts with. When an interrupt is
+// waiting there, or a checker wants to see the call, it goes through the address.
+template <uint32_t Address, auto Fn>
+struct GameFunction;
+template <uint32_t Address, typename R, typename... P, R (*Fn)(P...)>
+struct GameFunction<Address, Fn> {
+    static constexpr uint32_t address = Address;
+
+    template <typename... A>
+    R operator()(A... args) const {
+        static_assert(matches<A...>(), "arguments of another number or kind (integer / float) than the parameters");
+        if (__builtin_expect(!runs_directly(), 0)) return call_game<R>(Address, args...);
+        Sh4Ctx* const c = &g_cpu;
+        const uint32_t returnAddress = c->pr, context = c->r[14];
+        abi::set_arguments<A...>(c, std::index_sequence_for<A...>{}, args...);
+        c->pr = 0xFFFFFFF2u;   // as call_game
+        abi::invoke(Fn, c, std::index_sequence_for<P...>{});
+        c->pr = returnAddress;
+        c->r[14] = context;
+        return result(c);
+    }
+
+    // As the last thing a function does: the callee returns to the caller's caller (see tail_call_game).
+    template <typename... A>
+    R tail(A... args) const {
+        static_assert(matches<A...>(), "arguments of another number or kind (integer / float) than the parameters");
+        if (__builtin_expect(!runs_directly(), 0)) return tail_call_game<R>(Address, args...);
+        Sh4Ctx* const c = &g_cpu;
+        const uint32_t context = c->r[14];
+        abi::set_arguments<A...>(c, std::index_sequence_for<A...>{}, args...);
+        abi::invoke(Fn, c, std::index_sequence_for<P...>{});
+        c->r[14] = context;
+        return result(c);
+    }
+
+private:
+    static bool runs_directly() {
+        return g_rewritesRunDirectly && !(g_cpu.pendingIrq | (g_cpu.cycles >= g_rcNextEvent));
+    }
+    static R result(const Sh4Ctx* c) {
+        if constexpr (std::is_void_v<R>)
+            return;
+        else if constexpr (abi::kFloatArg<R>)
+            return c->fr.f[0];
+        else
+            return static_cast<R>(c->r[0]);
+    }
+    template <typename... A>
+    static constexpr bool matches() {
+        constexpr int given[] = {abi::kArgClass<A>..., -1};
+        constexpr int wanted[] = {abi::kArgClass<P>..., -1};
+        size_t g = 0;
+        for (size_t w = 0; w < sizeof...(P); ++w) {
+            if (wanted[w] == 2) continue;   // the context
+            if (g == sizeof...(A) || given[g] != wanted[w]) return false;
+            ++g;
+        }
+        return g == sizeof...(A);
+    }
+};
+
 }  // namespace vs2::game
 
 #define VS2_GAME_FUNCTION(address, symbol, native)                                                                     \

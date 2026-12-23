@@ -3,7 +3,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
@@ -25,12 +27,8 @@ constexpr uint32_t kPortNameOffset = 20;  // 31 characters and a terminating zer
 constexpr uint32_t kPortNameLength = 31;
 constexpr uint32_t kPortInfoWords = 30;
 
-constexpr uint32_t kReadStatusWord = 0x0C03E450;   // (status, frame)
 constexpr uint32_t kDecodeStatus = 0x0C03E40A;     // (status, frame)
-constexpr uint32_t kSwapWords = 0x0C05AB68;        // byte-swaps (address, word count) in place
 constexpr uint32_t kBlockCopy = 0x0C03E682;        // maple_recv_block_copy(port, status, frame)
-constexpr uint32_t kClearPortInfo = 0x0C03E7D8;
-constexpr uint32_t kFillWords = 0x0C03ECB0;        // maple_fill_words(address, value, count)
 
 }  // namespace
 
@@ -41,7 +39,7 @@ constexpr uint32_t kFillWords = 0x0C03ECB0;        // maple_fill_words(address, 
 int edge_flags(uint32_t /*unused*/, uint32_t port, uint32_t status, uint32_t frame) {
     constexpr uint32_t kSavedBytes = 16;
     GuestFrame stack(kSavedBytes);
-    call_game<void>(kReadStatusWord, status, frame);
+    call::maple_read_status_word(status, frame);
     call_game<void>(kDecodeStatus, status, frame);
 
     int8_t current = load<int8_t>(status + kStatusCurrent);
@@ -55,7 +53,7 @@ int edge_flags(uint32_t /*unused*/, uint32_t port, uint32_t status, uint32_t fra
         const uint8_t code = load<uint8_t>(status + kStatusCode);
         if (code != kCodeNone && code != 0) {
             // The frame's first byte is its length in words, not counting the header word.
-            call_game<void>(kSwapWords, frame, static_cast<uint32_t>(load<uint8_t>(frame)) + 1);
+            call::util_swap_bytes_loop(frame, static_cast<uint32_t>(load<uint8_t>(frame)) + 1);
         }
     }
     store<uint8_t>(status + kStatusMode, load<int8_t>(status + kStatusCurrent) != 0 ? kModeActive : kModeIdle);
@@ -64,7 +62,7 @@ int edge_flags(uint32_t /*unused*/, uint32_t port, uint32_t status, uint32_t fra
         store<uint8_t>(port + kPortChanged, 1);
         call_game<void>(kBlockCopy, port, status, frame);
     }
-    if (load<int8_t>(status + kStatusReleased) != 0) call_game<void>(kClearPortInfo, port);
+    if (load<int8_t>(status + kStatusReleased) != 0) call::maple_port_clear_info(port);
     return 0;
 }
 
@@ -73,7 +71,7 @@ int clear_port_info(uint32_t port) {
     constexpr uint32_t kSavedBytes = 8;
     {
         GuestFrame stack(kSavedBytes);
-        call_game<void>(kFillWords, port, 0u, kPortInfoWords);
+        call::maple_fill_words(port, 0u, kPortInfoWords);
     }
     constexpr char kNone[] = "(none)";
     for (uint32_t i = 0; i < sizeof kNone - 1; ++i) store<uint8_t>(port + kPortNameOffset + i, kNone[i]);

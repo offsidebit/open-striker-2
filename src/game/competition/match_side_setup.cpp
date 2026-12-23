@@ -5,17 +5,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kRandSeed = 0x0C0275C0;          // rand_seed(seed)
-constexpr uint32_t kRandNext = 0x0C027580;          // rand_next(): r0
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;      // rand_float_abs(): fr0
-constexpr uint32_t kSetSlotValue = 0x0C0AC1FC;      // match_set_slot_value(slot, value)
-constexpr uint32_t kSlotTransition = 0x0C085A8C;    // match_slot_transition_apply(slot, value)
 
 constexpr uint32_t kModeRecordPointer = 0x0C2DA628; // word: mode record; byte +2
 constexpr uint32_t kSpecialCodePointer = 0x0C2E48E0;
@@ -65,7 +61,7 @@ void draw_team(uint32_t matchRecord, uint32_t otherCell) {
     const uint32_t target = load<uint32_t>(matchRecord) + kRecordDrawnTeam;
     const int32_t otherCode = team_code(otherCell);
     const PushedWords pushed{target, static_cast<uint32_t>(otherCode)};
-    const int32_t roll = call_game<int32_t>(kRandNext);
+    const int32_t roll = static_cast<int32_t>(call::rand_next());
     const int32_t drawn = game_mod(
         static_cast<int32_t>(static_cast<uint32_t>(otherCode) + static_cast<uint32_t>(game_mod(roll, kDrawSpan))),
         kTeamCount);
@@ -85,17 +81,17 @@ void set_up_side(uint32_t matchRecord, uint32_t slot, uint32_t cell, uint32_t ot
         store<uint8_t>(load<uint32_t>(kSpecialCodePointer) + kSpecialCodeBase + slot, kSpecialMarker);
         store<uint8_t>(record() + kRecordFlag, static_cast<uint8_t>(slot));
         draw_team(matchRecord, otherCell);
-        call_game<void>(kSetSlotValue, slot, signed_byte(record() + kRecordDrawnTeam));
+        call::match_set_slot_value(slot, signed_byte(record() + kRecordDrawnTeam));
     } else {
         if (team_code(cell) == kCodeThree) store<uint32_t>(record() + ownWord, kThreeValue);
-        call_game<void>(kSetSlotValue, slot, static_cast<uint32_t>(team_code(cell)));
+        call::match_set_slot_value(slot, static_cast<uint32_t>(team_code(cell)));
     }
 }
 
 // A random word: rand_float_abs() * 2 truncated, the word's address pushed across the call.
 void draw_random_word(uint32_t address) {
     const PushedWords pushed{address};
-    const float roll = call_game<float>(kRandFloatAbs);
+    const float roll = call::rand_float_abs();
     store<uint32_t>(address, op_ftrc(roll * kRandomWordScale));
 }
 
@@ -116,7 +112,7 @@ void match_set_up_sides(uint32_t firstCell, uint32_t secondCell, uint32_t swapFl
     const uint32_t matchRecord = context.address + kContextMatchRecord;
     const int8_t modeByte = static_cast<int8_t>(mode);
     store<uint8_t>(swapFlag, 0);
-    call_game<void>(kRandSeed, load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kClockSeed));
+    call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kClockSeed));
 
     if (!(marked(firstCell) && marked(secondCell))) {
         bool exchange;
@@ -148,11 +144,11 @@ void match_set_up_sides(uint32_t firstCell, uint32_t secondCell, uint32_t swapFl
     store<uint32_t>(load<uint32_t>(matchRecord) + kRecordSecondWord, 0);
 
     set_up_side(matchRecord, 0, firstCell, secondCell, kRecordFirstWord);
-    call_game<void>(kSlotTransition, 0u, signed_byte(swapFlag));
+    call::match_slot_transition_apply(0u, signed_byte(swapFlag));
     store<uint8_t>(load<uint32_t>(matchRecord) + kRecordFirstUnmarked, marked(firstCell) ? 0 : 1);
 
     set_up_side(matchRecord, 1, secondCell, firstCell, kRecordSecondWord);
-    call_game<void>(kSlotTransition, 1u, 0u);
+    call::match_slot_transition_apply(1u, 0u);
     store<uint8_t>(load<uint32_t>(matchRecord) + kRecordSecondUnmarked, marked(secondCell) ? 0 : 1);
 
     if (load<int8_t>(load<uint32_t>(matchRecord) + kRecordCodeA) == kCodeRandomWord) draw_random_word(kRandomWordA);

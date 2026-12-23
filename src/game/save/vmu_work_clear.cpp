@@ -2,13 +2,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "libc/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kSetBytes = 0x0C03CE68;      // mem_set_bytes(destination, value, count)
-constexpr uint32_t kEmptyReturn = 0x0C03ED28;   // engine_empty_return
 constexpr uint32_t kWorkBlock = 0x0C1B2550;
 constexpr uint32_t kWorkBlockBytes = 1024;
 constexpr uint32_t kWorkTables = 0x0C1B4968;
@@ -19,7 +19,7 @@ constexpr uint32_t kWorkTablesBytes = 2624;
 // save_clear_1024_block @0C032898: zeroes the 1024-byte block at 0C1B2550; returns 0.
 uint32_t clear_work_block() {
     GuestFrame frame(4);   // pr
-    call_game(kSetBytes, kWorkBlock, 0u, kWorkBlockBytes);
+    call::mem_set_bytes(kWorkBlock, 0u, kWorkBlockBytes);
     return 0;
 }
 
@@ -27,8 +27,8 @@ uint32_t clear_work_block() {
 // returns 0.
 uint32_t clear_work_tables() {
     GuestFrame frame(4);   // pr
-    call_game(kSetBytes, kWorkTables, 0u, kWorkTablesBytes);
-    call_game(kEmptyReturn);
+    call::mem_set_bytes(kWorkTables, 0u, kWorkTablesBytes);
+    call::engine_empty_return();
     return 0;
 }
 

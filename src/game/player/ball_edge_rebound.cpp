@@ -5,11 +5,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kReboundBox = 0x0C0735BC;  // ball_rebound_box(ball, kind, half width, height, depth); uses r14
 
 constexpr uint32_t kBallX = 44, kBallZ = 52;  // floats: the ball's position on the pitch plane
 constexpr uint32_t kBoxKind = 1;              // wall kind handed to the rebound routine
@@ -36,11 +35,11 @@ void ball_rebound_pitch_edges(uint32_t ball) {
     }
     if (!inside) {
         const GuestFrame frame(kFrameBytes);
-        call_game<void>(kReboundBox, ball, kBoxKind, kPitchLimitX, kInnerHeight, kInnerDepth);
+        call::ball_rebound_box(ball, kBoxKind, kPitchLimitX, kInnerHeight, kInnerDepth);
     }
     g_cpu.fr.u[15] = savedFr15;
     if (inside) return;
-    tail_call_game<void>(kReboundBox, ball, kBoxKind, kOuterHalfWidth, kOuterHeight, kPitchLimitZ);
+    call::ball_rebound_box.tail(ball, kBoxKind, kOuterHalfWidth, kOuterHeight, kPitchLimitZ);
 }
 
 }  // namespace vs2::game::player

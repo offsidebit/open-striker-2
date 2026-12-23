@@ -3,17 +3,15 @@
 // point on the second queue.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines.
-constexpr uint32_t kQueue2Push = 0x0C104CD0;        // player_event_queue2_push(player index, state)
-constexpr uint32_t kQueue2PushValues = 0x0C104E0E;  // player_event_queue2_push_values(code, player, x, z)
-constexpr uint32_t kEnqueueEvent9 = 0x0C105C8E;     // player_enqueue_event9(player index)
-constexpr uint32_t kFindSlotByProbe = 0x0C105BD6;   // player_find_slot_by_probe(player, x, z) -> index or -2
-constexpr uint32_t kFindNearest = 0x0C0E1B1A;       // team_find_nearest_excl1(team, excluded, 0, x, z) -> index
 
 constexpr int32_t kNone = -2;          // "no player" as the finders return it
 constexpr int32_t kDefaultState = 5;   // state queued when nothing else applies
@@ -43,12 +41,12 @@ bool world_flag_set(ContextPointer context) { return load<int8_t>(MatchContext(c
 void queue_player_state(uint32_t player, ContextPointer context) {
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     if (load<int8_t>(ai + kAiPendingState) != 0) {
-        call_game<void>(kQueue2Push, static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)),
+        call::player_event_queue2_push(static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)),
                         static_cast<int32_t>(load<int8_t>(ai + kAiPendingState)));
     } else if (world_flag_set(context)) {
-        call_game<void>(kEnqueueEvent9, static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)));
+        call::player_enqueue_event9(static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)));
     } else {
-        call_game<void>(kQueue2Push, static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)), kDefaultState);
+        call::player_event_queue2_push(static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)), kDefaultState);
     }
 }
 
@@ -78,14 +76,15 @@ void team_queue_lead_events(uint32_t team_index, ContextPointer context) {
         if (load<int32_t>(match.world() + kWorldClock) < kClockLimit) {
             const GuestFrame frame(kFrameBytes);
             const uint32_t named = load<uint32_t>(context.address + kCtxNamedRecord);
-            call_game<void>(kEnqueueEvent9, load<uint32_t>(named + kNamedPlayer));
+            call::player_enqueue_event9(load<uint32_t>(named + kNamedPlayer));
         }
         const uint32_t current = load<uint32_t>(load<uint32_t>(context.address + kCtxNamedRecord) + kNamedPlayer);
         if (current == static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)))) return;
         if (world_flag_set(context)) {
-            tail_call_game<void>(kEnqueueEvent9, static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)));
+            call::player_enqueue_event9.tail(static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)));
         } else {
-            tail_call_game<void>(kQueue2Push, static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)), kDefaultState);
+            call::player_event_queue2_push.tail(static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)),
+                                                kDefaultState);
         }
         return;
     }
@@ -98,7 +97,7 @@ void team_queue_lead_events(uint32_t team_index, ContextPointer context) {
         if (!world_flag_set(context) || load<uint32_t>(match.state() + kStateProbeEnable) != 1) return;
         const uint32_t world = match.world();
         store<uint32_t>(frame[0], world);  // the original parks the world record in its frame slot
-        found = call_game<int32_t>(kFindSlotByProbe, player, load<float>(world + kWorldPointX),
+        found = call::player_find_slot_by_probe(player, load<float>(world + kWorldPointX),
                                    load<float>(world + kWorldPointZ));
         if (found == kNone) return;
         const uint32_t reloaded = match.world();
@@ -106,7 +105,7 @@ void team_queue_lead_events(uint32_t team_index, ContextPointer context) {
         z = load<float>(reloaded + kWorldPointZ);
         x = load<float>(reloaded + kWorldPointX);
     }
-    tail_call_game<void>(kQueue2PushValues, found, kProbeCode, x, z);
+    call::player_event_queue2_push_values.tail(found, kProbeCode, x, z);
 }
 
 // The team's events for its current entry in the context's 0x2C-byte table (context +0x14, indexed by the team):
@@ -136,11 +135,11 @@ void team_queue_entry_events(uint32_t team_index, ContextPointer context) {
             queue_player_state(lead_player(team, context), context);
         }
         if (target == kNone) {
-            target = call_game<int32_t>(kFindNearest, team_index & 0xFF, entry_player, 0, x, z);
+            target = call::team_find_nearest_excl1(team_index & 0xFF, entry_player, 0, x, z);
         }
         if (load<uint32_t>(team + kTeamHolder) == static_cast<uint32_t>(target)) return;
     }
-    tail_call_game<void>(kQueue2PushValues, target, kEntryCode, x, z);
+    call::player_event_queue2_push_values.tail(target, kEntryCode, x, z);
 }
 
 }  // namespace vs2::game::player

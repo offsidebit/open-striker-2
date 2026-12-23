@@ -4,16 +4,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kServerPointer = 0x0C18A4F8;    // global holding the address of the server context
-constexpr uint32_t kGetDeviceTable = 0x0C03034C;   // util_get_ptr_table() -> the disc device's handler table
-constexpr uint32_t kNodeInit = 0x0C02152C;         // engine_file_node_init(node, value) -> the value
-constexpr uint32_t kRequestInit = 0x0C020BBE;      // file_req_init(request, buffer, bytes, sectors)
-constexpr uint32_t kMount = 0x0C02047C;            // the mount routine (reads this frame's block word, see below)
 
 // Server context fields.
 constexpr uint32_t kMaxOpenFiles = 0;         // u32: the table holds this many requests plus one
@@ -50,7 +48,7 @@ int32_t file_ctx_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue,
         const uint32_t current = server();
         if (current != 0 && load<int16_t>(current + kInstalled) == 1) return 0;
         if (load<uint32_t>(frame[0]) & kAlignmentMask) return kErrorUnaligned;
-        const uint32_t handlers = call_game<uint32_t>(kGetDeviceTable);
+        const uint32_t handlers = call::util_get_ptr_table();
         // Handler entry 0 (gd_bios_call_3_ret1, into the GD BIOS) gets the server pointer the original still has in
         // r4 and the caller's r5..r7.
         call_game(load<uint32_t>(handlers), current);
@@ -62,7 +60,7 @@ int32_t file_ctx_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue,
         store<uint32_t>(server() + kWord32, 0);
         store<uint32_t>(server() + kMaxOpenFiles, load<uint32_t>(frame[4]));
         const uint32_t nodeWord = server() + kNode;
-        store<uint32_t>(nodeWord, call_game<uint32_t>(kNodeInit, load<uint32_t>(frame[12]), load<uint32_t>(frame[16])));
+        store<uint32_t>(nodeWord, call::engine_file_node_init(load<uint32_t>(frame[12]), load<uint32_t>(frame[16])));
         store<uint32_t>(server() + kHandlers, handlers);
         store<uint32_t>(server() + kCurrentRequest, 0);
         store<uint16_t>(server() + kHalf58, 0);
@@ -78,10 +76,10 @@ int32_t file_ctx_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue,
         }
         store<uint32_t>(server() + kSharedRequest, server() + kRequests);
         store<uint32_t>(server() + kSecondRequest, server() + kRequests + kRequestBytes);
-        call_game(kRequestInit, load<uint32_t>(server() + kSharedRequest), 0, 0, 0);
+        call::file_req_init(load<uint32_t>(server() + kSharedRequest), 0, 0, 0);
         set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | (load<uint32_t>(frame[8]) & 15) << kInterruptMaskShift);
     }
-    return tail_call_game<int32_t>(kMount);
+    return call::gdfs_init_mount_disc_and_load_root_directory.tail();
 }
 
 }  // namespace vs2::game::engine

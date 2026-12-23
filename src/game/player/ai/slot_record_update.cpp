@@ -3,13 +3,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kSlotRecords = 0x0C2E65A4;   // four pointers to slot records
 constexpr uint32_t kSlotRecordCount = 4;
-constexpr uint32_t kSlotRecordStep = 0x0C08EAE0;  // ai_slot_record_step(record)
 
 }  // namespace
 
@@ -21,7 +21,7 @@ void update_all_slot_records() {
     do {
         const uint32_t record = load<uint32_t>(entry);
         entry += 4;
-        call_game(kSlotRecordStep, record);
+        call::ai_slot_record_step(record);
     } while (entry < end);
 }
 

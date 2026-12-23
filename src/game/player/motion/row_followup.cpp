@@ -6,16 +6,15 @@
 // the codes, rows and flags in the match is not established; the names describe the mechanics.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kCodeBlocked = 0x0C0B1088;      // ai_entry_code_blocked(player) -> u8 0 or 1
-constexpr uint32_t kClassifyAction = 0x0C0B1D92;   // ball_classify_action(side, angle) -> class
-constexpr uint32_t kCodeFromAngle = 0x0C0B1DF8;    // player_action_code_from_angle(side, angle) -> code 0..7
-constexpr uint32_t kScaleByHeading = 0x0C0B3BC2;   // player_scale_by_heading(record)
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, &a, &b, a0, b0, radius)
-constexpr uint32_t kClassifyPoint = 0x0C100564;    // player_classify_point(team, x, z) -> flag
 
 // Saved r8..r13, fr14, fr15, pr and MACL, plus 32 bytes of locals.
 constexpr uint32_t kFrameBytes = 6 * 4 + 2 * 4 + 4 + 4 + 32;
@@ -89,7 +88,7 @@ void turn(uint32_t record, uint32_t delta) {
     store<uint32_t>(record + kRecordHeading, (load<uint32_t>(record + kRecordHeading) + delta) & 0xFFFF);
 }
 
-uint8_t code_blocked(uint32_t player) { return static_cast<uint8_t>(call_game<uint32_t>(kCodeBlocked, player)); }
+uint8_t code_blocked(uint32_t player) { return static_cast<uint8_t>(static_cast<uint32_t>(call::ai_entry_code_blocked(player))); }
 
 // Object kind 49: a fixed 4095 turn, left for AI kinds 2..4 and right for 6..8.
 void turn_spin(uint32_t record, uint32_t ai) {
@@ -102,12 +101,9 @@ void turn_spin(uint32_t record, uint32_t ai) {
 
 // Entry kind 13: turns from the action codes of the AI record's two directions.
 void turn_coded(uint32_t record, uint32_t player, uint32_t ai) {
-    const uint8_t laneClass = static_cast<uint8_t>(call_game<uint32_t>(
-        kClassifyAction, int32_t{load<int8_t>(player + kPlayerSide)}, load<uint32_t>(record + kRecordHeading)));
-    const uint8_t codeA = static_cast<uint8_t>(call_game<uint32_t>(
-        kCodeFromAngle, int32_t{load<int8_t>(player + kPlayerSide)}, load<uint32_t>(ai + kAiDirectionA)));
-    const uint8_t codeB = static_cast<uint8_t>(call_game<uint32_t>(
-        kCodeFromAngle, int32_t{load<int8_t>(player + kPlayerSide)}, load<uint32_t>(ai + kAiDirectionB)));
+    const uint8_t laneClass = static_cast<uint8_t>(static_cast<uint32_t>(call::ball_classify_action(int32_t{load<int8_t>(player + kPlayerSide)}, load<uint32_t>(record + kRecordHeading))));
+    const uint8_t codeA = static_cast<uint8_t>(static_cast<uint32_t>(call::player_action_code_from_angle(int32_t{load<int8_t>(player + kPlayerSide)}, load<uint32_t>(ai + kAiDirectionA))));
+    const uint8_t codeB = static_cast<uint8_t>(static_cast<uint32_t>(call::player_action_code_from_angle(int32_t{load<int8_t>(player + kPlayerSide)}, load<uint32_t>(ai + kAiDirectionB))));
 
     if (load<uint32_t>(record + kRecordProfileRow) == kRowCodedA ||
         load<uint32_t>(record + kRecordProfileRow) == kRowCodedB) {
@@ -186,8 +182,7 @@ void turn_by_profile(ContextPointer context, const GuestFrame& frame, uint32_t r
     }
 
     const uint8_t speedClass = static_cast<uint8_t>(load<int8_t>(ai + kAiSpeedClass));
-    const uint8_t code = static_cast<uint8_t>(call_game<uint32_t>(
-        kCodeFromAngle, uint32_t{static_cast<uint8_t>(sideByte)}, load<uint32_t>(record + kRecordHeading)));
+    const uint8_t code = static_cast<uint8_t>(static_cast<uint32_t>(call::player_action_code_from_angle(uint32_t{static_cast<uint8_t>(sideByte)}, load<uint32_t>(record + kRecordHeading))));
     const uint32_t profileRow = load<uint32_t>(record + kRecordProfileRow);
     float sign = 1.0f;
     if (code == 1) {
@@ -226,11 +221,12 @@ void turn_by_profile(ContextPointer context, const GuestFrame& frame, uint32_t r
                 store<uint32_t>(record + kRecordFlagA, 0);
             } else {
                 const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldBall);
-                call_game<void>(kPolarOffset, load<uint32_t>(record + kRecordHeading), frame[kProbeX], frame[kProbeZ],
+                call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), frame[kProbeX], frame[kProbeZ],
                                 load<float>(ball + kBallX), load<float>(ball + kBallZ),
                                 load<float>(record + kRecordRadius));
                 const uint32_t flag =
-                    call_game<uint32_t>(kClassifyPoint, team, load<float>(frame[kProbeX]), load<float>(frame[kProbeZ]));
+                    static_cast<uint32_t>(call::player_classify_point(team, load<float>(frame[kProbeX]),
+                                                                      load<float>(frame[kProbeZ])));
                 if ((flag & kClassFlagInside) == 0) store<uint32_t>(record + kRecordFlagA, 0);
             }
         }
@@ -281,10 +277,10 @@ void row_followup_update(uint32_t record, uint32_t player, ContextPointer contex
             turn_by_profile(context, frame, record, player, ai, entry, team, sideByte);
     }
 
-    call_game<void>(kScaleByHeading, record);
+    call::player_scale_by_heading(record);
     store<uint32_t>(entry + kEntryReach, load<uint32_t>(record + kRecordReach));
     const auto point_around_player = [&](float radius) {
-        call_game<void>(kPolarOffset, load<uint32_t>(record + kRecordHeading), frame[kPointX], frame[kPointZ],
+        call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), frame[kPointX], frame[kPointZ],
                         load<float>(player + kPlayerX), load<float>(player + kPlayerZ), radius);
     };
     point_around_player(load<float>(record + kRecordRadius));

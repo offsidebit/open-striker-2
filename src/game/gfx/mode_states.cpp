@@ -3,8 +3,17 @@
 // at +12 describes the screen being shown. Each handler counts the timer down and, when it runs out, does its
 // one-time work and advances the sub-state.
 #include "abi.h"
+#include "camera/functions.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -46,11 +55,8 @@ void set_timer(ContextPointer context, int32_t frames) { ModeState(ModeContext(c
 
 constexpr uint32_t kAfterHandler = 0x0C0767FA;     // common routine run after every sub-state handler
 constexpr uint32_t kHudRecordPointer = 0x0C2E4B74;
-constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;  // gfx_set_slot_position(slot, x, y)
 constexpr uint32_t kFade = 0x0C116C44;             // scene_fade_hook_noop(a, b, c): an empty stub
 constexpr uint32_t kFadeA = 0x3000, kFadeB = 0x300;
-constexpr uint32_t kAssetSlotUpdate = 0x0C0EC33C;  // asset_slot_update(entry)
-constexpr uint32_t kInitSixSlots = 0x0C0EC0FC;     // util_init_six_slots()
 
 }  // namespace
 
@@ -71,14 +77,7 @@ void mode_substate_dispatch(ContextPointer context) {
 // out: sets 0C2855CC when the shown entry (or, in mode 1, either of the two entries) has flag 0x40, updates the
 // HUD, plays the announcement 110-114 chosen by the setup's byte +11, waits 300 frames and advances.
 void mode_substate_announce(ContextPointer context) {
-    constexpr uint32_t kTeamStats = 0x0C0E8BA4;                          // hud_reset_layer_offsets()
-    constexpr uint32_t kGetEngineWord = 0x0C1230DA, kSetEngineWord = 0x0C1230E0;
     constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;                   // sprite_layer_clear_flags_all_thunk()
-    constexpr uint32_t kSlideOut = 0x0C0EC190,
-                       kSlideIn = 0x0C0EC144;  // sprite_layers_set_pos_negated(n) / sprite_layers_set_pos_offset(n)
-    constexpr uint32_t kHudReset = 0x0C10874E,
-                       kHudUpdate = 0x0C108774;  // hud_reset_slot_4_alias() / hud_competition_screen_frame(record)
-    constexpr uint32_t kPlayVoice = 0x0C116052;  // snd_play_se_command_3(id)
     constexpr uint32_t kHighlight = 0x0C2855CC;
     constexpr int32_t kReloadAt = 10, kSlideThreshold = 8;
     constexpr int32_t kEngineWordWhileLoading = -2;
@@ -89,21 +88,21 @@ void mode_substate_announce(ContextPointer context) {
     constexpr int32_t kWaitFrames = 300;
     {
         GuestFrame frame(12);  // saved register, pr and the saved engine word
-        call_game(kSetSlotPosition, 2, 0, 0);
-        call_game(kSetSlotPosition, 3, 0, 0);
-        call_game(kTeamStats);
+        call::gfx_set_slot_position(2, 0, 0);
+        call::gfx_set_slot_position(3, 0, 0);
+        call::hud_reset_layer_offsets();
         const ModeState state(ModeContext(context).state());
         if (state.timer() == kReloadAt) {
-            store<uint32_t>(frame[0], call_game<uint32_t>(kGetEngineWord));
-            call_game(kSetEngineWord, kEngineWordWhileLoading);
+            store<uint32_t>(frame[0], call::asset_wait_mode_get());
+            call::asset_wait_mode_set(kEngineWordWhileLoading);
             call_game(kClearSpriteFlags);
-            call_game(kInitSixSlots);
-            call_game(kAssetSlotUpdate, kAssetEntry);
-            call_game(kSetEngineWord, load<uint32_t>(frame[0]));
+            call::util_init_six_slots();
+            call::asset_slot_update(kAssetEntry);
+            call::asset_wait_mode_set(load<uint32_t>(frame[0]));
         } else if (ModeState(ModeContext(context).state()).timer() > kSlideThreshold) {
-            call_game(kSlideOut, kSlideCount);
+            call::sprite_layers_set_pos_negated(kSlideCount);
         } else {
-            call_game(kSlideIn, kSlideCount);
+            call::sprite_layers_set_pos_offset(kSlideCount);
         }
         if (!timer_expired(context)) return;
 
@@ -120,38 +119,35 @@ void mode_substate_announce(ContextPointer context) {
                 if (load<uint32_t>(entry + kEntryFlags) & kEntryHighlight) store<uint32_t>(kHighlight, 1);
             }
         }
-        call_game(kHudReset);
-        call_game(kHudUpdate, load<uint32_t>(kHudRecordPointer));
+        call::hud_reset_slot_4_alias();
+        call::hud_competition_screen_frame(load<uint32_t>(kHudRecordPointer));
         const uint8_t voice = load<uint8_t>(ModeContext(context).setup() + kSetupVoice);
-        if (voice < kVoiceCount) call_game(kPlayVoice, kVoiceBase + voice);
+        if (voice < kVoiceCount) call::snd_play_se_command_3(kVoiceBase + voice);
         set_timer(context, kWaitFrames);
         advance_substate(context);
     }
-    tail_call_game(kInitSixSlots);
+    call::util_init_six_slots.tail();
 }
 
 // Sub-state 2: resets the camera and redraws the digit row; when 0C116BB0 (an empty stub) leaves its flag at other
 // than 1, also runs the fade stub and the team flag check. When the timer runs out: clears the digit row, waits 45
 // frames and advances.
 void mode_substate_digit_row(ContextPointer context) {
-    constexpr uint32_t kCameraReset = 0x0C08E836;  // camera_reset_defaults()
     constexpr uint32_t kQueryFlag = 0x0C116BB0;  // match_scene_step_hook_noop(&flag): an empty stub
-    constexpr uint32_t kDigitRow = 0x0C10931C;  // hud_draw_state_row(record, value)
-    constexpr uint32_t kTeamFlags = 0x0C1086EE;  // hud_meter_select_step(record)
     constexpr uint32_t kDigitValue = 0x0C2CB0E8;
     constexpr int32_t kFlagSkip = 1, kWaitFrames = 45;
     GuestFrame frame(12);  // saved register, pr and the flag
     const uint32_t flag = frame[0];
     store<uint32_t>(flag, 0);
-    call_game(kCameraReset);
+    call::camera_reset_defaults();
     call_game(kQueryFlag, flag);
-    call_game(kDigitRow, load<uint32_t>(kHudRecordPointer), load<uint32_t>(kDigitValue));
+    call::hud_draw_state_row(load<uint32_t>(kHudRecordPointer), load<uint32_t>(kDigitValue));
     if (load<int32_t>(flag) != kFlagSkip) {
         call_game(kFade, kFadeA, kFadeB, 0);
-        call_game(kTeamFlags, load<uint32_t>(kHudRecordPointer));
+        call::hud_meter_select_step(load<uint32_t>(kHudRecordPointer));
     }
     if (!timer_expired(context)) return;
-    call_game(kDigitRow, load<uint32_t>(kHudRecordPointer), 0);
+    call::hud_draw_state_row(load<uint32_t>(kHudRecordPointer), 0);
     set_timer(context, kWaitFrames);
     advance_substate(context);
 }
@@ -162,13 +158,6 @@ void mode_substate_digit_row(ContextPointer context) {
 // state, starts the team's event, clears the sprites and sound channels and sets up phase 10 with track 28.
 void mode_substate_player_list(ContextPointer context) {
     constexpr uint32_t kListRecordPointer = 0x0C2E48E0;
-    constexpr uint32_t kDrawList = 0x0C107CEC, kDrawBanner = 0x0C1085D4, kUpdateList = 0x0C107F22;
-    constexpr uint32_t kPlaySound = 0x0C11603E, kSoundCue = 0x0C115F88;  // snd_play_se_command_2(id), snd_cue_cmd_12(v)
-    constexpr uint32_t kInitMatchState = 0x0C0ABC8A, kTeamEventBegin = 0x0C0ABD80;
-    constexpr uint32_t kClearSpriteFlag = 0x0C122C3C;  // sprite_layer_clear_flag0_all(layer)
-    constexpr uint32_t kAssetGroupScan = 0x0C0EC45C;
-    constexpr uint32_t kReleaseChannel = 0x0C124834, kAssignChannel = 0x0C1246BC;
-    constexpr uint32_t kSetPhase = 0x0C0A4A48, kPlayTrack = 0x0C115FE4;
     constexpr uint32_t kGlobalWord = 0x0C29DD20, kGlobalByte = 0x0C29DD24, kStatsBytes = 0x0C2DB4A0;
     constexpr uint32_t kGlobalHalf = 0x0C2D82B0;
     constexpr uint32_t kSetupShown = 10;
@@ -181,10 +170,10 @@ void mode_substate_player_list(ContextPointer context) {
     {
         GuestFrame frame(12);  // two saved registers and pr
         const int32_t shown = load<int8_t>(ModeContext(context).setup() + kSetupShown);
-        call_game(kDrawList, load<uint32_t>(kListRecordPointer));
-        call_game(kDrawBanner);
+        call::hud_name_entry_frame(load<uint32_t>(kListRecordPointer));
+        call::hud_draw_countdown_seconds();
         if (timer_expired(context)) {
-            call_game(kUpdateList, load<uint32_t>(kListRecordPointer));
+            call::hud_name_entry_auto_side(load<uint32_t>(kListRecordPointer));
             const bool flagged = ModeState(ModeContext(context).state()).flag() != 0;
             set_timer(context, flagged ? kWaitWithFlag : kWaitWithoutFlag);
             advance_substate(context);
@@ -193,25 +182,25 @@ void mode_substate_player_list(ContextPointer context) {
         const uint32_t shift = static_cast<uint32_t>(shown) << kTeamShift;
         if ((ModeContext(context).pending_mask() & op_shld(kPendingBit, shift)) == 0) return;
         if (ModeContext(context).enabled_mask() & op_shld(kEnabledBits, shift)) return;
-        call_game(kPlaySound, kJingle);
-        call_game(kSoundCue, kCueValue);
-        call_game(kInitMatchState);
-        call_game(kTeamEventBegin, shown);
-        call_game(kClearSpriteFlag, kSpriteLayer);
-        call_game(kAssetGroupScan, kAssetGroup);
+        call::snd_play_se_command_2(kJingle);
+        call::snd_cue_cmd_12(kCueValue);
+        call::match_init_state_block();
+        call::match_begin_side_turn(shown);
+        call::sprite_layer_clear_flag0_all(kSpriteLayer);
+        call::asset_group_release_all(kAssetGroup);
         call_game(kFade, kFadeA, kFadeB, 0);
-        call_game(kAssetSlotUpdate, kAssetEntry);
-        for (int32_t channel = kChannels; channel > 0; --channel) call_game(kReleaseChannel, channel);
-        call_game(kAssignChannel, kAssignA[0], kAssignA[1], kAssignA[2]);
-        call_game(kSetPhase, kPhase);
+        call::asset_slot_update(kAssetEntry);
+        for (int32_t channel = kChannels; channel > 0; --channel) call::snd_channel_release(channel);
+        call::snd_channel_load_sound(kAssignA[0], kAssignA[1], kAssignA[2]);
+        call::match_set_phase(kPhase);
         store<uint32_t>(kGlobalWord, 0);
         store<uint8_t>(kGlobalByte, 0);
         store<uint8_t>(kStatsBytes, 0);
         store<uint8_t>(kStatsBytes + 1, 0);
         store<uint16_t>(kGlobalHalf, 0);
-        call_game(kAssignChannel, kAssignB[0], kAssignB[1], kAssignB[2]);
+        call::snd_channel_load_sound(kAssignB[0], kAssignB[1], kAssignB[2]);
     }
-    tail_call_game(kPlayTrack, kTrack);
+    call::snd_play_track.tail(kTrack);
 }
 
 // Sets the state byte (+9) of entry `entry` of the screen's setup record to `state`, telling the two (empty)
@@ -237,11 +226,10 @@ uint32_t mode_set_entry_state(ContextPointer context, uint32_t entry, uint32_t s
 // runs the (empty) hooks 0C116BB4 and 0C116BBC - the latter for 1 unless the statistics byte 0C2DB4B5 is set, and
 // for 2 - clears the sprite flags and continues into match_set_phase(0).
 void mode_reset_to_phase_0(ContextPointer context) {
-    constexpr uint32_t kGetEngineWord = 0x0C1230DA, kSetEngineWord = 0x0C1230E0;
     constexpr int32_t kEngineWordWhileLoading = -2;
     constexpr uint32_t kAssetGroup = 13;
-    constexpr uint32_t kSetPair = 0x0C027E40, kPairValue = 8;  // gfx_set_pair(a, b)
-    constexpr uint32_t kHookA = 0x0C116BB4, kHookB = 0x0C116BBC;
+    constexpr uint32_t kPairValue = 8;  // gfx_set_pair(a, b)
+    constexpr uint32_t kHookB = 0x0C116BBC;
     constexpr uint32_t kStatsFlag = 0x0C2DB4B5;
     constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;  // sprite_layer_clear_flags_all_thunk()
     constexpr uint32_t kSetPhase = 0x0C0A4A48;  // match_set_phase(phase), on the context
@@ -249,12 +237,12 @@ void mode_reset_to_phase_0(ContextPointer context) {
     constexpr int32_t kVariant = 1;
     {
         GuestFrame frame(12);  // saved register, pr and the saved engine word
-        store<uint32_t>(frame[0], call_game<uint32_t>(kGetEngineWord));
-        call_game(kSetEngineWord, kEngineWordWhileLoading);
-        call_game(kAssetSlotUpdate, kAssetGroup);
-        call_game(kSetEngineWord, load<uint32_t>(frame[0]));
-        call_game(kSetPair, kPairValue, kPairValue);
-        call_game(kHookA);
+        store<uint32_t>(frame[0], call::asset_wait_mode_get());
+        call::asset_wait_mode_set(kEngineWordWhileLoading);
+        call::asset_slot_update(kAssetGroup);
+        call::asset_wait_mode_set(load<uint32_t>(frame[0]));
+        call::gfx_set_pair(kPairValue, kPairValue);
+        call::mode_reset_to_phase_0_hook_a_noop();
         if (kVariant == 0) {
             if (load<uint8_t>(kStatsFlag) == 0) call_game(kHookB, 0u);
         } else {
@@ -268,16 +256,13 @@ void mode_reset_to_phase_0(ContextPointer context) {
 
 // Jump stubs of the menu scene's sub-state table (0C1351C8, entries 8, 9 and 10) into the screen handlers.
 void jump_to_options_screen() {
-    constexpr uint32_t kOptionsScreen = 0x0C11050E;  // options menu frame (menu_options_step, 5 rows)
-    tail_call_game(kOptionsScreen);
+    call::match_menu_options_step.tail();
 }
 void jump_to_sound_options_screen() {
-    constexpr uint32_t kSoundOptionsScreen = 0x0C111A92;  // sound options frame (stereo/mono, volumes)
-    tail_call_game(kSoundOptionsScreen);
+    call::save_menu_voice_step.tail();
 }
 void jump_to_option_panel() {
-    constexpr uint32_t kOptionPanel = 0x0C11191C;  // save_draw_option_panel
-    tail_call_game(kOptionPanel);
+    call::save_draw_option_panel.tail();
 }
 
 // mode_scene_reset_slots @0C0976FA: the sub-state of the scene that resets the slots, run once a frame while its
@@ -286,7 +271,6 @@ void jump_to_option_panel() {
 // sub-state and ends with the slot initialisation as a tail call.
 void mode_scene_reset_slots(ContextPointer context) {
     constexpr uint32_t kClearSpriteFlags = 0x0C0E9070;  // sprite_layer_clear_flags_all_thunk()
-    constexpr uint32_t kHudResetSlot4 = 0x0C107748;     // hud_reset_slot_4()
     constexpr int32_t kReloadAt = 16, kHudAt = 10;
     constexpr uint32_t kSceneFadeA = 12288, kSceneFadeB = 3840;
     constexpr uint32_t kAssetEntry = 26;
@@ -294,19 +278,19 @@ void mode_scene_reset_slots(ContextPointer context) {
         GuestFrame frame(4);   // pr
         const int32_t step = ModeState(ModeContext(context).state()).timer();
         if (step == kReloadAt) {
-            call_game(kInitSixSlots);
+            call::util_init_six_slots();
             call_game(kClearSpriteFlags);
-            call_game(kSetSlotPosition, 2, 0, 0);
-            call_game(kSetSlotPosition, 3, 0, 0);
+            call::gfx_set_slot_position(2, 0, 0);
+            call::gfx_set_slot_position(3, 0, 0);
             call_game(kFade, kSceneFadeA, kSceneFadeB, 0);
-            call_game(kAssetSlotUpdate, kAssetEntry);
+            call::asset_slot_update(kAssetEntry);
         } else if (step == kHudAt) {
-            call_game(kHudResetSlot4);
+            call::hud_reset_slot_4();
         }
         if (!timer_expired(context)) return;
         advance_substate(context);
     }
-    tail_call_game(kInitSixSlots);
+    call::util_init_six_slots.tail();
 }
 
 // mode_name_entry_setup @0C097766: the setup of the name entry screen: remembers the asset wait mode, hides slots
@@ -316,14 +300,8 @@ void mode_scene_reset_slots(ContextPointer context) {
 // 458 (track 6) or 457 (track 5) by the selected entry's byte +6 (458 when it plus one is a multiple of ten); the
 // original's saved wait mode is restored by a tail call.
 void mode_name_entry_setup(ContextPointer context) {
-    constexpr uint32_t kWaitModeGet = 0x0C1230DA, kWaitModeSet = 0x0C1230E0;
-    constexpr uint32_t kClearNameTable = 0x0C10774E, kNameEntrySetup = 0x0C1077B8, kDisplayReset = 0x0C093294;
     constexpr uint32_t kNameRecordPointer = 0x0C2E48E0;
     constexpr uint32_t kHandlers = 0x0C1345D0;
-    constexpr uint32_t kResetSound = 0x0C115F9A;       // snd_cmd_reset_main()
-    constexpr uint32_t kSideReady = 0x0C0AD388;        // match_active_side_ready()
-    constexpr uint32_t kLoadSound = 0x0C1246BC;        // snd_channel_load_sound(sound, channel, mode)
-    constexpr uint32_t kPlayTrack = 0x0C115FE4;        // snd_play_track(track)
     constexpr uint32_t kDisplayWord = 36;              // the context's display record
     constexpr int32_t kTimerFrames = 1200, kWaitModeIdle = -2;
     constexpr uint32_t kSetupShown = 10, kEntries = 36, kEntryBytes = 36, kEntryByte = 6;
@@ -334,40 +312,39 @@ void mode_name_entry_setup(ContextPointer context) {
     uint32_t savedWaitMode;
     {
         GuestFrame frame(16);  // two saved registers, pr and the saved wait mode
-        savedWaitMode = call_game<uint32_t>(kWaitModeGet);
+        savedWaitMode = call::asset_wait_mode_get();
         store<uint32_t>(frame[0], savedWaitMode);
-        call_game(kSetSlotPosition, 2, 0, 0);
-        call_game(kSetSlotPosition, 3, 0, 0);
-        call_game(kClearNameTable, load<uint32_t>(kNameRecordPointer));
-        call_game(kNameEntrySetup, load<uint32_t>(kNameRecordPointer));
-        call_game(kDisplayReset, load<uint32_t>(context.address + kDisplayWord));
+        call::gfx_set_slot_position(2, 0, 0);
+        call::gfx_set_slot_position(3, 0, 0);
+        call::hud_clear_name_table(load<uint32_t>(kNameRecordPointer));
+        call::hud_name_entry_setup(load<uint32_t>(kNameRecordPointer));
+        call::hud_display_reset(load<uint32_t>(context.address + kDisplayWord));
         ModeState(ModeContext(context).state()).set_timer(kTimerFrames);
         advance_substate(context);
         const int16_t substate = ModeState(ModeContext(context).state()).substate();
         call_game_returning_to(0x0C0977BC, load<uint32_t>(kHandlers + (static_cast<uint32_t>(substate) << 2)), context);
-        call_game(kResetSound);
-        call_game(kWaitModeSet, static_cast<uint32_t>(kWaitModeIdle));
-        if ((call_game<uint32_t>(kSideReady) & 0xFF) != 0) {
-            call_game(kLoadSound, kReadySound, kChannel, kMode);
-            call_game(kPlayTrack, kReadyTrack);
+        call::snd_cmd_reset_main();
+        call::asset_wait_mode_set(static_cast<uint32_t>(kWaitModeIdle));
+        if ((static_cast<uint32_t>(call::match_active_side_ready()) & 0xFF) != 0) {
+            call::snd_channel_load_sound(kReadySound, kChannel, kMode);
+            call::snd_play_track(kReadyTrack);
         } else {
             const uint32_t setup = ModeContext(context).setup();
             const int32_t shown = load<int8_t>(setup + kSetupShown);
             const uint32_t entry = setup + kEntries + static_cast<uint32_t>(shown) * kEntryBytes;
             const uint32_t next = load<uint8_t>(entry + kEntryByte) + 1u;
             if (game_mod(static_cast<int32_t>(next), static_cast<int32_t>(kRoundPeriod)) == 0) {
-                call_game(kLoadSound, kRoundSound, kChannel, kMode);
-                call_game(kPlayTrack, kRoundTrack);
+                call::snd_channel_load_sound(kRoundSound, kChannel, kMode);
+                call::snd_play_track(kRoundTrack);
             } else {
-                call_game(kLoadSound, kOtherSound, kChannel, kMode);
-                call_game(kPlayTrack, kOtherTrack);
+                call::snd_channel_load_sound(kOtherSound, kChannel, kMode);
+                call::snd_play_track(kOtherTrack);
             }
         }
         savedWaitMode = load<uint32_t>(frame[0]);
     }
-    tail_call_game(kWaitModeSet, savedWaitMode);
+    call::asset_wait_mode_set.tail(savedWaitMode);
 }
-
 
 // mode_slot_release_and_save @0C0979E0: the sub-state that releases the scene's assets and saves the records, run
 // once a frame while its timer counts down. Every frame it runs the (empty) step hook with the address of a word it
@@ -377,35 +354,28 @@ void mode_name_entry_setup(ContextPointer context) {
 // of the context's +32, selects slot 2 (timer 45).
 void mode_slot_release_and_save(ContextPointer context) {
     constexpr uint32_t kStepHook = 0x0C116BB0;          // match_scene_step_hook_noop(&flag)
-    constexpr uint32_t kCacheStates = 0x0C0AC798;       // match_cache_slot_states()
-    constexpr uint32_t kClearLayerFlag = 0x0C122C3C;    // sprite_layer_clear_flag0_all(layer)
-    constexpr uint32_t kUpdateRecord = 0x0C1117F2;      // save_update_record(index)
-    constexpr uint32_t kReleaseGroup = 0x0C0EC45C;      // asset_group_release_all(group)
-    constexpr uint32_t kSelectSlot = 0x0C09A972;        // match_select_slot(slot)
-    constexpr uint32_t kStoreModeValue = 0x0C0F9554;    // engine_state_store_mode_value(record)
-    constexpr uint32_t kReadStateBytes = 0x0C0F94FA;    // player_read_state_bytes(record)
     constexpr uint32_t kSceneFadeA = 12288, kSceneFadeB = 768;
     constexpr uint32_t kAssetGroup = 26, kRecordWord = 32, kSetupFlag = 8;
     constexpr int32_t kTimerSaved = 20, kTimerIdle = 45;
     GuestFrame frame(8);   // pr and the flag word
     store<uint32_t>(frame[0], 0);
     call_game(kStepHook, frame[0]);
-    if (load<int32_t>(frame[0]) != 1) call_game(kCacheStates);
+    if (load<int32_t>(frame[0]) != 1) call::match_cache_slot_states();
     if (!timer_expired(context)) return;
-    call_game(kClearLayerFlag, 1);
-    call_game(kClearLayerFlag, 2);
-    call_game(kUpdateRecord, 0);
-    call_game(kUpdateRecord, 1);
-    call_game(kReleaseGroup, kAssetGroup);
+    call::sprite_layer_clear_flag0_all(1);
+    call::sprite_layer_clear_flag0_all(2);
+    call::save_update_record(0);
+    call::save_update_record(1);
+    call::asset_group_release_all(kAssetGroup);
     call_game(kFade, kSceneFadeA, kSceneFadeB, 0);
     if (load<int8_t>(ModeContext(context).setup() + kSetupFlag) == 0 &&
         ModeState(ModeContext(context).state()).flag() == 0) {
-        call_game(kSelectSlot, 1);
+        call::match_select_slot(1);
         set_timer(context, kTimerSaved);
     } else {
-        call_game(kStoreModeValue, load<uint32_t>(context.address + kRecordWord));
-        call_game(kReadStateBytes, load<uint32_t>(context.address + kRecordWord));
-        call_game(kSelectSlot, 2);
+        call::engine_state_store_mode_value(load<uint32_t>(context.address + kRecordWord));
+        call::player_read_state_bytes(load<uint32_t>(context.address + kRecordWord));
+        call::match_select_slot(2);
         set_timer(context, kTimerIdle);
     }
 }
@@ -445,14 +415,14 @@ void mode_after_handler_push_sound_bytes(ContextPointer context) {
         if (firstShown) {
             if (load<uint32_t>(kFirstBlocked) != 0) return;
             if (counter == 0) {
-                call_game(kPushBytes, 1u, 1u, static_cast<uint32_t>(-27));
+                call::snd_queue_push_bytes(1u, 1u, static_cast<uint32_t>(-27));
                 target = kPushBytes, a = 1, b = 1, c = 121;
                 noop = false;
             }
         } else {
             if (load<uint32_t>(kOtherBlocked) != 0) return;
             if (counter == 0) {
-                call_game(kPushBytes, 0u, 1u, static_cast<uint32_t>(-25));
+                call::snd_queue_push_bytes(0u, 1u, static_cast<uint32_t>(-25));
                 target = kPushBytes, a = 0, b = 1, c = static_cast<uint32_t>(-69);
                 noop = false;
             }

@@ -3,21 +3,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
+#include "match/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kPlaySoundA = 0x0C11603E;  // snd_play_se_command_2(id)
-constexpr uint32_t kPlaySoundB = 0x0C116052;  // snd_play_se_command_3(id)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;  // hud_draw_unit_sprite(sprite, x, y, depth)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(sprite, six floats; depth, alpha last)
-constexpr uint32_t kDrawMenuPage = 0x0C08A0F6;  // hud_draw_menu_page(screen, page, fade)
-constexpr uint32_t kSideControllerClass = 0x0C085CD8;  // side_controller_class(side)
-constexpr uint32_t kButtonFree = 0x0C1157E0;  // input_button_4_free(pad)
-constexpr uint32_t kReleaseAssetGroup = 0x0C0EC45C;  // asset_group_release_all(group)
-constexpr uint32_t kUpdateAssetSlot = 0x0C0EC33C;  // asset_slot_update(slot)
-constexpr uint32_t kLoadChannelSound = 0x0C1246BC;  // snd_channel_load_sound(sound, channel, flags)
 
 constexpr uint32_t kContextOptions = 0x0C;  // context word: the match options record
 constexpr uint32_t kOptionsSide = 10;  // options: s8 side whose controller is read
@@ -50,9 +45,9 @@ constexpr uint32_t kChannelSound = 514, kChannel = 11, kChannelFlags = 32;
 int16_t timer(uint32_t screen) { return load<int16_t>(screen + kTimer); }
 
 bool confirm_pressed(uint32_t side) {
-    if (call_game<uint32_t>(kButtonFree, side) == 0) return false;
-    call_game<void>(kPlaySoundA, kConfirmSoundA);
-    call_game<void>(kPlaySoundA, kConfirmSoundB);
+    if (static_cast<uint32_t>(call::input_button_4_free(side)) == 0) return false;
+    call::snd_play_se_command_2(kConfirmSoundA);
+    call::snd_play_se_command_2(kConfirmSoundB);
     return true;
 }
 
@@ -68,16 +63,16 @@ void opening_phase_tick(uint32_t screen, ContextPointer context) {
     const GuestFrame frame(36);
     uint32_t side = static_cast<uint32_t>(
         static_cast<int32_t>(load<int8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsSide)));
-    if (timer(screen) == 0) call_game<void>(kPlaySoundB, kOpenSound);
-    call_game<void>(kDrawUnitSprite, kTitleSprite, kTitleX, kTitleY, kTitleDepth);
+    if (timer(screen) == 0) call::snd_play_se_command_3(kOpenSound);
+    call::hud_draw_unit_sprite(kTitleSprite, kTitleX, kTitleY, kTitleDepth);
     if (load<int8_t>(load<uint32_t>(kModeRecordPointer) + kModeByte) > kSingleModeLimit) side = kBothSides;
-    call_game<void>(kSideControllerClass, side);
+    call::side_controller_class(side);
 
     for (int32_t page = 0; page < kPageCount; ++page) {
         int32_t fade = timer(screen) - page * kPageDelay;
         if (!(fade >= 0)) fade = 0;
         if (fade > kFadeLimit) fade = kFadeLimit;
-        call_game<void>(kDrawMenuPage, screen, static_cast<uint32_t>(page), static_cast<uint32_t>(fade));
+        call::hud_draw_menu_page(screen, static_cast<uint32_t>(page), static_cast<uint32_t>(fade));
     }
 
     if (timer(screen) < kWaitTime) {
@@ -86,8 +81,8 @@ void opening_phase_tick(uint32_t screen, ContextPointer context) {
         return;
     }
 
-    call_game<void>(kDrawUnitSprite, kPromptSpriteA, kPromptXA, kPromptY, kPromptDepth);
-    call_game<void>(kDrawUnitSprite, kPromptSpriteB, kPromptXB, kPromptY, kPromptDepth);
+    call::hud_draw_unit_sprite(kPromptSpriteA, kPromptXA, kPromptY, kPromptDepth);
+    call::hud_draw_unit_sprite(kPromptSpriteB, kPromptXB, kPromptY, kPromptDepth);
     const int16_t now = timer(screen);
     if (now == kWaitTime) {
         if (confirm_pressed(side)) store<int16_t>(screen + kTimer, kFadeOutStart);
@@ -96,12 +91,12 @@ void opening_phase_tick(uint32_t screen, ContextPointer context) {
 
     store<int16_t>(screen + kTimer, static_cast<int16_t>(now + 1));
     const float fadeOut = static_cast<float>(timer(screen) - kFadeOutStart) / kFadeOutTicks;
-    call_game<void>(kDrawSpriteAlpha, kFadeSprite, kFadeScale, kFadeScale, kFadeX, kFadeY, kFadeDepth, fadeOut);
+    call::hud_draw_sprite_alpha(kFadeSprite, kFadeScale, kFadeScale, kFadeX, kFadeY, kFadeDepth, fadeOut);
     if (timer(screen) > kPhaseEnd) {
-        call_game<void>(kReleaseAssetGroup, kReleasedGroup);
-        call_game<void>(kUpdateAssetSlot, kUpdatedSlot);
-        call_game<void>(kLoadChannelSound, kChannelSound, kChannel, kChannelFlags);
-        call_game<void>(kPlaySoundB, kEndSound);
+        call::asset_group_release_all(kReleasedGroup);
+        call::asset_slot_update(kUpdatedSlot);
+        call::snd_channel_load_sound(kChannelSound, kChannel, kChannelFlags);
+        call::snd_play_se_command_3(kEndSound);
         store<int16_t>(screen + kTimer, 0);
         store<int8_t>(screen + kPhase, static_cast<int8_t>(load<int8_t>(screen + kPhase) + 1));
     }

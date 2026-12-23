@@ -3,15 +3,15 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kStepAxis = 0x0C0C9896;  // player_step_axis(player, step) -> float
 
 // Saved r10..r13, fr12..fr15 and pr, plus 12 bytes of locals.
 constexpr uint32_t kFrameBytes = 4 * 4 + 4 * 4 + 4 + 12;
@@ -107,7 +107,7 @@ int32_t player_set_step_target(uint32_t record, uint32_t ai, float x, float z, C
     } else {
         const float value = load<float>(player + (side_is(kRecordTeam) ? kPlayerOwnX : kPlayerOtherX) + column);
         targetX = load<float>(team + kTeamScale) * value;
-        targetZ = call_game<float>(kStepAxis, player, clamped);
+        targetZ = call::player_step_axis(player, clamped);
     }
 
     if (mode() == kModeTargets && load<int8_t>(player + kPlayerMode) != 0) {
@@ -130,7 +130,7 @@ int32_t player_set_step_target(uint32_t record, uint32_t ai, float x, float z, C
             band(other, targetX > load<float>(other + kTeamDirectionZ) * kAreaBand) == kBandMarker) {
             // The two direction floats are kept on the stack across the random call, as the original does.
             const PushedWords saved{load<uint32_t>(other + kTeamDirectionZ), load<uint32_t>(other + kTeamDirectionX)};
-            const float random = call_game<float>(refs::kRandomAbs);
+            const float random = call::rand_float_abs();
             const float directionX = load<float>(saved[0]);
             const float directionZ = load<float>(saved[4]);
             targetX = kAreaDepth * directionZ + directionX * random * 2.0f;

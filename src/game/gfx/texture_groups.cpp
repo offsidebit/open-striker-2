@@ -10,6 +10,8 @@
 // +0/+4, the free list at +8/+12 and the free byte count at +16; blocks are 24-byte records {flags, previous,
 // next, start, size, owner}.
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -24,12 +26,6 @@ constexpr uint32_t kBanks = 0x0C18AE1C, kBankBytes = 20;
 constexpr uint32_t kBankUsedHead = 0, kBankUsedTail = 4, kBankFreeHead = 8, kBankFreeTail = 12, kBankFreeBytes = 16;
 constexpr uint32_t kBlockNext = 8, kBlockStart = 12, kBlockSize = 16, kBlockOwner = 20;
 constexpr uint32_t kOwnerAddress = 8;   // texture descriptor word receiving its block's address
-
-constexpr uint32_t kListInsertFront = 0x0C0565B2;   // util_list_insert_front(head, tail, node)
-constexpr uint32_t kListInsertAfter = 0x0C0565D6;   // util_list_insert_after(...)
-constexpr uint32_t kListRemove = 0x0C0565F2;        // util_list_remove_node(head, tail, node)
-constexpr uint32_t kClaimRecord = 0x0C056560;       // tex_claim_free_slot() -> block record or 0
-constexpr uint32_t kReleaseRecord = 0x0C05658C;     // tex_release_slot(record)
 
 constexpr int32_t kNoMemory = 3;
 
@@ -150,16 +146,12 @@ int32_t tex_bank_size_divide(uint32_t layout, uint32_t descriptor) {
 // The layout sits in the original's 20-byte local area; for a size without a layout it keeps whatever the stack
 // held there, so the frame depth is the original's.
 int32_t tex_bank_release_slot_block(uint32_t descriptor) {
-    constexpr uint32_t kSizeLayout = 0x0C056D60;   // tex_bank_size_divide(layout, descriptor)
-    constexpr uint32_t kFreeBlock = 0x0C0552FA;    // tex_free_block(address) -> 0 or an error
-    constexpr uint32_t kUnlink = 0x0C056F18;       // tex_bank_list_unlink(list, group)
-    constexpr uint32_t kReleaseGroup = 0x0C056EE0; // tex_banks_reset_range(group)
     constexpr uint32_t kSlotAddress = 28;          // descriptor word: the texture's address in memory
     constexpr uint32_t kLayoutCodeBits = 0xF000;
     constexpr int32_t kNotFound = 7;
     GuestFrame frame(44);   // r10-r14, pr and the 20-byte layout
     const uint32_t layout = frame[0];
-    call_game(kSizeLayout, layout, descriptor);
+    call::tex_bank_size_divide(layout, descriptor);
 
     uint32_t group = 0, slot = 0;
     uint32_t count = load<uint32_t>(layout + 16);
@@ -190,10 +182,10 @@ int32_t tex_bank_release_slot_block(uint32_t descriptor) {
         if (load<uint32_t>(group + 12 + 4 * index) != 0) taken = true;
     }
     if (taken) return 0;
-    const int32_t error = call_game<int32_t>(kFreeBlock, load<uint32_t>(group + 8));
+    const int32_t error = call::tex_free_block(load<uint32_t>(group + 8));
     if (error != 0) return error;
-    call_game(kUnlink, kGroupList, group);
-    call_game(kReleaseGroup, group);
+    call::tex_bank_list_unlink(kGroupList, group);
+    call::tex_banks_reset_range(group);
     return 0;
 }
 
@@ -208,7 +200,6 @@ int32_t tex_bank_release_slot_block(uint32_t descriptor) {
 // free count drops. Returns 0, or 3 when nothing fits or no block record is left.
 int32_t tex_bank_list_rebuild(uint32_t bank, int32_t size, uint32_t owner) {
     constexpr int32_t kBoundary = 2048;
-    constexpr uint32_t kPlaceAt = 0x0C056A12;   // tex_bank_list_remove_release(bank, address, size, owner, flags...)
     constexpr uint16_t kFlagBank0 = 0x200, kFlagOtherBank = 0x400, kFlagAllocated = 0x4;
     enum Choice { kNone, kFromStart, kAtBoundary };
     GuestFrame frame(44);   // r8-r14, pr and three local words
@@ -254,7 +245,7 @@ int32_t tex_bank_list_rebuild(uint32_t bank, int32_t size, uint32_t owner) {
     if (found == 0) return kNoMemory;
     if (choice == kAtBoundary) {
         const PushedWords flags({1, 0});   // stack arguments: no 2 flag, the 4 flag
-        return call_game<int32_t>(kPlaceAt, static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[8]))),
+        return call::tex_bank_list_remove_release(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[8]))),
                                   boundary, size, load<uint32_t>(frame[4]));
     }
 
@@ -262,20 +253,20 @@ int32_t tex_bank_list_rebuild(uint32_t bank, int32_t size, uint32_t owner) {
     uint32_t block;
     if (block_size(found) == size) {
         block = found;
-        call_game(kListRemove, bankAddress + kBankFreeHead, bankAddress + kBankFreeTail, found);
-        call_game(kListInsertFront, bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, found);
+        call::util_list_remove_node(bankAddress + kBankFreeHead, bankAddress + kBankFreeTail, found);
+        call::util_list_insert_front(bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, found);
         store<uint32_t>(load<uint32_t>(frame[4]) + kOwnerAddress, block_word(found, kBlockStart));
         store<uint32_t>(found + kBlockOwner, load<uint32_t>(frame[4]));
         store<uint16_t>(found, 1);
     } else {
-        block = call_game<uint32_t>(kClaimRecord);
+        block = call::tex_claim_free_slot();
         if (block == 0) return kNoMemory;
         store<uint32_t>(block + kBlockStart, block_word(found, kBlockStart));
         store<int32_t>(block + kBlockSize, size);
         store<int32_t>(found + kBlockSize, block_size(found) - size);
         store<uint32_t>(found + kBlockStart, block_word(found, kBlockStart) + static_cast<uint32_t>(size));
         store<uint32_t>(frame[0], bankAddress);
-        call_game(kListInsertFront, bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, block);
+        call::util_list_insert_front(bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, block);
         store<uint32_t>(load<uint32_t>(frame[4]) + kOwnerAddress, block_word(block, kBlockStart));
         store<uint32_t>(block + kBlockOwner, load<uint32_t>(frame[4]));
     }
@@ -318,39 +309,39 @@ int32_t tex_bank_list_remove_release(uint32_t bank, uint32_t address, int32_t si
     uint32_t block;
     if (block_size(found) == size) {
         block = found;
-        call_game(kListRemove, bankAddress + kBankFreeHead, bankAddress + kBankFreeTail, found);
-        call_game(kListInsertFront, bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, found);
+        call::util_list_remove_node(bankAddress + kBankFreeHead, bankAddress + kBankFreeTail, found);
+        call::util_list_insert_front(bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, found);
         store<uint32_t>(owner + kOwnerAddress, block_word(found, kBlockStart));
         store<uint32_t>(found + kBlockOwner, owner);
         store<uint16_t>(found, 1);
     } else if (block_word(found, kBlockStart) == address) {
-        block = call_game<uint32_t>(kClaimRecord);
+        block = call::tex_claim_free_slot();
         if (block == 0) return kNoMemory;
         store<uint32_t>(block + kBlockStart, block_word(found, kBlockStart));
         store<int32_t>(block + kBlockSize, size);
         store<int32_t>(found + kBlockSize, block_size(found) - size);
         store<uint32_t>(found + kBlockStart, block_word(found, kBlockStart) + static_cast<uint32_t>(size));
         store<uint32_t>(frame[0], bankAddress);
-        call_game(kListInsertFront, bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, block);
+        call::util_list_insert_front(bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, block);
         store<uint32_t>(owner + kOwnerAddress, block_word(block, kBlockStart));
         store<uint32_t>(block + kBlockOwner, owner);
     } else if (static_cast<int32_t>(block_word(found, kBlockStart) + block_word(found, kBlockSize)) == end) {
-        block = call_game<uint32_t>(kClaimRecord);
+        block = call::tex_claim_free_slot();
         if (block == 0) return kNoMemory;
         store<int32_t>(found + kBlockSize, block_size(found) - size);
         store<uint32_t>(block + kBlockStart, address);
         store<int32_t>(block + kBlockSize, size);
         store<uint32_t>(frame[0], bankAddress);
-        call_game(kListInsertFront, bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, block);
+        call::util_list_insert_front(bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, block);
         store<uint32_t>(owner + kOwnerAddress, block_word(block, kBlockStart));
         store<uint32_t>(block + kBlockOwner, owner);
     } else {
-        block = call_game<uint32_t>(kClaimRecord);
+        block = call::tex_claim_free_slot();
         if (block == 0) return kNoMemory;
-        const uint32_t rest = call_game<uint32_t>(kClaimRecord);
+        const uint32_t rest = call::tex_claim_free_slot();
         store<uint32_t>(frame[0], rest);
         if (rest == 0) {
-            call_game(kReleaseRecord, block);
+            call::tex_release_slot(block);
             return kNoMemory;
         }
         const int32_t foundSize = block_size(found);
@@ -360,10 +351,10 @@ int32_t tex_bank_list_remove_release(uint32_t bank, uint32_t address, int32_t si
         store<int32_t>(found + kBlockSize, before);
         store<uint32_t>(block + kBlockStart, address);
         store<int32_t>(block + kBlockSize, size);
-        call_game(kListInsertFront, bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, block);
+        call::util_list_insert_front(bankAddress + kBankUsedHead, bankAddress + kBankUsedTail, block);
         store<uint32_t>(rest + kBlockStart, address + static_cast<uint32_t>(size));
         store<int32_t>(rest + kBlockSize, load<int32_t>(frame[12]) - size - load<int32_t>(frame[8]));
-        call_game(kListInsertAfter, bankAddress + kBankFreeTail, rest, load<uint32_t>(bankAddress + kBankFreeTail));
+        call::util_list_insert_after(bankAddress + kBankFreeTail, rest, load<uint32_t>(bankAddress + kBankFreeTail));
         store<uint32_t>(owner + kOwnerAddress, block_word(block, kBlockStart));
         store<uint32_t>(block + kBlockOwner, owner);
     }

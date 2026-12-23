@@ -2,6 +2,7 @@
 // kept also divided by 31) from a shared level counter, one step per call. The presentation sub-states use them to
 // bring the layers in and out (gfx/mode_states.cpp).
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -14,7 +15,6 @@ constexpr uint32_t kLevel = 0x0C2E4A88;   // s32: the ramp level
 // by 32 / (steps & 0xFF), kept to a byte (through single floats, as math_div_int does).
 template <typename Value>
 void ramp_layers(uint32_t steps, Value value) {
-    constexpr uint32_t kSetLayerValues = 0x0C1226E8;   // sprite_layer_set_position(layer, first, second, third)
     constexpr int32_t kLayers = 6, kFullRange = 32;
     constexpr uint32_t kByteMask = 0xFF;
     const uint8_t increment = static_cast<uint8_t>(game_div(kFullRange, static_cast<int32_t>(steps & kByteMask)));
@@ -22,7 +22,7 @@ void ramp_layers(uint32_t steps, Value value) {
         GuestFrame frame(24);   // four saved registers, pr and the increment
         for (int32_t layer = 0; layer < kLayers; ++layer) {
             const uint32_t v = value(load<uint32_t>(kLevel));   // 32-bit wrapping, as the original
-            call_game(kSetLayerValues, layer, v, v, v);
+            call::sprite_layer_set_position(layer, v, v, v);
         }
     }
     store<uint32_t>(kLevel, load<uint32_t>(kLevel) + increment);

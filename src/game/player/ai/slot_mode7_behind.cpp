@@ -5,14 +5,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kOffsetPointByAngle = 0x0C0A46E0;  // math_offset_point_by_angle(slot, &x, &z; x, z, distance)
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;        // player_set_target_pos(ai, mode, heading; x, z)
-constexpr uint32_t kInterceptStep = 0x0C0A10E2;       // ai_intercept_step(slot)
-constexpr uint32_t kSetActionSlot = 0x0C09CB96;       // player_set_action_slot(slot, action slot)
 
 // Slot record.
 constexpr uint32_t kSlotPlayer = 0, kSlotAi = 4;
@@ -52,9 +50,9 @@ void slot_set_mode7_target_behind(uint32_t slot, ContextPointer context) {
         store<uint8_t>(slot + kSlotStep, 1);
         store<uint8_t>(slot + kSlotPhase, 1);
         store<uint8_t>(slot + kSlotFlag, 1);
-        call_game(kOffsetPointByAngle, slot, frame[0], frame[4], load<float>(slot + kSlotPointX),
+        call::math_offset_point_by_angle(slot, frame[0], frame[4], load<float>(slot + kSlotPointX),
                   load<float>(slot + kSlotPointZ), kBehind);
-        call_game(kSetTargetPos, ai, kTargetMode, load<uint32_t>(ai + kAiHeading), load<float>(frame[0]),
+        call::player_set_target_pos(ai, kTargetMode, load<uint32_t>(ai + kAiHeading), load<float>(frame[0]),
                   load<float>(frame[4]));
         const float dx = load<float>(player + kPlayerX) - load<float>(frame[0]);
         const float dz = load<float>(player + kPlayerZ) - load<float>(frame[4]);
@@ -63,7 +61,7 @@ void slot_set_mode7_target_behind(uint32_t slot, ContextPointer context) {
         store<uint8_t>(slot + kSlotState, 2);
     }
 
-    call_game(kInterceptStep, slot);
+    call::ai_intercept_step(slot);
     if (load<uint8_t>(slot + kSlotStage) == 1 && load<uint8_t>(slot + kSlotCounterB) >= 1 &&
         load<uint8_t>(slot + kSlotCounterA) >= 4) {
         store<uint8_t>(slot + kSlotStage, 2);
@@ -72,7 +70,7 @@ void slot_set_mode7_target_behind(uint32_t slot, ContextPointer context) {
     if (load<uint32_t>(slot + kSlotTracked) != tracked && load<int8_t>(ai + kAiHold) == 0) {
         uint8_t phase = 0;
         if (load<int8_t>(slot + kSlotLocked) == 0) {
-            call_game(kSetActionSlot, slot, kActionSlotBehind);
+            call::player_set_action_slot(slot, kActionSlotBehind);
             phase = 1;
         }
         store<uint8_t>(slot + kSlotPhase, phase);

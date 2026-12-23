@@ -8,13 +8,12 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 
 using gfx::vector_unit::planar_length_squared;
 namespace {
-
-constexpr uint32_t kPairMidpoint3 = 0x0C07BCC0;      // ai_pair_midpoint3(player, row, &x, &y, &z (stack))
 
 constexpr uint32_t kContextPlayers = 196;
 constexpr uint32_t kPlayerCount = 22;
@@ -59,11 +58,11 @@ void pair_scan_team_rows(uint32_t pair, ContextPointer context) {
 
             {
                 PushedWords pushed{frame[kFirstZ]};
-                if (call_game<int32_t>(kPairMidpoint3, first, 0u, frame[kFirstX], frame[kFirstY]) == 0) continue;
+                if (call::ai_pair_midpoint3(first, 0u, frame[kFirstX], frame[kFirstY]) == 0) continue;
             }
             {
                 PushedWords pushed{frame[kSecondZ]};
-                if (call_game<int32_t>(kPairMidpoint3, second, 0u, frame[kSecondX], frame[kSecondY]) == 0) continue;
+                if (call::ai_pair_midpoint3(second, 0u, frame[kSecondX], frame[kSecondY]) == 0) continue;
             }
 
             const float dx = load<float>(frame[kFirstX]) - load<float>(frame[kSecondX]);

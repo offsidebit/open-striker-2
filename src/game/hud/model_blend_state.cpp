@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::hud {
@@ -11,9 +12,6 @@ namespace vs2::game::hud {
 // to the record's word at +144 and flushes the dirty render state (a tail call).
 void set_model_blend_and_mask(ContextPointer context) {
     constexpr uint32_t kGlobalOffset = 0x0C2E1F98;    // float
-    constexpr uint32_t kSetBlendPair = 0x0C114A1C;    // gfx_set_blend_pair_clamped(first, second)
-    constexpr uint32_t kSetColorMask = 0x0C114BB2;    // gfx_set_color_mask3(mask)
-    constexpr uint32_t kFlushState = 0x0C114502;      // gfx_flush_dirty_state()
     {
         GuestFrame frame(16);   // saved r13, fr15, fr14 and pr
         const uint32_t model = load<uint32_t>(context.address + 36);
@@ -21,10 +19,10 @@ void set_model_blend_and_mask(ContextPointer context) {
         const float base = load<float>(model + 80);
         const float second = (load<float>(model + 132) - base) - offset;
         const float first = (load<float>(model + 116) - base) - offset;
-        call_game(kSetBlendPair, first, second);
-        call_game(kSetColorMask, load<uint32_t>(load<uint32_t>(context.address + 36) + 144));
+        call::gfx_set_blend_pair_clamped(first, second);
+        call::gfx_set_color_mask3(load<uint32_t>(load<uint32_t>(context.address + 36) + 144));
     }
-    tail_call_game(kFlushState);
+    call::gfx_flush_dirty_state.tail();
 }
 
 }  // namespace vs2::game::hud

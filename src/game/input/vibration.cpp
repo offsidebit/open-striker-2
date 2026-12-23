@@ -14,15 +14,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "libc/runtime.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::input {
 namespace {
 
 // Game functions.
-constexpr uint32_t kFindUnit = 0x0C116C8E;  // vibration_find_unit(port) -> 1 when a vibration unit was found
-constexpr uint32_t kStartVibration = 0x0C02418A;  // vibration_start(unit, parameters) -> 0, -2 when not ready
-constexpr uint32_t kJointPairLevel = 0x0C07BD40;  // player_pair_metric(player, pair, &out) -> 1 when out written
 
 // Vibration state, per port.
 constexpr uint32_t kInhibit = 0x0C2D82B0;      // u16: nonzero switches the whole step off
@@ -122,7 +121,7 @@ constexpr int32_t kSetFFirst = 276, kSetFLast = 280, kMotionG = 478;
 // the player's data level. `levelOut` is the frame word the pair level is written to.
 bool pair_within_reach(ContextPointer ctx, uint32_t player, uint32_t pair, uint32_t levelOut, bool margin) {
     if ((word(player_data(ctx, kDataPairMasks, player)) & word(kPairMask + 4 * pair)) == 0) return false;
-    if (call_game<int32_t>(kJointPairLevel, player, pair, levelOut) == 0) return false;
+    if (call::player_pair_metric(player, pair, levelOut) == 0) return false;
     const float difference = load<float>(player_data(ctx, kDataLevel, player)) - load<float>(levelOut);
     float reach = load<float>(kPairReach + 4 * pair);
     if (margin) reach = reach + kReachMargin;
@@ -171,7 +170,7 @@ void send(GuestFrame& frame, uint32_t port, int8_t power, uint8_t frequency) {
     store<uint8_t>(params + 4, 0);
     store<uint8_t>(params + 0, kParamUnit);
     store<uint8_t>(params + 3, frequency);
-    call_game<int32_t>(kStartVibration, static_cast<uint32_t>(load<uint8_t>(kUnitOfPort + port)), params);
+    call::vibration_start(static_cast<uint32_t>(load<uint8_t>(kUnitOfPort + port)), params);
 }
 
 // Chooses the port's effect from the followed player's motion and contacts during open play. Returns false when the
@@ -201,7 +200,7 @@ bool choose_play_effect(ContextPointer ctx, GuestFrame& frame, uint32_t port, ui
     }
     if ((word(player_data(ctx, kDataPairMasks, player)) & word(kPairMask + 4 * kSinglePair)) != 0) {
         const uint32_t levelOut = frame[kLevelOutB];
-        if (call_game<int32_t>(kJointPairLevel, player, kSinglePair, levelOut) == 0) return false;
+        if (call::player_pair_metric(player, kSinglePair, levelOut) == 0) return false;
         const float difference = load<float>(player_data(ctx, kDataLevel, player)) - load<float>(levelOut);
         const float reach = load<float>(kPairReach + 4 * kSinglePair) + kReachMargin;
         if (reach > std::fabs(difference) && in_motion_set_e(own) && effect(port) != kBurst) {
@@ -244,7 +243,7 @@ bool choose_play_effect(ContextPointer ctx, GuestFrame& frame, uint32_t port, ui
 
 // The side a port follows, or -1 when the port has no unit or the side's team word +0x78 is set.
 int32_t port_side(ContextPointer ctx, uint32_t port) {
-    if (call_game<int32_t>(kFindUnit, port) == 0) return -1;
+    if (call::vibration_find_unit(port) == 0) return -1;
     const uint32_t state = word(ctx.address + kCtxState);
     const uint32_t side = (load<uint8_t>(state + kStatePortSide) ^ port) & 0xFF;
     if (word(word(ctx.address + kCtxTeams + 4 * side) + kTeamSkip) != 0) return -1;

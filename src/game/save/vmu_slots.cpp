@@ -3,7 +3,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
@@ -12,12 +14,9 @@ constexpr uint32_t kScanIndex = 0x0C349F25;      // byte: slot being examined (s
 constexpr uint32_t kPresentMask = 0x0C349F26;    // byte: bit per slot that holds a card
 constexpr uint32_t kSlotStatusBytes = 0x0C349F0E;// byte per slot: status copied from the slot record
 constexpr uint32_t kSlotFlags = 0x0C349E30;      // byte: bit per slot that passed the file check
-constexpr uint32_t kFileCheckArgument = 0x0C17FD78;
 constexpr uint32_t kSlotCount = 8;
 
-constexpr uint32_t kGetSlotRecord = 0x0C121F86;  // (index) -> record address
 constexpr uint32_t kSlotReady = 0x0C022A12;      // (index) -> nonzero when the slot's device answers
-constexpr uint32_t kGuardedCall = 0x0C1220D2;    // (index, argument) -> status code
 
 constexpr uint32_t kRecordPresent = 0;           // halfword: nonzero when a card is present
 constexpr uint32_t kRecordStatus = 58;           // byte, and halfword for the free-block count
@@ -30,7 +29,7 @@ constexpr uint8_t kResultNoSpace = 3;
 constexpr uint8_t kResultPartial = 2;
 constexpr uint8_t kResultNotReady = 5;
 
-uint32_t slot_record(uint32_t index) { return call_game<uint32_t>(kGetSlotRecord, index); }
+uint32_t slot_record(uint32_t index) { return call::vmu_get_slot_record(index); }
 uint32_t slot_ready(uint32_t index) { return call_game<uint32_t>(kSlotReady, index); }
 
 uint32_t current_index() { return load<uint8_t>(kScanIndex); }
@@ -86,7 +85,7 @@ void get_slot_status(uint32_t file, uint32_t slot, uint32_t out, uint32_t mayCre
         store<uint8_t>(out, kResultNotReady);
     } else {
         if (load<int16_t>(record + kRecordPresent) == 0) return;
-        const uint32_t code = call_game<uint32_t>(kGuardedCall, index, file);
+        const uint32_t code = call::ta_guarded_call(index, file);
         const auto enough_blocks = [&] { return load<uint16_t>(record + kRecordStatus) >= blocksNeeded; };
         if (code == kStatusBlocksShort) {
             if ((mayCreate & 0xFF) == 0 || !enough_blocks()) {

@@ -5,18 +5,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kIsSwitchCandidate = 0x0C0FF904;  // player_is_switch_candidate(team) -> 1 when it may switch
-constexpr uint32_t kApplyActionSlots = 0x0C10235A;   // player_apply_action_slots(team)
-constexpr uint32_t kAxisValue = 0x0C0C9A04;          // player_get_axis_value(state) -> s8 code
-constexpr uint32_t kKindFlagTest = 0x0C10A056;       // player_kind_flag_test(kind, mask) -> non-zero when set
-constexpr uint32_t kMoveAxis = 0x0C0C984A;           // player_move_axis(state, mode, out x, out z)
-constexpr uint32_t kCellFlags = 0x0C0E17F2;          // map_cell_flags_at(team index, heading) -> s8 cell code
-constexpr uint32_t kSetActionTarget = 0x0C10224E;    // player_set_action_target(team, code, target a, target b)
 
 // Fields of the team record.
 constexpr uint32_t kTeamIndex = 0;              // s8
@@ -91,7 +86,7 @@ void team_update_action_targets(uint32_t team, ContextPointer context) {
     const MatchContext match(context);
 
     if (load<uint32_t>(team + kTeamSlotCount) != 0) {
-        if (call_game<int32_t>(kIsSwitchCandidate, team) == 1) call_game<void>(kApplyActionSlots, team);
+        if (call::player_is_switch_candidate(team) == 1) call::player_apply_action_slots(team);
         return;
     }
     if (load<int8_t>(team + kTeamFlag192) != 0) return;
@@ -108,23 +103,22 @@ void team_update_action_targets(uint32_t team, ContextPointer context) {
     const uint32_t state = load<uint32_t>(named + kPlayerState);
     const uint32_t stateCode = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(state + kStateCode)));
     store<uint32_t>(frame[kLocalCode], stateCode);
-    if (static_cast<int8_t>(call_game<uint32_t>(kAxisValue, state)) != kAxisCode) return;
+    if (static_cast<int8_t>(static_cast<uint32_t>(call::player_get_axis_value(state))) != kAxisCode) return;
     const auto kind_flag = [&](uint32_t offset) {
         const int32_t kind = load<int8_t>(state + offset);
-        return call_game<int32_t>(kKindFlagTest, static_cast<uint32_t>(kind), 12u) != 0;
+        return call::player_kind_flag_test(static_cast<uint32_t>(kind), 12u) != 0;
     };
     if (kind_flag(kStateKindB)) return;
 
     // Where the named player's axis target lies, and the map cell in that direction.
     const uint32_t axisMode = static_cast<uint32_t>(
         static_cast<int32_t>(load<int8_t>(match.team(load<int8_t>(named + kPlayerTeam)) + kTeamPlayerAxis)));
-    call_game<void>(kMoveAxis, state, axisMode, frame[kLocalX], frame[kLocalZ]);
+    call::player_move_axis(state, axisMode, frame[kLocalX], frame[kLocalZ]);
     const float dz = load<float>(state + kStateTargetZ) - load<float>(frame[kLocalZ]);
     const float dx = load<float>(state + kStateTargetX) - load<float>(frame[kLocalX]);
     const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
     const uint32_t heading = static_cast<uint16_t>(call_game<uint32_t>(routine, dx, dz));
-    const int8_t cell = static_cast<int8_t>(call_game<uint32_t>(
-        kCellFlags, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(named + kPlayerTeam))), heading));
+    const int8_t cell = static_cast<int8_t>(static_cast<uint32_t>(call::map_cell_flags_at(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(named + kPlayerTeam))), heading)));
 
     // The band of the pitch the named player is in, against three lines.
     const float z = load<float>(named + kPlayerZ);
@@ -188,7 +182,7 @@ void team_update_action_targets(uint32_t team, ContextPointer context) {
             if (load<int8_t>(load<uint32_t>(player + kPlayerState) + kStateSpecial) == 1) return;
         }
     }
-    call_game<void>(kSetActionTarget, team, load<uint32_t>(frame[kLocalCode]),
+    call::player_set_action_target(team, load<uint32_t>(frame[kLocalCode]),
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(targets))),
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(targets + 1))));
 }

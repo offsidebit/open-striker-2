@@ -3,12 +3,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
-
-constexpr uint32_t kReadRawSeconds = 0x0C023BB4;  // (destination of one word) -> 0 on success
-constexpr uint32_t kGetDateTime = 0x0C023806;     // (destination of the date struct)
 
 constexpr uint32_t kRequiredAgreements = 3;
 constexpr uint32_t kFrameBytes = 32;  // five saved registers, return address, two locals
@@ -26,14 +24,14 @@ uint32_t rtc_read_consensus() {
 
     bool have_first = false;
     while (!have_first) {
-        have_first = call_game<uint32_t>(kReadRawSeconds, previous) == 0;
+        have_first = static_cast<uint32_t>(call::rtc_read_raw(previous)) == 0;
     }
     if (!have_first) return static_cast<uint32_t>(kFailed);  // cannot be reached: the loop only ends on success
 
     bool agreed = false;
     while (!agreed) {
         uint32_t agreements = 0;
-        while (call_game<uint32_t>(kReadRawSeconds, latest) == 0 &&
+        while (static_cast<uint32_t>(call::rtc_read_raw(latest)) == 0 &&
                load<uint32_t>(previous) == load<uint32_t>(latest)) {
             ++agreements;
             store<uint32_t>(previous, load<uint32_t>(latest));
@@ -48,7 +46,7 @@ uint32_t rtc_read_consensus() {
 // six bytes from +2 to +7.
 void rtc_read_fields(uint32_t out) {
     GuestFrame frame(20);  // saved register, return address and the 12-byte struct
-    call_game<uint32_t>(kGetDateTime, frame[0]);
+    call::rtc_get_datetime(frame[0]);
     store<int16_t>(out, load<int16_t>(frame[0]));
     // Offset 6 is copied twice, as in the original.
     constexpr uint32_t kByteOffsets[] = {2, 3, 4, 5, 6, 6, 7};

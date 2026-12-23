@@ -8,22 +8,17 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSlotActionCode = 0x0C0A4804;     // ai_slot_action_code(code s8) -> int (reads the context)
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;       // player_set_target_pos(ai, mode s8, value u16, x, z)
-constexpr uint32_t kSteerToPoint = 0x0C0A408E;       // ai_steer_to_point(record, mode, value, x, z)
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;          // rand_float_abs() -> float in 0..1
-constexpr uint32_t kClearPlayerCard = 0x0C0EAA64;    // hud_clear_player_card()
-constexpr uint32_t kUpdateSituation = 0x0C09D400;    // ai_update_situation_code(record)
-constexpr uint32_t kFollowEventPoint = 0x0C0A3230;   // ai_follow_event_point_step(record) -> nonzero when found
-constexpr uint32_t kQueueLead = 0x0C071A14;          // match_queue_a_lead(world, offset, &x, &z) -> distance
-constexpr uint32_t kTeamStatInc = 0x0C0E883E;        // team_stat_inc_02(player index s8)
-constexpr uint32_t kClearState = 0x0C09C840;         // player_clear_state_record(record)
-constexpr uint32_t kOffsetByAngle = 0x0C0A46E0;      // math_offset_point_by_angle(record, &x, &z, x, z, distance)
 
 // Saved r8..r13, fr14, fr15 and pr, plus 20 bytes of locals (the code word and two out-pairs).
 constexpr uint32_t kFrameBytes = 6 * 4 + 2 * 4 + 4 + 20;
@@ -114,11 +109,11 @@ uint32_t team_of(ContextPointer context, int32_t side) {
 void target_lane(ContextPointer context, uint32_t player, uint32_t ai, uint32_t record) {
     const float x = load<float>(team_of(context, load<int8_t>(player + kPlayerSide)) + kTeamLineX) * kLineScale;
     const float z = static_cast<float>(lane(record)) * kLaneWidth;
-    call_game<void>(kSetTargetPos, ai, int32_t{kTargetMode}, load<uint32_t>(ai + kAiHeading), x, z);
+    call::player_set_target_pos(ai, int32_t{kTargetMode}, load<uint32_t>(ai + kAiHeading), x, z);
 }
 
 void steer_to_player(uint32_t record, uint32_t player, uint32_t ai) {
-    call_game<void>(kSteerToPoint, record, int32_t{kSteerMode}, load<uint32_t>(ai + kAiSteerValue),
+    call::ai_steer_to_point(record, int32_t{kSteerMode}, load<uint32_t>(ai + kAiSteerValue),
                     load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
 }
 
@@ -170,7 +165,7 @@ bool drift_lane(uint32_t record, int32_t code) {
 void step_by_code(ContextPointer context, uint32_t record, uint32_t player, uint32_t ai) {
     const uint32_t team = team_of(context, load<int8_t>(player + kPlayerSide));
     // The lanes move against the code's sign (the original negates it, wrapping).
-    const uint32_t raw = call_game<uint32_t>(kSlotActionCode, int32_t{load<int8_t>(team + kTeamCode)});
+    const uint32_t raw = static_cast<uint32_t>(call::ai_slot_action_code(int32_t{load<int8_t>(team + kTeamCode)}));
     const int32_t code = static_cast<int32_t>(0u - raw);
     if (load<int8_t>(record + kRecordStep) == 0) {
         if (drift_lane(record, code)) target_lane(context, player, ai, record);
@@ -195,7 +190,7 @@ void step_by_code(ContextPointer context, uint32_t record, uint32_t player, uint
 void step_opening(ContextPointer context, uint32_t record, uint32_t player, uint32_t ai) {
     switch (load<uint8_t>(record + kRecordStep)) {
         case 0: {
-            const float roll = call_game<float>(kRandomAbs);
+            const float roll = call::rand_float_abs();
             bool moved = false;
             if (roll > kRandomLeft) {
                 set_lane(record, lane(record) - 1);
@@ -211,7 +206,7 @@ void step_opening(ContextPointer context, uint32_t record, uint32_t player, uint
             if (!ball_waiting(context)) steer_to_player(record, player, ai);
             break;
         case 2:
-            if (call_game<float>(kRandomAbs) > kRandomFlip) {
+            if (call::rand_float_abs() > kRandomFlip) {
                 if (lane(record) < 0)
                     set_drift(record, kDriftLimit);
                 else if (lane(record) > 0)
@@ -233,7 +228,7 @@ void enter_event_mode_on_reset(ContextPointer context, uint32_t record, uint32_t
     store<uint8_t>(record + kRecordEventMode, 1);
     store<uint8_t>(record + kRecordPhase, kPhaseFresh);
     store<uint8_t>(record + kRecordStep, 0);
-    call_game<void>(kClearPlayerCard);
+    call::hud_clear_player_card();
     const int32_t focusSide = load<uint8_t>(load<uint32_t>(context.address + kCtxFocus) + kFocusSide);
     if (focusSide == load<int8_t>(player + kPlayerSide)) return;
     const uint32_t team = team_of(context, load<int8_t>(player + kPlayerOtherSide));
@@ -248,10 +243,10 @@ void place_at_event(ContextPointer context, const GuestFrame& frame, uint32_t re
     const int32_t counter = drift(record);
     if (load<int8_t>(record + kRecordLeadSeen) == 0 &&
         load<int16_t>(kSideTimers + 2 * load<int8_t>(player + kPlayerSide)) == 0) {
-        const int32_t distance = call_game<int32_t>(kQueueLead, load<uint32_t>(context.address + kCtxWorld), int32_t{0},
+        const int32_t distance = call::match_queue_a_lead(load<uint32_t>(context.address + kCtxWorld), int32_t{0},
                                                     frame[kLeadX], frame[kLeadZ]);
         if (distance > 0 && std::fabs(load<float>(frame[kLeadX])) > kHalfLength) {
-            call_game<void>(kTeamStatInc, int32_t{load<int8_t>(player + kPlayerOtherSide)});
+            call::team_stat_inc_02(int32_t{load<int8_t>(player + kPlayerOtherSide)});
             store<uint8_t>(record + kRecordLeadSeen, 1);
             store<int16_t>(kSideTimers + 2 * load<int8_t>(player + kPlayerSide), kSideTimerStart);
         }
@@ -275,7 +270,7 @@ void place_at_event(ContextPointer context, const GuestFrame& frame, uint32_t re
             store<uint32_t>(record + kRecordSettle, 1);
             const float sign = static_cast<float>(counter > 0 ? 1 : -1);
             const float z = kLaneWidth * sign + load<float>(player + kPlayerZ);
-            call_game<void>(kSetTargetPos, ai, int32_t{kTargetMode}, load<uint32_t>(ai + kAiHeading),
+            call::player_set_target_pos(ai, int32_t{kTargetMode}, load<uint32_t>(ai + kAiHeading),
                             load<float>(player + kPlayerX), z);
             store<uint8_t>(ai + kAiArrived, 0);
         }
@@ -294,9 +289,9 @@ void step_placed(const GuestFrame& frame, ContextPointer context, uint32_t recor
     } else if (load<int8_t>(record + kRecordDelay) != 0) {
         store<int8_t>(record + kRecordDelay, static_cast<int8_t>(load<int8_t>(record + kRecordDelay) - 1));
     } else if (load<int8_t>(record + kRecordOffsetArmed) != 0) {
-        call_game<void>(kOffsetByAngle, record, frame[kOffsetX], frame[kOffsetZ], load<float>(record + kRecordPointX),
+        call::math_offset_point_by_angle(record, frame[kOffsetX], frame[kOffsetZ], load<float>(record + kRecordPointX),
                         load<float>(record + kRecordPointZ), kOffsetDistance);
-        call_game<void>(kSetTargetPos, ai, int32_t{kTargetMode}, load<uint32_t>(ai + kAiHeading),
+        call::player_set_target_pos(ai, int32_t{kTargetMode}, load<uint32_t>(ai + kAiHeading),
                         load<float>(frame[kOffsetX]), load<float>(frame[kOffsetZ]));
         // The armed flag is never cleared here: the point is sent again every frame until the record is dropped.
         store<uint8_t>(record + kRecordPointSet, 1);
@@ -304,7 +299,7 @@ void step_placed(const GuestFrame& frame, ContextPointer context, uint32_t recor
     }
     if (load<uint32_t>(record + kRecordWorldTag) !=
         load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldTag)) {
-        call_game<void>(kClearState, record);
+        call::player_clear_state_record(record);
     }
 }
 
@@ -336,15 +331,15 @@ void slot12_step(uint32_t record, ContextPointer context) {
 
     if (load<int8_t>(record + kRecordEventMode) != 0) {
         if (load<uint8_t>(record + kRecordPhase) != kPhasePlaced) {
-            if (load<int8_t>(record + kRecordPhase) == kPhaseFresh) call_game<void>(kUpdateSituation, record);
+            if (load<int8_t>(record + kRecordPhase) == kPhaseFresh) call::ai_update_situation_code(record);
             if (load<uint8_t>(record + kRecordPhase) == kPhaseFollow) {
-                if (call_game<int32_t>(kFollowEventPoint, record) != 0) {
+                if (call::ai_follow_event_point_step(record) != 0) {
                     place_at_event(context, frame, record, player, ai);
                 } else {
-                    call_game<void>(kClearState, record);
+                    call::player_clear_state_record(record);
                 }
             } else if (load<int8_t>(record + kRecordPhase) != kPhaseFresh) {
-                call_game<void>(kClearState, record);
+                call::player_clear_state_record(record);
             }
         }
         if (load<uint8_t>(record + kRecordPhase) == kPhasePlaced) step_placed(frame, context, record, ai);

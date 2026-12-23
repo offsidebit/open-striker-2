@@ -2,7 +2,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "save/functions.h"
 
 namespace vs2::game::match {
 
@@ -13,11 +16,6 @@ namespace vs2::game::match {
 // the clock record's step counter (+6). Returns what the original leaves in r0 (the sync result, or the new counter).
 int32_t entry_card_save_step(ContextPointer context) {
     constexpr uint32_t kSyncPending = 0x0C345FA6;   // u8
-    constexpr uint32_t kSyncStep = 0x0C11E920;      // vmu_card_sync_step(mode) -> non-zero when done
-    constexpr uint32_t kSetSlotPosition = 0x0C0EC1DC;  // gfx_set_slot_position(slot, x, y)
-    constexpr uint32_t kSpriteAlloc = 0x0C122798;   // sprite_layer_alloc(layer, x, y, frame)
-    constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-    constexpr uint32_t kSaveUpdateRecord = 0x0C1117F2;  // save_update_record(index)
     constexpr uint32_t kSaveFlags = 0x0C2DB4A0;     // two bytes
     constexpr uint32_t kOptionBits = 0x0C1A08DC;    // u8
     constexpr uint32_t kCardFlag = 0x0C2DA62C;      // u8
@@ -32,24 +30,24 @@ int32_t entry_card_save_step(ContextPointer context) {
     const GuestFrame frame(kFrameBytes);
 
     if (load<uint8_t>(kSyncPending) != 0) {
-        const int32_t done = call_game<int32_t>(kSyncStep, kSyncMode);
+        const int32_t done = call::vmu_card_sync_step(kSyncMode);
         if (done != 0) store<uint8_t>(kSyncPending, 0);
         return done;
     }
-    call_game<void>(kSetSlotPosition, kPanel, 0u, 0u);
-    for (const Cell& cell : kCells) call_game<uint32_t>(kSpriteAlloc, kPanel, cell.x, cell.y, cell.frame);
+    call::gfx_set_slot_position(kPanel, 0u, 0u);
+    for (const Cell& cell : kCells) call::sprite_layer_alloc(kPanel, cell.x, cell.y, cell.frame);
     const float kMinusOne = -1.0f;
     const float kWidth = 81.0f, kHeight = 61.0f;                   // 0x42A20000, 0x42740000
     const float kDepth = 0x1.057D14p-9f;                           // 0.0019949996 (0x3B02BE8A)
     const float kAlpha = 0x1.666666p-1f;                           // 0.7 (0x3F333333)
-    call_game<void>(kDrawSpriteAlpha, kPanelAsset, kMinusOne, kMinusOne, kWidth, kHeight, kDepth, kAlpha);
+    call::hud_draw_sprite_alpha(kPanelAsset, kMinusOne, kMinusOne, kWidth, kHeight, kDepth, kAlpha);
     store<uint8_t>(kSaveFlags, 0);
     const uint32_t clock = load<uint32_t>(context.address + kCtxClock);
     const bool second = load<int16_t>(clock + kClockMode) == 1 && (load<uint8_t>(kOptionBits) & 2) != 0;
     store<uint8_t>(kSaveFlags + 1, second ? 1 : 0);
     store<uint8_t>(kCardFlag, (load<uint8_t>(kOptionBits) & 1) != 0 ? 1 : 0);
-    call_game<void>(kSaveUpdateRecord, 0u);
-    call_game<void>(kSaveUpdateRecord, 1u);
+    call::save_update_record(0u);
+    call::save_update_record(1u);
     const uint32_t record = load<uint32_t>(context.address + kCtxClock);
     const int32_t step = load<int16_t>(record + kClockStep) + 1;
     store<uint16_t>(record + kClockStep, static_cast<uint16_t>(step));

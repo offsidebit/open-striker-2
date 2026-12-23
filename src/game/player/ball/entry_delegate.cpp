@@ -6,17 +6,13 @@
 // animations is not established beyond what the code shows.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kEntryTime = 0x0C068698;        // ai_entry_time_float(key, player) -> float
-constexpr uint32_t kStepsUntilEntry = 0x0C0686AE;  // ai_steps_until_entry(key, player) -> int
-constexpr uint32_t kProbeAdvance = 0x0C0DA91A;     // player_probe_advance(player, endFrame)
-constexpr uint32_t kProbeAdvanceUnscaled = 0x0C0DA958;  // (player, anim, flags, heading, start, end, x, z)
-constexpr uint32_t kStorePredicted = 0x0C0B0C74;   // ball_store_predicted_pos(record, heading, scale, x, z)
-constexpr uint32_t kActionClass = 0x0C0B4344;      // player_action_class(anim) -> 0..3
-constexpr uint32_t kContactAnim = 0x0C0B5226;      // ball_contact_anim_for_point(player, &mirror, x, z) -> anim id
 
 // Saved r8..r13, fr13..fr15, pr and MACL, plus 36 bytes of locals.
 constexpr uint32_t kFrameBytes = 6 * 4 + 3 * 4 + 4 + 4 + 36;
@@ -70,7 +66,7 @@ uint32_t animation_object(ContextPointer context, uint32_t anim) {
 // One byte of the class table, in the row of the animation's action class (looked up afresh each time, as the
 // original calls player_action_class for every read).
 int8_t class_value(uint32_t anim, uint32_t column) {
-    const uint32_t row = kClassTable + kClassRowSize * call_game<uint32_t>(kActionClass, anim);
+    const uint32_t row = kClassTable + kClassRowSize * call::player_action_class(anim);
     return load<int8_t>(row + column);
 }
 
@@ -78,7 +74,7 @@ int8_t class_value(uint32_t anim, uint32_t column) {
 // original keeps it in a register).
 void advance_unscaled(uint32_t reference, uint32_t player, uint32_t anim, uint32_t flags, uint32_t heading, float start,
                       float end) {
-    call_game<void>(kProbeAdvanceUnscaled, player, anim, flags, heading, start, end, load<float>(reference + kPlayerX),
+    call::player_probe_advance_unscaled(player, anim, flags, heading, start, end, load<float>(reference + kPlayerX),
                     load<float>(reference + kPlayerZ));
 }
 
@@ -104,10 +100,10 @@ void entry_target_delegate(uint32_t record, float rating, ContextPointer context
 
     // The descriptor is tested before the probe runs, as in the original.
     const bool predicted = load<uint32_t>(record + kRecordAction) == kActionPredicted;
-    const float time = call_game<float>(kEntryTime, ai + kAiKey, player);
-    call_game<void>(kProbeAdvance, player, time);
+    const float time = call::ai_entry_time_float(ai + kAiKey, player);
+    call::player_probe_advance(player, time);
     if (predicted) {
-        call_game<void>(kStorePredicted, record, heading, rating * kPredictedScale, load<float>(reference + kPlayerX),
+        call::ball_store_predicted_pos(record, heading, rating * kPredictedScale, load<float>(reference + kPlayerX),
                         load<float>(reference + kPlayerZ));
         return;
     }
@@ -118,7 +114,7 @@ void entry_target_delegate(uint32_t record, float rating, ContextPointer context
         int32_t turn = static_cast<int32_t>(load<uint32_t>(currentObject + kObjectTurn));
         if (currentMirror != 0) turn = -turn;
         heading = static_cast<uint32_t>(turn) + load<uint32_t>(player + kPlayerHeading);
-        const uint32_t steps = call_game<uint32_t>(kStepsUntilEntry, ai + kAiKey, player);
+        const uint32_t steps = static_cast<uint32_t>(call::ai_steps_until_entry(ai + kAiKey, player));
         heading += multiply_32(steps, load<uint32_t>(ai + kAiTurnPerStep));
     }
     heading &= 0xFFFF;
@@ -174,7 +170,7 @@ void entry_target_delegate(uint32_t record, float rating, ContextPointer context
         anim = nextAnim;
         mirror = nextMirror;
     } else {
-        anim = call_game<uint32_t>(kContactAnim, player, frame[kMirrorOut], load<float>(reference + kPlayerX),
+        anim = call::ball_contact_anim_for_point(player, frame[kMirrorOut], load<float>(reference + kPlayerX),
                                    load<float>(reference + kPlayerZ));
         mirror = static_cast<uint8_t>(currentMirror ^ load<uint32_t>(frame[kMirrorOut]));
     }

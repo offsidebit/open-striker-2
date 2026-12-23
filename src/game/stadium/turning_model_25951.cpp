@@ -3,16 +3,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 #include "math/current_matrix.h"
 
 namespace vs2::game::stadium {
 namespace {
-
-constexpr uint32_t kDrawModel = 0x0C1145A6;     // model_draw_index_unit(id)
-constexpr uint32_t kShowNumber = 0x0C0FA66E;    // hud_show_number_2d(value, layout, axis, digits, spacing)
-constexpr uint32_t kTranslate = 0x0C029F60;     // gfx_mtx_translate(vector)
 
 constexpr uint32_t kCtxOptions = 12, kCtxClock = 52;
 constexpr uint32_t kOptionSides = 36, kOptionSideSize = 36, kSideTeamNumber = 18;
@@ -45,25 +43,25 @@ void draw_unit_25951(uint32_t record, ContextPointer context) {
     };
 
     face();
-    for (uint32_t model : {25951u, 26669u, 26670u}) call_game(kDrawModel, model);
+    for (uint32_t model : {25951u, 26669u, 26670u}) call::model_draw_index_unit(model);
     const uint32_t lamp = game_udiv(load<uint32_t>(record + kRecordFrames), 40) & 3;
-    call_game(kDrawModel, static_cast<int32_t>(load<int16_t>(kLampModels + 2 * lamp)));
+    call::model_draw_index_unit(static_cast<int32_t>(load<int16_t>(kLampModels + 2 * lamp)));
 
     const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + kClockSideOrder) == 1;
-    call_game(kTranslate, kFirstNumber);
-    call_game(kShowNumber, side_team_number(context, sideOneFirst ? 1 : 0), 0u, 0u, kDigits, kSpacing);
+    call::gfx_mtx_translate(kFirstNumber);
+    call::hud_show_number_2d(side_team_number(context, sideOneFirst ? 1 : 0), 0u, 0u, kDigits, kSpacing);
     face();
-    call_game(kTranslate, kSecondNumber);
-    call_game(kShowNumber, side_team_number(context, sideOneFirst ? 0 : 1), 0u, 0u, kDigits, kSpacing);
+    call::gfx_mtx_translate(kSecondNumber);
+    call::hud_show_number_2d(side_team_number(context, sideOneFirst ? 0 : 1), 0u, 0u, kDigits, kSpacing);
 
     for (uint32_t arm = kArms; arm < kArms + kArmCount * kArmBytes; arm += kArmBytes) {
         face();
-        call_game(kTranslate, load<uint32_t>(arm + kArmPosition));
+        call::gfx_mtx_translate(load<uint32_t>(arm + kArmPosition));
         const uint32_t swing = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(arm + kArmSpeed))) *
                                load<uint32_t>(record + kRecordFrames);
         math::rotate_current_y(swing + load<uint16_t>(arm + kArmHeading));
         math::rotate_current_x(load<uint16_t>(arm + kArmTilt));
-        call_game(kDrawModel, kArmModel);
+        call::model_draw_index_unit(kArmModel);
     }
 }
 

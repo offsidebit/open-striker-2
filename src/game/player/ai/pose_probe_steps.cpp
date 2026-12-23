@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/ai/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
 
@@ -13,7 +14,6 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kProbeAdvance = 0x0C068308;  // player_probe_advance_to_anim_limit(probe, player, angle, limit, x, z)
-constexpr uint32_t kProbeHelper = 0x0C0BC33C;   // ai_state_probe_helper(player, other)
 
 constexpr uint32_t kCtxActionRecord = 28;   // pointer: byte +204 is the current action code
 constexpr uint32_t kActionCode = 204;
@@ -146,7 +146,7 @@ void pose_step_advance(uint32_t player, ContextPointer context) {
     const auto isFocus = [&] {
         return static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)) == load<int32_t>(ctx.state() + kStateFocus);
     };
-    if (isFocus()) call_game(kProbeHelper, player, partner);
+    if (isFocus()) call::ai_state_probe_helper(player, partner);
     if (window > time) {
         float x, z;
         if (isFocus()) {

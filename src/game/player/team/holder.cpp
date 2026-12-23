@@ -3,13 +3,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kClearStateFlags = 0x0C0F5824;  // player_clear_state_flags(controller record)
-constexpr uint32_t kSetActiveSlot = 0x0C0FF79A;    // player_set_active_slot(team, slot)
-constexpr uint32_t kCollectZones = 0x0C0FED10;     // team_collect_neighbour_zones(team, player)
 
 constexpr int32_t kNoSlot = -2;
 
@@ -59,15 +57,15 @@ void team_follow_active_slot(uint32_t team, ContextPointer context) {
                 if (!keptA) {
                     const bool keptB = load<uint8_t>(owner + kOwnerUsesB) == 1 &&
                                        load<uint8_t>(load<uint32_t>(owner + kOwnerActionB) + 19) == kKindKept;
-                    if (!keptB) call_game<void>(kClearStateFlags, load<uint32_t>(context.address + kCtxController));
+                    if (!keptB) call::player_clear_state_flags(load<uint32_t>(context.address + kCtxController));
                 }
             }
-            call_game<void>(kSetActiveSlot, team, named);
+            call::player_set_active_slot(team, named);
         }
     }
     const int32_t position = load<int8_t>(load<uint32_t>(active_player(context, team) + kPlayerOwner) + kOwnerPosition);
     if (static_cast<int32_t>(load<uint32_t>(team + kZoneCode)) == position) return;
-    tail_call_game<void>(kCollectZones, team, active_player(context, team));
+    call::team_collect_neighbour_zones.tail(team, active_player(context, team));
 }
 
 }  // namespace vs2::game::player

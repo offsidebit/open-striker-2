@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -15,8 +16,6 @@ namespace vs2::game::player {
 int32_t set_target_from_anim_step(uint32_t player, ContextPointer context);
 
 namespace {
-
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(record, kind, word, x, z)
 
 constexpr uint32_t kPlayerSide = 14;      // s8: index into the context's teams
 constexpr uint32_t kPlayerHeading = 44;   // word
@@ -58,7 +57,7 @@ int32_t target_step_small(uint32_t player, ContextPointer context) {
     const uint32_t heading = load<uint8_t>(focus + kFocusTeamHeading) == 1
                                  ? uint32_t{load<uint16_t>(team_of(context, player) + kTeamHeading)}
                                  : load<uint32_t>(player + kPlayerHeading);
-    call_game<void>(kSetTargetPos, record, 1, heading, 0.0f, 0.0f);
+    call::player_set_target_pos(record, 1, heading, 0.0f, 0.0f);
     return kSubmitted;
 }
 
@@ -74,7 +73,7 @@ int32_t target_step_medium(uint32_t player, ContextPointer context) {
         z += z > 0.0f ? -kWideOffset : kWideOffset;
     }
     const float x = 1.0f * load<float>(team_of(context, player) + kTeamBallLineX) + load<float>(ball + kBallX);
-    call_game<void>(kSetTargetPos, record, 4, load<uint32_t>(player + kPlayerHeading), x, z);
+    call::player_set_target_pos(record, 4, load<uint32_t>(player + kPlayerHeading), x, z);
     return kSubmitted;
 }
 
@@ -84,7 +83,7 @@ int32_t target_pose_nudge(uint32_t player) {
     const GuestFrame frame(12);  // r12, r13 and the return address
     const uint32_t record = action_record(player);
     const float z = load<float>(record + kRecordNudgeZ);
-    call_game<void>(kSetTargetPos, record, 1, load<uint32_t>(player + kPlayerHeading), load<float>(player + kPlayerX), z);
+    call::player_set_target_pos(record, 1, load<uint32_t>(player + kPlayerHeading), load<float>(player + kPlayerX), z);
     return kSubmitted;
 }
 
@@ -93,7 +92,7 @@ int32_t target_step_tail(uint32_t player, ContextPointer context) {
     const GuestFrame frame(8);  // r13 and the return address
     const uint32_t record = action_record(player);
     const float x = load<float>(team_of(context, player) + kTeamLineX) * kTailScale;
-    call_game<void>(kSetTargetPos, record, 3, load<uint32_t>(player + kPlayerHeading), x, kTailZ);
+    call::player_set_target_pos(record, 3, load<uint32_t>(player + kPlayerHeading), x, kTailZ);
     return kSubmitted;
 }
 

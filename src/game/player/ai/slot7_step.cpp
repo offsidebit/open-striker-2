@@ -9,22 +9,17 @@
 #include <cmath>
 
 #include "abi.h"
-#include "guest.h"
 #include "gfx/vector_unit.h"
+#include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kActionCodeAtLeast71 = 0x0C09CB84;  // player_target_action_code_ge_71(record) -> int
-constexpr uint32_t kSetSlot = 0x0C09CB96;              // player_set_action_slot(record, slot); reads the context
-constexpr uint32_t kFindClearHeading = 0x0C0A3878;     // ai_find_clear_target_heading(record, &heading, x, z)
-constexpr uint32_t kFindClearNarrow = 0x0C0A393E;      // ai_find_clear_target_narrow(record, &heading, x, z)
-constexpr uint32_t kConeClearBothSides = 0x0C0A1E4A;   // ai_cone_clear_both_sides(record, heading) -> int
-constexpr uint32_t kRefreshSlotTable = 0x0C0E7654;     // player_refresh_slot_table(ai, row)
-constexpr uint32_t kTeamAnyInCone = 0x0C0E4C8A;        // team_any_in_cone(player, side, heading, near, far, width)
-constexpr uint32_t kTrackPos = 0x0C071DB2;             // match_track_pos(world, entry, &x, &z)
-constexpr uint32_t kSideMismatch = 0x0C0A1EC0;         // ai_step_side_mismatch(record) -> int
 
 // Saved r8..r13 (24), fr12..fr15 (16), pr and macl (8), then 40 bytes of locals.
 constexpr uint32_t kFrameBytes = 24 + 16 + 8 + 40;
@@ -147,8 +142,9 @@ void search_targets(uint32_t record, uint32_t player, ContextPointer context, Ma
     const uint32_t heading = frame[kLocalHeading];
     const float ballX = load<float>(load<uint32_t>(ctx.world() + kWorldBall) + 8);
     const float towardZ = side_sign(record) >= 0 ? kSideZ : -kSideZ;
-    if (call_game<int32_t>(kFindClearHeading, record, heading, ballX, towardZ) != 0 ||
-        call_game<int32_t>(kFindClearHeading, record, heading, ballX, 0.0f > -towardZ ? -kSideZ : kSideZ) != 0) {
+    if (static_cast<int32_t>(call::ai_find_clear_target_heading(record, heading, ballX, towardZ)) != 0 ||
+        static_cast<int32_t>(call::ai_find_clear_target_heading(record, heading, ballX,
+                                                                0.0f > -towardZ ? -kSideZ : kSideZ)) != 0) {
         store<uint32_t>(frame[kLocalPending], 1);
         found = true;
     }
@@ -156,8 +152,9 @@ void search_targets(uint32_t record, uint32_t player, ContextPointer context, Ma
 
     const float cornerX = 0.0f > load<float>(player + kPlayerX) ? -kCornerX : kCornerX;
     const float cornerZ = side_sign(record) >= 0 ? kCornerZ : -kCornerZ;
-    if ((wide_on_centre_line(player) && call_game<int32_t>(kFindClearNarrow, record, heading, cornerX, cornerZ) != 0) ||
-        call_game<int32_t>(kFindClearNarrow, record, heading, cornerX, 0.0f > -cornerZ ? -kCornerZ : kCornerZ) != 0)
+    if ((wide_on_centre_line(player) && static_cast<int32_t>(call::ai_find_clear_target_narrow(record, heading, cornerX, cornerZ)) != 0) ||
+        static_cast<int32_t>(call::ai_find_clear_target_narrow(record, heading, cornerX,
+                                                               0.0f > -cornerZ ? -kCornerZ : kCornerZ)) != 0)
         found = true;
     if (load<uint32_t>(frame[kLocalPending]) != 0 || found) return;
 
@@ -170,7 +167,7 @@ void search_targets(uint32_t record, uint32_t player, ContextPointer context, Ma
     const float dx = targetX - load<float>(player + kPlayerX);
     const uint32_t angle = static_cast<uint16_t>(context_angle(context, dx, dz));
     store<uint32_t>(heading, angle);
-    if (call_game<int32_t>(kConeClearBothSides, record, angle) != 0) found = true;
+    if (call::ai_cone_clear_both_sides(record, angle) != 0) found = true;
 }
 
 // No target: a heading along the side (0, or half a turn on the negative side; a quarter turn more when wide on
@@ -182,7 +179,7 @@ void load_fallback_heading(uint32_t record, uint32_t player, uint32_t ai, const 
     if (wide_on_centre_line(player)) store<uint32_t>(heading, (load<uint32_t>(heading) + kHalfTurnMinusOne) & 0xFFFF);
 
     const auto someone_in_cone = [&](uint32_t sideOffset) {
-        return call_game<int32_t>(kTeamAnyInCone, player, signed_index(load<int8_t>(player + sideOffset)),
+        return call::team_any_in_cone(player, signed_index(load<int8_t>(player + sideOffset)),
                                   load<uint32_t>(heading), kConeNear, kConeFar, kConeWidth) != 0;
     };
     if (someone_in_cone(kPlayerSide) || someone_in_cone(kPlayerOtherSide) ||
@@ -193,7 +190,7 @@ void load_fallback_heading(uint32_t record, uint32_t player, uint32_t ai, const 
         else
             store<uint32_t>(heading, load<uint32_t>(heading) - kEighthTurn);
     }
-    call_game(kRefreshSlotTable, ai, kRowFallback);
+    call::player_refresh_slot_table(ai, kRowFallback);
 }
 
 // Whether the slot's job is over: for a move along the event track, when the player is within reach of the track's
@@ -203,7 +200,7 @@ bool job_over(uint32_t player, uint32_t ai, MatchContext ctx, const GuestFrame& 
     if (load<uint8_t>(ai + kAiMoveKind) == 2) {
         if (load<uint32_t>(ctx.state() + kStateTaker) == player_id(player)) return false;
         if (load<int8_t>(ctx.world() + kWorldEventFlag) != 0) return false;
-        call_game(kTrackPos, ctx.world(), kTrackEntry, frame[kLocalTrackX], frame[kLocalTrackZ]);
+        call::match_track_pos(ctx.world(), kTrackEntry, frame[kLocalTrackX], frame[kLocalTrackZ]);
         const float trackZ = load<float>(frame[kLocalTrackZ]), trackX = load<float>(frame[kLocalTrackX]);
         const float dz = load<float>(player + kPlayerZ) - trackZ;
         const float dx = load<float>(player + kPlayerX) - trackX;
@@ -229,10 +226,10 @@ void slot7_step(uint32_t record, ContextPointer context) {
     const uint8_t phase = load<uint8_t>(record + kRecordPhase);
     if (phase != 0 && phase != kPhaseSetUp) set_up(record, player, ai, ctx);
 
-    if (call_game<int32_t>(kActionCodeAtLeast71, record) != 0) {
+    if (static_cast<int32_t>(call::player_target_action_code_ge_71(record)) != 0) {
         // nothing to look for
     } else if (designated_player(context, kThirdSideDesignated) == player_id(player)) {
-        call_game(kSetSlot, record, 0u);
+        call::player_set_action_slot(record, 0u);
     } else if (load<int32_t>(ctx.state() + kStateCode) == kStateCode5 &&
                designated_player(context, side_record_offset(player) + kSideDesignated) == player_id(player)) {
         store<uint8_t>(ai + kAiStateCode, kStateDefault);
@@ -245,7 +242,7 @@ void slot7_step(uint32_t record, ContextPointer context) {
         search_targets(record, player, context, ctx, frame, found);
         if (found || (load<uint32_t>(ctx.world() + kWorldOwner) == player_id(player) &&
                       load<int32_t>(ctx.state() + kStateCounter) > kCounterLimit)) {
-            call_game(kRefreshSlotTable, ai, load<uint32_t>(frame[kLocalPending]) != 0 ? kRowRequested : kRowFound);
+            call::player_refresh_slot_table(ai, load<uint32_t>(frame[kLocalPending]) != 0 ? kRowRequested : kRowFound);
         } else if (load<int8_t>(ctx.world() + kWorldEventFlag) == 0 ||
                    load<uint32_t>(ctx.world() + kWorldOwner) == player_id(player)) {
             load_fallback_heading(record, player, ai, frame);
@@ -268,7 +265,7 @@ void slot7_step(uint32_t record, ContextPointer context) {
         code = kStateActive;
     store<uint8_t>(ai + kAiStateCode, code);
 
-    if (call_game<int32_t>(kSideMismatch, record) != 0) call_game(kSetSlot, record, 0u);
+    if (call::ai_step_side_mismatch(record) != 0) call::player_set_action_slot(record, 0u);
 }
 
 }  // namespace vs2::game::player

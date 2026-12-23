@@ -1,6 +1,7 @@
 // Intersection of two line segments in the plane (used by the pitch and collision hit tests), and the boolean form of that test.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::math {
 
@@ -88,11 +89,10 @@ int32_t point_in_triangle(float px, float py, float ax, float ay, float bx, floa
 // Calls the segment intersection routine (the eight floats are the segment coordinates it takes) with a scratch
 // pair of outputs; returns 1 when the routine's result is non-zero, else 0.
 int32_t math_segment_hit_bool(float f4, float f5, float f6, float f7, float f8, float f9, float f10, float f11) {
-    constexpr uint32_t kSegmentIntersection = 0x0C109D98;
     constexpr uint32_t kScratchBytes = 8, kSecondOutput = 4;
     GuestFrame frame(4 + kScratchBytes);  // pr and the two output words
     const int32_t hit =
-        call_game<int32_t>(kSegmentIntersection, frame[0], frame[kSecondOutput], f4, f5, f6, f7, f8, f9, f10, f11);
+        call::math_segment_intersection(frame[0], frame[kSecondOutput], f4, f5, f6, f7, f8, f9, f10, f11);
     return hit != 0 ? 1 : 0;
 }
 

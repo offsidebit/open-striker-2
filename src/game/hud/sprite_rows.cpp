@@ -5,16 +5,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::hud {
 namespace {
-
-constexpr uint32_t kSetLineStateA = 0x0C02D3E0;      // gfx_set_line_segment_length(value)
-constexpr uint32_t kSetLineStateB = 0x0C02D3F0;      // gfx_set_line_width(value)
-constexpr uint32_t kRandomFloat = 0x0C10AA1C;        // rand_float_abs(): 0..1
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;  // hud_draw_sprite_alpha(asset, x, y, scale x, scale y, z, alpha)
 
 constexpr uint32_t kSprite = 17866;
 constexpr int32_t kSteps = 20;
@@ -40,7 +38,7 @@ constexpr int32_t kLastRowPerStep = 6;
 constexpr float kEndXShift = 192.0f, kEndYShift = 144.0f, kEndWidth = 32.0f, kEndHeight = 24.0f;
 
 void draw(float x, float y, float scaleX, float scaleY, float alpha) {
-    call_game<void>(kDrawSpriteAlpha, kSprite, x, y, scaleX, scaleY, kDepth, alpha);
+    call::hud_draw_sprite_alpha(kSprite, x, y, scaleX, scaleY, kDepth, alpha);
 }
 
 }  // namespace
@@ -48,11 +46,11 @@ void draw(float x, float y, float scaleX, float scaleY, float alpha) {
 void hud_draw_sprite_rows() {
     GuestFrame frame(kFrameBytes);
     gfx::vector_unit::load_identity();
-    call_game<void>(kSetLineStateA, kLineStateA);
-    call_game<void>(kSetLineStateB, kLineStateB);
+    call::gfx_set_line_segment_length(kLineStateA);
+    call::gfx_set_line_width(kLineStateB);
 
-    const float x0 = call_game<float>(kRandomFloat) * kXRange + kXOrigin;
-    const float y0 = call_game<float>(kRandomFloat) * kYRange + kYOrigin;
+    const float x0 = call::rand_float_abs() * kXRange + kXOrigin;
+    const float y0 = call::rand_float_abs() * kYRange + kYOrigin;
 
     for (int32_t step = 0; step < kSteps; ++step) {
         const float stepValue = static_cast<float>(step);

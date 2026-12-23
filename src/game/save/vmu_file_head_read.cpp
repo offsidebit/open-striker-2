@@ -4,15 +4,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kBeginRead = 0x0C02323C;       // vmu_begin_operation_14_with_name(slot, name, descriptor, 0; mode)
 constexpr uint32_t kCheckIdle = 0x0C023004;       // ta_check_idle(slot) -> -1 while the slot is busy
-constexpr uint32_t kBuildBlock = 0x0C02360C;      // vmu_build_block_crc(output block, descriptor) -> status
-constexpr uint32_t kCopyWords = 0x0C10CDD0;       // mem_copy_words_then_low_bytes(destination, source, bytes)
 constexpr uint32_t kFileDescriptor = 0x0C349F48;
 constexpr uint32_t kBuildStatus = 0x0C349F1B;     // byte: status of the last block build
 constexpr uint32_t kReadMode = 2;                 // the word pushed for the begin call
@@ -39,14 +38,15 @@ int32_t read_file_head(uint32_t slot, uint32_t destination, uint32_t name) {
     int32_t result;
     {
         const PushedWords mode{kReadMode};
-        result = call_game<int32_t>(kBeginRead, slot, load<uint32_t>(frame[kNameLocal]), kFileDescriptor, 0u);
+        result = call::vmu_begin_operation_14_with_name(slot, load<uint32_t>(frame[kNameLocal]), kFileDescriptor, 0u);
     }
     if (result != 0) return result;
     while (call_game<int32_t>(kCheckIdle, slot) == kBusy) loop_back_edge(kIdleLoop);
     const uint32_t block = frame[kBlockLocal];
-    const uint32_t status = call_game<uint32_t>(kBuildBlock, block, kFileDescriptor);
+    const uint32_t status = static_cast<uint32_t>(call::vmu_build_block_crc(block, kFileDescriptor));
     store<uint8_t>(kBuildStatus, static_cast<uint8_t>(status));
-    call_game(kCopyWords, load<uint32_t>(frame[kDestinationLocal]), load<uint32_t>(block + kBlockPayloadOffset),
+    call::mem_copy_words_then_low_bytes(load<uint32_t>(frame[kDestinationLocal]),
+                                        load<uint32_t>(block + kBlockPayloadOffset),
               kHeadBytes);
     return 0;
 }

@@ -4,12 +4,11 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kClockDate = 0x0C10A13A;  // engine_get_clock_year_month_day(&year, &month, &day)
 
 constexpr uint32_t kBodyRecords = 0x0C163668;  // word: the first body record
 constexpr uint32_t kBodyScale = 280;           // float in a body record
@@ -67,7 +66,7 @@ void set_plain_appearance(uint32_t player, ContextPointer context) {
         for (uint32_t index = 4; index-- > 0;) store<uint16_t>(part(player, index) + slot, kSlotUnused);
     }
 
-    call_game<void>(kClockDate, frame[8], frame[0], frame[4]);
+    call::engine_get_clock_year_month_day(frame[8], frame[0], frame[4]);
     if (load<uint32_t>(frame[0]) != 2 || load<uint32_t>(frame[4]) != 20) return;
     if (load<int32_t>(load<uint32_t>(context.address + kCtxClock) + kClockTicks) >= kFestiveTicks) return;
     store<uint16_t>(part(player, 1) + kSlotId, kFestiveIdA);

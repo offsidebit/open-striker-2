@@ -5,7 +5,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -38,15 +41,7 @@ constexpr uint32_t kListHeaderWords = 16;            // taken off each non-empty
 constexpr uint32_t kLayoutExtra = 160;
 constexpr uint32_t kListTypes = 4;
 
-constexpr uint32_t kBuildListMask = 0x0C050AF0;      // ta_build_list_mask(four sizes, [fifth])
-constexpr uint32_t kPackListOptions = 0x0C050C36;    // ta_pack_list_options(four sizes, [fifth, size mode])
-constexpr uint32_t kStoreObjectBufferSize = 0x0C050F64;
-constexpr uint32_t kLayoutListBlocks = 0x0C051058;   // ta_layout_list_blocks(four sizes, [fifth, size, slots])
-constexpr uint32_t kSetGeometry = 0x0C04AB40;        // ta_set_frame_geometry(format, custom, height)
-constexpr uint32_t kAllocBankPair = 0x0C054F40;      // tex_alloc_bank_pair(bytes, first, second) -> 0 or error
 constexpr uint32_t kSetListOptions = 0x0C059686;     // ta_set_list_options(four sizes, [packed, 0])
-constexpr uint32_t kCopyDummyGlobalData = 0x0C050DE0;   // kmiCopyDummyGlobalData(slots)
-constexpr uint32_t kReinitialise = 0x0C051300;       // ta_reinitialise(state)
 
 uint32_t block(uint32_t field) { return load<uint32_t>(kDisplayBlock + field); }
 void set_block(uint32_t field, uint32_t value) { store<uint32_t>(kDisplayBlock + field, value); }
@@ -77,13 +72,13 @@ uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaq
         store<uint32_t>(kTaInitState, state);
         if (state != kPendingDone) return 0;
         store<uint32_t>(kTaInitState, kTaInitialised);
-        return call_game<uint32_t>(kReinitialise, block(kBlockState));
+        return static_cast<uint32_t>(call::ta_reinitialise(block(kBlockState)));
     }
 
     {
         PushedWords fifth({0u});
-        store<uint32_t>(frame[8], call_game<uint32_t>(kBuildListMask, opaque, load<uint32_t>(frame[0]),
-                                                       load<uint32_t>(frame[4]), load<uint32_t>(fifthSlot)));
+        store<uint32_t>(frame[8], static_cast<uint32_t>(call::ta_build_list_mask(opaque, load<uint32_t>(frame[0]),
+                                                       load<uint32_t>(frame[4]), load<uint32_t>(fifthSlot))));
     }
     store<uint32_t>(context + 16, load<uint32_t>(kEnabledLists));
     store<uint32_t>(kAlwaysStartLists, 0u);
@@ -95,11 +90,11 @@ uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaq
     uint32_t packed;
     {
         PushedWords options({0u, 0u});
-        packed = call_game<uint32_t>(kPackListOptions, opaque, second, load<uint32_t>(frame[4]),
+        packed = call::ta_pack_list_options(opaque, second, load<uint32_t>(frame[4]),
                                      load<uint32_t>(fifthSlot));
     }
     store<uint32_t>(frame[12], packed);
-    call_game(kStoreObjectBufferSize, packed);
+    call::ta_store_object_buffer_size(packed);
 
     uint32_t total = opaque + second + load<uint32_t>(frame[4]) + load<uint32_t>(fifthSlot);
     const uint32_t copies = frame[32];
@@ -122,17 +117,18 @@ uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaq
     uint32_t error;
     {
         PushedWords stacked({slots, layoutSize, 0u});
-        error = call_game<uint32_t>(kLayoutListBlocks, load<uint32_t>(frame[0]), load<uint32_t>(frame[4]),
-                                    load<uint32_t>(frame[8]), load<uint32_t>(fifthSlot));
+        error = static_cast<uint32_t>(call::ta_layout_list_blocks(load<uint32_t>(frame[0]), load<uint32_t>(frame[4]),
+                                    load<uint32_t>(frame[8]), load<uint32_t>(fifthSlot)));
     }
     if (error != 0) return error;
 
-    call_game(kSetGeometry, kGeometryFormat, block(kBlockListFlags), block(kBlockHeight));
+    call::ta_set_frame_geometry(kGeometryFormat, block(kBlockListFlags), block(kBlockHeight));
     if (total < kMinimumBlocks) total = kMinimumBlocks;
     set_block(kBlockBufferBytes, (total << 2) + block(kBlockBufferBase));
     const uint32_t available = kVideoMemoryEnd - block(kBlockReserved);
     if (block(kBlockBufferBytes) > available) set_block(kBlockBufferBytes, available);
-    error = call_game<uint32_t>(kAllocBankPair, block(kBlockBufferBytes), kFrameBuffers, kFrameBuffers + 4);
+    error = static_cast<uint32_t>(call::tex_alloc_bank_pair(block(kBlockBufferBytes), kFrameBuffers,
+                                                            kFrameBuffers + 4));
     if (error != 0) return error;
     store<uint32_t>(kBufferBytes, block(kBlockBufferBytes));
     {
@@ -154,7 +150,7 @@ uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaq
         if (++i >= slots) break;
         loop_back_edge(0x0C04FFEA);
     }
-    call_game(kCopyDummyGlobalData, slots);
+    call::kmiCopyDummyGlobalData(slots);
     for (uint32_t i = 0; i < kListTypes; ++i) {
         loop_back_edge(0x0C04FFFE);
         const uint32_t cursor = load<uint32_t>(kCurrentBlockPointer) + 4 * i;

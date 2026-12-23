@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -109,7 +110,6 @@ void set_position(uint32_t player, float x, float y, float z, ContextPointer con
 void player_store_pos_xy(uint32_t record, float x, float z, ContextPointer context) {
     constexpr uint32_t kRecordX = 28, kRecordZ = 32;
     constexpr uint32_t kWorldX = 14692, kWorldZ = 14696;
-    constexpr uint32_t kCalcMotionSpeed = 0x0C0FFE22;  // player_calc_motion_speed(team record)
     constexpr uint32_t kTeamCount = 2;
     constexpr uint32_t kSavedBytes = 16;  // three saved registers and the return address
     const MatchContext ctx(context);
@@ -119,7 +119,7 @@ void player_store_pos_xy(uint32_t record, float x, float z, ContextPointer conte
     store<float>(ctx.world() + kWorldZ, load<float>(record + kRecordZ));
     const GuestFrame frame(kSavedBytes);
     for (uint32_t team = 0; team < kTeamCount; ++team) {
-        call_game<void>(kCalcMotionSpeed, ctx.team(static_cast<int32_t>(team)));
+        call::player_calc_motion_speed(ctx.team(static_cast<int32_t>(team)));
     }
 }
 

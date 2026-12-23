@@ -3,7 +3,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::sdk {
 namespace {
@@ -11,14 +13,10 @@ namespace {
 constexpr uint32_t kQueueAreaControl0 = 0xFF000038, kQueueAreaControl1 = 0xFF00003C;   // QACR0/1
 constexpr uint32_t kQueueAreaShift = 24;
 constexpr uint32_t kStoreQueueBase = 0xE0000000, kStoreQueueOffsetMask = 0x03FFFFFF;
-constexpr uint32_t kCopyBlock = 0x0C058A20;       // sq_copy_vertex_block(destination, source, bytes)
 constexpr uint32_t kFullBlockBytes = 64, kQueueBytes = 32;
 constexpr uint32_t kStripOwnerWord = 0x0C20F38C;  // word kmSetVertex stores its third argument in
 
-constexpr uint32_t kFreeMemoryList = 0x0C055500;  // tex_get_free_memory_list(a, b, c, d) with four output words
-constexpr uint32_t kPvrWriteReg = 0x0C058AC4;     // pvr_write_reg(register offset, value)
 constexpr uint32_t kResetTaState = 0x0C05150E;    // ta_reset_state()
-constexpr uint32_t kSoftResetTaCore = 0x0C057160; // pvr_soft_reset_ta_core()
 constexpr uint32_t kFramebufferControl = 0x0C23A924, kDisplayControl = 0x0C23A960, kFrameCounter = 0x0C23A9CC;
 constexpr uint32_t kStopFlag = 0x0C23A904;
 constexpr uint32_t kRegisterFramebuffer = 68, kRegisterDisplay = 232;
@@ -30,7 +28,7 @@ void copy_to_queue(uint32_t writePosition, uint32_t source, uint32_t bytes) {
     store<uint32_t>(kQueueAreaControl0, writePosition >> kQueueAreaShift);
     store<uint32_t>(kQueueAreaControl1, writePosition >> kQueueAreaShift);
     uint32_t queue = (kStoreQueueOffsetMask & writePosition) | kStoreQueueBase;
-    call_game(kCopyBlock, queue, source, bytes);
+    call::sq_copy_vertex_block(queue, source, bytes);
     mem_pref(queue);
     if (bytes == kFullBlockBytes) {
         queue += kQueueBytes;
@@ -130,7 +128,7 @@ uint32_t km_get_free_texture_mem(uint32_t total, uint32_t second) {
     GuestFrame frame(28);   // pr, then 24 bytes: four output words and the two destination pointers
     store<uint32_t>(frame[20], total);
     store<uint32_t>(frame[16], second);
-    const uint32_t result = call_game<uint32_t>(kFreeMemoryList, frame[0], frame[4], frame[8], frame[12]);
+    const uint32_t result = call::tex_get_free_memory_list(frame[0], frame[4], frame[8], frame[12]);
     const uint32_t sum = load<uint32_t>(frame[0]) + load<uint32_t>(frame[4]) + load<uint32_t>(frame[8]);
     store<uint32_t>(load<uint32_t>(frame[20]), sum);
     store<uint32_t>(load<uint32_t>(frame[16]), load<uint32_t>(frame[12]));
@@ -143,12 +141,12 @@ uint32_t km_get_free_texture_mem(uint32_t total, uint32_t second) {
 uint32_t km_stop_display_frame_buffer() {
     GuestFrame frame(8);   // r14 and pr
     const auto write_registers = [] {
-        call_game<uint32_t>(kPvrWriteReg, kRegisterFramebuffer, load<uint32_t>(kFramebufferControl) & ~1u);
-        call_game<uint32_t>(kPvrWriteReg, kRegisterDisplay, load<uint32_t>(kDisplayControl) | kDisplayBit);
+        static_cast<uint32_t>(call::pvr_write_reg(kRegisterFramebuffer, load<uint32_t>(kFramebufferControl) & ~1u));
+        static_cast<uint32_t>(call::pvr_write_reg(kRegisterDisplay, load<uint32_t>(kDisplayControl) | kDisplayBit));
     };
     write_registers();
     call_game<uint32_t>(kResetTaState);
-    call_game<uint32_t>(kSoftResetTaCore);
+    static_cast<uint32_t>(call::pvr_soft_reset_ta_core());
     write_registers();
     const uint32_t counter = load<uint32_t>(kFrameCounter);
     while (load<uint32_t>(kFrameCounter) == counter) loop_back_edge(0x0C04A746);

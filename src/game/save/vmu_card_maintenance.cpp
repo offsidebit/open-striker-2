@@ -5,32 +5,19 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "libc/functions.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kPortIsReady = 0x0C03F238;        // io_port_is_ready(port)
-constexpr uint32_t kResetDrive = 0x0C0334D0;         // vmu_reset_drive_state(drive): called when the port is not ready
-constexpr uint32_t kPortCanStart = 0x0C03F278;       // io_port_can_start(port)
 constexpr uint32_t kCheckDriveReady = 0x0C022ABC;    // thunk to vmu_slot_check_ready(drive) -> < 0 on error
-constexpr uint32_t kMemSet = 0x0C03CE68;             // mem_set_bytes(destination, value, count)
 constexpr uint32_t kReadBlocks = 0x0C0325B8;         // vmu_entry_read_blocks(drive, block, buffer) -> status
 constexpr uint32_t kWriteBlocks = 0x0C03268C;        // vmu_entry_write_blocks(drive, block, buffer) -> status
 constexpr uint32_t kReadTableValue = 0x0C03627C;     // vmu_call_mode_handler(drive, block) -> table value
-constexpr uint32_t kWriteTableValue = 0x0C036248;    // vmu_write_table_value(drive, block, value)
-constexpr uint32_t kFindLastValue = 0x0C036138;      // vmu_find_last_table_value(drive, value) -> index or -1
-constexpr uint32_t kFindValueDownward = 0x0C0339A8;  // vmu_slot_entry_setup(drive, value, low, high) -> index or -1
-constexpr uint32_t kFindSpareBlock = 0x0C03391E;     // vmu_slot_entry_wrap(drive, value) -> block or -1
-constexpr uint32_t kRewriteDirectory = 0x0C035A8E;   // vmu_read_dir_blocks_full(drive)
-constexpr uint32_t kWriteRootBlock = 0x0C035EE2;     // vmu_slot_write_blocks_by_index(drive)
-constexpr uint32_t kWriteDirBlocks = 0x0C035BB2;     // vmu_write_dir_blocks(drive) -> status
-constexpr uint32_t kWriteFatWithRetry = 0x0C036082;  // vmu_write_fat_with_retry(drive) -> status
-constexpr uint32_t kGetMediaInfo = 0x0C0324E8;       // vmu_entry_get_media_info(drive, header) -> < 0 on error
-constexpr uint32_t kCheckHeader = 0x0C03659C;        // vmu_check_slot_valid(drive record) -> < 0 when invalid
-constexpr uint32_t kReadDate = 0x0C03649C;           // rtc_read_date_bcd(destination, source)
-constexpr uint32_t kReadSystemArea = 0x0C03629E;     // vmu_read_drive_blocks_dispatch(drive) -> status
 
 // Words of the drive header besides the ones DriveHeader names.
 constexpr uint32_t kHeaderRootLocation = 8;   // block number of the root block
@@ -58,11 +45,11 @@ uint32_t write_handler() { return load<uint32_t>(load<uint32_t>(kModeBlockPointe
 // can start, and the card is mounted.
 bool drive_usable(uint32_t drive, const DriveRecord& record) {
     if (record.enabled() == 0) return false;
-    if (call_game<int32_t>(kPortIsReady, drive) == 0) {
-        call_game(kResetDrive, drive);
+    if (call::io_port_is_ready(drive) == 0) {
+        call::vmu_slot_entry_flag_check(drive);
         return false;
     }
-    if (call_game<int32_t>(kPortCanStart, drive) == 0) return false;
+    if (call::io_port_can_start(drive) == 0) return false;
     return record.mounted() != 0;
 }
 
@@ -110,13 +97,13 @@ int32_t vmu_find_spare_block(uint32_t drive, uint32_t value) {
     const auto wanted = [&] { return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[4]))); };
     uint32_t header = record.header();
     const int32_t belowTable = load<int32_t>(header + kHeaderRootLocation) - DriveHeader(header).fat_blocks();
-    int32_t found = call_game<int32_t>(kFindValueDownward, drive, wanted(),
+    int32_t found = call::vmu_slot_entry_setup(drive, wanted(),
                                        belowTable - DriveHeader(header).directory_blocks(), belowTable - 1);
     if (found > 0) return found;
     header = record.header();
     store<uint32_t>(frame[0], load<uint32_t>(header + kHeaderUserBlocks));
     const int32_t first = load<int32_t>(frame[0]);
-    found = call_game<int32_t>(kFindValueDownward, drive, wanted(), first,
+    found = call::vmu_slot_entry_setup(drive, wanted(), first,
                                first + load<int32_t>(header + kHeaderSpareBlocks) - 1);
     return found > 0 ? found : -1;
 }
@@ -133,7 +120,7 @@ int32_t vmu_find_spare_fat_run(uint32_t drive) {
     const int32_t length = DriveHeader(header).fat_blocks();
     for (bool first = true;; first = false) {
         if (!first) loop_back_edge(0x0C036012);
-        const int32_t found = call_game<int32_t>(kFindValueDownward, drive, kFreeBlock, low, high);
+        const int32_t found = call::vmu_slot_entry_setup(drive, kFreeBlock, low, high);
         if (found < 0) return -1;
         int32_t checked = 0;
         while (checked < length) {
@@ -152,7 +139,7 @@ int32_t vmu_find_spare_fat_run(uint32_t drive) {
 // vmu_slot_write_blocks_by_index: writes the root block buffer to the card's root block (a tail call).
 int32_t vmu_write_root_block(uint32_t drive) {
     const DriveRecord record = drive_record(drive);
-    return tail_call_game<int32_t>(kWriteBlocks, drive, load<uint32_t>(record.header() + kHeaderRootLocation),
+    return call::vmu_entry_write_blocks.tail(drive, load<uint32_t>(record.header() + kHeaderRootLocation),
                                    record.root_block());
 }
 
@@ -175,7 +162,7 @@ int32_t vmu_rewrite_directory(uint32_t drive) {
     for (int32_t i = 0; i < blocks;) {
         store<uint32_t>(scratch, block & 0xFFFF);
         block = call_game<uint32_t>(kReadTableValue, drive, block & 0xFFFF);
-        call_game(kWriteTableValue, drive, load<uint32_t>(scratch), kFreeBlock);
+        call::vmu_write_table_value(drive, load<uint32_t>(scratch), kFreeBlock);
         if ((block & 0xFFFF) == kTakenBlock || (block & 0xFFFF) == kFreeBlock) break;
         ++i;
         if (i < blocks) loop_back_edge(0x0C035AC6);
@@ -188,28 +175,28 @@ int32_t vmu_rewrite_directory(uint32_t drive) {
         store<uint32_t>(scratch, static_cast<uint32_t>(i) << kBlockShift);
         for (;;) {
             const int32_t status =
-                call_game<int32_t>(kWriteBlocks, drive, block & 0xFFFF, record.directory() + load<uint32_t>(scratch));
+                call::vmu_entry_write_blocks(drive, block & 0xFFFF, record.directory() + load<uint32_t>(scratch));
             if (status == 0) break;
             if (status == kErrorNoDrive) return status;
-            call_game(kWriteTableValue, drive, block & 0xFFFF, kUnusableBlock);
-            block = call_game<uint32_t>(kFindSpareBlock, drive, kFreeBlock);
+            call::vmu_write_table_value(drive, block & 0xFFFF, kUnusableBlock);
+            block = static_cast<uint32_t>(call::vmu_slot_entry_wrap(drive, kFreeBlock));
             loop_back_edge(0x0C035B14);
         }
         if (i == 0) store<uint16_t>(firstWord, static_cast<uint16_t>(block));
         store<uint32_t>(blockWord, block & 0xFFFF);
-        call_game(kWriteTableValue, drive, block & 0xFFFF, kTakenBlock);
+        call::vmu_write_table_value(drive, block & 0xFFFF, kTakenBlock);
         if (i != load<int32_t>(lastIndexWord)) {
-            const uint32_t next = call_game<uint32_t>(kFindSpareBlock, drive, kFreeBlock);
+            const uint32_t next = static_cast<uint32_t>(call::vmu_slot_entry_wrap(drive, kFreeBlock));
             store<uint16_t>(scratch, static_cast<uint16_t>(next));
-            call_game(kWriteTableValue, drive, load<uint32_t>(blockWord), next);
+            call::vmu_write_table_value(drive, load<uint32_t>(blockWord), next);
             block = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(scratch)));
         }
     }
 
     if (load<uint16_t>(firstWord) != DriveHeader(record.header()).directory_location()) {
         call_game(write_handler(), record.root_block(), kRootDirectoryLocation, first_block());
-        call_game(kWriteFatWithRetry, drive);
-        call_game(kWriteRootBlock, drive);
+        call::vmu_write_fat_with_retry(drive);
+        call::vmu_slot_write_blocks_by_index(drive);
     }
     return 0;
 }
@@ -240,7 +227,7 @@ int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t 
     record.set_steps_done(1);
     const uint32_t steps = kind_steps(record, kKindFormatSteps);
     record.set_steps_total(writeEveryBlock != 0 ? steps : static_cast<uint32_t>(game_div(static_cast<int32_t>(steps), 10)));
-    if (call_game<int32_t>(kPortCanStart, drive) == 0) return kErrorNoDrive;
+    if (call::io_port_can_start(drive) == 0) return kErrorNoDrive;
     if (record.mounted() == 0) return kErrorNoDrive;
 
     const uint32_t blockBuffer = kFormatBuffers + (drive << kBlockShift);
@@ -248,22 +235,22 @@ int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t 
     const auto set_root_word = [record](uint32_t field, uint32_t value) {
         call_game(write_handler(), record.root_block(), field, value);
     };
-    call_game(kMemSet, record.root_block(), 0u, kBlockBytes);
-    int32_t status = call_game<int32_t>(kWriteBlocks, drive, load<uint32_t>(header() + kHeaderRootLocation),
+    call::mem_set_bytes(record.root_block(), 0u, kBlockBytes);
+    int32_t status = call::vmu_entry_write_blocks(drive, load<uint32_t>(header() + kHeaderRootLocation),
                                         record.root_block());
     if (status < 0) return status == kErrorWriteFailed ? kErrorFormatWrite : kErrorNoDrive;
-    if (call_game<int32_t>(kGetMediaInfo, drive, header()) < 0) return kErrorNoDrive;
-    if (call_game<int32_t>(kCheckHeader, record.address()) < 0) return kErrorBadHeader;
+    if (call::vmu_entry_get_media_info(drive, header()) < 0) return kErrorNoDrive;
+    if (call::vmu_check_slot_valid(record.address()) < 0) return kErrorBadHeader;
     store<uint32_t>(header() + 48, load<uint32_t>(header() + kHeaderUserBlocks));
 
     // The root block: volume label at +16 (32 bytes), time stamp at +48, layout words at +64..+87.
-    call_game(kMemSet, record.root_block(), 0u, kBlockBytes);
-    call_game(kMemSet, record.root_block() + 16, 32u, 32u);
+    call::mem_set_bytes(record.root_block(), 0u, kBlockBytes);
+    call::mem_set_bytes(record.root_block() + 16, 32u, 32u);
     for (uint32_t i = 0; i < 32; ++i) {
         loop_back_edge(0x0C033720);
         store<uint8_t>(record.root_block() + 16 + i, load<uint8_t>(label + i));
     }
-    call_game(kReadDate, frame[16], load<uint32_t>(frame[0]));
+    call::rtc_read_date_bcd(frame[16], load<uint32_t>(frame[0]));
     const uint32_t dateField = record.root_block() + 48;
     for (uint32_t i = 0; i < kDateBytes; ++i) {
         loop_back_edge(0x0C03374A);
@@ -287,38 +274,38 @@ int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t 
     set_root_word(68, load<uint32_t>(header()));
 
     // Every block: written with zeros (when asked) and marked free, or unusable when its write fails with -192.
-    call_game(kMemSet, blockBuffer, 0u, kBlockBytes);
+    call::mem_set_bytes(blockBuffer, 0u, kBlockBytes);
     for (int32_t block = 0; block < load<int32_t>(header()); ++block) {
         loop_back_edge(0x0C033816);
         status = writeEveryBlock != 0
-                     ? call_game<int32_t>(kWriteBlocks, drive, static_cast<uint32_t>(block), blockBuffer)
+                     ? call::vmu_entry_write_blocks(drive, static_cast<uint32_t>(block), blockBuffer)
                      : 0;
         if (status == kErrorNoDrive) return kErrorNoDrive;
-        call_game(kWriteTableValue, drive, static_cast<uint32_t>(block),
+        call::vmu_write_table_value(drive, static_cast<uint32_t>(block),
                   status == kErrorWriteFailed ? kUnusableBlock : kFreeBlock);
     }
 
     const uint32_t directoryBlocks = load<uint32_t>(header() + 24);
     store<uint32_t>(frame[0], directoryBlocks);
-    call_game(kMemSet, record.directory(), 0u, directoryBlocks << kBlockShift);
-    call_game(kRewriteDirectory, drive);
+    call::mem_set_bytes(record.directory(), 0u, directoryBlocks << kBlockShift);
+    call::vmu_read_dir_blocks_full(drive);
     // The root block and the FAT blocks are in use (the original does this twice).
     for (const uint32_t loopHead : {0x0C0338A0u, 0x0C0338C8u}) {
-        call_game(kWriteTableValue, drive, load<uint32_t>(header() + kHeaderRootLocation), kTakenBlock);
+        call::vmu_write_table_value(drive, load<uint32_t>(header() + kHeaderRootLocation), kTakenBlock);
         for (int32_t i = 0; i < DriveHeader(header()).fat_blocks(); ++i) {
             loop_back_edge(loopHead);
-            call_game(kWriteTableValue, drive, DriveHeader(header()).fat_location() + static_cast<uint32_t>(i),
+            call::vmu_write_table_value(drive, DriveHeader(header()).fat_location() + static_cast<uint32_t>(i),
                       kTakenBlock);
         }
     }
-    call_game(kWriteFatWithRetry, drive);
-    call_game(kMemSet, record.root_block(), static_cast<uint32_t>(kFormatMark), 16u);
-    call_game(kWriteRootBlock, drive);
-    call_game(kMemSet, record.root_block(), 0u, 16u);
+    call::vmu_write_fat_with_retry(drive);
+    call::mem_set_bytes(record.root_block(), static_cast<uint32_t>(kFormatMark), 16u);
+    call::vmu_slot_write_blocks_by_index(drive);
+    call::mem_set_bytes(record.root_block(), 0u, 16u);
     record.set_state_byte(11, 0);
     record.set_state_byte(12, 0);
     record.set_state_byte(10, 0);
-    return call_game<int32_t>(kReadSystemArea, drive);
+    return call::vmu_read_drive_blocks_dispatch(drive);
 }
 
 // vmu_slot_next_entry_loop: moves the file blocks of the card in `drive` together, one block at a time through
@@ -329,11 +316,6 @@ int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t 
 // reports an error. Afterwards every directory block is marked dirty and the directory and the FAT are written.
 // Returns 0, -255/-253 when the drive is not usable, or the first error.
 int32_t vmu_defragment(uint32_t drive, uint32_t buffer) {
-    constexpr uint32_t kGameFileName = 0x0C035458;   // vmu_slot_next_entry_checked(drive, name_out) -> 0 when found
-    constexpr uint32_t kCheckTable = 0x0C03582E;     // vmu_call_mode_handler_mask(drive) -> < 0 on error
-    constexpr uint32_t kBlockToMove = 0x0C03571A;    // vmu_clear_slot_flags_mask65535(drive) -> block or < 0
-    constexpr uint32_t kPlaceAfter = 0x0C03576A;     // vmu_clear_slot_flags_mask65532(drive, from) -> block or < 0
-    constexpr uint32_t kEntryLinkTo = 0x0C0357BE;    // vmu_clear_slot_flags(drive, block) -> entry pointing at it
     constexpr uint32_t kEntryFirstBlockField = 2;
     constexpr uint32_t kDirectoryDirtyBytes = 256;
     GuestFrame frame(48);  // seven saved registers, pr and 20 bytes of locals
@@ -343,35 +325,35 @@ int32_t vmu_defragment(uint32_t drive, uint32_t buffer) {
     if (!drive_usable(drive, record)) return kErrorNoDrive;
     if (call_game<int32_t>(kCheckDriveReady, drive) < 0) return kErrorDriveNotReady;
     if (DriveHeader(record.header()).leading_limit() == 0) return kErrorRefused;
-    if (call_game<int32_t>(kGameFileName, drive, frame[4]) == 0) return kErrorRefused;
-    if (call_game<int32_t>(kCheckTable, drive) < 0) return kErrorRefused;
+    if (call::vmu_slot_next_entry_checked(drive, frame[4]) == 0) return kErrorRefused;
+    if (call::vmu_call_mode_handler_mask(drive) < 0) return kErrorRefused;
 
     for (;;) {
-        const int32_t from = call_game<int32_t>(kBlockToMove, drive);
+        const int32_t from = call::vmu_clear_slot_flags_mask65535(drive);
         if (from < 0) break;
-        const int32_t to = call_game<int32_t>(kPlaceAfter, drive, from + 1);
+        const int32_t to = call::vmu_clear_slot_flags_mask65532(drive, from + 1);
         if (to < 0) break;
-        int32_t status = call_game<int32_t>(kReadBlocks, drive, from, buffer);
+        int32_t status = call::vmu_entry_read_blocks(drive, from, buffer);
         if (status < 0) return status;
-        status = call_game<int32_t>(kWriteBlocks, drive, to, buffer);
+        status = call::vmu_entry_write_blocks(drive, to, buffer);
         if (status < 0) return status;
-        const int32_t previous = call_game<int32_t>(kFindLastValue, drive, from);
+        const int32_t previous = call::vmu_find_last_table_value(drive, from);
         if (previous > 0) {
-            call_game(kWriteTableValue, drive, previous, to);
+            call::vmu_write_table_value(drive, previous, to);
         } else {
-            const uint32_t entry = call_game<uint32_t>(kEntryLinkTo, drive, from);
+            const uint32_t entry = call::vmu_clear_slot_flags(drive, from);
             call_game(write_handler(), entry, kEntryFirstBlockField, to);
         }
-        call_game(kWriteTableValue, drive, to, call_game<uint32_t>(kReadTableValue, drive, from));
-        call_game(kWriteTableValue, drive, from, kFreeBlock);
+        call::vmu_write_table_value(drive, to, call_game<uint32_t>(kReadTableValue, drive, from));
+        call::vmu_write_table_value(drive, from, kFreeBlock);
         loop_back_edge(0x0C035944);
     }
     for (uint32_t i = 0; i < kDirectoryDirtyBytes; ++i) {
         loop_back_edge(0x0C0359F0);
         store<uint8_t>(record.directory_dirty(i), 1);
     }
-    int32_t status = call_game<int32_t>(kWriteDirBlocks, drive);
-    if (status >= 0) status = call_game<int32_t>(kWriteFatWithRetry, drive);
+    int32_t status = call::vmu_write_dir_blocks(drive);
+    if (status >= 0) status = call::vmu_write_fat_with_retry(drive);
     return status;
 }
 

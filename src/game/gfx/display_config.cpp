@@ -4,7 +4,9 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -29,8 +31,6 @@ constexpr uint32_t kListCount = 5;            // opaque, its modifier, transluce
 // built-in texture is loaded (tex_load_builtin). Returns the device status (0 = success).
 int32_t gfx_init_device_buffers(int32_t opaque, int32_t opaqueModifier, int32_t translucent,
                                 int32_t translucentModifier) {
-    constexpr uint32_t kInitDevice = 0x0C0504E0;       // ta_init_device(configuration block) -> status
-    constexpr uint32_t kLoadBuiltinTexture = 0x0C0255B0;
     constexpr uint32_t kTaWritePointerVariable = 0x0C1BAF24;
     constexpr uint32_t kTaHeaderCommand = 0x00800000;
     constexpr uint32_t kBuiltinTextureLoaded = 0x0C1AC118;
@@ -95,11 +95,11 @@ int32_t gfx_init_device_buffers(int32_t opaque, int32_t opaqueModifier, int32_t 
         }
     }
 
-    const int32_t status = call_game<int32_t>(kInitDevice, kConfigBlock);
+    const int32_t status = call::ta_init_device(kConfigBlock);
     if (status != 0) trap(kTrapInitFailed, kTrapInitFailedAt);
     store<uint32_t>(load<uint32_t>(kTaWritePointerVariable), kTaHeaderCommand);
     if (load<uint32_t>(kBuiltinTextureLoaded) == 0) {
-        call_game(kLoadBuiltinTexture);
+        call::tex_load_builtin();
         store<uint32_t>(kBuiltinTextureLoaded, 1);
     }
     return status;
@@ -118,8 +118,6 @@ int32_t gfx_init_device_buffers(int32_t opaque, int32_t opaqueModifier, int32_t 
 // (pvr_build_display_params) and the PVR configuration registers written (ta_config_pvr_regs). Returns 0 on success.
 int32_t gfx_apply_display_config(uint32_t displayModeDefault, int32_t format, uint32_t ditherDefault,
                                  uint32_t antiAliasDefault) {
-    constexpr uint32_t kResetState = 0x0C05150E;          // ta_reset_state()
-    constexpr uint32_t kConfigValue = 0x0C057520;         // kamui_config_lookup(section, key, default)
     constexpr uint32_t kSectionKamui = 0x0C12B1E8;        // "KAMUI"
     constexpr uint32_t kKeyDisplayMode = 0x0C12B1FC, kKeyAntiAlias = 0x0C12B208, kKeyDither = 0x0C12B214;
     constexpr uint32_t kDisplayHook = 0x0C23A8D4;         // hook(record): fills the record's second word
@@ -137,18 +135,14 @@ int32_t gfx_apply_display_config(uint32_t displayModeDefault, int32_t format, ui
     constexpr int32_t kAcceptedFormats[] = {5, 4, 3, 1, 0};
     constexpr uint32_t kFullWidth = 640, kHalfWidth = 320;
     constexpr int32_t kLines = 480, kHalfLines = 240;
-    constexpr uint32_t kDefaultTiming = 0x0C05AA20;       // ta_setup_default_scene(), timing choice 1
-    constexpr uint32_t kTimingChoice0 = 0x0C05A744, kTimingChoice2 = 0x0C05A400;
-    constexpr uint32_t kBuildDisplayParams = 0x0C059B20;  // pvr_build_display_params(width, lines, format, scan, ...)
-    constexpr uint32_t kConfigPvrRegisters = 0x0C04A120;  // ta_config_pvr_regs()
     constexpr uint32_t kFrameBytes = 52;  // r8..r14, pr and five locals
     GuestFrame frame(kFrameBytes);
     const uint32_t hookRecord = frame[12];
 
-    call_game(kResetState);
-    const uint32_t mode = call_game<uint32_t>(kConfigValue, kSectionKamui, kKeyDisplayMode, displayModeDefault);
-    const uint32_t antiAlias = call_game<uint32_t>(kConfigValue, kSectionKamui, kKeyAntiAlias, antiAliasDefault);
-    const uint32_t dither = call_game<uint32_t>(kConfigValue, kSectionKamui, kKeyDither, ditherDefault);
+    call::ta_reset_state();
+    const uint32_t mode = call::kamui_config_lookup(kSectionKamui, kKeyDisplayMode, displayModeDefault);
+    const uint32_t antiAlias = call::kamui_config_lookup(kSectionKamui, kKeyAntiAlias, antiAliasDefault);
+    const uint32_t dither = call::kamui_config_lookup(kSectionKamui, kKeyDither, ditherDefault);
     store<uint32_t>(kTimingChoice, mode & kTimingChoiceBits);
     if ((mode & kCustomLines) == kCustomLines) {
         store<uint32_t>(hookRecord, mode);
@@ -189,16 +183,16 @@ int32_t gfx_apply_display_config(uint32_t displayModeDefault, int32_t format, ui
 
     int32_t result = 0;
     switch (load<uint32_t>(kTimingChoice)) {
-        case 1: call_game(kDefaultTiming); break;
-        case 0: call_game(kTimingChoice0); break;
-        case 2: call_game(kTimingChoice2); break;
+        case 1: call::ta_setup_default_scene(); break;
+        case 0: call::gfx_apply_video_timing_tail(); break;
+        case 2: call::gfx_apply_video_timing(); break;
         default: result = 1; break;
     }
     {
         PushedWords pushed({antiAliasOn, ditherOn});  // sixth and fifth arguments
-        call_game(kBuildDisplayParams, width, lines, format, scan);
+        call::pvr_build_display_params(width, lines, format, scan);
     }
-    call_game(kConfigPvrRegisters);
+    call::ta_config_pvr_regs();
     return result;
 }
 

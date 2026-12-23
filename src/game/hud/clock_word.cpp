@@ -3,14 +3,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kGetDateTime = 0x0C023806;      // rtc_get_datetime(buffer): fills a date/time record
 constexpr uint32_t kDateTimeBuffer = 4;            // offset of the record in the function's frame
 constexpr uint32_t kFields = 7;                    // frame offset of the record's four u8 fields (+3 of the record)
 constexpr int32_t kBase = 10;
@@ -31,7 +32,7 @@ uint32_t packed_digits(uint32_t field) {
 void clock_word(uint32_t out) {
     GuestFrame frame(20);    // pr and the 16-byte frame: the output pointer and the clock record
     store<uint32_t>(frame[0], out);
-    call_game(kGetDateTime, frame[kDateTimeBuffer]);
+    call::rtc_get_datetime(frame[kDateTimeBuffer]);
     uint32_t word = 0;
     constexpr uint32_t kMasks[4] = {0xFF000000u, 0x00FF0000u, 0x0000FF00u, 0x000000FFu};
     for (uint32_t i = 0; i < 4; ++i) {
@@ -45,16 +46,15 @@ void clock_word(uint32_t out) {
 // decimal bytes: a two-digit year (97..99 are 1997..1999, the rest 2000..2096), month and day. It is Zeller's
 // congruence with January and February counted as months 13 and 14 of the previous year.
 int32_t bcd_weekday(uint32_t yearDigits, uint32_t monthDigits, uint32_t dayDigits) {
-    constexpr uint32_t kBcdToInt = 0x0C093CF2;   // util_bcd_to_int(packed digits)
     constexpr int32_t kFirstCenturyYear = 97;     // two-digit years from here on are 19xx
     constexpr int32_t kMarch = 3, kMonthsPerYear = 12, kDaysPerWeek = 7;
     int32_t year, month, day;
     {
         // Saved r11..r13, pr, MACL and three locals.
         GuestFrame frame(32);
-        year = call_game<int32_t>(kBcdToInt, yearDigits & 0xFF);
-        month = call_game<int32_t>(kBcdToInt, monthDigits & 0xFF);
-        day = call_game<int32_t>(kBcdToInt, dayDigits & 0xFF);
+        year = static_cast<int32_t>(call::util_bcd_to_int(yearDigits & 0xFF));
+        month = static_cast<int32_t>(call::util_bcd_to_int(monthDigits & 0xFF));
+        day = static_cast<int32_t>(call::util_bcd_to_int(dayDigits & 0xFF));
     }
     year += year >= kFirstCenturyYear ? 1900 : 2000;
     if (month < kMarch) {

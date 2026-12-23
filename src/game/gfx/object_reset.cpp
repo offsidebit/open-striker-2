@@ -2,7 +2,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::gfx {
 
@@ -13,9 +16,6 @@ namespace vs2::game::gfx {
 // original does. Continues into the vector set-up at 0C0DA3DC with the record (the original falls through).
 void obj_reset_keep_header(uint32_t record) {
     constexpr uint32_t kRecordBytes = 4096;
-    constexpr uint32_t kFillWords = 0x0C10CD8E;          // mem_fill_u32(destination, value, bytes)
-    constexpr uint32_t kAnimSet = 0x0C0DA4E0;            // player_anim_set(record, anim, flags, a, b)
-    constexpr uint32_t kSetupVectors = 0x0C0DA3DC;       // player_pose_record_init(record)
     constexpr uint32_t kIndex = 12;                      // s8
     constexpr uint32_t kIndexBlock = 100, kIndexBlocks = 0x0C2CB198;
     constexpr int kIndexBlockShift = 11;                 // 2048-byte blocks
@@ -26,7 +26,7 @@ void obj_reset_keep_header(uint32_t record) {
         GuestFrame frame(24);   // r13, fr15, pr and 12 bytes of locals
         const uint32_t first = load<uint32_t>(record + 0), second = load<uint32_t>(record + 4);
         const int8_t index = load<int8_t>(record + kIndex);
-        call_game(kFillWords, record, 0u, kRecordBytes);
+        call::mem_fill_u32(record, 0u, kRecordBytes);
         store<uint32_t>(record + 0, first);
         store<uint32_t>(record + 4, second);
         store<int8_t>(record + kIndex, index);
@@ -39,7 +39,7 @@ void obj_reset_keep_header(uint32_t record) {
 
         const int32_t blockIndex = load<int8_t>(record + kIndex);
         store<uint32_t>(record + kIndexBlock, (static_cast<uint32_t>(blockIndex) << kIndexBlockShift) + kIndexBlocks);
-        call_game(kAnimSet, record, 0u, kAnimFlags, kOne, kOne);
+        call::player_anim_set(record, 0u, kAnimFlags, kOne, kOne);
 
         uint32_t single = record + kSingles;
         for (uint32_t triple = record + kTriples; triple < record + kTriplesEnd; triple += 12, single += 4) {
@@ -49,7 +49,7 @@ void obj_reset_keep_header(uint32_t record) {
             store<float>(single, kOne);
         }
     }
-    tail_call_game(kSetupVectors, record);
+    call::player_pose_record_init.tail(record);
 }
 
 }  // namespace vs2::game::gfx

@@ -6,7 +6,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
 #include "math/heading.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -32,10 +35,6 @@ constexpr uint32_t kOtherProfile = 3328;
 constexpr uint32_t kProfileFacing = 132;      // s16
 constexpr uint32_t kProfileReach = 148;       // float
 constexpr uint32_t kProfileHeading = 680;     // s16
-
-constexpr uint32_t kArrivalSteps = 0x0C0686AE;  // ai_steps_until_entry(player, other) -> track entry
-constexpr uint32_t kTrackPoint = 0x0C071E08;    // match_track_point(world, entry, out) -> 0 when none
-constexpr uint32_t kLerpFrac16 = 0x0C10A02A;    // math_lerp_frac16(angle, a, b) -> float
 
 constexpr float kTinySquare = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
 constexpr float kNegativeZero = -0.0f;          // (0x80000000) added to both deltas, as the original does
@@ -65,9 +64,9 @@ int32_t candidate_rating(uint32_t player, uint32_t other, ContextPointer context
     {
         GuestFrame saved(4);  // the original keeps the out pointer on the stack across this call
         store<uint32_t>(saved[0], frame[8]);
-        entry = call_game<uint32_t>(kArrivalSteps, player, other);
+        entry = static_cast<uint32_t>(call::ai_steps_until_entry(player, other));
     }
-    if (call_game<int32_t>(kTrackPoint, load<uint32_t>(ctx + kContextWorld), entry + 6, frame[8]) == 0) {
+    if (call::match_track_point(load<uint32_t>(ctx + kContextWorld), entry + 6, frame[8]) == 0) {
         store<float>(frame[8], load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallX));
         store<float>(frame[12], load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallZ));
     }
@@ -119,7 +118,7 @@ int32_t candidate_rating(uint32_t player, uint32_t other, ContextPointer context
         }
         scale = withinReach ? kWideScale : kNormalScale;
     }
-    if (distance > call_game<float>(kLerpFrac16, turn, scale, 0.0f)) return 0;
+    if (distance > call::math_lerp_frac16(turn, scale, 0.0f)) return 0;
 
     const int32_t facing = heading_gap(load<int16_t>(profile + kProfileFacing), load<uint32_t>(other + kOtherFacing));
     if (!(facing >= kEighthTurn)) return 1;

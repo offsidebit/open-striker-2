@@ -4,21 +4,16 @@
 // record by a table row chosen by the side of the pitch, then sets every player's points and refreshes the teams.
 // That the event is a corner kick is suggested by the spot; it is not otherwise established.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/events/functions.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;        // rand_float_abs() -> 0..1
-constexpr uint32_t kCachedPos = 0x0C073564;        // obj_get_cached_pos_39a4(world, &x, &y, &z)
-constexpr uint32_t kStorePos = 0x0C0F25F8;         // player_store_pos_xy(event, x, z)
-constexpr uint32_t kSetFixedPair = 0x0C0F0ABA;     // util_set_fixed_pair_15_degrees(event)
-constexpr uint32_t kAssignRows = 0x0C0F1468;       // team_assign_row_positions(event)
-constexpr uint32_t kSetPiecePoints = 0x0C0F0418;   // player_set_piece_points_second_kind(event, player)
-constexpr uint32_t kSyncPositions = 0x0C0F5422;    // player_sync_pos_vec(event)
-constexpr uint32_t kScanPair = 0x0C0F205E;         // player_pair_nearest_players(event)
-constexpr uint32_t kScanTeam = 0x0C0F1BFC;         // set_piece_clear_spot_area(event)
-constexpr uint32_t kUpdateFloatPairs = 0x0C0F518A; // team_update_player_float_pairs(event)
 
 // Saved r8..r13, fr13..fr15 and pr, plus 16 bytes of locals.
 constexpr uint32_t kFrameBytes = 6 * 4 + 3 * 4 + 4 + 16;
@@ -71,7 +66,7 @@ constexpr uint32_t kTeamPlayerBytes = 44;
 
 // The count of choice B: 7 + 11 * roll (from the original's float), clamped to 7..18.
 void roll_count(uint32_t event) {
-    const int32_t count = static_cast<int32_t>(op_ftrc(call_game<float>(kRandomAbs) * 11.0f)) + kMinCount;
+    const int32_t count = static_cast<int32_t>(op_ftrc(call::rand_float_abs() * 11.0f)) + kMinCount;
     store<uint8_t>(event + kEventCount, static_cast<uint8_t>(count));
     if (load<uint8_t>(event + kEventCount) < kMinCount)
         store<uint8_t>(event + kEventCount, kMinCount);
@@ -90,12 +85,12 @@ void set_piece_setup_corner(uint32_t event, ContextPointer context) {
     store<uint8_t>(event + kEventStage, kStageCorner);
     store<uint32_t>(event + kEventWord76, 0);
     store<float>(event + kEventDistance, kStartDistance);
-    store<uint8_t>(event + kEventChoiceA, static_cast<uint8_t>(op_ftrc(call_game<float>(kRandomAbs) * 3.0f)));
+    store<uint8_t>(event + kEventChoiceA, static_cast<uint8_t>(op_ftrc(call::rand_float_abs() * 3.0f)));
     float shuffle;
     {
         // The original keeps the choice's address pushed across the second roll.
         const PushedWords saved{event + kEventChoiceA};
-        shuffle = call_game<float>(kRandomAbs);
+        shuffle = call::rand_float_abs();
     }
     const int32_t step = op_ftrc(shuffle * 2.0f) != 0 ? -1 : 1;
     store<int8_t>(event + kEventChoiceA, static_cast<int8_t>(load<int8_t>(event + kEventChoiceA) + step));
@@ -104,15 +99,15 @@ void set_piece_setup_corner(uint32_t event, ContextPointer context) {
     else if (load<int8_t>(event + kEventChoiceA) == -1)
         store<uint8_t>(event + kEventChoiceA, 2);
 
-    call_game<void>(kCachedPos, load<uint32_t>(context.address + kCtxWorld), frame[kBallX], frame[kBallY],
+    call::obj_get_cached_pos_39a4(load<uint32_t>(context.address + kCtxWorld), frame[kBallX], frame[kBallY],
                     frame[kBallZ]);
     const float spotZ = 0.0f > load<float>(frame[kBallZ]) ? -kCornerZ : kCornerZ;
     const float spotX = 0.0f > load<float>(frame[kBallX]) ? -kCornerX : kCornerX;
-    call_game<void>(kStorePos, event, spotX, spotZ);
+    call::player_store_pos_xy(event, spotX, spotZ);
 
     // Choice B (0..2) and the aim's x: on the team's line for choice B 2 in mode 1 (count 1), else a rolled step
     // along the team's aim line (12 * the roll in mode 1, 4 otherwise) with a rolled count.
-    const float roll = call_game<float>(kRandomAbs) * 12.0f;
+    const float roll = call::rand_float_abs() * 12.0f;
     store<uint8_t>(event + kEventChoiceB, static_cast<uint8_t>(op_ftrc(roll / 4.0f)));
     float aimX;
     if (load<uint32_t>(team + kTeamMode) == 1) {
@@ -153,20 +148,20 @@ void set_piece_setup_corner(uint32_t event, ContextPointer context) {
         store<uint32_t>(event + kEventSlotOrder + 4 * slot, static_cast<uint32_t>(i));
     }
 
-    call_game<void>(kSetFixedPair, event);
-    call_game<void>(kAssignRows, event);
+    call::util_set_fixed_pair_15_degrees(event);
+    call::team_assign_row_positions(event);
     for (uint32_t teamIndex = 0; teamIndex < 2; ++teamIndex) {
         for (uint32_t offset = 0; offset < kTeamPlayerBytes; offset += 4) {
             const uint32_t sideTeam = load<uint32_t>(context.address + kCtxTeams + 4 * teamIndex);
             const uint32_t index = load<uint32_t>(sideTeam + kTeamPlayers + offset);
             const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + 4 * index);
-            call_game<void>(kSetPiecePoints, event, player);
+            call::player_set_piece_points_second_kind(event, player);
         }
     }
-    call_game<void>(kSyncPositions, event);
-    call_game<void>(kScanPair, event);
-    call_game<void>(kScanTeam, event);
-    call_game<void>(kUpdateFloatPairs, event);
+    call::player_sync_pos_vec(event);
+    call::player_pair_nearest_players(event);
+    call::set_piece_clear_spot_area(event);
+    call::team_update_player_float_pairs(event);
 }
 
 }  // namespace vs2::game::player

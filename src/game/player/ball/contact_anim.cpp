@@ -4,13 +4,13 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kFindKey = 0x0C0ED7B2;       // player_anim_find_key_for_contact(ai + 628, player, descriptor, 0)
-constexpr uint32_t kSectorLookup = 0x0C0E1684;  // map_cell_lookup_pair(angle, &sector, &word)
 
 constexpr uint32_t kAiRecord = 3328;            // player word
 constexpr uint32_t kAiKeys = 628;               // AI record: the key list handed to the key search
@@ -50,7 +50,7 @@ uint32_t ball_contact_anim_for_point(uint32_t player, uint32_t mirrorOut, float 
     const float dx = load<float>(ball + kSampleX) - load<float>(frame[kLocalX]);
     const int32_t direction = static_cast<int16_t>(call_game<int32_t>(routine, dx, dz));
     const int32_t relative = static_cast<int16_t>(direction - load<int16_t>(ai + kAiHeading));
-    call_game<void>(kSectorLookup, relative, frame[kLocalSector], frame[kLocalWord]);
+    call::map_cell_lookup_pair(relative, frame[kLocalSector], frame[kLocalWord]);
 
     const uint32_t sector = load<uint8_t>(frame[kLocalSector]);
     const uint32_t entry = sectors + 2 * (sector < kSectorCount ? sector : 0);

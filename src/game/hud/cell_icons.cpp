@@ -7,12 +7,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 constexpr float kIconDepth = 0x1.023638p-9f;        // 0.00197 as the game stores it (0x3B011B1C)
 constexpr float kFullScale = 1.0f, kOpaque = 1.0f;
 
@@ -40,7 +40,7 @@ void draw_cell_icon(ContextPointer context, uint32_t column, uint32_t row, uint3
     const float y = cell_units(row);
     const float x = cell_units(column);
     const int16_t sprite = load<int16_t>(kFrameTable + 2 * kFramesPerKind * kind_row(kind) + 2 * frame);
-    tail_call_game(kDrawSpriteAlpha, static_cast<int32_t>(sprite), x, y, kFullScale, kFullScale, kIconDepth, kOpaque);
+    call::hud_draw_sprite_alpha.tail(static_cast<int32_t>(sprite), x, y, kFullScale, kFullScale, kIconDepth, kOpaque);
 }
 
 // hud_draw_icon_strip (0C08C294): draws the three sprites of `kind` side by side from cell (column, row),
@@ -56,7 +56,7 @@ void draw_icon_strip(uint32_t column, uint32_t row, uint32_t kind) {
     uint32_t xUnits = column << 3;
     for (int32_t piece = 0; piece < kPieces; ++piece, xUnits += kPieceStep, sprites += 2) {
         const float x = static_cast<float>(static_cast<int32_t>(xUnits));
-        call_game(kDrawSpriteAlpha, static_cast<int32_t>(load<int16_t>(sprites)), x, y, kFullScale, kFullScale,
+        call::hud_draw_sprite_alpha(static_cast<int32_t>(load<int16_t>(sprites)), x, y, kFullScale, kFullScale,
                   kIconDepth, kOpaque);
     }
 }
@@ -86,11 +86,11 @@ void draw_framed_bar(uint32_t column, uint32_t row, uint32_t width, uint32_t fra
 
     // Saved r12, r13, fr12..fr15, pr and 20 bytes of locals.
     GuestFrame saved(48);
-    call_game(kDrawSpriteAlpha, pieces.left, left, top, kFullScale, kFullScale, kBarDepth, kOpaque);
-    call_game(kDrawSpriteAlpha, pieces.right, right, top, kFullScale, kFullScale, kBarDepth, kOpaque);
-    call_game(kDrawSpriteAlpha, pieces.middle, middleLeft, middleTop, middleCells, kFullScale, kBarDepth, kOpaque);
+    call::hud_draw_sprite_alpha(pieces.left, left, top, kFullScale, kFullScale, kBarDepth, kOpaque);
+    call::hud_draw_sprite_alpha(pieces.right, right, top, kFullScale, kFullScale, kBarDepth, kOpaque);
+    call::hud_draw_sprite_alpha(pieces.middle, middleLeft, middleTop, middleCells, kFullScale, kBarDepth, kOpaque);
     const float stripTop = kCellSize * static_cast<float>(static_cast<int32_t>(row + 1)) + -1.0f;
-    call_game(kDrawSpriteAlpha, static_cast<int32_t>(static_cast<int16_t>(frame)), middleLeft, stripTop, middleCells,
+    call::hud_draw_sprite_alpha(static_cast<int32_t>(static_cast<int16_t>(frame)), middleLeft, stripTop, middleCells,
               kStripHeight, kBarDepth, alpha);
 }
 
@@ -116,11 +116,11 @@ void draw_framed_box(uint32_t content, uint32_t style, float x, float y, float w
     const float middleCells = width + -2.0f;
     const float middleLeft = x + kCellSize;
     const Pieces pieces = style == 0 ? kPlain : kStyled;
-    call_game(kDrawSpriteAlpha, pieces.left, x, y, kFullScale, kFullScale, kBarDepth, kOpaque);
-    call_game(kDrawSpriteAlpha, pieces.right, right, y, kFullScale, kFullScale, kBarDepth, kOpaque);
-    call_game(kDrawSpriteAlpha, pieces.middle, middleLeft, y, middleCells, kFullScale, kBarDepth, kOpaque);
+    call::hud_draw_sprite_alpha(pieces.left, x, y, kFullScale, kFullScale, kBarDepth, kOpaque);
+    call::hud_draw_sprite_alpha(pieces.right, right, y, kFullScale, kFullScale, kBarDepth, kOpaque);
+    call::hud_draw_sprite_alpha(pieces.middle, middleLeft, y, middleCells, kFullScale, kBarDepth, kOpaque);
     if (contentSprite == 0) return;
-    call_game(kDrawSpriteAlpha, static_cast<int32_t>(contentSprite), x, y, width, kContentHeight, kContentDepth, alpha);
+    call::hud_draw_sprite_alpha(static_cast<int32_t>(contentSprite), x, y, width, kContentHeight, kContentDepth, alpha);
 }
 
 // Digits of the tables' numbers: sprite ids 18877..18886 for 0..9, indexed as the original does (a negative digit
@@ -142,13 +142,13 @@ void draw_cell_number(uint32_t column, uint32_t row, int32_t value) {
     const int32_t units = game_mod(value, kBase);
     if (value >= kBase) {
         const int32_t tens = game_mod(game_div(value, kBase), kBase);
-        call_game(kDrawSpriteAlpha, digit_sprite(tens), cell_units(column - 1), y, kFullScale, kFullScale, kIconDepth,
+        call::hud_draw_sprite_alpha(digit_sprite(tens), cell_units(column - 1), y, kFullScale, kFullScale, kIconDepth,
                   kOpaque);
-        call_game(kDrawSpriteAlpha, digit_sprite(units), cell_units(column + 1), y, kFullScale, kFullScale, kIconDepth,
+        call::hud_draw_sprite_alpha(digit_sprite(units), cell_units(column + 1), y, kFullScale, kFullScale, kIconDepth,
                   kOpaque);
         return;
     }
-    call_game(kDrawSpriteAlpha, digit_sprite(units), cell_units(column), y, kFullScale, kFullScale, kIconDepth,
+    call::hud_draw_sprite_alpha(digit_sprite(units), cell_units(column), y, kFullScale, kFullScale, kIconDepth,
               kOpaque);
 }
 
@@ -156,7 +156,7 @@ void draw_cell_number(uint32_t column, uint32_t row, int32_t value) {
 // -99 becomes +99 for the digits; its sign sprite is chosen first), the sign sprite (18964 for a positive value, 18954
 // for a negative one, none for 0) 8 units lower and left of the digits. Two digits sit at x - 8 and x + 8 with the
 // sign at x - 24; one digit at x with the sign at x - 16.
-void draw_signed_number(int32_t value, float x, float y) {
+void draw_capped_signed_number(int32_t value, float x, float y) {
     constexpr int32_t kLargest = 99, kBase = 10;
     constexpr uint32_t kPlusSprite = 18964, kMinusSprite = 18954;
     constexpr float kSignDrop = 8.0f;
@@ -175,19 +175,19 @@ void draw_signed_number(int32_t value, float x, float y) {
     const float signY = y + kSignDrop;
     if (magnitude() >= kBase) {
         if (sign != 0) {
-            call_game(kDrawSpriteAlpha, sign, x + kTwoDigitSign, signY, kFullScale, kFullScale, kIconDepth, kOpaque);
+            call::hud_draw_sprite_alpha(sign, x + kTwoDigitSign, signY, kFullScale, kFullScale, kIconDepth, kOpaque);
         }
         const int32_t tens = game_mod(game_div(magnitude(), kBase), kBase);
-        call_game(kDrawSpriteAlpha, digit_sprite(tens), x + kTensOffset, y, kFullScale, kFullScale, kIconDepth,
+        call::hud_draw_sprite_alpha(digit_sprite(tens), x + kTensOffset, y, kFullScale, kFullScale, kIconDepth,
                   kOpaque);
-        call_game(kDrawSpriteAlpha, digit_sprite(game_mod(magnitude(), kBase)), x + kUnitsOffset, y, kFullScale,
+        call::hud_draw_sprite_alpha(digit_sprite(game_mod(magnitude(), kBase)), x + kUnitsOffset, y, kFullScale,
                   kFullScale, kIconDepth, kOpaque);
         return;
     }
     if (sign != 0) {
-        call_game(kDrawSpriteAlpha, sign, x + kOneDigitSign, signY, kFullScale, kFullScale, kIconDepth, kOpaque);
+        call::hud_draw_sprite_alpha(sign, x + kOneDigitSign, signY, kFullScale, kFullScale, kIconDepth, kOpaque);
     }
-    call_game(kDrawSpriteAlpha, digit_sprite(game_mod(magnitude(), kBase)), x, y, kFullScale, kFullScale, kIconDepth,
+    call::hud_draw_sprite_alpha(digit_sprite(game_mod(magnitude(), kBase)), x, y, kFullScale, kFullScale, kIconDepth,
               kOpaque);
 }
 
@@ -198,4 +198,4 @@ VS2_GAME_FUNCTION(0x0C08C294, hud_draw_icon_strip, game::hud::draw_icon_strip)
 VS2_GAME_FUNCTION(0x0C08BFD0, hud_draw_framed_bar, game::hud::draw_framed_bar)
 VS2_GAME_FUNCTION(0x0C08C0E2, hud_draw_framed_box, game::hud::draw_framed_box)
 VS2_GAME_FUNCTION(0x0C08C302, hud_draw_cell_number, game::hud::draw_cell_number)
-VS2_GAME_FUNCTION(0x0C08C3C4, hud_draw_signed_number, game::hud::draw_signed_number)
+VS2_GAME_FUNCTION(0x0C08C3C4, hud_draw_signed_number, game::hud::draw_capped_signed_number)

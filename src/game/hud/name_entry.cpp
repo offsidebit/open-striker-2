@@ -6,16 +6,19 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match/match_record.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kGridCell = 0x0C108566;  // text_char_grid_cell(character, &row, &column)
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_command_2(effect)
 constexpr uint32_t kCharacterGrid = 0x0C17AEF0;  // u32 character code per cell, 8 cells per row
 constexpr uint32_t kGridColumns = 8;
 
@@ -34,16 +37,6 @@ constexpr uint32_t kTableEnableA = 0;  // u32: 1 enables code 37 in the gap colu
 constexpr uint32_t kTableEnableB = 8;  // u32
 constexpr uint32_t kTableEnableC = 16;  // u32
 
-constexpr uint32_t kDrawEntryCharacter = 0x0C10802C;  // hud_draw_entry_character(table, mode, character, side)
-constexpr uint32_t kGridCursorStep = 0x0C1083B8;  // hud_name_grid_cursor_step(table, side, sound)
-constexpr uint32_t kCodeSequence0 = 0x0C1081B4;  // hud_code_entry_sequence0(table, side)
-constexpr uint32_t kCodeSequence1 = 0x0C10825E;  // hud_code_entry_sequence1(table, side)
-constexpr uint32_t kCodeSequence3 = 0x0C108330;  // hud_code_entry_sequence3(table, side)
-constexpr uint32_t kUpdateEntry = 0x0C107B46;  // hud_name_entry_update(table, side)
-constexpr uint32_t kDrawNameTag = 0x0C1074F2;  // hud_draw_name_tag(code, side)
-constexpr uint32_t kPlaceEntryLabel = 0x0C1073C8;  // hud_place_entry_label(side)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame)
-
 // The side's slot record (match record +0x24 + 0x24 * side).
 constexpr uint32_t kSlotState = 8;  // s8, -2 while the side enters its name
 constexpr uint32_t kSlotActive = 24;  // s8, non-zero for a side taking part
@@ -58,35 +51,18 @@ constexpr uint32_t kStateWord8 = 8;  // match state: s16, 0 runs the two-player 
 constexpr uint32_t kStateWord28 = 28;  // match state: u32 cleared once both sides confirmed
 constexpr uint32_t kMatchByte34 = 34;  // match record: u8 shown for the character 38
 constexpr uint32_t kTitleLayout = 0x0C1A9B8A;  // sprite layout entry of the title (+4 width - 1)
-constexpr uint32_t kSetSlotValue = 0x0C0AC1FC;  // match_set_slot_value(slot, value)
-constexpr uint32_t kSlotPairUpdate = 0x0C0AC22C;  // match_update_slot_roles(slot)
-constexpr uint32_t kMarkerBySlot = 0x0C1076EE;  // hud_draw_marker_by_slot(character, slot)
-constexpr uint32_t kEntryFinish = 0x0C107A9A;  // 0C107A9A(table, side)
-constexpr uint32_t kSpriteSetFields = 0x0C122D4E;  // sprite_layer_free_in_rect(layer, a, b, c, [stack] d)
-constexpr uint32_t kRandomFloat = 0x0C10AA1C;  // rand_float_abs() -> [0, 1)
-constexpr uint32_t kHideSideMarkers = 0x0C10742A;  // hud_hide_side_markers(side)
-constexpr uint32_t kSlotIsHold = 0x0C0AD632;  // match_slot_is_hold(slot)
-constexpr uint32_t kCodeFlags = 0x0C1079C0;  // hud_name_entry_code_flags(table, on, bits, side, [stack] other)
-constexpr uint32_t kQueuePatternF6E6 = 0x0C0767A0;  // snd_queue_push_pattern_f6_e6(queue, count)
-constexpr uint32_t kQueuePattern7351 = 0x0C0766C0;  // snd_queue_push_pattern_7351(queue, count)
-constexpr uint32_t kQueuePattern226 = 0x0C07674A;  // snd_queue_push_pattern_22_6(queue, count)
 constexpr uint32_t kSideFlags = 0x0C2C023C;  // s32 per side (match_state_checks.cpp)
 constexpr uint32_t kWord2855CC = 0x0C2855CC;  // u32 set when a slot's flag word has bit 6
 constexpr uint32_t kPadWord3C = 0x3C;  // match controller: a second pad word
 constexpr uint32_t kMaskWord4 = 4;  // pad mask entry: word ANDed with the second pad word
 constexpr uint32_t kSlotHold = 32;  // slot record: u32, 1 while held
 constexpr uint32_t kSlotFlags = 28;  // slot record: u32 flag word
-constexpr uint32_t kHideSideMarkersB = 0x0C107486;  // hud_hide_second_side_markers(side)
 constexpr uint32_t kNameEntryTable = 0x0C2E48E0;  // u32 the name table of the screen
 constexpr uint32_t kStatePairs = 0x0C17ADBE;  // three s8 per state code: +0 first, +1 second index
 constexpr uint32_t kPortraitOf = 0x0C134758;  // s8 portrait row per index
 constexpr uint32_t kPortraits = 0x0C17B028;  // 10-byte rows of s16 sprite frames
 constexpr uint32_t kPortraitWidthLayout = 0x0C1A9BC0;  // sprite layout entry (+4 width - 1)
 constexpr uint32_t kSlotWord20 = 20;  // slot record: u32, 1 forces the default portraits
-constexpr uint32_t kSetNameChar = 0x0C107966;  // hud_set_name_char(table, side)
-constexpr uint32_t kSlotFlagCheck = 0x0C0AD3D6;  // match_slot_flag_check() -> u8
-constexpr uint32_t kSlotFlagBit6 = 0x0C0AD5F6;  // match_current_slot_flag_bit6() -> 0 / 1
-constexpr uint32_t kSlotFlagBit8 = 0x0C0AD5D8;  // match_current_slot_flag_bit8() -> 0 / 1
 constexpr uint32_t kGridFrames = 0x0C17AF88;  // s16 sprite frame per grid index (32)
 constexpr uint32_t kBannerWords = 0x0C2E6750;  // two u32 words; either set shows banner A
 constexpr uint32_t kBannerALayout = 0x0C1A302C;  // sprite layout entries (+4 width - 1)
@@ -144,9 +120,9 @@ uint32_t draw_name_tag(uint32_t code, uint32_t sideArgument, ContextPointer cont
     store<int16_t>(frameA, load<int16_t>(entryB));
     if (rowA == 1 || rowA == 3 || rowA == 5 || rowA == 8 || rowA == 10 || rowA == 12) xRow = second ? 55 : 4;
 
-    call_game(kHideSideMarkersB, sideArgument);
+    call::hud_hide_second_side_markers(sideArgument);
     const auto alloc = [](uint32_t x, uint32_t y, int32_t spriteFrame) {
-        return call_game<uint32_t>(kSpriteLayerAlloc, 0u, x, y, spriteFrame);
+        return call::sprite_layer_alloc(0u, x, y, spriteFrame);
     };
     const uint32_t portrait = alloc(load<uint8_t>(xFirst), 45, load<int16_t>(frameB));
     if (portrait != 0) {
@@ -158,7 +134,7 @@ uint32_t draw_name_tag(uint32_t code, uint32_t sideArgument, ContextPointer cont
     alloc(load<uint32_t>(frame[0]) + load<uint8_t>(kPortraitWidthLayout + 4), 42, load<int16_t>(frameD));
     const int8_t state = load<int8_t>(load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side + kSlotState);
     if (state != kStateEntering) return static_cast<uint32_t>(static_cast<int32_t>(state));
-    call_game(kHideSideMarkers, sideArgument);
+    call::hud_hide_side_markers(sideArgument);
     alloc(load<uint8_t>(xFourth), 47, load<int16_t>(frameC));
     alloc(load<uint8_t>(xFifth), 42, load<int16_t>(frameA));
     return alloc(load<uint8_t>(xTitle), 49, kTagFrame);
@@ -182,37 +158,37 @@ void name_entry_setup(uint32_t table, ContextPointer context) {
         if (load<int8_t>(character) == kCodeA) store<uint32_t>(table + kTableEnableA, 1);
         store<uint8_t>(kSequenceCounters + side, 0);
     }
-    if (load<uint32_t>(table + kTableEnableA) == 1) call_game(kSpriteLayerAlloc, 5u, 22u, 9u, 21155u);
+    if (load<uint32_t>(table + kTableEnableA) == 1) call::sprite_layer_alloc(5u, 22u, 9u, 21155u);
     if (load<uint32_t>(kBannerWords) != 0 || load<uint32_t>(kBannerWords + 4) != 0) {
         const int32_t width = load<uint8_t>(kBannerALayout + 4);
-        call_game(kSpriteLayerAlloc, 0u, static_cast<uint32_t>(kBannerRight - width), 1u, 16622u);
-    } else if (static_cast<uint8_t>(call_game<uint32_t>(kSlotFlagCheck)) == 1) {
+        call::sprite_layer_alloc(0u, static_cast<uint32_t>(kBannerRight - width), 1u, 16622u);
+    } else if (static_cast<uint8_t>(static_cast<uint32_t>(call::match_slot_flag_check())) == 1) {
         const int32_t width = load<uint8_t>(kBannerBLayout + 4);
-        call_game(kSpriteLayerAlloc, 0u, static_cast<uint32_t>(kBannerRight - width), 2u, 21202u);
+        call::sprite_layer_alloc(0u, static_cast<uint32_t>(kBannerRight - width), 2u, 21202u);
     }
-    if (call_game<int32_t>(kSlotFlagBit6) == 1) {
-        call_game(kSpriteLayerAlloc, 5u, 4u, 9u, 21137u);
-    } else if (call_game<int32_t>(kSlotFlagBit8) == 1) {
-        call_game(kSpriteLayerAlloc, 0u, 4u, 9u, 21159u);
+    if (call::match_current_slot_flag_bit6() == 1) {
+        call::sprite_layer_alloc(5u, 4u, 9u, 21137u);
+    } else if (call::match_current_slot_flag_bit8() == 1) {
+        call::sprite_layer_alloc(0u, 4u, 9u, 21159u);
     }
 
     for (uint32_t index = 0; index < kGridCells; ++index) {
-        call_game(kGridCell, index, row, column);
+        call::text_char_grid_cell(index, row, column);
         store<int8_t>(cellX, static_cast<int8_t>(18 * load<int8_t>(row) + 4));
         store<int8_t>(cellY, static_cast<int8_t>(3 * load<int8_t>(column) + 12));
         if (load<int8_t>(row) > 1) store<int8_t>(cellX, static_cast<int8_t>(load<int8_t>(cellX) + 1));
         const int32_t spriteFrame = load<int16_t>(kGridFrames + 2 * index);
         const uint32_t y = load<uint8_t>(cellY);
-        call_game(kSpriteLayerAlloc, 5u, static_cast<uint32_t>(load<uint8_t>(cellX)), y, spriteFrame);
+        call::sprite_layer_alloc(5u, static_cast<uint32_t>(load<uint8_t>(cellX)), y, spriteFrame);
     }
 
     for (uint32_t side = 0; side < 2; ++side) {
         if (load<int8_t>(slot(side) + kSlotActive) != 0 &&
             load<int8_t>(table + kTableCharacters + side) == kStateEntering) {
-            call_game(kSetNameChar, table, side);
+            call::hud_set_name_char(table, side);
         } else if (load<int8_t>(slot(side) + kSlotActive) != 0 &&
                    load<int16_t>(match::MatchContext(context).match_state() + kStateWord8) != kStateWord8Quiet) {
-            call_game(kMarkerBySlot, static_cast<int32_t>(load<int8_t>(table + kTableCharacters + side)), side);
+            call::hud_draw_marker_by_slot(static_cast<int32_t>(load<int8_t>(table + kTableCharacters + side)), side);
         }
     }
 }
@@ -280,11 +256,11 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
         const int32_t current = load<int8_t>(table + kTableCharacters + side);
         const uint32_t shown = current == kCodeB ? load<uint8_t>(load<uint32_t>(context.address + 0x0C) + kMatchByte34)
                                                  : static_cast<uint32_t>(current);
-        call_game(kHideSideMarkers, side);
-        call_game(kSetSlotValue, side, shown);
+        call::hud_hide_side_markers(side);
+        call::match_set_slot_value(side, shown);
         if (load<uint32_t>(table + 4) != 0) {
-            call_game(kSlotIsHold, side);
-            if (load<uint32_t>(slot() + kSlotHold) == 1) call_game(kPlaySoundEffect, kHoldSound);
+            call::match_slot_is_hold(side);
+            if (load<uint32_t>(slot() + kSlotHold) == 1) call::snd_play_se_command_2(kHoldSound);
         }
         if (load<int8_t>(table + kTableCharacters + side) == kCodeB) {
             const uint32_t list = load<uint32_t>(context.address + kSideLists + 4 * side);
@@ -295,14 +271,14 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
                 store<uint32_t>(table + kTableEnableC, 0);
             }
         }
-        call_game(kSlotPairUpdate, side);
-        call_game(kMarkerBySlot, shown, side);
+        call::match_update_slot_roles(side);
+        call::hud_draw_marker_by_slot(shown, side);
         if (load<int8_t>(slot() + kSlotState) == kStateFlagDraw) {
             const uint32_t flag = kSideFlags + 4 * side;
             float random;
             {
                 PushedWords pushed{flag};
-                random = call_game<float>(kRandomFloat);
+                random = call::rand_float_abs();
             }
             store<uint32_t>(flag, op_ftrc(random * kFlagRange));
         }
@@ -315,16 +291,16 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
         }
         {
             PushedWords first{otherSide};
-            call_game(kCodeFlags, table, load<uint32_t>(table + kTableEnableC), kCodeBitsA, side);
+            call::hud_name_entry_code_flags(table, load<uint32_t>(table + kTableEnableC), kCodeBitsA, side);
             PushedWords second{otherSide};
-            call_game(kCodeFlags, table, load<uint32_t>(table + kTableEnableB), kCodeBitsB, side);
+            call::hud_name_entry_code_flags(table, load<uint32_t>(table + kTableEnableB), kCodeBitsB, side);
         }
         if ((load<uint32_t>(slot() + kSlotFlags) & kFlagBit6) != 0) store<uint32_t>(kWord2855CC, 1);
-        call_game(kQueuePatternF6E6, side, 1u);
-        call_game(kQueuePattern7351, side, 2u);
-        call_game(kQueuePattern226, side, 1u);
+        call::snd_queue_push_pattern_f6_e6(side, 1u);
+        call::snd_queue_push_pattern_7351(side, 2u);
+        call::snd_queue_push_pattern_22_6(side, 1u);
     }
-    tail_call_game(kEntryFinish, table, side);
+    call::hud_play_se_command_pair.tail(table, side);
 }
 
 // hud_name_entry_frame @0C107CEC: one frame of the name-entry screen for both sides of `table`. A side that is entering
@@ -343,13 +319,13 @@ void name_entry_frame(uint32_t table, ContextPointer context) {
     const auto slot = [&](uint32_t side) { return load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side; };
     const auto character = [&](uint32_t side) { return table + kTableCharacters + side; };
     const auto move_cursor = [&](uint32_t side, uint32_t sound) {
-        return static_cast<uint8_t>(call_game<uint32_t>(kGridCursorStep, table, side, sound));
+        return static_cast<uint8_t>(static_cast<uint32_t>(call::hud_name_grid_cursor_step(table, side, sound)));
     };
 
     for (uint32_t side = 0; side < 2; ++side) {
         const uint32_t record = slot(side);
         if (load<int8_t>(record + kSlotState) != kStateEntering || load<int8_t>(record + kSlotActive) == 0) continue;
-        call_game(kDrawEntryCharacter, table, 0u, static_cast<int32_t>(load<int8_t>(character(side))), side);
+        call::hud_draw_entry_character(table, 0u, static_cast<int32_t>(load<int8_t>(character(side))), side);
         PushedWords pushed{character(side)};
         store<uint8_t>(character(side), move_cursor(side, 1));
     }
@@ -371,14 +347,14 @@ void name_entry_frame(uint32_t table, ContextPointer context) {
         store<uint32_t>(confirmed + 4 * side, 1);
         if (load<int8_t>(slot(side) + kSlotActive) == 0) continue;
         if (load<int8_t>(slot(side) + kSlotState) == kStateEntering) {
-            call_game(kCodeSequence0, table, side);
+            call::hud_code_entry_sequence0(table, side);
             if (load<int16_t>(match::MatchContext(context).match_state() + kStateWord8) == 0) {
-                call_game(kCodeSequence1, table, side);
-                call_game(kCodeSequence3, table, side);
+                call::hud_code_entry_sequence1(table, side);
+                call::hud_code_entry_sequence3(table, side);
             }
             const uint32_t confirmMask = logical_shift(kConfirmBit, 16 * side);
             if ((load<uint32_t>(context.address + kPadWord) & confirmMask) != 0) {
-                call_game(kUpdateEntry, table, side);
+                call::hud_name_entry_update(table, side);
             } else {
                 store<uint32_t>(confirmed + 4 * side, 0);
             }
@@ -391,25 +367,25 @@ void name_entry_frame(uint32_t table, ContextPointer context) {
                 store<int8_t>(counter, static_cast<int8_t>(load<int8_t>(counter) + 1));
             }
         }
-        call_game(kDrawEntryCharacter, table, 1u, static_cast<int32_t>(load<int8_t>(character(side))), side);
+        call::hud_draw_entry_character(table, 1u, static_cast<int32_t>(load<int8_t>(character(side))), side);
         const int32_t shown = load<int8_t>(character(side));
         const uint32_t tag = shown == kCodeB ? load<uint8_t>(load<uint32_t>(context.address + 0x0C) + kMatchByte34)
                                              : static_cast<uint32_t>(shown);
-        call_game(kDrawNameTag, tag, side);
-        call_game(kPlaceEntryLabel, side);
+        call::hud_draw_name_tag(tag, side);
+        call::hud_place_entry_label(side);
     }
 
-    if (load<uint32_t>(table + kTableEnableA) == 1) call_game(kSpriteLayerAlloc, 5u, 22u, 9u, 21155u);
+    if (load<uint32_t>(table + kTableEnableA) == 1) call::sprite_layer_alloc(5u, 22u, 9u, 21155u);
     if (load<uint32_t>(table + kTableEnableB) == 1) {
-        call_game(kSpriteLayerAlloc, 5u, 4u, 9u, 21137u);
+        call::sprite_layer_alloc(5u, 4u, 9u, 21137u);
     } else if (load<uint32_t>(table + kTableEnableC) == 1) {
-        call_game(kSpriteLayerAlloc, 5u, 4u, 9u, 21159u);
+        call::sprite_layer_alloc(5u, 4u, 9u, 21159u);
     }
     const uint32_t record = load<uint32_t>(context.address + 0x0C);
     store<uint32_t>(frame[0], record);
     if (load<int8_t>(record + 0x24 + kSlotActive) != 0 && load<int8_t>(record + 0x48 + kSlotActive) != 0) {
         const int32_t width = load<uint8_t>(kTitleLayout + 4);
-        call_game(kSpriteLayerAlloc, 0u, static_cast<uint32_t>((kHudWidth - width) / 2), 49u, 21203u);
+        call::sprite_layer_alloc(0u, static_cast<uint32_t>((kHudWidth - width) / 2), 49u, 21203u);
     }
     if (load<uint32_t>(confirmed) != 0 && load<uint32_t>(confirmed + 4) != 0) {
         store<uint32_t>(match::MatchContext(context).match_state() + kStateWord28, 0);
@@ -429,27 +405,27 @@ void name_entry_auto_side(uint32_t table, ContextPointer context) {
     for (uint32_t side = 0; side < 2; ++side) {
         if (load<int8_t>(slot(side) + kSlotState) != kStateEntering) continue;
         if (load<int8_t>(slot(side) + kSlotActive) != 0) {
-            call_game(kUpdateEntry, table, side);
+            call::hud_name_entry_update(table, side);
             continue;
         }
         if (load<int16_t>(match::MatchContext(context).match_state() + kStateWord8) == 0) continue;
         if (side == 0 && load<int8_t>(slot(1) + kSlotActive) != 0) {
             {
                 PushedWords pushed{45u};
-                call_game(kSpriteSetFields, 0u, 37u, 36u, 48u);
+                call::sprite_layer_free_in_rect(0u, 37u, 36u, 48u);
             }
-            call_game(kSetSlotValue, 1u, static_cast<int32_t>(load<int8_t>(table + kTableCharacters + 1)));
-            call_game(kMarkerBySlot, static_cast<int32_t>(load<int8_t>(table + kTableCharacters + 1)), 1u);
-            call_game(kEntryFinish, table, side);
+            call::match_set_slot_value(1u, static_cast<int32_t>(load<int8_t>(table + kTableCharacters + 1)));
+            call::hud_draw_marker_by_slot(static_cast<int32_t>(load<int8_t>(table + kTableCharacters + 1)), 1u);
+            call::hud_play_se_command_pair(table, side);
         }
-        int32_t value = static_cast<int32_t>(op_ftrc(call_game<float>(kRandomFloat) * kRandomRange));
+        int32_t value = static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kRandomRange));
         const uint32_t opponentState = side == 0 ? slot(1) + kSlotState : slot(0) + kSlotState;
         if (load<int8_t>(opponentState) == value) {
             ++value;
             if (value > kLastValue) value = 0;
         }
-        call_game(kSetSlotValue, side, value);
-        call_game(kSlotPairUpdate, side);
+        call::match_set_slot_value(side, value);
+        call::match_update_slot_roles(side);
     }
 }
 
@@ -475,7 +451,7 @@ int32_t grid_cursor_step(uint32_t table, uint32_t side, uint32_t sound, ContextP
     const int32_t sideIndex = static_cast<int8_t>(side);
     const uint32_t list = load<uint32_t>(context.address + kSideLists + 4 * static_cast<uint32_t>(sideIndex));
     const int32_t current = load<int8_t>(table + kTableCharacters + static_cast<uint32_t>(sideIndex));
-    call_game(kGridCell, current, row, column);
+    call::text_char_grid_cell(current, row, column);
 
     const auto pressed = [&](uint32_t mask) {
         const uint32_t entry = kPadMasks + multiply_32(load<uint32_t>(list), kPadMaskEntry);
@@ -493,7 +469,7 @@ int32_t grid_cursor_step(uint32_t table, uint32_t side, uint32_t sound, ContextP
         columnStep = 1;
     }
     if (rowStep == 0 && columnStep == 0) return current;
-    if (load<uint32_t>(frame[12]) == 1) call_game(kPlaySoundEffect, kMoveSound);
+    if (load<uint32_t>(frame[12]) == 1) call::snd_play_se_command_2(kMoveSound);
 
     if (columnStep == 0) {
         if (current == kCodeA) {

@@ -2,18 +2,13 @@
 //.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
 #include "player/fields.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
-namespace {
-
-constexpr uint32_t kCheckPlayer = 0x0C0BD3B8;     // ball_travel_aligned(player) -> non-zero when the player may act
-constexpr uint32_t kPointInTriangle = 0x0C109AF4;  // math_point_in_triangle(px, pz, ax, az, bx, bz, cx, cz) -> 1/0
-constexpr uint32_t kNotifyRecord = 0x0C0AD7DE;     // ai_record_reset_entries(record)
-
-}  // namespace
-
 // Returns 1 and stores a request mode in the byte `request` (1 normally, 8 or 2 in the special cases below) when the
 // player may take the ball, else 0. Order of the tests: a player whose team slot matches in the match modes 14, 16 and
 // 17
@@ -67,7 +62,7 @@ int32_t may_take_ball(uint32_t request, uint32_t player, ContextPointer context)
     const uint32_t kind = load<uint8_t>(object + kObjectKind);
     if (kind == 17 || kind == 4 || kind == 5 || kind == 11 || kind == 12) return accept(kModeTake);
 
-    bool notify = call_game<uint32_t>(kCheckPlayer, player) != 0;
+    bool notify = static_cast<uint32_t>(call::player_ball_travel_aligned(player)) != 0;
     if (!notify) {
         const uint32_t ball = load<uint32_t>(context.address + kCtxBall);
         if (!(static_cast<int32_t>(load<uint32_t>(ball + kBallLimit)) > 8)) return 0;
@@ -77,15 +72,15 @@ int32_t may_take_ball(uint32_t request, uint32_t player, ContextPointer context)
         const uint32_t world = load<uint32_t>(context.address + kCtxWorld);
         const uint32_t recordA = load<uint32_t>(world + kWorldRecordA);
         const uint32_t recordB = load<uint32_t>(world + kWorldRecordB);
-        const int32_t inside = call_game<int32_t>(
-            kPointInTriangle, load<float>(player + kPlayerX), load<float>(player + kPlayerZ),
+        const int32_t inside = call::math_point_in_triangle(load<float>(player + kPlayerX),
+                                                            load<float>(player + kPlayerZ),
             load<float>(owner + kOwnerPointA), load<float>(owner + kOwnerPointB), load<float>(recordB + kRecordX),
             load<float>(recordB + kRecordZ), load<float>(recordA + kRecordX), load<float>(recordA + kRecordZ));
         notify = inside == 1;
         if (!notify) return 0;
     }
     store<uint8_t>(request, kModeNotify);
-    call_game<void>(kNotifyRecord, load<uint32_t>(context.address + kCtxBall));
+    call::ai_record_reset_entries(load<uint32_t>(context.address + kCtxBall));
     return 1;
 }
 

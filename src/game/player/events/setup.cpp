@@ -17,8 +17,15 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/ai/records.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -50,10 +57,6 @@ constexpr uint32_t kEventSecondAngle = 0x44;  // s16
 constexpr uint32_t kEventPlayerFlags = 0x118;  // words indexed by kAiEventIndex; 1 = take the second angle
 
 // Game routines.
-constexpr uint32_t kEventGate = 0x0C0E5D48;  // ai_event_reset_state(ai)
-constexpr uint32_t kEventCleanup = 0x0C0E5ED8;  // player_event_cleanup(ai)
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;  // math_polar_offset16(angle, &x, &z, base x, base z, radius)
-constexpr uint32_t kClampAngle = 0x0C0F23BA;  // player_clamp_angle_idx(event) -> angle
 constexpr uint32_t kTargetModePlaced = 4;  // player_set_target_pos mode of a placed player
 
 // Distances of the placed player from the event's point, and the turn of mode 4.
@@ -98,11 +101,11 @@ void face_event(uint32_t player, ContextPointer context, const GuestFrame& frame
 void place_at_event(uint32_t ai, uint32_t player, ContextPointer context, const GuestFrame& frame, uint32_t angle,
                     float radius) {
     const uint32_t event = event_record(context);
-    call_game<void>(kPolarOffset, angle, player + kPlayerX, player + kPlayerZ, load<float>(event + kEventX),
+    call::math_polar_offset16(angle, player + kPlayerX, player + kPlayerZ, load<float>(event + kEventX),
                     load<float>(event + kEventZ), radius);
     const uint16_t heading = heading_to_event(player, context, frame);
     store<uint32_t>(player + kPlayerHeading, heading);
-    call_game<void>(layout::kSetTargetPos, ai, kTargetModePlaced, static_cast<uint32_t>(heading),
+    call::player_set_target_pos(ai, kTargetModePlaced, static_cast<uint32_t>(heading),
                     load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
 }
 
@@ -124,9 +127,9 @@ bool is_first_named(uint32_t ai, uint32_t team) {
 // The common end of the handlers (minus mode 1, which notifies in its own order): the gate, the state block's notify
 // routine for this mode, the cleanup.
 void finish(uint32_t ai, uint32_t player, uint32_t notify) {
-    call_game<void>(kEventGate, ai);
+    call::ai_event_reset_state(ai);
     call_game<void>(notify, ai + kAiStateBlock, player);
-    call_game<void>(kEventCleanup, ai);
+    call::player_event_cleanup(ai);
 }
 
 // The tail of every handler: unless the AI's +0x11 is set, the side's controller record goes to `routine` (a tail
@@ -141,8 +144,6 @@ void hand_over(uint32_t ai, ContextPointer context, uint32_t routine) {
 
 // Mode 1.
 void ai_event_mode1_setup(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kNotifyFirst = 0x0C069320;  // ai_event_block_default(block)
-    constexpr uint32_t kNotifySecond = 0x0C069334;  // ai_event_block_mode1(block, player)
     constexpr uint32_t kHandOver = 0x0C09C996;
     constexpr uint32_t kFrameBytes = 20;  // r11..r13, pr and a slot
     {
@@ -159,10 +160,10 @@ void ai_event_mode1_setup(uint32_t ai, ContextPointer context) {
             heading = heading_to_event(player, context, frame);
         }
         store<uint32_t>(player + kPlayerHeading, heading);
-        call_game<void>(kEventGate, ai);
-        call_game<void>(kNotifyFirst, ai + kAiStateBlock);
-        call_game<void>(kEventCleanup, ai);
-        call_game<void>(kNotifySecond, ai + kAiStateBlock, player);
+        call::ai_event_reset_state(ai);
+        call::ai_event_block_default(ai + kAiStateBlock);
+        call::player_event_cleanup(ai);
+        call::ai_event_block_mode1(ai + kAiStateBlock, player);
     }
     hand_over(ai, context, kHandOver);
 }
@@ -203,14 +204,14 @@ void ai_event_mode5_setup(uint32_t ai, ContextPointer context) {
             face_event(player, context, frame);
         } else if (is_first_named(ai, team)) {
             set_role(ai, team);
-            const uint32_t heading = call_game<uint32_t>(kClampAngle, event_record(context));
+            const uint32_t heading = static_cast<uint32_t>(call::player_clamp_angle_idx(event_record(context)));
             store<uint32_t>(player + kPlayerHeading, heading & 0xFFFF);
         } else {
             uint32_t angle;
             {
                 // The original keeps the two position pointers pushed across this call.
                 const PushedWords saved{player + kPlayerZ, player + kPlayerX};
-                angle = call_game<uint32_t>(kClampAngle, event_record(context)) & 0xFFFF;
+                angle = static_cast<uint32_t>(call::player_clamp_angle_idx(event_record(context))) & 0xFFFF;
                 store<uint32_t>(frame[0], event_record(context));
             }
             place_at_event(ai, player, context, frame, angle, kMode5Radius);
@@ -320,11 +321,6 @@ constexpr uint32_t kLevelValueRowSize = 28;
 constexpr uint32_t kTeamMode = 0x02;  // s8 of a team record
 constexpr uint32_t kTeamCode = 0x00;  // s8 of a team record: index of its side block
 
-constexpr uint32_t kRestX = 0x0C0E50E2;  // player_slot_mean_extent(player) -> x of the player's rest point
-constexpr uint32_t kRestZ = 0x0C0E5108;  // player_count_offset(player) -> its z
-constexpr uint32_t kPickLevelRow = 0x0C0FEFCA;  // 0C0FEFCA(team, row, 1) -> row
-constexpr uint32_t kApplyLevels = 0x0C0E5516;  // ai_apply_level_table
-
 constexpr uint32_t kCoincidentSquaredBits = 0x33D6BF94;  // 1e-7: squared distances below it count as zero
 
 void or_player_flags(uint32_t player, uint8_t bits) {
@@ -356,8 +352,8 @@ void ai_event_reset_state(uint32_t ai, ContextPointer context) {
         const bool owns = static_cast<int32_t>(load<uint8_t>(event_record(context) + kEventSide)) == side;
         if (!owns || (!named(kTeamFirstNamed) && !named(kTeamSecondNamed))) {
             const GuestFrame frame(kFrameBytes);
-            store<float>(player + kPlayerX, call_game<float>(kRestX, player));
-            store<float>(player + kPlayerZ, call_game<float>(kRestZ, player));
+            store<float>(player + kPlayerX, call::player_slot_mean_extent(player));
+            store<float>(player + kPlayerZ, call::player_count_offset(player));
         }
     }
 
@@ -392,7 +388,7 @@ void ai_event_reset_state(uint32_t ai, ContextPointer context) {
     if (load<uint32_t>(kSideRoleTable + sideWord) == 0) {
         if (role == 4) {
             or_player_flags(player, 0x08);
-            if (load<uint32_t>(kSideLevelReapply + sideWord) != 0) tail_call_game<void>(kApplyLevels, ai);
+            if (load<uint32_t>(kSideLevelReapply + sideWord) != 0) call::ai_apply_level_table.tail(ai);
         } else if (role == 10) {
             if (load<uint32_t>(kRoleTenEnable) != 0) or_player_flags(player, 0x04);
         }
@@ -421,7 +417,7 @@ void ai_apply_level_table(uint32_t ai, ContextPointer context) {
         load<uint32_t>(kLevelRecordSets + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerLevelSet)));
     store<uint32_t>(frame[0], records);  // a local the original keeps in its frame across the call below
     int32_t row = load<int8_t>(player + kPlayerLevelRow);
-    if (load<int8_t>(team + kTeamMode) == kSpecialMode) row = call_game<int32_t>(kPickLevelRow, team, row, 1);
+    if (load<int8_t>(team + kTeamMode) == kSpecialMode) row = static_cast<int32_t>(call::match_init_menu_table(team, row, 1));
 
     const uint32_t options = load<uint32_t>(context.address + kCtxOptions);
     const int32_t teamCode = load<int8_t>(team + kTeamCode);

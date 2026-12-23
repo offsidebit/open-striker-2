@@ -3,6 +3,11 @@
 // purpose has not been established beyond that.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -111,8 +116,6 @@ int32_t start_motion_row(uint32_t record, uint32_t player, ContextPointer contex
     constexpr uint32_t kContextState = 24;
     constexpr uint32_t kStateKind = 10;
     constexpr uint8_t kStateKindSpecial = 5;
-    constexpr uint32_t kDistanceFunction = 0x0C0B13A8;  // ball_dist_to_point(record)
-    constexpr uint32_t kUpdateFunction = 0x0C0B34CC;  // ball_motion_row_followup_update(record, player)
     constexpr int8_t kConsumed = -2;
 
     SavedMacl saved_macl;
@@ -130,7 +133,7 @@ int32_t start_motion_row(uint32_t record, uint32_t player, ContextPointer contex
     const auto start_pose = [&](uint32_t first, uint32_t second) {
         store<float>(row, load<float>(pose_row(first)));
         store<float>(row + 4, load<float>(pose_row(second)));
-        store<float>(row + 8, call_game<float>(kDistanceFunction, record));
+        store<float>(row + 8, call::ball_dist_to_point(record));
         run_update = false;
         result = 0;
     };
@@ -150,7 +153,7 @@ int32_t start_motion_row(uint32_t record, uint32_t player, ContextPointer contex
         if (excluded) result = 0;
     }
     store<int8_t>(row + kRowMark, kConsumed);
-    if (run_update) call_game<void>(kUpdateFunction, record, player);
+    if (run_update) call::ball_motion_row_followup_update(record, player);
     return result;
 }
 
@@ -176,15 +179,13 @@ int32_t row_verdict(uint32_t record, uint32_t other, ContextPointer context) {
     constexpr uint32_t kProfileTable = 0x0C135AE4;
     constexpr uint32_t kPlainProfiles[] = {0x0C136084, 0x0C1360E4};
     constexpr uint32_t kMarkProfiles[] = {10656, 10752, 10848};  // offsets in kProfileTable
-    constexpr uint32_t kEntryCodeBlocked = 0x0C0B1088;  // ai_entry_code_blocked(player): 0 when not blocked
-    constexpr uint32_t kTeamMarkSign = 0x0C0B0A4C;  // player_team_mark_sign(player)
     constexpr int32_t kWideSpan = 16383, kNarrowSpan = 4095;
     constexpr uint8_t kModeBlockCheck = 2;
 
     SavedMacl saved_macl;
     GuestFrame frame(12);  // saved register, return address and MACL
     const uint32_t row = record + kRowSize * load<uint8_t>(record + kRowIndex);
-    const auto blocked = [&]() { return (call_game<uint32_t>(kEntryCodeBlocked, other) & 0xFF) != 0; };
+    const auto blocked = [&]() { return (static_cast<uint32_t>(call::ai_entry_code_blocked(other)) & 0xFF) != 0; };
     const auto span = [](int32_t from, int32_t to) {
         const int32_t difference = static_cast<int16_t>(to - from);
         return static_cast<int32_t>(static_cast<uint16_t>(difference >= 0 ? difference : -difference));
@@ -214,7 +215,7 @@ int32_t row_verdict(uint32_t record, uint32_t other, ContextPointer context) {
         return 0;
     }
     for (const uint32_t offset : kMarkProfiles) {
-        if (profile == kProfileTable + offset) return static_cast<int32_t>(call_game<uint32_t>(kTeamMarkSign, other));
+        if (profile == kProfileTable + offset) return static_cast<int32_t>(static_cast<uint32_t>(call::player_team_mark_sign(other)));
     }
     return blocked() ? 1 : -1;
 }
@@ -226,7 +227,6 @@ int32_t row_verdict(uint32_t record, uint32_t other, ContextPointer context) {
 // is moved back by the profile's third polynomial.
 void advance_motion(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kRampProfile = 0x0C137524;
-    constexpr uint32_t kRowVerdict = 0x0C0B0F30;  // player_motion_row_verdict(record, player)
     constexpr uint32_t kContextKinds = 56;  // word: address of the object table (one word per object)
     constexpr uint32_t kPlayerCode = 68;  // s16
     constexpr uint32_t kKindCode = 100;  // word
@@ -258,7 +258,7 @@ void advance_motion(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t kind = load<uint32_t>(load<uint32_t>(context.address + kContextKinds) + 4 * kind_slot);
     const uint32_t code = load<uint32_t>(kind + kKindCode);
     if (code == kCodeA || code == kCodeB) {
-        store<int8_t>(record + kSignedByte, static_cast<int8_t>(call_game<int32_t>(kRowVerdict, record, player)));
+        store<int8_t>(record + kSignedByte, static_cast<int8_t>(call::player_motion_row_verdict(record, player)));
     }
     store_signed_result(record, row);
 
@@ -285,7 +285,6 @@ void count_settled(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerX = 1136;
     constexpr uint32_t kSideLaneNear = 60, kSideLaneFar = 61;
     constexpr uint32_t kSideReach = 76;
-    constexpr uint32_t kGoalCrowdReaction = 0x0C094618;  // match_goal_crowd_reaction(code)
     constexpr float kReachScale = 4.0f;
     constexpr int8_t kLaneSettled = 3;
     constexpr uint8_t kSettledCount = 3;
@@ -308,7 +307,7 @@ void count_settled(uint32_t record, uint32_t player, ContextPointer context) {
         if (load<uint8_t>(record + kRecordCounter) < kSettledCount) return;
         slot_code = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlot)));
     }
-    tail_call_game<void>(kGoalCrowdReaction, slot_code);
+    call::match_goal_crowd_reaction.tail(slot_code);
 }
 
 // player_start_second_motion_row @0C0B0570: starts the motion record's second row (index 2) with `mode` (stored at +173): the row gets
@@ -324,8 +323,6 @@ void start_second_row(uint32_t record, uint32_t player, uint32_t mode, ContextPo
     constexpr uint32_t kSideMark = 796, kSideAngle = 112;
     constexpr uint32_t kPlayerSlot = 14, kPlayerFlags = 24;
     constexpr uint32_t kRampProfile = 0x0C137824;
-    constexpr uint32_t kBeginRecord = 0x0C0B06EC;  // ai_begin_record_for_source(record, player)
-    constexpr uint32_t kStorePrediction = 0x0C0B0C74;  // ball_store_predicted_pos(record, heading, scale, 0, 0)
     constexpr uint32_t kProfileMaxCount = 60, kProfileMaxLimit = 64;
     constexpr uint8_t kSecondRow = 2, kRowKindStart = 3, kModeBegin = 2;
     constexpr float kStartScale = 7.0f;
@@ -343,12 +340,12 @@ void start_second_row(uint32_t record, uint32_t player, uint32_t mode, ContextPo
     store<uint8_t>(row + kRowKind, kRowKindStart);
     if (load<uint8_t>(record + kRecordMode) == kModeBegin) {
         store<int8_t>(row + kRowMark, load<int8_t>(side + kSideMark));
-        call_game<void>(kBeginRecord, record, player);
+        call::ai_begin_record_for_source(record, player);
     }
     store<float>(row + kRowScale, kStartScale);
     const float turn = ((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0 ? kTurnDegrees : -kTurnDegrees;
     store<uint32_t>(record + kRecordHeading, op_ftrc((load<float>(side + kSideAngle) + turn) * kDegreesToAngle));
-    call_game<void>(kStorePrediction, record, load<uint32_t>(record + kRecordHeading), load<float>(row + kRowScale),
+    call::ball_store_predicted_pos(record, load<uint32_t>(record + kRecordHeading), load<float>(row + kRowScale),
                     0.0f, 0.0f);
 
     store_core_results(record, row);

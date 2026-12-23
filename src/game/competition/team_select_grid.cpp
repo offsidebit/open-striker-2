@@ -6,20 +6,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;      // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;       // hud_draw_unit_sprite(asset, x, y, z)
-constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;     // hud_draw_sprite_scaled(asset, x, y, z, alpha)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;     // sprite_layer_alloc(layer, x, y, sprite): sprite or 0
-constexpr uint32_t kGroupReleaseEntry = 0x0C0EC5A4;    // asset_group_release_entry(group, entry)
-constexpr uint32_t kGroupLoadEntry = 0x0C0EC4C6;       // asset_group_load_entry(group, entry)
-constexpr uint32_t kPalFlush = 0x0C025880;             // pal_flush()
-constexpr uint32_t kDrawRemaining = 0x0C080FF0;        // the remaining-entrants number(count, x, y)
 
 constexpr uint32_t kModeRecordPointer = 0x0C2DA628;    // word: mode record; s8 +2
 
@@ -106,11 +101,11 @@ int32_t item_team(uint32_t record, int32_t item) {
 }
 
 void draw(uint32_t sprite, float x, float y, float sx, float sy, float z, float alpha) {
-    call_game<void>(kDrawSpriteAlpha, sprite, x, y, sx, sy, z, alpha);
+    call::hud_draw_sprite_alpha(sprite, x, y, sx, sy, z, alpha);
 }
-void draw_unit(uint32_t sprite, float x, float y) { call_game<void>(kDrawUnitSprite, sprite, x, y, kDepth); }
+void draw_unit(uint32_t sprite, float x, float y) { call::hud_draw_unit_sprite(sprite, x, y, kDepth); }
 uint32_t layer_sprite(uint32_t layer, uint32_t x, uint32_t y, uint32_t sprite) {
-    return call_game<uint32_t>(kSpriteLayerAlloc, layer, x, y, sprite);
+    return call::sprite_layer_alloc(layer, x, y, sprite);
 }
 void scale_layer_sprite(uint32_t sprite, float scale) {
     if (sprite == 0) return;
@@ -146,7 +141,7 @@ void draw_entrant_marks(uint32_t record, uint32_t context, int32_t item, int32_t
         if (game_state(context) == kGameState5 && byte_at(record, kState) > kChoosing &&
             team == team_of(record, entrant) && team_of(record, 0) == team_of(record, 1)) {
             const float alpha = blink_alpha(context, entrant);
-            call_game<void>(kDrawSpriteScaled, sprite_at(kMarks, entry), kMarkX, y, kDepth, alpha);
+            call::hud_draw_sprite_scaled(sprite_at(kMarks, entry), kMarkX, y, kDepth, alpha);
             continue;
         }
         const bool sameTeam = team == team_of(record, entrant);
@@ -227,15 +222,15 @@ void update_flag(uint32_t record, int32_t shownTeam) {
     if (byte_at(record, kShownTeam) != kNoTeam) {
         const uint32_t previous = static_cast<uint32_t>(
             static_cast<int32_t>(load<int8_t>(kTeamFlags + static_cast<uint32_t>(byte_at(record, kShownTeam)))));
-        call_game<void>(kGroupReleaseEntry, kFlagGroup, previous);
+        call::asset_group_release_entry(kFlagGroup, previous);
     }
     store<int8_t>(record + kShownTeam, static_cast<int8_t>(shownTeam));
     const uint32_t flagTeam = shownTeam == kTeam38 && hidden_team_taken(record)
                                   ? static_cast<uint32_t>(kTeam39)
                                   : static_cast<uint32_t>(byte_at(record, kShownTeam));
-    call_game<void>(kGroupLoadEntry, kFlagGroup,
+    call::asset_group_load_entry(kFlagGroup,
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kTeamFlags + flagTeam))));
-    call_game<void>(kPalFlush);
+    call::pal_flush();
 }
 
 // The panel of the team under the cursor: an animated frame (still in the dialog states), the team's two region
@@ -306,7 +301,7 @@ void draw_chooser_counter(uint32_t record, uint32_t context) {
 void draw_overview(uint32_t record) {
     for (int32_t item = 0; item < group_size(record); ++item) {
         const uint32_t sprite = sprite_at(kFreeRow, word_index(item_team(record, item), 2));
-        call_game<void>(kDrawSpriteScaled, sprite, 24.0f, row_y(item), kDepth, kOverviewAlpha);
+        call::hud_draw_sprite_scaled(sprite, 24.0f, row_y(item), kDepth, kOverviewAlpha);
     }
     draw(21668, 520.0f, 104.0f, 1.0f, 1.0f, kDepth, 1.0f);
     draw(21667, 520.0f, 208.0f, kFirstLayerScale, kFirstLayerScale, kDepth, 1.0f);
@@ -348,7 +343,7 @@ bool draw_grid(uint32_t record, uint32_t context) {
     draw_unit(21665, 340.0f, 328.0f);
     const int32_t left =
         byte_at(record, kState) >= kConfirmYes ? 0 : byte_at(record, kEntrants) - byte_at(record, kChooser);
-    call_game<void>(kDrawRemaining, static_cast<uint32_t>(left), 316.0f, 328.0f);
+    call::competition_draw_two_digit_number(static_cast<uint32_t>(left), 316.0f, 328.0f);
     return true;
 }
 
@@ -360,7 +355,7 @@ bool draw_grid(uint32_t record, uint32_t context) {
 void team_select_grid_step(uint32_t record, ContextPointer context) {
     if (!draw_grid(record, context.address)) return;
     const int32_t withoutPlayer = byte_at(record, kEntrants) - byte_at(record, kFirstRandom);
-    tail_call_game<void>(kDrawRemaining, static_cast<uint32_t>(withoutPlayer), 380.0f, 328.0f);
+    call::competition_draw_two_digit_number.tail(static_cast<uint32_t>(withoutPlayer), 380.0f, 328.0f);
 }
 
 }  // namespace vs2::game::competition

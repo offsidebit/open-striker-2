@@ -17,15 +17,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "libc/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::libc {
 namespace {
 
 constexpr uint32_t kFormatDecimal = 0x0C0443EC;   // math_format_decimal_core(digits, packed, &exponent, &sign) on dr4
-constexpr uint32_t kUnpackDigits = 0x0C0442BC;    // its(packed, text, digits)
-constexpr uint32_t kStringLength = 0x0C0442AC;    // math_zero_return: strlen(text)
-constexpr uint32_t kRoundDigits = 0x0C044242;     // math_scaled_step(digits, index): rounds the digit text at index
 constexpr uint32_t kZeroDouble = 0x0C043D28;      // literal word 0, loaded into both halves of dr2
 
 constexpr uint32_t kSignificantDigits = 17;
@@ -140,7 +138,7 @@ void printf_convert_float(uint32_t argumentPointer, uint32_t out, int32_t conver
             return;
         }
         set_single_precision();
-        call_game(kUnpackDigits, frame[kPacked], digits + 1, kSignificantDigits);
+        call::its(frame[kPacked], digits + 1, kSignificantDigits);
     }
 
     // Drop the leading zeros of the digit text (each one moves the exponent).
@@ -148,7 +146,7 @@ void printf_convert_float(uint32_t argumentPointer, uint32_t out, int32_t conver
     while (byte_at(digits + count) == '0') ++count;
     if (count > 1) {
         set_single_precision();
-        const int32_t rest = call_game<int32_t>(kStringLength, digits + count);
+        const int32_t rest = static_cast<int32_t>(call::math_zero_return(digits + count));
         store<int32_t>(frame[kExponent], load<int32_t>(frame[kExponent]) + (count - 1));
         int32_t to = 1;
         if (!(to > rest)) {
@@ -163,7 +161,7 @@ void printf_convert_float(uint32_t argumentPointer, uint32_t out, int32_t conver
     set_single_precision();
     const uint32_t text = digits + 1;
     store<uint32_t>(frame[kTextPointer], text);
-    count = call_game<int32_t>(kStringLength, text);
+    count = static_cast<int32_t>(call::math_zero_return(text));
 
     // Reverse the digit text in place.
     const int32_t half = (count + (count < 0 ? 1 : 0)) >> 1;
@@ -235,7 +233,7 @@ void printf_convert_float(uint32_t argumentPointer, uint32_t out, int32_t conver
         const int32_t roundAt = exponent + field(spec, kPrecision);
         if (!(roundAt >= count) && roundAt >= 0) {
             set_single_precision();
-            call_game(kRoundDigits, digits, roundAt + 1);
+            call::math_scaled_step(digits, roundAt + 1);
         }
         int32_t from, origin;   // r5: next digit to copy, r6: index of the first digit
         if (exponent > 0) {
@@ -353,7 +351,7 @@ void printf_convert_float(uint32_t argumentPointer, uint32_t out, int32_t conver
         // d.ddde+xx
         if (!(field(spec, kPrecision) + 1 >= count)) {
             set_single_precision();
-            call_game(kRoundDigits, digits, field(spec, kPrecision) + 2);
+            call::math_scaled_step(digits, field(spec, kPrecision) + 2);
         }
         int32_t origin;
         if (byte_at(digits) == '0') {

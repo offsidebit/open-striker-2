@@ -3,24 +3,15 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "save/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kPortIsReady = 0x0C03F238;       // io_port_is_ready(port)
-constexpr uint32_t kPortCanStart = 0x0C03F278;      // io_port_can_start(port)
-constexpr uint32_t kResetDrive = 0x0C0334D0;        // (drive): called when the port is not ready
 constexpr uint32_t kCheckDriveReady = 0x0C022ABC;   // thunk to vmu_slot_check_ready(drive) -> < 0 on error
-constexpr uint32_t kReadBlocks = 0x0C0325B8;        // vmu_entry_read_blocks(drive, block, buffer) -> status
 constexpr uint32_t kReadTableValue = 0x0C03627C;    // vmu_call_mode_handler(drive, block) -> next block
-constexpr uint32_t kCountFreeBlocks = 0x0C033B16;   // vmu_count_free_blocks(drive, mode) -> count or error
-constexpr uint32_t kExistingFileBlocks = 0x0C0353B8;  // vmu_slot_next_entry(drive, name) -> blocks of a same-named file
-constexpr uint32_t kCreateFile = 0x0C033F7A;  // vmu_create_file(drive, name, date source, handle_out)
-constexpr uint32_t kReadNextBlock = 0x0C03466A;  // vmu_read_next_chain_block(handle, destination) -> status
-constexpr uint32_t kWriteNextBlock = 0x0C0343C6;  // vmu_write_next_chain_block(handle, source) -> status
-constexpr uint32_t kCloseFile = 0x0C034184;  // vmu_write_dir_entry(handle, restart progress) -> status
-constexpr uint32_t kWriteFileVerified = 0x0C0368F0;  // vmu_write_file_verified(drive, name, data, blocks; date, flags)
 
 constexpr uint32_t kVerifiedWrite = 0x80000000;  // flags: write through vmu_write_file_verified
 
@@ -45,11 +36,11 @@ int32_t vmu_read_next_chain_block(uint32_t handle_address, uint32_t destination)
     GuestFrame frame(20);  // three saved registers, the return address and the spilled destination
     store<uint32_t>(frame[0], destination);
     const FileHandle handle(handle_address);
-    if (call_game<int32_t>(kPortIsReady, handle.drive()) == 0) {
-        call_game<void>(kResetDrive, handle.drive());
+    if (call::io_port_is_ready(handle.drive()) == 0) {
+        call::vmu_slot_entry_flag_check(handle.drive());
         return kErrorNoDrive;
     }
-    if (call_game<int32_t>(kPortCanStart, handle.drive()) == 0) return kErrorNoDrive;
+    if (call::io_port_can_start(handle.drive()) == 0) return kErrorNoDrive;
     if (drive_record(handle.drive()).mounted() == 0) return kErrorNoDrive;
     if (call_game<int32_t>(kCheckDriveReady, handle.drive()) < 0) return kErrorDriveNotReady;
 
@@ -61,7 +52,7 @@ int32_t vmu_read_next_chain_block(uint32_t handle_address, uint32_t destination)
     if (handle.block() == kFreeBlock || handle.block() == kUnusableBlock) return kErrorBrokenChain;
 
     const uint32_t block = handle.block();
-    const int32_t status = call_game<int32_t>(kReadBlocks, drive, block, load<uint32_t>(frame[0]));
+    const int32_t status = call::vmu_entry_read_blocks(drive, block, load<uint32_t>(frame[0]));
     if (status < 0) return status;
     handle.set_block(call_game<uint32_t>(kReadTableValue, drive, block) & 0xFFFF);
     const uint32_t left = handle.blocks_left() - 1;
@@ -76,39 +67,35 @@ int32_t vmu_read_next_chain_block(uint32_t handle_address, uint32_t destination)
 // -252 when no free block remains. Note the retry counts any nonzero result as a failure, the first write only a
 // negative one, as in the original.
 int32_t vmu_write_next_chain_block(uint32_t handle_address, uint32_t source) {
-    constexpr uint32_t kAllocateBlock = 0x0C03618C;  // vmu_allocate_block(drive) -> block or < 0
-    constexpr uint32_t kWriteBlock = 0x0C03268C;  // vmu_entry_write_blocks(drive, block, source) -> status
-    constexpr uint32_t kWriteTableValue = 0x0C036248;  // vmu_write_table_value(drive, index, value)
-    constexpr uint32_t kFindLastValue = 0x0C036138;  // vmu_find_last_table_value(drive, value) -> index or -1
     GuestFrame frame(32);  // seven saved registers and the return address
     const FileHandle handle(handle_address);
-    if (call_game<int32_t>(kPortIsReady, handle.drive()) == 0) {
-        call_game<void>(kResetDrive, handle.drive());
+    if (call::io_port_is_ready(handle.drive()) == 0) {
+        call::vmu_slot_entry_flag_check(handle.drive());
         return kErrorNoDrive;
     }
-    if (call_game<int32_t>(kPortCanStart, handle.drive()) == 0) return kErrorNoDrive;
+    if (call::io_port_can_start(handle.drive()) == 0) return kErrorNoDrive;
     if (drive_record(handle.drive()).mounted() == 0) return kErrorNoDrive;
     if (call_game<int32_t>(kCheckDriveReady, handle.drive()) < 0) return kErrorDriveNotReady;
 
     const uint32_t drive = handle.drive();
-    int32_t block = call_game<int32_t>(kAllocateBlock, drive);
+    int32_t block = call::vmu_allocate_block(drive);
     if (block < 0) return kErrorNoSpace;
-    int32_t status = call_game<int32_t>(kWriteBlock, drive, block, source);
+    int32_t status = call::vmu_entry_write_blocks(drive, block, source);
     if (status < 0) {
         if (status == kErrorNoDrive) return status;
         do {
-            call_game(kWriteTableValue, drive, block, kUnusableBlock);
-            block = call_game<int32_t>(kFindLastValue, drive, kFreeBlock);
+            call::vmu_write_table_value(drive, block, kUnusableBlock);
+            block = call::vmu_find_last_table_value(drive, kFreeBlock);
             if (block < 0) return kErrorNoSpace;
-            status = call_game<int32_t>(kWriteBlock, drive, block, source);
+            status = call::vmu_entry_write_blocks(drive, block, source);
         } while (status != 0);
     }
-    call_game(kWriteTableValue, drive, block, kTakenBlock);
+    call::vmu_write_table_value(drive, block, kTakenBlock);
     const uint32_t chainBlock = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(block)));
     if (handle.first_block() == kUnusableBlock) {
         handle.set_first_block(chainBlock);
     } else {
-        call_game(kWriteTableValue, drive, handle.last_block(), block);
+        call::vmu_write_table_value(drive, handle.last_block(), block);
     }
     handle.set_last_block(chainBlock);
     handle.set_size(static_cast<int32_t>(handle.size() + 1));
@@ -127,18 +114,18 @@ int32_t vmu_write_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t bl
     const uint32_t handleWord = frame[0];
     store<uint32_t>(frame[4], data);
 
-    int32_t room = call_game<int32_t>(kCountFreeBlocks, drive, 0u);
-    const int32_t replaced = call_game<int32_t>(kExistingFileBlocks, drive, name);
+    int32_t room = call::vmu_count_free_blocks(drive, 0u);
+    const int32_t replaced = call::vmu_slot_next_entry(drive, name);
     if (replaced > 0) room += replaced;
     if (room < 0) return room;
     if (static_cast<uint32_t>(room) < blocks) return kErrorNoSpace;
 
     if ((flags & kVerifiedWrite) != 0) {
         const PushedWords pushed{flags, dateSource};
-        return call_game<int32_t>(kWriteFileVerified, drive, name, load<uint32_t>(frame[4]), blocks);
+        return call::vmu_write_file_verified(drive, name, load<uint32_t>(frame[4]), blocks);
     }
 
-    int32_t status = call_game<int32_t>(kCreateFile, drive, name, dateSource, handleWord);
+    int32_t status = call::vmu_create_file(drive, name, dateSource, handleWord);
     if (status < 0) return status;
     FileHandle(load<uint32_t>(handleWord)).set_copy_protect(static_cast<uint8_t>(flags));
     const DriveRecord record = drive_record(drive);
@@ -149,11 +136,11 @@ int32_t vmu_write_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t bl
 
     status = 0;
     for (uint32_t written = 0; written < blocks; ++written, source += kBlockBytes) {
-        status = call_game<int32_t>(kWriteNextBlock, load<uint32_t>(handleWord), source);
+        status = call::vmu_write_next_chain_block(load<uint32_t>(handleWord), source);
         if (status < 0) break;
     }
     if (status >= 0) status = 0;
-    call_game<int32_t>(kCloseFile, load<uint32_t>(handleWord), 0u);
+    call::vmu_write_dir_entry(load<uint32_t>(handleWord), 0u);
     return status;
 }
 
@@ -162,15 +149,14 @@ int32_t vmu_write_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t bl
 // restarts at 1 of `blocks` steps, the blocks are read along the file's chain and the directory entry is written
 // back - also after a failed read. Returns 0 or the error.
 int32_t vmu_read_file(uint32_t drive, uint32_t name, uint32_t destination, uint32_t blocks) {
-    constexpr uint32_t kOpenFile = 0x0C033CFC;  // vmu_slot_open_entry(drive, name, handle_out) -> status
     GuestFrame frame(36);  // five saved registers, the return address, the handle word and the spilled arguments
     const uint32_t handleWord = frame[0];
     if (blocks == 0) {
-        const int32_t fileBlocks = call_game<int32_t>(kExistingFileBlocks, drive, name);
+        const int32_t fileBlocks = call::vmu_slot_next_entry(drive, name);
         if (fileBlocks < 0) return fileBlocks;
         blocks = static_cast<uint32_t>(fileBlocks);
     }
-    int32_t status = call_game<int32_t>(kOpenFile, drive, name, handleWord);
+    int32_t status = call::vmu_slot_open_entry(drive, name, handleWord);
     if (status < 0) return status;
     const DriveRecord record = drive_record(drive);
     record.set_steps_done(1);
@@ -178,11 +164,11 @@ int32_t vmu_read_file(uint32_t drive, uint32_t name, uint32_t destination, uint3
     status = 0;
     uint32_t target = destination;
     for (uint32_t read = 0; read < blocks; ++read, target += kBlockBytes) {
-        status = call_game<int32_t>(kReadNextBlock, load<uint32_t>(handleWord), target);
+        status = call::vmu_read_next_chain_block(load<uint32_t>(handleWord), target);
         if (status < 0) break;
     }
     if (status >= 0) status = 0;
-    call_game<int32_t>(kCloseFile, load<uint32_t>(handleWord), 0u);
+    call::vmu_write_dir_entry(load<uint32_t>(handleWord), 0u);
     return status;
 }
 

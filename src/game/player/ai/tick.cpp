@@ -5,8 +5,16 @@
 // 1..5 and 8 are requests the second update serves), +1 the request of the previous frame.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/ai/records.h"
+#include "player/ball/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -29,14 +37,6 @@ uint32_t side_controller(ContextPointer context, int32_t side) {
 }
 
 // --- 0C0BC446 -------------------------------------------------------------------------------------------------
-
-constexpr uint32_t kDispatchAction = 0x0C09CF2C;   // player_dispatch_action(controller)
-constexpr uint32_t kHoldZ = 0x0C0E5108;            // float(player): second coordinate of the hold point
-constexpr uint32_t kHoldX = 0x0C0E50E2;            // float(player): first coordinate of the hold point
-constexpr uint32_t kRequestStateA = 0x0C0BCEC4;    // may_take_ball(request, player) -> nonzero when served
-constexpr uint32_t kRequestStateB = 0x0C0BCE64;    // player_anim_check(request, player) -> nonzero when served
-constexpr uint32_t kDefaultStepA = 0x0C0DE800;     // default step when the team's list flag is 0
-constexpr uint32_t kDefaultStepB = 0x0C0DAE5C;     // default step otherwise
 
 // Shifts the request pair (this frame's request becomes the previous one, the new one is 0), lets the controller
 // dispatch when the player may move, then serves the first rule that applies: the hold point (AI byte +0x0F == 1),
@@ -64,19 +64,19 @@ bool update_request(uint32_t request, uint32_t player, uint32_t ai, TeamRecord t
     store<int8_t>(request, 0);
 
     const GuestFrame frame(kSavedBytes);
-    if (load<uint32_t>(ai + kAiBusy) == 0 && call_game<uint32_t>(kCanMove, ai) != 0) {
-        call_game<void>(kDispatchAction, side_controller(context, self.side()));
+    if (load<uint32_t>(ai + kAiBusy) == 0 && static_cast<uint32_t>(call::player_can_move(ai)) != 0) {
+        call::player_dispatch_action(side_controller(context, self.side()));
     }
 
     if (load<int8_t>(ai + kAiHoldMode) == kModeHold) {
-        const float z = call_game<float>(kHoldZ, player);
+        const float z = call::player_count_offset(player);
         float x;
         {
             const GuestFrame pushed(kPushedFloat);
             store<float>(pushed[0], z);
-            x = call_game<float>(kHoldX, player);
+            x = call::player_slot_mean_extent(player);
         }
-        call_game<void>(kSetTargetPos, ai, kModeHoldTarget, kHoldValue, x, z);
+        call::player_set_target_pos(ai, kModeHoldTarget, kHoldValue, x, z);
         store<uint8_t>(ai + kAiRequest, kRequestHandled);
         return false;
     }
@@ -84,35 +84,30 @@ bool update_request(uint32_t request, uint32_t player, uint32_t ai, TeamRecord t
         load<int16_t>(load<uint32_t>(context.address + layout::kCtxClockRecord) + kClockPhase) == kPhaseSetPiece &&
         static_cast<int32_t>(load<uint32_t>(load<uint32_t>(context.address + layout::kCtxClockRecord) + kClockTick)) <
             kSetPieceTicks) {
-        call_game<void>(kSetTargetPos, ai, kModeTarget, load<uint32_t>(ai + kAiValue), self.x(), self.z());
+        call::player_set_target_pos(ai, kModeTarget, load<uint32_t>(ai + kAiValue), self.x(), self.z());
         store<uint8_t>(ai + kAiRequest, kRequestHandled);
         return false;
     }
 
     if (static_cast<int32_t>(load<uint32_t>(ctx.state())) == kStateA &&
-        call_game<uint32_t>(kRequestStateA, request, player) != 0) {
+        static_cast<uint32_t>(call::player_may_take_ball(request, player)) != 0) {
         return false;
     }
     if (static_cast<int32_t>(load<uint32_t>(ctx.state())) == kStateB &&
-        call_game<uint32_t>(kRequestStateB, request, player) != 0) {
+        static_cast<uint32_t>(call::player_anim_check(request, player)) != 0) {
         return false;
     }
     if (load<uint32_t>(load<uint32_t>(context.address + layout::kCtxClockRecord) + kClockRunning) == 0 &&
         load<uint32_t>(ai + kAiIdle) == 0) {
-        call_game<void>(kSetTargetPos, ai, kModeTarget, self.word_0x2c(), self.x(), self.z());
+        call::player_set_target_pos(ai, kModeTarget, self.word_0x2c(), self.x(), self.z());
         store<uint8_t>(ai + kAiRequest, kRequestHandled);
         return false;
     }
-    if (load<uint32_t>(ai + kAiBusy) == 0 && call_game<uint32_t>(kCanMove, ai) != 0) return false;
+    if (load<uint32_t>(ai + kAiBusy) == 0 && static_cast<uint32_t>(call::player_can_move(ai)) != 0) return false;
     return true;
 }
 
 // --- 0C0BC5C6 -------------------------------------------------------------------------------------------------
-
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kTrackPoint = 0x0C0BC828;       // 0C0BC828(player, &x, &z) -> s8, nonzero with a point
-constexpr uint32_t kRequest8StepA = 0x0C0DE87A;    // request 8 when the team's list flag is 0
-constexpr uint32_t kRequest8StepB = 0x0C0DAEE4;    // request 8 otherwise
 
 }  // namespace
 
@@ -124,9 +119,9 @@ void ai_update_request(uint32_t request, uint32_t player, ContextPointer context
     const TeamRecord team(MatchContext(context).team(self.side()));  // read once, before the calls
     if (!update_request(request, player, ai, team, context)) return;
     if (team.list_flag() == 0) {
-        tail_call_game<void>(kDefaultStepA, player);
+        call::player_act_submit_vel_dispatch.tail(player);
     } else {
-        tail_call_game<void>(kDefaultStepB, player);
+        call::player_action_submit_dispatch.tail(player);
     }
 }
 
@@ -181,7 +176,7 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
         if (load<uint32_t>(state + kStateCode) == 0 &&
             static_cast<int32_t>(load<uint32_t>(state + kStatePhase)) != kPhaseExcluded &&
             team.slot_0x308() != static_cast<uint32_t>(self.team_slot()) && load<uint32_t>(state + kStateHold) == 0 &&
-            static_cast<int8_t>(call_game<uint32_t>(kTrackPoint, player, frame[kLocalX], frame[kLocalZ])) != 0) {
+            static_cast<int8_t>(static_cast<uint32_t>(call::ai_polar_candidate_scan(player, frame[kLocalX], frame[kLocalZ]))) != 0) {
             call_game<void>(kMoveTo, ai, kModeMove, load<uint32_t>(ai + kAiValue), kTrackFlagArg,
                             load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
             store<uint8_t>(request, kRequestHandled);
@@ -191,9 +186,9 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
     const uint8_t code = load<uint8_t>(request);
     if (code == 8) {
         if (team.list_flag() == 0) {
-            call_game<void>(kRequest8StepA, player);
+            call::player_act_submit_record_point(player);
         } else {
-            call_game<void>(kRequest8StepB, player);
+            call::ai_request8_move_to_point(player);
         }
         return;
     }
@@ -208,7 +203,7 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
     if (load<uint8_t>(ai + kAiForced) == 1) {
         store<float>(frame[kLocalX], load<float>(ai + kAiForcedX));
         store<float>(frame[kLocalZ], load<float>(ai + kAiForcedZ));
-        call_game<void>(kSetTargetPos, ai, kModeSet, load<uint32_t>(ai + kAiValue), load<float>(frame[kLocalX]),
+        call::player_set_target_pos(ai, kModeSet, load<uint32_t>(ai + kAiValue), load<float>(frame[kLocalX]),
                         load<float>(frame[kLocalZ]));
         return;
     }
@@ -243,7 +238,7 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
         return;
     }
 
-    call_game<void>(kPickTargetPoint, player);
+    call::player_ai_pick_target_point(player);
     store<float>(frame[kLocalX], load<float>(ai + kAiPointX));
     store<float>(frame[kLocalZ], load<float>(ai + kAiPointZ));
     const int8_t kind = load<int8_t>(ai + kAiPointKind);
@@ -251,12 +246,12 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
     const int32_t kindValue = static_cast<uint8_t>(kind);
     store<uint32_t>(ai + kAiPointRef, frame[kLocalX]);
     if (kindValue >= kKindSetTarget && static_cast<int32_t>(load<uint32_t>(ctx.state() + kStateTarget)) != kNoPlayer) {
-        call_game<void>(kSetTargetPos, ai, kModeSet, self.word_0x2c() & 0xFFFF, load<float>(frame[kLocalX]),
+        call::player_set_target_pos(ai, kModeSet, self.word_0x2c() & 0xFFFF, load<float>(frame[kLocalX]),
                         load<float>(frame[kLocalZ]));
         return;
     }
     if (load<uint8_t>(request) == 1) {
-        call_game<void>(kSetTargetPos, ai, kModeSet, load<uint32_t>(ai + kAiValue), load<float>(frame[kLocalX]),
+        call::player_set_target_pos(ai, kModeSet, load<uint32_t>(ai + kAiValue), load<float>(frame[kLocalX]),
                         load<float>(frame[kLocalZ]));
         return;
     }
@@ -273,9 +268,6 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
 // player_ease_heading_to_point(player, 0); the move routine 0C0C873C takes a fifth, stacked argument, always 0. Returns the result of
 // the last call, which the original leaves in place.
 int32_t ai_request8_move_to_point(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kPointValue =
-        0x0C0E3584;   // player_ease_heading_to_point(player, 0) -> the "value" word of a move
-    constexpr uint32_t kStepMotion = 0x0C0C97B6;   // player_step_motion(ai, &x, &z)
     constexpr uint32_t kMoveToStacked =
         0x0C0C873C;  // player_move_to_refined(ai, mode, value, flag, x, z; stacked word)
     constexpr uint32_t kCtxFlagRecord = 0x18;      // match context word: record whose byte +10 is a flag
@@ -301,7 +293,7 @@ int32_t ai_request8_move_to_point(uint32_t player, ContextPointer context) {
     if (load<int8_t>(load<uint32_t>(context.address + kCtxFlagRecord) + kFlagByte) != 0) {
         store<float>(frame[kLocalZ], load<float>(ai + kAiDirectZ));
         store<float>(frame[kLocalX], load<float>(ai + kAiDirectX));
-        const uint32_t value = call_game<uint32_t>(kPointValue, player, 0u);
+        const uint32_t value = call::player_ease_heading_to_point(player, 0u);
         return call_game<int32_t>(kSetTargetPos, ai, kModeSet, value, load<float>(frame[kLocalX]),
                                   load<float>(frame[kLocalZ]));
     }
@@ -312,7 +304,7 @@ int32_t ai_request8_move_to_point(uint32_t player, ContextPointer context) {
         store<float>(frame[kLocalZ], load<float>(ai + kAiMoveZ));
         store<float>(frame[kLocalX], load<float>(ai + kAiMoveX));
     } else {
-        call_game<void>(kStepMotion, ai, frame[kLocalX], frame[kLocalZ]);
+        call::player_step_motion(ai, frame[kLocalX], frame[kLocalZ]);
         if (static_cast<uint32_t>(self.team_slot()) == load<uint32_t>(load<uint32_t>(frame[kLocalTeam]) + kTeamSlot)) {
             mode = kModeSlot;
         }
@@ -323,7 +315,7 @@ int32_t ai_request8_move_to_point(uint32_t player, ContextPointer context) {
         const GuestFrame pushed(kStackedArguments);
         store<uint32_t>(pushed[0], 0);
         store<uint32_t>(pushed[4], 0);
-        value = call_game<uint32_t>(kPointValue, player, 0u);
+        value = call::player_ease_heading_to_point(player, 0u);
     }
     const GuestFrame stacked(kStackedArguments / 2);
     store<uint32_t>(stacked[0], 0);
@@ -337,25 +329,6 @@ int32_t ai_request8_move_to_point(uint32_t player, ContextPointer context) {
 // the action-state update (on this record while +8 is set, else through the side controller), picks the reference
 // word +0x60 from the request and the record's flags, updates the role pose and ends with a tail call to 0C0E77AC.
 void player_ai_tick(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kLatchPrevState = 0x0C0E8414;
-    constexpr uint32_t kModeGateCheck = 0x0C0E825A;
-    constexpr uint32_t kRefreshRoleFlags = 0x0C0E68FE;
-    constexpr uint32_t kUpdateRoleMaskB = 0x0C0E6EB4;
-    constexpr uint32_t kUpdateRoleMaskC = 0x0C0E70FE;
-    constexpr uint32_t kCancelInvalidPass = 0x0C0E718C;
-    constexpr uint32_t kUpdatePassTarget = 0x0C0E7248;
-    constexpr uint32_t kTeamStepA = 0x0C07C608;        // list flag 0
-    constexpr uint32_t kTeamStepB = 0x0C07BE24;        // ai_snap_heading_step, list flag 1
-    constexpr uint32_t kSyncStateFlag = 0x0C068F28;
-    constexpr uint32_t kPassWait = 0x0C0E7532;
-    constexpr uint32_t kResyncState = 0x0C0E6AA0;
-    constexpr uint32_t kResetMoveState = 0x0C0E6A66;
-    constexpr uint32_t kUpdateMoveDelta = 0x0C0E6494;
-    constexpr uint32_t kUpdateActionState = 0x0C0E77E4;
-    constexpr uint32_t kCheckThreshold = 0x0C09CB84;
-    constexpr uint32_t kCheckAirborne = 0x0C09CEC8;
-    constexpr uint32_t kUpdateRolePose = 0x0C0E68E0;
-    constexpr uint32_t kTickTail = 0x0C0E77AC;
 
     constexpr uint32_t kAiSide = 0x0C;            // s8: side, index into MatchContext::team
     constexpr uint32_t kAiGateDone = 0x15;        // s8: nonzero = the gate is open without checking
@@ -376,34 +349,34 @@ void player_ai_tick(uint32_t ai, ContextPointer context) {
         const uint32_t team = ctx.team(load<int8_t>(ai + kAiSide));
         const uint32_t player = load<uint32_t>(ai);
         store<uint32_t>(frame[kLocalTeam], team);
-        call_game<void>(kLatchPrevState, ai);
+        call::player_latch_prev_state(ai);
         if (load<int8_t>(ai + kAiGateDone) == 0) {
-            store<uint8_t>(ai + kAiGate, static_cast<uint8_t>(call_game<uint32_t>(kModeGateCheck, ai)));
+            store<uint8_t>(ai + kAiGate, static_cast<uint8_t>(static_cast<uint32_t>(call::player_mode_gate_check(ai))));
         } else {
             store<uint8_t>(ai + kAiGate, 1);
         }
 
         switch (load<uint8_t>(ai + kAiMode)) {
             case 1:
-                call_game<void>(kRefreshRoleFlags, ai);
-                call_game<void>(kUpdateRoleMaskB, ai);
-                call_game<void>(kUpdateRoleMaskC, ai);
-                call_game<void>(kCancelInvalidPass, ai);
-                call_game<void>(kUpdatePassTarget, ai);
+                call::player_update_pose_limit(ai);
+                call::player_step_pose_state(ai);
+                call::player_update_role_mask_counter(ai);
+                call::player_ai_cancel_invalid_pass(ai);
+                call::ai_update_pass_state(ai);
                 break;
             case 2:
                 if (TeamRecord(load<uint32_t>(frame[kLocalTeam])).list_flag() == 0) {
-                    call_game<void>(kTeamStepA, ai);
+                    call::ai_player_tick(ai);
                 } else {
-                    call_game<void>(kTeamStepB, ai);
+                    call::ai_snap_heading_step(ai);
                 }
-                call_game<void>(kCancelInvalidPass, ai);
-                call_game<void>(kUpdatePassTarget, ai);
+                call::player_ai_cancel_invalid_pass(ai);
+                call::ai_update_pass_state(ai);
                 if (load<int8_t>(ai + kAiStateA) != load<int8_t>(ai + kAiStateB)) {
-                    call_game<void>(kSyncStateFlag, ai + kAiSyncRecord, player);
+                    call::player_sync_state_flag(ai + kAiSyncRecord, player);
                 }
                 break;
-            case 3: call_game<void>(kPassWait, ai); break;
+            case 3: call::player_ai_update_pass_wait(ai); break;
             default:
                 // No mode: clear the action words (-1 marks the two target indices as unset).
                 store<uint32_t>(ai + 0x24, 0);
@@ -418,19 +391,19 @@ void player_ai_tick(uint32_t ai, ContextPointer context) {
                 break;
         }
 
-        call_game<void>(kResyncState, ai);
-        call_game<void>(kResetMoveState, ai);
-        call_game<void>(0x0C0BC446, ai + kAiRequest, player);
-        call_game<void>(0x0C0BC5C6, ai + kAiRequest, player);
-        call_game<void>(kUpdateMoveDelta, ai);
+        call::player_ai_resync_state(ai);
+        call::player_reset_move_state(ai);
+        call::ai_update_request(ai + kAiRequest, player);
+        call::ai_serve_request(ai + kAiRequest, player);
+        call::player_update_move_delta(ai);
         if (load<uint32_t>(ai + kAiBusy) != 0) {
-            call_game<void>(kUpdateActionState, ai);
+            call::player_update_action_latch(ai);
         } else {
             const uint32_t controller = side_controller(context, load<int8_t>(ai + kAiSide));
-            if (call_game<uint32_t>(kCheckThreshold, controller) != 0) {
-                call_game<void>(kCheckAirborne, controller);
+            if (static_cast<uint32_t>(call::player_target_action_code_ge_71(controller)) != 0) {
+                call::player_update_airborne_flags(controller);
             } else {
-                call_game<void>(kUpdateActionState, load<uint32_t>(controller + kControllerAi));
+                call::player_update_action_latch(load<uint32_t>(controller + kControllerAi));
             }
         }
 
@@ -443,9 +416,9 @@ void player_ai_tick(uint32_t ai, ContextPointer context) {
             reference = load<uint32_t>(ai + kAiReferenceC);
         }
         store<uint32_t>(ai + kAiReference, reference);
-        call_game<void>(kUpdateRolePose, ai, 0u);
+        call::player_ai_update_role_pose(ai, 0u);
     }
-    tail_call_game<void>(kTickTail, ai);
+    call::player_check_action_row_masks.tail(ai);
 }
 
 }  // namespace vs2::game::player

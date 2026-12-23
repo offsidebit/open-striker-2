@@ -1,9 +1,11 @@
 // Per-frame ranking of the players of a zone record: for two groups of three entries it keeps the players whose
 // float (+1136) is highest, as (value, team slot) pairs.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
-#include "player/player.h"
+#include "hud/functions.h"
 #include "player/fields.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
@@ -99,8 +101,6 @@ void hud_draw_unit_row(uint32_t rightSide, uint32_t count, ContextPointer contex
     constexpr int32_t kLeftStart = 4, kRightStart = 74;  // x start in eighths
     constexpr int32_t kStepLeft = 3, kStepRight = -3;
     constexpr uint32_t kSpriteId = 19256;
-    constexpr uint32_t kWordGet = 0x0C12251A;     // gd_status_second_word_get() -> the word at 0x0C362308
-    constexpr uint32_t kDrawSprite = 0x0C0ED110;  // hud_draw_unit_sprite(id, x, y, scale)
     constexpr uint32_t kSavedBytes = 40;  // five saved registers, two floats, return address, MACL, one local
     const float kScale = float_from_bits(0x3B007357);
 
@@ -113,13 +113,13 @@ void hud_draw_unit_row(uint32_t rightSide, uint32_t count, ContextPointer contex
     const int32_t start = rightSide == 0 ? kLeftStart : kRightStart;
     const int32_t step = rightSide == 0 ? kStepLeft : kStepRight;
     store<uint32_t>(frame[0], static_cast<uint32_t>(start));
-    const uint32_t word = call_game<uint32_t>(kWordGet);
+    const uint32_t word = call::gd_status_second_word_get();
     // x advances by 8 * step per sprite; y is derived from the engine word.
     int32_t x = 8 * start;
     const int32_t advance = 8 * step;
     const float y = static_cast<float>(static_cast<int32_t>(8 * (word + 51) - 4));
     for (int32_t i = 0; i < n; ++i) {
-        call_game<void>(kDrawSprite, kSpriteId, static_cast<float>(x), y, kScale);
+        call::hud_draw_unit_sprite(kSpriteId, static_cast<float>(x), y, kScale);
         x += advance;
     }
 }

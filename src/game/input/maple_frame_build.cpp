@@ -5,13 +5,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kRingAdvance = 0x0C03DCB4;    // maple_ring_advance(stride)
-constexpr uint32_t kMaskAddress = 0x0C03ECC6;    // maple_mask_addr_28(address)
 constexpr uint32_t kPortAddressBytes = 0x0C12A870;   // byte per port: Maple address (bits 6-7: the port)
 
 // Context fields.
@@ -71,7 +70,7 @@ uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t 
         const uint32_t ctx = context();
         if (load<int32_t>(ctx + kRingStride) > 0 && load<int32_t>(ctx + kLastFrameWords) > 0 &&
             portIndex == ((load<uint32_t>(load<uint32_t>(ctx + kWritePointer)) >> 16) & 3))
-            call_game(kRingAdvance, load<uint32_t>(ctx + kRingStride));
+            call::maple_ring_advance(load<uint32_t>(ctx + kRingStride));
     }
     {
         const uint32_t ctx = context();
@@ -87,7 +86,7 @@ uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t 
         const uint32_t ctx = context();
         const uint32_t bank = static_cast<uint8_t>(static_cast<uint32_t>(load<int8_t>(ctx + kReceiveBank)) * kReceiveBankBytes);
         const uint32_t buffer = load<uint32_t>(ctx + kReceiveBuffers + bank + (load<uint32_t>(frame[kPortLocal]) << 2));
-        store<uint32_t>(out + 4, call_game<uint32_t>(kMaskAddress, buffer));
+        store<uint32_t>(out + 4, call::maple_mask_addr_28(buffer));
     }
     out += 8;
 

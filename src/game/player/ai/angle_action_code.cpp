@@ -6,15 +6,13 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 #include "player/player.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kClaimDecision = 0x0C064E28;     // ai_claim_decision(player, other) -> byte
-constexpr uint32_t kSideClass = 0x0C0655A4;         // player_side_class(player, other) -> code
-constexpr uint32_t kCollisionRadii = 0x0C06553A;    // player_get_collision_radii(player, out a, out b)
-constexpr uint32_t kModeAllowedBits = 0x0C113202;   // player_mode_allowed_bits(bits)
 
 // Player record.
 constexpr uint32_t kPlayerId = 68;                  // s16
@@ -82,14 +80,14 @@ int32_t pick_action_code_by_angle(uint32_t player, uint32_t other, ContextPointe
     const int32_t mode = match_mode();
     bool refresh = mode == kModeA || mode == kModeB;
     if (!refresh) {
-        refresh = call_game<uint32_t>(kModeAllowedBits, kModeOptionBit) != 0 && match_mode() != 0;
+        refresh = call::player_mode_allowed_bits(kModeOptionBit) != 0 && match_mode() != 0;
     }
     if (claimedSlot != kNoSlot) {
         const uint32_t decision = load<uint32_t>(ctx + kCtxDecision) + kDecisionByte;
         if (refresh) {
             // The byte's address stays pushed across the call.
             const PushedWords saved{decision};
-            store<uint8_t>(decision, call_game<uint8_t>(kClaimDecision, player, other));
+            store<uint8_t>(decision, static_cast<uint8_t>(call::ai_claim_decision(player, other)));
         } else {
             store<uint8_t>(decision, 0);
         }
@@ -99,7 +97,7 @@ int32_t pick_action_code_by_angle(uint32_t player, uint32_t other, ContextPointe
     const auto counter = [&] { return load<int32_t>(load<uint32_t>(ctx + kCtxMatch) + kMatchCounter); };
     const auto counter_even = [&] { return counter() % 2 == 0; };
     const auto counter_mod5_zero = [&] { return game_mod(counter(), 5) == 0; };
-    const auto side_class = [&] { return call_game<int32_t>(kSideClass, player, other); };
+    const auto side_class = [&] { return call::player_side_class(player, other); };
 
     const uint32_t typeIndex = load<uint8_t>(otherTeam + kTeamTypeIndex);
     switch (load<int8_t>(kPlayerTypes + 4 * typeIndex) & kClassMask) {
@@ -135,7 +133,7 @@ int32_t pick_action_code_by_angle(uint32_t player, uint32_t other, ContextPointe
             if (angle > kSixthTurn && counter_even() && decided()) return 101;
             // Compare the player's reach with the mean of his two collision radii.
             const float reach = load<float>(player + kPlayerReach);
-            call_game<void>(kCollisionRadii, player, frame[0], frame[4]);
+            call::player_get_collision_radii(player, frame[0], frame[4]);
             const float meanRadius = (load<float>(frame[0]) + load<float>(frame[4])) / 2.0f;
             return reach > meanRadius ? 95 : 94;
         }

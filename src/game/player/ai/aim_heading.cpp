@@ -5,6 +5,9 @@
 // target's heading (+44), and the target is moved to the point at that heading.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -22,10 +25,6 @@ constexpr uint32_t kTargetX = 1136, kTargetZ = 1144;
 constexpr uint32_t kTargetProfile = 3328;
 constexpr uint32_t kProfileSide = 64;         // s8: 6..8 turn one way, 2..4 the other
 constexpr uint32_t kProfileHeading = 132;     // s16
-
-constexpr uint32_t kClampAimOffset = 0x0C0674FC;   // ai_clamp_aim_offset(player)
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, out x, out z, x, z, radius)
-constexpr uint32_t kShiftPosition = 0x0C0DADE4;    // player_shift_position(player, dx, dz)
 
 bool is_fixed_id(int32_t id) { return id == 420 || id == 421 || id == 444 || id == 445 || id == 433 || id == 434; }
 
@@ -73,7 +72,7 @@ void update_aim_heading(uint32_t player, uint32_t target, ContextPointer context
         heading = wanted;
     }
     store<uint16_t>(load<uint32_t>(ctx + kContextAim) + kAimHeading, static_cast<uint16_t>(heading));
-    call_game<void>(kClampAimOffset, player);
+    call::ai_clamp_aim_offset(player);
 
     const uint32_t clampedAim = load<uint32_t>(ctx + kContextAim);
     const uint32_t clamped = load<uint16_t>(clampedAim + kAimHeading);
@@ -85,11 +84,11 @@ void update_aim_heading(uint32_t player, uint32_t target, ContextPointer context
     }
 
     const uint32_t base = load<uint32_t>(ctx + kContextAim);
-    call_game<void>(kPolarOffset, load<uint32_t>(target + kTargetHeading), frame[0], frame[4],
+    call::math_polar_offset16(load<uint32_t>(target + kTargetHeading), frame[0], frame[4],
                     load<float>(base + kAimBaseX), load<float>(base + kAimBaseZ), load<float>(base + kAimRadius));
     const float dz = load<float>(frame[4]) - load<float>(target + kTargetZ);
     const float dx = load<float>(frame[0]) - load<float>(target + kTargetX);
-    call_game<void>(kShiftPosition, target, dx, dz);
+    call::player_shift_position(target, dx, dz);
 }
 
 }  // namespace vs2::game::player

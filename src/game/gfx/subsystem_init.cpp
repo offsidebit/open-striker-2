@@ -1,15 +1,16 @@
 // One-time initialisation of graphics-side tables: the Kamui interrupt state, the effect slot table and the
 // animation slot descriptors.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 
 // Registers the PVR interrupt handler (0C058710) with Kamui and clears the interrupt bookkeeping: four flags, the
 // nine-word event block at 0C23AB64, two more words, and the five per-list words at 0C23AB64 + 44.
 void kamui_init_state() {
-    constexpr uint32_t kRegisterPhIntHandler = 0x0C058CC0;   // kmiRegisterPhIntHandler(handler)
     constexpr uint32_t kInterruptHandler = 0x0C058710;
     constexpr uint32_t kFlags[] = {0x0C23A848, 0x0C23A90C, 0x0C23A9D4, 0x0C23A9D8};
     constexpr uint32_t kEventBlock = 0x0C23AB64, kEventWords = 9;
@@ -17,7 +18,7 @@ void kamui_init_state() {
     constexpr uint32_t kListWords = kEventBlock + 44, kListCount = 5;
     {
         GuestFrame frame(4);   // saved pr
-        call_game(kRegisterPhIntHandler, kInterruptHandler);
+        call::kmiRegisterPhIntHandler(kInterruptHandler);
     }
     for (const uint32_t flag : kFlags) store<uint32_t>(flag, 0);
     for (uint32_t i = 0; i < kEventWords; ++i) store<uint32_t>(kEventBlock + 4 * i, 0);
@@ -39,14 +40,13 @@ void effect_init_table() {
     constexpr uint32_t kRecords = 0x0C2E3128, kRecordBytes = 80;
     constexpr uint32_t kSlotPointers = 0x0C2E4428;
     constexpr int32_t kSlotCount = 56;
-    constexpr uint32_t kInitRecord = 0x0C092AD2;
     constexpr uint32_t kFrameBytes = 24;   // saved r9-r13 and pr
     store<uint16_t>(kHalfword, kInitialValue);
     GuestFrame frame(kFrameBytes);
     for (int32_t slot = 0; slot < kSlotCount; ++slot) {
         const uint32_t record = static_cast<uint32_t>(slot) * kRecordBytes + kRecords;
         store<uint32_t>(kSlotPointers + 4 * static_cast<uint32_t>(slot), record);
-        call_game(kInitRecord, record, slot);
+        call::effect_slot_init_record(record, slot);
     }
 }
 

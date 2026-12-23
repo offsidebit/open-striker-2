@@ -1,6 +1,7 @@
 // kmiSetOpaqueDummy (Kamui, libninja): puts the library's dummy opaque object at the write position of the opaque
 // list, so the list is never empty.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::sdk {
@@ -14,7 +15,6 @@ void kmi_set_opaque_dummy() {
     constexpr uint32_t kQueueAreaControl0 = 0xFF000038, kQueueAreaControl1 = 0xFF00003C;   // QACR0/1
     constexpr uint32_t kQueueAreaShift = 24;
     constexpr uint32_t kStoreQueueBase = 0xE0000000, kStoreQueueOffsetMask = 0x03FFFFFF;
-    constexpr uint32_t kCopyBlock = 0x0C058A20;       // sq_copy_vertex_block(destination, source, bytes)
     constexpr uint32_t kBlockBytes = 32, kBlockCount = 4;
     GuestFrame frame(20);   // r11-r14 and pr
 
@@ -24,7 +24,7 @@ void kmi_set_opaque_dummy() {
     uint32_t queue = (target & kStoreQueueOffsetMask) | kStoreQueueBase;
     uint32_t source = kDummyObject;
     for (uint32_t block = 0; block < kBlockCount; ++block) {
-        call_game(kCopyBlock, queue, source, kBlockBytes);
+        call::sq_copy_vertex_block(queue, source, kBlockBytes);
         mem_pref(queue);
         queue += kBlockBytes;
         source += kBlockBytes;

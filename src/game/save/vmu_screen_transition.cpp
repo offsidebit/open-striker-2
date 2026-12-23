@@ -14,23 +14,17 @@
 #include <cstring>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
 
 // Game functions.
-constexpr uint32_t kReadClockFields = 0x0C1222CA;   // rtc_read_fields(destination): year halfword + six bytes
-constexpr uint32_t kPackSettings = 0x0C112874;      // save_pack_settings_record()
-constexpr uint32_t kChecksumCompute = 0x0C11DD38;   // save_checksum_compute()
-constexpr uint32_t kBuildFileHeader = 0x0C1221C0;   // vmu_build_file_header(port, data, kind, bytes; 4 stack words)
-constexpr uint32_t kReadFile = 0x0C1220E0;          // engine_ta_guarded_pair(port, name) -> nonzero once started
-constexpr uint32_t kClearLayerFlags = 0x0C122CC0;   // sprite_layer_clear_flags_all()
-constexpr uint32_t kReleaseAssetGroup = 0x0C0EC45C; // asset_group_release_all(group)
-constexpr uint32_t kUnpackSavedReplay = 0x0C119024; // () unpacks the replay of the loaded block
-constexpr uint32_t kLayerScale = 0x0C122638;        // sprite_layer_get_scale(layer) -> float
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 
 // Screen state.
 constexpr uint32_t kFadeTimer = 0x0C349F1E;      // byte: 0 (clear) .. 20 (curtain down)
@@ -129,8 +123,8 @@ int32_t start_save(const GuestFrame& frame, uint8_t phase, SaveSections sections
     set(kProbeMode, kModeWriting);
     set(kActiveSlot, copy_of(kCursorSlot));
     set(kScanIndex, copy_of(kCursorSlot));
-    call_game(kReadClockFields, frame[kStampSlot]);
-    call_game(kPackSettings);
+    call::rtc_read_fields(frame[kStampSlot]);
+    call::save_pack_settings_record();
     switch (sections) {
         case SaveSections::kNone:
             set(kReplaySection, 0);
@@ -147,9 +141,9 @@ int32_t start_save(const GuestFrame& frame, uint8_t phase, SaveSections sections
             set(kRecordSection, 1);
             break;
     }
-    call_game(kChecksumCompute);
+    call::save_checksum_compute();
     const PushedWords pushed{kIconOffset, frame[kStampSlot], kFileName, kFileComment};
-    return call_game<int32_t>(kBuildFileHeader, static_cast<uint32_t>(load<uint8_t>(kScanIndex)), kSaveBlock, kFileKind,
+    return call::vmu_build_file_header(static_cast<uint32_t>(load<uint8_t>(kScanIndex)), kSaveBlock, kFileKind,
                               kSaveBlockBytes);
 }
 
@@ -191,7 +185,7 @@ int32_t start_request(uint8_t choice) {
             set(kProbeMode, kModeIdle);
             return kResultNone;
         case 10:
-        case 11: call_game(kClearLayerFlags); return kResultClosed;
+        case 11: call::sprite_layer_clear_flags_all(); return kResultClosed;
         case 12:
             set(kPhase, kPhaseProbe);
             set(kProbeMode, kModeCount);
@@ -211,15 +205,15 @@ int32_t start_request(uint8_t choice) {
 
 int32_t leave_request(uint8_t choice) {
     if (choice != 7) return kResultNone;
-    call_game(kClearLayerFlags);
+    call::sprite_layer_clear_flags_all();
     const uint8_t side = load<uint8_t>(kPanelSide);
-    call_game(kReleaseAssetGroup, static_cast<uint32_t>(load<uint8_t>(kSideAssets + side)));
+    call::asset_group_release_all(static_cast<uint32_t>(load<uint8_t>(kSideAssets + side)));
     return kResultContinue;
 }
 
 // Closes the screens: clears the layer flags and marks the screen as left.
 int32_t close_screens() {
-    call_game(kClearLayerFlags);
+    call::sprite_layer_clear_flags_all();
     set(kScreenDone, 1);
     return kResultLeave;
 }
@@ -232,7 +226,7 @@ int32_t load_request(const GuestFrame& frame, uint8_t choice) {
             set(kFoundSlot, copy_of(kCursorSlot));
             set(kActiveSlot, copy_of(kFoundSlot));
             const uint32_t slot = load<uint8_t>(kFoundSlot);
-            if (call_game<uint32_t>(kReadFile, slot, kFileName) != 0) set(kProbeMode, kModeDone);
+            if (call::engine_ta_guarded_pair(slot, kFileName) != 0) set(kProbeMode, kModeDone);
             return kResultNone;
         }
         case 4: {
@@ -286,7 +280,7 @@ int32_t replay_request(const GuestFrame& frame, uint8_t choice) {
         set(kPhase, kPhaseProbe);
         return kResultNone;
     }
-    call_game(kUnpackSavedReplay);
+    call::match_replay_unpack_for_load();
     set(kPhase, kPhaseReplay);
     release_animation(frame);
     store<int32_t>(kReplayReadPosition, kReplayStartFrame);
@@ -346,9 +340,9 @@ int32_t vmu_screen_transition_step(uint32_t screen) {
     float scale;
     {
         const PushedWords saved{float_bits(alpha)};   // the original keeps the alpha on the stack over this call
-        scale = call_game<float>(kLayerScale, kCurtainLayer);
+        scale = call::sprite_layer_get_scale(kCurtainLayer);
     }
-    call_game(kDrawSpriteAlpha, kCurtainSprite, kCurtainX, kCurtainY, kCurtainWidth, kCurtainHeight,
+    call::hud_draw_sprite_alpha(kCurtainSprite, kCurtainX, kCurtainY, kCurtainWidth, kCurtainHeight,
               scale * kCurtainDepth, alpha);
     return result;
 }

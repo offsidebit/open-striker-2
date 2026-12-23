@@ -8,6 +8,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
@@ -49,7 +50,6 @@ constexpr int32_t kNoPlayer = -2;
 // team is this team, the taker is simply the team's first slot.
 void choose_set_piece_taker(uint32_t side, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 44;  // r8..r13, pr and 16 bytes of locals
-    constexpr uint32_t kNearestExcept = 0x0C0E1B1A;  // team_find_nearest_excl1(team, skipped, flag, x, z)
     constexpr uint32_t kSideTeam = 8;  // u8
     constexpr uint32_t kSidePointX = 36, kSidePointZ = 40;
     constexpr uint32_t kSideSecond = 340;  // s8: player number
@@ -165,7 +165,7 @@ void choose_set_piece_taker(uint32_t side, ContextPointer context) {
         store<uint32_t>(team + kTeamFirstNamed, taker);
     }
     const int32_t second =
-        call_game<int32_t>(kNearestExcept, teamIndex, load<uint32_t>(team + kTeamFirstNamed), 1u, x, z);
+        call::team_find_nearest_excl1(teamIndex, load<uint32_t>(team + kTeamFirstNamed), 1u, x, z);
     store<int8_t>(side + kSideSecond, static_cast<int8_t>(second));
 }
 

@@ -7,7 +7,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/functions.h"
+#include "player/zones/functions.h"
+#include "save/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -33,20 +37,10 @@ constexpr uint32_t kGoalPoints = 0x0C2E4878;         // s32
 constexpr uint32_t kGoalRecord = 0x0C29E1A0;         // the goal record; halfword +12 holds the points field
 constexpr uint32_t kPointsField = 0x040C;            // bitfield: offset 4, width 12
 
-constexpr uint32_t kRingAdvance = 0x0C071FAC;        // match_ring_advance(ring)
-constexpr uint32_t kReadFrame = 0x0C0D09F8;          // replay_read_kind1_record(frame, fraction)
 constexpr uint32_t kRestoreBall = 0x0C0D0BE0;        // replay_restore_ball(0, frame)
-constexpr uint32_t kReadFrameB = 0x0C0D0EF6;         // replay_read_player_frame(frame, fraction)
-constexpr uint32_t kApplyPlayers = 0x0C0D113C;       // match_replay_apply_players(0, frame)
-constexpr uint32_t kReadFrameC = 0x0C0D1696;         // replay_read_kind3_record(frame, fraction)
 constexpr uint32_t kRestorePositions = 0x0C0D18A4;   // replay_restore_positions(0, frame)
 constexpr uint32_t kReadKind4 = 0x0C0D19EC;          // replay_read_kind4_record(frame, fraction)
 constexpr uint32_t kResetPlayers = 0x0C0D1AC2;       // replay_reset_players(0, frame)
-constexpr uint32_t kAddEvent = 0x0C0D0038;           // replay_start_goal_playback(restore, index, window)
-constexpr uint32_t kInitSlot = 0x0C0D2AB8;           // player_init_goal_replay_slot(record)
-constexpr uint32_t kAnimFrame = 0x0C0DA840;          // player_anim_frame(player)
-constexpr uint32_t kClearToScore = 0x0C0ACD7C;       // goal_is_clear_to_score() -> 0 / 1
-constexpr uint32_t kSaveBest = 0x0C120454;           // 0C120454()
 
 constexpr uint32_t kPlayerTable = 196;               // context: the 22 player record pointers
 constexpr uint32_t kPlayerBytes = 88;                // 22 words
@@ -81,12 +75,12 @@ uint32_t replay_playback_step(ContextPointer context) {
 
     uint32_t ended;
     if (load<int32_t>(kReadPosition) < load<int32_t>(kFrameLimit)) {
-        call_game(kRingAdvance, load<uint32_t>(context.address + 4));
-        call_game(kReadFrame, load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
+        call::match_ring_advance(load<uint32_t>(context.address + 4));
+        call::replay_read_kind1_record(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
         call_game(kRestoreBall, 0u, load<uint32_t>(kReadPosition));
-        call_game(kReadFrameB, load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
-        call_game(kApplyPlayers, 0u, load<uint32_t>(kReadPosition));
-        call_game(kReadFrameC, load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
+        call::replay_read_player_frame(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
+        call::match_replay_apply_players(0u, load<uint32_t>(kReadPosition));
+        call::replay_read_kind3_record(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
         call_game(kRestorePositions, 0u, load<uint32_t>(kReadPosition));
         call_game(kReadKind4, load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
         call_game(kResetPlayers, 0u, load<uint32_t>(kReadPosition));
@@ -104,11 +98,11 @@ uint32_t replay_playback_step(ContextPointer context) {
         if (load<uint8_t>(kRecordsLeft) > 0) {
             ended = 0;
             store<int8_t>(kRecordsLeft, static_cast<int8_t>(load<int8_t>(kRecordsLeft) - 1));
-            call_game(kAddEvent, 1u, static_cast<uint32_t>(load<uint8_t>(kRecordIndex)), 1u);
+            call::replay_start_goal_playback(1u, static_cast<uint32_t>(load<uint8_t>(kRecordIndex)), 1u);
         }
         if (load<int16_t>(match.match_state() + 16) != kStageLast ||
             static_cast<int32_t>(load<uint8_t>(kRecordIndex)) != load<int8_t>(kRecordCount)) {
-            call_game(kInitSlot, load<uint32_t>(context.address + 28));
+            call::player_init_goal_replay_slot(load<uint32_t>(context.address + 28));
         }
     }
 
@@ -117,18 +111,18 @@ uint32_t replay_playback_step(ContextPointer context) {
         const uint32_t player = load<uint32_t>(context.address + kPlayerTable + offset);
         if (load<uint32_t>(player) == 0) continue;
         store<float>(player + kAnimRate, load<float>(kActionRate + offset) * rate);
-        call_game(kAnimFrame, player);
+        call::player_anim_frame(player);
         store<float>(player + kPreviousX, load<float>(savedX + offset));
         store<float>(player + kPreviousY, load<float>(savedY + offset));
         store<float>(player + kPreviousZ, load<float>(savedZ + offset));
     }
 
     if ((load<uint8_t>(kOptionBits) & kPointsBit) != 0 && (ended != 0 || load<int8_t>(kScoreRaised) != 0) &&
-        call_game<uint32_t>(kClearToScore) == 0 && load<int32_t>(kGoalPoints) > 0 &&
+        static_cast<uint32_t>(call::goal_is_clear_to_score()) == 0 && load<int32_t>(kGoalPoints) > 0 &&
         load<int16_t>(match.match_state() + 16) == kStateWord16Points && load<int8_t>(kRestartFlag) == 0) {
         const uint32_t points = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kGoalPoints)));
         bitfield_store_u16(kGoalRecord + 12, kPointsField, points);
-        call_game(kSaveBest);
+        call::save_goal_replay_step();
         ended = 0;
         store<uint32_t>(kGoalPoints, 0);
         store<uint8_t>(kScoreRaised, 0);
@@ -164,8 +158,6 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
     constexpr uint32_t kCounterE140 = 0x0C29E140, kCounterE144 = 0x0C29E144;
     constexpr uint32_t kEventCursor = 0x0C29EC68;        // u8: event of the record being played
     constexpr uint32_t kFieldE169 = 0x0C29E169;          // u8
-    constexpr uint32_t kSetupPlayer = 0x0C0DA3DC;        // player_pose_record_init(player)
-    constexpr uint32_t kSetSlotField = 0x0C0AD2F4;       // match_set_slot_field_36(slot, value)
     constexpr uint32_t kRecordLength = 0, kRecordStart = 2, kRecordEnd = 4, kRecordStartB = 6, kRecordEndB = 8;
     constexpr uint32_t kRecordBits = 10;                 // s16 bitfields; the low byte's bits 0..4 count the events
     constexpr uint32_t kRecordSides = 16;                // word bitfields
@@ -265,15 +257,15 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
 
     for (uint32_t offset = 0; offset < kPlayerBytes; offset += 4) {
         const uint32_t player = load<uint32_t>(context.address + kPlayerTable + offset);
-        if (load<uint32_t>(player) != 0) call_game(kSetupPlayer, player);
+        if (load<uint32_t>(player) != 0) call::player_pose_record_init(player);
     }
-    call_game(kReadFrame, load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
-    call_game(kReadFrameB, load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
-    call_game(kReadFrameC, load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
+    call::replay_read_kind1_record(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
+    call::replay_read_player_frame(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
+    call::replay_read_kind3_record(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
     call_game(kReadKind4, load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
     if (load<uint32_t>(frame[0]) != 0) {
         call_game(kRestoreBall, 1u, load<uint32_t>(kReadPosition));
-        call_game(kApplyPlayers, 1u, load<uint32_t>(kReadPosition));
+        call::match_replay_apply_players(1u, load<uint32_t>(kReadPosition));
         call_game(kRestorePositions, 1u, load<uint32_t>(kReadPosition));
         call_game(kResetPlayers, 1u, load<uint32_t>(kReadPosition));
     }
@@ -283,15 +275,15 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
     if (substate == 11 || substate == 15) {
         const uint32_t sides = record + kRecordSides;
         if ((bitfield_extract_s16(record + kRecordBits, kSideField) & 0xFFFF) == 0) {
-            call_game(kSetSlotField, 0u, bitfield_extract_u32(sides, kFirstSlotField) + kScorerBonus);
-            call_game(kSetSlotField, 1u, bitfield_extract_u32(sides, kSecondSlotField));
+            call::match_set_slot_field_36(0u, bitfield_extract_u32(sides, kFirstSlotField) + kScorerBonus);
+            call::match_set_slot_field_36(1u, bitfield_extract_u32(sides, kSecondSlotField));
         } else {
-            call_game(kSetSlotField, 1u, bitfield_extract_u32(sides, kSecondSlotField) + kScorerBonus);
-            call_game(kSetSlotField, 0u, bitfield_extract_u32(sides, kFirstSlotField));
+            call::match_set_slot_field_36(1u, bitfield_extract_u32(sides, kSecondSlotField) + kScorerBonus);
+            call::match_set_slot_field_36(0u, bitfield_extract_u32(sides, kFirstSlotField));
         }
     } else {
-        call_game(kSetSlotField, 1u, 0u);
-        call_game(kSetSlotField, 0u, 0u);
+        call::match_set_slot_field_36(1u, 0u);
+        call::match_set_slot_field_36(0u, 0u);
     }
 
     store<uint8_t>(kEventCursor, 0);
@@ -314,13 +306,12 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
 // index (it looks for the next record to play); otherwise answers 0.
 int32_t replay_goals_step(ContextPointer context) {
     constexpr uint32_t kPlaybackStep = 0x0C0D0380;      // replay_playback_step() -> non-zero once ended
-    constexpr uint32_t kNextRecord = 0x0C0D0706;        // 0C0D0706(index)
     constexpr uint32_t kRecordIndex = 0x0C29E15A;       // u8 index of the goal record being replayed
     GuestFrame frame(4);    // saved pr
     if (call_game<uint32_t>(kPlaybackStep, context) == 0) return 0;
     const uint8_t index = static_cast<uint8_t>(load<int8_t>(kRecordIndex) + 1);
     store<uint8_t>(kRecordIndex, index);
-    return call_game<int32_t>(kNextRecord, static_cast<uint32_t>(index));
+    return call::replay_play_next_goal_record(static_cast<uint32_t>(index));
 }
 
 // replay_play_next_goal_record: starts the replay of the first goal record from `first` on that the side being shown
@@ -335,7 +326,6 @@ int32_t play_next_goal_record(int32_t first, ContextPointer context) {
     constexpr uint32_t kLastReplay = 0x0C29E15B;        // s8 index of the last record to replay
     constexpr uint32_t kNotedSide = 0x0C25B785;         // s8
     constexpr uint32_t kStoredSwitched = 0x0C285490;    // u32 per goal record 7..10: 1 when stored on switched ends
-    constexpr uint32_t kSwitchSides = 0x0C0BD6D4;       // match_switch_sides()
     constexpr uint32_t kStateMode = 0x08;               // match state: s16
     constexpr uint32_t kStateSwitched = 84;             // match state: u32 1 while the teams play on switched ends
     constexpr int32_t kFirstReplayRecord = 7;
@@ -357,13 +347,13 @@ int32_t play_next_goal_record(int32_t first, ContextPointer context) {
     const uint32_t storedSwitched = kStoredSwitched + (static_cast<uint32_t>(index - kFirstReplayRecord) << 2);
     if (load<uint32_t>(state() + kStateSwitched) == 0 && load<uint32_t>(storedSwitched) != 0) {
         store<uint32_t>(state() + kStateSwitched, 1);
-        call_game(kSwitchSides);
+        call::match_switch_sides();
     }
     if (load<uint32_t>(state() + kStateSwitched) == 1 && load<uint32_t>(storedSwitched) == 0) {
         store<uint32_t>(state() + kStateSwitched, 0);
-        call_game(kSwitchSides);
+        call::match_switch_sides();
     }
-    call_game(kAddEvent, kRestore, static_cast<uint32_t>(index), window);
+    call::replay_start_goal_playback(kRestore, static_cast<uint32_t>(index), window);
     return 0;
 }
 
@@ -374,7 +364,6 @@ int32_t play_next_goal_record(int32_t first, ContextPointer context) {
 // mode it stops at the side's last goal; with one it counts the side's goals once more on the way down. Then the
 // replays start from record 7 (0C0D0706, a tail call). MACL is saved and restored around the products.
 void prepare_goal_replays(ContextPointer context) {
-    constexpr uint32_t kStartReplays = 0x0C0D0706;      // 0C0D0706(index)
     constexpr uint32_t kGoalRecords = 0x0C29E1A0, kGoalRecordSize = 120;
     constexpr uint32_t kScoringSideField = 10, kScoringSideBits = 1026;
     constexpr uint32_t kRecordCount = 0x0C29E159;       // u8
@@ -418,7 +407,7 @@ void prepare_goal_replays(ContextPointer context) {
             store<int8_t>(kReplayIndex, static_cast<int8_t>(load<int8_t>(kReplayIndex) - 1));
         }
     }
-    tail_call_game(kStartReplays, static_cast<uint32_t>(kFirstReplayRecord));
+    call::replay_play_next_goal_record.tail(static_cast<uint32_t>(kFirstReplayRecord));
 }
 
 }  // namespace vs2::game::match

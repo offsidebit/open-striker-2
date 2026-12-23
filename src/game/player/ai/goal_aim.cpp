@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -77,7 +78,6 @@ int32_t heading_between_posts(uint32_t /*unused*/, uint32_t player, uint32_t hea
     constexpr float kPostScale = 0x1.E47AE0p+2f;  // game value 7.56999969 (twice the post's z)
     constexpr float kOpenLimit = 40.0f;
     constexpr int32_t kOpenAngle = 8191;
-    constexpr uint32_t kRotate = 0x0C109EB0;  // vec_rotate2_angle(out, in, angle)
     // Locals: the two post directions (x, z, -1), the heading's (sin, cos, 1, angle), the position and the posts.
     constexpr uint32_t kToPostB = 0, kToPostA = 16, kDirection = 32, kDirectionScale = 40, kAngle = 44;
     constexpr uint32_t kPosition = 48, kPostB = 56, kPostA = 64;
@@ -105,8 +105,8 @@ int32_t heading_between_posts(uint32_t /*unused*/, uint32_t player, uint32_t hea
     store<float>(frame[kToPostB + 4], load<float>(frame[kPostB + 4]) - load<float>(frame[kPosition + 4]));
     store<float>(frame[kToPostB + 8], -one);
     if (!(load<float>(load<uint32_t>(context.address + kContextReach) + kReachValue) > kOpenLimit)) {
-        call_game<void>(kRotate, frame[kToPostA], frame[kToPostA], kOpenAngle);
-        call_game<void>(kRotate, frame[kToPostB], frame[kToPostB], -kOpenAngle);
+        call::vec_rotate2_angle(frame[kToPostA], frame[kToPostA], kOpenAngle);
+        call::vec_rotate2_angle(frame[kToPostB], frame[kToPostB], -kOpenAngle);
     }
     const float bx = load<float>(frame[kToPostB]);
     const float sine = load<float>(frame[kDirection]);

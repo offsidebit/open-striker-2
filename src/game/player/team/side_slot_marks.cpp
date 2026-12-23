@@ -6,6 +6,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
@@ -17,8 +18,6 @@ namespace vs2::game::player {
 // record +88 (skipping the first) get codes 14 and 10 when their own slot (player byte +13) is marked.
 void mark_side_slots(uint32_t side, uint32_t modeArgument, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 40;   // r8..r13, fr12, pr and 8 bytes of locals
-    constexpr uint32_t kNearestMember = 0x0C0E1AA0;   // team_find_nearest_member(team, flag, x, z) -> number or -2
-    constexpr uint32_t kNearestExcept = 0x0C0E1B1A;   // team_find_nearest_excl1(team, skipped, flag, x, z)
 
     constexpr uint32_t kSideTeam = 8, kSideOtherTeam = 9;    // u8
     constexpr uint32_t kSidePointX = 36, kSidePointZ = 40;
@@ -61,9 +60,9 @@ void mark_side_slots(uint32_t side, uint32_t modeArgument, ContextPointer contex
     const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBall);
     const uint32_t otherTeam = load<uint8_t>(side + kSideOtherTeam);
     const int32_t nearBall =
-        call_game<int32_t>(kNearestMember, otherTeam, 1u, load<float>(ball + kBallX), load<float>(ball + kBallZ));
+        call::team_find_nearest_member(otherTeam, 1u, load<float>(ball + kBallX), load<float>(ball + kBallZ));
     const uint32_t point = load<uint32_t>(context.address + kContextPoints) + kPointsSecond;
-    const int32_t nearPoint = call_game<int32_t>(kNearestExcept, load<uint8_t>(side + kSideOtherTeam), nearBall, 1u,
+    const int32_t nearPoint = call::team_find_nearest_excl1(load<uint8_t>(side + kSideOtherTeam), nearBall, 1u,
                                                  load<float>(point), load<float>(point + 4));
     const auto give_code = [&](int32_t number, uint8_t code) {
         if (number == kNoPlayer) return;

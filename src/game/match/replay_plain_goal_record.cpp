@@ -13,16 +13,12 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
 // Game functions called.
-constexpr uint32_t kRecordAddress = 0x0C0D1B8C;       // replay_record_address(kind, frame)
-constexpr uint32_t kStartGoalPlayback = 0x0C0D0038;   // replay_start_goal_playback(restore, index, window)
-constexpr uint32_t kReadBallFrame = 0x0C0D09F8;       // replay_read_kind1_record(frame, fraction)
-constexpr uint32_t kReadPlayerFrame = 0x0C0D0EF6;     // replay_read_player_frame(frame, fraction)
-constexpr uint32_t kReadPlayersFrame = 0x0C0D1696;    // replay_read_kind3_record(frame, fraction)
 constexpr uint32_t kReadKind4Frame = 0x0C0D19EC;      // replay_read_kind4_record(frame)
 
 // The capture ring (frame numbers, s32).
@@ -94,7 +90,7 @@ void copy_block(uint32_t destination, uint32_t source, uint32_t loopHead) {
     }
 }
 
-uint32_t block_address(uint32_t frame) { return call_game<uint32_t>(kRecordAddress, kBlockKind, frame); }
+uint32_t block_address(uint32_t frame) { return call::replay_record_address(kBlockKind, frame); }
 uint32_t block_frame(int32_t block) {
     return static_cast<uint32_t>(kFramesPerBlock) * static_cast<uint32_t>(block) + load<uint32_t>(kRingStart);
 }
@@ -118,7 +114,7 @@ public:
         store<int8_t>(kCaptureMode, kBuildingRecord);
         if (load<int8_t>(kWrapped) != 0) rotate_capture_ring();
         write_header();
-        call_game(kStartGoalPlayback, 0u, 0u, 0u);
+        call::replay_start_goal_playback(0u, 0u, 0u);
         read_back_frames();
         store<uint8_t>(kGoalFlags, 0);
         store<uint32_t>(kGoalPoints, 0);
@@ -204,9 +200,9 @@ private:
              static_cast<int32_t>(cursor) < static_cast<int32_t>(load<uint16_t>(record_) + load<uint32_t>(kRingStart));
              ++cursor) {
             loop_back_edge(kFrameLoop);
-            call_game(kReadBallFrame, cursor, 0u);
-            call_game(kReadPlayerFrame, cursor, 0u);
-            call_game(kReadPlayersFrame, cursor, 0u);
+            call::replay_read_kind1_record(cursor, 0u);
+            call::replay_read_player_frame(cursor, 0u);
+            call::replay_read_kind3_record(cursor, 0u);
             call_game(kReadKind4Frame, cursor, 0u);
         }
     }

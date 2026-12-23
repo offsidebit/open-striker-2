@@ -5,12 +5,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kOffsetTable = 0x0C192634;     // 8-byte rows {x, z}: the offset at clock value 1..30
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;  // math_polar_offset16(angle, &out_x, &out_z, base_x, base_z, radius)
 
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 constexpr uint32_t kPlayerClock = 1184;  // float
@@ -48,7 +48,7 @@ void blend_offset(uint32_t anchor, uint32_t placed, uint32_t reverse, ContextPoi
     const uint32_t heading = load<uint32_t>(anchor + kPlayerHeading);
     const uint32_t angle =
         reverse != 0 ? heading - static_cast<uint32_t>(routine_angle) : heading + static_cast<uint32_t>(routine_angle);
-    call_game<void>(kPolarOffset, angle & 0xFFFF, frame[0], frame[4], load<float>(anchor + kPlayerX),
+    call::math_polar_offset16(angle & 0xFFFF, frame[0], frame[4], load<float>(anchor + kPlayerX),
                     load<float>(anchor + kPlayerZ), length);
 
     if (kClockMax > clock) {
@@ -60,7 +60,7 @@ void blend_offset(uint32_t anchor, uint32_t placed, uint32_t reverse, ContextPoi
         const float to_x = load<float>(frame[0]) - load<float>(placed + kPlayerX);
         const int32_t second = static_cast<int16_t>(call_game<int32_t>(angle_routine, to_x, to_z));
         const float fraction = clock / kClockMax;
-        call_game<void>(kPolarOffset, static_cast<uint32_t>(second) & 0xFFFF, frame[0], frame[4],
+        call::math_polar_offset16(static_cast<uint32_t>(second) & 0xFFFF, frame[0], frame[4],
                         load<float>(placed + kPlayerX), load<float>(placed + kPlayerZ), gap * fraction);
     }
     store<float>(placed + kPlayerX, load<float>(frame[0]));

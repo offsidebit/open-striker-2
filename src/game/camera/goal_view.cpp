@@ -9,8 +9,11 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::camera {
@@ -31,14 +34,6 @@ public:
     uint32_t timer() const { return load<uint32_t>(at(136)); }
     uint8_t state() const { return load<uint8_t>(at(176)); }    // state code (the byte player_set_state writes)
 };
-
-constexpr uint32_t kGetViewState = 0x0C114238;     // gfx_get_view_matrix(): the view block
-constexpr uint32_t kGetViewScale = 0x0C11428E;     // gfx_get_focal_length(): float of the view block
-constexpr uint32_t kProjectPoint = 0x0C10CE0C;     // camera_project_point(view, &sx, &sy, x, y, z, w, scale)
-constexpr uint32_t kOutsideZone = 0x0C07A436;      // camera_outside_zone(x, z)
-constexpr uint32_t kPickStateParam = 0x0C0BA036;   // camera_pick_state_param(record): sets the pitch goal
-constexpr uint32_t kClampOffset = 0x0C07A452;      // math_clamp_offset_float(target, value, limit)
-constexpr uint32_t kTanU16 = 0x0C027970;           // math_tan_u16(angle)
 
 }  // namespace
 
@@ -61,15 +56,15 @@ int32_t goal_mouth_off_screen(ContextPointer context, uint32_t targetAddress) {
     const int8_t side = load<int8_t>(load<uint32_t>(context.address + kTeam) + kSideByte);
     const uint8_t otherSide = static_cast<uint8_t>(1 - side);
     const float goalX = otherSide == 0 ? -kGoalLine : kGoalLine;
-    const uint32_t view = call_game<uint32_t>(kGetViewState);
-    const float scale = call_game<float>(kGetViewScale);
+    const uint32_t view = call::gfx_get_view_matrix();
+    const float scale = call::gfx_get_focal_length();
     const uint32_t sideRecord = load<uint32_t>(context.address + kSideRecords + 4u * otherSide);
     if (load<uint32_t>(sideRecord + kSideRecordWord) == 0) return 0;
     if (target.state() != kGoalState) return 0;
 
     // Screen x of the posts at +0 and +4, the other outputs at +16 and +12.
-    call_game(kProjectPoint, view, frame[0], frame[16], goalX, kPostHalfHeight, -kPostZ, 0.0f, scale);
-    call_game(kProjectPoint, view, frame[4], frame[12], goalX, kPostHalfHeight, kPostZ, 0.0f, scale);
+    call::camera_project_point(view, frame[0], frame[16], goalX, kPostHalfHeight, -kPostZ, 0.0f, scale);
+    call::camera_project_point(view, frame[4], frame[12], goalX, kPostHalfHeight, kPostZ, 0.0f, scale);
     float farthest = load<float>(frame[0]);
     const float other = load<float>(frame[4]);
     if (std::fabs(other) > std::fabs(farthest)) farthest = other;
@@ -106,7 +101,7 @@ float update_pitch(uint32_t targetAddress) {
     float goal = (depth * depth) * kDistanceCurve;
     switch (target.state()) {
         case 2:
-            if (call_game<uint8_t>(kOutsideZone, target.x(), target.z()) != 0) {
+            if (static_cast<uint8_t>(call::camera_outside_zone(target.x(), target.z())) != 0) {
                 // Outside the zone: offset 2.5 or 4, minus the cosine of the
                 // heading scaled to a binary angle (|heading / 52.5| * 32768).
                 constexpr float kThreshold = -0x1.119998p+4f;    // -17.1 (0xC188CCCC)
@@ -136,7 +131,7 @@ float update_pitch(uint32_t targetAddress) {
             }
             break;
         case 3:
-            if (call_game<uint8_t>(kOutsideZone, target.x(), target.z()) != 0) {
+            if (static_cast<uint8_t>(call::camera_outside_zone(target.x(), target.z())) != 0) {
                 constexpr float kThreshold = -0x1.419998p+4f;    // -20.1 (0xC1A0CCCC)
                 goal += !(target.z() > kThreshold) ? 4.0f : 6.5f;
             } else {
@@ -163,17 +158,17 @@ float update_pitch(uint32_t targetAddress) {
             break;
         case 10:
         case 16:
-            call_game(kPickStateParam, targetAddress);
+            call::camera_pick_state_param(targetAddress);
             step = kStepParam;
             break;
         default: break;
     }
 
-    const float pitch = call_game<float>(kClampOffset, load<float>(targetAddress + Target::kPitch),
+    const float pitch = call::math_clamp_offset_float(load<float>(targetAddress + Target::kPitch),
                                          load<float>(targetAddress + Target::kPitchGoal), step);
     store<float>(targetAddress + Target::kPitch, pitch);
     const int16_t angle = static_cast<int16_t>(op_ftrc((pitch + kPitchBias) * kDegreesToAngle));
-    return call_game<float>(kTanU16, static_cast<int32_t>(angle));
+    return call::math_tan_u16(static_cast<int32_t>(angle));
 }
 
 }  // namespace vs2::game::camera

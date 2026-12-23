@@ -1,16 +1,14 @@
 // Per-player set-up for the goal replay and the result screens: the player's flags are cleared and its action code
 // is chosen from the match phase; when the replayed goal's team flags changed, every player's parts are rebuilt.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPlayerClearFlags = 0x0C076FE4;   // player_clear_flags(player)
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;       // rand_float_abs() -> float in 0..1
-constexpr uint32_t kPlayerSetupParts = 0x0C0DFB14;   // player_setup_parts(player)
-constexpr uint32_t kRebuildFollowUp = 0x0C0E03A0;    // tail-called with a player record (reads the clock)
 
 // Replay data.
 constexpr uint32_t kGoalRecords = 0x0C29E1A0;        // 120-byte goal records
@@ -73,7 +71,7 @@ void player_init_goal_replay_slot(uint32_t player, ContextPointer context) {
             return multiply_u16(load<uint8_t>(kCurrentGoalIndex), kGoalRecordSize) + kGoalRecords;
         };
 
-        call_game<void>(kPlayerClearFlags, player);
+        call::player_clear_flags(player);
         store<uint8_t>(player + kPlayerBusy, 1);
         if (phase_main() == 15) {
             const uint32_t record = goal_record();
@@ -120,7 +118,7 @@ void player_init_goal_replay_slot(uint32_t player, ContextPointer context) {
                 const uint32_t selector = load<uint32_t>(kReplayPoseSelector);
                 if (selector < 20) {
                     if (selector == 0) {
-                        const float scaled = call_game<float>(kRandFloatAbs) * 100.0f;
+                        const float scaled = call::rand_float_abs() * 100.0f;
                         set_code(static_cast<uint32_t>(game_mod(static_cast<int32_t>(op_ftrc(scaled)), 19)) + 33);
                     } else {
                         set_code(kPoseActions[selector - 1]);
@@ -154,7 +152,7 @@ void player_init_goal_replay_slot(uint32_t player, ContextPointer context) {
         }
         if (changed != 1) return;
         for (uint32_t offset = 0; offset < 4 * kPlayerCount; offset += 4) {
-            call_game<void>(kPlayerSetupParts, load<uint32_t>(context.address + kContextPlayers + offset));
+            call::player_setup_parts(load<uint32_t>(context.address + kContextPlayers + offset));
         }
         const uint32_t first = bitfield_extract_u32(record + 16, 2818);
         const uint32_t second = bitfield_extract_u32(record + 16, 6914);
@@ -163,7 +161,7 @@ void player_init_goal_replay_slot(uint32_t player, ContextPointer context) {
         const uint32_t index = multiply_32(11, second_flag_changed) + 10;
         follow_up_player = load<uint32_t>(context.address + kContextPlayers + 4 * index);
     }
-    tail_call_game<void>(kRebuildFollowUp, follow_up_player);
+    call::player_store_pose_pair_3488.tail(follow_up_player);
 }
 
 }  // namespace vs2::game::player

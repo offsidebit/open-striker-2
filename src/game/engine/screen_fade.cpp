@@ -4,6 +4,8 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -39,14 +41,11 @@ constexpr uint32_t kKeepRenderColour = 0x100;     // don't touch the render stat
 constexpr float kMaxLevel = 31.0f;
 constexpr float kMinLevel = -31.0f;
 constexpr float kFullColour = 255.0f;
-constexpr uint32_t kFadeStep = 0x0C09005A;        // screen_fade_step (below)
 
 // Sprite layers.
 constexpr int32_t kLayerCount = 6;
-constexpr uint32_t kLayerInfo = 0x0C12253A;       // sprite_layer_get_field0(layer) -> info record
 constexpr uint32_t kLayerInfoHeight = 2;          // halfword
 constexpr int32_t kLowLayerHeight = 4;
-constexpr uint32_t kSetLayerPosition = 0x0C1226E8;  // sprite_layer_set_position(layer, x, y, z)
 constexpr int32_t kSpecialLayer = 4;
 
 // The current object (r14 of the caller) and the scene it points to.
@@ -65,7 +64,7 @@ constexpr uint32_t kColourCap = 192;
 constexpr uint32_t kOpaque = 0xFF000000;
 
 uint32_t layer_height(int32_t layer) {
-    return load<uint16_t>(call_game<uint32_t>(kLayerInfo, layer) + kLayerInfoHeight);
+    return load<uint16_t>(call::sprite_layer_get_field0(layer) + kLayerInfoHeight);
 }
 
 bool layer_follows_fade(ContextPointer object, int32_t layer, uint32_t flags_address) {
@@ -100,7 +99,6 @@ uint32_t clamp_channel(uint32_t value) { return value > kColourCap ? kColourCap 
 // start / frames, negated except in modes 0, 3 and 5; mode 1 then sets it to 31, modes 3, 6 and 7 to -31.
 constexpr uint32_t kModeMask = 7;
 constexpr uint32_t kModeKeepLevel = 4;
-constexpr uint32_t kFadeReset = 0x0C08F618;   // screen_fade_reset(): clears the block, layers to the origin
 constexpr uint32_t kObjectFadeTarget = 36;    // word: record holding the fade's targets
 constexpr uint32_t kTargetColours = 12;       // twelve 32-bit colour targets
 constexpr uint32_t kTargetPositions = 80;     // four float position targets, eight bytes apart
@@ -149,7 +147,7 @@ void screen_fade_start(ContextPointer object, uint32_t flags, int32_t frames) {
     float startLevel;
     if (mode != kModeKeepLevel) {
         const GuestFrame frame(kStartFrameBytes);
-        call_game(kFadeReset);
+        call::screen_fade_reset();
         startLevel = kMaxLevel;
     } else {
         startLevel = fade.level();
@@ -211,7 +209,7 @@ void screen_fade_start(ContextPointer object, uint32_t flags, int32_t frames) {
         for (int k = 0; k < kColourTrackCount; ++k) fade.set_value(kColourTracks[k], -colour[k]);
         fade.set_level(kMinLevel);
     }
-    tail_call_game(kFadeStep);
+    call::screen_fade_step.tail();
 }
 
 void screen_fade_step(ContextPointer object) {
@@ -239,7 +237,7 @@ void screen_fade_step(ContextPointer object) {
     const uint32_t level = op_ftrc(fade.level());
     for (int32_t layer = 0; layer < kLayerCount; ++layer) {
         if (layer_follows_fade(object, layer, fade.address())) {
-            call_game(kSetLayerPosition, layer, level, level, level);
+            call::sprite_layer_set_position(layer, level, level, level);
         }
     }
 
@@ -267,7 +265,6 @@ void screen_fade_step(ContextPointer object) {
 // and +16 to 0, and puts sprite layers 0..5 at the origin.
 void screen_fade_reset() {
     constexpr uint32_t kBlock = 0x0C2E1F84;
-    constexpr uint32_t kSetLayerPosition = 0x0C1226E8;    // sprite_layer_set_position(layer, x, y, z)
     constexpr uint32_t kLayers = 6;
     GuestFrame frame(16);    // r13, r12, r11 and pr
     store<int32_t>(kBlock, -1);
@@ -275,7 +272,7 @@ void screen_fade_reset() {
     store<uint32_t>(kBlock + 4, 0);
     for (uint32_t offset = 172; offset >= 12; offset -= 8) store<float>(kBlock + offset, 0.0f);
     store<float>(kBlock + 16, 0.0f);
-    for (uint32_t layer = 0; layer < kLayers; ++layer) call_game(kSetLayerPosition, layer, 0, 0, 0);
+    for (uint32_t layer = 0; layer < kLayers; ++layer) call::sprite_layer_set_position(layer, 0, 0, 0);
 }
 
 }  // namespace vs2::game::engine

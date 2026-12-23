@@ -16,31 +16,21 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "math/current_matrix.h"
 #include "math/heading.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 using math::heading_gap;
 
-constexpr uint32_t kEventGetXz = 0x0C070F2E;        // match_event_get_xz(ring, index, &x, &z)
-constexpr uint32_t kPairMidpoint3 = 0x0C07BCC0;     // ai_pair_midpoint3(player, part, &x, &y, &z (stack))
-constexpr uint32_t kQueueHeadValue2 = 0x0C07124C;   // match_queue_a_head_value2(ring) -> float
-constexpr uint32_t kQueueHeadValue1 = 0x0C07122A;   // match_queue_a_head_value1(ring) -> float
-constexpr uint32_t kLaunchAim = 0x0C0A3AC4;         // ai_pair_launch_aim(side record, &heading, &pitch, &speed)
 constexpr uint32_t kReadAngleSigned = 0x0C10996E;   // math_read_angle_signed(x, y) -> angle folded to +-90 degrees
-constexpr uint32_t kPlaySound = 0x0C11603E;         // snd_play_se_command_2(id)
 constexpr uint32_t kActionChain = 0x0C06FAF4;       // ai_check_action_chain(record, player, chain, level)
-constexpr uint32_t kPairMetric = 0x0C07BD40;        // player_pair_metric(player, pair, &out)
-constexpr uint32_t kPairMidpoint = 0x0C07BD98;      // ai_pair_midpoint(player, pair, &x, &z)
-constexpr uint32_t kRingBeginAtPoint = 0x0C070C16;  // match_ring_begin_at_point(ring, x, y, z)
-constexpr uint32_t kMarkPassCandidates = 0x0C0A48AE;  // ai_mark_pass_candidates(player, pair, 0)
-constexpr uint32_t kRingLaunch = 0x0C070FA8;        // match_ring_launch(ring, index, heading, pitch, speed, a, b)
-constexpr uint32_t kClearPendingUnless = 0x0C096EA0;  // ai_clear_pending_unless(state, index)
-constexpr uint32_t kOutsideWindow = 0x0C072030;     // match_position_outside_window(ring, side)
-constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;   // ai_record_reset_entries(record)
-constexpr uint32_t kClearPlayerFlags = 0x0C06F712;  // ai_clear_player_flags()
 
 // Context words.
 constexpr uint32_t kCtxRing = 4, kCtxState = 8, kCtxOptions = 12, kCtxSubRecords = 20, kCtxTeams = 40;
@@ -190,7 +180,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
             if (load<int8_t>(ring_of(ctx) + kRingOutFlag) == 0 && kFastFlight > speed) {
                 const int32_t start = load<int32_t>(ring_of(ctx) + kRingStart);
                 if (start > 5)
-                    call_game(kEventGetXz, ring_of(ctx), static_cast<uint32_t>(start - 5), frame[kEventX],
+                    call::match_event_get_xz(ring_of(ctx), static_cast<uint32_t>(start - 5), frame[kEventX],
                               frame[kEventZ]);
             }
             const float dz = load<float>(frame[kEventZ]) - load<float>(player + kPlayerZ);
@@ -210,9 +200,9 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
                 store<float>(frame[word], 0.0f);
             {
                 PushedWords part0{frame[kPart0Z]};
-                call_game(kPairMidpoint3, player, 0u, frame[kPart0X], frame[kPart0Y]);
+                call::ai_pair_midpoint3(player, 0u, frame[kPart0X], frame[kPart0Y]);
                 PushedWords part1{frame[kPart1Z]};
-                call_game(kPairMidpoint3, player, 1u, frame[kPart1X], frame[kPart1Y]);
+                call::ai_pair_midpoint3(player, 1u, frame[kPart1X], frame[kPart1Y]);
             }
             if (load<float>(frame[kPart1Y]) > load<float>(frame[kPart0Y])) {
                 const float dxParts = load<float>(frame[kPart0X]) - load<float>(frame[kPart1X]);
@@ -258,8 +248,8 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     const int16_t runHeading = static_cast<int16_t>(context_angle(context, runX, runZ));
 
     const uint32_t facingAngle = load<uint32_t>(record + kRecordFacing) & 0xFFFF;   // re-read after the call
-    float lift = call_game<float>(kQueueHeadValue2, ring_of(ctx));
-    const float queueValue = call_game<float>(kQueueHeadValue1, ring_of(ctx));
+    float lift = call::match_queue_a_head_value2(ring_of(ctx));
+    const float queueValue = call::match_queue_a_head_value1(ring_of(ctx));
     const uint32_t ownIndex = signed_index(load<int8_t>(player + kPlayerIndex));
     const float height = load<float>(load<uint32_t>(ctx + kCtxTeams) + kTeamsHeights + 4 * ownIndex);
 
@@ -281,7 +271,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     const auto aim = [&](uint32_t headingWord, uint32_t pitchWord) {
         const uint32_t sideIndex = signed_index(load<int8_t>(player + kPlayerSide));
         const uint32_t side = load<uint32_t>(ctx + kCtxSideRecords + 4 * sideIndex);
-        call_game(kLaunchAim, side, frame[headingWord], frame[pitchWord], frame[kSpeedWord]);
+        call::ai_pair_launch_aim(side, frame[headingWord], frame[pitchWord], frame[kSpeedWord]);
         pitch = static_cast<uint32_t>(load<int16_t>(frame[pitchWord])) & 0xFFFF;
         heading = static_cast<uint32_t>(load<int16_t>(frame[headingWord])) & 0xFFFF;
         speedFromAim = true;
@@ -374,14 +364,14 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     // The kick sound, unless the player's side already owns the ball.
     if (!owner_side_is(ctx, player)) {
         if (load<uint8_t>(record + kRecordAction) == 20 && height > kHighHeight && pair >= 5 && pair <= 8) {
-            call_game(kPlaySound, 255u);
+            call::snd_play_se_command_2(255u);
         } else if (load<int32_t>(ring_of(ctx) + kRingStart) > 30) {
             const uint32_t optionSide = load<uint8_t>(load<uint32_t>(ctx + kCtxOptions) + kOptionsSide);
             if (optionSide != 255 && optionSide == static_cast<uint32_t>(side_of(player)) &&
                 load<int8_t>(player + kPlayerRole) == 9 && load<int32_t>(kSoundBlock) != 1)
-                call_game(kPlaySound, 273u);
+                call::snd_play_se_command_2(273u);
             else
-                call_game(kPlaySound, pair >= 9 ? 261u : 256u);
+                call::snd_play_se_command_2(pair >= 9 ? 261u : 256u);
         }
     }
 
@@ -401,7 +391,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     // Postures 55 and 70 keep a slow ball low when the pair is close.
     const uint32_t lastPosture = load<uint8_t>(record + kRecordPosture);
     if (lastPosture == 70 || lastPosture == 55) {
-        call_game(kPairMetric, player, 0u, frame[kMetric]);
+        call::player_pair_metric(player, 0u, frame[kMetric]);
         if (kMetricLimit > load<float>(frame[kMetric]) &&
             kSlowFlight > load<float>(load<uint32_t>(ring_of(ctx) + kRingCurrent) + kSampleSpeed))
             speed = kLowLiftMin;
@@ -409,33 +399,34 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
 
     // The kick point: the pair's midpoint pushed out along the new heading by the pair kind's reach.
     const float reach = load<float>(kKickReach + 4 * static_cast<uint32_t>(pair));
-    call_game(kPairMidpoint, player, static_cast<uint32_t>(pair), frame[kKickX], frame[kKickZ]);
+    call::ai_pair_midpoint(player, static_cast<uint32_t>(pair), frame[kKickX], frame[kKickZ]);
     g_cpu.fpul = heading;
     const math::SineCosine out = math::fsca_sin_cos(heading);
     const float kickX = load<float>(frame[kKickX]) + out.sin * reach;
     const float kickZ = load<float>(frame[kKickZ]) + out.cos * reach;
     store<float>(frame[kKickX], kickX);
     store<float>(frame[kKickZ], kickZ);
-    call_game(kRingBeginAtPoint, ring_of(ctx), kickX, height, kickZ);
+    call::match_ring_begin_at_point(ring_of(ctx), kickX, height, kickZ);
     store<uint8_t>(ring_of(ctx) + kRingPending, 1);
-    call_game(kMarkPassCandidates, player, static_cast<uint32_t>(pair), 0u);
-    call_game(kRingLaunch, ring_of(ctx), static_cast<uint32_t>(index_of(player)), heading, pitch, speed, lift,
+    call::ai_mark_pass_candidates(player, static_cast<uint32_t>(pair), 0u);
+    call::match_ring_launch(ring_of(ctx), static_cast<uint32_t>(index_of(player)), heading, pitch, speed, lift,
               queueValue);
     store<uint8_t>(record + kRecordFlag45, 1);
 
     const uint32_t state = load<uint32_t>(ctx + kCtxState);
     if ((load<uint32_t>(state + kStateFlags) & 4) == 4)
-        call_game(kClearPendingUnless, load<uint32_t>(ctx + kCtxState), static_cast<uint32_t>(index_of(player)));
+        call::ai_clear_pending_unless(load<uint32_t>(ctx + kCtxState), static_cast<uint32_t>(index_of(player)));
     if (load<int32_t>(load<uint32_t>(ctx + kCtxSubRecords) + kSubWindowCheck) == 1) {
         const uint32_t team =
             load<uint32_t>(ctx + kCtxTeamRecords + 4 * signed_index(load<int8_t>(player + kPlayerSide)));
         if (load<int32_t>(team + kTeamLeader) == index_of(player) &&
-            call_game<uint32_t>(kOutsideWindow, ring_of(ctx), static_cast<uint32_t>(side_of(player))) == 0)
+            static_cast<uint32_t>(call::match_position_outside_window(ring_of(ctx),
+                                                                      static_cast<uint32_t>(side_of(player)))) == 0)
             store<int32_t>(load<uint32_t>(ctx + kCtxSubRecords) + kSubWindowCheck, 0);
     }
     if (load<int8_t>(record + kRecordFlag126) == 1) store<uint8_t>(record + kRecordFlag126, 0);
-    call_game(kResetSubRecords, load<uint32_t>(ctx + kCtxSubRecords));
-    call_game(kClearPlayerFlags);
+    call::ai_record_reset_entries(load<uint32_t>(ctx + kCtxSubRecords));
+    call::ai_clear_player_flags();
 }
 
 }  // namespace vs2::game::player

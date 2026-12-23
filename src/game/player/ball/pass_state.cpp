@@ -5,19 +5,18 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 // Game routines called through the game's calling convention.
-constexpr uint32_t kEntryCodeBlocked = 0x0C0B1088;    // ai_entry_code_blocked(player) -> 0 or 1
-constexpr uint32_t kSlotCodeIsTwo = 0x0C0B10BE;       // ai_slot_code_is_two(side, value, scale_check) -> 0 or 1
-constexpr uint32_t kActionCodeFromAngle = 0x0C0B1DF8;  // player_action_code_from_angle(side, angle) -> 0..7
-constexpr uint32_t kClassifyAction = 0x0C0B1D92;      // ball_classify_action(side, angle) -> class 0..4
-constexpr uint32_t kAngleInsideArc = 0x0C102404;      // player_angle_inside_arc(team, angle, side, degrees)
-constexpr uint32_t kOutsideWindow = 0x0C072030;       // match_position_outside_window(world, side) -> 0 or 1
 
 // Saved r8..r13, fr15 and pr, plus 44 bytes of locals.
 constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 4 + 44;
@@ -68,28 +67,28 @@ int32_t pass_state_code(uint32_t ai, uint32_t player, ContextPointer context) {
     const auto ball = [&match] { return load<uint32_t>(match.world() + kWorldBall); };
 
     const GuestFrame frame(kFrameBytes);
-    const uint8_t blocked = static_cast<uint8_t>(call_game<uint32_t>(kEntryCodeBlocked, player));
+    const uint8_t blocked = static_cast<uint8_t>(static_cast<uint32_t>(call::ai_entry_code_blocked(player)));
     const uint8_t mode = load<uint8_t>(profile + kProfileMode);
     const uint8_t modeB = load<uint8_t>(profile + kProfileModeB);
     const uint8_t codeA = static_cast<uint8_t>(
-        call_game<uint32_t>(kActionCodeFromAngle, side(), load<uint32_t>(profile + kProfileAngleA)));
+        static_cast<uint32_t>(call::player_action_code_from_angle(side(), load<uint32_t>(profile + kProfileAngleA))));
     const uint8_t codeB = static_cast<uint8_t>(
-        call_game<uint32_t>(kActionCodeFromAngle, side(), load<uint32_t>(profile + kProfileAngleB)));
+        static_cast<uint32_t>(call::player_action_code_from_angle(side(), load<uint32_t>(profile + kProfileAngleB))));
     const uint8_t classA =
-        static_cast<uint8_t>(call_game<uint32_t>(kClassifyAction, side(), load<uint32_t>(profile + kProfileAngleA)));
+        static_cast<uint8_t>(static_cast<uint32_t>(call::ball_classify_action(side(), load<uint32_t>(profile + kProfileAngleA))));
     const uint8_t classB =
-        static_cast<uint8_t>(call_game<uint32_t>(kClassifyAction, side(), load<uint32_t>(profile + kProfileAngleB)));
+        static_cast<uint8_t>(static_cast<uint32_t>(call::ball_classify_action(side(), load<uint32_t>(profile + kProfileAngleB))));
 
     const uint32_t ballObject = ball();
     const float ballZ = load<float>(ballObject + kBallZ);
     const float ballX = load<float>(ballObject + kBallX);
-    const uint32_t slotCode = call_game<uint32_t>(kSlotCodeIsTwo, side(), ballX, ballZ);
+    const uint32_t slotCode = static_cast<uint32_t>(call::ai_slot_code_is_two(side(), ballX, ballZ));
     if (slotCode != 0 && load<uint32_t>(ai + kAiSlotGate) != 0) return 0;
 
-    const bool aiOutsideArc = call_game<uint32_t>(kAngleInsideArc, team, load<uint32_t>(ai + kAiAngle),
-                                                  load<float>(player + kPlayerPosition), kArcDegrees) == 0;
-    const bool profileOutsideArc = call_game<uint32_t>(kAngleInsideArc, team, load<uint32_t>(profile + kProfileAngleB),
-                                                       load<float>(player + kPlayerPosition), kArcDegrees) == 0;
+    const bool aiOutsideArc = static_cast<uint32_t>(call::player_angle_inside_arc(team, load<uint32_t>(ai + kAiAngle),
+                                                  load<float>(player + kPlayerPosition), kArcDegrees)) == 0;
+    const bool profileOutsideArc = static_cast<uint32_t>(call::player_angle_inside_arc(team, load<uint32_t>(profile + kProfileAngleB),
+                                                       load<float>(player + kPlayerPosition), kArcDegrees)) == 0;
     const int32_t teamCode = load<float>(player + kPlayerPosition) > 0.0f ? load<int8_t>(team + kTeamCodePositive)
                                                                           : load<int8_t>(team + kTeamCodeNegative);
     const int32_t farCode = blocked == teamCode ? 5 : 4;
@@ -104,7 +103,7 @@ int32_t pass_state_code(uint32_t ai, uint32_t player, ContextPointer context) {
     int32_t code = 0;
     if (load<uint32_t>(ai + kAiEnabled) != 0) {
         if (pattern1) {
-            if (mode != 0 && call_game<uint32_t>(kOutsideWindow, match.world(), side()) == 0 &&
+            if (mode != 0 && static_cast<uint32_t>(call::match_position_outside_window(match.world(), side())) == 0 &&
                 std::fabs(load<float>(ball() + kBallZ)) > kBallSideLimit && profileOutsideArc) {
                 code = 8;
             } else if (mode == 3) {

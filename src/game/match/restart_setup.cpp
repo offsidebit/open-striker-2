@@ -7,48 +7,23 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/events/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kReplayBegin = 0x0C0CDB64;           // replay_begin()
-constexpr uint32_t kResetTeamMarkers = 0x0C0FD7CE;      // team_reset_markers(team)
-constexpr uint32_t kSetupPlayerVectors = 0x0C0DA3DC;    // player_pose_record_init(player)
 constexpr uint32_t kResetPlayer = 0x0C0E537E;           // player_reset_full(ai, slot)
-constexpr uint32_t kResetSlotIds = 0x0C0EF1D6;          // slot_reset_ids(record)
-constexpr uint32_t kStartBlockAction = 0x0C095BF4;      // player_start_block_action(record)
-constexpr uint32_t kChoiceTableSetup = 0x0C07F15A;      // ai_pick_choice_table(record)
-constexpr uint32_t kUpdateBallOwner = 0x0C0FD91C;       // team_update_ball_owner(team)
-constexpr uint32_t kClearRoundFlags = 0x0C0FF0E8;       // team_clear_round_flags(team)
-constexpr uint32_t kPlayerStateStep = 0x0C095D2E;       // ai_players_frame_step(record)
-constexpr uint32_t kTeamFrameUpdate = 0x0C0FF0B8;       // match_team_frame_update(team)
-constexpr uint32_t kPlayerPairCheck = 0x0C0961E6;       // ai_pair_step_entry(record)
-constexpr uint32_t kTeamHolderUpdate = 0x0C0FF6E6;      // team_follow_active_slot(team)
-constexpr uint32_t kPairDistance = 0x0C096240;          // ai_pair_distance_to_record(record)
-constexpr uint32_t kUpdateMotion = 0x0C0F07F0;          // team_set_heading_window(record)
-constexpr uint32_t kChooseHeading = 0x0C0EFACA;         // focus_choose_heading(record)
-constexpr uint32_t kStartEventSide = 0x0C07317A;        // match_start_event_side(ring, side)
-constexpr uint32_t kResetTables = 0x0C0955CC;           // engine_reset_particles_and_foot_tracks()
-constexpr uint32_t kClearSlotTable = 0x0C0AD7DA;        // util_clear_slot_table_jump(record)
-constexpr uint32_t kInitActionState = 0x0C0F5714;       // player_init_action_state(record)
-constexpr uint32_t kPlayEffect = 0x0C116052;            // snd_play_se_command_3(effect)
-constexpr uint32_t kInitMotionState = 0x0C077F18;       // player_init_motion_state(record)
-constexpr uint32_t kEnterState3Or4 = 0x0C077FDA;        // player_enter_state_3_or_4(record)
-constexpr uint32_t kEnterState5 = 0x0C07808C;           // player_enter_state_5(record)
-constexpr uint32_t kEnterState6 = 0x0C0780D2;           // player_enter_state_6(record)
-constexpr uint32_t kEnterState7 = 0x0C0781F6;           // player_enter_state_7(record)
-constexpr uint32_t kEnterState8Or9 = 0x0C0782F2;        // player_enter_state_8(record)
-constexpr uint32_t kFirstSideCall = 0x0C0EA27E;          // hud_draw_card_frame(side)
-constexpr uint32_t kSecondSideCall = 0x0C0EA8A2;         // hud_draw_side_card_pieces_full(side)
-
-constexpr uint32_t kEventSetupMode1 = 0x0C0E56CE;       // ai_event_mode1_setup(ai)
-constexpr uint32_t kEventSetupMode3 = 0x0C0E57B8;       // ai_event_mode3_setup(ai)
-constexpr uint32_t kEventSetupMode4 = 0x0C0E5BD8;       // ai_event_mode4_setup(ai)
-constexpr uint32_t kEventSetupMode5 = 0x0C0E58F8;       // ai_event_mode5_setup(ai)
-constexpr uint32_t kEventSetupMode7 = 0x0C0E5A40;       // ai_event_mode7_setup(ai)
-constexpr uint32_t kEventSetupMode8Or9 = 0x0C0E5B16;    // ai_event_begin(ai)
 
 // Controller records.
 constexpr uint32_t kContextWorld = 0x04, kContextRecord8 = 0x08, kContextRecord10 = 0x10;
@@ -92,86 +67,86 @@ void setup_restart(ContextPointer context) {
         GuestFrame frame(28);
         store<uint32_t>(record(kContextRecord8) + kRecord8Word112, 2);
         store<int32_t>(record(kContextRecord8) + kRecord8Word120, -2);
-        call_game(kReplayBegin);
+        call::replay_begin();
 
         if (load<int16_t>(match.match_state() + kStateWord12) != 0) {
             for (uint32_t side = 0; side < 2; ++side) {
                 const uint32_t teamRecord = team(context, side);
-                call_game(kResetTeamMarkers, teamRecord);
+                call::team_reset_markers(teamRecord);
                 for (uint32_t entry = teamRecord + kTeamPlayers; entry < teamRecord + kTeamPlayersEnd; entry += 4) {
                     const uint32_t player = match.player(load<uint32_t>(entry));
-                    call_game(kSetupPlayerVectors, player);
+                    call::player_pose_record_init(player);
                     call_game(kResetPlayer, load<uint32_t>(player + 0xD00),
                               static_cast<int32_t>(load<int8_t>(player + kPlayerSlot)));
                 }
             }
         }
-        call_game(kResetSlotIds, record(kContextSides));
-        call_game(kStartBlockAction, record(kContextRecord8));
+        call::slot_reset_ids(record(kContextSides));
+        call::player_start_block_action(record(kContextRecord8));
 
         for (uint32_t side = 0; side < 2; ++side) {
             const uint32_t index = load<uint8_t>(record(kContextSides) + (side == 0 ? kSidesFirst : kSidesSecond));
             const uint32_t teamRecord = team(context, index);
-            if (substate() == 1) call_game(kChoiceTableSetup, record(kContextChoiceRecords + 4 * index));
+            if (substate() == 1) call::ai_pick_choice_table(record(kContextChoiceRecords + 4 * index));
             for (uint32_t entry = teamRecord + kTeamPlayers; entry < teamRecord + kTeamPlayersEnd; entry += 4) {
                 const uint32_t ai = player_ai(context, load<uint32_t>(entry));
                 switch (substate()) {
-                    case 1: call_game(kEventSetupMode1, ai); break;
-                    case 3: call_game(kEventSetupMode3, ai); break;
-                    case 4: call_game(kEventSetupMode4, ai); break;
-                    case 5: call_game(kEventSetupMode5, ai); break;
-                    case 7: call_game(kEventSetupMode7, ai); break;
+                    case 1: call::ai_event_mode1_setup(ai); break;
+                    case 3: call::ai_event_mode3_setup(ai); break;
+                    case 4: call::ai_event_mode4_setup(ai); break;
+                    case 5: call::ai_event_mode5_setup(ai); break;
+                    case 7: call::ai_event_mode7_setup(ai); break;
                     case 8:
-                    case 9: call_game(kEventSetupMode8Or9, ai); break;
+                    case 9: call::ai_event_begin(ai); break;
                     default: break;
                 }
             }
-            call_game(kUpdateBallOwner, teamRecord);
+            call::team_update_ball_owner(teamRecord);
         }
 
-        for (uint32_t side = 0; side < 2; ++side) call_game(kClearRoundFlags, team(context, side));
-        call_game(kPlayerStateStep, record(kContextRecord8));
-        for (uint32_t side = 0; side < 2; ++side) call_game(kTeamFrameUpdate, team(context, side));
-        call_game(kPlayerPairCheck, record(kContextRecord8));
-        for (uint32_t side = 0; side < 2; ++side) call_game(kTeamHolderUpdate, team(context, side));
-        call_game(kPairDistance, record(kContextRecord8));
+        for (uint32_t side = 0; side < 2; ++side) call::team_clear_round_flags(team(context, side));
+        call::ai_players_frame_step(record(kContextRecord8));
+        for (uint32_t side = 0; side < 2; ++side) call::match_team_frame_update(team(context, side));
+        call::ai_pair_step_entry(record(kContextRecord8));
+        for (uint32_t side = 0; side < 2; ++side) call::team_follow_active_slot(team(context, side));
+        call::ai_pair_distance_to_record(record(kContextRecord8));
 
         if (substate() == 3) {
-            call_game(kUpdateMotion, record(kContextSides));
-            call_game(kChooseHeading, record(kContextSides));
+            call::team_set_heading_window(record(kContextSides));
+            call::focus_choose_heading(record(kContextSides));
             const uint32_t focus = load<uint32_t>(load<uint32_t>(record(kContextSides)) + kSidesFocusPlayer);
-            call_game(kEventSetupMode3, player_ai(context, focus));
+            call::ai_event_mode3_setup(player_ai(context, focus));
         }
-        call_game(kStartEventSide, record(kContextWorld), load<uint8_t>(record(kContextSides) + kSidesFirst));
-        call_game(kResetTables);
-        call_game(kClearSlotTable, record(kContextRecord14));
-        call_game(kInitActionState, record(kContextRecord10));
+        call::match_start_event_side(record(kContextWorld), load<uint8_t>(record(kContextSides) + kSidesFirst));
+        call::engine_reset_particles_and_foot_tracks();
+        call::util_clear_slot_table_jump(record(kContextRecord14));
+        call::player_init_action_state(record(kContextRecord10));
 
         switch (substate()) {
-            case 1: call_game(kInitMotionState, record(kContextRecord1C)); break;
+            case 1: call::player_init_motion_state(record(kContextRecord1C)); break;
             case 3:
-                call_game(kPlayEffect, 101);
-                call_game(kEnterState3Or4, record(kContextRecord1C));
+                call::snd_play_se_command_3(101);
+                call::player_enter_state_3_or_4(record(kContextRecord1C));
                 break;
             case 4:
-                call_game(kPlayEffect, 99);
-                call_game(kEnterState5, record(kContextRecord1C));
+                call::snd_play_se_command_3(99);
+                call::player_enter_state_5(record(kContextRecord1C));
                 break;
             case 5:
-                call_game(kPlayEffect, 97);
-                call_game(kEnterState6, record(kContextRecord1C));
+                call::snd_play_se_command_3(97);
+                call::player_enter_state_6(record(kContextRecord1C));
                 break;
             case 7:
-                call_game(kPlayEffect, 98);
-                call_game(kEnterState7, record(kContextRecord1C));
+                call::snd_play_se_command_3(98);
+                call::player_enter_state_7(record(kContextRecord1C));
                 break;
             case 8:
-                call_game(kPlayEffect, 100);
-                call_game(kEnterState8Or9, record(kContextRecord1C));
+                call::snd_play_se_command_3(100);
+                call::player_enter_state_8(record(kContextRecord1C));
                 break;
             case 9:
-                call_game(kPlayEffect, 1);
-                call_game(kEnterState8Or9, record(kContextRecord1C));
+                call::snd_play_se_command_3(1);
+                call::player_enter_state_8(record(kContextRecord1C));
                 break;
             default: break;
         }
@@ -181,12 +156,12 @@ void setup_restart(ContextPointer context) {
             return load<uint32_t>(load<uint32_t>(record(kContextSides) + slot) + kTeamWord120);
         };
         if (sideTeamWord(0) == 0 && restart_with_effect(substate())) {
-            call_game(kFirstSideCall, static_cast<int32_t>(load<int8_t>(record(kContextSides) + kSidesFirst)));
+            call::hud_draw_card_frame(static_cast<int32_t>(load<int8_t>(record(kContextSides) + kSidesFirst)));
         }
         if (sideTeamWord(4) != 0) return;
         if (substate() != 8 && substate() != 9) return;
     }
-    tail_call_game(kSecondSideCall, static_cast<int32_t>(load<int8_t>(record(kContextSides) + kSidesSecond)));
+    call::hud_draw_side_card_pieces_full.tail(static_cast<int32_t>(load<int8_t>(record(kContextSides) + kSidesSecond)));
 }
 
 }  // namespace vs2::game::match

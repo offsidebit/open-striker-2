@@ -7,6 +7,7 @@
 #include <initializer_list>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -106,7 +107,6 @@ uint32_t tex_size_palettized(uint32_t descriptor) {
 // when the type or the size is not supported (a side that is not a power of two from 8 to 1024, a non-square
 // texture of a kind that must be square, an unknown pixel format) - the descriptor is filled all the same.
 int32_t tex_compute_format_descriptor(uint32_t descriptor, uint32_t width, uint32_t height, uint32_t type) {
-    constexpr uint32_t kComputeDataSize = 0x0C04DE26;     // tex_compute_data_size(descriptor)
     constexpr uint32_t kGraphicsConfigPointer = 0x0C18B0C8, kConfigPixelMode = 160;
     constexpr uint32_t kPixelModeWide = 3;                // the config mode in which palette texels are 32-bit
     constexpr uint32_t kKindSmallVq = 3, kKindOther = 2, kPixelSizeWide = 3, kPixelSizeNarrow = 1;
@@ -171,7 +171,7 @@ int32_t tex_compute_format_descriptor(uint32_t descriptor, uint32_t width, uint3
     if (is({kPalette4, kPalette4Mipmapped, kPalette8, kPalette8Mipmapped})) {
         format.set_flags((format.flags() | kFlagPalettized) | kFlagTwiddled);
     }
-    call_game(kComputeDataSize, descriptor);
+    call::tex_compute_data_size(descriptor);
     return result;
 }
 

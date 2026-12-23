@@ -6,6 +6,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
@@ -14,7 +15,6 @@ namespace vs2::game::player {
 // +56 the object table, +0x4C the teams, +0xC4 the players.
 int32_t partner_pair_check(uint32_t player, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 36;   // r9, r11..r13, pr and 16 bytes of locals
-    constexpr uint32_t kPairGetField = 0x0C07A8E8;     // obj_pair_get_field(pair, key, mask)
     constexpr uint32_t kMirroredPairNumbers = 0x0C192AF0;   // word per pair number: its mirrored counterpart
 
     constexpr uint32_t kPlayerNumber = 12;       // s8
@@ -79,8 +79,8 @@ int32_t partner_pair_check(uint32_t player, ContextPointer context) {
     const uint32_t partnerBits = partnerPair == kWidePairNumber ? kWidePairBits : kPairBits;
 
     const uint32_t pair = load<uint32_t>(context.address + kContextPair);
-    if (call_game<int32_t>(kPairGetField, pair, number, playerBits) == 0) return 0;
-    if (call_game<int32_t>(kPairGetField, load<uint32_t>(context.address + kContextPair),
+    if (call::obj_pair_get_field(pair, number, playerBits) == 0) return 0;
+    if (call::obj_pair_get_field(load<uint32_t>(context.address + kContextPair),
                            static_cast<int32_t>(load<int8_t>(partner + kPlayerNumber)), partnerBits) == 0) {
         return 0;
     }

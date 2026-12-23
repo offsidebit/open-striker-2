@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "libc/functions.h"
 
 namespace vs2::game::save {
 namespace {
@@ -45,8 +46,8 @@ uint32_t vmu_port_tasks_start(uint32_t ports) {
     store<uint32_t>(frame[0], g_cpu.pr);
     const LentRegister zero(11, 0), mask(12, ports), setter(13, kMemSet), bytes(14, kStackBytes);
     for (uint32_t port = 0; port < kPortCount; ++port) store<uint32_t>(kPortWords + 4 * port, 0);
-    call_game(kMemSet, kSlotRecords, 0u, kStackBytes);
-    for (const PortTask& task : kTasks) call_game(kMemSet, task.stack, task.marker, kStackBytes);
+    call::mem_set_bytes(kSlotRecords, 0u, kStackBytes);
+    for (const PortTask& task : kTasks) call::mem_set_bytes(task.stack, task.marker, kStackBytes);
     if (call_game_returning_to<uint32_t>(kTaskInitReturn, kTaskInit) == 0) return static_cast<uint32_t>(-1);
     g_cpu.r[13] = kTaskSpawn;
     for (uint32_t port = 0; port < kPortCount; ++port) {

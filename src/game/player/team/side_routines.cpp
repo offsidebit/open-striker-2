@@ -5,11 +5,11 @@
 // byte; else the dispatcher's own fall-back (0C0B8484 or 0C0B8A00). The routines' game meaning is not established.
 #include "abi.h"
 #include "guest.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kModeAllowedBits = 0x0C113202;  // player_mode_allowed_bits(bit) -> non-zero when allowed
 constexpr uint32_t kRoutineClock = 0x0C0B8728;     // 0C0B8728(side)
 constexpr uint32_t kRoutineMatched = 0x0C0B87F4;   // 0C0B87F4(side)
 constexpr uint32_t kFallbackA = 0x0C0B8484;        // 0C0B8484(side)
@@ -48,7 +48,7 @@ uint32_t choose_routine(ContextPointer context, uint32_t latch, uint32_t fallbac
                 kNoHolder;
         if (holdClear) {
             const bool allowed =
-                (load<int16_t>(clock + kClockMode) != 0 && call_game<int32_t>(kModeAllowedBits, kModeBit) != 0) ||
+                (load<int16_t>(clock + kClockMode) != 0 && static_cast<int32_t>(call::player_mode_allowed_bits(kModeBit)) != 0) ||
                 clock_mode(context) == kModeAlwaysA || clock_mode(context) == kModeAlwaysB;
             if (allowed) return kRoutineClock;
         }

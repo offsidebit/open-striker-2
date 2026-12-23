@@ -6,13 +6,11 @@
 // context's held-buttons word. The context (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRefreshTargets =
-    0x0C0A43E6;  // player_scan_nearest_two_sides(record, reach): refreshes the levels at +108/+112
-constexpr uint32_t kSettleLevel = 0x0C0A4374;  // player_clamp_scan_window(record): settles +116 against the targets
 
 constexpr uint32_t kPadMasks = 0x0C192EC8;  // 44-byte rows, one per value of a side's list word
 constexpr uint32_t kPadMaskRow = 44;
@@ -108,7 +106,7 @@ void player_step_pad_level(uint32_t record, ContextPointer context) {
                 targetLevel = load<int16_t>(team + kTeamLevel);
             } else {
                 if (load<int8_t>(team + kTeamSwapTargets) == 1) target = target == 0 ? 1 : 0;
-                call_game<void>(kRefreshTargets, record, mode == kModeR ? kReachR : 0.0f);
+                call::player_scan_nearest_two_sides(record, mode == kModeR ? kReachR : 0.0f);
                 targetLevel = load<int32_t>(record + kRecordTargets + 4 * target);
             }
             const int32_t limit = static_cast<int32_t>(static_cast<uint32_t>(targetLevel) & 0xFFFF);
@@ -135,7 +133,7 @@ void player_step_pad_level(uint32_t record, ContextPointer context) {
             }
         }
     }
-    tail_call_game<void>(kSettleLevel, record);
+    call::player_clamp_scan_window.tail(record);
 }
 
 }  // namespace vs2::game::player

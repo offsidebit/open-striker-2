@@ -1,7 +1,9 @@
 // Creating a frame-buffer surface in video memory (the graphics library's frame-buffer allocation).
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -42,11 +44,8 @@ int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height
     constexpr uint32_t kPixelCodes = 0x0C12B234, kPixelCodeWords = 6;
     constexpr uint32_t kSetGeometry = 0x0C04AB40;   // ta_set_frame_geometry(format, custom, height), r14 lent
     constexpr uint32_t kUseCurrentFormat = 255;
-    constexpr uint32_t kGetTaState = 0x0C051508;    // ta_get_init_state()
     constexpr uint32_t kTaInitialised = 0x80000000;
-    constexpr uint32_t kSetTaStateBits = 0x0C051480, kErrorNotInitialised = 512;
-    constexpr uint32_t kFbAlloc = 0x0C054DC0;       // kmiFBalloc(area, surface)
-    constexpr uint32_t kWriteVideoMemory = 0x0C058AFC;   // ta_write_fifo_word(offset, source, bytes)
+    constexpr uint32_t kErrorNotInitialised = 512;
     // The original's frame: five saved registers and pr (24 bytes), the stack copy of `height` (+0), the pixel-code
     // table copied to the stack (+4) and the clearing buffer (+28).
     constexpr uint32_t kFrameBytes = 2612, kTableOffset = 4, kBufferOffset = 28, kChunkBytes = 2560;
@@ -73,11 +72,11 @@ int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height
     if (load<uint32_t>(kDisplayBlock + kGeometryRequest) != 0) {
         call_game(kSetGeometry, ContextPointer{surface}, kUseCurrentFormat, custom, height);
     }
-    if (call_game<uint32_t>(kGetTaState) != kTaInitialised) {
-        call_game(kSetTaStateBits, kErrorNotInitialised);
+    if (static_cast<uint32_t>(call::ta_get_init_state()) != kTaInitialised) {
+        call::gfx_or_global_flags(kErrorNotInitialised);
         return 0;
     }
-    const int32_t failure = call_game<int32_t>(kFbAlloc, load<uint32_t>(kDisplayBlock + kFrameArea), surface);
+    const int32_t failure = call::kmiFBalloc(load<uint32_t>(kDisplayBlock + kFrameArea), surface);
     if (failure != 0) return failure;
 
     descriptor.set_allocated(1);
@@ -91,7 +90,7 @@ int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height
         for (uint32_t offset = 0; offset < kChunkBytes; offset += 4) store<uint32_t>(frame[kBufferOffset + offset], 0);
         // The size is read again after every chunk.
         for (uint32_t done = 0; done < descriptor.bytes(); done += kChunkBytes) {
-            call_game(kWriteVideoMemory, descriptor.video_address() + done, frame[kBufferOffset], kChunkBytes);
+            call::ta_write_fifo_word(descriptor.video_address() + done, frame[kBufferOffset], kChunkBytes);
         }
     }
     return 0;

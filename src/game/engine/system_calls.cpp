@@ -3,6 +3,8 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -28,20 +30,14 @@ constexpr uint32_t kErrorCodeB = 26;
 constexpr uint32_t kDriveErrorFlag = 0x0C1A0230;        // word: set once the fatal path has been requested
 constexpr uint32_t kDeviceCall54 = 0x0C021EE8;
 constexpr uint32_t kDeviceStateByte = 0x0C345FA7;
-constexpr uint32_t kFatalError = 0x0C10D9EC;            // fatal_error(a, b)
 constexpr uint32_t kDeviceStateOk = 4;
 constexpr uint32_t kDeviceCall54Trigger = 6;
 
-constexpr uint32_t kTimerRead = 0x0C026A00;
 constexpr uint32_t kTimerSample = 0x0C1AC200;
-constexpr uint32_t kTimerResetTarget = 0x0C04B44C;
 constexpr uint32_t kTimerResetArgument = 0x0C1AC130;
-constexpr uint32_t kFrameFlush = 0x0C025980;            // gfx_flush_frame
 constexpr uint32_t kFrameFinish = 0x0C03213E;
-constexpr uint32_t kTaGuarded = 0x0C022FA4;
 constexpr uint32_t kMemCompareHelper = 0x0C03CD00;
 
-constexpr uint32_t kParseBlock = 0x0C03B200;            // asset block parser: (a, b, cursor, &cursor, 0)
 constexpr uint32_t kMiscWord = 0x0C2CB0E0;
 
 constexpr float kFixedPointScale = 10000.0f;
@@ -80,25 +76,22 @@ int gd_call_2_then_one(uint32_t a, uint32_t b) {
 
 // GD call 3 (made from a frame holding the return address), then always 1.
 int gd_call_3_then_one(uint32_t a, uint32_t b) {
-    constexpr uint32_t kGdCall3 = 0x0C02FD2C;
     GuestFrame frame(4);
-    call_game<uint32_t>(kGdCall3, a, b);
+    call::gd_bios_call_3(a, b);
     return 1;
 }
 
 // GD call 0 with arguments (24, 0); returns its result.
 uint32_t gd_call_0_command_24() {
-    constexpr uint32_t kGdCall0 = 0x0C02FCF0;
     constexpr uint32_t kCommand = 24;
     GuestFrame frame(4);
-    return call_game<uint32_t>(kGdCall0, kCommand, 0u);
+    return call::gd_bios_call_0(kCommand, 0u);
 }
 
 // Bits 8-9 of port D (the masked port D read shifted down).
 uint32_t port_d_bits_8_9() {
-    constexpr uint32_t kReadPortDMasked = 0x0C03ED0E;
     GuestFrame frame(4);
-    return (call_game<uint32_t>(kReadPortDMasked) >> 8) & 3;
+    return (call::engine_read_port_d_masked() >> 8) & 3;
 }
 
 // 1 unless the drive check reports exactly 1.
@@ -139,14 +132,14 @@ void fatal_check_drive_state() {
     if (call_game<uint32_t>(kDeviceCall54) == kDeviceCall54Trigger) store<uint32_t>(kDriveErrorFlag, 1);
     if (load<uint32_t>(kDriveErrorFlag) == 0) return;
     if (load<uint8_t>(kDeviceStateByte) == kDeviceStateOk) return;
-    call_game<void>(kFatalError, 0u, 0u);
+    call::fatal_error(0u, 0u);
     store<uint32_t>(kDriveErrorFlag, 0);
 }
 
 // Reads timer counter 0 and remembers it.
 uint32_t timer_sample() {
     GuestFrame frame(4);  // pr
-    const uint32_t value = call_game<uint32_t>(kTimerRead);
+    const uint32_t value = call::timer_read_tcnt0();
     store<uint32_t>(kTimerSample, value);
     return value;
 }
@@ -156,7 +149,7 @@ uint32_t timer_sample() {
 uint32_t frame_flush_and_finish() {
     {
         GuestFrame frame(4);  // pr
-        call_game<void>(kFrameFlush);
+        call::gfx_flush_frame();
     }
     return tail_call_game<uint32_t>(kFrameFinish);
 }
@@ -166,18 +159,18 @@ uint32_t frame_flush_and_finish() {
 int frame_flush_and_reset_timer() {
     GuestFrame frame(4);  // pr
     frame_flush_and_finish();
-    call_game<uint32_t>(kTimerResetTarget, kTimerResetArgument);
+    call::gfx_init_render_state_table(kTimerResetArgument);
     return 0;
 }
 
 // Tail-jumps into 0x0C04B44C with 0x0C1AC130 as its record (it fills that record from tables) and returns
 // its result. Called once a frame.
-uint32_t reset_timer_record() { return tail_call_game<uint32_t>(kTimerResetTarget, kTimerResetArgument); }
+uint32_t reset_timer_record() { return call::gfx_init_render_state_table.tail(kTimerResetArgument); }
 
 // Calls the TA-guarded helper (0x0C022FA4) with the arguments as given.
 uint32_t ta_guarded_call(uint32_t a, uint32_t b) {
     GuestFrame frame(4);  // pr
-    return call_game<uint32_t>(kTaGuarded, a, b);
+    return static_cast<uint32_t>(call::vmu_find_file_unless_busy(a, b));
 }
 
 // Forwards to the byte-compare helper with all argument registers.
@@ -211,8 +204,8 @@ uint32_t parse_blocks(uint32_t a, uint32_t b) {
     uint32_t result = 0;
     do {
         PushedWords pushed{0};
-        result |= call_game<uint32_t>(kParseBlock, load<uint32_t>(frame[8]), load<uint32_t>(frame[4]),
-                                      load<uint32_t>(frame[0]), frame[0]);
+        result |= static_cast<uint32_t>(call::tex_load_part_textures(load<uint32_t>(frame[8]), load<uint32_t>(frame[4]),
+                                      load<uint32_t>(frame[0]), frame[0]));
     } while (load<uint32_t>(frame[0]) != 0);
     return result;
 }
@@ -222,7 +215,6 @@ uint32_t parse_blocks(uint32_t a, uint32_t b) {
 // the flash read fails. The written bytes are purged from the data cache. Returns sysinfo call 0's result.
 uint32_t sys_bios_read_info(uint32_t argument) {
     constexpr uint32_t kSysInfoInit = 0x0C036EF0;   // sys_bios_call_0
-    constexpr uint32_t kFlashRead = 0x0C03F364;     // bios_call_index1(flash offset, destination, bytes)
     constexpr uint32_t kCachePurge = 0x0C051CA6;    // (address, bytes)
     constexpr uint32_t kFlashOffset = 0x0001A05E, kBytes = 2;
     constexpr uint32_t kInfoBytes = 0x8C000070;
@@ -230,7 +222,7 @@ uint32_t sys_bios_read_info(uint32_t argument) {
     GuestFrame frame(20);   // return address and four locals; the flash bytes land at +4
     const uint32_t bytes = frame[4];
     const uint32_t result = call_game<uint32_t>(kSysInfoInit, argument);
-    if (call_game<uint32_t>(kFlashRead, kFlashOffset, bytes, kBytes) == 0 &&
+    if (call::bios_call_index1(kFlashOffset, bytes, kBytes) == 0 &&
         (load<uint8_t>(bytes) != kErased || load<uint8_t>(bytes + 1) != kErased)) {
         store<int8_t>(kInfoBytes, load<int8_t>(bytes));
         store<int8_t>(kInfoBytes + 1, load<int8_t>(bytes + 1));
@@ -242,11 +234,10 @@ uint32_t sys_bios_read_info(uint32_t argument) {
 // The digit at +12 of the system information block (sysinfo call 3 returns its address), '0'..'3' as 0..3 and
 // anything else as 0, after refreshing the block with sys_bios_read_info(0).
 int32_t sys_info_digit_index() {
-    constexpr uint32_t kReadInfo = 0x0C036E74;      // sys_bios_read_info
     constexpr uint32_t kSysInfoAddress = 0x0C036F18;   // sys_bios_call_3: the block's address (no arguments read)
     constexpr uint32_t kDigit = 12;
     GuestFrame frame(4);   // return address
-    call_game(kReadInfo, 0u);
+    call::sys_bios_read_info(0u);
     const int8_t digit = load<int8_t>(call_game<uint32_t>(kSysInfoAddress) + kDigit);
     return digit >= '1' && digit <= '3' ? digit - '0' : 0;
 }

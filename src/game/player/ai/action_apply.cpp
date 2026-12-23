@@ -20,6 +20,8 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "player/action_word.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::player {
@@ -28,14 +30,6 @@ namespace {
 constexpr uint32_t kActionWeight = 0x0C0E25F4;     // ai_action_weight(ai, object) -> float
 constexpr uint32_t kTestContact = 0x0C065E8C;      // ai_test_option_contact(player, record, s0, offset) + 2 words
 constexpr uint32_t kTargetMove = 0x0C0661C8;       // ai_evaluate_target_move(player, record, s0, offset) + 2 words
-constexpr uint32_t kTestFlags18 = 0x0C0E4C66;      // player_test_flags_0x18(player)
-constexpr uint32_t kUpdateRolePose = 0x0C0E68E0;   // player_ai_update_role_pose(ai, mode)
-constexpr uint32_t kActionAllowed = 0x0C061600;    // ai_action_allowed(slot, player, object, wanted)
-constexpr uint32_t kSetReach = 0x0C0DAE38;         // player_set_value_4a4_clear_flag_100(player, value)
-constexpr uint32_t kClearStateBlock = 0x0C0657DC;  // player_clear_state_block(block)
-constexpr uint32_t kMarkContact = 0x0C062812;      // ai_mark_contact(slot, player, object)
-constexpr uint32_t kClearFlag85 = 0x0C062890;      // player_clear_flag_0x85(slot)
-constexpr uint32_t kTypeRangeFlag = 0x0C067F9C;    // ai_type_range_flag(player)
 
 // Match context (r14).
 constexpr uint32_t kContextWorld = 4;
@@ -200,10 +194,10 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
                     pend_target_move();
                 } else if (result > 1) {
                     store<uint8_t>(ai + kAiPoseLock, 0);
-                    if (call_game<int32_t>(kTestFlags18, player) == 1 && load<int8_t>(slot + kSlotCandidate) == 0) {
+                    if (static_cast<int32_t>(call::player_test_flags_0x18(player)) == 1 && load<int8_t>(slot + kSlotCandidate) == 0) {
                         if (((load<uint32_t>(player + kPlayerFlags) >> 8) & 1) == 0 ||
                             load<int32_t>(slot + kSlotObjectIndex) != kNoObject) {
-                            call_game(kUpdateRolePose, ai, 1u);
+                            call::player_ai_update_role_pose(ai, 1u);
                         }
                     }
                 }
@@ -218,7 +212,7 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
         }
     }
 
-    if (call_game<int32_t>(kActionAllowed, slot, player, object, static_cast<uint32_t>(wanted)) == 0) {
+    if (call::ai_action_allowed(slot, player, object, static_cast<uint32_t>(wanted)) == 0) {
         store<uint32_t>(slot + kSlotObjectIndex, load<uint16_t>(candidate + Candidate::kIndex));
     } else {
         // Copy the candidate and the action's parameters into the slot.
@@ -261,11 +255,11 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
         }
 
         // The reach: the entry's for code 19, else the record's default; a reach past the length is flagged.
-        if (call_game<int32_t>(kTestFlags18, player) == 0) {
+        if (static_cast<int32_t>(call::player_test_flags_0x18(player)) == 0) {
             const float reach = load<uint8_t>(slot + kSlotCode) == 19
                                     ? load<float>(load<uint32_t>(slot + kSlotEntry) + kEntryReach)
                                     : static_cast<float>(static_cast<int32_t>(load<uint16_t>(record + kRecordReach)));
-            call_game(kSetReach, player, reach);
+            call::player_set_value_4a4_clear_flag_100(player, reach);
             const float entryWeight = call_game<float>(kActionWeight, ai, load<uint32_t>(slot + kSlotEntry));
             const float end = load<float>(player + kPlayerDistance) + entryWeight;
             if (!(load<float>(player + kPlayerLength) > end)) store<uint8_t>(slot + kSlotReachSet, 1);
@@ -304,7 +298,7 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
             }
         } else {
             store<uint8_t>(slot + kSlotRequest, 0);
-            call_game(kClearStateBlock, slot + kSlotBlock);
+            call::player_clear_state_block(slot + kSlotBlock);
         }
 
         store<int32_t>(slot + kSlotObjectIndex, kNoObject);
@@ -317,13 +311,13 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
                 store<int8_t>(slot + kSlotSide, side);
             }
         }
-        call_game(kMarkContact, slot, player, object);
+        call::ai_mark_contact(slot, player, object);
         if (load<int8_t>(ai + kAiByte100) == 1) store<uint8_t>(slot + kSlotByte87, 1);
-        call_game(kClearFlag85, slot);
+        call::player_clear_flag_0x85(slot);
         if (load<uint8_t>(ai + kAiMode) == 3 || static_cast<int8_t>(argument0) != 0 ||
             load<uint8_t>(ai + kAiLinked) == 1) {
-            if (!state_above_one() && call_game<int32_t>(kTypeRangeFlag, player) == 1) {
-                call_game(kSetReach, player, load<float>(player + kPlayerDistance));
+            if (!state_above_one() && call::ai_type_range_flag(player) == 1) {
+                call::player_set_value_4a4_clear_flag_100(player, load<float>(player + kPlayerDistance));
                 store<uint8_t>(slot + kSlotReachSet, 1);
             }
         }

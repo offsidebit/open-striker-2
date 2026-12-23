@@ -4,6 +4,8 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
@@ -32,9 +34,7 @@ constexpr uint32_t kMaskEntryBytes = 10;
 constexpr uint32_t kBitTable = 0x0C1A06CC;        // halfwords OR-ed into the entries
 constexpr uint32_t kCopiedEntries = 0x0C361F18;
 
-constexpr uint32_t kGetPortState = 0x0C1233B4;    // (port) -> address of the port's state word
 constexpr uint32_t kApplyMasks = 0x0C11553C;      // (port, a, b, c, d on the stack)
-constexpr uint32_t kCopyPortBlock = 0x0C110D84;   // (port) copies the port's saved bytes
 
 constexpr uint32_t kDefaultState = 2047;          // port state word value that selects the first layout
 constexpr uint32_t kBitTableCount = 4;
@@ -50,14 +50,14 @@ uint32_t save_init_slot_entry(uint32_t port) {
     constexpr uint8_t kCommonBytes[4] = {4, 4, 3, 4};   // bytes 4..7
     {
         GuestFrame frame(16);  // two saved registers, the return address and the spilled state address
-        const uint32_t state = call_game<uint32_t>(kGetPortState, port);
+        const uint32_t state = call::pad_port_get(port);
         store<uint32_t>(frame[0], state);
         const uint32_t block = kSaveBase + kSaveBytesOffset + port * kSaveBytesPerPort;
         const uint8_t* layout = load<uint32_t>(state) == kDefaultState ? kLayoutDefault : kLayoutOther;
         for (uint32_t i = 0; i < 4; ++i) PortSaveBytes(block).set_byte(i, layout[i]);
         for (uint32_t i = 0; i < 4; ++i) PortSaveBytes(block).set_byte(4 + i, kCommonBytes[i]);
     }
-    return tail_call_game<uint32_t>(kCopyPortBlock, port);
+    return static_cast<uint32_t>(call::match_store_stat_bytes.tail(port));
 }
 
 // Rebuilds the five-halfword mask entry of `port` from its saved assignment bytes (the first four select
@@ -65,7 +65,7 @@ uint32_t save_init_slot_entry(uint32_t port) {
 // handler. Returns that handler's result.
 uint32_t save_update_record(uint32_t port) {
     GuestFrame frame(28);  // five saved registers, the return address and the spilled entry address
-    const uint32_t state = call_game<uint32_t>(kGetPortState, port);
+    const uint32_t state = call::pad_port_get(port);
     store<uint32_t>(frame[0], state);
     const uint32_t entry = kMaskEntries + port * kMaskEntryBytes;
     const uint32_t block = kSaveBase + kSaveBytesOffset + port * kSaveBytesPerPort;

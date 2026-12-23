@@ -2,14 +2,12 @@
 #include <cstdint>
 
 #include "abi.h"
-#include "guest.h"
 #include "gfx/vector_unit.h"
+#include "guest.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kCollectNeighbours = 0x0C0E1816;  // player_collect_team_neighbours(kind, side, flag; x, z)
-constexpr uint32_t kSetActionRequest = 0x0C0B5A5A;   // ball_set_action_request(ai, descriptor, code, extra)
 
 constexpr uint32_t kContextWorld = 4, kContextTeams = 76, kContextPlayers = 196;
 constexpr uint32_t kWorldBall = 14488;               // word: the ball record
@@ -40,7 +38,8 @@ void request_neighbours_action(int8_t side, ContextPointer context) {
         store<uint32_t>(frame[4], world);
         const uint32_t ball = load<uint32_t>(world + kWorldBall);
         store<uint32_t>(frame[8], ball);
-        call_game(kCollectNeighbours, kNeighbourKind, static_cast<int32_t>(load<int8_t>(frame[0])), kNeighbourFlag,
+        call::player_collect_team_neighbours(kNeighbourKind, static_cast<int32_t>(load<int8_t>(frame[0])),
+                                             kNeighbourFlag,
                   load<float>(ball + kBallX), load<float>(ball + kBallZ));
 
         const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * load<uint8_t>(frame[0]));
@@ -49,7 +48,7 @@ void request_neighbours_action(int8_t side, ContextPointer context) {
         const uint32_t player = load<uint32_t>(context.address + kContextPlayers + 4 * slot);
         ai = load<uint32_t>(player + kPlayerAi);
     }
-    tail_call_game(kSetActionRequest, ai, kActionDescriptor, kActionCode, kActionExtra);
+    call::ball_set_action_request.tail(ai, kActionDescriptor, kActionCode, kActionExtra);
 }
 
 // ball_set_action_request_record @0C0B9726: requests action descriptor 0C139700 (code 0, extra 6) for the AI of the
@@ -59,7 +58,7 @@ void set_action_request_record(ContextPointer context) {
     const int32_t slot = load<int32_t>(kLastFocusPlayer);
     if (slot == kNoFocusPlayer) return;
     const uint32_t player = load<uint32_t>(context.address + kContextPlayers + 4 * static_cast<uint32_t>(slot));
-    tail_call_game(kSetActionRequest, load<uint32_t>(player + kPlayerAi), kRecordDescriptor, kRecordCode,
+    call::ball_set_action_request.tail(load<uint32_t>(player + kPlayerAi), kRecordDescriptor, kRecordCode,
                    kRecordExtra);
 }
 

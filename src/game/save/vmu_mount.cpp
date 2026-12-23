@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "save/functions.h"
 #include "save/records.h"
 
 namespace vs2::game::save {
@@ -11,11 +12,6 @@ namespace {
 
 constexpr uint32_t kModeWord = 8;
 constexpr uint32_t kModeAlternate = 1;
-constexpr uint32_t kMountAlternate = 0x0C033432;    // (drive): the mount of the alternate mode
-constexpr uint32_t kReadSystemArea = 0x0C03629E;    // (drive): continues the mount
-constexpr uint32_t kInvokeSlotHook = 0x0C032B7E;    // vmu_invoke_slot_hook(slot, word B, steps done, steps total)
-constexpr uint32_t kGetMediaInfo = 0x0C0324E8;      // vmu_entry_get_media_info(drive, info) -> < 0 on error
-constexpr uint32_t kCheckHeader = 0x0C03659C;       // vmu_check_slot_valid(drive record) -> < 0 when invalid
 
 constexpr uint32_t kSlotRecords = 0x0C1B2550, kSlotRecordShift = 7;
 constexpr uint32_t kSlotWordB = 8;
@@ -36,7 +32,7 @@ int32_t vmu_slot_dispatch(uint32_t drive_index) {
     const int32_t recordOffset = static_cast<int16_t>(multiply_s16(kDriveRecordBytes, drive_index));
     const DriveRecord drive(kDriveRecords + static_cast<uint32_t>(recordOffset));
     if (load<uint32_t>(load<uint32_t>(kModeBlockPointer) + kModeWord) == kModeAlternate) {
-        return tail_call_game<int32_t>(kMountAlternate, drive_index);
+        return call::vmu_invoke_slot_hook_tail.tail(drive_index);
     }
     int32_t status;
     {
@@ -49,15 +45,15 @@ int32_t vmu_slot_dispatch(uint32_t drive_index) {
         const uint32_t done = drive.steps_done();
         const uint32_t total = drive.steps_total();
         drive.set_steps_done(done + 1);
-        call_game<uint32_t>(kInvokeSlotHook, drive_index, load<uint32_t>(load<uint32_t>(frame[0]) + kSlotWordB), done,
+        call::vmu_invoke_slot_hook(drive_index, load<uint32_t>(load<uint32_t>(frame[0]) + kSlotWordB), done,
                             total);
-        status = call_game<int32_t>(kGetMediaInfo, drive_index, drive.header());
+        status = call::vmu_entry_get_media_info(drive_index, drive.header());
         if (status < 0) {
             drive.set_state_byte(9, 0);
             drive.set_mounted(0);
             return kErrorNoDrive;
         }
-        status = call_game<int32_t>(kCheckHeader, drive.address());
+        status = call::vmu_check_slot_valid(drive.address());
         if (status < 0) return kErrorBadHeader;
     }
     const uint32_t header = drive.header();
@@ -67,7 +63,7 @@ int32_t vmu_slot_dispatch(uint32_t drive_index) {
     drive.set_state_byte(10, 0);
     drive.set_state_byte(11, 0);
     drive.set_state_byte(12, 0);
-    return tail_call_game<int32_t>(kReadSystemArea, drive_index);
+    return call::vmu_read_drive_blocks_dispatch.tail(drive_index);
 }
 
 }  // namespace vs2::game::save

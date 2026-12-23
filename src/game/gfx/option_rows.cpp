@@ -2,15 +2,12 @@
 // screen mode is 7), and a column of eight rows, each a label sprite and a bar sprite - the last row instead has a
 // pair of value sprites.
 #include "abi.h"
-#include "guest.h"
 #include "gfx/sprite_layout.h"
+#include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
-
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;     // hud_draw_unit_sprite(asset, x, y, z)
-constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;   // hud_draw_sprite_scaled(asset, x, y, z, alpha)
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;    // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 
 constexpr uint32_t kTitleWidthByte = 22084;          // byte of the table giving the title width
 constexpr uint32_t kScreenMode = 0x0C2DB4A0;         // signed byte; 7 adds two corner sprites
@@ -51,13 +48,13 @@ void hud_draw_option_rows() {
 
     const int32_t width = kTitleSpan - static_cast<int32_t>(load<uint8_t>(kSpriteLayouts + kTitleWidthByte));
     const int32_t half = (width + (width < 0 ? 1 : 0)) >> 1;
-    call_game(kDrawUnitSprite, kTitleSprite, static_cast<float>(half) * kTitleScale, kTitleY, kDepth);
+    call::hud_draw_unit_sprite(kTitleSprite, static_cast<float>(half) * kTitleScale, kTitleY, kDepth);
     for (int i = 0; i < 2; ++i) {
-        call_game(kDrawUnitSprite, kCornerSprites[i], kCornerX[i], kCornerY, kDepth);
+        call::hud_draw_unit_sprite(kCornerSprites[i], kCornerX[i], kCornerY, kDepth);
     }
     if (load<int8_t>(kScreenMode) == kSpecialMode) {
         for (int i = 0; i < 2; ++i) {
-            call_game(kDrawUnitSprite, kModeCornerSprites[i], kModeCornerX[i], kCornerY, kDepth);
+            call::hud_draw_unit_sprite(kModeCornerSprites[i], kModeCornerX[i], kCornerY, kDepth);
         }
     }
 
@@ -65,17 +62,17 @@ void hud_draw_option_rows() {
     for (int32_t row = 0; row < kRows; ++row) {
         const bool selected = load<int8_t>(kScreenMode) == row;
         const uint32_t label = sprite_id(selected ? kRowAssetsSelected : kRowAssetsNormal, static_cast<uint32_t>(row));
-        call_game(kDrawSpriteScaled, label, kRowX, y, kDepth, kOpaque);
+        call::hud_draw_sprite_scaled(label, kRowX, y, kDepth, kOpaque);
         if (row != kLastRow) {
-            call_game(kDrawSpriteAlpha, kBarSprite, kRowX, y + kBarOffset, kBarWidth, kOpaque, kDepth, kOpaque);
+            call::hud_draw_sprite_alpha(kBarSprite, kRowX, y + kBarOffset, kBarWidth, kOpaque, kDepth, kOpaque);
         } else {
             // The last row shows a value: a sprite and the one before it, the second lowered by its count.
             const uint32_t value = load<int8_t>(kScreenMode) == row ? kValueBase : kValueBaseOther;
             const uint32_t previous = value - 1;
-            call_game(kDrawSpriteScaled, value, kRowX, y, kDepth, kOpaque);
+            call::hud_draw_sprite_scaled(value, kRowX, y, kDepth, kOpaque);
             const uint32_t record = kSpriteLayouts + (value & 0xFFFF & kValueIdMask) * kTitleRecordBytes;
             const float count = static_cast<float>(load<uint8_t>(record + kTitleCountByte));
-            call_game(kDrawSpriteScaled, previous, kRowX, kValueStep * count + y, kDepth, kOpaque);
+            call::hud_draw_sprite_scaled(previous, kRowX, kValueStep * count + y, kDepth, kOpaque);
         }
         y += kRowStep;
     }

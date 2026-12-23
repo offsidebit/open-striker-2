@@ -5,12 +5,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/functions.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kTableByteAsFloat = 0x0C0C96EA;  // player_table_byte_as_float(kind, row, column)
 
 struct RoleGroup {
     uint32_t codes;          // offset of the group's role bytes in the team record
@@ -206,7 +205,7 @@ void team_build_role_tables(uint32_t team, ContextPointer context) {
     // Formation positions of the listed roles.
     const auto position = [&](uint32_t kind, int32_t row, uint32_t destination) {
         const PushedWords savedDestination{destination};
-        const float value = call_game<float>(kTableByteAsFloat, kind, row, kPositionColumn);
+        const float value = call::player_table_byte_as_float(kind, row, kPositionColumn);
         store<float>(destination, value);
     };
     for (int8_t k = 0; k < count; ++k) {

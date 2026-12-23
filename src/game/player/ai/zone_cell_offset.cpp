@@ -10,6 +10,8 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 
@@ -28,9 +30,6 @@ constexpr uint32_t kEntryLevel = 17;           // u8
 constexpr uint32_t kEntryMark = 18;            // u8
 constexpr uint32_t kEntryWord = 24;            // word
 constexpr uint32_t kEntryX = 160, kEntryZ = 168;   // floats
-
-constexpr uint32_t kOffsetFunction = 0x0C0A46E0;   // math_offset_point_by_angle(record, &x, &z, x, z, distance)
-constexpr uint32_t kCellLookup = 0x0C0E16AA;       // map_cell_lookup_value(coordinate)
 
 constexpr float kOffsetDistance = 0x1.333332p-1f;  // 0.6, one ulp below the nearest float
 constexpr float kNearSquared = 0x1.70a3d4p-2f;     // 0.36: the offset point counts as at the entry point below this
@@ -53,7 +52,7 @@ void zone_cell_pair_offset(uint32_t player, uint32_t out, uint32_t mode, Context
         store<float>(frame[kPointX], load<float>(player + kPlayerX));
         store<float>(frame[kPointZ], load<float>(player + kPlayerZ));
     } else {
-        call_game<void>(kOffsetFunction, entry, frame[kPointX], frame[kPointZ], load<float>(player + kPlayerX),
+        call::math_offset_point_by_angle(entry, frame[kPointX], frame[kPointZ], load<float>(player + kPlayerX),
                         load<float>(player + kPlayerZ), kOffsetDistance);
     }
 
@@ -73,7 +72,7 @@ void zone_cell_pair_offset(uint32_t player, uint32_t out, uint32_t mode, Context
 
     // The flag byte is stored before the lookup runs; the cell value after it.
     store<uint8_t>(out + 1, load<uint8_t>(entry + kEntryFlag) == 0 ? 0 : 1);
-    const uint32_t cell = call_game<uint32_t>(kCellLookup, static_cast<uint32_t>(coordinate));
+    const uint32_t cell = call::map_cell_lookup_value(static_cast<uint32_t>(coordinate));
     store<uint8_t>(out, static_cast<uint8_t>(cell));
 
     if (mode != 0) {

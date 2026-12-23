@@ -4,15 +4,16 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "hud/records.h"
 #include "libc/runtime.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kModeAllowedBits = 0x0C113202;   // player_mode_allowed_bits(bit) -> non-zero when allowed
-constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;  // hud_draw_sprite_scaled(sprite, x, y, z, alpha)
 constexpr uint32_t kMatchState = 0x34;              // controller: the match state
 constexpr uint32_t kStateFrames = 0x2C;             // match state: s32 frame count
 
@@ -30,7 +31,7 @@ int32_t option_prompt_shown(ContextPointer context) {
     if (load<int16_t>(state() + kStatePhase) != kPromptPhase) return 0;
     if (load<uint32_t>(state() + kStateWord84) != 0) return 0;
     if (load<uint32_t>(kWord25B77C) != 0) return 0;
-    return call_game<uint32_t>(kModeAllowedBits, kOption) != 0 ? 1 : 0;
+    return call::player_mode_allowed_bits(kOption) != 0 ? 1 : 0;
 }
 
 // hud_draw_option_marker: the pulsing option marker at x = 216: on grid row 38, or 41 when option 2 is allowed, 6 rows
@@ -53,8 +54,8 @@ void draw_option_marker(ContextPointer context) {
         // Saved r13, fr12..fr15 and pr.
         GuestFrame frame(24);
         int32_t row = kRow;
-        if (call_game<uint32_t>(kModeAllowedBits, kOption2) != 0) row = kRowWithOption2;
-        if (call_game<uint32_t>(kModeAllowedBits, kOption4) != 0) row += kOption4Rows;
+        if (call::player_mode_allowed_bits(kOption2) != 0) row = kRowWithOption2;
+        if (call::player_mode_allowed_bits(kOption4) != 0) row += kOption4Rows;
         const bool prompt = call_game<uint32_t>(kPromptShown, context) != 0;
         const int32_t frames = load<int32_t>(load<uint32_t>(context.address + kMatchState) + kStateFrames);
         const float phase = static_cast<float>(game_mod(frames, kPulsePeriod) - kPulseMiddle);
@@ -67,7 +68,7 @@ void draw_option_marker(ContextPointer context) {
         y = static_cast<float>(row * kRowHeight);
         opacity = std::fabs(phase) / kPulseRange + kPulseFloor;
     }
-    tail_call_game(kDrawSpriteScaled, sprite, kX, y, kDepth, opacity);
+    call::hud_draw_sprite_scaled.tail(sprite, kX, y, kDepth, opacity);
 }
 
 // hud_draw_options_panel: the options panel. Clears the area (0, 40)..(80, 60) of layers 0..3 (each pushed bottom stays
@@ -79,10 +80,7 @@ void draw_option_marker(ContextPointer context) {
 // values of 0C2E65B4 (two 3-byte rows, capped at 99) at x 30 and 45: their first bytes on row 35 when option 2 is
 // allowed, and for option 4 their second and third bytes on the next two rows.
 void draw_options_panel(ContextPointer context) {
-    constexpr uint32_t kFreeInRect = 0x0C122D4E;  // sprite_layer_free_in_rect(layer, x0, y0, x1, [stack] y1)
-    constexpr uint32_t kSpriteAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame) -> placed sprite
     constexpr uint32_t kPromptShown = 0x0C0EBB76;  // hud_option_prompt_shown()
-    constexpr uint32_t kDrawValue = 0x0C0EBEE4;  // hud_draw_short_value(x, y, value, b): three digits
     constexpr uint32_t kOption2 = 2, kOption4 = 4;
     constexpr uint32_t kClearLeft = 0, kClearTop = 40, kClearRight = 80, kClearBottom = 60;
     constexpr uint32_t kLayer = 5, kTitleRow = 13;
@@ -97,7 +95,7 @@ void draw_options_panel(ContextPointer context) {
     constexpr uint32_t kValueX[kValueRows] = {30, 45};
     constexpr uint32_t kValueY = 35, kValueLargest = 99, kValueB = 5;
     const auto alloc = [&](uint32_t x, uint32_t y, uint32_t frame) {
-        return call_game<uint32_t>(kSpriteAlloc, kLayer, x, y, frame);
+        return call::sprite_layer_alloc(kLayer, x, y, frame);
     };
     const auto value_at = [](uint32_t address) {
         const uint32_t value = load<uint8_t>(address);
@@ -107,13 +105,13 @@ void draw_options_panel(ContextPointer context) {
     GuestFrame frame(48);
     {
         PushedWords first{kClearBottom};
-        call_game(kFreeInRect, 0u, kClearLeft, kClearTop, kClearRight);
+        call::sprite_layer_free_in_rect(0u, kClearLeft, kClearTop, kClearRight);
         PushedWords second{kClearBottom};
-        call_game(kFreeInRect, 1u, kClearLeft, kClearTop, kClearRight);
+        call::sprite_layer_free_in_rect(1u, kClearLeft, kClearTop, kClearRight);
         PushedWords third{kClearBottom};
-        call_game(kFreeInRect, 2u, kClearLeft, kClearTop, kClearRight);
+        call::sprite_layer_free_in_rect(2u, kClearLeft, kClearTop, kClearRight);
         PushedWords fourth{kClearBottom};
-        call_game(kFreeInRect, 3u, kClearLeft, kClearTop, kClearRight);
+        call::sprite_layer_free_in_rect(3u, kClearLeft, kClearTop, kClearRight);
     }
     if (call_game<uint32_t>(kPromptShown, context) != 0) {
         alloc(24, kTitleRow, 19455);
@@ -124,11 +122,11 @@ void draw_options_panel(ContextPointer context) {
         alloc(39, kTitleRow, 19457);
     }
     uint32_t row = kFirstRow;
-    if (call_game<uint32_t>(kModeAllowedBits, kOption2) != 0) {
+    if (call::player_mode_allowed_bits(kOption2) != 0) {
         alloc(kOptionX, kFirstRow, kOption2Sprite);
         row = kRowAfterOption2;
     }
-    if (call_game<uint32_t>(kModeAllowedBits, kOption4) != 0) {
+    if (call::player_mode_allowed_bits(kOption4) != 0) {
         const uint32_t placed = alloc(kOptionX, row, kOption4Sprites[0]);
         if (placed != 0) store<float>(placed + kPlacedX, load<float>(placed + kPlacedX) + kOption4Shift);
         row += 1;
@@ -147,19 +145,19 @@ void draw_options_panel(ContextPointer context) {
     alloc(lastX, row, kHeadSprites[2]);
 
     uint32_t valueY = kValueY;
-    if (call_game<uint32_t>(kModeAllowedBits, kOption2) != 0) {
+    if (call::player_mode_allowed_bits(kOption2) != 0) {
         for (uint32_t index = 0; index < kValueRows; ++index) {
-            call_game(kDrawValue, kValueX[index], valueY, value_at(kValues + kValueRowBytes * index), kValueB);
+            call::hud_draw_short_value(kValueX[index], valueY, value_at(kValues + kValueRowBytes * index), kValueB);
         }
         valueY = kValueY + 3;
     }
-    if (call_game<uint32_t>(kModeAllowedBits, kOption4) != 0) {
+    if (call::player_mode_allowed_bits(kOption4) != 0) {
         for (uint32_t index = 0; index < kValueRows; ++index) {
-            call_game(kDrawValue, kValueX[index], valueY, value_at(kValues + kValueRowBytes * index + 1), kValueB);
+            call::hud_draw_short_value(kValueX[index], valueY, value_at(kValues + kValueRowBytes * index + 1), kValueB);
         }
         valueY += 3;
         for (uint32_t index = 0; index < kValueRows; ++index) {
-            call_game(kDrawValue, kValueX[index], valueY, value_at(kValues + kValueRowBytes * index + 2), kValueB);
+            call::hud_draw_short_value(kValueX[index], valueY, value_at(kValues + kValueRowBytes * index + 2), kValueB);
         }
     }
 }

@@ -13,19 +13,10 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kLoadFrameState = 0x0C0D09F8;     // replay_read_kind1_record(frame, 0)
-constexpr uint32_t kLoadFrameBall = 0x0C0D0EF6;      // replay_read_player_frame(frame, 0)
-constexpr uint32_t kLoadFrameOwner = 0x0C0D1696;     // replay_read_kind3_record(frame, 0)
-constexpr uint32_t kEventScore = 0x0C0D9BA0;         // goal_event_scores(record, event): 1 when it scores
-constexpr uint32_t kLastEventOfChain = 0x0C0D9704;   // goal_attack_start(record): event index
-constexpr uint32_t kFormatScore = 0x0C0D9EE8;        // goal_score_run_points(record, from, to, factor): points
-constexpr uint32_t kClassifyEvent = 0x0C0D98C8;      // goal_classify_event(record, index, last)
-constexpr uint32_t kEventKindCheck = 0x0C0D9CD0;     // goal_event_kind_check(record, index)
-constexpr uint32_t kCountFlagged = 0x0C0D9B38;       // goal_count_flagged_frames(record, first, last)
 
 constexpr uint32_t kFrameFlag = 0x0C29DD3C;          // u32 loaded per frame: 1 in the tested state
 constexpr uint32_t kFrameHeight = 0x0C29DD2C;        // float loaded per frame (the ball's height)
@@ -80,7 +71,7 @@ int32_t goal_event_kind_check(ContextPointer context, uint32_t record, int32_t i
     // Saved r12, r13 and pr.
     GuestFrame frame(12);
     const uint32_t event = event_at(record, index);
-    call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(event)), 0);
+    call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
     const uint8_t kind = event_kind(context, event);
     return kind == 18 || kind == 10 || kind == 14 ? 1 : 0;
 }
@@ -97,7 +88,7 @@ int32_t goal_count_flagged_frames(uint32_t record, int32_t first, int32_t last) 
     for (;;) {
         ++current;
         if (current >= event_frame(lastEvent) - 1) break;
-        call_game(kLoadFrameState, current, 0);
+        call::replay_read_kind1_record(current, 0);
         if (load<int32_t>(kFrameFlag) == 1) ++count;
     }
     return count;
@@ -112,10 +103,10 @@ int32_t goal_event_stays_low(uint32_t record, int32_t index) {
     const uint32_t event = event_at(record, index);
     const uint32_t next = event + kEventSize;
     store<uint32_t>(frame[0], next);
-    call_game(kLoadFrameState, static_cast<int32_t>(event_frame(event)), 0);
+    call::replay_read_kind1_record(static_cast<int32_t>(event_frame(event)), 0);
     const float limit = load<float>(kFrameHeight) + kMaxRise;
     for (int32_t current = event_frame(event); current < event_frame(next); ++current) {
-        call_game(kLoadFrameState, current, 0);
+        call::replay_read_kind1_record(current, 0);
         if (load<float>(kFrameHeight) > limit) return 0;
     }
     return 1;
@@ -128,7 +119,7 @@ int32_t goal_score_runs(uint32_t record, float factor) {
     // Saved r10..r13, fr15 and pr.
     GuestFrame frame(24);
     int32_t total = 0;
-    int32_t runStart = call_game<int32_t>(kLastEventOfChain, record);
+    int32_t runStart = call::goal_attack_start(record);
     int32_t side = load<int8_t>(event_at(record, runStart) + kEventSide);
     for (int32_t i = runStart; !(i > last_event_bound(record)); ++i) {
         const uint32_t event = event_at(record, i);
@@ -136,7 +127,7 @@ int32_t goal_score_runs(uint32_t record, float factor) {
             if (i == runStart) continue;
             if (last_event_bound(record) != i) continue;
         }
-        total += call_game<int32_t>(kFormatScore, record, runStart, i, factor);
+        total += call::goal_score_run_points(record, runStart, i, factor);
         side = load<int8_t>(event + kEventSide);
         runStart = i;
     }
@@ -151,18 +142,18 @@ int32_t goal_count_pass_events(ContextPointer context, uint32_t record) {
     GuestFrame frame(28);
     int32_t count = 0;
     for (int32_t i = 0; i < last_event_bound(record); ++i) {
-        if (call_game<int32_t>(kEventScore, record, i) == 1) {
+        if (call::goal_event_scores(record, i) == 1) {
             ++count;
             continue;
         }
         if (i != 0) continue;
         const uint32_t event = event_at(record, i);
         const uint32_t next = event + kEventSize;
-        call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(event)), 0);
+        call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
         const uint8_t kind = event_kind(context, event);
         if (!(kind == 6 || kind == 3 || kind == 7)) continue;
         for (int32_t current = event_frame(event); current < event_frame(next); current += 2) {
-            call_game(kLoadFrameOwner, current, 0);
+            call::replay_read_kind3_record(current, 0);
             if (load<int8_t>(kFrameOwnerFlag) == 1 &&
                 load<int8_t>(event + kEventSide) == load<int8_t>(kFrameOwnerSide)) {
                 ++count;
@@ -200,9 +191,9 @@ int32_t goal_classify_event(ContextPointer context, uint32_t record, int32_t ind
     if (team_of(player) != scoring_team(record)) return 1;
     if (nextTeam != scoring_team(record)) return 1;
 
-    call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(event)), 0);
+    call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
     const uint32_t entry = kind_entry(context, event);
-    if (call_game<int32_t>(kEventKindCheck, record, index) == 1) {
+    if (call::goal_event_kind_check(record, index) == 1) {
         return load<uint8_t>(entry + kKindByte) == 18 ? 1 : 2;
     }
 
@@ -211,7 +202,7 @@ int32_t goal_classify_event(ContextPointer context, uint32_t record, int32_t ind
     if (index == 0 && last != 0) {
         if (load<uint8_t>(entry + kKindByte) != 3) return 1;
         for (int32_t current = event_frame(event); current < event_frame(next); current += 2) {
-            call_game(kLoadFrameOwner, current, 0);
+            call::replay_read_kind3_record(current, 0);
             if (load<int8_t>(kFrameOwnerFlag) == 1 &&
                 load<int8_t>(kFrameOwnerSide) == load<int8_t>(event + kEventSide)) {
                 return 2;
@@ -223,14 +214,14 @@ int32_t goal_classify_event(ContextPointer context, uint32_t record, int32_t ind
     const uint8_t kind = load<uint8_t>(entry + kKindByte);
     const int32_t previousIndex = index - 1;
     const uint32_t previous = event_at(record, previousIndex);
-    call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(previous)), 0);
+    call::replay_read_player_frame(static_cast<int32_t>(event_frame(previous)), 0);
     // The original also divides the previous player's number and reads the
     // scoring team here, but returns 2 whatever they compare to.
     if (load<int8_t>(previous + kEventSide) != load<int8_t>(event + kEventSide) && (kind == 3 || kind == 7)) return 2;
 
     // Class from the frames flagged between the previous event and this one.
     const auto flagged_class = [&]() {
-        const int32_t flagged = call_game<int32_t>(kCountFlagged, record, previousIndex, index);
+        const int32_t flagged = call::goal_count_flagged_frames(record, previousIndex, index);
         return flagged == 0 ? 4 : flagged == 1 ? 8 : 16;
     };
     if (index == 1) {
@@ -240,7 +231,7 @@ int32_t goal_classify_event(ContextPointer context, uint32_t record, int32_t ind
         return flagged_class();
     }
     if (load<int8_t>(event_at(record, index - 2) + kEventSide) == load<int8_t>(event + kEventSide)) return 1;
-    call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(previous)), 0);
+    call::replay_read_player_frame(static_cast<int32_t>(event_frame(previous)), 0);
     const int16_t previousKindIndex = load<int16_t>(previous + kEventKind);
     const uint32_t previousEntry = kind_entry(context, previous);
     if (previousEntry == 0 || previousKindIndex < 0 || previousKindIndex > kMaxKindIndex) return 1;
@@ -261,12 +252,12 @@ int32_t goal_attack_start(ContextPointer context, uint32_t record) {
     GuestFrame frame(40);
     for (int32_t index = last_event_bound(record); index >= 0; --index) {
         const uint32_t event = event_at(record, index);
-        call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(event)), 0);
+        call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
         const uint8_t kind = event_kind(context, event);
         const int32_t player = load<int8_t>(event + kEventSide);
         if (team_of(player) == scoring_team(record)) continue;
         if (player == defending_first_player(record) && kind == 20) continue;
-        const int32_t eventClass = call_game<int32_t>(kClassifyEvent, record, index, last_event_bound(record));
+        const int32_t eventClass = call::goal_classify_event(record, index, last_event_bound(record));
         if ((eventClass & 2) != 0 && kind == 3) continue;
         return index + 1;
     }
@@ -283,7 +274,7 @@ int32_t goal_first_scorer_event_late(uint32_t record) {
         if (team_of(load<int8_t>(event_at(record, index) + kEventSide)) == scoring_team(record)) break;
         ++index;
     }
-    return call_game<int32_t>(kLastEventOfChain, record) == index ? 0 : 1;
+    return call::goal_attack_start(record) == index ? 0 : 1;
 }
 
 // goal_other_team_after_scorer: 1 when, after the scoring team's first event,
@@ -315,9 +306,9 @@ int32_t goal_event_scores(ContextPointer context, uint32_t record, int32_t index
     if (player == load<int8_t>(next + kEventSide)) return 0;
     if (team_of(player) != scoring_team(record)) return 0;
 
-    call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(event)), 0);
+    call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
     const uint8_t kind = event_kind(context, event);
-    call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(next)), 0);
+    call::replay_read_player_frame(static_cast<int32_t>(event_frame(next)), 0);
     const uint8_t nextKind = event_kind(context, next);
     const int32_t nextPlayer = load<int8_t>(next + kEventSide);
 
@@ -326,12 +317,12 @@ int32_t goal_event_scores(ContextPointer context, uint32_t record, int32_t index
     const bool nextByScorers = team_of(nextPlayer) == scoring_team(record);
     const bool immediate = nextByScorers && (kind != 7 || nextKind == 7 || nextKind == 6 || nextKind == 4);
     if (!immediate && !(nextPlayer == defending_first_player(record) && nextKind == 20)) {
-        const int32_t nextClass = call_game<int32_t>(kClassifyEvent, record, index + 1, last_event_bound(record));
+        const int32_t nextClass = call::goal_classify_event(record, index + 1, last_event_bound(record));
         if ((nextClass & 2) == 0 || nextKind != 3) return 0;
     }
 
     if (index == 0) return 1;
-    if (call_game<int32_t>(kEventKindCheck, record, index) == 1) return 1;
+    if (call::goal_event_kind_check(record, index) == 1) return 1;
     if (kind == 3 || kind == 7) return 1;
     return nextKind == 20 ? 1 : 0;
 }
@@ -342,7 +333,7 @@ int32_t goal_event_feeds_scorers(ContextPointer context, uint32_t record, int32_
     // Saved r8, r11..r13, pr and a local.
     GuestFrame frame(24);
     const uint32_t event = event_at(record, index);
-    call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(event)), 0);
+    call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
     const uint8_t kind = event_kind(context, event);
     if (kind == 7 || kind == 14 || kind == 18) return 0;
     return team_of(load<int8_t>(event + kEventSize + kEventSide)) == scoring_team(record) ? 1 : 0;
@@ -356,11 +347,12 @@ float goal_shot_distance(ContextPointer context, uint32_t record, int32_t index)
     // Saved r12, r13, fr13..fr15, pr and two locals.
     GuestFrame frame(32);
     const uint32_t event = event_at(record, index);
-    call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(event)), 0);
+    call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
     if (event_kind(context, event) == 4) return 0.0f;
-    call_game(kLoadFrameState, static_cast<int32_t>(event_frame(event_at(record, last_event_bound(record) + 1))), 0);
+    call::replay_read_kind1_record(static_cast<int32_t>(event_frame(event_at(record, last_event_bound(record) + 1))),
+                                   0);
     const float endZ = load<float>(kFrameBallZ), endX = load<float>(kFrameBallX);
-    call_game(kLoadFrameState, static_cast<int32_t>(event_frame(event)), 0);
+    call::replay_read_kind1_record(static_cast<int32_t>(event_frame(event)), 0);
     const float dz = load<float>(kFrameBallZ) - endZ;
     const float dx = load<float>(kFrameBallX) - endX;
     const float square = dx * dx + dz * dz;
@@ -388,7 +380,7 @@ float goal_entry_offset(uint32_t record) {
         height = load<float>(kEntryHeight);
         lateral = load<float>(kEntryLateral);
     } else {
-        call_game(kLoadFrameState, static_cast<int32_t>(event_frame(lastEvent)), 0);
+        call::replay_read_kind1_record(static_cast<int32_t>(event_frame(lastEvent)), 0);
         height = load<float>(kFrameHeight);
         lateral = load<float>(kFrameBallZ);
     }
@@ -410,10 +402,10 @@ int32_t goal_event_class4_after_kind6(ContextPointer context, uint32_t record, i
     // Saved r12, r13, pr and a local.
     GuestFrame frame(16);
     const int32_t lastEvent = (load<int8_t>(record + 0x0A) & 0x1F) - 1;
-    const uint32_t eventClass = call_game<uint32_t>(kClassifyEvent, record, index, lastEvent);
+    const uint32_t eventClass = static_cast<uint32_t>(call::goal_classify_event(record, index, lastEvent));
     if ((eventClass & 0xFF & kClassFour) == 0) return 0;
     const uint32_t previous = event_at(record, index - 1);
-    call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(previous)), 0);
+    call::replay_read_player_frame(static_cast<int32_t>(event_frame(previous)), 0);
     return event_kind(context, previous) == kKindSix ? 1 : 0;
 }
 
@@ -429,7 +421,7 @@ int32_t goal_run_start_kind_check(ContextPointer context, uint32_t record, int32
     for (uint32_t event = event_at(record, index); event > record + kEvents; event -= kEventSize) {
         const uint32_t previous = event - kEventSize;
         if (team_of(load<int8_t>(previous + kEventSide)) == scoring_team(record)) continue;
-        call_game(kLoadFrameBall, static_cast<int32_t>(event_frame(event)), 0);
+        call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
         const uint8_t kind = event_kind(context, event);
         return kind == 4 || kind == 6 || kind == 3 || kind == 7 ? 1 : 0;
     }

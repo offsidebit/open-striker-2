@@ -1,6 +1,7 @@
 // 1-bit bitmaps (the text/logo bitmaps at 0C19A4C8) expanded to one byte per pixel, and the horizontal mirror of
 // such an expanded image.
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -28,12 +29,11 @@ void bitmap_expand_rows(uint32_t offset, uint32_t destination) {
 // Mirrors a 48 x 32 byte image left to right in place: it is copied to the stack first (1536 bytes, with the
 // 384-word copier), then each row is written back reversed.
 void bitmap_mirror_rows(uint32_t image) {
-    constexpr uint32_t kCopyWords384 = 0x0C10C6E6;   // util_copy_words_384(source, destination)
     constexpr int32_t kImageBytes = 1536, kRowBytes = 48;
     constexpr uint32_t kSavedBytes = 12;              // saved r11, r12 and pr, above the copy
     GuestFrame frame(kSavedBytes + kImageBytes);
     const uint32_t copy = frame[0];
-    call_game(kCopyWords384, image, copy);
+    call::util_copy_words_384(image, copy);
     uint32_t out = image;
     for (int32_t row = 0; row < kImageBytes; row += kRowBytes) {
         uint32_t in = static_cast<uint32_t>(row) + copy + (kRowBytes - 1);

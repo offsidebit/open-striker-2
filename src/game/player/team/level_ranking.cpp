@@ -6,6 +6,8 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -90,8 +92,6 @@ void team_rank_players_by_level(uint32_t ids, uint32_t scores, ContextPointer co
 void player_update_all(ContextPointer context) {
     constexpr uint32_t kFrameBytes = 204;  // r10..r13, fr15, pr, macl and the two 88-byte lists
     constexpr uint32_t kScoresOffset = 0, kIdsOffset = 88;
-    constexpr uint32_t kRankPlayers = 0x0C0C13D8;   // team_rank_players_by_level
-    constexpr uint32_t kAnimSet = 0x0C0DA4E0;       // player_anim_set(player, value, word, a, b)
     constexpr uint32_t kFrameCounter = 0x0C29E19E;  // u16
     constexpr uint32_t kHeadingTargets = 0x0C13A12C, kHeadingSteps = 0x0C13A184;  // words per rank
     constexpr uint32_t kPlayerActive = 0x44;        // s16
@@ -106,7 +106,7 @@ void player_update_all(ContextPointer context) {
     const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t ids = frame[kIdsOffset];
-    call_game<void>(kRankPlayers, ids, frame[kScoresOffset]);
+    call::team_rank_players_by_level(ids, frame[kScoresOffset]);
     for (int32_t i = 0; i < kTeams * kTeamSize; ++i) {
         const int32_t team = game_div(i, kTeamSize);
         const int32_t rank = game_mod(i, kTeamSize);
@@ -118,7 +118,7 @@ void player_update_all(ContextPointer context) {
             store<float>(player + kPlayerZ, kLineZ);
             const float offset = static_cast<float>(kTeamSize - rank) * kLineSpacing;
             store<float>(player + kPlayerX, i >= kTeamSize ? offset : -offset);
-            call_game<void>(kAnimSet, player, 0, load<uint32_t>(player + kPlayerAnimWord), 1.0f, 1.0f);
+            call::player_anim_set(player, 0, load<uint32_t>(player + kPlayerAnimWord), 1.0f, 1.0f);
             store<uint32_t>(player + kPlayerHeading, 0);
             continue;
         }

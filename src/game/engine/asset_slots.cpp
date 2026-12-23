@@ -2,6 +2,8 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -18,15 +20,14 @@ int32_t asset_slot_update(uint32_t group) {
     constexpr uint32_t kEntryIndex = 4, kEntryOffset = 8, kEntryExtra = 12, kEntryExtraData = 16;
     constexpr uint32_t kExtraHeaderA = 4, kExtraHeaderB = 8;
     constexpr uint32_t kBindBase = 0x0C2D8268;            // word passed to the loader and to every bind
-    constexpr uint32_t kSetMode = 0x0C114E72, kAssetLoad = 0x0C122F6C, kLookupIndex = 0x0C123D88;
-    constexpr uint32_t kBindIndex = 0x0C123E7A, kReleaseHandles = 0x0C0A85F0, kUploadPalette = 0x0C114E7A;
+    constexpr uint32_t kUploadPalette = 0x0C114E7A;
     constexpr uint32_t kFrameBytes = 28 + 12;             // six saved registers, the return address and locals
     GuestFrame frame(kFrameBytes);
 
     const uint32_t record = kGroupTable + group * kGroupStride;
-    call_game<void>(kSetMode, load<uint32_t>(record + kGroupModeWord));
+    call::gfx_set_mode(load<uint32_t>(record + kGroupModeWord));
     int32_t result = static_cast<int32_t>(
-        call_game<uint32_t>(kAssetLoad, load<uint32_t>(record + kGroupFile), load<uint32_t>(kBindBase)));
+        call::asset_load(load<uint32_t>(record + kGroupFile), load<uint32_t>(kBindBase)));
     if (result < 0) return result;
 
     const uint32_t entries = load<uint32_t>(record + kGroupEntriesPointer);
@@ -37,17 +38,16 @@ int32_t asset_slot_update(uint32_t group) {
         };
         const auto bind = [&]() {
             const uint32_t extra = load<uint32_t>(entry + kEntryExtra) != 0 ? entry + kEntryExtraData : 0u;
-            return static_cast<int32_t>(call_game<uint32_t>(
-                kBindIndex, asset_index(), load<uint32_t>(entry + kEntryOffset), load<uint32_t>(kBindBase), extra));
+            return static_cast<int32_t>(static_cast<uint32_t>(call::engine_asset_bind(asset_index(), load<uint32_t>(entry + kEntryOffset), load<uint32_t>(kBindBase), extra)));
         };
 
         // Entries whose first word is non-zero are skipped; the others are bound unless already resident.
         const bool unbound =
-            load<uint32_t>(entry) == 0 && (call_game<uint32_t>(kLookupIndex, asset_index()) & 0xFFFF) == 0;
+            load<uint32_t>(entry) == 0 && (static_cast<uint32_t>(call::asset_lookup_index(asset_index())) & 0xFFFF) == 0;
         if (unbound) {
             result = bind();
             if (result < 0) {
-                call_game<void>(kReleaseHandles);
+                call::asset_release_scene_handles();
                 result = bind();
                 if (result < 0) return result;
             }

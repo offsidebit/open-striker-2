@@ -4,12 +4,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
 constexpr uint32_t kSpriteTable = 0x0C192D20;       // s16 sprite ids, indexed by the cell's second byte
 
 constexpr uint32_t kCellsOffset = 15;               // first cell byte, in the cell grid
@@ -64,7 +64,7 @@ void hud_draw_menu_page(ContextPointer context, uint32_t cells, int32_t index, i
         }
         const uint32_t sprite = static_cast<uint32_t>(static_cast<int32_t>(
             load<int16_t>(kSpriteTable + kCellBytes * static_cast<uint32_t>(load<int8_t>(cell + 1)))));
-        call_game(kDrawSpriteAlpha, sprite, x, y, kUnitScale, kUnitScale, kDepth, alpha);
+        call::hud_draw_sprite_alpha(sprite, x, y, kUnitScale, kUnitScale, kDepth, alpha);
     }
 }
 

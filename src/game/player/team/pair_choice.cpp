@@ -2,15 +2,14 @@
 // candidate and the current choice and keep whichever comes back.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kRoleCheck = 0x0C0E4B7C;          // player_role_check_0x11(player) -> 0 / 1
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;    // player_ai_pick_target_point(player)
-constexpr uint32_t kClassifyPoseFlags = 0x0C0E16C0;  // player_classify_pose_flags(side, &limit) -> code, 0 none
-constexpr uint32_t kMapCellFlags = 0x0C0E17F2;       // map_cell_flags_at(side, cell) -> s8
 
 // Fields of the player.
 constexpr uint32_t kPlayerSlot = 12;          // s8
@@ -69,8 +68,8 @@ int32_t player_pick_pair_best(int32_t a, int32_t b, ContextPointer context) {
         if (own_points(ownerB) && named(b)) return b;
     }
 
-    const int32_t roleA = call_game<int32_t>(kRoleCheck, playerA);
-    const int32_t roleB = call_game<int32_t>(kRoleCheck, playerB);
+    const int32_t roleA = call::player_role_check_0x11(playerA);
+    const int32_t roleB = call::player_role_check_0x11(playerB);
     if (roleA == 0 && roleB == 1) return a;
     if (roleA == 1 && roleB == 0) return b;
 
@@ -80,8 +79,8 @@ int32_t player_pick_pair_best(int32_t a, int32_t b, ContextPointer context) {
         return load<float>(ownerB + kOwnerTargetDistance) > load<float>(ownerA + kOwnerTargetDistance) ? a : b;
     }
 
-    call_game<void>(kPickTargetPoint, playerA);
-    call_game<void>(kPickTargetPoint, playerB);
+    call::player_ai_pick_target_point(playerA);
+    call::player_ai_pick_target_point(playerB);
     const uint32_t world = ctx.world();
     int32_t framesB = load<int32_t>(ownerB + kOwnerFrames);
     int32_t framesA = load<int32_t>(ownerA + kOwnerFrames);
@@ -108,12 +107,12 @@ int32_t player_pick_pair_best(int32_t a, int32_t b, ContextPointer context) {
         if (farAhead && !own_points(ownerA) && !own_points(ownerB)) {
             const int8_t side = load<int8_t>(playerA + kPlayerTeam);
             const uint32_t sideArgument = static_cast<uint32_t>(static_cast<int32_t>(side));
-            if (static_cast<int8_t>(call_game<int32_t>(kClassifyPoseFlags, sideArgument, frame[kLocalCell])) != 0) {
+            if (static_cast<int8_t>(call::player_classify_pose_flags(sideArgument, frame[kLocalCell])) != 0) {
                 const int8_t sideCell = static_cast<int8_t>(
-                    call_game<int32_t>(kMapCellFlags, sideArgument, load<uint32_t>(frame[kLocalCell])));
+                    call::map_cell_flags_at(sideArgument, load<uint32_t>(frame[kLocalCell])));
                 const auto cell_of = [&](uint32_t owner) {
                     return static_cast<int8_t>(
-                        call_game<int32_t>(kMapCellFlags, sideArgument, load<uint32_t>(owner + kOwnerCell)));
+                        call::map_cell_flags_at(sideArgument, load<uint32_t>(owner + kOwnerCell)));
                 };
                 if (cell_of(ownerA) == sideCell) {
                     framesA = static_cast<int32_t>(op_ftrc(static_cast<float>(framesA) * kCellBonus));

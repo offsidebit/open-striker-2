@@ -8,17 +8,15 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 
 using gfx::vector_unit::planar_length_squared;
 namespace {
 
-constexpr uint32_t kTrackPosFunction = 0x0C071DB2;       // match_track_pos(track, index, &x, &z)
-constexpr uint32_t kTrackSampleFunction = 0x0C071D50;    // match_track_sample_at(track, index, &x, &y, &z (stack))
-constexpr uint32_t kQueueFindFunction = 0x0C071A70;      // match_queue_a_find(track, index, &x, &z) -> distance code
 constexpr uint32_t kCopyContextPoint = 0x0C068958;       // ai_copy_context_point(out, record, player, 0)
-constexpr uint32_t kStepsUntilEntry = 0x0C0686AE;        // ai_steps_until_entry(record, player) -> steps
 
 // The player: +3328 holds the motion record, +1136/+1144 the player's x/z, +13/+14 flags used to find the
 // animation key record in the context's table (+84, one word per key).
@@ -143,7 +141,7 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
         call_game<void>(kCopyContextPoint, frame[kLocalContextPoint], action, player, 0u);
         playerX = load<float>(frame[kLocalContextPoint]);
         playerZ = load<float>(frame[kLocalContextPoint + 4]);
-        lead += call_game<int32_t>(kStepsUntilEntry, action, player);
+        lead += call::ai_steps_until_entry(action, player);
         if (load<uint8_t>(descriptor + kDescriptorKind) != 2) lead += 65;
         if (load<uint8_t>(descriptor + kDescriptorSub) >= 71 && load<int16_t>(player + kPlayerPhase) != 1) lead += 21;
         speed = load<float>(motion + kMotionSpeed) * kDefaultSpeedScale;
@@ -153,7 +151,7 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
     int32_t index = 1 + lead;
     bool reachable = false;
     const auto reach_test = [&](int32_t candidate, float& distSquared, float& reachSquaredValue) {
-        call_game<void>(kTrackPosFunction, track, static_cast<uint32_t>(candidate), frame[kLocalPointX],
+        call::match_track_pos(track, static_cast<uint32_t>(candidate), frame[kLocalPointX],
                         frame[kLocalPointZ]);
         distSquared =
             distance_squared(playerX, playerZ, load<float>(frame[kLocalPointX]), load<float>(frame[kLocalPointZ]));
@@ -197,7 +195,7 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
         // Sample the entry found; the third output (z) is the fifth argument, passed on the stack.
         {
             PushedWords pushed{frame[kLocalPointZ]};
-            call_game<void>(kTrackSampleFunction, track, static_cast<uint32_t>(index), frame[kLocalPointX],
+            call::match_track_sample_at(track, static_cast<uint32_t>(index), frame[kLocalPointX],
                             frame[kLocalSample]);
         }
         store<float>(out + kOutPointX, load<float>(frame[kLocalPointX]));
@@ -215,13 +213,13 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
             store<int16_t>(out + kOutSteps, static_cast<int16_t>(index));
             return 1;
         }
-        const int32_t found = call_game<int32_t>(kQueueFindFunction, track, static_cast<uint32_t>(index),
+        const int32_t found = call::match_queue_a_find(track, static_cast<uint32_t>(index),
                                                  frame[kLocalPointX], frame[kLocalPointZ]);
         if (found < 0) {
             // No queue entry at or past it: aim at the current track entry.
             const uint32_t current = load<uint32_t>(context.address + 4);
             const uint32_t remaining = load<uint32_t>(current + kTrackEnd) - load<uint32_t>(current + kTrackCounter);
-            call_game<void>(kTrackPosFunction, current, remaining, frame[kLocalPointX], frame[kLocalPointZ]);
+            call::match_track_pos(current, remaining, frame[kLocalPointX], frame[kLocalPointZ]);
         }
         const float x = load<float>(frame[kLocalPointX]);
         const float z = load<float>(frame[kLocalPointZ]);
@@ -238,7 +236,7 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
     const uint32_t remaining = load<uint32_t>(current + kTrackEnd) - load<uint32_t>(current + kTrackCounter);
     {
         PushedWords pushed{frame[kLocalPointZ]};
-        call_game<void>(kTrackSampleFunction, current, remaining, frame[kLocalPointX], frame[kLocalSample]);
+        call::match_track_sample_at(current, remaining, frame[kLocalPointX], frame[kLocalSample]);
     }
     const float x = load<float>(frame[kLocalPointX]);
     const float z = load<float>(frame[kLocalPointZ]);

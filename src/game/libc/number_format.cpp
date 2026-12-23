@@ -10,32 +10,16 @@
 #include <cstring>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "libc/functions.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::libc {
 namespace {
 
-constexpr uint32_t kMemcpy = 0x0C03CDA8;          // memcpy(destination, source, bytes) -> destination
-constexpr uint32_t kMemset = 0x0C03CE68;          // mem_set_bytes(destination, value, bytes)
-constexpr uint32_t kMemcmp = 0x0C044D24;          // memcmp(a, b, bytes): the sign of the first difference
-constexpr uint32_t kMemcmpAlt = 0x0C044E60;       // memcmp_alt(a, b, bytes)
-constexpr uint32_t kSubtract = 0x0C044CAC;        // sub(0, a, b, bytes): a -= b
-constexpr uint32_t kAddBack = 0x0C045454;         // math_mult_divide_30(a, b, bytes): the step after a failed sub
-constexpr uint32_t kShiftLeft = 0x0C0450BC;       // lsft(number, bytes): one bit left
-constexpr uint32_t kShiftLeftBy = 0x0C044BE4;     // lsfts(number, bytes, bits)
-constexpr uint32_t kShiftRight = 0x0C045600;      // rsft(number, bytes): one bit right
 constexpr uint32_t kShiftRightBy = 0x0C044C54;    // rsfts(number, bytes, bits)
-constexpr uint32_t kMultiply = 0x0C045104;        // mult64(exponent, mantissa, other exponent, other mantissa)
-constexpr uint32_t kPow10 = 0x0C045568;           // pow10(n, exponent out, mantissa out)
-constexpr uint32_t kScaleBytes = 0x0C0453D0;      // math_mult64_divide_54(number, bytes, bits)
 constexpr uint32_t kUnpack = 0x0C044D58;          // unpack(sign out, exponent out, mantissa out); the double in dr4
-constexpr uint32_t kTenToThe = 0x0C044C30;        // math_format_memcpy_jump(n, out): copies the 8-byte 10^n
-constexpr uint32_t kAllZero = 0x0C0447DC;         // math_bytes_all_zero(bytes, count)
-constexpr uint32_t kCalcnpw = 0x0C0447FC;         // calcnpw(exponent, mantissa, power, out)
-constexpr uint32_t kPowerOfTen = 0x0C045190;      // math_power_of_ten(power, exponent out, mantissa out)
-constexpr uint32_t kRoundAtBit = 0x0C0452E4;      // math_round_at_bit(number, bit) -> 1 on a carry out of the top
-constexpr uint32_t kDivide = 0x0C044EE4;          // math_divide_numbers(exponent, mantissa, other exponent, other)
 
 constexpr uint32_t kTopBit = 0x80;
 
@@ -123,7 +107,7 @@ uint32_t printf_emit(uint32_t source, int32_t count, uint32_t stream) {
     GuestFrame frame(20);   // r11..r14 and pr
     const uint32_t mode = load<uint32_t>(stream + kMode);
     if (mode == kMemoryMode) {
-        const uint32_t result = call_game<uint32_t>(kMemcpy, load<uint32_t>(stream + kTarget), source, count);
+        const uint32_t result = call::memcpy(load<uint32_t>(stream + kTarget), source, count);
         store<uint32_t>(stream + kTarget, load<uint32_t>(stream + kTarget) + static_cast<uint32_t>(count));
         store<uint32_t>(stream + kWritten, load<uint32_t>(stream + kWritten) + static_cast<uint32_t>(count));
         return result;
@@ -186,7 +170,7 @@ uint32_t double_nonfinite_kind(float high, float low) {
 // when that bit is set and so is one of the two bits below it in its byte, or the bit at `bit` - 1, a one is added at
 // bit `bit` - 1, carrying upwards. Returns 1 when the carry leaves the top of the number, else 0. (The bit tests are
 // the library's, not exact round-to-nearest.)
-uint32_t round_at_bit(uint32_t number, int32_t bit) {
+uint32_t round_number_at_bit(uint32_t number, int32_t bit) {
     const uint32_t byteAt = number + static_cast<uint32_t>(game_div(bit, 8));
     const uint32_t mask = op_shad(kTopBit, 0u - bit_in_byte(bit)) & 0xFF;
     const uint32_t below = (mask >> 1) & 0xFF;
@@ -230,21 +214,21 @@ uint32_t divide_numbers(uint32_t exponent, uint32_t mantissa, uint32_t otherExpo
     const uint32_t remainder = frame[44];   // 12 bytes: 4 zero bytes, then the dividend
     const uint32_t divisor = frame[32];     // 12 bytes: 4 zero bytes, then the divisor
     const uint32_t quotient = frame[16];    // 16 bytes
-    call_game(kMemset, remainder, 0, 4);
-    call_game(kMemcpy, remainder + 4, other, 8);
-    call_game(kMemset, divisor, 0, 4);
-    call_game(kMemcpy, divisor + 4, mantissa, 8);
-    call_game(kMemset, quotient, 0, 16);
+    call::mem_set_bytes(remainder, 0, 4);
+    call::memcpy(remainder + 4, other, 8);
+    call::mem_set_bytes(divisor, 0, 4);
+    call::memcpy(divisor + 4, mantissa, 8);
+    call::mem_set_bytes(quotient, 0, 16);
     const uint32_t lowByte = quotient + 11;
     for (int32_t round = kRounds; round != 0; --round) {
-        call_game(kShiftLeft, quotient, 12);
-        if (call_game<int32_t>(kSubtract, 0, remainder, divisor, 12) >= 0)
+        call::lsft(quotient, 12);
+        if (call::sub(0, remainder, divisor, 12) >= 0)
             store<uint8_t>(lowByte, static_cast<uint8_t>(load<uint8_t>(lowByte) + 1));
         else
-            call_game(kAddBack, remainder, divisor, 12);
-        call_game(kShiftLeft, remainder, 12);
+            call::math_mult_divide_30(remainder, divisor, 12);
+        call::lsft(remainder, 12);
     }
-    for (int32_t i = 2; i != 0; --i) call_game(kShiftRight, quotient, 16);
+    for (int32_t i = 2; i != 0; --i) call::rsft(quotient, 16);
 
     bool sticky = false;
     for (uint32_t i = 0; i < 12 && !sticky; ++i) sticky = load<uint8_t>(remainder + i) != 0;
@@ -256,11 +240,11 @@ uint32_t divide_numbers(uint32_t exponent, uint32_t mantissa, uint32_t otherExpo
     if (nonzero) {
         const uint32_t top = quotient + 4;
         while ((load<uint8_t>(top) & kTopBit) == 0) {
-            call_game(kShiftLeft, top, 9);
+            call::lsft(top, 9);
             store<uint16_t>(exponent, static_cast<uint16_t>(load<uint16_t>(exponent) - 1));
         }
     }
-    return call_game<uint32_t>(kMemcpy, mantissa, quotient + 4, 9);
+    return call::memcpy(mantissa, quotient + 4, 9);
 }
 
 // math_calcnpw_mult_132 (power, exponent out, mantissa out): 10^power as an exponent halfword and an 8-byte mantissa.
@@ -286,10 +270,10 @@ uint32_t power_of_ten(int32_t power, uint32_t exponentOut, uint32_t mantissaOut)
     if (negative == 1 && rest != 0) {
         rest = kChunk - rest;
         store<uint16_t>(exponent, load<uint16_t>(kNegativeExponent));
-        call_game(kMemcpy, number, kNegativeMantissa, 8);
+        call::memcpy(number, kNegativeMantissa, 8);
         store<uint8_t>(number + 8, 0);
     } else {
-        call_game(kMemset, number, 0, 9);
+        call::mem_set_bytes(number, 0, 9);
         store<uint8_t>(number, static_cast<uint8_t>(load<uint8_t>(number) | kTopBit));   // 1.0
         store<uint16_t>(exponent, 0);
     }
@@ -301,20 +285,20 @@ uint32_t power_of_ten(int32_t power, uint32_t exponentOut, uint32_t mantissaOut)
     uint32_t chunkExponent = kChunkExponents + negative * 16, chunkMantissa = kChunkMantissas + negative * 64;
     for (int32_t k = 0; k < kChunkBits; ++k) {
         if (chunks & 1) {
-            call_game(kMultiply, exponent, number, halfword(chunkExponent), chunkMantissa);
-            if (call_game<uint32_t>(kRoundAtBit, number, 64) != 0) carry_out();
+            call::mult64(exponent, number, halfword(chunkExponent), chunkMantissa);
+            if (call::math_calcnpw_divide_102(number, 64) != 0) carry_out();
         }
         chunks >>= 1;
         chunkExponent += 2;
         chunkMantissa += 8;
     }
     if (rest != 0) {
-        call_game(kPow10, rest, exponentOut, mantissaOut);
-        call_game(kMultiply, exponent, number, halfword(exponentOut), mantissaOut);
-        if (call_game<uint32_t>(kRoundAtBit, number, 64) == 1) carry_out();
+        call::pow10(rest, exponentOut, mantissaOut);
+        call::mult64(exponent, number, halfword(exponentOut), mantissaOut);
+        if (call::math_calcnpw_divide_102(number, 64) == 1) carry_out();
     }
     store<uint16_t>(exponentOut, load<uint16_t>(exponent));
-    return call_game<uint32_t>(kMemcpy, mantissaOut, number, 8);
+    return call::memcpy(mantissaOut, number, 8);
 }
 
 // calcnpw (exponent, mantissa, power, out): the number (exponent halfword, mantissa) multiplied by 10^power (divided
@@ -330,16 +314,16 @@ uint32_t calcnpw(uint32_t exponent, uint32_t mantissa, int32_t power, uint32_t o
     store<uint32_t>(frame[12], out);
     store<uint16_t>(frame[16], 8);
     if (power > 0) {
-        call_game(kPowerOfTen, power, scale, number);
-        call_game(kDivide, scale, number, halfword(frame[4]), load<uint32_t>(frame[8]));
+        call::math_calcnpw_mult_132(power, scale, number);
+        call::math_calcnpw_shift_172(scale, number, halfword(frame[4]), load<uint32_t>(frame[8]));
     } else {
-        call_game(kPowerOfTen, 0u - static_cast<uint32_t>(power), scale, number);
-        call_game(kMultiply, scale, number, halfword(frame[4]), load<uint32_t>(frame[8]));
+        call::math_calcnpw_mult_132(0u - static_cast<uint32_t>(power), scale, number);
+        call::mult64(scale, number, halfword(frame[4]), load<uint32_t>(frame[8]));
     }
     const uint32_t shift = static_cast<uint32_t>(kFractionBits - halfword(scale));
     uint32_t ladder = 0;
     const uint32_t byteShift = signed_divide_16(shift, sign_extend_16(load<uint16_t>(frame[16])), ladder);
-    call_game(kScaleBytes, number, 9, 66 - static_cast<int32_t>(sign_extend_16(shift)));
+    call::math_mult64_divide_54(number, 9, 66 - static_cast<int32_t>(sign_extend_16(shift)));
 
     // Move the bytes down by `byteShift` (16-bit counters, as the original's), then clear the bytes above.
     const int32_t bytesDown = static_cast<int32_t>(sign_extend_16(byteShift));
@@ -358,10 +342,10 @@ uint32_t calcnpw(uint32_t exponent, uint32_t mantissa, int32_t power, uint32_t o
             store<uint8_t>(--clear, 0);
         } while (static_cast<int32_t>(sign_extend_16(i)) >= 0);
     }
-    call_game(kShiftRightBy, number, 9, shift - (byteShift << 3));
+    call::rsfts(number, 9, shift - (byteShift << 3));
     store<uint16_t>(scale, kFractionBits);
-    call_game(kRoundAtBit, number, 64);
-    return call_game<uint32_t>(kMemcpy, load<uint32_t>(frame[12]), number, 8);
+    call::math_calcnpw_divide_102(number, 64);
+    return call::memcpy(load<uint32_t>(frame[12]), number, 8);
 }
 
 // its (value, out, digits): the 8-byte integer `value` as `digits` decimal digits at `out` (NUL-terminated, leading
@@ -377,7 +361,7 @@ uint32_t its(uint32_t value, uint32_t out, int32_t digits) {
     uint32_t nonzero = 1;   // sub's last result
     uint32_t cursor = out + static_cast<uint32_t>(digits);
     store<uint8_t>(cursor, 0);
-    uint32_t result = call_game<uint32_t>(kMemcpy, remainder, value, 8);
+    uint32_t result = call::memcpy(remainder, value, 8);
     int32_t index = digits - 1;
     uint32_t entry = kPowers + static_cast<uint32_t>(index) * 8;
     int32_t place = index + 1;
@@ -385,13 +369,13 @@ uint32_t its(uint32_t value, uint32_t out, int32_t digits) {
         const int32_t skip = 8 - (game_div(place, 5) + 1) * 2;   // leading bytes the power does not use
         const int32_t length = 8 - skip;
         const uint32_t s = static_cast<uint32_t>(skip);
-        result = call_game<uint32_t>(kMemcpy, power + s, entry + s, length);
+        result = call::memcpy(power + s, entry + s, length);
         uint32_t digit = 0;
         int32_t weight = 8;
         for (int32_t tries = 0;;) {
-            result = call_game<uint32_t>(kMemcmp, remainder + s, power + s, length);
+            result = static_cast<uint32_t>(call::memcmp(remainder + s, power + s, length));
             if (static_cast<int32_t>(result) >= 0) {
-                result = nonzero = call_game<uint32_t>(kSubtract, 0, remainder + s, power + s, length);
+                result = nonzero = static_cast<uint32_t>(call::sub(0, remainder + s, power + s, length));
                 digit += static_cast<uint32_t>(weight);
             }
             weight = (weight + (weight < 0 ? 1 : 0)) >> 1;
@@ -433,7 +417,7 @@ int32_t format_decimal(int32_t digits, uint32_t out, uint32_t exponentOut, uint3
     store<uint32_t>(value + 4, float_bits(high));
     int16_t corrected = 0;   // the exponent was raised once: do not lower it again
 
-    if ((load<uint8_t>(top) & 0x7F) == 0 && call_game<uint32_t>(kAllZero, value, 7) != 0) {
+    if ((load<uint8_t>(top) & 0x7F) == 0 && call::math_format_leaf_12(value, 7) != 0) {
         const uint32_t end = out + 8;
         for (uint32_t p = out; p < end; ++p) store<uint8_t>(p, 0);
         store<uint32_t>(exponentOut, 0);
@@ -448,7 +432,7 @@ int32_t format_decimal(int32_t digits, uint32_t out, uint32_t exponentOut, uint3
     if (load<int16_t>(binaryExponent) == kSpecialExponent) {
         if (load<uint8_t>(value + 6) != kInfinityByte) return 2;
         clear_precision_and_size();
-        if (call_game<uint32_t>(kAllZero, value, 6) == 0) return 2;
+        if (call::math_format_leaf_12(value, 6) == 0) return 2;
         const int8_t sign = load<int8_t>(signOut);
         if (sign == 1) return 1;
         if (sign == -1) return -1;
@@ -463,44 +447,44 @@ int32_t format_decimal(int32_t digits, uint32_t out, uint32_t exponentOut, uint3
     clear_precision_and_size();
     store<uint8_t>(mantissa + 7, 0);
     store<int32_t>(exponentOut, decimalExponent - digits + 1);
-    call_game(kTenToThe, digits, upperBound);
+    call::math_format_memcpy_jump(digits, upperBound);
     const int32_t upperSkip = game_div(digits, kBytesPerDivision);
     drop_leading_bytes(upperBound, upperSkip);
     clear_precision_and_size();
-    call_game(kShiftLeftBy, upperBound, 8, digits - upperSkip * 8);
+    call::lsfts(upperBound, 8, digits - upperSkip * 8);
 
     clear_precision_and_size();
-    call_game(kTenToThe, digits - 1, lowerBound);
+    call::math_format_memcpy_jump(digits - 1, lowerBound);
     const int32_t lowerSkip = game_div(digits - 1, kBytesPerDivision);
     drop_leading_bytes(lowerBound, lowerSkip);
     clear_precision_and_size();
-    call_game(kShiftLeftBy, lowerBound, 8, digits - lowerSkip * 8 - 1);
+    call::lsfts(lowerBound, 8, digits - lowerSkip * 8 - 1);
 
     for (;;) {
         clear_precision_and_size();
-        call_game(kCalcnpw, halfword(binaryExponent), mantissa, load<int32_t>(exponentOut), out);
+        call::calcnpw(halfword(binaryExponent), mantissa, load<int32_t>(exponentOut), out);
         clear_precision_and_size();
-        call_game(kMemcpy, candidate, out, 8);
+        call::memcpy(candidate, out, 8);
         clear_precision_and_size();
-        if (call_game<int32_t>(kMemcmpAlt, candidate, upperBound, 8) > 0) {   // too many digits
+        if (call::memcmp_alt(candidate, upperBound, 8) > 0) {   // too many digits
             corrected = 1;
             store<int32_t>(exponentOut, load<int32_t>(exponentOut) + 1);
             continue;
         }
         clear_precision_and_size();
-        call_game(kMemcpy, candidate, out, 8);
+        call::memcpy(candidate, out, 8);
         clear_precision_and_size();
-        if (call_game<int32_t>(kMemcmpAlt, candidate, upperBound, 8) == 0) {   // exactly 10^digits
+        if (call::memcmp_alt(candidate, upperBound, 8) == 0) {   // exactly 10^digits
             const int32_t raised = load<int32_t>(exponentOut) + 1;
             store<int32_t>(exponentOut, raised);
             clear_precision_and_size();
-            call_game(kCalcnpw, halfword(binaryExponent), mantissa, raised, out);
+            call::calcnpw(halfword(binaryExponent), mantissa, raised, out);
             return 0;
         }
         clear_precision_and_size();
-        call_game(kMemcpy, candidate, out, 8);
+        call::memcpy(candidate, out, 8);
         clear_precision_and_size();
-        if (call_game<int32_t>(kMemcmpAlt, candidate, lowerBound, 8) >= 0) return 0;
+        if (call::memcmp_alt(candidate, lowerBound, 8) >= 0) return 0;
         if (corrected != 0) return 0;
         store<int32_t>(exponentOut, load<int32_t>(exponentOut) - 1);   // too few digits
     }
@@ -513,7 +497,7 @@ VS2_GAME_FUNCTION(0x0C0450BC, lsft, game::libc::lsft)
 VS2_GAME_FUNCTION(0x0C044BE4, lsfts, game::libc::lsfts)
 VS2_GAME_FUNCTION(0x0C0447DC, math_format_leaf_12, game::libc::bytes_all_zero)
 VS2_GAME_FUNCTION(0x0C045078, math_format_leaf_26, game::libc::double_nonfinite_kind)
-VS2_GAME_FUNCTION(0x0C0452E4, math_calcnpw_divide_102, game::libc::round_at_bit)
+VS2_GAME_FUNCTION(0x0C0452E4, math_calcnpw_divide_102, game::libc::round_number_at_bit)
 VS2_GAME_FUNCTION(0x0C044EE4, math_calcnpw_shift_172, game::libc::divide_numbers)
 VS2_GAME_FUNCTION(0x0C045190, math_calcnpw_mult_132, game::libc::power_of_ten)
 VS2_GAME_FUNCTION(0x0C0447FC, calcnpw, game::libc::calcnpw)

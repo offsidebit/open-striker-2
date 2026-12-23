@@ -10,16 +10,15 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "math/current_matrix.h"
+#include "math/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 namespace vu = gfx::vector_unit;
-
-constexpr uint32_t kProbePose = 0x0C0DA884;    // player_probe_pose(player, pose mask, time)
-constexpr uint32_t kCopyXyz = 0x0C109950;      // vec_copy_xyz_0x30(matrix, &x, &y, &z): its translation
-constexpr uint32_t kBeginRing = 0x0C070C16;    // match_ring_begin_at_point(ring, x, y, z)
 
 constexpr uint32_t kGroupMasks = 0x0C1939F8;   // word per pose group: its bit in the posed mask
 constexpr uint32_t kGroupPairs = 0x0C1929E0;   // two words per move kind: its first and second pose group
@@ -94,7 +93,7 @@ bool group_posed(uint32_t player, uint32_t group) {
 }
 
 void pose_probe(uint32_t player, uint32_t group) {
-    call_game(kProbePose, player, load<uint32_t>(kGroupMasks + 4 * group), load<float>(player + kPlayerAnimTime));
+    call::player_probe_pose(player, load<uint32_t>(kGroupMasks + 4 * group), load<float>(player + kPlayerAnimTime));
 }
 
 }  // namespace
@@ -121,7 +120,7 @@ int32_t start_move_probe_target(uint32_t player, uint32_t descriptor, ContextPoi
         } else {
             source = player + kPoseGroups + (group << kGroupShift);
         }
-        call_game(kCopyXyz, source, frame[kGroupX], frame[kResultYGroup], frame[kGroupZ]);
+        call::vec_copy_xyz_0x30(source, frame[kGroupX], frame[kResultYGroup], frame[kGroupZ]);
         store<uint32_t>(frame[kSlot0], load<uint32_t>(player + kPlayerHeading) & 0xFFFF);
         stage(frame, kGroupX, kResultYGroup, kGroupZ);
         place_at_staged(frame);
@@ -130,7 +129,7 @@ int32_t start_move_probe_target(uint32_t player, uint32_t descriptor, ContextPoi
         vu::translate(offset.x, offset.y, offset.z);
         store_translation(frame, kGroupX, kResultYGroup, kGroupZ);
         if (kMinHeight > load<float>(frame[kResultYGroup])) store<float>(frame[kResultYGroup], kMinHeight);
-        call_game(kBeginRing, load<uint32_t>(ctx + kContextWorld), load<float>(frame[kGroupX]),
+        call::match_ring_begin_at_point(load<uint32_t>(ctx + kContextWorld), load<float>(frame[kGroupX]),
                   load<float>(frame[kResultYGroup]), load<float>(frame[kGroupZ]));
         return 1;
     }
@@ -161,8 +160,8 @@ int32_t start_move_probe_target(uint32_t player, uint32_t descriptor, ContextPoi
             record = load<uint32_t>(ctx + kContextProbe);
             pose_probe(player, load<uint32_t>(frame[kSlot0]));
         }
-        call_game(kCopyXyz, record + kPoseGroups + firstOffset, frame[kFirstX], frame[kFirstY], frame[kFirstZ]);
-        call_game(kCopyXyz, record + kPoseGroups + load<uint32_t>(frame[kSlot12]), frame[kSecondX], frame[kSecondY],
+        call::vec_copy_xyz_0x30(record + kPoseGroups + firstOffset, frame[kFirstX], frame[kFirstY], frame[kFirstZ]);
+        call::vec_copy_xyz_0x30(record + kPoseGroups + load<uint32_t>(frame[kSlot12]), frame[kSecondX], frame[kSecondY],
                   frame[kSecondZ]);
         const float dz = load<float>(frame[kSecondZ]) - load<float>(frame[kFirstZ]);
         const float dx = load<float>(frame[kSecondX]) - load<float>(frame[kFirstX]);
@@ -179,7 +178,7 @@ int32_t start_move_probe_target(uint32_t player, uint32_t descriptor, ContextPoi
         store_translation(frame, kResultX, kResultY, kResultZ);
     }
     if (kMinHeight > load<float>(frame[kResultY])) store<float>(frame[kResultY], kMinHeight);
-    call_game(kBeginRing, load<uint32_t>(ctx + kContextWorld), load<float>(frame[kResultX]),
+    call::match_ring_begin_at_point(load<uint32_t>(ctx + kContextWorld), load<float>(frame[kResultX]),
               load<float>(frame[kResultY]), load<float>(frame[kResultZ]));
     return 1;
 }

@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match_record.h"
+#include "player/zones/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -50,8 +51,6 @@ void clear_pending_roles(ContextPointer context, uint32_t team) {
 // from +0x1D0/+0x1D4 of its team-side record. The meaning of the pair is not
 // established.
 void update_player_float_pairs(ContextPointer context, uint32_t request) {
-    constexpr uint32_t kComputeFirst = 0x0C0E50E2;     // player_slot_mean_extent(player) -> float
-    constexpr uint32_t kComputeSecond = 0x0C0E5108;    // player_count_offset(player) -> float
     constexpr uint32_t kRequestTeam = 8;               // u8 in `request`
     constexpr uint32_t kTeamWord792 = 792;             // s32 in the team record
     constexpr uint32_t kPlayerByte12 = 12, kPlayerTeam = 14;    // s8 in the player record
@@ -76,8 +75,8 @@ void update_player_float_pairs(ContextPointer context, uint32_t request) {
                           load<int32_t>(team + kTeamWord792) != load<int8_t>(player + kPlayerByte12);
             }
             if (compute) {
-                store<float>(player + kFirst, call_game<float>(kComputeFirst, player));
-                store<float>(player + kSecond, call_game<float>(kComputeSecond, player));
+                store<float>(player + kFirst, call::player_slot_mean_extent(player));
+                store<float>(player + kSecond, call::player_count_offset(player));
             } else {
                 // Copied as raw words: the original moves them with fmov.s, which keeps every bit.
                 store<uint32_t>(player + kSecond, load<uint32_t>(side_record + kSideSecond));

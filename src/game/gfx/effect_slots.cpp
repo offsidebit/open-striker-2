@@ -3,6 +3,8 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -14,7 +16,6 @@ namespace {
 
 constexpr uint32_t kPaused = 0x0C2D82B0;      // s16: non-zero while the game is paused
 constexpr uint32_t kFrameStep = 0x0C29E120;   // word: time elapsed this tick, in 1/256 frames
-constexpr uint32_t kModelDrawIndexUnit = 0x0C1145A6;
 
 // An animated effect slot. The frame position is in 1/256 frames; the model sequence is a table of u16 model
 // indices, one per frame.
@@ -55,8 +56,6 @@ constexpr uint32_t kContextPhase = 52;  // context word: record whose s16 at +16
 constexpr uint32_t kPhaseCode = 16;
 constexpr int16_t kLayoutPhase = 9;     // the phase with its own layouts
 constexpr uint8_t kStateKeepLayout = 12;  // state that keeps the table chosen before
-
-constexpr uint32_t kRandFloat = 0x0C10AA1C;  // rand_float_abs() -> [0, 1], uses the context
 
 struct LayoutChoice {
     int32_t count;
@@ -125,7 +124,6 @@ void effect_draw_particle_pool() {
     vector_unit::require_single_moves("effect_draw_particle_pool entered with FPSCR.SZ=1");
     constexpr uint32_t kPool = 0x0C25AE28, kParticleBytes = 28, kPoolBytes = 64 * kParticleBytes;
     constexpr uint32_t kFrameModels = 0x0C134584;
-    constexpr uint32_t kGetModelMatrix = 0x0C11442C, kModelDrawIndexFast = 0x0C1146EE;
     constexpr int kAgeShift = 10;
     constexpr uint32_t kLastFrame = 4;
     GuestFrame frame(44);   // r8-r13, pr and 16 bytes of locals
@@ -134,7 +132,7 @@ void effect_draw_particle_pool() {
         uint32_t index = static_cast<uint32_t>(load<int16_t>(particle + 2) >> kAgeShift) & 0xFFFF;
         if (index > kLastFrame) index = kLastFrame;
         store<int16_t>(particle + 2, static_cast<int16_t>(load<int16_t>(particle + 2) + load<int32_t>(kFrameStep)));
-        vector_unit::load_matrix(call_game<uint32_t>(kGetModelMatrix));
+        vector_unit::load_matrix(call::gfx_get_matrix_block());
         vector_unit::set_column(3, vector_unit::transform({load<float>(particle + 4), load<float>(particle + 8),
                                                            load<float>(particle + 12), 1.0f}));
         float* m = vector_unit::xmtrx();
@@ -142,7 +140,7 @@ void effect_draw_particle_pool() {
         m[4] = 0.0f, m[5] = 1.0f, m[6] = 0.0f;
         m[8] = 0.0f, m[9] = 0.0f, m[10] = 1.0f;
         const int32_t model = load<int16_t>(kFrameModels + 2 * index);
-        call_game(kModelDrawIndexFast, static_cast<uint32_t>(model));
+        call::model_draw_index_fast(static_cast<uint32_t>(model));
     }
 }
 
@@ -163,7 +161,7 @@ void effect_slot_draw_animated(uint32_t record) {
     vector_unit::load_matrix(slot.matrix());
     uint32_t model = load<uint16_t>(slot.sequence() + 2 * (slot.position() >> 8));
     if (slot.variant() == 1) model += kAlternateModels;
-    tail_call_game(kModelDrawIndexUnit, model);
+    call::model_draw_index_unit.tail(model);
 }
 
 // Sets slot `record` up from entry `index` of the layout for the current game state (see choose_layout; nothing
@@ -207,8 +205,8 @@ void effect_setup_slot_from_table(uint32_t record, int32_t index, ContextPointer
 
     // The facing is kept as a halfword local and read back from there for the rotation.
     store<uint16_t>(frame[4], static_cast<uint16_t>(bearing + kHalfTurn));
-    slot.set_position(static_cast<uint16_t>(op_ftrc(call_game<float>(kRandFloat) * kStartFrames) << kFrameShift));
-    slot.set_speed(static_cast<uint16_t>(op_ftrc(call_game<float>(kRandFloat) * kSpeedRange) + kBaseSpeed));
+    slot.set_position(static_cast<uint16_t>(op_ftrc(call::rand_float_abs() * kStartFrames) << kFrameShift));
+    slot.set_speed(static_cast<uint16_t>(op_ftrc(call::rand_float_abs() * kSpeedRange) + kBaseSpeed));
 
     vector_unit::load_identity();
     vector_unit::translate(x, y, mirroredZ);

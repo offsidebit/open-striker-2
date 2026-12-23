@@ -4,6 +4,8 @@
 // Field meanings are not established beyond what the code shows; offsets are written out.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -45,9 +47,7 @@ constexpr uint32_t kProfileHolder = 552;      // word
 constexpr uint32_t kProfileSlotB = 964;       // s8
 constexpr uint32_t kProfileSlotA = 965;       // s8
 
-constexpr uint32_t kTakeMatchingEntry = 0x0C070798;  // ai_take_matching_entry(player, other)
 constexpr uint32_t kPhaseCheck = 0x0C0630A0;         // ai_heading_between_posts(player, other, word)
-constexpr uint32_t kStartPairState = 0x0C070378;  // ai_reset_on_state_entry(player, other, restart)
 
 enum class Outcome { None, Start, Restart };
 
@@ -97,7 +97,7 @@ Outcome decide(uint32_t player, uint32_t other, uint32_t ctx) {
     }
 
     if (load<uint8_t>(player + kPlayerLinked) != 1) return Outcome::None;
-    if (call_game<int32_t>(kTakeMatchingEntry, player, other) == 1) return Outcome::None;
+    if (static_cast<int32_t>(call::ai_take_matching_entry(player, other)) == 1) return Outcome::None;
 
     if (load<int8_t>(player + kPlayerPaired) == 1) {
         const uint8_t kind = load<uint8_t>(load<uint32_t>(player + kPlayerLink) + kDescriptorKind);
@@ -160,8 +160,8 @@ Outcome decide(uint32_t player, uint32_t other, uint32_t ctx) {
 void refresh_pair_state(uint32_t player, uint32_t other, ContextPointer context) {
     switch (decide(player, other, context.address)) {
         case Outcome::None: return;
-        case Outcome::Start: tail_call_game<void>(kStartPairState, player, other, 0); return;
-        case Outcome::Restart: tail_call_game<void>(kStartPairState, player, other, 1); return;
+        case Outcome::Start: call::ai_reset_on_state_entry.tail(player, other, 0); return;
+        case Outcome::Restart: call::ai_reset_on_state_entry.tail(player, other, 1); return;
     }
 }
 

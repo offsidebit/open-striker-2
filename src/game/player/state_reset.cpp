@@ -1,15 +1,15 @@
 // Initialisation of the per-player action state records.
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/context.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kNone = 0xFFFFFFFE;
-constexpr uint32_t kSpeedFactor = 0x0C0F9166;  // player_speed_factor(player) -> float
 
 }  // namespace
 
@@ -85,7 +85,7 @@ void player_reset_action_slot_state(uint32_t state, uint32_t player) {
     store<uint32_t>(state + 84, 0);
     store<uint8_t>(state + 89, 0);
     store<uint32_t>(state + 48, load<uint32_t>(ai + kAiValue));
-    store<float>(state + 108, call_game<float>(kSpeedFactor, player));
+    store<float>(state + 108, call::player_speed_factor(player));
 }
 
 }  // namespace vs2::game::player

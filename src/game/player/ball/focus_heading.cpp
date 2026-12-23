@@ -5,7 +5,9 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "math/fsca.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 
@@ -23,8 +25,6 @@ void focus_choose_heading(uint32_t focus, ContextPointer context) {
     constexpr uint32_t kTeamList = 4, kTeamListEnd = 48;  // words: player indices
     constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
     constexpr int32_t kSteps = 10;
-    constexpr uint32_t kAngleAbsDiff = 0x0C0F0FF4;     // player_angle_abs_diff(focus)
-    constexpr uint32_t kUpdateAimPoint = 0x0C0F1054;   // team_update_aim_point(focus)
     const float kStartDistance = 1000.0f;
     const float kReach = 9.0f;
     const float kEpsilon = float_from_bits(0x33D6BF94);  // 1e-7: below it the square root is skipped
@@ -60,8 +60,8 @@ void focus_choose_heading(uint32_t focus, ContextPointer context) {
         }
     }
     store<uint16_t>(focus + kFocusHeading, static_cast<uint16_t>(heading));
-    call_game<void>(kAngleAbsDiff, focus);
-    call_game<void>(kUpdateAimPoint, focus);
+    call::player_angle_abs_diff(focus);
+    call::team_update_aim_point(focus);
 }
 
 }  // namespace vs2::game::player

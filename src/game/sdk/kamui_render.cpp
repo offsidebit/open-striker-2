@@ -1,7 +1,10 @@
 // Scene set-up entry points of the Kamui graphics library (libninja km*): fog table, V-sync callback, background
 // plane, and the dummy global parameters Kamui writes at the start of every display list.
 #include "abi.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 #include "ta.h"
 
 namespace vs2::game::sdk {
@@ -9,24 +12,21 @@ namespace vs2::game::sdk {
 // kmSetFogTable: hands the 128-entry fog table to the library's implementation (0C04ADD0, which writes it to the
 // PVR's FOG_TABLE) and returns its status.
 int32_t km_set_fog_table(uint32_t table) {
-    constexpr uint32_t kSetFogTableImpl = 0x0C04ADD0;   // kmSetFogTable_alt(table)
-    return tail_call_game<int32_t>(kSetFogTableImpl, table);
+    return call::kmSetFogTable_alt.tail(table);
 }
 
 // kmSetVSyncCallback: installs `callback` (called with `argument`) as entry 1 of the callback table in the Kamui
 // state block (sys_table_entry_set_masked). The library calls util_return_one first and ignores it. Returns 0.
 int32_t km_set_vsync_callback(uint32_t callback, uint32_t argument) {
-    constexpr uint32_t kReturnOne = 0x0C05AB60;         // util_return_one()
     constexpr uint32_t kKamuiState = 0x0C18B0C8;        // pointer to the Kamui state block
-    constexpr uint32_t kSetTableEntry = 0x0C049C82;  // sys_table_entry_set_masked(table, index, function, argument)
     constexpr uint32_t kVSyncEntry = 1;
     constexpr uint32_t kFrameBytes = 12;  // pr and the two spilled arguments
     GuestFrame frame(kFrameBytes);
     // The library keeps both arguments in its frame across the calls; the words stay below the callees' frames.
     store<uint32_t>(frame[0], callback);
     store<uint32_t>(frame[4], argument);
-    call_game(kReturnOne);
-    call_game(kSetTableEntry, load<uint32_t>(kKamuiState), kVSyncEntry, callback, argument);
+    call::util_return_one();
+    call::sys_table_entry_set_masked(load<uint32_t>(kKamuiState), kVSyncEntry, callback, argument);
     return 0;
 }
 
@@ -58,7 +58,6 @@ void kmi_copy_dummy_global_data(uint32_t slotCount) {
     constexpr uint32_t kUsedWords = 0x0C20F404;
     constexpr uint32_t kListTypes = 5;
     constexpr uint32_t kGlobalParameter = 0x80000000, kListTypeShift = 24;  // parameter control word
-    constexpr uint32_t kCopyWords = 0x0C058A3E;  // sq_copy_words(destination, source, bytes)
     // The original's loop heads, one per list type (its five loops are unrolled).
     constexpr uint32_t kLoopHeads[kListTypes] = {0x0C050E48, 0x0C050E84, 0x0C050EC0, 0x0C050EFE, 0x0C050F3A};
     // The original's frame: seven saved registers and pr (32 bytes), the slot counter (+0) and the header (+4).
@@ -80,7 +79,7 @@ void kmi_copy_dummy_global_data(uint32_t slotCount) {
                                       load<uint32_t>(header + 12), false, {}};
                 ta_native_static_header(ta_list_destination(writePointer), native);
             } else {
-                call_game(kCopyWords, writePointer, header, kHeaderBytes);
+                call::sq_copy_words(writePointer, header, kHeaderBytes);
             }
             if (slot + 1 < slotCount) loop_back_edge(kLoopHeads[list]);
         }

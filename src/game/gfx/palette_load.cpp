@@ -1,5 +1,6 @@
 // Loading palette entries into the PVR palette RAM, with the colour channels limited.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
 
@@ -9,8 +10,6 @@ namespace {
 // Palette state in the render state block: its flag word and the palette RAM format (as the PVR's PAL_RAM_CTRL).
 constexpr uint32_t kFlagLoaded = 0x80, kFlagUnclamped = 0x8000;
 enum PaletteFormat : int32_t { kArgb1555 = 0, kRgb565 = 1, kArgb4444 = 2, kArgb8888 = 3 };
-
-constexpr uint32_t kCopyEntries = 0x0C028670;   // pal_copy_entries(first, source, count): 1
 
 uint32_t field(uint32_t pixel, uint32_t shift, uint32_t mask) { return (pixel >> shift) & mask; }
 uint32_t clamp_to(uint32_t value, uint32_t limit) { return value > limit ? limit : value; }
@@ -55,7 +54,7 @@ int32_t pal_load_entries_clamped(uint32_t first, uint32_t source, int32_t count)
     const RenderState state(RenderState::kAddress);
     const uint32_t flags = state.flags() | kFlagLoaded;
     state.set_flags(flags);
-    if (flags & kFlagUnclamped) return call_game<int32_t>(kCopyEntries, first, source, count);
+    if (flags & kFlagUnclamped) return call::pal_copy_entries(first, source, count);
 
     uint32_t out = frame[kBuffer];
     store<uint32_t>(frame[kBufferPointer], out);
@@ -101,7 +100,7 @@ int32_t pal_load_entries_clamped(uint32_t first, uint32_t source, int32_t count)
         default:   // kArgb8888 and anything else: the buffer is left unfilled
             break;
     }
-    return call_game<int32_t>(kCopyEntries, first, load<uint32_t>(frame[kBufferPointer]), count);
+    return call::pal_copy_entries(first, load<uint32_t>(frame[kBufferPointer]), count);
 }
 
 }  // namespace vs2::game::gfx

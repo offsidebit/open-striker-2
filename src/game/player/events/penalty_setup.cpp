@@ -4,24 +4,19 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
 #include "player/context.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kStorePosXy = 0x0C0F25F8;           // player_store_pos_xy(action, x, z): the spot
-constexpr uint32_t kSetDefaultHeadingWindow = 0x0C0F0C4A;  // player_set_default_heading_window(action)
-constexpr uint32_t kPickKicker = 0x0C0F168A;           // pk_shootout_pick_kicker(action)
-constexpr uint32_t kClearSpotArea = 0x0C0F1BFC;        // set_piece_clear_spot_area(action)
-constexpr uint32_t kUpdatePlayerFloatPairs = 0x0C0F518A;  // team_update_player_float_pairs(action)
-constexpr uint32_t kPenaltyPlace = 0x0C0F4646;         // player_penalty_place(action, player)
-constexpr uint32_t kRandFloatAbs = 0x0C10AA1C;         // rand_float_abs() -> 0..1
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;          // math_polar_offset16(angle, &x, &z, x, z, radius)
-constexpr uint32_t kSetStepTarget = 0x0C0F263C;        // player_set_step_target(action, player, x, z)
-constexpr uint32_t kSlotMeanExtent = 0x0C0E50E2;       // player_slot_mean_extent(player) -> float
-constexpr uint32_t kCountOffset = 0x0C0E5108;          // player_count_offset(player) -> float
 
 // The action record.
 constexpr uint32_t kActionTeam = 8;            // u8: the kicking team (index into MatchContext::team)
@@ -93,7 +88,7 @@ void penalty_setup(uint32_t action, ContextPointer context) {
         store<uint8_t>(action + kActionKind, match_phase(context) == kPhaseKind6 ? kKindPhase8 : kKindOther);
         store<uint32_t>(action + kActionWord76, 0);
         store<float>(action + kActionDistance, kTakerDistance);
-        call_game<void>(kStorePosXy, action, load<uint8_t>(action + kActionTeam) == 1 ? -kSpotX : kSpotX, 0.0f);
+        call::player_store_pos_xy(action, load<uint8_t>(action + kActionTeam) == 1 ? -kSpotX : kSpotX, 0.0f);
         // The original adds 0 to -z (bit-exact except for the sign of a zero).
         const float goalX = load<uint8_t>(action + kActionTeam) == 1 ? -kGoalLineX : kGoalLineX;
         const float toGoalX = -load<float>(action + kActionSpotX) + goalX;
@@ -103,14 +98,14 @@ void penalty_setup(uint32_t action, ContextPointer context) {
         store<int16_t>(action + kActionDirection, direction);
 
         if (load<uint32_t>(team + kTeamRandomAim) == 1) {
-            const float steps = call_game<float>(kRandFloatAbs) > kLongDelayChance ? kLongDelaySteps : kShortDelaySteps;
-            const uint32_t step = op_ftrc(call_game<float>(kRandFloatAbs) * steps);
+            const float steps = call::rand_float_abs() > kLongDelayChance ? kLongDelaySteps : kShortDelaySteps;
+            const uint32_t step = op_ftrc(call::rand_float_abs() * steps);
             const int32_t delay = static_cast<int32_t>(step * kDelayStep + kDelayBase);
             store<float>(action + kActionDelay, static_cast<float>(delay));
             store<uint8_t>(action + kActionState, kStatePenalty);
             store<uint32_t>(action + kActionRandomAim, 1);
             float aim;
-            switch (op_ftrc(call_game<float>(kRandFloatAbs) * kAimChoices)) {
+            switch (op_ftrc(call::rand_float_abs() * kAimChoices)) {
                 case 0:
                 case 1: aim = load<float>(team + kTeamPostA) * kAimWide; break;
                 case 2:
@@ -127,14 +122,14 @@ void penalty_setup(uint32_t action, ContextPointer context) {
             store<uint32_t>(action + kActionRandomAim, 0);
         }
 
-        call_game<void>(kSetDefaultHeadingWindow, action);
-        call_game<void>(kPickKicker, action);
+        call::player_set_default_heading_window(action);
+        call::pk_shootout_pick_kicker(action);
         for (int32_t index = 0; index < kPlayerCount; ++index) {
-            call_game<void>(kPenaltyPlace, action, ctx.player(index));
+            call::player_penalty_place(action, ctx.player(index));
         }
-        call_game<void>(kClearSpotArea, action);
+        call::set_piece_clear_spot_area(action);
     }
-    tail_call_game<void>(kUpdatePlayerFloatPairs, action);
+    call::team_update_player_float_pairs.tail(action);
 }
 
 // player_penalty_place @0C0F4646: the player's place for the penalty (direct and held point of its AI record).
@@ -173,7 +168,7 @@ void penalty_place(uint32_t action, uint32_t player, ContextPointer context) {
     };
     const auto place_taker = [&]() {
         const auto along = [&](float radius) {
-            call_game<void>(kPolarOffset, static_cast<uint32_t>(load<uint16_t>(action + kActionDirection)),
+            call::math_polar_offset16(static_cast<uint32_t>(load<uint16_t>(action + kActionDirection)),
                             frame[kLocalX], frame[kLocalZ], load<float>(action + kActionSpotX),
                             load<float>(action + kActionSpotZ), radius);
         };
@@ -192,7 +187,7 @@ void penalty_place(uint32_t action, uint32_t player, ContextPointer context) {
             return;
         }
         if (load<int8_t>(ai + kAiBusy) != 0) {
-            call_game<void>(kSetStepTarget, action, player, load<float>(action + kActionSpotX),
+            call::player_set_step_target(action, player, load<float>(action + kActionSpotX),
                             load<float>(action + kActionSpotZ));
             return;
         }
@@ -219,8 +214,8 @@ void penalty_place(uint32_t action, uint32_t player, ContextPointer context) {
         return;
     }
     if (load<int8_t>(ai + kAiKeeper) == 1) {
-        store<float>(frame[kLocalX], call_game<float>(kSlotMeanExtent, player));
-        store<float>(frame[kLocalZ], call_game<float>(kCountOffset, player));
+        store<float>(frame[kLocalX], call::player_slot_mean_extent(player));
+        store<float>(frame[kLocalZ], call::player_count_offset(player));
     } else {
         const uint32_t kickingTeam = ctx.team(load<uint8_t>(action + kActionTeam));
         const int32_t orderRow = load<int8_t>(team + kTeamOrderRow);

@@ -7,12 +7,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "math/fsca.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kReboundBox = 0x0C0735BC;  // ball_rebound_box(ball, kind; half width, height, depth); uses r14
 constexpr uint32_t kWallKind = 1;             // wall kind handed to ball_rebound_box
 
 class ReboundBall : public GuestRecord {
@@ -154,12 +154,12 @@ void ball_zone_mode2_rebound(uint32_t ball, ContextPointer context) {
     const float az = std::fabs(load<float>(ball + 52));
     if (!(ax > kPitchHalfLength) && !(az > kPitchHalfWidth)) return;
     if (!(kEndWallHalfWidth > ax) && !(az > kEndWallDepth)) {
-        tail_call_game<void>(kReboundBox, ball, kWallKind, kEndWallHalfWidth, kWallHeight, kEndWallDepth);
+        call::ball_rebound_box.tail(ball, kWallKind, kEndWallHalfWidth, kWallHeight, kEndWallDepth);
         return;
     }
     if (!(kNearEndHalfWidth > ax)) {
         if (!(az > kNearEndDepth) && !(kGoalSideLimit > az)) {
-            tail_call_game<void>(kReboundBox, ball, kWallKind, kNearEndHalfWidth, kWallHeight, kNearEndDepth);
+            call::ball_rebound_box.tail(ball, kWallKind, kNearEndHalfWidth, kWallHeight, kNearEndDepth);
             return;
         }
         if (az > kEndWallDepth && kGoalSideLimit > az) rebound_off_slanted_wall(ball, context);
@@ -171,7 +171,7 @@ void ball_zone_mode2_rebound(uint32_t ball, ContextPointer context) {
         if (kSideSecondFrom > ax) return;
         if (ax > kSideWallHalfWidth) return;
     }
-    tail_call_game<void>(kReboundBox, ball, kWallKind, kSideWallHalfWidth, kWallHeight, kSideWallDepth);
+    call::ball_rebound_box.tail(ball, kWallKind, kSideWallHalfWidth, kWallHeight, kSideWallDepth);
 }
 
 }  // namespace vs2::game::player

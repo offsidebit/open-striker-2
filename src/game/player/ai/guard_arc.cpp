@@ -10,11 +10,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kArcRadius = 0x0C0A3120;  // ai_scaled_reach_distance(actor, reference x) -> radius (float)
 
 constexpr uint32_t kContextAngle = 0;  // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextControls = 76;  // control record per side; float +76 is the side's sign
@@ -90,7 +90,7 @@ void ai_guard_arc_point(uint32_t actor, uint32_t outX, uint32_t outZ, ContextPoi
 
     const float midX = ((lineX + load<float>(actor + kActorX)) + load<float>(offsetX)) * half;
     const float midZ = ((load<float>(postSlot) + load<float>(actor + kActorZ)) + load<float>(offsetZ)) * half;
-    const float radius = call_game<float>(kArcRadius, actor, load<float>(actor + kActorX));
+    const float radius = call::ai_scaled_reach_distance(actor, load<float>(actor + kActorX));
 
     // The line z = slope * x + intercept through the reference point and the middle point (flat when they share x).
     float slope = 0.0f, intercept = 0.0f;
@@ -130,13 +130,6 @@ void ai_guard_arc_point(uint32_t actor, uint32_t outX, uint32_t outZ, ContextPoi
 }
 
 namespace {
-
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kGuardArcPoint = 0x0C0A2ED6;  // ai_guard_arc_point(actor, &x, &z), above
-constexpr uint32_t kChaseHeading = 0x0C0A45D4;  // ai_chase_world_point(actor) -> passed on
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(record, mode, heading, x, z)
-constexpr uint32_t kSteerToPoint = 0x0C0A408E;  // ai_steer_to_point(actor, mode, heading, x, z)
-constexpr uint32_t kSteerStep = 0x0C0A0EE4;  // ai_update_follow(actor) -> passed on
 
 constexpr uint32_t kContextWorld = 4;  // word: world record, the ball record at +14488
 constexpr uint32_t kContextFocus = 24;  // word: focus record (x +28, z +32)
@@ -204,7 +197,7 @@ int32_t ai_guard_step(uint32_t actor, uint32_t kind, ContextPointer context) {
     } else if (kind == 3) {
         const uint32_t opponent = opponent_of(ctx, player, kPlayerSide);
         const uint32_t ai = load<uint32_t>(opponent + kPlayerAi);
-        call_game<void>(kPickTargetPoint, opponent);
+        call::player_ai_pick_target_point(opponent);
         store<float>(actor + kActorX, load<float>(ai + kAiPointX));
         store<float>(actor + kActorZ, load<float>(ai + kAiPointZ));
     } else {
@@ -216,13 +209,13 @@ int32_t ai_guard_step(uint32_t actor, uint32_t kind, ContextPointer context) {
         };
         const uint32_t first = opponent_of(ctx, player, kPlayerOtherSide);
         store<uint32_t>(aiSlot, load<uint32_t>(first + kPlayerAi));
-        call_game<void>(kPickTargetPoint, first);
+        call::player_ai_pick_target_point(first);
         float x = load<float>(load<uint32_t>(aiSlot) + kAiPointX);
         float z = load<float>(load<uint32_t>(aiSlot) + kAiPointZ);
         if (!usable(x, z)) {
             const uint32_t second = opponent_of(ctx, player, kPlayerSide);
             store<uint32_t>(aiSlot, load<uint32_t>(second + kPlayerAi));
-            call_game<void>(kPickTargetPoint, second);
+            call::player_ai_pick_target_point(second);
             x = load<float>(load<uint32_t>(aiSlot) + kAiPointX);
             z = load<float>(load<uint32_t>(aiSlot) + kAiPointZ);
             if (!usable(x, z)) {
@@ -238,21 +231,21 @@ int32_t ai_guard_step(uint32_t actor, uint32_t kind, ContextPointer context) {
             store<float>(actor + kActorZ, 0.0f > z ? -kReferenceZLimit : kReferenceZLimit);
     }
 
-    if (load<int8_t>(actor + kActorChase) != 0 && far) return call_game<int32_t>(kChaseHeading, actor);
+    if (load<int8_t>(actor + kActorChase) != 0 && far) return call::ai_chase_world_point(actor);
 
-    call_game<void>(kGuardArcPoint, actor, guardX, guardZ);
+    call::ai_guard_arc_point(actor, guardX, guardZ);
     const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
     const float dz = load<float>(actor + kActorZ) - load<float>(guardZ);
     const float dx = load<float>(actor + kActorX) - load<float>(guardX);
     const uint32_t heading = static_cast<uint16_t>(static_cast<int16_t>(call_game<int32_t>(angleFunction, dx, dz)));
     if (load<uint32_t>(directSlot) != 0) {
         store<uint32_t>(movement + kMoveTimer, kMoveTimerValue);
-        call_game<void>(kSetTargetPos, movement, kSteerMode, heading, load<float>(guardX), load<float>(guardZ));
+        call::player_set_target_pos(movement, kSteerMode, heading, load<float>(guardX), load<float>(guardZ));
         store<uint8_t>(actor + kActorLatch, 1);
         return 1;
     }
-    call_game<void>(kSteerToPoint, actor, kSteerMode, heading, load<float>(guardX), load<float>(guardZ));
-    return call_game<int32_t>(kSteerStep, actor);
+    call::ai_steer_to_point(actor, kSteerMode, heading, load<float>(guardX), load<float>(guardZ));
+    return call::ai_update_follow(actor);
 }
 
 }  // namespace vs2::game::player

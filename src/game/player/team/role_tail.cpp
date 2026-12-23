@@ -5,12 +5,11 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kMapCellLookupPair = 0x0C0E1684;  // map_cell_lookup_pair(angle, out byte, out word)
 
 // The AI record.
 constexpr uint32_t kAiPlayer = 0x00;     // word: the player record
@@ -58,7 +57,7 @@ void ai_update_role_pose_tail(uint32_t ai, uint32_t modeArgument, ContextPointer
         store<int8_t>(ai + kAiLooked, 1);
     }
     if (lookUp) {
-        call_game<void>(kMapCellLookupPair, static_cast<int32_t>(static_cast<int16_t>(angle)), ai + kAiPose, ai + kAiPoseWord);
+        call::map_cell_lookup_pair(static_cast<int32_t>(static_cast<int16_t>(angle)), ai + kAiPose, ai + kAiPoseWord);
     }
 
     if (load<int8_t>(ai + kAiPose) != load<int8_t>(ai + kAiPrevPose)) {

@@ -4,6 +4,10 @@
 // The match context (r14) is a ContextPointer with fields named by offset; meanings are partly guessed.
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
+#include "math/functions.h"
+#include "player/events/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -38,11 +42,6 @@ constexpr uint32_t kOutChosen = 204;   // word in the output record: last chosen
 constexpr uint32_t kOutTargets = 8;    // word per slot: chosen target
 constexpr uint32_t kOutPreferred = 16;  // word per slot: preferred player confirmed
 
-constexpr uint32_t kResolveTarget = 0x0C0E41D4;  // player_pick_pair_best(target, fallback)
-constexpr uint32_t kFindNearest = 0x0C0E1B1A;    // team_find_nearest_excl1(slot, side, 0, x, z)
-constexpr uint32_t kRoleCheck = 0x0C0E4B7C;      // player_role_check_0x11(player)
-constexpr uint32_t kPickPreferred = 0x0C0E40D4;  // player_pick_preferred(target, preferred)
-
 uint32_t player_of(ContextPointer context, int32_t number) {
     return load<uint32_t>(context.address + kContextPlayers + 4 * number);
 }
@@ -76,7 +75,7 @@ int32_t choose_slot_target(uint32_t out, uint32_t slotIndex, int32_t code, Conte
     if (target == 24) {
         target = load<int32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldLastTarget);
     } else if (target == 23) {
-        target = call_game<int32_t>(kResolveTarget, current, alternative) == alternative ? alternative : kNone;
+        target = call::player_pick_pair_best(current, alternative) == alternative ? alternative : kNone;
     } else if (target == 25) {
         target = load<int8_t>(ball + kBallHolder);
         store<int32_t>(out + kOutChosen, target);
@@ -86,11 +85,11 @@ int32_t choose_slot_target(uint32_t out, uint32_t slotIndex, int32_t code, Conte
             const uint32_t position = ball + kBallPosition;
             const int32_t side = load<int8_t>(position + kBallSide);
             holder =
-                call_game<int32_t>(kFindNearest, slotIndex, side, 0, load<float>(position), load<float>(position + 4));
+                call::team_find_nearest_excl1(slotIndex, side, 0, load<float>(position), load<float>(position + 4));
         } else {
             holder = load<int8_t>(ball + kBallHolder);
         }
-        target = call_game<int32_t>(kResolveTarget, holder, slot.alternative());
+        target = call::player_pick_pair_best(holder, slot.alternative());
         store<int32_t>(out + kOutChosen, target);
     }
 
@@ -98,13 +97,13 @@ int32_t choose_slot_target(uint32_t out, uint32_t slotIndex, int32_t code, Conte
         if (alternative == current) {
             target = kNone;
         } else {
-            target = call_game<int32_t>(kRoleCheck, player_of(context, slot.current())) == 1 ? alternative : kNone;
+            target = call::player_role_check_0x11(player_of(context, slot.current())) == 1 ? alternative : kNone;
         }
     }
-    if (target != kNone && call_game<int32_t>(kRoleCheck, player_of(context, target)) == 1) target = kNone;
+    if (target != kNone && call::player_role_check_0x11(player_of(context, target)) == 1) target = kNone;
 
     if (target == kNone) {
-        if (call_game<int32_t>(kPickPreferred, current, preferred) == preferred) {
+        if (static_cast<int32_t>(call::player_pick_preferred(current, preferred)) == preferred) {
             store<int32_t>(out + kOutPreferred + 4 * slotIndex, preferred);
         }
         return 0;
@@ -136,9 +135,6 @@ constexpr uint32_t kContextMatch = 52;  // word: match record; its s16 at +16 is
 constexpr uint32_t kRequestOwnGroup = 28;  // word in the request: slot whose group is cleared
 constexpr uint32_t kRequestOtherGroup = 36;  // word: slot whose group is evaluated
 constexpr uint32_t kRequestReference = 80;  // word: reference player number
-
-constexpr uint32_t kInRange = 0x0C1099AA;  // math_point_in_view_band(handle, x, z, refX, refZ, 0, 10, 5)
-constexpr uint32_t kField78Active = 0x0C0E52C2;  // player_get_field78_active(sub-record)
 
 uint32_t slot_record(ContextPointer context, uint32_t byteOffset) {
     return load<uint32_t>(context.address + kContextSlots + byteOffset);
@@ -181,12 +177,12 @@ void update_group_flags(uint32_t request, ContextPointer context) {
         bool flagged = (load<uint32_t>(sub + kSubState) & kForcedBits) != 0;
         if (!flagged && !(load<float>(sub + kSubSpeed) > kSpeedLimit)) {
             const uint32_t handle = load<uint32_t>(reference + kPlayerHandle);
-            flagged = call_game<int32_t>(kInRange, handle, load<float>(player + kPlayerX),
+            flagged = static_cast<int32_t>(call::math_point_in_view_band(handle, load<float>(player + kPlayerX),
                                          load<float>(player + kPlayerZ), load<float>(reference + kPlayerX),
-                                         load<float>(reference + kPlayerZ), kRangeArg0, kRangeArg1, kRangeArg2) != 0;
+                                         load<float>(reference + kPlayerZ), kRangeArg0, kRangeArg1, kRangeArg2)) != 0;
         }
         if (!flagged) {
-            const uint8_t code = static_cast<uint8_t>(call_game<uint32_t>(kField78Active, sub));
+            const uint8_t code = static_cast<uint8_t>(static_cast<uint32_t>(call::player_get_field78_active(sub)));
             flagged = code == kCodeA || code == kCodeB;
         }
         store<uint8_t>(sub + kSubFlag, flagged ? 1 : 0);

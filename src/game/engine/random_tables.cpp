@@ -4,19 +4,14 @@
 
 #include "abi.h"
 #include "engine/engine.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "player/functions.h"
 #include "records.h"
 
 namespace vs2::game::engine {
 namespace {
-
-constexpr uint32_t kRandomFloat = 0x0C10AA1C;      // float in [0, 1]
-constexpr uint32_t kRandomNext = 0x0C10A9AA;       // advances the generator
-constexpr uint32_t kClearAiSlot = 0x0C08F002;
-constexpr uint32_t kSetLayerPosition = 0x0C1226E8;  // (layer, x, y, z)
-constexpr uint32_t kInitEffectEntry = 0x0C090DDC;
-constexpr uint32_t kRefreshEffectEntry = 0x0C090E94;
-constexpr uint32_t kInitEffectTable = 0x0C090EF0;
 
 // Two-slot AI table: slots are 16 bytes apart in the first table and the
 // slot addresses are stored in the second.
@@ -92,7 +87,7 @@ void init_ai_slots() {
     uint32_t slot = kAiSlots;
     for (uint32_t i = 0; i < kAiSlotCount; ++i) {
         store<uint32_t>(kAiSlotPointers + 4 * i, slot);
-        call_game<void>(kClearAiSlot, slot);
+        call::ai_clear_slot(slot);
         slot += kAiSlotStride;
     }
     store<uint16_t>(kAiCountWord, 0);
@@ -110,9 +105,9 @@ void init_effect_entry(uint32_t entry_address) {
     const float angle_scale = float_from_bits(0x47800000);       // 65536
     const float digit_scale = float_from_bits(0x41000000);       // 8
 
-    const float velocity_a = call_game<float>(kRandomFloat) * velocity_a_scale + velocity_a_bias;
+    const float velocity_a = call::rand_float_abs() * velocity_a_scale + velocity_a_bias;
     entry.set_velocity_a(velocity_a);
-    const float random_b = call_game<float>(kRandomFloat);
+    const float random_b = call::rand_float_abs();
     const float velocity_b = -((random_b * velocity_b_base + velocity_b_base) * 1.0f);
     entry.set_velocity_b(velocity_b);
     entry.set_zero_c(0.0f);
@@ -120,11 +115,11 @@ void init_effect_entry(uint32_t entry_address) {
     entry.set_zero_a(0.0f);
     entry.set_timer(0);
     entry.set_flag(0);
-    const float angle_a = call_game<float>(kRandomFloat) * angle_scale;
+    const float angle_a = call::rand_float_abs() * angle_scale;
     entry.set_angle_a(static_cast<uint16_t>(op_ftrc(angle_a)));
-    const float angle_b = call_game<float>(kRandomFloat) * angle_scale;
+    const float angle_b = call::rand_float_abs() * angle_scale;
     entry.set_angle_b(static_cast<uint16_t>(op_ftrc(angle_b)));
-    const float digit = call_game<float>(kRandomFloat) * digit_scale;
+    const float digit = call::rand_float_abs() * digit_scale;
     const uint32_t whole = static_cast<uint32_t>(op_ftrc(digit));
     entry.set_spawn_slot(static_cast<uint8_t>(whole * 6));
     for (uint32_t offset = 0; offset < kTrailPoints * kTrailStride; offset += kTrailStride) {
@@ -144,13 +139,13 @@ void init_effect_table() {
     uint32_t entry = kEffectEntries;
     for (uint32_t i = 0; i < kEffectCount; ++i) {
         store<uint32_t>(kEffectPointers + 4 * i, entry);
-        call_game<void>(kInitEffectEntry, entry);
+        call::effect_entry_randomise(entry);
         entry += kEffectEntryStride;
     }
 }
 
 // Same as init_effect_table (the original jumps straight to it).
-void init_effect_table_thunk() { tail_call_game<void>(kInitEffectTable); }
+void init_effect_table_thunk() { call::rand_init_pos_table.tail(); }
 
 // When the low two bits of the mode byte are set: re-randomise every effect
 // entry, then refresh it with its index.
@@ -159,8 +154,8 @@ void reinit_effect_entries() {
     if ((load<uint8_t>(kEffectModeByte) & 3) == 0) return;
     for (uint32_t i = 0; i < kEffectCount; ++i) {
         const uint32_t entry = load<uint32_t>(kEffectPointers + 4 * i);
-        call_game<void>(kInitEffectEntry, entry);
-        call_game<void>(kRefreshEffectEntry, load<uint32_t>(kEffectPointers + 4 * i), i);
+        call::effect_entry_randomise(entry);
+        call::effect_entry_spread(load<uint32_t>(kEffectPointers + 4 * i), i);
     }
 }
 
@@ -168,7 +163,7 @@ void reinit_effect_entries() {
 void reset_layers() {
     GuestFrame frame(16);
     for (uint32_t layer = 0; layer < kLayerCount; ++layer) {
-        call_game<void>(kSetLayerPosition, layer, 0u, 0u, 0u);
+        call::sprite_layer_set_position(layer, 0u, 0u, 0u);
     }
     store<uint32_t>(kLayerStateWord, 0);
 }
@@ -183,7 +178,7 @@ void reseed_random(ContextPointer object, uint32_t seed) {
     RandomStateBlock(RandomObject(object.address).state_block()).set_state(swapped);
     int32_t rounds = static_cast<int32_t>(((swapped & kRoundsHighMask) >> 12) | (swapped & kRoundsLowMask));
     do {
-        call_game<uint32_t>(kRandomNext);
+        call::rand_next16();
         --rounds;
     } while (rounds > 0);
 }

@@ -4,14 +4,12 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kUnitPresent = 0x0C036F2C;       // vibration_unit_present(unit) -> 1 for a vibration unit
 constexpr uint32_t kUnitPresentStub = 0x0C024120;   // vibration_unit_present_stub(unit): jumps to it
-constexpr uint32_t kSendParams = 0x0C037006;        // vibration_send_params(unit, entries, count)
-constexpr uint32_t kMapleSend = 0x0C031338;         // maple_mpdrv_extra_call_checked(unit, function, data, count)
 constexpr uint32_t kVibrationFunction = 0x100;
 constexpr int32_t kNotVibrationUnit = -2, kSendFailed = -1;
 
@@ -32,7 +30,7 @@ int32_t vibration_send_params(uint32_t unit, uint32_t entries, uint32_t count) {
     constexpr uint32_t kFrameBytes = 100;   // r14..r8, pr, then 68 bytes: the unit at +0, the condition bytes at +4
     GuestFrame frame(kFrameBytes);
     store<uint32_t>(frame[0], unit);
-    if (call_game<int32_t>(kUnitPresent, unit) == 0) return kNotVibrationUnit;
+    if (call::vibration_unit_present(unit) == 0) return kNotVibrationUnit;
     uint32_t out = frame[4];
     for (uint32_t index = 0; index < count; ++index) {
         const uint32_t unitByte = load<uint8_t>(entries + kEntryUnit);
@@ -59,7 +57,7 @@ int32_t vibration_send_params(uint32_t unit, uint32_t entries, uint32_t count) {
         entries += kEntryBytes;
         if (index + 1 < count) loop_back_edge(0x0C037048);
     }
-    const int32_t sent = call_game<int32_t>(kMapleSend, load<uint32_t>(frame[0]), kVibrationFunction, frame[4], count);
+    const int32_t sent = static_cast<int32_t>(call::maple_mpdrv_extra_call_checked(load<uint32_t>(frame[0]), kVibrationFunction, frame[4], count));
     return sent < 0 ? kSendFailed : 0;
 }
 
@@ -76,7 +74,7 @@ int32_t vibration_start(uint32_t unit, uint32_t parameters) {
         parameters = load<uint32_t>(frame[4]);
     }
     if (present == 0) return kNotVibrationUnit;
-    return tail_call_game<int32_t>(kSendParams, unit, parameters, 1u);
+    return call::vibration_send_params.tail(unit, parameters, 1u);
 }
 
 }  // namespace vs2::game::input

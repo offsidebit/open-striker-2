@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -32,7 +33,6 @@ constexpr uint32_t kIspBase = 24, kIspLimit = 28;
 constexpr uint32_t kRegionEntryBytes = 24, kQuadPassHeader = 68, kLeadingDummyBytes = 24;
 constexpr uint32_t kListAlignment = 32, kObjectAlignment = 128, kIspLimitMargin = 256;
 
-constexpr uint32_t kObjectBufferBytes = 0x0C058D40;   // ta_object_buffer_bytes(tiles)
 constexpr uint32_t kBuildRegionArray = 0x0C058F60;    // ta_build_region_array(width, height, 0, 1, [parity, order])
 
 uint32_t buffer_field(uint32_t parity, uint32_t field) { return kBuffers + kParityBytes * parity + field; }
@@ -93,7 +93,7 @@ void set_list_options() {
     }
     store<uint32_t>(kParameterBytes, 3 * (load<uint32_t>(kBufferBytes) >> 2));
     const uint32_t tiles = multiply_32(load<uint32_t>(kTilesY), load<uint32_t>(kTilesX));
-    const uint32_t objectBytes = call_game<uint32_t>(kObjectBufferBytes, tiles);
+    const uint32_t objectBytes = call::ta_object_buffer_bytes(tiles);
     for (uint32_t parity = 0; parity < kParities; ++parity) lay_out_buffer(parity, objectBytes);
 
     PushedWords firstParity{order, 0};

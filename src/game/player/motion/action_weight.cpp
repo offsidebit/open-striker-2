@@ -2,12 +2,11 @@
 // rates (+600..+620) chosen by the action's kind, or replaced by fixed values for a few action codes.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kInRange = 0x0C067F9C;  // ai_type_range_flag(player) -> 1 when in range for its object kind
 
 // Fields of the AI state record.
 constexpr uint32_t kStatePlayer = 0x00;         // pointer to the player
@@ -94,7 +93,7 @@ float ai_action_weight(uint32_t record, uint32_t action, float previous, Context
             const uint32_t current =
                 load<uint32_t>(ctx.object_array() + 4 * load<uint16_t>(record + kStateActionIndex));
             const uint8_t currentKind = load<uint8_t>(current + kActionKind);
-            if (call_game<int32_t>(kInRange, player) != 1) return base();
+            if (call::ai_type_range_flag(player) != 1) return base();
             if (currentKind == 34 || currentKind == 70 || load<uint32_t>(current + kActionCode) == 66) {
                 return scaled(kRangeScale);
             }

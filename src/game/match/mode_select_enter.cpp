@@ -4,8 +4,11 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "match_record.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -27,11 +30,6 @@ struct CursorStart {
 // track 28, with the asset wait mode at -2 meanwhile. Past timer 16 sets the cursor for the return mode (an
 // unknown mode is reset to 0), clears the timer, saves the step to 0C25B764 and advances.
 void mode_select_enter(ContextPointer context) {
-    constexpr uint32_t kFadeReset = 0x0C08F618;         // screen_fade_reset()
-    constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, z, alpha)
-    constexpr uint32_t kGetWaitMode = 0x0C1230DA, kSetWaitMode = 0x0C1230E0;   // asset_wait_mode_get / _set
-    constexpr uint32_t kLoadSound = 0x0C1246BC;         // snd_channel_load_sound(sound, channel, bank)
-    constexpr uint32_t kPlayTrack = 0x0C115FE4;         // snd_play_track(track)
     constexpr uint32_t kCursor = 0x0C2DB4A0;            // u8 entry, then u8 sub-entry
     constexpr uint32_t kMenuPage = 0x0C25B75C;          // u8
     constexpr uint32_t kSavedStep = 0x0C25B764;         // u8
@@ -46,7 +44,7 @@ void mode_select_enter(ContextPointer context) {
 
     SavedMacl savedMacl;     // the original saves MACL around its squaring
     GuestFrame frame(24);    // saved r13, fr15, pr and MACL; the state record and the saved wait mode
-    call_game(kFadeReset);
+    call::screen_fade_reset();
     store<int32_t>(state() + kStepTimer, load<int32_t>(state() + kStepTimer) + 1);
 
     const uint32_t record = state();
@@ -55,15 +53,15 @@ void mode_select_enter(ContextPointer context) {
     const float squared = static_cast<float>(static_cast<int32_t>(timer * timer));
     float opacity = squared / kFadeSteps / kFadeSteps;
     if (opacity > 1.0f) opacity = 1.0f;
-    call_game(kDrawSpriteAlpha, kQuadSprite, kQuadOrigin, kQuadOrigin, kQuadWidth, kQuadHeight, kQuadDepth, opacity);
+    call::hud_draw_sprite_alpha(kQuadSprite, kQuadOrigin, kQuadOrigin, kQuadWidth, kQuadHeight, kQuadDepth, opacity);
 
     if (load<int32_t>(state() + kStepTimer) == kSoundsAt) {
-        store<uint32_t>(frame[4], call_game<uint32_t>(kGetWaitMode));
-        call_game(kSetWaitMode, kWaitModePlain);
-        call_game(kLoadSound, kSoundA, kChannelA, kBankA);
-        call_game(kLoadSound, kSoundB, kChannelB, kBankB);
-        call_game(kPlayTrack, kTrack);
-        call_game(kSetWaitMode, load<uint32_t>(frame[4]));
+        store<uint32_t>(frame[4], call::asset_wait_mode_get());
+        call::asset_wait_mode_set(kWaitModePlain);
+        call::snd_channel_load_sound(kSoundA, kChannelA, kBankA);
+        call::snd_channel_load_sound(kSoundB, kChannelB, kBankB);
+        call::snd_play_track(kTrack);
+        call::asset_wait_mode_set(load<uint32_t>(frame[4]));
     }
     if (!(load<int32_t>(state() + kStepTimer) > kCursorAfter)) return;
 

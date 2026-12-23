@@ -4,9 +4,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/functions.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "match_record.h"
 #include "sh4ctx.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -77,16 +81,7 @@ void update_stadium_objects(ContextPointer context) {
 // +72 and +80 plus fade track 0, and the dirty state is flushed again (a tail call). The original keeps 1.0 in fr15
 // across these calls (callee-saved, restored on exit); it is mirrored so the phase handlers see the same value.
 void state_dispatch(ContextPointer context) {
-    constexpr uint32_t kSetEngineWord = 0x0C1230E0;   // asset_wait_mode_set(value)
-    constexpr uint32_t kSetViewOffsets = 0x0C0DE00A;  // cam_set_view_offsets(x, y, flags) (+ fr4)
-    constexpr uint32_t kSetColourRgb = 0x0C114A92;    // gfx_set_color_rgb01(r, g, b)
-    constexpr uint32_t kFlushDirtyState = 0x0C114502; // gfx_flush_dirty_state()
-    constexpr uint32_t kNoop = 0x0C07F8E8;            // match_state_dispatch_hook_noop()
     constexpr uint32_t kPhaseHandlers = 0x0C135124;   // code address per phase
-    constexpr uint32_t kSeedStep = 0x0C10A91C;        // rand_reseed_object()
-    constexpr uint32_t kVoiceCueTick = 0x0C115F24;    // voice_cue_tick()
-    constexpr uint32_t kSetColourU8 = 0x0C114DA6;     // gfx_set_color_u8x3(r, g, b)
-    constexpr uint32_t kSetScalePair = 0x0C114E4E;    // gfx_set_scale_pair(a, b)
     constexpr uint32_t kPauseWord = 0x0C2D82B0;       // s16, non-zero while paused
     constexpr uint32_t kFade = 0x0C2E1F84;            // fade state (engine/screen_fade.cpp): track k at +20 + 8k
     constexpr uint32_t kViewOffsetX = 6, kViewOffsetY = 8, kViewFlags = 1;
@@ -98,15 +93,15 @@ void state_dispatch(ContextPointer context) {
     {
         GuestFrame frame(20);    // two saved registers, fr15, pr and a local word
         const uint32_t savedFr15 = g_cpu.fr.u[15];
-        call_game(kSetEngineWord, static_cast<uint32_t>(-1));
+        call::asset_wait_mode_set(static_cast<uint32_t>(-1));
         const uint32_t view = load<uint32_t>(context.address + kViewSettings);
         const uint32_t flags = load<uint8_t>(view + kViewFlags);
         const uint32_t y = load<uint16_t>(view + kViewOffsetY);
-        call_game(kSetViewOffsets, static_cast<uint32_t>(load<uint16_t>(view + kViewOffsetX)), y, flags);
+        call::cam_set_view_offsets(static_cast<uint32_t>(load<uint16_t>(view + kViewOffsetX)), y, flags);
         g_cpu.fr.f[15] = kWhite;    // set here in the original, after the view offsets
-        call_game(kSetColourRgb, kWhite, kWhite, kWhite);
-        call_game(kFlushDirtyState);
-        if (load<int16_t>(match.match_state() + kStatePhase) != kPhaseWithoutNoop) call_game(kNoop);
+        call::gfx_set_color_rgb01(kWhite, kWhite, kWhite);
+        call::gfx_flush_dirty_state();
+        if (load<int16_t>(match.match_state() + kStatePhase) != kPhaseWithoutNoop) call::match_state_dispatch_hook_noop();
         const int32_t phase = load<int16_t>(match.match_state() + kStatePhase);
         call_game(load<uint32_t>(kPhaseHandlers + 4 * static_cast<uint32_t>(phase)));
         if (load<int16_t>(kPauseWord) == 0) {
@@ -116,20 +111,20 @@ void state_dispatch(ContextPointer context) {
                 store<int32_t>(match.match_state() + kStateFrames, 0);
             }
         }
-        call_game(kSeedStep);
-        call_game(kVoiceCueTick);
+        call::rand_reseed_object();
+        call::voice_cue_tick();
         const uint32_t settings = load<uint32_t>(context.address + kViewSettings);
         const uint32_t blue = float_to_unsigned(load<float>(kFade + 44)) + load<uint32_t>(settings + kViewBlue);
         const uint32_t green = float_to_unsigned(load<float>(kFade + 36)) + load<uint32_t>(settings + kViewGreen);
         const uint32_t red = float_to_unsigned(load<float>(kFade + 28)) + load<uint32_t>(settings + kViewRed);
-        call_game(kSetColourU8, red, green, blue);
+        call::gfx_set_color_u8x3(red, green, blue);
         const uint32_t scaled = load<uint32_t>(context.address + kViewSettings);
         store<uint32_t>(frame[0], scaled);
         const float track0 = load<float>(kFade + 20);
-        call_game(kSetScalePair, load<float>(scaled + kViewScaleA), load<float>(scaled + kViewScaleB) + track0);
+        call::gfx_set_scale_pair(load<float>(scaled + kViewScaleA), load<float>(scaled + kViewScaleB) + track0);
         g_cpu.fr.u[15] = savedFr15;
     }
-    tail_call_game(kFlushDirtyState);
+    call::gfx_flush_dirty_state.tail();
 }
 
 }  // namespace vs2::game::match

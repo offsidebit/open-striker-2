@@ -4,13 +4,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kAllocBlock = 0x0C055DF2;   // (0, bytes, address out, 8192) -> 0 on success
-constexpr uint32_t kEncodeAddress = 0x0C0570DE;  // tex_encode_addr: 64-bit area address -> bank address
 constexpr int32_t kAlignment = 32;
 constexpr int32_t kAllocFlags = 8192;
 constexpr uint32_t kSecondBank = 4;              // the second bank's half starts one word in
@@ -28,8 +28,8 @@ int32_t tex_alloc_bank_pair(int32_t size, uint32_t first, uint32_t second) {
     const int32_t status = call_game<int32_t>(kAllocBlock, 0, rounded << 1, first, kAllocFlags);
     if (status == 0) {
         const uint32_t block = load<uint32_t>(first);
-        store<uint32_t>(first, call_game<uint32_t>(kEncodeAddress, block));
-        store<uint32_t>(second, call_game<uint32_t>(kEncodeAddress, block + kSecondBank));
+        store<uint32_t>(first, call::tex_encode_addr(block));
+        store<uint32_t>(second, call::tex_encode_addr(block + kSecondBank));
     }
     return status;
 }

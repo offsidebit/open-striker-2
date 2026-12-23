@@ -3,14 +3,14 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/player.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kHomePoint = 0x0C0CA338;         // 0C0CA338(team, &x, &z): the team's reference point
-constexpr uint32_t kActionCode = 0x0C113202;  // player_mode_allowed_bits(code): non-zero when the match code holds
 constexpr uint32_t kPhaseGlobal = 0x0C25B77C;  // word: tested for non-zero before the reference-point check
 
 }  // namespace
@@ -52,7 +52,7 @@ void player_step_anim(uint32_t player, ContextPointer context) {
         const uint32_t current = load<uint32_t>(context.address + kCtxClock);
         bool code_ok = false;
         if (load<int16_t>(current + kClockCode) != 0) {
-            code_ok = call_game<int32_t>(kActionCode, 1u) != 0;
+            code_ok = static_cast<int32_t>(call::player_mode_allowed_bits(1u)) != 0;
         }
         if (!code_ok) {
             const int16_t code = load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockCode);
@@ -62,7 +62,7 @@ void player_step_anim(uint32_t player, ContextPointer context) {
     }
 
     if (near_reference) {
-        call_game<void>(kHomePoint, team, frame[0], frame[4]);
+        call::player_anim_step_helper(team, frame[0], frame[4]);
         const float dx = load<float>(player + kPlayerX) - load<float>(frame[0]);
         const float dz = load<float>(player + kPlayerZ) - load<float>(frame[4]);
         const float squared = dx * dx + dz * dz;

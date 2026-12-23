@@ -5,20 +5,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::sdk {
 namespace {
 
 constexpr uint32_t kContextPointer = 0x0C18A4F8;     // word: the file system context
 constexpr uint32_t kPathTablePointer = 0x0C1AA910;   // word: the path table's current record
-constexpr uint32_t kFindDirEntry = 0x0C0305F2;       // file_find_dir_entry(name, directory, 0) -> 1-based entry or 0
-constexpr uint32_t kPathTableLookup = 0x0C030662;    // file_path_table_lookup(state, a, b, path) -> directory sector
-constexpr uint32_t kPathTableLoadEntry = 0x0C030762; // file_path_table_load_entry(state, a, b, path; record)
-constexpr uint32_t kLoadDirectory = 0x0C030522;      // file_load_directory(state, sector, table, size) -> 0 / error
-constexpr uint32_t kCopyWord = 0x0C020452;           // gdfs_copy_word_16_to_60_when_first_word_ge_2(table)
-constexpr uint32_t kSetErrorWord = 0x0C02015C;       // engine_set_context_word_30(code)
-constexpr uint32_t kRequestInit = 0x0C020BBE;        // file_req_init(request, entry number, sector, size)
 
 constexpr uint32_t kContextCount = 0, kContextPathA = 4, kContextPathB = 8, kContextDirectory = 16, kContextHandles = 24,
                    kContextLoadState = 64, kLoadStateFromPath = 128;
@@ -50,11 +45,11 @@ int32_t gdfs_change_directory_by_path(uint32_t path, uint32_t table) {
         uint32_t found;
         if (load<int16_t>(record) == kPathTableMode) {
             const PushedWords recordWord{record + 8};
-            found = call_game<uint32_t>(kPathTableLoadEntry, context + kLoadStateFromPath,
+            found = call::file_path_table_load_entry(context + kLoadStateFromPath,
                                         load<uint32_t>(context + kContextPathA), load<uint32_t>(context + kContextPathB),
                                         path);
         } else {
-            found = call_game<uint32_t>(kPathTableLookup, context + kLoadStateFromPath,
+            found = call::file_path_table_lookup(context + kLoadStateFromPath,
                                         load<uint32_t>(context + kContextPathA), load<uint32_t>(context + kContextPathB),
                                         path);
         }
@@ -62,7 +57,7 @@ int32_t gdfs_change_directory_by_path(uint32_t path, uint32_t table) {
         size = kRootDirectoryBytes;
         sector = kSectorOffset + found;
     } else {
-        const uint32_t number = call_game<uint32_t>(kFindDirEntry, path, load<uint32_t>(context + kContextDirectory), 0u);
+        const uint32_t number = call::file_find_dir_entry(path, load<uint32_t>(context + kContextDirectory), 0u);
         if (number == 0) return kErrorNotFound;
         const uint32_t entry =
             load<uint32_t>(load<uint32_t>(kContextPointer) + kContextDirectory) + kDirectoryEntries + (number - 1) * kEntryBytes;
@@ -70,12 +65,12 @@ int32_t gdfs_change_directory_by_path(uint32_t path, uint32_t table) {
         sector = load<uint32_t>(entry + kEntrySector) + kSectorOffset;
         size = load<uint32_t>(entry + kEntrySize);
     }
-    const int32_t result = call_game<int32_t>(kLoadDirectory, load<uint32_t>(kContextPointer) + kContextLoadState, sector,
+    const int32_t result = call::file_load_directory(load<uint32_t>(kContextPointer) + kContextLoadState, sector,
                                               table, size);
     const uint32_t current = load<uint32_t>(kPathTablePointer);
     if (load<int16_t>(current) == kPathTableMode && load<uint32_t>(current + 4) == sector &&
         (result == 0 || result == kErrorTableFull)) {
-        call_game(kCopyWord, table);
+        call::gdfs_copy_word_16_to_60_when_first_word_ge_2(table);
     }
     return result;
 }
@@ -88,9 +83,9 @@ uint32_t gdfs_open_dir_entry_for_request(uint32_t name, uint32_t table) {
     GuestFrame frame(20);   // r12..r14, pr and macl
     const SavedMacl macl;
     if (table == 0) table = load<uint32_t>(load<uint32_t>(kContextPointer) + kContextDirectory);
-    const uint32_t number = call_game<uint32_t>(kFindDirEntry, name, table, 0u);
+    const uint32_t number = call::file_find_dir_entry(name, table, 0u);
     if (number == 0) {
-        call_game(kSetErrorWord, static_cast<uint32_t>(kErrorNotFound));
+        call::engine_set_context_word_30(static_cast<uint32_t>(kErrorNotFound));
         return 0;
     }
     const uint32_t offset = kEntryBytes * (number - 1);
@@ -100,15 +95,15 @@ uint32_t gdfs_open_dir_entry_for_request(uint32_t name, uint32_t table) {
         loop_back_edge(0x0C020C6E);
         if (load<int16_t>(handle + kHandleInUse) == 0) {
             const uint32_t entry = table + kDirectoryEntries + offset;
-            call_game(kRequestInit, handle, number, load<uint32_t>(entry + kEntrySector) + kSectorOffset,
+            call::file_req_init(handle, number, load<uint32_t>(entry + kEntrySector) + kSectorOffset,
                       load<uint32_t>(entry + kEntrySize));
-            call_game(kSetErrorWord, 0u);
+            call::engine_set_context_word_30(0u);
             return handle;
         }
         handle += kHandleBytes;
         ++index;
     }
-    call_game(kSetErrorWord, static_cast<uint32_t>(kErrorNoHandle));
+    call::engine_set_context_word_30(static_cast<uint32_t>(kErrorNoHandle));
     return 0;
 }
 

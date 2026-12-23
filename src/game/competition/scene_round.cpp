@@ -17,8 +17,17 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "competition/scene_steps.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
+#include "player/functions.h"
+#include "player/team/functions.h"
+#include "save/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
@@ -28,24 +37,8 @@ using namespace scene_steps;
 constexpr uint32_t kIntroHandlers = 0x0C1346E0;          // state 13's handler table, by the sub-state
 constexpr uint32_t kResultHandlers = 0x0C1346F0;         // state 14's handler table, by the sub-state
 
-constexpr uint32_t kFadeReset = 0x0C08F618;              // screen_fade_reset()
-constexpr uint32_t kClockDate = 0x0C10A13A;              // engine_get_clock_year_month_day(&year, &month, &day)
-constexpr uint32_t kBindAssetBlock = 0x0C116A08;         // hud_bind_asset_block_28695(0, block)
-constexpr uint32_t kDrawUnitSprite = 0x0C0ED110;         // hud_draw_unit_sprite(asset, x, y, z)
-constexpr uint32_t kDrawMarkerPanel = 0x0C08818C;        // bracket_draw_marker_panel(knockout record) -> done
-constexpr uint32_t kReleaseSceneHandles = 0x0C0A85F0;    // asset_release_scene_handles()
-constexpr uint32_t kSetPhase = 0x0C0A4A48;               // match_set_phase(phase)
-constexpr uint32_t kCardSyncStep = 0x0C11E920;           // vmu_card_sync_step(mode) -> non-zero when done
 constexpr uint32_t kSlotTableRelease = 0x0C116AA2;       // slot_table_release(0, block)
 constexpr uint32_t kSetUpSides = 0x0C0855FA;             // match_set_up_sides(first cell, second cell, swap, mode)
-constexpr uint32_t kStoreByteIfChanged = 0x0C0F9532;     // util_store_byte_if_changed(state record, value)
-constexpr uint32_t kCueCommand = 0x0C115F88;             // snd_cue_cmd_12(argument)
-constexpr uint32_t kClearRecordByte4 = 0x0C07FB0C;       // team_select_clear_flag_4(record)
-constexpr uint32_t kMatchSetupScreen = 0x0C081DE8;       // hud_match_setup_screen(session record) -> done
-constexpr uint32_t kResetMatchVars = 0x0C11904C;         // match_reset_vars(flag)
-constexpr uint32_t kDrawStatPanel = 0x0C08BB5A;          // hud_draw_bordered_stat_panel(group record) -> done
-constexpr uint32_t kStatPanelCheck = 0x0C08BFA4;         // hud_stat_panel_offset_check(group record) -> 0 or 1
-constexpr uint32_t kVmuScreenFrame = 0x0C120350;         // vmu_screen_frame(mode) -> result
 constexpr uint32_t kDecodeBitfieldRow = 0x0C08BE68;      // hud_decode_signed_bitfield_row(group record, knockout)
 
 constexpr uint32_t kSettingsFlags = 0x0C2DB4E4;          // u32: the merged settings field
@@ -94,12 +87,12 @@ bool is_unattended(uint32_t pair) { return load<int8_t>(pair) == kUnattended; }
 
 // The end screen's assets by the date: the Christmas group 62 (knockout record +7 set) from 24 December, else 55.
 void load_end_screen_group(uint32_t frame) {
-    call_game(kClockDate, frame + 8, frame, frame + 4);
+    call::engine_get_clock_year_month_day(frame + 8, frame, frame + 4);
     if (load<int32_t>(frame) == 12 && load<int32_t>(frame + 4) >= 24) {
-        call_game(kAssetSlotUpdate, kChristmasGroup);
+        call::asset_slot_update(kChristmasGroup);
         store<uint8_t>(knockout_record() + kKnockoutChristmas, 1);
     } else {
-        call_game(kAssetSlotUpdate, kPlainGroup);
+        call::asset_slot_update(kPlainGroup);
         store<uint8_t>(knockout_record() + kKnockoutChristmas, 0);
     }
 }
@@ -110,13 +103,13 @@ void raise_settings_flags(uint32_t bits) { store<uint32_t>(kSettingsFlags, load<
 // releases the end screen's asset group, moves the sub-state on and raises the memory-card request.
 void end_marker_panel(ContextPointer context, uint32_t firstSprite) {
     const GuestFrame frame(4);   // pr
-    call_game(kClearLayerFlags);
-    call_game(kPlacePanelCells, 4u);
-    call_game(kDrawUnitSprite, firstSprite, 32.0f, 48.0f, kFirstDepth);
-    call_game(kDrawUnitSprite, 19591u, 0.0f, 56.0f, kSecondDepth);
-    if (call_game<uint32_t>(kDrawMarkerPanel, knockout_record()) == 0) return;
-    call_game(kClearLayerFlags);
-    call_game(kReleaseGroup, load<int8_t>(knockout_record() + kKnockoutChristmas) == 1 ? kChristmasGroup : kPlainGroup);
+    call::sprite_layer_clear_flags_all();
+    call::hud_place_panel_cells(4u);
+    call::hud_draw_unit_sprite(firstSprite, 32.0f, 48.0f, kFirstDepth);
+    call::hud_draw_unit_sprite(19591u, 0.0f, 56.0f, kSecondDepth);
+    if (static_cast<uint32_t>(call::bracket_draw_marker_panel(knockout_record())) == 0) return;
+    call::sprite_layer_clear_flags_all();
+    call::asset_group_release_all(load<int8_t>(knockout_record() + kKnockoutChristmas) == 1 ? kChristmasGroup : kPlainGroup);
     advance_substate(context, 1);
     store<uint8_t>(kPendingRequest, 1);
 }
@@ -131,9 +124,9 @@ void set_up_bonus_match(ContextPointer context, uint32_t frame, uint32_t boardLi
     store<uint8_t>(knockout_record() + kWinnerMark, 0);
     call_game(kSetUpSides, knockout_record() + kWinnerMark, frame + 4, frame, 0u);
     store<uint32_t>(kSceneSwitch, 0);
-    call_game(kStoreByteIfChanged, state_record(context), boardLine);
-    call_game(kReadStateBytes, state_record(context));
-    call_game(kSelectSlot, 2u);
+    call::util_store_byte_if_changed(state_record(context), boardLine);
+    call::player_read_state_bytes(state_record(context));
+    call::match_select_slot(2u);
     store<int16_t>(match_state(context) + kStateMode, mode);
     set_state_timer(context, 45);
 }
@@ -141,10 +134,10 @@ void set_up_bonus_match(ContextPointer context, uint32_t frame, uint32_t boardLi
 // Back to the title: releases the scene's asset handles, updates asset group 25, raises the scene switch and enters
 // phase 7.
 void leave_to_title() {
-    call_game(kReleaseSceneHandles);
-    call_game(kAssetSlotUpdate, kTitleSlot);
+    call::asset_release_scene_handles();
+    call::asset_slot_update(kTitleSlot);
     store<uint32_t>(kSceneSwitch, 1);
-    call_game(kSetPhase, kTitlePhase);
+    call::match_set_phase(kTitlePhase);
 }
 
 }  // namespace
@@ -154,10 +147,10 @@ void leave_to_title() {
 void session_round_leave(ContextPointer) {
     {
         const GuestFrame frame(4);   // pr
-        call_game(kReleaseSceneHandles);
-        call_game(kAssetSlotUpdate, kTitleSlot);
+        call::asset_release_scene_handles();
+        call::asset_slot_update(kTitleSlot);
     }
-    tail_call_game(kSetPhase, kTitlePhase);
+    call::match_set_phase.tail(kTitlePhase);
 }
 
 // State 13's dispatcher (scene_match_intro_table_jump @0C09987E): continues, as a tail call, into the handler its
@@ -177,19 +170,19 @@ void end_counter_bump(ContextPointer context) { advance_substate(context, 1); }
 // unless the winner is unattended and moves on.
 void cup_end_clock_play(ContextPointer context) {
     const GuestFrame frame(24);   // r13, r12, pr and three words for the date
-    call_game(kFadeReset);
+    call::screen_fade_reset();
     if (load<int8_t>(knockout_record() + kWinnerMark) == kUnattended) {
-        call_game(kLoadSound, 496u, kChannelB, 4u);
-        call_game(kLoadSound, 510u, kChannelA, 32u);
-        call_game(kPlayTrack, 45u);
+        call::snd_channel_load_sound(496u, kChannelB, 4u);
+        call::snd_channel_load_sound(510u, kChannelA, 32u);
+        call::snd_play_track(45u);
     } else {
-        call_game(kLoadSound, 486u, kChannelB, 4u);
-        call_game(kLoadSound, 510u, kChannelA, 32u);
-        call_game(kPlayTrack, 34u);
+        call::snd_channel_load_sound(486u, kChannelB, 4u);
+        call::snd_channel_load_sound(510u, kChannelA, 32u);
+        call::snd_play_track(34u);
         raise_settings_flags(256);
     }
     load_end_screen_group(frame[0]);
-    call_game(kBindAssetBlock, 0u, kAssetBlock);
+    call::hud_bind_asset_block_28695(0u, kAssetBlock);
     store<uint16_t>(knockout_record() + kKnockoutWord8, 0);
     if (load<int8_t>(knockout_record() + kWinnerMark) != kUnattended) raise_settings_flags(256);
     advance_substate(context, 1);
@@ -205,16 +198,16 @@ void cup_end_marker_panel(ContextPointer context) { end_marker_panel(context, 19
 void cup_end_next(ContextPointer context) {
     const GuestFrame frame(20);   // r13, r12, pr and 8 bytes: the second cell and the swap flag
     if (load<int8_t>(kPendingRequest) != 0) {
-        if (call_game<uint32_t>(kCardSyncStep, 4u) != 0) store<uint8_t>(kPendingRequest, 0);
+        if (static_cast<uint32_t>(call::vmu_card_sync_step(4u)) != 0) store<uint8_t>(kPendingRequest, 0);
         return;
     }
-    call_game(kReleaseChannel, kChannelA);
+    call::snd_channel_release(kChannelA);
     call_game(kSlotTableRelease, 0u, kAssetBlock);
     if (load<int8_t>(knockout_record() + kWinnerMark) == kUnattended)
         leave_to_title();
     else
         set_up_bonus_match(context, frame[0], kBonusBoardLine, kModeCupBonus);
-    call_game(kCueCommand, 127u);
+    call::snd_cue_cmd_12(127u);
 }
 
 // State 14's dispatcher (scene_match_result_table_jump @0C099B16).
@@ -228,8 +221,8 @@ void session_end_dispatch(ContextPointer context) {
 // winner and moves on.
 void session_end_fade(ContextPointer context) {
     const GuestFrame frame(8);   // r13 and pr
-    call_game(kFadeReset);
-    call_game(kClearRecordByte4, session_record());
+    call::screen_fade_reset();
+    call::team_select_clear_flag_4(session_record());
     store<uint8_t>(session_record() + kSessionFrames, 0);
     store<uint8_t>(session_record() + kSessionStep, 0);
     if (!is_unattended(ranked_team_pair(0))) raise_settings_flags(1024);
@@ -243,20 +236,20 @@ void session_end_fade(ContextPointer context) {
 // top three teams into it (the winner twice) and moves on.
 void session_end_table(ContextPointer context) {
     const GuestFrame frame(24);   // r13, r12, pr and three words for the date
-    if (call_game<uint32_t>(kMatchSetupScreen, session_record()) == 0) return;
+    if (call::hud_match_setup_screen(session_record()) == 0) return;
     if (is_unattended(ranked_team_pair(0)) && is_unattended(ranked_team_pair(1)) &&
         is_unattended(ranked_team_pair(2))) {
-        call_game(kReleaseGroup, kSessionAssets);
-        call_game(kSelectSlot, kCompetitionOverSlot);
+        call::asset_group_release_all(kSessionAssets);
+        call::match_select_slot(kCompetitionOverSlot);
         return;
     }
-    call_game(kLoadSound, 498u, kChannelB, 4u);
-    call_game(kLoadSound, 510u, kChannelA, 32u);
-    call_game(kPlayTrack, 47u);
-    call_game(kReleaseGroup, kSessionAssets);
-    call_game(kClearLayerFlags);
+    call::snd_channel_load_sound(498u, kChannelB, 4u);
+    call::snd_channel_load_sound(510u, kChannelA, 32u);
+    call::snd_play_track(47u);
+    call::asset_group_release_all(kSessionAssets);
+    call::sprite_layer_clear_flags_all();
     load_end_screen_group(frame[0]);
-    call_game(kBindAssetBlock, 0u, kAssetBlock);
+    call::hud_bind_asset_block_28695(0u, kAssetBlock);
     store<uint16_t>(knockout_record() + kKnockoutWord8, 0);
     const auto copy = [](uint32_t place, uint32_t mark, uint32_t team) {
         store<uint8_t>(knockout_record() + team, load<uint8_t>(ranked_team_pair(place) + 1));
@@ -280,12 +273,12 @@ void session_end_marker_panel(ContextPointer context) { end_marker_panel(context
 void session_end_next(ContextPointer context) {
     const GuestFrame frame(20);   // r13, r12, pr and 8 bytes: the second cell and the swap flag
     if (load<int8_t>(kPendingRequest) != 0) {
-        if (call_game<uint32_t>(kCardSyncStep, 5u) != 0) store<uint8_t>(kPendingRequest, 0);
+        if (static_cast<uint32_t>(call::vmu_card_sync_step(5u)) != 0) store<uint8_t>(kPendingRequest, 0);
         return;
     }
-    call_game(kCueCommand, 127u);
+    call::snd_cue_cmd_12(127u);
     call_game(kSlotTableRelease, 0u, kAssetBlock);
-    call_game(kReleaseChannel, kChannelA);
+    call::snd_channel_release(kChannelA);
     call_game(kClearLayerFlagsThunk);
     if (load<int8_t>(knockout_record() + kWinnerMark) != kUnattended &&
         load<int8_t>(session_record() + kSessionTeams) >= 8)
@@ -302,17 +295,17 @@ void group_stage_table_end(ContextPointer context) {
     bool through;
     {
         const GuestFrame frame(4);   // pr
-        if (call_game<uint32_t>(kDrawStatPanel, group_record()) == 0) return;
-        call_game(kClearLayerFlags);
-        call_game(kReleaseGroup, kGroupTableAssets);
-        call_game(kReleaseChannel, kChannelA);
-        through = call_game<uint32_t>(kStatPanelCheck, group_record()) != 0;
+        if (call::hud_draw_bordered_stat_panel(group_record()) == 0) return;
+        call::sprite_layer_clear_flags_all();
+        call::asset_group_release_all(kGroupTableAssets);
+        call::snd_channel_release(kChannelA);
+        through = call::hud_stat_panel_offset_check(group_record()) != 0;
         if (through) advance_substate(context, 1);
     }
     if (through)
-        tail_call_game(kResetMatchVars, 0u);
+        call::match_reset_vars.tail(0u);
     else
-        tail_call_game(kSelectSlot, kCompetitionOverSlot);
+        call::match_select_slot.tail(kCompetitionOverSlot);
 }
 
 // Group stage, sub-state 5 (scene_group_stage_vmu_frame @0C099584): hands the group results to the knockout record
@@ -326,22 +319,22 @@ void group_stage_to_knockout(ContextPointer context) {
         const GuestFrame frame(4);   // pr
         resumed = load<uint8_t>(group_record() + kGroupResume) == 1;
         if (resumed) {
-            const uint32_t result = call_game<uint32_t>(kVmuScreenFrame, 0u);
+            const uint32_t result = call::vmu_screen_frame(0u);
             if (result != 4 && result != 3) return;
         }
         const uint32_t knockout = knockout_record();
         call_game(kDecodeBitfieldRow, group_record(), knockout);
         store<int16_t>(match_state(context) + kStateMode, kModeKnockout);
         if (resumed) {
-            call_game(kSelectSlot, kKnockoutSlot);
-            call_game(kClearLayerFlags);
-            call_game(kReleaseGroup, static_cast<uint32_t>(load<uint8_t>(kStageGroups + load<uint8_t>(kStage))));
+            call::match_select_slot(kKnockoutSlot);
+            call::sprite_layer_clear_flags_all();
+            call::asset_group_release_all(static_cast<uint32_t>(load<uint8_t>(kStageGroups + load<uint8_t>(kStage))));
         }
     }
     if (resumed)
-        tail_call_game(kResetMatchVars, 0u);
+        call::match_reset_vars.tail(0u);
     else
-        tail_call_game(kSelectSlot, kKnockoutSlot);
+        call::match_select_slot.tail(kKnockoutSlot);
 }
 
 }  // namespace vs2::game::competition

@@ -1,24 +1,20 @@
 // Heading choice for a player's AI record (0C0E3622) and the "is the picked point a free lane" test it relies on
 // (0C0E33BE).
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "math/functions.h"
+#include "player/ai/functions.h"
 #include "player/ai/records.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 using layout::PlayerRecord;
 using layout::TeamRecord;
-
-constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kCombinedZone = 0x0C1004C0;     // player_combined_zone(team, x, z) -> 0..3 or other
-constexpr uint32_t kClassifyPoint = 0x0C100564;    // player_classify_point(team, x, z) -> class bits
-constexpr uint32_t kPolarOffset = 0x0C0E4EF8;      // math_polar_offset16(angle, &x, &z, x0, z0, distance)
-constexpr uint32_t kLaneBlocked = 0x0C0E1936;  // player_nearest_in_lane(side, 1, x0, z0, x1, z1, margin, factor) -> -2
-constexpr uint32_t kStepToward = 0x0C05AB7C;  // s16_step_toward_masked(from, to, max step) -> u16
-constexpr uint32_t kGetAxisValue = 0x0C0C9A04;  // player_get_axis_value(ai) -> s8
-constexpr uint32_t kFreeLane = 0x0C0E33BE;
 
 // Fields of the AI record.
 constexpr uint32_t kAiHeading = 0x84;  // word (u16 heading in the low half)
@@ -76,11 +72,11 @@ int32_t ai_point_is_free_lane(uint32_t player, uint32_t zoneMask, ContextPointer
     store<uint32_t>(frame[kLocalMask], zoneMask);
     const uint32_t team = ctx.team(self.side());
     const uint32_t ai = self.ai();
-    call_game<void>(kPickTargetPoint, player);
+    call::player_ai_pick_target_point(player);
     const float x = load<float>(ai + kAiPointX);
     const float z = load<float>(ai + kAiPointZ);
 
-    const uint32_t zone = call_game<uint32_t>(kCombinedZone, team, x, z);
+    const uint32_t zone = static_cast<uint32_t>(call::player_combined_zone(team, x, z));
     if (zone > 3) return 0;
     const ZoneRule& rule = kZoneRules[zone];
     if ((load<uint32_t>(frame[kLocalMask]) & rule.maskBit) == 0) return 0;
@@ -88,13 +84,13 @@ int32_t ai_point_is_free_lane(uint32_t player, uint32_t zoneMask, ContextPointer
     if (heading_distance(load<int16_t>(ai + kAiAimHeading), load<int16_t>(ai + kAiFacing)) > kMaxFacingTurn) return 0;
     if (heading_distance(load<int16_t>(team + kTeamHeading), load<int16_t>(ai + kAiFacing)) > rule.maxTurn) return 0;
 
-    const uint32_t pointClass = call_game<uint32_t>(kClassifyPoint, team, x, z);
+    const uint32_t pointClass = static_cast<uint32_t>(call::player_classify_point(team, x, z));
     if (load<uint32_t>(ctx.state() + kStateFlagged) == 1 && (pointClass & kFlaggedClasses) != 0) return 1;
 
-    call_game<void>(kPolarOffset, load<uint32_t>(team + kTeamHeading), frame[kLocalX], frame[kLocalZ], x, z,
+    call::math_polar_offset16(load<uint32_t>(team + kTeamHeading), frame[kLocalX], frame[kLocalZ], x, z,
                     rule.distance);
     const int32_t blocker =
-        call_game<int32_t>(kLaneBlocked, static_cast<int32_t>(load<int8_t>(player + 0x0F)), 1u, x, z,
+        call::player_nearest_in_lane(static_cast<int32_t>(load<int8_t>(player + 0x0F)), 1u, x, z,
                            load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]), kLaneMargin, rule.factor);
     return blocker == kNotBlocked ? 1 : 0;
 }
@@ -137,7 +133,7 @@ void ai_step_zone_counter(uint32_t ai, uint32_t counter, ContextPointer context)
         const uint32_t activeAi = PlayerRecord(activePlayer).ai();
         store<uint32_t>(frame[0], activeAi);
         if (load<uint32_t>(ctx.world() + kWorldSide) != static_cast<uint32_t>(load<int8_t>(activeAi + kAiSide))) return;
-        if (call_game<int32_t>(kFreeLane, activePlayer, kFarZones) != 1) return;
+        if (call::ai_point_is_free_lane(activePlayer, kFarZones) != 1) return;
         clamp_store(load<int8_t>(counter) + 1);
         return;
     }
@@ -208,22 +204,22 @@ uint32_t ai_turn_heading(uint32_t player, uint32_t mode, ContextPointer context)
     switch (mode) {
         case 3: return load<uint32_t>(ai + kAiKeptHeading) & 0xFFFF;
         case 1:
-            return call_game<uint32_t>(kStepToward, heading, half_way_heading(ai, heading),
+            return call::s16_step_toward_masked(heading, half_way_heading(ai, heading),
                                        strong ? kStepStrong : kStepDefault) &
                    0xFFFF;
         case 2: break;
-        default: return call_game<uint32_t>(kStepToward, heading, half_way_heading(ai, heading), kStepDefault) & 0xFFFF;
+        default: return call::s16_step_toward_masked(heading, half_way_heading(ai, heading), kStepDefault) & 0xFFFF;
     }
 
     const int32_t slot = self.team_slot();
     const int32_t markedSlot = static_cast<int32_t>(load<uint32_t>(team + kTeamMarkedSlot));
     if (markedSlot == slot && (markedSlot != slot || (load<uint32_t>(ai + kAiFlags) & kFlagsMarked) == 0)) {
-        return call_game<uint32_t>(kStepToward, heading, half_way_heading(ai, heading), kStepDefault) & 0xFFFF;
+        return call::s16_step_toward_masked(heading, half_way_heading(ai, heading), kStepDefault) & 0xFFFF;
     }
 
     store<uint32_t>(frame[kLocalTurn], strong ? kTurnStrong : kTurnWeak);
     uint32_t zoneMask;
-    const int8_t axis = static_cast<int8_t>(call_game<uint32_t>(kGetAxisValue, ai));
+    const int8_t axis = static_cast<int8_t>(static_cast<uint32_t>(call::player_get_axis_value(ai)));
     if (axis == kAxisFree) {
         zoneMask = kZonesNear;
     } else if (axis != kAxisLanes) {
@@ -261,10 +257,10 @@ uint32_t ai_turn_heading(uint32_t player, uint32_t mode, ContextPointer context)
         }
     }
 
-    if (call_game<int32_t>(kFreeLane, player, static_cast<int32_t>(static_cast<int8_t>(zoneMask))) == 0) {
+    if (call::ai_point_is_free_lane(player, static_cast<int32_t>(static_cast<int8_t>(zoneMask))) == 0) {
         return heading & 0xFFFF;
     }
-    return call_game<uint32_t>(kStepToward, heading, half_way_heading(ai, heading), load<uint32_t>(frame[kLocalTurn])) &
+    return call::s16_step_toward_masked(heading, half_way_heading(ai, heading), load<uint32_t>(frame[kLocalTurn])) &
            0xFFFF;
 }
 

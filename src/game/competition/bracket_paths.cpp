@@ -4,11 +4,10 @@
 // about x = 641 / 2; each round's pieces are moved down by a per-pair offset in the first two rounds.
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
 
 namespace vs2::game::competition {
 namespace {
-
-constexpr uint32_t kDrawSpriteAlpha = 0x0C0ECE54;   // hud_draw_sprite_alpha(asset, x, y, sx, sy, depth, alpha)
 
 constexpr uint32_t kRoundBytes = 8;                 // two list pointers
 constexpr uint32_t kPieceBytes = 20;
@@ -74,10 +73,10 @@ void draw_bracket_path(int32_t round, int32_t cell, uint32_t lit, uint32_t layou
         const float width = static_cast<float>(piece_word(piece, kPieceWidth));
         const float y = static_cast<float>(wrapped(u(piece_word(piece, kPieceY)) + u(offset)));
         if (lit != 0) {
-            call_game(kDrawSpriteAlpha, kLitSprite, static_cast<float>(x), y, width / kLitDivisor, height / kLitDivisor,
+            call::hud_draw_sprite_alpha(kLitSprite, static_cast<float>(x), y, width / kLitDivisor, height / kLitDivisor,
                       kLitDepth, opacity);
         } else {
-            call_game(kDrawSpriteAlpha, kPlainSprite, static_cast<float>(x), y, width / kPlainDivisor,
+            call::hud_draw_sprite_alpha(kPlainSprite, static_cast<float>(x), y, width / kPlainDivisor,
                       height / kPlainDivisor, kPlainDepth, opacity);
         }
     }

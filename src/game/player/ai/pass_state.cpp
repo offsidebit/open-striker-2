@@ -4,15 +4,14 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 #include "player/context.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 using gfx::vector_unit::planar_length_squared;
-
-constexpr uint32_t kClearPassState = 0x0C0E75AC;   // player_clear_pass_state(ai)
-constexpr uint32_t kTrackIntercept = 0x0C0BCA84;   // ai_track_intercept_point(target, player, &x, &z)
 
 // Context words besides context.h's.
 constexpr uint32_t kCtxWorld = 0x04, kCtxMatchState = 0x08, kCtxPassRecord = 0x10, kCtxPlayRecord = 0x14;
@@ -131,7 +130,7 @@ void update_pass_state(uint32_t ai, ContextPointer context) {
 
     const uint32_t pendingClock = load<uint32_t>(ctx + kCtxClock);
     if (load<uint8_t>(pendingClock + kClockPending) != 0) {
-        call_game(kClearPassState, ai);
+        call::player_clear_pass_state(ai);
         store<uint8_t>(load<uint32_t>(ctx + kCtxClock) + kClockCleared, 1);
         store<uint8_t>(load<uint32_t>(ctx + kCtxClock) + kClockPending, 0);
     } else {
@@ -170,8 +169,8 @@ void update_pass_state(uint32_t ai, ContextPointer context) {
 
     // Kind 4: who is nearer to his own intercept point of the event track.
     for (const uint32_t local : {kLocalOtherZ, kLocalOtherX, kLocalOwnZ, kLocalOwnX}) store<float>(frame[local], 0.0f);
-    call_game(kTrackIntercept, ai + kAiInterceptTarget, player, frame[kLocalOwnX], frame[kLocalOwnZ]);
-    call_game(kTrackIntercept, otherAi + kAiInterceptTarget, other, frame[kLocalOtherX], frame[kLocalOtherZ]);
+    call::ai_track_intercept_point(ai + kAiInterceptTarget, player, frame[kLocalOwnX], frame[kLocalOwnZ]);
+    call::ai_track_intercept_point(otherAi + kAiInterceptTarget, other, frame[kLocalOtherX], frame[kLocalOtherZ]);
 
     const uint32_t matchState = load<uint32_t>(ctx + kCtxMatchState);
     if (load<int32_t>(matchState + kMatchHolder) == kNoPlayer) {

@@ -2,13 +2,13 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::stadium {
 namespace {
 
-constexpr uint32_t kDrawSavedModel = 0x0C11462A;    // model_draw_index_saved_mtx(id)
 constexpr uint32_t kModelRecords = 0x0C302CCC;      // pointers to the model records, by model id
 constexpr uint32_t kBoardFrame = 20;                // stadium record: the animation counter
 constexpr uint32_t kScrollSteps = 7, kScrollMask = 1023;
@@ -45,7 +45,7 @@ void draw_scrolled_model(uint32_t board, uint32_t model, uint32_t reversed, uint
         store<float>(slot, phase);
         modelId = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[0])));
     }
-    tail_call_game(kDrawSavedModel, modelId);
+    call::model_draw_index_saved_mtx.tail(modelId);
 }
 
 }  // namespace vs2::game::stadium

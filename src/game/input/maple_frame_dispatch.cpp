@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 
 namespace vs2::game::input {
 namespace {
@@ -12,9 +13,6 @@ constexpr uint32_t kUnitPresent = 3984;    // context: one byte per unit (6 per 
 constexpr uint32_t kPortFirstUnit = 0x0C12A888;  // words: index of each port's first unit (0, 6, 12, 18)
 constexpr int32_t kPortCount = 4;
 constexpr int32_t kUnitsPerPort = 6;       // the device itself and its five expansion sockets
-
-constexpr uint32_t kReceivePort = 0x0C03E23E;  // (port): takes the port's received frame
-constexpr uint32_t kReceiveUnit = 0x0C03E304;  // (unit, port): hands the unit's reply to its handler
 
 bool unit_present(int32_t unit) {
     return load<int8_t>(load<uint32_t>(kDriverContextPointer) + kUnitPresent + unit) != 0;
@@ -28,10 +26,10 @@ int32_t mpdrv_frame_recv_main() {
     GuestFrame frame(32);  // seven saved registers and pr
     for (int32_t port = 0; port < kPortCount; ++port) {
         if (!unit_present(load<int32_t>(kPortFirstUnit + 4 * port))) continue;
-        call_game(kReceivePort, port);
+        call::maple_recv_status_byte_edges(port);
         for (int32_t socket = 0; socket < kUnitsPerPort; ++socket) {
             const int32_t unit = kUnitsPerPort * port + socket;
-            if (unit_present(unit)) call_game(kReceiveUnit, unit, port);
+            if (unit_present(unit)) call::maple_receive_unit(unit, port);
         }
     }
     return 0;

@@ -3,6 +3,8 @@
 // value and stores the heading the step aims at (+8).
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -32,10 +34,7 @@ constexpr uint32_t kTeamTactic = 178;         // signed byte of the team record:
 constexpr int32_t kStageForced = 4;
 constexpr int32_t kStageAlternate = 2;
 
-constexpr uint32_t kSlotRankPhase = 0x0C07EF50;   // ai_slot_rank_phase(slot index)
-constexpr uint32_t kRefresh = 0x0C0E7654;         // player_refresh_slot_table(team, stage)
 constexpr uint32_t kOwnerCheck = 0x0C07E5F6;      // ai_active_owner_check(step, player)
-constexpr uint32_t kSlotIsActive = 0x0C07E844;    // ai_slot_is_active(player)
 constexpr uint32_t kSnapHeading = 0x0C07EC1E;     // player_angle_step_to_snap(step, player)
 constexpr uint32_t kCheckB = 0x0C07CFF8;          // ai_action_check_heading(step, player)
 constexpr uint32_t kLateHeading = 0x0C07E7AA;     // ai_late_phase_heading_check(step, player)
@@ -48,7 +47,6 @@ constexpr uint32_t kNudgedHeading = 0x0C07EE72;   // ai_nudged_step_heading(step
 constexpr uint32_t kIdle = 0x0C07D8E4;            // ai_action_check_hold(step, player)
 constexpr uint32_t kTackle = 0x0C07CDA4;          // ai_check_action_start(step, player)
 constexpr uint32_t kClear = 0x0C07D3C0;           // ai_setup_clear_action(step, player)
-constexpr uint32_t kBandCheck = 0x0C07F390;       // ai_check_wide_option(step, player); its result is not used
 constexpr uint32_t kWindowA = 0x0C07CA74;         // ai_action_window_position_windows(step, player)
 constexpr uint32_t kWindowB = 0x0C07CBB4;         // ai_action_window_three_tests(step, player)
 constexpr uint32_t kAfterCross = 0x0C07CD40;      // ai_action_after_cross(step, player)
@@ -63,13 +61,14 @@ void select_ai_action(uint32_t step, uint32_t player, ContextPointer context) {
     store<int8_t>(frame[0], slotIndex);
     const uint32_t slot = load<uint32_t>(context.address + kContextSlots + 4 * slotIndex);
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);
-    store<uint8_t>(step + kStepRank, static_cast<uint8_t>(call_game<uint32_t>(kSlotRankPhase, int32_t{slotIndex})));
+    store<uint8_t>(step + kStepRank,
+                   static_cast<uint8_t>(static_cast<uint32_t>(call::ai_slot_rank_phase(int32_t{slotIndex}))));
     store<uint32_t>(step + kStepHeading, load<uint16_t>(slot + kSlotHeading));
     store<uint32_t>(step + kStepSlotHeading, load<uint16_t>(slot + kSlotHeading));
     store<uint32_t>(step + kStepTeamHeading, load<uint16_t>(team + kTeamHeading));
     store<int32_t>(step + kStepSide, load<int8_t>(player + kPlayerSide));
 
-    auto refresh = [&](int32_t stage) { call_game<void>(kRefresh, team, stage); };
+    auto refresh = [&](int32_t stage) { call::player_refresh_slot_table(team, stage); };
     auto phase = [&] { return static_cast<int32_t>(load<int8_t>(step + kStepPhase)); };
     auto passes = [&](uint32_t check) { return call_game<int32_t>(check, step, player) != 0; };
     auto aim = [&](uint32_t heading) { store<uint32_t>(step + kStepHeading, heading); };
@@ -78,7 +77,7 @@ void select_ai_action(uint32_t step, uint32_t player, ContextPointer context) {
 
     refresh(0);
     if (passes(kOwnerCheck)) {
-        if (call_game<int32_t>(kSlotIsActive, player) != 0) refresh(phase());
+        if (call::ai_slot_is_active(player) != 0) refresh(phase());
         aim_with(kSnapHeading);
         return;
     }
@@ -131,7 +130,7 @@ void select_ai_action(uint32_t step, uint32_t player, ContextPointer context) {
                     store<uint8_t>(step + kStepStage, 2);
                     return;
                 }
-                call_game<int32_t>(kBandCheck, step, player);
+                call::ai_check_wide_option(step, player);
                 switch (load<int8_t>(team + kTeamTactic)) {
                     case 0:
                         if (passes(kWindowA)) return;

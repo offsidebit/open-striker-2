@@ -8,16 +8,15 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kStepTowardMasked = 0x0C05AB7C;  // s16_step_toward_masked(current, target, max step)
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // player_set_target_pos(record, mode, heading, x, z)
-constexpr uint32_t kUpdateAirborne = 0x0C09CEC8;  // player_update_airborne_flags(actor)
-constexpr uint32_t kActionCodeGe71 = 0x0C09CB84;  // player_target_action_code_ge_71(actor) -> non-zero
-constexpr uint32_t kSetSlot = 0x0C09CB96;  // player_set_action_slot(actor, slot)
 
 constexpr uint32_t kContextAngle = 0;  // word: the angle function, (dx, dz) -> binary angle
 constexpr uint32_t kContextWorld = 4;  // word: world record
@@ -85,8 +84,8 @@ void turn_and_move(uint32_t ctx, uint32_t actor, uint32_t player, uint32_t movem
         maxStep = kEighthTurn;
     }
     const uint32_t stepped =
-        call_game<uint32_t>(kStepTowardMasked, load<uint32_t>(movement + kMoveHeading), heading, maxStep);
-    call_game<void>(kSetTargetPos, movement, kTargetMode, stepped, pointX, pointZ);
+        call::s16_step_toward_masked(load<uint32_t>(movement + kMoveHeading), heading, maxStep);
+    call::player_set_target_pos(movement, kTargetMode, stepped, pointX, pointZ);
 
     const float toX = load<float>(player + kPlayerX) - pointX;
     const float toZ = load<float>(player + kPlayerZ) - pointZ;
@@ -95,7 +94,7 @@ void turn_and_move(uint32_t ctx, uint32_t actor, uint32_t player, uint32_t movem
     store<float>(movement + kMoveDistance, kMinSquare > square ? 0.0f : std::sqrt(square));
     store<uint32_t>(movement + kMoveTimer, kMoveTimerValue);
     store<uint8_t>(actor + kActorLatch, 0);
-    call_game<void>(kUpdateAirborne, actor);
+    call::player_update_airborne_flags(actor);
 }
 
 }  // namespace
@@ -112,15 +111,15 @@ void ai_actor_turn_step(uint32_t actor, ContextPointer context) {
     if (mode != kModeIdle && mode != kModeDone) turn_and_move(ctx, actor, player, movement);
 
     bool done = false;
-    if (call_game<int32_t>(kActionCodeGe71, actor) == 0) {
+    if (static_cast<int32_t>(call::player_target_action_code_ge_71(actor)) == 0) {
         done = load<int8_t>(movement + kMoveFlag556) != 0 || kSpeedGate > load<float>(movement + kMoveSpeedGate);
     }
     if (done) {
-        call_game<void>(kSetSlot, actor, kSlotDone);
+        call::player_set_action_slot(actor, kSlotDone);
     } else {
         const int32_t side = load<int8_t>(player + kPlayerSideNumber);
         if (load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide) != side) {
-            call_game<void>(kSetSlot, actor, kSlotIdle);
+            call::player_set_action_slot(actor, kSlotIdle);
         }
     }
     store<uint8_t>(movement + kMoveState, kModeDone);

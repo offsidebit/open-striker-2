@@ -9,16 +9,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
+#include "player/team/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
-
-constexpr uint32_t kShowGoldenBanner = 0x0C0E9A34;  // hud_show_golden_banner()
-constexpr uint32_t kShowVGoalText = 0x0C0E9A62;     // hud_show_vgoal_text()
-constexpr uint32_t kShowGGoalText = 0x0C0E9A90;     // hud_show_ggoal_text()
-constexpr uint32_t kModeSettingC = 0x0C1131AE;      // match_mode_setting_column2() -> byte
-constexpr uint32_t kModeAllowedBits = 0x0C113202;   // player_mode_allowed_bits(bits) -> non-zero when allowed
-constexpr uint32_t kPlaySoundB = 0x0C116052;        // snd_play_se_command_3(id)
 
 constexpr uint32_t kPaused = 0x0C2D82B0;            // s16: non-zero while the game is paused
 constexpr uint32_t kSettings = 0x0C2DB4B4;          // settings record; s8 +0: zero announces V GOAL
@@ -58,7 +55,7 @@ void count_down(ContextPointer context, uint32_t field) {
     if (load<int32_t>(state_record(context) + field) < 0) store<int32_t>(state_record(context) + field, 0);
 }
 
-uint8_t mode_setting_c() { return static_cast<uint8_t>(call_game<uint32_t>(kModeSettingC)); }
+uint8_t mode_setting_c() { return static_cast<uint8_t>(static_cast<uint32_t>(call::match_mode_setting_column2())); }
 
 }  // namespace
 
@@ -75,7 +72,7 @@ uint32_t check_golden_goal(ContextPointer context) {
         const int32_t countdown = load<int32_t>(state + kBannerCountdown);
         store<int32_t>(state + kBannerCountdown, countdown - 1);
         if (countdown != 0) return 0;
-        call_game(kShowGoldenBanner);
+        call::hud_show_golden_banner();
         store<uint8_t>(match_record(context) + kPhase, kPhasePlaying);
         return 0;
     }
@@ -92,21 +89,21 @@ uint32_t check_golden_goal(ContextPointer context) {
         if (load<int8_t>(firstSide + kSideScore) != load<int8_t>(firstSide + kSideSize + kSideScore)) return 1;
 
         if (load<uint32_t>(state_record(context) + kModeOverride) == 0 &&
-            call_game<uint32_t>(kModeAllowedBits, kAllowedBit) != 0 &&
+            call::player_mode_allowed_bits(kAllowedBit) != 0 &&
             load<int16_t>(state_record(context) + kModeBits) != 0) {
             return 1;
         }
         if (mode_setting_c() == 0) return 1;
-        if (call_game<uint32_t>(kModeAllowedBits, kAllowedBit) != 0) {
+        if (call::player_mode_allowed_bits(kAllowedBit) != 0) {
             const uint8_t setting = mode_setting_c();
             if (load<uint32_t>(kSettingTable + 4 * setting) != 0 && load<uint32_t>(kSettingGate) == 0) return 1;
         }
         if (load<int8_t>(kSettings) == 0) {
-            call_game(kShowVGoalText);
-            call_game(kPlaySoundB, kVGoalSound);
+            call::hud_show_vgoal_text();
+            call::snd_play_se_command_3(kVGoalSound);
         } else {
-            call_game(kShowGGoalText);
-            call_game(kPlaySoundB, kGGoalSound);
+            call::hud_show_ggoal_text();
+            call::snd_play_se_command_3(kGGoalSound);
         }
         store<uint8_t>(match_record(context) + kPhase, kPhaseDecided);
         return 0;

@@ -9,20 +9,18 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
 #include "hud/records.h"
-#include "match/match_record.h"
 #include "libc/runtime.h"
+#include "match/match_record.h"
 #include "match/pad.h"
+#include "sound/functions.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kMatchToken = 0x0C108134;          // text_match_token(sequence, cursor, input)
-constexpr uint32_t kEntryLocked = 0x0C1082DC;  // hud_entry_needs_display(entry, side): nonzero skips sequence 3
-constexpr uint32_t kPlaySoundEffect = 0x0C11603E;  // snd_play_se_command_2(effect)
-constexpr uint32_t kPlaySoundEffectB = 0x0C116052;  // snd_play_se_command_3(effect)
-constexpr uint32_t kSpriteLayerAlloc = 0x0C122798;  // sprite_layer_alloc(layer, x, y, frame)
 constexpr int32_t kSequenceComplete = 2;
 
 constexpr uint32_t kInput = 0x1E;  // s8 per side
@@ -36,7 +34,7 @@ bool side_entering(ContextPointer context, uint32_t side) {
 }
 
 int32_t feed_token(uint32_t sequence, uint32_t cursor, uint32_t entry, uint32_t side) {
-    return call_game<int32_t>(kMatchToken, sequence, cursor, static_cast<int32_t>(load<int8_t>(entry + kInput + side)));
+    return call::text_match_token(sequence, cursor, static_cast<int32_t>(load<int8_t>(entry + kInput + side)));
 }
 
 }  // namespace
@@ -60,9 +58,9 @@ void code_entry_sequence0(ContextPointer context, uint32_t entry, uint32_t side)
     }
     if (load<uint32_t>(entry) == 0) {
         store<uint8_t>(entry + kCursor + side, 0);
-        call_game(kPlaySoundEffectB, kSound);
+        call::snd_play_se_command_3(kSound);
     } else if (load<uint32_t>(kUnlockCounter) >= 1) {
-        call_game(kPlaySoundEffectB, kSound);
+        call::snd_play_se_command_3(kSound);
     }
     store<uint32_t>(entry, 1);
 }
@@ -86,10 +84,10 @@ void code_entry_sequence3(ContextPointer context, uint32_t entry, uint32_t side)
     const SavedMacl savedMacl;
     // Saved r12, r13, pr and MACL.
     GuestFrame frame(16);
-    if (call_game<int32_t>(kEntryLocked, entry, side) != 0) return;
+    if (call::hud_entry_needs_display(entry, side) != 0) return;
     if (!side_entering(context, side)) return;
     if (feed_token(3, entry + kCursor + side, entry, side) != kSequenceComplete) return;
-    call_game(kPlaySoundEffect, kSound);
+    call::snd_play_se_command_2(kSound);
     store<uint32_t>(entry + kDone, 1);
 }
 
@@ -106,11 +104,11 @@ uint32_t place_entry_label(uint32_t indexArgument) {
         // Saved r13, pr and two locals.
         GuestFrame frame(16);
         const uint32_t x = load<uint16_t>(label + 2), y = load<uint16_t>(label + 4);
-        call_game<uint32_t>(kSpriteLayerAlloc, 0u, x, y, static_cast<int32_t>(load<int16_t>(label)));
+        call::sprite_layer_alloc(0u, x, y, static_cast<int32_t>(load<int16_t>(label)));
     }
     const uint32_t frameIndex = load<uint16_t>(label) & kFrameIndexMask;
     const uint32_t x = load<uint16_t>(label + 2) + load<uint8_t>(kLayoutWidths + kLabelSize * frameIndex);
-    return tail_call_game<uint32_t>(kSpriteLayerAlloc, 0u, x, static_cast<uint32_t>(load<uint16_t>(label + 4)),
+    return call::sprite_layer_alloc.tail(0u, x, static_cast<uint32_t>(load<uint16_t>(label + 4)),
                                     kMarkerFrame);
 }
 
@@ -124,8 +122,6 @@ uint32_t place_entry_label(uint32_t indexArgument) {
 // sprite_layer_free_at_position.
 void draw_entry_character(ContextPointer context, uint32_t entry, uint32_t mode, uint32_t character,
                           uint32_t selected) {
-    constexpr uint32_t kGridCell = 0x0C108566;  // text_char_grid_cell(character, &column, &row)
-    constexpr uint32_t kFreeSpritesAt = 0x0C12287C;  // sprite_layer_free_at_position(layer, x, y, frame)
     constexpr uint32_t kGlyphFrames = 0x0C17AFD8;  // s16 sprite frame per character
     constexpr uint32_t kCursorFrame = 21195, kSelectedCursorFrame = 21196;
     constexpr uint32_t kShiftedCharacter = 38;
@@ -135,7 +131,7 @@ void draw_entry_character(ContextPointer context, uint32_t entry, uint32_t mode,
     GuestFrame frame(40);
     store<uint32_t>(frame[8], entry);
     store<uint32_t>(frame[12], mode);
-    call_game(kGridCell, character, frame[0], frame[4]);
+    call::text_char_grid_cell(character, frame[0], frame[4]);
     const int32_t column = load<int8_t>(frame[0]);
     const int32_t row = load<int8_t>(frame[4]);
     uint32_t x = static_cast<uint32_t>(column) * 18 + 4;
@@ -156,11 +152,11 @@ void draw_entry_character(ContextPointer context, uint32_t entry, uint32_t mode,
             if (!isSelected && !(blink < kBlinkHalf)) return;
             if (isSelected && blink < kBlinkHalf) return;
         }
-        call_game<uint32_t>(kSpriteLayerAlloc, 0u, glyphX - 1, glyphY - 1, cursor);
-        call_game<uint32_t>(kSpriteLayerAlloc, 0u, glyphX, glyphY, glyph());
+        call::sprite_layer_alloc(0u, glyphX - 1, glyphY - 1, cursor);
+        call::sprite_layer_alloc(0u, glyphX, glyphY, glyph());
     } else {
-        call_game(kFreeSpritesAt, 0u, glyphX - 1, glyphY - 1, cursor);
-        call_game(kFreeSpritesAt, 0u, glyphX, glyphY, glyph());
+        call::sprite_layer_free_at_position(0u, glyphX - 1, glyphY - 1, cursor);
+        call::sprite_layer_free_at_position(0u, glyphX, glyphY, glyph());
     }
 }
 

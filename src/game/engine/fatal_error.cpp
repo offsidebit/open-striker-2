@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
@@ -11,7 +12,6 @@ namespace {
 constexpr uint32_t kErrorCode = 0x0C361F0C;     // word: the first argument
 constexpr uint32_t kErrorDetail = 0x0C361F10;   // word: the second argument
 constexpr uint32_t kErrorCaller = 0x0C361F14;   // word: the caller's return address
-constexpr uint32_t kShutdown = 0x0C10D948;      // engine_close_gd_file_chain (shutdown_hardware)
 constexpr uint32_t kBiosExit = 0x0C049570;      // engine_jump_via_8c0000e0 (r4 = 1, r5..r7 as left)
 
 }  // namespace
@@ -24,7 +24,7 @@ void fatal_error(uint32_t code, uint32_t detail) {
         store<uint32_t>(kErrorCode, code);
         store<uint32_t>(kErrorDetail, detail);
         store<uint32_t>(kErrorCaller, g_cpu.pr);
-        call_game(kShutdown);
+        call::engine_close_gd_file_chain();
     }
     tail_call_game(kBiosExit);
 }

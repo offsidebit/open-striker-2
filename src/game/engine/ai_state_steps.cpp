@@ -7,7 +7,10 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "math/heading.h"
+#include "player/team/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::engine {
 namespace {
@@ -44,9 +47,6 @@ constexpr uint32_t kAiSwitchResult = 0x3C4; // s8: returned when the state switc
 
 constexpr uint32_t kSetTargetIfFree = 0x0C0E4C18;  // player_set_target_if_free(ai, team slot)
 constexpr uint32_t kPickTargetPoint = 0x0C0E447E;  // player_ai_pick_target_point(player)
-constexpr uint32_t kEvalPair = 0x0C0E3D12;  // player_pair_check_lerp_and_intersection(player, partner) -> 1 or not
-constexpr uint32_t kTrySwitchState = 0x0C0E4A44;  // player_try_switch_state(ai, state) -> 1 when switched
-constexpr uint32_t kEaseHeading = 0x0C0E3584;  // player_ease_heading_to_point(player, 0) -> heading
 constexpr uint32_t kMoveTo = 0x0C0C86E4;  // player_move_to(ai, mode, value, flag, x, z)
 
 constexpr int32_t kAiTimerReset = 25;
@@ -88,11 +88,11 @@ int32_t pick_point_and_move(uint32_t player, ContextPointer context) {
     if (!(code > kCodeLow) && world_flag_set()) {
         state = kStateFlagged;
     } else {
-        state = call_game<int32_t>(kEvalPair, player, partner) == 1 ? kStatePaired : kStateDefault;
+        state = call::player_pair_check_lerp_and_intersection(player, partner) == 1 ? kStatePaired : kStateDefault;
     }
-    if (call_game<int32_t>(kTrySwitchState, ai, state) == 1) return load<int8_t>(ai + kAiSwitchResult);
+    if (call::player_try_switch_state(ai, state) == 1) return load<int8_t>(ai + kAiSwitchResult);
 
-    const int32_t ease = call_game<int32_t>(kEaseHeading, player, 0);
+    const int32_t ease = static_cast<int32_t>(call::player_ease_heading_to_point(player, 0));
     int32_t mode = kMoveAligned;
     if (load<uint8_t>(ai + kAiStandFlag) != 1) {
         const uint32_t angle_routine = load<uint32_t>(context.address + kCtxAngleRoutine);

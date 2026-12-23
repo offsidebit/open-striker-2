@@ -4,14 +4,14 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/fields.h"
+#include "player/player.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kClampAimOffset = 0x0C0674FC;     // ai_clamp_aim_offset(aim record) -> u8
-constexpr uint32_t kMapCellLookupPair = 0x0C0E1684;  // map_cell_lookup_pair(angle, out byte, out word)
 constexpr uint32_t kPoseFlagTable = 0x0C192EE4;      // 44-byte rows of flag words
 
 bool kind_in(uint32_t kind, std::initializer_list<uint32_t> kinds) {
@@ -100,7 +100,7 @@ void ai_update_pose(uint32_t ai, uint32_t modeArgument, ContextPointer context) 
     }();
 
     if (lookup) {
-        call_game<void>(kMapCellLookupPair, angle, ai + kAiPose, ai + 84);
+        call::map_cell_lookup_pair(angle, ai + kAiPose, ai + 84);
     } else {
         store<uint8_t>(ai + kAiPose, 0);
         store<uint32_t>(ai + 84, 0);
@@ -109,7 +109,7 @@ void ai_update_pose(uint32_t ai, uint32_t modeArgument, ContextPointer context) 
     // For the object kinds 17, 9, 11, 13, 15 the aim clamp may veto the pose again.
     if (kind_in(load<uint8_t>(object + kObjectKind), {17, 9, 11, 13, 15})) {
         const int32_t pose = load<int8_t>(ai + kAiPose);
-        const uint32_t clamp = call_game<uint32_t>(kClampAimOffset, ai + kAiAimRecord) & 0xFF;
+        const uint32_t clamp = static_cast<uint32_t>(call::ai_clamp_aim_offset(ai + kAiAimRecord)) & 0xFF;
         const bool veto = (clamp == 2 && (pose == 8 || pose == 7 || pose == 6)) ||
                           (clamp == 3 && (pose == 2 || pose == 3 || pose == 4)) || clamp == 0;
         if (veto) {

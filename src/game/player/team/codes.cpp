@@ -6,15 +6,14 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSwitchCandidate = 0x0C0FF904;  // player_is_switch_candidate(team) -> 1 / 0
-constexpr uint32_t kProbeCell = 0x0C100360;        // player_probe_cell(team, 2, x, z) -> 0..4
-constexpr uint32_t kOwnerCheck = 0x0C0E33BE;       // ai_point_is_free_lane(player, 1) -> 1 / other
-constexpr uint32_t kKindFlagTest = 0x0C10A056;     // player_kind_flag_test(kind, flag) -> non-zero when set
 
 constexpr int32_t kNoCode = -2;
 
@@ -75,10 +74,10 @@ void team_update_codes(uint32_t team, ContextPointer context) {
         store<int32_t>(team + kCodes + offset, kNoCode);
     }
     if (load<int8_t>(ctx.world() + kWorldMode) == 2) return;
-    if (call_game<int32_t>(kSwitchCandidate, team) == 1) return;
+    if (call::player_is_switch_candidate(team) == 1) return;
 
     const int32_t kind = load<int8_t>(team + kKind);
-    bool kindSet = call_game<int32_t>(kKindFlagTest, kind, 9) != 0;
+    bool kindSet = call::player_kind_flag_test(kind, 9) != 0;
     if (!kindSet) kindSet = kind == 2 && load<int8_t>(team + kKindAlt) == 2;
 
     bool ahead = false, marked = false;
@@ -232,7 +231,7 @@ void team_update_role_codes(uint32_t team, ContextPointer context) {
             roleIndex = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kRoleSlots + role)));
         }
         const uint32_t rolePlayer = player_at(context, roleIndex);
-        const int32_t probe = call_game<int32_t>(kProbeCell, team, 2, load<float>(rolePlayer + kPlayerX),
+        const int32_t probe = call::player_probe_cell(team, 2, load<float>(rolePlayer + kPlayerX),
                                                  load<float>(rolePlayer + kPlayerZ));
         if (probe == 4) return;
         uint32_t target;
@@ -285,7 +284,7 @@ void team_choose_marked_pair(uint32_t team, ContextPointer context) {
     if (load<int8_t>(ctx.world()) == 2) return give_up();
     if (load<uint32_t>(ctx.team(load<int8_t>(team + kOtherSide)) + kOtherTeamFlag) == 1) return give_up();
     if (load<int8_t>(team + kBusy) == 1) return give_up();
-    if (call_game<int32_t>(kSwitchCandidate, team) == 1) return give_up();
+    if (call::player_is_switch_candidate(team) == 1) return give_up();
     if (load<int8_t>(team + kMarkSlot) != kGiveUp) return;
     if (static_cast<int32_t>(load<uint32_t>(ctx.state() + kStateSide)) != load<int8_t>(team + kSide)) return;
 
@@ -307,7 +306,7 @@ void team_choose_marked_pair(uint32_t team, ContextPointer context) {
     switch (load<int8_t>(team + kKind)) {
         case 0: {
             const uint32_t active = player_at(context, load<uint32_t>(team + kActiveSlot));
-            if (call_game<int32_t>(kOwnerCheck, active, 1) == 1) return give_up();
+            if (call::ai_point_is_free_lane(active, 1) == 1) return give_up();
             const float firstSkill = load<float>(owner_at(first) + kOwnerSkill);
             const float secondSkill = load<float>(owner_at(second) + kOwnerSkill);
             choice = secondSkill > firstSkill ? 0 : 1;

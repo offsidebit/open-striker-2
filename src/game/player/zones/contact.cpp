@@ -3,17 +3,18 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "player/player.h"
+#include "match/functions.h"
+#include "player/ai/functions.h"
 #include "player/context.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
+#include "player/player.h"
 #include "player/zones/planar.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kStepMotion = 0x0C0C97B6;      // player_step_motion(ai, &x, &z)
-constexpr uint32_t kFindNearest = 0x0C0E1B1A;     // team_find_nearest_excl1(team, excluded, mode, x, z)
-constexpr uint32_t kCollisionRadii = 0x0C06553A;  // player_get_collision_radii(player, &a, &b) -> 1 when in range
 constexpr uint32_t kPlayerPosX = 0x470, kPlayerPosZ = 0x478;  // floats in a player record: position
 
 }  // namespace
@@ -29,13 +30,13 @@ int32_t player_distance_to_target(uint32_t /*unused*/, uint32_t player, ContextP
     const MatchContext ctx(context);
     const GuestFrame frame(kFrameBytes);
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
-    call_game<void>(kStepMotion, ai, frame[0], frame[4]);
+    call::player_step_motion(ai, frame[0], frame[4]);
     const float x = load<float>(frame[0]);
     const float z = load<float>(frame[4]);
     const float own = planar_distance(load<float>(player + kPlayerPosX) - x, load<float>(player + kPlayerPosZ) - z);
     const float anchor = planar_distance(x - load<float>(ai + kAnchorX), z - load<float>(ai + kAnchorZ));
     if (kFarSum > own + anchor) return 0;
-    const int32_t nearest = call_game<int32_t>(kFindNearest, static_cast<int32_t>(load<int8_t>(player + kRecordTeam)),
+    const int32_t nearest = call::team_find_nearest_excl1(static_cast<int32_t>(load<int8_t>(player + kRecordTeam)),
                                                static_cast<int32_t>(load<int8_t>(player + kRecordNumber)), 1u, x, z);
     const uint32_t member = ctx.player(nearest);
     const float distance =
@@ -66,11 +67,11 @@ int32_t player_find_contact_slot(uint32_t record, ContextPointer context) {
         }
     }
     if (!found) return load<int8_t>(first + kNumber);
-    if (call_game<int32_t>(kCollisionRadii, first, frame[0], frame[4]) == 1) return load<int8_t>(first + kNumber);
+    if (call::player_get_collision_radii(first, frame[0], frame[4]) == 1) return load<int8_t>(first + kNumber);
     const uint32_t second = load<uint32_t>(record + kSecondIndex) == kNone
                                 ? 0
                                 : ctx.player(static_cast<int32_t>(load<uint32_t>(record + kSecondIndex)));
-    if (second != 0 && call_game<int32_t>(kCollisionRadii, second, frame[0], frame[4]) != 0) {
+    if (second != 0 && call::player_get_collision_radii(second, frame[0], frame[4]) != 0) {
         return load<int8_t>(second + kNumber);
     }
     uint32_t best = first;
@@ -82,7 +83,7 @@ int32_t player_find_contact_slot(uint32_t record, ContextPointer context) {
         const int32_t number = load<int8_t>(candidate + kNumber);
         if (number == load<int8_t>(first + kNumber)) continue;
         if (load<uint32_t>(frame[8]) != 0 && number == load<int8_t>(second + kNumber)) continue;
-        const int32_t inRange = call_game<int32_t>(kCollisionRadii, candidate, frame[0], frame[4]);
+        const int32_t inRange = call::player_get_collision_radii(candidate, frame[0], frame[4]);
         if (inRange != 1) continue;
         const uint32_t ai = load<uint32_t>(candidate + Player::kTeamPointer);
         if (load<uint32_t>(frame[12]) != 0) {
@@ -106,7 +107,6 @@ int32_t player_compare_slot_angle(uint32_t record, uint32_t slot, uint32_t index
     constexpr uint32_t kTeamAngle = 88, kTeamFlagA = 60, kTeamFlagB = 61, kTeamReference = 632, kTeamByte = 14;
     constexpr uint32_t kPosition = 1136, kWorldLastTouch = 14516;
     constexpr int32_t kAngleLimit = 14563;
-    constexpr uint32_t kCheckMatchOwner = 0x0C0E4BD8;  // player_check_match_owner() -> 1 when it holds
     const MatchContext ctx(context);
     const GuestFrame frame(kFrameBytes);
     const uint32_t player = ctx.player(static_cast<int32_t>(slot));
@@ -121,7 +121,7 @@ int32_t player_compare_slot_angle(uint32_t record, uint32_t slot, uint32_t index
     const int32_t flag = load<int8_t>(team + (ahead ? kTeamFlagA : kTeamFlagB));
     if (wide) return flag == 2 ? 1 : 0;
     if (flag != 2) return 0;
-    if (call_game<int32_t>(kCheckMatchOwner) == 1) return 1;
+    if (call::player_check_match_owner() == 1) return 1;
     const uint32_t state = load<uint32_t>(ctx.state() + 4);
     if (state == 6 || state == 7 || state == 0) {
         return load<uint32_t>(ctx.world() + kWorldLastTouch) ==

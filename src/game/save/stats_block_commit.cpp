@@ -3,8 +3,10 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "save/functions.h"
 
 namespace vs2::game::save {
 namespace {
@@ -24,8 +26,6 @@ constexpr uint32_t kStampField = 68;
 constexpr uint32_t kStampSource = 0x0C2CB0E8;   // word copied into the stamp field
 constexpr uint32_t kSaveImage = 0x0C2D8338;     // the copy of the saved part
 constexpr uint32_t kSavedBytes = 2224;
-constexpr uint32_t kCrc16 = 0x0C0768C0;         // util_crc16_block(block) -> CRC
-constexpr uint32_t kCopyShift16 = 0x0C0F92A4;   // util_copy_words_shift16(source, 0, 4448)
 constexpr uint32_t kCopyShift16Count = 4448;
 
 void increment_u16(uint32_t address) { store<uint16_t>(address, static_cast<uint16_t>(load<int16_t>(address) + 1)); }
@@ -55,11 +55,11 @@ uint32_t commit_stats_block() {
     {
         GuestFrame frame(8);   // r13 and pr
         store<uint32_t>(kStatsBlock + kStampField, load<uint32_t>(kStampSource));
-        const uint32_t crc = call_game<uint32_t>(kCrc16, saved);
+        const uint32_t crc = call::util_crc16_block(saved);
         store<uint16_t>(kStatsBlock + kCrcField, static_cast<uint16_t>(crc));
         copy_words_unrolled(kSaveImage, saved, kSavedBytes);
     }
-    return tail_call_game<uint32_t>(kCopyShift16, saved, 0u, kCopyShift16Count);
+    return call::util_copy_words_shift16.tail(saved, 0u, kCopyShift16Count);
 }
 
 }  // namespace vs2::game::save

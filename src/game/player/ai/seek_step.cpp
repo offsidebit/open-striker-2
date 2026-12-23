@@ -4,12 +4,11 @@
 // (math_atan2_fixed in the AI context: dx, dz -> 16-bit angle, reading only fr4/fr5), as in ai/offset_blend.cpp.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;     // player_set_target_pos(player, force, heading, x, z)
-constexpr uint32_t kMoveTowardTarget = 0x0C0A0C7C;  // ai_guard_step(seek record, mode): generic move-toward-target step
 
 // Fields of the match context.
 constexpr uint32_t kContextFocus = 24;  // word: record with a side byte (+8) and a position (+28, +32)
@@ -70,17 +69,17 @@ void seek_position_step(uint32_t seek, ContextPointer context) {
                 store<uint16_t>(frame[0], static_cast<uint16_t>(angle));
                 heading = static_cast<uint32_t>(angle) & 0xFFFF;
             }
-            tail_call_game<void>(kSetTargetPos, mover, kForceSidePoint, heading, line_x, 0.0f);
+            call::player_set_target_pos.tail(mover, kForceSidePoint, heading, line_x, 0.0f);
             return;
         }
     }
     if (load<int16_t>(load<uint32_t>(context.address + kContextPhase) + kPhaseCode) == kPhaseOnActor) {
         store<uint8_t>(seek + kSeekFlag, 0);
-        tail_call_game<void>(kSetTargetPos, mover, kForceOnActor, load<uint32_t>(actor + kPlayerHeading),
+        call::player_set_target_pos.tail(mover, kForceOnActor, load<uint32_t>(actor + kPlayerHeading),
                              load<float>(actor + kPlayerX), load<float>(actor + kPlayerZ));
         return;
     }
-    tail_call_game<void>(kMoveTowardTarget, seek, kMoveMode);
+    call::ai_guard_step.tail(seek, kMoveMode);
 }
 
 // ai_enter_seek: puts a seek record into the seek state (slot 11 of the action dispatcher): unless it already is in
@@ -92,13 +91,12 @@ int32_t enter_seek(uint32_t seek, ContextPointer context) {
     constexpr uint32_t kMoverStateCode = 964;  // byte of the mover: its AI state code
     constexpr uint8_t kStateSeek = 7;
     constexpr int16_t kPhaseClear = 2;
-    constexpr uint32_t kSeekStep = 0x0C0A4752;  // seek_position_step(seek), below
     GuestFrame frame(12);  // saved register, return address and the mover
     const uint32_t mover = load<uint32_t>(seek + kSeekMover);
     store<uint32_t>(frame[0], mover);
     if (load<uint8_t>(seek + kSeekState) != kStateSeek) {
         store<uint8_t>(seek + kSeekState, kStateSeek);
-        call_game<void>(kSeekStep, seek);
+        call::ai_seek_position_step(seek);
     }
     if (load<int16_t>(load<uint32_t>(context.address + kContextPhase) + kPhaseCode) == kPhaseClear) {
         store<uint8_t>(seek + kSeekByte9, 0);

@@ -2,6 +2,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/fields.h"
+#include "player/motion/functions.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -11,7 +12,6 @@ namespace vs2::game::player {
 // (+480): 3 when bit 2 is set, 4 when only bit 5 is, else 1. The word comes from the team record (+520) when its
 // flag bit 1 is set and from the player (+44) otherwise. Always answers 7.
 int32_t player_request_team_target(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kSetTargetPos = 0x0C0C869C;  // (team record, mode, word, x, z)
     constexpr uint32_t kCtxObjects = 56;
     constexpr uint32_t kPlayerObject = 68, kPlayerWord = 44, kPlayerTeamRecord = 3328;
     constexpr uint32_t kTeamFlags = 480, kTeamTargetX = 512, kTeamTargetZ = 516, kTeamWord = 520;
@@ -38,7 +38,7 @@ int32_t player_request_team_target(uint32_t player, ContextPointer context) {
                               ? load<uint32_t>(team + kTeamWord)
                               : load<uint32_t>(player + kPlayerWord);
     const float x = load<float>(team + kTeamTargetX), z = load<float>(team + kTeamTargetZ);
-    call_game(kSetTargetPos, team, mode, word, x, z);
+    call::player_set_target_pos(team, mode, word, x, z);
     return kResult;
 }
 

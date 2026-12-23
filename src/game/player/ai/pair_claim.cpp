@@ -4,12 +4,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/player.h"
+#include "player/zones/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kClassifyPoint = 0x0C100564;   // player_classify_point(side, x, z): class bits
-constexpr uint32_t kProbeCell = 0x0C100360;       // player_probe_cell(side, mode, x, z): 4 on a hit
 constexpr uint32_t kRoleKindTable = 0x0C12BF13;   // one signed byte per 4 bytes, indexed by the team's state byte
 
 constexpr uint32_t kContextControl = 8;           // word: record whose word +120 is -2 while the claim is suspended
@@ -66,8 +65,8 @@ int32_t claim_decision(uint32_t first, uint32_t second, ContextPointer context) 
 
     const float x = load<float>(second + kPlayerX);
     const float z = load<float>(second + kPlayerZ);
-    const uint32_t classes = call_game<uint32_t>(kClassifyPoint, side_second, x, z);
-    const int32_t probe = static_cast<int32_t>(call_game<uint32_t>(kProbeCell, side_second, kProbeMode, x, z));
+    const uint32_t classes = static_cast<uint32_t>(call::player_classify_point(side_second, x, z));
+    const int32_t probe = static_cast<int32_t>(static_cast<uint32_t>(call::player_probe_cell(side_second, kProbeMode, x, z)));
     const bool blocked = (classes & kClassMask) != 0;
     const uint32_t state_index = load<uint8_t>(team_second + kTeamState);
     const int32_t kind = load<int8_t>(kRoleKindTable + 4 * state_index) & 7;

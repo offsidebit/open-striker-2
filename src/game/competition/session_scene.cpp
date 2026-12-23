@@ -10,8 +10,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
 #include "competition/scene_steps.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "match/functions.h"
+#include "player/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::competition {
 namespace {
@@ -19,10 +25,6 @@ namespace {
 using namespace scene_steps;
 
 constexpr uint32_t kResetMatchVars = 0x0C11904C;        // match_reset_vars(keep)
-constexpr uint32_t kCueCommand = 0x0C115F88;            // snd_cue_cmd_12(argument)
-constexpr uint32_t kSimulateMatch = 0x0C085368;         // group_simulate_match(first, second, result, other)
-constexpr uint32_t kRankDescending = 0x0C084988;        // rank_words_descending(values, ranks, count)
-constexpr uint32_t kMatchSetupScreen = 0x0C081DE8;      // hud_match_setup_screen(record) -> nonzero when done
 
 // The slot record of state 7 and the pointer the slot screen reads it through.
 constexpr uint32_t kSlotRecord = 0x0C2DA62C;
@@ -115,7 +117,7 @@ void simulate_unattended_pairings(uint32_t record) {
         store<uint32_t>(frame[4], record + kMarks);
         const uint32_t teamA = static_cast<uint32_t>(load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(a) + 1));
         const uint32_t teamB = static_cast<uint32_t>(load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(b) + 1));
-        call_game(kSimulateMatch, teamA, teamB, rowA + kCellBytes * static_cast<uint32_t>(b),
+        call::group_simulate_match(teamA, teamB, rowA + kCellBytes * static_cast<uint32_t>(b),
                   rowB + kCellBytes * static_cast<uint32_t>(a));
         store<int16_t>(record + kPairIndex, static_cast<int16_t>(load<int16_t>(record + kPairIndex) + 1));
     }
@@ -168,7 +170,7 @@ void rank_session_table(uint32_t record) {
     }
 
     auto rank = [&](uint32_t values, uint32_t ranks) {
-        call_game(kRankDescending, values, ranks, static_cast<uint32_t>(team_count(record)));
+        call::rank_words_descending(values, ranks, static_cast<uint32_t>(team_count(record)));
     };
     rank(frame[kPoints], frame[kRankPoints]);
     rank(frame[kDifference], frame[kRankDifference]);
@@ -217,7 +219,7 @@ int32_t session_slots_reset(ContextPointer context) {
         const GuestFrame frame(4);   // the saved return address
         store<uint32_t>(kSlotRecordPointer, kSlotRecord);
         clear_slot_bytes(kSlotRecord);
-        call_game(kResetMatchVars, 0u);
+        call::match_reset_vars(0u);
     }
     return advance_substate(context, 1);
 }
@@ -232,7 +234,7 @@ void session_slots_wait(ContextPointer context) {
         advance_substate(context, 1);
         return;
     }
-    tail_call_game(kSelectSlot, 4u);
+    call::match_select_slot.tail(4u);
 }
 
 // State 8, sub-state 1 (scene_match_intro_release_tail @0C0996EE): resets the screen's layers, loads the session
@@ -246,17 +248,17 @@ int32_t session_round_begin(ContextPointer context) {
         const GuestFrame frame(12);   // r13, pr and MACL
         const SavedMacl savedMacl;
         call_game(kClearLayerFlagsThunk);
-        call_game(kResetLayers);
-        call_game(kLoadSound, kSessionSound, kSessionChannel, kSoundFlags);
-        call_game(kPlayTrack, kSessionTrack);
-        call_game(kAssetSlotUpdate, kSessionAssets);
+        call::util_init_six_slots();
+        call::snd_channel_load_sound(kSessionSound, kSessionChannel, kSoundFlags);
+        call::snd_play_track(kSessionTrack);
+        call::asset_slot_update(kSessionAssets);
         clear_record_byte_4(session_record());
         simulate_unattended_pairings(session_record());
         rank_session_table(session_record());
         for (const uint32_t offset : {0u, 13u, 4u, 5u}) store<uint8_t>(session_record() + offset, 0);
         const int32_t played = load<int16_t>(session_record() + kPairIndex);
         if (played >= pairing_count())
-            call_game(kSelectSlot, kSessionOverSlot);
+            call::match_select_slot(kSessionOverSlot);
         else
             advance_substate(context, 1);
     }
@@ -268,8 +270,8 @@ int32_t session_round_begin(ContextPointer context) {
 int32_t session_setup_screen(ContextPointer context) {
     constexpr uint32_t kSessionAssets = 44;
     const GuestFrame frame(4);   // the saved return address
-    if (call_game<int32_t>(kMatchSetupScreen, session_record()) == 0) return 0;
-    call_game(kReleaseGroup, kSessionAssets);
+    if (static_cast<int32_t>(call::hud_match_setup_screen(session_record())) == 0) return 0;
+    call::asset_group_release_all(kSessionAssets);
     return advance_substate(context, 1);
 }
 
@@ -279,7 +281,7 @@ int32_t session_setup_screen(ContextPointer context) {
 void session_setup_board(ContextPointer context) {
     constexpr uint32_t kCrowdCue = 127;
     const GuestFrame frame(8);   // r13 and pr
-    call_game(kCueCommand, kCrowdCue);
+    call::snd_cue_cmd_12(kCrowdCue);
     const int32_t balance = static_cast<int16_t>(pairing_win_balance(session_record()));
     int32_t board;
     if (balance < 0)

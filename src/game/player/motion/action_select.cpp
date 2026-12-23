@@ -2,20 +2,18 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
+#include "match/functions.h"
 #include "math/fsca.h"
+#include "player/ai/functions.h"
+#include "player/events/functions.h"
 #include "player/fields.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kTestFlags18 = 0x0C0E4C66;     // player_test_flags_0x18(owner) -> nonzero when set
-constexpr uint32_t kOwnerCheck = 0x0C067F9C;      // ai_type_range_flag(owner) -> nonzero
-constexpr uint32_t kClearLatchWord = 0x0C0EF106;  // player_action_latch_word_clear()
-constexpr uint32_t kDefaultAction = 0x0C0EE1E4;   // player_default_action(player) -> action byte
-constexpr uint32_t kField78Inactive = 0x0C0E52A4;  // player_get_field78_inactive(owner) -> s8
-constexpr uint32_t kField78Active = 0x0C0E52C2;    // player_get_field78_active(owner) -> s8
-constexpr uint32_t kTrackPoint = 0x0C071E08;       // match_track_point(world, entry, out x/z) -> 0 when none
 
 // Latch bits shared by all players (byte at 0x0C2CB0E2): action 9 and action 77 are handed out once until cleared.
 constexpr uint32_t kActionLatch = 0x0C2CB0E2;
@@ -85,7 +83,7 @@ uint32_t choose_action_row(uint32_t record, uint32_t owner, uint32_t source, uin
     } else {
         enum class Choice { kLatch9, kLatch77, kFallback, kDefault } choice;
         const bool ownerAllows =
-            call_game<uint32_t>(kTestFlags18, owner) != 0 || call_game<uint32_t>(kOwnerCheck, owner) != 0;
+            static_cast<uint32_t>(call::player_test_flags_0x18(owner)) != 0 || static_cast<uint32_t>(call::ai_type_range_flag(owner)) != 0;
         const bool animRule =
             ownerAllows && load<int8_t>(record + kBusy) == 0 &&
             static_cast<int32_t>(load<uint32_t>(record + kAnimId)) != kNoAnim &&
@@ -112,11 +110,12 @@ uint32_t choose_action_row(uint32_t record, uint32_t owner, uint32_t source, uin
             case Choice::kLatch9: take_latch(record, kLatchAction9, kActionLatched9); break;
             case Choice::kLatch77: take_latch(record, kLatchAction77, kActionLatched77); break;
             case Choice::kFallback:
-                call_game<void>(kClearLatchWord);
+                call::player_action_latch_word_clear();
                 store<uint8_t>(record + kAction, kActionFallback);
                 break;
             case Choice::kDefault:
-                store<uint8_t>(record + kAction, static_cast<uint8_t>(call_game<uint32_t>(kDefaultAction, owner)));
+                store<uint8_t>(record + kAction,
+                               static_cast<uint8_t>(static_cast<uint32_t>(call::player_default_action(owner))));
                 break;
         }
     }
@@ -193,8 +192,8 @@ int32_t player_default_action(uint32_t player, ContextPointer context) {
             if (load<int8_t>(player + kPlayerTeamPosition) != 0 && 1.0f > target_distance()) return kActionEventB;
             if (load<int8_t>(ctx.world() + kWorldFlag) != 1) return kActionPlain;
             if (!tracked_closing()) return kActionPlain;
-            if (static_cast<int8_t>(call_game<int32_t>(kField78Inactive, owner)) != kField78Marked &&
-                static_cast<int8_t>(call_game<int32_t>(kField78Active, owner)) != kField78Marked) {
+            if (static_cast<int8_t>(call::player_get_field78_inactive(owner)) != kField78Marked &&
+                static_cast<int8_t>(call::player_get_field78_active(owner)) != kField78Marked) {
                 return kActionPlain;
             }
             if (1.0f + 1.0f > target_distance()) return kActionEventB;
@@ -228,7 +227,7 @@ int32_t player_default_action(uint32_t player, ContextPointer context) {
             if (!(angle_gap(load<int16_t>(reference() + 6), load<int16_t>(owner + kOwnerTrackedHeading)) > kWideGap)) {
                 return kActionPlain;
             }
-            if (call_game<int32_t>(kTrackPoint, ctx.world(), kTrackAhead, frame[kLocalTrackPoint]) == 0) {
+            if (call::match_track_point(ctx.world(), kTrackAhead, frame[kLocalTrackPoint]) == 0) {
                 return kActionPlain;
             }
             const uint32_t ref = reference();

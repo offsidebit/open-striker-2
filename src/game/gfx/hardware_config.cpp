@@ -1,15 +1,12 @@
 // Texture-memory configuration at start-up: picks the texture memory size from the hardware option, programs the
 // PVR register that tells it, and claims the free-list block records that describe the texture banks.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "sdk/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
-
-constexpr uint32_t kGetHardwareOption = 0x0C057520;   // kamui_config_lookup(name, fallback, value) -> option
-constexpr uint32_t kPvrWriteRegister = 0x0C058AC4;    // pvr_write_reg(register offset, value)
-constexpr uint32_t kTexBanksReset = 0x0C054B20;       // tex_banks_reset()
-constexpr uint32_t kClaimBlock = 0x0C056560;          // tex_claim_free_slot() -> block record or 0
 
 constexpr uint32_t kOptionName = 0x0C12B608, kOptionFallback = 0x0C12B614;
 constexpr uint32_t kMemoryMode = 0x0C18AE04;          // 1 selects the layout of the first bank
@@ -56,7 +53,7 @@ int32_t gfx_init_hardware_config() {
     GuestFrame frame(kFrameBytes);
 
     const bool single_bank = load<uint32_t>(kMemoryMode) == 1;
-    const uint32_t option = call_game<uint32_t>(kGetHardwareOption, kOptionName, kOptionFallback, 0u);
+    const uint32_t option = call::kamui_config_lookup(kOptionName, kOptionFallback, 0u);
     const bool large = option == 1;
 
     if (single_bank) {
@@ -83,13 +80,13 @@ int32_t gfx_init_hardware_config() {
         store<uint32_t>(kBankSecondBase, kSize4Mb);
         store<uint32_t>(kBankThirdBase, kSize4Mb);
     }
-    call_game(kPvrWriteRegister, kMemoryRegister, 0u);
-    call_game(kTexBanksReset);
+    call::pvr_write_reg(kMemoryRegister, 0u);
+    call::tex_banks_reset();
 
     store<uint32_t>(kBankLists + kListsSizeWord, load<uint32_t>(kBankSecondSize));
     store<uint32_t>(kBankLists + kListsBaseWord, load<uint32_t>(kBankThirdBase));
 
-    const BlockRecord first(call_game<uint32_t>(kClaimBlock));
+    const BlockRecord first(call::tex_claim_free_slot());
     if (!first) return kLayoutFailed;
     first.set_base(load<uint32_t>(kBankBase));
     first.set_size(load<uint32_t>(kBankSecondSize));
@@ -97,7 +94,7 @@ int32_t gfx_init_hardware_config() {
     if (single_bank) return 0;
 
     // Two-bank layouts claim a second record for the upper bank.
-    const BlockRecord second(call_game<uint32_t>(kClaimBlock));
+    const BlockRecord second(call::tex_claim_free_slot());
     if (!second) return kLayoutFailed;
     second.set_base(load<uint32_t>(kBankSecondBase));
     second.set_size(load<uint32_t>(kBankThirdBase));

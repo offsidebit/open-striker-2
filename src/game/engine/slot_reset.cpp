@@ -2,12 +2,11 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 
 namespace vs2::game::engine {
 namespace {
-
-constexpr uint32_t kClearSlots = 0x0C0CC0AC;  // util_clear_slots(slots)
 
 // The original also fills a local table of 2 x 33 six-float entries {0, 0, 0, 0, 0, 1} on its
 // stack, which nothing reads. It is filled here too, so the stack below the caller holds the
@@ -31,7 +30,7 @@ void util_reset_slots(uint32_t slots) {
             store<float>(entry + 20, 1.0f);
         }
     }
-    call_game(kClearSlots, slots);
+    call::util_clear_slots(slots);
 }
 
 }  // namespace vs2::game::engine

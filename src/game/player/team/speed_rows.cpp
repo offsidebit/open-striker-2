@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 
@@ -13,7 +14,6 @@ namespace vs2::game::player {
 // the list at +134..+136 with the words +608 / +588 on; bit 32 when the bytes +138 or +140 name the role. A non-empty
 // mask goes to player_choose_speed_rows with the player's team record.
 void select_speed_rows(uint32_t team, uint32_t changed, ContextPointer context) {
-    constexpr uint32_t kChooseSpeedRows = 0x0C0CA826;   // player_choose_speed_rows(team record, mask)
     constexpr uint32_t kContextPlayers = 196, kPlayerTeamRecord = 3328, kRecordRole = 17;
     constexpr uint32_t kTeamFirstPlayer = 4, kTeamLastPlayer = 44;
     constexpr uint32_t kRolesA = 130, kRolesAEnd = 133, kWordsA = 572, kPreviousA = 560;
@@ -59,7 +59,7 @@ void select_speed_rows(uint32_t team, uint32_t changed, ContextPointer context) 
             mask |= kPartC;
         }
         // (The original then compares the bytes +141 and +145 with the role and drops the result.)
-        if (mask != 0) call_game(kChooseSpeedRows, record, mask);
+        if (mask != 0) call::player_choose_speed_rows(record, mask);
         ++index;
     }
 }

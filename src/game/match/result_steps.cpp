@@ -4,8 +4,17 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
+#include "engine/functions.h"
+#include "gfx/functions.h"
 #include "guest.h"
+#include "hud/functions.h"
+#include "input/functions.h"
+#include "match/functions.h"
 #include "match_record.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -20,10 +29,6 @@ constexpr uint32_t kStateSwitched = 84;  // word
 // Step tables.
 constexpr uint32_t kReleaseSteps = 0x0C13A214, kFadeSteps = 0x0C13A24C, kResultSteps = 0x0C13A2B0;
 
-constexpr uint32_t kSwitchSides = 0x0C0BD6D4;    // match_switch_sides()
-constexpr uint32_t kReleaseGroup = 0x0C0EC45C;   // asset_group_release_all(group)
-constexpr uint32_t kResetBanners = 0x0C09A9AA;   // hud_reset_banners()
-constexpr uint32_t kSelectSlot = 0x0C09A972;     // match_select_slot(slot)
 constexpr uint32_t kHudAssetGroup = 10;
 constexpr uint32_t kSlotFrames = 20;
 
@@ -50,7 +55,7 @@ bool timer_ran_out(ContextPointer context) {
 
 void release_stadium_group() {
     constexpr uint32_t kStadium = 0x0C2DCEB8, kStadiumGroups = 0x0C165254;  // word; asset group per stadium
-    call_game(kReleaseGroup, load<uint32_t>(kStadiumGroups + 4 * load<uint32_t>(kStadium)));
+    call::asset_group_release_all(load<uint32_t>(kStadiumGroups + 4 * load<uint32_t>(kStadium)));
 }
 
 }  // namespace
@@ -73,11 +78,10 @@ void bump_formation_step() {
 
 // match_release_assets_and_advance_step @0C0C40C4: releases the match's assets and sets a wait of 300 frames.
 void release_assets_step(ContextPointer context) {
-    constexpr uint32_t kReleaseAssets = 0x0C0845E0;
     constexpr uint32_t kWaitFrames = 300;
     {
         const GuestFrame frame(4);  // pr
-        call_game(kReleaseAssets);
+        call::match_release_assets();
     }
     store<uint32_t>(match_state(context) + kStateTimer, kWaitFrames);
     next_step(context);
@@ -92,41 +96,37 @@ void countdown_step(ContextPointer context) {
 // releases the hud's and the stadium's assets and goes on to slot 5 with fresh player state.
 void close_game_step(ContextPointer context) {
     constexpr uint32_t kStoreBracketEntry = 0x0C1096D0;  // competition_store_bracket_entry(record)
-    constexpr uint32_t kCloseSideGame = 0x0C0ABF14;      // match_close_current_side_game(0)
-    constexpr uint32_t kInitPlayerState = 0x0C077CA4;    // player_init_state_from_slot_record(record)
     constexpr uint32_t kCompetitionRecord = 0x0C2E4B74;  // word
     constexpr uint32_t kContextActionRecord = 28;        // word
     constexpr uint32_t kNextSlot = 5;
     {
         const GuestFrame frame(4);  // pr
-        call_game(kSwitchSides);
+        call::match_switch_sides();
         store<uint32_t>(match_state(context) + kStateSwitched, 0);
         call_game(kStoreBracketEntry, load<uint32_t>(kCompetitionRecord));
-        call_game(kCloseSideGame, 0u);
-        call_game(kReleaseGroup, kHudAssetGroup);
+        call::match_close_current_side_game(0u);
+        call::asset_group_release_all(kHudAssetGroup);
         release_stadium_group();
-        call_game(kResetBanners);
-        call_game(kSelectSlot, kNextSlot);
+        call::hud_reset_banners();
+        call::match_select_slot(kNextSlot);
         store<uint32_t>(match_state(context) + kStateEndTimer, kSlotFrames);
     }
-    tail_call_game(kInitPlayerState, load<uint32_t>(context.address + kContextActionRecord));
+    call::player_init_state_from_slot_record.tail(load<uint32_t>(context.address + kContextActionRecord));
 }
 
 // match_switch_sides_gauge_reset @0C0C7660: switches the sides when they are to be switched, resets the slot state
 // (and the gauge in phase 9), sets a wait of 65 frames and runs the next step at once.
 void switch_sides_step(ContextPointer context) {
     constexpr uint32_t kSwitchRequest = 0x0C25B780;     // word: 1 to switch
-    constexpr uint32_t kSetStateBytes = 0x0C0C85FA;     // match_set_state_bytes(2, 0, 0, 0)
-    constexpr uint32_t kResetGauge = 0x0C0EC024;        // hud_reset_gauge_layers()
     constexpr uint32_t kWaitFrames = 65;
     {
         const GuestFrame frame(4);  // pr
         if (load<uint32_t>(match_state(context) + kStateSwitched) == 1 || load<uint32_t>(kSwitchRequest) == 1) {
-            call_game(kSwitchSides);
+            call::match_switch_sides();
             store<uint32_t>(match_state(context) + kStateSwitched, 0);
         }
-        call_game(kSetStateBytes, 2u, 0u, 0u, 0u);
-        if (load<int16_t>(match_state(context) + kStatePhase) == 9) call_game(kResetGauge);
+        call::match_set_state_bytes(2u, 0u, 0u, 0u);
+        if (load<int16_t>(match_state(context) + kStatePhase) == 9) call::hud_reset_gauge_layers();
         store<uint32_t>(match_state(context) + kStateTimer, kWaitFrames);
         next_step(context);
     }
@@ -136,20 +136,17 @@ void switch_sides_step(ContextPointer context) {
 // match_release_and_banner_reset @0C0C76B6: once the wait is over, clears the sprite layers, releases the hud's and
 // the stadium's assets, updates the panel meter and goes back to slot 0.
 void release_hud_step(ContextPointer context) {
-    constexpr uint32_t kFreeBannerSprite = 0x0C0E9D4C;  // hud_free_sprite_18403()
-    constexpr uint32_t kClearLayer = 0x0C122C3C;        // sprite_layer_clear_flag0_all(layer)
-    constexpr uint32_t kPanelMeter = 0x0C09AAF8;        // hud_panel_update_meter(record)
     constexpr uint32_t kBannerWord = 0x0C2E1F88, kPanelRecord = 0x0C2E4974;  // words
     const GuestFrame frame(8);  // r13 and pr
     if (!timer_ran_out(context)) return;
-    call_game(kFreeBannerSprite);
-    for (uint32_t layer : {0u, 1u, 2u, 3u, 5u}) call_game(kClearLayer, layer);
+    call::hud_free_sprite_18403();
+    for (uint32_t layer : {0u, 1u, 2u, 3u, 5u}) call::sprite_layer_clear_flag0_all(layer);
     store<uint32_t>(kBannerWord, 0);
-    call_game(kReleaseGroup, kHudAssetGroup);
+    call::asset_group_release_all(kHudAssetGroup);
     release_stadium_group();
-    call_game(kResetBanners);
-    call_game(kPanelMeter, load<uint32_t>(kPanelRecord));
-    call_game(kSelectSlot, 0u);
+    call::hud_reset_banners();
+    call::hud_panel_update_meter(load<uint32_t>(kPanelRecord));
+    call::match_select_slot(0u);
     store<uint32_t>(match_state(context) + kStateEndTimer, kSlotFrames);
 }
 
@@ -157,12 +154,6 @@ void release_hud_step(ContextPointer context) {
 // end and the crowd after the announcement's own delay; when the time is up, or the side presses one of its buttons,
 // starts the fade out and moves on.
 void button_screen_step(ContextPointer context) {
-    constexpr uint32_t kAnimFrame = 0x0C0C219A;        // match_anim_frame_wrapper()
-    constexpr uint32_t kPlayEffect = 0x0C116052;       // snd_play_se_command_3(effect)
-    constexpr uint32_t kButton4Free = 0x0C1157E0, kButton2Free = 0x0C115842;  // input_button_*_free(side)
-    constexpr uint32_t kFadeReset = 0x0C08F618;        // screen_fade_reset()
-    constexpr uint32_t kFadeStart = 0x0C08F6A6;        // screen_fade_start(kind, frames)
-    constexpr uint32_t kSoundFade = 0x0C115F88;        // snd_cue_cmd_12(frames)
     constexpr uint32_t kScreenSide = 0x0C25B785;       // s8
     constexpr uint32_t kSpecialWinner = 0x0C2855CC;    // word
     constexpr uint32_t kAnnouncements = 0x0C17B6F8;    // pairs of words: delay, effect
@@ -174,7 +165,7 @@ void button_screen_step(ContextPointer context) {
 
     const GuestFrame frame(12);  // r12, r13 and pr
     const int32_t buttonSide = load<int8_t>(kScreenSide);
-    call_game(kAnimFrame);
+    call::match_anim_frame_wrapper();
     if (load<int16_t>(match_state(context) + kStateMode) != 0) {
         const int32_t side = load<int8_t>(kScreenSide);
         const MatchRecord record(context);
@@ -184,24 +175,24 @@ void button_screen_step(ContextPointer context) {
         }
         const uint32_t entry = kAnnouncements + 8 * static_cast<uint32_t>(announcement);
         if (load<uint32_t>(match_state(context) + kStateTimer) == kAnnounceFrame) {
-            call_game(kPlayEffect, load<uint32_t>(entry + 4));
+            call::snd_play_se_command_3(load<uint32_t>(entry + 4));
         }
         if (load<uint32_t>(match_state(context) + kStateTimer) == kAnnounceFrame - load<uint32_t>(entry)) {
-            call_game(kPlayEffect, kCrowdEffect);
+            call::snd_play_se_command_3(kCrowdEffect);
         }
     }
 
     const uint32_t timer = match_state(context) + kStateTimer;
     const uint32_t remaining = load<uint32_t>(timer) - 1;
     store<uint32_t>(timer, remaining);
-    if (remaining != 0 && call_game<uint32_t>(kButton4Free, buttonSide) == 0 &&
-        call_game<uint32_t>(kButton2Free, buttonSide) == 0) {
+    if (remaining != 0 && static_cast<uint32_t>(call::input_button_4_free(buttonSide)) == 0 &&
+        static_cast<uint32_t>(call::input_button_2_free(buttonSide)) == 0) {
         return;
     }
-    call_game(kFadeReset);
-    call_game(kFadeStart, kFadeKind, kFadeFrames);
+    call::screen_fade_reset();
+    call::screen_fade_start(kFadeKind, kFadeFrames);
     store<uint32_t>(match_state(context) + kStateTimer, kAfterFadeFrames);
-    call_game(kSoundFade, kFadeFrames);
+    call::snd_cue_cmd_12(kFadeFrames);
     next_step(context);
 }
 

@@ -7,9 +7,11 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match_record.h"
+#include "save/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -104,8 +106,6 @@ void record_session(ContextPointer context, uint32_t side) {
     constexpr uint32_t kRandomSeed = 0x0C2CB0E8;
     constexpr uint32_t kImageBackup = 0x0C2D8338;
     constexpr uint32_t kExpandedImageBytes = 2 * PlayStats::kImageBytes;
-    constexpr uint32_t kImageCrc = 0x0C0768C0;  // util_crc16_block(image)
-    constexpr uint32_t kExpandImage = 0x0C0F92A4;  // util_copy_words_shift16(source, first word, bytes)
     const PlayStats stats;
     const auto slot = [&context, side]() { return match::MatchRecord(context).slot_at(side & 0xFF); };
 
@@ -142,9 +142,9 @@ void record_session(ContextPointer context, uint32_t side) {
     store<uint32_t>(stats.seed_copy(), load<uint32_t>(kRandomSeed));
     // Saved r13 and pr.
     GuestFrame frame(8);
-    store<uint16_t>(stats.image_crc(), static_cast<uint16_t>(call_game<uint32_t>(kImageCrc, stats.image())));
+    store<uint16_t>(stats.image_crc(), static_cast<uint16_t>(call::util_crc16_block(stats.image())));
     copy_words_unrolled(kImageBackup, stats.image(), PlayStats::kImageBytes);  // mem_copy_words_unrolled
-    call_game(kExpandImage, stats.image(), 0u, kExpandedImageBytes);
+    call::util_copy_words_shift16(stats.image(), 0u, kExpandedImageBytes);
 }
 
 // team_stat_clear_one_team @0C0E8930: clears team `team`'s 80-byte block of the team statistics table (rows of 80
@@ -152,9 +152,8 @@ void record_session(ContextPointer context, uint32_t side) {
 // moment: the word below the stack pointer keeps it.
 void clear_team_stats(uint32_t team) {
     constexpr uint32_t kTeamStats = 0x0C2E65BC, kBlockBytes = 80;
-    constexpr uint32_t kFillWords = 0x0C10CD8E;   // mem_fill_u32(destination, value, bytes)
     store<uint32_t>(g_cpu.r[15] - 4, team);
-    tail_call_game(kFillWords, kTeamStats + (((team << 2) + team) << 4), 0u, kBlockBytes);
+    call::mem_fill_u32.tail(kTeamStats + (((team << 2) + team) << 4), 0u, kBlockBytes);
 }
 
 }  // namespace vs2::game::match

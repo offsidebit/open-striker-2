@@ -6,11 +6,11 @@
 #include "abi.h"
 #include "gfx/records.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
 
-constexpr uint32_t kNormalise = 0x0C02A390;   // normalises the three floats at its argument in place
 constexpr uint32_t kVertexBytes = NormalVertex::kBytes;
 constexpr uint32_t kRowBytes = 792;           // 33 vertices
 constexpr uint32_t kLastColumn = 32;
@@ -36,7 +36,7 @@ void store_normal(uint32_t vertex, uint32_t first, uint32_t second) {
     normal.set_z(z);
     normal.set_y(y);
     normal.set_x(x);
-    call_game(kNormalise, normal.address());
+    call::vec3_normalize_in_place(normal.address());
 }
 
 }  // namespace

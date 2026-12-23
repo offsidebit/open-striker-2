@@ -2,12 +2,12 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 // player_probe_advance_to_anim_limit(record, player, heading, fr4 limit, fr5 x, fr6 z); reads XMTRX
-constexpr uint32_t kProbeAdvanceToAnimLimit = 0x0C068308;
 
 // Fields of the match context (r14).
 constexpr uint32_t kContextAngleRoutine = 0;   // word: math_atan2_fixed(fr4, fr5) -> 16-bit angle
@@ -91,7 +91,7 @@ void player_probe_to_partner_midpoint(uint32_t player, ContextPointer context) {
     store<float>(frame[4], load<float>(frame[4]) * side);
     mid_z = mid_z + load<float>(frame[0]);
     mid_x = mid_x - load<float>(frame[4]);
-    call_game<void>(kProbeAdvanceToAnimLimit, record + kRecordProbe, player, static_cast<uint32_t>(heading),
+    call::player_probe_advance_to_anim_limit(record + kRecordProbe, player, static_cast<uint32_t>(heading),
                     load<float>(player + kPlayerAnimLimit), mid_x, mid_z);
 }
 

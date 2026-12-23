@@ -10,19 +10,21 @@
 #include <cmath>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "match/functions.h"
 #include "math/heading.h"
+#include "player/ai/functions.h"
+#include "player/ball/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
+#include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kHeadingStep = 0x0C06C860;          // ai_heading_step(record, player)
-constexpr uint32_t kShotReadyUpdate = 0x0C06CC44;      // ai_shot_ready_update(record, player)
-constexpr uint32_t kRefreshIntercept = 0x0C06CEEC;     // ai_refresh_intercept(record, player)
-constexpr uint32_t kTargetInWindow = 0x0C0686F4;       // ai_target_in_window(record, player) -> 1 when in it
-constexpr uint32_t kReleaseModeFlag = 0x0C0702D4;      // ai_release_mode_flag(player, reload)
-constexpr uint32_t kSetPending = 0x0C096EEA;           // ai_set_pending(match, side, delay)
 constexpr uint32_t kApplyPoseXform = 0x0C0BB88C;       // player_apply_pose_xform(player)
 constexpr uint32_t kPoseStep577 = 0x0C0BB9B4;          // pose step for object 577 (player)
 constexpr uint32_t kPoseStepB = 0x0C0BBCB8;            // pose step (player)
@@ -32,33 +34,12 @@ constexpr uint32_t kPoseStepE = 0x0C0BBAF2;            // pose step (player)
 constexpr uint32_t kPoseStepF = 0x0C0BBA6C;            // pose step (player)
 constexpr uint32_t kPoseStepG = 0x0C0BC160;            // pose step (player)
 constexpr uint32_t kFollowHeading = 0x0C0BC1E4;        // player_follow_heading(player)
-constexpr uint32_t kFacingFlag = 0x0C06C6EC;           // (player) -> non-zero sets the record's byte +205
 constexpr uint32_t kFaceSelected = 0x0C06D42A;         // ai_face_selected(player)
-constexpr uint32_t kPlaySoundA = 0x0C11603E;           // snd_play_se_command_2(id)
-constexpr uint32_t kPlaySoundB = 0x0C116052;           // snd_play_se_command_3(id)
-constexpr uint32_t kResetSubRecords = 0x0C0AD7DE;      // ai_record_reset_entries(ball)
-constexpr uint32_t kSecondMotionRow = 0x0C0B0570;      // player_start_second_motion_row(ball, player, row)
-constexpr uint32_t kAdjustAimOffset = 0x0C06746C;      // ai_adjust_aim_offset(record, player)
 constexpr uint32_t kBallActionType2 = 0x0C0AFEDA;      // ball_start_action_type2(ball, player, mode)
 constexpr uint32_t kBallActionWithTurn = 0x0C0B0094;   // ball_start_action_with_turn(ball, player, mode)
 constexpr uint32_t kBallActionTurned = 0x0C0B039C;     // ball_start_action_turned(ball, player, mode)
-constexpr uint32_t kRingAtMidpoint = 0x0C067570;       // match_restart_ring_at_midpoint(record, player)
-constexpr uint32_t kRingWeighted = 0x0C067618;         // match_restart_ring_weighted(record, player, weight)
-constexpr uint32_t kRingAtSidePoint = 0x0C067778;      // match_ring_restart_at_side_point(record, player, code)
-constexpr uint32_t kMarkPassCandidates = 0x0C0A48AE;   // ai_mark_pass_candidates(player, value, flag)
-constexpr uint32_t kRingLaunch = 0x0C070FA8;           // match_ring_launch(world, side, a, b, x, y, z)
-constexpr uint32_t kUpdateAimHeading = 0x0C0678B4;     // ai_update_aim_heading(record, player)
-constexpr uint32_t kBlockedByOwner = 0x0C070AA8;       // (record, player) -> 1 keeps the action weight
 constexpr uint32_t kActionWeight = 0x0C0E25F4;         // ai_action_weight(ai, entry) -> float
-constexpr uint32_t kActionCodeValue = 0x0C070A22;      // match_action_code_value(code) -> float
-constexpr uint32_t kSetReach = 0x0C0DAE38;             // player_set_value_4a4_clear_flag_100(player, value)
-constexpr uint32_t kRandomAbs = 0x0C10AA1C;            // rand_float_abs() -> [0, 1)
-constexpr uint32_t kKickRecordUpdate = 0x0C0F72E8;     // player_kick_record_update(kick, player)
 constexpr uint32_t kSetTeamSpeeds = 0x0C0708A8;        // match_set_team_speeds(player)
-constexpr uint32_t kStepPadLevel = 0x0C0A4154;         // player_step_pad_level(controller)
-constexpr uint32_t kStepPadLevelCpu = 0x0C0A4374;      // the same step for a side without a pad
-constexpr uint32_t kBlendOffset = 0x0C068DBA;          // ai_blend_offset(player, partner, flag)
-constexpr uint32_t kClearStateBlock = 0x0C0657DC;      // player_clear_state_block(block)
 
 constexpr uint32_t kRestartToggle = 0x0C23ABC0;        // word: which of the two code-30 restarts ran last
 constexpr uint32_t kCodeFlags = 0x0C12BF13;            // byte per code, 4 apart: bit 4 lets the team claim
@@ -211,14 +192,14 @@ struct Step {
     bool world_mode_two() const { return load<int8_t>(world()) == 2; }
     bool owns_ball() const { return load<uint32_t>(world() + kWorldOwner) == static_cast<uint32_t>(side()); }
 
-    void release_mode_flag(uint32_t reload) const { call_game(kReleaseModeFlag, player, reload); }
-    void set_pending(uint32_t delay) const { call_game(kSetPending, match(), side(), delay); }
+    void release_mode_flag(uint32_t reload) const { call::ai_release_mode_flag(player, reload); }
+    void set_pending(uint32_t delay) const { call::ai_set_pending(match(), side(), delay); }
     void player_call(uint32_t address) const { call_game(address, player); }
     void ball_call(uint32_t address, uint32_t mode) const { call_game(address, ball(), player, mode); }
-    void reset_sub_records() const { call_game(kResetSubRecords, ball()); }
-    void set_reach(float value) const { call_game(kSetReach, player, value); }
+    void reset_sub_records() const { call::ai_record_reset_entries(ball()); }
+    void set_reach(float value) const { call::player_set_value_4a4_clear_flag_100(player, value); }
     void mark_pass_candidates() const {
-        call_game(kMarkPassCandidates, player, load<uint32_t>(entry() + kEntryPassValue), 1u);
+        call::ai_mark_pass_candidates(player, load<uint32_t>(entry() + kEntryPassValue), 1u);
     }
 
     // The mode flag is released unless the match record names the player (or nobody).
@@ -267,9 +248,9 @@ struct Step {
         const uint32_t options = context_word(kContextOptions);
         const uint32_t teamEntry = options + kOptionsTeams + kOptionsTeamSize * static_cast<uint32_t>(team_slot());
         if (load<int8_t>(teamEntry + kOptionsHasPad) != 0)
-            call_game(kStepPadLevel, controllerRecord);
+            call::player_step_pad_level(controllerRecord);
         else
-            call_game(kStepPadLevelCpu, controllerRecord);
+            call::player_clamp_scan_window(controllerRecord);
     }
 };
 
@@ -333,7 +314,7 @@ void step_code6(const Step& s, int32_t object) {
 }
 
 void mark_facing(const Step& s) {
-    if (call_game<int32_t>(kFacingFlag, s.player) != 0) store<uint8_t>(s.record + kRecordFacingSet, 2);
+    if (call::ai_partner_pair_check(s.player) != 0) store<uint8_t>(s.record + kRecordFacingSet, 2);
 }
 
 void step_code10(const Step& s, int32_t object) {
@@ -350,7 +331,7 @@ void step_code15(const Step& s) {
     const float start = s.entry_length() + kSoundWindow;
     if (start > s.distance()) return;
     const float end = (s.entry_length() + s.extra()) + kSoundWindow;
-    if (end > s.distance()) call_game(kPlaySoundA, load<uint32_t>(s.entry() + kEntrySound));
+    if (end > s.distance()) call::snd_play_se_command_2(load<uint32_t>(s.entry() + kEntrySound));
 }
 
 // Gives the player the reach `value`, marks the record started and copies the entry's value word.
@@ -393,16 +374,16 @@ void step_code31(const Step& s) {
     const uint32_t marker = load<uint32_t>(s.team() + kTeamMarker);
     const uint32_t markerAi = load<uint32_t>(s.context_word(kContextPlayers + 4 * marker) + kPlayerAi);
     s.reset_sub_records();
-    call_game(kSecondMotionRow, s.ball(), s.player, 2u);
+    call::player_start_second_motion_row(s.ball(), s.player, 2u);
     store<uint32_t>(markerAi + kAiTargetZ, load<uint32_t>(s.ball() + kBallTargetZ));
     store<uint32_t>(markerAi + kAiTargetX, load<uint32_t>(s.ball() + kBallTargetX));
 }
 
 void step_code29(const Step& s) {
-    call_game(kAdjustAimOffset, s.record, s.player);
+    call::ai_adjust_aim_offset(s.record, s.player);
     s.reset_sub_records();
     s.ball_call(kBallActionType2, 1);
-    call_game(kRingAtMidpoint, s.record, s.player);
+    call::match_restart_ring_at_midpoint(s.record, s.player);
 }
 
 // Code 30: the first restart runs while the player is short of the entry; once past it the second one (with a ring
@@ -412,13 +393,13 @@ void step_code30(const Step& s) {
         store<int32_t>(kRestartToggle, 0);
         s.reset_sub_records();
         s.ball_call(kBallActionType2, 1);
-        call_game(kRingAtMidpoint, s.record, s.player);
+        call::match_restart_ring_at_midpoint(s.record, s.player);
     } else if (!s.short_of_entry() && load<int32_t>(kRestartToggle) == 0) {
         store<int32_t>(kRestartToggle, 1);
         s.reset_sub_records();
         s.ball_call(kBallActionType2, 2);
         store<int32_t>(s.ball() + kBallWord168, 1);
-        call_game(kRingAtMidpoint, s.record, s.player);
+        call::match_restart_ring_at_midpoint(s.record, s.player);
         s.mark_pass_candidates();
         const uint32_t ball = s.ball();
         const float third = load<float>(ball + kBallLaunchThirdFloat);
@@ -426,13 +407,13 @@ void step_code30(const Step& s) {
         const float first = load<float>(ball + kBallLaunchFirstFloat);
         const uint32_t secondWord = load<uint32_t>(ball + kBallLaunchSecondWord);
         const uint32_t firstWord = load<uint32_t>(ball + kBallLaunchFirstWord);
-        call_game(kRingLaunch, s.world(), s.side(), firstWord, secondWord, first, second, third);
+        call::match_ring_launch(s.world(), s.side(), firstWord, secondWord, first, second, third);
     }
     s.cue_when_past(2, 30);
 }
 
 void aim_and_start(const Step& s, uint32_t ballAction) {
-    call_game(kUpdateAimHeading, s.record, s.player);
+    call::ai_update_aim_heading(s.record, s.player);
     s.reset_sub_records();
     s.ball_call(ballAction, 1);
 }
@@ -448,7 +429,7 @@ void start_short_then_cue(const Step& s, uint32_t ballAction, uint8_t cue) {
 
 void step_code4(const Step& s) {
     if ((load<uint8_t>(s.player + kPlayerByte83) & 0x80) != 0 && !s.owns_ball()) {
-        if (call_game<int32_t>(kBlockedByOwner, s.record, s.player) == 1) return;
+        if (call::match_place_player_from_entity(s.record, s.player) == 1) return;
     }
     if (load<int8_t>(s.record + kRecordRequest) != 0) return;
     if (load<int8_t>(s.record + kRecordRequested) != 0) return;
@@ -466,7 +447,7 @@ void step_code11(const Step& s) {
 // extra length.
 void step_code57(const Step& s) {
     if (load<uint32_t>(s.team() + kTeamPartner) != static_cast<uint32_t>(s.side())) return;
-    const float reach = call_game<float>(kActionCodeValue, load<uint32_t>(s.entry() + kEntryId));
+    const float reach = call::match_action_code_value(load<uint32_t>(s.entry() + kEntryId));
     if (reach == 0.0f) return;
     const float distance = s.distance();
     if (!(reach > distance)) return;
@@ -481,8 +462,8 @@ void step_code55(const Step& s) {
     constexpr float kHalf = 0.5f;
     if ((load<uint8_t>(s.player + kPlayerByte83) & 4) == 0) return;
     if ((op_ftrc(s.distance()) & 7) != 0) return;
-    if (!(call_game<float>(kRandomAbs) > kHalf)) return;
-    call_game(kPlaySoundB, call_game<float>(kRandomAbs) > kHalf ? 129u : 128u);
+    if (!(call::rand_float_abs() > kHalf)) return;
+    call::snd_play_se_command_3(call::rand_float_abs() > kHalf ? 129u : 128u);
 }
 
 // Gives the reach `limit` when the player is within it but the extra length takes him beyond it.
@@ -520,7 +501,7 @@ void step_kick_handover(const Step& s) {
     const uint32_t kick = s.context_word(kContextKick);
     if (load<int32_t>(kick + kKickState) != 1) return;
     if (load<int32_t>(s.context_word(kContextKick) + kKickPending) != 0) return;
-    call_game(kKickRecordUpdate, s.context_word(kContextKick), s.player);
+    call::player_kick_record_update(s.context_word(kContextKick), s.player);
 }
 
 void step_code50(const Step& s) {
@@ -570,7 +551,7 @@ void step_code77(const Step& s) {
             weight = load<float>(s.entry() + kEntryRate) / covered;
         else
             weight = 0.0f;
-        call_game(kRingWeighted, s.record, s.player, weight);
+        call::match_restart_ring_weighted(s.record, s.player, weight);
         restart_cue(s, 60);
         s.player_call(kSetTeamSpeeds);
         // Near either end of the pitch, or well inside it, the player's flag bit 0 is set.
@@ -589,16 +570,16 @@ void step_code77(const Step& s) {
     if (load<int32_t>(controller + kControllerWord56) == 0) return;
     store<uint32_t>(s.record + kRecordWord184,
                     load<uint32_t>(load<uint32_t>(controller + kControllerRecord) + kControllerAngleB));
-    if (s.distance() == 5.0f) call_game(kPlaySoundA, 266u);
+    if (s.distance() == 5.0f) call::snd_play_se_command_2(266u);
 }
 
 void step_code75(const Step& s, int32_t object) {
     const uint32_t controller = s.controller();
     if (load<int32_t>(controller + kControllerRing) != 0) {
         if (object == 691)
-            call_game(kRingWeighted, s.record, s.player, 1.0f);
+            call::match_restart_ring_weighted(s.record, s.player, 1.0f);
         else
-            call_game(kRingAtSidePoint, s.record, s.player, load<uint32_t>(s.record + kRecordSidePoint));
+            call::match_ring_restart_at_side_point(s.record, s.player, load<uint32_t>(s.record + kRecordSidePoint));
         restart_cue(s, 60);
         s.player_call(kSetTeamSpeeds);
         return;
@@ -606,7 +587,7 @@ void step_code75(const Step& s, int32_t object) {
     if (!s.owns_ball()) return;
     if (load<int32_t>(s.world() + kWorldWord24) != 0) return;
     s.mark_pass_candidates();
-    call_game(kRingLaunch, s.world(), s.side(), load<uint32_t>(s.record + kRecordWord32), 0u, kLaunchSpeedLow, 0.0f,
+    call::match_ring_launch(s.world(), s.side(), load<uint32_t>(s.record + kRecordWord32), 0u, kLaunchSpeedLow, 0.0f,
               0.0f);
 }
 
@@ -615,7 +596,7 @@ void step_code82(const Step& s, int32_t object) {
     const float limit = object == 688 ? 27.0f : 32.0f;
     const bool sideBit = ((load<uint32_t>(s.player + kPlayerFlags) >> 1) & 1) != 0;
     if (limit > s.distance()) {
-        call_game(kRingAtSidePoint, s.record, s.player, sideBit ? 6u : 8u);
+        call::match_ring_restart_at_side_point(s.record, s.player, sideBit ? 6u : 8u);
         s.step_pad_level(controller);
     } else if (s.world_mode_two()) {
         const int32_t spread = ((load<uint32_t>(s.player + kPlayerFlags) >> 1) & 1) != 0
@@ -625,7 +606,7 @@ void step_code82(const Step& s, int32_t object) {
             (static_cast<uint32_t>(load<int16_t>(controller + kControllerHeading)) + static_cast<uint32_t>(spread)) &
             0xFFFF;
         s.mark_pass_candidates();
-        call_game(kRingLaunch, s.world(), s.side(), angle, kLaunchHeight, kLaunchSpeedHigh, 0.0f, 0.0f);
+        call::match_ring_launch(s.world(), s.side(), angle, kLaunchHeight, kLaunchSpeedHigh, 0.0f, 0.0f);
     }
     if (s.past_entry_by(kCueMargin)) return;
     restart_cue(s, 5);
@@ -635,7 +616,7 @@ void step_code82(const Step& s, int32_t object) {
 void step_code83(const Step& s) {
     if (s.short_of_entry()) {
         const uint32_t controller = s.controller();
-        call_game(kRingAtSidePoint, s.record, s.player, load<uint32_t>(s.record + kRecordSidePoint));
+        call::match_ring_restart_at_side_point(s.record, s.player, load<uint32_t>(s.record + kRecordSidePoint));
         s.step_pad_level(controller);
     }
     if (s.past_entry_by(kCueMargin)) return;
@@ -688,14 +669,14 @@ void finish_step(const Step& s) {
         }
         if (load<uint8_t>(receiverAi + kAiPassKind) == kPassPlain &&
             load<int16_t>(receiver + kPlayerObjectIndex) == 879) {
-            call_game(kBlendOffset, s.player, receiver, (load<uint32_t>(s.player + kPlayerFlags) >> 1) & 1);
+            call::ai_blend_offset(s.player, receiver, (load<uint32_t>(s.player + kPlayerFlags) >> 1) & 1);
         }
     }
 
     if (load<int8_t>(s.record + kRecordRequest) == 1 && load<int8_t>(s.record + kRecordRequested) == 0 &&
         load<int8_t>(s.record + kRecordSaveBlock) == 1) {
         copy_struct_words(s.record + kRecordSavedBlock, s.record + kRecordBlock, kRecordBlockBytes);
-        call_game(kClearStateBlock, s.record + kRecordBlock);
+        call::player_clear_state_block(s.record + kRecordBlock);
     }
     store<uint8_t>(s.record + kRecordSaveBlock, 0);
 
@@ -719,12 +700,12 @@ void state_code_step(uint32_t record, uint32_t player, ContextPointer context) {
     const Step s{record, player, load<uint32_t>(player + kPlayerAi), context.address};
     const int32_t object = load<int16_t>(player + kPlayerObjectIndex);
     store<int16_t>(record + kRecordFrames, static_cast<int16_t>(load<int16_t>(record + kRecordFrames) + 1));
-    call_game(kHeadingStep, record, player);
+    call::ai_heading_step(record, player);
     if (load<int8_t>(s.ai + kAiFromAi) != 0) store<uint8_t>(record + kRecordFromAiSet, 1);
     if (load<int32_t>(s.ai + kAiWord76) == 0) store<uint8_t>(record + kRecordReady, 0);
-    call_game(kShotReadyUpdate, record, player);
-    call_game(kRefreshIntercept, record, player);
-    if (call_game<int32_t>(kTargetInWindow, record, player) == 1) store<uint8_t>(record + kRecordReady, 0);
+    call::ai_shot_ready_update(record, player);
+    call::ai_refresh_intercept(record, player);
+    if (call::ai_target_in_window(record, player) == 1) store<uint8_t>(record + kRecordReady, 0);
     if (load<int16_t>(s.context_word(kContextPhase) + kPhaseCode) != 2 || load<int32_t>(s.ai + kAiWord480) != 0) {
         s.release_mode_flag(1);
     }
@@ -772,7 +753,7 @@ void state_code_step(uint32_t record, uint32_t player, ContextPointer context) {
         case 47:
         case 51:
         case 52:
-        case 53: call_game(kUpdateAimHeading, record, player); break;
+        case 53: call::ai_update_aim_heading(record, player); break;
         case 49: s.cue_when_past(3, 0); break;
         case 50:
         case 54: step_code50(s); break;

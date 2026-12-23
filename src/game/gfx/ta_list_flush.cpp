@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/functions.h"
 #include "guest.h"
 #include "ta.h"
 
@@ -38,7 +39,6 @@ TaSprite dummy_sprite(uint32_t header, uint32_t vertex) {
 // QACR0/1 get the target's top byte, the block is copied to the queue area with sq_copy_vertex_block and each
 // 32 bytes are sent with `pref`, and the list's write pointer advances by the block size. Returns 0.
 int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32_t second) {
-    constexpr uint32_t kListRemainingWords = 0x0C050472, kCopyBlock = 0x0C058A20;
     constexpr uint32_t kQueueAreaControl0 = 0xFF000038, kQueueAreaControl1 = 0xFF00003C;
     constexpr uint32_t kQueueAddressMask = 0x03FFFFFF, kStoreQueueArea = 0xE0000000;
     constexpr uint32_t kHeaderTemplate = 0x0C18AD4C, kPaddingBlock = 0x0C18AD6C;
@@ -65,7 +65,7 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
         store<uint32_t>(kQueueAreaControl0, areaBits);
         store<uint32_t>(kQueueAreaControl1, areaBits);
         const uint32_t queue = (target & kQueueAddressMask) | kStoreQueueArea;
-        call_game(kCopyBlock, queue, source, bytes);
+        call::sq_copy_vertex_block(queue, source, bytes);
         const uint32_t destination = ta_queue_destination(queue);
         const bool fifo = ta_fifo_destination(destination);
         if (native && (fifo || ta_ram_destination(destination)))
@@ -76,7 +76,7 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
         store<uint32_t>(pointer, load<uint32_t>(pointer) + bytes);
     };
 
-    if (call_game<int32_t>(kListRemainingWords, list) != kEmptyListWords) {
+    if (call::ta_list_remaining_words(list) != kEmptyListWords) {
         const uint32_t listBits = load<uint32_t>(load<uint32_t>(bank + 4)) & kHeaderListBits;
         store<uint32_t>(kHeaderTemplate, listBits | ((list & 1) ? kOddListHeader : kEvenListHeader));
         if ((list & 1) == 0) {
@@ -137,7 +137,6 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
 // ta_flush_lists_by_mask: for each set bit i (0..4) of the stack argument `mask`, flushes list i of the bank
 // with ta_list_flush_via_sq(bank, i, first, second, [stack] third, fourth).
 void ta_flush_lists_by_mask(uint32_t first, uint32_t second, uint32_t third, uint32_t fourth) {
-    constexpr uint32_t kFlushList = 0x0C0516AA;   // ta_list_flush_via_sq
     constexpr uint32_t kListBank = 0x0C1BAF20;
     constexpr uint32_t kLists = 5;
     int32_t mask = stack_argument<int32_t>(0);
@@ -145,7 +144,7 @@ void ta_flush_lists_by_mask(uint32_t first, uint32_t second, uint32_t third, uin
     for (uint32_t list = 0; list < kLists; ++list, mask >>= 1) {
         if ((mask & 1) == 0) continue;
         PushedWords stackArguments{fourth, third};
-        call_game(kFlushList, kListBank, list, first, second);
+        call::ta_list_flush_via_sq(kListBank, list, first, second);
     }
 }
 

@@ -4,6 +4,10 @@
 // record's lean byte (+100) up or down.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
+#include "player/functions.h"
+#include "player/motion/functions.h"
+#include "player/team/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -49,13 +53,6 @@ constexpr uint32_t kWorldSerial = 14496;    // word
 constexpr uint32_t kWorldFixedX = 14692;    // float
 constexpr uint32_t kSampleX = 8;
 
-constexpr uint32_t kThresholdTier = 0x0C0A236E;  // ai_threshold_tier(record, x) -> tier
-constexpr uint32_t kSetTargetPos = 0x0C0C869C;   // player_set_target_pos(player, mode, value, x, z)
-constexpr uint32_t kClearState = 0x0C09C840;     // player_clear_state_record(record)
-constexpr uint32_t kSetSlot = 0x0C09CB96;        // player_set_action_slot(record, slot)
-constexpr uint32_t kChooseActor = 0x0C09D218;    // ai_choose_actor_slot(record)
-constexpr uint32_t kActionCodeLate = 0x0C09CB84; // player_target_action_code_ge_71(record)
-
 // Handlers by slot.
 constexpr uint32_t kSlotHandlers[] = {
     0x0C09D5CE,  // 0: ai_goal_guard_step
@@ -100,7 +97,7 @@ void dispatch_action(uint32_t state, ContextPointer context) {
     const float tierX = load<int8_t>(team_of_subject() + halfCode) == kHalfCodeFixedX
                             ? load<float>(world() + kWorldFixedX)
                             : load<float>(load<uint32_t>(world() + kWorldBallNow) + kSampleX);
-    store<uint8_t>(state + kStateTier, call_game<uint8_t>(kThresholdTier, state, tierX));
+    store<uint8_t>(state + kStateTier, static_cast<uint8_t>(call::ai_threshold_tier(state, tierX)));
 
     if (load<int8_t>(state + kStateFlag) == 0) {
         // A set piece of match phase 9 for the subject's team, not taken from the subject's own side: the player
@@ -113,7 +110,7 @@ void dispatch_action(uint32_t state, ContextPointer context) {
             const float homeZ = load<float>(player + kPlayerHomeZ);
             const float homeX = load<float>(player + kPlayerHomeX);
             const uint32_t targetCode = load<uint32_t>(team_of_subject() + kTeamTargetCode);
-            call_game<void>(kSetTargetPos, player, kTargetModeHome, targetCode, homeX, homeZ);
+            call::player_set_target_pos(player, kTargetModeHome, targetCode, homeX, homeZ);
             store<uint8_t>(player + kPlayerAiState, kAiStateSetPiece);
             store<float>(state + kStateTargetZ, homeZ);
             store<float>(state + kStateTargetX, homeX);
@@ -121,8 +118,8 @@ void dispatch_action(uint32_t state, ContextPointer context) {
         }
         if (load<uint8_t>(state + kStateTier) >= kTierFar) {
             if (load<int8_t>(state + kStateSlot) != 0) {
-                call_game<void>(kClearState, state);
-                call_game<void>(kSetSlot, state, 0);
+                call::player_clear_state_record(state);
+                call::player_set_action_slot(state, 0);
             }
         } else {
             if (load<uint32_t>(state + kStateSerial) != load<uint32_t>(world() + kWorldSerial)) {
@@ -131,7 +128,7 @@ void dispatch_action(uint32_t state, ContextPointer context) {
                 store<uint8_t>(state + kStateFreshFlag, 1);
                 store<uint8_t>(player + kPlayerNearFlag, 0);
             }
-            if (load<int8_t>(world() + kWorldMode) != 2) call_game<void>(kChooseActor, state);
+            if (load<int8_t>(world() + kWorldMode) != 2) call::ai_choose_actor_slot(state);
         }
     }
 
@@ -157,7 +154,7 @@ void dispatch_action(uint32_t state, ContextPointer context) {
         }
         return;
     }
-    if (load<uint8_t>(zone + kZoneKind) != kZoneKindAlways && call_game<int32_t>(kActionCodeLate, state) != 0 &&
+    if (load<uint8_t>(zone + kZoneKind) != kZoneKindAlways && static_cast<int32_t>(call::player_target_action_code_ge_71(state)) != 0 &&
         !special) {
         return;
     }

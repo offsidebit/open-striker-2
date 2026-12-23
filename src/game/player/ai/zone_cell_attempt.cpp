@@ -9,19 +9,15 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "player/action_word.h"
+#include "player/ai/functions.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kDispatchKind = 0x0C0ED614;       // anim_key_dispatch(player, other, word, mode) + kind pointer
-constexpr uint32_t kResolveAction = 0x0C0616AE;  // ai_pipeline_resolve_action_word(player, other, action, record)
-constexpr uint32_t kApplyAction = 0x0C061078;  // ai_pipeline_apply_action(player, other, record, action)
-constexpr uint32_t kAttemptPass = 0x0C060830;  // ai_attempt_pass_action(player, other): returns 1
-constexpr uint32_t kZoneCellPair = 0x0C0625C2;  // ai_zone_cell_pair(player, other, out two bytes)
-constexpr uint32_t kZoneCellPairOffset = 0x0C06263C;  // ai_zone_cell_pair_offset(other, out two bytes, flag)
 
 // Fields of `player`.
 constexpr uint32_t kPlayerState = 138;  // byte: 75 always takes the scheduled branch
@@ -106,11 +102,11 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
         load<uint32_t>(ctx + kContextControllers + 4 * static_cast<uint32_t>(load<int8_t>(other + kOtherTeamSlot)));
 
     const auto dispatch = [&](uint32_t mode) {
-        return call_game<uint32_t>(kDispatchKind, player, other, load<uint32_t>(player), mode);
+        return call::anim_key_dispatch(player, other, load<uint32_t>(player), mode);
     };
-    const auto resolve = [&](uint32_t record) { call_game<void>(kResolveAction, player, other, action, record); };
+    const auto resolve = [&](uint32_t record) { call::ai_pipeline_resolve_action_word(player, other, action, record); };
     const auto apply = [&](uint32_t record) {
-        return static_cast<uint8_t>(call_game<uint32_t>(kApplyAction, player, other, record, action));
+        return static_cast<uint8_t>(static_cast<uint32_t>(call::ai_pipeline_apply_action(player, other, record, action)));
     };
     // The apply step's usual stack arguments: the two choice bytes, then a mode and the wanted kind.
     const auto choice_apply_args = [&](uint32_t mode, uint32_t wanted) {
@@ -119,8 +115,8 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
 
     if (load<uint8_t>(player + kPlayerState) == kStateAlwaysScheduled ||
         load<int8_t>(controller + kControllerScheduled) != 0) {
-        if (load<int8_t>(controller + kControllerPass) == 0) return call_game<int32_t>(kAttemptPass, player, other);
-        call_game<void>(kZoneCellPairOffset, other, frame[kChoice], 0u);
+        if (load<int8_t>(controller + kControllerPass) == 0) return call::ai_attempt_pass_action(player, other);
+        call::ai_zone_cell_pair_offset(other, frame[kChoice], 0u);
         {
             const PushedWords kindPointer{frame[kKind]};  // stays pushed for the resolve and apply steps
             const uint32_t record = dispatch(kModeScheduled);
@@ -133,7 +129,7 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
             // This time the cell pair is looked up with the kind pointer already pushed.
             const PushedWords kindPointer{frame[kKind]};
             const uint32_t record = dispatch(kModeScheduled);
-            call_game<void>(kZoneCellPairOffset, other, frame[kChoice], 1u);
+            call::ai_zone_cell_pair_offset(other, frame[kChoice], 1u);
             const PushedWords resolveArgs{8u, kModePlain, frame[kChoice]};
             resolve(record);
             const PushedWords applyArgs = choice_apply_args(0, 1);
@@ -147,7 +143,7 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
         static_cast<int32_t>(load<uint32_t>(controller + kControllerTick) - load<uint32_t>(world + kWorldTick) + 1u);
     const uint32_t kind = load<uint8_t>(controller + kControllerKindType) == kKindTypeA ? kKindA : kKindB;
 
-    call_game<void>(kZoneCellPair, player, other, frame[kChoice]);
+    call::ai_zone_cell_pair(player, other, frame[kChoice]);
     uint32_t pairRecord;  // record of the plain dispatch (mode 0)
     uint32_t cellRecord;  // record of the dispatch with the controller's kind
     uint32_t object;
@@ -159,7 +155,7 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
         resolve(pairRecord);
         object = object_of(context, action);
         lead = static_cast<int32_t>(op_ftrc(load<float>(object + kObjectLead)));
-        call_game<void>(kZoneCellPairOffset, other, frame[kChoice], 0u);
+        call::ai_zone_cell_pair_offset(other, frame[kChoice], 0u);
         const PushedWords kindPointer2{frame[kKind]};
         cellRecord = dispatch(kind);
         const PushedWords resolveArgs2{8u, kind, frame[kChoice]};
@@ -182,7 +178,7 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
     };
     // The fallback: a mode-6 resolve on the offset cell pair, applied without a wanted kind.
     const auto apply_retry = [&] {
-        call_game<void>(kZoneCellPairOffset, other, frame[kChoice], 1u);
+        call::ai_zone_cell_pair_offset(other, frame[kChoice], 1u);
         const PushedWords resolveArgs{8u, kModeRetry, frame[kChoice]};
         resolve(cellRecord);
         const PushedWords applyArgs = choice_apply_args(0, 0);
@@ -238,7 +234,7 @@ int32_t attempt_zone_cell_action(uint32_t player, uint32_t other, ContextPointer
 
     if (frames >= wrap_add(contact, lead)) {
         // Late, within the window: the cell pair action of the plain dispatch.
-        call_game<void>(kZoneCellPair, player, other, frame[kChoice]);
+        call::ai_zone_cell_pair(player, other, frame[kChoice]);
         {
             const PushedWords resolveArgs{8u, 0u, frame[kChoice]};
             resolve(pairRecord);

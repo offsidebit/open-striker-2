@@ -2,6 +2,7 @@
 // The context (r14) is a ContextPointer; its +0x34 record holds the phase as a signed 16-bit word at +0x10.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -15,7 +16,6 @@ constexpr uint32_t kEntryCode = 199;           // byte: the entry code
 constexpr uint32_t kEntryCounter = 49;         // byte: cleared on entry
 constexpr uint8_t kStateSeven = 7;
 constexpr int32_t kEnteredResult = 49;         // what the original leaves in r0 after a successful entry
-constexpr uint32_t kSyncStateFlag = 0x0C068F28;  // player_sync_state_flag(player, other)
 
 bool phase_blocks_entry(int32_t phase) {
     switch (phase) {
@@ -41,7 +41,7 @@ int32_t enter_state(uint32_t player, uint32_t other, uint32_t value, uint32_t co
     if (phase_blocks_entry(phase)) return phase;
 
     store<uint8_t>(player + kStateCode, kStateSeven);
-    call_game<void>(kSyncStateFlag, player, other);
+    call::player_sync_state_flag(player, other);
     store<uint8_t>(player + kStateActive, 1);
     store<uint32_t>(player + kStateValue, value & 0xFFFF);
     store<uint8_t>(player + kEntryCode, static_cast<uint8_t>(code));

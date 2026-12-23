@@ -6,11 +6,10 @@
 // What the lines and windows stand for in the match is not established.
 #include "abi.h"
 #include "guest.h"
+#include "player/ball/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kBallHeading = 0x0C0B140C;   // ball_entry_heading(record) -> heading from the ball to the target
 
 // Saved r11..r13 and pr, plus 16 bytes of locals.
 constexpr uint32_t kFrameBytes = 3 * 4 + 4 + 16;
@@ -65,7 +64,7 @@ uint32_t player(ContextPointer context, int32_t index) {
     return load<uint32_t>(context.address + kCtxPlayers + 4 * index);
 }
 int32_t ball_heading(ContextPointer context) {
-    return call_game<int32_t>(kBallHeading, load<uint32_t>(context.address + kCtxBallRecord));
+    return static_cast<int32_t>(call::ball_entry_heading(load<uint32_t>(context.address + kCtxBallRecord)));
 }
 
 // Modes other than 0: the side of the first recorded player when it leads the second toward that side's end.
