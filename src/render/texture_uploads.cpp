@@ -1,6 +1,7 @@
 // Textures decoded at load time (see texture_uploads.h).
 #include "texture_uploads.h"
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -27,6 +28,22 @@ struct Entry {
 };
 
 std::unordered_map<uint64_t, Entry> g_stored;          // by key()
+
+// The latest answers of g_stored, which every draw asks for its texture; emptied when a texture comes or goes.
+struct Found {
+    uint64_t key = ~uint64_t{0};   // (no texture's key: its size bits are above 0x3F)
+    Entry* entry = nullptr;
+};
+std::array<Found, 256> g_found;
+Entry* find_stored(uint64_t k) {
+    Found& found = g_found[((k >> 32) ^ (k >> 40)) & (g_found.size() - 1)];
+    if (found.key != k) {
+        const auto it = g_stored.find(k);
+        found = {k, it == g_stored.end() ? nullptr : &it->second};
+    }
+    return found.entry;
+}
+
 std::multimap<uint32_t, uint64_t> g_byOffset;          // run offset -> key, to drop textures a new load overlaps
 void (*g_release)(GpuTexture&) = nullptr;
 
@@ -75,6 +92,7 @@ Entry take(uint64_t k) {
     }
     Entry e = std::move(it->second);
     g_stored.erase(it);
+    g_found.fill({});
     return e;
 }
 
@@ -88,6 +106,7 @@ void forget(uint64_t k) {
 void put(uint64_t k, Entry&& e) {
     forget(k);
     Entry& stored = g_stored[k] = std::move(e);
+    g_found.fill({});
     for (const Run& run : stored.runs) g_byOffset.emplace(run.offset, k);
 }
 
@@ -213,13 +232,13 @@ void texture_memory_moved(uint32_t destination, uint32_t source, uint32_t bytes)
 
 StoredTexture* texture_stored(uint32_t tcw, uint32_t sizeBits) {
     const uint64_t k = key(tcw, sizeBits);
-    const auto it = g_stored.find(k);
-    if (it == g_stored.end()) {
+    Entry* const found = find_stored(k);
+    if (!found) {
         ++g_stats.stats.missed;
         ++g_stats.stats.missedByFormat[(tcw >> 27) & 7];
         return nullptr;
     }
-    Entry& e = it->second;
+    Entry& e = *found;
     if (texture_check_enabled()) {
         // Every write of these texels goes through texture_upload, so texture memory still holds them; checked when
         // anything wrote their pages since.
